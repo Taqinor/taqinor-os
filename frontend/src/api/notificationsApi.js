@@ -10,6 +10,8 @@ const notificationsApi = {
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
+  // NT-21 — les approbations que je peux décider, depuis la cloche.
+  approbationsAMoi: () => api.get('/notifications/approbations-a-moi/'),
   // NT-20 — gestes sur une ligne ; `rouvrir` annule l'un ou l'autre.
   terminer: (id) => api.post(`/notifications/notifications/${id}/terminer/`),
   rouvrir: (id) => api.post(`/notifications/notifications/${id}/rouvrir/`),

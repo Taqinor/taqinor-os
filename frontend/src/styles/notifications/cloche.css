@@ -105,3 +105,15 @@
   .nb-geste { flex: 1; min-height: 48px; }
   .nb-reports button, .nb-filtre { min-height: 44px; }
 }
+
+/* NT-21 — décider et répondre sur place. */
+.nb-approbation { padding: 8px 14px 10px; border-top: 1px solid var(--border); }
+.nb-approbation .nb-gestes { padding-left: 0; }
+.nb-saisie { flex-basis: 100%; display: grid; gap: 6px; margin-top: 6px; font-size: 0.85rem; }
+.nb-saisie textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: inherit; font: inherit; font-size: 1rem; resize: vertical;
+}
+.nb-saisie-pied { display: flex; gap: 8px; }
+.nb-saisie-erreur { margin: 0; color: var(--destructive); }
+.nb-geste:disabled { opacity: 0.55; cursor: default; }

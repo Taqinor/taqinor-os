@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const BELL_SRC = readFileSync(join(HERE, 'EcheancesCloche.jsx'), 'utf8').replace(/pastille === .*$/gm, '')
+const BELL_SRC = readFileSync(join(HERE, 'ApprobationsCloche.jsx'), 'utf8')
   + readFileSync(join(HERE, 'echeances.js'), 'utf8')
 const MAFILE_SRC = readFileSync(join(HERE, '../../pages/activities/MesActivitesPage.jsx'), 'utf8')
 const DASH_SRC = readFileSync(join(HERE, '../../pages/Dashboard.jsx'), 'utf8')

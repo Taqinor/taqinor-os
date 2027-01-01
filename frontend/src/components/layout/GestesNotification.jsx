@@ -4,11 +4,19 @@ import { useState } from 'react'
 import { Check, Clock } from 'lucide-react'
 import notificationsApi from '../../api/notificationsApi'
 import { retourCourt } from '../../lib/format'
+import SaisieCloche from './SaisieCloche'
 
-export default function GestesNotification({ n, principale, onTerminer, onReporter }) {
+/** Le prospect où l'on est cité : on y répond par une note. Ailleurs, rien à offrir. */
+const leadCite = (n) => (n.event_type === 'chat_mention'
+  ? /^\/crm\/leads\?lead=(\d+)$/.exec(n.link || '')?.[1] : undefined)
+
+export default function GestesNotification({ n, principale, onTerminer, onReporter, onRepondre }) {
   // null = fermé ; [] = en lecture ; 'echec' = heures illisibles.
   const [choix, setChoix] = useState(null)
+  const [reponse, setReponse] = useState(false)
+  const lead = leadCite(n)
   const basculer = () => {
+    setReponse(false)
     if (choix !== null) { setChoix(null); return }
     setChoix([])
     notificationsApi.choixDeReport()
@@ -17,13 +25,24 @@ export default function GestesNotification({ n, principale, onTerminer, onReport
   }
   return (
     <div className="nb-gestes">
-      <button type="button" className={`nb-geste${principale ? ' nb-geste-principal' : ''}`}
+      {lead && (
+        <button type="button" className="nb-geste" aria-expanded={reponse}
+                onClick={() => { setChoix(null); setReponse((v) => !v) }}>
+          Répondre
+        </button>
+      )}
+      <button type="button" className={`nb-geste${principale && !lead ? ' nb-geste-principal' : ''}`}
               onClick={() => onTerminer(n)}>
         <Check size={16} aria-hidden="true" /> Terminé
       </button>
       <button type="button" className="nb-geste" aria-expanded={choix !== null} onClick={basculer}>
         <Clock size={16} aria-hidden="true" /> Reporter
       </button>
+      {reponse && (
+        <SaisieCloche libelle={`Votre réponse${n.auteur_nom ? ` à ${n.auteur_nom}` : ''}, sur la fiche`}
+                      bouton="Envoyer" onFermer={() => setReponse(false)}
+                      onEnvoyer={(texte) => onRepondre(n, lead, texte)} />
+      )}
       {choix === 'echec' && (
         <p className="nb-reports" role="alert">Heures indisponibles. Rouvrez « Reporter » pour réessayer.</p>
       )}

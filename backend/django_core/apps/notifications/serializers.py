@@ -47,6 +47,9 @@ class NotificationSerializer(serializers.ModelSerializer):
     reason = serializers.CharField(read_only=True)
     # NT-11 — la personne qui a fait le geste, pour son avatar.
     auteur_nom = serializers.SerializerMethodField()
+    # NT-21 — à citer pour lui répondre depuis la cloche.
+    auteur_compte = serializers.CharField(
+        source='auteur.username', read_only=True, default='')
 
     class Meta:
         model = Notification
@@ -55,12 +58,12 @@ class NotificationSerializer(serializers.ModelSerializer):
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read', 'read_at', 'created_at',
             'severity', 'category', 'is_action', 'reason', 'reason_label',
-            'objet', 'phrase', 'auteur_nom',
+            'objet', 'phrase', 'auteur_nom', 'auteur_compte',
         ]
         read_only_fields = [
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read_at', 'created_at', 'severity', 'category', 'is_action',
-            'reason', 'reason_label', 'objet', 'phrase', 'auteur_nom',
+            'reason', 'reason_label', 'objet', 'phrase', 'auteur_nom', 'auteur_compte',
         ]
 
     @extend_schema_field(OpenApiTypes.STR)

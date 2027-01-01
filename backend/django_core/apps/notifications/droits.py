@@ -39,32 +39,32 @@ def _achats_a_decider(user, company):
     from core.permissions import _user_has_or_legacy
     if not (user.is_responsable
             and _user_has_or_legacy(user, 'approuver_demande_achat')):
-        return 0
+        return []
     attente = demandes_achat_en_attente(company)
     if sod_stricte_active(company):
         attente = attente.exclude(created_by=user)
-    return attente.count()
+    return list(attente)
 
 
 def _documents_a_decider(user, company):
     from apps.ged.selectors import demandes_approbation_en_attente
     admin = user.is_admin_role or user.is_superuser
-    return sum(
-        1 for d in demandes_approbation_en_attente(company)
+    return [
+        d for d in demandes_approbation_en_attente(company)
         if d.demandeur_id != user.pk
         and (admin or d.approbateur_id == user.pk
-             or (d.approbateur_id is None and user.is_responsable)))
+             or (d.approbateur_id is None and user.is_responsable))]
 
 
 def _automatisations_a_decider(user, company):
     from apps.automation.selectors import approvals_en_attente
     from core.workflow import a_palier_approbateur
     if not a_palier_approbateur(user):
-        return 0
+        return []
     attente = approvals_en_attente(company)
     if not (user.is_admin_role or user.is_superuser):
         attente = attente.exclude(requested_by=user)
-    return attente.count()
+    return list(attente)
 
 
 def _etapes_a_decider(user, company):
@@ -72,9 +72,9 @@ def _etapes_a_decider(user, company):
         a_palier_approbateur, decide_sa_propre_demande,
         pending_steps_for_company)
     if not a_palier_approbateur(user):
-        return 0
-    return sum(1 for etape in pending_steps_for_company(company)
-               if not decide_sa_propre_demande(user, etape.instance.demandeur))
+        return []
+    return [etape for etape in pending_steps_for_company(company)
+            if not decide_sa_propre_demande(user, etape.instance.demandeur)]
 
 
 #: Une clé par source de la boîte d'approbations ; un test vérifie qu'aucune
@@ -89,4 +89,36 @@ A_DECIDER = {
 
 def approbations_a_decider(user, company):
     """Le nombre d'approbations en attente que ``user`` peut décider lui-même."""
-    return sum(compter(user, company) for compter in A_DECIDER.values())
+    return sum(len(lire(user, company)) for lire in A_DECIDER.values())
+
+
+#: NT-21 — ce que la cloche montre de chaque demande : (ce qu'on demande, qui
+#: le demande). Mêmes mots que la page Approbations.
+_LIBELLES = {
+    'automation': lambda a: (
+        a.description or (a.rule.nom if a.rule_id else 'Automatisation'),
+        a.requested_by),
+    'ged': lambda d: (f'Document {d.document.nom}', d.demandeur),
+    'installations': lambda da: (
+        f'Réquisition {da.reference}', da.created_by),
+    'workflow': lambda e: (
+        e.step_def.nom if e.step_def_id else 'Étape', e.instance.demandeur),
+}
+
+
+def mes_approbations(user, company):
+    """NT-21 — les approbations que ``user`` peut décider, prêtes à l'être
+    depuis la cloche."""
+    lignes = []
+    for source, lire in A_DECIDER.items():
+        for objet in lire(user, company):
+            libelle, demandeur = _LIBELLES[source](objet)
+            # Le montant d'une réquisition est une estimation d'ACHAT.
+            montant = (objet.montant_estime if source == 'installations'
+                       and user.can_view_buy_prices else None)
+            lignes.append({
+                'source': source, 'id': objet.pk, 'libelle': libelle,
+                'demandeur': (demandeur.get_full_name() or demandeur.username
+                              if demandeur else ''),
+                'montant': montant})
+    return lignes

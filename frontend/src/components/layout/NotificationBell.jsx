@@ -176,7 +176,7 @@ export default function NotificationBell() {
   const location = useLocation()
   // VX86 — même hook que le badge nav Sidebar et la carte Dashboard : un seul
   // total cohérent affiché partout.
-  const { total: approbationsTotal, loading: approbationsLoading, error: approbationsError } = useApprobationsCount()
+  const { total: approbationsTotal, loading: approbationsLoading, error: approbationsError, relire: relireApprobations } = useApprobationsCount()
   const showApprobationsRow = !approbationsLoading && !approbationsError && approbationsTotal > 0
 
   // NTADM19 — (re)charge les annonces produit. Best-effort et sans toast :
@@ -383,6 +383,13 @@ export default function NotificationBell() {
   const reporter = (n, c) => retirer(
     n, (id) => notificationsApi.reporter(id, c.choix), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
 
+  // NT-21 — répondre à une citation : une note sur la fiche du prospect, qui
+  // prévient à son tour la personne citée ; la ligne est alors terminée.
+  const repondre = (n, lead, texte) => import('../../api/crmApi')
+    .then(({ default: crmApi }) => crmApi.noterLead(
+      lead, n.auteur_compte ? `@${n.auteur_compte} ${texte}` : texte))
+    .then(() => terminer(n))
+
   // NTADM19 — chargement PARESSEUX des annonces : uniquement quand le panneau
   // est ouvert (jamais au montage de la coquille).
   useEffect(() => {
@@ -579,7 +586,8 @@ export default function NotificationBell() {
                       >
                         {vue === 'a_faire' && (
                           <GestesNotification n={n} principale={i === 0 && !n.read}
-                                              onTerminer={terminer} onReporter={reporter} />
+                                              onTerminer={terminer} onReporter={reporter}
+                                              onRepondre={repondre} />
                         )}
                       </LigneNotification>
                       {/* VX217(b) — plusieurs notifications du même dossier. */}
@@ -597,7 +605,8 @@ export default function NotificationBell() {
               ))}
               {vue === 'a_faire' && (
                 <EcheancesCloche data={data} approbations={approbations}
-                                 isPathVisible={isPathVisible} onOuvrir={goto} />
+                                 isPathVisible={isPathVisible} onOuvrir={goto}
+                                 onDecidee={relireApprobations} />
               )}
               {/* NTADM19 — les nouveautés de l'ERP sont des informations. */}
               {vue === 'info' && annonces.length > 0 && (

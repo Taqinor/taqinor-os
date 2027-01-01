@@ -2,25 +2,14 @@
 // attente, activités en retard, garanties, contrats, visites, factures). Ces
 // lignes n'ont pas de notification : elles partent quand le dossier est traité.
 import { createElement } from 'react'
-import { Inbox } from 'lucide-react'
+import ApprobationsCloche from './ApprobationsCloche'
 import { parUrgence, visibles } from './echeances'
 
-export default function EcheancesCloche({ data, approbations, isPathVisible, onOuvrir }) {
+export default function EcheancesCloche({ data, approbations, isPathVisible, onOuvrir, onDecidee }) {
   return (
     <>
       {approbations > 0 && isPathVisible('/approbations') && (
-        <div className="nb-group">
-          <div className="nb-group-title">
-            <Inbox size={13} aria-hidden="true" /> Approbations
-            <span className="vx-pastille vx-pastille-mine" aria-hidden="true"
-                  title="Vous attend personnellement" />
-          </div>
-          <button type="button" className="nb-item" onClick={() => onOuvrir('/approbations')}>
-            <span className="nb-overdue">
-              {approbations} approbation{approbations > 1 ? 's' : ''} en attente
-            </span>
-          </button>
-        </div>
+        <ApprobationsCloche total={approbations} onDecidee={onDecidee} onOuvrir={onOuvrir} />
       )}
       {visibles(data, isPathVisible).map(({ id, titre, Icone, pastille, chemin, lien, retard, detail }) => (
         // Ce qui est à moi est déplié ; les listes de la société se déplient.

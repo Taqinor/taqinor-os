@@ -13,6 +13,7 @@ vi.mock('../../api/reportingApi', () => ({
   default: {
     getNotifications: vi.fn(() => Promise.resolve({ data: { total: 0 } })),
     approbationsEnAttente: vi.fn(() => Promise.resolve({ data: { items: [] } })),
+    deciderApprobation: vi.fn(),
   },
 }))
 vi.mock('../../api/notificationsApi', () => ({
@@ -25,10 +26,12 @@ vi.mock('../../api/notificationsApi', () => ({
     rouvrir: vi.fn(() => Promise.resolve({ data: {} })),
     reporter: vi.fn(() => Promise.resolve({ data: {} })),
     choixDeReport: vi.fn(),
+    approbationsAMoi: vi.fn(() => Promise.resolve({ data: [] })),
     marquerVues: vi.fn(() => Promise.resolve({ data: {} })),
     attentionSummary: vi.fn(() => Promise.resolve({ data: { approbations: 0 } })),
   },
 }))
+vi.mock('../../api/crmApi', () => ({ default: { noterLead: vi.fn() } }))
 // NTADM19 — la cloche charge paresseusement les annonces produit à
 // l'ouverture : on la mocke pour garder ce test hors réseau et déterministe.
 vi.mock('../../api/adminopsApi', () => ({
@@ -39,6 +42,8 @@ vi.mock('../../api/adminopsApi', () => ({
 }))
 
 import notificationsApi from '../../api/notificationsApi'
+import reportingApi from '../../api/reportingApi'
+import crmApi from '../../api/crmApi'
 import NotificationBell from './NotificationBell'
 
 // ODY27 — la palette/la cloche interrogent desormais la source UNIQUE des
@@ -288,5 +293,57 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     fireEvent.click(screen.getByLabelText('Non lues seulement'))
     expect(screen.getByText('Ticket confié')).toBeInTheDocument()
     expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+  })
+})
+
+describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
+  const attendre = () => act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve() })
+  const ouvrir = async () => {
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    await attendre()
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+    servir([])
+  })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('une approbation se refuse avec son motif ; un refus du serveur garde la saisie', async () => {
+    notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 1 } })
+    notificationsApi.approbationsAMoi.mockResolvedValue({ data: [
+      { source: 'installations', id: 7, libelle: 'Réquisition DA-7', demandeur: 'Hamza', montant: null }] })
+    reportingApi.deciderApprobation.mockRejectedValueOnce({ response: { data: { detail: 'Accès refusé.' } } })
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
+    const motif = screen.getByLabelText('Motif du refus')
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeDisabled()
+    fireEvent.change(motif, { target: { value: 'Doublon' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
+    await attendre()
+    expect(screen.getByRole('alert')).toHaveTextContent('Accès refusé.')
+    expect(motif).toHaveValue('Doublon')
+
+    reportingApi.deciderApprobation.mockResolvedValueOnce({ data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
+    await attendre()
+    expect(reportingApi.deciderApprobation).toHaveBeenLastCalledWith('installations', 7, 'refuser', 'Doublon')
+    expect(screen.queryByText('Réquisition DA-7')).not.toBeInTheDocument()
+    notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 0 } })
+  })
+
+  it('on répond à une citation sur la fiche du prospect, sans quitter la page', async () => {
+    servir([{ id: 3, title: 'Cité', event_type: 'chat_mention', read: false, is_action: true,
+      link: '/crm/leads?lead=12', auteur_nom: 'Nadia Alami', auteur_compte: 'nadia' }])
+    crmApi.noterLead.mockResolvedValue({ data: {} })
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Répondre' }))
+    fireEvent.change(screen.getByLabelText('Votre réponse à Nadia Alami, sur la fiche'), { target: { value: 'Je le rappelle.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    await vi.waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith('12', '@nadia Je le rappelle.'))
+    await attendre()
+    expect(screen.queryByText('Cité')).not.toBeInTheDocument()
   })
 })

@@ -684,7 +684,21 @@ class DroitDeVoirTests(SocleRoles):
                 self.directeur, self.responsable, self.commercial)],
             [1, 0, 0])
 
+        # NT-21 — la même demande se lit et se décide depuis la cloche.
+        url = '/api/django/notifications/approbations-a-moi/'
+        self.assertEqual(self.api(self.commercial).get(url).data, [])
+        ligne, = self.api(self.directeur).get(url).data
+        self.assertEqual(
+            (ligne['source'], ligne['libelle']), ('automation', 'R'))
+        rep = self.api(self.directeur).post(
+            '/api/django/reporting/approbations-en-attente/decider/',
+            {'source': ligne['source'], 'id': ligne['id'],
+             'decision': 'refuser', 'motif': 'Doublon'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.assertEqual(self.api(self.directeur).get(url).data, [])
+
     def test_chaque_source_d_approbation_a_sa_regle(self):
-        from apps.notifications.droits import A_DECIDER
+        from apps.notifications.droits import _LIBELLES, A_DECIDER
         from apps.reporting.approbations import _SOURCE_LOADERS
         self.assertEqual(set(A_DECIDER), set(_SOURCE_LOADERS))
+        self.assertEqual(set(_LIBELLES), set(_SOURCE_LOADERS))

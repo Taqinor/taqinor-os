@@ -967,6 +967,25 @@ def attention_summary(request):
     return Response({'approbations': nb_approbations})
 
 
+@extend_schema(responses=inline_serializer(
+    'ApprobationADecider', many=True, fields={
+        'source': serializers.CharField(),
+        'id': serializers.IntegerField(),
+        'libelle': serializers.CharField(),
+        'demandeur': serializers.CharField(),
+        'montant': serializers.DecimalField(
+            max_digits=14, decimal_places=2, allow_null=True)}))
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def approbations_a_moi(request):
+    """NT-21 — les approbations que l'utilisateur courant peut décider, avec
+    de quoi les décider depuis la cloche."""
+    from .droits import mes_approbations
+    company = request.user.company if request.user.company_id else None
+    return Response(
+        mes_approbations(request.user, company) if company else [])
+
+
 @extend_schema(
     request=inline_serializer('PushUnsubscribeRequest', {
         'endpoint': RegexField(_NON_VIDE, max_length=1000),
