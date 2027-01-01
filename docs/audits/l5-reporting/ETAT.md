@@ -1,44 +1,75 @@
-# L5 Reporting — état du chantier (à lire EN PREMIER pour reprendre)
-
-Dernière écriture : 01/01/2027 par la session cloud « L5 Reporting » · branche `l5-reporting/campagne`.
-**Prochaine action unique** : voir « Reprendre ici ».
-
-## Demande et cadre
-- Demande de Reda (01/01/2027), relayée par la session du poste : campagne L5 pour que le module Reporting soit le
-  meilleur sur trois axes jugés à part (fonctions, facilité, beauté) ; recherche web large, plusieurs tours, forums
-  en français, anglais et arabe. Cette session cloud fait ce que la CI peut juger ; le poste garde les preuves à
-  l'écran, la lecture de la prod, la revue des maquettes avec Reda et le lot unique de décisions.
-- Régime : **EXISTANT** · L5 · `origin/main@6376250dd` — module `apps/reporting` servi (voir `inventaire/`), plan
-  propriétaire `docs/plans/PLAN_AUDIT_ANALYSE.md` 231 cochées / 3 ouvertes (les 3 ouvertes sont du copilote).
-  Les écrans refaits suivront le mode étrangleur (le neuf à côté de l'ancien) : décision à poser.
-- Contrat de sortie : `contrat-de-sortie.md` (à écrire après la synthèse).
-- Box mesurée : 4 cœurs, 15 Go (11 libres), 58 Go de disque ; pas de Docker, pas d'écran, pas de prod.
-
-## Limites de cette session cloud (mesurées le 01/01/2027)
-1. **Claims impossibles** : `scripts/plan_claims.py claim app:reporting` échoue ; le proxy git de la session refuse
-   tout push sous `refs/plan-claims/*` (HTTP 403). Aucun contournement tenté. → **le poste prend les claims**
-   `app:reporting` et `file:docs/plans/PLAN_AUDIT_ANALYSE.md` pour la campagne, s'il les veut tenues.
-2. **Lecture de pages web impossible** : l'environnement « Default » de la session n'autorise que 4 hôtes ;
-   `WebFetch` vers www.nngroup.com et www.odoo.com → « ENOTFOUND, hors des domaines autorisés ». La recherche
-   (`WebSearch`) marche. Donc toute la recherche de cette session est marquée **« résumé seul »** : elle désigne les
-   pages à lire, elle ne fonde aucune exigence à elle seule (`L5.md` § 3 bis). L'environnement « taqinor-os »
-   (qui autorise odoo.com, nngroup.com, capterra.com…) existe mais la session ne peut pas y basculer (« résumé trop
-   long pour l'écran d'accord »). → pour un tour « pages lues » : ouvrir la suite dans l'environnement « taqinor-os »,
-   ou raccourcir sa liste d'hôtes, ou laisser le poste lire les pages marquées « à lire » dans `SYNTHESE.md`.
-3. Pas d'écran : aucune preuve visuelle ici ; l'analyse de tâche est lue dans le code.
+# ETAT — campagne L5 Reporting (session cloud du 01/01/2027)
 
 ## Reprendre ici
-- [x] Tour 0 : branche, briefs (`BRIEF-COMMUN.md`, `recherche/BRIEF-RECHERCHE.md`).
-- [ ] Inventaire (5 lanes lancées : I1a serveur chiffres, I1b serveur reste, I2 écrans, I3 trois tâches, I4 parité
-      ventes) → `inventaire.md`.
-- [ ] Tri A-J (1 trieur lancé) → `tri.md`.
-- [ ] Recherche tour 1 (10 lanes lancées, sonnet, 18 recherches chacune) → `recherche/T1-R*.md`.
-- [ ] Recherche tour 2 (zones maigres) + contre-lecture par un agent neuf.
-- [ ] `SYNTHESE.md`, `contrat-de-sortie.md`, `maquettes/`, `decisions-a-poser.md`.
-- [ ] Construction des C / D et des exigences sans décision ni preuve à l'écran ; UNE PR pour la campagne.
 
-## Attend le poste
-(à remplir)
+**Où en est-on.** Branche `l5-reporting/campagne`, une seule PR : Taqinor/taqinor-os#1824
+(https://github.com/Taqinor/taqinor-os/pull/1824). Régime EXISTANT, lu sur `origin/main@6376250d`.
+Fait par la session cloud : inventaire, tri, recherche (2 tours) avec recoupement, synthèse, contrat de sortie,
+5 maquettes, liste des décisions, et deux lots de corrections que la CI peut prouver seule. Aucun tour de relecture
+sur écran n'a eu lieu : la session cloud n'a pas d'écran.
 
-## Attend le fondateur
-(à remplir)
+### Le dossier (tout sous `docs/audits/l5-reporting/`)
+| Fichier | Contenu |
+|---|---|
+| `inventaire.md` + `inventaire/I1a…I4` | carte du module, 3 tâches analysées dans le code, parité avec Ventes (41 chiffres) |
+| `tri.md`, `verdicts.jsonl` | 8 tâches ouvertes triées : A 2, B 0, C 0, D 1, E 0, F 0, G 0, H 2, I 3, J 0 |
+| `recherche/T1-*`, `T2-*` | 17 lanes, 320 recherches, 573 points — TOUS « résumé seul » |
+| `recherche/CONTRE-LECTURE-1..3.md` | 144 affirmations recoupées par 3 agents neufs : 8 déformées, 11 non recoupées |
+| `SYNTHESE.md` | 44 exigences (34 gardées, 4 à confirmer, 6 rejetées) ; § 8 constats pour Ventes ; § 9 contre-lecture |
+| `contrat-de-sortie.md` | K1 à K16 ; rien n'est encore mesuré |
+| `maquettes/01…05-*.html`, `LANGAGE.md`, `captures/` | les 5 écrans à refaire, fichiers autonomes, clair et sombre, 1440 et 390 |
+| `decisions-a-poser.md` | D1 à D20, recommandation en premier ; RIEN n'a été demandé à Reda |
+| `critique-diff-serveur.md` | critique adverse du diff serveur (lots 1 et 2) |
+
+### Ce qui est construit sur la branche (code)
+Lot 1 — droits et calculs (serveur) : classeur partagé en lecture non modifiable ; rapports SAV et d'intégrité
+réservés à qui lit le module ; visites, contrats et garanties du calendrier, de l'ICS et de la cloche réservés à qui
+lit le SAV ; tri numérique de la rentabilité ; `comparison` nul sans `from` ; total des impayés compté avant la coupe.
+Lot 2 — exports (serveur) : cellules numériques et dates, ICE en texte, période dans le nom et l'en-tête, coupure
+annoncée ; balance âgée exportée avec date d'arrêté, tranche, feuille de détail. Écrans (défauts seulement) : export
+raté annoncé, erreur avec « Réessayer », bouton d'export selon le droit, libellés vrais de « Encaissé » et « En
+attente », libellés français et confirmation de suppression.
+Aucune définition de chiffre servi n'a changé, sauf les trois corrections nommées au contrat (K11).
+Les tests n'ont PAS tourné en local (la base d'essai locale n'a pas fini ses 2 454 migrations) : seule la CI juge.
+
+### Ce qui attend le BUREAU
+1. **Claims** : cette session n'a pas pu les poser (le proxy refuse `refs/plan-claims/*`). À poser : `app:reporting`
+   et `file:docs/plans/PLAN_AUDIT_ANALYSE.md`.
+2. **Preuve sur écran avant ou après merge** : le lot 1 change ce que voient Magasinier, Commercial terrain et
+   Admin RH (plus de visites / contrats / garanties dans la cloche et le calendrier) — décision D17. Les écrans
+   `ClasseurPage.jsx` / `ClasseursListPage.jsx` montrent encore « Enregistrer » / « Supprimer » à un lecteur (le serveur
+   refuse ; il faut un indicateur « éditable »).
+3. **Mesure de la parité sur données réelles** (lecture seule) : les 28 divergences de `inventaire/I4` sont lues dans
+   le code, pas mesurées.
+4. **Constats pour la session Ventes** (non touchés, `SYNTHESE.md` § 8, V1 à V10) : reste dû et montant payé des jeux de
+   données sans avoirs ni retenues ; paiements rejetés sommés ; facturation brute d'avoirs et sans portée de rôle
+   dans Quote-to-Cash ; devis expirés gardés dans le pipeline ; vente en révision perdue de la synthèse ; deux
+   « Encaissé » ; brouillons dans les jeux de données ; aucun export des paiements ; export Excel des factures sans
+   montants ; accueil « 6 derniers mois ».
+5. **Hors périmètre, à écrire dans le plan du propriétaire** : cloche `NotificationBell.jsx` onglet « Financier » et
+   `AFaireAujourdhui.jsx` comptent encore la liste coupée à 20 (le serveur sert maintenant `total`) ;
+   `apps/records/xlsx.coerce_cell` met les dates en texte ; ADNV38 (copilote : `ventes.devis.accepter` encore dans
+   `ACTIONS_DIRECTES`).
+6. **Cases à cocher proposées** (catégorie A, code présent, jamais cochées par cette session) : ADEV46, ADEV116.
+7. **Lecture des pages web** (D20) : toute la recherche est « résumé seul ». Cette session tournait dans
+   l'environnement « Default » (4 hôtes autorisés) ; l'environnement « taqinor-os » autorise les sites utiles mais la
+   session ne pouvait pas y passer. Une session ouverte dans « taqinor-os », ou le bureau, peut lire les pages.
+8. **Tours de relecture L5** (relecteurs sur le produit réel, K1 à K9) : pas commencés.
+9. **Maquettes** : à montrer à Reda avec les décisions D8 à D14 ; le verdict exigence par exigence est dans
+   `maquettes/VERDICT.md` s'il existe, sinon il reste à faire par un agent qui n'a pas écrit les maquettes.
+
+### Ce qui attend le FONDATEUR
+Les 20 questions de `decisions-a-poser.md`. Tant qu'elles n'ont pas de réponse, ne sont NI construits NI mergés :
+le regard du matin, Mes chiffres, le paquet comptable, les envois programmés, et toute redéfinition d'un chiffre
+(encaissé à la date du paiement, valeur d'un lead signé, définitions uniques, alerte d'encours, marge par chantier).
+
+### Limites de cette session (voulues, non contournées)
+Pas de claims ; aucune page web lisible ; pas d'écran ni de pile de revue ; `check_forme_code.py` et
+`check_test_placement.py` inopérants en local (clone superficiel) — la CI les joue.
+
+### État de la PR
+Voir la dernière ligne du journal ci-dessous.
+
+## Journal
+- 01/01/2027 — tour 0, tri, recherche, lot 1 poussés ; PR #1824 ouverte en brouillon.
+- 01/01/2027 — contre-lecture, contrat, décisions, maquettes, lot 2 ajoutés.
