@@ -55,9 +55,10 @@ from .serializers import (
     NotificationSerializer, WhatsAppTemplateSerializer,
     WorkingHoursConfigSerializer,
 )
+from .reglages import regler
 from .services import (
     acknowledge_annonce, annonce_compliance_report, default_prefs_for,
-    merged_preferences,
+    _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
 )
@@ -96,6 +97,11 @@ _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'email': serializers.BooleanField(),
     'push': serializers.BooleanField(),
     'routable': serializers.BooleanField(),
+    'famille': serializers.CharField(),
+    'push_conseille': serializers.BooleanField(),
+    'email_conseille': serializers.BooleanField(),
+    'obligatoire': serializers.BooleanField(),
+    'personnel': serializers.BooleanField(),
 })
 _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'in_app': BooleenStrict(required=False),
@@ -103,6 +109,20 @@ _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'email': BooleenStrict(required=False),
     'push': BooleenStrict(required=False),
 })
+
+
+class _ReglageSerializer(serializers.Serializer):
+    event_type = serializers.ChoiceField(choices=EventType.values)
+    in_app = BooleenStrict(required=False)
+    email = BooleenStrict(required=False)
+    push = BooleenStrict(required=False)
+    defaut = BooleenStrict(required=False)
+
+
+class _ReglagesSerializer(serializers.Serializer):
+    reglages = _ReglageSerializer(many=True, allow_empty=False, max_length=200)
+
+
 _PREFERENCE_ID = OpenApiParameter(
     'id', OpenApiTypes.STR, OpenApiParameter.PATH,
     enum=list(EventType.values), description="Clé du type d'événement.")
@@ -386,6 +406,15 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
             pref.__dict__[field] = valeur
         pref.save()
         return Response(NotificationPreferenceSerializer(pref).data)
+
+    @extend_schema(request=_ReglagesSerializer, responses=_PREFERENCE_LIGNE)
+    @action(detail=False, methods=['post'])
+    def lot(self, request):
+        """NT-30 — plusieurs réglages en un geste ; rend la liste à jour."""
+        corps = _ReglagesSerializer(data=request.data)
+        corps.is_valid(raise_exception=True)
+        regler(request.user, corps.validated_data['reglages'])
+        return Response(merged_preferences(request.user))
 
 
 @extend_schema_view(list=extend_schema(parameters=[
@@ -913,6 +942,11 @@ class _PushSubscribeSerializer(serializers.Serializer):
         return {'endpoint': attrs['endpoint'], 'p256dh': p256dh, 'auth': auth}
 
 
+class _EtatCanauxSerializer(serializers.Serializer):
+    endpoint = serializers.CharField(
+        required=False, allow_blank=True, max_length=1000)
+
+
 class _PushUnsubscribeSerializer(serializers.Serializer):
     endpoint = RegexField(_NON_VIDE, max_length=1000)
 
@@ -999,6 +1033,34 @@ def approbations_a_moi(request):
     company = request.user.company if request.user.company_id else None
     return Response(
         mes_approbations(request.user, company) if company else [])
+
+
+@extend_schema(
+    request=_EtatCanauxSerializer,
+    responses=inline_serializer('EtatCanaux', {
+        'push_configure': serializers.BooleanField(),
+        'appareil_connu': serializers.BooleanField(),
+        'email_configure': serializers.BooleanField(),
+        'adresse': serializers.CharField(allow_blank=True),
+    }))
+@api_view(['POST'])
+@permission_classes([IsAnyRole])
+@parser_classes([JSONParser])
+def etat_canaux(request):
+    """NT-29 — ce que le serveur sait de chaque canal : un appareil que le
+    service de push a rejeté a été oublié ici, sans que le navigateur le sache.
+
+    En POST : l'adresse de l'appareil ne doit pas finir dans un journal."""
+    corps = _EtatCanauxSerializer(data=request.data)
+    corps.is_valid(raise_exception=True)
+    endpoint = (corps.validated_data.get('endpoint') or '').strip()
+    return Response({
+        'push_configure': bool(resolve_vapid_keys()[0]),
+        'appareil_connu': bool(endpoint) and PushSubscription.objects.filter(
+            user=request.user, endpoint=endpoint).exists(),
+        'email_configure': _is_email_configured(),
+        'adresse': request.user.email or '',
+    })
 
 
 @extend_schema(

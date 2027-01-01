@@ -18,7 +18,7 @@ vi.mock('../../../providers/session-bridge', async () => {
 
 import authReducer, { logoutUser } from './authSlice'
 import {
-  reabonnerPushSiAutorise, noterChoixPush, _reinitialiserTentativesPush,
+  reabonnerPushSiAutorise, noterChoixPush, lireCanaux, _reinitialiserTentativesPush,
 } from '../../pwa/pushSubscribe'
 
 const EP = 'https://push.example.test/apar57/poste-partage'
@@ -121,6 +121,23 @@ describe('réabonnement push à la connexion', () => {
     await reabonnerPushSiAutorise(4)
     expect(subscribe).not.toHaveBeenCalled()
     expect(abonnementsPostes()).toHaveLength(1)
+  })
+
+  it('un abonnement que le serveur a oublié est refait, pas renvoyé tel quel (NT-29)', async () => {
+    installerReabonnement({ abonne: true })
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+    sub.unsubscribe = vi.fn(() => Promise.resolve(true))
+    post.mockImplementation((url) => Promise.resolve({
+      data: url.includes('etat-canaux') ? { appareil_connu: false, push_configure: true } : {},
+    }))
+    navigator.serviceWorker.getRegistration = () => navigator.serviceWorker.ready
+    expect((await lireCanaux(4)).push).toBe('perdu')
+    noterChoixPush(false, 4)
+    expect((await lireCanaux(4)).push).toBe('inactif')
+    noterChoixPush(true, 4)
+    expect((await reabonnerPushSiAutorise(4)).ok).toBe(true)
+    expect(sub.unsubscribe).toHaveBeenCalled()
+    expect(subscribe).toHaveBeenCalledTimes(1)
   })
 
   it("n'affiche jamais d'invite : sans permission accordée, rien ne se passe", async () => {

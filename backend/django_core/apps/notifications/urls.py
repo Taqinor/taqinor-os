@@ -6,7 +6,7 @@ from .views import (
     NotificationPreferenceViewSet, NotificationRoutingRuleViewSet,
     NotificationViewSet, WhatsAppTemplateViewSet, WorkingHoursConfigViewSet,
     approbations_a_moi, attention_summary,
-    calendar_check, push_subscribe, push_unsubscribe, vapid_public_key,
+    calendar_check, etat_canaux, push_subscribe, push_unsubscribe, vapid_public_key,
 )
 from .views_whatsapp_bsp import WhatsAppBspWebhookView
 
@@ -36,6 +36,7 @@ urlpatterns = [
     path('push/vapid-public-key/', vapid_public_key, name='push-vapid-public-key'),
     path('push/subscribe/', push_subscribe, name='push-subscribe'),
     path('push/unsubscribe/', push_unsubscribe, name='push-unsubscribe'),
+    path('etat-canaux/', etat_canaux, name='notification-etat-canaux'),
     # QJ23 — WhatsApp BSP webhook (Meta verify handshake + statut callbacks).
     # Public (pas de JWT) ; securise par verify_token (GET) et signature HMAC (POST).
     # headless: rappel entrant du BSP WhatsApp, appele par leur serveur

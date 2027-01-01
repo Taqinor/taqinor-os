@@ -1,15 +1,9 @@
-// I38 — Cloche de notifications in-app (aucun email) + invite d'activation des
-// notifications push (web-push VAPID, branché plus tard côté backend).
+// I38 — Cloche de notifications in-app, et l'invite à être prévenu sur cet
+// appareil (`InvitePush`).
 //
 // Agrège, à la volée : activités en retard, garanties expirant sous 90 j,
 // factures impayées/en retard. Compte + liste cliquable. Périmètre société
 // côté serveur.
-//
-// PUSH : l'invite d'autorisation apparaît UNIQUEMENT à l'ouverture de la cloche
-// (jamais au chargement), avec une justification courte. Tout se dégrade en
-// no-op silencieux si `Notification` / `serviceWorker` / la clé VAPID manquent —
-// aucune erreur, aucun blocage. Le backend web-push n'existe pas encore : on ne
-// fait qu'enregistrer la PERMISSION ; l'abonnement réel sera ajouté ensuite.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
@@ -38,6 +32,7 @@ import AnnoncesTab from './AnnoncesTab'
 import LigneNotification from './LigneNotification'
 import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
+import InvitePush from '../../features/notifications/InvitePush'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
 import { lireVues, nonVues, retenirVues } from './clocheVues'
@@ -94,30 +89,6 @@ function dedupeByLink(items) {
   return order
 }
 
-// Le push n'est tentable que si l'API navigateur ET une clé VAPID publique
-// (exposée au build) sont présentes. Sinon : no-op total.
-const VAPID_PUBLIC_KEY = import.meta.env?.VITE_VAPID_PUBLIC_KEY || ''
-
-function pushSupported() {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      'serviceWorker' in navigator &&
-      'PushManager' in window
-    )
-  } catch {
-    return false
-  }
-}
-
-// État d'autorisation initial — lu UNE fois au montage (jamais demandé).
-// 'default' | 'granted' | 'denied' | 'unsupported'.
-function initialPerm() {
-  if (!pushSupported()) return 'unsupported'
-  try { return Notification.permission } catch { return 'unsupported' }
-}
-
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
 // duquel on affiche un indicateur discret « Mise à jour interrompue ».
 const STALL_THRESHOLD = 3
@@ -163,10 +134,6 @@ export default function NotificationBell() {
   // rien ne détectait auparavant une SÉRIE d'échecs (silence total).
   const unreadFailRef = useRef(0)
   const [stalled, setStalled] = useState(false)
-  // État de l'autorisation push — lu une fois au montage, jamais demandé ici.
-  const [perm, setPerm] = useState(initialPerm)
-  // L'invite reste masquée tant que l'utilisateur n'a pas ouvert la cloche.
-  const [promptDismissed, setPromptDismissed] = useState(false)
   const ref = useRef(null)
   // Dernier compteur non-lu connu : sert à détecter l'ARRIVÉE d'une nouvelle
   // notification (compteur en hausse) pour déclencher le bip + le toast.
@@ -457,22 +424,6 @@ export default function NotificationBell() {
     fermer()
   }
 
-  // Demande l'autorisation à la DEMANDE de l'utilisateur (clic), jamais avant.
-  // Ne lève jamais : tout échec → no-op silencieux.
-  const askPush = async () => {
-    if (!pushSupported()) { setPerm('unsupported'); return }
-    try {
-      const res = await Notification.requestPermission()
-      setPerm(res)
-      // Le backend web-push (abonnement VAPID) n'existe pas encore ; on s'arrête
-      // proprement ici. Si une clé VAPID et un service worker sont présents,
-      // l'abonnement réel pourra être branché plus tard sans changer cette UI.
-    } catch {
-      // Permission refusée / API indisponible : on ne casse rien.
-      setPerm('unsupported')
-    }
-  }
-
   // Un type que le serveur ne dit pas « à faire » est une information (NT-12).
   const lignes = dedupeByLink(feed.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')))
   const sections = [
@@ -486,12 +437,6 @@ export default function NotificationBell() {
   ]
   const vide = lignes.length === 0
     && (vue === 'a_faire' ? echeances === 0 : annonces.length === 0)
-
-  // L'invite ne s'affiche QUE : cloche ouverte, push supporté, permission encore
-  // « default » (jamais demandée), clé VAPID présente, et non fermée par l'user.
-  const showPrompt =
-    open && perm === 'default' && pushSupported() &&
-    Boolean(VAPID_PUBLIC_KEY) && !promptDismissed
 
   const nombre = compteInconnu ? 'compte indisponible' : total > 99 ? '99+' : total
 
@@ -537,23 +482,7 @@ export default function NotificationBell() {
             </span>
           </div>
 
-          {showPrompt && (
-            <div className="nb-push-prompt">
-              <button type="button" className="nb-push-close"
-                      onClick={() => setPromptDismissed(true)}
-                      aria-label="Masquer l'invite">
-                <X size={13} aria-hidden="true" />
-              </button>
-              <div className="nb-push-title">Activer les notifications</div>
-              <div className="nb-push-text">
-                Recevez une alerte pour vos relances, garanties et impayés, même
-                quand l'onglet est fermé.
-              </div>
-              <button type="button" className="nb-push-btn" onClick={askPush}>
-                Autoriser
-              </button>
-            </div>
-          )}
+          <InvitePush />
 
           <div className="nb-vues" role="tablist" aria-label="Notifications">
             {onglets.map(([id, libelle, n]) => (

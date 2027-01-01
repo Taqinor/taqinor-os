@@ -28,8 +28,7 @@ from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
 from .gabarit import champs_de_ligne, cle_d_approbation, push_discret
-from .types_evenements import (
-    POUR_LE_PORTAIL, SANS_EMETTEUR, EventType)
+from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
 
@@ -96,21 +95,25 @@ def default_prefs_for(event_type):
     return prefs
 
 
-def resolve_prefs(user, event_type):
-    """Préférences effectives (ligne stockée sinon défauts). Best-effort."""
+def resolve_prefs(user, event_type, choix=None):
+    """Préférences effectives (ligne stockée sinon défauts). Best-effort.
+    ``choix`` : les lignes déjà lues, par type."""
     try:
-        pref = NotificationPreference.objects.filter(
-            user=user, event_type=event_type).first()
+        pref = choix.get(event_type) if choix is not None else (
+            NotificationPreference.objects.filter(
+                user=user, event_type=event_type).first())
     except Exception:  # pragma: no cover - défensif
         logger.warning("resolve prefs : échec ignoré, comportement dégradé", exc_info=True)
         pref = None
     if pref is None:
         return default_prefs_for(event_type)
+    from .reglages import OBLIGATOIRES
+    toujours = event_type in OBLIGATOIRES  # NT-30
     return {
-        'in_app': pref.in_app,
+        'in_app': toujours or pref.in_app,
         'whatsapp': pref.whatsapp,
         'email': pref.email,
-        'push': pref.push,
+        'push': toujours or pref.push,
     }
 
 
@@ -938,32 +941,25 @@ def merged_preferences(user):
     except Exception:  # pragma: no cover - jamais priver d'un réglage
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
         masques = frozenset()
-    masques = masques | SANS_EMETTEUR  # NT-33
-    if user.portee == user.PORTEE_INTERNE:
-        masques = masques | POUR_LE_PORTAIL
-    from .droits import peut_voir
+    from .reglages import FAMILLE_DE, OBLIGATOIRES, types_reglables
     out = []
-    for value, label in EventType.choices:
-        # NT-07/NT-33 — ce que la personne ne recevra jamais n'est pas réglé.
-        if value in masques or not peut_voir(user, value):
+    for type_ in types_reglables(user):
+        value = type_.value
+        if value in masques:
             continue
-        p = stored.get(value)
-        if p is not None:
-            out.append({
-                'event_type': value, 'event_label': label,
-                'in_app': p.in_app, 'whatsapp': p.whatsapp, 'email': p.email,
-                'push': p.push,
-                # APAR21 — l'écran des règles de routage ne propose que ceux-ci.
-                'routable': value in EVENEMENTS_ROUTABLES,
-            })
-        else:
-            d = default_prefs_for(value)
-            out.append({
-                'event_type': value, 'event_label': label,
-                'in_app': d['in_app'], 'whatsapp': d['whatsapp'],
-                'email': d['email'], 'push': d['push'],
-                'routable': value in EVENEMENTS_ROUTABLES,
-            })
+        canaux = resolve_prefs(user, value, stored)
+        conseil = default_prefs_for(value)
+        out.append({
+            'event_type': value, 'event_label': type_.label, **canaux,
+            # APAR21 — l'écran des règles de routage ne propose que ceux-ci.
+            'routable': value in EVENEMENTS_ROUTABLES,
+            # NT-30
+            'famille': FAMILLE_DE[value],
+            'push_conseille': conseil['push'],
+            'email_conseille': conseil['email'],
+            'obligatoire': value in OBLIGATOIRES,
+            'personnel': value in stored,
+        })
     return out
 
 

@@ -24,9 +24,8 @@ const notificationsApi = {
 
   // ── Préférences de canaux par événement ──
   getPreferences: () => api.get('/notifications/preferences/'),
-  // `eventType` = clé d'événement (ex. 'lead_assigned').
-  savePreference: (eventType, data) =>
-    api.patch(`/notifications/preferences/${eventType}/`, data),
+  // NT-30 — plusieurs réglages en un geste ; rend la liste à jour.
+  regler: (reglages) => api.post('/notifications/preferences/lot/', { reglages }),
 
   // VX207 — décompte canonique unique d'attention (cloche/badge sidebar/
   // en-tête Ma file convergent tous sur ce seul endpoint) :
@@ -41,6 +40,9 @@ const notificationsApi = {
     api.post('/notifications/push/subscribe/', subscription),
   pushUnsubscribe: (endpoint) =>
     api.post('/notifications/push/unsubscribe/', { endpoint }),
+  // NT-29 — { push_configure, appareil_connu, email_configure, adresse }.
+  etatCanaux: (endpoint = '') =>
+    api.post('/notifications/etat-canaux/', { endpoint }),
 
   // ── WIR154 — administration Notifications (admin) ──
   // FG4 — règles de routage par événement/rôle.

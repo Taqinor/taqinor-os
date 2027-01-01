@@ -18,6 +18,7 @@ from apps.notifications.types_evenements import (
 from apps.notifications.module_map import (
     EVENT_TYPE_MODULE, event_types_masques,
 )
+from apps.notifications.reglages import ADMINISTRATION, FAMILLES
 from apps.notifications.services import merged_preferences
 from authentication.models import Company
 from core import modules as modules_infra
@@ -78,7 +79,8 @@ class GrilleDesPreferencesTests(TestCase):
     def test_sans_module_eteint_la_grille_est_complete(self):
         vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
         self.assertEqual(
-            vus, set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL)
+            vus, set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL
+            - set(FAMILLES[ADMINISTRATION]))
         self.assertEqual(event_types_masques(self.company), frozenset())
 
     def test_aucun_type_sans_emetteur_n_est_propose(self):

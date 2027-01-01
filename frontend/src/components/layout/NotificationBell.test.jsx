@@ -45,6 +45,8 @@ import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
 import crmApi from '../../api/crmApi'
 import NotificationBell from './NotificationBell'
+import * as push from '../../features/pwa/pushSubscribe'
+import InvitePush from '../../features/notifications/InvitePush'
 import api from '../../api/axios'
 import MesAppareilsPage from '../../features/auth/MesAppareilsPage'
 
@@ -386,5 +388,19 @@ describe('Mes appareils, où mène l’alerte « nouvel appareil »', () => {
     render(<MesAppareilsPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('Chrome sur Windows')).toBeInTheDocument()
+  })
+})
+
+describe('L’invite de la cloche abonne vraiment l’appareil (NT-29)', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('« Réactiver » refait l’abonnement, puis l’invite disparaît', async () => {
+    vi.spyOn(push, 'pushSupported').mockReturnValue(true)
+    vi.spyOn(push, 'lireCanaux').mockResolvedValue({ push: 'perdu' })
+    const abonner = vi.spyOn(push, 'subscribeToPush').mockResolvedValue({ ok: true })
+    render(<InvitePush />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Réactiver' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Réactiver' })).toBeNull())
+    expect(abonner).toHaveBeenCalledTimes(1)
   })
 })

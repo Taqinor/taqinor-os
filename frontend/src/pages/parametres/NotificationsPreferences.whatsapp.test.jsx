@@ -1,10 +1,6 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
-import { fireEvent, render, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-
-/* APAR19 — la colonne WhatsApp des préférences est grisée « non disponible »
-   tant qu'aucun transport n'existe : aucune case cochable, même si la
-   préférence stockée est à true (elle n'est pas effacée). */
 
 vi.mock('../../lib/monitoring', () => ({
   isMonitoringEnabled: () => false,
@@ -12,50 +8,124 @@ vi.mock('../../lib/monitoring', () => ({
   captureException: () => {},
   bindCompany: () => {},
 }))
-
 vi.mock('../../api/notificationsApi', () => ({
-  default: {
-    getPreferences: () => Promise.resolve({ data: [
-      { event_type: 'lead_assigned', event_label: 'Lead assigné', in_app: true, whatsapp: true, email: false, push: true },
-    ] }),
-    savePreference: vi.fn(() => Promise.resolve({ data: {} })),
-    getVapidKey: () => Promise.resolve({ data: {} }),
-  },
+  default: { getPreferences: vi.fn(), regler: vi.fn() },
 }))
 vi.mock('../../features/pwa/pushSubscribe', () => ({
-  pushSupported: () => false,
+  lireCanaux: vi.fn(),
   subscribeToPush: vi.fn(),
-  unsubscribeFromPush: vi.fn(),
+  unsubscribeFromPush: vi.fn(() => Promise.resolve({ ok: true })),
   noterChoixPush: vi.fn(),
 }))
 
 import notificationsApi from '../../api/notificationsApi'
+import { lireCanaux, noterChoixPush, subscribeToPush } from '../../features/pwa/pushSubscribe'
 import NotificationsPreferences from './NotificationsPreferences'
 
-describe('APAR19 — WhatsApp non disponible', () => {
-  afterEach(cleanup)
+const type = (event_type, event_label, famille, push, plus = {}) => ({
+  event_type, event_label, famille, push, push_conseille: push, email: false,
+  email_conseille: false, in_app: true, whatsapp: false, routable: false,
+  obligatoire: false, personnel: false, ...plus,
+})
+const LISTE = [
+  type('devis_accepted', 'Devis accepté', 'Devis et signatures', true),
+  type('devis_opened', 'Proposition ouverte par le client', 'Devis et signatures', false),
+  type('stock_low', 'Stock bas', 'Stock et achats', true, { email: true, personnel: true }),
+  type('bcf_late', 'Bon de commande fournisseur en retard', 'Stock et achats', true),
+  type('chat_mention', 'Vous avez été mentionné', 'Messages et annonces', true, { obligatoire: true }),
+]
+const CANAUX = { push: 'inactif', email_configure: true, adresse: 'salma@exemple.ma' }
+const ouvrir = () => render(<MemoryRouter><NotificationsPreferences /></MemoryRouter>)
 
-  it('la case WhatsApp est désactivée et décochée, les autres restent actives', async () => {
-    render(<MemoryRouter><NotificationsPreferences /></MemoryRouter>)
-    const wa = await screen.findByRole('switch', { name: /Lead assigné — WhatsApp \(non disponible\)/ })
-    expect(wa).toBeDisabled()
-    expect(wa).toHaveAttribute('aria-checked', 'false')
-    const inApp = screen.getByRole('switch', { name: 'Lead assigné — In-app' })
-    expect(inApp).not.toBeDisabled()
-    expect(screen.getByRole('columnheader', { name: /WhatsApp/ }))
-      .toHaveAttribute('title', expect.stringMatching(/Non disponible/))
+beforeEach(() => {
+  notificationsApi.getPreferences.mockResolvedValue({ data: LISTE })
+  lireCanaux.mockResolvedValue(CANAUX)
+  notificationsApi.regler.mockImplementation((reglages) => Promise.resolve({
+    data: LISTE.map((t) => {
+      const r = reglages.find((x) => x.event_type === t.event_type)
+      return r && !r.defaut ? { ...t, ...r, personnel: true } : t
+    }),
+  }))
+})
+afterEach(() => { cleanup(); vi.clearAllMocks(); window.location.hash = '' })
+
+describe('Mes notifications — par famille (NT-30)', () => {
+  it('« Rien » coupe le stock en un geste, et « Annuler » rend chaque réglage d’avant', async () => {
+    ouvrir()
+    const stock = await screen.findByRole('radiogroup', { name: 'Stock et achats' })
+    expect(within(stock).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Tout', 'Rien'])
+    fireEvent.click(within(stock).getByRole('radio', { name: 'Rien' }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith([
+      { event_type: 'stock_low', push: false, email: false },
+      { event_type: 'bcf_late', push: false, email: false },
+    ])
+    expect(await screen.findByText('Enregistré : Stock et achats sur « Rien »')).toBeInTheDocument()
+    expect(within(stock).getByRole('radio', { name: 'Rien' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(notificationsApi.regler).toHaveBeenLastCalledWith([
+      { event_type: 'stock_low', in_app: true, push: true, email: true },
+      { event_type: 'bcf_late', defaut: true },
+    ])
+    await waitFor(() => expect(within(stock).getByRole('radio', { name: 'Tout' })).toBeChecked())
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
+  })
+
+  it('offre « L’important » quand la famille mêle les deux, et le détail se cherche', async () => {
+    ouvrir()
+    const devis = await screen.findByRole('radiogroup', { name: 'Devis et signatures' })
+    expect(within(devis).getByRole('radio', { name: 'L’important' })).toBeChecked()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Chercher un réglage' }), { target: { value: 'accepte' } })
+    expect(screen.queryByRole('radiogroup', { name: 'Stock et achats' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Devis accepté sur mes appareils' }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith([{ event_type: 'devis_accepted', push: false }])
+  })
+
+  it('ce qui part toujours n’est pas proposé', async () => {
+    ouvrir()
+    expect(await screen.findByText(/Toujours envoyées, sans réglage/)).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Messages et annonces' })).not.toBeInTheDocument()
+  })
+
+  it('« Régler » depuis la cloche ouvre la bonne famille', async () => {
+    window.location.hash = '#stock_low'
+    Element.prototype.scrollIntoView = vi.fn()
+    ouvrir()
+    expect(await screen.findByRole('switch', { name: 'Stock bas par e-mail' })).toBeChecked()
+  })
+
+  it('un échec le dit et relit les réglages', async () => {
+    ouvrir()
+    const stock = await screen.findByRole('radiogroup', { name: 'Stock et achats' })
+    notificationsApi.regler.mockRejectedValueOnce(new Error('réseau'))
+    fireEvent.click(within(stock).getByRole('radio', { name: 'Rien' }))
+    await waitFor(() => expect(notificationsApi.getPreferences).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(within(stock).getByRole('radio', { name: 'Tout' })).toBeChecked())
+  })
+})
+
+describe('Par où l’on est prévenu (NT-29)', () => {
+  it('un appareil oublié du serveur se réactive en un geste', async () => {
+    lireCanaux.mockResolvedValueOnce({ ...CANAUX, push: 'perdu' }).mockResolvedValue({ ...CANAUX, push: 'actif' })
+    subscribeToPush.mockResolvedValue({ ok: true })
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Réactiver' }))
+    expect(await screen.findByRole('button', { name: 'Couper' })).toBeInTheDocument()
+    expect(noterChoixPush).toHaveBeenCalledWith(true)
+  })
+
+  it('couper les e-mails les coupe partout', async () => {
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Couper les e-mails' }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith([{ event_type: 'stock_low', email: false }])
   })
 })
 
 describe('Réglages en panne (NT-23)', () => {
-  afterEach(cleanup)
-
   it('le dit, et « Réessayer » relit les réglages', async () => {
-    vi.spyOn(notificationsApi, 'getPreferences').mockRejectedValueOnce(new Error('panne'))
-    render(<MemoryRouter><NotificationsPreferences /></MemoryRouter>)
+    notificationsApi.getPreferences.mockRejectedValueOnce(new Error('panne'))
+    ouvrir()
     expect(await screen.findByRole('alert')).toHaveTextContent('Vos réglages n’ont pas pu être chargés.')
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByRole('switch', { name: 'Lead assigné — In-app' })).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await screen.findByRole('radiogroup', { name: 'Stock et achats' })).toBeInTheDocument()
   })
 })
