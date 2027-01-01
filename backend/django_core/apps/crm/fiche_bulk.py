@@ -411,6 +411,26 @@ def _responsable_inactif(company, owner_id):
         id=owner_id, company=company, is_active=False).exists()
 
 
+def _marquer_perdu_en_lot(lead, user, motif):
+    """« Perdu » en masse : écriture, journal, arrêt du suivi et du rendez-vous."""
+    old_perdu, old_motif = lead.perdu, lead.motif_perte
+    lead.perdu = True
+    lead.motif_perte = motif
+    enregistrer_geste(lead, user, ['perdu', 'motif_perte'])
+    if not old_perdu:
+        activity.log_bulk_change(lead, user, 'perdu', old_perdu, True)
+        # MRY9 (c) — un lead perdu EN MASSE arrête ses relances
+        # exactement comme un lead perdu à l'unité : sans cela,
+        # une purge de 40 leads laissait 40 cadences vivantes.
+        arreter_cadence(lead, user=user,
+                        motif=motif or 'lead perdu')
+        # ACVI24 — le rendez-vous en attente s'annule avec le lead.
+        annuler_rendez_vous_sur_arret(
+            lead, user, cause=cause_rdv_perdu(motif))
+    if old_motif != motif:
+        activity.log_bulk_change(lead, user, 'motif_perte', old_motif, motif)
+
+
 #: L5F-067 — les actions en masse qui sont un geste sur la fiche : même porte
 #: d'écriture (``enregistrer_geste``) et même recalcul du score.
 GESTES_EN_LOT = frozenset({
@@ -649,22 +669,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                 if lead.perdu and lead.motif_perte == motif:
                     unchanged += 1
                     continue
-                old_perdu, old_motif = lead.perdu, lead.motif_perte
-                lead.perdu = True
-                lead.motif_perte = motif
-                enregistrer_geste(lead, user, ['perdu', 'motif_perte'])
-                if not old_perdu:
-                    activity.log_bulk_change(lead, user, 'perdu', old_perdu, True)
-                    # MRY9 (c) — un lead perdu EN MASSE arrête ses relances
-                    # exactement comme un lead perdu à l'unité : sans cela,
-                    # une purge de 40 leads laissait 40 cadences vivantes.
-                    arreter_cadence(lead, user=user,
-                                    motif=motif or 'lead perdu')
-                    # ACVI24 — le rendez-vous en attente s'annule avec le lead.
-                    annuler_rendez_vous_sur_arret(
-                        lead, user, cause=cause_rdv_perdu(motif))
-                if old_motif != motif:
-                    activity.log_bulk_change(lead, user, 'motif_perte', old_motif, motif)
+                _marquer_perdu_en_lot(lead, user, motif)
                 updated += 1
 
             elif op == 'unset_perdu':
