@@ -539,6 +539,9 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     total_affiche = serializers.SerializerMethodField()
     nb_options = serializers.SerializerMethodField()
     client_nom = serializers.CharField(source='client.nom', read_only=True)
+    # Adresse de la fiche client, pour préremplir « Envoyer par email ».
+    client_email = serializers.CharField(
+        source='client.email', read_only=True, allow_null=True, default=None)
     lead_nom = serializers.SerializerMethodField()
     # VX98 — auteur de la dernière modification (puce de fraîcheur). Lecture seule.
     updated_by_nom = serializers.CharField(

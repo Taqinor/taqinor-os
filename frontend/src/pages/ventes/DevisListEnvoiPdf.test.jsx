@@ -335,3 +335,31 @@ describe('A3-04 — le devis d’exemple s’envoie à blanc', () => {
     expect(screen.queryByRole('button', { name: /Relancer/ })).toBeNull()
   })
 })
+
+describe('« Envoyer par email » — l’adresse du client', () => {
+  const ouvrir = async (extra) => {
+    const user = userEvent.setup()
+    renderList([brouillon({ id: 63, reference: 'DEV-MAIL-1', ...extra })])
+    const ligne = screen.getByText('DEV-MAIL-1').closest('tr')
+    await user.click(within(ligne).getByRole('button', { name: /Plus d'actions/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /Envoyer par email/ }))
+    const boite = within(await screen.findByRole('dialog'))
+    return { user, boite, envoyer: boite.getByRole('button', { name: /^Envoyer$/ }),
+      champ: boite.getByLabelText('Adresse email du destinataire') }
+  }
+
+  it('sans adresse : le manque est dit et « Envoyer » reste fermé jusqu’à la saisie', async () => {
+    const { user, boite, envoyer, champ } = await ouvrir({ client_email: null })
+    expect(boite.getByText(/Ce client n’a pas d’adresse e-mail/)).toBeInTheDocument()
+    expect(envoyer).toBeDisabled()
+    await user.type(champ, 'saisi@exemple.ma')
+    expect(envoyer).toBeEnabled()
+  })
+
+  it('avec adresse : le champ est prérempli et « Envoyer » ouvert', async () => {
+    const { boite, envoyer, champ } = await ouvrir({ client_email: 'client@exemple.ma' })
+    expect(champ).toHaveValue('client@exemple.ma')
+    expect(envoyer).toBeEnabled()
+    expect(boite.queryByText(/Ce client n’a pas d’adresse e-mail/)).toBeNull()
+  })
+})
