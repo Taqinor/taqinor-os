@@ -28,6 +28,11 @@ function motsInconnus({ corps_fr, corps_darija, placeholders }) {
   return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
 }
 
+// TP-58 — « Modifié » : le texte diffère de l'origine. Un champ vide n'est pas
+// une modification, le texte d'origine part alors à sa place.
+const estModifie = (m) => Boolean((m.corps_fr && m.corps_fr !== m.default_fr)
+  || (m.corps_darija && m.corps_darija !== m.default_darija))
+
 export default function MessagesSection({
   niveaux, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
   messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
@@ -129,6 +134,11 @@ export default function MessagesSection({
                     ({m.placeholders.join(' ')})
                   </span>
                 )}
+                {estModifie(m) && (
+                  <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    Modifié
+                  </span>
+                )}
               </div>
               <Field label="Français" htmlFor={`pe-msg-fr-${m.cle}`}>
                 <Textarea id={`pe-msg-fr-${m.cle}`} className="min-h-[54px] resize-y"
@@ -165,11 +175,11 @@ export default function MessagesSection({
                     ) : 'Enregistrer'}
                   </Button>
                 )}
-                {/* L776 — réinitialiser ce modèle au texte par défaut. */}
+                {/* L776 — remettre le texte d'origine de ce modèle. */}
                 {resetMessage && (
                   <Button type="button" size="sm" variant="outline"
                           onClick={() => resetMessage(m)}>
-                    <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
+                    <RotateCcw className="size-3.5" aria-hidden="true" /> Remettre le texte d&apos;origine
                   </Button>
                 )}
               </div>
