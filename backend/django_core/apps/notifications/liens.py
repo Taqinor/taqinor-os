@@ -11,6 +11,8 @@ import re
 from .types_evenements import EventType as E
 
 _COMPTE = '/parametres?onglet=securite_compte'
+#: Ouverte à tous les comptes : la remplace pour qui n'a pas les Paramètres.
+_APPAREILS = '/mes-appareils'
 _CHANTIERS, _STOCK, _SAV = '/chantiers', '/stock', '/sav'
 _LEADS, _DEVIS, _FACTURES = '/crm/leads', '/ventes/devis', '/ventes/factures'
 _TACHES, _VISITES = '/taches/aujourdhui', '/visites'
@@ -152,5 +154,5 @@ def lien_a_ouvrir(user, event_type, lien):
     lien = normaliser(lien) or DESTINATIONS.get(event_type, '')
     if lien.startswith(_RESERVEES) and getattr(
             user, 'menu_tier', None) not in ('admin', 'responsable'):
-        return ''
+        return _APPAREILS if lien == _COMPTE else ''
     return lien

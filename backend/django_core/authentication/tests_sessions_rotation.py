@@ -14,9 +14,12 @@ Garanties centrales (additif, opt-in) :
 Le throttle de connexion s'appuie sur le cache : on le bascule sur un cache
 local en mémoire (pas de Redis) et on le vide avant chaque test.
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company, UserSession
@@ -122,6 +125,33 @@ class TestActiveSessions(TestCase):
         """Non authentifié → 401/403."""
         resp = self.api.get('/api/django/auth/sessions/')
         self.assertIn(resp.status_code, (401, 403))
+
+    def test_mes_appareils_ne_montre_que_ses_seances_encore_ouvertes(self):
+        """D-PP-18 — nom lisible, l'appareil courant marqué ; ni celles d'un
+        collègue, ni une séance fermée, ni un jeton arrivé à sa fin."""
+        chrome = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 '
+                  'Safari/537.36')
+        self.api.credentials(HTTP_USER_AGENT=chrome)
+        self._login()
+        collegue = User.objects.create_user(
+            username='carla', password='x', company=self.company)
+
+        def seance(user, jti, **champs):
+            s = UserSession.objects.create(
+                user=user, company=self.company, jti=jti,
+                user_agent='Mozilla/5.0 (iPhone) Safari/604.1')
+            UserSession.objects.filter(pk=s.pk).update(**champs)
+        seance(self.user, 'telephone', ip_address='41.0.0.1')
+        seance(self.user, 'fermee', revoked=True)
+        seance(self.user, 'finie',
+               created_at=timezone.now() - timedelta(days=8))
+        seance(collegue, 'autre', ip_address='41.0.0.2')
+        rep = self.api.get('/api/django/auth/mes-appareils/')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.assertEqual(
+            {(s['appareil'], s['is_current']) for s in rep.data},
+            {('Chrome sur Windows', True), ('Safari sur iPhone', False)})
+        self.assertEqual(len(rep.data), 2)
 
 
 @override_settings(CACHES=_LOCMEM_CACHE)
