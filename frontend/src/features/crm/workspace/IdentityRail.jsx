@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Badge, badgeVariants, Button, IconButton, StatusPill,
+  Badge, Button, IconButton, StatusPill,
   Avatar, AvatarFallback,
   Popover, PopoverTrigger, PopoverContent,
   Dialog, DialogContent, DialogTitle,
@@ -8,12 +8,11 @@ import {
   DropdownMenuSeparator,
 } from '../../../ui'
 import { initials } from '../../../ui/Avatar'
-import { normalizePhoneE164, formatDate, formatNumber } from '../../../lib/format'
+import { normalizePhoneE164, formatDate } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
 import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
-import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import { toast } from '../../../ui/confirm'
 import { EVENEMENT_OUVRIR } from '../../ia/copilotMessages'
 // CALX47 — la porte du module Calepinage, ouverte depuis la fiche du lead.
@@ -30,6 +29,8 @@ import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
 import BandeauxIdentite from './BandeauxIdentite'
 import SuiviIdentite from './SuiviIdentite'
+import PucesIdentite from './PucesIdentite'
+import lireConception from './lectureConception'
 import { plusRecentContact } from '../contactReel'
 import { catalogueCiBloque, raisonCatalogueCi } from './devisTabLogique'
 import useAppelLead from './useAppelLead'
@@ -158,20 +159,8 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
   const oppose = leadOppose(state)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
-  // L-TRACE (fondateur 25/08 : « when client draws his roof i still only
-  // receive position ») — la donnée arrivait depuis toujours (webhook →
-  // Lead.roof_outline → hydratation 3D), mais le badge écrasait « contour
-  // tracé » et « simple point » sous le même libellé : le commercial ne
-  // savait jamais qu'un tracé complet l'attendait dans l'écran 3D.
-  const roofOutlineReady = Array.isArray(server.roof_outline)
-    && server.roof_outline.length >= 3
   // ACAL1269 — pompage : ni toit ni facture d'électricité (champ au sol, gasoil).
   const pompage = getField(state, 'type_installation') === 'agricole'
-  const roofReady = roofOutlineReady || !!server.roof_point
-  const factureReady = server.facture_hiver != null && server.facture_hiver !== ''
-  // T4-U1-022 — une consommation déclarée en kWh (sans facture) est une donnée d'énergie saisie : la puce ne dit
-  // plus « Facture manquante » à côté du « Prêt à deviser » servi. La préparation, elle, reste celle du serveur.
-  const consoKwhSaisie = !factureReady && server.conso_mensuelle_kwh != null && server.conso_mensuelle_kwh !== ''
   // ALEA50 — « prêt » inclut le catalogue C&I (postes fixes sans prix).
   const catalogueBloque = catalogueCiBloque(server.devis_auto)
   // T4-U3-017 — l'avertissement SERVI (kWh contredit par les factures, ACVI97) : pas « prêt », la raison nommée.
@@ -182,62 +171,9 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
     || (server.devis_auto && server.devis_auto.message) || releveEau?.message
     || 'Renseignez la facture du lead pour activer le devis automatique.'
 
-  // PV22 — conception 3D DÉJÀ faite pour ce lead : `{kwc, image_url}` servis par
-  // la fiche (PV78, RETRIEVE seulement — aucun appel réseau ajouté ici). NULL-SAFE :
-  // sans conception le chip DISPARAÎT — jamais un « 0 kWc », jamais une vignette
-  // vide (règle « fait vérifié ou rien »).
-  const conception = (server.conception && typeof server.conception === 'object')
-    ? server.conception : null
-  const conceptionKwcBrut = conception?.kwc
-  const conceptionKwc = (conceptionKwcBrut != null && conceptionKwcBrut !== '')
-    ? Number(conceptionKwcBrut) : null
-  const showConception = Number.isFinite(conceptionKwc) && conceptionKwc > 0
-  const conceptionImage = (conception?.image_url || '').trim()
-  // ACAL273 — « conçus » = kWc du calepinage OUVERT du lead (lead sans devis
-  // chiffré) ; « vendus » = kWc des lignes du devis (puissance_kwc_du_devis).
-  const conceptionCalepinage = (conception?.calepinage
-    && typeof conception.calepinage === 'object'
-    && conception.calepinage.id != null) ? conception.calepinage : null
-  // R2-11 — « vendus » ne se dit que d'un devis ACCEPTÉ ; un devis en
-  // brouillon / envoyé / refusé / expiré donne des kWc « devisés » ; sans devis
-  // (clé `conception.devis` nulle ou absente) c'est la puissance « conçue ».
-  const conceptionDevis = (conception?.devis && typeof conception.devis === 'object'
-    && conception.devis.id != null) ? conception.devis : null
-  // ACAL2021 (lot 25) — le kWc affiché est celui de la CONCEPTION. Un devis
-  // accepté sert SA puissance (`devis.kwc`) : « vendus » seulement si elle est
-  // celle de la conception (au centième affiché) ; sinon le kWc reste « conçus »
-  // et la puissance vendue est dite à côté (illisible : rien n'est dit).
-  const kwcVendu = conceptionDevis?.statut === 'accepte' && 'kwc' in conceptionDevis
-    ? (Number.isFinite(Number(conceptionDevis.kwc)) && conceptionDevis.kwc !== null
-      ? Number(conceptionDevis.kwc) : null)
-    : undefined
-  const kwcDevise = conceptionDevis && conceptionDevis.statut !== 'accepte'
-    && conceptionDevis.kwc != null && conceptionDevis.kwc !== ''
-    && Number.isFinite(Number(conceptionDevis.kwc)) ? Number(conceptionDevis.kwc) : null
-  const memePuissance = kwcVendu === undefined
-    || (kwcVendu !== null && Math.round(kwcVendu * 100) === Math.round(conceptionKwc * 100))
-  const conceptionLibelle = !conceptionDevis
-    ? 'conçus'
-    : (conceptionDevis.statut === 'accepte'
-      ? (memePuissance ? 'vendus'
-        : (kwcVendu === null ? 'conçus'
-          : `conçus · devis accepté ${formatNumber(kwcVendu, { decimals: 2 })} kWc`))
-      : (kwcDevise !== null ? 'devisés' : 'conçus'))
-  // Lot 51 — « devisés » dit les kWc des LIGNES du devis (`devis.kwc` servi), jamais ceux de la conception ;
-  // devis illisible : la pastille retombe sur « conçus » (la puissance conçue, dite comme telle).
-  const kwcAffiche = conceptionLibelle === 'devisés' ? kwcDevise : conceptionKwc
-  // Y-3 — `estime` servi : aucun panneau posé, le kWc est un besoin estimé, jamais « conçus ».
-  const besoinEstime = conception?.estime === true && conceptionLibelle.startsWith('conçus')
-  const kwcTexte = `${formatNumber(kwcAffiche, { decimals: 2 })} kWc`
-
-  // ── PUB53 — lien retour vers l'annonce Meta d'origine (pur frontend : le
-  // serializer crm expose déjà `meta_ad_id` en '__all__', aucun sélecteur
-  // adsengine n'est nécessaire côté lecture). Gaté aux rôles qui voient
-  // /publicite (responsable/admin — même liste que module.config.jsx).
-  const metaAdId = server.meta_ad_id || null
-  const canSeePublicite = useIsAdminOrResponsable()
   const peutReassigner = useDroitMetier('crm_reassign'), peutModifier = useDroitMetier('crm_modifier') // ADRG20
-  const showAdBadge = !!metaAdId && canSeePublicite
+  const lecture = lireConception(server)
+  const { conceptionCalepinage } = lecture
 
   // ── Faits clés (LWC2) — bande d'INFO qui remplace 4 des 6 boutons ──────────
   // ZÉRO nouvel appel réseau : tout sort du payload lead DÉJÀ chargé
@@ -402,89 +338,10 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
         aideRappel={exemple ? 'geste-fixer-rappel' : undefined}
       />
 
-      {/* Chips de préparation QX28 (ui/Badge — tokens uniquement, dark-safe).
-          LW45 — état « manquant » discret RÉTABLI : l'ancien en-tête (avant
-          le shell LW10) stylait aussi ces chips en négatif quand la donnée
-          manquait ; le refactor les avait réduits à une simple absence — plus
-          aucun signal hors-survol du CTA « Devis automatique ». Toujours
-          rendus désormais (tone="neutral", même famille discrète que les
-          Badge neutres ailleurs dans l'app), jamais un doublon visuel du
-          patron kanban `LeadCard.jsx` (QX28 y est volontairement l'INVERSE —
-          micro-icônes denses, jamais de chip « manquant » — un choix
-          délibéré pour cette carte-là, pas une régression à répliquer ici). */}
-      <div className="lw-rail-chips">
-        {!pompage && (<>
-        <Badge
-          tone={roofReady ? 'success' : 'neutral'}
-          title={roofOutlineReady
-            ? 'Le client a tracé le contour de son toit'
-            : roofReady
-              ? 'Un repère GPS de toiture a été capturé (site ou 3D)'
-              : 'Aucun repère GPS de toiture pour le moment'}
-        >
-          {roofOutlineReady ? '⬠ Contour tracé' : `📍 ${roofReady ? 'Toit épinglé' : 'Toit non épinglé'}`}
-        </Badge>
-        <Badge
-          tone={factureReady || consoKwhSaisie ? 'info' : 'neutral'}
-          title={factureReady ? "Une facture d'électricité a été saisie"
-            : consoKwhSaisie ? 'Une consommation mensuelle (kWh) a été déclarée' : "Aucune facture d'électricité saisie"}
-        >
-          🧾 {factureReady ? 'Facture saisie' : consoKwhSaisie ? 'Consommation saisie (kWh)' : 'Facture manquante'}
-        </Badge>
-        </>)}
-        <Badge
-          tone={devisReady ? 'success' : 'neutral'}
-          title={devisReady ? 'Toutes les données nécessaires sont réunies pour générer un devis' : devisNotReadyMsg}
-        >
-          ⚡ {devisReady ? 'Prêt à deviser' : 'Devis non prêt'}
-        </Badge>
-        {/* PV22 — la toiture de ce lead a DÉJÀ été calepinée en 3D : puissance
-            conçue + vignette du toit. Absent tant qu'aucune conception
-            n'existe (jamais un chip « 0 kWc »). */}
-        {showConception && (
-          <Badge
-            tone="success"
-            title={besoinEstime
-              ? 'Puissance estimée pour ce lead : aucun panneau n’est encore posé sur un toit'
-              : (conceptionLibelle.startsWith('conçus')
-                ? 'Puissance conçue sur le calepinage ouvert de ce lead'
-                : (conceptionLibelle === 'vendus'
-                  ? 'Puissance vendue : celle des lignes du devis accepté'
-                  : 'Puissance devisée : celle des lignes du devis (pas encore accepté)'))}
-            style={besoinEstime ? { whiteSpace: 'normal' } : undefined}
-            data-testid="lw-chip-conception"
-          >
-            {conceptionImage && (
-              <img
-                src={conceptionImage}
-                alt=""
-                aria-hidden="true"
-                style={{
-                  width: 16, height: 16, objectFit: 'cover',
-                  marginRight: 4, borderRadius: 2, display: 'inline-block',
-                  verticalAlign: 'middle',
-                }}
-              />
-            )}
-            🛰️ {besoinEstime
-              ? `Besoin estimé${factureReady ? ' d’après la facture' : ''} : ${kwcTexte}${conceptionLibelle.slice('conçus'.length)}`
-              : `${kwcTexte} ${conceptionLibelle}`}
-          </Badge>
-        )}
-        {/* PUB53 — traçabilité retour : ce lead vient d'une ad Meta →
-            lien direct vers sa fiche « histoire complète » (PUB44). */}
-        {showAdBadge && (
-          <a
-            href={`/publicite/ad/${encodeURIComponent(metaAdId)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={badgeVariants({ tone: 'primary' })}
-            title="Ouvrir la fiche de l'annonce Meta à l'origine de ce lead"
-          >
-            📣 Vient de la pub
-          </a>
-        )}
-      </div>
+      <PucesIdentite
+        server={server} pompage={pompage} lecture={lecture}
+        devisReady={devisReady} devisNotReadyMsg={devisNotReadyMsg}
+      />
 
       {/* LWC2 — Faits clés : la pile de 6 boutons (260-300 px) rendait de la
           PLACE sans information ; ces 2-3 lignes rendent l'information qu'on
