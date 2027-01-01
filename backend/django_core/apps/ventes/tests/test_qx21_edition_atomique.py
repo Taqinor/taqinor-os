@@ -284,6 +284,36 @@ class EtudesAuReenregistrementTests(_EditionBase):
             devis, self._lignes(), entete={'remise_globale': '5'},
             etude={'scenario': 'Sans batterie'}), 0)
 
+    def _forces_au_prix_seul(self, num, mode, moteur):
+        """Deux enregistrements d'un devis ``mode``, le second ne changeant
+        qu'un prix : les ``force`` reçus par l'étude ``moteur`` au second."""
+        devis = self._devis(num, Devis.Statut.BROUILLON)
+        devis.lead = Lead.objects.create(
+            company=self.company, nom='Lead', prenom=f'replace-{num}',
+            telephone='+212600005442', ville='Casablanca')
+        devis.mode_installation, devis.etude_params = mode, {}
+        devis.save()
+        self._enregistrer(devis, self._lignes(), entete={'mode_installation': mode})
+        lignes = self._lignes()
+        lignes[0]['prix_unitaire'] = '1290.00'
+        with mock.patch(f'apps.ventes.domain.{moteur}', return_value=None) as etude:
+            self._enregistrer(devis, lignes, entete={'mode_installation': mode})
+        return [appel.kwargs['force'] for appel in etude.call_args_list]
+
+    def test_prix_seul_hors_residentiel_force_l_etude_ci(self):
+        # L'empreinte C&I ignore le lead (relevés) : seul le forçage la rafraîchit.
+        modes = Devis.ModeInstallation
+        for num, mode in ((25, modes.COMMERCIAL), (26, modes.INDUSTRIEL)):
+            with self.subTest(mode=mode.value):
+                self.assertEqual(self._forces_au_prix_seul(
+                    num, mode.value, 'etude_ci.rafraichir_etude_ci_devis'), [True])
+
+    def test_prix_seul_agricole_force_l_etude_pompage(self):
+        # L'empreinte pompage ne porte que l'id du lead, pas les mesures de visite.
+        self.assertEqual(self._forces_au_prix_seul(
+            27, Devis.ModeInstallation.AGRICOLE.value,
+            'pompage.rafraichir_etude_pompage_devis'), [True])
+
 
 class EntreesDEtudeTests(SimpleTestCase):
     """Les règles pures du forçage (``views/devis_edition``)."""
@@ -300,11 +330,12 @@ class EntreesDEtudeTests(SimpleTestCase):
         self.assertTrue(_choix_etude_changes(
             {'recommended_option': 'Sans batterie'}, {}))
 
-    def test_etude_ci_avec_batterie_lit_les_prix(self):
-        from apps.ventes.views.devis_edition import _etude_lit_les_prix
-        self.assertTrue(_etude_lit_les_prix({'etude_ci': {'option_avec': {'kwc': 50}}}))
-        self.assertFalse(_etude_lit_les_prix({'etude_ci': {'bilan': {}}}))
-        self.assertFalse(_etude_lit_les_prix(None))
+    def test_hors_residentiel_suit_le_mode_du_devis(self):
+        from apps.ventes.views.devis_edition import _hors_residentiel
+        for mode in (None, '', 'residentiel'):
+            self.assertFalse(_hors_residentiel(Devis(mode_installation=mode)), mode)
+        for mode in ('commercial', 'industriel', 'agricole'):
+            self.assertTrue(_hors_residentiel(Devis(mode_installation=mode)), mode)
 
     def test_roles_hors_etude_connus_et_sans_materiel_etudie(self):
         from apps.ventes.views.devis_edition import _ROLES_HORS_ETUDE

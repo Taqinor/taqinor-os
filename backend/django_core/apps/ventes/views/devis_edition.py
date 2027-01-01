@@ -331,12 +331,12 @@ def _choix_etude_changes(avant, apres):
     return avant != apres
 
 
-def _etude_lit_les_prix(etude):
-    """Une étude C&I à option « avec batterie » calcule son retour sur les
-    totaux des LIGNES, hors de son empreinte (``etude_ci_batterie.
-    _investissement_des_lignes``) : elle se recalcule à chaque enregistrement."""
-    bloc = (etude or {}).get('etude_ci')
-    return isinstance(bloc, dict) and bool(bloc.get('option_avec'))
+def _hors_residentiel(devis):
+    """Les empreintes C&I et pompage ne portent pas ce que leurs études lisent
+    hors du devis (relevés du lead, mesures de visite), ni les prix des lignes
+    (option C&I « avec batterie ») : hors résidentiel, on recalcule toujours."""
+    mode = (devis.mode_installation or 'residentiel').strip().lower()
+    return mode != 'residentiel'
 
 
 def _photo_des_entrees(devis, entete_ser):
@@ -811,7 +811,7 @@ class DevisEditionActionsMixin:
         # changée, le rafraîchissement a lieu quand même (caches : kWc, marge)
         # et chaque étude compare sa propre empreinte.
         forcer = geste_complet and bool(
-            entete_change or choix_changes or _etude_lit_les_prix(etude_avant)
+            entete_change or choix_changes or _hors_residentiel(devis)
             or _lignes_d_etude(devis) != lignes_etude)
         appliquer(devis, IntentionDevis(
             origine=ORIGINE_ECRAN, mode=MODE_RAFRAICHIR,
