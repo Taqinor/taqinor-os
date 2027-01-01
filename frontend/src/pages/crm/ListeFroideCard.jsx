@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PhoneCall } from 'lucide-react'
 import crmApi from '../../api/crmApi'
@@ -62,6 +62,35 @@ function phrasePrise({ nombre_places: n, du_jour: duJour, pour_le: pourLe }) {
   return duJour ? `${debut} du jour.` : `${debut}, pour le ${formatDate(pourLe)}.`
 }
 
+/** L5S-167 — la liste derrière les comptes, dans l'ordre de prise servi (trente au plus). La lire ne prend rien. */
+function FichesDeLaListe({ fiches, total, ouverte, onBasculer }) {
+  const id = useId()
+  return (
+    <div className="mt-3">
+      <Button type="button" size="sm" variant="ghost" aria-expanded={ouverte} aria-controls={id} onClick={onBasculer}>
+        {ouverte ? 'Cacher la liste' : 'Voir la liste'}
+      </Button>
+      {ouverte && (
+        <div id={id}>
+          <p className="my-1.5 text-xs text-muted-foreground">
+            {total > fiches.length ? `${fiches.length} sur ${total}, dans l’ordre où elles se prennent.` : 'Dans l’ordre où elles se prennent.'}
+          </p>
+          <ul className="flex flex-col gap-1.5 text-sm" aria-label="Fiches de la liste froide">
+            {fiches.map((f) => (
+              <li key={f.lead} className="flex flex-wrap items-baseline gap-x-2">
+                <Link className="focus-ring inline-flex min-h-8 items-center underline" to={`/crm/leads?lead=${f.lead}`}><bdi>{f.nom}</bdi></Link>
+                <span className="text-muted-foreground">
+                  {f.deja_appele ? `déjà appelée ${f.appels_passes} fois` : 'jamais appelée'} · {f.dernier_signe?.texte ?? 'aucun signe du client'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function ListeFroideCard({ onPris } = {}) {
   const [etat, setEtat] = useState(null)
   const [saisie, setSaisie] = useState('')
@@ -69,6 +98,7 @@ export default function ListeFroideCard({ onPris } = {}) {
   const [succes, setSucces] = useState('')
   const [panne, setPanne] = useState(false)
   const [tentative, setTentative] = useState(0)
+  const [listeOuverte, setListeOuverte] = useState(false)
   const { errors, setFromResponse, clearAll } = useServerFieldErrors()
 
   useEffect(() => {
@@ -163,6 +193,12 @@ export default function ListeFroideCard({ onPris } = {}) {
           </Button>
           {busy && <Spinner className="h-4 w-4" label="Prise en cours…" />}
         </div>
+        {etat.dossiers?.length > 0 && (
+          <FichesDeLaListe
+            fiches={etat.dossiers} total={restes + chiffres + sansReponse}
+            ouverte={listeOuverte} onBasculer={() => setListeOuverte((o) => !o)}
+          />
+        )}
         {horsBornes && (
           <p id="liste-froide-nombre-aide" className="mt-1.5 text-sm text-destructive">
             {priseMax > 1

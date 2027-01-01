@@ -295,6 +295,40 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     expect(screen.getByTestId('liste-froide-succes')).toHaveTextContent('2 appels ajoutés')
   })
 
+  it('L5S-167 « Voir la liste » : les fiches servies, dans l’ordre de prise, et lire n’envoie aucun POST', async () => {
+    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), restes_odoo: 1, dossiers_chiffres: 1, demandes_sans_reponse: 0 }
+    const dossiers = [
+      { lead: 1512, nom: 'Compte A', groupe: 'O', deja_appele: true, appels_passes: 2, dernier_signe: { code: 'proposition', texte: 'a ouvert sa proposition le 02/08/2026', le: '2026-08-02' } },
+      { lead: 1513, nom: 'Compte B', groupe: 'B', deja_appele: false, appels_passes: 0, dernier_signe: null },
+    ]
+    crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers } })
+    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
+    const lignes = within(screen.getByRole('list', { name: 'Fiches de la liste froide' })).getAllByRole('listitem')
+    // Autant de lignes que la carte compte de fiches.
+    expect(lignes).toHaveLength(etat.restes_odoo + etat.dossiers_chiffres + etat.demandes_sans_reponse)
+    expect(lignes[0]).toHaveTextContent('Compte A' + 'déjà appelée 2 fois · a ouvert sa proposition le 02/08/2026')
+    expect(lignes[1]).toHaveTextContent('Compte B' + 'jamais appelée · aucun signe du client')
+    expect(within(lignes[0]).getByRole('link')).toHaveAttribute('href', '/crm/leads?lead=1512')
+    expect(crmApi.prendreListeFroide).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cacher la liste' }))
+    expect(screen.queryByRole('list', { name: 'Fiches de la liste froide' })).toBeNull()
+  })
+
+  it('L5S-167 plus de fiches que la liste n’en montre : elle le dit ; sans liste servie, aucun bouton', async () => {
+    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), restes_odoo: 103, dossiers_chiffres: 14, demandes_sans_reponse: 100 }
+    const dossiers = [{ lead: 1, nom: 'Compte A', deja_appele: false, appels_passes: 0, dernier_signe: null }]
+    crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers } })
+    const { unmount } = render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
+    expect(screen.getByText('1 sur 217, dans l’ordre où elles se prennent.')).toBeInTheDocument()
+    unmount()
+    crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers: undefined } })
+    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    await screen.findByTestId('liste-froide-vivier')
+    expect(screen.queryByRole('button', { name: 'Voir la liste' })).toBeNull()
+  })
+
   it('un nombre hors bornes est dit sous le champ, sans être corrigé à sa place', async () => {
     const etat = exempleContrat('crm', 'liste_froide', 'exemple_apercu')
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
