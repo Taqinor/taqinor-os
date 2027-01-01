@@ -31,10 +31,13 @@ function puissanceDe({ statut, donnees }) {
   if (statut === 'erreur') return { texte: 'Indisponible' }
   const valeurs = (donnees?.etat !== 'refus' && donnees?.valeurs) || {}
   const retenue = donnees?.livrabilite?.option ?? donnees?.option_retenue
-  const table = valeurs[retenue] ?? valeurs.sans ?? valeurs.avec
+  const option = valeurs[retenue] ? retenue : (valeurs.sans ? 'sans' : 'avec')
+  const table = valeurs[option]
   const kwc = positif(table?.puissance_kwc?.valeur)
   if (kwc === null) return { texte: 'Aucun' }
-  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur) }
+  // L5F-229 — deux options servies : la carte « Conception » montre deux puissances, le chiffre dit laquelle.
+  const quelle = valeurs.sans && valeurs.avec ? `, ${option} batterie` : ''
+  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur), quelle }
 }
 
 // Le devis retenu (même choix que le rail) et combien partagent son statut.
@@ -79,7 +82,7 @@ export default function ChiffresDossier({
         )}
       </div>
       <div className="lw-chiffre" data-testid="chiffre-puissance">
-        <span className="lw-chiffre-nom">Puissance</span>
+        <span className="lw-chiffre-nom">Puissance{puissance.quelle}</span>
         {puissance.kwc ? (
           <b className="lw-chiffre-n">
             {formatKwc(puissance.kwc).replace(/\s*kWc$/, '')}{' '}

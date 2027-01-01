@@ -54,7 +54,8 @@ export default function FaitsIdentite({ state, conceptionCalepinage }) {
     <dl className="lw-facts">
       {dernierDevis && (
         <div className="lw-facts-line">
-          <dt className="lw-facts-label">Montant estimé</dt>
+          {/* L5F-229 — « Montant estimé (MAD) » est le champ saisi du pipeline ; ici, le devis. */}
+          <dt className="lw-facts-label">Montant du devis</dt>
           <dd className="lw-facts-value">
             <span className="lw-facts-amount num">{formatMAD(montantEstime)}</span>
             <StatusPill
