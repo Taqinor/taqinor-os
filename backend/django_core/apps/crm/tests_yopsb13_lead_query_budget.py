@@ -12,6 +12,8 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.db import connection
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -93,6 +95,43 @@ class LeadListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         with self.assertMaxQueries(15):
             resp = self.api.get(LEADS_URL)
         self.assertEqual(resp.status_code, 200)
+
+
+class ProchaineActiviteDepartageTests(TestCase):
+    """PEM26 — deux activités ouvertes le même jour : la première créée sort
+    toujours, sur la liste comme sur la fiche. Sans départage, PostgreSQL rend
+    la dernière ligne réécrite et la sortie change d'une lecture à l'autre."""
+
+    def test_meme_jour_la_premiere_sort_avant_et_apres_une_ecriture(self):
+        from apps.crm.serializers import LeadSerializer
+        from apps.crm.views import LeadViewSet
+        from apps.records.models import Activity, ActivityType
+
+        company = Company.objects.create(slug='depart-co', nom='Départage')
+        lead = Lead.objects.create(company=company, nom='Essai', stage='NEW')
+        genre = ActivityType.objects.create(company=company, nom='Appel essai')
+        ct = ContentType.objects.get_for_model(Lead)
+        premiere, _seconde = [
+            Activity.objects.create(
+                company=company, content_type=ct, object_id=lead.pk,
+                activity_type=genre, summary=resume,
+                due_date=datetime.date(2027, 1, 4))
+            for resume in ('Première', 'Seconde')]
+
+        def lire():
+            fiche = LeadSerializer(lead, context={}).get_next_activity(lead)
+            return (LeadViewSet._next_activity_map([lead])[lead.pk].pk,
+                    fiche['summary'])
+
+        # Le plan est un choix du planificateur. Par l'index, la ligne réécrite
+        # garde sa place et le défaut se cache ; en lisant la table, il se voit.
+        with connection.cursor() as curseur:
+            curseur.execute('SET LOCAL enable_indexscan = off')
+            curseur.execute('SET LOCAL enable_bitmapscan = off')
+        attendu = (premiere.pk, 'Première')
+        self.assertEqual(lire(), attendu)
+        premiere.save()  # la ligne est réécrite en fin de table
+        self.assertEqual(lire(), attendu)
 
 
 class _BaseCompteurs(TestCase):
