@@ -133,6 +133,22 @@
  },
  {
   "actions_map": {
+   "post": "discussion_ouverte"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/discussion-ouverte/$",
+  "nom": "lead-discussion-ouverte",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
+   "post": "discussion_ouverte"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/discussion-ouverte\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "lead-discussion-ouverte",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
    "get": "duplicates"
   },
   "motif": "^leads/(?P<pk>[^/.]+)/duplicates/$",
@@ -387,6 +403,22 @@
   },
   "motif": "^leads/(?P<pk>[^/.]+)/relance/initialiser\\.(?P<format>[a-z0-9]+)/?$",
   "nom": "lead-initialiser-relance",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
+   "post": "poser_suite"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/relance/poser-suite/$",
+  "nom": "lead-poser-suite",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
+   "post": "poser_suite"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/relance/poser-suite\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "lead-poser-suite",
   "vue": "LeadViewSet"
  },
  {

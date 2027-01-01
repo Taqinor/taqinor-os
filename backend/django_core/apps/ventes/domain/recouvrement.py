@@ -1087,8 +1087,8 @@ def _advance_lead_on_expiry(lead, today):
 
     if lead.stage == stages.QUOTE_SENT:
         # Only advance if lead is not already further.
-        from apps.crm.services import _rang_funnel
-        if _rang_funnel(lead.stage) < _rang_funnel(stages.FOLLOW_UP):
+        from apps.crm.selectors import rang_etape
+        if rang_etape(lead.stage) < rang_etape(stages.FOLLOW_UP):
             ancien = lead.stage
             moved_fup = appliquer_stage_lead(lead, stages.FOLLOW_UP, user=None)
             if moved_fup:

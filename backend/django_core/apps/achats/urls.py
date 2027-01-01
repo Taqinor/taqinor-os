@@ -11,7 +11,8 @@ les noms d'URL du routeur stock (qui reverse ``boncommandefournisseur-list`` etc
 """
 
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+
+from apps.stock.chantiers_tus import RouteurQuiTait
 
 from .views import (
     BonCommandeFournisseurViewSet,
@@ -22,7 +23,7 @@ from .views import (
     RetourFournisseurViewSet,
 )
 
-router = DefaultRouter()
+router = RouteurQuiTait()
 # headless: miroir API achats (ODX20), aucun client ne l'appelle
 router.register(r'bons-commande-fournisseur', BonCommandeFournisseurViewSet,
                 basename='ach-bon-commande-fournisseur')

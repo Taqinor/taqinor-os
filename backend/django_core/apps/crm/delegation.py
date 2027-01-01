@@ -16,7 +16,6 @@ Les leads Froid suivent, qu'ils aient une touche ouverte ou non : un réveil
 futur leur en créera une. Seul retour possible : déléguer à nouveau.
 """
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
 
 from . import activity, stages
 from .cadence_plan import sync_relance_activity
@@ -99,17 +98,14 @@ def _a_acces_au_crm(cible):
 
 def leads_a_deleguer(user, de):
     """Les leads de ``de`` (société de ``user``, portée de ``user``) qui
-    peuvent encore produire une tâche. UNE définition : l'aperçu et l'écriture
-    la lisent toutes les deux."""
-    from .models import RelanceEtape
+    peuvent encore produire une tâche ; jamais une fiche signée, même avec une
+    étape ouverte (D-SUIVI-25). UNE définition : l'aperçu et l'écriture la
+    lisent toutes les deux."""
     from .portee_selectors import leads_visibles
 
-    ouverte = RelanceEtape.objects.filter(
-        lead_id=OuterRef('pk'), statut=RelanceEtape.Statut.A_FAIRE)
     return leads_visibles(user, user.company).filter(
         owner=de, perdu=False, is_archived=False, ne_plus_contacter=False,
-    ).annotate(delegation_touche_ouverte=Exists(ouverte)).filter(
-        ~Q(stage=stages.SIGNED) | Q(delegation_touche_ouverte=True))
+    ).exclude(stage=stages.SIGNED)
 
 
 def apercu_delegation(user, de):
@@ -130,6 +126,35 @@ def apercu_delegation(user, de):
         'dossiers': leads.count(),
         'etapes_ouvertes': ouvertes.count(),
         'etapes_en_retard': compter_en_retard(echues, user.company, today),
+    }
+
+
+def liste_a_blanc(user, de):
+    """L5S-214 — ce que « Confier » ferait des dossiers de ``de`` : l'aperçu de
+    la boîte et les rappels promis qui partiraient, ce qui resterait chez
+    ``de`` (dont les fiches signées, D-SUIVI-25), et les identifiants des fiches (la liste d'avant,
+    pour pouvoir revenir). Des nombres et des identifiants, aucun nom ;
+    lectures seules."""
+    from .file_suivi import est_un_rappel_promis
+    from .models import RelanceEtape
+    from .portee_selectors import leads_visibles
+
+    partants = leads_a_deleguer(user, de)
+    ids = list(partants.order_by('pk').values_list('pk', flat=True))
+    ouvertes = RelanceEtape.objects.filter(
+        company=user.company, statut=RelanceEtape.Statut.A_FAIRE)
+    convenues = ouvertes.filter(
+        lead_id__in=ids, rappel_convenu_le__isnull=False)
+    restants = leads_visibles(user, user.company).filter(
+        owner=de).exclude(pk__in=ids)
+    return {
+        **apercu_delegation(user, de),
+        'rappels_promis': sum(map(est_un_rappel_promis, convenues)),
+        'fiches_signees': restants.filter(stage=stages.SIGNED).count(),
+        'fiches_restantes': restants.count(),
+        'etapes_ouvertes_restantes': ouvertes.filter(
+            lead_id__in=restants.values('pk')).count(),
+        'lead_ids': ids,
     }
 
 

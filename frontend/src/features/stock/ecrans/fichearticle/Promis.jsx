@@ -4,7 +4,7 @@ import { makeOpId } from '../../../../lib/offlineOutbox'
 import { useConfirmation } from '../../useConfirmation'
 import { adresses } from '../../commun/api'
 import { EtatLecture } from '../../commun/Pieces'
-import { compte, jour, nombreDe, quantite, uniteDe } from '../../commun/mots'
+import { compte, jour, majuscule, nombreDe, quantite, uniteDe } from '../../commun/mots'
 import useEnvois from '../../commun/useEnvois'
 import { dateCourte, finSerie, jourCourt, motArticle } from './donnees'
 
@@ -85,7 +85,7 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
         vide={donnees && !lignes.length ? "Aucun chantier n'attend cet article." : null} />
       {!erreur && lignes.length > 0 && (
         <ul>
-          {lignes.map((l) => {
+          {lignes.map((l, i) => {
             const date = dateCourte(l.date_pose)
             const series = l.numeros_serie ?? []
             const detail = [
@@ -95,11 +95,11 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
               produit.suivi_serie && series.length < Number(l.quantite) ? 'numéro à choisir' : null,
             ].filter(Boolean).join(' · ')
             return (
-              <li key={l.installation_id}>
+              <li key={l.installation_id ?? `autre-${i}`}>
                 {date
                   ? <span className="sfi-date"><b>{date.jour}</b><small>{date.mois}</small></span>
                   : <span className="sfi-date sfi-date--sans"><small>sans</small><small>date</small></span>}
-                <span className="sfi-promis__qui"><strong>{l.nom}</strong><span>{detail}</span></span>
+                <span className="sfi-promis__qui"><strong>{l.installation_id ? l.nom : majuscule(l.nom)}</strong><span>{detail}</span></span>
                 <b className="sfi-promis__qte" aria-label={dire(l.quantite)}>{quantite(l.quantite, unite)}</b>
                 {peutLiberer && (
                   <button type="button" className="sfi-liberer" disabled={encours} onClick={() => liberer(l)}

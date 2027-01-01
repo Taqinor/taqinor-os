@@ -804,7 +804,7 @@
   },
   "notes": {
     "lead_stage": "L5S-293 — l'étape de la fiche dans le parcours de vente, servie sur chaque ligne : une des six clés de `STAGES.py` (NEW, CONTACTED, QUOTE_SENT, FOLLOW_UP, SIGNED, COLD), jamais un libellé. L'écran en tire le libellé français.",
-    "scope_faites": "L5S-286 — `GET /api/django/crm/relance-etapes/?scope=faites` : la LISTE des étapes closes « fait » aujourd'hui (par `traite_le`, jour de Casablanca), la plus récente d'abord, même forme de ligne que la file. Même société, même portée du compte et même `owner` que la file : `count` vaut `file.traitees_aujourdhui` de la même réponse. Une étape sautée, annulée ou reportée n'y est pas ; une étape dont le geste a été annulé n'y est plus.",
+    "scope_faites": "L5S-286 — `GET /api/django/crm/relance-etapes/?scope=faites` : la LISTE des étapes closes « fait » aujourd'hui (par `traite_le`, jour de Casablanca), la plus récente d'abord, même forme de ligne que la file. Même société, même portée du compte et même `owner` que la file : `count` vaut `file.traitees_aujourdhui` de la même réponse. Une étape sautée, annulée ou reportée n'y est pas ; une étape dont le geste a été annulé n'y est plus. `limite`, `curseur` et `canal` agissent comme sur `?scope=all` : `count` reste celui de la liste entière, `curseur_suivant` est servi dès que `limite` est demandée ; le curseur d'une autre liste est refusé en 400.",
     "jours_ouvres_retard": "L5S-262, L5S-292 — entier ≥ 0, jamais null, sur CHAQUE ligne servie (file `?scope=all`, liste du jour, frise `?lead=`, `suivi`) : le retard de la FICHE en jours OUVRÉS de la société, congés du responsable de la fiche déduits, depuis sa plus ancienne échéance dépassée — étape ouverte ou date de relance posée à la main (D-SUIVI-21). 0 si rien n'est dépassé ou si la fiche ne se relance plus (perdue, signée, au Froid, « ne plus contacter »). Toutes les lignes d'une même fiche portent le même nombre ; l'écran n'en recalcule rien. Le vieux retard commence à 5 (D-SUIVI-8). `jours_retard` (L5S-202) est le retard de CETTE étape seule.",
     "annulation": "L5S-058 — `{possible, motif, jusqu_a}`, additif, lecture seule : ce que répondrait `POST relance-etapes/<id>/annuler/`. `possible` faux : `motif` est la phrase exacte du refus (vide sinon) : 409 `{erreurs: {champ: phrase}}` pour un refus d'état, 403 de même forme (champ `traite_par`, L5S-289) quand le geste n'est ni celui du demandeur ni celui de quelqu'un qu'il encadre (seuls l'auteur du geste et son responsable l'annulent ; jugé pour le compte de la requête) ; `jusqu_a` (ISO) n'est posé que quand `possible` est vrai (traitement + 24 h). Une touche à faire rend `possible: false` et « rien à annuler » : l'écran n'affiche le bouton que sur `possible` vrai.",
     "conditions_suite": "D-CADV22-PROMESSE — `{cle: phrase}` : sur la dernière touche, le compte qui empêche la mise au Froid (« 3 appels sur 5 tracés », « Aucune touche tracée »), pour les réponses qui annoncent `etape_appel_avant_froid`. `{}` partout ailleurs. Phrase du serveur, l'écran ne recalcule rien.",
@@ -1163,6 +1163,18 @@
       }
     }
   },
+  "ajout_rappels_manuels": {
+    "pourquoi": "D-SUIVI-24 — une fiche dont le seul retard est un rappel posé à la main n'a pas d'étape, donc pas de ligne : la file « maintenant » la sert à part.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all",
+    "regle": "`file.rappels_manuels` : toutes les fiches concernées (liste vide sinon), la plus ancienne date d'abord, même portée et même `owner` que la file. Elles ne sont ni dans `results`, ni dans `count`, ni dans `maintenant`. Aucun geste d'étape ne s'y applique : la ligne ouvre la fiche. Une fiche qui a déjà une ligne dans la file n'y revient pas.",
+    "exemple": {
+      "file": {
+        "rappels_manuels": [
+          {"lead": 1517, "lead_nom": "Essai suivi 001", "lead_stage": "CONTACTED", "owner_nom": "commerciale", "libelle": "Rappel prévu à la main", "relance_date": "2026-09-28", "jours_ouvres_retard": 2}
+        ]
+      }
+    }
+  },
   "ajout_l5s074_pages": {
     "pourquoi": "Servir la file par pages, à la demande : sans `limite`, la réponse reste celle d'avant.",
     "requete": "GET /api/django/crm/relance-etapes/?scope=all&limite=50&curseur=<curseur_suivant>&canal=<appel|message|tache|email>",
@@ -1221,8 +1233,59 @@
           }
         ],
         "comptes": {
+          "rappels_manuels": [],
           "count": 12
         }
+      }
+    }
+  },
+  "ajout_l5s054_etape_fermee": {
+    "pourquoi": "Après un geste, l'écran nomme l'étape close et dit ce qu'un arrêt a retiré.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|piece-recue>/",
+    "regle": "`etape_fermee` : l'étape que le geste a close, une seule ; null quand il l'a seulement déplacée (« À rappeler le… » sur une étape qui reste ouverte). `etapes_retirees` : les AUTRES étapes de la fiche que le geste a retirées du suivi (joint, refus, ne plus contacter…), même celles qui n'étaient pas encore dues, donc absentes de `file.lignes_retirees` ; [] d'ordinaire : les autres étapes restent ouvertes.",
+    "exemple": {
+      "etape_fermee": {
+        "id": 418,
+        "libelle": "Appel d'ouverture"
+      },
+      "etapes_retirees": [
+        {
+          "id": 419,
+          "libelle": "2e appel — laisser un message vocal"
+        }
+      ]
+    }
+  },
+  "ajout_prochaine_touche_retard": {
+    "pourquoi": "D-SUIVI-27 : la prochaine étape annoncée est la première à venir (aujourd'hui compris), jamais une vieille étape en retard quand une suite existe. S'il ne reste que du retard, c'est la plus ancienne en retard : elle ne s'annonce alors pas comme un rendez-vous à venir.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|piece-recue>/",
+    "regle": "`prochaine_touche.jours_ouvres_retard` : le retard de la FICHE en jours ouvrés (même nombre que `jours_ouvres_retard` de la touche rendue) ; 0 quand rien n'est dépassé. `prochaine_touche` est null quand plus rien n'est ouvert. `reporter` la sert aussi.",
+    "exemple": {
+      "prochaine_touche": {
+        "due_at": "2026-09-14T09:00:00+00:00",
+        "due_date": "2026-09-14",
+        "canal": "appel",
+        "libelle": "Appel de suivi",
+        "cle": "",
+        "jours_ouvres_retard": 7
+      }
+    }
+  },
+  "ajout_annulation_report": {
+    "pourquoi": "Pouvoir annuler un report qu'on vient de faire.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/reporter/",
+    "regle": "Un jeton opaque, à renvoyer à `annuler-report/` (`relance_annuler_report.json`), ou null quand le geste ne s'annule pas.",
+    "exemple": {
+      "annulation_report": "<jeton>"
+    }
+  },
+  "ajout_report_jour_ou_heure_fermes": {
+    "pourquoi": "Un report choisi à la main sur un jour ou une heure fermés glissait au créneau suivant sans le dire.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/reporter/",
+    "regle": "409 (le calendrier et les horaires sont des réglages de la société, pas une faute du corps), rien n'est écrit, `erreurs` porte UN champ : `rappel_le` pour un jour non travaillé (férié, week-end, fermeture de la société), `rappel_heure` pour une heure hors de la fenêtre du canal de l'étape (pause du vendredi comprise pour un appel), `due_at` dans les deux cas quand c'est lui qui est envoyé. Sans `rappel_heure`, seul le jour est jugé. L'étape se pose à 09:00, ou à l'ouverture si la société ouvre plus tard ; `09:00` envoyé avant l'ouverture (la valeur de l'écran pour une case vide) vaut « sans heure ». La date retenue est `due_at` de la réponse. Vaut aussi pour `mode: veille`. Les jours et fenêtres admis sont ceux de `jours_ouvres`.",
+    "exemple": {
+      "erreurs": {
+        "rappel_le": "« Reporter au » : le 24/09/2026 n’est pas un jour travaillé (férié, week-end ou fermeture) — choisissez un autre jour."
       }
     }
   }

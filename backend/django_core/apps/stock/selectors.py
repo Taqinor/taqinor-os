@@ -1180,13 +1180,14 @@ def resolve_via_nomenclature(company, code):
     return None
 
 
-def trace_serie(company, *, numero_serie=None, numero_lot=None):
+def trace_serie(company, *, numero_serie=None, numero_lot=None, lecteur=None):
     """XSTK7 — rapport de traçabilité bout-en-bout (rappel fabricant) : pour
     un numéro de série (ou de lot XSTK6), remonte EN UN APPEL la chaîne
     réception fournisseur (BCF/réception/fournisseur/date) → emplacements
     (LotEntrepot/SerieEntrepot) → livraison/chantier → équipement installé/
     client. Lit `installations`/`sav` via LEURS selectors (jamais leurs
-    models). LECTURE SEULE, INTERNE.
+    models). LECTURE SEULE, INTERNE. Le chantier que ``lecteur`` ne lit pas
+    n'est pas nommé.
 
     Exactement un de ``numero_serie``/``numero_lot`` doit être fourni.
     Renvoie ``None`` si rien n'est trouvé (numéro inconnu / hors société —
@@ -1255,7 +1256,8 @@ def trace_serie(company, *, numero_serie=None, numero_lot=None):
         equipement = equipement_scoped_by_serial(company, numero_serie)
         if equipement is not None:
             found = True
-            installation = equipement.installation
+            from .droits_gestes import chantier_montre
+            installation = chantier_montre(company, lecteur, equipement.installation)
             client_nom = ''
             if installation is not None and installation.client_id:
                 c = installation.client

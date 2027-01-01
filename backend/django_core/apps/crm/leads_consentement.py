@@ -30,7 +30,8 @@ def enregistrer_consentement_lead(
     """
     from core.models import ConsentRecord
 
-    identifiant = (lead.email or lead.telephone or '').strip()
+    # Un fichier importé donne parfois un téléphone en nombre : on l'inscrit comme la fiche l'écrit.
+    identifiant = str(lead.email or lead.telephone or '').strip()
     if not identifiant or getattr(lead, 'exemple', False):
         return None
     return ConsentRecord.objects.create(
@@ -189,7 +190,7 @@ def _identifiants_registre(lead):
     vus = []
     for valeur in (getattr(lead, 'email', None),
                    getattr(lead, 'telephone', None)):
-        valeur = (valeur or '').strip()
+        valeur = str(valeur or '').strip()
         if valeur and valeur not in vus:
             vus.append(valeur)
     return vus

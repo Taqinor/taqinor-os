@@ -17,7 +17,7 @@ import {
 import { lead, monter, installerCadreLeadsPage, params, LISTE } from '../../../test/leadsPageHarness'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
-import crmReducer from '../../../features/crm/store/crmSlice'
+import crmReducer, { createLead, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 
 // Chaque vue d'analyse est remplacée par la liste des noms qu'elle reçoit.
 // Le bouton témoin porte le geste « effacer » que la page passe à la vue.
@@ -330,7 +330,8 @@ describe('la mention des fiches masquées ne cite que ce qui l’est, avec le bo
 describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première page', () => {
   const CONTRAT = exempleContrat('crm', 'lead_compteurs')
   const compte = (champs = {}) => ({
-    ...CONTRAT, total: 0, archives: 0, perdus: 0, opposes: 0, ...champs,
+    // Sans `perdus_ou_opposes` par défaut : le serveur d'avant le lot 2.
+    ...CONTRAT, total: 0, archives: 0, perdus: 0, opposes: 0, perdus_ou_opposes: undefined, ...champs,
     par_etape: { ...exempleContrat('crm', 'lead_compteurs', 'exemple_vide').par_etape, ...champs.par_etape },
   })
   // Page 2 en route tout le cas : l'écran ne peut rien compter lui-même. Elle
@@ -392,6 +393,19 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     await dit('Fiches masquées : Froid')
     expect(crmApi.leadCompteurs.mock.calls.length).toBeGreaterThanOrEqual(appels)
     if (!appels) expect(crmApi.leadCompteurs).not.toHaveBeenCalled()
+  })
+
+  // Lot 2 — par toutes les entrées, le nombre est servi sans attendre la fin de la liste (la page 2 ne répond jamais).
+  it.each([
+    ['l’ouverture normale', undefined, '9'],
+    ['?view=liste', '/crm/leads?view=liste', '7'],
+    ['?view=kanban', '/crm/leads?view=kanban', '7'],
+    ['un lien avec un filtre connu', '/crm/leads?canal=site_web', '7'],
+  ])('%s : le nombre distinct dès la première page, perdus et opposés ensemble', async (_cas, url, nombre) => {
+    premierePage([lead(1, 'Alpha', { canal: 'site_web' })])
+    repondre(() => compte({ archives: 4, perdus: 2, opposes: 2, perdus_ou_opposes: 3, fiches_masquees: 9 }))
+    await servir(url)
+    await dit(`${nombre} fiches masquées : Archivées, Perdues, Ne plus contacter`)
   })
 
   // `?view=` seul n'allume pas « À traiter » : des perdus ET des opposés laissaient
@@ -591,4 +605,35 @@ describe('« Effacer les filtres » : un seul effet, et l’on reste dans la vue
     // Plus rien à effacer : le bouton, qui ne ferait rien, disparaît.
     await waitFor(() => expect(boutons()).toHaveLength(0))
   })
+})
+
+// Lot 2 — les vues ne montent que les premiers leads ; un lead neuf, sans échéance, se range après eux.
+describe('plus de 300 leads : celui qu’on vient de créer est à l’écran tout de suite', () => {
+  const defiles = []
+  beforeEach(() => {
+    defiles.length = 0
+    Element.prototype.scrollIntoView = vi.fn(function () { defiles.push(this.textContent) })
+    const results = Array.from({ length: 320 }, (_, i) => lead(i + 1, `Ancien ${i + 1}`, { relance_date: '2026-01-05' }))
+    crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, count: 320, results, next: null } })
+    crmApi.createLead.mockResolvedValue({ data: lead(900, 'Toute Neuve') })
+    // Aucune lecture ne revient après la création : l'écran ne peut pas en dépendre.
+    crmApi.getLead.mockReset().mockReturnValue(new Promise(() => {}))
+  })
+  afterEach(() => { delete Element.prototype.scrollIntoView; crmApi.getLead.mockReset(); crmApi.createLead.mockReset() })
+
+  it.each([
+    ['la liste', 'liste', createLead], ['la liste, saisie express', 'liste', creerLeadPuisRelire],
+    ['« Par étape »', 'kanban', createLead], ['« Par étape », saisie express', 'kanban', creerLeadPuisRelire],
+  ])('dans %s', async (_cas, vue, creer) => {
+    installerShimsJsdom({ pointerCapture: true })
+    const { store } = monter({ url: `/crm/leads?vue=a_traiter&tri=urgence&view=${vue}` })
+    await screen.findAllByText('Ancien 1', {}, { timeout: 15000 })
+    expect(screen.queryByText('Ancien 320')).toBeNull()
+    await act(async () => { store.dispatch(creer({ nom: 'Toute Neuve' })) })
+    expect(screen.getAllByText('Toute Neuve').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Ancien 320')).toBeNull()  // le plafond tient : une ligne de plus, pas toutes
+    // Le tableau repère la ligne (jsdom n'a pas de hauteurs : elle y est toujours « visible ») ; le board défile.
+    if (vue === 'liste') expect(screen.getByRole('link', { name: 'Toute Neuve' }).closest('tr')).toHaveClass('lv-row-repere')
+    else expect(defiles.some((t) => t.includes('Toute Neuve'))).toBe(true)
+  }, 60000)
 })

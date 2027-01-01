@@ -63,6 +63,24 @@ class EmpreinteStructureTests(unittest.TestCase):
         self.ecrire(".github/workflows/ci.yml", CI.replace("actions/checkout", "actions/autre"))
         self.assertNotEqual(cfp.compute_fingerprint(), avant)
 
+    def test_modules_freres_du_crm_comptent_dans_l_empreinte(self):
+        """L5F-074 — un modèle ou une vue ajoutés dans un module frère du CRM
+        changent l'empreinte ; un fichier de test ou une autre app, non."""
+        crm = "backend/django_core/apps/crm/"
+        self.ecrire(crm + "models_cadence.py", "class A: pass\n")
+        self.ecrire(crm + "liste_views.py", "class V: pass\n")
+        avant = cfp.compute_fingerprint()
+        self.ecrire(crm + "tests_x_views.py", "class T: pass\n")
+        self.ecrire("backend/django_core/apps/autre/models_x.py", "class B: pass\n")
+        self.assertEqual(cfp.compute_fingerprint(), avant)
+        for nom, texte in (("models_cadence.py", "class A: pass\n"),
+                           ("liste_views.py", "class V: pass\n")):
+            with self.subTest(module=nom):
+                self.ecrire(crm + nom, texte + "class Neuf: pass\n")
+                self.assertNotEqual(cfp.compute_fingerprint(), avant)
+                self.ecrire(crm + nom, texte)
+                self.assertEqual(cfp.compute_fingerprint(), avant)
+
 
 if __name__ == "__main__":
     unittest.main()

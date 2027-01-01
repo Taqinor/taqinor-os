@@ -22,11 +22,44 @@ def chantiers_lisibles(company, user):
     return chantiers if gere_le_magasin(user) else chantiers_du_compte(chantiers, user)
 
 
+def chantiers_vus(company, user):
+    """Les chantiers qu'une réponse peut nommer à ce compte : ceux du magasin, et
+    pour un Commercial ceux de ses ventes, qu'il lit déjà dans les Chantiers.
+    Un droit de lire seulement : les gestes suivent ``chantiers_lisibles``."""
+    from apps.installations.permissions import lit_seulement_l_etat
+    from apps.installations.selectors import scoper_chantiers_etat
+    lisibles = chantiers_lisibles(company, user)
+    if gere_le_magasin(user) or not lit_seulement_l_etat(user):
+        return lisibles
+    tous = lisibles.model.objects.filter(company=company)
+    return tous.filter(Q(pk__in=lisibles.order_by().values('pk'))
+                       | Q(pk__in=scoper_chantiers_etat(tous, user).order_by().values('pk')))
+
+
 def chantiers_lus(company, lecteur, ids):
     """Parmi ``ids``, ceux qu'un refus peut nommer à ``lecteur`` (sans lecteur : tous)."""
     if lecteur is None:
         return set(ids)
-    return set(chantiers_lisibles(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
+    return set(chantiers_vus(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
+
+
+def chantier_montre(company, lecteur, chantier):
+    """``chantier`` si ``lecteur`` peut le lire (sans lecteur : toujours), sinon ``None``."""
+    return chantier if chantier is not None and chantiers_lus(company, lecteur, [chantier.pk]) else None
+
+
+def autres_chantiers(n):
+    """Ce qu'on dit des ``n`` chantiers que le lecteur ne lit pas."""
+    return 'un autre chantier' if n == 1 else 'd’autres chantiers'
+
+
+def promis_lisibles(company, lecteur, lignes):
+    """Les lignes « Promis à » : d'un chantier que ``lecteur`` ne lit pas, il
+    reste la quantité, la date et les numéros ; ni nom, ni référence, ni lien."""
+    lus = chantiers_lus(company, lecteur, [ligne['installation_id'] for ligne in lignes])
+    tu = {'installation_id': None, 'reference': None, 'nom': autres_chantiers(1), 'ville': None, 'equipe': None}
+    return [ligne if ligne['installation_id'] in lus else {**ligne, **{c: tu[c] for c in tu if c in ligne}}
+            for ligne in lignes]
 
 
 def exiger_le_droit(company, user, installation):
