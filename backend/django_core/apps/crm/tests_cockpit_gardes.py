@@ -59,6 +59,7 @@ from apps.roles.permissions_registre import (
 from apps.crm.controle_listes import LISTES as LISTES_DU_CONTROLE
 from apps.crm.tests_cockpit_controle import URL as URL_CONTROLE
 from apps.crm.tests_cockpit_controle import _Base as _BaseControle
+from apps.crm.tests_cockpit_controle import _a, _jour
 
 User = get_user_model()
 
@@ -735,6 +736,33 @@ def _routes_a_liste_ou_compteur():
     return [(action, methode, chemin, corps)
             for action, methode, chemin, corps, *_ in TABLE
             if methode == 'get' or action in ECRITURES_A_COMPTEUR]
+
+
+class AncienneteDuRetardTests(_BaseControle):
+
+    def test_la_liste_par_personne_dit_depuis_quand_et_si_c_est_ancien(self):
+        """L5S-097 — quatre jours ouvrés : pas ancien ; cinq : ancien."""
+        autre = self._utilisateur('autre', role_legacy='responsable')
+        # Mercredi 30 : jeudi 24 = 4 jours ouvrés, mercredi 23 = 5.
+        for owner, jour in ((autre, _jour(-6)), (autre, _jour(-7)),
+                            (self.acteur, _jour(-1))):
+            lead = self._lead(owner=owner)
+            self._suivi(lead)
+            self._etape(lead, jour, cree_le=_a(_jour(-12)))
+        equipe = {c['id']: c['en_retard_actuel']
+                  for c in self._controle()['par_commercial']}
+        self.assertEqual(equipe, {autre.pk: 2, self.acteur.pk: 1})
+        for compte, attendu in ((autre, [(5, True), (4, False)]),
+                                (self.acteur, [(1, False)])):
+            resp = self.api.get(
+                URL_CONTROLE, {'liste': 'en_retard', 'owner': compte.pk})
+            self.assertEqual(resp.status_code, 200, resp.data)
+            liste = resp.data['liste']
+            self.assertEqual(liste['total'], equipe[compte.pk])
+            self.assertEqual({li['owner'] for li in liste['lignes']},
+                             {compte.pk})
+            self.assertEqual([(li['jours_de_retard'], li['ancien'])
+                              for li in liste['lignes']], attendu)
 
 
 class MaFileEtLaFileTests(_Base):
