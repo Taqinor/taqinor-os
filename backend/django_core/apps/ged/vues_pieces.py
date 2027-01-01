@@ -29,11 +29,19 @@ def pieces_fiche(request):
     return Response(oa.PieceFiche(pieces_de_la_fiche(request.user, model.lower(), objet), many=True).data)
 
 
-@extend_schema(parameters=[oa.Q_Q], responses=oa.RECHERCHE_PIECES)
+@extend_schema(parameters=[oa.CriteresDeRecherche], responses=oa.RECHERCHE_PIECES)
 @api_view(['GET'])
 @permission_classes([IsAnyRole])
 def recherche_pieces(request):
     """Documents et pièces jointes des fiches que l'utilisateur peut ouvrir."""
-    q = request.query_params.get('q', '').strip()[:200]
-    total, lignes = rechercher(request.user, q) if q else (0, [])
+    lus = oa.CriteresDeRecherche(data=request.query_params)
+    lus.is_valid(raise_exception=True)
+    criteres = {cle: valeur for cle, valeur in lus.validated_data.items() if valeur}
+    if 'client' in criteres:
+        try:
+            _type, criteres['client'] = resolve_target(
+                'crm.client', criteres['client'], request.user.company, user=request.user)
+        except ValueError as exc:
+            raise NotFound(str(exc)) from exc
+    total, lignes = rechercher(request.user, **criteres) if criteres else (0, [])
     return Response({'total': total, 'pieces': oa.PieceFiche(lignes, many=True).data})

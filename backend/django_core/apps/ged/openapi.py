@@ -389,6 +389,19 @@ class PieceFiche(s.Serializer):
 
 
 PIECES = PieceFiche(many=True)
+
+
+class CriteresDeRecherche(s.Serializer):
+    """DT-42 — les filtres se cumulent ; aucun : aucun résultat."""
+    q = s.CharField(required=False, allow_blank=True, max_length=200)
+    client = s.IntegerField(required=False, min_value=1, max_value=2147483647)
+    type = s.ChoiceField(choices=['photo', 'pdf', 'autre'], required=False)
+    depuis = s.DateField(required=False)
+    jusqua = s.DateField(required=False)
+    tag = s.IntegerField(required=False, min_value=1, max_value=2147483647, help_text=(
+        'Étiquette : ne trouve que des documents de la bibliothèque.'))
+
+
 RECHERCHE_PIECES = S('RecherchePieces', {'total': s.IntegerField(), 'pieces': PieceFiche(many=True)})
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),

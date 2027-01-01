@@ -35,15 +35,15 @@ function Choix({ libelle, detail, ...props }) {
   )
 }
 
-/** Cherche une fiche par son nom ; `onChoisir(modele, fiche)`. */
-export function ChoixDeFiche({ onChoisir, occupe }) {
+/** Cherche une fiche par son nom ; `onChoisir(modele, fiche)`. `seulement` : un type. */
+export function ChoixDeFiche({ onChoisir, occupe, seulement, placeholder = 'Nom du client, référence du devis…' }) {
   const [texte, setTexte] = useState('')
   const terme = texte.trim()
   const { groups, loading, failed } = useEntitySearch(terme)
-  const fiches = groups.filter((g) => FICHES[g.type] && g.results.length)
+  const fiches = groups.filter((g) => FICHES[g.type] && g.results.length && (!seulement || g.type === seulement))
   return (
     <>
-      <Input autoFocus aria-label="Nom de la fiche" placeholder="Nom du client, référence du devis…"
+      <Input autoFocus aria-label="Nom de la fiche" placeholder={placeholder}
         value={texte} onChange={(e) => setTexte(e.target.value)} />
       <Etat terme={terme} loading={loading} failed={failed} vide={fiches.length === 0}
         rien={`Aucune fiche trouvée pour « ${terme} ».`} />

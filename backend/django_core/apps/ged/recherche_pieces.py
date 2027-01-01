@@ -2,11 +2,12 @@
 fiches, selon les droits : un nom de client ramène sa facture et la photo de son
 lead. Mêmes portes que le volet d'une fiche (``pieces_fiche``).
 """
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 
 from . import selectors
+from .models import DocumentVersion
 from .pieces_fiche import (
-    avec_details, cibles, fiches_liees, ligne_de_document, ligne_de_piece, pieces_lisibles, tient_a,
+    avec_details, cibles, fiches_de, fiches_liees, ligne_de_document, ligne_de_piece, pieces_lisibles, tient_a,
 )
 from .routage_source import CLE_CLIENT
 
@@ -48,12 +49,38 @@ def _fiches_par_cle(user, cles):
     return {(f['model'], f['id']): f for f in fiches_liees(user, fiches=demandees)} if demandees else {}
 
 
-def rechercher(user, q):
+def _du_type(mime, voulu):
+    photo, pdf = Q(**{f'{mime}__startswith': 'image/'}), Q(**{mime: 'application/pdf'})
+    return {'photo': photo, 'pdf': pdf, 'autre': ~photo & ~pdf}[voulu]
+
+
+def _filtrer(pieces, documents, user, *, client=None, type=None, depuis=None, jusqua=None, tag=None):
+    """DT-42 — client, type, dates et étiquette, cumulés."""
+    if client:
+        fiches = fiches_de(user, 'crm.client', client)
+        critere, _index = cibles(fiches)
+        pieces, documents = pieces.filter(critere), documents.filter(tient_a(fiches, critere))
+    if type:
+        documents = documents.annotate(mime_lu=Subquery(DocumentVersion.objects.filter(
+            document=OuterRef('pk')).order_by('-version').values('mime')[:1]))
+        pieces, documents = pieces.filter(_du_type('mime', type)), documents.filter(_du_type('mime_lu', type))
+    bornes = {cle: jour for cle, jour in (
+        ('created_at__date__gte', depuis), ('created_at__date__lte', jusqua)) if jour}
+    pieces, documents = pieces.filter(**bornes), documents.filter(**bornes)
+    if tag:
+        pieces, documents = pieces.none(), documents.filter(tag_assignments__tag_id=tag).distinct()
+    return pieces, documents
+
+
+def rechercher(user, q='', **filtres):
     """``(total, lignes)`` : les ``LIMITE`` plus récentes, même forme que le volet."""
-    des_pieces, des_documents = _par_mot(user, q)
-    pieces = pieces_lisibles(user).filter(des_pieces)
-    documents = selectors.documents_visible_to_user(user).filter(
-        des_documents | Q(pk__in=selectors.search_documents(user, q).order_by().values('pk')))
+    pieces, documents = pieces_lisibles(user), selectors.documents_visible_to_user(user)
+    if q:
+        des_pieces, des_documents = _par_mot(user, q)
+        pieces = pieces.filter(des_pieces)
+        documents = documents.filter(
+            des_documents | Q(pk__in=selectors.search_documents(user, q).order_by().values('pk')))
+    pieces, documents = _filtrer(pieces, documents, user, **filtres)
     total = pieces.count() + documents.count()
     pieces = [(piece, (_modele(piece), piece.object_id)) for piece in pieces[:LIMITE]]
     documents = [(document, _cle_du_document(document))

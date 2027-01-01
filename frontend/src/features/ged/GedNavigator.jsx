@@ -12,10 +12,9 @@
 // traduit par un toast d'erreur, comme partout dans l'ERP.
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Folder, FolderOpen, ChevronRight, ChevronDown, FileText, Loader2, Inbox,
-  RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Lock, Trash2, Link2,
-  EyeOff, X, Download, History, RotateCcw, Tag as TagIcon, FileUp,
-  MessageCircleQuestion,
+  Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload,
+  MoveRight, Trash2, Link2, EyeOff, X, Download, History, RotateCcw, Tag as TagIcon,
+  FileUp, MessageCircleQuestion,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { toutesLesPages, toastSiMuet } from './listesGed'
@@ -31,6 +30,7 @@ import {
   CarteContenu,
 } from '../../ui'
 import { buildFolderTree, flattenVisible, countFolders } from './tree.js'
+import ArbreDossiers from './ArbreDossiers'
 import GedSearch from './GedSearch.jsx'
 import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
@@ -297,11 +297,9 @@ export default function GedNavigator() {
       // ADOC28 — dire la vérité : sans moteur OCR configuré, aucune
       // extraction n'a eu lieu (jamais « OCR effectué »).
       if (res?.data?.ocr_enabled === false) {
-        setOcrActif(false)
         toast.message('OCR non configuré — aucune extraction faite.')
         return
       }
-      setOcrActif(true)
       const n = Object.keys(res?.data?.metadonnees || {}).length
       toast.success(n
         ? `${n} métadonnée${n > 1 ? 's' : ''} extraite${n > 1 ? 's' : ''}.`
@@ -345,9 +343,6 @@ export default function GedNavigator() {
   const [nouvelleVersionDoc, setNouvelleVersionDoc] = useState(null)
   // ADOC20 — geste « Modifier » (nom, description).
   const [modifierDoc, setModifierDoc] = useState(null)
-  // ADOC28 — le moteur OCR n'est annoncé actif que lorsqu'une extraction a
-  // réellement été faite (réponse `ocr_enabled` du serveur).
-  const [ocrActif, setOcrActif] = useState(false)
 
   const gestes = {
     partager: setPartageDoc, lier: setLierDoc, apercu: setPreviewDoc, details: setInsightsDoc,
@@ -358,6 +353,7 @@ export default function GedNavigator() {
 
   const etroit = useIsMobile(LISTE_ETROITE)
   const hasCabinet = cabinetId != null
+  const arbreVisible = !error && !loadingTree && cabinets.length > 0
   // DT-09 — armoire rangée par l'ERP : le serveur dit si ce compte y crée des dossiers.
   const peutRanger = peutGerer && cabinets.find((c) => c.id === cabinetId)?.dossiers_modifiables !== false
 
@@ -392,19 +388,19 @@ export default function GedNavigator() {
         )}
       />
 
-      {/* GED13 — Filtres & recherche avancée (plein-texte/sémantique + tags).
-          ZGED7/13 — favoris/récents ouvrent l'aperçu inline GED14. */}
-      <div className="mb-4 flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1 basis-80">
-          <GedSearch onOpenDocument={setPreviewDoc} ocrActif={ocrActif} />
-        </div>
-        {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments
-            GED+KB les plus proches (RAG, KEY-GATED). */}
-        <Button variant="outline" onClick={() => setDocQaOpen(true)}>
-          <MessageCircleQuestion className="size-4" aria-hidden="true" /> Assistant documentaire
-        </Button>
-      </div>
-
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-4${arbreVisible ? ' md:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]' : ''}`}>
+        {/* DT-47 — l'arbre reste à sa place, pendant une recherche aussi ; au téléphone, sous la recherche. */}
+        {arbreVisible && (
+          <ArbreDossiers visible={visible} total={total} expanded={expanded} selected={selected}
+            peutRanger={peutRanger && hasCabinet} onChoisir={selectFolder} onCreer={() => setFolderDlg({ mode: 'create' })} />
+        )}
+        <GedSearch onOpenDocument={setPreviewDoc}>
+          <div className="flex justify-end">
+            {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments (KEY-GATED). */}
+            <Button size="sm" variant="ghost" onClick={() => setDocQaOpen(true)}>
+              <MessageCircleQuestion className="size-4" aria-hidden="true" /> Assistant documentaire
+            </Button>
+          </div>
       {error ? (
         <EtatErreur erreur={error} onReessayer={recharger} />
       ) : loadingTree ? (
@@ -421,63 +417,6 @@ export default function GedNavigator() {
             <Plus className="size-4" aria-hidden="true" /> Créer la première armoire
           </Button>} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(240px,360px)_minmax(0,1fr)]">
-          {/* ── Arborescence des dossiers ── */}
-          <CarteContenu contenu="p-2">
-            <div className="mb-2 flex items-center gap-1 px-1">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {total} dossier{total > 1 ? 's' : ''}
-              </span>
-              {peutRanger && <Button size="sm" variant="ghost" className="ml-auto"
-                onClick={() => setFolderDlg({ mode: 'create' })}
-                disabled={!hasCabinet}>
-                <FolderPlus className="size-4" aria-hidden="true" /> Dossier
-              </Button>}
-            </div>
-            {visible.length === 0 ? (
-              // U14 — état vide de l'arbre : CTA pour créer le premier dossier.
-              <div className="px-2 py-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Aucun dossier dans cette armoire.
-                </p>
-                {peutRanger && <Button size="sm" variant="secondary" className="mt-2"
-                  onClick={() => setFolderDlg({ mode: 'create' })}>
-                  <FolderPlus className="size-4" aria-hidden="true" /> Créer un dossier
-                </Button>}
-              </div>
-            ) : (
-              <ul className="flex flex-col" role="tree" aria-label="Dossiers">
-                {visible.map((node) => {
-                  const isOpen = expanded.has(node.id)
-                  const isSel = selected?.id === node.id
-                  return (
-                    <li key={node.id} role="treeitem"
-                      aria-expanded={node.hasChildren ? isOpen : undefined}
-                      aria-selected={isSel}>
-                      <button type="button"
-                        className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-sm hover:bg-muted${isSel ? ' bg-muted font-medium' : ''}`}
-                        style={{ paddingLeft: `${node.depth * 16 + 6}px` }}
-                        onClick={() => selectFolder(node)}>
-                        <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-                          {node.hasChildren
-                            ? (isOpen
-                              ? <ChevronDown className="size-3.5" aria-hidden="true" />
-                              : <ChevronRight className="size-3.5" aria-hidden="true" />)
-                            : null}
-                        </span>
-                        {node.hasChildren && isOpen
-                          ? <FolderOpen className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                          : <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                        <span className="truncate">{node.nom}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </CarteContenu>
-
-          {/* ── Documents du dossier sélectionné ── */}
           <CarteContenu contenu="p-0">
             {!selected ? (
               <EmptyState icon={Folder}
@@ -599,8 +538,9 @@ export default function GedNavigator() {
               </>
             )}
           </CarteContenu>
-        </div>
       )}
+        </GedSearch>
+      </div>
 
       {/* ── Dialogues d'écriture (U14) ── */}
       <CabinetDialog open={cabinetDlg} onOpenChange={setCabinetDlg}

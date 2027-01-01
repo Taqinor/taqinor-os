@@ -287,11 +287,8 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual([p['nom'] for p in self.pieces(self.etranger, 'crm.client', self.voisin)], ['secret.jpg'])
 
     def test_dt35_selon_les_droits(self):
-        from apps.roles.models import Role
-        role = Role.objects.create(company=self.co, nom='Lecture clients', permissions=['crm_voir', 'scope_tout'])
-        lecteur = User.objects.create_user(
-            username='lecteur-crm', password='x', company=self.co, role_legacy='normal', role=role)
-        noms = {p['nom'] for p in self.pieces(self.client_crm, 'crm.client', lecteur)}
+        vendeuse = self.compte('Commercial responsable')
+        noms = {p['nom'] for p in self.pieces(self.client_crm, 'crm.client', vendeuse)}
         self.assertIn('facade.jpg', noms)
         self.assertNotIn('toit.jpg', noms)  # chantier : module hors du rôle
 
@@ -311,6 +308,37 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(set(self.trouver(q='benzorgati', user=self.voisin)), {'secret.jpg'})
         self.assertEqual(self.trouver(q='zzz'), {})
 
+    def test_dt42_les_filtres_se_cumulent(self):
+        from apps.ged.models import DocumentTag, DocumentTagAssignment
+        from apps.records.models import Attachment
+        hier = timezone.now() - timedelta(days=1)
+        autre = type(self.client_crm).objects.create(company=self.co, nom='Fassi')
+        self.joindre(autre, 'toit-fassi.jpg', 'image/jpeg')
+        notice = self.classer('notice.pdf', self.co)
+        Attachment.objects.filter(filename='facade.jpg').update(created_at=hier)
+        jour, moi = timezone.localdate().isoformat(), self.client_crm.pk
+        for criteres, attendus in (
+                ({'client': moi}, {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'}),
+                ({'client': moi, 'type': 'photo'}, {'toit.jpg', 'facade.jpg'}),
+                ({'client': moi, 'type': 'photo', 'depuis': jour}, {'toit.jpg'}),
+                ({'client': moi, 'type': 'photo', 'q': 'facade'}, {'facade.jpg'}),
+                ({'type': 'photo', 'q': 'toit'}, {'toit.jpg', 'toit-fassi.jpg'}),
+                ({'type': 'pdf'}, {'FAC-202701-0007.pdf', 'notice.pdf'}),
+                ({'type': 'autre'}, set()),
+                ({'q': 'benzorgati', 'jusqua': timezone.localdate(hier).isoformat()}, {'facade.jpg'}),
+                ({}, set())):
+            self.assertEqual(set(self.trouver(**criteres)), attendus, criteres)
+        tag = DocumentTag.objects.create(company=self.co, nom='Technique')
+        DocumentTagAssignment.objects.create(company=self.co, document=notice, tag=tag)
+        self.assertEqual(set(self.trouver(tag=tag.pk)), {'notice.pdf'})
+
+    def test_dt42_filtre_illisible_ou_client_d_ailleurs(self):
+        api = auth(self.chef)
+        for criteres, code in (
+                ({'type': 'video'}, 400), ({'depuis': 'hier'}, 400), ({'client': 'x'}, 400),
+                ({'client': self.etranger.pk}, 404)):
+            self.assertEqual(api.get(f'{BASE}pieces/recherche/', criteres).status_code, code, criteres)
+
     def test_dt39_le_cout_ne_suit_pas_le_nombre_de_pieces(self):
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
@@ -327,12 +355,7 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(cout(), avant)
 
     def test_dt39_la_recherche_suit_les_droits(self):
-        from apps.roles.models import Role
-        role = Role.objects.create(
-            company=self.co, nom='Lecture chantiers', permissions=['installation_voir', 'scope_tout'])
-        poseur = User.objects.create_user(
-            username='poseur', password='x', company=self.co, role_legacy='normal', role=role)
-        trouvees = self.trouver(q='benzorgati', user=poseur)
+        trouvees = self.trouver(q='benzorgati', user=self.compte('Magasinier'))
         self.assertIn('toit.jpg', trouvees)
         self.assertNotIn('facade.jpg', trouvees)
 
