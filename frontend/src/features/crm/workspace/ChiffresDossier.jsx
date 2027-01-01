@@ -39,7 +39,8 @@ function puissanceDe({ statut, donnees }) {
   if (kwc === null) return { texte: 'Aucun' }
   // L5F-229 — deux options servies : la carte « Conception » montre deux puissances, le chiffre dit laquelle.
   const quelle = valeurs.sans && valeurs.avec ? `, ${option} batterie` : ''
-  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur), quelle }
+  // `perimee` : les entrées enregistrées ne sont plus celles de ce chiffre, le serveur sert l'ancien le temps du recalcul.
+  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur), quelle, perimee: Boolean(donnees?.perimee) }
 }
 
 // Combien de devis actifs (le même nombre que le groupe « Devis et conception »), et le statut du devis retenu :
@@ -56,10 +57,11 @@ function devisDe(server) {
 
 // L5F-240 — la ligne « Devis et conception » du téléphone : « 5,7 kWc · 1 brouillon », mêmes sources que les chiffres.
 export function ResumeDevis({ server }) {
-  const { kwc } = puissanceDe(useConceptionLead(server.id, { creeLe: server.date_creation ?? null }))
+  const { kwc, perimee } = puissanceDe(useConceptionLead(server.id, { creeLe: server.date_creation ?? null }))
   const devis = devisDe(server)
   const accord = devis?.texte === 'en brouillon' ? `brouillon${devis.n > 1 ? 's' : ''}` : devis?.texte
-  return [kwc ? formatKwc(kwc) : null, devis ? `${devis.n} ${accord}` : null].filter(Boolean).join(' · ') || 'Aucun'
+  const puissance = kwc ? `${formatKwc(kwc)}${perimee ? ' (recalcul en cours)' : ''}` : null
+  return [puissance, devis ? `${devis.n} ${accord}` : null].filter(Boolean).join(' · ') || 'Aucun'
 }
 
 export default function ChiffresDossier({
@@ -100,6 +102,9 @@ export default function ChiffresDossier({
             <small>kWc{puissance.panneaux ? `, ${puissance.panneaux} panneaux` : ''}</small>
           </b>
         ) : <b className="lw-chiffre-vide">{puissance.texte}</b>}
+        {puissance.perimee && (
+          <span className="lw-chiffre-perime" role="status">ancien chiffre, recalcul en cours…</span>
+        )}
       </div>
       <div className="lw-chiffre" data-testid="chiffre-devis">
         <span className="lw-chiffre-nom">Devis</span>

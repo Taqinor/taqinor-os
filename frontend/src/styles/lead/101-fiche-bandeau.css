@@ -171,3 +171,6 @@
     min-height: var(--cible);
   }
 }
+
+/* La puissance affichée n'est plus celle de la facture enregistrée : dit sous le chiffre. */
+.lw-chiffre-perime { display: block; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); white-space: normal; }
