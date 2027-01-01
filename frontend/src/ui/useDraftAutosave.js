@@ -19,6 +19,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
    - V-E-12 — option `auteur` : l'identifiant du compte qui tape, rangé avec le
      brouillon (`restored.auteur`) ; sur un poste partagé, la saisie de l'un
      n'est jamais remise sous les yeux de l'autre.
+   - Option `annexe` (fonction stable) : champs rangés à côté de `data` (ex. `creation`, la demande de création en cours) ;
+     option `renvoi` ({ cle, valeur }) : un second enregistrement écrit AVEC chaque brouillon.
+   - `garder()` : écrit tout de suite, même sans modification en attente.
    - V-E-12 — les 800 dernières millisecondes de frappe ne se perdent plus :
      page cachée, fermée ou écran quitté ⇒ l'écriture en attente part aussitôt.
 */
@@ -52,7 +55,7 @@ function safeRemove(storageKey) {
   }
 }
 
-export function useDraftAutosave(key, snapshot, { enabled = true, version, auteur } = {}) {
+export function useDraftAutosave(key, snapshot, { enabled = true, version, auteur, annexe = null, renvoi = null } = {}) {
   const storageKey = key ? PREFIX + key : null
 
   // Lecture UNE fois au montage (avant tout écrasement par l'autosave).
@@ -86,23 +89,27 @@ export function useDraftAutosave(key, snapshot, { enabled = true, version, auteu
     enAttenteRef.current = null
   }, [])
 
+  const garder = useCallback(() => {
+    if (!storageKey) return
+    annulerAttente()
+    const stamp = new Date().toISOString()
+    safeSet(storageKey, {
+      savedAt: stamp,
+      ...(version === undefined ? {} : { version }),
+      ...(auteur == null ? {} : { auteur }),
+      ...(annexe ? annexe() : {}),
+      data: snapshot,
+    })
+    if (renvoi) safeSet(PREFIX + renvoi.cle, renvoi.valeur)
+    setSavedAt(stamp)
+  }, [storageKey, snapshot, version, auteur, annexe, renvoi, annulerAttente])
+
   useEffect(() => {
     if (!storageKey || !enabled || !decidedRef.current) return undefined
-    const ecrire = () => {
-      annulerAttente()
-      const stamp = new Date().toISOString()
-      safeSet(storageKey, {
-        savedAt: stamp,
-        ...(version === undefined ? {} : { version }),
-        ...(auteur == null ? {} : { auteur }),
-        data: snapshot,
-      })
-      setSavedAt(stamp)
-    }
-    enAttenteRef.current = ecrire
-    timerRef.current = setTimeout(ecrire, DEBOUNCE_MS)
+    enAttenteRef.current = garder
+    timerRef.current = setTimeout(garder, DEBOUNCE_MS)
     return annulerAttente
-  }, [storageKey, enabled, snapshot, version, auteur, annulerAttente])
+  }, [storageKey, enabled, garder, annulerAttente])
 
   const restore = useCallback(() => {
     const payload = restored?.data ?? null
@@ -126,7 +133,7 @@ export function useDraftAutosave(key, snapshot, { enabled = true, version, auteu
     setSavedAt(null)
   }, [storageKey, annulerAttente])
 
-  return { restored, restore, discard, clear, savedAt }
+  return { restored, restore, discard, clear, savedAt, garder }
 }
 
 export default useDraftAutosave

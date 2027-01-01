@@ -205,7 +205,7 @@ import { useLibelleFil } from '../../components/layout/libelleFil'
 import DialogueRenommage from './generator/DialogueRenommage'
 import AideClavier from './generator/AideClavier'
 import { libelleTotal } from './generator/libelleTotal'
-import { useRepriseBrouillon } from './generator/hooks/useRepriseBrouillon'
+import { useDevisDejaCree, useRepriseBrouillon } from './generator/hooks/useRepriseBrouillon'
 
 // QX43 — 4 marchés réels : industriel et commercial sont désormais distincts.
 const MODE_OPTIONS = [
@@ -377,7 +377,10 @@ function EcranDevis({
 
   // Édition d'un brouillon existant (?edit=ID) : chargé une fois, sauvegarde
   // EN PLACE (mêmes référence et statut) au lieu d'une création.
-  const editId = embedded ? editIdProp : searchParams.get('edit')
+  const entree = embedded ? { lead: leadIdProp, auto: autoProp } : Object.fromEntries(searchParams)
+  const editIdDemande = embedded ? editIdProp : searchParams.get('edit')
+  const dejaCree = useDevisDejaCree(editIdDemande, entree)
+  const editId = editIdDemande || dejaCree
   const [editDevis, setEditDevis] = useState(null)
   // AGNR21 — l'enregistrement PARTIEL (lignes écrites, étude ou registre
   // refusés) : bandeau persistant, l'écran reste sur le formulaire.
@@ -734,10 +737,9 @@ function EcranDevis({
   // SPL54 — brouillon local + garde de sortie (déplacés tels quels dans le hook, même position : l'ordre des hooks est inchangé).
   const {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
-    dirty, retoucheAbsorbeeRef, repriseAuto, reprise, setReprise, reprendreSeul,
+    dirty, retoucheAbsorbeeRef, repriseAuto, reprise, setReprise, reprendreSeul, creation,
   } = useBrouillonEcran({
-    entree: embedded ? { lead: leadIdProp, auto: autoProp } : Object.fromEntries(searchParams),
-    editId, leadId, clientId, dateValidite, scenario,
+    entree, editId, leadId, clientId, dateValidite, scenario,
     recommendedChoice, note, fHiver, fEte, monthly,
     provenanceMois, distributeur, realBillMode, realBillMad,
     realBillKwh, realBillSaisi, distributeurChoisi,
@@ -1160,8 +1162,8 @@ function EcranDevis({
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
     pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur, repriseAuto,
   })
-  const { repartirDeZero, annuler } = useRepriseBrouillon({
-    dirty, cancel, repriseAuto, reprendreSeul, reprise, editId, autoRanRef: autoRan, applyLead, overridesReg, dispatchSizing, setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
+  const { repartirDeZero, annuler, surRefusOuverture } = useRepriseBrouillon({
+    dejaCree, editDevis, dirty, cancel, repriseAuto, reprendreSeul, reprise, editId, autoRanRef: autoRan, applyLead, overridesReg, dispatchSizing, setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
   })
 
   // SPL45 — chargeur `?edit=` (déplacé tel quel dans le hook, même position : l'ordre des effets est inchangé).
@@ -1169,7 +1171,7 @@ function EcranDevis({
     rechargerDevisRecompose,
   } = useChargeurEdition({
     setLeadDuDevis, setErrors, dispatchSizing, cancel,
-    editId, setEditDevis, jetonRef, captureReferenceJusqua,
+    surRefusOuverture, editId, setEditDevis, jetonRef, captureReferenceJusqua,
     rechargeEdit, setRechargeEdit, setRecommendedChoice,
     setLeadId, setClientId, setDateValidite, setNote,
     setEcheancierSaisieBrut, echeancierAEnvoyer,
@@ -1526,7 +1528,7 @@ function EcranDevis({
   } = usePersistanceDevis({
     navigate, confirm, setClients, setLeads, setSaving,
     setErrors, setWarnings, facturesEcartConfirmeRef,
-    finish, editId, editDevis, dirty, retoucheAbsorbeeRef, jetonRef, forcerSansJetonRef,
+    creation, finish, editId, editDevis, dirty, retoucheAbsorbeeRef, jetonRef, forcerSansJetonRef,
     setConflitVerrou, armerJeton, setRechargeEdit,
     recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur,
@@ -1705,7 +1707,7 @@ function EcranDevis({
           handleSubmit={handleSubmit} brouillonProposable={brouillonProposable} restored={restored}
           handleRestoreDraft={handleRestoreDraft} discard={discard} savedAt={savedAt}
           refsLoading={refsLoading} loadFailed={echecsFiches} relireFiches={relireFiches} saleWarnings={saleWarnings} dirty={dirty} confirm={confirm} enregistrer={enregistrerAvantModele}
-          repriseAuto={repriseAuto} reprise={reprise} setReprise={setReprise} onRepartir={repartirDeZero}
+          dejaCree={Boolean(dejaCree)} repriseAuto={repriseAuto} reprise={reprise} setReprise={setReprise} onRepartir={repartirDeZero}
         />
         {/* ── Mode d'installation (marché) ── */}
         <Card>

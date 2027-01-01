@@ -41,7 +41,7 @@ export function useChargeurEdition(ctx) {
     setPompeDebit, setPompeProfondeur, setPompeDistance, setFarmRegion, setFarmCrop,
     setFarmSurfaceHa, setFarmIrrigation, setEcoPompage, setAttestationAgricole, setFarmHmtStatic,
     setFarmHmtDrawdown, setPompageSaisie, clear, baremeSociete, setMoisDerives = null,
-    appliquerEntreesPompage = null,
+    appliquerEntreesPompage = null, surRefusOuverture = null,
   } = ctx
 
   // QJR548 — le chargeur `?edit=` se relance quand le devis a été recomposé
@@ -65,7 +65,8 @@ export function useChargeurEdition(ctx) {
         // dans le seul Toaster de l'app.
         toast.error(d.raison_non_modifiable
           || 'Ce devis ne peut plus être modifié — révisez-le pour créer une nouvelle version.')
-        cancel()
+        const sortir = surRefusOuverture ?? cancel
+        sortir()
         return
       }
       // QJR581 — la RÉFÉRENCE « rien n'a changé » se capture sur l'état que
@@ -229,7 +230,8 @@ export function useChargeurEdition(ctx) {
       pose(etat.pompe.type, setPompeType)
       if (etat.pompe.alim) dispatchSizing({ type: 'SAISI', champ: 'pompeAlim', valeur: etat.pompe.alim })
       pose(etat.pompe.distance, setPompeDistance)
-    }).catch(() => {
+    }).catch((err) => {
+      if (surRefusOuverture && err?.response?.status === 404) { surRefusOuverture(); return }
       setErrors(prev => ({
         ...prev,
         submit: 'Impossible de charger ce devis — il a peut-être été supprimé.',

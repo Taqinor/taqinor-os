@@ -6,12 +6,27 @@
 // par `?lead=` — la saisie porte déjà le lead et ce qu'il avait pré-rempli ; le
 // ré-appliquer par-dessus réécrirait des factures retouchées.
 // Édition : dès que le devis est chargé, sur la même version seulement (QJR581).
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSelector } from 'react-redux'
+import { devisDejaCree } from '../cleBrouillon'
+
+// Une création partie de cette même porte a déjà abouti, sans que tout soit enregistré : c'est CE devis qui se
+// rouvre, jamais un second. Lu une fois, à l'ouverture de l'écran.
+export function useDevisDejaCree(editId, entree) {
+  const compte = useSelector((s) => s.auth?.user?.id ?? null)
+  const [dejaCree] = useState(() => (editId ? null : devisDejaCree(entree, compte, globalThis.localStorage)))
+  return editId ? null : dejaCree
+}
 
 export function useRepriseBrouillon({
   repriseAuto, reprendreSeul, reprise, editId, autoRanRef, applyLead, overridesReg, dispatchSizing,
-  setRecommendedChoice, confirm, clear, onRepartir, abandonRef, dirty, cancel,
+  setRecommendedChoice, confirm, clear, onRepartir, abandonRef, dirty, cancel, dejaCree = null, editDevis = null,
 }) {
+  // Ce devis a continué sa vie (envoyé, accepté…) : la porte d'entrée redevient celle d'un nouveau devis.
+  const avance = Boolean(dejaCree && editDevis?.statut && editDevis.statut !== 'brouillon')
+  const neuf = () => { clear(); onRepartir() }
+  useEffect(() => { if (avance) neuf() }, [avance]) // eslint-disable-line react-hooks/exhaustive-deps -- une fois, quand le statut est connu (D-ENF22)
+
   useEffect(() => {
     if (!repriseAuto) return
     if (!editId) {
@@ -54,12 +69,18 @@ export function useRepriseBrouillon({
       })
       if (!ok) return
       clear() // V-E-12 — « seront perdues » est vrai : la saisie ne revient pas toute seule ensuite
-    }
+    } else if (dejaCree) clear()
     cancel()
   }
 
   const repartirDeZero = async () => {
-    const ok = await confirm({
+    const ok = await confirm(dejaCree ? {
+      title: 'Commencer un autre devis ?',
+      description: `Le devis ${editDevis?.reference ?? 'déjà créé'} reste dans la liste, tel qu’il est enregistré. `
+        + 'La saisie gardée sur cet appareil est effacée.',
+      confirmLabel: 'Commencer un autre devis',
+      cancelLabel: 'Continuer celui-ci',
+    } : {
       title: 'Repartir de zéro ?',
       description: editId
         ? 'La saisie retrouvée est effacée de cet appareil : le devis revient à sa dernière version enregistrée.'
@@ -67,10 +88,12 @@ export function useRepriseBrouillon({
       confirmLabel: 'Repartir de zéro',
       cancelLabel: 'Garder ma saisie',
     })
-    if (!ok) return
-    clear()
-    onRepartir()
+    if (ok) neuf()
   }
 
-  return { repartirDeZero, annuler }
+  return {
+    repartirDeZero, annuler,
+    // Le devis déjà créé ne s'ouvre pas (supprimé, gelé) : un nouveau devis, au lieu d'un écran sans issue.
+    surRefusOuverture: dejaCree ? neuf : null,
+  }
 }

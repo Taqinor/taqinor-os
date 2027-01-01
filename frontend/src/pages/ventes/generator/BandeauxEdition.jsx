@@ -15,7 +15,7 @@ export default function BandeauxEdition({
   editDevis, conflitVerrou, setConflitVerrou, clear, setRechargeEdit, forcerSansJetonRef,
   handleSubmit, brouillonProposable, restored, handleRestoreDraft, discard, savedAt, refsLoading,
   loadFailed, relireFiches, saleWarnings, dirty = false, confirm = null, enregistrer = null,
-  repriseAuto = false, reprise = null, setReprise = null, onRepartir = null,
+  repriseAuto = false, reprise = null, setReprise = null, onRepartir = null, dejaCree = false,
 }) {
   const relireCatalogue = useCatalogueNonLu() // lot 90 (B80)
   // E7d (revue lot 4, M4) — des modifications NON enregistrées à l'écran : « Mettre à
@@ -130,7 +130,7 @@ export default function BandeauxEdition({
           ]}
         />
       )}
-      <BandeauReprise reprise={reprise} onRepartir={onRepartir} onFermer={() => setReprise(null)} />
+      <BandeauReprise reprise={reprise} dejaCree={dejaCree ? editDevis?.reference : null} onRepartir={onRepartir} onFermer={() => setReprise(null)} />
       {brouillonProposable && !repriseAuto && (
         <div
           data-testid="draft-restore-banner"

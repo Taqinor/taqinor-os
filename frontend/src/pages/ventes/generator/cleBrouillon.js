@@ -30,3 +30,36 @@ export function cleBrouillon(entree, utilisateur, magasin) {
   const auteur = lire(magasin, base)?.auteur
   return auteur != null && String(auteur) !== String(utilisateur) ? sienne : base
 }
+
+// ── UN SEUL DEVIS PAR SAISIE ─────────────────────────────────────────────────
+// Le brouillon d'une CRÉATION porte `creation` dès que « Créer le devis » part :
+//   { cle, corps }  la demande envoyée, issue encore inconnue ;
+//   { devis: id }   le devis existe : la saisie, elle, est rangée sous SA clé d'édition.
+const PREFIXE_DEVIS = `${PREFIXE}devis:`
+const deCeCompte = (brouillon, utilisateur) => String(brouillon?.auteur ?? '') === String(utilisateur ?? '')
+
+/** Le renvoi posé à la porte d'entrée vers le devis déjà créé (écrit AVEC chaque brouillon de ce devis). */
+export const renvoiVersDevis = (porte, devis, auteur) => ({
+  cle: porte, valeur: { ...(auteur == null ? {} : { auteur }), creation: { devis } },
+})
+
+/** L'id du devis que cette porte d'entrée a déjà créé, sans avoir fini de l'enregistrer ; sinon `null`. */
+export function devisDejaCree(entree, utilisateur, magasin) {
+  if (entree?.edit || entree?.auto) return null
+  const brouillon = lire(magasin, cleBrouillon(entree, utilisateur, magasin))
+  return deCeCompte(brouillon, utilisateur) ? brouillon?.creation?.devis ?? null : null
+}
+
+/** Le devis est enregistré (ou abandonné) : plus aucune porte n'y renvoie, sa saisie gardée est effacée. */
+export function oublierDevis(devis, utilisateur, magasin) {
+  if (devis == null || !magasin) return
+  try {
+    const edition = PREFIXE + cleDeBase({ edit: devis })
+    Object.keys(magasin).filter((nom) => nom.startsWith(PREFIXE_DEVIS)).forEach((nom) => {
+      const brouillon = lire(magasin, nom.slice(PREFIXE.length))
+      const concerne = nom === edition || nom === `${edition}:u${utilisateur}`
+        || String(brouillon?.creation?.devis ?? '') === String(devis)
+      if (concerne && deCeCompte(brouillon, utilisateur)) magasin.removeItem(nom)
+    })
+  } catch { /* stockage indisponible : rien n'y était gardé */ }
+}

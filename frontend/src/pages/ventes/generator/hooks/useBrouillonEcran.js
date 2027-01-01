@@ -4,7 +4,7 @@
 // brouillon périmé / proposable, `marquerEnregistre`, `handleRestoreDraft`.
 // Corps verbatim ; `ctx` porte, nom par nom, ce que le corps lit du
 // composant. Appelé à la MÊME position (ordre des hooks inchangé).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { toast } from '../../../../ui/confirm'
 import { useDirtyGuard } from '../../../../ui/useDirtyGuard'
@@ -13,7 +13,7 @@ import { useDraftAutosave } from '../../../../ui/useDraftAutosave'
 import { DEFAULT_MONTHLY_BILLS } from '../../../../features/ventes/solar'
 import { withKeys } from '../../../../features/ventes/quote/ligneFabrique.js'
 import { profilCiVide } from '../../../../features/ventes/quote/profilCi'
-import { cleBrouillon } from '../cleBrouillon'
+import { cleBrouillon, oublierDevis, renvoiVersDevis } from '../cleBrouillon'
 
 const signatureLignes = (ls) => JSON.stringify(ls.map((l) => [
   l._key, l.produit, l.designation, l.quantite, l.prixManuel, l.quantiteManuelle]))
@@ -60,9 +60,20 @@ export function useBrouillonEcran(ctx) {
   const [premierCompte] = useState(compte)
   const auteur = compte ?? premierCompte
   const { lead: leadEntree, client: clientEntree } = entree
+  // Devis créé DEPUIS cet écran de création : sa saisie est rangée sous SA clé d'édition, et la porte d'entrée y renvoie.
+  // Sans cela, la page rechargée remettait la saisie en création et en faisait un second devis.
+  const creeIci = editId ? null : editDevis?.id ?? null
+  const porte = useMemo(
+    () => cleBrouillon({ lead: leadEntree, client: clientEntree }, premierCompte, globalThis.localStorage),
+    [leadEntree, clientEntree, premierCompte])
+  const edite = editId || creeIci
   const draftKey = useMemo(
-    () => cleBrouillon({ edit: editId, lead: leadEntree, client: clientEntree }, premierCompte, globalThis.localStorage),
-    [editId, leadEntree, clientEntree, premierCompte])
+    () => (edite ? cleBrouillon({ edit: edite }, premierCompte, globalThis.localStorage) : porte),
+    [edite, porte, premierCompte])
+  const renvoi = useMemo(() => (creeIci ? renvoiVersDevis(porte, creeIci, auteur) : null), [creeIci, porte, auteur])
+  // `{ creation: { cle, corps? } }` : la demande de création partie d'ici, gardée avec la saisie.
+  const creationRef = useRef(null)
+  const lireCreation = useCallback(() => creationRef.current ?? {}, [])
   // Snapshot des champs éditables saillants (les référentiels leads/clients/
   // produits ne sont jamais persistés — seulement la saisie de l'utilisateur).
   const draftSnapshot = useMemo(() => ({
@@ -187,22 +198,50 @@ export function useBrouillonEcran(ctx) {
   }, [editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable) (D-ENF22)
   useEffect(() => {
     if (referenceFigeeRef.current) return
+    // Création jamais enregistrée en entier : aucune référence à suivre. Le registre du devis à peine créé rouvrait la
+    // fenêtre, et toute la saisie passait pour « déjà enregistrée » : plus gardée, plus de mise en garde à la sortie.
+    if (!editId && referenceEcran == null) return
     const sansGeste = Boolean(editId) && gestesRef.current != null && !gestesRef.current.aGeste()
     if (sansGeste || Date.now() < captureReferenceJusqua.current) {
       if (!sansGeste) retoucheAbsorbeeRef.current = true
       setReferenceEcran(snapshotJson)
     }
-  }, [snapshotJson, editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable) (D-ENF22)
+  }, [snapshotJson, editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable), referenceEcran se lit sans relancer (D-ENF22)
   const dirty = referenceEcran != null
     ? (!editId || gesteSur === editId) && snapshotJson !== referenceEcran
     : (editId ? false : formulaireNonVierge)
-  const { restored, restore, discard, clear: purger, savedAt } = useDraftAutosave(draftKey, draftSnapshot, {
-    enabled: dirty && Boolean(editId || gesteSur || !(leadEntree || clientEntree)),
-    auteur,
-    version: editId ? (editDevis?.updated_at ?? null) : undefined,
+  const { restored, restore, discard, clear: purger, savedAt, garder } = useDraftAutosave(draftKey, draftSnapshot, {
+    enabled: dirty && Boolean(edite || gesteSur || !(leadEntree || clientEntree)),
+    auteur, annexe: edite ? null : lireCreation, renvoi,
+    version: edite ? (editDevis?.updated_at ?? null) : undefined,
   })
   useDirtyGuard(dirty)
-  const clear = () => { referenceFigeeRef.current = false; purger() }
+  const creeRef = useRef(null)
+  const clear = () => {
+    referenceFigeeRef.current = false
+    creationRef.current = null
+    purger()
+    oublierDevis(editId || creeRef.current, auteur, globalThis.localStorage)
+  }
+  const creation = {
+    enCours: () => creationRef.current?.creation ?? null,
+    // Écrit AVANT l'envoi : une page fermée pendant la requête retrouve la même demande.
+    noter: (demande) => { creationRef.current = { creation: demande }; garder() },
+    // La réponse est là : tout de suite, sans attendre un rendu, la porte renvoie au devis et sa saisie le suit.
+    faite: (devis) => {
+      creationRef.current = null
+      creeRef.current = devis.id
+      const magasin = globalThis.localStorage
+      const { cle, valeur } = renvoiVersDevis(porte, devis.id, auteur)
+      try {
+        magasin.setItem(`taqinor:draft:${cleBrouillon({ edit: devis.id }, premierCompte, magasin)}`, JSON.stringify({
+          savedAt: new Date().toISOString(), version: devis.updated_at ?? null,
+          ...(auteur == null ? {} : { auteur }), data: draftSnapshot,
+        }))
+        magasin.setItem(`taqinor:draft:${cle}`, JSON.stringify(valeur))
+      } catch { /* stockage indisponible : aucun brouillon ne reviendra non plus */ }
+    },
+  }
   // QJR581 — un brouillon local d'édition n'est repris que s'il porte la
   // version COURANTE du devis ; sinon (devis modifié depuis, ou brouillon
   // d'avant QJR581 sans version) il est purgé, avec une notice.
@@ -224,6 +263,7 @@ export function useBrouillonEcran(ctx) {
 
   // Restauration : réinjecte le snapshot sauvegardé dans tous les setters.
   const handleRestoreDraft = () => {
+    if (!editId && restored?.creation) creationRef.current = { creation: restored.creation }
     const d = restore()
     if (!d) return
     // Des lignes reprises sont une saisie, même encore marquées « composées ».
@@ -342,6 +382,6 @@ export function useBrouillonEcran(ctx) {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
     // EDC7 — l'état « non enregistré » suivi par le panneau (onDirtyChange).
     dirty, retoucheAbsorbeeRef,
-    repriseAuto, reprise, setReprise, reprendreSeul,
+    repriseAuto, reprise, setReprise, reprendreSeul, creation,
   }
 }

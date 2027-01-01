@@ -340,4 +340,74 @@ describe('V-E-15 — au clavier', () => {
     await waitFor(() => expect(ventesApi.replaceLignesDevis).toHaveBeenCalledTimes(1))
     expect(PANNEAU.id).toBe(ventesApi.replaceLignesDevis.mock.calls[0][1][0].produit * 1)
   }, 20000)
+
+  // Tab jusqu'à l'élément attendu : il est donc atteignable sans souris, dans l'ordre de la page.
+  const tabulerJusqua = async (user, trouver, max = 120) => {
+    for (let i = 0; i < max; i += 1) {
+      const cible = trouver()
+      if (cible && document.activeElement === cible) return cible
+      await user.tab()
+    }
+    throw new Error('jamais atteint au clavier')
+  }
+
+  it('sans souris : chercher le client, chercher un produit, saisir la quantité, créer le devis', async () => {
+    const user = userEvent.setup()
+    // Le serveur filtre sur ce qui est tapé (`search`).
+    crmApi.getClients.mockImplementation((criteres) => Promise.resolve({
+      data: [{ id: 9, nom: 'Karim Alaoui' }, { id: 10, nom: 'Salma Idrissi' }]
+        .filter((c) => c.nom.includes(criteres?.search ?? '')),
+    }))
+    crmApi.getClient.mockResolvedValue({ data: { id: 10, nom: 'Salma Idrissi' } })
+    ventesApi.createDevisAtomic = vi.fn().mockResolvedValue({ data: { id: 900, reference: 'DEV-202610-0900' } })
+    renderGenerateurPage('/ventes/devis/nouveau')
+    await waitFor(() => expect(qte(0)).toBeTruthy())
+
+    const client = await tabulerJusqua(user, () => document.getElementById('gen-client'))
+    await user.keyboard('{Enter}')
+    await user.keyboard('Salma')
+    await screen.findByRole('option', { name: /Salma Idrissi/ })
+    await waitFor(() => expect(screen.queryByRole('option', { name: /Karim/ })).toBeNull())
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(client).toHaveTextContent('Salma Idrissi'))
+
+    const choisirProduit = async (ligne, texte) => {
+      const cellule = () => lignes()[ligne]?.querySelector('td[data-label="Produit (stock)"]')
+      await tabulerJusqua(user, () => cellule()?.querySelector('button'))
+      await user.keyboard('{Enter}')
+      await user.type(await screen.findByPlaceholderText(/Chercher un produit/), texte)
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(cellule().querySelector('button')).toHaveTextContent(texte))
+    }
+    await choisirProduit(0, 'Panneau Canadien')
+    await tabulerJusqua(user, () => qte(0))
+    await user.keyboard('{Control>}a{/Control}8')
+    await choisirProduit(1, 'Onduleur')
+    await tabulerJusqua(user, () => qte(1))
+    await user.keyboard('{Control>}a{/Control}1')
+    await user.keyboard('{Control>}s{/Control}')
+    // Les lignes du modèle restées sans produit sont annoncées (AGNR73) : le même Ctrl+S confirme, sans souris.
+    await screen.findByTestId('lignes-ecartees')
+    await user.keyboard('{Control>}s{/Control}')
+    await waitFor(() => expect(ventesApi.createDevisAtomic,
+      screen.queryByTestId('erreur-enregistrement')?.textContent).toHaveBeenCalledTimes(1))
+    const [corps] = ventesApi.createDevisAtomic.mock.calls[0]
+    expect(corps.client).toBe(10)
+    expect(corps.lignes.map((l) => [l.produit * 1, l.quantite * 1])).toEqual([[PANNEAU.id, 8], [ONDULEUR.id, 1]])
+  }, 30000)
+
+  it('l’éditeur ne réagit à aucune touche seule : lettres et chiffres hors d’un champ ne font rien', async () => {
+    renderGenerateurPage()
+    await attendreEdition({ designation: null })
+    await waitFor(() => expect(qte(38)).toBeTruthy())
+    const bouton = screen.getByRole('button', { name: 'Enregistrer les modifications' })
+    bouton.focus()
+    for (const key of 'abcdefghijklmnopqrstuvwxyz0123456789?/') {
+      expect(fireEvent.keyDown(bouton, { key }), `touche « ${key} »`).toBe(true) // jamais retenue par l'écran
+    }
+    expect(document.activeElement).toBe(bouton)
+    expect(lignes()).toHaveLength(39)
+    expect(screen.queryByTestId('gen-barre-non-enregistre')).toBeNull()
+    expect(ventesApi.replaceLignesDevis).not.toHaveBeenCalled()
+  })
 })
