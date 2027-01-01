@@ -190,7 +190,7 @@ def _composition(devis, avec, lignes):
     « avec » de l'étude fusionnée aux lignes « sans » DU DEVIS.
 
     Gardées telles quelles : lignes sans article (sections, notes, texte
-    libre ; l'écrivain les refuse, :func:`_ecrire` les recrée), optionnelles,
+    libre ; rendues à part, ``lignes_sans_article``), optionnelles,
     ajoutées à la main (``ligne_composee`` faux), sauf celles qui tiennent lieu
     d'une ligne de l'étude (:func:`_tiennent_lieu`, qui refuse le double
     compte). Un article déjà dans l'option
@@ -286,7 +286,6 @@ def _ecrire(devis, avec, nombre, maxi, lignes, user, *, garder=True):
 
     from .etude_ci_batterie import CLE_BANQUE_RECOMMANDEE
     from .etude_schema import ECRAN, MOTEUR_CI, ecrire
-    from .lignes import creer_ligne, noter_ligne_ajoutee
     from .modifiabilite import rebaser_echeancier, ttc_du_devis
     from .pipeline import MODE_ECRIRE, ORIGINE_AUTO, IntentionDevis, appliquer
     composition, sans_article = (_composition(devis, avec, lignes) if garder
@@ -301,9 +300,7 @@ def _ecrire(devis, avec, nombre, maxi, lignes, user, *, garder=True):
         appliquer(devis, IntentionDevis(
             origine=ORIGINE_AUTO, mode=MODE_ECRIRE, company=devis.company, user=user,
             lead=devis.lead, mode_installation=devis.mode_installation.lower(),
-            composition=composition))
-        for champs in sans_article:
-            noter_ligne_ajoutee(creer_ligne(devis, **champs))
+            composition=composition, lignes_sans_article=tuple(sans_article)))
         try:
             rebaser_echeancier(devis, ttc_avant=ttc_avant)
         except EcheancierIncoherent as exc:

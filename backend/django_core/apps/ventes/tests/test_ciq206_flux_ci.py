@@ -1410,6 +1410,19 @@ class RecompositionGardeOptionSansTests(ciq120.RecomposerBatteriesTests):
         self.assertEqual(self._prix_panneaux(relu), {prix})
         self.assertEqual(self._lignes_sans(relu), sans_avant)
 
+    def test_instantane_du_geste_porte_les_lignes_sans_article(self):
+        """Revenir à la version du geste ne perd pas « Transport » (3 000 HT) :
+        l'unique instantané du geste est pris toutes lignes écrites."""
+        devis, _reco = self._devis()
+        self._retoucher(devis)
+        avant = devis.config_snapshots.count()
+        self.assertEqual(self._post(devis.pk, 1).status_code, 200)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(relu.config_snapshots.count(), avant + 1)
+        lignes = relu.config_snapshots.last().contenu['lignes']
+        self.assertIn('Transport', [li['designation'] for li in lignes])
+        self.assertEqual(len(lignes), relu.lignes.count())
+
 
 class DevisFinalEnregistreTests(ciq120.RecomposerBatteriesTests):
     """Fondateur 19/11/2026 (« where is final quote button ») — la case
