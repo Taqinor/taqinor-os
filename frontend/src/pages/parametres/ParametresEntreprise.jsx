@@ -62,6 +62,7 @@ import NotificationsAdminSection from './NotificationsAdminSection'
 import SecuriteTerrainSection from './SecuriteTerrainSection'
 import EquipeSection from './EquipeSection'
 import MessagesSection from './MessagesSection'
+import EnvoisClientsSection from './EnvoisClientsSection'
 import EmailSection from './EmailSection'
 import ApiWebhooksSection from './ApiWebhooksSection'
 import AvanceSection from './AvanceSection'
@@ -1147,6 +1148,7 @@ export default function ParametresEntreprise() {
           {tab === 'equipe'   && <EquipeSection {...ctx} />}
           {tab === 'messages' && <MessagesSection {...ctx} />}
           {/* N87/N88 — état du compte d'envoi email & capture entrante (autonome). */}
+          <SectionGardee actif={tab === 'envois'} vue={vues.envois}><EnvoisClientsSection /></SectionGardee>
           <SectionGardee actif={tab === 'email'} vue={vues.email}><EmailSection /></SectionGardee>
           {/* N89 — clés d'API publiques & webhooks signés (section autonome). */}
           {tab === 'api'      && <ApiWebhooksSection />}
