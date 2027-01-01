@@ -57,7 +57,6 @@ class DevisOngletsActionsMixin:
             queryset = queryset.filter(predicats.onglet(onglet))
         return annoter_lignes(trier(queryset, tri), predicats)
 
-    # api-only: appelée par la liste des devis (``getDevisOnglets``), lane écran du lot 7.
     @extend_schema(responses=DevisOngletsSerializer)
     @action(pagination_class=None, detail=False, methods=['get'],
             url_path='onglets', permission_classes=[LectureVentes])
@@ -95,7 +94,6 @@ class DevisOngletsActionsMixin:
             'client': {'id': nomme['client_id'], 'nom': nomme['client__nom']} if nomme else None,
         })
 
-    # api-only: appelée par la liste des devis (``rangerBrouillons``), lane écran du lot 7.
     @extend_schema(request=DevisRangerBrouillonsCorpsSerializer,
                    responses=DevisRangerBrouillonsSerializer)
     @action(detail=False, methods=['post'], url_path='ranger-brouillons',

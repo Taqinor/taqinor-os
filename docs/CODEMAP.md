@@ -467,7 +467,7 @@ commercial section above). Both JWT-protected, both no-op without their key.
 
 ### ventes — Liste des devis par onglets (L5 Ventes, lot 7, 01/2027)
 
-- Prédicats uniques (onglets, vieux brouillon, brouillon rangé, corrigé non relu, à facturer) : `apps/ventes/selectors_onglets_devis.py`, lus par les lignes, les nombres et les drapeaux. Routes `GET ventes/devis/onglets/` et `POST ventes/devis/ranger-brouillons/` (`views/devis_onglets.py`, écriture `domain/rangement_brouillons.py`, champ `Devis.range_le` dans `models_preuves.BrouillonRangeable`) ; paramètres de la liste `onglet`, `brouillons`, `client`, `corriges_non_relus`, `tri` (absents = la liste d'avant). Contrats `contract_samples/devis_onglets.json` et `devis_ranger_brouillons.json`. Écran : `frontend/src/pages/ventes/DevisList.jsx` et `devisList/`.
+- Prédicats uniques (onglets, vieux brouillon, brouillon rangé, corrigé non relu, à facturer) : `apps/ventes/selectors_onglets_devis.py`, lus par les lignes, les nombres et les drapeaux. Routes `GET ventes/devis/onglets/` et `POST ventes/devis/ranger-brouillons/` (`views/devis_onglets.py`, écriture `domain/rangement_brouillons.py`, champ `Devis.range_le` dans `models_preuves.BrouillonRangeable`) ; paramètres de la liste `onglet`, `brouillons`, `client`, `corriges_non_relus`, `tri` (absents = la liste d'avant). Contrats `contract_samples/devis_onglets.json` et `devis_ranger_brouillons.json`. Écran : `frontend/src/pages/ventes/DevisList.jsx` et `devisList/` (`useListeUrlEtat.js` : filtres dans l’adresse ; `ouEnEst.js` : phrase « Où ça en est » ; `DevisOnglets.jsx`, `DevisBarre.jsx`, `CellulesListe.jsx`, `BarresSelection.jsx`).
 
 ### installations — Chantiers L5, coque et fiche (12/2026)
 

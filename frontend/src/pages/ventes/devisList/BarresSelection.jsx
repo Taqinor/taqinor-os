@@ -47,13 +47,13 @@ export function BarreBrouillons({ vue, ids, selection, setSelection, relire }) {
       if (faits.length) {
         const s = faits.length > 1 ? 's' : ''
         toast.success(
-          versRanges ? `${brouillonsDe(faits.length)} rangé${s}, rien n’est supprimé` : `${brouillonsDe(faits.length)} remis dans la liste`,
+          versRanges ? `${brouillonsDe(faits.length)} rangé${s}, rien n’est supprimé` : `${brouillonsDe(faits.length)} remis avec les vieux brouillons`,
           annulable ? { duration: 10000, action: { label: 'Annuler', onClick: () => envoyer(faits, !versRanges, false) } } : undefined,
         )
       }
       direIgnores(data?.ignores)
     } catch (err) {
-      toast.error(frenchError(err, versRanges ? 'Ces brouillons n’ont pas pu être rangés.' : 'Ces brouillons n’ont pas pu être remis dans la liste.'))
+      toast.error(frenchError(err, versRanges ? 'Ces brouillons n’ont pas pu être rangés.' : 'Ces brouillons n’ont pas pu être remis avec les vieux brouillons.'))
     } finally {
       setOccupe(false)
     }
@@ -63,7 +63,7 @@ export function BarreBrouillons({ vue, ids, selection, setSelection, relire }) {
   const tout = ids.every((id) => selection.includes(id))
   const geste = ranger
     ? (n > 1 ? `Ranger les ${n} brouillons` : 'Ranger le brouillon')
-    : 'Remettre dans la liste'
+    : 'Remettre avec les vieux brouillons'
   return (
     <div className={n ? 'devis-selection devis-selection-active' : 'devis-selection'} role="group"
       aria-label="Brouillons choisis">

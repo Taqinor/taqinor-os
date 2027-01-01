@@ -26,6 +26,7 @@ import ventesApi from '../../../api/ventesApi'
 import uxviewsApi from '../../../api/uxviewsApi'
 import { toast } from '../../../ui'
 import { ouEnEst } from './ouEnEst.js'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 const devis = (id, extra = {}) => ({
   id, reference: `DEV-L7-${id}`, client: 3, client_nom: 'Atlas SARL', ville: 'Agadir', statut: 'envoye',
@@ -64,6 +65,8 @@ function afficher({ url = '/ventes/devis', lignes = [devis(1), devis(2)], onglet
     </Provider>,
   )
 }
+/* La réponse du contrat committé ; seuls les identifiants sont ceux des lignes affichées. */
+const rangement = (ids) => ({ data: { ...exempleContrat('ventes', 'devis_ranger_brouillons', 'exemple_vide'), ranges: ids.length, ids } })
 const adresse = () => decodeURIComponent(screen.getByTestId('adresse').textContent)
 const demande = () => fetchDevis.mock.lastCall[0]
 const plat = (el) => el.textContent.replace(/\s/g, ' ')
@@ -235,7 +238,7 @@ describe('Vieux brouillons', () => {
   it('tout cocher, ranger, annuler : les deux envois, et la liste relue', async () => {
     const user = userEvent.setup()
     const dit = vi.spyOn(toast, 'success').mockReturnValue(1)
-    ventesApi.rangerBrouillons.mockImplementation((ids) => Promise.resolve({ data: { ranges: ids.length, ids, ignores: [] } }))
+    ventesApi.rangerBrouillons.mockImplementation((ids) => Promise.resolve(rangement(ids)))
     afficher({ url: '/ventes/devis?brouillons=vieux', lignes: brouillons, onglets: VIEUX })
     const barre = screen.getByRole('group', { name: 'Brouillons choisis' })
     await user.click(within(barre).getByRole('button', { name: 'Tout cocher' }))
@@ -254,24 +257,23 @@ describe('Vieux brouillons', () => {
   it('un devis que le serveur n’a pas rangé : sa raison est dite', async () => {
     const user = userEvent.setup()
     const avis = vi.spyOn(toast, 'warning').mockReturnValue(1)
-    ventesApi.rangerBrouillons.mockResolvedValue({ data: {
-      ranges: 0, ids: [], ignores: [{ id: 11, reference: 'DEV-L7-11', raison: 'Ce devis n’est pas un brouillon.' }] } })
+    ventesApi.rangerBrouillons.mockResolvedValue({ data: exempleContrat('ventes', 'devis_ranger_brouillons') })
     afficher({ url: '/ventes/devis?brouillons=vieux', lignes: brouillons, onglets: VIEUX })
     await user.click(within(screen.getByText('DEV-L7-11').closest('tr')).getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Ranger le brouillon' }))
-    await waitFor(() => expect(avis.mock.lastCall?.[0]).toContain('DEV-L7-11 — Ce devis n’est pas un brouillon.'))
+    await waitFor(() => expect(avis.mock.lastCall?.[0]).toContain('DEV-202611-0042 — Ce devis n\'est pas un brouillon.'))
   })
 
   it('« Rangés » les revoit et les remet dans la liste', async () => {
     const user = userEvent.setup()
     vi.spyOn(toast, 'success').mockReturnValue(1)
-    ventesApi.rangerBrouillons.mockResolvedValue({ data: { ranges: 1, ids: [11], ignores: [] } })
+    ventesApi.rangerBrouillons.mockResolvedValue(rangement([11]))
     afficher({ lignes: [{ ...brouillons[0], range_le: '2026-08-19T09:00:00Z' }] })
     ouvrirFiltres()
     await user.click(screen.getByRole('button', { name: /^Rangés \(3\)/ }))
     expect(demande().brouillons).toBe('ranges')
     await user.click(screen.getByRole('button', { name: 'Tout cocher' }))
-    await user.click(screen.getByRole('button', { name: 'Remettre dans la liste' }))
+    await user.click(screen.getByRole('button', { name: 'Remettre avec les vieux brouillons' }))
     expect(ventesApi.rangerBrouillons).toHaveBeenLastCalledWith([11], false)
   })
 })

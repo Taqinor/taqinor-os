@@ -702,6 +702,8 @@
     buckets:inconnu, mode:texte, rows:inconnu, total_en_cours:inconnu
 - frontend/src/api/ventesApi.js :: getDevisActionBoard -> /api/django/ventes/devis/action-requise
     buckets:inconnu, devis:inconnu, wa_drafts:inconnu
+- frontend/src/api/ventesApi.js :: getDevisOnglets -> /api/django/ventes/devis/onglets
+    brouillons_ranges:inconnu, client:inconnu, corriges_non_relus:inconnu, onglets:liste, vieux_brouillons:inconnu, vue:objet
 - frontend/src/api/ventesApi.js :: getDevisSynthese -> /api/django/ventes/devis/synthese
     a_relancer:inconnu, batterie:inconnu, par_statut:inconnu, remplaces:inconnu, total:inconnu, totaux_a_jour:inconnu, totaux_en_attente:inconnu
 - frontend/src/api/ventesApi.js :: getFacturesKpis -> /api/django/ventes/factures/kpis
@@ -728,6 +730,8 @@
     devis_statut:inconnu
 - frontend/src/api/ventesApi.js :: postEtudeHorairePreview -> /api/django/ventes/etude-horaire/preview
     avertissements:inconnu, consommation:objet, detail:texte, dimensionnement:inconnu, estimation_conso:inconnu, etude:inconnu, profil:objet
+- frontend/src/api/ventesApi.js :: rangerBrouillons -> /api/django/ventes/devis/ranger-brouillons
+    ids:inconnu, ignores:inconnu, ranges:nombre
 - frontend/src/api/ventesApi.js :: recomposerBatteriesCi -> /api/django/ventes/etude-ci/recomposer-batteries
     alertes:liste, devis_id:inconnu, kwc_avec:inconnu, lignes_changees:booleen, nb_batteries:inconnu, nb_panneaux_avec:inconnu, onduleur_extension:inconnu, quantite_recommandee:inconnu
 - frontend/src/api/ventesApi.js :: resoudrePlanCommission -> /api/django/ventes/plans-commission/resoudre
