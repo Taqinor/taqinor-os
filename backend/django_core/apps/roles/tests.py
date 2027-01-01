@@ -410,6 +410,40 @@ class RolesEscalationGuardTest(TestCase):
         r.refresh_from_db()
         self.assertIn('paie_gerer', r.permissions)
 
+    def test_non_admin_ne_reduit_ni_ne_supprime_un_role_plus_large(self):
+        """TR-10 — le rôle EXISTANT compte aussi : un Commercial responsable ne
+        réduit ni ne supprime un rôle sans porteur plus large que le sien ; il
+        garde la main sur un rôle plus étroit, et le Directeur sur tous."""
+        from django.core.management import call_command
+        call_command('init_roles', verbosity=0)
+
+        def compte(nom, role):
+            return self._api(User.objects.create_user(
+                username=nom, password='x', company=self.company,
+                role=Role.objects.get(company=self.company, nom=role)))
+        responsable = compte('tr10_resp', 'Commercial responsable')
+        directeur = compte('tr10_dir', 'Directeur')
+        codes = ['crm_voir', 'compta_valider']
+        large = Role.objects.create(
+            company=self.company, nom='TR10 large', permissions=codes)
+        etroit = Role.objects.create(
+            company=self.company, nom='TR10 étroit', permissions=['crm_voir'])
+        url = f'/api/django/roles/{large.id}/'
+        for geste, appel in (
+                ('réduire', lambda: responsable.patch(
+                    url, {'permissions': ['crm_voir']}, format='json')),
+                ('supprimer', lambda: responsable.delete(url))):
+            with self.subTest(geste=geste):
+                resp = appel()
+                self.assertEqual(resp.status_code, 403, resp.data)
+                self.assertEqual(resp.data.get('code'), 'role_plus_large', resp.data)
+                self.assertEqual(Role.objects.get(pk=large.pk).permissions, codes)
+        resp = responsable.delete(f'/api/django/roles/{etroit.id}/')
+        self.assertEqual(resp.status_code, 204, resp.data)
+        resp = directeur.patch(url, {'permissions': ['crm_voir']}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(directeur.delete(url).status_code, 204)
+
     def test_non_admin_ne_change_pas_le_perimetre_de_donnees(self):
         """ADRG98 — le Commercial responsable (rôle système `init_roles`) ne
         vide pas les entités visibles ni ne pose un périmètre sur son propre
