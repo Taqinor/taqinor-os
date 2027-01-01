@@ -614,8 +614,15 @@ for (const appareil of [
       await ouvrirLeads(page, 'kanban')
       await expect(page.locator('article.kb-card').first()).toBeVisible()
       await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
-      // Un montage en cascade, lui, se produit après la lecture : on le laisse venir.
-      await page.waitForTimeout(3000)
+      // Un montage en cascade, lui, se produit après la lecture : on attend que
+      // le nombre de cartes ne bouge plus entre deux relevés espacés d'une seconde.
+      let avant = -1
+      await expect.poll(async () => {
+        const n = await page.locator('article.kb-card').count()
+        const stable = n === avant
+        avant = n
+        return stable
+      }, { intervals: [1000], timeout: 30_000, message: 'le nombre de cartes se stabilise' }).toBe(true)
       const colonnes = await page.locator('.kb-col').evaluateAll((cols) => cols.map((c) => ({
         cartes: c.querySelectorAll('article.kb-card').length, vu: c.clientHeight, haut: c.scrollHeight,
       })))
