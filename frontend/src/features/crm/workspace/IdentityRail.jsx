@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Badge, badgeVariants, Button, IconButton, StatusPill,
-  Avatar, AvatarFallback, DatePicker, FieldSavedPulse,
+  Avatar, AvatarFallback,
   Popover, PopoverTrigger, PopoverContent,
   Dialog, DialogContent, DialogTitle,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
@@ -18,7 +18,6 @@ import { toast } from '../../../ui/confirm'
 import { EVENEMENT_OUVRIR } from '../../ia/copilotMessages'
 // CALX47 — la porte du module Calepinage, ouverte depuis la fiche du lead.
 import calepinageApi from '../../../api/calepinageApi'
-import AssigneePicker from '../../../components/AssigneePicker'
 import useDroitMetier from '../../sav/useDroitMetier' // code fin, sinon palier (HasPermissionOrLegacy)
 import ScoreBadge from '../ScoreBadge'
 import StageControl from './StageControl'
@@ -30,21 +29,11 @@ import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
 import BandeauxIdentite from './BandeauxIdentite'
+import SuiviIdentite from './SuiviIdentite'
 import { plusRecentContact } from '../contactReel'
 import { catalogueCiBloque, raisonCatalogueCi } from './devisTabLogique'
 import useAppelLead from './useAppelLead'
 import FenetreAppel from './FenetreAppel'
-
-// LW15 — Date locale « YYYY-MM-DD » depuis l'objet Date du DatePicker (jamais
-// via toISOString → pas de décalage UTC, cf. classe de bug LW5).
-function toIsoLocal(d) {
-  if (!d) return ''
-  const dt = d instanceof Date ? d : new Date(d)
-  if (Number.isNaN(dt.getTime())) return ''
-  const m = String(dt.getMonth() + 1).padStart(2, '0')
-  const j = String(dt.getDate()).padStart(2, '0')
-  return `${dt.getFullYear()}-${m}-${j}`
-}
 
 // LWC2 — « Dernier échange » : les seules touches HUMAINES du chatter (une
 // modification de champ ou une création automatique n'est pas un échange).
@@ -87,26 +76,6 @@ function demanderALAssistant(leadId) {
 
 export default function IdentityRail({ state, onAction, onFusion, users = [], archiveBusy = false }) {
   const server = state.server || {}
-
-  // ── Triade (LW15) : responsable · prochaine action · relance ────────────────
-  // La relance pulse (FieldSavedPulse) au succès de sauvegarde qui suit une
-  // édition faite depuis le rail. saveState hoisté (scalaire) pour la dep.
-  const saveState = state.saveState
-  const [relancePulse, setRelancePulse] = useState(0)
-  const relancePendingRef = useRef(false)
-  useEffect(() => {
-    if (saveState === 'saved' && relancePendingRef.current) {
-      relancePendingRef.current = false
-      setRelancePulse((n) => n + 1)
-    }
-  }, [saveState])
-  const owner = getField(state, 'owner')
-  const relance = getField(state, 'relance_date')
-  const nextActivity = server.next_activity
-  const onRelanceChange = (d) => {
-    relancePendingRef.current = true
-    onAction('set-field', { key: 'relance_date', value: toIsoLocal(d) })
-  }
 
   // ── Identité ───────────────────────────────────────────────────────────────
   const prenom = getField(state, 'prenom') || ''
@@ -427,52 +396,11 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
         </div>
       )}
 
-      {/* Triade obligatoire (LW15) : responsable · prochaine action · relance */}
-      <div className="lw-rail-triade">
-        <div className="lw-rail-field">
-          <span className="lw-rail-label">Responsable</span>
-          <AssigneePicker
-            users={users} disabled={!peutReassigner || exemple}
-            value={owner ?? ''} nomServi={server.owner_nom}
-            onChange={(id) => onAction('set-field', { key: 'owner', value: id ?? '' })}
-          />
-          {exemple && (
-            <span className="text-xs text-muted-foreground">Fiche d’exemple : elle reste à votre nom.</span>
-          )}
-        </div>
-        <div className="lw-rail-field">
-          <span className="lw-rail-label">Prochaine action</span>
-          {nextActivity ? (
-            <span className="lw-rail-nextact" data-state={nextActivity.state}>
-              ⏰ {nextActivity.summary} — {nextActivity.due_date}
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="lw-rail-nextact-empty"
-              onClick={() => onAction('plan')}
-              title="Aucune activité planifiée — planifier une prochaine action"
-            >
-              <Badge tone="warning" className="lw-badge-aa">Sans prochaine action</Badge>
-              <span className="lw-rail-nextact-cta">Planifier</span>
-            </button>
-          )}
-        </div>
-        {/* A3-05 — le repère est le champ entier : sur le bouton de la date, la consigne posée
-            au-dessus entrait dans le sélecteur et sa croix « Effacer la date » flottait dedans. */}
-        <div className="lw-rail-field" data-aide={exemple ? 'geste-fixer-rappel' : undefined}>
-          <span className="lw-rail-label">Relance le</span>
-          <FieldSavedPulse pulseKey={relancePulse}>
-            <DatePicker
-              value={relance ? new Date(`${relance}T00:00:00`) : null}
-              onChange={onRelanceChange}
-              min={new Date()} // A4-07 — un rappel ne se fixe pas dans le passé
-              disabled={!peutModifier}
-              clearable
-            />
-          </FieldSavedPulse>
-        </div>
-      </div>
+      <SuiviIdentite
+        state={state} users={users} onAction={onAction} exemple={exemple}
+        peutReassigner={peutReassigner} peutModifier={peutModifier}
+        aideRappel={exemple ? 'geste-fixer-rappel' : undefined}
+      />
 
       {/* Chips de préparation QX28 (ui/Badge — tokens uniquement, dark-safe).
           LW45 — état « manquant » discret RÉTABLI : l'ancien en-tête (avant
