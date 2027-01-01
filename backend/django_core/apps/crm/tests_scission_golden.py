@@ -659,7 +659,7 @@ _CLES_ID = {'id', 'pk'}
 #: Clé parente d'un objet imbriqué -> famille de son `id`.
 _FAMILLE_PAR_PARENT = {
     'touche': 'etape', 'etape_courante': 'etape', 'prochaine_touche': 'etape',
-    'derniere_touche': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
+    'derniere_touche': 'etape', 'ligne': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
     'commerciaux': 'user', 'par_commercial': 'user',
     'absences': 'absence', 'absence': 'absence'}
 
@@ -1598,7 +1598,7 @@ _ROUTEUR = (
 #: lignes `motif|nom`. Une route d'@action ajoutée ou déplacée change ce
 #: résumé sans toucher les deux listes ci-dessus (les `routes__*.json` triés
 #: disent alors laquelle).
-_URL_A_PLAT = (368, 'ef870e20b383a5565f55ac6fc37cb5969e305b8de20a60d4ef75b063ac9480c0')
+_URL_A_PLAT = (370, 'b91e16404712cdd273c54b9f32ed45cf68141abd8ed16a3cfbfad43dcdb8f9c3')
 
 
 def _urls_a_plat():

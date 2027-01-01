@@ -82,12 +82,12 @@ test('NTUX37: édition en masse du statut de 3 tickets, puis annulation dans la 
 
   // ── 1) Filtre sur « Planifié » (chip cliquable, L306) ───────────────────
   await statutChip(page, 'Planifié').click()
-  await expect(page.getByRole('checkbox', { name: 'Sélectionner la ligne 1' })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Sélectionner la ligne 1', exact: true })).toBeVisible()
 
   // ── 2) Sélectionne les 3 premières lignes visibles ──────────────────────
-  await page.getByRole('checkbox', { name: 'Sélectionner la ligne 1' }).click()
-  await page.getByRole('checkbox', { name: 'Sélectionner la ligne 2' }).click()
-  await page.getByRole('checkbox', { name: 'Sélectionner la ligne 3' }).click()
+  await page.getByRole('checkbox', { name: 'Sélectionner la ligne 1', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Sélectionner la ligne 2', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Sélectionner la ligne 3', exact: true }).click()
   await expect(page.getByRole('region', { name: '3 ligne(s) sélectionnée(s)' })).toBeVisible()
 
   // ── 3) Ouvre l'action « Statut → En cours » (inline ou dans « Plus ») ───

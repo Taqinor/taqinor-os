@@ -46,12 +46,13 @@ def _lignes_deja_annulees(activites, cloture_pk=None):
     """Les lignes de clôture qu'une annulation a défaites.
 
     L'annulation n'efface pas la ligne « Touche « X » » (elle en vide l'issue)
-    et écrit une note système « Annulation par … : touche « X » ». Chaque note
-    défait UNE ligne de cette touche encore debout. Deux touches peuvent
-    porter le même libellé (second cycle après un réveil) : la note défait
-    alors d'abord la ligne que l'on sait annulée (``cloture_pk``, ou une ligne
-    à l'issue vidée), jamais une ligne encore porteuse de son issue tant
-    qu'une telle ligne existe."""
+    et écrit une note système « Annulation par … : touche « X » » (ou
+    « : étape « X » », le mot d'écran du suivi, L5S-273). Chaque note défait
+    UNE ligne de cette touche encore debout. Deux touches peuvent porter le
+    même libellé (second cycle après un réveil) : la note défait alors
+    d'abord la ligne que l'on sait annulée (``cloture_pk``, ou une ligne à
+    l'issue vidée), jamais une ligne encore porteuse de son issue tant qu'une
+    telle ligne existe."""
     debout, annulees = [], set()
     for activite in activites:
         corps = activite.body or ''
@@ -63,8 +64,8 @@ def _lignes_deja_annulees(activites, cloture_pk=None):
             continue
         candidates = [
             ligne for ligne in reversed(debout)
-            if f' : touche {ligne.body.split(" »", 1)[0][len("Touche "):]} » ('
-            in corps]
+            if any(f' : {mot} {ligne.body.split(" »", 1)[0][len("Touche "):]} » ('
+                   in corps for mot in ('touche', 'étape'))]
         if not candidates:
             continue
         defaite = next(

@@ -3,12 +3,19 @@ import { X } from 'lucide-react'
 import { Button, IconButton, SkeletonCard, SkeletonTableRow } from '../../../ui'
 import StateBlock from '../../../components/StateBlock'
 import { errorMessageFrom } from '../../../lib/toast'
+import crmApi from '../../../api/crmApi'
 
 // ERR-W33-WA-MOTIFS — les deux codes de réactivation renvoyés par `prepare_whatsapp`
 // (les autres motifs du serveur sont déjà en français).
 const MOTIFS_FILE_WA = {
   palier2_ferme: 'cette réactivation n’est pas encore ouverte',
   'hors seau': 'hors du groupe de réactivation choisi',
+}
+
+// L5F-069 — le lien s'ouvre seul ; la trace suit, et son échec ne gêne personne. Sans lien
+// (numéro masqué pour ce compte), rien ne s'ouvre : rien à écrire.
+const noterOuverture = ({ lead_id: id, modele, wa_url: url }) => {
+  if (url && modele) crmApi.journaliserDiscussionOuverte(id, modele).catch(() => {})
 }
 
 // L5F-109 — une phrase par cause d'un lien `?lead=` qui ne mène à rien.
@@ -106,7 +113,9 @@ export default function BandeauxEtatLeads({
             <ul>
               {waQueue.map((q) => (
                 <li key={q.lead_id}>
-                  <a href={q.wa_url} target="_blank" rel="noopener noreferrer">
+                  <a href={q.wa_url} target="_blank" rel="noopener noreferrer"
+                    onClick={() => noterOuverture(q)}
+                    onAuxClick={(e) => { if (e.button === 1) noterOuverture(q) }}>
                     {q.nom} ({q.phone})
                   </a>
                 </li>

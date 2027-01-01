@@ -25,8 +25,24 @@ describe('scoreTooltip (VX221)', () => {
     expect(tip).toContain('+20 Facture élevée')
     expect(tip).toContain('+15 Canal')
     expect(tip).toContain('+12 Lead récent')
-    // Seuls les 3 premiers facteurs (type=+8 exclu).
-    expect(tip).not.toContain("+8 Type d'installation")
+    expect(tip).toContain("+8 Type d'installation")
+  })
+
+  // Lot 2 — toutes les raisons servies, avec leur signe : leur somme est le score écrit.
+  it('la somme des points écrits égale le score écrit, ajustement négatif compris', () => {
+    const tip = scoreTooltip({
+      score: 60,
+      score_reasons: [
+        { label: 'Facture élevée', points: 25 }, { label: 'Profil complété', points: 20 },
+        { label: 'Canal', points: 15 }, { label: 'Comportement', points: 10 }, { label: 'Ajustement', points: -10 },
+      ],
+    })
+    const [titre, detail] = tip.split('\n')
+    expect(detail).toContain('· −10 Ajustement')
+    expect(detail).not.toMatch(/\+[-−]/)
+    const points = detail.split(' · ').map((r) => Number.parseInt(r.replace('−', '-'), 10))
+    expect(points).toEqual([25, 20, 15, 10, -10])
+    expect(points.reduce((a, b) => a + b, 0)).toBe(Number(titre.match(/(\d+)\/100/)[1]))
   })
 
   it('retombe sur le libellé simple sans décomposition', () => {
