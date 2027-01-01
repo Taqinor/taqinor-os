@@ -177,3 +177,49 @@
 @media (min-width: 641px) and (max-width: 767px) {
   body:has(.lw-thumbbar) [data-sonner-toaster][data-y-position="bottom"] { bottom: 96px; }
 }
+
+/* L5F-242 — au doigt, quelle que soit la largeur : 44 px pour chaque cible de la fiche.
+   Les cibles sont nommées une à une pour ne rabaisser aucune plus haute (52 et 48 px). */
+@media (pointer: coarse) {
+  .lw-root.crm-jetons :is(
+    input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="file"]),
+    select, textarea.chatter-note-input
+  ) { min-height: var(--cible); }
+  /* La saisie couvre sa case : la case grandit avec elle, deux lignes ne se recouvrent pas. */
+  .lw-root.crm-jetons :is(.lw-energie__ch, .lw-energie__cellule, .lw-energie__renvoi, .lw-energie__lien) {
+    min-height: var(--cible);
+  }
+  /* Élargis, les gestes du composeur passent à la ligne au lieu de sortir de leur colonne. */
+  .lw-root.crm-jetons .chatter-note-box { flex: none; padding-inline-start: 8px; }
+  .lw-root.crm-jetons .chatter-note-box > .chatter-note-actions { flex: none; flex-wrap: wrap; gap: 4px 0; height: auto; max-width: 100%; min-width: 0; }
+  .lw-root.crm-jetons :is(
+    button.inline-flex:not([role="checkbox"], [role="switch"]), button.btn, .btn-icon-danger,
+    .lv-score-badge, .lw-dup-link, .lw-chiffre-lien, .lw-chiffre-ajouter, .lw-chiffres-geste,
+    .lw-stagepill, .lw-table-tout
+  ) { min-width: var(--cible); min-height: var(--cible); }
+  .lw-root.crm-jetons :is(summary, a.lw-facts-ref, a.lw-rail-contact-link, a.gen-hint) {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--cible);
+    min-height: var(--cible);
+  }
+  /* La case garde son dessin de 18 px ; sa surface touchable en fait 44 sans rien déplacer. */
+  .lw-root.crm-jetons .lw-context-devis-card-head [role="checkbox"] {
+    width: var(--cible);
+    height: var(--cible);
+    margin: -13px;
+    border: 13px solid transparent;
+    background-clip: padding-box;
+    outline: 1px solid var(--filet-fort);
+    outline-offset: -13px;
+    box-shadow: none;
+  }
+}
+@media (pointer: coarse) and (min-width: 768px) {
+  .lw-root.crm-jetons .lw-table-ligne { min-height: var(--cible); }
+}
+/* Deux colonnes au doigt : le fil, plus haut avec ses gestes de 44 px, garde sa place au lieu
+   de déborder de la rangée (l'écran défile, le fil défile dans sa colonne). */
+@media (pointer: coarse) and (min-width: 1024px) {
+  .lw-root.crm-jetons .lw-bas { flex-basis: 640px; }
+}
