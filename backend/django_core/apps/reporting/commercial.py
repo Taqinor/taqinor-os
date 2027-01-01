@@ -32,6 +32,7 @@ from apps.crm import stages as stage_mod
 # (survivant des deux copies), mémoïsé par lead quand ses devis sont préchargés.
 from apps.reporting.pipeline import (
     _lead_value, durees_par_etape, leads_avec_devis_totaux,
+    marquer_devis_signes,
 )
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -118,6 +119,7 @@ def commercial_dashboard(request):
         leads_qs = leads_qs.filter(date_creation__date__lte=end)
 
     leads = list(leads_avec_devis_totaux(leads_qs))
+    marquer_devis_signes(leads)
 
     # ── Entonnoir de conversion ───────────────────────────────────────────────
     total_active = len([le for le in leads if not le.perdu])

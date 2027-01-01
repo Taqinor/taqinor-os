@@ -110,8 +110,39 @@ def _lead_win_weight(lead):
         return Decimal(str(base_probability_for_stage(stage)))
 
 
+def marquer_devis_signes(leads):
+    """F6/D2 — pose sur chaque lead SIGNÉ les identifiants de ses devis signés
+    en vigueur (``ventes.selectors.devis_signes_en_vigueur``), lus en UNE fois
+    pour tout le lot : ``_lead_value`` ne relit plus rien lead par lead."""
+    from apps.ventes.selectors import devis_signes_en_vigueur
+
+    signes = [le for le in leads if le.stage == stage_mod.SIGNED]
+    if not signes:
+        return
+    ids = set(devis_signes_en_vigueur(
+        None, lead_ids=[le.pk for le in signes]).values_list('pk', flat=True))
+    for lead in signes:
+        lead._f6_devis_signes = ids
+
+
+def _devis_qui_valent(lead):
+    """F6/D2 — les devis qui font la valeur d'un lead : pour un lead SIGNÉ,
+    ses devis signés en vigueur (une révision non signée ne les remplace
+    pas) ; sinon, ou sans devis signé, son dernier devis en jeu."""
+    devis = list(lead.devis.all())
+    if lead.stage == stage_mod.SIGNED:
+        if not hasattr(lead, '_f6_devis_signes'):
+            marquer_devis_signes([lead])
+        signes = [d for d in devis if d.pk in lead._f6_devis_signes]
+        if signes:
+            return signes
+    en_jeu = [d for d in devis if d.is_active]
+    return [max(en_jeu, key=lambda d: d.id)] if en_jeu else []
+
+
 def _lead_value(lead):
-    """Valeur pipeline d'un lead = total TTC de son devis le plus récent.
+    """Valeur pipeline d'un lead = total TTC des devis de
+    ``_devis_qui_valent`` (F6/D2).
 
     APRF14 (C-APRF-004) — calculée UNE fois par lead : quand ses devis sont
     préchargés (``leads_avec_devis_totaux``), la valeur est mémoïsée sur
@@ -124,15 +155,12 @@ def _lead_value(lead):
     memo = 'devis' in prefetch
     if memo and hasattr(lead, '_aprf14_valeur'):
         return lead._aprf14_valeur
-    devis = max(lead.devis.all(), key=lambda d: d.id, default=None)
-    if devis is None:
-        valeur = Decimal('0')
-    else:
+    valeur = Decimal('0')
+    for devis in _devis_qui_valent(lead):
         try:
-            valeur = Decimal(str(devis.total_ttc or 0))
+            valeur += Decimal(str(devis.total_ttc or 0))
         except Exception:
             logger.warning("lead value : échec ignoré, comportement dégradé", exc_info=True)
-            valeur = Decimal('0')
     if memo:
         lead._aprf14_valeur = valeur
     return valeur
@@ -274,6 +302,7 @@ def pipeline(request):
     # APRF14 — devis préchargés AVEC leurs totaux (requêtes constantes).
     leads = list(leads_avec_devis_totaux(
         borner_portee(Lead.objects.filter(**co, is_archived=False), request.user, 'leads')))  # ALEC22
+    marquer_devis_signes(leads)
 
     # ── Valeur par étape + prévision pondérée ────────────────────────────
     par_etape = []

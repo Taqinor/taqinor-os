@@ -218,19 +218,19 @@ class GoldenReportingTests(JeuParite, TestCase):
         direction = extrait(self.direction)
         self._fige('reporting/pipeline/ (direction)', direction, {
             'par_etape': {DEVIS_ENVOYE: (1, '6000.00'),
-                          SIGNE: (2, '18000.00')},
-            'prevision_ponderee': D('18000'),
+                          SIGNE: (2, '15600.00')},
+            'prevision_ponderee': D('15600'),
             'devis_par_statut': [('accepte', 1, '3600.00'),
                                  ('brouillon', 1, '14400.00'),
                                  ('expire', 1, '6000.00')],
-            'gagnes': (2, '18000.00'),
+            'gagnes': (2, '15600.00'),
             'perdus_par_motif': [],
         })
         self._fige('reporting/pipeline/ (commercial)', extrait(self.alice), {
-            'par_etape': {SIGNE: (1, '14400.00')},
-            'prevision_ponderee': D('14400'),
+            'par_etape': {SIGNE: (1, '12000.00')},
+            'prevision_ponderee': D('12000'),
             'devis_par_statut': [('brouillon', 1, '14400.00')],
-            'gagnes': (1, '14400.00'),
+            'gagnes': (1, '12000.00'),
             'perdus_par_motif': [],
         })
 
@@ -263,7 +263,7 @@ class GoldenReportingTests(JeuParite, TestCase):
         self._fige('reporting/commercial/dashboard/ (direction)',
                    extrait(self.direction), {
                        'funnel': {DEVIS_ENVOYE: (1, '6000.00', 33.3),
-                                  SIGNE: (2, '18000.00', 66.7)},
+                                  SIGNE: (2, '15600.00', 66.7)},
                        'win_rate_pct': 66.7,
                        'time_in_stage': sans_historique,
                        'sales_velocity': {'avg_days': 14.0, 'sample_count': 2},
@@ -275,7 +275,7 @@ class GoldenReportingTests(JeuParite, TestCase):
                    })
         self._fige('reporting/commercial/dashboard/ (commercial)',
                    extrait(self.alice), {
-                       'funnel': {SIGNE: (1, '14400.00', 100.0)},
+                       'funnel': {SIGNE: (1, '12000.00', 100.0)},
                        'win_rate_pct': 100.0,
                        'time_in_stage': sans_historique,
                        'sales_velocity': {'avg_days': 20.0, 'sample_count': 1},
