@@ -11,6 +11,7 @@ const suiviApi = {
   reporterAvecNote: (id, corps) => api.post(`/crm/relance-etapes/${id}/reporter/`, corps, SILENCE),
   // `jeton` : la clé `annulation_report` que `reporter/` vient de rendre.
   annulerReport: (id, jeton) => api.post(`/crm/relance-etapes/${id}/annuler-report/`, { jeton }, SILENCE),
+  poserSuite: (lead, corps) => api.post(`/crm/leads/${lead}/relance/poser-suite/`, corps, SILENCE),
 }
 export default suiviApi
 
