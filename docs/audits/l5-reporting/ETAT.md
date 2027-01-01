@@ -7,7 +7,21 @@
 fois pour toute la campagne L5. Ne pas la rouvrir, ne pas en ouvrir une autre : le bureau la rouvre à son tour (ventes lot 1 = #1827,
 ventes lot 2, SAV, PUIS Reporting, puis accueil). RIEN de ce code n'est sur `main`. Régime EXISTANT, lu sur
 `origin/main@6376250d`. Tout ce qui ne dépend d'aucune décision du fondateur et que la session cloud sait prouver est construit ;
-la suite attend les réponses de `decisions-a-poser.md` (un seul tour de questions, prêt) et la CI.
+les réponses du fondateur sont arrivées par le bureau le 01/01/2027 (`decisions-a-poser.md`) : le lot 7 se construit.
+
+**Lot 7 (01/01/2027, EN COURS, aucune preuve d'ensemble rejouée depuis la fusion de `main`).**
+| Morceau | Branche | État |
+|---|---|---|
+| Onglet « Classement » et écran de réglage sans effet retirés (D10, D11) | campagne | fait, 34 tests écran verts |
+| 7a serveur du regard du matin et de « Mes chiffres » (D1 à D9) | `l5-reporting/lot7a-serveur` | lane lancée |
+| 7b chiffres déjà servis alignés (D1 à D6, D22) | `l5-reporting/lot7b-definitions` | lane lancée |
+| 7d les deux écrans (D8, D9, D13) | `l5-reporting/lot7d-ecrans` | lane lancée |
+| 7c paquet du comptable (D15) | `missions-lot7/M7c.md` | attend 7a (liste des paiements) |
+| 7e envois, créances, rapports libres (D12, D16, D23) | `missions-lot7/M7e.md` | attend une place |
+
+À savoir avant la fusion : 7e portera UNE migration additive (deux dates nullables sur l'historique des envois) : accord de Reda requis.
+Hors périmètre, à faire par le propriétaire : `e2e/acceptation/alec4.spec.js` ouvre encore l'onglet « Classement » retiré (la
+partie API du même scénario reste juste).
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |
@@ -22,7 +36,7 @@ la suite attend les réponses de `decisions-a-poser.md` (un seul tour de questio
 | `maquettes/01…05-*.html`, `LANGAGE.md`, `captures/` | les 5 écrans à refaire, fichiers autonomes, clair et sombre, 1440 et 390 |
 | `maquettes/06-choix.html` | chaque décision ouverte DESSINÉE avec ses options |
 | `parite-executee.md` | parité avec Ventes EXÉCUTÉE sur données de test |
-| `decisions-a-poser.md` | D1 à D23 (D14 et D20 sans objet), recommandation en premier ; RIEN n'a été demandé à Reda |
+| `decisions-a-poser.md` | D1 à D23 (D14 et D20 sans objet), recommandation en premier ; réponses du 01/01/2027 écrites sous chaque question |
 | `critique-diff-serveur.md` | critiques adverses : lots 1 et 2, puis lots 3 à 6 |
 
 ### Ce qui est construit sur la branche (code)
