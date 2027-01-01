@@ -909,6 +909,7 @@ source_modules =
     apps.ventes.serializers_cadence
     apps.ventes.serializers_commissioning
     apps.ventes.serializers_facturation
+    apps.ventes.serializers_offres_tailles
     apps.ventes.serializers_regulatory
     apps.ventes.services
     apps.ventes.single_line_diagram
@@ -966,6 +967,7 @@ forbidden_modules =
     apps.ventes.views
     apps.ventes.serializers
     apps.ventes.serializers_facturation
+    apps.ventes.serializers_offres_tailles
     apps.facturation.serializers
     apps.facturation.services
     apps.ventes.domain.facturation_ops
