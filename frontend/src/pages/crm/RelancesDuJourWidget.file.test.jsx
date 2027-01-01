@@ -4,10 +4,11 @@ import {
   act,
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
+import { mockMatchMedia } from '../../test/matchMedia'
 import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
 
 /* COCKPIT-CONTRÔLE F2 — la file du jour (« À faire aujourd'hui ») suit la cadence. Charge utile =
@@ -40,7 +41,17 @@ vi.mock('../../api/crmApi', () => ({
     whatsappRelanceEtape: vi.fn(),
     annulerRelanceEtape: vi.fn(),
     arreterCadence: vi.fn(),
+    getLead: vi.fn((id) => Promise.resolve({ data: { id, nom: 'Essai' } })),
   },
+}))
+// La vraie fiche a ses propres suites : ici, sa croix et un geste qui vient d'écrire.
+vi.mock('../../features/crm/workspace/LeadWorkspace', () => ({
+  default: ({ lead, variant, onClose, onSaved }) => (
+    <div data-testid="vraie-fiche" data-lead={lead.id} data-variant={variant}>
+      <button type="button" onClick={onClose}>Fermer la vraie fiche</button>
+      <button type="button" onClick={() => onSaved(undefined, lead.id)}>Écrire dans la fiche</button>
+    </div>
+  ),
 }))
 
 import crmApi from '../../api/crmApi'
@@ -1201,5 +1212,87 @@ describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
   it('la même étape : aucune phrase', async () => {
     await passer('NEW')
     expect(bandeau()).not.toHaveTextContent('fait passer la fiche')
+  })
+})
+
+describe('L5S-158/159 — la fiche à côté de la file', () => {
+  const matchMediaDorigine = window.matchMedia
+  afterEach(() => { window.matchMedia = matchMediaDorigine })
+  const Adresse = () => {
+    const aller = useNavigate()
+    return <button type="button" data-testid="adresse" onClick={() => aller(-1)}>{useLocation().search}</button>
+  }
+  const adresse = () => screen.getByTestId('adresse').textContent
+  const monterAvecFiche = async (adresses = ['/crm/cockpit?vu=oui']) => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    render(
+      <MemoryRouter initialEntries={adresses}>
+        <RelancesDuJourWidget habiller={({ carte, lignes, entiere, ouvrirMessage, relireLead }) => (
+          <DispositionSuivi file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage} onFicheModifiee={relireLead} />
+        )} />
+        <Adresse />
+      </MemoryRouter>,
+    )
+    await attendreListe()
+  }
+  const lien = (etape) => within(document.querySelector(`[data-ligne="${etape.id}"]`)).getByRole('link', { name: etape.lead_nom })
+  const colonne = () => document.querySelector('.cs-colonne')
+  const cadre = () => document.querySelector('.cs-file__cadre')
+
+  it.each([['la croix de la fiche', () => screen.getByRole('button', { name: 'Fermer la vraie fiche' })], ['Retour', () => screen.getByTestId('adresse')]])(
+    'L5S-158 le nom ouvre la fiche à droite ; %s rend la même ligne, la même place et les mêmes filtres', async (_nom, geste) => {
+      await monterAvecFiche()
+      fireEvent.click(filtreRadio('Messages (1)'))
+      cadre().scrollTop = 37
+      fireEvent.click(lien(MESSAGE))
+      expect(await screen.findByTestId('vraie-fiche')).toHaveAttribute('data-variant', 'page')
+      expect(adresse()).toBe(`?vu=oui&lead=${MESSAGE.lead}&file=suivi&etape=${MESSAGE.id}`)
+      expect(colonne()).toHaveAttribute('hidden')
+      cadre().scrollTop = 0
+      const lectures = crmApi.getRelanceEtapesDues.mock.calls.length
+      fireEvent.click(geste())
+      await waitFor(() => expect(screen.queryByTestId('vraie-fiche')).toBeNull())
+      expect(adresse()).toBe('?vu=oui')
+      expect(colonne()).not.toHaveAttribute('hidden')
+      expect(cadre().scrollTop).toBe(37)
+      expect(lien(MESSAGE)).toHaveFocus()
+      expect(document.querySelector('[data-marquee]').dataset.ligne).toBe(String(MESSAGE.id))
+      expect(filtreRadio('Messages (1)')).toHaveAttribute('aria-pressed', 'true')
+      expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(lectures)
+    })
+
+  it('L5S-158 un lien direct ouvre la fiche ; la fermer retire l’adresse sans quitter l’écran', async () => {
+    await monterAvecFiche([`/crm/cockpit?lead=${APPEL.lead}&file=suivi&etape=${APPEL.id}`])
+    fireEvent.click(await screen.findByRole('button', { name: 'Fermer la vraie fiche' }))
+    await waitFor(() => expect(adresse()).toBe(''))
+  })
+
+  it('L5S-158 une fiche illisible le dit, et se ferme', async () => {
+    crmApi.getLead.mockRejectedValueOnce({ response: { status: 404 } })
+    await monterAvecFiche()
+    fireEvent.click(lien(APPEL))
+    expect(await screen.findByText('Cette fiche n’existe plus.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la fiche' }))
+    await waitFor(() => expect(screen.queryByTestId('fiche-a-cote')).toBeNull())
+  })
+
+  it('L5S-159 un geste dans la fiche change SA ligne seule, sans relire la file', async () => {
+    await monterAvecFiche()
+    fireEvent.click(lien(APPEL))
+    const ecrire = await screen.findByRole('button', { name: 'Écrire dans la fiche' })
+    crmApi.getRelanceEtapesDues.mockClear()
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, libelle: 'Étape changée dans la fiche' }], null))
+    fireEvent.click(ecrire)
+    await waitFor(() => expect(document.querySelector(`[data-ligne="${APPEL.id}"] .cs-ligne__phrase`)).toHaveTextContent('Étape changée dans la fiche'))
+    expect(crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)).toEqual([{ lead: APPEL.lead, scope: 'lead' }])
+    expect(lien(MESSAGE)).toBeInTheDocument()
+    // L'étape n'est plus à faire : la ligne part ; une lecture ratée, elle, ne vide rien.
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, statut: 'fait' }], null))
+    fireEvent.click(ecrire)
+    await waitFor(() => expect(document.querySelector(`[data-ligne="${APPEL.id}"]`)).toBeNull())
+    crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('panne'))
+    fireEvent.click(ecrire)
+    await act(async () => {})
+    expect(lien(MESSAGE)).toBeInTheDocument()
   })
 })

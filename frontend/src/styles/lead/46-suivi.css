@@ -468,6 +468,18 @@ span.cs-action__forme::before { content: none; }
   pointer-events: none;
 }
 .cs-colonne { position: relative; display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
+.cs-colonne[hidden] { display: none; }
+/* L5S-158 — la fiche à côté : la file se resserre, et la fiche se lit en une colonne, comme au téléphone. */
+.cs-suivi[data-fiche] { grid-template-columns: minmax(0, 1fr) minmax(480px, 46%); }
+.cs-fiche { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.cs-fiche .lw-root { border-radius: inherit; background: transparent; }
+.cs-fiche .lw-body--edit { display: block; overflow-y: auto; }
+.cs-fiche .lw-zone { overflow: visible; }
+.cs-fiche :is(.lw-rail-identity, .lw-rail-context) { border: 0; border-block: 1px solid var(--filet); }
+.cs-fiche__attente { display: grid; flex: 1; place-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--texte-2); }
+.cs-ligne__fiche { min-width: 0; color: inherit; text-decoration: none; }
+.cs-ligne__fiche:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; border-radius: 4px; }
+@media (hover: hover) { .cs-ligne__fiche:hover { text-decoration: underline; } }
 .cs-colonne > * { flex: 0 0 auto; }
 .cs-colonne > :last-child { flex-grow: 1; }
 .cs-autour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }

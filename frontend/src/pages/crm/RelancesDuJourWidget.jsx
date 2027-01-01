@@ -272,7 +272,7 @@ function Progression({ file }) {
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
-    scope, setScope, loading, error, etapes, reussite, file, busyId,
+    relireLead, scope, setScope, loading, error, etapes, reussite, file, busyId,
     signaler, charger, retirer, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
@@ -479,7 +479,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   return habiller
     ? habiller({
       carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
-      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement,
+      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead,
     })
     : carte
 }

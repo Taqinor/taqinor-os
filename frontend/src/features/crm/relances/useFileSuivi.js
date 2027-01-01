@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import useGestesSuivi from './useGestesSuivi'
 import { DUREE_REPLI } from './marqueSuivi'
+import { lignesEntieres } from './suiviApi'
 import { toastError } from '../../../lib/toast'
 
 /** La logique de la file « À faire aujourd'hui » : lecture des touches dues et
@@ -58,6 +59,20 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
 
+  // L5S-159 — la fiche ouverte à côté a changé : seules SES lignes sont relues, à leur place. Une étape qui n'est plus
+  // à faire, ou passée à un autre jour que celui montré, quitte la liste ; une panne laisse la ligne telle quelle.
+  const relireLead = (lead) => {
+    signaler()
+    return crmApi.getRelanceEtapesDues({ lead, scope: 'lead' }, { suppressErrorToast: true }).then((r) => {
+      const servies = new Map(lignesEntieres(r).map((e) => [e.id, e]))
+      setEtapes((prev) => prev.flatMap((e) => {
+        if (e.lead !== lead) return [e]
+        const lue = servies.get(e.id)
+        return lue?.statut === 'a_faire' && (segment.current === 'week' || lue.due_date === e.due_date) ? [{ ...e, ...lue }] : []
+      }))
+    }).catch(() => console.warn('useFileSuivi (relireLead) : ligne non rafraîchie.'))
+  }
+
   // Un refus NOMMÉ est relancé à la ligne, qui l'affiche sous le geste ; voir `refusGeste.js`.
   // Le geste fait quitte la liste ; `useGestesSuivi` en garde le journal, pour « Dernier geste ».
   const gestes = useGestesSuivi({
@@ -96,6 +111,6 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   return {
     scope, setScope, loading, error, etapes, reussite, file,
-    signaler, charger, retirer, arreterCadenceLead, ...gestes,
+    signaler, charger, retirer, relireLead, arreterCadenceLead, ...gestes,
   }
 }

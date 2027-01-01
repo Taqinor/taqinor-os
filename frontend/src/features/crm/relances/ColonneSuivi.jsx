@@ -1,5 +1,5 @@
 import { MarqueSuivi, PieceRepliee, lignesDuCadre, numeroLisible } from './marqueSuivi'
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
 import RondPersonne from '../signes/RondPersonne'
@@ -7,6 +7,8 @@ import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
 import ProchaineAction from './ProchaineAction'
 import GrilleIssues from './GrilleIssues'
+import FicheACote from './FicheACote'
+import useFicheACote from './useFicheACote'
 import { familleCanal } from './parcours'
 import { motRetard } from './libellesSuivi'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
@@ -135,10 +137,11 @@ function direPasse(passe, lignes) {
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
   avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
-  bandeau = null, mouvement = null,
+  bandeau = null, mouvement = null, onFicheModifiee,
 }) {
   const large = useSyncExternalStore(abonner, estLarge, () => false)
-  const [marque, setMarque] = useState(null)
+  const fiche = useFicheACote()
+  const [marque, setMarque] = useState(fiche.etape)
   const cadre = useRef(null)
   // L5S-145 — après un geste, la ligne SUIVANTE de la file d'avant est marquée, avant même que la ligne faite
   // ne parte ; L5S-146 — une ligne rendue par « Annuler » l'est dès que la relecture la remet à sa place.
@@ -168,12 +171,35 @@ export default function DispositionSuivi({
   const [pile] = useState(() => ({ ids: [], abonnes: new Set() }))
   const carteDoree = useCarteDoree()
   const dore = !carteDoree && ouvertes === 0
+  // L5S-158 — la fiche à côté resserre la file : sa place est notée avant, et rendue au pixel à la fermeture.
+  const place = useRef(null)
+  const { ouvrir } = fiche
+  const ouvrirRef = useRef(ouvrir)
+  useEffect(() => { ouvrirRef.current = ouvrir })
+  const ouvrirFiche = useCallback((etape) => {
+    place.current ??= { haut: cadre.current?.scrollTop ?? 0 }
+    place.current.etape = etape.id
+    setMarque(etape.id)
+    ouvrirRef.current(etape)
+  }, [])
+  useLayoutEffect(() => {
+    if (!cadre.current) return
+    if (fiche.lead !== null) cadre.current.querySelector(`[data-ligne="${fiche.etape}"]`)?.scrollIntoView?.({ block: 'nearest' })
+    else if (place.current) {
+      cadre.current.scrollTop = place.current.haut
+      cadre.current.querySelector(`[data-ligne="${place.current.etape}"] :is(.cs-ligne__fiche, .cs-ligne__phrase)`)?.focus({ preventScroll: true })
+      place.current = null
+    }
+  }, [fiche.lead, fiche.etape])
+
   const [appels] = useState(() => new Map())
   // Ce que chaque ligne offre, et sa signature : la colonne se redessine quand celle de la ligne suivie
   // change (les lignes s'inscrivent dans leurs effets, après le rendu de la colonne).
   const [offres] = useState(() => ({ gestes: new Map(), signes: new Map(), abonnes: new Set() }))
   const liaison = useMemo(() => ({
-    large,
+    // Les issues d'un appel vont dans « Prochaine action » quand elle se voit.
+    large: large && fiche.lead === null,
+    ouvrirFiche,
     inscrire: (id, appeler, gestesLigne = [], enAppel = false) => {
       appels.set(id, appeler)
       offres.gestes.set(id, gestesLigne)
@@ -208,7 +234,7 @@ export default function DispositionSuivi({
       setMarque(apres)
       cadre.current?.querySelector(`[data-ligne="${apres}"] .cs-ligne__phrase`)?.focus()
     },
-  }), [appels, offres, pile, large])
+  }), [appels, offres, pile, large, fiche.lead, ouvrirFiche])
   const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
   const idSuivie = rang >= 0 ? suivie.id : null
   const sAbonner = useCallback((rappel) => {
@@ -249,12 +275,14 @@ export default function DispositionSuivi({
       <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} avis={passe && marque === (passe.apres ?? passe.id) ? direPasse(passe, lignes) : ''}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
+  const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} />
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
-    <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined}>
+    <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>
       {large ? [
         piece,
-        <div key="colonne" className="cs-colonne">
+        // Cachée sous la fiche, jamais démontée : ses lectures restent faites.
+        <div key="colonne" className="cs-colonne" hidden={Boolean(aCote)}>
           {avant}
           {/* File jamais lue : on ne sait pas s'il reste à faire, on ne l'affirme pas. */}
           {!illisible && <ProchaineAction
@@ -264,6 +292,7 @@ export default function DispositionSuivi({
           {bloc(controle)}
           {bloc(equipe)}
         </div>,
+        aCote,
       ] : [
         avant && <div key="avant" className="cs-autour">{avant}</div>,
         // L5S-286 — maquette : Contrôle et Équipe AU-DESSUS de la file, côte à côte sur une ligne chacun.
@@ -274,6 +303,7 @@ export default function DispositionSuivi({
           </div>
         ),
         piece,
+        aCote,
       ]}
     </div>
   )

@@ -17,6 +17,7 @@ import { erreursDuRefus, estRefusNomme, nommerErreurs } from './refusGeste'
 import { suiteAnnoncee } from './suite'
 import { DUREE_REPLI, numeroLisible, MarqueSuivi, ChoixSobres, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
+import LienFiche from './LienFiche'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
 import PanneauReponse from './PanneauReponse'
@@ -358,7 +359,11 @@ export default function LigneSuivi(props) {
         <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>
         <div className="cs-ligne__texte">
           <div className="cs-ligne__tete">
-            <bdi className="cs-ligne__nom">{etape.lead_nom}</bdi>
+            {/* L5S-158 — le nom ouvre la fiche à côté. Au téléphone la ligne est une seule cible : « Ouvrir la fiche »
+                est dans la ligne ouverte. */}
+            {disposition?.ouvrirFiche && !telephone && etape.lead && !etape.exemple
+              ? <LienFiche etape={etape} className="cs-ligne__fiche" title="Ouvrir la fiche à côté"><bdi className="cs-ligne__nom">{etape.lead_nom}</bdi></LienFiche>
+              : <bdi className="cs-ligne__nom">{etape.lead_nom}</bdi>}
             {etape.exemple && !ouvert && <span className="cs-ligne__exemple">Exemple</span>}
             <Quand etape={etape} />
           </div>
