@@ -1248,7 +1248,8 @@ def controle_vide(raison):
                 'total': 0, 'sans_responsable': 0, 'lignes': []},
             'standby_echus': {'total': 0, 'lignes': []},
             'premier_contact_hors_delai': {'total': 0, 'lignes': []},
-            'mises_au_froid': {'total': 0, 'lignes': []}},
+            'mises_au_froid': {'total': 0, 'lignes': []},
+            'froid_avant_regle': {'total': 0, 'lignes': []}},
         'par_type': [],
         'premier_contact': {'nouveaux': 0, 'dans_le_delai': 0,
                             'mediane_minutes': None, 'delai_heures': None,
@@ -1402,12 +1403,15 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         verdict['comptes'] = controle_listes.comptes(sorts)
         echus = _standby_echus(standby, today, absences, ouvres)
         froids = controle_listes.mises_au_froid(company, portee_ids, today)
+        froids_anciens = controle_listes.froid_avant_regle(
+            company, portee, proprietaire)
         liste = ouverte and controle_listes.page_de_liste(
             company, ouverte, owner, sorts, {
                 'en_retard': en_retard, 'taches_en_attente': taches,
                 'reports': reports, 'sans_prochaine_etape': sans_etape,
                 'premier_contact_hors_delai': hors_delai,
-                'standby_echus': echus, 'mises_au_froid': froids})
+                'standby_echus': echus, 'mises_au_froid': froids,
+                'froid_avant_regle': froids_anciens})
 
         exceptions = {
             'en_retard': _liste_en_retard(en_retard, owner),
@@ -1423,6 +1427,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             'premier_contact_hors_delai': _liste(hors_delai, owner),
             'standby_echus': _liste(echus, owner),
             'mises_au_froid': _liste(froids, owner),
+            # D-SUIVI-29 — une information : ne pèse sur aucun niveau.
+            'froid_avant_regle': _liste(froids_anciens, owner),
         }
         retard_alerte = any(
             ligne['jours_de_retard'] >= RETARD_ALERTE_JOURS
