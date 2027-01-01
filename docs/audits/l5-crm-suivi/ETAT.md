@@ -283,3 +283,12 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Aiguilleur « Accélérer les L5 » hors ligne : coordination directe avec « fiche » (sa PR du lot 2 s'ouvre après cette fusion).
 - Test fragile à signaler à son propriétaire (SAV) : `sav/public_views.py:401` découpe le temps en tranches de 300 s (hypothèse de « fiche », non rejouée).
 - Coût mesuré de la session d'orchestration (`cout_session.py`) : 31 $ au tarif API (orchestrateur 17 $, 5 agents opus 15 $) ; les sessions cloud ne sont pas comptées.
+
+## 01/01/2027, 13:40 UTC — après la fusion de la PR 1818
+
+- **main** = `6376250dd2` (PR 1820 chantiers fusionnée après la 1818). PR 1819 de « fiche » toujours ouverte. Rien de nous en contrôle.
+- **Session cloud écran** (`session_011QAendnUx92bTR6nixtejo`) : tout sur **`suivi/groupe7-ecran`** (tête `2b1f85ced7` à 13:03 UTC, contient groupe6). Construit : page « Contrôle » (L5S-160 à 163, 165, 166), écran « Équipe » (L5S-168 à 171), L5S-286 côté écran, L5S-164 et 167 en partie. Ses chiffres, non rejoués ici : suite 20 029 réussis, `node --test` 4 584, eslint 0. **Non poussé** : elle exige le oui de Reda tapé chez elle (accord transmis refusé). groupe6 seule serait rouge (cinq essais de la page Équipe réparés dans groupe7) : ne pousser que groupe7.
+- **Session cloud serveur** (`session_011QAenZTFBsLa3WRwJ1sTYn`) : **`suivi/serveur-suite`** (tête `a31e645308` à 12:12 UTC, puis trois commits SS29). Fait : L5S-050, 054, 079 (`repere`), 080 (`comptes_a_vider`), 081 (`prevu_au_depart`, `nb_reports`), demandes de l'écran 1 à 3 ; L5S-214 en partie ; 204, 089, 090 bloquées par D17, D9, D16. **Non poussé**, même raison.
+- **Besoins serveur de l'écran** transmis à la session serveur à 13:05 UTC (dix points : cockpit-equipe membres, comptes derrière les pourcentages, décisions attendues, période d'avant, jours_ouvres, poser une étape datée, liste froide en lecture, absences, annuler un report).
+- **Rien n'est jugé sur l'ERP d'essai** pour Contrôle et Équipe ; aucune tâche cochée depuis la 1818.
+- Baux `plan_claims` renouvelés à 11:20 UTC (sept fichiers).
