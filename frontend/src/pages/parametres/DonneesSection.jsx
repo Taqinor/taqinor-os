@@ -86,7 +86,14 @@ function InventaireSessions() {
   }
 
   const annuler = async (s) => {
-    if (!(await confirmerAction({ title: `Annuler la session ${s.reference} ?` }))) return
+    // TP-43 — la fenêtre nomme l'acte (jamais le « Confirmer » par défaut).
+    const accord = await confirmerAction({
+      title: `Annuler la session ${s.reference} ?`,
+      description: 'Le stock ne change pas. Une session annulée ne peut plus être validée.',
+      confirmLabel: 'Annuler la session',
+      cancelLabel: 'Garder la session',
+    })
+    if (!accord) return
     setBusyId(s.id); setError(null); setInfo(null)
     try {
       await stockApi.annulerInventaireSession(s.id)
@@ -534,7 +541,12 @@ function FichesTechniques() {
   }
 
   const supprimer = async (f) => {
-    if (!(await confirmerSuppression({ title: `Supprimer la fiche de « ${f.produit_nom} » ?` }))) return
+    const accord = await confirmerSuppression({
+      title: `Supprimer la fiche de « ${f.produit_nom} » ?`,
+      description: 'La fiche, ses valeurs et son PDF seront supprimés définitivement.',
+      confirmLabel: 'Supprimer la fiche',
+    })
+    if (!accord) return
     setError(null)
     try {
       await stockApi.deleteFicheTechnique(f.id)
@@ -764,8 +776,8 @@ function RemplacementComposant() {
       <p className="mb-3.5 text-[11.5px] text-muted-foreground">
         Remplace un produit par un autre dans toutes les nomenclatures
         (kits stock et kits de pré-assemblage). Prévisualisez d&apos;abord les
-        kits impactés, puis confirmez : l&apos;application est atomique et
-        chaque kit modifié garde une révision de sa composition.
+        kits touchés, puis remplacez : tout change en une fois et chaque kit
+        modifié garde une révision de sa composition.
       </p>
 
       <div className="flex flex-wrap items-end gap-2">
@@ -834,7 +846,7 @@ function RemplacementComposant() {
             </TableauLignes>
             <div className="mt-2 flex items-center gap-2">
               <Button type="button" loading={busy} onClick={confirmer}>
-                Confirmer le remplacement ({preview.nb_total} kit{preview.nb_total > 1 ? 's' : ''})
+                Remplacer le composant dans {preview.nb_total} kit{preview.nb_total > 1 ? 's' : ''}
               </Button>
               <Button type="button" variant="outline" onClick={() => setPreview(null)}>Annuler</Button>
             </div>
@@ -858,7 +870,6 @@ export default function DonneesSection() {
     <div className="flex flex-col gap-4">
       <InventaireSessions />
       <KitExplosion />
-      <RemplacementComposant />
       <FichesTechniques />
 
       {/* Export / sauvegarde : surface existante (page dédiée). */}
@@ -875,6 +886,15 @@ export default function DonneesSection() {
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </Button>
       </CarteContenu>
+
+      {/* TP-43 — les gestes qui écrasent beaucoup de données : en bas, à part. */}
+      <section aria-labelledby="donnees-gestes-a-risque"
+               className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+        <h3 id="donnees-gestes-a-risque" className="text-sm font-semibold text-destructive">
+          Gestes à risque
+        </h3>
+        <RemplacementComposant />
+      </section>
     </div>
   )
 }
