@@ -11,9 +11,10 @@ import { erreursDuRefus } from './refusGeste'
    liste est lue à l'ouverture (`scope=faites`), donc elle survit à un rechargement. `annulation` (servie)
    dit si le geste se défait, sinon pourquoi : aucune règle de délai n'est recopiée ici. */
 
-// Un serveur qui ne connaît pas `faites` répond la file DUE : jamais présentée comme faite.
+// La fiche d'exemple de la prise en main peut précéder la liste : hors compteurs, elle n'y figure pas. Un
+// serveur qui ne connaît pas `faites` répond la file DUE : jamais présentée comme faite.
 function lireFaites(reponse) {
-  const lignes = reponse.data?.results ?? []
+  const lignes = (reponse.data?.results ?? []).filter((l) => !l.exemple)
   if (lignes.some((l) => l.statut !== 'fait')) throw new Error('scope=faites non servi')
   return lignes
 }

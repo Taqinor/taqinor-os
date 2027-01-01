@@ -121,6 +121,15 @@ describe('« Fait aujourd\'hui »', () => {
     expect(lignes()).toHaveLength(0)
   })
 
+  it('la fiche d’exemple, servie en tête et encore à faire, ne casse ni ne grossit la liste', async () => {
+    faites = [{ ...V2.results[0], id: 1, exemple: true }, DEFAISABLE]
+    monter()
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(1))
+    expect(lignes()[0]).toHaveTextContent('Client Un')
+    expect(within(screen.getByTestId('fait-aujourdhui')).queryByRole('alert')).toBeNull()
+  })
+
   it('sans compte servi, la section n’est pas affichée', async () => {
     crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 1, results: [V2.results[0]] } })
     monter()
