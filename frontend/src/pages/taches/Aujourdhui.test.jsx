@@ -1283,3 +1283,30 @@ describe('F2 acceptation (P144.3) — clavier : une feuille ouverte par une touc
     }), expect.anything()))
   })
 })
+
+describe('ATCH14 — une relecture partie avant un geste n\'écrase pas le geste', () => {
+  it('une lecture partie avant un Faite ne décoche pas la case', async () => {
+    const ecrite = exempleContrat('taches', 'tache_ecrite')
+    api.post.mockImplementation((url) => Promise.resolve(url.endsWith('/terminer/')
+      ? { data: { ...ecrite, tache: { ...ecrite.tache, id: 42, statut: 'fait', lock_version: 2 }, geste_id: 90, progression: null } }
+      : { data: {} }))
+    let rendre
+    let lectures = 0
+    servir(() => {
+      lectures += 1
+      if (lectures === 1) return Promise.resolve({ data: donnees() })
+      if (lectures === 2) return new Promise((resolve) => { rendre = () => resolve({ data: donnees() }) })
+      return new Promise(() => {})
+    })
+    monter()
+    await screen.findByText('Devis Settat')
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(lectures).toBe(2))
+    const caseTimbres = screen.getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' })
+    await userEvent.click(caseTimbres)
+    expect(caseTimbres).toBeChecked()
+    await act(async () => { rendre() })
+    expect(screen.getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' })).toBeChecked()
+    expect(lectures).toBe(3) // la réponse dépassée est jetée, une lecture repart
+  })
+})

@@ -105,7 +105,11 @@ function useAujourdhui(tout, userId, societe) {
   // relit en silence : jamais un écran blanc entre deux onglets ; le squelette ne vient qu'au tout premier chargement
   const [cache] = useState(() => (userId === null ? null : lireJournee(userId, societe, aujourdhuiIso())))
   const initiale = cache?.donnees ?? null
-  const [donnees, setDonnees] = useState(initiale)
+  const [donnees, poserDonnees] = useState(initiale)
+  // ATCH14 — rangs des lectures et des écritures locales (modèle : `derniere` d'Agenda)
+  const lectures = useRef(0)
+  const ecritures = useRef(0)
+  const setDonnees = useCallback((maj) => { ecritures.current += 1; poserDonnees(maj) }, [])
   const [erreur, setErreur] = useState(false)
   const [derniere, setDerniere] = useState(() => (initiale ? heureLocale(cache.ecrit_a) : ''))
   const [squelette, setSquelette] = useState(false)
@@ -117,13 +121,20 @@ function useAujourdhui(tout, userId, societe) {
 
   const charger = useCallback(async () => {
     const minuteur = presentes.current ? null : setTimeout(() => setSquelette(true), DELAI_SQUELETTE_MS)
+    lectures.current += 1
+    const rang = lectures.current
     try {
       // l'échec se DIT à l'écran (bandeau « Pas à jour · Réessayer », liste gardée) : le toast de l'ERP ne le redit pas
-      const { data } = await client.lireAujourdhui(tout ? { tout: 1 } : undefined, { suppressErrorToast: true })
-      if (!vivant.current) return
+      let data
+      let vues
+      do { // un geste passé pendant la lecture : réponse jetée, on relit
+        vues = ecritures.current
+        ;({ data } = await client.lireAujourdhui(tout ? { tout: 1 } : undefined, { suppressErrorToast: true }))
+        if (!vivant.current || rang !== lectures.current) return // démonté, ou une lecture plus récente fait foi
+      } while (vues !== ecritures.current)
       presentes.current = true
       synchro.current = new Date()
-      setDonnees(data)
+      poserDonnees(data)
       setErreur(false)
       setDerniere(heureDe(data.maintenant))
     } catch {
@@ -132,7 +143,7 @@ function useAujourdhui(tout, userId, societe) {
       const cache = presentes.current || userId === null ? null : lireJournee(userId, societe, aujourdhuiIso())
       if (cache?.donnees) {
         presentes.current = true
-        setDonnees(cache.donnees)
+        poserDonnees(cache.donnees)
         setDerniere(heureLocale(cache.ecrit_a))
       }
     } finally {
