@@ -177,6 +177,19 @@ def log_devis_correction_apres_envoi(devis, user, resume):
     )
 
 
+def log_devis_rangement(lot, user, *, ranger):
+    """Lot 7 — journal de chaque brouillon rangé hors de la liste (ou remis),
+    en une écriture. ``lot`` : ``{'pk', 'company_id'}`` par devis."""
+    qui = getattr(user, 'username', '?')
+    geste, phrase = (('Rangé', f'Brouillon rangé hors de la liste par {qui} — rien n\'est supprimé.')
+                     if ranger else ('Remis', f'Brouillon remis dans la liste par {qui}.'))
+    return DevisActivity.objects.bulk_create([DevisActivity(
+        company_id=devis['company_id'], devis_id=devis['pk'], user=user,
+        kind=DevisActivity.Kind.MODIFICATION,
+        field='rangement', field_label='Rangement', new_value=geste, body=phrase,
+    ) for devis in lot])
+
+
 def log_devis_credit_hold_override(devis, user, motif):
     """XFAC28 — chatter du devis : un responsable/admin a débloqué un client
     en hold crédit dur pour laisser passer cette action (accepter/facturer)."""

@@ -22,6 +22,7 @@ from .models import (
     ParametresGammes,  # PVMRQ
     PlanCommission,  # WIR281/XSAL6
 )
+from .serializers_onglets import ChampsOngletsMixin
 from .serializers_offres_tailles import (  # noqa: F401 — déplacés, réexportés
     OffreTailleConfigSerializer, OffreTailleEcritureSerializer,
     OffreTailleRegenerationSerializer,
@@ -1165,7 +1166,9 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         # la conception d'origine est interne (aucun contrat du devis ne le porte).
         exclude = ['search_vector', 'conception_source',
                    # ADEV162 — cache rangé de la synthèse, jamais servi.
-                   'total_affiche_range', 'total_affiche_empreinte']
+                   'total_affiche_range', 'total_affiche_empreinte',
+                   # Lot 7 — servi par la seule ligne de liste (``ChampsOngletsMixin``).
+                   'range_le']
         # SCA47 — prix_par_kwc est DÉRIVÉ et gelé côté serveur (write-once au
         # save) : lecture seule sur l'API interne générateur/BI, JAMAIS accepté
         # du corps de requête (même régime interne que prix_achat, qui n'est
@@ -1188,7 +1191,7 @@ CHAMPS_RETIRES_LISTE_DEVIS = (
     'offres_tailles_config', 'overrides', 'clauses_appliquees', 'custom_data')
 
 
-class DevisListeSerializer(DevisSerializer):
+class DevisListeSerializer(ChampsOngletsMixin, DevisSerializer):
     """T4-X4-005 (S2) — la forme LÉGÈRE d'une ligne de ``GET /ventes/devis/``.
 
     Sur une copie de la production, une ligne de liste pesait 52 à 82 Ko : le
@@ -1223,7 +1226,7 @@ class DevisListeSerializer(DevisSerializer):
         return True
 
     class Meta(DevisSerializer.Meta):
-        exclude = DevisSerializer.Meta.exclude + list(
+        exclude = [c for c in DevisSerializer.Meta.exclude if c != 'range_le'] + list(
             CHAMPS_RETIRES_LISTE_DEVIS)
 
 

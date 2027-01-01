@@ -170,7 +170,8 @@ def filtrer_liste_devis(qs, company, *, q=None, statut_effectif=None,
 # des sources de ``_SOURCES_DU_TOTAL`` — tout déploiement qui y touche
 # périme tous les totaux rangés (le balayage les recalcule).
 _HORS_EMPREINTE = frozenset({'updated_at', 'search_vector', 'lock_version',
-                             'total_affiche_range', 'total_affiche_empreinte'})
+                             'total_affiche_range', 'total_affiche_empreinte',
+                             'range_le'})  # lot 7 : ranger un brouillon ne change aucun total
 # Colonnes de ``stock.Produit`` réécrites par la vie du stock et que le calcul
 # du total ne lit pas (prouvé par ``test_aprf6_liste_sans_conception``) :
 # hors empreinte, sinon un mouvement de stock périmerait tous les devis du
@@ -397,20 +398,16 @@ def synthese_liste_devis(qs, company):
     remplacées. Le total d'argent est celui que ``display_totals`` a RANGÉ sur
     chaque devis — le MÊME que la colonne « Total TTC » (``total_affiche``) dès
     qu'il est à jour ; la lecture ne recalcule jamais (``totaux_a_jour``)."""
-    from datetime import timedelta
-
     from django.utils import timezone
 
     from core.money import quantize_mad
 
-    from .utils.expiry import q_expiration
+    from .selectors_onglets_devis import PredicatsDevis
     jour = timezone.localdate()
     par_statut, en_attente = _totaux_par_statut(qs, company, jour)
     for cellule in par_statut.values():  # une seule règle d'arrondi de l'argent (core.money)
         cellule['total'] = float(quantize_mad(cellule['total']))
-    a_relancer = (qs.filter(is_active=True, statut='envoye')
-                  .filter(q_expiration(company, apres=jour,
-                                       avant=jour + timedelta(days=7)))
+    a_relancer = (qs.filter(PredicatsDevis(company).expirent_bientot)
                   .values('id', 'reference'))
     acceptes = qs.filter(statut='accepte')
     return {

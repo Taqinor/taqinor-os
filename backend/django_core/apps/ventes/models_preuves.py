@@ -252,3 +252,15 @@ class SuiviLienPublic(models.Model):
             'section': self.friction_alert_section,
             'declenche_le': self.friction_alert_logged_at.isoformat(),
         }
+
+
+class BrouillonRangeable(models.Model):
+    """Lot 7 — date à laquelle un vieux brouillon a été RANGÉ hors de la liste.
+
+    Le statut ne change pas et rien n'est supprimé ; une retouche du devis le
+    ramène (règle lue dans ``selectors_onglets_devis``). NULL = jamais rangé."""
+
+    range_le = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        abstract = True

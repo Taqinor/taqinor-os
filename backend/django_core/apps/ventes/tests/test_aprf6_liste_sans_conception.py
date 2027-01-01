@@ -630,3 +630,544 @@ class ListeLegereT4X4005Tests(TestCase):
         api_com.force_authenticate(user=self.commercial)
         self.assertEqual(api_com.get(URL + 'synthese/').json()['total'],
                          self._page(api=api_com).json()['count'])
+
+
+# ---------------------------------------------------------------------------
+# Lot 7 (V-F-03, V-F-04, V-F-12, V-E-07, V-E-08, V-E-17) — les onglets de la
+# liste comptés par le serveur, le tri sur toutes les pages, le total de la vue
+# et les vieux brouillons rangés. Contrat : ``contract_samples/devis_onglets.json``
+# et ``devis_ranger_brouillons.json``.
+# ---------------------------------------------------------------------------
+ONGLETS = ('tous', 'a_envoyer', 'jamais_ouverts', 'ouverts_sans_reponse',
+           'expirent_bientot', 'acceptes_a_facturer')
+
+
+class _BaseOnglets(TestCase):
+    def setUp(self):
+        from unittest import mock
+        from django.utils import timezone
+        from apps.ventes import scheduled
+        patch = mock.patch.object(
+            scheduled.ranger_totaux_affiches_planifie, 'apply_async')
+        self.demande = patch.start()
+        self.addCleanup(patch.stop)
+        self.maintenant = timezone.now()
+        self.jour = timezone.localdate()
+        self.company = Company.objects.create(nom='LOT7 SARL', slug='lot7')
+        self.admin = self._compte('lot7_admin', 'admin')
+        self.api = self._api(self.admin)
+        self.client_a = Client.objects.create(
+            company=self.company, nom='Alaoui')
+        self.client_b = Client.objects.create(
+            company=self.company, nom='berrada')
+        self.n = 0
+
+    def _compte(self, nom, palier, company=None, permissions=None):
+        from apps.roles.models import Role
+        company = company or self.company
+        role = None
+        if permissions is not None:
+            role = Role.objects.create(company=company, nom='Rôle %s' % nom,
+                                       permissions=list(permissions))
+        return User.objects.create_user(
+            username=nom, password='x', role_legacy=palier, role=role,
+            company=company)
+
+    def _api(self, user):
+        api = APIClient()
+        api.force_authenticate(user=user)
+        return api
+
+    def _devis(self, client=None, *, touche_il_y_a=0, prix=None, auteur=None,
+               **extra):
+        from apps.ventes.models import LigneDevis
+        self.n += 1
+        client = client or self.client_a
+        d = Devis.objects.create(
+            company=client.company, reference='DEV-LOT7-%04d' % self.n,
+            client=client, created_by=auteur or self.admin,
+            taux_tva=Decimal('20'), **extra)
+        if prix is not None:
+            LigneDevis.objects.create(
+                devis=d, designation='Panneau 580 Wc',
+                quantite=Decimal('1'), prix_unitaire=Decimal(prix))
+        self._toucher(d, touche_il_y_a)
+        return d
+
+    def _toucher(self, devis, jours):
+        from datetime import timedelta
+        Devis.all_objects.filter(pk=devis.pk).update(
+            updated_at=self.maintenant - timedelta(days=jours))
+
+    def _ouvrir(self, devis, il_y_a=1):
+        from datetime import timedelta
+        from apps.ventes.models import ShareLink
+        lien = ShareLink.for_devis(devis)
+        vu = self.maintenant - timedelta(days=il_y_a)
+        ShareLink.objects.filter(pk=lien.pk).update(
+            first_viewed_at=vu, last_viewed_at=vu, view_count=1)
+
+    def _dans(self, jours):
+        from datetime import timedelta
+        return self.jour + timedelta(days=jours)
+
+    def _liste(self, api=None, **params):
+        params.setdefault('page_size', 100)
+        resp = (api or self.api).get(URL, params)
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+        return resp.json()
+
+    def _ids(self, api=None, **params):
+        return [r['id'] for r in self._liste(api, **params)['results']]
+
+    def _onglets(self, api=None, **params):
+        resp = (api or self.api).get(URL + 'onglets/', params)
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+        return resp.json()
+
+    def _ranger(self, ids, ranger=True, api=None, attendu=200):
+        resp = (api or self.api).post(
+            URL + 'ranger-brouillons/',
+            {'ids': [getattr(i, 'pk', i) for i in ids], 'ranger': ranger},
+            format='json')
+        self.assertEqual(resp.status_code, attendu, getattr(resp, 'data', resp))
+        return resp.json()
+
+    def _jeu(self):
+        """Un devis par cas ; rend ``{nom: devis}``."""
+        from apps.ventes.models import Facture
+        st = Devis.Statut
+        a, b = self.client_a, self.client_b
+        jeu = {
+            'brouillon_a': self._devis(a),
+            'brouillon_b': self._devis(b),
+            'vieux': self._devis(a, touche_il_y_a=40),
+            'range': self._devis(b, touche_il_y_a=50),
+            'brouillon_expire': self._devis(a, date_validite=self._dans(-2)),
+            'jamais': self._devis(a, statut=st.ENVOYE, date_validite=self._dans(20)),
+            'ouvert': self._devis(b, statut=st.ENVOYE, date_validite=self._dans(3)),
+            'ouvert_expire': self._devis(b, statut=st.ENVOYE,
+                                         date_validite=self._dans(-1)),
+            'remplace': self._devis(a, statut=st.ENVOYE, is_active=False,
+                                    date_validite=self._dans(3)),
+            'a_facturer': self._devis(a, statut=st.ACCEPTE,
+                                      date_acceptation=self._dans(-10)),
+            'accepte_hier': self._devis(a, statut=st.ACCEPTE,
+                                        date_acceptation=self._dans(-1)),
+            'facture': self._devis(b, statut=st.ACCEPTE,
+                                   date_acceptation=self._dans(-10)),
+            'refuse': self._devis(b, statut=st.REFUSE),
+        }
+        self._ouvrir(jeu['ouvert'])
+        self._ouvrir(jeu['ouvert_expire'])
+        Facture.objects.create(
+            company=self.company, reference='FAC-LOT7-1', client=b,
+            devis=jeu['facture'], statut=Facture.Statut.EMISE)
+        Devis.objects.filter(pk=jeu['range'].pk).update(range_le=self.maintenant)
+        return jeu
+
+
+class OngletsDevisTests(_BaseOnglets):
+    """V-F-03 — le nombre d'un onglet EST le ``count`` de la liste qu'il ouvre."""
+
+    def test_chaque_onglet_rend_ses_devis(self):
+        jeu = self._jeu()
+        attendus = {
+            'a_envoyer': {'brouillon_a', 'brouillon_b', 'vieux', 'range'},
+            'jamais_ouverts': {'jamais', 'remplace'},
+            'ouverts_sans_reponse': {'ouvert'},
+            'expirent_bientot': {'ouvert'},
+            'acceptes_a_facturer': {'a_facturer'},
+        }
+        noms = {d.pk: nom for nom, d in jeu.items()}
+        for onglet, attendu in attendus.items():
+            with self.subTest(onglet=onglet):
+                self.assertEqual({noms[i] for i in self._ids(onglet=onglet)}, attendu)
+        self.assertEqual(
+            {noms[i] for i in self._ids(onglet='a_envoyer', brouillons='recents')},
+            {'brouillon_a', 'brouillon_b'})
+
+    def test_le_nombre_de_chaque_onglet_est_le_count_de_la_liste(self):
+        jeu = self._jeu()
+        filtres = [
+            {}, {'brouillons': 'recents'}, {'brouillons': 'vieux'}, {'brouillons': 'ranges'},
+            {'actifs': '1', 'brouillons': 'recents'}, {'q': 'alaoui'},
+            {'q': jeu['vieux'].reference, 'brouillons': 'recents'},
+            {'client': self.client_b.pk}, {'client': self.client_a.pk, 'q': 'DEV-LOT7'},
+            {'statut_effectif': 'envoye'}, {'auteurs': str(self.admin.pk)},
+            {'corriges_non_relus': '1'}, {'client': 999999},
+        ]
+        for filtre in filtres:
+            rep = self._onglets(**filtre)
+            self.assertEqual([o['cle'] for o in rep['onglets']], list(ONGLETS))
+            for o in rep['onglets']:
+                with self.subTest(filtre=filtre, onglet=o['cle']):
+                    onglet = {} if o['cle'] == 'tous' else {'onglet': o['cle']}
+                    liste = self._liste(**filtre, **onglet)
+                    self.assertEqual(o['nombre'], liste['count'])
+                    vue = self._onglets(**filtre, **onglet)
+                    self.assertEqual(vue['vue']['nombre'], liste['count'])
+                    # Les nombres des onglets ne dépendent pas de celui qui est ouvert.
+                    self.assertEqual(vue['onglets'], rep['onglets'])
+
+    def test_les_lecteurs_d_aujourd_hui_recoivent_le_meme_jeu_et_le_meme_ordre(self):
+        """Sans paramètre neuf : tous les devis, l'ordre du modèle, brouillons compris."""
+        jeu = self._jeu()
+        attendu = list(Devis.objects.filter(company=self.company).order_by(
+            *Devis._meta.ordering, '-pk').values_list('pk', flat=True))
+        self.assertEqual(len(attendu), len(jeu))
+        self.assertEqual(self._ids(), attendu)
+        complete = self._liste(forme='complete')['results']
+        self.assertEqual([r['id'] for r in complete], attendu)
+        self.assertNotIn('range_le', complete[0])
+        fiche = self.api.get('%s%s/' % (URL, jeu['range'].pk)).json()
+        self.assertNotIn('range_le', fiche)
+
+    def test_une_valeur_inconnue_est_refusee_et_nommee(self):
+        for nom, valeur in (('onglet', 'zz'), ('onglet', 'tous '), ('brouillons', 'zz'),
+                            ('client', 'abc'), ('client', ''), ('corriges_non_relus', '0'),
+                            ('tri', 'prix'), ('statut_effectif', 'zz')):
+            with self.subTest(param=nom, valeur=valeur):
+                for url in (URL, URL + 'onglets/'):
+                    resp = self.api.get(url, {nom: valeur})
+                    self.assertEqual(resp.status_code, 400)
+                    self.assertIn(nom, json.dumps(resp.json()))
+
+    def test_le_filtre_client_ne_montre_que_ses_devis(self):
+        jeu = self._jeu()
+        siens = {d.pk for d in jeu.values() if d.client_id == self.client_b.pk}
+        self.assertEqual(set(self._ids(client=self.client_b.pk)), siens)
+        rep = self._onglets(client=self.client_b.pk)
+        self.assertEqual(rep['client'], {'id': self.client_b.pk, 'nom': 'berrada'})
+        self.assertEqual(rep['brouillons_ranges'], 1)
+        self.assertEqual(rep['vieux_brouillons'], 0)
+        self.assertIsNone(self._onglets()['client'])
+
+    def test_portee_du_role_de_la_societe_et_du_portail(self):
+        from apps.roles import permissions_registre as registre
+        jeu = self._jeu()
+        vendeur = self._compte('lot7_vendeur', 'responsable', permissions=[
+            'ventes_voir', 'ventes_creer', 'ventes_modifier', registre.SCOPE_SELF])
+        sien = self._devis(self.client_a, auteur=vendeur)
+        api = self._api(vendeur)
+        rep = self._onglets(api)
+        self.assertEqual(rep['vue']['nombre'], 1)
+        self.assertEqual(rep['vieux_brouillons'], 0)
+        self.assertEqual(self._ids(api), [sien.pk])
+        # Un client dont il ne voit aucun devis n'est pas nommé.
+        self.assertIsNone(self._onglets(api, client=self.client_b.pk)['client'])
+
+        autre = Company.objects.create(nom='LOT7 AUTRE', slug='lot7-autre')
+        api_autre = self._api(self._compte('lot7_autre', 'admin', company=autre))
+        rep = self._onglets(api_autre, client=self.client_a.pk)
+        self.assertEqual({o['nombre'] for o in rep['onglets']}, {0})
+        self.assertIsNone(rep['client'])
+        self.assertEqual(self._ids(api_autre, client=self.client_a.pk), [])
+
+        from apps.ventes.tests.test_aud143_devis_brouillon_portail import make_portal_user
+        portail = self._api(make_portal_user(self.company, 'lot7_portail', self.client_a.pk))
+        rep = portail.get(URL + 'onglets/')
+        liste = portail.get(URL)
+        self.assertEqual(rep.status_code, liste.status_code)
+        if rep.status_code == 200:
+            self.assertEqual(rep.json()['vue']['nombre'], liste.json()['count'])
+            self.assertEqual(rep.json()['vieux_brouillons'], 0)
+        refus = portail.post(URL + 'ranger-brouillons/',
+                             {'ids': [jeu['vieux'].pk], 'ranger': True}, format='json')
+        self.assertEqual(refus.status_code, 403)
+
+    def test_le_devis_d_exemple_n_est_jamais_compte(self):
+        from core.numbering import PREFIXE_EXEMPLE
+        self._devis()
+        exemple = self._devis(touche_il_y_a=60)
+        Devis.all_objects.filter(pk=exemple.pk).update(
+            reference='%sLOT7-1' % PREFIXE_EXEMPLE)
+        rep = self._onglets()
+        self.assertEqual((rep['vue']['nombre'], rep['vieux_brouillons']), (1, 0))
+        self.assertEqual(self._ranger([exemple])['ignores'],
+                         [{'id': exemple.pk, 'reference': '', 'raison': 'Devis introuvable.'}])
+
+    def test_corrige_non_relu(self):
+        """V-F-12 — envoyé, corrigé après l'envoi, pas rouvert depuis par le client."""
+        from datetime import timedelta
+
+        def corrige(il_y_a, **extra):
+            extra.setdefault('statut', Devis.Statut.ENVOYE)
+            quand = (self.maintenant - timedelta(days=il_y_a)).isoformat()
+            return self._devis(etude_params={'resync_apres_envoi': {'date': quand}}, **extra)
+        jamais_lu = corrige(2)
+        lu_avant = corrige(2)
+        self._ouvrir(lu_avant, il_y_a=5)
+        relu = corrige(2)
+        self._ouvrir(relu, il_y_a=1)
+        corrige(2, statut=Devis.Statut.BROUILLON)
+        self._devis(statut=Devis.Statut.ENVOYE)
+        for abime in (True, {'date': 'hier'}, {'date': '2026-99-99T00:00:00'}, {}):
+            self._devis(statut=Devis.Statut.ENVOYE, etude_params={'resync_apres_envoi': abime})
+        self.assertEqual(set(self._ids(corriges_non_relus='1')), {jamais_lu.pk, lu_avant.pk})
+        self.assertEqual(self._onglets()['corriges_non_relus'], 2)
+        drapeaux = {r['id']: r['corrige_non_relu'] for r in self._liste()['results']}
+        self.assertEqual({i for i, v in drapeaux.items() if v}, {jamais_lu.pk, lu_avant.pk})
+
+    def test_la_ligne_dit_ce_que_les_onglets_comptent(self):
+        jeu = self._jeu()
+        lignes = {r['id']: r for r in self._liste()['results']}
+
+        def vrais(champ):
+            return {nom for nom, d in jeu.items() if lignes[d.pk][champ] is True}
+        self.assertEqual(vrais('vieux_brouillon'), {'vieux'})
+        self.assertEqual(vrais('a_facturer'), {'a_facturer'})
+        self.assertEqual(vrais('expire_bientot'), {'ouvert'})
+        for champ in ('vieux_brouillon', 'a_facturer', 'expire_bientot', 'corrige_non_relu'):
+            self.assertTrue(all(isinstance(r[champ], bool) for r in lignes.values()), champ)
+        self.assertEqual({nom for nom, d in jeu.items() if lignes[d.pk]['range_le']}, {'range'})
+        ligne = lignes[jeu['vieux'].pk]
+        self.assertEqual(ligne['ville'], '')
+        self.assertEqual(ligne['date_modification'], ligne['updated_at'])
+
+    def test_la_ville_est_celle_du_lead(self):
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(company=self.company, nom='Alaoui', ville='Settat')
+        d = self._devis(lead=lead)
+        self.assertEqual(self._liste()['results'][0]['ville'], 'Settat')
+        self.assertEqual(self._liste()['results'][0]['id'], d.pk)
+
+    def test_la_ligne_servie_hors_de_la_liste_dit_pareil(self):
+        """Sans les annotations de la vue, les mêmes prédicats sont relus."""
+        from apps.ventes.serializers import DevisListeSerializer
+        jeu = self._jeu()
+        lignes = {r['id']: r for r in self._liste()['results']}
+        for nom in ('vieux', 'range', 'ouvert', 'a_facturer'):
+            nue = DevisListeSerializer(Devis.objects.get(pk=jeu[nom].pk)).data
+            for champ in ('vieux_brouillon', 'a_facturer', 'expire_bientot', 'corrige_non_relu'):
+                self.assertEqual(nue[champ], lignes[jeu[nom].pk][champ], (nom, champ))
+            self.assertEqual(bool(nue['range_le']), bool(lignes[jeu[nom].pk]['range_le']))
+
+    def test_total_de_toute_la_vue_sur_plus_d_une_page(self):
+        """V-E-17 — le total additionne la vue entière, pas la page."""
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        for i in range(7):
+            self._devis(self.client_a if i % 2 else self.client_b, prix='%d.35' % (1000 + 37 * i))
+        ranger_totaux_affiches(Devis.objects.all())
+        for filtre in ({}, {'client': self.client_a.pk}, {'onglet': 'a_envoyer', 'q': 'berrada'}):
+            with self.subTest(filtre=filtre):
+                lignes, page = [], 1
+                while True:
+                    data = self._liste(page=page, page_size=2, **filtre)
+                    lignes += data['results']
+                    if not data['next']:
+                        break
+                    page += 1
+                self.assertGreater(len(lignes), 2)
+                vue = self._onglets(**filtre)['vue']
+                self.assertEqual(vue['nombre'], len(lignes))
+                self.assertAlmostEqual(
+                    vue['total_ttc'],
+                    float(sum(Decimal(str(r['total_affiche'])) for r in lignes)), places=2)
+                self.assertEqual((vue['totaux_a_jour'], vue['totaux_en_attente']), (True, 0))
+
+    def test_un_total_pas_encore_range_est_dit_en_attente(self):
+        from django.core.cache import cache
+        cache.delete('ventes:totaux_a_ranger:%s' % self.company.pk)
+        self._devis(prix='1000')
+        vue = self._onglets()['vue']
+        self.assertEqual(vue, {'nombre': 1, 'total_ttc': 0.0,
+                               'totaux_a_jour': False, 'totaux_en_attente': 1})
+        self.assertEqual(self.demande.call_count, 1)
+
+    def test_tri_sur_toutes_les_pages(self):
+        """V-E-08 — l'ordre est celui de toute la vue, page après page."""
+        devis = []
+        for i, (client, total, age) in enumerate([
+                (self.client_b, '300.00', 3), (self.client_a, None, 9), (self.client_b, '100.00', 1),
+                (self.client_a, '200.00', 7), (self.client_a, '200.00', 5)]):
+            d = self._devis(client, touche_il_y_a=age)
+            Devis.objects.filter(pk=d.pk).update(
+                total_affiche_range=total, date_creation=self.maintenant.replace(year=2020 + i))
+            devis.append(d.pk)
+        b300, a_sans, b100, a200, a200bis = devis
+        attendus = {
+            'client': [a_sans, a200, a200bis, b300, b100],
+            '-client': [b100, b300, a200bis, a200, a_sans],
+            'date_creation': devis, '-date_creation': devis[::-1],
+            'modification': [a_sans, a200, a200bis, b300, b100],
+            '-modification': [b100, b300, a200bis, a200, a_sans],
+            'total': [b100, a200, a200bis, b300, a_sans],
+            '-total': [b300, a200bis, a200, b100, a_sans],
+        }
+        for tri, attendu in attendus.items():
+            with self.subTest(tri=tri):
+                recu = []
+                for page in (1, 2, 3):
+                    recu += self._ids(tri=tri, page=page, page_size=2)
+                self.assertEqual(recu, attendu)
+
+    def test_requetes_constantes_de_la_liste_et_des_onglets(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        params = {'brouillons': 'recents', 'tri': '-total', 'page_size': 50}
+
+        def compter():
+            with CaptureQueriesContext(connection) as liste:
+                self.assertEqual(self.api.get(URL, params).status_code, 200)
+            with CaptureQueriesContext(connection) as onglets:
+                self._onglets(brouillons='recents')
+            return len(liste), len(onglets)
+        for _ in range(3):
+            self._devis(prix='1000')
+        compter()
+        a_trois = compter()
+        for _ in range(20):
+            self._devis(prix='1000')
+        a_23 = compter()
+        print('\nLOT7 requetes liste/onglets : 3 devis=%s 23 devis=%s' % (a_trois, a_23))
+        self.assertEqual(a_trois, a_23)
+        self.assertLessEqual(a_23[0], 40)
+        self.assertLessEqual(a_23[1], 16)
+
+    def test_lire_les_onglets_n_ecrit_rien(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self._jeu()
+        self._onglets()
+        with CaptureQueriesContext(connection) as requetes:
+            self._onglets(brouillons='recents')
+        ecritures = [r['sql'] for r in requetes.captured_queries
+                     if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+        self.assertEqual(ecritures, [])
+
+
+class RangerBrouillonsTests(_BaseOnglets):
+    """V-F-04 / D-VENTES-3 — un vieux brouillon sort de la vue de départ, se
+    retrouve par le filtre et par sa référence, et rien n'est supprimé."""
+
+    def test_vieux_brouillon_cache_montre_et_retrouve_par_sa_reference(self):
+        from datetime import timedelta
+        recent = self._devis(touche_il_y_a=29)
+        vieux = self._devis(touche_il_y_a=31)
+        limite = self._devis(touche_il_y_a=30)
+        envoye = self._devis(touche_il_y_a=90, statut=Devis.Statut.ENVOYE)
+        vieux_ids = {vieux.pk, limite.pk}
+        self.assertEqual(set(self._ids(brouillons='recents')), {recent.pk, envoye.pk})
+        self.assertEqual(set(self._ids(brouillons='vieux')), vieux_ids)
+        self.assertEqual(self._ids(brouillons='recents', q=vieux.reference), [vieux.pk])
+        self.assertEqual(set(self._ids(brouillons='recents', q='   ')), {recent.pk, envoye.pk})
+        self.assertEqual(len(self._ids()), 4)
+        rep = self._onglets(brouillons='recents', q=recent.reference, onglet='a_envoyer')
+        self.assertEqual((rep['vieux_brouillons'], rep['brouillons_ranges']), (2, 0))
+        # Un brouillon sans date de modification (colonne nullable) se juge à sa création.
+        Devis.objects.filter(pk=recent.pk).update(
+            updated_at=None, date_creation=self.maintenant - timedelta(days=45))
+        self.assertIn(recent.pk, self._ids(brouillons='vieux'))
+
+    def test_ranger_puis_remettre(self):
+        from apps.ventes.models import DevisActivity
+        vieux = self._devis(touche_il_y_a=40, prix='1000')
+        avant = Devis.objects.get(pk=vieux.pk)
+        self.assertEqual(self._ranger([vieux]),
+                         {'ranges': 1, 'ids': [vieux.pk], 'ignores': []})
+        apres = Devis.objects.get(pk=vieux.pk)
+        self.assertEqual((apres.statut, apres.updated_at, apres.lignes.count(), apres.is_active),
+                         (avant.statut, avant.updated_at, 1, True))
+        self.assertIsNotNone(apres.range_le)
+        self.assertEqual(self._ids(brouillons='ranges'), [vieux.pk])
+        self.assertEqual(self._ids(brouillons='vieux'), [])
+        self.assertEqual(self._ids(brouillons='recents'), [])
+        self.assertEqual(self._ids(brouillons='recents', q=vieux.reference), [vieux.pk])
+        self.assertEqual(self._ids(), [vieux.pk])
+        self.assertEqual(self._onglets()['brouillons_ranges'], 1)
+        self.assertEqual(self._ranger([vieux])['ignores'][0]['raison'],
+                         'Ce brouillon est déjà rangé.')
+        self.assertEqual(self._ranger([vieux], ranger=False),
+                         {'ranges': 1, 'ids': [vieux.pk], 'ignores': []})
+        self.assertEqual(self._ids(brouillons='ranges'), [])
+        self.assertEqual(self._ids(brouillons='vieux'), [vieux.pk])
+        self.assertEqual(self._ranger([vieux], ranger=False)['ignores'][0]['raison'],
+                         "Ce brouillon n'est pas rangé.")
+        traces = DevisActivity.objects.filter(devis=vieux, field='rangement').order_by('pk')
+        self.assertEqual([t.user_id for t in traces], [self.admin.pk] * 2)
+        self.assertEqual({t.company_id for t in traces}, {self.company.pk})
+
+    def test_retoucher_un_brouillon_range_le_ramene(self):
+        vieux = self._devis(touche_il_y_a=40)
+        self._ranger([vieux])
+        resp = self.api.patch('%s%s/' % (URL, vieux.pk), {'note': 'Repris'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._ids(brouillons='recents'), [vieux.pk])
+        self.assertEqual(self._ids(brouillons='ranges'), [])
+        ligne = self._liste()['results'][0]
+        self.assertIsNone(ligne['range_le'])
+        self.assertFalse(ligne['vieux_brouillon'])
+
+    def test_seul_un_vieux_brouillon_est_range(self):
+        recent = self._devis(touche_il_y_a=3)
+        vieux = self._devis(touche_il_y_a=40)
+        ecartes = [self._devis(touche_il_y_a=90, statut=s) for s in (
+            Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE, Devis.Statut.REFUSE)]
+        avant = Devis.all_objects.count()
+        rep = self._ranger([ecartes[0], vieux, recent, *ecartes[1:], vieux])
+        self.assertEqual((rep['ranges'], rep['ids']), (1, [vieux.pk]))
+        raisons = {i['id']: (i['reference'], i['raison']) for i in rep['ignores']}
+        pas_brouillon = "Ce devis n'est pas un brouillon."
+        self.assertEqual(raisons, {
+            recent.pk: (recent.reference, 'Ce brouillon a été modifié il y a moins de 30 jours.'),
+            **{d.pk: (d.reference, pas_brouillon) for d in ecartes}})
+        self.assertEqual(Devis.all_objects.count(), avant)
+        self.assertEqual(
+            list(Devis.objects.filter(range_le__isnull=False).values_list('pk', flat=True)),
+            [vieux.pk])
+
+    def test_hors_de_sa_portee_rien_n_est_range_ni_nomme(self):
+        from apps.roles import permissions_registre as registre
+        a_moi = self._devis(touche_il_y_a=40)
+        autre = Company.objects.create(nom='LOT7 AUTRE', slug='lot7-autre')
+        etranger = self._devis(Client.objects.create(company=autre, nom='Tazi'), touche_il_y_a=40,
+                               auteur=self._compte('lot7_autre', 'admin', company=autre))
+        vendeur = self._compte('lot7_vendeur', 'responsable', permissions=[
+            'ventes_voir', 'ventes_modifier', registre.SCOPE_SELF])
+        sien = self._devis(touche_il_y_a=40, auteur=vendeur)
+        rep = self._ranger([a_moi, etranger, sien, 987654], api=self._api(vendeur))
+        self.assertEqual(rep['ids'], [sien.pk])
+        self.assertEqual(rep['ignores'], [
+            {'id': i, 'reference': '', 'raison': 'Devis introuvable.'}
+            for i in (a_moi.pk, etranger.pk, 987654)])
+        self.assertEqual(Devis.objects.filter(range_le__isnull=False).count(), 1)
+        lecteur = self._compte('lot7_lecteur', 'responsable', permissions=['ventes_voir'])
+        self._ranger([a_moi], api=self._api(lecteur), attendu=403)
+
+    def test_corps_refuse(self):
+        d = self._devis(touche_il_y_a=40)
+        for corps in ({}, {'ids': [], 'ranger': True}, {'ids': ['x'], 'ranger': True},
+                      {'ids': [d.pk]}, {'ids': [d.pk], 'ranger': 'peut-etre'},
+                      {'ids': list(range(1, 502)), 'ranger': True}):
+            with self.subTest(corps=str(corps)[:60]):
+                resp = self.api.post(URL + 'ranger-brouillons/', corps, format='json')
+                self.assertEqual(resp.status_code, 400)
+        self.assertEqual(Devis.objects.filter(range_le__isnull=False).count(), 0)
+
+    def test_requetes_constantes_par_lot(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def compter(nombre):
+            lot = [self._devis(touche_il_y_a=40) for _ in range(nombre)]
+            with CaptureQueriesContext(connection) as requetes:
+                self.assertEqual(self._ranger(lot)['ranges'], nombre)
+            return len(requetes)
+        compter(1)
+        self.assertEqual(compter(2), compter(20))
+
+    def test_ranger_ne_perime_pas_le_total_et_ne_suit_pas_une_copie(self):
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        vieux = self._devis(touche_il_y_a=40, prix='1000')
+        ranger_totaux_affiches(Devis.objects.all())
+        self._toucher(vieux, 40)
+        self.assertTrue(self._onglets()['vue']['totaux_a_jour'])
+        self._ranger([vieux])
+        self.assertTrue(self._onglets()['vue']['totaux_a_jour'])
+        for geste in ('dupliquer', 'dupliquer-variante'):
+            resp = self.api.post('%s%s/%s/' % (URL, vieux.pk, geste), {}, format='json')
+            self.assertIn(resp.status_code, (200, 201), (geste, resp.data))
+        copies = Devis.objects.exclude(pk=vieux.pk)
+        self.assertGreaterEqual(copies.count(), 2)
+        self.assertEqual(copies.filter(range_le__isnull=False).count(), 0)
