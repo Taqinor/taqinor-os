@@ -18,6 +18,15 @@ export function direGeste(etape, action, payload) {
   return reponseEnvoyee(etape, payload)?.label ?? 'étape faite'
 }
 
+/** Ce qu'une mise en veille a vraiment fait, lu dans l'étape rendue : même étape déplacée, ou (au-delà d'un mois)
+    suivi arrêté et réveil daté. Vide pour tout autre geste. */
+export function direVeille(etape, payload, rendue) {
+  if (payload?.mode !== 'veille' || !rendue) return ''
+  return rendue.cadence === 'reveil' && etape.cadence !== 'reveil'
+    ? 'Plus d’un mois d’attente : le suivi est arrêté et un réveil est daté.'
+    : 'Fiche en veille : le suivi reprendra à cette même étape.'
+}
+
 /** L5S-054 — les AUTRES étapes que le geste a retirées du suivi (arrêt, refus, client joint) : nommées, jamais tues. */
 export function direRetirees(retirees) {
   if (!retirees?.length) return ''

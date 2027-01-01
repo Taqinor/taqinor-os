@@ -15,7 +15,7 @@ import {
 
 const HEURE_PAR_DEFAUT = '11:00'
 
-export default function ReporterRapide({ etape, joursOuvres, occupe = false, refus = '', bouton = 'Reporter à cette date', avant = null, suite = null, onChoisir, onDate, onFerme }) {
+export default function ReporterRapide({ etape, joursOuvres, occupe = false, refus = '', bouton = 'Reporter à cette date', libelleDate = 'Reporter au', avant = null, suite = null, onChoisir, onDate, onFerme }) {
   const sansDore = useContext(SansDore)
   const genre = ['whatsapp', 'email'].includes(etape.canal) ? 'message' : 'appel'
   const plageDu = (date) => joursOuvres.find((j) => j.date === date)?.[genre]
@@ -85,7 +85,7 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
       {precise && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex flex-col gap-1">
-            <Label className="text-xs" htmlFor={`${champ}-date`}>Reporter au</Label>
+            <Label className="text-xs" htmlFor={`${champ}-date`}>{libelleDate}</Label>
             <Input
               id={`${champ}-date`} type="date" className="w-40" min={aujourdhuiCasa()} value={precise.date}
               aria-invalid={Boolean(dit)} aria-describedby={dit ? `${champ}-refus` : undefined} onChange={(e) => changer({ date: e.target.value })}

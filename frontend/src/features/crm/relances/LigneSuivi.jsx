@@ -228,6 +228,7 @@ export default function LigneSuivi(props) {
   }, [etape.part])
 
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
+  const motifFerme = !actif && suiteTraitee && !etape.annulation?.possible ? etape.annulation?.motif : ''
   const type = typeEtape(etape)
   const offre = actif ? catalogue(etape, type, { ...props, onPasser: disposition?.passer }) : {}
   // Un panneau se ferme de lui-même quand son geste n'en demande plus (message ouvert entre-temps).
@@ -284,8 +285,9 @@ export default function LigneSuivi(props) {
   }
 
   // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel ; le script reste sous la ligne ouverte. La fiche
-  // d'exemple garde son panneau : on ne compose pas pour s'exercer.
-  const lienAppel = telephone && !etape.exemple && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
+  // d'exemple garde son panneau : on ne compose pas pour s'exercer. « Par écrit uniquement » aussi : la ligne
+  // ouverte le dit avant tout appel.
+  const lienAppel = telephone && !etape.exemple && etape.lead_contact_preference !== 'whatsapp_only' && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
     ? telHref(etape.lead_telephone) : null
   // L5S-157 — les issues du retour d'appel. Une note déjà dictée suit dans le panneau « Fait » (son brouillon).
   const autreIssue = (note) => {
@@ -365,6 +367,8 @@ export default function LigneSuivi(props) {
         {/* L5S-280 — étape traitée : « Annuler » tient dans la ligne, aucune rangée vide dessous. */}
         {!actif && suiteTraitee}
       </div>
+      {/* F1 — pourquoi « Annuler » n'est pas offert : une phrase entière, SOUS le rang, comme « Fait aujourd'hui ». */}
+      {motifFerme && <p className="cs-ligne__motif">{motifFerme}</p>}
       {/* Affichée en disposition étroite seulement (46-suivi.css) : large, « Prochaine action » le dit. */}
       {!ouvert && ligne.filter((code) => offre[code]?.directe && !offre[code].panneau && offre[code].suite).map((code) => (
         <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>

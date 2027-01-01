@@ -562,6 +562,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 @media (max-width: 767px) {
   .cs-sorts__nombre { line-height: var(--cible); }
   .cs-controle__haut button, .cs-liste button { min-height: var(--cible); }
+  /* Le nom est un lien : sans détail dessous, il touche presque les gestes ; 8 px entre eux comme entre eux et leur panneau. */
+  .cs-ctl-ligne { row-gap: 8px; }
 }
 @media (min-width: 768px) { .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; } }
 @media (min-width: 1280px) {
@@ -702,6 +704,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .cs-ligne__rond { display: block; }
+  .cs-ligne .cs-ligne__motif { padding-left: 44px; }
 }
 
 /* L5S-139 — les gestes, sans contour : le premier sur papier, les autres en texte, en colonnes. */
@@ -725,6 +728,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 :is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
 :is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
 @media (hover: hover) { :is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
+.cs-ligne__motif { margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
 .cs-ligne__effet { display: none; margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-12); line-height: 16px; }
 .cs-suivi[data-disposition='etroite'] .cs-ligne__effet { display: block; }
 .cs-ligne__echec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 8px; color: var(--retard-texte); font-size: var(--t-13); line-height: 18px; }
@@ -740,7 +744,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-report__jour { display: grid; height: auto; min-height: var(--cible); padding: 6px 14px; text-align: left; justify-items: start; gap: 0; line-height: 18px; }
 .cs-report__jour small { font-size: var(--t-12); font-weight: 400; }
 .cs-report__heures { display: flex; flex-wrap: wrap; gap: 6px; }
-.cs-report__note { display: grid; grid-template-columns: auto minmax(0, 420px); align-items: center; gap: 8px; }
+.cs-report__note { display: grid; grid-template-columns: max-content minmax(0, 420px); align-items: center; gap: 8px; }
 .cs-report__pied { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cs-reponses { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .cs-reponse { display: grid; align-content: start; gap: 2px; min-height: var(--cible); padding: 10px 14px; border: 1px solid var(--filet-fort); border-radius: var(--r-tuile); background: var(--surface); text-align: left; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); }
@@ -815,7 +819,6 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-suivi-titre .lp-cb-title, .cs-file__entete .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-suivi-compte { font-size: var(--t-14); }
   .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
-  .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; line-height: 18px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
   /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
      défilement de côté ; la rangée gagnée remonte la première ligne. */

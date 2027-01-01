@@ -151,7 +151,7 @@ const STATUTS_FILTRE = [
   { cle: 'sautee', label: 'Sautées', tone: 'neutral', retient: (e) => e.statut === 'sautee' },
   // CKP1/CKP3 — colonne SÉPARÉE (jamais fondue avec « Sautées ») : un arrêt
   // du moteur (lead signé, devis accepté…) n'est jamais un manquement humain.
-  { cle: 'annulee', label: 'Annulées (moteur)', tone: 'outline', retient: (e) => e.statut === 'annulee' },
+  { cle: 'annulee', label: 'Annulées automatiquement', tone: 'outline', retient: (e) => e.statut === 'annulee' },
 ]
 const CLES_STATUT = new Set(STATUTS_FILTRE.map((s) => s.cle))
 
@@ -575,7 +575,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         </h1>
       )}
       <h2 className="cs-suivi-compte">
-        {loading || erreur || !donnees ? 'Relances à faire' : <CompteFile lignes={chargees} />}
+        {loading || erreur || !donnees ? 'Relances' : <CompteFile lignes={chargees} />}
         {telephone && statutsCoches.size > 0 && ' · filtré'}
       </h2>
       {/* Au téléphone, le jour des lignes SERVIES (`jourServi`) sous le compte. */}

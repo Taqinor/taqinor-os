@@ -9,6 +9,7 @@ import PastilleFiltre from './PastilleFiltre'
 import LigneSuivi from './LigneSuivi'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import crmApi from '../../../api/crmApi'
+import suiviApi from './suiviApi'
 import { usePointsControle } from './controle/pointsControle'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 import { toastSuccess } from '../../../lib/toast'
@@ -17,7 +18,7 @@ import { aujourdhuiCasa, decalerJour } from './datesSuivi'
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getControleSuivi: vi.fn(), getRelanceEtapesSuivi: vi.fn(), recontacterLead: vi.fn(),
-    initialiserRelance: vi.fn(), updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getLead: vi.fn(), getRelanceEtapesDues: vi.fn(),
+    updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(),
   },
 }))
 vi.mock('../../../hooks/useHasPermission', async (original) => ({ ...(await original()), useIsAdminOrResponsable: () => true }))
@@ -339,7 +340,6 @@ describe('La pièce Contrôle en page entière', () => {
 
   beforeEach(() => {
     servi = DONNEES
-    crmApi.getLead.mockResolvedValue({ data: { devis: [] } })
     crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [] } })
     crmApi.getControleSuivi.mockImplementation(({ liste, page, owner }) => {
       if (!liste) return Promise.resolve({ data: servi })
@@ -568,25 +568,6 @@ describe('La pièce Contrôle en page entière', () => {
       expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
     })
 
-    it.each([
-      [[], 'aucun devis envoyé'],
-      [[{ statut: 'brouillon' }, { statut: 'envoye', is_active: false }], 'aucun devis envoyé'],
-      [[{ statut: 'envoye' }, { statut: 'envoye' }], '2 devis envoyés, choisissez lequel sur la fiche'],
-      [null, 'n’ont pas pu être lus'],
-      [[{ statut: 'envoye' }, { statut: 'refuse' }], null],
-    ])('D1 « Après devis » n’est offert qu’avec exactement un devis envoyé (%j)', async (devis, raison) => {
-      if (devis) crmApi.getLead.mockResolvedValue({ data: { devis } })
-      else crmApi.getLead.mockRejectedValue(new Error('panne'))
-      await monterPage()
-      const zone = screen.getByTestId('controle-sans-suite')
-      fireEvent.click(bouton(zone, 'Poser une suite'))
-      if (raison) {
-        expect(await within(zone).findByText(new RegExp(raison))).toBeInTheDocument()
-        expect(within(zone).queryByRole('button', { name: 'Après devis' })).toBeNull()
-      } else expect(await within(zone).findByRole('button', { name: 'Après devis' })).toBeInTheDocument()
-      expect(crmApi.getLead.mock.calls[0][0]).toBe(71)
-    })
-
     it('D2 « Reporter » : les jours travaillés servis, et la date rendue par le serveur', async () => {
       const jour = decalerJour(aujourdhuiCasa(), 1)
       const plage = { debut: '09:00', fin: '18:00', pause: null }
@@ -614,19 +595,35 @@ describe('La pièce Contrôle en page entière', () => {
       expect(zone).not.toHaveTextContent('Toucher un jour')
     })
 
-    it('« Poser une suite » : un suivi déjà fait ne pose rien, l’écran le dit et garde la fiche', async () => {
-      crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 1, statut: 'fait' }] })
+    it('L5S-165 « Poser une suite » : un type et une date ; le refus reste sous la date, puis la fiche sort sans attendre de relecture', async () => {
+      const jour = decalerJour(aujourdhuiCasa(), 1)
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [], file: { jours_ouvres: [{ date: jour, appel: plage, message: plage }] } } })
+      const poserSuite = vi.spyOn(suiviApi, 'poserSuite')
+        .mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { rappel_heure: 'Cette heure est fermée.' } } } })
+        .mockResolvedValueOnce({ data: { id: 2, libelle: 'Préparer et envoyer le devis', due_at: '2099-01-06T09:30:00Z' } })
       await monterPage()
       const zone = screen.getByTestId('controle-sans-suite')
       fireEvent.click(bouton(zone, 'Poser une suite'))
-      fireEvent.click(bouton(zone, 'Prise de contact'))
-      expect(await within(zone).findByRole('alert')).toHaveTextContent('rien n’a été posé')
+      const types = within(zone).getByRole('group', { name: 'Type de suite' })
+      expect(within(types).getAllByRole('button').map((b) => b.textContent))
+        .toEqual(['Appeler le client', 'Préparer et envoyer le devis', 'Décider la suite'])
+      fireEvent.click(bouton(types, 'Préparer et envoyer le devis'))
+      const jours = await within(zone).findByRole('group', { name: 'Jour' })
+      fireEvent.change(within(zone).getByLabelText('Note'), { target: { value: 'Facture attendue' } })
+      fireEvent.click(within(jours).getAllByRole('button')[0])
+      expect(await within(zone).findByTestId('refus-report')).toHaveTextContent('Cette heure est fermée.')
+      expect(within(zone).getAllByRole('alert')).toHaveLength(1)
       expect(within(zone).getByText('Compte A')).toBeInTheDocument()
-
-      crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 2, statut: 'a_faire' }] })
-      fireEvent.click(bouton(zone, 'Réveil'))
+      // La relecture des totaux ne répond jamais : la fiche sort quand même.
+      crmApi.getControleSuivi.mockImplementation(() => new Promise(() => {}))
+      await new Promise((r) => { setTimeout(r, 450) })
+      fireEvent.click(within(jours).getAllByRole('button')[0])
       await waitFor(() => expect(within(zone).queryByText('Compte A')).toBeNull())
-      expect(crmApi.initialiserRelance.mock.calls[1].slice(0, 2)).toEqual([71, { cadence: 'reveil' }])
+      const [fiche, corps] = poserSuite.mock.calls[1]
+      expect([fiche, corps]).toEqual([71, { type: 'devis', rappel_le: jour, rappel_heure: expect.stringMatching(/^\d\d:\d\d$/), note: 'Facture attendue' }])
+      expect(toastSuccess.mock.calls.at(-1)[0]).toMatch(/Préparer et envoyer le devis.*Compte A.*6 janvier/)
+      poserSuite.mockRestore()
     })
 
     it('un refus du serveur se lit sur la ligne, qui reste', async () => {

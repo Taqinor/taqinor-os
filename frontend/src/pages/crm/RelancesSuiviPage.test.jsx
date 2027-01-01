@@ -380,7 +380,7 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
   it('la tête de file : le compte des lignes avec les pastilles, puis les périodes avec « Afficher »', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^1 relance à faire · 1 faite$/))
+    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^2 relances$/))
     const tete = document.querySelector('.cs-suivi-tete')
     const barre = document.querySelector('.cs-suivi-barre')
     expect(tete).toContainElement(await screen.findByRole('group', { name: 'Filtrer par type' }))
@@ -1254,6 +1254,20 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
   }
   const ligneE1 = { ...ETAPES[0], id: 951, statut: 'a_faire', due_date: casaISO(new Date()), overdue: false }
 
+  it('L5S-185 une veille de plus d’un mois : « Dernier geste » dit que le suivi est arrêté et un réveil daté', async () => {
+    const plage = { debut: '00:00', fin: '23:59', pause: null }
+    const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [ligneE1], jours_ouvres: [{ date, appel: plage, message: plage }] } })
+    crmApi.reporterRelanceEtape.mockResolvedValueOnce({ data: { ...ligneE1, cadence: 'reveil', due_date: '2099-01-05', due_at: '2099-01-05T09:00:00Z' } })
+    mount()
+    await ouvrirLaFile()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
+    const p = within(await screen.findByTestId('panneau-reporter'))
+    fireEvent.click(p.getByRole('button', { name: /Mettre en veille/ }))
+    fireEvent.click(within(p.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0])
+    expect(await screen.findByTestId('bandeau-geste')).toHaveTextContent('le suivi est arrêté et un réveil est daté')
+  })
+
   it('E1 « Reporter » : « Dernier geste » dit la date rendue par le serveur, pas celle qui a été choisie', async () => {
     await reporterDemain(() => Promise.resolve({ data: { ...ligneE1, due_date: '2099-01-05', due_at: '2099-01-05T09:00:00Z' } }))
     expect(await screen.findByTestId('bandeau-geste')).toHaveTextContent(/lundi 5/)
@@ -1681,19 +1695,18 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
   const entete = () => document.querySelector('.cs-suivi-tete h2')
   const tout = () => Number(within(screen.getByRole('group', { name: 'Filtrer par type' }))
     .getByRole('button', { name: /^Tout/ }).textContent.replace(/\D/g, ''))
-  const somme = () => (entete().textContent.match(/\d+/g) ?? []).reduce((s, n) => s + Number(n), 0)
 
   async function monterAvec(results, resume) {
     crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results, resume } })
     mount()
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(entete()).toHaveTextContent('à faire'))
+    await waitFor(() => expect(entete()).toHaveTextContent(/^\d+ relances?$/))
     // L'onglet relit la file : le titre du précédent reste un instant à l'écran.
     await waitFor(() => expect(crmApi.getRelanceEtapesSuivi.mock.calls.length).toBeGreaterThan(1))
     await act(async () => {})
   }
 
-  it('nomme chaque statut affiché, et la somme est le compte de la pastille « Tout »', async () => {
+  it('un seul nombre, celui de la pastille « Tout » ; « moteur » n’est écrit nulle part, le détail est sous « Afficher »', async () => {
     await monterAvec([
       ligne(1), ligne(2),
       ligne(3, { statut: 'fait' }),
@@ -1703,18 +1716,20 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
       ligne(7, { statut: 'annulee', note: null }),
       ligne(8, { exemple: true }),
     ], { a_faire: 3, en_retard: 0, fait: 1, sautee: 2, annulee: 2 })
-    expect(entete()).toHaveTextContent(/^2 relances à faire · 2 faites · 2 sautées · 1 annulée \(moteur\)$/)
+    expect(entete()).toHaveTextContent(/^7 relances$/)
     expect(tout()).toBe(7)
-    expect(somme()).toBe(tout())
+    fireEvent.click(screen.getByRole('button', { name: /^Afficher/ }))
+    expect(screen.getByRole('group', { name: 'Filtrer par statut' })).toHaveTextContent('Annulées automatiquement : 2')
+    expect(document.body).not.toHaveTextContent(/moteur/i)
   })
 
-  it('tout est à faire : un seul morceau', async () => {
+  it('tout est à faire : le même compte', async () => {
     await monterAvec([ligne(1), ligne(2)], { a_faire: 2, en_retard: 0, fait: 0, sautee: 0, annulee: 0 })
-    expect(entete()).toHaveTextContent(/^2 relances à faire$/)
-    expect(somme()).toBe(tout())
+    expect(entete()).toHaveTextContent(/^2 relances$/)
+    expect(tout()).toBe(2)
   })
 
-  it('au téléphone : l’en-tête dit le compte, la date du jour servi et les faites', async () => {
+  it('au téléphone : l’en-tête dit le compte et la date du jour servi', async () => {
     const dorigine = window.matchMedia
     window.matchMedia = (query) => ({
       matches: query === '(max-width: 767px)', media: query,
@@ -1724,7 +1739,7 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
       await monterAvec([ligne(1), ligne(2), ligne(3, { statut: 'fait' })],
         { a_faire: 2, en_retard: 0, fait: 1, sautee: 0, annulee: 0 })
       const titre = document.querySelector('.cs-suivi-titre')
-      expect(titre).toHaveTextContent('2 relances à faire · 1 faite')
+      expect(titre).toHaveTextContent('3 relances')
       expect(titre).toHaveTextContent(jourTitre(casaISO(new Date())))
     } finally { window.matchMedia = dorigine }
   })
@@ -1738,6 +1753,6 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
     crmApi.getRelanceEtapesSuivi.mockRejectedValue({ response: { status: 500 } })
     mount()
     await screen.findByRole('button', { name: /réessayer/i })
-    expect(entete()).toHaveTextContent(/^Relances à faire$/)
+    expect(entete()).toHaveTextContent(/^Relances$/)
   })
 })

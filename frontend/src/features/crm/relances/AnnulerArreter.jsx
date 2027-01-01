@@ -31,8 +31,7 @@ export function AnnulerArreterControl({ etape, onAnnuler, onArreter, enLigne = f
   const [busy, setBusy] = useState(false)
   const annulable = estAnnulable(etape)
   const arretable = etape.statut === 'a_faire'
-  const motifServi = enLigne && !annulable && !arretable ? etape.annulation?.motif : ''
-  if (!annulable && !arretable && !motifServi) return null
+  if (!annulable && !arretable) return null
 
   const annuler = async () => {
     setBusy(true)
@@ -61,7 +60,6 @@ export function AnnulerArreterControl({ etape, onAnnuler, onArreter, enLigne = f
       className={enLigne ? 'cs-ligne__fait' : 'cs-ligne-suite flex flex-wrap items-center gap-1.5 pb-1 pl-1'}
       data-testid="cad50-controls"
     >
-      {motifServi && <span className="cs-faite__motif">{motifServi}</span>}
       {annulable && (
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={annuler}>
           Annuler

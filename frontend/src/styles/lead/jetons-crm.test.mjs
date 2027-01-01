@@ -261,6 +261,11 @@ test('suivi : en étroit, le « Dernier geste » ne flotte plus dès qu\'un pann
   assert.ok(regles.indexOf(ouvert) > regles.findIndex((b) => b.declarations.includes('position: sticky')))
 })
 
+test('suivi : la note d\'un report reste contre son libellé', () => {
+  const note = blocs(SUIVI).find((b) => b.selecteur === '.cs-report__note')
+  assert.ok(note.declarations.includes('grid-template-columns: max-content minmax(0, 420px)'))
+})
+
 test('suivi : le texte 3 sur la surface 2 serait refusé', () => {
   assert.ok(rapport(THEMES[0][1], 'var(--texte-3)', '--surface-2') < 4.5)
 })

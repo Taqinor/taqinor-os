@@ -43,9 +43,9 @@ export const RAISONS_CLASSER = [
 /* L5S-161 — l'adresse du contrôle en page entière : la route du cockpit, sans entrée de plus au module. */
 export const ADRESSE_CONTROLE = '/crm/cockpit?vue=controle'
 
-/* L5S-165 — « Poser une suite » : les suivis que la route `relance/initialiser/` sait commencer. */
-export const SUIVIS_A_POSER = [
-  ['contact', 'Prise de contact'],
-  ['apres_devis', 'Après devis'],
-  ['reveil', 'Réveil'],
+/* L5S-165 — « Poser une suite » : les types que `relance/poser-suite/` accepte, une seule étape à la date choisie. */
+export const SUITES_A_POSER = [
+  ['appel', 'Appeler le client'],
+  ['devis', 'Préparer et envoyer le devis'],
+  ['decider_suite', 'Décider la suite'],
 ]

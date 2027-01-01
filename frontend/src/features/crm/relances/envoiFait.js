@@ -1,6 +1,7 @@
 // La logique d'envoi des panneaux de `RelanceEtapeRow.jsx`, SANS affichage :
 // chaque fonction reçoit en arguments les valeurs, les setters et les
 // callbacks du parent qu'elle utilise. L'état, lui, reste dans la ligne.
+import { direVeille } from './direGeste'
 import crmApi from '../../../api/crmApi'
 import { toastInfo } from '../../../lib/toast'
 import { messageProchaineTouche, effacerBrouillon } from './brouillonTouche'
@@ -138,12 +139,8 @@ export function confirmerReporter({
     // montée après un report (la touche est déplacée, pas retirée) et
     // affichait encore « Confirmer » cliquable.
     fermer()
-    if (!enVeille || !data) return
-    // La réponse serveur dit ce qui s'est réellement passé : la touche
-    // déplacée (même barreau) ou la première touche d'un réveil daté.
-    toastInfo(data.cadence === 'reveil' && etape.cadence !== 'reveil'
-      ? 'Plus d’un mois d’attente : le suivi est arrêté et un réveil est daté.'
-      : 'Fiche en veille : le suivi reprendra à cette même étape.')
+    const veille = direVeille(etape, payload, data)
+    if (veille) toastInfo(veille)
   }).catch(afficherRefus)
 }
 
