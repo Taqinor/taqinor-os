@@ -61,7 +61,8 @@ export default function I18nCoverageSection() {
       </Card>
 
       <Card>
-        <CardContent className="overflow-x-auto pt-4 sm:pt-5">
+        <CardContent className="pt-4 sm:pt-5">
+          <div className="pe-grand-tableau">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
@@ -93,6 +94,7 @@ export default function I18nCoverageSection() {
               )}
             </tbody>
           </table>
+          </div>
         </CardContent>
       </Card>
     </>

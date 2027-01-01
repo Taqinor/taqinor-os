@@ -29,4 +29,9 @@ describe('NTI18N28 I18nCoverageSection', () => {
       expect(screen.getByText(firstDomain)).toBeInTheDocument()
     }
   })
+
+  it('garde les titres et la première colonne en vue dans le grand tableau', () => {
+    const { container } = render(<I18nCoverageSection />)
+    expect(container.querySelector('table').parentElement).toHaveClass('pe-grand-tableau')
+  })
 })
