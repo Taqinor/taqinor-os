@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { FormField, Input } from '../../../../ui'
-import { factureAuMois, getField } from '../draftCore'
+import { getField } from '../draftCore'
 import { jumpToField } from '../jumpToField'
 import fieldLabels from '../fieldLabels'
 // CAD157 — les mentions « ce que le chiffre ne compte pas » : UNE source de
@@ -10,6 +9,8 @@ import { ChampSite } from './SectionDivers'
 import { enumOptions } from './enumOptions'
 import SelectEnum from './SelectEnum'
 import ChampDecimal from '../ChampDecimal'
+import useSaisieFacture from '../useSaisieFacture'
+import { CHOIX_RACCORDEMENT } from '../reglesEnergie'
 
 // L5F-203 — équipements et pompage vivent dans leurs fichiers ; `SectionsPane`
 // et les tests continuent de les importer d'ici.
@@ -40,19 +41,13 @@ const DISTRIBUTEURS = {
   autre: 'Autre (historique)',
 }
 
-// OFFGRID (ajout produit onduleur hors réseau, backend crm.Lead.Raccordement.
-// AUCUN = 'aucun') — site jamais raccordé au réseau ONEE : dérive le devis en
-// composition hors réseau (voir DevisGenerator.jsx, contrôle « Raccordement »).
-const RACCORDEMENTS = {
-  monophase: 'Monophasé', triphase: 'Triphasé', inconnu: 'Je ne sais pas',
-  aucun: 'Non raccordé (site isolé)',
-}
-
 // LW11 — Profil énergétique : facture hiver/été (la saisie facture inline
 // devient le champ normal — l'autosauvegarde rend le raccourci redondant,
 // blueprint D3), ete_differente, conso, tranche, raccordement, 82-21.
 // Le placeholder « ex: 650 » sur #lf-facture-hiver est un contrat e2e.
-export default function SectionEnergie({ state, setField, errors = {} }) {
+// L5F-225 — `sansBloc` : la fiche montre factures et raccordement dans la carte
+// « Énergie » (`BlocEnergie`) ; la section ne rend alors que le reste.
+export default function SectionEnergie({ state, setField, errors = {}, sansBloc = false }) {
   const v = (k) => getField(state, k) ?? ''
   const eteDifferente = !!getField(state, 'ete_differente')
   const regularisation = !!getField(state, 'regularisation_8221')
@@ -66,85 +61,65 @@ export default function SectionEnergie({ state, setField, errors = {} }) {
   const phasePlaque = { mono: { valeur: 'monophase', libelle: 'Monophasé' }, tri: { valeur: 'triphase', libelle: 'Triphasé' } }[
     getField(state, 'pompe_actuelle_phases')] ?? null
   const phaseSiteDite = ['monophase', 'triphase', 'aucun'].includes(getField(state, 'raccordement'))
-  // CAD158 — « elle couvre un mois ou deux mois ? » : sur deux mois, la
-  // commerciale tape le montant de la FACTURE et c'est le montant MENSUEL
-  // (÷ 2) qui part au serveur — et qui s'affiche, pour qu'elle voie ce qui
-  // est enregistré. Rien n'est stocké sur la période (décision Q24).
-  // Le choix vaut pour CE lead seulement : naviguer vers un autre lead le
-  // remet à « 1 mois » (état keyé par `leadId`, sans effet de bord).
-  const [saisiePeriode, setSaisiePeriode] = useState({ leadId: state.leadId, periodicite: 'mensuelle', montants: {} })
-  const memeLead = saisiePeriode.leadId === state.leadId
-  const periodicite = memeLead ? saisiePeriode.periodicite : 'mensuelle'
-  const montantsFacture = memeLead ? saisiePeriode.montants : {}
-  const setPeriodicite = (p) => setSaisiePeriode({ leadId: state.leadId, periodicite: p, montants: {} })
-  const setMontantsFacture = (maj) => setSaisiePeriode((s) => ({
-    leadId: state.leadId,
-    periodicite: s.leadId === state.leadId ? s.periodicite : 'mensuelle',
-    montants: maj(s.leadId === state.leadId ? s.montants : {}),
-  }))
-  const bimestrielle = periodicite === 'bimestrielle'
-  const valeurFacture = (champ) => (bimestrielle ? (montantsFacture[champ] ?? '') : v(champ))
-  const saisirFacture = (champ, brut) => {
-    if (!bimestrielle) { setField(champ, brut); return }
-    setMontantsFacture((m) => ({ ...m, [champ]: brut }))
-    setField(champ, factureAuMois(brut, periodicite))
-  }
-  const indiceMensuel = (champ) => (bimestrielle && v(champ) !== ''
-    ? `Enregistré au mois : ${v(champ)} MAD/mois`
-    : undefined)
+  // CAD158 — la facture d'un ou deux mois, même règle que la carte « Énergie ».
+  const {
+    periodicite, setPeriodicite, bimestrielle, valeurFacture, saisirFacture, indiceMensuel,
+  } = useSaisieFacture(state, setField)
   return (
     <>
-      <div className="form-row">
-        <FormField
-          label={bimestrielle
-            ? `${eteDifferente ? 'Facture Hiver' : 'Facture'} — montant pour 2 mois (MAD)`
-            : (eteDifferente ? 'Facture Hiver (MAD/mois)' : 'Facture mensuelle (MAD/mois)')}
-          htmlFor="lf-facture-hiver"
-          error={errors.facture_hiver}
-          hint={indiceMensuel('facture_hiver')}
-        >
-          <ChampDecimal
-            id="lf-facture-hiver" placeholder="ex: 650" invalid={!!errors.facture_hiver}
-            value={valeurFacture('facture_hiver')} onValue={(x) => saisirFacture('facture_hiver', x)}
-          />
-        </FormField>
-        <FormField label="La facture couvre" htmlFor="lf-facture-periode" error={errors.facture_periodicite}>
-          <select
-            id="lf-facture-periode" className="form-select" value={periodicite}
-            onChange={(e) => setPeriodicite(e.target.value)}
-          >
-            <option value="mensuelle">1 mois</option>
-            <option value="bimestrielle">2 mois (montant ramené au mois)</option>
-          </select>
-        </FormField>
-        <div className="form-group" style={{ alignSelf: 'flex-end' }}>
-          <label className="pdf-toggle">
-            <input
-              type="checkbox" checked={eteDifferente}
-              onChange={(e) => setField('ete_differente', e.target.checked)}
-            />
-            <span>L&apos;été est différent de l&apos;hiver ?</span>
-          </label>
-        </div>
-        {/* T4-U1-022 — l'hiver déclaré en kWh (sans facture) : le lead n'a AUCUN champ « conso d'été (kWh) » ; la fiche
-            le dit au lieu d'offrir en silence un seul montant en MAD (décision fondateur : ajouter le champ ou non). */}
-        {eteDifferente && v('facture_hiver') === '' && v('conso_mensuelle_kwh') !== '' && (
-          <p className="gen-hint" data-testid="energie-ete-kwh-absent">
-            La consommation d’été en kWh ne peut pas encore être saisie : seule une facture d’été en MAD peut l’être ici.
-          </p>
-        )}
-        {eteDifferente && (
+      {!sansBloc && (
+        <div className="form-row">
           <FormField
-            label={bimestrielle ? 'Facture Été — montant pour 2 mois (MAD)' : 'Facture Été (MAD/mois)'}
-            htmlFor="lf-facture-ete" error={errors.facture_ete} hint={indiceMensuel('facture_ete')}
+            label={bimestrielle
+              ? `${eteDifferente ? 'Facture Hiver' : 'Facture'} — montant pour 2 mois (MAD)`
+              : (eteDifferente ? 'Facture Hiver (MAD/mois)' : 'Facture mensuelle (MAD/mois)')}
+            htmlFor="lf-facture-hiver"
+            error={errors.facture_hiver}
+            hint={indiceMensuel('facture_hiver')}
           >
             <ChampDecimal
-              id="lf-facture-ete" placeholder="ex: 420" invalid={!!errors.facture_ete}
-              value={valeurFacture('facture_ete')} onValue={(x) => saisirFacture('facture_ete', x)}
+              id="lf-facture-hiver" placeholder="ex: 650" invalid={!!errors.facture_hiver}
+              value={valeurFacture('facture_hiver')} onValue={(x) => saisirFacture('facture_hiver', x)}
             />
           </FormField>
-        )}
-      </div>
+          <FormField label="La facture couvre" htmlFor="lf-facture-periode" error={errors.facture_periodicite}>
+            <select
+              id="lf-facture-periode" className="form-select" value={periodicite}
+              onChange={(e) => setPeriodicite(e.target.value)}
+            >
+              <option value="mensuelle">1 mois</option>
+              <option value="bimestrielle">2 mois (montant ramené au mois)</option>
+            </select>
+          </FormField>
+          <div className="form-group" style={{ alignSelf: 'flex-end' }}>
+            <label className="pdf-toggle">
+              <input
+                type="checkbox" checked={eteDifferente}
+                onChange={(e) => setField('ete_differente', e.target.checked)}
+              />
+              <span>L&apos;été est différent de l&apos;hiver ?</span>
+            </label>
+          </div>
+          {/* T4-U1-022 — l'hiver déclaré en kWh (sans facture) : le lead n'a AUCUN champ « conso d'été (kWh) » ; la fiche
+              le dit au lieu d'offrir en silence un seul montant en MAD (décision fondateur : ajouter le champ ou non). */}
+          {eteDifferente && v('facture_hiver') === '' && v('conso_mensuelle_kwh') !== '' && (
+            <p className="gen-hint" data-testid="energie-ete-kwh-absent">
+              La consommation d’été en kWh ne peut pas encore être saisie : seule une facture d’été en MAD peut l’être ici.
+            </p>
+          )}
+          {eteDifferente && (
+            <FormField
+              label={bimestrielle ? 'Facture Été — montant pour 2 mois (MAD)' : 'Facture Été (MAD/mois)'}
+              htmlFor="lf-facture-ete" error={errors.facture_ete} hint={indiceMensuel('facture_ete')}
+            >
+              <ChampDecimal
+                id="lf-facture-ete" placeholder="ex: 420" invalid={!!errors.facture_ete}
+                value={valeurFacture('facture_ete')} onValue={(x) => saisirFacture('facture_ete', x)}
+              />
+            </FormField>
+          )}
+        </div>
+      )}
       <div className="form-row">
         <FormField label="Conso mensuelle (kWh)" htmlFor="lf-conso-mensuelle" error={errors.conso_mensuelle_kwh}>
           <ChampDecimal
@@ -167,39 +142,43 @@ export default function SectionEnergie({ state, setField, errors = {} }) {
                 value={v('tranche_onee')} onChange={(e) => setField('tranche_onee', e.target.value)}
               />
             </FormField>
-            <FormField
-              label={<>Raccordement{requisAuto.has('raccordement') && <span className="req-auto"> *</span>}</>}
-              htmlFor="lf-raccordement" error={errors.raccordement}
-            >
-              <select
-                id="lf-raccordement"
-                className={errors.raccordement ? 'form-select is-invalid' : 'form-select'}
-                aria-invalid={errors.raccordement ? true : undefined}
-                value={v('raccordement')} onChange={(e) => setField('raccordement', e.target.value)}
-              >
-                {enumOptions(RACCORDEMENTS)}
-              </select>
-            </FormField>
-            {/* T4-U3-023 — trois champs proches (Raccordement, Électricité sur place, Plaque : phases) : celui que
-                le devis automatique COMPTE (groupe servi ['raccordement']) le dit ; la phase déjà lue sur la plaque
-                de la pompe s'y reporte en un geste (le serveur, lui, ne lit que ce champ). */}
-            {requisAuto.has('raccordement') && (
-              <p className="gen-hint" data-testid="lf-raccordement-compte">
-                Ce champ est la « Phase du site » que demande le devis automatique.
-                {phasePlaque && !phaseSiteDite && (
-                  <>
-                    {' '}
-                    <button type="button" className="link-button"
-                      onClick={() => setField('raccordement', phasePlaque.valeur)}>
-                      {`Reprendre « ${phasePlaque.libelle} » de la plaque de la pompe`}
-                    </button>
-                  </>
+            {!sansBloc && (
+              <>
+                <FormField
+                  label={<>Raccordement{requisAuto.has('raccordement') && <span className="req-auto"> *</span>}</>}
+                  htmlFor="lf-raccordement" error={errors.raccordement}
+                >
+                  <select
+                    id="lf-raccordement"
+                    className={errors.raccordement ? 'form-select is-invalid' : 'form-select'}
+                    aria-invalid={errors.raccordement ? true : undefined}
+                    value={v('raccordement')} onChange={(e) => setField('raccordement', e.target.value)}
+                  >
+                    {enumOptions(CHOIX_RACCORDEMENT)}
+                  </select>
+                </FormField>
+                {/* T4-U3-023 — trois champs proches (Raccordement, Électricité sur place, Plaque : phases) : celui que
+                    le devis automatique COMPTE (groupe servi ['raccordement']) le dit ; la phase déjà lue sur la plaque
+                    de la pompe s'y reporte en un geste (le serveur, lui, ne lit que ce champ). */}
+                {requisAuto.has('raccordement') && (
+                  <p className="gen-hint" data-testid="lf-raccordement-compte">
+                    Ce champ est la « Phase du site » que demande le devis automatique.
+                    {phasePlaque && !phaseSiteDite && (
+                      <>
+                        {' '}
+                        <button type="button" className="link-button"
+                          onClick={() => setField('raccordement', phasePlaque.valeur)}>
+                          {`Reprendre « ${phasePlaque.libelle} » de la plaque de la pompe`}
+                        </button>
+                      </>
+                    )}
+                  </p>
                 )}
-              </p>
+              </>
             )}
           </>
         )}
-        {pro && (
+        {pro && !sansBloc && (
           <p className="gen-hint" data-renvois>
             Saisi ailleurs :{' '}
             <button

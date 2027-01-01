@@ -6,6 +6,7 @@ import { enumOptions } from './enumOptions'
 import ChampDecimal from '../ChampDecimal'
 import TriStateSelect from './TriStateSelect'
 import { onTriStateChange } from './triState'
+import { CHOIX_OCCUPATION_JOUR } from '../reglesEnergie'
 
 // CAD157 — une valeur de grandeur réellement saisie (0 compris : c'est une
 // réponse, pas un silence ; `''`/null = rien de saisi).
@@ -22,14 +23,6 @@ const STATUT_VE = { possede: 'Véhicule déjà là', prevu: 'Véhicule seulement
 // L-FRONT lot 5 (contrat L-BACK2, 24/08) — mêmes 4 créneaux pour clim/piscine.
 // source-choix: crm.Lead.equip_clim_creneau / crm.Lead.equip_piscine_creneau
 const CRENEAU_JOUR = { matin: 'Matin', apres_midi: 'Après-midi', soir: 'Soir', journee: 'Toute la journée' }
-
-// L4 (extension fondateur) — présence en journée, script d'appel. Mêmes
-// clés que crm.Lead.OccupationJour et courbes_journalieres._occupation.
-const OCCUPATION_JOUR = {
-  present: 'Présent en journée',
-  absent: 'Absent en journée',
-  partiel: 'Présence partielle (télétravail/mi-temps)',
-}
 
 // L4 (+ extension fondateur) — « Questionnaire d'appel » : TOUTES les
 // questions à poser au téléphone pour composer le profil de consommation
@@ -54,37 +47,43 @@ const AUTRES_QUESTIONS_APPEL = [
 // — piscine : puissance de pompe ; clim : puissance OU nombre de pièces ;
 // chauffe-eau : puissance), sans rien calculer ici ; le panneau d'appel, lui,
 // lit le drapeau SERVI (`panneau_appel.equipements[].compte_dans_etude`).
-export default function SectionEquipements({ state, setField, errors = {} }) {
+// L5F-225 — `sansBloc` : les cinq questions principales sont dans la carte
+// « Énergie » ; la section ne garde que les précisions qu'elles ouvrent.
+export default function SectionEquipements({ state, setField, errors = {}, sansBloc = false }) {
   const v = (k) => getField(state, k) ?? ''
   const piscine = getField(state, 'equip_piscine')
   const ve = getField(state, 'equip_voiture_electrique')
   const clim = getField(state, 'equip_clim')
   return (
     <>
-      <div className="form-row">
-        <FormField
-          label="Y a-t-il quelqu'un à la maison en journée ?"
-          htmlFor="lf-occupation-jour"
-          error={errors.occupation_jour}
-        >
-          <select
-            id="lf-occupation-jour"
-            className={errors.occupation_jour ? 'form-select is-invalid' : 'form-select'}
-            aria-invalid={errors.occupation_jour ? true : undefined}
-            value={v('occupation_jour')}
-            onChange={(e) => setField('occupation_jour', e.target.value)}
+      {!sansBloc && (
+        <div className="form-row">
+          <FormField
+            label="Y a-t-il quelqu'un à la maison en journée ?"
+            htmlFor="lf-occupation-jour"
+            error={errors.occupation_jour}
           >
-            {enumOptions(OCCUPATION_JOUR)}
-          </select>
-        </FormField>
-      </div>
+            <select
+              id="lf-occupation-jour"
+              className={errors.occupation_jour ? 'form-select is-invalid' : 'form-select'}
+              aria-invalid={errors.occupation_jour ? true : undefined}
+              value={v('occupation_jour')}
+              onChange={(e) => setField('occupation_jour', e.target.value)}
+            >
+              {enumOptions(CHOIX_OCCUPATION_JOUR)}
+            </select>
+          </FormField>
+        </div>
+      )}
       <div className="form-row">
-        <FormField label="Avez-vous une piscine ?" htmlFor="lf-equip-piscine" error={errors.equip_piscine}>
-          <TriStateSelect
-            id="lf-equip-piscine" value={piscine} invalid={!!errors.equip_piscine}
-            onChange={onTriStateChange(setField, 'equip_piscine')}
-          />
-        </FormField>
+        {!sansBloc && (
+          <FormField label="Avez-vous une piscine ?" htmlFor="lf-equip-piscine" error={errors.equip_piscine}>
+            <TriStateSelect
+              id="lf-equip-piscine" value={piscine} invalid={!!errors.equip_piscine}
+              onChange={onTriStateChange(setField, 'equip_piscine')}
+            />
+          </FormField>
+        )}
         {piscine === true && (
           <FormField
             label="Puissance de la pompe de filtration (kW)"
@@ -135,16 +134,18 @@ export default function SectionEquipements({ state, setField, errors = {} }) {
         </div>
       )}
       <div className="form-row">
-        <FormField
-          label="Avez-vous ou prévoyez-vous un véhicule électrique ?"
-          htmlFor="lf-equip-ve"
-          error={errors.equip_voiture_electrique}
-        >
-          <TriStateSelect
-            id="lf-equip-ve" value={ve} invalid={!!errors.equip_voiture_electrique}
-            onChange={onTriStateChange(setField, 'equip_voiture_electrique')}
-          />
-        </FormField>
+        {!sansBloc && (
+          <FormField
+            label="Avez-vous ou prévoyez-vous un véhicule électrique ?"
+            htmlFor="lf-equip-ve"
+            error={errors.equip_voiture_electrique}
+          >
+            <TriStateSelect
+              id="lf-equip-ve" value={ve} invalid={!!errors.equip_voiture_electrique}
+              onChange={onTriStateChange(setField, 'equip_voiture_electrique')}
+            />
+          </FormField>
+        )}
         {ve === true && (
           <FormField
             label={<>Combien de km par semaine avec ce véhicule ?<span className="req-auto"> *</span></>}
@@ -204,12 +205,14 @@ export default function SectionEquipements({ state, setField, errors = {} }) {
         </div>
       )}
       <div className="form-row">
-        <FormField label="Avez-vous la climatisation ?" htmlFor="lf-equip-clim" error={errors.equip_clim}>
-          <TriStateSelect
-            id="lf-equip-clim" value={clim} invalid={!!errors.equip_clim}
-            onChange={onTriStateChange(setField, 'equip_clim')}
-          />
-        </FormField>
+        {!sansBloc && (
+          <FormField label="Avez-vous la climatisation ?" htmlFor="lf-equip-clim" error={errors.equip_clim}>
+            <TriStateSelect
+              id="lf-equip-clim" value={clim} invalid={!!errors.equip_clim}
+              onChange={onTriStateChange(setField, 'equip_clim')}
+            />
+          </FormField>
+        )}
         {clim === true && (
           <FormField
             label="Combien de pièces/unités climatisées ?" htmlFor="lf-equip-clim-pieces"
@@ -255,16 +258,18 @@ export default function SectionEquipements({ state, setField, errors = {} }) {
         </div>
       )}
       <div className="form-row">
-        <FormField
-          label="Votre chauffe-eau est-il électrique ?" htmlFor="lf-equip-chauffe-eau"
-          error={errors.equip_chauffe_eau_electrique}
-        >
-          <TriStateSelect
-            id="lf-equip-chauffe-eau" value={getField(state, 'equip_chauffe_eau_electrique')}
-            invalid={!!errors.equip_chauffe_eau_electrique}
-            onChange={onTriStateChange(setField, 'equip_chauffe_eau_electrique')}
-          />
-        </FormField>
+        {!sansBloc && (
+          <FormField
+            label="Votre chauffe-eau est-il électrique ?" htmlFor="lf-equip-chauffe-eau"
+            error={errors.equip_chauffe_eau_electrique}
+          >
+            <TriStateSelect
+              id="lf-equip-chauffe-eau" value={getField(state, 'equip_chauffe_eau_electrique')}
+              invalid={!!errors.equip_chauffe_eau_electrique}
+              onChange={onTriStateChange(setField, 'equip_chauffe_eau_electrique')}
+            />
+          </FormField>
+        )}
       </div>
       {getField(state, 'equip_chauffe_eau_electrique') === true && (
         <div className="form-row">
