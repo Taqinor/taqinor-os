@@ -245,6 +245,59 @@ ACTION_EVENT_TYPES = frozenset({
     EventType.CHANTIER_MATERIEL_CONFIRME,
     # ASOC20 — une demande client (renouveler/résilier) attend un geste.
     EventType.SAV_DEMANDE_CONTRAT_PORTAIL,
+    # NT-12 — quelqu'un attend la suite : répondre, rappeler, se rendre sur
+    # place, valider, corriger. Un devis accepté en fait partie : il lance le
+    # dossier, et il doit se voir sans ouvrir la cloche.
+    EventType.DEVIS_REPLY, EventType.LEAD_RATTRAPE, EventType.RELANCE_DUE,
+    EventType.PREMIER_CONTACT_DEPASSE,
+    EventType.DEVIS_ACCEPTED,
+    EventType.VISITE_TERRAIN_ASSIGNEE, EventType.VISITE_TERRAIN_A_REFAIRE,
+    EventType.VISITE_TERRAIN_A_VALIDER, EventType.VISITE_TERRAIN_VALIDEE,
+    EventType.VISITE_RETOUR_TERRAIN,
+    EventType.BON_COMMANDE_CREE, EventType.BCF_RELANCE_PROPOSEE,
+    EventType.FOURNISSEUR_CANDIDATURE,
+    EventType.POST_SOCIAL_RAPPEL, EventType.PAIE_ECHEANCE_RAPPEL,
+    EventType.FETES_MOBILES_A_SAISIR,
+    EventType.EDUCATION_REINSCRIPTION_RELANCE,
+    EventType.SNOOZE_REVEIL, EventType.APPOINTMENT_REMINDER,
+    EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
+    EventType.EXPORT_REVERSIBILITE_PRET,
+    EventType.DOSSIER_ECHEANCE_DEPASSEE, EventType.TRANSPORT_ETAPE_RETARD,
+    EventType.OUTILLAGE_CALIBRATION_PROCHE, EventType.CAISSE_ECART_ANORMAL,
+    EventType.PORTAIL_DEMANDE_CLIENT, EventType.PORTAIL_DEVIS_PRET,
+    EventType.PORTAIL_FACTURE_ECHUE,
+    EventType.SECURITY_ALERT, EventType.IMPERSONATION_REQUESTED,
+    EventType.CONSENTEMENT_RETIRE_TRAITE, EventType.COHERENCE_VIOLATION,
+    EventType.API_WEBHOOK_DESACTIVE, EventType.API_TAUX_ERREUR_ELEVE,
+    EventType.USAGE_QUOTA_SEUIL_FRANCHI, EventType.TRAVAIL_DE_FOND_ECHOUE,
+    EventType.TRUST_CENTER_AUDIT_EXPIRE,
+    EventType.MONITORING_SOUS_PERFORMANCE, EventType.ADSENGINE_ALERT,
+    EventType.VEILLE_AO_ALARME_SILENCE,
+})
+
+#: NT-12 — « Pour information » : personne n'attend de geste. Tout type du
+#: catalogue figure dans l'un des deux ensembles, jamais dans les deux.
+INFO_EVENT_TYPES = frozenset({
+    EventType.DEVIS_OPENED, EventType.CHAT_MESSAGE, EventType.APPROVAL_DECIDED,
+    EventType.FACTURE_PAYEE, EventType.CONTRAT_SIGNE, EventType.BCF_CANCELLED,
+    EventType.NPS_PROMOTEUR,
+    EventType.SAV_TICKET_FOLLOWED_UPDATE, EventType.SAV_TICKET_RESOLU,
+    EventType.SAV_EQUIPEMENT_REMPLACE, EventType.SAV_VISITES_AUTO_GENEREES,
+    EventType.INTERVENTION_ANNULEE,
+    EventType.PROJET_STATUT_CHANGE, EventType.MONITORING_RAPPORT,
+    EventType.SLA_CREDIT_RECALCULE, EventType.PAIE_RUN_PRET,
+    EventType.DIGEST, EventType.CRM_BILAN_HEBDO, EventType.FEEDBACK_DIGEST,
+    EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_BILAN_SOIR,
+    EventType.ANNONCE_PUBLISHED, EventType.PRODUCT_ANNOUNCEMENT,
+    EventType.MAINTENANCE_WINDOW_ANNOUNCED, EventType.SECURITY_CHANGE,
+    EventType.IDEA_VOTE, EventType.IDEA_RECEIVED, EventType.IDEA_RETAINED,
+    EventType.IDEA_REALIZED, EventType.INNOVATION_CAMPAIGN,
+    EventType.FEEDBACK_STARRED,
+    EventType.VEILLE_AO_NOUVEAUX_AVIS, EventType.UXVIEWS_FAVORIS_OBSOLETES,
+    EventType.UXVIEWS_VUE_EQUIPE_MODIFIEE,
+    EventType.SCM_PREVISIONS_GENEREES, EventType.SCM_CYCLE_SOP_OUVERT,
+    EventType.SCM_ECART_PREVISION_IMPORTANT,
+    EventType.PORTAIL_JALON_CHANTIER_ATTEINT, EventType.PORTAIL_TICKET_MAJ,
 })
 
 

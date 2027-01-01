@@ -34,6 +34,13 @@ class SeverityTaxonomyUnitTests(TestCase):
         self.assertEqual(severity.category_of('__unknown__'), 'general')
         self.assertFalse(severity.is_action('__unknown__'))
 
+    def test_chaque_type_est_a_faire_ou_pour_information(self):
+        # NT-12 — un type ajouté au catalogue sans classe échoue ici.
+        a_faire, info = severity.ACTION_EVENT_TYPES, severity.INFO_EVENT_TYPES
+        sans_classe = set(EventType.values) - set(a_faire) - set(info)
+        self.assertEqual(sans_classe, set())
+        self.assertEqual(set(a_faire) & set(info), set())
+
 
 class AttentionCountersTests(TestCase):
 
