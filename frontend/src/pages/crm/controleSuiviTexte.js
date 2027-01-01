@@ -29,6 +29,17 @@ export const nombre = (n) => formatNumber(n)
  *  serveur ; seul l'accord est fait ici. */
 export const joursOuvres = (n) => `${nombre(n)} ${pl(n, 'jour ouvré', 'jours ouvrés')}`
 
+/** L5S-271 — ce que couvrent les chiffres, écrit d'après la clé `portee` SERVIE (contrat
+ *  `controle_suivi`) : jamais déduite du rôle à l'écran. Clé absente ou inconnue : la phrase
+ *  neutre, qui ne promet aucune portée. */
+const PHRASES_PORTEE = Object.freeze({
+  mes_dossiers: 'Les chiffres portent sur vos fiches seulement.',
+  mon_equipe: 'Les chiffres portent sur vos fiches et sur celles de votre équipe.',
+  toute_la_societe: 'Les chiffres portent sur toute la société.',
+})
+export const PHRASE_PORTEE_INCONNUE = 'Les chiffres portent sur les fiches que votre compte peut voir.'
+export const phrasePortee = (portee) => (Object.hasOwn(PHRASES_PORTEE, portee) ? PHRASES_PORTEE[portee] : PHRASE_PORTEE_INCONNUE)
+
 /** « reportée 2 fois » : les reports humains de CETTE étape (`nb_reports`, servi). */
 export const phraseReportee = (n) => `reportée ${nombre(n)} fois`
 

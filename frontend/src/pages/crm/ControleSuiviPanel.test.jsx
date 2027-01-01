@@ -100,16 +100,31 @@ describe('ControleSuiviPanel — en-tête et chargement', () => {
     expect(screen.getByRole('heading', { name: /Contrôle du suivi/ })).toBeInTheDocument()
   })
 
+  // L5S-271 — la phrase suit la clé `portee` servie : un rôle, une portée, une phrase.
   it.each([
-    ['une portée réduite', verdictAvec({ du: 3 })],
-    ['une portée large', verdictAvec({ du: 393 })],
-  ])('l’en-tête ne promet pas les mêmes chiffres à tous : %s', async (_portee, verdict) => {
-    crmApi.getControleSuivi.mockResolvedValue(variante({ verdict }))
+    ['Commercial', 'mes_dossiers', 'Les chiffres portent sur vos fiches seulement.'],
+    ['Commercial qui dirige une équipe', 'mon_equipe', 'Les chiffres portent sur vos fiches et sur celles de votre équipe.'],
+    ['Directeur ou Commercial responsable', 'toute_la_societe', 'Les chiffres portent sur toute la société.'],
+  ])('l’en-tête dit la portée servie — %s', async (_role, portee, phrase) => {
+    crmApi.getControleSuivi.mockResolvedValue(variante({ portee }))
     monter()
     await attendreVerdict()
-    expect(screen.getByTestId('controle-suivi-panel'))
-      .toHaveTextContent('Les chiffres portent sur les fiches que votre compte peut voir.')
+    expect(screen.getByTestId('controle-portee')).toHaveTextContent(phrase)
+    expect(screen.getByTestId('controle-portee').textContent).toBe(phrase)
     expect(screen.queryByText(/Mêmes chiffres pour tous les rôles/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['clé absente', undefined],
+    ['clé nulle', null],
+    ['clé inconnue', 'autre_chose'],
+  ])('portée non servie (%s) : la phrase neutre, aucune portée promise', async (_cas, portee) => {
+    const { portee: _omise, ...sans } = CONTROLE
+    crmApi.getControleSuivi.mockResolvedValue({ data: portee === undefined ? sans : { ...sans, portee } })
+    monter()
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-portee').textContent)
+      .toBe('Les chiffres portent sur les fiches que votre compte peut voir.')
   })
 
   it('`rafraichir` (la file voisine vient d’écrire) relit le serveur, même période, même commercial', async () => {

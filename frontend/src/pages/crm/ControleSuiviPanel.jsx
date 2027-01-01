@@ -36,7 +36,7 @@ import crmApi from '../../api/crmApi'
 import { Badge, Button } from '../../ui'
 import { cn } from '../../lib/cn'
 import { safeGet, safeSet } from '../../lib/safeStorage'
-import { MOTS_NIVEAU, libelleSegment, nombre } from './controleSuiviTexte'
+import { MOTS_NIVEAU, libelleSegment, nombre, phrasePortee } from './controleSuiviTexte'
 import {
   Selecteurs, Bandeau, Comparaison,
 } from '../../features/crm/relances/controle/BandeauControle'
@@ -295,7 +295,8 @@ export default function ControleSuiviPanel({
       {detailOuvert && (
         <div id={idDetail} className="flex flex-col gap-4" data-testid="controle-detail-corps">
           <p className="text-sm text-muted-foreground">
-            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les fiches que votre compte peut voir.
+            Ce qui devait être fait l&apos;a-t-il été ?{' '}
+            <span data-testid="controle-portee">{phrasePortee(donnees?.portee)}</span>
           </p>
           {donnees && (
             <div
