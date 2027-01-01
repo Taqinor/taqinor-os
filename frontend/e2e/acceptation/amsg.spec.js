@@ -227,10 +227,19 @@ sortie(1)`)
     await p.goto('/ventes/devis/action-requise')
     await expect(p).toHaveURL(/\/ventes\/a-faire$/, { timeout: 60_000 })
     await expect(p.getByRole('heading', { level: 1, name: 'À faire' })).toBeVisible()
+    // Témoin : sans étape à venir dans la file du CRM, son devis est sur la page AVEC « Relancer ».
+    // `?groupe=` : toutes les lignes, la société démo pouvant en avoir plus de vingt.
+    await py(`from django.apps import apps
+apps.get_model('crm', 'RelanceEtape').objects.filter(lead_id__in=${J(Object.values(leads).map((l) => l.id))}).delete()
+sortie(1)`)
+    await p.goto('/ventes/a-faire?groupe=devis_sans_suite')
+    const ligneDe = (d) => p.locator('li').filter({ hasText: d.reference })
+    await expect(ligneDe(devis.temoin).getByRole('button', { name: 'Relancer' }), 'témoin : relance proposée')
+      .toBeVisible({ timeout: 60_000 })
     await expect(p.locator('main a[href*="wa.me"], main a[href^="tel:"]')).toHaveCount(0)
     for (const cas of ['oppose', 'perdu', 'archive']) {
-      await expect(p.locator('li').filter({ hasText: devis[cas].reference }).getByRole('button', { name: 'Relancer' }),
-        `${cas} : pas de relance`).toHaveCount(0)
+      await expect(ligneDe(devis[cas]), `${cas} : sa ligne est là`).toHaveCount(1)
+      await expect(ligneDe(devis[cas]).getByRole('button', { name: 'Relancer' }), `${cas} : pas de relance`).toHaveCount(0)
     }
   } finally {
     await ctxUi.close().catch(() => undefined)

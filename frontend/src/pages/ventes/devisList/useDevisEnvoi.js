@@ -12,6 +12,7 @@ import { formatMAD } from '../../../lib/format.js'
 import { voice } from '../../../lib/voice.js'
 // VX155 — jalon « devis envoyé » : un cran au-dessus du toast succès plat.
 import { toastMilestone } from '../../../lib/toast.js'
+import { noterRelanceDevis } from '../../../features/ventes/aFaire/useRelances.js'
 import { clientProposalUrl } from '../../../features/ventes/clientProposalLink.js'
 import useVisibilityAwarePolling from '../../../hooks/useVisibilityAwarePolling.js'
 import { frenchError, buildRelanceWaUrl } from './devisListHelpers.js'
@@ -226,6 +227,20 @@ export function useDevisEnvoi({
       closeWaModal()
     }
   }
+  // VX222 / V-F-02 — la relance au chatter du devis : « préparée » quand WhatsApp
+  // s'ouvre, « envoyée » seulement quand la personne le dit (comme « À faire »).
+  const demanderSiEnvoyee = (d) => {
+    noterRelanceDevis(d, 'préparée').catch((err) => console.warn('Relance préparée non notée', err?.message))
+    toast.message(`${d.reference} : message préparé. Envoyé ?`, {
+      duration: Infinity,
+      action: {
+        label: 'Oui, envoyé',
+        onClick: () => noterRelanceDevis(d, 'envoyée')
+          .then(() => toast.success('Relance notée.'))
+          .catch((err) => toast.error(frenchError(err, "La relance n'a pas été notée. Réessayez."))),
+      },
+    })
+  }
   // QX22 — clic réel sur « Ouvrir WhatsApp » : ouvre wa.me PUIS marque le devis
   // « Envoyé » côté serveur (whatsappDevis, l'action d'envoi véritable — jamais
   // au moment de l'ouverture de la modale). Le lien s'ouvre même si le marquage
@@ -246,13 +261,7 @@ export function useDevisEnvoi({
         waTarget.id,
         waData?.gamme ? { gamme_envoi: waGammeEnvoi } : {},
       )
-      // VX222 — consigne la relance au chatter du devis (DevisActivity, VX97) ;
-      // best-effort, ne bloque jamais l'ouverture WhatsApp déjà effectuée.
-      if (relanceMode) {
-        ventesApi.noterDevis(
-          waTarget.id, `Relance du devis ${waTarget.reference} envoyée par WhatsApp.`,
-        ).catch(() => {})
-      }
+      if (relanceMode) demanderSiEnvoyee(waTarget)
       dispatch(rafraichirDevis(waTarget.id))
     } catch (err) {
       toast.error(frenchError(err, 'Le marquage « Envoyé » a échoué — vérifiez le devis.'))

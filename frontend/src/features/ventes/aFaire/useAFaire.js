@@ -11,6 +11,8 @@ const VIDE = { donnees: null, erreur: false, expire: 0, compte: null }
 
 let cache = VIDE
 let enVol = null
+// Le groupe ouvert en entier par « Voir la liste » : une relecture du menu le garde entier.
+let groupeOuvert = null
 const ecouteurs = new Set()
 
 const poser = (suivant) => {
@@ -22,6 +24,7 @@ const poser = (suivant) => {
 export function reinitialiserAFaire() {
   cache = VIDE
   enVol = null
+  groupeOuvert = null
 }
 
 /** Lit la page. `force` : un geste vient de la changer, la lecture en vol est dépassée. */
@@ -31,7 +34,7 @@ export function chargerAFaire({ force = false, compte = null } = {}) {
   if (!force && memeCompte && enVol) return enVol
   if (!force && memeCompte && cache.expire > Date.now()) return Promise.resolve(cache)
   const lecture = Promise.resolve()
-    .then(() => ventesApi.getAFaire())
+    .then(() => ventesApi.getAFaire(groupeOuvert))
     .then(({ data }) => {
       if (enVol === lecture) poser({ donnees: data, erreur: false, expire: Date.now() + TTL_MS, compte })
     })
@@ -45,23 +48,26 @@ export function chargerAFaire({ force = false, compte = null } = {}) {
   return lecture
 }
 
-/** `{ donnees, erreur, recharger }`. `actif: false` (autre app, rôle sans les ventes) : aucune requête. */
-export default function useAFaire({ actif = true, frais = false } = {}) {
+/** `{ donnees, erreur, recharger }`. `actif: false` (autre app, rôle sans les ventes) : aucune requête.
+    `groupe` : la page seule le donne (`null` = les trois groupes, bornés). */
+export default function useAFaire({ actif = true, frais = false, groupe } = {}) {
   const compte = useSelector((s) => s.auth?.user?.id ?? null)
   const [etat, setEtat] = useState(() => cache)
   const recharger = useCallback(() => chargerAFaire({ force: true, compte }), [compte])
 
   useEffect(() => {
     if (!actif) return undefined
+    if (groupe !== undefined) groupeOuvert = groupe
     ecouteurs.add(setEtat)
     chargerAFaire({ force: frais, compte })
     const auRetour = () => { if (document.visibilityState === 'visible') chargerAFaire({ compte }) }
     document.addEventListener('visibilitychange', auRetour)
     return () => {
+      if (groupe !== undefined) groupeOuvert = null
       ecouteurs.delete(setEtat)
       document.removeEventListener('visibilitychange', auRetour)
     }
-  }, [actif, frais, compte])
+  }, [actif, frais, compte, groupe])
 
   const a_moi = actif && etat.compte === compte
   return { donnees: a_moi ? etat.donnees : null, erreur: a_moi && etat.erreur, recharger }

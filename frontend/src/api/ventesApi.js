@@ -432,7 +432,10 @@ const ventesApi = {
   // jusqu'à {status:'ready', download_url, filename} ou {status:'error'}.
   exportStatus: (jobId) => api.get(`/ventes/export/status/${jobId}/`),
   // Ventes L5 — la page « À faire », ses trois groupes en un appel (contrat : ventes_a_faire.json).
-  getAFaire: () => api.get('/ventes/a-faire/', { suppressErrorToast: true }),
+  // `groupe` : « Voir la liste » de ce groupe, toutes ses lignes.
+  getAFaire: (groupe) => api.get('/ventes/a-faire/', {
+    params: groupe ? { groupe } : undefined, suppressErrorToast: true,
+  }),
 
   // Lignes de devis
   createLigneDevis: (data) => api.post('/ventes/devis-lignes/', data),

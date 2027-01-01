@@ -9,7 +9,8 @@ import { buildRelanceWaUrl } from '../../../pages/ventes/devisList/devisListHelp
    2. « Oui, envoyé » note la relance envoyée, parce que la personne le dit.
    Mêmes gestes serveur que les listes ; WhatsApp n'envoie jamais rien tout seul. */
 
-const noteDevis = (d, etat) =>
+/** `etat` : « préparée » (WhatsApp ouvert) ou « envoyée » (la personne l'a dit). */
+export const noterRelanceDevis = (d, etat) =>
   ventesApi.noterDevis(d.id, `Relance du devis ${d.reference} ${etat} par WhatsApp.`)
 
 const GESTES = {
@@ -20,8 +21,8 @@ const GESTES = {
   },
   devis: {
     lien: async (d) => buildRelanceWaUrl((await ventesApi.whatsappPreviewDevis(d.id)).data),
-    tracer: (d) => noteDevis(d, 'préparée'),
-    confirmer: (d) => noteDevis(d, 'envoyée'),
+    tracer: (d) => noterRelanceDevis(d, 'préparée'),
+    confirmer: (d) => noterRelanceDevis(d, 'envoyée'),
   },
 }
 

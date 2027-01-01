@@ -1,6 +1,6 @@
 import { createElement, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, CloudOff, Receipt } from 'lucide-react'
 import { Button, Skeleton } from '../../ui'
 import { formatMAD } from '../../lib/format'
@@ -13,7 +13,7 @@ import RefusRapideDialog from '../../features/ventes/aFaire/RefusRapideDialog'
 import useAFaire from '../../features/ventes/aFaire/useAFaire'
 import useRelances from '../../features/ventes/aFaire/useRelances'
 import {
-  dateCourte, dateEnTete, etatDevisEnvoye, pluriel, suiviDevis, suiviFacture,
+  ROUTE_A_FAIRE, dateCourte, dateEnTete, etatDevisEnvoye, pluriel, suiviDevis, suiviFacture,
 } from '../../features/ventes/aFaire/textesAFaire'
 import PaiementDialog from './PaiementDialog'
 
@@ -22,6 +22,7 @@ import PaiementDialog from './PaiementDialog'
    chaque ligne se règle en deux clics sans quitter la page. La relance des clients reste
    dans la file du CRM : un devis qui y a une étape n'apparaît jamais ici. */
 
+const GROUPES = ['factures_en_retard', 'devis_a_facturer', 'devis_sans_suite']
 const entier = (v) => formatMAD(v, { decimals: 0 })
 
 function EnTete({ texte }) {
@@ -33,7 +34,8 @@ function EnTete({ texte }) {
   )
 }
 
-function Groupe({ titre, resume, groupe, children }) {
+/* `seul` : « Voir la liste » a ouvert ce groupe en entier, le lien ramène à la page. */
+function Groupe({ titre, resume, groupe, seul, children }) {
   if (!groupe.count) return null
   const caches = groupe.count - groupe.lignes.length
   return (
@@ -44,9 +46,11 @@ function Groupe({ titre, resume, groupe, children }) {
           {groupe.count}
         </span>
         <span className="hidden text-[13px] text-muted-foreground md:inline">{resume}</span>
-        <Link to={groupe.lien}
+        <Link to={seul ? ROUTE_A_FAIRE : groupe.lien}
           className="focus-ring ml-auto inline-flex h-12 items-center rounded-md px-2 text-sm font-medium text-info md:h-10">
-          <span className="hidden md:inline">Voir la liste</span><span className="md:hidden">La liste</span>
+          {seul ? 'Tout afficher' : (
+            <><span className="hidden md:inline">Voir la liste</span><span className="md:hidden">La liste</span></>
+          )}
         </Link>
       </div>
       <ul className="m-0 list-none rounded-xl border border-border bg-card p-0">{children}</ul>
@@ -102,7 +106,7 @@ function PleinePage({ icone, titre, lignes, principal, role }) {
 
 const jourPrepare = (groupe) => groupe.lignes.find((l) => l.message_prepare_le)?.id
 
-function Groupes({ donnees, recharger }) {
+function Groupes({ donnees, recharger, seul }) {
   const peutRelancer = useSelector((s) => estResponsable(s.auth.role, s.auth.role_nom, s.auth.permissions || []))
   const peutEncaisser = useDroitMetier('encaisser')
   const peutRefuser = useDroitMetier('ventes_valider')
@@ -110,7 +114,9 @@ function Groupes({ donnees, recharger }) {
   const [aPayer, setAPayer] = useState(null)
   const [aFacturer, setAFacturer] = useState(null)
   const [aRefuser, setARefuser] = useState(null)
-  const { date: jour, factures_en_retard: factures, devis_a_facturer: acceptes, devis_sans_suite: oublies } = donnees
+  const jour = donnees.date
+  const [factures, acceptes, oublies] = GROUPES.map(
+    (cle) => (seul && seul !== cle ? { count: 0, lignes: [] } : donnees[cle]))
 
   // Un seul bouton doré : la première confirmation qui attend.
   const factureEnOr = jourPrepare(factures)
@@ -120,13 +126,14 @@ function Groupes({ donnees, recharger }) {
 
   return (
     <>
-      <Groupe titre="Factures en retard" groupe={factures} resume={`${entier(factures.total)} à recevoir`}>
+      <Groupe titre="Factures en retard" groupe={factures} seul={seul} resume={`${entier(factures.total)} à recevoir`}>
         {factures.lignes.map((f) => (
           <LigneAFaire key={f.id} ligne={f} montant={f.montant_du} suivi={suiviFacture(f, jour)}
             pastille={{ ton: 'danger', texte: `En retard de ${pluriel(f.jours_retard, 'jour')}` }}
             sousMontant={Number(f.montant_paye) > 0
               ? `déjà payé ${formatMAD(f.montant_paye, { decimals: 0, withSymbol: false })}` : null}
             ouvrir={{ texte: 'Ouvrir la facture', vers: `/ventes/factures?facture=${f.id}` }}
+            precision={f.retenue_garantie ? `Hors ${entier(f.retenue_garantie)} de retenue de garantie` : null}
             extras={refaire('facture', f)}
             actions={(
               <>
@@ -141,12 +148,13 @@ function Groupes({ donnees, recharger }) {
         ))}
       </Groupe>
 
-      <Groupe titre="Devis acceptés à facturer" groupe={acceptes} resume={`${entier(acceptes.total)} à facturer`}>
+      <Groupe titre="Devis acceptés à facturer" groupe={acceptes} seul={seul} resume={`${entier(acceptes.total)} à facturer`}>
         {acceptes.lignes.map((d) => (
-          <LigneAFaire key={d.id} ligne={d} montant={d.total_ttc}
+          <LigneAFaire key={d.id} ligne={d} montant={d.reste_a_facturer}
             pastille={{ ton: 'success',
               texte: d.date_acceptation ? `Accepté le ${dateCourte(d.date_acceptation, jour)}` : 'Accepté' }}
             suivi={d.signee_par_client ? 'Signé par le client' : "Accord saisi par l'équipe"}
+            precision={d.brouillon ? `Facture de ${entier(d.brouillon)} en brouillon, pas encore émise` : null}
             ouvrir={{ texte: 'Ouvrir le devis', vers: `/ventes/devis?devis=${d.id}` }}
             actions={peutRelancer && (
               <Button className={CIBLE} variant="outline" onClick={() => setAFacturer(d)}>
@@ -156,7 +164,7 @@ function Groupes({ donnees, recharger }) {
         ))}
       </Groupe>
 
-      <Groupe titre="Devis sans suite prévue" groupe={oublies} resume="rien dans la file du CRM">
+      <Groupe titre="Devis sans suite prévue" groupe={oublies} seul={seul} resume="rien dans la file du CRM">
         {oublies.lignes.map((d) => (
           <LigneAFaire key={d.id} ligne={d} montant={d.total_ttc}
             pastille={etatDevisEnvoye(d, jour)} suivi={suiviDevis(d, jour)}
@@ -183,7 +191,9 @@ function Groupes({ donnees, recharger }) {
 }
 
 export default function AFairePage() {
-  const { donnees, erreur, recharger } = useAFaire({ frais: true })
+  const [params] = useSearchParams()
+  const seul = GROUPES.find((g) => g === params.get('groupe')) ?? null
+  const { donnees, erreur, recharger } = useAFaire({ frais: true, groupe: seul })
 
   if (erreur) {
     return (
@@ -208,10 +218,20 @@ export default function AFairePage() {
       </div>
     )
   }
+  if (seul && !donnees[seul].count) {
+    return (
+      <div className="page">
+        <EnTete texte={dateEnTete(donnees.date)} />
+        <PleinePage icone={Check} titre="Plus rien dans cette liste"
+          lignes={[`Il reste ${pluriel(donnees.total, 'chose')} à régler ailleurs dans les ventes.`]}
+          principal={{ texte: 'Tout afficher', vers: ROUTE_A_FAIRE }} />
+      </div>
+    )
+  }
   return (
     <div className="page">
       <EnTete texte={`${dateEnTete(donnees.date)}, ${pluriel(donnees.total, 'chose')} à régler`} />
-      <Groupes donnees={donnees} recharger={recharger} />
+      <Groupes donnees={donnees} recharger={recharger} seul={seul} />
     </div>
   )
 }

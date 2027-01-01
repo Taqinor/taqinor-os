@@ -11,8 +11,10 @@ from core.scoping import scope_queryset
 
 from .activity import DEBUT_RAPPEL_PREPARE
 from .selectors_cadence import _CHAMPS_PORTEE, _lead_refuse
-from .selectors_facturation import _ventes_sans_facture_active
+from .vente_facturation import STATUTS_EMIS, plan_facturation, ventes_prechargees
 
+#: Les groupes, dans l'ordre de la page ; ``?groupe=`` rend toutes les lignes de l'un.
+GROUPES = ('factures_en_retard', 'devis_a_facturer', 'devis_sans_suite')
 #: Lignes servies par groupe ; ``count`` et ``total`` portent sur TOUT le groupe.
 LIGNES_MAX = 20
 #: Un devis relancé depuis moins de N jours a sa suite : il quitte la page, puis y
@@ -24,30 +26,32 @@ DEBUT_RELANCE_DEVIS = 'Relance du devis '
 MARQUE_PREPAREE = 'préparée'
 
 
-def a_faire(user, *, today=None):
-    """Les trois groupes de la page, bornés à la société de ``user`` et à sa portée."""
+def a_faire(user, *, today=None, groupe=None):
+    """Les trois groupes de la page, bornés à la société de ``user`` et à sa portée.
+    ``groupe`` : « Voir la liste » de ce groupe, toutes ses lignes sont servies. Sa
+    liste est la page elle-même : même lecture, donc toujours le même compte."""
     today = today or timezone.localdate()
-    factures = _factures_en_retard(user)
-    acceptes = _devis_a_facturer(user)
-    sans_suite = _devis_sans_suite(user, today)
+    lus = {
+        'factures_en_retard': (
+            _factures_en_retard(user), lambda f: f.montant_exigible, _lignes_factures),
+        'devis_a_facturer': (
+            _devis_a_facturer(user), lambda d: d.reste_a_facturer, _lignes_acceptes),
+        'devis_sans_suite': (
+            _devis_sans_suite(user, today), lambda d: d.total_ttc, _lignes_sans_suite),
+    }
     return {
         'date': today.isoformat(),
-        'total': len(factures) + len(acceptes) + len(sans_suite),
-        'factures_en_retard': _groupe(
-            factures, lambda f: f.montant_exigible, '/ventes/relances', _lignes_factures),
-        'devis_a_facturer': _groupe(
-            acceptes, lambda d: d.total_ttc, '/ventes/devis?statut=accepte', _lignes_acceptes),
-        'devis_sans_suite': _groupe(
-            sans_suite, lambda d: d.total_ttc, '/ventes/devis?statut=envoye', _lignes_sans_suite),
+        'total': sum(len(lus[cle][0]) for cle in GROUPES),
+        **{cle: _groupe(cle, *lus[cle], entier=cle == groupe) for cle in GROUPES},
     }
 
 
-def _groupe(objets, montant, lien, lignes):
+def _groupe(cle, objets, montant, lignes, *, entier):
     return {
         'count': len(objets),
         'total': str(quantize_mad(sum((montant(o) for o in objets), Decimal('0')))),
-        'lien': lien,
-        'lignes': lignes(objets[:LIGNES_MAX]),
+        'lien': f'/ventes/a-faire?groupe={cle}',
+        'lignes': lignes(objets if entier else objets[:LIGNES_MAX]),
     }
 
 
@@ -95,6 +99,8 @@ def _lignes_factures(factures):
             'jours_retard': f.jours_retard,
             'montant_du': str(f.montant_exigible),
             'montant_paye': str(f.montant_paye),
+            # Encore détenue, donc hors de ``montant_du`` ; la liste des factures la compte.
+            'retenue_garantie': str(f.retenue_non_liberee) if f.retenue_non_liberee else None,
             'derniere_relance': _iso(relance),
             'message_prepare_le': _iso(prepare),
         })
@@ -116,9 +122,30 @@ def _ligne_devis(d):
 
 
 def _devis_a_facturer(user):
-    """Ventes en vigueur sans facture active, la plus ancienne acceptation d'abord."""
-    return sorted(_pour_la_page(_ventes_sans_facture_active(user.company), user),
-                  key=lambda d: (d.date_acceptation is None, d.date_acceptation or d.pk, d.pk))
+    """Ventes en vigueur dont RIEN n'est encore facturé, la plus ancienne acceptation
+    d'abord. Facturé = les factures ÉMISES de la vente (directes, du bon de commande,
+    part d'une consolidée), nettes des avoirs de correction : ``plan_facturation``, la
+    lecture unique de la vente. Un BROUILLON (l'acompte créé à l'acceptation) n'est pas
+    facturé. Le montant est le prix convenu moins ce net émis."""
+    from django.db.models import Exists, OuterRef
+
+    from .models import Facture
+    from .selectors import devis_signes_en_vigueur
+    # Une facture directe émise et sans avoir règle la question sans calcul.
+    emises = Facture.objects.filter(
+        devis=OuterRef('pk'), statut__in=STATUTS_EMIS, avoirs__isnull=True, montant_ttc__gt=0)
+    candidats = list(_pour_la_page(
+        devis_signes_en_vigueur(user.company).exclude(Exists(emises)), user))
+    rows = []
+    with ventes_prechargees(candidats):
+        for d in candidats:
+            plan = plan_facturation(d)
+            if plan['emis_net'] > 0 or plan['prix_convenu_ttc'] <= 0:
+                continue
+            d.reste_a_facturer = plan['prix_convenu_ttc'] - plan['emis_net']
+            d.en_brouillon = plan['brouillons']
+            rows.append(d)
+    return sorted(rows, key=lambda d: (d.date_acceptation is None, d.date_acceptation or d.pk, d.pk))
 
 
 def _lignes_acceptes(devis):
@@ -126,6 +153,8 @@ def _lignes_acceptes(devis):
     lecteur = DevisSerializer()
     return [{
         **_ligne_devis(d),
+        'reste_a_facturer': str(d.reste_a_facturer),
+        'brouillon': str(d.en_brouillon) if d.en_brouillon > 0 else None,
         'date_acceptation': _iso(d.date_acceptation),
         'signee_par_client': bool((lecteur.get_signature_info(d) or {}).get('signee_par_client')),
     } for d in devis]
@@ -155,6 +184,15 @@ def _devis_sans_suite(user, today):
     return rows
 
 
+def _parties_lues(lien):
+    """Les parties de la proposition où le client s'est arrêté, la plus lue d'abord
+    (« accueil » n'en est pas une : toute ouverture y passe)."""
+    from .public.lecture_views import ENGAGEMENT_SECTION_LABELS
+    lues = {cle: v['seconds'] for cle, v in (lien.engagement_summary if lien else {}).items()
+            if v['seconds'] > 0 and cle != 'hero' and cle in ENGAGEMENT_SECTION_LABELS}
+    return [ENGAGEMENT_SECTION_LABELS[cle] for cle in sorted(lues, key=lambda c: (-lues[c], c))]
+
+
 def _lignes_sans_suite(devis):
     from .serializers import DevisSerializer
     lecteur = DevisSerializer()
@@ -168,6 +206,7 @@ def _lignes_sans_suite(devis):
             'date_validite': _iso(d.date_validite),
             'nombre_vues': lien.view_count if lien else 0,
             'derniere_vue': _iso(_jour(lien.last_viewed_at)) if lien else None,
+            'parties_lues': _parties_lues(lien),
             'derniere_relance': None if preparee else _iso(le),
             'message_prepare_le': _iso(le) if preparee else None,
             'relancable': not _lead_refuse(d),

@@ -1,7 +1,7 @@
 // Ventes L5 — la page « À faire » : ses quatre états, ses gestes en deux clics, ses
 // droits. Les données viennent du contrat partagé avec le test serveur.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -9,7 +9,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import ventesApi from '../../api/ventesApi'
 import crmApi from '../../api/crmApi'
-import { reinitialiserAFaire } from '../../features/ventes/aFaire/useAFaire'
+import { suiviDevis } from '../../features/ventes/aFaire/textesAFaire'
+import { chargerAFaire, reinitialiserAFaire } from '../../features/ventes/aFaire/useAFaire'
 import AFairePage from './AFairePage'
 
 const PLEINE = exempleContrat('ventes', 'ventes_a_faire')
@@ -26,11 +27,11 @@ const MOTIFS = [
   { id: 5, nom: 'Vieux motif', archived: true, est_junk: false, en_usage: 50 },
 ]
 
-const monter = (auth = {}) => render(
+const monter = (auth = {}, adresse = '/ventes/a-faire') => render(
   <Provider store={configureStore({
     reducer: { auth: (s = { role: 'admin', role_nom: null, permissions: [], user: { id: 1 }, ...auth }) => s },
   })}>
-    <MemoryRouter><AFairePage /></MemoryRouter>
+    <MemoryRouter initialEntries={[adresse]}><AFairePage /></MemoryRouter>
   </Provider>,
 )
 const ligne = async (nom) => (await screen.findByText(nom)).closest('li')
@@ -51,9 +52,9 @@ describe('À faire — les quatre états', () => {
     monter()
     expect(await screen.findByText('Jeudi 14 janvier, 9 choses à régler')).toBeInTheDocument()
     const attendu = [
-      ['Factures en retard', '3', /107.150 MAD à recevoir/, '/ventes/relances'],
-      ['Devis acceptés à facturer', '2', /241.200 MAD à facturer/, '/ventes/devis?statut=accepte'],
-      ['Devis sans suite prévue', '4', /rien dans la file du CRM/, '/ventes/devis?statut=envoye'],
+      ['Factures en retard', '3', /107.150 MAD à recevoir/, '/ventes/a-faire?groupe=factures_en_retard'],
+      ['Devis acceptés à facturer', '2', /241.200 MAD à facturer/, '/ventes/a-faire?groupe=devis_a_facturer'],
+      ['Devis sans suite prévue', '4', /rien dans la file du CRM/, '/ventes/a-faire?groupe=devis_sans_suite'],
     ]
     for (const [titre, compte, resume, lien] of attendu) {
       const zone = screen.getByRole('region', { name: titre })
@@ -68,11 +69,11 @@ describe('À faire — les quatre états', () => {
     monter()
     const attendu = {
       'Riad Zitoun': ['En retard de 17 jours', 'Message préparé le 12/01. Envoyé ?', /déjà payé 40.000/],
-      'Salma Idrissi': ['En retard de 9 jours', 'Dernière relance le 09/01'],
+      'Salma Idrissi': ['En retard de 9 jours', 'Dernière relance le 09/01', /^Hors 2.750 MAD de retenue de garantie$/],
       'Karim Tazi': ['En retard de 1 jour', 'Jamais relancée'],
-      'Villa Anfa': ['Accepté le 12/01', 'Signé par le client'],
+      'Villa Anfa': ['Accepté le 12/01', 'Signé par le client', /^Facture de 44.400 MAD en brouillon, pas encore émise$/],
       'Hind Bennis': ['Accepté le 13/01', "Accord saisi par l'équipe"],
-      'Omar Alaoui': ['Envoyé le 08/01', 'Ouvert 1 fois, le 09/01'],
+      'Omar Alaoui': ['Envoyé le 08/01', 'Ouvert 1 fois, le 09/01. A lu : économies, options'],
       'Nadia Fassi': ['Expire dans 6 jours', "Pas d'ouverture vue. Relancé le 05/01"],
       'Leila Berrada': ['Envoyé le 10/01', "Pas d'ouverture vue"],
     }
@@ -80,6 +81,33 @@ describe('À faire — les quatre états', () => {
       const zone = await ligne(nom)
       for (const t of textes) expect(within(zone).getAllByText(t)[0]).toBeInTheDocument()
     }
+  })
+
+  it('parties lues : trois au plus, rien sans mesure, rien sans ouverture', () => {
+    const d = { ...PLEINE.devis_sans_suite.lignes[2], message_prepare_le: null }
+    expect(suiviDevis(d, '2027-01-14'))
+      .toBe('Ouvert 5 fois, la dernière hier. A lu : économies, options, signature et 1 autre partie')
+    expect(suiviDevis({ ...d, parties_lues: [] }, '2027-01-14')).toBe('Ouvert 5 fois, la dernière hier')
+    expect(suiviDevis({ ...d, nombre_vues: 0 }, '2027-01-14')).toBe("Pas d'ouverture vue")
+  })
+
+  it('« Voir la liste » : ce groupe seul, toutes ses lignes, et le retour à la page', async () => {
+    monter({}, '/ventes/a-faire?groupe=devis_a_facturer')
+    const zone = await screen.findByRole('region', { name: 'Devis acceptés à facturer' })
+    expect(ventesApi.getAFaire).toHaveBeenCalledWith('devis_a_facturer')
+    expect(within(zone).getAllByRole('listitem')).toHaveLength(PLEINE.devis_a_facturer.count)
+    expect(screen.queryByRole('region', { name: 'Factures en retard' })).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: 'Tout afficher' }))
+    expect(await screen.findByRole('region', { name: 'Factures en retard' })).toBeInTheDocument()
+    await waitFor(() => expect(ventesApi.getAFaire).toHaveBeenLastCalledWith(null))
+  })
+
+  it('« Voir la liste » d’un groupe réglé entre-temps : le dit, sans prétendre que tout l’est', async () => {
+    ventesApi.getAFaire.mockResolvedValue({
+      data: { ...PLEINE, total: 7, devis_a_facturer: vide(PLEINE.devis_a_facturer) } })
+    monter({}, '/ventes/a-faire?groupe=devis_a_facturer')
+    expect(await screen.findByRole('heading', { name: 'Plus rien dans cette liste' })).toBeInTheDocument()
+    expect(screen.queryByText('Tout est réglé')).toBeNull()
   })
 
   it('remplie : un seul bouton doré, et pas de relance vers une personne opposée', async () => {
@@ -117,6 +145,13 @@ describe('À faire — les quatre états', () => {
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
     expect(screen.getByTestId('a-faire-chargement')).toHaveAttribute('aria-busy', 'true')
   })
+})
+
+it('À faire — le menu qui relit garde la liste ouverte entière', async () => {
+  monter({}, '/ventes/a-faire?groupe=devis_sans_suite')
+  await screen.findByRole('region', { name: 'Devis sans suite prévue' })
+  await act(() => chargerAFaire({ force: true, compte: 1 }))
+  expect(ventesApi.getAFaire).toHaveBeenLastCalledWith('devis_sans_suite')
 })
 
 describe('À faire — chaque ligne se règle en deux clics', () => {

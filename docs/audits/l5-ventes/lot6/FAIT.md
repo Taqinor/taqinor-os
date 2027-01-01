@@ -10,4 +10,23 @@
 - Retirés, remplacés par « À faire » (D-VENTES-1) : `VentesCockpit.jsx`, `DevisActionBoardPage.jsx` et leurs tests. Leurs adresses y mènent. La carte « Chantiers à facturer » du cockpit n'a pas d'équivalent sur la page ; `getChantiersAFacturer` n'a plus d'appelant.
 - Gardé : l'endpoint `devis/action-requise/`.
 - Un devis relancé quitte la page trois jours, puis y revient sans réponse. Une facture en retard y reste jusqu'au paiement. Une facture contestée ou exclue des relances n'y figure pas.
-- « Voir la liste » ouvre `/ventes/devis?statut=…` et `/ventes/relances` : les comptes peuvent différer de la page tant que les lots 7 et 9 n'ont pas leurs filtres.
+- « Voir la liste » ouvre `/ventes/a-faire?groupe=<groupe>` : la même page, ce groupe seul, toutes ses lignes (`GET ventes/a-faire/?groupe=`). Même lecture, donc même compte ; aucun filtre n'est demandé aux listes des lots 7 et 9.
+
+## Corrections après la critique
+
+- [x] L5V-605 « À facturer » : un devis accepté dont RIEN n'est encore facturé. Facturé = factures ÉMISES de la vente (directes, du bon de commande, part d'une consolidée), nettes des avoirs de correction. Un brouillon, dont l'acompte créé à l'acceptation, n'est pas facturé ; la ligne le nomme. Montant = `plan_facturation(devis)` : `prix_convenu_ttc` moins `emis_net`. Dès qu'une facture est émise, la vente quitte la page : les tranches suivantes n'y figurent pas, comme avant.
+- [x] L5V-606 Relancer depuis la liste des devis : « préparée » à l'ouverture de WhatsApp, « envoyée » seulement après « Oui, envoyé ».
+- [x] L5V-607 Parties lues par le client : trois au plus, les plus lues d'abord, rien sans mesure.
+- [x] L5V-608 Retenue de garantie nommée sur la ligne : le montant est ce qui est à régler maintenant.
+- [x] L5V-609 `amsg.spec.js` : témoin positif rétabli (son devis est sur la page avec « Relancer »).
+
+## Décisions à prendre par le fondateur
+
+- « Chantiers à facturer » (ancien cockpit) a disparu avec l'écran et n'est pas dans la maquette : le remettre, ailleurs ou pas du tout ?
+- « Refusés sans motif » (ancien tableau « Action requise ») : même question, le motif étant facultatif depuis D-VENTES-5.
+
+## Vu en passant, hors de ce lot
+
+- L'onglet « Acceptés à facturer » du lot 7 et le rappel `devis_a_facturer` lisent `_ventes_sans_facture_active` : un acompte en brouillon y cache la vente, une consolidée émise l'y laisse.
+- `docs/audits/sondes/AMSG/C-AMSG-002.py` plante (`Lead` factice sans `exemple`), donc l'étape AMSG2 s'arrête avant l'écran.
+- `factures/consolider/` répond 500 si une ligne de devis n'a pas de produit.

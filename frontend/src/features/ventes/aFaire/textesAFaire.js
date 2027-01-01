@@ -48,12 +48,19 @@ export function etatDevisEnvoye(d, jour) {
   return { ton: 'info', texte: d.date_envoi ? `Envoyé le ${dateCourte(d.date_envoi, jour)}` : 'Envoyé' }
 }
 
+/** Les trois parties les plus lues, puis combien d'autres. */
+function lues(parties) {
+  const reste = parties.length - 3
+  return parties.slice(0, 3).join(', ') + (reste > 0 ? ` et ${reste} autre${reste > 1 ? 's' : ''} partie${reste > 1 ? 's' : ''}` : '')
+}
+
 /** Ouvertures du lien. Zéro ouverture vue ne prouve pas que le client n'a pas lu. */
 function ouvertures(d, jour) {
   if (!d.nombre_vues) return "Pas d'ouverture vue"
   const vu = `Ouvert ${d.nombre_vues} fois`
-  if (!d.derniere_vue) return vu
-  return `${vu}, ${d.nombre_vues > 1 ? 'la dernière ' : ''}${quand(d.derniere_vue, jour)}`
+  const quandVu = d.derniere_vue
+    ? `${vu}, ${d.nombre_vues > 1 ? 'la dernière ' : ''}${quand(d.derniere_vue, jour)}` : vu
+  return d.parties_lues.length ? `${quandVu}. A lu : ${lues(d.parties_lues)}` : quandVu
 }
 
 export function suiviDevis(d, jour) {

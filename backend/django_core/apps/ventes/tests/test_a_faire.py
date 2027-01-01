@@ -12,7 +12,9 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.ventes.models import Devis, DevisActivity, DevisSignature, Facture, LigneDevis, Paiement, ShareLink
+from apps.ventes.domain.cycle_vie import accept_devis
+from apps.ventes.models import (
+    Avoir, BonCommande, Devis, DevisActivity, DevisSignature, Facture, LigneDevis, Paiement, ShareLink)
 from apps.ventes.selectors_a_faire import LIGNES_MAX
 from authentication.models import Company
 from core.test_utils import AssertQueryBudgetMixin
@@ -63,8 +65,11 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         return devis
 
     def _accepte(self, **k):
-        k.setdefault('date_acceptation', self.today)
-        return self._devis(statut=Devis.Statut.ACCEPTE, **k)
+        """Par la VRAIE acceptation : elle crée l'acompte en brouillon."""
+        devis = self._devis(**k)
+        accept_devis(devis=devis, user=devis.created_by, nom='Karim Tazi', canal='interne')
+        devis.refresh_from_db()
+        return devis
 
     def _facture(self, jours=17, ttc='1200', **k):
         self.n += 1
@@ -135,20 +140,71 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         ligne = self._lire()['devis_sans_suite']['lignes'][0]
         self.assertEqual((ligne['nombre_vues'], ligne['derniere_vue']), (5, self.today.isoformat()))
 
+    def test_les_parties_lues_de_la_plus_lue_a_la_moins_lue(self):
+        devis = self._devis()
+        lien = ShareLink.objects.create(
+            company=self.company, devis=devis, view_count=2, last_viewed_at=timezone.now(),
+            engagement={'hero': {'seconds': 90, 'hits': 4}, 'options': {'seconds': 20, 'hits': 2},
+                        'economies': {'seconds': 60, 'hits': 1}, 'signature': {'seconds': 0, 'hits': 0}})
+        ligne = self._lire()['devis_sans_suite']['lignes'][0]
+        self.assertEqual(ligne['parties_lues'], ['économies', 'options'])
+        lien.engagement = {}
+        lien.save(update_fields=['engagement'])
+        self.assertEqual(self._lire()['devis_sans_suite']['lignes'][0]['parties_lues'], [])
+
     # ── Devis acceptés à facturer ────────────────────────────────────────────
 
-    def test_accepte_sans_facture_signe_ou_saisi_par_l_equipe(self):
+    def _a_facturer(self):
+        groupe = self._lire()['devis_a_facturer']
+        return {x['id']: (x['reste_a_facturer'], x['brouillon']) for x in groupe['lignes']}, groupe
+
+    def test_accepte_normalement_reste_a_facturer_tant_que_rien_n_est_emis(self):
+        devis = self._accepte(prix='10000')
+        acompte = Facture.objects.get(devis=devis)
+        self.assertEqual(acompte.statut, Facture.Statut.BROUILLON)
+        lignes, groupe = self._a_facturer()
+        self.assertEqual(lignes, {devis.pk: ('12000.00', str(acompte.total_ttc))})
+        self.assertEqual((groupe['count'], groupe['total']), (1, '12000.00'))
+        Facture.objects.filter(pk=acompte.pk).update(statut=Facture.Statut.EMISE)
+        self.assertEqual(self._a_facturer()[0], {})
+
+    def test_deux_ventes_facturees_par_une_consolidee_quittent_la_page(self):
+        pose = django_apps.get_model('stock', 'Produit').objects.create(
+            company=self.company, nom='Pose', sku='POSE-AF', prix_vente=Decimal('1000'), quantite_stock=1)
+        ventes = [self._devis(statut=Devis.Statut.ACCEPTE, prix=p, date_acceptation=self.today)
+                  for p in ('10000', '20000')]
+        LigneDevis.objects.filter(devis__in=ventes).update(produit=pose)
+        reponse = self.api.post('/api/django/ventes/factures/consolider/',
+                                {'devis_ids': [d.pk for d in ventes]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        facture = Facture.objects.get(pk=reponse.json()['id'])
+        self.assertEqual(facture.statut, Facture.Statut.EMISE)
+        groupe = self._a_facturer()[1]
+        self.assertEqual((groupe['count'], groupe['total']), (0, '0.00'))
+        # Annulée, elle ne facture plus rien : les deux ventes reviennent.
+        Facture.objects.filter(pk=facture.pk).update(statut=Facture.Statut.ANNULEE)
+        self.assertEqual(self._a_facturer()[1]['total'], '36000.00')
+
+    def test_facture_du_bon_de_commande_et_avoir_total(self):
+        devis = self._devis(statut=Devis.Statut.ACCEPTE, prix='1000', date_acceptation=self.today)
+        bon = BonCommande.objects.create(
+            company=self.company, reference='BC-AF-1', devis=devis, client=self.client_obj)
+        facture = self._facture(jours=-10, bon_commande=bon)
+        self.assertEqual(self._a_facturer()[0], {})
+        Avoir.objects.create(
+            company=self.company, reference='AV-AF-1', facture=facture, client=self.client_obj,
+            statut=Avoir.Statut.EMISE, type='correction',
+            montant_ht=Decimal('1000'), montant_tva=Decimal('200'), montant_ttc=Decimal('1200'))
+        self.assertEqual(self._a_facturer()[0], {devis.pk: ('1200.00', None)})
+
+    def test_signe_par_le_client_ou_saisi_par_l_equipe(self):
         signe, saisi = self._accepte(), self._accepte()
-        DevisSignature.objects.create(
-            company=self.company, devis=signe, signataire_nom='Karim Tazi',
-            consentement_explicite=True, ip_address='196.1.1.1',
-            signed_at=timezone.now())
-        facture = self._accepte()
-        self._facture(jours=-10, devis=facture)
+        DevisSignature.objects.update_or_create(devis=signe, defaults={
+            'company': self.company, 'signataire_nom': 'Karim Tazi',
+            'consentement_explicite': True, 'ip_address': '196.1.1.1', 'signed_at': timezone.now()})
         groupe = self._lire()['devis_a_facturer']
         self.assertEqual({x['id']: x['signee_par_client'] for x in groupe['lignes']},
                          {signe.pk: True, saisi.pk: False})
-        self.assertEqual((groupe['count'], groupe['total']), (2, '2400.00'))
         self.assertEqual(groupe['lignes'][0]['date_acceptation'], self.today.isoformat())
 
     # ── Factures en retard ───────────────────────────────────────────────────
@@ -169,6 +225,15 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual(Decimal(premiere['montant_du']), Decimal('800'))
         self.assertEqual(Decimal(premiere['montant_paye']), Decimal('400'))
         self.assertEqual(groupe['total'], '1400.00')
+
+    def test_la_retenue_de_garantie_est_nommee_et_hors_du_montant(self):
+        facture = self._facture(ttc='12000', retenue_garantie_mad=Decimal('1200'))
+        ligne = self._lire()['factures_en_retard']['lignes'][0]
+        self.assertEqual((ligne['montant_du'], ligne['retenue_garantie']), ('10800.00', '1200.00'))
+        facture.retenue_liberee_le = self.today
+        facture.save(update_fields=['retenue_liberee_le'])
+        ligne = self._lire()['factures_en_retard']['lignes'][0]
+        self.assertEqual((ligne['montant_du'], ligne['retenue_garantie']), ('12000.00', None))
 
     def test_rappel_prepare_puis_confirme_par_les_gestes_existants(self):
         facture = self._facture()
@@ -222,6 +287,19 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
             self.assertEqual(corps[groupe]['count'], LIGNES_MAX + 3)
             self.assertEqual(len(corps[groupe]['lignes']), LIGNES_MAX)
         self.assertEqual(corps['total'], 3 * (LIGNES_MAX + 3))
+
+    def test_la_liste_d_un_groupe_rend_toutes_ses_lignes(self):
+        for _ in range(LIGNES_MAX + 2):
+            self._devis()
+            self._facture()
+            self._accepte()
+        for groupe in GROUPES:
+            corps = self.api.get(URL, {'groupe': groupe}).json()
+            self.assertEqual(corps[groupe]['lien'], f'/ventes/a-faire?groupe={groupe}')
+            self.assertEqual(len(corps[groupe]['lignes']), corps[groupe]['count'])
+            self.assertEqual(corps[groupe]['count'], LIGNES_MAX + 2)
+            self.assertEqual(corps['total'], 3 * (LIGNES_MAX + 2))
+        self.assertEqual(self.api.get(URL, {'groupe': 'inconnu'}).status_code, 400)
 
     def test_forme_du_contrat_partage(self):
         exemple = json.loads(CONTRAT.read_text(encoding='utf-8'))['exemple']

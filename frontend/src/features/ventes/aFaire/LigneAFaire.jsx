@@ -27,7 +27,7 @@ export function BoutonRelance({ ligne, genre, relances, enOr }) {
 
 /* Une ligne : tableau sur grand écran, carte en dessous. `extras` = entrées du menu « … ». */
 export default function LigneAFaire({
-  ligne, pastille, suivi, montant, sousMontant, actions, ouvrir, extras = [],
+  ligne, pastille, suivi, precision, montant, sousMontant, actions, ouvrir, extras = [],
 }) {
   const navigate = useNavigate()
   const nom = ligne.client_nom || ligne.reference
@@ -46,6 +46,7 @@ export default function LigneAFaire({
           <span className="hidden md:inline">{suivi}</span>
           <span className="md:hidden">{suivi.replace('. Envoyé ?', '')}</span>
         </span>
+        {precision && <span className="text-[13px] text-muted-foreground">{precision}</span>}
       </div>
       <div className="text-right tabular-nums">
         <div className="whitespace-nowrap text-sm font-medium">{formatMAD(montant, { decimals: 0 })}</div>
