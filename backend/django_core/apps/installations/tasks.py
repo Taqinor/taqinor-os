@@ -16,6 +16,7 @@ l'état du RDV ne change que par ``confirmer-rdv`` (FG78).
 import logging
 
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 
 from core.societes_essai import hors_societes_essai
 
@@ -270,7 +271,7 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     }
 
 
-@shared_task(name='installations.alerter_poses_depassees')
+@shared_task(name='installations.alerter_poses_depassees', soft_time_limit=540, time_limit=600)
 def alerter_poses_depassees():
     """PT-13 — chaque matin : une tâche au bureau par chantier dont la date de
     pose vient de passer sans que la pose commence. Une société en échec ne
@@ -282,6 +283,8 @@ def alerter_poses_depassees():
     for company in hors_societes_essai(active_companies(), 'slug'):
         try:
             creees += alerter_bureau(company, jour)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception:  # noqa: BLE001 — journalisé, société suivante (D-ENF22-BLE001)
             logger.exception('PT-13 : alertes non créées (société %s)', company.pk)
     return creees

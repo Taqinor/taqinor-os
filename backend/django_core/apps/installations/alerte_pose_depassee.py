@@ -59,18 +59,21 @@ def alerter_bureau(company, jour):
 
 def _alerter(chantier, jour):
     from django.contrib.contenttypes.models import ContentType
+    from django.db import transaction
 
     from apps.notifications.types_evenements import EventType
     from apps.records.models import Activity
 
     from .demande_lien import confier_tache, prevenir
-    resume = RESUME_TACHE.format(chantier.fin_prevue_retard)
-    tache, neuve = Activity.objects.get_or_create(
-        company=chantier.company, object_id=chantier.pk, summary=resume,
-        content_type=ContentType.objects.get_for_model(Installation),
-        defaults={'note': NOTE_TACHE, 'due_date': jour, 'created_by': None})
-    if not neuve:
-        return 0
-    confier_tache(tache, chantier)
+    cible = {'company': chantier.company, 'object_id': chantier.pk,
+             'content_type': ContentType.objects.get_for_model(Installation),
+             'summary': RESUME_TACHE.format(chantier.fin_prevue_retard)}
+    with transaction.atomic():
+        # Deux passages en même temps : le second attend, puis lit la tâche du premier.
+        Installation.objects.select_for_update().filter(pk=chantier.pk).values('pk').first()
+        if Activity.objects.filter(**cible).exists():
+            return 0
+        tache = Activity.objects.create(**cible, note=NOTE_TACHE, due_date=jour)
+        confier_tache(tache, chantier)
     prevenir(tache, chantier, EventType.CHANTIER_DUE)
     return 1
