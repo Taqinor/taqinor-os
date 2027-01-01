@@ -29,6 +29,10 @@ vi.mock('../../api/savApi', () => ({
     getCompatibilitesPiece: vi.fn(() => Promise.resolve({ data: [] })),
     saveCompatibilitePiece: vi.fn(),
     deleteCompatibilitePiece: vi.fn(),
+    // D4 — délais fabricant par marque.
+    getMarquesParc: vi.fn(() => Promise.resolve({ data: ['Deye'] })),
+    getSlaSettings: vi.fn(() => Promise.resolve({ data: {} })),
+    saveSlaSettings: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -55,6 +59,7 @@ vi.mock('../../features/parametres/useCanModifierParametres', () => ({
 import savApi from '../../api/savApi'
 import api from '../../api/axios'
 import SavParametresPage from './SavParametresPage'
+import ReglageDelaisMarques from '../../components/sav/ReglageDelaisMarques'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -204,5 +209,20 @@ describe('SavParametresPage', () => {
       await waitFor(() => expect(savApi.saveWorksheetModele).toHaveBeenCalledWith(
         null, expect.objectContaining({ nom: 'Visite préventive', champs: [], actif: true })))
     })
+  })
+})
+
+describe('ReglageDelaisMarques — D4', () => {
+  it('part de champs vides et enregistre les jours saisis', async () => {
+    render(<ReglageDelaisMarques peutModifier />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Deye' }))
+    const declarer = screen.getByLabelText(/Déclarer la panne au fabricant/)
+    expect(declarer).toHaveValue(null)
+    expect(screen.getByText('Source : papiers de votre distributeur')).toBeInTheDocument()
+    fireEvent.change(declarer, { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(savApi.saveSlaSettings).toHaveBeenCalledWith({
+      delais_garantie_marques: { Deye: { declarer_jours: 30, renvoyer_jours: null } },
+    }))
   })
 })

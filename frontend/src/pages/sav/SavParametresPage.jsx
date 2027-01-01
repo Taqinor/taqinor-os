@@ -15,6 +15,7 @@ import {
 } from '../../ui'
 import { BoutonsEdition } from './SavCommun'
 import SimpleRefListEditor from './SimpleRefListEditor'
+import ReglageDelaisMarques from '../../components/sav/ReglageDelaisMarques'
 import { useConfirm } from '../../providers/confirm-context'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -34,6 +35,10 @@ const STATUT_OPTIONS = [
   { value: 'resolu', label: 'Résolu' },
   { value: 'cloture', label: 'Clôturé' },
 ]
+
+// XS-F10 : les délais par marque ont leur propre carte, jamais réécrits d'ici.
+const sansDelaisMarques = (form) => Object.fromEntries(
+  Object.entries(form).filter(([cle]) => cle !== 'delais_garantie_marques'))
 
 function ReponsesTypeSection() {
   const [rows, setRows] = useState([])
@@ -560,7 +565,7 @@ function SlaAutomationSection() {
   const save = async () => {
     setSaving(true)
     try {
-      const r = await api.post('/sav/sla-settings/', form)
+      const r = await api.post('/sav/sla-settings/', sansDelaisMarques(form))
       setForm((f) => ({ ...f, ...(r.data ?? {}) }))
       toast.success('Réglages SLA enregistrés')
     } catch {
@@ -678,7 +683,7 @@ function ServiceClientSection() {
     try {
       // Envoi PARTIEL (upsert côté serveur) : ce panneau n'écrase jamais les
       // réglages de l'onglet SLA / Automatisation.
-      const r = await api.post('/sav/sla-settings/', form)
+      const r = await api.post('/sav/sla-settings/', sansDelaisMarques(form))
       const recu = r.data ?? {}
       setForm((f) => {
         const suivant = { ...f }
@@ -958,6 +963,7 @@ export default function SavParametresPage() {
 
           <TabsContent value="sla-automatisation">
             <SlaAutomationSection />
+            <ReglageDelaisMarques />
           </TabsContent>
 
           <TabsContent value="service-client">

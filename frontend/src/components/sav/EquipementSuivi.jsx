@@ -9,6 +9,7 @@ import {
 import savApi from '../../api/savApi'
 import { ROUTE } from '../../lib/search/entityRoutes'
 import { Button, confirmLeaveIfDirty } from '../../ui'
+import DossierFabricant from './DossierFabricant'
 
 const LIGNES_VISIBLES = 5
 const DELAI_SYNCHRO_MS = 48 * 3600 * 1000
@@ -185,6 +186,7 @@ export default function EquipementSuivi({ equipementId, dirty = false }) {
   return (
     <div className="flex flex-col gap-4">
       <Supervision equipementId={equipementId} />
+      <DossierFabricant equipementId={equipementId} />
       <Historique equipementId={equipementId} dirty={dirty} />
     </div>
   )
