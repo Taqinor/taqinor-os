@@ -247,6 +247,11 @@ lanes ont déclarés ; ils comprennent quelques pages ouvertes sans contenu util
 
 - **Notre propre usage (étape 0 de `L5.md` § 3 bis)** : aucun écran regardé, aucun rôle joué, aucun coût d'interaction
   compté. La colonne « ce que nous faisons » vient de l'inventaire tiré du code.
+- **« 27 marquées lues » n'est pas un total depuis l'origine** (code lu le 01/01/2027, `notifications/sweeps.py`, purge
+  quotidienne VX209) : une notification LUE de plus de 60 jours est SUPPRIMÉE, une non lue est gardée. Les 27 sont donc
+  celles qui restent, au plus les 60 derniers jours si la purge tourne ; les comparer aux 12 105 sous-estime la lecture.
+  De plus, ni le clic sur le push, ni « Ouvrir » dans l'aperçu de la cloche, ni le traitement de l'objet depuis sa fiche
+  ne marquent lu. Mesure prête, pas encore lancée : `notifications-sonde.py` et `notifications-sonde-cloche.sh`.
 - **Pourquoi 27 lectures** : pas mesuré si les gens voient sans marquer lu, ni quelle part de « devis ouvert » et de
   « visiteur concurrent suspecté » vient de robots ou de réouvertures. À lire en production avant N-01 à N-03.
 - **Voix jamais atteintes** : techniciens de terrain, commerciaux sur « nouveau lead », installateurs solaires, équipes de
