@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
-import { Clock, HardHat, ReceiptText, RotateCcw } from 'lucide-react'
+import { Clock, HardHat, ReceiptText, RotateCcw, Sun, Timer } from 'lucide-react'
 import api from '../../api/axios'
 import { PageHeader } from '../../ui/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
 import { ChargementPage } from '../../ui/ChargementPage'
-import { formatDate } from '../../lib/format'
+import { formatDate, formatNumber } from '../../lib/format'
 import { StateBlock } from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
 import { jours, pct } from '../../features/reporting/socle/formats'
@@ -31,12 +31,41 @@ const chargerRapport = (params) => api.get('/reporting/reports/chantier/', { par
 // YSERV7 — endpoint existant (installations), aucun backend nouveau.
 const chargerAFacturer = () => api.get('/installations/chantiers/a-facturer/')
 
+// Une puissance ou une date inconnue se dit, elle ne se remplace pas.
+const indiceKwc = (k) => {
+  if (!k) return undefined
+  return k.nb_puissance_inconnue > 0
+    ? `${k.nb_puissance_inconnue} devis sur ${k.nb_devis} sans puissance connue, non comptés`
+    : `${k.nb_devis} devis signés`
+}
+
+const indiceDelai = (d) => {
+  if (!d) return undefined
+  const morceaux = [`moyenne ${jours(d.jours_moyen)}`]
+  if (d.nb_sans_date > 0) morceaux.push(`${d.nb_sans_date} chantier${d.nb_sans_date > 1 ? 's' : ''} sans date`)
+  if (d.nb_dates_incoherentes > 0) morceaux.push(`${d.nb_dates_incoherentes} avec une pose datée avant la signature`)
+  return morceaux.join(' · ')
+}
+
+const COLONNES_DELAI = [
+  {
+    key: 'reference', header: 'Chantier',
+    cell: (r) => <Link to={`/chantiers?id=${r.installation_id}`}>{r.reference}</Link>,
+  },
+  { key: 'client', header: 'Client' },
+  { key: 'date_signature', header: 'Signature', cell: (r) => (r.date_signature ? formatDate(r.date_signature) : '—') },
+  { key: 'date_fin_pose', header: 'Fin de pose', cell: (r) => (r.date_fin_pose ? formatDate(r.date_fin_pose) : 'non datée') },
+  { key: 'jours', header: 'Délai', align: 'right', cell: (r) => (r.jours == null ? 'non mesuré' : jours(r.jours)) },
+]
+
 export default function PilotageChantiersPage() {
   const { periode, params, changer } = usePeriode()
   // parametres-requete: from, to
   const rapport = useChargementRapport(chargerRapport, params)
   const facturation = useChargementRapport(chargerAFacturer)
   const report = rapport.data
+  const kwc = report?.kwc_signes
+  const delai = report?.delai_signature_pose
   const aFacturer = Array.isArray(facturation.data) ? facturation.data : []
 
   return (
@@ -52,6 +81,23 @@ export default function PilotageChantiersPage() {
       ) : (
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap gap-3">
+            {/* `null` = compte sans lecture des ventes : la carte disparaît. */}
+            {kwc !== null && <KpiCard className="flex-1 min-w-[200px]"
+              icon={<Sun />}
+              label="kWc signés"
+              value={kwc?.total_kwc == null ? '—' : `${formatNumber(kwc.total_kwc)} kWc`}
+              periode={periodeEnPhrase(periode)}
+              hint={indiceKwc(kwc)}
+              definition="Puissance des devis signés en vigueur, à la date de signature."
+            />}
+            <KpiCard className="flex-1 min-w-[200px]"
+              icon={<Timer />}
+              label="Délai signature → fin de pose (médiane)"
+              value={jours(delai?.jours_median)}
+              periode={`signatures ${periodeEnPhrase(periode)}`}
+              hint={indiceDelai(delai)}
+              definition="Jours entre la signature du devis et la fin de pose du chantier ; chantiers annulés exclus."
+            />
             <KpiCard className="flex-1 min-w-[200px]"
               icon={<RotateCcw />}
               label="Dépannages après mise en service"
@@ -96,6 +142,17 @@ export default function PilotageChantiersPage() {
                 rows={report.cycle_time?.segments || []}
                 getRowKey={(r) => `${r.de}-${r.vers}`}
                 empty={<p className="text-sm text-muted-foreground">Aucune transition mesurable sur la période.</p>}
+              />
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Signature → fin de pose, par chantier</h3>
+              <Table
+                aria-label="Délai entre signature et fin de pose par chantier"
+                columns={COLONNES_DELAI}
+                rows={delai?.chantiers || []}
+                getRowKey={(r) => r.installation_id}
+                empty={<p className="text-sm text-muted-foreground">Aucun chantier signé sur la période.</p>}
               />
             </div>
 
