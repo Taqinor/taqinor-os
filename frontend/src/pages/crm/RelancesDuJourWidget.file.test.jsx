@@ -781,8 +781,8 @@ describe('L5S-146 « Dernier geste »', () => {
     for (const nom of [...ordre].reverse()) {
       expect(bandeau()).toHaveTextContent(`${nom} `)
       fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
-      await waitFor(() => expect(nomsDeLaFile()).toContain(nom))
-      expect(ligneDe(nom)).toHaveAttribute('aria-current', 'true')
+      // La marque est posée par un effet, juste après le retour de la ligne.
+      await waitFor(() => expect(ligneDe(nom)).toHaveAttribute('aria-current', 'true'))
     }
     expect(crmApi.annulerRelanceEtape.mock.calls.map(([id]) => id))
       .toEqual([3, 1, 4, 0, 2].map((i) => CINQ[i].id))
