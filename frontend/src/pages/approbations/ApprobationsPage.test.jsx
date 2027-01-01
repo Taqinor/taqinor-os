@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
@@ -94,6 +96,7 @@ vi.mock('../../api/axios', () => ({
 import reportingApi from '../../api/reportingApi'
 import automationApi from '../../api/automationApi'
 import ApprobationsPage from './ApprobationsPage'
+import reportingConfig from '../../features/reporting/module.config'
 import { toast } from '../../ui/confirm'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
@@ -198,5 +201,46 @@ describe('ApprobationsPage — onglet Délégations (VX103)', () => {
     await userEvent.click(confirmBtn)
 
     await waitFor(() => expect(automationApi.deleteDelegation).toHaveBeenCalledWith(5))
+  })
+})
+
+/* L5 accueil — chemins d'erreur et options manquantes. */
+function renderAt(url, chemin = '/approbations') {
+  const store = configureStore({
+    reducer: { auth: (st = { user: { id: 1 }, role: 'admin', permissions: [] }) => st },
+  })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[url]}>
+        <ThemeProvider>
+          <ConfirmProvider>
+            <Routes><Route path={chemin} element={<ApprobationsPage />} /></Routes>
+          </ConfirmProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </Provider>,
+  )
+}
+
+describe('ApprobationsPage — L5 F1 lien de notification /approbations/:source/:id', () => {
+  const chemin = '/approbations/:source/:id'
+
+  it('la route est déclarée et ouvre la même page', () => {
+    const base = reportingConfig.routes.find((r) => r.path === '/approbations')
+    const lien = reportingConfig.routes.find((r) => r.path === chemin)
+    expect(lien?.component).toBe(base.component)
+  })
+
+  it('pré-règle le filtre « Source » sur la source du chemin', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations/workflow/12', chemin)
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenCalledWith({ source: 'workflow' }))
+  })
+
+  it('source inconnue : boîte non filtrée', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations/inconnue/12', chemin)
+    await waitFor(() => expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({}))
   })
 })
