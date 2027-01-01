@@ -1,5 +1,6 @@
 // Ce que « Dernier geste » dit d'un geste enregistré : le mot de la table, jamais un libellé de plus.
 import { jourTitre } from './datesSuivi'
+import { STAGE_LABELS } from '../stages'
 import { reponsesDeLEtape, typeEtape } from './parcours'
 
 /** La réponse de la table à laquelle correspond un corps envoyé (`outcome` ou `reponse`, puis sa note). */
@@ -12,7 +13,7 @@ function reponseEnvoyee(etape, payload = {}) {
 export function direGeste(etape, action, payload) {
   if (action === 'sauter') return 'étape sautée'
   if (action === 'reporter') {
-    const quand = `${jourTitre(payload.rappel_le)}, ${payload.rappel_heure}`
+    const quand = [jourTitre(payload.rappel_le), payload.rappel_heure].filter(Boolean).join(', ')
     return payload.mode === 'veille' ? `en veille jusqu’au ${quand}` : `reportée au ${quand}`
   }
   return reponseEnvoyee(etape, payload)?.label ?? 'étape faite'
@@ -25,6 +26,13 @@ export function direVeille(etape, payload, rendue) {
   return rendue.cadence === 'reveil' && etape.cadence !== 'reveil'
     ? 'Plus d’un mois d’attente : le suivi est arrêté et un réveil est daté.'
     : 'Fiche en veille : le suivi reprendra à cette même étape.'
+}
+
+/** L5S-187 — le passage d'étape que le geste a causé : l'étape de la fiche servie avant, et celle que la réponse rend.
+    « Annuler » le geste la ramène (le serveur défait les deux). Vide sans passage, ou si l'une des deux manque. */
+export function direPassage(etape, rendue) {
+  const [avant, apres] = [STAGE_LABELS[etape.lead_stage], STAGE_LABELS[rendue?.lead_stage]]
+  return avant && apres && avant !== apres ? `Ce geste a fait passer la fiche de « ${avant} » à « ${apres} ».` : ''
 }
 
 /** L5S-054 — les AUTRES étapes que le geste a retirées du suivi (arrêt, refus, client joint) : nommées, jamais tues. */

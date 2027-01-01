@@ -233,6 +233,8 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
+| `ordre-file` | `features/crm/relances/BandeauNouveautes.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
+| `rappels-manuels` | `features/crm/relances/RappelsManuels.jsx` | 1 | aucun (zone nommée) |
 | `bandeau-geste` | `features/crm/relances/BandeauAnnuler.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
 | `echec-ligne` | `features/crm/relances/LigneSuivi.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesDuJourWidget.test.jsx`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
 | `cad50-arreter-motif` | `features/crm/relances/ArretCadenceChamps.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |

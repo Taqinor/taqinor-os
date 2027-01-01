@@ -568,6 +568,16 @@ describe('La pièce Contrôle en page entière', () => {
       expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
     })
 
+    it('« Classer » revient sur une étape en retard dès que son étape de fiche est servie, sauf signée', async () => {
+      const taches = DONNEES.exceptions.taches_en_attente
+      const ligne = (etape, lead_nom, lead_stage) => ({ ...taches.lignes[0], etape, lead: etape, lead_nom, lead_stage })
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, taches_en_attente: { ...taches, lignes: [ligne(91, 'Contactée', 'CONTACTED'), ligne(92, 'Signée', 'SIGNED')] } } }
+      await monterPage()
+      const avec = within(screen.getByTestId('controle-bloc-taches_en_attente')).getAllByRole('group')
+        .filter((g) => within(g).queryByRole('button', { name: 'Classer' })).map((g) => g.getAttribute('aria-label'))
+      expect(avec).toEqual(['Gestes : Contactée'])
+    })
+
     it('D2 « Reporter » : les jours travaillés servis, et la date rendue par le serveur', async () => {
       const jour = decalerJour(aujourdhuiCasa(), 1)
       const plage = { debut: '09:00', fin: '18:00', pause: null }

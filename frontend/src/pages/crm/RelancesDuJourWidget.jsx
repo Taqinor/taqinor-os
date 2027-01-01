@@ -12,6 +12,11 @@ import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
+import useNouveautes from '../../features/crm/relances/useNouveautes'
+import BandeauNouveautes from '../../features/crm/relances/BandeauNouveautes'
+import GroupeSuivi from '../../features/crm/relances/GroupeSuivi'
+import RappelsManuels from '../../features/crm/relances/RappelsManuels'
+import { aDessiner, suitesDeGroupes } from '../../features/crm/relances/groupesFile'
 import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 import FaitAujourdhui from '../../features/crm/relances/FaitAujourdhui'
 import { EtatFile, FileEnChargement, FilePasArrivee, FiltreSansResultat } from '../../features/crm/relances/EtatsFile'
@@ -267,7 +272,7 @@ function Progression({ file }) {
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
-    scope, setScope, loading, error, etapes, reussite, file, busyId,
+    relireLead, scope, setScope, loading, error, etapes, reussite, file, busyId,
     signaler, charger, retirer, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
@@ -295,7 +300,14 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   }))
 
   const toutes = etapes.filter(garde)
-  const visibles = toutes.slice(0, limite)
+  // L5S-135 — les groupes ne valent que pour « Maintenant » : leurs titres viennent du serveur, l'ordre aussi.
+  const maintenant = scope === 'all'
+  const [replies, setReplies] = useState([])
+  const plier = (cle) => setReplies((r) => (r.includes(cle) ? r.filter((c) => c !== cle) : [...r, cle]))
+  const groupes = aDessiner(suitesDeGroupes(toutes, maintenant ? file?.groupes : []), limite, replies)
+  const visibles = groupes.flatMap((g) => g.lignes)
+  const repliees = groupes.reduce((n, g) => n + (g.replie ? g.compte : 0), 0)
+  const nouveautes = useNouveautes({ actif: maintenant && !loading, etapes, instant: reussite?.scope === scope ? lueA : null })
   const illisible = error && !perimee
 
   // Sous la coque, le titre porte le compte servi de la période et les filtres tiennent sur sa ligne ; le
@@ -326,6 +338,31 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
 
   const dernierGeste = <BandeauAnnuler {...bandeau} onOuvrirMessage={setMessageEtape} />
 
+  const dessiner = (etape) => (
+        <LigneSuivi
+      key={etape.id}
+        etape={etape} busyId={busyId} navigate={navigate}
+        enAvance={etape.due_date > aujourdhuiCasa()}
+        onFait={(id, payload) => traiter(id, 'fait', payload)}
+        onSauter={(id, note) => traiter(id, 'sauter', note)}
+        onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={file?.jours_ouvres}
+        echec={echecs[etape.id]} onReessayer={reessayer}
+        onOuvrirMessage={setMessageEtape}
+        // CAD101 — « pièce reçue » : la touche est close et une étape
+        // « préparer le devis » est née — la file est relue.
+        onPieceRecue={(id) => { retirer(id); charger(); signaler() }}
+        // SUIVI-BLOCAGE — une visite planifiée / déplacée / abandonnée
+        // ferme, annule ou décale des étapes : la file est relue EN
+        // PLACE (les lignes gardent leur état, `key` inchangée).
+        onVisiteChanged={() => { charger(); signaler() }}
+        // CAD152 — une réponse écrite sur la fiche depuis le panneau
+        // d'appel : le score servi a changé, la file est relue en place.
+        onLeadEcrit={() => charger()}
+        // L5S-139 — « Arrêter le suivi » est rangé sous « ⋯ ».
+        pied={etape.exemple ? null : <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
+      />
+  )
+
   const carte = (
     <Card data-testid="relances-du-jour-widget">
       <CardHeader className={`flex-row flex-wrap items-center justify-between gap-2 space-y-0${porteEnBas ? ' cs-file__entete' : ''}`}>
@@ -348,7 +385,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
       </CardHeader>
       <CardContent>
         {!porteEnBas && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="cs-file__reglages mb-3 flex flex-wrap items-center justify-between gap-2">
             {periodes}
             {enCoque && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
           </div>
@@ -365,6 +402,11 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             {/* L'heure ne vaut que pour les lignes du segment affiché. */}
             {reussite?.scope === scope && ` Liste à jour à ${heureCasa(reussite.instant)?.replace(':', ' h ')}.`}
           </BlocPanne>
+        )}
+        {maintenant && !illisible && !loading && (file?.ordre_phrase || nouveautes.nouvelles > 0 || nouveautes.promis.length > 0) && (
+          <BandeauNouveautes
+            ordre={etapes.length > 0 ? file?.ordre_phrase : null} court={telephone} titree={Boolean(groupes[0]?.titre)} {...nouveautes} onAfficher={charger}
+          />
         )}
         {loading ? (
           <FileEnChargement />
@@ -394,42 +436,27 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
             )}
-            {visibles.length === 0 ? (
+            {toutes.length === 0 ? (
               <FiltreSansResultat reste={etapes.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')} data-testid="file-filtre-vide">
                 {libelleVide}
               </FiltreSansResultat>
             ) : (
-              <ul className="space-y-2">
-                {visibles.map((etape) => (
-                  <Fragment key={etape.id}>
-                    <LigneSuivi
-                      etape={etape} busyId={busyId} navigate={navigate}
-                      enAvance={etape.due_date > aujourdhuiCasa()}
-                      onFait={(id, payload) => traiter(id, 'fait', payload)}
-                      onSauter={(id, note) => traiter(id, 'sauter', note)}
-                      onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={file?.jours_ouvres}
-                      echec={echecs[etape.id]} onReessayer={reessayer}
-                      onOuvrirMessage={setMessageEtape}
-                      // CAD101 — « pièce reçue » : la touche est close et une étape
-                      // « préparer le devis » est née — la file est relue.
-                      onPieceRecue={(id) => { retirer(id); charger(); signaler() }}
-                      // SUIVI-BLOCAGE — une visite planifiée / déplacée / abandonnée
-                      // ferme, annule ou décale des étapes : la file est relue EN
-                      // PLACE (les lignes gardent leur état, `key` inchangée).
-                      onVisiteChanged={() => { charger(); signaler() }}
-                      // CAD152 — une réponse écrite sur la fiche depuis le panneau
-                      // d'appel : le score servi a changé, la file est relue en place.
-                      onLeadEcrit={() => charger()}
-                      // L5S-139 — « Arrêter le suivi » est rangé sous « ⋯ ».
-                      pied={etape.exemple ? null : <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
-                    />
-                  </Fragment>
-                ))}
-              </ul>
+              groupes.map((g, rang) => {
+                const lignes = <ul className="space-y-2">{g.lignes.map(dessiner)}</ul>
+                return g.titre ? (
+                  <GroupeSuivi
+                    key={g.cle} titre={g.titre} compte={g.compte} replie={g.replie}
+                    onReplier={g.cle === 'en_retard' ? () => plier(g.cle) : undefined}
+                  >
+                    {lignes}
+                  </GroupeSuivi>
+                ) : <Fragment key={`sans-${rang}`}>{lignes}</Fragment>
+              })
             )}
-            <SuiteFile reste={toutes.length - visibles.length} onSuite={voirSuite} />
+            <SuiteFile reste={toutes.length - repliees - visibles.length} onSuite={voirSuite} />
           </>
         )}
+        {maintenant && !illisible && !loading && <RappelsManuels rappels={file?.rappels_manuels} />}
         {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annuler} />}
         {/* L5S-146 — seul, le widget porte « Dernier geste » ; dans la disposition, c'est le pied de la file. */}
         {!habiller && dernierGeste}
@@ -452,7 +479,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   return habiller
     ? habiller({
       carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
-      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement,
+      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead,
     })
     : carte
 }

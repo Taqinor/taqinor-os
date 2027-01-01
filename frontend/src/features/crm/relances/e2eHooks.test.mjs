@@ -168,6 +168,8 @@ export const ALL_HOOKS = [
   'liste-froide-vivier',
   'placement-anciens-leads-card',
   'bandeau-geste',
+  'ordre-file',
+  'rappels-manuels',
   'echec-ligne',
   'cad50-arreter-motif',
   'cad99-cadences-echues',

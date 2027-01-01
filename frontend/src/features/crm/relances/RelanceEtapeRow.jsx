@@ -132,6 +132,8 @@ export default function RelanceEtapeRow({
   whatsappExemple = false,
   // Dépliée sous une ligne de la file : le nom, la phrase et le score y sont déjà dits.
   dansLigne = false,
+  // L5S-155 — la file sait quand le panneau d'appel est ouvert, et y pose les issues de l'étape.
+  onPanneauAppel = null, issuesAppel,
   // L5S-212 — dans la file : vrai quand une autre ligne ouverte tient le doré.
   sansDore = false,
 }) {
@@ -268,6 +270,11 @@ export default function RelanceEtapeRow({
     enregistrerAppel(etape.id)
     window.location.href = `tel:${etape.lead_telephone}`
   }
+
+  useEffect(() => {
+    onPanneauAppel?.(Boolean(panneauAppelOuvert))
+    return () => onPanneauAppel?.(false)
+  }, [onPanneauAppel, panneauAppelOuvert])
 
   // CAD152 — « Appeler » ouvre le panneau d'appel AVANT de composer : le
   // script et les questions sont sous les yeux quand le client décroche ;
@@ -536,7 +543,7 @@ export default function RelanceEtapeRow({
 
   // Les envois de « Reporter », « Sauter » et « Pièce reçue » : `envoiFait.js`.
   const envoyerReporter = () => confirmerReporter({
-    etape, reportDate, reportHeure, reportPasse, modeReport,
+    etape, reportDate, reportHeure: reportHeure || (dansLigne ? '' : '09:00'), reportPasse, modeReport,
     onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
   })
   const envoyerSauter = () => confirmerSauter({
@@ -596,6 +603,7 @@ export default function RelanceEtapeRow({
           // se retrouver sous une autre question.
           onSaisirIssue={() => { setErreurOutcome(''); setErreurRappel(''); setParAppel(true); setPanel('fait') }}
           issueEnAvance={enAvance}
+          dansFile={dansLigne && !etape.exemple} issues={issuesAppel}
           onLeadEcrit={() => (onLeadEcrit ?? onVisiteChanged)?.(etape.id)}
         />
       )}

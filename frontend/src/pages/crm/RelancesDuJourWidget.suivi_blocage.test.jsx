@@ -156,7 +156,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(DEJA_TRAITEE)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledTimes(1)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      APPEL.id, { rappel_le: jourCasa(1), rappel_heure: '09:00' })
+      APPEL.id, { rappel_le: jourCasa(1) })
     // Rien n'est refermé « comme réussi » : ni le panneau, ni la ligne.
     expect(screen.getByLabelText('Reporter au')).toHaveValue(jourCasa(1))
     expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
@@ -244,7 +244,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     servirLaSuivante()
     confirmer()
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      APPEL.id, { rappel_le: jourCasa(1), rappel_heure: '09:00' }))
+      APPEL.id, { rappel_le: jourCasa(1) }))
     await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
     expect(toastError).not.toHaveBeenCalled()
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()

@@ -1,8 +1,8 @@
 // L'en-tête d'une ligne de relance (nom du lead, badges, infos de visite) :
 // AFFICHAGE seul, sans état. La ligne elle-même est `RelanceEtapeRow.jsx`.
-import { Link } from 'react-router-dom'
 import { Badge } from '../../../ui'
 import ScoreBadge from '../ScoreBadge'
+import LienFiche from './LienFiche'
 import { PRIORITE_LABELS } from '../stages'
 import { formatDate } from '../../../lib/format'
 import { CANAL_LABELS } from './libellesSuivi'
@@ -38,9 +38,9 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansL
           ouvrable, le responsable et le canal adapté restent dits. */}
       {dansLigne && (
         <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-          <Link to={`/crm/leads?lead=${etape.lead}`} className="text-sm font-medium text-foreground hover:underline">
+          <LienFiche etape={etape} className="text-sm font-medium text-foreground hover:underline">
             Ouvrir la fiche
-          </Link>
+          </LienFiche>
           {etape.lead_owner_nom && <span>{etape.lead_owner_nom}</span>}
           {etape.canal_adapte && <span data-testid="canal-adapte">{etape.canal_adapte}</span>}
         </div>

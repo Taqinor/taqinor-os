@@ -238,8 +238,8 @@ describe('Feuille du suivi', () => {
   it('L5S-294 étroite : la tête de la file est resserrée, les périodes tiennent sur une rangée au téléphone', () => {
     const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
     expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \{ gap: 8px; \}/)
-    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \.cs-file__cadre \{ padding-top: 8px; \}/)
-    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \[data-testid='cockpit-file'\] > \[class\*='shadow-card'\] > :first-child \{ padding-block: 4px 8px; \}/)
+    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \.cs-file__cadre \{ padding-top: 4px; \}/)
+    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \[data-testid='cockpit-file'\] > \[class\*='shadow-card'\] > :first-child \{ padding-block: 0 4px; \}/)
     expect(css).toMatch(/\.cs-suivi-onglets \[role='tablist'\] \{ display: grid; grid-template-columns: repeat\(4, auto\);/)
   })
 

@@ -646,7 +646,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         // « Prochaine action » suit l'onglet entier : ni les cases de statut ni les pastilles ne la vident.
         entiere={loading || erreur || !donnees ? [] : visiblesPourOnglet(onglet, donnees.results, today)}
         illisible={Boolean(erreur)}
-        chargement={loading} onOuvrirMessage={setMessageEtape} mouvement={mouvement}
+        chargement={loading} onOuvrirMessage={setMessageEtape} mouvement={mouvement} onFicheModifiee={apresEtapeChangee}
         bandeau={<BandeauAnnuler {...bandeau} onOuvrirMessage={setMessageEtape} />}
         avant={carte ? (
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -180,7 +180,8 @@ describe('L5S-173/174 — la file sans ligne', () => {
     const bloc = (await screen.findByRole('heading', { name: 'La file n’est pas arrivée' })).closest('.cs-etat')
     expect(within(bloc).getAllByRole('button').map((b) => b.textContent)).toEqual(['Réessayer'])
     expect(bloc).toHaveTextContent('rien n’est marqué comme fait')
-    expect(document.querySelector('.cs-ajour')).toHaveTextContent('pas à jour')
+    // Le bandeau reçoit l'état de la file juste après elle : on attend son état final.
+    await waitFor(() => expect(document.querySelector('.cs-ajour')).toHaveTextContent('pas à jour'))
     expect(document.querySelector('[data-genre="fini"]')).toBeNull()
     sansNombre()
   })

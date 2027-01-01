@@ -181,7 +181,7 @@ const COUPLES = {
   'var(--nuit-detail)': ['--nuit', '--panneau-nuit'],
   'var(--ok-texte)': ['--surface', '--fond', '--ok-fond'],
   'var(--regler)': ['--surface', '--fond', '--surface-3'],
-  'var(--surveiller-texte)': ['--surface', '--fond', '--surface-3'],
+  'var(--surveiller-texte)': ['--surface', '--fond', '--surface-3', '--surveiller-fond'],
   'var(--retard-texte)': ['--surface', '--surface-3', '--retard-fond'],
   'var(--retard-fort-texte)': ['--surface-3', '--retard-fort-fond'],
   'var(--lien)': ['--surface', '--fond', '--surface-3'],
