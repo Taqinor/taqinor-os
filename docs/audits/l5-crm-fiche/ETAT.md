@@ -16,6 +16,24 @@
 - À dire à la session suivi : rendre `/crm/relances` sombre en thème sombre (décision 1).
 - Ensuite : la fiche du lead, maquette montrée à Reda avant tout code d'écran.
 
+### PR 1817 FUSIONNÉE le 01/01/2027 à 08:12 UTC (commit de fusion `3586b18780`) — NON DÉPLOYÉE
+
+- `main` = `3586b18780`. La production sert toujours `d95807cef1` : ni la PR 1813 ni la PR 1817 ne sont en ligne.
+- Tâches : **124 cochées sur 312** (19 de plus : 151, 162, 173, 181, 274, 298, 300-312 sauf 299). Verdict du
+  vérificateur final : `preuves-crm-fiche/taches-prouvees-pr1817-final.md` ; trois essais à l'écran :
+  `essai-liste-fin.md`, `essai-liste-fin-rejeu.md`, `essai-liste-fin-rejeu2.md`.
+- Restes de la liste (notés sur chaque tâche dans TACHES.md) : 299, 165, 256, 163, 164 partielles ; densité 167, 171,
+  178, 179 ouvertes (amendement à faire accepter par Reda) ; bandeau « N mis à jour » 6 s après « Annuler » ; détail du
+  score qui n'additionne pas au total (`scoring.py::score_reasons`, déjà sur main) ; quatre images de référence de la
+  liste à refaire ; `release-verify` jamais vert sur la tête finale ; L5F-300 : « Dernière activité il y a N jours »
+  jamais vue à l'écran.
+- Coût de la session locale au tarif API : 40 $ (orchestrateur 22 $, 10 agents 18 $) ; sessions cloud non mesurées.
+- Serveur d'essai : `livrer.sh` abandonne sous 1 500 Mo libres ; lancer d'abord `bash /opt/taqinor-essai/arreter.sh`.
+- Demandes du suivi en attente : L5S-286 (rail « Contrôle », avec L5F-291), `DEMANDES-SERVEUR-3B.md` (branche
+  `claude/l5-crm-suivi-notes`), libellés de `Lead.ParcRaison` relus dans l'historique.
+- SUITE : lot 2 (restes de la liste + serveur hors liste, TRI-SERVEUR.md), une seule PR ; puis la FICHE, maquette
+  montrée à Reda avant tout code d'écran.
+
 ### Relevé du 01/01/2027, 02:30 UTC environ (heure non relue : voir `git log`)
 
 - Sessions cloud NEUVES (les deux anciennes sont arrêtées) : serveur `session_011QAenaScmyLzPMTjz4pysJ`, écran
