@@ -174,8 +174,7 @@ export default function AvanceSection({
   profileError = null,
   assignables = [], echecs = {}, relire = {},
   typesItv, newType, setNewType, addType, renameType, delType,
-  checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
-  toggleEtapeCapture, moveEtape,
+  checklistEtapes,
   cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
   cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
   toggleCfActif, moveCf,
@@ -423,58 +422,20 @@ export default function AvanceSection({
       {/* WIR114 — Modèles de fiche d'intervention (ZFSM3), à côté des types. */}
       {lireChantiers && <FicheInterventionModelesSection />}
 
-      {/* Chantiers — Checklist d'exécution */}
+      {/* Chantiers — Checklist d'exécution. Les étapes se changent dans
+          l'onglet « Checklists » ; lien à adresse pleine, la page ne lit
+          `?onglet=` qu'à son ouverture. */}
       <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Chantiers — Checklist d'exécution" icon={<><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>}/>
-        <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-          Étapes proposées sur la checklist des chantiers. Désactivez une
-          étape pour la retirer des nouveaux chantiers sans toucher aux
-          chantiers existants ; les étapes système sont protégées.
-        </p>
         <EchecLecture erreur={echecs.checklist} onRetry={relire.checklist} />
-        {checklistEtapes.map((et, idx) => (
-          <div key={et.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            {/* L784 — réordonner l'étape (haut/bas). */}
-            <div className="flex flex-col">
-              <IconButton size="sm" variant="ghost" label="Monter l'étape"
-                          disabled={idx === 0} onClick={() => moveEtape(et, -1)}>
-                <ChevronUp className="size-3.5" aria-hidden="true" />
-              </IconButton>
-              <IconButton size="sm" variant="ghost" label="Descendre l'étape"
-                          disabled={idx === checklistEtapes.length - 1}
-                          onClick={() => moveEtape(et, 1)}>
-                <ChevronDown className="size-3.5" aria-hidden="true" />
-              </IconButton>
-            </div>
-            {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-            <Input key={et.libelle} className={['min-w-[120px] flex-[1_1_120px]', et.actif ? '' : 'opacity-50'].join(' ')} defaultValue={et.libelle}
-                   onBlur={e => renameEtape(et, e.target.value)} />
-            {/* L785 — capture_serie en toggle éditable (au lieu d'un simple badge). */}
-            <Button type="button" size="sm"
-                    variant={et.capture_serie ? 'default' : 'outline'}
-                    title="Saisie de n° de série sur cette étape"
-                    onClick={() => toggleEtapeCapture(et)}>
-              Série
-            </Button>
-            <BoutonActifInactif actif={et.actif}
-                                onClick={() => toggleEtapeActif(et)} />
-            {et.protege
-              ? <Badge tone="info">système</Badge>
-              : (
-                <IconButton size="md" variant="outline" label="Supprimer l'étape"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => delEtape(et)}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </IconButton>
-              )}
-          </div>
-        ))}
-        <div className="flex gap-1.5">
-          <Input className="flex-1" placeholder="Nouvelle étape" value={newEtape}
-                 onChange={e => setNewEtape(e.target.value)}
-                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEtape() } }} />
-          <Button type="button" onClick={addEtape}><Plus className="size-4" aria-hidden="true" /></Button>
-        </div>
+        {checklistEtapes.length > 0 && (
+          <p className="mb-1.5 text-[12px] text-muted-foreground">
+            Étapes actives, tous modèles confondus : {checklistEtapes.filter(et => et.actif).length}
+          </p>
+        )}
+        <a className="text-[12px] font-medium text-primary underline" href="/parametres?onglet=checklists">
+          Modifier dans Checklists
+        </a>
       </CarteContenu>
 
       {/* L765 — Journal des modifications (audit N55, lecture seule) */}

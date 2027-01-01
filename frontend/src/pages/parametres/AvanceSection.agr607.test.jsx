@@ -99,3 +99,35 @@ describe('AGR607 — écart de recette pompage toléré', () => {
     }
   })
 })
+
+describe('Avancé : la liste de contrôle des chantiers se change dans Checklists', () => {
+  const rendre = (checklistEtapes) => {
+    const admin = { role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] }
+    const store = configureStore({ reducer: { auth: (s = admin) => s } })
+    return render(
+      <Provider store={store}>
+        <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={checklistEtapes}
+          cfDefs={[]} newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" />
+      </Provider>,
+    )
+  }
+
+  it('le nombre d\'étapes actives en lecture et un lien, sans saisie', () => {
+    rendre([
+      { id: 1, libelle: 'Pose des rails', actif: true },
+      { id: 2, libelle: 'Mise en service', actif: true },
+      { id: 3, libelle: 'Ancienne étape', actif: false },
+    ])
+    expect(screen.getByText('Étapes actives, tous modèles confondus : 2')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Modifier dans Checklists' }))
+      .toHaveAttribute('href', '/parametres?onglet=checklists')
+    expect(screen.queryByPlaceholderText('Nouvelle étape')).toBeNull()
+    expect(screen.queryByDisplayValue('Pose des rails')).toBeNull()
+  })
+
+  it('rien de lu : aucun chiffre affiché', () => {
+    rendre([])
+    expect(screen.queryByText(/Étapes actives/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Modifier dans Checklists' })).toBeInTheDocument()
+  })
+})
