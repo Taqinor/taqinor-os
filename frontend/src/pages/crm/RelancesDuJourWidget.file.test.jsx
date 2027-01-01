@@ -639,6 +639,28 @@ describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
     await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
   })
 
+  // L5S-180 — un geste donne UNE annonce, dans la zone toujours montée ; le bandeau « Annuler » se dit et s'atteint au clavier.
+  it('L5S-180 un geste, une annonce, une seule ; « Annuler » est annoncé et atteignable au clavier', async () => {
+    const dites = () => [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
+      .filter((zone) => zone.textContent.trim() !== '')
+    await monterFileVivante(true)
+    expect(dites()).toEqual([])
+    jouer('Client Deux', frappe)
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(dites()).toEqual([screen.getByTestId('annonce-geste')])
+    expect(dites()[0]).toHaveTextContent('Client Deux, Appel Deux : Pas de réponse. Annuler est possible.')
+    const annuler = within(screen.getByRole('group', { name: 'Dernier geste' })).getByRole('button', { name: 'Annuler' })
+    expect(annuler).toBeEnabled()
+    expect(annuler.closest('[aria-hidden="true"], [inert], [tabindex="-1"]')).toBeNull()
+    annuler.focus()
+    expect(annuler).toHaveFocus()
+    // Le geste suivant remplace l'annonce : toujours une seule.
+    jouer('Client Trois', frappe)
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Trois'))
+    expect(dites()).toEqual([screen.getByTestId('annonce-geste')])
+    expect(dites()[0]).toHaveTextContent(/^Client Trois, Appel Trois : Pas de réponse\./)
+  })
+
   it.each([['au clavier', frappe, false], ['« moins d’animations » demandé', clic, true]])(
     '%s : aucun repli, la ligne part d’un coup et la suivante est marquée', async (_nom, entree, reduit) => {
       await monterFileVivante(reduit)
