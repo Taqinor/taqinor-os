@@ -469,14 +469,14 @@ def _faite(spec):
     return dict(spec, statut=RelanceEtape.Statut.FAIT)
 
 
-# Constat : « issue inconnue » et « rappel illisible » répondent sous la clé
-# nue (``outcome``, ``rappel_le``), les autres refus sous ``erreurs``.
+# L5S-219 : tous les refus répondent sous ``erreurs.<champ>``.
 _REFUS_MARQUER = [
     L('déjà traitée', _faite(_APPEL), {'outcome': 'joint'}, 409,
       'erreurs.etape', message='deja'),
     L('sauter une tâche', _DEVIS, {'action': 'sauter'}, 409, 'erreurs.etape',
       message='tache'),
-    L('issue inconnue', _APPEL, {'outcome': 'zzz'}, 400, 'outcome'),
+    L('issue inconnue', _APPEL, {'outcome': 'zzz'}, 400,
+      'erreurs.outcome'),
     L('refus sur « Décider la suite »', _DECIDER, {'outcome': 'refuse'}, 409,
       'erreurs.outcome', message='decider'),
     L('motif de refus sans « refus »', _APPEL,
@@ -497,7 +497,7 @@ _REFUS_MARQUER = [
     L('appel fait sans issue', _APPEL, {}, 409, 'erreurs.outcome',
       message='issue'),
     L('rappel illisible', _APPEL, {'outcome': 'rappel', 'rappel_le': 'x'}, 400,
-      'rappel_le'),
+      'erreurs.rappel_le'),
     L('rappel passé', _APPEL, dict(_PASSE, outcome='rappel'), 400,
       'erreurs.rappel_le'),
     L('frein principal manquant', _DECISION, {'outcome': 'joint'}, 409,
@@ -516,7 +516,8 @@ _PRIORITES_MARQUER = [
       {'action': 'sauter', 'outcome': 'zzz'}, 409, 'erreurs.etape',
       message='tache'),
     L('issue inconnue > motif de refus', _APPEL,
-      {'outcome': 'zzz', 'motif_refus': 'Motif essai'}, 400, 'outcome'),
+      {'outcome': 'zzz', 'motif_refus': 'Motif essai'}, 400,
+      'erreurs.outcome'),
     L('décider la suite > motif de refus', _DECIDER,
       {'outcome': 'refuse', 'motif_refus': 'Inconnu'}, 409,
       'erreurs.outcome', message='decider'),
@@ -528,7 +529,8 @@ _PRIORITES_MARQUER = [
     L('issue obligatoire > rappel', _APPEL, {'rappel_le': 'x'}, 409,
       'erreurs.outcome', message='issue'),
     L('rappel > frein principal', _DECISION,
-      {'outcome': 'joint', 'rappel_le': 'x'}, 400, 'rappel_le'),
+      {'outcome': 'joint', 'rappel_le': 'x'}, 400,
+      'erreurs.rappel_le'),
 ]
 
 _EFFETS_MARQUER = [
