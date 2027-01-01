@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -6,13 +6,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
    login. api (axios) mocké. */
 
 vi.mock('../../api/axios', () => ({
-  default: { post: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn() },
 }))
 
 import api from '../../api/axios'
 import EquipementSignalerPage from './EquipementSignalerPage'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+beforeEach(() => { api.get.mockResolvedValue({ data: { valide: true } }) })
+afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 const renderPage = (token = 'eq-tok-1') => render(
   <MemoryRouter initialEntries={[`/e/${token}`]}>
@@ -78,5 +79,47 @@ describe('EquipementSignalerPage (public, XSAV19)', () => {
   it('désactive le bouton tant que la description est vide', () => {
     renderPage()
     expect(screen.getByRole('button', { name: 'Envoyer le signalement' })).toBeDisabled()
+  })
+})
+
+describe('EquipementSignalerPage — lien vérifié à l’ouverture (XS-F18)', () => {
+  it('lien mort (404) : message dès l’ouverture, pas de formulaire', async () => {
+    api.get.mockRejectedValue({ response: { status: 404 } })
+    renderPage('mort')
+    expect(await screen.findByRole('alert')).toHaveTextContent("Ce lien n'est pas valide")
+    expect(api.get).toHaveBeenCalledWith(
+      '/public/sav/equipement/mort/', { suppressErrorToast: true })
+    expect(screen.queryByLabelText('Description du problème')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Envoyer le signalement' })).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['réseau coupé', {}],
+    ['erreur serveur', { response: { status: 503 } }],
+    ['route absente', { response: { status: 405 } }],
+  ])('vérification en échec (%s) : le formulaire reste utilisable', async (_nom, erreur) => {
+    api.get.mockRejectedValue(erreur)
+    api.post.mockResolvedValueOnce({ status: 201, data: { reference: 'SAV-2026-060' } })
+    renderPage()
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    fireEvent.change(screen.getByLabelText('Description du problème'), {
+      target: { value: 'Panne' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer le signalement' }))
+    expect(await screen.findByText(/SAV-2026-060/)).toBeInTheDocument()
+  })
+
+  it('vérification lente : annoncée, sans bloquer la saisie ; un 404 tardif garde le texte', async () => {
+    let refuser
+    api.get.mockReturnValue(new Promise((_ok, ko) => { refuser = ko }))
+    renderPage()
+    expect(screen.getByRole('status')).toHaveTextContent('Vérification du lien')
+    fireEvent.change(screen.getByLabelText('Description du problème'), {
+      target: { value: 'Voyant rouge' },
+    })
+    refuser({ response: { status: 404 } })
+    expect(await screen.findByRole('alert')).toHaveTextContent("Ce lien n'est pas valide")
+    expect(screen.getByText('Voyant rouge')).toBeInTheDocument()
   })
 })

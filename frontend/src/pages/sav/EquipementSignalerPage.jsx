@@ -9,7 +9,7 @@
  * Champ caché `site_web` = honeypot anti-spam (jamais rempli par un humain) —
  * le serveur renvoie un 201 factice sans créer de ticket si rempli.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api from '../../api/axios'
 import { Button, Textarea, Input } from '../../ui'
@@ -29,6 +29,22 @@ export default function EquipementSignalerPage() {
   const [photoError, setPhotoError] = useState(null)
   const [replay, setReplay] = useState(false)
   const [panne, setPanne] = useState(false)
+
+  // XS-F18 — le lien se vérifie à l'ouverture. Seul un 404 retire le
+  // formulaire : une vérification en panne n'empêche jamais de signaler.
+  const [verification, setVerification] = useState('en_cours') // en_cours | finie | mort
+  useEffect(() => {
+    let alive = true
+    api.get(`/public/sav/equipement/${token}/`, SILENCIEUX)
+      .then(() => { if (alive) setVerification('finie') })
+      .catch((err) => {
+        if (alive) setVerification(lienInconnu(err) ? 'mort' : 'finie')
+      })
+    return () => { alive = false }
+  }, [token])
+  // Un signalement déjà enregistré reste annoncé quoi que dise la vérification.
+  const invalide = status === 'invalid' || (verification === 'mort' && status !== 'done')
+  const saisie = !invalide && status !== 'done'
 
   // VX169 — garde de navigation IN-APP (clic lien pendant la saisie).
   const dirty = status !== 'done' && Boolean(description || telephone || photo)
@@ -79,7 +95,7 @@ export default function EquipementSignalerPage() {
     <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
       <h2>Signaler un problème</h2>
 
-      {status === 'invalid' && (
+      {invalide && (
         <>
           <LienInvalide />
           {description && (
@@ -105,8 +121,9 @@ export default function EquipementSignalerPage() {
         </p>
       )}
 
-      {(status === 'form' || status === 'submitting' || status === 'error') && (
+      {saisie && (
         <form onSubmit={handleSubmit} noValidate>
+          {verification === 'en_cours' && <p role="status">Vérification du lien…</p>}
           <p className="text-sm text-muted-foreground">
             Décrivez le problème rencontré avec cet équipement — notre équipe
             après-vente sera notifiée.
