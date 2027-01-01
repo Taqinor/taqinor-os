@@ -537,6 +537,26 @@ describe('AVIS62 — HomeMenu : reprendre la visite commencée', () => {
     expect(screen.queryByText(/35/)).toBeNull()
   })
 
+  it('L5 H3 — le libellé du badge dit qu’il compte aussi les visites en retard', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockResolvedValue({ data: { date: '2026-12-05', visites: [
+      { id: 1, statut: 'brouillon', date_prevue: '2026-11-29' },
+      { id: 2, statut: 'brouillon', date_prevue: '2026-12-05' },
+    ] } })
+    renderHome()
+    expect(await screen.findByText('2 — Mes visites du jour et en retard')).toBeInTheDocument()
+  })
+
+  it('L5 H3 — sans visite en retard comptée, le libellé reste « du jour »', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockResolvedValue({ data: { date: '2026-12-05', visites: [
+      { id: 1, statut: 'terminee', date_prevue: '2026-11-29' },
+      { id: 2, statut: 'brouillon', date_prevue: '2026-12-05' },
+    ] } })
+    renderHome()
+    expect(await screen.findByText('1 — Mes visites du jour')).toBeInTheDocument()
+  })
+
   it('AVIS330 — journée vide : le badge fédéré reste', async () => {
     moduleConfigs.push(visitesApp)
     _resetBadgeCache()
