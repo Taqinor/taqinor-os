@@ -230,16 +230,21 @@ def _est_maitre(user, classeur):
     return bool(user.is_admin_role)
 
 
-def _partages_en_edition(user):
-    """Le partage interne « Édition » (nominatif ou par rôle) permet de
-    modifier, jamais de supprimer ; « Lecture » ne permet que de lire."""
+def _partages_visant(user):
+    """Partages internes de la société visant ``user``, par nom ou par rôle."""
     from django.db.models import Q
     vise = Q(utilisateur=user)
     role = getattr(user, 'role_legacy', '') or ''
     if role:  # un partage nominatif porte role='' : il ne vise pas les autres
         vise |= Q(role=role)
     return ClasseurPartageInterne.objects.filter(
-        vise, classeur__company=user.company,
+        vise, classeur__company=getattr(user, 'company', None))
+
+
+def _partages_en_edition(user):
+    """Le partage interne « Édition » (nominatif ou par rôle) permet de
+    modifier, jamais de supprimer ; « Lecture » ne permet que de lire."""
+    return _partages_visant(user).filter(
         niveau=ClasseurPartageInterne.Niveau.EDITION)
 
 
@@ -259,11 +264,7 @@ class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
         from django.db.models import Q
         qs = super().get_queryset()
         user = self.request.user
-        role = getattr(user, 'role_legacy', '') or ''
-        partages_ids = ClasseurPartageInterne.objects.filter(
-            classeur__company=getattr(user, 'company', None),
-        ).filter(Q(utilisateur=user) | Q(role=role)).values_list(
-            'classeur_id', flat=True)
+        partages_ids = _partages_visant(user).values_list('classeur_id', flat=True)
         return qs.filter(
             Q(proprietaire=user) | Q(partage=True) | Q(proprietaire__isnull=True)
             | Q(id__in=list(partages_ids))

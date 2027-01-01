@@ -31,9 +31,11 @@ from datetime import timedelta
 
 from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
+from .query_params import DATE_OU_VIDE, date_param
 from .services import borner_portee  # ALEC22 — portée du rôle
 from core.dates import aujourd_hui_local
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -329,7 +331,13 @@ def _segment_serializer(name='PilotageChantiersSegment'):
         })
 
 
-@extend_schema(responses=inline_serializer(
+@extend_schema(
+    parameters=[
+        OpenApiParameter('from', DATE_OU_VIDE, required=False),
+        OpenApiParameter('to', DATE_OU_VIDE, required=False),
+        OpenApiParameter('fenetre_jours', OpenApiTypes.STR, required=False),
+    ],
+responses=inline_serializer(
     name='PilotageChantiersReport',
     fields={
         'cycle_time': inline_serializer(
@@ -406,8 +414,8 @@ def pilotage_chantiers_report(request):
         })
 
     company = request.user.company
-    debut = request.query_params.get('from')
-    fin = request.query_params.get('to')
+    debut = date_param(request, 'from')
+    fin = date_param(request, 'to')
     try:
         fenetre_jours = int(request.query_params.get('fenetre_jours', 30))
     except (TypeError, ValueError):

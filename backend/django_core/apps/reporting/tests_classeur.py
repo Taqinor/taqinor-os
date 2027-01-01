@@ -390,6 +390,33 @@ class TestClasseurApi(ClasseurBase):
         self.assertEqual(requetes(), une)
 
 
+class TestPartageNominatif(ClasseurBase):
+    def test_compte_sans_role_herite_ne_voit_pas_le_partage_d_un_autre(self):
+        """Un partage nominatif porte ``role=''`` : un compte dont le rôle
+        hérité est vide ne doit pas le prendre pour un partage à son rôle."""
+        vise, autre = [User.objects.create_user(
+            username=f'partage-{n}', password='x', company=self.company,
+            role_legacy='admin') for n in ('vise', 'autre')]
+        classeur = Classeur.objects.create(
+            company=self.company, proprietaire=self.owner, titre='Privé')
+        ClasseurPartageInterne.objects.create(
+            company=self.company, classeur=classeur, utilisateur=vise,
+            niveau=ClasseurPartageInterne.Niveau.LECTURE)
+        User.objects.filter(pk=autre.pk).update(role_legacy='')
+        self.assertEqual(_ids_visibles(vise), [classeur.pk])
+        self.assertEqual(_ids_visibles(User.objects.get(pk=autre.pk)), [])
+
+
+def _ids_visibles(user):
+    from types import SimpleNamespace
+
+    from apps.reporting.classeur import ClasseurViewSet
+    vue = ClasseurViewSet()
+    vue.request = SimpleNamespace(user=user, query_params={})
+    vue.action, vue.kwargs = 'list', {}
+    return list(vue.get_queryset().values_list('pk', flat=True))
+
+
 class TestClasseurTypesStricts(ClasseurBase):
     """CI #997 fuzz — ``titre`` est un texte : un nombre JSON n'est plus
     converti en silence (« accepted schema-violating request »)."""

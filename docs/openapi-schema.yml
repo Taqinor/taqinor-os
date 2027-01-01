@@ -9061,6 +9061,7 @@ query_params:
   get /api/django/reporting/problemes/resume/: jours tri
   get /api/django/reporting/rapport-definitions/: ordering page page_size search
   get /api/django/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/django/reporting/reports/chantier/: fenetre_jours from to
   get /api/django/reporting/reports/field/: equipe export from sortie technicien to
   get /api/django/reporting/reports/kpi-federes/: vue
   get /api/django/reporting/reports/sales/: compare export from sortie to
@@ -9941,6 +9942,7 @@ query_params:
   get /api/v1/reporting/problemes/resume/: jours tri
   get /api/v1/reporting/rapport-definitions/: ordering page page_size search
   get /api/v1/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/v1/reporting/reports/chantier/: fenetre_jours from to
   get /api/v1/reporting/reports/field/: equipe export from sortie technicien to
   get /api/v1/reporting/reports/kpi-federes/: vue
   get /api/v1/reporting/reports/sales/: compare export from sortie to
