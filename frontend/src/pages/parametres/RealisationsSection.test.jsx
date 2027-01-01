@@ -201,3 +201,19 @@ describe('RealisationsSection', () => {
     expect(await screen.findByText('Réal 51')).toBeInTheDocument()
   })
 })
+
+// TP-11 — « Aucune réalisation » seulement après une lecture réussie.
+describe('TP-11 réalisations illisibles', () => {
+  it('dit « Chargement impossible », jamais le catalogue vide, puis relit', async () => {
+    parametresApi.getRealisations.mockImplementationOnce(
+      () => Promise.reject({ response: { status: 500 } }))
+    await renderSection()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucune réalisation enregistrée/)).toBeNull()
+    parametresApi.getRealisations.mockImplementationOnce(async () => ({
+      data: [{ id: 9, titre: 'Ferme relue', ville: 'Settat', url_page: 'https://exemple.ma/r/9/', actif: true }],
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Ferme relue')).toBeInTheDocument()
+  })
+})

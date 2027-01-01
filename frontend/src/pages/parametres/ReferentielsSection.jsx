@@ -14,6 +14,8 @@ import { SectionTitle } from './peComponents'
 import CadenceRelanceEditor from './CadenceRelanceEditor'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
 
 // Icône (chemins bruts) partagée par les trois cartes de référentiel.
 const REF_ICON = <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>
@@ -25,12 +27,14 @@ const asList = (data) => (Array.isArray(data) ? data : (data?.results ?? []))
 function TauxTvaList() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
+  const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ code: '', libelle: '', taux: '' })
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
-  const load = () => fetchAllPages((page, o) => parametresApi.getTauxTva({ page, ...o })
+  const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getTauxTva({ page, ...o })
     .then(r => r?.data))
-    .then(data => setRows(asList(data))).catch(() => setRows([]))
+    .then(data => setRows(asList(data))))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lecture au montage seulement
   useEffect(() => { load() }, [])
 
   const create = async () => {
@@ -57,6 +61,7 @@ function TauxTvaList() {
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
+  if (echec) return <EchecLecture erreur={echec} onRetry={load} />
   if (rows === null) return <Spinner />
   return (
     <div className="space-y-2" data-testid="ref-tva">
@@ -93,12 +98,14 @@ function TauxTvaList() {
 function ConditionsList() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
+  const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ libelle: '', delai_jours: '', escompte_pct: '' })
   const accesEscompte = useAccesMontant()
 
-  const load = () => fetchAllPages((page, o) => parametresApi.getConditionsPaiement({ page, ...o })
+  const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getConditionsPaiement({ page, ...o })
     .then(r => r?.data))
-    .then(data => setRows(asList(data))).catch(() => setRows([]))
+    .then(data => setRows(asList(data))))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lecture au montage seulement
   useEffect(() => { load() }, [])
 
   const create = async () => {
@@ -126,6 +133,7 @@ function ConditionsList() {
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
+  if (echec) return <EchecLecture erreur={echec} onRetry={load} />
   if (rows === null) return <Spinner />
   return (
     <div className="space-y-2" data-testid="ref-conditions">
@@ -165,11 +173,13 @@ function ConditionsList() {
 function UnitesList() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
+  const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ code: '', libelle: '' })
 
-  const load = () => fetchAllPages((page, o) => parametresApi.getUnitesMesure({ page, ...o })
+  const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getUnitesMesure({ page, ...o })
     .then(r => r?.data))
-    .then(data => setRows(asList(data))).catch(() => setRows([]))
+    .then(data => setRows(asList(data))))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lecture au montage seulement
   useEffect(() => { load() }, [])
 
   const create = async () => {
@@ -195,6 +205,7 @@ function UnitesList() {
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
+  if (echec) return <EchecLecture erreur={echec} onRetry={load} />
   if (rows === null) return <Spinner />
   return (
     <div className="space-y-2" data-testid="ref-unites">

@@ -14,6 +14,8 @@ import toutesLesPages from './toutesLesPages'
 import { ChargementPage } from '../../ui/ChargementPage'
 import PiedModaleFormulaire from '../../ui/PiedModaleFormulaire'
 import useBrouillonGarde from './useBrouillonGarde'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
 
 /* ============================================================================
    XPLT6 — CRUD des alertes de seuil sur KPI AGRÉGÉS (`reporting/kpi-alertes/`).
@@ -63,6 +65,7 @@ export default function KpiAlertesPage() {
   const [alertes, setAlertes] = useState([])
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [echecs, suivre] = useEchecsLecture() // TP-11
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -75,21 +78,15 @@ export default function KpiAlertesPage() {
     [users],
   )
 
-  const reload = () => toutesLesPages((params) => reportingApi.listKpiAlertes(params))
-    .then(setAlertes)
-    .catch(() => setAlertes([]))
+  const reload = () => suivre('alertes',
+    toutesLesPages((params) => reportingApi.listKpiAlertes(params)).then(setAlertes))
+  const lireUsers = () => suivre('users',
+    toutesLesPages((params) => api.get('/users/', { params })).then(setUsers))
 
   useEffect(() => {
-    let active = true
-    Promise.all([toutesLesPages((params) => reportingApi.listKpiAlertes(params)), toutesLesPages((params) => api.get('/users/', { params }))])
-      .then(([a, u]) => {
-        if (!active) return
-        setAlertes(a)
-        setUsers(u)
-      })
-      .catch(() => { if (active) setAlertes([]) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+    Promise.all([reload(), lireUsers()]).then(() => setLoading(false))
+    // mount-only : `reload` et `lireUsers` sont recréés à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement unique au montage (D-ENF22)
   }, [])
 
   const openCreate = () => {
@@ -204,8 +201,12 @@ export default function KpiAlertesPage() {
         <Button onClick={openCreate}><Plus /> Nouvelle alerte</Button>
       </div>
 
+      <EchecLecture erreur={echecs.users} onRetry={lireUsers} />
+
       {loading ? (
         <ChargementPage />
+      ) : echecs.alertes ? (
+        <EchecLecture erreur={echecs.alertes} onRetry={reload} />
       ) : alertes.length === 0 ? (
         <EmptyState
           icon={AlertTriangle}

@@ -179,3 +179,22 @@ describe('ReferentielsSection — escompte selon le profil (D-CHL5-69)', () => {
     expect(bloc.queryByPlaceholderText('Escompte %')).toBeNull()
   })
 })
+
+// TP-11 — lecture ratée : dit près de la liste, avec « Réessayer ».
+describe('TP-11 référentiels illisibles', () => {
+  it.each([
+    ['getTauxTva', 'Taux relu'],
+    ['getConditionsPaiement', 'Condition relue'],
+    ['getUnitesMesure', 'Unité relue'],
+  ])('%s : « Chargement impossible » puis relecture', async (methode, ligne) => {
+    parametresApi[methode].mockImplementationOnce(() => Promise.reject({ response: { status: 500 } }))
+    await renderSection()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    parametresApi[methode].mockImplementationOnce(async () => ({
+      data: [{ id: 9, code: 'X', libelle: ligne, taux: '20', actif: true }],
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(ligne)).toBeInTheDocument()
+    expect(screen.queryByText('Chargement impossible.')).toBeNull()
+  })
+})
