@@ -18,5 +18,6 @@ export function reponseCourante({ devisRequete, devisDemandee, devisCount, loadi
 // Après un geste : la vue demandée quand la relecture PART, pas celle du geste ; rien si un autre écran a pris la suite.
 export const relireVueCourante = (requete) => (dispatch, getState) => {
   const { devisDemandee = requete } = getState().ventes
+  // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple, brouillons, onglet, client, corriges_non_relus, tri
   return devisDemandee && dispatch(fetchDevis(devisDemandee))
 }
