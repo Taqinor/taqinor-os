@@ -36,9 +36,10 @@ test('QX26 : submitRefus bloque sans refusMotifId (mandatory — jamais un refus
   assert.doesNotMatch(SRC, /motif_perte: refusMotifId/)
 })
 
-test('QX26 : le bouton « Refuser » de la ligne ouvre la modale (openRefusModal), plus de handleRefuser direct', () => {
+test('QX26 : « Refuser » (fiche), « Il a dit non » (panneau) et l\'entrée du menu ouvrent la modale (openRefusModal), plus de handleRefuser direct', () => {
   assert.doesNotMatch(SRC, /onClick=\{\(\) => handleRefuser\(d\)\}/)
-  assert.match(SRC, /onClick=\{\(\) => openRefusModal\(d\)\}/)
+  assert.match(SRC, /onClick=\{\(\) => ctx\.openRefusModal\(d\)\}/)
+  assert.match(SRC, /libelle: 'Le client a dit non',[^\n]*faire: \(\) => ctx\.openRefusModal\(d\)/)
 })
 
 test('ADEV119 : motifs archivés exclus de la modale', () => {

@@ -3,6 +3,7 @@
 // celle qui appelle un geste passe avant les autres.
 import { todayLocalIso } from '../../../lib/dateLocale.js'
 import { toNumber, formatMAD } from '../../../lib/format.js'
+import { chantierEnCours } from '../../../features/ventes/devisStatuts.js'
 
 // Le JOUR d'un instant, à l'heure du Maroc ; une date seule (AAAA-MM-JJ) est déjà un jour.
 function jourDe(valeur) {
@@ -34,7 +35,7 @@ export function joursDepuis(valeur, aujourdhui = todayLocalIso()) {
   return jour ? Math.max(0, joursEntre(jour, aujourdhui)) : null
 }
 
-function jourParle(valeur, aujourdhui) {
+export function jourParle(valeur, aujourdhui = todayLocalIso()) {
   const jours = joursDepuis(valeur, aujourdhui)
   if (jours === 0) return 'aujourd’hui'
   if (jours === 1) return 'hier'
@@ -50,12 +51,39 @@ function phraseOuvertures(d, aujourdhui) {
   return fois === 1 ? `${debut}, ${quand}` : `${debut}, la dernière ${quand}`
 }
 
-// → { texte, alerte } ; `alerte` colore la phrase (à relire, à facturer, échéance proche).
-export function ouEnEst(d, aujourdhui = todayLocalIso()) {
-  const plat = (texte) => ({ texte, alerte: false })
-  const alerte = (texte) => ({ texte, alerte: true })
+// Une ANOMALIE ne quitte jamais la rangée (le reste est dans le panneau du devis). La plus grave d'abord.
+export function anomalies(d, { pdfEchec } = {}) {
+  const bc = d.bon_commande_etat
+  return [
+    pdfEchec?.[d.id] && 'PDF en échec',
+    bc?.mismatch && (bc.exists ? 'Bon de commande annulé' : 'Sans bon de commande'),
+    chantierEnCours(d.chantier) && 'Chantier en cours, composition gelée',
+    d.corrige_non_relu && 'Corrigé après envoi, pas relu',
+  ].filter(Boolean)
+}
+
+// Ce que la page attend encore du serveur pour ce devis.
+function attentePdf(d, { pdfGenerating, pdfSuivi, pdfSlowPoll } = {}) {
+  if (pdfSlowPoll?.[d.id]) return 'PDF toujours en cours…'
+  if (pdfSuivi?.[d.id]) return 'PDF en cours de génération…'
+  return pdfGenerating?.[d.id] ? 'Génération du PDF…' : ''
+}
+
+// → { texte, alerte, titre } ; `alerte` colore la phrase (anomalie, à facturer, échéance proche).
+export function ouEnEst(d, pdf = {}, aujourdhui = todayLocalIso()) {
+  const plat = (texte) => ({ texte, alerte: false, titre: texte })
+  const alerte = (texte) => ({ texte, alerte: true, titre: texte })
+  const points = anomalies(d, pdf)
+  if (points.length > 0) {
+    const autres = points.length - 1
+    return { ...alerte(autres ? `${points[0]} (+${autres})` : points[0]), titre: points.join(' · ') }
+  }
+  const attente = attentePdf(d, pdf)
+  if (attente) return plat(attente)
+  if (d.statut === 'envoye' && d.is_active === false) {
+    return plat(`Remplacée par ${d.superseded_by_ref || 'une version plus récente'}`)
+  }
   if (d.statut === 'brouillon') return plat(d.range_le ? `Rangé ${jourParle(d.range_le, aujourdhui)}` : 'Pas encore envoyé')
-  if (d.corrige_non_relu) return alerte('Corrigé après envoi, pas relu depuis')
   if (d.a_facturer) return alerte('À facturer')
   if (d.statut !== 'envoye' && d.statut !== 'expire') return plat('')
   if (d.expire_bientot && d.date_expiration) {
