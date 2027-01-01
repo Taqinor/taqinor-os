@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5572, operations: 8460, components: 4362}
+counts: {paths: 5573, operations: 8461, components: 4364}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2743,6 +2743,7 @@ operations:
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
+- post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
 - post /api/django/public/proposal/{token}/accept/ -> django_public_proposal_accept_create
 - post /api/django/public/proposal/{token}/activer-option/ -> django_public_proposal_activer_option_create
@@ -14451,6 +14452,8 @@ components:
 - VentesRoofConfig
 - VerdictEnum
 - VerifierCertificatReponse
+- VerifierInvitationPortailRequestRequest
+- VerifierInvitationPortailResponse
 - VersEnum
 - ViewsAutomationTemplatesReponse
 - ViewsCommitReponse

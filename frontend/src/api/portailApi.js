@@ -33,6 +33,9 @@ const portailApi = {
   // ADOC117 — acceptation PUBLIQUE d'une invitation (sans session) : corps
   // `{token, mot_de_passe}` SEULS (contrat invitation_accepter.json).
   invitation: {
+    // PT-09 — le lien est-il ouvert ? `{marque, langue}`, ou 404 (invitation_verifier.json).
+    verifier: (token) =>
+      api.post('/public/portail/invitations/verifier/', { token }),
     accepter: (payload) =>
       api.post('/public/portail/invitations/accepter/', payload),
   },

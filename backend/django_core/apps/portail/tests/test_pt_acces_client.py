@@ -4,12 +4,17 @@ connexion ; quand il ne part pas, le bureau le sait et peut le renvoyer.
 Run :
     python manage.py test apps.portail.tests.test_pt_acces_client -v2
 """
+import json
+from datetime import timedelta
+from pathlib import Path
+
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.portail.models import ComptePortailClient
+from apps.portail.models import ComptePortailClient, InvitationPortail, PreferencePortail
 from apps.portail.services import inviter_membre_portail, provisionner_compte_portail_client
 from apps.roles.models import Role
 from authentication.models import Company, CustomUser
@@ -17,6 +22,7 @@ from authentication.models import Company, CustomUser
 ENVOI_REEL = {'ANYMAIL': {'SENDGRID_API_KEY': 'sg-test-key'},
               'EMAIL_BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}
 SANS_ENVOI = {'ANYMAIL': {}, 'EMAIL_BACKEND': 'django.core.mail.backends.console.EmailBackend'}
+CONTRAT = Path(__file__).resolve().parent.parent / 'contract_samples' / 'invitation_verifier.json'
 ADRESSE = 'https://erp.exemple.test/portail/client'
 
 
@@ -98,3 +104,29 @@ class AccesClientTests(TestCase):
             role=Role.objects.create(company=self.co, nom='pt-resp', permissions=['crm_voir', 'crm_modifier']))
         self.api.force_authenticate(user=simple)
         self.assertEqual(self._post('renvoyer-identifiants').status_code, 403)
+
+    def test_pt09_lien_d_invitation_verifie_avant_toute_saisie(self):
+        titulaire, _ = provisionner_compte_portail_client(self.co, self.client_crm.pk)
+        PreferencePortail.objects.create(company=self.co, utilisateur=titulaire, langue='ar')
+        inv = inviter_membre_portail(self.co, self.client_crm.pk, 'collegue@example.invalid', 'lecture')
+        anonyme = APIClient()
+
+        def verifier(token):
+            return anonyme.post('/api/django/public/portail/invitations/verifier/',
+                                {'token': token}, format='json')
+
+        r = verifier(inv.token_invitation)
+        self.assertEqual(r.status_code, 200, r.content)
+        modele = json.loads(CONTRAT.read_text(encoding='utf-8'))
+        self.assertEqual(set(r.json()), set(modele['exemple']))
+        self.assertEqual(set(r.json()['marque']), set(modele['exemple']['marque']))
+        self.assertEqual(r.json()['langue'], 'ar')
+        self.assertEqual(r.json()['marque']['nom_affichage'], 'Solaire Exemple')
+        self.assertNotIn('collegue', r.content.decode())
+        faux = verifier('jeton-inconnu')
+        self.assertEqual((faux.status_code, faux.json()), (404, modele['exemple_jeton_invalide']))
+        for champs in ({'expire_le': timezone.now() - timedelta(minutes=1)},
+                       {'statut': InvitationPortail.Statut.REVOQUEE}):
+            InvitationPortail.objects.filter(pk=inv.pk).update(**champs)
+            mort = verifier(inv.token_invitation)
+            self.assertEqual((mort.status_code, mort.content), (404, faux.content))

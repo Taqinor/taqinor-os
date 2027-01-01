@@ -933,6 +933,27 @@ def accepter_invitation_portail(token, mot_de_passe, valider_mot_de_passe=None):
     return user
 
 
+def invitation_ouverte(token):
+    """PT-09 — ce que la page d'invitation montre AVANT toute saisie : la marque
+    de la société et la langue du compte qui invite, ou ``None`` pour tout lien
+    mort (inconnu, expiré, utilisé, révoqué — jamais distingués). Ni e-mail, ni
+    nom, ni rôle ; rien n'est écrit."""
+    from .branding import marque_portail
+    from .models import InvitationPortail, PreferencePortail
+
+    invitation = InvitationPortail.objects.filter(
+        token_invitation=token, statut=InvitationPortail.Statut.EN_ATTENTE,
+    ).select_related('company', 'compte_portail_client').first() if token else None
+    if invitation is None or invitation.expiree:
+        return None
+    langue = PreferencePortail.objects.filter(
+        company=invitation.company,
+        utilisateur__in=_titulaires_portail_client().filter(
+            portail_client_id=invitation.compte_portail_client.client_id),
+    ).values_list('langue', flat=True).first()
+    return {'marque': marque_portail(invitation.company), 'langue': langue or 'fr'}
+
+
 def revoquer_invitation_portail(company, invitation_id):
     """NTPRT6 — Révoque une invitation. Si déjà acceptée, ferme AUSSI l'accès
     du compte utilisateur créé (même garantie que ``revoquer_acces_client`` :
