@@ -63,4 +63,9 @@ export const PORTEE_REGLAGES = {
     'Crédit-bail nommé au client : le changement se voit aussi sur les devis '
       + 'déjà envoyés.',
   ],
+  // test_portee_textes_envoye_brouillon_et_ancien
+  documents: [
+    'Vaut pour les brouillons et les prochains devis. Un devis déjà envoyé '
+      + `garde les textes du jour de son envoi ; ${ANCIENS}`,
+  ],
 }

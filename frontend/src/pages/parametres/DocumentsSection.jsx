@@ -308,7 +308,7 @@ export default function DocumentsSection() {
       )}
 
       <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        lectureSeule={!peutModifier} desactive={lectureEchouee} />
+        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="documents" />
     </>
   )
 }
