@@ -47,6 +47,7 @@ class NotificationSerializer(serializers.ModelSerializer):
     reason = serializers.CharField(read_only=True)
     # NT-11 — la personne qui a fait le geste, pour son avatar.
     auteur_nom = serializers.SerializerMethodField()
+    body = serializers.SerializerMethodField()
     # NT-21 — à citer pour lui répondre depuis la cloche.
     auteur_compte = serializers.CharField(
         source='auteur.username', read_only=True, default='')
@@ -69,6 +70,13 @@ class NotificationSerializer(serializers.ModelSerializer):
         ]
 
     @extend_schema_field(OpenApiTypes.STR)
+    def get_body(self, obj):
+        if obj.event_type != EventType.SECURITY_ALERT:
+            return obj.body
+        from authentication.appareils import sans_chaine_brute
+        return sans_chaine_brute(obj.body)
+
+    @extend_schema_field(OpenApiTypes.STR)
     def get_auteur_nom(self, obj):
         return obj.auteur.get_full_name() or obj.auteur.username \
             if obj.auteur_id else ''
@@ -79,7 +87,8 @@ class NotificationSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         return lien_a_ouvrir(
             getattr(request, 'user', None) or obj.recipient,
-            obj.event_type, obj.link)
+            obj.event_type, obj.link or (
+                '/mes-appareils' if 'appareil inconnu' in obj.title else ''))
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_severity(self, obj):

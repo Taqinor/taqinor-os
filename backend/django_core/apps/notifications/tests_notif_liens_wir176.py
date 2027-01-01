@@ -702,6 +702,21 @@ class LienServiTests(TestCase):
             self.responsable, EventType.BCF_LATE),
             '/stock/bons-commande-fournisseur')
 
+    def test_ancienne_alerte_d_appareil_devient_lisible(self):
+        brut = ('Nouvelle connexion depuis un appareil inconnu : ')
+        ligne = Notification.objects.create(
+            company=self.company, recipient=self.limite,
+            event_type=EventType.SECURITY_ALERT,
+            title='Nouvelle connexion depuis un appareil inconnu',
+            body=brut + 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                        'HeadlessChrome/140.0 Safari/537.36')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION='Bearer '
+                        + str(AccessToken.for_user(self.limite)))
+        rep = api.get(f'/api/django/notifications/notifications/{ligne.pk}/')
+        self.assertEqual(rep.data['body'], brut + 'Chrome sur Windows')
+        self.assertEqual(rep.data['link'], '/mes-appareils')
+
     def test_nouvel_appareil_ouvre_mes_appareils_et_dit_quoi_faire(self):
         from authentication.device import note_login_device
         from authentication.models import UserSession
