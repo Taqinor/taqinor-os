@@ -30,7 +30,7 @@ import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboa
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
-  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
+  motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
   RAISON_RETRAIT_RESERVE,
   raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
@@ -62,9 +62,6 @@ const isAdminRole = (r) => {
   const n = (r.nom || '').toLowerCase()
   return n.includes('admin') || n.includes('directeur')
 }
-
-// Le nom affiché partout ; l'identifiant seulement quand le nom est vide.
-const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
 
 // TR-04 — dit après coup, quand le serveur a vraiment désactivé le compte.
 const phraseDesactive = (u) => `Le compte ${de(nomDe(u))} est désactivé.`
@@ -378,7 +375,7 @@ export default function UsersManagement() {
     const ok = await askConfirm({
       title: 'Supprimer cet utilisateur ?',
       // ASUP6 — un compte à traces n'est jamais supprimé (409) : il se désactive.
-      description: `Le compte « ${u.username} » sera supprimé s'il n'a laissé aucune trace ; sinon, il vous sera proposé de le désactiver.`,
+      description: `Le compte ${de(nomDe(u))} sera supprimé s'il n'a laissé aucune trace ; sinon, il vous sera proposé de le désactiver.`,
       confirmLabel: 'Supprimer',
       cancelLabel: 'Annuler',
       destructive: true,
@@ -389,7 +386,7 @@ export default function UsersManagement() {
       toast.success('Utilisateur supprimé.')
     } catch (err) {
       if (err?.response?.data?.code === 'compte_avec_traces') {
-        setRefusTraces({ id: u.id, username: u.username, detail: err.response.data?.detail || 'Ce compte a laissé des traces.' })
+        setRefusTraces({ id: u.id, username: nomDe(u), detail: err.response.data?.detail || 'Ce compte a laissé des traces.' })
       } else signaler404(err, 'Suppression impossible.')
     }
   }
@@ -439,12 +436,16 @@ export default function UsersManagement() {
       header: 'Utilisateur',
       width: 260,
       hideable: false,
-      accessor: (u) => u.username,
-      cell: (value, u) => (
+      // Nom et identifiant : la recherche trouve l'un comme l'autre.
+      accessor: (u) => (nomDe(u) === u.username ? u.username : `${nomDe(u)} (${u.username})`),
+      cell: (_value, u) => (
         <span className="flex items-center gap-3">
-          <Avatar name={u.username} src={u.avatar_url} size={32} />
+          <Avatar name={nomDe(u)} src={u.avatar_url} size={32} />
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="font-medium text-foreground">{value}</span>
+            <span className="flex flex-col">
+              <span className="font-medium text-foreground">{nomDe(u)}</span>
+              {nomDe(u) !== u.username && <span className="text-xs text-muted-foreground">{u.username}</span>}
+            </span>
             {u.is_protected && (
               <Badge tone="warning">Propriétaire protégé</Badge>
             )}
@@ -790,14 +791,14 @@ export default function UsersManagement() {
         <ResponsiveDialog
           open={!!editUser}
           onOpenChange={(o) => { if (!o) closeEdit() }}
-          title={editUser ? `Employé — ${editUser.username}` : undefined}
+          title={editUser ? `Employé — ${nomDe(editUser)}` : undefined}
           className="modal max-w-xl"
         >
           {editUser && editForm && (
             <Form onSubmit={saveEdit} className="gap-5">
               {/* Photo */}
               <div className="flex items-center gap-4">
-                <Avatar name={editUser.username} src={editUser.avatar_url} size={64} />
+                <Avatar name={nomDe(editUser)} src={editUser.avatar_url} size={64} />
                 <div className="flex-1">
                   <FileUpload
                     accept="image/png,image/jpeg,image/webp"

@@ -656,6 +656,18 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(ligneDe(container, 'sami')).toHaveTextContent('Inactif')
   })
 
+  it('TR-04 — la ligne, la fiche et la question portent le même nom, l’identifiant sous le nom', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    const ligne = within(ligneDe(container, 'sami'))
+    expect(ligne.getByText('Karim Alami')).toBeInTheDocument()
+    expect(ligne.getByText('sami')).toBeInTheDocument()
+    await user.click(ligne.getByRole('button', { name: 'Modifier' }))
+    expect(await screen.findByRole('heading', { name: 'Employé — Karim Alami' })).toBeInTheDocument()
+  })
+
   it('TR-04 — refusé par le serveur : rien n’est annoncé, le compte reste actif', async () => {
     apiMock.patch.mockRejectedValue({ response: { status: 403, data: { detail: 'Refus.' } } })
     const user = userEvent.setup()

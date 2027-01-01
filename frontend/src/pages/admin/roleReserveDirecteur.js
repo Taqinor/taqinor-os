@@ -9,6 +9,9 @@ export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
 
 export const SUFFIXE_RESERVE = ' — donné par un Directeur seulement'
 
+/** Le nom affiché partout ; l'identifiant seulement quand le nom est vide. */
+export const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
+
 /* Un compte SERVI compte-t-il pour un Directeur ? Même règle que `hooks/estDirecteurDe.js`. */
 const porteLeDirecteur = (compte) => {
   if (compte.is_superuser) return true
@@ -48,7 +51,7 @@ export const raisonCompteGarde = (compte, estDirecteur, comptes) => {
 
 /** Pourquoi une sélection ne se désactive pas en bloc, ou `null` : même règle que la ligne, le compte est nommé. */
 export const raisonSelectionGardee = (choisis, estDirecteur) => {
-  const reserves = estDirecteur ? [] : choisis.filter(porteLeDirecteur).map((c) => c.username)
+  const reserves = estDirecteur ? [] : choisis.filter(porteLeDirecteur).map(nomDe)
   return reserves.length
     ? `La sélection contient un Directeur : seul un Directeur gère ce compte (${reserves.join(', ')}).` : null
 }
