@@ -47,6 +47,14 @@ Précisions :
 - **L5F-074, conséquence** : toute modification d'une vue du CRM demande maintenant
   `python scripts/codemap_fingerprint.py --write`, et deux branches qui en touchent une se croisent sur cette ligne.
 
+## Fusion de `main` (4f1bf4691a) et gel changé, à dire au suivi
+
+- Fusion sans conflit. Contrat et schéma régénérés par leurs scripts : aucun écart. Seule l'empreinte de la carte change.
+- `_FAMILLE_PAR_PARENT` reçoit `'ligne': 'etape'`. **Un seul gel change** :
+  `apps/crm/golden/scission_crm_http/POST_relance-etapes_sauter.json`, un seul champ
+  (`corps.file.lignes_ajoutees[0].ligne.id`) : `objet:ligne?#1` devient `etape#5`. Commit à part.
+- L'accord demandé en tête de ce rapport n'est pas encore reçu : les dix tâches du tableau restent en attente.
+
 ## L5F-295 : défaut confirmé, correction prête, pas poussée
 
 V1 acceptée, révisée, V2 signée, puis sortie de « Signé » : la V2 repasse « envoyé », la V1 reste « accepté » et le lead la
