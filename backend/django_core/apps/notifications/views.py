@@ -6,6 +6,7 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 """
 import re as _re
 
+from django.db.models import Q
 from django.utils import timezone
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
@@ -44,6 +45,7 @@ from .models import (
     WhatsAppTemplate,
     WorkingHoursConfig,
 )
+from .severity import ACTION_EVENT_TYPES
 from .types_evenements import EventType
 from .serializers import (
     AnnonceSerializer, HolidaySerializer, MessageAccueilSerializer,
@@ -81,6 +83,7 @@ _UNREAD_COUNT = inline_serializer('NotificationsNonLues', {
     'actions': serializers.IntegerField(),
     'infos': serializers.IntegerField(),
     'non_vues': serializers.IntegerField(),
+    'a_faire': serializers.IntegerField(),
 })
 _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'event_type': serializers.CharField(),
@@ -145,12 +148,16 @@ _UNREAD_VALEURS = ['1', 'true', 'True']
 # Le cloche de l'écran envoie ``unread=0`` pour « toutes » : valeurs « non »
 # publiées au schéma, sans filtre (au lieu d'un 400 qui casserait l'écran).
 _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
+# NT-19 — les deux vues de la cloche.
+_VUES = ['a_faire', 'info']
 
 
 @extend_schema_view(
     list=extend_schema(parameters=[_q(
         'unread', OpenApiTypes.STR, 'Ne garder que les non lues '
-        '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM)]),
+        '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM),
+        _q('vue', OpenApiTypes.STR, 'Une seule vue de la cloche : ce qui '
+           'attend un geste, ou les informations.', enum=_VUES)]),
 )
 class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     """Mes notifications in-app : liste (filtre `unread`), détail, comptage,
@@ -174,6 +181,10 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         unread = choix_ou_400(self.request, 'unread', _UNREAD_ENUM)
         if unread in ('1', 'true', 'True'):
             qs = qs.filter(read=False)
+        vue = choix_ou_400(self.request, 'vue', _VUES)
+        if vue:
+            a_faire = Q(event_type__in=ACTION_EVENT_TYPES)
+            qs = qs.filter(a_faire if vue == 'a_faire' else ~a_faire)
         # ASUP43 — le badge (`unread_count`) et « tout marquer lu » portent sur ce
         # que la LISTE montre : jamais les non-lues archivées par la purge.
         if self.action in (
@@ -194,7 +205,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'], url_path='unread-count')
     def unread_count(self, request):
         from . import severity as severity_module
-        qs = self.get_queryset().filter(read=False)
+        ouvertes = self.get_queryset()
+        qs = ouvertes.filter(read=False)
         count = qs.count()
         # VX208(b) — deux compteurs distincts : ACTIONS (rouge, badge cloche)
         # vs INFOS (point gris) — un `DIGEST` (ou tout event non-action) ne
@@ -207,6 +219,10 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             'unread': count, 'actions': actions, 'infos': count - actions,
             # NT-13 — la pastille : les « à faire » non lus et jamais vus.
             'non_vues': vues.count(None),
+            # NT-19 — toute la vue « À faire », lues comprises : une ligne lue
+            # attend toujours son geste.
+            'a_faire': ouvertes.filter(
+                event_type__in=ACTION_EVENT_TYPES).count(),
         })
 
     @extend_schema(request=None, responses=_OK_UPDATED)

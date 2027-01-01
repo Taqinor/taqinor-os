@@ -85,6 +85,25 @@ class AttentionCountersTests(TestCase):
         apres = self.api.get(f'{base}unread-count/').data
         self.assertEqual((apres['non_vues'], apres['actions']), (0, 1))
 
+    def test_les_deux_vues_et_leurs_nombres(self):
+        # NT-19 — une ligne lue reste « à faire » ; 40 informations ne la
+        # chassent pas de sa vue.
+        base = '/api/django/notifications/notifications/'
+        Notification.objects.create(
+            company=self.company, recipient=self.user, read=True,
+            event_type=EventType.LEAD_ASSIGNED, title='À faire')
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user,
+            event_type=EventType.DEVIS_OPENED, title='Info')
+            for _ in range(40)])
+        lignes = self.api.get(f'{base}?vue=a_faire').data
+        lignes = lignes.get('results', lignes) if isinstance(
+            lignes, dict) else lignes
+        self.assertEqual([n['title'] for n in lignes], ['À faire'])
+        compte = self.api.get(f'{base}unread-count/').data
+        self.assertEqual((compte['a_faire'], compte['infos']), (1, 40))
+        self.assertEqual(self.api.get(f'{base}?vue=zz').status_code, 400)
+
     def test_serializer_exposes_severity_category_is_action(self):
         Notification.objects.create(
             company=self.company, recipient=self.user,

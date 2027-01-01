@@ -52,3 +52,25 @@
   .nb-ligne-geste { min-height: 44px; }
   .nb-ligne-ouvrir { min-height: 44px; }
 }
+
+/* NT-19 — « À faire » et « Pour information ». */
+.nb-vues {
+  display: flex; gap: 4px; margin: 4px 14px 8px; padding: 4px;
+  background: var(--muted); border-radius: 12px;
+}
+.nb-vue {
+  flex: 1; min-height: 40px; padding: 0 8px; border: none; border-radius: 9px;
+  background: none; color: var(--muted-foreground); cursor: pointer;
+  font-size: 0.85rem; font-weight: 600;
+}
+.nb-vue[aria-selected='true'] { background: var(--foreground); color: var(--background); }
+.nb-section { padding: 6px 14px; font-size: 0.8rem; font-weight: 600; color: var(--muted-foreground); }
+.nb-echeances > summary { cursor: pointer; min-height: 36px; align-items: center; }
+.nb-echeances, .nb-group { border-top: 1px solid var(--border); }
+.nb-group-title, .nb-group .nb-item { padding-left: 14px; padding-right: 14px; color: inherit; }
+@media (max-width: 768px), (pointer: coarse) {
+  .nb-vue, .nb-echeances > summary, .nb-group .nb-item { min-height: 44px; }
+}
+.nb-header { padding: 14px 14px 8px; font-size: 1.1rem; font-weight: 700; }
+.nb-header .nb-link-btn { font-size: 0.85rem; min-height: 36px; }
+@media (max-width: 768px), (pointer: coarse) { .nb-header .nb-link-btn { min-width: 44px; min-height: 44px; } }

@@ -60,6 +60,10 @@ function renderBell() {
   )
 }
 
+// Le serveur rend chaque vue à part : ces lignes sont celles de « À faire ».
+const servir = (lignes) => notificationsApi.list.mockImplementation(
+  ({ vue }) => Promise.resolve({ data: { results: vue === 'a_faire' ? lignes : [] } }))
+
 describe('NotificationBell — panne prolongée du sondage léger (VX204)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -111,11 +115,11 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
   it('sondage rejeté : le fil reste, jamais Rien à signaler', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
-    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
-      { id: 1, title: 'Devis D-1 accepté', read: true, link: '/a' },
-      { id: 2, title: 'Facture F-2 payée', read: true, link: '/b' },
-      { id: 3, title: 'Lead L-3 assigné', read: true, link: '/c' },
-    ] } })
+    servir([
+      { id: 1, title: 'Devis D-1 accepté', read: true, is_action: true, link: '/a' },
+      { id: 2, title: 'Facture F-2 payée', read: true, is_action: true, link: '/b' },
+      { id: 3, title: 'Lead L-3 assigné', read: true, is_action: true, link: '/c' },
+    ])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
 
@@ -135,12 +139,12 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
   it('deux alertes qui ouvrent la même LISTE restent deux lignes ; même OBJET = une (NT-09)', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
-    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
-      { id: 1, title: 'Câble 6 mm² bas', read: true, link: '/stock' },
-      { id: 2, title: 'Disjoncteur bas', read: true, link: '/stock' },
-      { id: 3, title: 'Ticket résolu', read: true, link: '/sav?id=9' },
-      { id: 4, title: 'Ticket ouvert', read: true, link: '/sav?id=9' },
-    ] } })
+    servir([
+      { id: 1, title: 'Câble 6 mm² bas', read: true, is_action: true, link: '/stock' },
+      { id: 2, title: 'Disjoncteur bas', read: true, is_action: true, link: '/stock' },
+      { id: 3, title: 'Ticket résolu', read: true, is_action: true, link: '/sav?id=9' },
+      { id: 4, title: 'Ticket ouvert', read: true, is_action: true, link: '/sav?id=9' },
+    ])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
@@ -154,12 +158,12 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
   it('une ligne dit le dossier, la phrase, l’auteur et l’heure ; un nom arabe reste dans le sens de la ligne (NT-11)', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 1 } })
-    notificationsApi.list.mockResolvedValueOnce({ data: { results: [{
-      id: 1, title: 'Nouveau lead assigné', read: false, link: '/crm/leads?lead=4',
+    servir([{
+      id: 1, title: 'Nouveau lead assigné', read: false, is_action: true, link: '/crm/leads?lead=4',
       objet: 'كريم بناني, Fès', phrase: 'Yassine vous confie ce prospect.',
       auteur_nom: 'Yassine Alami', category: 'ventes',
       created_at: new Date(Date.now() - 28 * 60000).toISOString(),
-    }] } })
+    }])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
@@ -174,30 +178,30 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
   it('la pastille ignore les informations, et le compteur suit le geste sans attendre le sondage (NT-13)', async () => {
     notificationsApi.unreadCount.mockResolvedValue(
-      { data: { unread: 42, actions: 2, infos: 40, non_vues: 0 } })
+      { data: { unread: 42, actions: 2, infos: 40, non_vues: 0, a_faire: 2 } })
     notificationsApi.markRead.mockResolvedValue({})
-    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
+    servir([
       { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
       { id: 2, title: 'Visite à valider', read: false, is_action: true, link: '/visites/2' },
-    ] } })
+    ])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
     fireEvent.click(screen.getByLabelText('Notifications : 0'))
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
 
-    expect(screen.getByRole('tab', { name: /Activités ?2/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'À faire · 2' })).toBeInTheDocument()
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[0])
       for (let i = 0; i < 4; i++) await Promise.resolve()
     })
-    expect(screen.getByRole('tab', { name: /Activités ?1/ })).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Non lue')).toHaveLength(1)
   })
 
   it('« Régler » est un bouton à part : la ligne ouvre la fiche, jamais les réglages (NT-14)', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
-    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
-      { id: 1, title: 'Lead assigné', read: true, link: '/crm/leads?lead=4', event_type: 'lead_assigned' },
-    ] } })
+    servir([
+      { id: 1, title: 'Lead assigné', read: true, is_action: true, link: '/crm/leads?lead=4', event_type: 'lead_assigned' },
+    ])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
