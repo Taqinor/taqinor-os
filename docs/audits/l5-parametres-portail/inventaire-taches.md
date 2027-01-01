@@ -281,7 +281,7 @@ Les choix C-1 à C-24 (`docs/taches/README.md`) ont été pris sans lui et reste
 
 **Contrats** (`B/contract_samples/`, 62 fichiers JSON) : la forme des réponses. Ils ne figent pas les valeurs calculées.
 
-**Serveur** (`B/tests/`, environ 46 fichiers, avec `donnees/agenda.ics` et `liste30.txt`) : moteurs, API, balayage, nuit, rappels, récurrence, confidentialité. Contenu non lu : les noms seuls sont vus.
+**Serveur** (`B/tests/`, 45 fichiers, avec `donnees/agenda.ics` et `liste30.txt`) : moteurs, API, balayage, nuit, rappels, récurrence, confidentialité. Contenu non lu : les noms seuls sont vus.
 
 **Écran** : tests Vitest à côté des fichiers (voir tableaux).
 
