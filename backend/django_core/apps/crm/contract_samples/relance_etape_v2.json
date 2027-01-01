@@ -1225,5 +1225,22 @@
         }
       }
     }
+  },
+  "ajout_l5s054_etape_fermee": {
+    "pourquoi": "Après un geste, l'écran nomme l'étape close et dit ce qu'un arrêt a retiré.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|piece-recue>/",
+    "regle": "`etape_fermee` : l'étape que le geste a close, une seule ; null quand il l'a seulement déplacée (« À rappeler le… » sur une étape qui reste ouverte). `etapes_retirees` : les AUTRES étapes de la fiche que le geste a retirées du suivi (joint, refus, ne plus contacter…), même celles qui n'étaient pas encore dues, donc absentes de `file.lignes_retirees` ; [] d'ordinaire : les autres étapes restent ouvertes.",
+    "exemple": {
+      "etape_fermee": {
+        "id": 418,
+        "libelle": "Appel d'ouverture"
+      },
+      "etapes_retirees": [
+        {
+          "id": 419,
+          "libelle": "2e appel — laisser un message vocal"
+        }
+      ]
+    }
   }
 }

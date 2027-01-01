@@ -34,8 +34,8 @@ from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
     FicheRendueApresLeGeste, _parse_rappel, appliquer_report, controler_echeance, controler_fait,
     controler_note_report,
-    controler_reponse, executer_fait, executer_reponse, refus_deja_traitee,
-    refus_mode_report,
+    controler_reponse, etapes_closes_par_le_geste, executer_fait, executer_reponse,
+    refus_deja_traitee, refus_mode_report,
 )
 # ``assistant_touches`` lit ce nom ici : il y reste visible après son déplacement.
 from .geste_touche import _refus_date_passee  # noqa: F401
@@ -662,6 +662,9 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         data = self.get_serializer(etape).data
         data['prochaine_touche'] = _prochaine_touche_publique(
             _prochaine_touche_a_faire(etape.lead))
+        # L5S-054 — ce que le geste a clos, et ce qu'un arrêt a retiré.
+        data.update(etapes_closes_par_le_geste(
+            etape, getattr(self, '_ouvertes_avant', {})))
         return Response(data)
 
     @_geste_atomique

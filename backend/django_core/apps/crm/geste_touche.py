@@ -798,6 +798,33 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
             'comptes': comptes}
 
 
+def _etapes_ouvertes(company, lead_id):
+    """``{id: libellé}`` des étapes à faire de la fiche, file ou non."""
+    return {e.pk: _nom_de_l_etape(e) for e in RelanceEtape.objects.filter(
+        company=company, lead_id=lead_id, statut=RelanceEtape.Statut.A_FAIRE)}
+
+
+def _nom_de_l_etape(etape):
+    return (etape.libelle or '').strip() or etape.get_canal_display()
+
+
+def etapes_closes_par_le_geste(etape, ouvertes_avant):
+    """L5S-054 — ``etape_fermee`` : ``{id, libelle}`` de l'étape que le geste a
+    close, ``None`` s'il l'a seulement déplacée. ``etapes_retirees`` : les
+    AUTRES étapes qu'il a retirées du suivi (« joint », refus, ne plus
+    contacter…), ``[]`` d'ordinaire."""
+    close = etape.statut != RelanceEtape.Statut.A_FAIRE
+    autres = [pk for pk in ouvertes_avant if pk != etape.pk]
+    retirees = RelanceEtape.objects.filter(
+        company=etape.company_id, pk__in=autres,
+        statut=RelanceEtape.Statut.ANNULEE,
+    ).order_by('due_at', 'pk').values_list('pk', flat=True) if autres else []
+    return {'etape_fermee': ({'id': etape.pk, 'libelle': _nom_de_l_etape(etape)}
+                             if close else None),
+            'etapes_retirees': [
+                {'id': pk, 'libelle': ouvertes_avant[pk]} for pk in retirees]}
+
+
 class FicheRendueApresLeGeste:
     """Mixin de ``RelanceEtapeViewSet`` : la réponse réussie d'un geste porte
     ``file``. Sa lecture est en PLUS : en échec, le geste reste acquis et la
@@ -806,9 +833,12 @@ class FicheRendueApresLeGeste:
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         self._fiche = None
+        self._ouvertes_avant = {}
         if self.action in GESTES_QUI_RENDENT_LA_FICHE:
             lead_id = self.lead_de_la_route()
             if lead_id is not None:
+                self._ouvertes_avant = _etapes_ouvertes(
+                    request.user.company, lead_id)
                 with fermee():
                     self._fiche = (
                         lead_id, _lignes_de_la_fiche(request, lead_id))

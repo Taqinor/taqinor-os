@@ -43,6 +43,7 @@ pas au suivi (``agent_actions``, ``fiche_ecritures``, ``leads_socle``,
 import datetime
 import importlib
 import itertools
+import json
 import pathlib
 import pkgutil
 import re
@@ -218,6 +219,75 @@ class TemoinsTests(_Base):
         resp = self._post(etape, 'annuler')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['statut'], RelanceEtape.Statut.A_FAIRE)
+
+
+class EtapeFermeeTests(_Base):
+    """L5S-054 — la réponse d'un geste nomme l'étape close, n'en clôt qu'une,
+    et liste celles qu'un arrêt a retirées."""
+
+    def _autre(self, libelle, ordre=7, jours=3, **champs):
+        quand = GEL + datetime.timedelta(days=jours)
+        return RelanceEtape.objects.create(**{
+            'company': self.company, 'lead': self.lead, 'cadence': 'contact',
+            'ordre': ordre, 'canal': RelanceEtape.Canal.APPEL,
+            'libelle': libelle, 'due_at': quand, 'due_date': quand.date(),
+            'cadence_depart': GEL, **champs})
+
+    def _geste(self, etape, action='fait', corps=None):
+        resp = self._post(etape, action, corps)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_deux_etapes_une_seule_fermee_et_nommee(self):
+        for action, corps in (('fait', {'outcome': 'non_joint'}),
+                              ('sauter', None)):
+            with self.subTest(action=action):
+                self.lead.relance_etapes.all().delete()
+                touche, autre = self._touche(), self._autre('5e appel')
+                data = self._geste(touche, action, corps)
+                self.assertEqual(data['etape_fermee'], {
+                    'id': touche.pk, 'libelle': "Appel d'ouverture"})
+                self.assertEqual(data['etapes_retirees'], [])
+                autre.refresh_from_db()
+                self.assertEqual(autre.statut, RelanceEtape.Statut.A_FAIRE)
+
+    def test_un_arret_liste_les_etapes_retirees_meme_pas_encore_dues(self):
+        touche = self._touche()
+        loin = self._autre('5e appel', jours=4)
+        proche = self._autre('', ordre=5, jours=1)
+        deja = self._autre('Retirée avant', ordre=6)
+        RelanceEtape.objects.filter(pk=deja.pk).update(
+            statut=RelanceEtape.Statut.ANNULEE)
+        data = self._geste(touche, corps={'outcome': 'joint'})
+        self.assertEqual(data['etape_fermee']['id'], touche.pk)
+        # Sans libellé, l'étape porte le nom de son canal.
+        self.assertEqual(data['etapes_retirees'], [
+            {'id': proche.pk, 'libelle': proche.get_canal_display()},
+            {'id': loin.pk, 'libelle': '5e appel'}])
+
+    def test_une_etape_seulement_deplacee_n_est_pas_fermee(self):
+        filet = self._autre(FILET_JOINT_LIBELLE, ordre=1, jours=0,
+                            cadence='generique', cle=CLE_DEVIS)
+        data = self._geste(filet, corps={
+            'outcome': 'rappel', 'rappel_le': '2026-09-28',
+            'rappel_heure': '11:00'})
+        filet.refresh_from_db()
+        self.assertEqual(filet.statut, RelanceEtape.Statut.A_FAIRE)
+        self.assertIsNone(data['etape_fermee'])
+        self.assertEqual(data['etapes_retirees'], [])
+
+    def test_le_contrat_porte_la_meme_forme(self):
+        contrat = json.loads((
+            pathlib.Path(apps.crm.__path__[0]) / 'contract_samples'
+            / 'relance_etape_v2.json').read_text(encoding='utf-8'))
+        exemple = contrat['ajout_l5s054_etape_fermee']['exemple']
+        self._autre('5e appel')
+        data = self._geste(self._touche(), corps={'outcome': 'joint'})
+        for cle, attendu in exemple.items():
+            servi = data[cle]
+            if isinstance(attendu, list):
+                attendu, servi = attendu[0], servi[0]
+            self.assertEqual(set(servi), set(attendu), cle)
 
 
 MOTS_INTERDITS = re.compile(r'touche|cadence', re.IGNORECASE)
