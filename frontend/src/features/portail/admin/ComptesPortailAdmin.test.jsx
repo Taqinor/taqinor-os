@@ -221,7 +221,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
 describe("ZB-3 — aucun lien n'ouvre l'accès : l'écran dit comment le client entre", () => {
   it("copie l'adresse de connexion servie, sans promettre qu'elle donne accès", async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({
-      data: enveloppe([{ id: 8, client: 6, email: 'e@f.ma', actif: true }]),
+      data: enveloppe([{ id: 8, client: 6, email: 'e@f.ma', identifiant: 'e@f.ma-2', actif: true }]),
     })
     const adresse = 'https://exemple.ma/portail/client'
     portailApi.admin.comptes.lienAcces.mockResolvedValue({ data: { lien: adresse } })
@@ -239,8 +239,25 @@ describe("ZB-3 — aucun lien n'ouvre l'accès : l'écran dit comment le client 
     })[0])
     await waitFor(() => expect(ecrire).toHaveBeenCalledWith(adresse))
     await waitFor(() => expect(succes).toHaveBeenCalledWith(expect.stringContaining(
-      'le client s\'y connecte avec l\'identifiant et le mot de passe reçus par e-mail')))
+      "le client s'y connecte avec l'identifiant e@f.ma-2 et son mot de passe")))
+    // PT-07 — rien ne dit que le client a reçu un e-mail.
+    expect(succes.mock.calls.flat().join(' ')).not.toMatch(/re[çc]u|e-mail/)
     expect(portailApi.admin.comptes.lienAcces).toHaveBeenCalledWith(8)
+  })
+
+  it('PT-07 — aucun accès ouvert : la phrase copiée le dit', async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({
+      data: enveloppe([{ id: 9, client: 6, email: 'e@f.ma', identifiant: '', actif: true }]),
+    })
+    portailApi.admin.comptes.lienAcces.mockResolvedValue({ data: { lien: 'https://exemple.ma/portail/client' } })
+    userEvent.setup()
+    const succes = vi.spyOn(toast, 'success')
+    renderPage(<ComptesPortailAdmin />)
+    fireEvent.click((await screen.findAllByRole('button', {
+      name: "Copier l'adresse de connexion pour e@f.ma",
+    }))[0])
+    await waitFor(() => expect(succes).toHaveBeenCalledWith(
+      expect.stringContaining("aucun accès n'est encore ouvert")))
   })
 })
 

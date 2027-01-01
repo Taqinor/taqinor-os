@@ -195,7 +195,10 @@ export default function ComptesPortailAdmin() {
       const lien = r.data?.lien
       if (!lien) throw new Error('lien absent')
       await navigator.clipboard.writeText(lien)
-      toast.success('Adresse de connexion copiée. Elle n\'ouvre rien à elle seule : le client s\'y connecte avec l\'identifiant et le mot de passe reçus par e-mail.')
+      // PT-07 — l'écran ne sait pas si l'e-mail est arrivé : il ne le prétend pas.
+      toast.success(row.identifiant
+        ? `Adresse de connexion copiée. Elle n'ouvre rien à elle seule : le client s'y connecte avec l'identifiant ${row.identifiant} et son mot de passe.`
+        : "Adresse de connexion copiée, mais aucun accès n'est encore ouvert pour ce client : commencez par « Provisionner l'accès ».")
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Adresse de connexion indisponible.')
     } finally {
