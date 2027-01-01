@@ -19,7 +19,11 @@ vi.mock('../hooks/useEstTelephone', () => ({ default: () => telephone.oui }))
 vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compressImage: async (f) => f }))
 vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
+vi.mock('../api/gedApi', () => ({ default: { getPieces: vi.fn() } }))
+
 import api from '../api/axios'
+import gedApi from '../api/gedApi'
+import VoletPieces from './VoletPieces'
 import recordsApi from '../api/recordsApi'
 import { toast } from '../ui/Toaster'
 import AttachmentsPanel from './AttachmentsPanel'
@@ -163,5 +167,47 @@ describe('AttachmentsPanel — plusieurs fichiers et réseau coupé', () => {
     expect(screen.getByText('Type de fichier non reconnu.')).toBeInTheDocument()
     expect(screen.getByText(/non autorisé \(c\.docx\)/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+})
+
+describe('VoletPieces — toutes les pièces d’une fiche', () => {
+  const ligne = (id, champs) => ({
+    source: 'piece', id, taille: 10, date: '2027-01-02T09:00:00Z', auteur: 'Hamza', origine: null,
+    url: `/piece/${id}`, lien: null, peut_retirer: false, mime: 'application/pdf', ...champs,
+  })
+  const PIECES = [
+    ligne(1, { nom: 'toit.jpg', mime: 'image/jpeg', peut_retirer: true,
+      origine: { model: 'installations.installation', id: 3, libelle: 'chantier CHT-202701-0003' } }),
+    ligne(2, { nom: 'cin.pdf' }),
+    ligne(9, { source: 'document', nom: 'FAC-7.pdf',
+      origine: { model: 'facturation.facture', id: 7, libelle: 'facture FAC-202701-0007' } }),
+  ]
+  const noms = () => [...document.querySelectorAll('a.att-name')].map((a) => a.textContent)
+
+  it('DT-36 — jointes et bibliothèque ensemble, chacune dit son type, son origine, son auteur et sa date', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: PIECES })
+    render(<VoletPieces model="crm.client" id={4} />)
+    expect(await screen.findByText('Photo · vient du chantier CHT-202701-0003 · Hamza, 02/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('PDF · vient de la facture FAC-202701-0007 · Hamza, 02/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('PDF · Hamza, 02/01/2027')).toBeInTheDocument()
+    expect(gedApi.getPieces).toHaveBeenCalledWith({ model: 'crm.client', id: 4 })
+    fireEvent.click(screen.getByRole('button', { name: 'Photos 1' }))
+    expect(noms()).toEqual(['toit.jpg'])
+    fireEvent.click(screen.getByRole('button', { name: 'Devis et factures 1' }))
+    expect(noms()).toEqual(['FAC-7.pdf'])
+  })
+
+  it('DT-36 — la photo s’ouvre en grand ; « Supprimer » seulement là où le serveur le permet', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: PIECES })
+    render(<ConfirmProvider><VoletPieces model="crm.client" id={4} /></ConfirmProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Aperçu de toit.jpg' }))
+    expect(await screen.findByRole('img', { name: 'toit.jpg' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'toit.jpg' })).toBeNull())
+    expect(screen.getAllByRole('button', { name: /^Supprimer/ })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer toit.jpg' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(recordsApi.deleteAttachment).toHaveBeenCalledWith(1))
+    expect(toast.success).toHaveBeenCalledWith('« toit.jpg » est dans la corbeille.', expect.anything())
   })
 })

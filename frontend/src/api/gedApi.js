@@ -297,6 +297,8 @@ const gedApi = {
   createTagAssignment: (data) => api.post('/ged/tag-assignments/', data),
   deleteTagAssignment: (id) => api.delete(`/ged/tag-assignments/${id}/`),
 
+  // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
+  getPieces: (params) => api.get('/ged/pieces/', { params }),
   // GED6 — Liens polymorphes document↔objet métier. `params` : { document } OU
   // reverse lookup { model, id } (ex. model='ventes.devis').
   getLiens: (params) => api.get('/ged/liens/', { params }),

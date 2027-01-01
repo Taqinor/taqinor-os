@@ -11,31 +11,20 @@ import { useEffect, useState, useCallback } from 'react'
 import { useIsAdmin } from '../hooks/useHasPermission'
 import { Paperclip, FileText, ImageOff, Trash2 } from 'lucide-react'
 import recordsApi from '../api/recordsApi'
-import api from '../api/axios'
 import { FileUpload } from '../ui/FileUpload'
 import useEstTelephone from '../hooks/useEstTelephone'
-import useEnvois from '../hooks/useEnvois'
+import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
 import SuiviEnvois from './SuiviEnvois'
 import NomDeFichier from '../ui/NomDeFichier'
-import { formatFileSize, compressImage } from '../ui/file-utils'
+import { formatFileSize } from '../ui/file-utils'
 import { formatDate } from '../lib/format'
-import { toast, useConfirmDialog } from '../ui/confirm'
-
-const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
-const MAX_SIZE = 10 * 1024 * 1024 // 10 Mo
-// L867, DT-26 — formats et taille sont dits UNE fois, par la zone de dépôt.
-
-// DT-08 — fiches dont une pièce retirée va à la corbeille (serveur :
-// `records/corbeille_pieces.py::FICHES`) ; ailleurs, la suppression est définitive.
-const AVEC_CORBEILLE = ['crm.lead', 'crm.client']
 
 const isImage = (mime) => typeof mime === 'string' && mime.startsWith('image/')
 
 export default function AttachmentsPanel({ model, id, onChange }) {
   const isAdmin = useIsAdmin()
   const telephone = useEstTelephone()
-  const { confirmDelete } = useConfirmDialog()
   const [items, setItems] = useState([])
   // L866 — pièces dont l'aperçu image a échoué (objet MinIO supprimé/404).
   const [brokenThumbs, setBrokenThumbs] = useState({})
@@ -50,59 +39,9 @@ export default function AttachmentsPanel({ model, id, onChange }) {
   }, [model, id])
   useEffect(() => { load() }, [load])
 
-  // Envoi d'UN fichier (compression + endpoint + progression).
-  const envoyerUn = useCallback(async (file, avancement) => {
-    // VX246(a) — les images (photo terrain, capture d'écran) sont compressées
-    // avant l'envoi ; compressImage renvoie les PDF/non-images intacts, donc
-    // la pièce PDF passe telle quelle.
-    const toSend = await compressImage(file)
-    // L868 — progression d'upload : même endpoint que recordsApi
-    // (/records/attachments/, MÊME ORIGINE, cookie d'auth) avec
-    // onUploadProgress pour piloter la barre du dropzone sur les gros
-    // fichiers.
-    const fd = new FormData()
-    fd.append('model', model)
-    fd.append('id', id)
-    fd.append('file', toSend)
-    await api.post('/records/attachments/', fd, {
-      // La raison de l'échec est sur la ligne du fichier, pas dans une bulle.
-      suppressErrorToast: true,
-      onUploadProgress: (e) => {
-        if (e.total) avancement(Math.round((e.loaded / e.total) * 100))
-      },
-    })
-  }, [model, id])
-
-  // VX240(f), DT-32 — un fichier après l'autre ; un échec n'arrête jamais les
-  // autres, et reste dans la liste avec « Réessayer ».
-  const apresEnvoi = useCallback(() => { load(); onChange?.() }, [load, onChange])
-  const envois = useEnvois(envoyerUn, apresEnvoi)
-  const deposer = {
-    accept: ACCEPT,
-    maxSize: MAX_SIZE,
-    disabled: envois.enCours,
-    onChoix: (fichiers, refus) => envois.ajouter(fichiers, { refus }),
-  }
-
-  const remove = async (att) => {
-    // AERR68 — boîte maison qui nomme le fichier.
-    const corbeille = AVEC_CORBEILLE.includes(model)
-    const suite = corbeille ? ' et restera 30 jours dans la corbeille' : ''
-    if (!(await confirmDelete({ title: 'Supprimer cette pièce jointe ?', description: `${att.filename} sera supprimé${suite}.` }))) return
-    try { await recordsApi.deleteAttachment(att.id); load(); onChange?.() } catch { return }
-    if (corbeille) {
-      toast.success(`« ${att.filename} » est dans la corbeille.`, {
-        duration: 10000, action: { label: 'Annuler', onClick: () => remettre(att) },
-      })
-    }
-  }
-
-  const remettre = async (att) => {
-    // Un refus du serveur est déjà annoncé par l'intercepteur axios (AERR55).
-    try { await recordsApi.restaurerAttachment(att.id) } catch { return }
-    toast.success('Pièce jointe remise sur la fiche.')
-    load(); onChange?.()
-  }
+  const apres = useCallback(() => { load(); onChange?.() }, [load, onChange])
+  const { envois, deposer } = useAjoutPieces(model, id, apres)
+  const supprimer = useSuppressionPiece(apres)
 
   return (
     <div className="flex flex-col gap-3">
@@ -169,7 +108,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
                 type="button"
                 title="Supprimer"
                 aria-label={`Supprimer ${a.filename}`}
-                onClick={() => remove(a)}
+                onClick={() => supprimer({ id: a.id, nom: a.filename, model })}
                 className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Trash2 className="size-4" />
