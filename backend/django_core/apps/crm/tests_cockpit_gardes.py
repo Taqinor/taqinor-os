@@ -880,9 +880,37 @@ class MaFileEtLaFileTests(_Base):
         resp = self.api.get(URL, {'scope': 'overdue'})
         self.assertEqual(resp.status_code, 200, resp.data)
         file = [ligne['lead'] for ligne in resp.data['results']]
-        self.assertEqual(set(ma_file), set(attendues))
-        self.assertEqual(set(file), set(attendues))
-        self.assertEqual(ma_file[0], file[0])
+        self.assertEqual(ma_file, attendues)
+        self.assertEqual(ma_file, file)
+
+    def _ma_file(self):
+        return [(int(item['link'].rsplit('=', 1)[1]), item['due'])
+                for item in ma_file_commercial_items(self.company, self.acteur)
+                if item['kind'] == 'relance']
+
+    def test_la_date_de_la_fiche_ne_decide_plus(self):
+        """D18 — une date de relance périmée ou absente sur la fiche ne cache
+        ni n'invente un retard : ce sont les étapes qui comptent."""
+        jour = GEL.date()
+        cachee = self._lead()
+        due = self._etape(cachee, heures=-24 * 5).due_date
+        Lead.objects.filter(pk=cachee.pk).update(relance_date=None)
+        a_venir = self._lead()
+        close = self._etape(a_venir, heures=-24 * 8,
+                            statut=RelanceEtape.Statut.FAIT)
+        self._etape(a_venir, heures=24 * 3)
+        Lead.objects.filter(pk=a_venir.pk).update(relance_date=close.due_date)
+        # Deux étapes en retard : une seule ligne, la plus ancienne.
+        double = self._lead()
+        vieille = self._etape(double, heures=-24 * 7).due_date
+        self._etape(double, heures=-24 * 2, ordre=3)
+        # D-SUIVI-24 — le rappel posé à la main, sans étape, reste dans la file.
+        manuel = self._lead()
+        rappel = jour - datetime.timedelta(days=9)
+        Lead.objects.filter(pk=manuel.pk).update(relance_date=rappel)
+        RelanceEtape.objects.filter(lead=manuel).delete()
+        self.assertEqual(self._ma_file(), [
+            (double.pk, vieille), (cachee.pk, due), (manuel.pk, rappel)])
 
     def test_un_technicien_ne_recoit_rien_a_repartir(self):
         role = Role.objects.create(
