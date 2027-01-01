@@ -156,7 +156,8 @@ function DomaineList({ domaine, label, hint, icon }) {
               ))}
             </div>
 
-            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} />}
+            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+              portee={domaine === 'bon_commande' ? undefined : 'statuts'} />}
           </>
         )}
       </CardContent>

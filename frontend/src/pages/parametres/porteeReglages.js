@@ -75,4 +75,12 @@ export const PORTEE_REGLAGES = {
     'Vaut pour les prochaines relances, même sur les factures déjà en retard. '
       + 'Les relances déjà faites gardent leur trace.',
   ],
+  // test_portee_les_dossiers_gardent_leur_statut (chantiers et SAV ; aucun
+  // écran ne lit encore les libellés du bon de commande)
+  statuts: ['Change seulement l’affichage dans l’application. Les dossiers gardent leur statut.'],
+  // test_portee_les_suivantes_suivent_le_reglage_pas_la_prevue
+  cadences: [
+    'Les relances déjà prévues gardent leur date et leur canal. Les suivantes, '
+      + 'même sur un lead déjà en cours, suivent vos nouveaux réglages.',
+  ],
 }
