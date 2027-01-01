@@ -6,6 +6,7 @@ Run :
     python manage.py test apps.sav.tests_asav17_retard_sla_unique -v2
 """
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -20,7 +21,7 @@ from apps.notifications.models import Notification
 from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
-from apps.sav import selectors
+from apps.sav import selectors, vues_file
 from apps.sav.models import SavSlaSettings, Ticket
 from apps.sav.views import scan_sla_breaches
 
@@ -174,7 +175,8 @@ class VuesDuMatinTests(TestCase):
     """XS-S3 — ``?vue=`` et ``compteurs-vues`` : même code, même portée."""
 
     BASE = '/api/django/sav/tickets/'
-    VUES = ('en_retard', 'a_risque', 'aujourdhui', 'en_attente')
+    VUES = ('en_retard', 'a_risque', 'aujourdhui', 'action_requise',
+            'en_attente')
 
     def setUp(self):
         self.today = timezone.localdate()
@@ -248,6 +250,7 @@ class VuesDuMatinTests(TestCase):
             'en_retard': {self.retard.pk},
             'a_risque': {self.auj.pk, self.demain.pk},
             'aujourdhui': {self.auj.pk},
+            'action_requise': set(),
             'en_attente': {self.attente.pk},
         }
         for vue, ids in attendu.items():
@@ -271,12 +274,56 @@ class VuesDuMatinTests(TestCase):
         api = self._api(self.tech)
         compteurs = self._compteurs(api)
         self.assertEqual(compteurs, {
-            'en_retard': 0, 'a_risque': 1, 'aujourdhui': 0, 'en_attente': 0})
+            'en_retard': 0, 'a_risque': 1, 'aujourdhui': 0,
+            'action_requise': 0, 'en_attente': 0})
         for vue in self.VUES:
             self.assertEqual(len(self._ids(api, f'vue={vue}')), compteurs[vue])
         filtre = f'technicien={self.tech.pk}'
         self.assertEqual(
             self._compteurs(self._api(self.admin), filtre), compteurs)
+
+    # ── D5 — attentes avec motif ─────────────────────────────────────────
+    def test_en_attente_couvre_tous_les_motifs(self):
+        attentes = {self.attente.pk}
+        for motif in ('piece', 'fabricant', 'retour'):
+            attentes.add(self._ticket(
+                attente_motif=motif, attente_depuis=self.today,
+                attente_retour_le=self.today + timedelta(days=3)).pk)
+        api = self._api(self.admin)
+        self.assertEqual(self._ids(api, 'vue=en_attente'), attentes)
+        self.assertEqual(self._compteurs(api)['en_attente'], len(attentes))
+
+    def test_action_requise_au_jour_dit_pas_la_veille(self):
+        j = timedelta(days=1)
+        demain = self._ticket(
+            attente_motif='piece', attente_retour_le=self.today + j)
+        ce_jour = self._ticket(
+            attente_motif='fabricant', attente_retour_le=self.today)
+        depasse = self._ticket(
+            attente_motif='client', attente_retour_le=self.today - j,
+            en_attente_client=True, attente_depuis=self.today - 3 * j)
+        self._ticket(attente_motif='piece', attente_retour_le=self.today,
+                     annule=True)
+        self._ticket(attente_motif='piece', attente_retour_le=self.today,
+                     statut=Ticket.Statut.RESOLU)
+        api = self._api(self.admin)
+        self.assertEqual(
+            self._ids(api, 'vue=action_requise'), {ce_jour.pk, depasse.pk})
+        self.assertEqual(self._compteurs(api)['action_requise'], 2)
+        self.assertNotIn(demain.pk, self._ids(api, 'vue=action_requise'))
+
+    def test_action_requise_accepte_une_autre_source(self):
+        def source(ouverts, company):
+            self.assertEqual(company, self.company)
+            return [self.demain.pk]
+
+        sources = (*vues_file.SOURCES_ACTION_REQUISE, source)
+        with mock.patch.object(
+                vues_file, 'SOURCES_ACTION_REQUISE', sources):
+            api = self._api(self.admin)
+            self.assertEqual(
+                self._ids(api, 'vue=action_requise'), {self.demain.pk})
+            self.assertEqual(self._compteurs(api)['action_requise'], 1)
 
     def test_vue_inconnue_400(self):
         for valeur in ('piece', ''):

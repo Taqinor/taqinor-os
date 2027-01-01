@@ -5,6 +5,7 @@ compteur. Le queryset reçu porte déjà la portée de visibilité (société +
 """
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import inline_serializer
 from rest_framework import serializers
@@ -14,7 +15,8 @@ from core.parametres_requete import choix_ou_400
 from . import selectors
 from .models import SavSlaSettings, Ticket
 
-VUES = ('en_retard', 'a_risque', 'aujourdhui', 'en_attente')
+VUES = ('en_retard', 'a_risque', 'aujourdhui', 'action_requise',
+        'en_attente')
 
 SCHEMA_COMPTEURS = inline_serializer(
     'SavCompteursVuesReponse',
@@ -55,13 +57,31 @@ def _ids_selon_sla(ouverts, vue, company):
         and today <= _echeance_effective(t, today) <= limite]
 
 
+def _ids_attente_a_revoir(ouverts, company):
+    """D5 — la date « à revoir le » d'une attente est arrivée."""
+    return ouverts.filter(
+        attente_retour_le__lte=timezone.localdate()
+    ).values_list('pk', flat=True)
+
+
+# « Action requise » : l'union de ces sources ``(ouverts, company) -> ids``.
+# Ajouter une raison d'agir = ajouter sa fonction ici, rien d'autre.
+SOURCES_ACTION_REQUISE = (_ids_attente_a_revoir,)
+
+
 def filtrer_vue(qs, vue, company):
     """Les tickets de ``qs`` qui relèvent de la vue ``vue``."""
     ouverts = qs.filter(statut__in=Ticket.OPEN_STATUTS, annule=False)
     if vue == 'aujourdhui':
         return ouverts.filter(date_tournee=timezone.localdate())
-    if vue == 'en_attente':
-        return ouverts.filter(en_attente_client=True)
+    if vue == 'en_attente':  # D5 : tous les motifs
+        return ouverts.filter(
+            Q(en_attente_client=True) | Q(attente_motif__isnull=False))
+    if vue == 'action_requise':
+        ids = set()
+        for source in SOURCES_ACTION_REQUISE:
+            ids.update(source(ouverts, company))
+        return ouverts.filter(pk__in=ids)
     return ouverts.filter(pk__in=_ids_selon_sla(ouverts, vue, company))
 
 
