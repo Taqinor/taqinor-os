@@ -27,6 +27,10 @@
   base `l5-pp/roles-lot1`). Rapport de chacune : `lots/rapports/<branche>.md` sur SA branche. Elles ne préviennent pas :
   regarder par `git fetch` + `git branch -r | grep l5-pp/`. Ordre de pliage en PR, une à la fois : #1828, puis
   roles-lot2, puis portail, puis les autres ; critique finale avant chaque merge.
+- **Les sessions cloud ne poussent pas toutes sur `l5-pp/...`** : Portail pousse sur `claude/exciting-rubin-yvd6un` (seule
+  branche qu'elle a le droit de pousser). Chercher aussi les branches `claude/*` récentes
+  (`git for-each-ref --sort=-committerdate refs/remotes/origin/claude | head`). Leurs questions au fondateur sont dans leur
+  rapport `lots/rapports/*.md` : les poser à Reda avec l'outil de questions, puis renvoyer la réponse à la session.
 - La ligne plus bas sur `origin/claude/brave-goldberg-bgiwb2` est périmée : cette branche n'appartient pas à la campagne.
 
 

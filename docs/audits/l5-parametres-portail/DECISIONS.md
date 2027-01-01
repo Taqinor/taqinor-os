@@ -12,6 +12,9 @@
 | D-PP-6 | Rôles et connexion | Connexion en deux étapes obligatoire pour qui ? | **Pour personne** : proposée à tous depuis « Mon compte », facultative. (L'option conseillée, obligatoire pour le Directeur et les administrateurs, n'a PAS été retenue.) |
 | D-PP-7 | Notifications | Que reçoit le Directeur ? | **Ce qui l'attend** (approbations, mentions, passations) sonne ; le reste arrive dans un résumé par jour à 7 h 30. |
 | D-PP-8 | Campagne | Quel module d'abord ? | **Rôles et connexion, les points de sécurité réels d'abord** (auto-désactivation, séances non fermées, mot de passe oublié), puis le Portail client, puis le reste. |
+| D-PP-9 | Portail client | Combien de temps le lien de suivi reste-t-il ouvert après la réception (un jour aujourd'hui) ? | **Jusqu'au dossier complet** : ouvert tant que le dossier administratif n'est pas marqué complet, puis fermé (PT-15). |
+| D-PP-10 | Portail client | « Portail à onglets laissé en l'état » interdit-il aussi les petites réparations ? | **Non : réparer le téléphone et les confirmations** (PT-01 à 04, PT-20 côté client, PT-22), sans rien ajouter de neuf. |
+| D-PP-11 | Toutes sessions | Qui déploie ? | **Claude déploie lui-même après chaque merge** (« deploy yourself and keep this in memory and supress the old i deploy ») ; la minuterie du serveur reste éteinte. |
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT
