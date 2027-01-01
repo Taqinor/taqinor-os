@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { factureAuMois, getField } from './draftCore'
+import { getField } from './draftCore'
+import { factureAuMois } from './reglesSections'
 
 /* CAD158 — « elle couvre un mois ou deux mois ? » : sur deux mois, la commerciale
    tape le montant de la FACTURE et c'est le montant MENSUEL (÷ 2) qui part au

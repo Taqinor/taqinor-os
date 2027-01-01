@@ -2,9 +2,8 @@ import {
   User, TrendingUp, Zap, Droplet, Home, ClipboardList, Globe, FileText, ClipboardCheck, Phone,
   Building2,
 } from 'lucide-react'
-import {
-  getField, SEGMENTS_PRO, WEB_ORIGIN_FIELDS, hasWebQuestionnaireData,
-} from './draftCore'
+import { getField } from './draftCore'
+import { SEGMENTS_PRO, WEB_ORIGIN_FIELDS, hasWebQuestionnaireData } from './reglesSections'
 import SectionContact from './sections/SectionContact'
 import SectionPipeline from './sections/SectionPipeline'
 import SectionEnergie, { SectionPompage, SectionEquipements } from './sections/SectionEnergie'

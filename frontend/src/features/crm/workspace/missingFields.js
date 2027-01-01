@@ -19,7 +19,8 @@
 // Extensions explicites : ce module est PUR et se teste en `node --test`
 // (résolution ESM stricte) — même convention que stages.js → lib/format.js.
 import { FOLLOW_UP_STAGE, QUOTE_SENT_STAGE } from '../stages.js'
-import { getField, SEGMENTS_PRO } from './draftCore.js'
+import { getField } from './draftCore.js'
+import { SEGMENTS_PRO } from './reglesSections.js'
 import fieldLabels from './fieldLabels.js'
 
 // QJR601 — la cible d'une puce se résout par le NOM DU CHAMP servi

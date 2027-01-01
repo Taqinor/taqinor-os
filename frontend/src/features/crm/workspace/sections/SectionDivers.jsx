@@ -3,10 +3,10 @@ import {
   Badge, Button, DefinitionList, FormField, Input,
 } from '../../../../ui'
 import { formatDate, formatDateTime } from '../../../../lib/format'
+import { getField } from '../draftCore'
 import {
-  getField, WEB_ORIGIN_FIELDS, WEB_QUESTIONNAIRE_STRUCTURED_FIELDS, estValeurWebRenseignee,
-  etatChampSite, champsSiteAPoser,
-} from '../draftCore'
+  WEB_ORIGIN_FIELDS, WEB_QUESTIONNAIRE_STRUCTURED_FIELDS, estValeurWebRenseignee, etatChampSite, champsSiteAPoser,
+} from '../reglesSections'
 import CustomFieldsInput from '../../../../components/CustomFieldsInput'
 import ChampDecimal from '../ChampDecimal'
 

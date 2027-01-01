@@ -25,9 +25,10 @@ test('VX239 : SectionContact utilise le hook extrait useDuplicateCheck (exclut s
   assert.match(SECTION_CONTACT, /import \{ useDuplicateCheck \} from '\.\.\/\.\.\/\.\.\/\.\.\/hooks\/useDuplicateCheck'/)
   // L5F-212 — la fiche cherche UNE fois (saisie en cours, lead courant exclu) et
   // passe le résultat ; montée seule, la section cherche elle-même.
-  assert.match(LEAD_WORKSPACE, /const doublonsEnDirect = useDuplicateCheck\(\s*getField\(state, 'telephone'\), getField\(state, 'email'\),\s*\{ exclude: state\.leadId \?\? undefined \},?\s*\)/)
+  // L5F-185 — le numéro n'est cherché qu'à partir de 8 chiffres.
+  assert.match(LEAD_WORKSPACE, /const doublonsEnDirect = useDuplicateCheck\(\s*numeroCherchable\(getField\(state, 'telephone'\)\), getField\(state, 'email'\),\s*\{ exclude: state\.leadId \?\? undefined \},?\s*\)/)
   assert.match(LEAD_WORKSPACE, /refData=\{\{[\s\S]*?\bdoublonsEnDirect\b/)
-  assert.match(SECTION_CONTACT, /const propres = useDuplicateCheck\(recus \? '' : v\('telephone'\), recus \? '' : v\('email'\), \{/)
+  assert.match(SECTION_CONTACT, /const propres = useDuplicateCheck\(recus \? '' : numeroCherchable\(v\('telephone'\)\), recus \? '' : v\('email'\), \{/)
   assert.match(SECTION_CONTACT, /const dupMatches = doublonsEnDirect \?\? propres/)
   assert.match(SECTION_CONTACT, /exclude: mode === 'edit' \? leadId : undefined/)
 })

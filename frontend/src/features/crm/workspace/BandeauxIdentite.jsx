@@ -3,7 +3,9 @@ import { Button, Dialog, DialogContent, DialogTitle } from '../../../ui'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import crmApi from '../../../api/crmApi'
-import { getField, SEGMENTS_PRO } from './draftCore'
+import { numeroCherchable } from './numeroCherchable'
+import { getField, versionDe } from './draftCore'
+import { SEGMENTS_PRO } from './reglesSections'
 import CinClientLie from './CinClientLie'
 
 // AGR417 — libellés des segments (`crm.Lead.TypeInstallation`) dans les
@@ -54,7 +56,7 @@ export default function BandeauxIdentite({
   // bandeau les cherche lui-même (saisie vide = aucun appel).
   const recus = doublonsEnDirect !== undefined
   const propres = useDuplicateCheck(
-    recus ? '' : getField(state, 'telephone'), recus ? '' : getField(state, 'email'),
+    recus ? '' : numeroCherchable(getField(state, 'telephone')), recus ? '' : getField(state, 'email'),
     { exclude: leadId ?? undefined },
   )
   const liveDups = doublonsEnDirect ?? propres
@@ -126,7 +128,11 @@ export default function BandeauxIdentite({
     if (!ok) return
     setSegmentBusy(true)
     try {
-      await crmApi.updateLead(leadId, { type_installation: valeur })
+      // E-7 — la version lue part avec l'écriture : une fiche changée entre-temps répond 409, dit ci-dessous.
+      const version = versionDe(server)
+      await crmApi.updateLead(leadId, {
+        type_installation: valeur, ...(version == null ? {} : { lock_version: version }),
+      })
     } catch (err) {
       const corps = err?.response?.data
       const motif = corps?.type_installation ?? corps?.detail

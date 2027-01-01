@@ -5,6 +5,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import crmApi from '../../../api/crmApi'
 import { RAISONS_FROID } from '../raisonsFroid'
+import { QUOTE_SENT_STAGE } from '../stages'
 
 /* LW16-wire — le contrat `onAction` du rail (IdentityRail/StageControl, lane 2)
    gagne deux cas : 'set-field' (édition rapide responsable/relance) et
@@ -102,13 +103,15 @@ describe("LW16-wire — onAction('set-field'/'change-stage')", () => {
       },
     },
   }
-  const FICHE_CHANGEE = 'La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.'
-
-  it('409 de version au changement d\'étape : le même texte', async () => {
-    crmApi.updateLead.mockRejectedValueOnce(VERSION)
+  it('409 de version au changement d\'étape : le bandeau de conflit le dit, sans message volant', async () => {
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: {
+      ...VERSION.response.data, actuel: { id: 1, stage: QUOTE_SENT_STAGE, lock_version: 4 },
+    } } })
     renderEdit()
     fireEvent.click(screen.getByText('change-stage-contacted'))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FICHE_CHANGEE))
+    await screen.findByText('Cette fiche a changé pendant votre saisie.')
+    expect(screen.getByRole('group', { name: 'Étape' })).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   // DEV-202611-0061 (13/11/2026) — choix batterie changé puis « devis

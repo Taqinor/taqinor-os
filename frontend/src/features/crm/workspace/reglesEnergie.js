@@ -1,7 +1,8 @@
 /* L5F-225 — le bloc Énergie, en pur : ses champs, ce qui compte comme rempli et le
    texte d'une valeur. La liste des dix clés vient de `groupesFiche.js`. */
 import { BLOC_ENERGIE } from './groupesFiche.js'
-import { getField, SEGMENTS_PRO } from './draftCore.js'
+import { getField } from './draftCore.js'
+import { SEGMENTS_PRO } from './reglesSections.js'
 import { CHOIX_BATTERIE_SOUHAITEE } from './fieldLabels.js'
 import { formatNumber } from '../../../lib/format.js'
 

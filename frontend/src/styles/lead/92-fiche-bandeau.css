@@ -64,3 +64,110 @@
   .lw-bandeau-droite button { min-width: var(--cible); min-height: var(--cible); }
   .lw-bandeau-suivi button { min-height: var(--cible); }
 }
+
+/* L5F-280 — un champ changé ici et ailleurs : une ligne par champ, la phrase entière puis ses deux gestes. */
+.lw-conflit {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lw-conflit-titre {
+  margin: 0;
+  font-weight: var(--graisse-forte);
+}
+.lw-conflit-champ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lw-conflit-phrase {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lw-conflit .lw-banner-actions {
+  flex-wrap: wrap;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-conflit button {
+    min-height: var(--cible);
+  }
+}
+
+/* L5F-236 — l'état de l'enregistrement, à droite du bandeau : des mots, au téléphone aussi. */
+.lw-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-13);
+  color: var(--texte-2);
+  white-space: nowrap;
+}
+.lw-etat--enregistre {
+  color: var(--ok);
+}
+.lw-etat--alerte {
+  color: var(--regler);
+  font-weight: var(--graisse-forte);
+}
+.lw-etat-retry {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--regler);
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-etat-retry {
+    min-height: var(--cible);
+  }
+}
+
+/* L5F-238 — les champs faux : tous nommés, rien de coupé, chacun mène à son champ. */
+.lw-faux {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lw-faux-titre {
+  margin: 0;
+  font-weight: var(--graisse-forte);
+}
+.lw-faux-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lw-faux-champ {
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-faux-champ {
+    min-height: var(--cible);
+  }
+}
+
+/* L5F-185 — « Ouvrir » le doublon reste une cible tenable. */
+.lw-dup-warning .lw-dup-link {
+  min-height: 24px;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-dup-warning .lw-dup-link {
+    min-height: var(--cible);
+  }
+}

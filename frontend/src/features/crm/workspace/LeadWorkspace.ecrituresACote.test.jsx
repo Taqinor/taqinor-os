@@ -116,6 +116,14 @@ describe('L5F-214 — une saisie en cours survit aux écritures faites à côté
     await saisieSurvit()
   })
 
+  it('E-7 — le segment du rail part avec la version lue de la fiche', async () => {
+    poserServeur({ lock_version: 7, segment_suggere: { valeur: 'commercial', raison: 'société' } })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const rail = await ouvrir()
+    fireEvent.click(within(rail).getByRole('button', { name: 'Passer en Commercial' }))
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { type_installation: 'commercial', lock_version: 7 }))
+  })
+
   it('date de relance depuis le haut de la fiche', async () => {
     poserServeur({ exemple: true }) // le champ de date du haut n'existe que là
     const rail = await ouvrir()

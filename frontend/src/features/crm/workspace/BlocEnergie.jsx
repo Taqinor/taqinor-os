@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { getField, SEGMENTS_PRO } from './draftCore'
+import { getField } from './draftCore'
+import { SEGMENTS_PRO } from './reglesSections'
 import fieldLabels, { CHOIX_BATTERIE_SOUHAITEE } from './fieldLabels'
 import { jumpToField } from './jumpToField'
 import ChampDecimal from './ChampDecimal'
