@@ -77,12 +77,10 @@ def _refus_date_passee(quand, libelle_champ):
 
 class Refus(NamedTuple):
     """Un refus à rendre par la vue : statut HTTP, champ fautif, phrase.
-    ``a_plat`` : corps ``{champ: phrase}`` au lieu de
-    ``{"erreurs": {champ: phrase}}``."""
+    Corps servi, toujours : ``{"erreurs": {champ: phrase}}`` (L5S-219)."""
     statut: int
     champ: str
     phrase: str
-    a_plat: bool = False
 
 
 # ── Contrôles d'un « Fait » / « Sauter » : chacun rend ``None`` ou le refus ──
@@ -111,8 +109,7 @@ def refus_tache_non_sautable(etape, statut):
 def refus_issue_inconnue(outcome):
     """L'issue saisie appartient à la liste du chatter."""
     if outcome and outcome not in {k for k, _ in LeadActivity.OUTCOMES}:
-        return Refus(status.HTTP_400_BAD_REQUEST, 'outcome', 'Issue inconnue.',
-                     a_plat=True)
+        return Refus(status.HTTP_400_BAD_REQUEST, 'outcome', 'Issue inconnue.')
     return None
 
 
@@ -259,8 +256,7 @@ def controler_rappel_fait(data):
     if quand is None:
         return None, Refus(
             status.HTTP_400_BAD_REQUEST, 'rappel_le',
-            'Date invalide (AAAA-MM-JJ attendu, heure HH:MM optionnelle).',
-            a_plat=True)
+            'Date invalide (AAAA-MM-JJ attendu, heure HH:MM optionnelle).')
     # CAD27 — jamais un rappel dans le passé (le champ est nommé).
     refus = _refus_date_passee(quand, 'Rappeler le')
     if refus:
@@ -702,8 +698,9 @@ def controler_echeance(data, libelle='Reporter au'):
                 'choisissez aujourd’hui ou une date à venir.')}})
     if quand is None:
         return None, champ, Refus(
-            status.HTTP_400_BAD_REQUEST, 'due_at',
-            'Échéance invalide (datetime ISO attendu).', a_plat=True)
+            status.HTTP_400_BAD_REQUEST, champ,
+            'Échéance invalide (datetime ISO attendu).' if brut else
+            'Date invalide (AAAA-MM-JJ attendu, heure HH:MM optionnelle).')
     # CAD27 — une date de report dans le passé tirait tout le plan en
     # arrière : refusée, le champ fautif NOMMÉ (celui du corps reçu).
     # ENF11 (api-fuzz-full 24/10) — « pas dans le passé » dépend de
