@@ -22,6 +22,7 @@ from core.serializers import CompanyScopedRelationsMixin
 from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
+from .messages_client import TextesClientField  # D1 / D18
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .supervision_fiche import SupervisionFicheMixin
 from .textes_reserves import valeurs_lues
@@ -880,6 +881,8 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
 # ENF11 — `list` renvoie l'objet unique (singleton société), pas un tableau.
 @extend_schema_serializer(many=False)
 class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
+    textes_client = TextesClientField(required=False, allow_null=True)
+
     class Meta:
         model = SavSlaSettings
         fields = [
@@ -896,6 +899,7 @@ class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             'worksheets_maintenance_actifs',
             # NTSRV23 — enquête CSAT détaillée (OFF = formulaire inchangé).
             'csat_detaille_actif',
+            'textes_client',  # D1 / D18 — textes des messages au client
             'date_modification',
         ]
         read_only_fields = ['date_modification']

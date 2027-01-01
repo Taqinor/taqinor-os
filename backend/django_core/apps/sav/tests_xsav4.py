@@ -11,14 +11,19 @@ Couvre :
 Run :
     docker compose exec django_core python manage.py test apps.sav.tests_xsav4 -v 2
 """
+from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.notifications.selectors import FenetreNotifications
 from apps.sav.models import SavSlaSettings, Ticket
 from apps.sav.notifications_client import notify_ticket_transition
 
@@ -216,3 +221,163 @@ class XSAV4NotificationsClientTest(TestCase):
         other = make_company(slug='sav-xsav4-other', nom='Sav Co XSAV4 Other')
         sla = SavSlaSettings.get(other)
         self.assertFalse(sla.notifications_client_sav)
+
+
+class MessagesClientD1D18Test(TestCase):
+    """D1 + D18 — brouillons WhatsApp écrits par le fondateur, jamais envoyés
+    tout seuls."""
+
+    URL = '/api/django/sav/tickets/{}/message-client/'
+
+    def setUp(self):
+        self.company = make_company('sav-d1', 'Soleil du Sud')
+        self.autre = make_company('sav-d1-b', 'Autre Co')
+        self.user = self._user('d1_admin', self.company)
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='D1',
+            telephone='0612345678')
+        self.ticket = Ticket.objects.create(
+            company=self.company, reference='SAV-D1-1', client=self.client_obj,
+            type=Ticket.Type.CORRECTIF, created_by=self.user,
+            date_tournee=date(2027, 1, 5))
+        self.api = self._api(self.user)
+        self.fenetre = patch(
+            'apps.notifications.selectors.fenetre_notifications',
+            return_value=FenetreNotifications(True, None))
+        self.fenetre.start()
+        self.addCleanup(self.fenetre.stop)
+
+    def _user(self, nom, company, role='admin'):
+        return User.objects.create_user(
+            username=nom, password='x', role_legacy=role, company=company)
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _textes(self, **textes):
+        sla = SavSlaSettings.get(self.company)
+        sla.textes_client = textes
+        sla.save(update_fields=['textes_client'])
+
+    def _lire(self, cas, **params):
+        r = self.api.get(self.URL.format(self.ticket.pk), {'cas': cas, **params})
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.data
+
+    def _envoye(self, cas, api=None, ticket=None, **corps):
+        url = self.URL.format((ticket or self.ticket).pk) + 'envoye/'
+        return (api or self.api).post(
+            url, {'cas': cas, 'texte': 'Bonjour', **corps}, format='json')
+
+    def test_texte_vide_par_defaut_aucun_brouillon(self):
+        for cas in ('recue', 'rouverte', 'rdv_pose', 'rdv_deplace',
+                    'rdv_annule'):
+            data = self._lire(cas)
+            self.assertEqual(data['code'], 'texte_vide', cas)
+            self.assertNotIn('lien_wa', data)
+
+    def test_brouillon_variables_remplies(self):
+        self._textes(recue='{societe} : {reference} le {date}. {lien}')
+        data = self._lire('recue')
+        self.ticket.refresh_from_db()
+        self.assertIn('Soleil du Sud : SAV-D1-1 le mardi 5 janvier 2027.',
+                      data['texte'])
+        self.assertIn(f'/suivi/{self.ticket.share_token}', data['texte'])
+        self.assertTrue(data['lien_wa'].startswith('https://wa.me/212612345678'))
+
+    def test_variable_sans_valeur_pas_de_brouillon(self):
+        self._textes(recue='Le {date}', rdv_deplace='Du {ancienne_date}')
+        self.ticket.date_tournee = None
+        self.ticket.save(update_fields=['date_tournee'])
+        self.assertEqual(self._lire('recue')['code'], 'variable_sans_valeur')
+
+    def test_rendez_vous_deplace_avant_apres_et_annule(self):
+        self._textes(rdv_deplace='Avant {ancienne_date}, après {date}',
+                     rdv_annule='Annulé : {date}')
+        data = self._lire('rdv_deplace', ancienne_date='2027-01-04')
+        self.assertEqual(
+            data['texte'],
+            'Avant lundi 4 janvier 2027, après mardi 5 janvier 2027')
+        self.assertEqual(self._lire('rdv_annule')['code'], 'sans_objet')
+        self.ticket.date_tournee = None
+        self.ticket.save(update_fields=['date_tournee'])
+        data = self._lire('rdv_annule', ancienne_date='2027-01-05')
+        self.assertEqual(data['texte'], 'Annulé : mardi 5 janvier 2027')
+
+    def test_oppose_sans_telephone_et_nuit(self):
+        self._textes(recue='Bonjour')
+        with patch('apps.sav.messages_client.client_oppose', return_value=True):
+            self.assertEqual(self._lire('recue')['code'], 'client_oppose')
+        with patch('apps.notifications.selectors.fenetre_notifications',
+                   return_value=FenetreNotifications(False, None)):
+            self.assertEqual(self._lire('recue')['code'], 'nuit')
+        Client.objects.filter(pk=self.client_obj.pk).update(telephone='')
+        self.assertEqual(self._lire('recue')['code'], 'sans_telephone')
+
+    def test_trace_ouverte_par_et_anti_doublon_par_cas(self):
+        self._textes(recue='Bonjour', rdv_pose='Le {date}',
+                     rouverte='Rouvert')
+        self.assertEqual(self._envoye('recue').status_code, 201)
+        self.assertEqual(self._envoye('recue').status_code, 200)
+        trace = self.ticket.activites.get(kind='whatsapp')
+        self.assertIn('ouvert dans WhatsApp par d1_admin', trace.body)
+        self.assertTrue(trace.body.endswith('Bonjour'))
+        self.assertNotIn('envoyé', trace.body)
+        self.assertFalse(trace.visible_client)
+        self.assertEqual(self._lire('recue')['code'], 'deja_envoye')
+        # Rendez-vous : une fois par date.
+        self._envoye('rdv_pose')
+        self.assertEqual(self._lire('rdv_pose')['code'], 'deja_envoye')
+        self.ticket.date_tournee = date(2027, 1, 6)
+        self.ticket.save(update_fields=['date_tournee'])
+        self.assertIn('lien_wa', self._lire('rdv_pose'))
+        # Réouverture : une fois par réouverture.
+        self.assertEqual(self._lire('rouverte')['code'], 'sans_objet')
+        Ticket.objects.filter(pk=self.ticket.pk).update(reopen_count=1)
+        self._envoye('rouverte')
+        self.assertEqual(self._lire('rouverte')['code'], 'deja_envoye')
+        Ticket.objects.filter(pk=self.ticket.pk).update(reopen_count=2)
+        self.assertIn('lien_wa', self._lire('rouverte'))
+
+    def test_droits_et_autre_societe(self):
+        lecteur = self._api(self._user('d1_lecteur', self.company, 'normal'))
+        etranger = self._api(self._user('d1_autre', self.autre))
+        url = self.URL.format(self.ticket.pk)
+        self.assertEqual(
+            etranger.get(url, {'cas': 'recue'}).status_code, 404)
+        self.assertEqual(
+            self._envoye('recue', api=etranger).status_code, 404)
+        self.assertEqual(self._envoye('recue', api=lecteur).status_code, 403)
+        self.assertEqual(self.api.get(url, {'cas': 'zzz'}).status_code, 400)
+        self.assertEqual(
+            self.api.get(url, {'cas': 'recue', 'ancienne_date': 'x'})
+            .status_code, 400)
+        self.assertFalse(self.ticket.activites.filter(kind='whatsapp').exists())
+
+    def test_reglage_variable_inconnue_refusee_et_nommee(self):
+        url = '/api/django/sav/sla-settings/'
+        self.assertEqual(self.api.get(url).data['textes_client'], None)
+        r = self.api.post(url, {'textes_client': {'recue': 'Salut {prenom}'}},
+                          format='json')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn('{prenom}', str(r.data['textes_client']))
+        for mauvais in ({'autre': 'x'}, {'recue': 5}, {'recue': '{date'}):
+            r = self.api.post(url, {'textes_client': mauvais}, format='json')
+            self.assertEqual(r.status_code, 400, mauvais)
+        r = self.api.post(url, {'textes_client': {'recue': 'Réf {reference}'}},
+                          format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['textes_client'], {'recue': 'Réf {reference}'})
+
+    def test_ancien_mecanisme_cede_quand_un_texte_est_ecrit(self):
+        sla = SavSlaSettings.get(self.company)
+        sla.notifications_client_sav = True
+        sla.save(update_fields=['notifications_client_sav'])
+        self.assertTrue(notify_ticket_transition(
+            self.ticket, 'planifie')['wa_draft_url'])
+        self._textes(rdv_pose='Le {date}')
+        self.assertIsNone(notify_ticket_transition(
+            self.ticket, 'planifie')['wa_draft_url'])

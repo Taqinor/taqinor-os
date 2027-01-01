@@ -28,6 +28,7 @@ from .views_assistant import (
     tickets_a_traiter,
 )
 from .maintenance import ContratMaintenanceViewSet
+from .messages_client import message_client, message_client_envoye
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
 router = DefaultRouter()
@@ -247,6 +248,11 @@ urlpatterns = [
     # headless: geste servi à l'assistant (relais FastAPI), aucun écran ERP
     path('assistant/tickets/<int:pk>/resoudre/', ticket_resoudre,
          name='sav-assistant-ticket-resoudre'),
+    # D1 / D18 — brouillons de messages au client et leur trace.
+    path('tickets/<int:pk>/message-client/', message_client,
+         name='sav-message-client'),
+    path('tickets/<int:pk>/message-client/envoye/', message_client_envoye,
+         name='sav-message-client-envoye'),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),
