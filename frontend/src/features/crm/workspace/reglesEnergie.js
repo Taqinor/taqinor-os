@@ -2,6 +2,7 @@
    texte d'une valeur. La liste des dix clés vient de `groupesFiche.js`. */
 import { BLOC_ENERGIE } from './groupesFiche.js'
 import { getField } from './draftCore.js'
+import { manquantsDevis } from './missingFields.js'
 import { SEGMENTS_PRO } from './reglesSections.js'
 import { CHOIX_BATTERIE_SOUHAITEE } from './fieldLabels.js'
 import { formatNumber } from '../../../lib/format.js'
@@ -59,12 +60,16 @@ export function valeurBloc(state, champ) {
 // « Non » (false) et 0 sont des réponses ; seul le silence est vide.
 export const estRempli = (v) => v !== null && v !== undefined && v !== ''
 
+// Essai 2, n° 10 — le compte ne dit jamais « plein » quand « Il manque pour finir le devis » nomme un champ : un champ
+// attendu de la carte ne compte pas comme rempli (« Je ne sais pas »…), un champ attendu d'ailleurs s'ajoute au total.
 export function compteEnergie(state) {
   const champs = champsDuBloc(getField(state, 'type_installation'))
+  const attendus = new Set(manquantsDevis(state).map(({ champ }) => champ))
+  const ailleurs = [...attendus].filter((c) => !champs.includes(c))
   return {
     champs,
-    total: champs.length,
-    remplis: champs.filter((c) => estRempli(valeurBloc(state, c))).length,
+    total: champs.length + ailleurs.length,
+    remplis: champs.filter((c) => !attendus.has(c) && estRempli(valeurBloc(state, c))).length,
   }
 }
 
