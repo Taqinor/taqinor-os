@@ -461,6 +461,19 @@ for (const taille of BUREAUX) {
       expect(serres).toEqual([])
     })
 
+    test('« Énergie » ne passe jamais sous « Le reste de la fiche »', async ({ page }) => {
+      await ouvrirFiche(page)
+      const ecart = () => page.locator(`${CORPS} .lw-bas-droite`).evaluate((colonne) => {
+        const carte = colonne.querySelector('.lw-energie').getBoundingClientRect()
+        const table = colonne.querySelector('.lw-table').getBoundingClientRect()
+        return Math.round(table.top - carte.bottom - parseFloat(getComputedStyle(colonne).rowGap))
+      })
+      expect(await ecart()).toBe(0)
+      // La saisie agrandit la ligne : la table descend avec elle.
+      await page.locator(`${CORPS} .lw-energie__ch`).nth(1).locator('input, select').first().focus()
+      expect(await ecart()).toBe(0)
+    })
+
   })
 }
 

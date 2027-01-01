@@ -57,6 +57,13 @@
 .lw-table-chevron { display: none; color: var(--texte-3); }
 .lw-table-contenu { grid-column: 1 / -1; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--filet); }
 .lw-table-contenu[hidden] { display: none; }
+/* Colonne de droite à hauteur bornée : les pièces gardent leur taille, la colonne défile ;
+   la carte « Énergie » remplit sa place réservée, l'écart avec la table reste le même. */
+@media (min-width: 1024px) {
+  .lw-zone.lw-bas-droite > * { flex-shrink: 0; }
+  .lw-bas-droite > .lw-energie-place { display: flex; flex-direction: column; }
+  .lw-bas-droite > .lw-energie-place > * { flex: 1 0 auto; }
+}
 .lw-table button:focus-visible { outline: 2px solid var(--lien); outline-offset: 2px; }
 @media (hover: hover) { .lw-table-ligne:hover .lw-table-nom { color: var(--lien); } }
 @media (max-width: 1366px) { .lw-table-grille { column-gap: 22px; } }
