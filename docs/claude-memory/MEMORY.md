@@ -11,7 +11,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 `python -c "[print(len(l),l[:70]) for l in open('docs/claude-memory/MEMORY.md',encoding='utf-8').read().split('\n') if l[:3]=='- [' and len(l)>160]"`
 
 ## Façon de travailler
-- [Deploy manuel seulement](deploy-manuel-1711.md) — un merge n'est pas en ligne ; ne jamais réactiver la minuterie ; exception calepinage L5.
+- [Claude déploie après le merge](deploy-manuel-1711.md) — `deploy-prod.ps1` puis contrôle de l'extérieur ; ne jamais réactiver la minuterie.
 - [Lecture de la prod](prod-read-access.md) — accord permanent en lecture seule (ORM direct) ; correction demandée par Reda = Claude l'applique.
 - [Réparations visibles client](reconfirm-client-visible-repairs.md) — essai à blanc comparé avant réparation en prod ; quand re-demander.
 - [Devis envoyés : nouveaux rendus](devis-envoyes-nouveaux-rendus.md) — les corrections les touchent aussi ; liste à blanc relue ; signés exclus.
