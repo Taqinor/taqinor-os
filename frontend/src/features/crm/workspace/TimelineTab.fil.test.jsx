@@ -47,8 +47,9 @@ describe('L5F-262 — le dessin du fil', () => {
     const [appel, wa] = lignes()
     const date = appel.querySelector('.lw-fil__date')
     expect(date.firstChild.textContent).toBe('Ven. 25')
-    expect(date.lastChild.textContent).toBe('16:42')
-    expect(date).toHaveAttribute('title', '25/12/2026 à 16:42')
+    // Maroc à l'heure GMT depuis le 20/09/2026 (P94-08).
+    expect(date.lastChild.textContent).toBe('15:42')
+    expect(date).toHaveAttribute('title', '25/12/2026 à 15:42')
     expect(appel.children[0]).toBe(date)
     expect(appel.children[1]).toHaveClass('lw-rond', 'lw-rond--appel-sans-reponse')
     expect(appel.querySelector('.lw-fil__titre').textContent).toBe('Appel sans réponse : messagerie')

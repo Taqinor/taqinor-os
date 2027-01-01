@@ -136,7 +136,7 @@ describe('LW20 — filtre par type', () => {
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
     await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
     expect(screen.queryByText(/Une note/)).toBeNull()
-    expect(screen.getAllByText('Appel').length).toBeGreaterThan(0)
+    expect(screen.getByRole('img', { name: 'Appel répondu' })).toBeInTheDocument()
     // Historique du lead : le choix n'est plus écrit en mémoire du navigateur (il cachait les notes du client).
     expect(localStorage.getItem('taqinor.lw.timelineFilter')).toBeNull()
   })
@@ -207,13 +207,13 @@ describe('Fondateur 9 — ligne « N éléments masqués par le filtre »', () =
 })
 
 describe('LW20 — notes épinglées (📌) + épingler/désépingler', () => {
-  it('une note épinglée est rendue en tête avec l\'icône 📌', () => {
+  it('une note épinglée porte le signe de l\'épingle, écrit', () => {
     const entries = [
       { id: 1, kind: 'note', body: 'Note normale', user_nom: 'Sami', pinned: false, created_at: new Date().toISOString() },
       { id: 2, kind: 'note', body: 'Note importante', user_nom: 'Sami', pinned: true, created_at: new Date().toISOString() },
     ]
     renderTab({ historique: entries })
-    expect(screen.getAllByText('📌').length).toBeGreaterThan(0)
+    expect(screen.getByRole('img', { name: 'Note épinglée' })).toBeInTheDocument()
   })
 
   it('cliquer sur épingler/désépingler appelle le bon endpoint puis refreshHistorique', async () => {

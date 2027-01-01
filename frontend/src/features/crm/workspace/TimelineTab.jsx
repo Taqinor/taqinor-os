@@ -1,10 +1,17 @@
-import { useMemo, useState, useEffect, useCallback } from 'react'
+import {
+  useMemo, useState, useEffect, useCallback, useContext, Fragment,
+} from 'react'
+import { ReactReduxContext } from 'react-redux'
+import { Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
 import { Button } from '../../../ui'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import NoteComposer from './NoteComposer'
-import { TIMELINE_FILTERS, matchesTimelineFilter } from './timelineFiltres'
-import ChatterTimeline from '../../../components/ChatterTimeline'
+import {
+  TIMELINE_FILTERS, matchesTimelineFilter, canalDeEntree, dateEnColonne, horodatage,
+} from './timelineFiltres'
+import RondCanal from './RondCanal'
+import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
 import { formatDate } from '../../../lib/format'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
@@ -34,6 +41,94 @@ const CANAL_OPTIONS = [
   ['walk_in', 'Visite/Walk-in'],
   ['autre', 'Autre'],
 ]
+
+const FUSEAU_DEFAUT = 'Africa/Casablanca'
+const LIBELLES_DEVIS = {
+  devis_sent: 'Devis envoyé',
+  devis_opened: 'Proposition ouverte',
+  devis_signed: 'Devis signé',
+  devis_refused: 'Devis refusé',
+  devis_engagement: 'Engagement proposition',
+}
+
+function PieceJointe({ a }) {
+  if (!a.attachment_url) return null
+  return (
+    <a href={a.attachment_url} target="_blank" rel="noopener noreferrer" className="lw-fil__piece">
+      <Paperclip size={14} strokeWidth={1.8} aria-hidden="true" /> {a.attachment_filename || 'Pièce jointe'}
+    </a>
+  )
+}
+
+// Titre et détail d'une entrée. `note` : le titre est le texte d'une note (bulle).
+function lireEntree(a) {
+  const resultat = OUTCOME_LABELS[a.outcome]
+  const avec = (mot) => (a.body ? `${mot} : ${a.body}` : mot)
+  switch (a.kind) {
+    case 'note':
+      if (parseMarketingTouch(a.body)) {
+        return {
+          titre: <><Megaphone size={14} strokeWidth={1.8} aria-hidden="true" /> <strong>Marketing&nbsp;:</strong> {a.body}</>,
+        }
+      }
+      return { titre: a.body, note: true, detail: ['Note'] }
+    case 'appel': {
+      const canal = canalDeEntree(a)
+      const mot = { 'appel-repondu': 'Appel répondu', 'appel-sans-reponse': 'Appel sans réponse' }[canal] ?? 'Appel'
+      return { titre: avec(mot), detail: ['joint', 'non_joint'].includes(a.outcome) ? [] : [resultat] }
+    }
+    case 'whatsapp': return { titre: a.body || 'Message WhatsApp', detail: ['WhatsApp', resultat] }
+    case 'email': return { titre: avec('E-mail'), detail: [resultat] }
+    case 'creation': return { titre: a.body || 'Lead créé' }
+    case 'modification':
+      return { titre: <>{a.field_label}&nbsp;: {a.old_value} → <strong>{a.new_value}</strong></> }
+    default:
+      if (LIBELLES_DEVIS[a.kind]) return { titre: LIBELLES_DEVIS[a.kind], detail: [a.body] }
+      return { titre: a.body || 'Autre événement' }
+  }
+}
+
+function BoutonEpingle({ a, onTogglePin }) {
+  return (
+    <button
+      type="button"
+      className="lw-fil__epingler"
+      onClick={() => onTogglePin(a)}
+      aria-label={a.pinned ? 'Désépingler cette note' : 'Épingler cette note'}
+      title={a.pinned ? 'Désépingler' : 'Épingler en tête'}
+    >
+      {a.pinned
+        ? <PinOff size={14} strokeWidth={1.8} aria-hidden="true" />
+        : <Pin size={14} strokeWidth={1.8} aria-hidden="true" />}
+    </button>
+  )
+}
+
+function Entree({ a, date, onTogglePin }) {
+  const { titre, note, detail = [] } = lireEntree(a)
+  const morceaux = detail.filter(Boolean)
+  // Les jalons de devis ne s'épinglent pas (id textuel, hors du journal).
+  const epinglable = onTogglePin && !String(a.kind).startsWith('devis_')
+  return (
+    <div className={`lw-fil__ev lw-fil__ev--${a.kind}`}>
+      <div className="lw-fil__date" title={date.titre}>
+        <span>{date.jour}</span>
+        <span>{date.heure}</span>
+      </div>
+      <RondCanal canal={canalDeEntree(a)} />
+      <div className="lw-fil__corps">
+        <div className={`lw-fil__titre${note ? ' lw-fil__dit' : ''}`}>{titre}</div>
+        <div className="lw-fil__detail">
+          {morceaux.map((m) => <Fragment key={m}>{m} · </Fragment>)}
+          {a.user_nom ? <>par <bdi>{a.user_nom}</bdi></> : 'automatique'}
+          {a.bulk && <span className="lw-fil__masse">en masse</span>}
+          <PieceJointe a={a} />
+        </div>
+      </div>
+      {epinglable && <BoutonEpingle a={a} onTogglePin={onTogglePin} />}
+    </div>
+  )
+}
 
 export default function TimelineTab({
   state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
@@ -96,16 +191,13 @@ export default function TimelineTab({
   )
   // Fusion + retri chronologique. Les jalons portent un `id` TEXTUEL
   // (« devis-42-sent ») : aucune collision avec les `id` numériques du
-  // chatter. Les notes épinglées (LW28) restent en tête, comme les sert le
-  // backend — un jalon n'est jamais épinglé.
-  const entries = useMemo(() => {
-    if (jalonsDevis.length === 0) return chatter
-    const horodatage = (a) => a?.created_at || ''
-    return [...chatter, ...jalonsDevis].sort((a, b) => {
-      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
-      return horodatage(b).localeCompare(horodatage(a))
-    })
-  }, [chatter, jalonsDevis])
+  // chatter. Une note épinglée (le serveur la sert en premier) garde SA date.
+  const entries = useMemo(
+    () => [...chatter, ...jalonsDevis].sort((a, b) => horodatage(b.created_at) - horodatage(a.created_at)),
+    [chatter, jalonsDevis],
+  )
+  const redux = useContext(ReactReduxContext)
+  const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
 
   const [choix, setChoix] = useState({ leadId, filtre: 'tous' })
   const filter = choix.leadId === leadId ? choix.filtre : 'tous'
@@ -186,8 +278,28 @@ export default function TimelineTab({
   // Rien à montrer ET le fil n'a pas été lu en entier : jamais « Aucune activité ».
   const videNonLu = entries.length === 0 && (historiqueNonLu || rate('jalons'))
 
+  // Le mois est redit dès qu'on remonte sur un mois passé : la colonne ne porte que le jour.
+  const ceMois = dateEnColonne(new Date().toISOString(), fuseau).mois
+  const lignes = (liste) => {
+    let precedent = ceMois
+    return liste.map((a) => {
+      const date = dateEnColonne(a.created_at, fuseau)
+      const nouveau = date.mois && date.mois !== precedent
+      precedent = date.mois || precedent
+      return (
+        <Fragment key={a.id}>
+          {nouveau && <div className="lw-fil__mois">{date.moisEcrit}</div>}
+          <Entree a={a} date={date} onTogglePin={togglePin} />
+        </Fragment>
+      )
+    })
+  }
+
   return (
-    <div className="lw-context-timeline">
+    <div className="lw-context-timeline lw-fil">
+      <div className="lw-fil__tete">
+        <h3>Le fil du lead</h3>
+      </div>
       <div className="lw-context-touch-add">
         <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
           {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
@@ -258,12 +370,9 @@ export default function TimelineTab({
       )}
 
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
-      {!videNonLu && (
-        <ChatterTimeline
-          entries={filtered}
-          pinned
-          onTogglePin={togglePin}
-        />
+      {!videNonLu && (filtered.length === 0
+        ? <p className="gen-hint chatter-empty">Aucune activité pour le moment.</p>
+        : <div className="lw-fil__suite">{lignes(filtered)}</div>
       )}
       {/* Fondateur 9 — une seule ligne discrète : le nombre d'entrées que le filtre cache (rien à 0). */}
       {masques > 0 && (
