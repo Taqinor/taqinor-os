@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import {
   StatusPill,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
+import {
+  Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription,
+} from '../../../ui/Sheet'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { jourCourtMaroc } from '../../../lib/dateLocale'
 import {
   PIPELINE_STAGES, STAGE_LABELS, CONVERSION_STAGE, NEW_STAGE, COLD_STAGE,
@@ -12,7 +17,8 @@ import { rottingLevel, thresholdsForIndex } from './rotting.js'
 // LW16 — StageControl : l'étape du lead, SIGNED toujours gardé par le dialogue
 // de signature, l'ancienneté d'étape teintée par la rampe « rotting ».
 // L5F-230 — le parcours : titre d'étape, barres des étapes (Froid à part) et
-// bouton « Changer l'étape ».
+// bouton « Changer l'étape » ; au téléphone, cinq traits et une ligne qui ouvre
+// une feuille du bas.
 //
 // Contrat de props : { state, onChangeStage(key), onSigne(), disabled,
 // historique? }. Ce contrôle ne fait que DÉCLENCHER, jamais patcher : le PATCH
@@ -96,6 +102,8 @@ export default function StageControl({
   const server = state.server || {}
   const courante = server.stage
   const jours = server.stage_since_days
+  const telephone = useEstTelephone()
+  const [feuille, setFeuille] = useState(false)
 
   const froid = courante === COLD_STAGE
   const rang = PARCOURS.indexOf(courante)
@@ -114,6 +122,7 @@ export default function StageControl({
   }
 
   const choisir = (key) => {
+    setFeuille(false)
     // SIGNED n'est JAMAIS un PATCH direct : l'acceptation devis+option avance
     // l'étape côté serveur → on ouvre la signature (SigneDialog via le shell).
     if (key === CONVERSION_STAGE) onSigne()
@@ -137,6 +146,52 @@ export default function StageControl({
       )}
     </>
   )
+
+  if (telephone) {
+    return (
+      <div className="lw-stage lw-etapes" role="group" aria-label="Étape du lead">
+        <div className="lw-etapes__traits" aria-hidden="true">
+          {PARCOURS.map((key) => (
+            <i key={key} className={`lw-etapes__trait lw-etapes__trait--${etatDe(key)}`} />
+          ))}
+        </div>
+        <Sheet open={feuille} onOpenChange={setFeuille}>
+          <SheetTrigger asChild>
+            <button type="button" className="lw-stagepill lw-etapes__ligne" disabled={disabled} title={titre}>
+              <span>
+                <b className="lw-etapes__nom">{nom}</b>
+                <span className="lw-etapes__rang"> · {situation}</span>
+              </span>
+              <ChevronDown aria-hidden="true" size={18} strokeWidth={1.8} />
+            </button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="lw-etapes-feuille">
+            <SheetHeader>
+              <SheetTitle>Changer l&apos;étape</SheetTitle>
+              <SheetDescription>Étape actuelle : {nom}</SheetDescription>
+            </SheetHeader>
+            {PIPELINE_STAGES.map((key) => {
+              const label = STAGE_LABELS[key]
+              const ici = key === courante
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="lw-etapes-feuille__choix"
+                  disabled={ici}
+                  aria-label={ici ? `${label}, en cours` : label}
+                  onClick={() => choisir(key)}
+                >
+                  <StatusPill status={key} label={OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label} />
+                  {ici && <span className="lw-etapes__encours">en cours</span>}
+                </button>
+              )
+            })}
+          </SheetContent>
+        </Sheet>
+      </div>
+    )
+  }
 
   return (
     <div className="lw-stage lw-etapes" role="group" aria-label="Étape du lead">
