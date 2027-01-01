@@ -4,6 +4,7 @@
 // e2e : input[name="email"]). La couleur d'accent (donnée utilisateur) pilote
 // encore les aperçus de couleur via styles en ligne.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
 import {
@@ -75,19 +76,18 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
 
   return (
     <>
-      {/* NTDMO7/10 — sociétés démo seules. Lien à adresse pleine : la page ne
-          lit `?onglet=` qu'à son ouverture. */}
+      {/* NTDMO7/10 — sociétés démo seules. */}
       {user?.company_est_demo && (
         <p className="text-[12px] text-muted-foreground">
           <span>
             Mode présentation : {user.company_mode_presentation_actif ? 'activé' : 'désactivé'}
           </span>{' · '}
-          <a
+          <Link
             className="font-medium text-primary underline"
-            href="/parametres?onglet=demo_onboarding"
+            to="/parametres?onglet=demo_onboarding"
           >
             Modifier dans Démo &amp; Onboarding
-          </a>
+          </Link>
         </p>
       )}
       {/* ── Carte d'aperçu en direct ── */}

@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
 import SocieteSection from '../pages/parametres/SocieteSection'
 
 /* Harnais de rendu PARTAGÉ des tests de Paramètres › Société & identité
@@ -34,5 +35,6 @@ export function renderSocieteSection({
         set={noop} uploading={false} dispatch={noop}
       />
     </Provider>,
+    { wrapper: MemoryRouter },
   )
 }

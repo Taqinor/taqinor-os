@@ -10,10 +10,7 @@ vi.mock('../../api/parametresApi', () => ({ default: { getResteARegler: vi.fn() 
 const rendre = (props) => {
   const ouvrir = vi.fn()
   const vue = render(
-    <>
-      <ResteARegler onOuvrir={ouvrir} {...props} />
-      <input id="pe-ice" aria-label="champ ICE" />
-    </>,
+    <ResteARegler onOuvrir={ouvrir} {...props} />,
   )
   return { ouvrir, vue }
 }
@@ -28,8 +25,7 @@ describe('Il reste à régler', () => {
     const ligne = await screen.findByRole('button', { name: /ICE/ })
     expect(ligne).toHaveTextContent('Mention obligatoire sur vos factures.')
     fireEvent.click(ligne)
-    expect(ouvrir).toHaveBeenCalledWith('societe')
-    await waitFor(() => expect(screen.getByLabelText('champ ICE')).toHaveFocus())
+    expect(ouvrir).toHaveBeenCalledWith('societe', '#pe-ice')
   })
 
   it('la ligne disparaît quand le profil relu est rempli', async () => {

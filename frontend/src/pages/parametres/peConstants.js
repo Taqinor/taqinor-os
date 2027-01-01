@@ -252,7 +252,7 @@ export const SETTINGS_SEARCH_INDEX = [
     champs: { applications: '[aria-label="Rechercher une application"]' } },
   { tab: 'exports_planifies', terms: ['exports planifiés', 'export automatique', 'SFTP', 'S3'] },
   { tab: 'demo_onboarding', terms: ['démo', 'mode présentation', 'réinitialiser la démo', 'onboarding'] },
-  { tab: 'avance', terms: ['avancé', 'hypothèses roi', 'tarif onee', 'rendement', 'logique de devis', 'prix cible', 'remise', "types d'intervention", "checklist d'exécution", 'champs personnalisés', 'journal des modifications', "journal d'audit", 'seuil régime', '82-21', 'longueur du mot de passe', 'mot de passe : règles de sécurité', 'verrouillage', 'heure de départ du dépôt'],
+  { tab: 'avance', terms: ['avancé', 'hypothèses roi', 'tarif onee', 'rendement', 'logique de devis', 'prix cible', 'remise', "types d'intervention", 'champs personnalisés', 'journal des modifications', "journal d'audit", 'seuil régime', '82-21', 'longueur du mot de passe', 'mot de passe : règles de sécurité', 'verrouillage', 'heure de départ du dépôt'],
     champs: {
       'tarif onee': '#pe-onee', rendement: '#pe-productible', 'prix cible': '#pe-prix-cible',
       remise: '#pe-remise-max', 'longueur du mot de passe': '#pe-pw-min',

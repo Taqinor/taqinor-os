@@ -9,6 +9,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
 import AvanceSection, { EcartRecettePompageField } from './AvanceSection'
 import { CHAMP_ECART_RECETTE, nombreOuNull } from './peConstants'
 
@@ -28,6 +29,7 @@ describe('ALEC49 — sections chantiers selon le droit', () => {
         <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={[]} cfDefs={[]}
           newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" newEtape="" />
       </Provider>,
+      { wrapper: MemoryRouter },
     )
   }
   it('Commercial responsable (aucun code installation_*) : ni équipes ni modèles', () => {
@@ -109,6 +111,7 @@ describe('Avancé : la liste de contrôle des chantiers se change dans Checklist
         <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={checklistEtapes}
           cfDefs={[]} newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" />
       </Provider>,
+      { wrapper: MemoryRouter },
     )
   }
 

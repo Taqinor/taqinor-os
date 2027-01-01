@@ -1,6 +1,7 @@
 import {
   definirProfil, rendreParametresAvecRouteur, rendreParametresEntreprise, updateProfile,
 } from '../../test/parametresEntrepriseHarness'
+import parametresApi from '../../api/parametresApi'
 import crmApi from '../../api/crmApi'
 import installationsApi from '../../api/installationsApi'
 import notificationsApi from '../../api/notificationsApi'
@@ -130,12 +131,27 @@ describe("TP-19 — l'adresse suit la section choisie", () => {
   })
 })
 
+describe('TP-28 — « Il reste à régler » sur la page', () => {
+  beforeEach(() => definirProfil(PROFIL))
+  afterEach(cleanup)
+
+  it.each([
+    ['le droit de modifier', { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier'] }, 1],
+    ['la lecture seule', { role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'] }, 0],
+  ])('avec %s', async (_nom, compte, lectures) => {
+    parametresApi.getResteARegler.mockClear()
+    rendreParametresEntreprise(compte, '/parametres?onglet=societe')
+    await screen.findByRole('navigation', { name: 'Sections des paramètres' })
+    expect(parametresApi.getResteARegler).toHaveBeenCalledTimes(lectures)
+  })
+})
+
 describe('TP-22 — sous-titre sur les PDF', () => {
   beforeEach(() => definirProfil(PROFIL))
   afterEach(cleanup)
 
   it.each([
-    ['societe', 1], ['devis', 1], ['documents', 1],
+    ['societe', 1], ['devis', 0], ['documents', 0],
     ['securite_compte', 0], ['equipe', 0], ['leads', 0],
   ])('section « %s » : %i sous-titre', async (cle, nombre) => {
     rendreParametresEntreprise({ role: 'admin', permissions: [] }, `/parametres?onglet=${cle}`)

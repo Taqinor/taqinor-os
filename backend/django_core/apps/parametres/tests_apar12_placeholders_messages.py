@@ -85,6 +85,6 @@ class PlaceholdersMessagesTests(TestCase):
         contrat = json.loads((
             Path(__file__).parent / 'contract_samples'
             / 'messages_variables.json').read_text(encoding='utf-8'))
-        self.assertEqual(contrat['exemple'], sorted({
+        self.assertEqual(contrat['exemple']['variables'], sorted({
             variable for cle in MessageTemplate.Cle.values
             for variable in placeholders_autorises(cle)}))

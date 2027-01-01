@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useSearchParams } from 'react-router-dom'
-import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useHasPermission } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useDirtyGuard from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
+import DerniereModification from './DerniereModification'
+import ResteARegler from './ResteARegler'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -87,9 +89,6 @@ const TABS_ECRITURE_PARAMETRES = [
   'demo_onboarding',
 ]
 
-// TP-22 — sections dont les réglages paraissent sur les devis et factures PDF.
-const ONGLETS_DOCUMENTS = ['societe', 'devis', 'documents']
-
 // ── Conteneur de la page Paramètres (D1) ───────────────────────────────────────
 // Toute la logique (état du formulaire, chargements, handlers) vit ici, dans un
 // seul <form> qui couvre tous les onglets — donc « Enregistrer » sauve TOUT,
@@ -118,6 +117,10 @@ export default function ParametresEntreprise() {
   // APAR38 — droit d'écrire les réglages : palier admin/responsable + permission
   // `parametres_modifier` (calcul dans useCanModifierParametres).
   const canModifier = useCanModifierParametres()
+
+  // TP-45 — mêmes droits que la lecture du journal côté serveur.
+  const droitJournal = useHasPermission('journal_activite_voir')
+  const palierJournal = useIsAdminOrResponsable()
 
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
@@ -256,7 +259,6 @@ export default function ParametresEntreprise() {
   const [marques, setMarques] = useState([])
   const [newCanal, setNewCanal] = useState('')
   const [newType, setNewType] = useState('')
-  const [newEtape, setNewEtape] = useState('')
   const [newMarque, setNewMarque] = useState('')
   // L777 — états de chargement par liste de référentiel (spinner pendant fetch).
   const [refLoading, setRefLoading] = useState({
@@ -398,50 +400,6 @@ export default function ParametresEntreprise() {
     // re-run every fetch on every render instead of once at mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement unique au montage ; les helpers `load*` sont recréés à chaque rendu (D-ENF22)
   }, [dispatch])
-
-  const addEtape = async () => {
-    const libelle = newEtape.trim()
-    if (!libelle) return
-    try {
-      await installationsApi.saveChecklistEtape(null, {
-        cle: slugify(libelle), libelle, ordre: checklistEtapes.length })
-      setNewEtape(''); loadChecklistEtapes()
-    } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
-  }
-  const renameEtape = async (et, libelle) => {
-    // ERR102 — recharger pour refléter une normalisation serveur du libellé.
-    try { await installationsApi.saveChecklistEtape(et.id, { libelle }); loadChecklistEtapes() } catch (e) { toastErreurNonAffichee(e, 'Renommage impossible.') }
-  }
-  const toggleEtapeActif = async (et) => {
-    try { await installationsApi.saveChecklistEtape(et.id, { actif: !et.actif }); loadChecklistEtapes() }
-    catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
-  }
-  // L785 — bascule capture_serie (saisie de n° de série) sur une étape.
-  const toggleEtapeCapture = async (et) => {
-    try {
-      await installationsApi.saveChecklistEtape(et.id, { capture_serie: !et.capture_serie })
-      loadChecklistEtapes()
-    } catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
-  }
-  // L784 — réordonne une étape d'un cran (haut/bas) en échangeant les ordres.
-  const moveEtape = async (et, dir) => {
-    const i = checklistEtapes.findIndex(x => x.id === et.id)
-    const j = i + dir
-    if (i < 0 || j < 0 || j >= checklistEtapes.length) return
-    const a = checklistEtapes[i]; const b = checklistEtapes[j]
-    try {
-      await Promise.all([
-        installationsApi.saveChecklistEtape(a.id, { ordre: b.ordre }),
-        installationsApi.saveChecklistEtape(b.id, { ordre: a.ordre }),
-      ])
-      loadChecklistEtapes()
-    } catch (e) { toastErreurNonAffichee(e, 'Réordonnancement impossible.') }
-  }
-  const delEtape = async (et) => {
-    if (!(await confirmerSuppression({ title: `Supprimer l'étape « ${et.libelle} » ?` }))) return
-    try { await installationsApi.deleteChecklistEtape(et.id); loadChecklistEtapes() }
-    catch (e) { toastErreurNonAffichee(e, 'Suppression impossible (étape protégée ?).') }
-  }
 
   const addCanal = async () => {
     const libelle = newCanal.trim()
@@ -978,8 +936,7 @@ export default function ParametresEntreprise() {
       messages: loadMessages, numerotation: loadNumberingPreview,
     },
     typesItv, newType, setNewType, addType, renameType, delType,
-    checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
-    toggleEtapeCapture, moveEtape,
+    checklistEtapes,
     marques, newMarque, setNewMarque, addMarque, delMarque,
     cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
     cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
@@ -1033,7 +990,8 @@ export default function ParametresEntreprise() {
           <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
             Paramètres de l'entreprise
           </h2>
-          {ONGLETS_DOCUMENTS.includes(tab) && (
+          {/* TP-22 — vrai pour cette section seulement : c'est elle qui remplit l'en-tête. */}
+          {tab === 'societe' && (
             <p className="mt-1 text-sm text-muted-foreground">
               Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
             </p>
@@ -1049,6 +1007,12 @@ export default function ParametresEntreprise() {
             onSelect={setTab}
             onRemonter={remonter}
             searchSlot={searchBlock}
+            pied={droitJournal && palierJournal && (
+              <Link to="/parametres/journal"
+                className="mt-4 flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground md:min-h-0">
+                Journal des changements
+              </Link>
+            )}
           />
 
           <div className="min-w-0 flex-1">
@@ -1084,6 +1048,10 @@ export default function ParametresEntreprise() {
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
           {SAVE_MODEL_HINTS[saveModelForTab(tab)]}
         </p>
+        <div className="mb-4 flex flex-col gap-3 empty:hidden">
+          <DerniereModification onglet={tab} />
+          {tab === 'societe' && canModifier && <ResteARegler profile={profile} onOuvrir={ouvrir} />}
+        </div>
 
         {/* ── Formulaire (un seul <form> couvre tous les onglets ; les champs
               masqués restent dans l'état React, donc Enregistrer sauve tout).

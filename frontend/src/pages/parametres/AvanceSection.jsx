@@ -423,8 +423,7 @@ export default function AvanceSection({
       {lireChantiers && <FicheInterventionModelesSection />}
 
       {/* Chantiers — Checklist d'exécution. Les étapes se changent dans
-          l'onglet « Checklists » ; lien à adresse pleine, la page ne lit
-          `?onglet=` qu'à son ouverture. */}
+          l'onglet « Checklists ». */}
       <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Chantiers — Checklist d'exécution" icon={<><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>}/>
         <EchecLecture erreur={echecs.checklist} onRetry={relire.checklist} />
@@ -433,9 +432,9 @@ export default function AvanceSection({
             Étapes actives, tous modèles confondus : {checklistEtapes.filter(et => et.actif).length}
           </p>
         )}
-        <a className="text-[12px] font-medium text-primary underline" href="/parametres?onglet=checklists">
+        <Link className="text-[12px] font-medium text-primary underline" to="/parametres?onglet=checklists">
           Modifier dans Checklists
-        </a>
+        </Link>
       </CarteContenu>
 
       {/* TP-45 — le journal a sa page : un seul journal, ici son lien. */}

@@ -8,27 +8,19 @@ import parametresApi from '../../api/parametresApi'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 
-function viser(champ) {
-  const cible = document.getElementById(champ)
-  cible?.scrollIntoView?.({ block: 'center' })
-  cible?.focus()
-}
-
 export default function ResteARegler({ profile, onOuvrir }) {
   const [manques, setManques] = useState([])
   const [echecs, suivre] = useEchecsLecture()
   const lire = useCallback(() => suivre(
     'manques',
-    parametresApi.getResteARegler().then((r) => setManques(r.data.manques)),
+    parametresApi.getResteARegler().then((r) => {
+      // Une réponse sans liste est un échec de lecture, jamais « tout est réglé ».
+      if (!Array.isArray(r?.data?.manques)) throw new Error('réponse sans liste')
+      setManques(r.data.manques)
+    }),
   ), [suivre])
 
   useEffect(() => { lire() }, [lire, profile])
-
-  const ouvrir = (manque) => {
-    onOuvrir(manque.onglet)
-    // Le champ n'existe qu'une fois l'onglet rendu.
-    setTimeout(() => viser(manque.champ), 0)
-  }
 
   if (echecs.manques) {
     return (
@@ -45,7 +37,7 @@ export default function ResteARegler({ profile, onOuvrir }) {
         <ul className="flex flex-col gap-2">
           {manques.map((m) => (
             <li key={m.cle}>
-              <Button type="button" variant="outline" onClick={() => ouvrir(m)}
+              <Button type="button" variant="outline" onClick={() => onOuvrir(m.onglet, `#${m.champ}`)}
                       className="h-auto min-h-11 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left">
                 <span className="text-[13px] font-medium">{m.libelle}</span>
                 <span className="text-[12px] font-normal text-muted-foreground">{m.raison}</span>

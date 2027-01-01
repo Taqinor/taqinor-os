@@ -16,7 +16,7 @@ import { useId, useRef, useState } from 'react'
 import { Menu } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonter, searchSlot }) {
+export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonter, searchSlot, pied }) {
   const [ouvert, setOuvert] = useState(false)
   const boutonRef = useRef(null)
   const panneauId = useId()
@@ -91,6 +91,7 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
       >
         {searchSlot && <div className="mb-3">{searchSlot}</div>}
         {liste}
+        {pied}
       </div>
     </nav>
   )

@@ -6,7 +6,7 @@ import MessagesSection from './MessagesSection'
 
 // TP-13 — l'aperçu d'un modèle montre une valeur d'exemple pour chaque variable.
 // Le contrat publié par le serveur (gardé à jour par tests_apar12) les liste toutes.
-const { exemple: VARIABLES } = JSON.parse(readFileSync(resolve(
+const { exemple: { variables: VARIABLES } } = JSON.parse(readFileSync(resolve(
   globalThis.process.cwd(), '..', 'backend', 'django_core', 'apps', 'parametres',
   'contract_samples', 'messages_variables.json'), 'utf8'))
 
