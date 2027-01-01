@@ -456,7 +456,9 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     const loin = lead(900, 'Zoulou', { stage: PREMIERE })
     let livrer
     crmApi.getLeads.mockImplementation(({ page = 1, search } = {}) => {
-      if (search) return new Promise((oui) => { livrer = () => oui({ data: { ...LISTE, count: 1, results: [loin], next: null } }) })
+      // Plus d'une page de réponses : toutes sont lues.
+      if (search && page === 1) return Promise.resolve({ data: { ...LISTE, count: 2, results: [lead(901, 'Zoulette')], next: 'page=2' } })
+      if (search) return new Promise((oui) => { livrer = () => oui({ data: { ...LISTE, count: 2, results: [loin], next: null } }) })
       return page > 1 ? new Promise(() => {}) : Promise.resolve({
         data: { ...LISTE, count: 100, next: 'page=2', results: [lead(1, 'Alpha')] },
       })
@@ -467,7 +469,7 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     expect(document.body.textContent).not.toMatch(/Aucun lead|Rien trouvé/)
     await waitFor(() => expect(livrer).toBeTypeOf('function'), { timeout: 5000 })
     const cherches = crmApi.getLeads.mock.calls.filter(([p]) => p?.search)
-    expect(cherches.map(([p]) => p.search)).toEqual(['Zoul'])
+    expect(cherches.map(([p]) => [p.search, p.page])).toEqual([['Zoul', 1], ['Zoul', 2]])
     await act(async () => { livrer() })
     expect((await screen.findAllByText('Zoulou', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   })

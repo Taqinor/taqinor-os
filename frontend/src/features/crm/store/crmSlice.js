@@ -515,14 +515,17 @@ export const LEADS_RELUS_UN_A_UN = 25
 // tait : la lecture de la liste continue et finira par les apporter.
 export const chercherLeadsServeur = (search, signal) => async (dispatch, getState) => {
   const requestId = getState().crm.fetchLeadsRequestId
+  // parametres-requete: archived
   const params = JSON.parse(getState().crm.fetchLeadsParams ?? '{}')
   try {
-    // parametres-requete: archived, search, page_size
-    const { data } = await crmApi.getLeads(
-      { ...params, search, page_size: LEADS_PAGE_SIZE }, { signal, suppressErrorToast: true })
-    // Liste finie entre-temps : elle les porte déjà.
-    if (getState().crm.fetchLeadsInFlight) {
+    for (let page = 1, suite = true; suite; page += 1) {
+      // parametres-requete: archived, search, page, page_size
+      const { data } = await crmApi.getLeads(
+        { ...params, search, page, page_size: LEADS_PAGE_SIZE }, { signal, suppressErrorToast: true })
+      // Autre recherche, ou liste finie entre-temps : elle les porte déjà.
+      if (signal.aborted || !getState().crm.fetchLeadsInFlight) return
       dispatch(leadsChunkReceived({ requestId, results: data.results, first: false }))
+      suite = Boolean(data.next)
     }
   } catch { /* voir plus haut */ }
 }

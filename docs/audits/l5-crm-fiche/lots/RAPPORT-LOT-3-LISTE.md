@@ -28,9 +28,18 @@ Tri du 01/01 sur `TACHES.md` (174 ouvertes, 49 tenues par aucun rapport). Le tri
 
 ### Demandes aux autres sessions
 
-- **Fiche ou moteur** : trois gardes sont rouges, toutes dans `features/crm/workspace/` : `check_api_shapes` (`LeadWorkspace.unSeulChamp.test.jsx:26`, `LeadWorkspace.uneSeulePlace.test.jsx:19`), `check_duplicats_litteraux` (tests `LeadWorkspace.*`), `check_liste_page1` (`LeadWorkspace.jsx:198`, `MessagePrepare.jsx:26`, `PanneauAction.jsx:28`, entrée morte `LeadWorkspace.jsx::relay`).
+- **Fiche ou moteur**, rouges après la réunion avec `l5-crm-fiche/fiche` (adc7f81d09), aucun dans mes fichiers :
+  - `check_api_shapes` : `LeadWorkspace.opposition.test.jsx:27` ;
+  - `check_liste_page1` : `useOppositionContact.js:37` ;
+  - `check_frontend_query_params` : `LeadWorkspace.jsx:133` envoie `page` et `page_size` à `assignable-users/`, qui ne les déclare pas (à déclarer par le serveur) ;
+  - `check_routes_appelees` : `crm/leads/<id>/devis-auto` n'a plus d'appelant ;
+  - `ChiffresDossier.test.jsx`, « puissance de la conception… » : attend « 5,7 kWc », l'écran rend « 4,56 ou 5,7 kWc » depuis `fcb39ccc34`.
 - **Fiche** : `e2e/activities.spec.js:6` cherche un onglet « Activités » que la nouvelle fiche n'a plus. À 1280 × 720, la fiche de création complète est décalée d'environ 20 px vers la gauche, son titre est rogné.
 - **Coque** : 17 des 26 requêtes d'avant la première ligne viennent d'elle.
+
+### Demande de la fiche, faite
+
+`raisonCatalogueCi` reçoit son 2e argument dans `LigneLead.jsx` et `LeadCardSouris.jsx` : un administrateur lit « à régler dans Paramètres ou Produits ». Test : `KanbanView.test.jsx`, un cas par rôle.
 
 ## Fenêtre « Signé » : puissance fausse, corrigée
 
@@ -80,7 +89,7 @@ Cause confirmée dans `signeOptions.js` : les panneaux des deux options étaient
 | L5F-126 | tant que la liste arrive, « À traiter » et les têtes de colonne disent le nombre du serveur ; sans compteurs, aucun nombre | 5 leads lus : « À traiter 189 », soit 133 + 28 + 1 + 27, ordinateur et téléphone ; `LeadsPage.vueATraiter` |
 | L5F-127 | « Lecture en cours… » dans une colonne ou un mois sans carte, jamais « Déposer un lead ici » | `ForecastView.test.jsx`, écran |
 | L5F-128 | un seul état vide pour toutes les vues : « Aucun lead encore » s'il n'y en a vraiment aucun, sinon la phrase et « Effacer les filtres » | `EtatVideVueLeads.test.jsx` |
-| L5F-247 | pendant la lecture, la recherche demande aussi au serveur, une requête par saisie (300 ms) ; « Recherche… » en attendant | lead pas encore lu, trouvé à 1440 et à 390 ; `LeadsPage.vueATraiter` |
+| L5F-247 | pendant la lecture, la recherche demande aussi au serveur, après 300 ms sans frappe, toutes les pages de réponses ; « Recherche… » en attendant | lead pas encore lu, trouvé à 1440 et à 390 ; `LeadsPage.vueATraiter` |
 | L5F-085 | un cas par filtre, et un test qui échoue si un filtre nouveau n'a pas le sien | 10 filtres neutralisés un par un : chacun fait échouer son test |
 | L5F-095 | `VX95ForgivenessKanbanArchive.test.mjs` retiré, et sa ligne dans `check_tests_source_regex.py` ; les gestes étaient couverts à l'écran, sauf l'archivage d'un produit du stock, ajouté | `StockList.test.jsx`, `LeadsPage.gestes`, `LeadsPage.parcours` |
 | L5F-121 | rien de changé | rejoué au doigt : « Déplacer vers… », Contacté, « Annuler » rend Nouveau ; retour d'étape confirmé par `KanbanView.test.jsx` |
@@ -183,8 +192,9 @@ L'envoi WhatsApp en masse ne proposait que la première page des modèles de mes
 
 ## Vérifications
 
-- Avant la correction « Signé », après la réunion des branches : écran (`pages/crm`, `features/crm`, `pages/stock`, `features/kanban`) 4 448 tests passent ; `node --test` 4 660, 0 échec ; eslint sans erreur ; build réussi.
-- Après elle : `pages/crm`, `features/crm/workspace` et la carte de signature, 2 906 passent ; eslint sur les dossiers touchés ; build réussi.
-- Playwright, Chromium (avant la correction « Signé ») : 33 passent, 5 ignorés, 2 échouent (`leads-density:206`, « Par étape » au-delà de 50 leads, déjà rouges avant). Deux scénarios « barre de sélection » (`leads-density:697` et `:749`) ont échoué une fois et passé les autres fois ; cause non trouvée.
-- Gardes : étapes, contrat d'API, paliers et tests « regex sur source » vertes ; trois rouges, listées en tête.
+- Code final, réuni avec la fiche : 5 030 tests d'écran passent, 1 échoue (`ChiffresDossier`, ci-dessus) ; eslint sans erreur ; build réussi. `node --test` : 4 660 passent, 0 échec, avant la dernière réunion seulement.
+- Playwright, Chromium, code final : 29 passent, 1 ignoré, 3 échouent, tous liés à ma base d'essai de plus de 50 leads :
+  - `leads-density:206`, « Par étape », ordinateur et téléphone : rouges aussi sur la version d'avant ;
+  - `leads-density:749`, barre de sélection : 8 passages sur 9. Cause probable : le test défile jusqu'en bas avant que les pages suivantes arrivent.
+- Gardes de la CI lancées en entier : mes fichiers n'en font échouer aucune. Restent les rouges ci-dessus, `lint-imports` (outil absent ici) et 2 cas de `test_ci_guards`, déjà rouges en local avant ce lot.
 - Safari mobile : non joué, ce navigateur manque ici.

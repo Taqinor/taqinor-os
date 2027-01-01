@@ -35,6 +35,7 @@ import ScoreBadge from '../../../../features/crm/ScoreBadge'
 import PerduPopover from '../PerduPopover'
 import { isSigneIntercept } from '../signeIntercept'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import useRegleReglages from '../../../../features/crm/workspace/useRegleReglages'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
@@ -412,6 +413,7 @@ function MenuLead({
   // Au téléphone la croix vit dans « ⋯ » : la popover s'ouvre alors de là.
   const [perduOuvert, setPerduOuvert] = useState(false)
   const perdable = !perdu && Boolean(onMarkPerdu)
+  const regle = useRegleReglages()
   return (
       <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '2px' }}>
       {/* VX223 — « ✗ Perdu » : action à 2 clics sur la ligne à
@@ -455,7 +457,7 @@ function MenuLead({
             disabled: !lead.devis_auto?.pret || Boolean(releveEau) || catalogueCiBloque(lead.devis_auto),
             title: lead.devis_auto?.pret && !releveEau
               ? (catalogueCiBloque(lead.devis_auto)
-                ? raisonCatalogueCi(lead.devis_auto) : 'Devis auto')
+                ? raisonCatalogueCi(lead.devis_auto, regle) : 'Devis auto')
               : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'),
             onClick: () => onAutoQuote(lead),
           },
