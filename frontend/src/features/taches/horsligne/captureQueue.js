@@ -181,7 +181,8 @@ async function sender(lot) {
 
 /** Fabrique une file (tests : `store` et `sender` injectés). Défaut : le store du module `taches`. */
 export function creerFile({ store = createModuleOutboxStore('taches'), envoi = sender } = {}) {
-  return new Outbox({ store, sender: envoi })
+  // ATCH3 — une op par lot : une coupure sur l'une ne rejette pas celles déjà appliquées
+  return new Outbox({ store, sender: envoi, maxBatch: 1 })
 }
 
 let file = null
@@ -242,12 +243,30 @@ export const enfilerCoche = (tacheId, f) => enfiler(TYPES.COCHER, { tacheId }, t
 export const enfilerReport = (tacheId, corps, f) => enfiler(TYPES.REPORTER, { tacheId, corps }, tacheId, f)
 
 /**
+ * `flush` s'arrête à la première op marquée (refus, conflit, 3ᵉ 5xx) : on enchaîne tant qu'il reste une op non
+ * marquée. Une passe sans op marquée (coupure, 5xx non finale) arrête là.
+ */
+async function enchainer(f) {
+  let passes = await f.count()
+  let flushed = 0
+  let failed = 0
+  let passe
+  do {
+    passe = await f.flush()
+    flushed += passe.flushed
+    failed += passe.failed
+    passes -= 1
+  } while (passes > 0 && passe.failed > 0 && (await f.pending()).some((op) => !op.serverError))
+  return { ...passe, flushed, failed }
+}
+
+/**
  * Rejoue la file. Rend `{ flushed, failed, remaining, jetees }`. Hors ligne ou sans compte : ne fait rien.
  * `jetees` = les ops retirées parce qu'elles venaient d'un autre compte.
  */
 export async function rejouerFile(f = fileTaches()) {
   if (!compte || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null
-  const resultat = await f.flush().catch(() => null)
+  const resultat = await enchainer(f).catch(() => null)
   const retirees = jetees.splice(0)
   notifier()
   return resultat ? { ...resultat, jetees: retirees } : null

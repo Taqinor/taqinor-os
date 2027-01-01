@@ -109,18 +109,48 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
     expect(await file.count()).toBe(0)
   })
 
-  it('une coupure en plein rejeu laisse la file intacte, sans rien marquer en erreur', async () => {
+  it('une coupure en plein rejeu garde l\'op coupée et les suivantes, sans rien marquer en erreur', async () => {
     await mettreTroisOpsHorsLigne()
     enLigne(true)
     api.planifierTache.mockRejectedValue(new Error('Network Error'))
     await rejouerFile(file)
+    // ATCH3 — une op à la fois : l'ajout et la coche sont passés, seul le report reste
     const restantes = await file.pending()
-    expect(restantes).toHaveLength(3)
+    expect(restantes.map((op) => op.op_type)).toEqual(['reporter'])
     expect(restantes.some((op) => op.serverError)).toBe(false)
-    // le réseau revient : le rejeu aboutit, les envois déjà passés repartent avec la même clé
+    // le réseau revient : le rejeu aboutit, sans rien renvoyer de ce qui est passé
     api.planifierTache.mockResolvedValue({ data: {} })
     await rejouerFile(file)
     expect(await file.count()).toBe(0)
+    expect(api.saisieRapide).toHaveBeenCalledTimes(1)
+    expect(api.terminerTache).toHaveBeenCalledTimes(1)
+  })
+
+  it('un 503 répété sur t12 ne renvoie ni ne marque t11 déjà appliquée', async () => {
+    api.planifierTache.mockImplementation((id) => (id === 12
+      ? Promise.reject(erreurHttp(503, {})) : Promise.resolve({ data: {} })))
+    await enfilerReport(11, { ...REPORT, lock_version: 5 })
+    await enfilerReport(12, { ...REPORT, lock_version: 7 })
+    const envois = (id) => api.planifierTache.mock.calls.filter(([t]) => t === id).length
+    for (const essai of [1, 2]) {
+      await rejouerFile(file)
+      expect(envois(12)).toBe(essai) // un 503 non final n'enchaîne aucune nouvelle passe
+      expect((await file.pending()).map((op) => [op.target, op.serverError ?? null])).toEqual([[12, null]])
+    }
+    await rejouerFile(file)
+    expect(envois(11)).toBe(1)
+    const [op, ...autres] = await file.pending()
+    expect(autres).toEqual([])
+    expect(op.target).toBe(12)
+    expect(op.serverError).toContain('Serveur indisponible')
+  })
+
+  it('un ajout refusé n\'arrête pas la suite : le même rejeu envoie aussi la coche', async () => {
+    api.saisieRapide.mockRejectedValue(erreurHttp(400, { detail: 'Refus.' }))
+    await enfilerAjout([LIGNE])
+    await enfilerCoche(41)
+    expect(await rejouerFile(file)).toEqual(expect.objectContaining({ flushed: 1, failed: 1, remaining: 1, jetees: [] }))
+    expect(api.terminerTache).toHaveBeenCalledTimes(1)
   })
 })
 
