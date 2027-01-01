@@ -115,35 +115,26 @@ const DraggableCard = memo(function DraggableCard({
    l'utilisateur balaie vers le bas de toute façon ». AU DOIGT, DONC AUCUN
    BOUTON : toutes les fiches s'atteignent en défilant. L5F-310 — elles ne sont
    plus montées d'un coup (1 579 sur l'essai) mais par paquets, le suivant quand
-   la fin de la colonne approche. Sans `IntersectionObserver`, tout est monté. */
+   la personne a défilé jusqu'à la fin de la colonne. */
 const CARTES_AU_REPOS = 5
 const CARTES_AU_REPOS_FENETRE_BASSE = 4
 const CARTES_PAR_PAQUET_AU_DOIGT = 20
 
-// Le premier ancêtre qui défile : la colonne au téléphone, le board sur un écran
-// large. La marge d'avance d'un observateur ne traverse pas un scrolleur
-// intermédiaire, il faut donc le lui donner pour racine.
-function conteneurDefilant(noeud) {
-  for (let el = noeud.parentElement; el; el = el.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el
-  }
-  return null
-}
-
-// Fin de colonne au doigt. L'observateur est refait à chaque paquet (`montees`) :
-// il redit aussitôt si la fin est encore à portée.
+// Fin de colonne au doigt : le paquet suivant n'arrive que sur un DÉFILEMENT qui
+// amène cette fin en bas de la zone défilée (la colonne au téléphone, le tableau
+// à la tablette). Rien ne se monte de lui-même : un IntersectionObserver pris sur
+// une colonne aussi haute que ses cartes voyait la fin « en vue » sans arrêt.
 function SuiteDeColonne({ cle, montees, onSuite }) {
   const ref = useRef(null)
   useEffect(() => {
-    const racine = conteneurDefilant(ref.current)
-    const unEcran = racine?.clientHeight || window.innerHeight
-    const observateur = new IntersectionObserver((entrees) => {
-      if (!entrees.some((e) => e.isIntersecting)) return
-      observateur.disconnect()
+    const auDefilement = ({ target: zone }) => {
+      if (!(zone.scrollTop > 0) || !zone.contains(ref.current)) return
+      if (ref.current.getBoundingClientRect().top > zone.getBoundingClientRect().bottom + 1) return
       onSuite(cle, montees + CARTES_PAR_PAQUET_AU_DOIGT)
-    }, { root: racine, rootMargin: `${unEcran}px 0px` })
-    observateur.observe(ref.current)
-    return () => observateur.disconnect()
+    }
+    // `scroll` ne remonte pas : on l'écoute en capture.
+    document.addEventListener('scroll', auDefilement, true)
+    return () => document.removeEventListener('scroll', auDefilement, true)
   }, [cle, montees, onSuite])
   return <div ref={ref} className="kb-col-suite h-px shrink-0" aria-hidden="true" />
 }
@@ -152,6 +143,9 @@ const libelleSuivantes = (restants, exact) => {
   if (!exact) return 'Voir les suivantes'
   return restants === 1 ? 'Voir la suivante' : `Voir les ${restants} suivantes`
 }
+
+// Une fiche reçue deux fois (pages relues pendant une écriture) n'a qu'une carte.
+const sansDoublon = (leads) => [...new Map((leads ?? []).map((l) => [l.id, l])).values()]
 
 // Les retards d'abord ; avec le tri « la plus urgente d'abord », tout l'ordre
 // d'urgence. Le tri est stable : à rang égal l'ordre choisi est gardé.
@@ -365,9 +359,9 @@ export default function KanbanView({
   }, [pointerCoarse])
   const enUrgence = Boolean(filtres?.vue)
   const columns = useMemo(() => {
-    let colonnes = groupLeadsByStage(leads, tri)
+    let colonnes = groupLeadsByStage(sansDoublon(leads), tri)
     if (enUrgence && poolHorsListe) {
-      const sansVue = filtrerLeads(poolHorsListe, { ...filtres, vue: '' }, { myUsername: moi })
+      const sansVue = filtrerLeads(sansDoublon(poolHorsListe), { ...filtres, vue: '' }, { myUsername: moi })
       const horsVue = groupLeadsByStage(sansVue, tri)
       colonnes = colonnes.map((col, i) => (HORS_URGENCE.includes(col.key) ? horsVue[i] : col))
     }
@@ -396,7 +390,7 @@ export default function KanbanView({
   const monterSuite = useCallback((stageKey, nombre) => {
     setMonteesAuDoigt((prev) => ({ ...prev, [stageKey]: nombre }))
   }, [])
-  const parPaquets = pointerCoarse && typeof IntersectionObserver !== 'undefined'
+  const parPaquets = pointerCoarse
   const fenetreBasse = useIsMobile('(max-height: 800px)')
   const cartesAuRepos = fenetreBasse ? CARTES_AU_REPOS_FENETRE_BASSE : CARTES_AU_REPOS
 

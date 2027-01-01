@@ -80,6 +80,13 @@ test('pager mobile : la colonne défile verticalement et ne devient jamais un sc
   assert.doesNotMatch(colonne, /overflow-x:\s*hidden/)
 })
 
+test('L5F-310 — pager mobile : la colonne est bornée par le tableau, c’est elle qui défile', () => {
+  // `align-items: flex-start` du bureau laissait la colonne aussi haute que ses
+  // cartes : aucun défilement vertical, et toute fin de colonne « visible ».
+  const tableau = regle('.kb-board {', CSS.lastIndexOf('@media', CSS.indexOf('scroll-snap-type: x mandatory')))
+  assert.match(tableau, /align-items:\s*stretch/)
+})
+
 test('les lignes 2 et 3 ne débordent pas de la carte', () => {
   for (const rangee of ['value', 'foot']) {
     assert.match(regle(`.kb-card--lead .kb-card-${rangee} {`), /min-width:\s*0/)

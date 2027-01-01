@@ -598,6 +598,30 @@ for (const appareil of [
       })
     }
 
+    test('L5F-310 — par étape, sans geste : 20 cartes par colonne au plus', async ({ page }) => {
+      // Au téléphone seulement : c'est la colonne qui y défile.
+      test.skip(appareil.viewport.width > 768, 'à la tablette, c’est le tableau qui défile')
+      test.setTimeout(180_000)
+      for (let i = 0; i < 25; i += 1) {
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Paquet Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+      }
+      await ouvrirLeads(page, 'kanban')
+      await expect(page.locator('article.kb-card').first()).toBeVisible()
+      await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
+      // Un montage en cascade, lui, se produit après la lecture : on le laisse venir.
+      await page.waitForTimeout(3000)
+      const colonnes = await page.locator('.kb-col').evaluateAll((cols) => cols.map((c) => ({
+        cartes: c.querySelectorAll('article.kb-card').length, vu: c.clientHeight, haut: c.scrollHeight,
+      })))
+      for (const col of colonnes) expect(col.cartes, 'cartes montées sans geste').toBeLessThanOrEqual(20)
+      const pleine = colonnes.find((col) => col.cartes === 20)
+      expect(pleine, 'une colonne de plus de 20 leads').toBeTruthy()
+      expect(pleine.haut, 'la colonne défile elle-même').toBeGreaterThan(pleine.vu)
+    })
+
     test('la barre de sélection ne recouvre aucune ligne, Échap désélectionne', async ({ page }, info) => {
       // De quoi défiler : la base e2e n'a que quelques leads.
       for (let i = 0; i < 8; i += 1) {
