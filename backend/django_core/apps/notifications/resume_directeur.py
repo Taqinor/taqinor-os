@@ -81,8 +81,8 @@ def lignes_du_resume(attente):
             for cle, nombre in comptes.most_common()]
 
 
-def ranger(pks):
+def ranger(company, pks):
     """Les lignes annoncées rejoignent l'historique, lues."""
     from .models import Notification
-    Notification.objects.filter(pk__in=pks).update(
+    Notification.objects.filter(company=company, pk__in=pks).update(
         programmee_pour=None, read=True, read_at=timezone.now())

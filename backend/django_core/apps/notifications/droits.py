@@ -16,8 +16,9 @@ SANS_DROIT = frozenset({EventType.APPOINTMENT_REMINDER})
 
 def a_le_droit(user, code):
     """Un compte interne à rôle fin doit porter ``code`` ; un compte hérité
-    sans rôle et un compte portail ne sont pas jugés ici."""
-    if not user.role_id or user.portee != user.PORTEE_INTERNE:
+    sans rôle, un administrateur et un compte portail ne sont pas jugés ici."""
+    if (not user.role_id or user.portee != user.PORTEE_INTERNE
+            or user.is_admin_role):
         return True
     return user.has_erp_permission(code)
 

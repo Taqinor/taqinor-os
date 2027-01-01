@@ -176,7 +176,7 @@ def _envoyer(user, company, title, summary, periode, quotidien):
             company=company,
             respect_quiet_hours=not a_un_resume(user)) is None:
         return 0
-    ranger(pks)
+    ranger(company, pks)
     return 1
 
 

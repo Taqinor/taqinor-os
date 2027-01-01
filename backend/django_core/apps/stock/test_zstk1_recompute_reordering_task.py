@@ -37,7 +37,7 @@ def _user(company, username, permissions=None):
     # APAR21) : c'est lui qui fait un manager, plus ``role_legacy``.
     role = Role.objects.create(
         company=company, nom=f'r-{username}',
-        permissions=permissions or ['users_voir'])
+        permissions=permissions or ['users_voir', 'stock_voir'])
     return User.objects.create_user(
         username=username, password='x', company=company, role=role,
         role_legacy='responsable')
@@ -109,15 +109,14 @@ class TestRecomputeReordering(Zstk1Base):
         recompute_reordering_task()
         self.assertEqual(self._destinataires(), {'zstk1-commercial'})
 
-    def test_sans_regle_les_managers_restent_notifies(self):
-        # APAR72 — sans règle, repli historique inchangé (admin/responsable).
+    def test_sans_regle_seul_le_directeur_est_notifie(self):
+        # NT-06 — sans règle, le Directeur ; plus tous les responsables.
         User.objects.create_user(
             username='zstk1-admin', password='x', company=self.company,
             role_legacy='admin')
         self._produit_sous_seuil()
         recompute_reordering_task()
-        self.assertEqual(
-            self._destinataires(), {'zstk1-admin', 'zstk1-user'})
+        self.assertEqual(self._destinataires(), {'zstk1-admin'})
 
     def test_destinataires_internes_jamais_portail(self):
         # ASOC30 — un Directeur à rôle fin (sans ``role_legacy`` manager) est

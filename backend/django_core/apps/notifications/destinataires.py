@@ -22,6 +22,8 @@ POUR_L_AUTEUR_AUSSI = frozenset({
     EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_BILAN_SOIR,
     EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
     EventType.STOCK_LOW, EventType.STOCK_EXPIRATION_SOON, EventType.BCF_LATE,
+    # Une échéance ou une facture à faire reste à faire, qui que soit l'auteur.
+    EventType.TRANCHE_A_FACTURER, EventType.OUTILLAGE_CALIBRATION_PROCHE,
     EventType.VISITEUR_APPAREIL_PARTAGE,
     EventType.VISITEUR_CONCURRENT_SUSPECTE,
     EventType.MONITORING_SOUS_PERFORMANCE,

@@ -64,7 +64,7 @@ class AutomationApprovalDeepLinkTests(TestCase):
 
     def test_relance_porte_le_deeplink_un_clic(self):
         from .services import sweep_approval_reminders
-        approval = self._pending_approval(days_old=5)
+        self._pending_approval(days_old=5)
         sweep_approval_reminders(self.company)
         notif = Notification.objects.get(
             recipient=self.approver, event_type=EventType.APPROVAL_REMINDER)
@@ -72,7 +72,7 @@ class AutomationApprovalDeepLinkTests(TestCase):
 
     def test_escalade_porte_le_deeplink_un_clic(self):
         from .services import sweep_approval_reminders
-        approval = self._pending_approval(days_old=10)
+        self._pending_approval(days_old=10)
         sweep_approval_reminders(self.company)
         notif = Notification.objects.get(
             recipient=self.approver, event_type=EventType.APPROVAL_ESCALATED)
@@ -97,7 +97,7 @@ class WorkflowStepReminderDeepLinkTests(TestCase):
 
         sweep_workflow_step_reminders(self.company, now=mi_sla)
 
-        step = instance.step_instances.get(step_def=step_def)
+        instance.step_instances.get(step_def=step_def)
         notif = Notification.objects.get(
             recipient=self.admin, event_type=EventType.APPROVAL_REMINDER)
         self.assertEqual(notif.link, '/approbations?source=workflow')
