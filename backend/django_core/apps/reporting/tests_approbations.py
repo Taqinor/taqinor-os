@@ -1038,6 +1038,15 @@ class TestDroitEgalDecision(ApprobationsBase):
             self.circuit, demandeur or self.company, self.company,
             user=demandeur)
 
+    def _decider_seule(self, compte, source, pk, decision='approuver',
+                       entete=True, **corps):
+        """``decider/`` ; l'en-tête part avec un ``motif_passe_outre``."""
+        entetes = ({'X-Taqinor-Passe-Outre': 'directeur'}
+                   if entete and 'motif_passe_outre' in corps else {})
+        return self._api(compte).post(self._url() + 'decider/', {
+            'source': source, 'id': pk, 'decision': decision,
+            'motif': 'Essai', **corps}, format='json', headers=entetes)
+
     def _decidees_pour_de_vrai(self, compte, decision='approuver'):
         """Les demandes que ``decider/`` accepte de ``compte``, chacune
         rejouée puis annulée."""
@@ -1046,9 +1055,14 @@ class TestDroitEgalDecision(ApprobationsBase):
         for source, lire in approbations._SOURCE_LOADERS.items():
             for it in lire(self.company):
                 with transaction.atomic():
-                    resp = self._api(compte).post(self._url() + 'decider/', {
-                        'source': source, 'id': it['id'],
-                        'decision': decision, 'motif': 'Essai'}, format='json')
+                    resp = self._decider_seule(
+                        compte, source, it['id'], decision)
+                    if resp.status_code == 409:
+                        # H7 — sa propre demande : l'accord écrit du Directeur.
+                        self.assertEqual(it['demandeur'], compte.username)
+                        resp = self._decider_seule(
+                            compte, source, it['id'], decision,
+                            motif_passe_outre='Urgence')
                     transaction.set_rollback(True)
                 if resp.status_code == 200:
                     acceptees.add((source, it['id']))
@@ -1310,6 +1324,152 @@ class TestDroitEgalDecision(ApprobationsBase):
         (refus,) = lot()
         self.assertFalse(refus['ok'])
         self.assertIn('seule', refus['detail'])
+
+    SOURCES_PASSE_OUTRE = ('automation', 'demande_libre', 'workflow')
+
+    def _siennes(self, compte, sources=SOURCES_PASSE_OUTRE):
+        """Les demandes de ``compte`` en attente, lues dans sa file."""
+        return [it for it in self._api(compte).get(self._url()).data['items']
+                if it['ma_demande'] and it['source'] in sources]
+
+    def _passe_outre_au_journal(self):
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def test_directeur_sur_sa_propre_demande(self):
+        """H7 — 409 sans accord, puis l'en-tête ET un motif, et le journal."""
+        directeur = self.comptes['Directeur']
+        for decision in ('approuver', 'refuser'):
+            self._demandes(directeur, self.tiers)
+            siennes = self._siennes(directeur)
+            self.assertEqual(len(siennes), 4)
+            for it in siennes:
+                with self.subTest(source=it['source'], decision=decision):
+                    self.assertTrue(it['peut_decider'])
+                    cible = (directeur, it['source'], it['id'], decision)
+                    avant = self._passe_outre_au_journal().count()
+                    resp = self._decider_seule(*cible)
+                    self.assertEqual(resp.status_code, 409, resp.data)
+                    self.assertEqual(resp.data['passe_outre'], 'directeur')
+                    self.assertIn('votre', resp.data['detail'].lower())
+                    # Un motif sans l'en-tête n'est pas un accord.
+                    self.assertEqual(self._decider_seule(
+                        *cible, entete=False,
+                        motif_passe_outre='Urgence').status_code, 409)
+                    # Ni l'en-tête sans motif.
+                    for vide in ('', '   ', None, 3):
+                        resp = self._decider_seule(
+                            *cible, motif_passe_outre=vide)
+                        self.assertEqual(resp.status_code, 400, resp.data)
+                    self.assertIn(it['id'], [
+                        x['id'] for x in self._siennes(
+                            directeur, (it['source'],))])
+                    self.assertEqual(
+                        self._passe_outre_au_journal().count(), avant)
+                    resp = self._decider_seule(
+                        *cible, motif_passe_outre='Chantier à l’arrêt')
+                    self.assertEqual(resp.status_code, 200, resp.data)
+                    ligne = self._passe_outre_au_journal().latest('pk')
+                    self.assertEqual(
+                        self._passe_outre_au_journal().count(), avant + 1)
+                    self.assertIn('Chantier à l’arrêt', ligne.detail)
+                    self.assertEqual(
+                        (ligne.user, ligne.company, ligne.object_id),
+                        (directeur, self.company, str(it['id'])))
+
+    def test_passe_outre_du_seul_directeur(self):
+        """L'en-tête n'ouvre rien aux autres ; l'Administrateur garde sa
+        décision directe, sans la ligne du Directeur."""
+        for nom, compte in self.comptes.items():
+            with self.subTest(role=nom), transaction.atomic():
+                self._demandes(compte, self.tiers)
+                from apps.reporting import approbations
+                attendu = {'Administrateur': {200}}.get(nom, {403})
+                if nom in ('Directeur', 'sans rôle fin, admin',
+                           'superutilisateur'):
+                    attendu = {409}
+                codes = {
+                    self._decider_seule(
+                        compte, source, it['id'], entete=attendu != {409},
+                        motif_passe_outre='Moi').status_code
+                    for source in self.SOURCES_PASSE_OUTRE
+                    for it in approbations._SOURCE_LOADERS[source](
+                        self.company)}
+                self.assertEqual(codes, attendu)
+                self.assertFalse(self._passe_outre_au_journal().exists())
+                transaction.set_rollback(True)
+
+    def test_directeur_sur_la_demande_d_un_autre_sans_passe_outre(self):
+        directeur = self.comptes['Directeur']
+        self._demandes(self.tiers, self.tiers)
+        for source in self.SOURCES_PASSE_OUTRE:
+            for it in self._api(directeur).get(
+                    self._url() + f'?source={source}').data['items']:
+                if it['source'] == source:
+                    self.assertEqual(self._decider_seule(
+                        directeur, source, it['id'],
+                        motif_passe_outre='Inutile').status_code, 200)
+        self.assertFalse(self._passe_outre_au_journal().exists())
+
+    def test_directeur_en_lot_sa_demande_a_part(self):
+        directeur = self.comptes['Directeur']
+        for decision in ('approuver', 'refuser'):
+            with self.subTest(decision):
+                self._demandes(directeur, self.tiers)
+                self._demandes(self.tiers, self.tiers)
+                siennes = {(it['source'], it['id'])
+                           for it in self._siennes(directeur)}
+                items = [
+                    {'source': it['source'], 'id': it['id']}
+                    for it in self._api(directeur).get(
+                        self._url()).data['items']
+                    if it['source'] in self.SOURCES_PASSE_OUTRE]
+                resp = self._api(directeur).post(
+                    self._url() + 'decider-en-masse/', {
+                        'items': items, 'decision': decision,
+                        'motif': 'Essai', 'motif_passe_outre': 'Urgence'},
+                    format='json',
+                    headers={'X-Taqinor-Passe-Outre': 'directeur'})
+                refusees = {(r['source'], r['id']): r['detail']
+                            for r in resp.data['resultats'] if not r['ok']}
+                self.assertEqual(set(refusees), siennes)
+                self.assertEqual(set(refusees.values()), {
+                    'À décider seule, avec un motif.'})
+                self.assertEqual(len(resp.data['resultats']), len(items))
+        self.assertFalse(self._passe_outre_au_journal().exists())
+
+    def test_push_ne_passe_jamais_outre(self):
+        from apps.notifications.approval_tokens import make_approval_token
+        directeur = self.comptes['Directeur']
+        self._demandes(directeur, self.tiers)
+        for it in self._siennes(directeur):
+            with self.subTest(source=it['source']):
+                jeton = make_approval_token(
+                    user_id=directeur.pk, source=it['source'],
+                    obj_id=it['id'], decision='approuver')
+                resp = self._api(directeur).post(
+                    self._url() + 'decider-push/',
+                    {'token': jeton, 'motif_passe_outre': 'Urgence'},
+                    format='json',
+                    headers={'X-Taqinor-Passe-Outre': 'directeur'})
+                self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertEqual(len(self._siennes(directeur)), 4)
+        self.assertFalse(self._passe_outre_au_journal().exists())
+
+    def test_suppleant_du_directeur_ne_passe_pas_outre(self):
+        """Le passe-outre est à la personne : il ne se délègue pas."""
+        directeur = self.comptes['Directeur']
+        suppleant = self.comptes['Responsable']
+        self._deleguer(directeur, suppleant)
+        self._demandes(suppleant, self.tiers)
+        self.assertEqual(self._siennes(suppleant), [])
+        for it in self._siennes(directeur) or self._api(directeur).get(
+                self._url()).data['items']:
+            if it['source'] in self.SOURCES_PASSE_OUTRE:
+                self.assertEqual(self._decider_seule(
+                    suppleant, it['source'], it['id'],
+                    motif_passe_outre='Urgence').status_code, 403)
 
     def test_suppleant_en_nombre_constant_de_requetes(self):
         from apps.reporting.approbations_droits import compter_a_decider

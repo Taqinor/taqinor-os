@@ -12,6 +12,8 @@ Une seule requête par source, plus une lecture des réglages : le nombre de
 requêtes ne dépend pas du nombre de demandes."""
 from dataclasses import dataclass
 
+from core import passe_outre
+
 MOTIF_PALIER = (
     'Cette décision est réservée aux responsables et aux administrateurs.')
 MOTIF_PROPRE_DEMANDE = (
@@ -29,6 +31,8 @@ class Droit:
     motif: str | None = None
     #: Le compte absent que le décideur remplace pour CETTE demande.
     au_nom_de: object = None
+    #: Sa propre demande, que le Directeur décide avec un motif écrit (H7).
+    passe_outre: bool = False
 
 
 _OUI = Droit(True)
@@ -45,6 +49,7 @@ class Decideur:
         self.company = user.company if user.company_id else None
         self.approbateur = a_palier_approbateur(user)
         self.admin = bool(getattr(user, 'is_admin_role', False))
+        self.directeur = passe_outre.est_directeur(user)
         self._separation_achats = None
         self._delegants = None
 
@@ -139,11 +144,14 @@ def demandeur_de(source, objet):
 def _droit_palier(demandeur_id, decideur):
     """Palier approbateur, et jamais sa propre demande hors administrateur :
     ``automation.services.verifier_decideur_approval`` et
-    ``core.workflow.verifier_decideur``."""
+    ``core.workflow.verifier_decideur``. H7 — celle du Directeur lui revient,
+    en passe-outre ; l'Administrateur garde sa décision journalisée."""
     if not decideur.approbateur:
         return Droit(False, MOTIF_PALIER)
-    if decideur.est(demandeur_id) and not decideur.admin:
-        return Droit(False, MOTIF_PROPRE_DEMANDE)
+    if decideur.est(demandeur_id):
+        if not decideur.admin:
+            return Droit(False, MOTIF_PROPRE_DEMANDE)
+        return Droit(True, passe_outre=decideur.directeur)
     return _OUI
 
 

@@ -44,6 +44,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from authentication.permissions import IsAnyRole
 from core import passe_outre
 from core.champs_stricts import ChaineStricte
+from core.conflit_etat import ConflitEtat
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -434,11 +435,44 @@ def approbations_en_attente(request):
         'vue': vue, 'voit_tout': voit_tout})
 
 
-def _decider_approbation_core(company, user, source, obj_id, decision, motif):
+MOTIF_SA_DEMANDE = (
+    "C'est votre propre demande : une autre personne la décide d'habitude.")
+MOTIF_SA_DEMANDE_SEULE = 'À décider seule, avec un motif.'
+MOTIF_PASSE_OUTRE_REQUIS = (
+    'Écrivez pourquoi vous décidez votre propre demande.')
+
+
+class _AccordRequis(ConflitEtat):
+    """H7 — le 409 marqué que le Directeur reçoit sur sa propre demande."""
+
+
+def _droit_avec_accord(source, objet, user, request):
+    """Le droit de ``user`` sur cette demande. H7 — sur SA demande, le
+    Directeur doit l'accord de passe-outre : l'en-tête et un motif écrit, dans
+    la requête de cette seule décision. ``request=None`` (lot, notification) :
+    aucun accord possible, même si l'en-tête y est."""
+    droit = approbations_droits.droit_sur(
+        source, objet, approbations_droits.Decideur(user))
+    if not droit.passe_outre:
+        return droit
+    if request is None:
+        raise PermissionDenied(MOTIF_SA_DEMANDE_SEULE)
+    if not passe_outre.accorde(request, user):
+        raise _AccordRequis(
+            passe_outre.marquer({'detail': MOTIF_SA_DEMANDE}, request, user))
+    if not passe_outre.motif_ecrit(request):
+        raise ValueError(MOTIF_PASSE_OUTRE_REQUIS)
+    return droit
+
+
+def _decider_approbation_core(company, user, source, obj_id, decision, motif,
+                              request=None):
     """Logique métier partagée par ``decider_approbation`` (vue DRF) et
     ``decider_en_masse`` (boucle en masse). Prend des arguments déjà
     parsés — aucune dépendance à un objet ``request`` — pour éviter tout
     besoin de fabriquer un faux ``HttpRequest`` lors des appels en boucle.
+    ``request`` : celle d'une décision seule, à l'écran ; elle seule peut
+    porter le passe-outre du Directeur (``_droit_avec_accord``).
 
     Retourne ``(status_code, body_dict)``."""
     if company is None:
@@ -459,6 +493,7 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
     if not approve and not motif:
         return 400, {'detail': 'Un motif de refus est obligatoire.'}
 
+    objet = droit = None
     try:
         if source == 'automation':
             from apps.automation import selectors as automation_selectors
@@ -467,6 +502,8 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                         .filter(id=obj_id).first())
             if approval is None:
                 return 404, {'detail': 'Introuvable.'}
+            objet = approval
+            droit = _droit_avec_accord(source, objet, user, request)
             automation_services.decider_approval(
                 approval, approve=approve, user=user)
 
@@ -477,6 +514,8 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                    .filter(id=obj_id).first())
             if req is None:
                 return 404, {'detail': 'Introuvable.'}
+            objet = req
+            droit = _droit_avec_accord(source, objet, user, request)
             automation_services.decide_request(
                 req, decider=user, approve=approve, note=motif)
 
@@ -511,11 +550,13 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                  if s.id == int(obj_id)), None) if obj_id else None
             if step is None:
                 return 404, {'detail': 'Introuvable.'}
-            droit = approbations_droits.droit_sur(
-                source, step, approbations_droits.Decideur(user))
+            objet = step
+            droit = _droit_avec_accord(source, objet, user, request)
             core_workflow.decide_step(
                 step, approve=approve, user=user, commentaire=motif,
                 on_behalf_of=droit.au_nom_de)
+    except _AccordRequis:
+        raise
     except (PermissionDenied, PermissionError) as exc:
         # APAR46 — « qui peut décider » est porté par le SERVICE source
         # (palier approbateur + séparation des tâches) : 403, jamais 400.
@@ -526,6 +567,11 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
         logger.warning("decider approbation core : échec ignoré, comportement dégradé", exc_info=True)
         return 400, {'detail': str(exc)}
 
+    if droit is not None and droit.passe_outre:
+        passe_outre.tracer(
+            objet, 'décision de sa propre demande '
+            f"({'approuvée' if approve else 'refusée'})",
+            request=request, user=user)
     return 200, {'detail': 'Décision enregistrée.'}
 
 
@@ -588,7 +634,9 @@ def decider_approbation(request):
     """XKB1 — ``POST reporting/approbations-en-attente/decider/``.
 
     Corps : ``{source, id, decision: 'approuver'|'refuser', motif}``. Le motif
-    est OBLIGATOIRE pour un refus. Approuve/refuse en appelant le service de
+    est OBLIGATOIRE pour un refus. Le Directeur sur sa propre demande reçoit un
+    409 marqué ``passe_outre``, puis rejoue avec l'en-tête et un
+    ``motif_passe_outre`` (H7, ``_droit_avec_accord``). Approuve/refuse en appelant le service de
     l'app source (jamais de mutation directe depuis reporting) puis
     journalise (le journal reste porté par l'app source, ex. TicketActivity /
     AutomationApproval.decided_at — pas de duplication ici)."""
@@ -605,7 +653,7 @@ def decider_approbation(request):
     motif = (entree.validated_data.get('motif') or '').strip()
 
     status_code, body = _decider_approbation_core(
-        company, request.user, source, obj_id, decision, motif)
+        company, request.user, source, obj_id, decision, motif, request)
     return Response(body, status=status_code)
 
 
@@ -675,6 +723,14 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
                 'detail': 'Introuvable.',
             })
 
+    # H7 — la propre demande du Directeur sort du lot, les autres continuent.
+    decideur = approbations_droits.Decideur(user)
+    siennes = [s for s in steps if approbations_droits.droit_sur(
+        'workflow', s, decideur).passe_outre]
+    resultats.extend({
+        'source': 'workflow', 'id': s.id, 'ok': False,
+        'detail': MOTIF_SA_DEMANDE_SEULE} for s in siennes)
+    steps = [s for s in steps if s not in siennes]
     if not steps:
         return resultats
 
