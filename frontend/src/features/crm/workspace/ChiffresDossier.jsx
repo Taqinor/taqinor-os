@@ -54,6 +54,14 @@ function devisDe(server) {
   return { n: actifs.length, texte: n === actifs.length ? texte : `dont ${n} ${texte}` }
 }
 
+// L5F-240 — la ligne « Devis et conception » du téléphone : « 5,7 kWc · 1 brouillon », mêmes sources que les chiffres.
+export function ResumeDevis({ server }) {
+  const { kwc } = puissanceDe(useConceptionLead(server.id, { creeLe: server.date_creation ?? null }))
+  const devis = devisDe(server)
+  const accord = devis?.texte === 'en brouillon' ? `brouillon${devis.n > 1 ? 's' : ''}` : devis?.texte
+  return [kwc ? formatKwc(kwc) : null, devis ? `${devis.n} ${accord}` : null].filter(Boolean).join(' · ') || 'Aucun'
+}
+
 export default function ChiffresDossier({
   state, onAjouterFacture, onOuvrirDevis, onDevisAuto, onCalepinage,
   calepinageNom = null, devisAutoRefus = null, calepinageRefus = null,

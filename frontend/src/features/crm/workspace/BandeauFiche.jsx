@@ -1,10 +1,11 @@
 import { createElement, Fragment } from 'react'
 import { useSelector } from 'react-redux'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { IconButton } from '../../../ui'
 import { canonicalPhoneMA, formatPhoneMA } from '../../../lib/format'
 import AssigneePicker from '../../../components/AssigneePicker'
 import useDroitMetier from '../../sav/useDroitMetier'
+import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import RondPersonne, { Responsable } from '../signes/RondPersonne'
 import { TYPE_INSTALLATION_LABELS } from '../stages'
 import { getField, leadOppose } from './draftCore'
@@ -34,6 +35,8 @@ export default function BandeauFiche({
   state, users = [], contact, onAction, archiveBusy = false, TitleComp = 'h2',
   file = null, etat = null, onFermer,
 }) {
+  // L5F-240 — au téléphone l'en-tête est court : « Leads » pour revenir, la ville avec les faits, pas de rond.
+  const telephoneEcran = useIsMobile()
   const server = state.server || {}
   const moi = useSelector((s) => s.auth?.user?.username)
   const peutReassigner = useDroitMetier('crm_reassign')
@@ -46,24 +49,26 @@ export default function BandeauFiche({
   const owner = getField(state, 'owner')
   const responsable = users.find((u) => String(u.id) === String(owner))?.username
     ?? (owner ? server.owner_nom : null)
+  const memeNumero = ligneWhatsApp({ telephone, whatsapp })
   const faits = [
+    telephoneEcran && ville,
     getField(state, 'societe'),
     TYPE_INSTALLATION_LABELS[getField(state, 'type_installation')],
     callPhone ? ecrireNumero(callPhone) : 'Aucun numéro sur cette fiche',
     callPhone && raisonNumero,
-    ligneWhatsApp({ telephone, whatsapp }),
+    !(telephoneEcran && memeNumero === 'WhatsApp au même numéro') && memeNumero,
   ].filter(Boolean)
 
   return (
     <header className="lw-bandeau" data-testid="lw-bandeau">
-      <RondPersonne nom={nom} taille={40} />
+      {!telephoneEcran && <RondPersonne nom={nom} taille={40} />}
       <div className="lw-bandeau-qui">
         <div className="lw-bandeau-ligne1">
           {createElement(
             TitleComp, { className: 'modal-title lw-title lw-bandeau-nom' },
             <span key="lead" className="sr-only">{'Lead — '}</span>, nom,
           )}
-          {ville && <span className="lw-bandeau-ville">· {ville}</span>}
+          {ville && !telephoneEcran && <span className="lw-bandeau-ville">· {ville}</span>}
           {archived && <span className="lw-archived-badge">Archivé</span>}
         </div>
         <p className="lw-bandeau-ligne2">
@@ -107,9 +112,16 @@ export default function BandeauFiche({
           callPhone={callPhone} raisonNumero={raisonNumero}
           peutModifier={peutModifier} archiveBusy={archiveBusy} onAction={onAction}
         />
-        <IconButton type="button" variant="ghost" size="icon-sm" label="Fermer" className="modal-close" onClick={onFermer}>
-          <X size={18} strokeWidth={1.8} aria-hidden="true" />
-        </IconButton>
+        {telephoneEcran ? (
+          <button type="button" className="modal-close lw-retour" aria-label="Leads, fermer la fiche" onClick={onFermer}>
+            <ArrowLeft size={18} strokeWidth={1.8} aria-hidden="true" />
+            Leads
+          </button>
+        ) : (
+          <IconButton type="button" variant="ghost" size="icon-sm" label="Fermer" className="modal-close" onClick={onFermer}>
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
+          </IconButton>
+        )}
       </div>
     </header>
   )

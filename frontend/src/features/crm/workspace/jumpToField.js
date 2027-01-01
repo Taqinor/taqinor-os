@@ -17,6 +17,8 @@
 
    Module DOM pur (aucun React) : testable et réutilisable des deux côtés. */
 
+export const EVENEMENT_MONTRER = 'lw:montrer-champ'
+
 /**
  * jumpToField — déplie, amène en vue, puis focalise.
  *
@@ -30,6 +32,11 @@ export function jumpToField({ section, field, root } = {}) {
   if (!scope) return false
   const ancre = section ? scope.querySelector(`[data-nav-id="${section}"]`) : null
   if (!ancre && !field) return false
+
+  // L5F-240 — la fiche peut tenir la cible repliée dans une ligne (téléphone) : elle l'ouvre d'abord.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(EVENEMENT_MONTRER, { detail: { section, field } }))
+  }
 
   // (1) DÉPLIER — toujours, et avant tout le reste.
   const trouver = () => (field && typeof document !== 'undefined'

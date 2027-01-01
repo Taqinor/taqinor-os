@@ -1,10 +1,8 @@
 import {
-  useMemo, useState, useEffect, useCallback, useContext, Fragment,
+  useMemo, useState, useEffect, useCallback, Fragment,
 } from 'react'
-import { ReactReduxContext } from 'react-redux'
 import { ChevronDown, ChevronRight, Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
 import { Button } from '../../../ui'
-import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import NoteComposer from './NoteComposer'
 import {
@@ -18,6 +16,7 @@ import { formatDate } from '../../../lib/format'
 import { jourTitre } from '../relances/datesSuivi'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
+import { useEpingle, useFuseau } from './filHooks'
 
 // LW20 — Onglet Historique : le chatter devient le fil unique — en-tête
 // multi-touch (points-contact/), quatre filtres (L5F-222), note épinglée (backend
@@ -44,7 +43,6 @@ const CANAL_OPTIONS = [
   ['autre', 'Autre'],
 ]
 
-const FUSEAU_DEFAUT = 'Africa/Casablanca'
 const LIBELLES_DEVIS = {
   devis_sent: 'Devis envoyé',
   devis_opened: 'Proposition ouverte',
@@ -131,7 +129,7 @@ const NOMS_EPINGLE = { note: 'Note épinglée', appel: 'Appel épinglé' }
 
 // La note épinglée (ou toute entrée épinglée), sinon la dernière note écrite par une personne : en haut du fil, hors
 // du défilement. `entrees` est triée de la plus récente à la plus ancienne.
-function EnHaut({ entrees, fuseau, onTogglePin }) {
+export function EnHaut({ entrees, fuseau, onTogglePin }) {
   const epinglees = entrees.filter((a) => a.pinned)
   const derniere = epinglees.length === 0
     ? entrees.find((a) => matchesTimelineFilter(a, 'notes') && a.body)
@@ -192,6 +190,7 @@ function Entree({ a, date, onTogglePin }) {
 
 export default function TimelineTab({
   state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
+  sansEnHaut = false,
 }) {
   const leadId = state.leadId
   const peutNoter = useDroitMetier('crm_modifier') // ADRG121 — POST noter exige IsResponsableOrAdmin
@@ -255,8 +254,7 @@ export default function TimelineTab({
     () => [...chatter, ...jalonsDevis].sort((a, b) => horodatage(b.created_at) - horodatage(a.created_at)),
     [chatter, jalonsDevis],
   )
-  const redux = useContext(ReactReduxContext)
-  const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
+  const fuseau = useFuseau()
 
   const [choix, setChoix] = useState({ leadId, filtre: 'echanges', ouvert: false })
   const filter = choix.leadId === leadId ? choix.filtre : 'echanges'
@@ -319,14 +317,7 @@ export default function TimelineTab({
       .finally(() => setPcSaving(false))
   }
 
-  // ── Épingler / désépingler (backend LW28) ────────────────────────────────
-  const togglePin = useCallback((item) => {
-    if (!leadId) return
-    const path = item.pinned ? 'desepingler' : 'epingler'
-    api.post(`/crm/leads/${leadId}/activites/${item.id}/${path}/`)
-      .then(() => refreshHistorique?.())
-      .catch((err) => toastError(errorMessageFrom(err, "L'action n'a pas pu être effectuée — réessayez.")))
-  }, [leadId, refreshHistorique])
+  const togglePin = useEpingle(leadId, refreshHistorique)
 
   const rate = (cle) => lectures.pour === leadId && lectures[cle] === 'rate'
   const nonLus = [
@@ -426,7 +417,7 @@ export default function TimelineTab({
         />
       )}
 
-      <EnHaut entrees={entries} fuseau={fuseau} onTogglePin={togglePin} />
+      {!sansEnHaut && <EnHaut entrees={entries} fuseau={fuseau} onTogglePin={togglePin} />}
 
       {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
       {touch && touch.count > 0 && (
