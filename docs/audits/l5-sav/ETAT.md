@@ -96,7 +96,7 @@ ses pièces soient enregistrées ; elles partent maintenant d'abord, et un éche
 1. Lot 1 : rouvrir la PR à son tour, laisser la CI juger.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), appliquer les correctifs, puis PR.
-3. Poser les 22 décisions en une fois : `decisions-a-poser.md`, images dans `maquettes/Choix.html` (D1 à D20).
+3. Poser les 22 décisions en une fois : `decisions-a-poser.md`, images dans `maquettes/Choix.html`.
 4. Déposer ces lignes dans le plan de leur propriétaire (les claims sont refusées à une session cloud, erreur 403) :
    - CRM : la recherche de client ne cherche que par nom et ICE ; ajouter le téléphone (06…, +212…, avec espaces).
    - Records (`views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
