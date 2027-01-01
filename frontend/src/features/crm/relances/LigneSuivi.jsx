@@ -284,8 +284,9 @@ export default function LigneSuivi(props) {
   }
 
   // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel ; le script reste sous la ligne ouverte. La fiche
-  // d'exemple garde son panneau : on ne compose pas pour s'exercer.
-  const lienAppel = telephone && !etape.exemple && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
+  // d'exemple garde son panneau : on ne compose pas pour s'exercer. « Par écrit uniquement » aussi : la ligne
+  // ouverte le dit avant tout appel.
+  const lienAppel = telephone && !etape.exemple && etape.lead_contact_preference !== 'whatsapp_only' && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
     ? telHref(etape.lead_telephone) : null
   // L5S-157 — les issues du retour d'appel. Une note déjà dictée suit dans le panneau « Fait » (son brouillon).
   const autreIssue = (note) => {

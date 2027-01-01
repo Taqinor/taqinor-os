@@ -5,7 +5,7 @@ import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue }
 import { oublierAppel } from './appelPasse'
 import { dateRendue } from './datesSuivi'
 import { lignesEntieres } from './suiviApi'
-import { direGeste, direRetirees, messageApres } from './direGeste'
+import { direGeste, direRetirees, direVeille, messageApres } from './direGeste'
 
 /* Les gestes de la ligne qui écrivent, communs au cockpit et au suivi : l'envoi, puis le journal de la
    séance que montre « Dernier geste » (L5S-146). Rien n'est annulé ici sans le serveur : il dit si un geste
@@ -58,7 +58,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
       const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null
       setJournal((j) => [...j.filter((g) => g.id !== id), {
         id, etape, action, texte: direGeste(etape, action, action === 'reporter' ? { ...payload, ...dateRendue(res?.data) } : payload),
-        suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : [messageProchaineTouche(res?.data?.prochaine_touche), direRetirees(res?.data?.etapes_retirees)].filter(Boolean).join(' ') || null,
+        suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : [action === 'reporter' && direVeille(etape, payload, res?.data), messageProchaineTouche(res?.data?.prochaine_touche), direRetirees(res?.data?.etapes_retirees)].filter(Boolean).join(' ') || null,
         annulable: CLOTURES.includes(action) && annulation?.possible !== false,
         message: messageApres(etape, action, payload), refus: '',
       }])

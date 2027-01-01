@@ -754,6 +754,14 @@ describe('L5S-157/178 — appeler, puis revenir', () => {
     expect(question()).not.toBeInTheDocument()
   })
 
+  it('L5S-185 « par écrit uniquement » : « Appeler » ne compose pas, il ouvre la ligne, qui le dit', async () => {
+    monter({ lead_contact_preference: 'whatsapp_only' })
+    expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Appeler' }))
+    expect(await screen.findByTestId('preference-contact')).toHaveTextContent('par écrit uniquement')
+    expect(compte).not.toHaveBeenCalled()
+  })
+
   it('page rechargée : la question est là ; la fermer n’écrit rien et l’étape reste à faire', () => {
     const vue = monter()
     composer()
