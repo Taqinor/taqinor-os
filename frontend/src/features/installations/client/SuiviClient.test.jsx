@@ -551,8 +551,8 @@ describe('SuiviClient — relecture 3', () => {
   it('PC3-09 — une photo ou une étape faite ne porte jamais un jour futur', () => a(9, 0, () => {
     const nouvelles = [{ ...EXEMPLE.nouvelles[0], date: '2026-12-28' }, { ...EXEMPLE.nouvelles[0], date: '2026-12-23', photo_url: '/b/' }]
     render(<SuiviClient suivi={{ ...aLEtape(3, {}, { 1: '2026-12-30' }), nouvelles, prochain_passage: null }} />)
-    expect(screen.getByRole('link', { name: 'Voir la photo' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Voir la photo du mercredi 23\sdécembre/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Voir la photo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Voir la photo du mercredi 23\sdécembre/ })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/(28|30)\sdéc/)
   }))
 
@@ -708,11 +708,33 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
 
   it('ACHT1903 — une photo relue par le bureau paraît en vignette, par son lien à jeton', () => {
     render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
-    const lien = screen.getByRole('link', { name: /^Voir la photo du samedi 5\sdécembre$/ })
-    expect(lien).toHaveAttribute('href', PHOTO)
-    expect(lien.querySelector('img')).toHaveAttribute('src', PHOTO)
+    const vignette = screen.getByRole('button', { name: /^Voir la photo du samedi 5\sdécembre$/ })
+    expect(vignette.querySelector('img')).toHaveAttribute('src', PHOTO)
     // les lignes d'étape n'ont pas de vignette
     expect(document.querySelectorAll('.ch-suivi__vignette')).toHaveLength(1)
+  })
+
+  it('PT-17 — la photo s’ouvre en grand sur la page ; un appui, Échap ou le retour la ferme', async () => {
+    render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
+    const vignette = screen.getByRole('button', { name: /^Voir la photo du/ })
+    const ouvrir = async () => {
+      vignette.focus()
+      fireEvent.click(vignette)
+      const d = screen.getByRole('dialog', { name: /Photo de votre chantier, samedi 5\sdécembre/ })
+      expect(d.querySelector('img')).toHaveAttribute('src', PHOTO)
+      await waitFor(() => expect(window.history.state?.lwCouche).toBeTruthy())
+      return within(d).getByRole('button', { name: /Fermer/ })
+    }
+    fireEvent.click(await ouvrir())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(vignette).toHaveFocus())
+    await waitFor(() => expect(window.history.state?.lwCouche).toBeFalsy())
+    fireEvent.keyDown(await ouvrir(), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(window.history.state?.lwCouche).toBeFalsy())
+    await ouvrir()
+    window.history.back()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('ACHT1903 — les trois photos d’un même jour tiennent sur une seule ligne', () => {
@@ -725,7 +747,7 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
     expect(lignes).toHaveLength(2)
     expect(lignes[0].querySelectorAll('.ch-suivi__vignette')).toHaveLength(3)
     expect(lignes[0]).toHaveTextContent('Photos de votre chantier')
-    expect(screen.getByRole('link', { name: /^Voir la photo 3 du samedi 5\sdécembre$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Voir la photo 3 du samedi 5\sdécembre$/ })).toBeInTheDocument()
   })
 
   it('une photo sans lien servi, ou vers un autre site en clair, n’est jamais affichée', () => {

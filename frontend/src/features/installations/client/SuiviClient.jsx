@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import PhotoEnGrand from './PhotoEnGrand'
 import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -427,6 +428,7 @@ function lignesDeLEtape(etapes, rang, datePose) {
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, onRepondre = null }) {
   const s = suivi || {}
+  const [photo, setPhoto] = useState(null) // PT-17 — la photo ouverte en grand
   // Le prochain passage est choisi par le SERVEUR, une fois pour l'aperçu du bureau et pour
   // chaque lien du client : aucune page n'en choisit un autre.
   const intervention = s.prochain_passage ?? null
@@ -571,10 +573,12 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                   {n.date && <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>}
                   <span className="ch-suivi__nouvelle-texte">{n.texte}</span>
                   {n.photos.map((url, i) => (
-                    <a key={url} className="ch-suivi__vignette" href={url} target="_blank" rel="noopener noreferrer"
+                    <button key={url} type="button" className="ch-suivi__vignette"
+                      onClick={() => setPhoto({
+                        url, titre: `Photo de votre chantier${dateLongue(n.date) ? `, ${dateLongue(n.date)}` : ''}` })}
                       aria-label={`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`}>
                       <img src={url} alt="" width="44" height="44" loading="lazy" />
-                    </a>
+                    </button>
                   ))}
                 </li>
               ))}
@@ -619,6 +623,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
       </section>
 
       <PiedContact nom={nomContact} role={roleContact} e164={e164} />
+      <PhotoEnGrand photo={photo} onFermer={() => setPhoto(null)} />
     </div>
   )
 }
