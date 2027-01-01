@@ -284,6 +284,14 @@ describe('Retouches après essai sur le serveur', () => {
 })
 
 describe('ClotureTicket (dialogue de la fiche)', () => {
+  it('un seul titre, nom accessible du dialogue, avec l\'appareil dessous', async () => {
+    render(<ClotureTicket ticket={TICKET} cible="resolu" onFermer={vi.fn()} onTermine={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    expect(screen.getByRole('dialog', { name: 'Résoudre SAV-2026-0009' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: /SAV-2026-0009|Assistant/ })).toHaveLength(1)
+    expect(screen.getAllByText('Onduleur X')).toHaveLength(1)
+  })
+
   it('fermer après un envoi partiel fait relire le ticket par la fiche', async () => {
     savApi.addTicketPiece.mockRejectedValueOnce({
       response: { status: 409, data: { detail: 'Stock insuffisant : 0 en main.' } },
