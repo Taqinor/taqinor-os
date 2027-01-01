@@ -30,7 +30,11 @@ evidence for; if something is not yet verified, say so explicitly. If tests fail
 - **Deux recherches, pas une** (demande du fondateur : « double search ») : tour 1 large ; puis relisez, nommez les zones
   minces ou contradictoires, et lancez un tour 2 de lanes NEUVES qui zooment dessus. Ensuite un sous-agent NEUF (`sonnet`)
   recontrôle, en rouvrant la page, chaque affirmation qui change l'écran et 20 % du reste ; un échantillon raté renvoie la
-  lane. Arrêt : deux tours de suite à 5 % de thèmes neufs au plus sur les trois axes, ou quatre tours.
+  lane. Le fondateur a précisé le 01/01/2027 : « really spend a lot of time and many rounds looking on the net and on
+  forums » avant toute tâche et toute maquette. Donc : TROIS tours au moins, quoi qu'il arrive ; à chaque tour les lanes
+  sont neuves et cherchent ailleurs (autres produits, autres forums, autres langues, autres mots) ; arrêt seulement après
+  deux tours de suite à 5 % de thèmes neufs au plus sur les trois axes, ou au septième tour. Ne raccourcissez pas pour
+  économiser : mieux vaut un tour de plus qu'une zone mince.
 - **Voix des utilisateurs** : forums, avis, fils de discussion, en français, en anglais ET en arabe. Une demande est une
   solution proposée : réécrivez-la comme le problème derrière. Comptez les auteurs et fils DISTINCTS par thème ; moins de
   trois auteurs = « anecdote ». Les sites d'avis à classement payé et les avis sollicités sont marqués et pèsent moins.
