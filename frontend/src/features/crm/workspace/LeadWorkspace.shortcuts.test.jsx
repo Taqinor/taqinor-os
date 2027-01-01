@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { renderLeadWorkspace, makeStore } from '../../../test/leadWorkspaceHarness'
+import { renderLeadWorkspace, renderAvecConfirmation } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
@@ -97,18 +97,7 @@ describe('LW16 — reculer d’étape se confirme avant le PATCH', () => {
   const LEAD_AU_DEVIS = { ...LEAD_A, stage: QUOTE_SENT }
   const TITRE_RECUL = `Ramener « ${LEAD_A.nom} » de ${STAGE_LABELS[QUOTE_SENT]} à ${STAGE_LABELS[CONTACTED]} ?`
 
-  function ouvrirAvecConfirmation(lead) {
-    crmApi.getLead.mockResolvedValue({ data: lead })
-    return render(
-      <Provider store={makeStore(42, { permissions: ['crm_modifier'] })}>
-        <MemoryRouter>
-          <ConfirmProvider>
-            <LeadWorkspace lead={lead} onClose={vi.fn()} onSaved={vi.fn()} />
-          </ConfirmProvider>
-        </MemoryRouter>
-      </Provider>,
-    )
-  }
+  const ouvrirAvecConfirmation = (lead) => renderAvecConfirmation(lead, { permissions: ['crm_modifier'] })
 
   async function choisirEtape(cle) {
     fireEvent.keyDown(document.querySelector('.lw-stagepill'), { key: 'Enter' })
