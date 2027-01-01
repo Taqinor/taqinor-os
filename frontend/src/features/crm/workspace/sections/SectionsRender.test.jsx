@@ -578,7 +578,7 @@ describe('L5F-231 — groupes fermés à l’ouverture, jamais refermés pendant
         refData={{ users: [], tagOptions: [], motifOptions: [] }}
       />,
     )
-    expect(ouverte(container, 'visite')).toBe(true)
+    expect(tete(container, 'visite')).toHaveAttribute('aria-expanded', 'true')
     // Le bandeau non plus n'a rien à faire dans un formulaire vierge.
     expect(screen.queryByLabelText('Informations à compléter')).toBeNull()
   })
