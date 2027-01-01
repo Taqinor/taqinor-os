@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -9,13 +9,26 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 beforeAll(polyfillResizeObserver)
 
+// L5 H8 — « Approuver » attend 8 s : on laisse le délai s'écouler.
+async function approuverEtLaisserPartir(bouton) {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fireEvent.click(bouton)
+  await act(() => vi.advanceTimersByTimeAsync(8000))
+  vi.useRealTimers()
+}
+
 function renderPage(ui) {
+  const store = configureStore({
+    reducer: { auth: (s = { user: { id: 1 }, role: 'admin', permissions: [] }) => s },
+  })
   return render(
-    <MemoryRouter>
-      <ThemeProvider>
-        <ConfirmProvider>{ui}</ConfirmProvider>
-      </ThemeProvider>
-    </MemoryRouter>,
+    <Provider store={store}>
+      <MemoryRouter>
+        <ThemeProvider>
+          <ConfirmProvider>{ui}</ConfirmProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </Provider>,
   )
 }
 
@@ -23,17 +36,9 @@ function renderPage(ui) {
    sources (aucun filtre `source=` par défaut), contrairement à la vue étroite
    de WorkflowsScreen (source=workflow uniquement). */
 
-// AERR125 — Select natif (Radix ne s'ouvre pas sous jsdom) et sélecteur de
-// période réduit à un bouton qui choisit « du 10 au 12 novembre » (début de
-// jour, comme le vrai DateRangePicker).
+// AERR125 — Select natif (Radix ne s'ouvre pas sous jsdom).
 vi.mock('../../ui', async (importActual) => ({
   ...(await import('../../test/selectNatif')).avecSelectNatif(await importActual()),
-  DateRangePicker: ({ onChange }) => (
-    <button type="button" onClick={() => onChange({
-      start: new Date(2026, 10, 10), end: new Date(2026, 10, 12) })}>
-      Choisir la période
-    </button>
-  ),
 }))
 
 vi.mock('../../api/reportingApi', () => ({
@@ -57,6 +62,9 @@ vi.mock('../../api/reportingApi', () => ({
     deciderApprobationsEnMasse: vi.fn(() => Promise.resolve({
       data: { resultats: [{ source: 'automation', id: 1, ok: true }] },
     })),
+    approuverEnQuittant: vi.fn(() => Promise.resolve()),
+    ficheApprobation: vi.fn(() => Promise.reject({ response: { status: 404 } })),
+    complementApprobation: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -122,7 +130,7 @@ describe('ApprobationsPage (XKB1/ZCTR7-9 — boîte d’approbations centralisé
     await screen.findAllByText('Règle X')
 
     const approveButtons = await screen.findAllByTestId('approbation-approve-automation-1')
-    approveButtons[0].click()
+    await approuverEtLaisserPartir(approveButtons[0])
 
     await waitFor(() => expect(reportingApi.deciderApprobation).toHaveBeenCalledWith(
       'automation', 1, 'approuver', '',
@@ -137,7 +145,7 @@ describe('ApprobationsPage — AERR59 relecture rejetée', () => {
     await screen.findAllByText('Règle X')
     reportingApi.approbationsEnAttente.mockRejectedValueOnce(new Error('boom'))
     const boutons = await screen.findAllByTestId('approbation-approve-automation-1')
-    boutons[0].click()
+    await approuverEtLaisserPartir(boutons[0])
     expect(await screen.findByTestId('approbations-pas-a-jour')).toBeInTheDocument()
     expect(screen.getAllByText('Réquisition R-007').length).toBeGreaterThan(0)
     expect(screen.queryByText('Aucune demande en attente')).toBeNull()
@@ -152,8 +160,9 @@ describe('ApprobationsPage — AERR125 période de délégation', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     await screen.findByTestId('delegation-revoke-5')
     fireEvent.change(document.getElementById('delegation-suppleant'), { target: { value: '2' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Choisir la période' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
+    fireEvent.change(screen.getByLabelText(/^Du/), { target: { value: '2026-11-10' } })
+    fireEvent.change(screen.getByLabelText(/^Au \(obligatoire\)/), { target: { value: '2026-11-12' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Activer la délégation' }))
   }
 
   it('délégation du 10 au 12 : date_fin en fin de journée locale', async () => {
@@ -235,18 +244,29 @@ describe('ApprobationsPage — L5 F1 lien de notification /approbations/:source/
     expect(lien?.component).toBe(base.component)
   })
 
-  it('pré-règle le filtre « Source » sur la source du chemin', async () => {
+  it('le chemin ouvre la fiche de la demande, sans filtrer la file', async () => {
     reportingApi.approbationsEnAttente.mockClear()
-    renderAt('/approbations/workflow/12', chemin)
+    renderAt('/approbations/installations/7', chemin)
+    const fiche = await screen.findByRole('dialog')
+    await waitFor(() => expect(fiche).toHaveTextContent('Réquisition R-007'))
+    expect(reportingApi.ficheApprobation).toHaveBeenCalledWith('installations', 7)
+    expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({ trier: 'urgence' })
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('« ?source= » pré-règle toujours le filtre « Source »', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations?source=workflow')
     await waitFor(() => expect(reportingApi.approbationsEnAttente)
       .toHaveBeenCalledWith({ source: 'workflow', trier: 'urgence' }))
   })
 
-  it('source inconnue : boîte non filtrée', async () => {
-    reportingApi.approbationsEnAttente.mockClear()
-    renderAt('/approbations/inconnue/12', chemin)
-    await waitFor(() => expect(reportingApi.approbationsEnAttente)
-      .toHaveBeenCalledWith({ trier: 'urgence' }))
+  it('demande invisible pour ce compte : le dit, sans bouton', async () => {
+    renderAt('/approbations/workflow/12', chemin)
+    const fiche = await screen.findByRole('dialog')
+    await within(fiche).findByText('Cette demande n’est pas visible pour ce compte.')
+    expect(within(fiche).queryByRole('button', { name: /Approuver|Refuser/ })).toBeNull()
   })
 })
 
@@ -272,20 +292,20 @@ describe('ApprobationsPage — L5 F3 chargement en échec', () => {
     expect((await screen.findAllByText('Règle X')).length).toBeGreaterThan(0)
   })
 
-  it('demandes ad-hoc : échec ≠ « Aucune demande »', async () => {
-    automationApi.getApprovalRequestTypes.mockRejectedValueOnce(new Error('boom'))
+  it('mes demandes : échec ≠ « Aucune demande »', async () => {
     renderAt('/approbations')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
-    await screen.findByText('Chargement des demandes impossible')
-    expect(screen.queryByText('Aucune demande en attente')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Soumettre une demande')).toBeInTheDocument()
+    await screen.findAllByText('Règle X')
+    reportingApi.approbationsEnAttente.mockRejectedValueOnce(new Error('boom'))
+    await userEvent.click(screen.getByRole('tab', { name: 'Mes demandes' }))
+    await screen.findByText('Chargement de vos demandes impossible')
+    expect(screen.queryByText('Aucune demande')).toBeNull()
   })
 
   it('délégations : échec ≠ « Aucune délégation »', async () => {
-    automationApi.getDelegations.mockRejectedValueOnce(new Error('boom'))
     renderAt('/approbations')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findAllByText('Règle X')
+    automationApi.getDelegations.mockRejectedValueOnce(new Error('boom'))
+    await userEvent.click(screen.getByRole('tab', { name: 'Délégations' }))
     await screen.findByText('Chargement des délégations impossible')
     expect(screen.queryByText('Aucune délégation')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
@@ -294,17 +314,11 @@ describe('ApprobationsPage — L5 F3 chargement en échec', () => {
 })
 
 describe('ApprobationsPage — L5 F4 le message du serveur est affiché', () => {
-  const pending = (p) => Promise.resolve({ data: { results: p?.status === 'pending'
-    ? [{ id: 9, status: 'pending', request_type_nom: 'Achat', payload: {} }] : [] } })
-
   async function approuver(erreurServeur) {
-    automationApi.getApprovalRequests.mockImplementationOnce(pending)
-      .mockImplementationOnce(pending)
-    automationApi.approveApprovalRequest.mockRejectedValueOnce(erreurServeur)
+    reportingApi.deciderApprobation.mockRejectedValueOnce(erreurServeur)
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     renderAt('/approbations')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Approuver/ }))
+    await approuverEtLaisserPartir(await screen.findByTestId('approbation-approve-automation-1'))
     await waitFor(() => expect(erreur).toHaveBeenCalled())
     const message = erreur.mock.calls[0][0]
     erreur.mockRestore()
@@ -317,7 +331,7 @@ describe('ApprobationsPage — L5 F4 le message du serveur est affiché', () => 
   })
 
   it('sans detail : phrase générique, sans hypothèse entre parenthèses', async () => {
-    expect(await approuver(new Error('boom'))).toBe('Décision impossible.')
+    expect(await approuver(new Error('boom'))).toBe('Action impossible.')
   })
 })
 
@@ -335,7 +349,9 @@ describe('ApprobationsPage — L5 F5 échec partiel d’une décision en masse',
     ] } })
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     await toutSelectionner()
-    await userEvent.click(screen.getByRole('button', { name: /Approuver la sélection/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Approuver les 2' }))
+    await userEvent.click(within(screen.getByRole('dialog'))
+      .getByRole('button', { name: 'Approuver les 2' }))
     await waitFor(() => expect(erreur).toHaveBeenCalledWith(
       '1 traitée(s), 1 échec(s). Réquisition R-007 : Accès refusé.'))
     erreur.mockRestore()
@@ -346,7 +362,7 @@ describe('ApprobationsPage — L5 F5 échec partiel d’une décision en masse',
       .mockImplementationOnce(() => Promise.reject({ response: { data: { detail: 'Accès refusé.' } } }))
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     await toutSelectionner()
-    await userEvent.click(screen.getByRole('button', { name: /Refuser la sélection/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Refuser les 2' }))
     await userEvent.type(screen.getByLabelText('Motif du refus — Règle X'), 'Doublon')
     await userEvent.type(screen.getByLabelText('Motif du refus — Réquisition R-007'), 'Hors budget')
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer le refus' }))
@@ -396,7 +412,7 @@ describe('ApprobationsPage — L5 L2-2 liste des comptes refusée (palier limit�
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
     expect(screen.getByText(INDISPONIBLE)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Déléguer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Activer la délégation' })).toBeNull()
     expect(screen.queryByText('Chargement des délégations impossible')).toBeNull()
   })
 
@@ -412,7 +428,7 @@ describe('ApprobationsPage — L5 L2-2 liste des comptes refusée (palier limit�
 describe('ApprobationsPage — A9 la file se relit sans démonter la table', () => {
   const NOM = 'Approbations en attente'
   const recherche = () => screen.getByPlaceholderText('Rechercher une demande…')
-  const approuver = async (cle) => userEvent.click(
+  const approuver = async (cle) => approuverEtLaisserPartir(
     (await screen.findAllByTestId(`approbation-approve-${cle}`))[0])
   const reponse = (...items) => ({ data: { items, total: items.length } })
   const A = { source: 'automation', id: 1, libelle: 'Règle X', anciennete_jours: 2 }
@@ -469,7 +485,7 @@ describe('ApprobationsPage — A9 la file se relit sans démonter la table', () 
     renderPage(<ApprobationsPage />)
     await screen.findAllByText('Règle X')
     // La 1re case est « tout sélectionner » ; la 2e est la 1re ligne (Règle X).
-    await userEvent.click(screen.getAllByRole('checkbox')[1])
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Choisir Règle X' }))
     await screen.findByRole('region', { name: '1 ligne(s) sélectionnée(s)' })
     reportingApi.approbationsEnAttente.mockResolvedValueOnce(reponse(B))
     await approuver('automation-1')
@@ -544,32 +560,21 @@ describe('ApprobationsPage — L5 B2 la demande d’abord, la source ensuite', (
     ] } })
     renderAt('/approbations')
     await screen.findAllByText('Règle X')
-    return [...document.querySelector('[data-dt-cards]').children]
+    return ['automation-1', 'installations-7']
+      .map((cle) => screen.getByTestId(`approbation-ligne-${cle}`).textContent)
   }
 
-  it('ligne : demande, qui, combien, puis la source', async () => {
-    await ouvrir()
-    const entetes = screen.getAllByRole('columnheader')
-      .map((th) => th.textContent.trim()).filter(Boolean)
-    expect(entetes.slice(0, 4)).toEqual(['Demande', 'Demandeur', 'Montant', 'Source'])
+  it('la demande, puis qui et d’où, puis combien', async () => {
+    const [, texte] = await ouvrir()
+    const rang = ['Réquisition R-007', 'nadia', 'Installations', 'MAD'].map((m) => texte.indexOf(m))
+    expect(rang.every((r) => r >= 0)).toBe(true)
+    expect([...rang].sort((a, b) => a - b)).toEqual(rang)
+    expect(texte).toMatch(/1.?200/)
   })
 
-  it('carte : la demande en titre, le montant en grand, la source après « qui »', async () => {
-    const [, avecMontant] = await ouvrir()
-    expect(avecMontant.querySelector('.text-sm.font-semibold').textContent).toBe('Réquisition R-007')
-    expect(avecMontant.querySelector('.text-2xl').textContent).toMatch(/1.?200/)
-    const texte = avecMontant.textContent
-    expect(texte.indexOf('Demandeur')).toBeLessThan(texte.indexOf('Source'))
-  })
-
-  it('carte sans montant : aucun « — » en grand (le bureau garde le sien)', async () => {
+  it('sans montant : aucun « — » ni chiffre inventé', async () => {
     const [sansMontant] = await ouvrir()
-    expect(sansMontant.querySelector('.text-sm.font-semibold').textContent).toBe('Règle X')
-    // Rien d'affiché sous 768 px : le tiret n'est visible qu'au bureau.
-    const enGrand = sansMontant.querySelector('.text-2xl')
-    for (const noeud of enGrand.childNodes) {
-      expect(noeud.className).toMatch(/(^| )hidden( |$)/)
-    }
+    expect(sansMontant).not.toMatch(/—|MAD/)
   })
 })
 
@@ -614,20 +619,350 @@ describe('ApprobationsPage — L5 A10 « Approuver » et « Refuser » visables 
     await screen.findAllByText('Règle X')
     const approuver = screen.getAllByTestId('approbation-approve-automation-1')
     const refuser = screen.getAllByTestId('approbation-reject-automation-1')
-    expect(approuver).toHaveLength(2)
+    expect(approuver).toHaveLength(1)
     approuver.forEach((bouton, i) => verifier(bouton, refuser[i]))
   })
 
-  it('dans les demandes ad-hoc', async () => {
-    const { default: automationApi } = await import('../../api/automationApi')
-    automationApi.getApprovalRequests.mockImplementation((p) => Promise.resolve({ data: {
-      results: p?.status === 'pending'
-        ? [{ id: 9, status: 'pending', request_type_nom: 'Achat', payload: {} }] : [] } }))
+  it('sur « Nouvelle demande » dans mes demandes', async () => {
     renderAt('/approbations')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
-    const approuver = await screen.findByRole('button', { name: /^Approuver$/ })
-    verifier(approuver, screen.getByRole('button', { name: /^Refuser$/ }))
-    automationApi.getApprovalRequests.mockImplementation(
-      () => Promise.resolve({ data: { results: [] } }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    expect(await screen.findByRole('button', { name: 'Nouvelle demande' })).toHaveClass('max-md:min-h-12')
+  })
+})
+
+// Réponse d'une vue du contrat du Lot 5 (`?vue=`), simulée avec ses clés.
+function serveurAvecVues(parVue) {
+  const appel = ({ vue = 'a_decider' } = {}) => Promise.resolve({
+    data: { vue, voit_tout: false, items: parVue[vue] ?? [], total: (parVue[vue] ?? []).length } })
+  reportingApi.approbationsEnAttente.mockImplementation(appel)
+}
+
+describe('ApprobationsPage — L5 H4/H6 quatre onglets et boutons selon le droit', () => {
+  const origine = reportingApi.approbationsEnAttente.getMockImplementation()
+  afterEach(() => reportingApi.approbationsEnAttente.mockImplementation(origine))
+
+  const ligne = (extra) => ({ source: 'demande_libre', id: 3, libelle: 'Congé exceptionnel',
+    demandeur: 'omar', cree_le: '2026-12-31T09:00:00Z', anciennete_jours: 1, ...extra })
+
+  it('« À décider (n) », « Mes demandes », « Décidées », « Délégations » ; plus d’onglet ad-hoc', async () => {
+    renderAt('/approbations')
+    expect(await screen.findByRole('tab', { name: 'À décider (2)' })).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent))
+      .toEqual(['À décider (2)', 'Mes demandes', 'Décidées', 'Délégations'])
+  })
+
+  it('peut_decider refusé : aucun bouton, la raison est écrite', async () => {
+    serveurAvecVues({ a_decider: [ligne({ peut_decider: false, motif_blocage: 'Réservé à Reda.' })] })
+    renderAt('/approbations')
+    expect(await screen.findByText('Réservé à Reda.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Approuver|Refuser/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Choisir Congé exceptionnel' })).toBeNull()
+  })
+
+  it('« Mes demandes » dit l’état de chacune et offre « Nouvelle demande »', async () => {
+    serveurAvecVues({ mes_demandes: [
+      ligne({ etat: 'en_attente', attend: ['Reda'] }),
+      ligne({ id: 4, libelle: 'Achat pince', etat: 'refusee', decide_par: 'Reda',
+        decide_le: '2026-12-31T10:00:00Z', motif: 'Trop cher', attend: [] }),
+    ] })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    expect(await screen.findByText('En attente · attend la décision de Reda')).toBeInTheDocument()
+    expect(screen.getByText(/^Refusée par Reda/)).toBeInTheDocument()
+    expect(screen.getByText('Motif : « Trop cher »')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nouvelle demande' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Approuver$/ })).toBeNull()
+    expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({ vue: 'mes_demandes' })
+  })
+
+  it('« Décidées » : décision, auteur, au nom de qui', async () => {
+    serveurAvecVues({ decidees: [ligne({ etat: 'approuvee', decide_par: 'Karim',
+      decide_le: '2026-12-31T10:00:00Z', au_nom_de: { id: 2, nom: 'Reda' } })] })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Décidées' }))
+    expect(await screen.findByText(/par Karim au nom de Reda/)).toBeInTheDocument()
+    expect(screen.getByText('Approuvée')).toBeInTheDocument()
+  })
+
+  it('ancien serveur (sans `vue`) : la file en attente n’est pas montrée comme « mes demandes »', async () => {
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    expect(await screen.findByText('Cette vue n’est pas encore disponible.')).toBeInTheDocument()
+    expect(screen.queryByText('Règle X')).toBeNull()
+  })
+})
+
+// L5 H8 — « Approuvé · Annuler » : rien ne part avant la fin du délai, et rien
+// ne se perd si l'on s'en va.
+describe('ApprobationsPage — L5 H8 délai d’annulation', () => {
+  const LIGNES = [
+    { source: 'automation', id: 1, libelle: 'Règle X', demandeur: 'sami' },
+    { source: 'installations', id: 7, libelle: 'Réquisition R-007', demandeur: 'nadia', montant: 1200 },
+  ]
+  const parDefaut = reportingApi.approbationsEnAttente.getMockImplementation()
+
+  async function ouvrir(lignes = LIGNES) {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve(
+      { data: { items: lignes, total: lignes.length } }))
+    const vue = renderAt('/approbations')
+    await screen.findByText(lignes[0].libelle)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    return vue
+  }
+  const approuver = (cle) => fireEvent.click(screen.getByTestId(`approbation-approve-${cle}`))
+  const passer = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const parti = () => reportingApi.deciderApprobation.mock.calls
+
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    vi.useRealTimers()
+    reportingApi.approbationsEnAttente.mockImplementation(parDefaut)
+  })
+
+  it('le serveur n’est appelé qu’au bout de 8 secondes', async () => {
+    await ouvrir()
+    approuver('automation-1')
+    expect(screen.getByRole('status')).toHaveTextContent(/Approuvé ·\s*Annuler/)
+    expect(screen.queryByTestId('approbation-approve-automation-1')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
+    await passer(7000)
+    expect(parti()).toEqual([])
+    await passer(1100)
+    expect(parti()).toEqual([['automation', 1, 'approuver', '']])
+  })
+
+  it('« Annuler » n’envoie rien et rend la ligne', async () => {
+    await ouvrir()
+    approuver('automation-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await passer(20000)
+    expect(parti()).toEqual([])
+    expect(reportingApi.approuverEnQuittant).not.toHaveBeenCalled()
+    expect(screen.getByTestId('approbation-approve-automation-1')).toHaveFocus()
+  })
+
+  it('deux approbations de suite ont chacune leur délai', async () => {
+    await ouvrir()
+    approuver('automation-1')
+    await passer(3000)
+    approuver('installations-7')
+    await passer(5100)
+    expect(parti()).toEqual([['automation', 1, 'approuver', '']])
+    await passer(3000)
+    expect(parti()).toHaveLength(2)
+  })
+
+  it('quitter la page (pagehide) envoie aussitôt, une seule fois', async () => {
+    const vue = await ouvrir()
+    approuver('automation-1')
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(reportingApi.approuverEnQuittant.mock.calls).toEqual([['automation', 1]])
+    await passer(20000)
+    vue.unmount()
+    expect(reportingApi.approuverEnQuittant).toHaveBeenCalledTimes(1)
+    expect(parti()).toEqual([])
+  })
+
+  it('démonter l’écran envoie aussitôt', async () => {
+    const vue = await ouvrir()
+    approuver('automation-1')
+    vue.unmount()
+    expect(reportingApi.approuverEnQuittant.mock.calls).toEqual([['automation', 1]])
+  })
+
+  it('échec à l’envoi : la ligne revient avec la raison', async () => {
+    await ouvrir()
+    reportingApi.deciderApprobation.mockRejectedValueOnce(
+      { response: { data: { detail: 'Déjà décidée.' } } })
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    approuver('automation-1')
+    await passer(8100)
+    const ligne = screen.getByTestId('approbation-ligne-automation-1')
+    expect(ligne).toHaveTextContent('Déjà décidée.')
+    expect(screen.getByTestId('approbation-approve-automation-1')).toBeInTheDocument()
+    erreur.mockRestore()
+  })
+
+  it('irréversible : confirmation qui nomme effet, montant, personne ; envoi sans délai', async () => {
+    await ouvrir([{ source: 'installations', id: 7, libelle: 'Remise R-7', demandeur: 'nadia',
+      montant: 1200, irreversible: true, effet: 'Le devis part au client.' }])
+    approuver('installations-7')
+    const boite = screen.getByRole('dialog')
+    expect(boite).toHaveTextContent('Le devis part au client.')
+    expect(boite).toHaveTextContent(/1.?200/)
+    expect(boite).toHaveTextContent('nadia')
+    expect(parti()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver' }))
+    await passer(0)
+    expect(parti()).toEqual([['installations', 7, 'approuver', '']])
+  })
+
+  it('en lot : confirmation, puis les échecs restent cochés avec leur raison', async () => {
+    await ouvrir()
+    reportingApi.deciderApprobationsEnMasse.mockResolvedValueOnce({ data: { resultats: [
+      { source: 'automation', id: 1, ok: true },
+      { source: 'installations', id: 7, ok: false, detail: 'à décider seule, avec un motif' },
+    ] } })
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver les 2' }))
+    const boite = screen.getByRole('dialog')
+    expect(boite).toHaveTextContent('Approuver 2 demandes ?')
+    expect(boite).toHaveTextContent(/sami.*nadia|nadia.*sami/)
+    expect(boite).toHaveTextContent(/1.?200/)
+    expect(reportingApi.deciderApprobationsEnMasse).not.toHaveBeenCalled()
+    fireEvent.click(within(boite).getByRole('button', { name: 'Approuver les 2' }))
+    await passer(0)
+    expect(screen.getByRole('checkbox', { name: 'Choisir Réquisition R-007' })).toBeChecked()
+    expect(screen.getByTestId('approbation-ligne-installations-7'))
+      .toHaveTextContent('à décider seule, avec un motif')
+    erreur.mockRestore()
+  })
+
+  it('ma propre demande (Directeur) part sans délai : le passe-outre se demande tout de suite', async () => {
+    await ouvrir([{ source: 'demande_libre', id: 4, libelle: 'Mon achat', ma_demande: true }])
+    approuver('demande_libre-4')
+    await passer(0)
+    expect(parti()).toEqual([['demande_libre', 4, 'approuver', '']])
+  })
+})
+
+describe('reportingApi — L5 H8 envoi qui survit à la fermeture', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('fetch keepalive avec les cookies, sur la route « decider »', async () => {
+    const envoi = vi.fn(() => Promise.resolve({ ok: true, status: 200 }))
+    vi.stubGlobal('fetch', envoi)
+    const { default: reel } = await vi.importActual('../../api/reportingApi')
+    await reel.approuverEnQuittant('ged', 3)
+    const [url, options] = envoi.mock.calls[0]
+    expect(url).toContain('/api/django/reporting/approbations-en-attente/decider/')
+    expect(options).toMatchObject({ method: 'POST', keepalive: true, credentials: 'include' })
+    expect(JSON.parse(options.body)).toEqual({ source: 'ged', id: 3, decision: 'approuver', motif: '' })
+  })
+})
+
+// L5 H10 / A17 — la fiche : tout ce qui sert à décider, boutons sous la main.
+describe('ApprobationsPage — L5 H10 la fiche', () => {
+  const parDefaut = reportingApi.approbationsEnAttente.getMockImplementation()
+  const ACHAT = { source: 'demande_libre', id: 9, libelle: 'Achat', demandeur: 'omar', montant: 1200 }
+  const FICHE = {
+    ...ACHAT,
+    complement_possible: true,
+    champs: [{ libelle: 'Fournisseur', valeur: 'Atlas' }],
+    message: 'Besoin avant lundi.',
+    pieces: [{ nom: 'devis.pdf', url: '/f/devis.pdf' }],
+    alertes: [],
+    historique: [{ quand: '2026-12-30T10:00:00Z', texte: 'Envoyée' }],
+    lien: '/achats/9',
+  }
+
+  async function ouvrir(ligne = ACHAT, fiche = FICHE) {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve(
+      { data: { items: [ligne], total: 1 } }))
+    reportingApi.ficheApprobation.mockResolvedValueOnce({ data: fiche })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('button', { name: ligne.libelle }))
+    return screen.findByRole('dialog')
+  }
+
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    vi.useRealTimers()
+    reportingApi.approbationsEnAttente.mockImplementation(parDefaut)
+  })
+
+  it('champs, alertes, message, pièce, historique, origine et boutons', async () => {
+    const boite = await ouvrir()
+    await within(boite).findByText('Fournisseur')
+    for (const texte of ['Atlas', 'Aucune alerte', 'Envoyée']) {
+      expect(boite).toHaveTextContent(texte)
+    }
+    expect(boite).toHaveTextContent('Besoin avant lundi.')
+    expect(within(boite).getByRole('link', { name: /devis\.pdf/ })).toHaveAttribute('href', '/f/devis.pdf')
+    expect(within(boite).getByRole('link', { name: 'Voir l’écran d’origine' })).toHaveAttribute('href', '/achats/9')
+    for (const nom of ['Approuver', 'Refuser', 'Demander un complément']) {
+      expect(within(boite).getByRole('button', { name: nom })).toHaveClass('max-md:min-h-12')
+    }
+  })
+
+  it('« Demander un complément » envoie le motif', async () => {
+    const boite = await ouvrir()
+    await userEvent.click(await within(boite).findByRole('button', { name: 'Demander un complément' }))
+    await userEvent.type(screen.getByLabelText('Motif du complément demandé'), 'Quel modèle ?')
+    await userEvent.click(screen.getByRole('button', { name: 'Demander le complément' }))
+    await waitFor(() => expect(reportingApi.complementApprobation).toHaveBeenCalledWith(9, 'Quel modèle ?'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('« Approuver » depuis la fiche : même délai d’annulation', async () => {
+    const boite = await ouvrir()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.click(within(boite).getByRole('button', { name: 'Approuver' }))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
+    expect(reportingApi.deciderApprobation).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(7100))
+    expect(reportingApi.deciderApprobation).toHaveBeenCalledWith('demande_libre', 9, 'approuver', '')
+  })
+
+  it('sans le droit de décider : la raison, aucun bouton', async () => {
+    const bloquee = { ...ACHAT, peut_decider: false, motif_blocage: 'Réservé à Reda.' }
+    const boite = await ouvrir(bloquee, { ...FICHE, ...bloquee })
+    await within(boite).findByText('Réservé à Reda.')
+    expect(within(boite).queryByRole('button', { name: /Approuver|Refuser|complément/ })).toBeNull()
+  })
+
+  it('ancien serveur (pas de fiche) : la ligne suffit, sans erreur', async () => {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve(
+      { data: { items: [ACHAT], total: 1 } }))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('button', { name: 'Achat' }))
+    const boite = await screen.findByRole('dialog')
+    await waitFor(() => expect(reportingApi.ficheApprobation).toHaveBeenCalled())
+    expect(boite).toHaveTextContent('omar')
+    expect(boite).not.toHaveTextContent('pas visible')
+    expect(boite).not.toHaveTextContent('Aucune alerte')
+    expect(within(boite).getByRole('button', { name: 'Approuver' })).toBeInTheDocument()
+  })
+})
+
+// L5 H5 — le suppléant sait qui il remplace ; la délégation a toujours une fin.
+describe('ApprobationsPage — L5 H5 suppléant', () => {
+  const parDefaut = reportingApi.approbationsEnAttente.getMockImplementation()
+  afterEach(() => reportingApi.approbationsEnAttente.mockImplementation(parDefaut))
+  const compte = (id) => ({ user: { id }, role: 'responsable', permissions: [] })
+
+  it('bandeau « Vous remplacez … du … au … » pour le suppléant en titre', async () => {
+    renderAt('/approbations', '/approbations', compte(2))
+    const bandeau = await screen.findByTestId('approbations-remplacement')
+    expect(bandeau).toHaveTextContent(/Vous remplacez reda du .+ au .+/)
+    expect(bandeau).toHaveTextContent('« au nom de reda »')
+  })
+
+  it('le délégant ne voit aucun bandeau', async () => {
+    renderAt('/approbations', '/approbations', compte(1))
+    await screen.findByText('Règle X')
+    expect(screen.queryByTestId('approbations-remplacement')).toBeNull()
+  })
+
+  it('« Au nom de … » sur la ligne et sur la fiche', async () => {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve({ data: { total: 1,
+      items: [{ source: 'workflow', id: 3, libelle: 'Bon 3', au_nom_de: { id: 1, nom: 'Reda' } }] } }))
+    renderAt('/approbations', '/approbations', compte(2))
+    expect(await screen.findByTestId('approbation-ligne-workflow-3')).toHaveTextContent('Au nom de Reda')
+    await userEvent.click(screen.getByRole('button', { name: 'Bon 3' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Au nom de Reda')
+  })
+
+  it('sans date de fin, la délégation ne peut pas être activée', async () => {
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByTestId('delegation-revoke-5')
+    fireEvent.change(document.getElementById('delegation-suppleant'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText(/^Du/), { target: { value: '2026-11-10' } })
+    expect(screen.getByRole('button', { name: 'Activer la délégation' })).toBeDisabled()
+    expect(screen.getByText(/Sans date de fin, la délégation ne peut pas être activée/)).toBeInTheDocument()
   })
 })
