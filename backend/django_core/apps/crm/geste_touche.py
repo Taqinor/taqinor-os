@@ -969,12 +969,12 @@ class FicheRendueApresLeGeste:
     def finalize_response(self, request, response, *args, **kwargs):
         fiche = getattr(self, '_fiche', None)
         if fiche and response.status_code < 300:
-            response.data['passage'] = passage_de_la_fiche(
-                self._stage_avant,
-                _etape_de_la_fiche(request.user.company, fiche[0]),
-                self.action, request.data)
             try:
                 with fermee():
+                    response.data['passage'] = passage_de_la_fiche(
+                        self._stage_avant,
+                        _etape_de_la_fiche(request.user.company, fiche[0]),
+                        self.action, request.data)
                     response.data['file'] = _bloc_de_la_fiche(self, *fiche)
             except Exception:  # noqa: BLE001 — le geste est déjà écrit
                 logger.warning('L5S-075: fiche non rendue', exc_info=True)

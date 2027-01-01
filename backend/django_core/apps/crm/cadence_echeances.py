@@ -386,28 +386,42 @@ def _recaler_sur_la_fenetre(lead, gabarit, echeance):
 CREUX_APPELS = (datetime.time(14, 0), datetime.time(16, 0))
 
 
+#: Les plans qui répondent à une demande : leur premier appel part tout de suite.
+_CADENCES_D_UNE_DEMANDE = ('contact', 'deuxieme_affaire')
+
+
 def hors_du_creux(gabarit, gabarits, echeance, company):
     """L5S-087 — un appel CALCULÉ entre 14 h et 16 h passe à 16 h, le même jour.
 
-    N'y touchent pas : le premier appel d'un plan (répondre tout de suite à une
-    demande prime), une heure réglée à la main sur le barreau, le rendez-vous
-    du dimanche, et un jour qui ferme avant 16 h (Ramadan). Une heure promise
-    au client ne passe jamais par ici."""
+    N'y touchent pas : le premier appel d'une prise de contact (répondre tout
+    de suite à une demande prime ; un réveil ou un suivi n'y répond pas), une
+    heure réglée à la main sur le barreau, le rendez-vous du dimanche, et un
+    jour qui ferme avant 16 h (Ramadan). Une heure promise au client ne passe
+    jamais par ici."""
+    from . import horaires
+
+    if (getattr(gabarit, 'dimanche_ok', False)
+            or getattr(gabarit, 'heure_cible', None) is not None
+            or (gabarit.cadence in _CADENCES_D_UNE_DEMANDE
+                and not any(g.ordre < gabarit.ordre
+                            and not horaires.est_un_message(_canal_effectif(g))
+                            for g in gabarits))):
+        return echeance
+    return apres_le_creux(echeance, company, _canal_effectif(gabarit),
+                          samedi=bool(getattr(gabarit, 'samedi_ok', False)))
+
+
+def apres_le_creux(echeance, company, canal, *, samedi=False):
+    """``echeance``, ou 16 h le même jour pour un appel tombé dans le creux."""
     from . import horaires
 
     debut, reprise = CREUX_APPELS
     locale = echeance.astimezone(horaires.CASABLANCA)
-    if (not debut <= locale.time() < reprise
-            or horaires.est_un_message(_canal_effectif(gabarit))
-            or getattr(gabarit, 'dimanche_ok', False)
-            or getattr(gabarit, 'heure_cible', None) is not None
-            or not any(g.ordre < gabarit.ordre
-                       and not horaires.est_un_message(_canal_effectif(g))
-                       for g in gabarits)):
+    if (horaires.est_un_message(canal)
+            or not debut <= locale.time() < reprise):
         return echeance
     fenetre = horaires.fenetre_du_jour(
-        locale.date(), company, canal=_canal_effectif(gabarit),
-        samedi=bool(getattr(gabarit, 'samedi_ok', False)))
+        locale.date(), company, canal=canal, samedi=samedi)
     if fenetre is None or fenetre[1] <= reprise:
         return echeance
     return locale.replace(

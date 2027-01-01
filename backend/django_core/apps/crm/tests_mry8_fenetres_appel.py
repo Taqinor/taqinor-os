@@ -569,13 +569,13 @@ class PlanCompletParJourTests(TestCase):
             company=self.company, nom='Essai suivi 001',
             telephone='+212600000001')
 
-    def _appels(self, cadence, depart):
+    def _appels(self, cadence, depart, **options):
         from apps.crm.cadence_echeances import calculer_echeances_cadence
 
         return [(f'{cadence}, départ {depart:%a %d}, étape {gabarit.ordre}',
                  echeance.astimezone(CASA))
                 for gabarit, echeance in calculer_echeances_cadence(
-                    self.lead, cadence, depart)
+                    self.lead, cadence, depart, **options)
                 if gabarit.canal == 'appel']
 
     def test_quatorze_plans_aucun_appel_hors_des_heures(self):
@@ -652,6 +652,25 @@ class PlanCompletParJourTests(TestCase):
             suite = self.lead.relance_etapes.get(statut='a_faire')
         self.assertEqual(
             (suite.canal, suite.due_at), ('appel', _dt(2026, 9, 7, 16, 0)))
+
+    def test_le_premier_appel_d_un_reveil_saute_le_creux(self):
+        """Un réveil ou un suivi ne répond pas à une demande qui attend."""
+        for cadence in ('reveil', 'apres_devis'):
+            for jour in range(7, 14):
+                with self.subTest(cadence=cadence, jour=jour):
+                    appels = self._appels(
+                        cadence, _dt(2026, 9, jour, 14, 20),
+                        reveil_justifie=True)
+                    self.assertTrue(appels)
+                    self.assertEqual([
+                        f'{nom} : {quand:%a %d/%m %H:%M}'
+                        for nom, quand in appels
+                        if not any(debut <= quand.time() < fin
+                                   for debut, fin in HEURES_DECIDEES)], [])
+
+        [(_nom, premier), *_reste] = self._appels(
+            'reveil', _dt(2026, 9, 7, 14, 20), reveil_justifie=True)
+        self.assertEqual(premier, _dt(2026, 10, 7, 16, 0))
 
     def test_le_premier_appel_et_le_ramadan_ne_bougent_pas(self):
         from apps.crm.cadence_echeances import (
