@@ -1,0 +1,45 @@
+{
+ "console": [
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED"
+ ],
+ "reseau": [],
+ "mesures": {
+  "ongletSecurite": {
+   "x": 314,
+   "y": 998,
+   "width": 256,
+   "height": 32
+  },
+  "entrees": "Paramètres de l'entreprise · Ces informations apparaissent dans l'en-tête de vos devis et factures PDF. · GÉNÉRAL · Prise en main · Société & identité · Démo & Onboarding · VENTES & DEVIS · Leads · Clients · Devis & Factures · Modèles de documents · Tarification & ROI · Messages & relances · Réalisations · Modèles brandés · TERRAIN & STOCK · Stock · Supervision · Checklists · Étapes chantier · Kits d'outillage · Documentation terrain · ÉQUIPE & SÉCURITÉ · Sécurité & terrain · Équipe & rôles · Sécurité du compte · Confidentialité · AUTOMATISATION · Statuts · Automatisations · Notifications · Email · AVANCÉ · Données · API & Webhooks · Avancé · Traductions · Couverture i18n · Applications · Référentiels · Exports planifiés · Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page. · Mode présentation · Masque les coordonnées (email, téléphone, adresse) des clients et pistes lors d'une démonstration devant un prospect. N'affecte jamais les documents officiels. · Désactivé · Démonstration · Cette société est une société de démonstration. Vous pouvez régénérer un jeu de données complet à tout moment. · Réinitialiser les données de démonstration · T · TAQINOR Démo · 12 Boulevard Zerktouni, Casablanca · demo@taqinor.local · +212 5 22 00 00 00 · #2563EB · Aperçu PDF · Identité · Nom de l'entreprise* · Adresse · Coordonnées · Email · Téléphone · Informations légales · RIB / IBAN · Banque · Capital social · Forme juridique · Champs hérités (France) · Paiement & conditions (factures) · Texte libre affiché sur vos factures, juste sous le RIB. Tant qu'un champ est vide, rien ne s'affiche : vos factures restent identiques jusqu'à ce que vous les renseigniez. (Ces blocs ne concernent que les factures, pas les devis premium.) · Instructions de paiement · Conditions générales · Identifiants légaux (Maroc) · L'ICE, l'IF et le RC apparaissent en pied de page de vos factures. · L'ICE est obligatoire au Maroc sur les factures. Renseignez-le pour des factures conformes (vous pouvez tout de même enregistrer sans). · ICE* · IF (Identifiant Fiscal) · RC (Registre de Commerce) · Patente / Taxe professionnelle · CNSS · Apparence PDF · Couleur principale · Aperçu · Logo de l'entreprise · Affiché en en-tête du PDF · Glissez ou parcourez · PNG, JPEG, WebP — max 2 Mo · Signature électronique · Apposée en bas du PDF · Glissez ou parcourez · PNG, JPEG, WebP — max 2 Mo · Aperçu PDF : le logo, la signature et les informations ci-contre apparaissent automatiquement dans l'en-tê",
+  "recherche mot de passe": "Paramètres de l'entreprise · Ces informations apparaissent dans l'en-tête de vos devis et factures PDF. · Aucun réglage correspondant. · GÉNÉRAL · Prise en main · Société & identité · Démo & Onboarding · VENTES & DEVIS · Leads · Clients · Devis & Factures · Modèles de documents · Tarification & ROI · Messages & relances · Réalisations · Modèles brandés · TERRAIN & STOCK · Stock · Supervision · Checklists · Étapes chantier · Kits d'outillage · Documentation terrain · ÉQUIPE & SÉCURITÉ · Sécurité ",
+  "recherche double authentification": "Paramètres de l'entreprise · Ces informations apparaissent dans l'en-tête de vos devis et factures PDF. · Aucun réglage correspondant. · GÉNÉRAL · Prise en main · Société & identité · Démo & Onboarding · VENTES & DEVIS · Leads · Clients · Devis & Factures · Modèles de documents · Tarification & ROI · Messages & relances · Réalisations · Modèles brandés · TERRAIN & STOCK · Stock · Supervision · Checklists · Étapes chantier · Kits d'outillage · Documentation terrain · ÉQUIPE & SÉCURITÉ · Sécurité ",
+  "recherche session": "Paramètres de l'entreprise · Ces informations apparaissent dans l'en-tête de vos devis et factures PDF. · Aucun réglage correspondant. · GÉNÉRAL · Prise en main · Société & identité · Démo & Onboarding · VENTES & DEVIS · Leads · Clients · Devis & Factures · Modèles de documents · Tarification & ROI · Messages & relances · Réalisations · Modèles brandés · TERRAIN & STOCK · Stock · Supervision · Checklists · Étapes chantier · Kits d'outillage · Documentation terrain · ÉQUIPE & SÉCURITÉ · Sécurité ",
+  "lignesRoles": [
+   "Technicien Système 34 permissions 12 utilisateurs ",
+   "Technicien responsable Système 57 permissions 0 "
+  ],
+  "porteurs": {
+   "lien": {
+    "x": 1177,
+    "y": 763,
+    "width": 98.078125,
+    "height": 16
+   },
+   "liste": {
+    "x": 289,
+    "y": 955,
+    "width": 1102,
+    "height": 16
+   }
+  },
+  "ongletEquipe": "ÉQUIPE & SÉCURITÉ",
+  "equipe": " · Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page. · Mode présentation · Masque les coordonnées (email, téléphone, adresse) des clients et pistes lors d'une démonstration devant un prospect. N'affecte jamais les documents officiels. · Désactivé · Démonstration · Cette société est une société de démonstration. Vous pouvez régénérer un jeu de données complet à tout moment. · Réinitialiser les données de démonstration · T · TAQINOR Démo · 12 Boulevard Zerktouni, Casablanca · demo@taqinor.local · +212 5 22 00 00 00 · #2563EB · Aperçu PDF · Identité · Nom de l'entreprise* · Adresse · Coordonnées · Email · Téléphone · Informations légales · RIB / IBAN · Banque · Capital social · Forme juridique · Champs hérités (France) · Paiement & conditions (factures) · Texte libre affiché sur vos factures, juste sous le RIB. Tant qu'un champ est vide, rien ne s'affiche : vos factures restent identiques jusqu'à ce que vous les renseigniez. (Ces blocs ne concernent que les factures, pas les devis premium.) · Instructions de paiement · Conditions générales · Identifiants légaux (Maroc) · L'ICE, l'IF et le RC apparaissent en pied de page de vos factures. · L'ICE est obligatoire au Maroc sur les factures. Renseignez-le pour des factures conformes (vous pouvez tout de même enregistrer sans). · ICE* · IF (Identifiant Fiscal) · RC (Registre de Commerce) · Patente / Taxe professionnelle · CNSS · Apparence PDF · Couleur principale · Aperçu · Logo de l'entreprise · Affiché en en-têt",
+  "equipeUrl": "parametres"
+ },
+ "notes": []
+}

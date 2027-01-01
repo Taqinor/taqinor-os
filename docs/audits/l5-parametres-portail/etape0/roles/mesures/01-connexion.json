@@ -1,0 +1,301 @@
+{
+ "console": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+ ],
+ "reseau": [
+  "401 POST /api/django/token/",
+  "401 GET /api/django/auth/me/",
+  "401 POST /api/django/auth/token/refresh/",
+  "401 GET /api/django/auth/me/",
+  "401 POST /api/django/auth/token/refresh/",
+  "401 POST /api/django/adminops/tracker-usage/",
+  "401 GET /api/django/notifications/attention-summary/",
+  "401 GET /api/django/reporting/notifications/",
+  "401 GET /api/django/notifications/notifications/?unread=0",
+  "401 GET /api/django/core/jobs-status/",
+  "401 GET /api/django/notifications/notifications/unread-count/",
+  "401 GET /api/django/adminops/impersonation/session-active/",
+  "401 GET /api/django/entites/entites/mes-entites/",
+  "401 GET /api/django/auth/me/",
+  "401 GET /api/django/parametres/",
+  "401 POST /api/django/auth/token/refresh/",
+  "401 GET /api/django/core/theme/courant/",
+  "401 GET /api/django/core/maintenance-windows/actives/",
+  "401 GET /api/django/notifications/attention-summary/",
+  "401 POST /api/django/auth/token/refresh/"
+ ],
+ "mesures": {
+  "bur-chargement-ms": 717,
+  "bur": {
+   "url": "/login",
+   "titre": "",
+   "taillesTexte": [
+    "13.5px",
+    "13px",
+    "15px",
+    "22px"
+   ],
+   "nbCibles": 5,
+   "hauteurMin": 17,
+   "hauteurMediane": 47,
+   "ciblesSous40": 2,
+   "debordeX": 0,
+   "hauteurPage": 900
+  },
+  "bur-texte": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil",
+  "bur-champs": [
+   {
+    "tag": "INPUT",
+    "type": "text",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "ph": "Entrez votre identifiant",
+    "label": "",
+    "h": 47,
+    "police": "14px",
+    "href": null
+   },
+   {
+    "tag": "INPUT",
+    "type": "password",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "ph": "••••••••",
+    "label": "",
+    "h": 47,
+    "police": "14px",
+    "href": null
+   },
+   {
+    "tag": "BUTTON",
+    "type": "button",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "label": "Afficher",
+    "h": 18,
+    "police": "16px",
+    "href": null
+   },
+   {
+    "tag": "BUTTON",
+    "type": "submit",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "label": "Se connecter →",
+    "h": 49,
+    "police": "15px",
+    "href": null
+   },
+   {
+    "tag": "A",
+    "type": "",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "label": "← Retour à l'accueil",
+    "h": 17,
+    "police": "13px",
+    "href": "/landing"
+   }
+  ],
+  "bur-focus-initial": "BODY ",
+  "bur-ordre-tab": [
+   "INPUT:",
+   "INPUT:",
+   "BUTTON:Se connecter →",
+   "A:← Retour à l'accueil",
+   "BODY:Taqinor\n\nConnectez-vous à votre espace d",
+   "INPUT:",
+   "INPUT:"
+  ],
+  "bur-vide": [
+   "Please fill out this field.",
+   "Please fill out this field."
+  ],
+  "bur-erreur-ms": 917,
+  "bur-apres-erreur": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nAucun compte actif n'a été trouvé avec les identifiants fournis\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil",
+  "bur-apres-erreur-valeurs": [
+   {
+    "type": "text",
+    "longueur": 16
+   },
+   {
+    "type": "password",
+    "longueur": 15
+   }
+  ],
+  "anonyme /admin/roles": {
+   "url": "/login?next=%2Fadmin%2Froles",
+   "texte": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil"
+  },
+  "anonyme /mot-de-passe": {
+   "url": "/login?next=%2Fmot-de-passe",
+   "texte": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil"
+  },
+  "anonyme /register": {
+   "url": "/register",
+   "texte": "Créer votre société\n\nVous serez le Directeur de cette société : accès complet, et vous invitez ensuite votre équipe.\n\nNom de la société\nNom d'utilisateur du Directeur\nAdresse e-mail (facultatif)\nMot de passe\nCréer la société →\n\nVous avez déjà un compte ? Se connecter"
+  },
+  "anonyme /mot-de-passe-oublie": {
+   "url": "/mot-de-passe-oublie",
+   "texte": "Aller au contenu\nTAQINOR ERP\nERP SOLAIRE\nUTILISATEUR\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nERP\n⌘K\nFR\nClair\nSystème\nSombre\nU\nUtilisateur\n\nPage introuvable (404)\n\nLa page demandée n'existe pas ou a été déplacée.\n\nRetour à l'accueil"
+  },
+  "tel-chargement-ms": 697,
+  "tel": {
+   "url": "/login",
+   "titre": "",
+   "taillesTexte": [
+    "13.5px",
+    "13px",
+    "15px",
+    "22px"
+   ],
+   "nbCibles": 5,
+   "hauteurMin": 17,
+   "hauteurMediane": 47,
+   "ciblesSous40": 1,
+   "debordeX": 0,
+   "hauteurPage": 844
+  },
+  "tel-texte": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil",
+  "tel-champs": [
+   {
+    "tag": "INPUT",
+    "type": "text",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "ph": "Entrez votre identifiant",
+    "label": "",
+    "h": 47,
+    "police": "14px",
+    "href": null
+   },
+   {
+    "tag": "INPUT",
+    "type": "password",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "ph": "••••••••",
+    "label": "",
+    "h": 47,
+    "police": "14px",
+    "href": null
+   },
+   {
+    "tag": "BUTTON",
+    "type": "button",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "label": "Afficher",
+    "h": 44,
+    "police": "16px",
+    "href": null
+   },
+   {
+    "tag": "BUTTON",
+    "type": "submit",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "label": "Se connecter →",
+    "h": 49,
+    "police": "15px",
+    "href": null
+   },
+   {
+    "tag": "A",
+    "type": "",
+    "name": "",
+    "id": "",
+    "auto": null,
+    "cap": null,
+    "spell": null,
+    "inputmode": null,
+    "label": "← Retour à l'accueil",
+    "h": 17,
+    "police": "13px",
+    "href": "/landing"
+   }
+  ],
+  "tel-focus-initial": "BODY ",
+  "tel-ordre-tab": [
+   "INPUT:",
+   "INPUT:",
+   "BUTTON:Se connecter →",
+   "A:← Retour à l'accueil",
+   "BODY:Taqinor\n\nConnectez-vous à votre espace d",
+   "INPUT:",
+   "INPUT:"
+  ],
+  "tel-vide": [
+   "Please fill out this field.",
+   "Please fill out this field."
+  ],
+  "tel-erreur-ms": 908,
+  "tel-apres-erreur": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nConnexion en cours…\n\n← Retour à l'accueil",
+  "tel-apres-erreur-valeurs": [
+   {
+    "type": "text",
+    "longueur": 16
+   },
+   {
+    "type": "password",
+    "longueur": 15
+   }
+  ]
+ },
+ "notes": []
+}
