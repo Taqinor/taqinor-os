@@ -40,6 +40,7 @@ from .demo_views import demo_resume_view, kpi_onboarding_interne  # NTDMO21/41
 from .assistant_diagnostic import DiagnosticAssistantView
 from .views_assistant import ca_trois_chiffres  # RPT3
 from .regard_matin import regard_du_matin, regard_du_matin_detail  # L5 D8
+from .mes_chiffres import mes_chiffres, mes_chiffres_detail  # L5 D9
 from .journal_problemes import resume_problemes_service, signaler_probleme
 
 # N79 — CRUD des rapports sauvegardés (router DRF, ajouté en additif).
@@ -190,4 +191,8 @@ urlpatterns = [
     path('regard-du-matin/', regard_du_matin, name='reporting-regard-matin'),
     path('regard-du-matin/detail/', regard_du_matin_detail,
          name='reporting-regard-matin-detail'),
+    # L5 D9 — « Mes chiffres » : une personne, sans commission ni rang.
+    path('mes-chiffres/', mes_chiffres, name='reporting-mes-chiffres'),
+    path('mes-chiffres/detail/', mes_chiffres_detail,
+         name='reporting-mes-chiffres-detail'),
 ]
