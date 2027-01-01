@@ -35,12 +35,19 @@ export default function SettingsAuditFeed({
   // en fin de journal) ; « Charger plus » ajoute la page suivante.
   const [next, setNext] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
-  // Les filtres en une chaîne : un objet neuf à chaque rendu ne relit rien.
-  const filtres = JSON.stringify({ ...params, ...(section && { section }) })
+  // Filtres un par un : un objet neuf à chaque rendu ne relit rien.
+  const { onglet, famille, user, date_debut: dateDebut } = params ?? {}
 
   const lire = useCallback(
-    (offset) => parametresApi.getAudit({ limit, offset, ...JSON.parse(filtres) }),
-    [limit, filtres])
+    (offset) => parametresApi.getAudit({
+      limit, offset,
+      ...(section && { section }),
+      ...(onglet && { onglet }),
+      ...(famille && { famille }),
+      ...(user && { user }),
+      ...(dateDebut && { date_debut: dateDebut }),
+    }),
+    [limit, section, onglet, famille, user, dateDebut])
 
   const [essai, setEssai] = useState(0)
   useEffect(() => {
