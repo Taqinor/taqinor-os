@@ -572,3 +572,29 @@ describe('ApprobationsPage — L5 B2 la demande d’abord, la source ensuite', (
     }
   })
 })
+
+describe('ApprobationsPage — L5 B3 le rouge est réservé au retard et à l’urgent', () => {
+  it('relances et priorité « haute » pas rouges, « urgente » rouge, chaque état en mots', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce({ data: { total: 2, items: [
+      { source: 'automation', id: 1, libelle: 'Règle X', priorite: 'haute',
+        niveau_escalade: 'escalade', anciennete_jours: 2 },
+      { source: 'installations', id: 7, libelle: 'Réquisition R-007', priorite: 'urgente',
+        niveau_escalade: 'relance', anciennete_jours: 1 },
+    ] } })
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+
+    for (const mot of ['Escaladée', 'Relancée', 'haute']) {
+      for (const pastille of screen.getAllByText(mot)) {
+        expect(pastille.className).not.toMatch(/destructive/)
+      }
+    }
+    for (const pastille of screen.getAllByText('urgente')) {
+      expect(pastille.className).toMatch(/destructive/)
+    }
+    expect(screen.getAllByTestId('approbation-approve-automation-1')[0])
+      .toHaveTextContent('Approuver')
+    expect(screen.getAllByTestId('approbation-reject-automation-1')[0])
+      .toHaveTextContent('Refuser')
+  })
+})

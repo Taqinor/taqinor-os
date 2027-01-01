@@ -560,7 +560,10 @@ function ApprobationsFileTab() {
     {
       id: 'priorite', header: 'Priorité', width: 110,
       accessor: (r) => r.priorite || '—',
-      cell: (v, r) => (r.priorite ? <Badge tone="warning">{r.priorite}</Badge> : '—'),
+      // L5 B3 — le rouge est réservé au retard et à l'urgent.
+      cell: (v, r) => (r.priorite
+        ? <Badge tone={r.priorite === 'urgente' ? 'danger' : 'warning'}>{r.priorite}</Badge>
+        : '—'),
     },
     {
       id: 'anciennete', header: 'Ancienneté', width: 190,
@@ -586,8 +589,7 @@ function ApprobationsFileTab() {
       cell: (v, r) => {
         if (!r.niveau_escalade) return '—'
         const label = r.niveau_escalade === 'escalade' ? 'Escaladée' : 'Relancée'
-        const tone = r.niveau_escalade === 'escalade' ? 'danger' : 'warning'
-        return <Badge tone={tone}>{label}</Badge>
+        return <Badge tone="warning">{label}</Badge>
       },
     },
     {
