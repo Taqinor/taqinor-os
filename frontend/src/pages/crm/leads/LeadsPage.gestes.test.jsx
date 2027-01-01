@@ -405,6 +405,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    // L5F-182 : un nom et un moyen de contact.
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
 
     await attendreLead('Charlie')

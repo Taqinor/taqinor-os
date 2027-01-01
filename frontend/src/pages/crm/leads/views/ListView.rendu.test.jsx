@@ -498,8 +498,8 @@ describe('ListView — cellule Lead sur une rangée', () => {
 
 describe('ListView — groupes : tri, montant et stockage', () => {
   const MEME_ETAPE = () => [
-    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000' }] }),
-    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500' }] }),
+    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000', retenu: true }] }),
+    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500', retenu: true }] }),
   ]
 
   it('liste lue en partie : le titre de groupe n’écrit ni nombre ni montant', async () => {

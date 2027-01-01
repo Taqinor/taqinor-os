@@ -607,6 +607,7 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
   const DEVIS = [{
     id: 5, reference: 'DEV-2026-07-0003', statut: 'envoye',
     total_ttc: '48500.00', date_creation: '2026-07-30T12:00:00Z',
+    retenu: true, // L5F-294 : le serveur marque le devis retenu, l'écran ne choisit plus
   }]
 
   it('affiche le montant du dernier devis, son statut et sa référence', () => {

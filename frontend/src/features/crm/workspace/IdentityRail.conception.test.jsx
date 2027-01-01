@@ -189,7 +189,7 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
             calepinage: { id: 25, statut: 'brouillon', reference: 'CAL-2611-0025' },
             devis: { id: 71, reference: 'DV-71', statut: 'envoye' },
           },
-          devis: [{ id: 71, reference: 'DV-71', statut: 'envoye', total_ttc: 1000 }],
+          devis: [{ id: 71, reference: 'DV-71', statut: 'envoye', total_ttc: 1000, retenu: true }],
         })}
         onAction={vi.fn()}
         users={[]}

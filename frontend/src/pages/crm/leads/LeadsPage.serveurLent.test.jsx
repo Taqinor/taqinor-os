@@ -321,7 +321,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   })
 
   it('saisie express pendant que la page 2 charge : ni carte en double, ni total doublé', async () => {
-    const devis = [{ id: 3, reference: 'DEV-3', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01' }]
+    const devis = [{ id: 3, reference: 'DEV-3', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01', retenu: true }]
     serveur(...[1, 2, 3, 4, 5].map((id) => lead(id, `Fiche ${id}`, id === 3 ? { devis } : {})))
     portes.page2 = porte()
     crmApi.getLeads.mockImplementation(async ({ page }) => {
@@ -341,6 +341,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
+    // L5F-182 : un nom et un moyen de contact.
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'neuf@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
     await attendreCarte('Neuf')
     await portes.page2.ouvrir()
@@ -415,7 +417,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   }
 
   describe('doublons fusionnés : les devis de l\'absorbé passent au lead gardé', () => {
-    const devis = [{ id: 9, reference: 'DEV-9', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01' }]
+    const devis = [{ id: 9, reference: 'DEV-9', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01', retenu: true }]
     const fusionner = async (url, afficher, ...autres) => {
       serveur(lead(221, 'Alpha'), lead(222, 'Bravo', { devis }), ...autres)
       crmApi.getDoublons.mockImplementation(async () => ({
