@@ -87,6 +87,7 @@ function DelegationsTab() {
   const estAdmin = useSelector((s) => s.auth.role === 'admin')
   const [delegations, setDelegations] = useState([])
   const [users, setUsers] = useState([])
+  const [choixRefuse, setChoixRefuse] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [echec, setEchec] = useState(false)
@@ -99,11 +100,18 @@ function DelegationsTab() {
     // Toutes les pages (fetchAllPages), jamais la seule page 1.
     return Promise.all([
       fetchAllPages((page, extra) => automationApi.getDelegations({ page, ...extra }).then((r) => r.data)),
-      fetchAllPages((page, extra) => api.get('/users/', { params: { page, ...extra } }).then((r) => r.data)),
+      // `/users/` est réservé aux responsables et administrateurs : son refus
+      // (403) ne doit pas masquer la liste des délégations.
+      fetchAllPages((page, extra) => api.get('/users/', { params: { page, ...extra } }).then((r) => r.data))
+        .catch((err) => {
+          if (err?.response?.status === 403) return null
+          throw err
+        }),
     ])
       .then(([delegRows, userRows]) => {
         setDelegations(delegRows?.results ?? delegRows ?? [])
         setUsers(userRows?.results ?? userRows ?? [])
+        setChoixRefuse(userRows === null)
         setEchec(false)
       })
       .catch(() => setEchec(true))
@@ -209,27 +217,33 @@ function DelegationsTab() {
   return (
     <div className="flex flex-col gap-5">
       <Card className="p-4 sm:p-5">
-        <Form onSubmit={create} className="gap-4">
-          <FormSection title="Nouvelle délégation" description="Pendant votre absence, votre suppléant voit et décide vos demandes en attente.">
-            <FormField label="Suppléant" required htmlFor="delegation-suppleant">
-              <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
-                <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>
-                <SelectContent>
-                  {users.map((u) => (
-                    <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Période" required htmlFor="delegation-periode"
-                       error={errors.date_fin || errors.date_debut}>
-              <DateRangePicker id="delegation-periode" value={range} onChange={setRange} />
-            </FormField>
-          </FormSection>
-          <FormActions sticky={false}>
-            <Button type="submit" loading={saving}>Déléguer</Button>
-          </FormActions>
-        </Form>
+        {choixRefuse ? (
+          <p className="text-sm text-muted-foreground">
+            Le choix d’un suppléant n’est pas disponible pour ce compte.
+          </p>
+        ) : (
+          <Form onSubmit={create} className="gap-4">
+            <FormSection title="Nouvelle délégation" description="Pendant votre absence, votre suppléant voit et décide vos demandes en attente.">
+              <FormField label="Suppléant" required htmlFor="delegation-suppleant">
+                <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
+                  <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>
+                  <SelectContent>
+                    {users.map((u) => (
+                      <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField label="Période" required htmlFor="delegation-periode"
+                         error={errors.date_fin || errors.date_debut}>
+                <DateRangePicker id="delegation-periode" value={range} onChange={setRange} />
+              </FormField>
+            </FormSection>
+            <FormActions sticky={false}>
+              <Button type="submit" loading={saving}>Déléguer</Button>
+            </FormActions>
+          </Form>
+        )}
       </Card>
 
       {loading ? (

@@ -93,6 +93,7 @@ vi.mock('../../api/axios', () => ({
   },
 }))
 
+import api from '../../api/axios'
 import reportingApi from '../../api/reportingApi'
 import automationApi from '../../api/automationApi'
 import ApprobationsPage from './ApprobationsPage'
@@ -373,5 +374,27 @@ describe('ApprobationsPage — L5 L2-1 qui peut révoquer une délégation', () 
 
   it('un administrateur tiers peut la révoquer', async () => {
     expect(await ouvrir(9, 'admin')).toBeInTheDocument()
+  })
+})
+
+describe('ApprobationsPage — L5 L2-2 liste des comptes refusée (palier limité)', () => {
+  const INDISPONIBLE = 'Le choix d’un suppléant n’est pas disponible pour ce compte.'
+
+  it('la liste des délégations s’affiche, le formulaire le dit simplement', async () => {
+    api.get.mockRejectedValueOnce({ response: { status: 403 } })
+    renderAt('/approbations', '/approbations', { user: { id: 1 }, role: 'normal', permissions: [] })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
+    expect(screen.getByText(INDISPONIBLE)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Déléguer' })).toBeNull()
+    expect(screen.queryByText('Chargement des délégations impossible')).toBeNull()
+  })
+
+  it('une panne (hors refus) reste une erreur avec « Réessayer »', async () => {
+    api.get.mockRejectedValueOnce({ response: { status: 500 } })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByText('Chargement des délégations impossible')
+    expect(screen.queryByText(INDISPONIBLE)).toBeNull()
   })
 })
