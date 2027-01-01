@@ -6,6 +6,32 @@ ce qu'elle gouverne n'est ni construit ni mergé. Les exigences citées (F…, S
 
 Rappel : aucun chiffre ci-dessous n'a été mesuré sur les vraies données ; les exemples viennent de la lecture du code.
 
+## Le tour de questions, prêt à poser (recommandation partout = option 1)
+
+Chaque choix est DESSINÉ dans `maquettes/06-choix.html`. Ordre conseillé : les 6 premières lignes sont de vrais choix du
+fondateur ; les suivantes ont une réponse de la maison, à confirmer d'un seul « oui pour tout ».
+
+| Ordre | Question en une phrase | Décisions | Recommandation |
+|---|---|---|---|
+| 1 | Un seul sens par mot dans tout le logiciel (encaissé, CA, signé, taux, délai) ? | D1, D3, D6, D22 | Oui : argent reçu à la date du paiement ; CA = factures moins avoirs, HT ; signé = devis accepté, à sa date ; pose = fin du chantier |
+| 2 | La page du matin montre ces 7 chiffres, puis « À traiter » ? | D8 | Oui, même page pour tous, selon les droits |
+| 3 | La commerciale voit son objectif ; voit-elle sa commission ? | D9 | Objectif oui, commission non |
+| 4 | Peux-tu transmettre ce que ton comptable reçoit chaque mois, et ton régime de TVA ? | D15 | Oui : un exemple suffit |
+| 5 | Un seul système d'envois programmés, créé à l'écran ? | D16 | Oui |
+| 6 | Un endroit par sujet : créances sur la balance âgée, rapports libres sous une entrée ? | D12 | Oui |
+| « Oui pour tout » | Valeur d'un lead signé = devis signé en vigueur | D2 | déjà ta règle D-ADEV-1 |
+| « Oui pour tout » | Retirer l'onglet « Classement » | D10 | déjà dit pour le suivi : « pas de classement » |
+| « Oui pour tout » | Nouvel écran à côté de l'ancien jusqu'à ton accord écrit | D13 | rien ne disparaît sans toi |
+| « Oui pour tout » | Un retard compte dès le premier jour | D4 | comme l'écran Factures |
+| « Oui pour tout » | Marge : annulés exclus, « coût manquant » écrit | D5 | après vérification que les coûts sont saisis |
+| « Oui pour tout » | Mois entamé comparé aux mêmes jours du mois d'avant | D7 | sur la page du matin et « Mes chiffres » |
+| « Oui pour tout » | Retirer l'écran de réglage qui n'agit sur rien | D11 | il n'a aucun effet aujourd'hui |
+| « Oui pour tout » | « MAD », milliers séparés par une espace | D21 | l'espace est déjà là ; « DH » et « MAD » sont encore mêlés sur `main` |
+| « Oui pour tout » | Visites, contrats, garanties vus par qui lit le SAV ; archive = droits du chantier | D17, D18 | déjà construit |
+| Hors Reporting | NTMKT46 et NTMKT47 restent parquées | D19 | ne pas poser ici |
+
+Sans objet : D14, D20.
+
 ## A. Ce que les chiffres veulent dire (change un chiffre servi)
 
 **D1 — « Encaissé du mois » (F5).** Aujourd'hui Reporting affiche le hors-taxes des factures ÉMISES dans le mois et
@@ -18,12 +44,12 @@ Coût si faux : le chiffre du matin ne recoupe pas la banque.
 
 **D2 — Valeur d'un lead signé (F6).** Aujourd'hui « Gagnés » prend le DERNIER devis, même en brouillon (signé à
 100 000, version 2 en brouillon à 120 000 → 120 000 affiché).
-1. Le devis signé en vigueur (déjà la règle D-ADEV-1).
+1. Le devis signé en vigueur (déjà la règle D-ADEV-1), HT ou TTC selon la carte, toujours écrit.
 2. Garder le dernier devis.
 
 **D3 — Un mot, une définition (F3, critère K12).** Reporting a 3 « CA », 4 « taux de conversion », 3 « délais lead →
 signature », 2 « CA signé » (TTC et HT), et des créances qui diffèrent de la balance âgée.
-1. CA = factures moins avoirs, HT (D-ASOC-5) ; CA signé = HT à la date de signature ; taux de conversion = devis signés
+1. CA = factures moins avoirs, HT (D-ASOC-5) ; CA signé = HT à la date de signature ; taux de signature (un seul nom) = devis signés
    / devis envoyés sur la période ; délai = du premier contact à la signature ; créances = celles de la balance âgée.
 2. Me donner tes propres définitions, mot par mot.
 
@@ -43,6 +69,9 @@ signature », 2 « CA signé » (TTC et HT), et des créances qui diffèrent de 
 qu'AUCUN écran n'affiche.
 1. L'afficher sur le regard du matin, mois entamé comparé aux mêmes jours du mois précédent.
 2. La retirer du serveur.
+
+À savoir pour D3 : les maquettes montrent le nombre de devis signés avec leur montant TTC (01) et le signé HT de la
+commerciale (02). Les deux existent ; chaque carte écrit le sien. Une seule base partout serait un choix de plus.
 
 ## B. Ce que montrent les écrans
 
