@@ -27,7 +27,7 @@ import { reviserEtOuvrir } from '../../ventes/reviserDevis'
 // le centre : le même clic donne désormais le même résultat des deux côtés.
 import { jumpToField } from './jumpToField'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
-import { missingFieldTarget, missingChampPourLead } from './missingFields'
+import { manquantsDevis, missingFieldTarget, missingChampPourLead } from './missingFields'
 import { getField, leadOppose } from './draftCore'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
@@ -208,9 +208,6 @@ export default function DevisTab({
   // qui saute à SON champ (`motifs_detail[].champ`, débit ≠ niveau).
   const visitePointEau = agricole ? devisAuto.visite_point_eau_avant_devis : null
   const visiteRequise = !!visitePointEau?.requise
-  const pucesVisite = visiteRequise
-    ? (visitePointEau.motifs_detail ?? []).map(({ champ, libelle }) => ({ champ, label: libelle }))
-    : []
   // QJR602 (D-QJR5-13) — la cible tapée ici part TELLE QUELLE : le devis
   // automatique n'arrondit plus au palier de 5 kWc, plus aucun avis à montrer.
   const [waBusy, setWaBusy] = useState(false)
@@ -376,7 +373,7 @@ export default function DevisTab({
           </p>
           <ul className="lw-context-missing-list">
             {/* QJR601 — la cible vient du NOM DU CHAMP servi, jamais du libellé. */}
-            {[...(devisAuto.manquants_detail ?? []), ...pucesVisite].map(({ champ, label }) => (
+            {manquantsDevis(state).map(({ champ, label }) => (
               <li key={champ}>
                 <button
                   type="button"
