@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event'
    qu'une horloge vivante rend instable. */
 
 import LeadsSection from './LeadsSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 import parametresApi from '../../api/parametresApi'
 import { periodesRamadan, proposerRamadan, datesRamadanASaisir }
   from '../../lib/hijriDate'
@@ -233,5 +234,44 @@ describe('CIQ417 — responsable des leads commerciaux et industriels', () => {
     const alerte = await screen.findByText('Utilisateur inconnu.')
     expect(alerte).toHaveAttribute('role', 'alert')
     expect(alerte).toHaveAttribute('id', 'pe-resp-leads-pro-err')
+  })
+})
+
+// TP-42 — étiquettes, motifs et canaux : écriture réservée à l'administrateur.
+describe('TP-42 référentiels des leads en lecture seule', () => {
+  afterEach(() => cleanup())
+
+  const monter = (auth) => renderAvecAuth(
+    <LeadsSection
+      form={{ ...CHAMPS_VIDES }} set={noop} setForm={noop} {...LISTES}
+      tags={[{ id: 1, nom: 'Chaud', en_usage: 0 }]}
+      motifs={[{ id: 2, nom: 'Prix', en_usage: 0 }]}
+      canaux={[{ id: 3, libelle: 'Salon', en_usage: 0 }]}
+      setNewTag={noop} addTag={noop} renameTag={noop} delTag={noop}
+      archiveTag={noop} setTagColor={noop}
+      setNewMotif={noop} addMotif={noop} renameMotif={noop} delMotif={noop}
+      archiveMotif={noop}
+      setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
+      archiveCanal={noop}
+    />, auth)
+
+  it('responsable : les listes se lisent, sans geste', () => {
+    monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    expect(screen.getByDisplayValue('Chaud')).toBeDisabled()
+    expect(screen.getByDisplayValue('Prix')).toBeDisabled()
+    expect(screen.getByDisplayValue('Salon')).toBeDisabled()
+    expect(screen.getByLabelText('Couleur de l\'étiquette Chaud')).toBeDisabled()
+    for (const p of ['Nouvelle étiquette', 'Nouveau motif', 'Nouveau canal']) {
+      expect(screen.queryByPlaceholderText(p)).toBeNull()
+    }
+    expect(screen.queryByRole('button', { name: /(Archiver|Supprimer) (l|le)/ })).toBeNull()
+    expect(screen.getAllByTestId('section-lecture-seule').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('administrateur : rien ne change', () => {
+    monter({ role: 'admin', role_nom: null, permissions: [] })
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByDisplayValue('Chaud')).toBeEnabled()
+    expect(screen.getByPlaceholderText('Nouveau canal')).toBeInTheDocument()
   })
 })

@@ -70,6 +70,8 @@ vi.mock('../../api/installationsApi', () => ({
 
 import EquipeTerrainSection from './EquipeTerrainSection'
 import EquipeSection from './EquipeSection'
+import EquipesCommercialesSection from './EquipesCommercialesSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 import AttributionLeadsPage from '../crm/AttributionLeadsPage'
 import CockpitEquipePage from '../crm/CockpitEquipePage'
 import { MemoryRouter } from 'react-router-dom'
@@ -439,5 +441,54 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     await user.type(champ, '50')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(saveObjectif).toHaveBeenCalledWith(31, { cible: '50.00' }))
+  })
+})
+
+// TP-42 — équipes en lecture seule selon le droit que le serveur exige.
+const EQUIPE_COM = {
+  id: 7, nom: 'Casa', membres: [4, 5], responsable: 3, confirmation_responsable: true, actif: true,
+}
+
+describe('TP-42 équipes commerciales et terrain en lecture seule', () => {
+  const lecteur = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir', 'crm_voir'] }
+
+  it('terrain : ni ajout, ni suppression, ni modification', async () => {
+    getEquipes.mockResolvedValue({ data: EQUIPES })
+    renderAvecAuth(<EquipeTerrainSection assignables={USERS} />,
+      { ...lecteur, permissions: ['parametres_voir', 'parametres_modifier'] })
+    expect(await screen.findByDisplayValue('Équipe Nord')).toBeDisabled()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Nouvelle équipe terrain')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Archiver|Réactiver|Supprimer/ })).toBeNull()
+  })
+
+  const monterCom = async (auth, reglables = []) => {
+    getEquipesCom.mockResolvedValue({ data: [EQUIPE_COM] })
+    getDispatch.mockResolvedValue({ data: { equipes_reglables: reglables } })
+    renderAvecAuth(<EquipesCommercialesSection assignables={USERS} />, auth)
+    await screen.findByDisplayValue('Casa')
+  }
+
+  it('responsable avec les paramètres : l’équipe et les règles sont en lecture seule', async () => {
+    await monterCom({ role: 'responsable', role_nom: 'Chef', permissions: ['crm_modifier', 'parametres_modifier'], user: { id: 9 } })
+    expect(screen.getByDisplayValue('Casa')).toBeDisabled()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ajouter une règle|Supprimer|Archiver/ })).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Commercial par défaut' })).toBeDisabled()
+  })
+
+  it('responsable de l’équipe : il garde le réglage des règles, pas l’équipe', async () => {
+    await monterCom({ role: 'responsable', role_nom: 'Chef', permissions: ['crm_modifier'], user: { id: 3 } })
+    expect(screen.getByDisplayValue('Casa')).toBeDisabled()
+    expect(await screen.findByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'Commercial par défaut' })).toBeEnabled()
+  })
+
+  it('administrateur : rien ne change', async () => {
+    await monterCom({ role: 'admin', role_nom: null, permissions: [], user: { id: 1 } })
+    expect(screen.getByDisplayValue('Casa')).toBeEnabled()
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
+    expect(getDispatch).not.toHaveBeenCalled()
   })
 })

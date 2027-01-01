@@ -40,7 +40,9 @@ function CasesMultiples({ titre, options, valeur, onChange }) {
   )
 }
 
-function LigneRegle({ regle, membres, canaux, typesClient, onSave, onDelete, onMove, busy }) {
+function LigneRegle({
+  regle, membres, canaux, typesClient, onSave, onDelete, onMove, busy, lectureSeule,
+}) {
   const [r, setR] = useState(regle)
   const maj = (k, v) => setR((cur) => ({ ...cur, [k]: v }))
   const enregistrer = () => onSave({
@@ -83,30 +85,33 @@ function LigneRegle({ regle, membres, canaux, typesClient, onSave, onDelete, onM
                 onCheckedChange={(v) => maj('actif', v)} />
         Active
       </label>
-      <div className="flex items-center gap-1">
-        <IconButton size="md" variant="outline" label="Monter" disabled={busy || !onMove.haut}
-                    onClick={() => onMove.haut()}>
-          <ArrowUp className="size-4" aria-hidden="true" />
-        </IconButton>
-        <IconButton size="md" variant="outline" label="Descendre" disabled={busy || !onMove.bas}
-                    onClick={() => onMove.bas()}>
-          <ArrowDown className="size-4" aria-hidden="true" />
-        </IconButton>
-        <Button type="button" size="sm" disabled={busy || !r.membre} onClick={enregistrer}>
-          Enregistrer
-        </Button>
-        <IconButton size="md" variant="outline" label="Supprimer la règle"
-                    className="text-destructive hover:text-destructive"
-                    disabled={busy} onClick={onDelete}>
-          <Trash2 className="size-4" aria-hidden="true" />
-        </IconButton>
-      </div>
+      {!lectureSeule && (
+        <div className="flex items-center gap-1">
+          <IconButton size="md" variant="outline" label="Monter" disabled={busy || !onMove.haut}
+                      onClick={() => onMove.haut()}>
+            <ArrowUp className="size-4" aria-hidden="true" />
+          </IconButton>
+          <IconButton size="md" variant="outline" label="Descendre" disabled={busy || !onMove.bas}
+                      onClick={() => onMove.bas()}>
+            <ArrowDown className="size-4" aria-hidden="true" />
+          </IconButton>
+          <Button type="button" size="sm" disabled={busy || !r.membre} onClick={enregistrer}>
+            Enregistrer
+          </Button>
+          <IconButton size="md" variant="outline" label="Supprimer la règle"
+                      className="text-destructive hover:text-destructive"
+                      disabled={busy} onClick={onDelete}>
+            <Trash2 className="size-4" aria-hidden="true" />
+          </IconButton>
+        </div>
+      )}
     </div>
   )
 }
 
 export default function ReglesAttributionEditor({
   equipe, assignables = [], membres: membresProp = null, onSaveReglages, busy,
+  lectureSeule = false,
 }) {
   const { options: canaux } = useCanaux()
   const [regles, setRegles] = useState([])
@@ -149,6 +154,7 @@ export default function ReglesAttributionEditor({
 
   return (
     <div className="mt-3 border-t border-border pt-3" data-testid={`attribution-equipe-${equipe.id}`}>
+      <fieldset disabled={lectureSeule} className="contents">
       <Label className="mb-1 block">Attribution des leads</Label>
       <label className="mb-2 flex items-center gap-2 text-sm text-foreground">
         <Switch checked={!!equipe.confirmation_responsable} disabled={busy}
@@ -197,6 +203,7 @@ export default function ReglesAttributionEditor({
           {regles.map((r, i) => (
             <LigneRegle key={r.id ?? r._nouvelle} regle={r} membres={membres}
                         canaux={canaux} typesClient={typesClient} busy={busy}
+                        lectureSeule={lectureSeule}
                         onSave={(x) => enregistrer(x, i)}
                         onDelete={() => (r.id
                           ? agir(crmApi.deleteRegleAttribution(r.id), 'La suppression de la règle a échoué.')
@@ -206,11 +213,14 @@ export default function ReglesAttributionEditor({
                           bas: i < regles.length - 1 && r.id ? () => deplacer(i, 1) : null,
                         }} />
           ))}
-          <Button type="button" variant="outline" size="sm" onClick={ajouter}>
-            <Plus className="size-4" aria-hidden="true" /> Ajouter une règle
-          </Button>
+          {!lectureSeule && (
+            <Button type="button" variant="outline" size="sm" onClick={ajouter}>
+              <Plus className="size-4" aria-hidden="true" /> Ajouter une règle
+            </Button>
+          )}
         </>
       )}
+      </fieldset>
     </div>
   )
 }

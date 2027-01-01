@@ -17,6 +17,8 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import useBrouillonGarde from './useBrouillonGarde'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 // Icône (chemins bruts) partagée par les trois cartes de référentiel.
 const REF_ICON = <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>
@@ -26,6 +28,7 @@ const asList = (data) => (Array.isArray(data) ? data : (data?.results ?? []))
 
 // ── Taux de TVA ────────────────────────────────────────────────────────────
 function TauxTvaList() {
+  const { reglages } = useDroitsReglages()
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
@@ -77,27 +80,32 @@ function TauxTvaList() {
             <div className="text-sm text-muted-foreground">{row.code} — {row.taux} %</div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
-            aria-label="Actif" />
-          <IconButton title="Supprimer" onClick={() => remove(row)}>
-            <Trash2 size={16} />
-          </IconButton>
+            disabled={!reglages} aria-label="Actif" />
+          {reglages && (
+            <IconButton title="Supprimer" onClick={() => remove(row)}>
+              <Trash2 size={16} />
+            </IconButton>
+          )}
         </div>
       ))}
-      <div className="flex items-end gap-2 pt-2">
-        <Input placeholder="Code" value={draft.code}
-          onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
-        <Input placeholder="Libellé" value={draft.libelle}
-          onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-        <Input placeholder="Taux %" value={draft.taux}
-          onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
-        <Button onClick={create}><Plus size={16} /> Ajouter</Button>
-      </div>
+      {reglages && (
+        <div className="flex items-end gap-2 pt-2">
+          <Input placeholder="Code" value={draft.code}
+            onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
+          <Input placeholder="Libellé" value={draft.libelle}
+            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          <Input placeholder="Taux %" value={draft.taux}
+            onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
+          <Button onClick={create}><Plus size={16} /> Ajouter</Button>
+        </div>
+      )}
     </div>
   )
 }
 
 // ── Conditions de paiement ───────────────────────────────────────────────────
 function ConditionsList() {
+  const { reglages } = useDroitsReglages()
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
@@ -151,29 +159,34 @@ function ConditionsList() {
             </div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
-            aria-label="Actif" />
-          <IconButton title="Supprimer" onClick={() => remove(row)}>
-            <Trash2 size={16} />
-          </IconButton>
+            disabled={!reglages} aria-label="Actif" />
+          {reglages && (
+            <IconButton title="Supprimer" onClick={() => remove(row)}>
+              <Trash2 size={16} />
+            </IconButton>
+          )}
         </div>
       ))}
-      <div className="flex items-end gap-2 pt-2">
-        <Input placeholder="Libellé" value={draft.libelle}
-          onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-        <Input placeholder="Délai (j)" value={draft.delai_jours}
-          onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
-        {accesEscompte === 'visible' && (
-          <Input placeholder="Escompte %" value={draft.escompte_pct}
-            onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
-        )}
-        <Button onClick={create}><Plus size={16} /> Ajouter</Button>
-      </div>
+      {reglages && (
+        <div className="flex items-end gap-2 pt-2">
+          <Input placeholder="Libellé" value={draft.libelle}
+            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          <Input placeholder="Délai (j)" value={draft.delai_jours}
+            onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
+          {accesEscompte === 'visible' && (
+            <Input placeholder="Escompte %" value={draft.escompte_pct}
+              onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
+          )}
+          <Button onClick={create}><Plus size={16} /> Ajouter</Button>
+        </div>
+      )}
     </div>
   )
 }
 
 // ── Unités de mesure ─────────────────────────────────────────────────────────
 function UnitesList() {
+  const { reglages } = useDroitsReglages()
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
@@ -220,26 +233,32 @@ function UnitesList() {
             <div className="text-sm text-muted-foreground">{row.code}</div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
-            aria-label="Actif" />
-          <IconButton title="Supprimer" onClick={() => remove(row)}>
-            <Trash2 size={16} />
-          </IconButton>
+            disabled={!reglages} aria-label="Actif" />
+          {reglages && (
+            <IconButton title="Supprimer" onClick={() => remove(row)}>
+              <Trash2 size={16} />
+            </IconButton>
+          )}
         </div>
       ))}
-      <div className="flex items-end gap-2 pt-2">
-        <Input placeholder="Code" value={draft.code}
-          onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
-        <Input placeholder="Libellé" value={draft.libelle}
-          onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-        <Button onClick={create}><Plus size={16} /> Ajouter</Button>
-      </div>
+      {reglages && (
+        <div className="flex items-end gap-2 pt-2">
+          <Input placeholder="Code" value={draft.code}
+            onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
+          <Input placeholder="Libellé" value={draft.libelle}
+            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          <Button onClick={create}><Plus size={16} /> Ajouter</Button>
+        </div>
+      )}
     </div>
   )
 }
 
 export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
+  const { reglages } = useDroitsReglages()
   return (
     <div className="space-y-6">
+      {!reglages && <PhraseLectureSeule />}
       <Card>
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Taux de TVA" />
@@ -279,7 +298,7 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
             (délai, canal, gabarit de message). Les lignes sont posées à
             l'activation — cet écran modifie, n'ajoute ni ne supprime rien.
           </p>
-          <CadenceRelanceEditor />
+          <CadenceRelanceEditor lectureSeule={!reglages} />
         </CardContent>
       </Card>
     </div>

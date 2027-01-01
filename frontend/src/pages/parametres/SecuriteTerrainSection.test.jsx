@@ -67,3 +67,40 @@ describe('APAR82 — Sécurité & terrain enregistre par le store', () => {
     expect(store.getState().parametres.profile).toBeNull()
   })
 })
+
+// TP-42 — consignes : administrateur ; réglages de société : droit des paramètres.
+describe('TP-42 sécurité et terrain en lecture seule', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  const monterAvec = async (auth) => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { results: [{ id: 1, libelle: 'Casque', actif: true, ordre: 1 }], count: 1, next: null },
+    })
+    vi.spyOn(parametresApi, 'getProfile').mockResolvedValue({ data: { overage_seuil_pct: 10 } })
+    const store = configureStore({ reducer: { parametres: parametresReducer, auth: (s = auth) => s } })
+    render(<Provider store={store}><SecuriteTerrainSection /></Provider>)
+    await screen.findByDisplayValue('Casque')
+    await screen.findByDisplayValue('10')
+  }
+
+  it('sans le droit des paramètres : le seuil est figé lui aussi', async () => {
+    await monterAvec({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
+    expect(screen.getByDisplayValue('10')).toBeDisabled()
+    expect(screen.getByDisplayValue('Casque')).toBeDisabled()
+  })
+
+  it('responsable avec les paramètres : consignes figées, seuil modifiable', async () => {
+    await monterAvec({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    expect(screen.getByDisplayValue('Casque')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Ajouter|Supprimer|Désactiver/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('10')).toBeEnabled()
+  })
+
+  it('administrateur : rien ne change', async () => {
+    await monterAvec({ role: 'admin', role_nom: null, permissions: [] })
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByDisplayValue('Casque')).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Ajouter/ })).toBeInTheDocument()
+  })
+})
