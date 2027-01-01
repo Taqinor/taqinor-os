@@ -24,6 +24,8 @@ servi de chaque brouillon (lot 69) : :func:`_suivi_des_devis`.
 """
 import logging
 
+from .selectors_listes import BLOCS_LOURDS
+
 logger = logging.getLogger(__name__)
 
 #: Les valeurs comparées entre un devis et la conception (clés de ``valeurs``).
@@ -112,6 +114,14 @@ def option_montree(calepinage, conception):
     lead = get_company_lead(calepinage.company, lead_id) if lead_id else None
     return option_a_montrer(conception, batterie_choisie=batterie_choisie(
         getattr(calepinage, 'roof_layout', None), lead))
+
+
+def conception_en_calcul(company, lead_id):
+    """Vrai tant qu'un calcul de la conception du lead est en file ou en cours :
+    la puissance servie est encore celle d'avant le dernier changement. Lecture
+    du marqueur de la relance, aucune requête en base."""
+    from .conception.receivers import relance_en_file
+    return relance_en_file(getattr(company, 'pk', None), lead_id=lead_id)
 
 
 def kwc_de_la_conception_courante(company, lead_id):
@@ -246,7 +256,8 @@ def _devis_de_reference(version):
     from .models import Devis
     if not version.lead_id:
         return None
-    actifs = Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True)
+    actifs = Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id,
+                                  is_active=True).defer(*BLOCS_LOURDS)
     brouillon_apres = Case(When(statut=Devis.Statut.BROUILLON, then=Value(1)), default=Value(0),
                            output_field=IntegerField())
     return (actifs.filter(conception_source__version=version.version).order_by('-pk').first()
@@ -605,7 +616,7 @@ def _brouillons_d_une_autre_taille(version):
     trouves = []
     for devis in (Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True,
                                        statut=Devis.Statut.BROUILLON)
-                  .select_related('company').prefetch_related('lignes__produit').order_by('pk')):
+                  .defer(*BLOCS_LOURDS).select_related('company').prefetch_related('lignes__produit').order_by('pk')):
         lignes = _lignes_par_option(devis, sorted(valeurs, reverse=True), list(lignes_avec_produit(devis)))
         tailles = {option: _autre_taille(produits, valeurs[option]) for option, (_toutes, produits) in lignes.items()}
         tailles = {option: ecart for option, ecart in tailles.items() if ecart}
@@ -807,7 +818,7 @@ def _devis_envoye_du_lead(version):
     from .models import Devis
     return (Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True,
                                  statut__in=(Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE))
-            .order_by('-pk').first())
+            .defer(*BLOCS_LOURDS).order_by('-pk').first())
 
 
 def manques_du_moteur(lead):
