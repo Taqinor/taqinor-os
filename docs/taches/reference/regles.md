@@ -993,6 +993,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 | `revue_semaine` | `heure_soir`, jour `revue_semaine` (« auto » = dernier jour travaillé de la semaine) | à la place du bilan, jamais en plus | `TACHES_BILAN_SOIR` |
 
 - **Dû** (`due(type, maintenant, prefs, fenetre)`) : tick du balayage dans [heure, heure + 15 min).
+- **Ramadan** (D-ATCH-10) : pendant la période saisie par la société, une heure hors de la fenêtre des messages
+  est ramenée au bord, dans [début, fin − 15 min] (`heure_effective`) ; hors période, l'heure dite.
 - **Le droit, relu à chaque passage** (`views/base.a_le_droit`, LA garde du module) : un compte sans `taches_voir`
   ne reçoit ni sollicitation ni rappel ; ses rappels dus ne partent pas et deviennent `manque` après 2 h ; la
   nuit ne lui sert ni carte ni révélation.

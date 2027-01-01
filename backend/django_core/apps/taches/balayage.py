@@ -140,7 +140,9 @@ def fenetre_messages(company, jour):
     fermée un jour non ouvré."""
     from apps.crm import horaires  # module pur, lu comme le fait notifications.selectors
     plage = horaires.fenetre_du_jour(jour, company, canal=CANAL_MESSAGES)
-    return regles.Fenetre(plage[0], plage[1]) if plage else FERMEE
+    if not plage:
+        return FERMEE
+    return regles.Fenetre(plage[0], plage[1], ramener=horaires.est_en_ramadan(jour, company))
 
 
 # --- 1. Rappels posés ----------------------------------------------------------------------------------
