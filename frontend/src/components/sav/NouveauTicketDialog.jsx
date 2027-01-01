@@ -32,9 +32,13 @@ const MAX_BOUTONS = 6
 // Cibles de 44 px sur téléphone, pied de dialogue compris (frères suivants).
 const CIBLES = '[&_button]:min-h-11 sm:[&_button]:min-h-0 [&~*_button]:min-h-11 sm:[&~*_button]:min-h-0'
 
+// parametres-requete: client, page, page_size
 const lireTickets = (client) => (p) => savApi.getTickets({ client, ...p })
+// parametres-requete: annule, page, page_size
 const lireChantiers = () => (p) => installationsApi.getInstallations({ annule: 'sans', ...p })
+// parametres-requete: installation, page, page_size
 const lireEquipements = (installation) => (p) => savApi.getEquipements({ installation, ...p })
+// parametres-requete: page, page_size
 const lireUtilisateurs = () => (p) => api.get('/users/', { params: p })
 
 /* Lecture de confort : rien tant que `cle` est vide, et une panne ou un refus

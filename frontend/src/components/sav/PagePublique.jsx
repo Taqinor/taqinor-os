@@ -2,12 +2,13 @@
 import { Button } from '../../ui'
 import { BOUTON, CARTE } from './pagePublique'
 
-// Colonne unique, marque discrète (mot seul, lisible en clair comme en sombre).
-export function CadrePublic({ titre, children }) {
+// Colonne unique ; `societe` est le nom rendu par le serveur, jamais une marque
+// écrite en dur (SCA29) : tant qu'il n'est pas connu, rien ne s'affiche.
+export function CadrePublic({ titre, societe, children }) {
   return (
     <main className="ui-root mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-5 text-base break-words">
       <header className="flex flex-col gap-1">
-        <span className="text-sm font-extrabold tracking-[0.16em] text-foreground">TAQINOR</span>
+        {societe && <span className="text-sm font-extrabold uppercase tracking-[0.16em] text-foreground">{societe}</span>}
         <h1 className="text-2xl font-bold leading-tight">{titre}</h1>
       </header>
       {children}
@@ -22,7 +23,7 @@ export function LienInvalide({ detail }) {
       {detail ? <p className="text-lg font-semibold">{detail}</p> : (
         <>
           <p className="text-lg font-semibold">Ce lien n&apos;est pas valide</p>
-          <p>Redemandez le lien à TAQINOR.</p>
+          <p>Redemandez-le à la personne qui vous l&apos;a envoyé.</p>
         </>
       )}
     </div>

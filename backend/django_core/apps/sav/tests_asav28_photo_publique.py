@@ -112,12 +112,13 @@ class LienPublicVerifierTests(TestCase):
         self.api = APIClient()
 
     def _get(self, token):
-        return self.api.get(f'/api/django/public/sav/equipement/{token}/')
+        return self.api.get(f'/api/django/public/sav/equipement/{token}/signaler/')
 
     def test_lien_bon(self):
         r = self._get(self.token)
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.json(), {'valide': True})
+        self.assertEqual(r.json(), 
+                         {'valide': True, 'societe': self.equip.company.nom})
         self.assertIn('noindex', r['X-Robots-Tag'])
         self.assertEqual(Ticket.objects.count(), 0)
 

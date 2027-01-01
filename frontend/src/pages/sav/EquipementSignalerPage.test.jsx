@@ -88,7 +88,7 @@ describe('EquipementSignalerPage — lien vérifié à l’ouverture (XS-F18)', 
     renderPage('mort')
     expect(await screen.findByRole('alert')).toHaveTextContent("Ce lien n'est pas valide")
     expect(api.get).toHaveBeenCalledWith(
-      '/public/sav/equipement/mort/', { suppressErrorToast: true })
+      '/public/sav/equipement/mort/signaler/', { suppressErrorToast: true })
     expect(screen.queryByLabelText('Description du problème')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Envoyer le signalement' })).toBeNull()
     expect(api.post).not.toHaveBeenCalled()
@@ -135,9 +135,10 @@ describe('EquipementSignalerPage — lien vérifié à l’ouverture (XS-F18)', 
 })
 
 describe('EquipementSignalerPage — mise en page publique (XS-B5)', () => {
-  it('porte la marque ; la photo choisie est nommée en français', () => {
+  it('porte le nom de la société rendu par le serveur ; la photo choisie est nommée en français', async () => {
+    api.get.mockResolvedValueOnce({ data: { valide: true, societe: 'Soleil du Sud' } })
     renderPage()
-    expect(screen.getByText('TAQINOR')).toBeInTheDocument()
+    expect(await screen.findByText('Soleil du Sud')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Signaler un problème')
     fireEvent.change(screen.getByLabelText(/Ajouter une photo/), {
       target: { files: [new File(['x'], 'panne.png', { type: 'image/png' })] },

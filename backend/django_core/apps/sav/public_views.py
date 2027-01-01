@@ -130,6 +130,7 @@ _PUBLIC_FIELDS = ('reference', 'statut', 'date_modification')
     'annule': drf_serializers.BooleanField(),
     'fusionne_dans_reference': drf_serializers.CharField(allow_null=True),
     'csat_detaille_actif': drf_serializers.BooleanField(),
+    'societe': drf_serializers.CharField(),
 }))
 @api_view(['GET'])
 @authentication_classes([])
@@ -173,6 +174,9 @@ def ticket_public_status(request, token):
     # page publique si elle doit proposer les trois sous-notes optionnelles.
     # False tant que la société ne l'a pas activé → formulaire inchangé.
     payload['csat_detaille_actif'] = _csat_detaille_actif(ticket.company_id)
+    # La page porte le nom de la société qui a envoyé le lien, jamais une marque
+    # écrite en dur (SCA29).
+    payload['societe'] = ticket.company.nom
     return _noindex(Response(payload))
 
 
@@ -294,35 +298,20 @@ def _appareil_retire():
         status=status.HTTP_410_GONE))
 
 
-@extend_schema(responses={
-    200: inline_serializer('SavPublicLienValide', {
-        'valide': drf_serializers.BooleanField()}),
-    410: inline_serializer('SavPublicLienRetire', {
-        'detail': drf_serializers.CharField()}),
-})
-@api_view(['GET'])
-@authentication_classes([])
-@permission_classes([AllowAny])
-@throttle_classes([SavPublicThrottle])
-def equipement_public_verifier(request, token):
-    """XS-F18 — dit à l'ouverture de la page si le lien QR sert encore. Ne
-    renvoie RIEN sur l'appareil ni le client ; un appareil retiré le dit (410),
-    comme à l'envoi."""
-    equipement = Equipement.objects.filter(public_token=token).first()
-    if equipement is None:
-        return _not_found()
-    if equipement.est_retire:
-        return _appareil_retire()
-    return _noindex(Response({'valide': True}))
-
-
 _SignalerReponse = inline_serializer('SavPublicSignalerReponse', {
     'reference': drf_serializers.CharField(required=False),
     'detail': drf_serializers.CharField(required=False),
 })
 
 
+@extend_schema(methods=['GET'], responses={
+    200: inline_serializer('SavPublicLienValide', {
+        'valide': drf_serializers.BooleanField(),
+        'societe': drf_serializers.CharField()}),
+    410: _SignalerReponse,
+})
 @extend_schema(
+    methods=['POST'],
     request=inline_serializer('SavPublicSignalerRequete', {
         'description': drf_serializers.CharField(),
         'telephone': drf_serializers.CharField(required=False),
@@ -334,7 +323,7 @@ _SignalerReponse = inline_serializer('SavPublicSignalerReponse', {
         201: _SignalerReponse,
         410: _SignalerReponse,  # ACSV71 : appareil retiré
     })
-@api_view(['POST'])
+@api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])
 @throttle_classes([SavPublicThrottle])
@@ -359,12 +348,15 @@ def equipement_public_signaler(request, token):
         return _not_found()
     try:
         equipement = Equipement.objects.select_related(
-            'installation', 'installation__client', 'client_vente',
+            'company', 'installation', 'installation__client', 'client_vente',
         ).get(public_token=token)
     except Equipement.DoesNotExist:
         return _not_found()
     if equipement.est_retire:  # ACSV71 : appareil remplacé / au rebut
         return _appareil_retire()
+    if request.method == 'GET':  # XS-F18 : le lien sert-il encore ? Rien sur l'appareil.
+        return _noindex(Response(
+            {'valide': True, 'societe': equipement.company.nom}))
 
     # Honeypot : un champ caché que seuls les bots remplissent. Réponse 201
     # factice (aucune trace du piège pour l'appelant) sans rien créer.

@@ -9,6 +9,7 @@
     "date_modification": "2026-10-08T09:14:00Z",
     "statut_display": "En cours",
     "csat_detaille_actif": false,
+    "societe": "Ma Société Solaire",
     "annule": false,
     "fusionne_dans_reference": null
   },
@@ -18,6 +19,7 @@
     "date_modification": "2026-10-08T10:02:00Z",
     "statut_display": "Annulé",
     "csat_detaille_actif": false,
+    "societe": "Ma Société Solaire",
     "annule": true,
     "fusionne_dans_reference": null
   },
@@ -27,6 +29,7 @@
     "date_modification": "2026-10-08T10:05:00Z",
     "statut_display": "Annulé",
     "csat_detaille_actif": false,
+    "societe": "Ma Société Solaire",
     "annule": true,
     "fusionne_dans_reference": "SAV-2026-10-0042"
   }

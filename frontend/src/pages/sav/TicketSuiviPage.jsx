@@ -14,7 +14,7 @@ import { formatDateTime } from '../../lib/format'
 import NoIndex from '../../components/NoIndex'
 import { CadrePublic, LienInvalide, Panne } from '../../components/sav/PagePublique'
 import NoteEtoiles from '../../components/sav/NoteEtoiles'
-import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
+import { BOUTON, CARTE, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
@@ -39,7 +39,7 @@ export default function TicketSuiviPage() {
 
   useEffect(() => {
     let alive = true
-    api.get(`/public/sav/ticket/${token}/`, SILENCIEUX)
+    api.get(`/public/sav/ticket/${token}/`, { suppressErrorToast: true })
       .then((res) => {
         if (!alive) return
         setTicket(res.data)
@@ -68,7 +68,7 @@ export default function TicketSuiviPage() {
           Object.entries(sousNotes).filter(([, v]) => Number(v) >= 1))
         if (Object.keys(remplies).length) corps.sous_notes = remplies
       }
-      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps, SILENCIEUX)
+      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps, { suppressErrorToast: true })
       setCsatState('sent')
     } catch (err) {
       if (lienInconnu(err)) {
@@ -87,7 +87,7 @@ export default function TicketSuiviPage() {
     && RESOLU_STATUTS.includes(ticket.statut)
 
   return (
-    <CadrePublic titre="Suivi de votre demande">
+    <CadrePublic titre="Suivi de votre demande" societe={ticket?.societe}>
       <NoIndex />
 
       {status === 'loading' && <p role="status">Chargement…</p>}
