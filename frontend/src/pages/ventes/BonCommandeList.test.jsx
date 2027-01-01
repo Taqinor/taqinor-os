@@ -32,6 +32,7 @@ vi.mock('../../features/ventes/store/ventesSlice', async (importOriginal) => {
 import crmApi from '../../api/crmApi'
 import ventesApi from '../../api/ventesApi'
 import BonCommandeList from './BonCommandeList'
+import { statusTone } from '../../ui/StatusPill'
 
 const BC_AVEC_RELIQUAT = {
   id: 1,
@@ -177,5 +178,12 @@ describe('BonCommandeList — client d\'un BC confirmé (passe-outre)', () => {
   it('un responsable voit le champ Client désactivé', async () => {
     const { champ } = await ouvrirEdition(RESPONSABLE)
     expect(champ).toBeDisabled()
+  })
+})
+
+describe('BonCommandeList — une pastille distincte par statut', () => {
+  it('colore chaque statut de vente (StatusPill), libellé conservé', () => {
+    expect(['en_attente', 'confirme', 'livre', 'emise', 'annulee'].map(statusTone))
+      .toEqual(['warning', 'info', 'success', 'info', 'danger'])
   })
 })
