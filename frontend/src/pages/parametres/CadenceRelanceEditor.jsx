@@ -317,9 +317,10 @@ function CadenceTable({ cadence, gabarits }) {
               <FormErrorSummary errors={bandeau(row)} />
             </div>
           )}
-          <div className="flex flex-col gap-1">
+          {/* TP-15 — libellé et gabarit sur leur propre ligne : rien de coupé. */}
+          <div className="flex basis-full flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-lib-${row.id}`}>Libellé</Label>
-            <Input id={`cre-lib-${row.id}`} className="w-40" defaultValue={row.libelle}
+            <Input id={`cre-lib-${row.id}`} className="w-full" defaultValue={row.libelle}
                    aria-invalid={!!erreurDe(row, 'libelle') || undefined}
                    aria-describedby={erreurDe(row, 'libelle') ? `cre-lib-${row.id}-err` : undefined}
                    onBlur={e => {
@@ -330,7 +331,7 @@ function CadenceTable({ cadence, gabarits }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-jours-${row.id}`}>Délai (j)</Label>
-            <Input id={`cre-jours-${row.id}`} className="w-16" type="number" min="0" step="1"
+            <Input id={`cre-jours-${row.id}`} className="w-28" type="number" min="0" step="1"
                    defaultValue={row.delai_jours}
                    aria-invalid={!!erreurDe(row, 'delai_jours') || undefined}
                    aria-describedby={erreurDe(row, 'delai_jours') ? `cre-jours-${row.id}-err` : undefined}
@@ -342,7 +343,7 @@ function CadenceTable({ cadence, gabarits }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-min-${row.id}`}>Délai (min)</Label>
-            <Input id={`cre-min-${row.id}`} className="w-16" type="number" min="0" max="1439" step="1"
+            <Input id={`cre-min-${row.id}`} className="w-28" type="number" min="0" max="1439" step="1"
                    defaultValue={row.delai_minutes}
                    aria-invalid={!!erreurDe(row, 'delai_minutes') || undefined}
                    aria-describedby={erreurDe(row, 'delai_minutes') ? `cre-min-${row.id}-err` : undefined}
@@ -384,11 +385,11 @@ function CadenceTable({ cadence, gabarits }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="flex basis-full flex-col gap-1">
             <Label className="text-xs" id={`cre-gab-lbl-${row.id}`}>Gabarit de message</Label>
             <Select value={row.template_cle || NONE}
                     onValueChange={v => patch(row, { template_cle: v === NONE ? '' : v })}>
-              <SelectTrigger className="w-48" aria-labelledby={`cre-gab-lbl-${row.id}`}>
+              <SelectTrigger className="w-full" aria-labelledby={`cre-gab-lbl-${row.id}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -524,7 +525,7 @@ export default function CadenceRelanceEditor() {
 
   return (
     <Tabs value={tab} onValueChange={setTab} data-testid="cadence-relance-editor">
-      <TabsList>
+      <TabsList className="h-auto max-w-full flex-wrap justify-start">
         {CADENCES.map(c => (
           <TabsTrigger key={c.value} value={c.value}>{c.label}</TabsTrigger>
         ))}

@@ -6,12 +6,24 @@ import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui
 import { SectionTitle, Field } from './peComponents'
 
 // L774 — valeurs d'exemple pour l'aperçu rendu d'un modèle WhatsApp.
+// TP-13 — une valeur pour CHAQUE variable permise par le serveur.
+const LIEN = 'https://taqinor.ma/p/exemple'
 const SAMPLE = {
-  civilite: 'M.', nom: 'Alami', reference: 'DEV-2026-0001',
-  lien: 'https://taqinor.ma/p/exemple', n: '2',
+  civilite: 'M.', nom: 'Alami', prenom: 'Karim', ville: 'Casablanca',
+  reference: 'DEV-2026-0001', n: '2', marque: 'Votre société', conseiller: 'Sara',
+  lien: LIEN, lien_rdv: LIEN, lien_google: LIEN, lien_preuve: LIEN,
+  lien_video_preuve: LIEN, date_validite: '15/02/2027', date_visite: 'mardi 12 janvier',
+  mois_dossier: 'septembre', mois_preuve: 'mars 2026', ville_preuve: 'Rabat',
+  puissance_preuve: '5', prescripteur: 'M. Bennani', societe: 'Atlas Agro',
 }
-function renderPreview(corps) {
-  return (corps || '').replace(/\{(\w+)\}/g, (m, k) => (k in SAMPLE ? SAMPLE[k] : m))
+// Comme à l'envoi, un mot non permis pour ce message reste tel quel.
+function renderPreview(corps, permises) {
+  return (corps || '').replace(/\{(\w+)\}/g,
+    (m, k) => (k in SAMPLE && permises?.includes(m) ? SAMPLE[k] : m))
+}
+function motsInconnus({ corps_fr, corps_darija, placeholders }) {
+  const mots = `${corps_fr || ''} ${corps_darija || ''}`.match(/\{[^{}]*\}/g) || []
+  return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
 }
 
 export default function MessagesSection({
@@ -127,8 +139,14 @@ export default function MessagesSection({
                   Aperçu (exemple)
                 </div>
                 <p className="whitespace-pre-wrap text-[11.5px] text-foreground">
-                  {renderPreview(m.corps_darija || m.corps_fr)}
+                  {renderPreview(m.corps_darija || m.corps_fr, m.placeholders)}
                 </p>
+                {motsInconnus(m).length > 0 && (
+                  <p className="mt-1 text-[11.5px] text-destructive">
+                    Ce qui suit n’est pas reconnu : {motsInconnus(m).join(', ')}. Ce
+                    message ne pourra pas être enregistré.
+                  </p>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 <Button type="button" size="sm"
