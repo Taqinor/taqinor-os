@@ -343,3 +343,79 @@ for (const taille of BUREAUX) {
     })
   })
 }
+
+// Le relevé de ce qui se voit dans la fiche : les fonds presque blancs, et les textes sous 4,5:1
+// sur le fond réellement peint (les transparences sont composées, du fond vers le dessus).
+const releverSombre = (page) => page.evaluate(() => {
+  const toile = document.createElement('canvas')
+  toile.width = toile.height = 1
+  const cx = toile.getContext('2d', { willReadFrequently: true })
+  const rgba = (couleur) => {
+    cx.clearRect(0, 0, 1, 1)
+    cx.fillStyle = couleur
+    cx.fillRect(0, 0, 1, 1)
+    const d = cx.getImageData(0, 0, 1, 1).data
+    return [d[0], d[1], d[2], d[3] / 255]
+  }
+  const lum = (c) => {
+    const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const poser = (dessus, dessous) => [0, 1, 2].map((i) => dessus[i] * dessus[3] + dessous[i] * (1 - dessus[3])).concat(1)
+  const fondDe = (el) => {
+    const couches = []
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e)
+      if (s.backgroundImage.includes('gradient')) return null
+      const c = rgba(s.backgroundColor)
+      if (c[3] > 0) couches.push(c)
+      if (c[3] >= 1) break
+    }
+    return couches.reduceRight((dessous, c) => poser(c, dessous), rgba('black'))
+  }
+  const nom = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 3).join('.')}`
+  const clairs = []
+  const faibles = []
+  for (const e of document.querySelectorAll('.lw-root *')) {
+    const r = e.getBoundingClientRect()
+    const s = getComputedStyle(e)
+    if (!r.width || !r.height || s.visibility === 'hidden' || Number(s.opacity) === 0) continue
+    if (e.closest('[aria-hidden="true"]:not(svg)') || e.closest('[disabled]')) continue
+    if (rgba(s.backgroundColor)[3] > 0.5 && r.width > 40 && r.height > 16 && lum(rgba(s.backgroundColor)) > 0.85) {
+      clairs.push(nom(e))
+    }
+    const ecrit = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+      || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName)
+    const fond = ecrit ? fondDe(e) : null
+    if (!fond) continue
+    const [haut, bas] = [lum(poser(rgba(s.color), fond)), lum(fond)].sort((a, b) => b - a)
+    const contraste = (haut + 0.05) / (bas + 0.05)
+    if (contraste < 4.5) faibles.push(`${nom(e)} ${contraste.toFixed(2)}`)
+  }
+  return { clairs, faibles }
+})
+
+test.describe('la fiche en sombre, groupes ouverts', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('aucun bloc blanc et aucun texte sous 4,5:1', async ({ page }) => {
+    const deja = await lireJson(await page.request.get(`${API_DJANGO}/records/activity-types/`), 'types')
+    const type = (deja.results ?? deja)[0]?.id
+    expect(type, 'un type d’activité dans la base d’essai').toBeTruthy()
+    for (const summary of ['Relance à faire', 'Relance faite']) {
+      const a = await lireJson(await page.request.post(`${API_DJANGO}/records/activities/`, {
+        data: { model: 'crm.lead', id: leadId, activity_type: type, summary, due_date: '2030-01-07' },
+      }), 'activité')
+      if (summary === 'Relance faite') {
+        await lireJson(await page.request.post(`${API_DJANGO}/records/activities/${a.id}/done/`, { data: {} }), 'fait')
+      }
+    }
+    await ouvrirFiche(page)
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+    await expect(page.locator(`${CORPS} .act-item`).first()).toBeVisible()
+    await page.locator(`${CORPS} .act-head button`, { hasText: 'Planifier une activité' }).click()
+    await expect(page.locator(`${CORPS} .act-form`)).toBeVisible()
+    expect(await releverSombre(page)).toEqual({ clairs: [], faibles: [] })
+  })
+})
