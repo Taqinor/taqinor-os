@@ -654,6 +654,14 @@ describe('ApprobationsPage — L5 H4/H6 quatre onglets et boutons selon le droit
       .toEqual(['À décider (2)', 'Mes demandes', 'Décidées', 'Délégations'])
   })
 
+  it('le nombre de l’onglet est celui des demandes décidables, pas de la liste du Directeur', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValue({
+      data: { items: [{ source: 'ged', id: 3, libelle: 'Plan' }], total: 7, a_decider: 5 },
+    })
+    renderAt('/approbations')
+    expect(await screen.findByRole('tab', { name: 'À décider (5)' })).toBeInTheDocument()
+  })
+
   it('peut_decider refusé : aucun bouton, la raison est écrite', async () => {
     serveurAvecVues({ a_decider: [ligne({ peut_decider: false, motif_blocage: 'Réservé à Reda.' })] })
     renderAt('/approbations')

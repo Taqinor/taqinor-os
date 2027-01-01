@@ -36,7 +36,7 @@ const TRI_OPTIONS = [
 
 function fetchApprobations(params) {
   return reportingApi.approbationsEnAttente(params).then((r) => ({
-    items: r.data?.items ?? [], total: r.data?.total, slaJours: r.data?.sla_jours,
+    items: r.data?.items ?? [], total: r.data?.a_decider ?? r.data?.total, slaJours: r.data?.sla_jours,
   }))
 }
 
@@ -93,7 +93,7 @@ export default function ADecider({ onCompte, onRetrait }) {
     setSlaJours(Number.isInteger(data.slaJours) ? data.slaJours : null)
     setPasAJour(false)
     setDejaCharge(true)
-    // Le nombre de l'onglet compte TOUT ce qui attend : jamais une liste filtrée.
+    // Le nombre de l'onglet : ce que ce compte peut décider, jamais une liste filtrée.
     if (!filtres.source && !filtres.priorite) onCompte?.(data.total ?? data.items.length)
   }, [onCompte])
 
