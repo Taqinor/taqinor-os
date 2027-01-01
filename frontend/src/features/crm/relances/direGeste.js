@@ -17,3 +17,11 @@ export function direGeste(etape, action, payload) {
   }
   return reponseEnvoyee(etape, payload)?.label ?? 'étape faite'
 }
+
+/** L5S-142 — « Pas joint » sur un appel : le message prêt est proposé (maquette), jamais sur un numéro invalide
+    ou bloqué, ni pour qui ne veut plus être contacté. */
+export function messageApres(etape, action, payload) {
+  return action === 'fait' && payload?.outcome === 'non_joint' && etape.canal === 'appel'
+    && !reponseEnvoyee(etape, payload)?.junk && !etape.lead_ne_plus_contacter
+    && Boolean(etape.lead_whatsapp || etape.lead_telephone)
+}

@@ -151,7 +151,7 @@ export default function DispositionSuivi({
     inscrire: (id, appeler, gestesLigne = []) => {
       appels.set(id, appeler)
       offres.gestes.set(id, gestesLigne)
-      const signe = gestesLigne.map((g) => `${g.code}=${g.libelle}`).join('|')
+      const signe = JSON.stringify(gestesLigne.map((g) => [g.code, g.libelle, g.suite]))
       if (offres.signes.get(id) !== signe) {
         offres.signes.set(id, signe)
         offres.abonnes.forEach((rappel) => rappel())
@@ -183,10 +183,9 @@ export default function DispositionSuivi({
   }, [offres])
   const signeSuivie = useSyncExternalStore(sAbonner, () => offres.signes.get(idSuivie) ?? '', () => '')
   // Codes et libellés viennent de la signature ; le clic prend le gestionnaire du dernier rendu de la ligne.
-  const gestesSuivie = signeSuivie ? signeSuivie.split('|').map((paire) => {
-    const [code, libelle] = paire.split('=')
-    return { code, libelle, onClick: () => offres.gestes.get(idSuivie)?.find((g) => g.code === code)?.onClick() }
-  }) : null
+  const gestesSuivie = signeSuivie ? JSON.parse(signeSuivie).map(([code, libelle, suite]) => (
+    { code, libelle, suite, onClick: () => offres.gestes.get(idSuivie)?.find((g) => g.code === code)?.onClick() }
+  )) : null
 
   // La ligne suivie est marquée à sa place, dans les deux dispositions.
   useEffect(() => {

@@ -619,6 +619,23 @@ describe('L5S-146 « Dernier geste »', () => {
     expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
   })
 
+  it('L5S-142 deux gestes jusqu’au message : « Pas joint », puis « Ouvrir le WhatsApp prêt » ; rien ne part seul', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Deux')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('Client Deux Appel Deux : Pas de réponse.'))
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls).toEqual([[CINQ[1].id, { outcome: 'non_joint' }]])
+    expect(crmApi.getRelanceEtapeMessage).not.toHaveBeenCalled()
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Ouvrir le WhatsApp prêt' }))
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(CINQ[1].id))
+    expect(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })).toBeInTheDocument()
+    expect(crmApi.whatsappRelanceEtape).not.toHaveBeenCalled()
+    expect(ouvrir).not.toHaveBeenCalled()
+    ouvrir.mockRestore()
+  })
+
   it('le bandeau flotte 16 px au-dessus du pied et la file lui garde sa place (rien n’est couvert)', () => {
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     expect(css).toMatch(/\[data-disposition='large'\] \.cs-bandeau \{[^}]*bottom: 16px; left: 50%/)

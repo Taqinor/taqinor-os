@@ -10,6 +10,7 @@ import crmApi from '../../../api/crmApi'
 import DispositionSuivi from './ColonneSuivi'
 import LigneSuivi from './LigneSuivi'
 import { AnnulerArreterControl } from './AnnulerArreter'
+import { ecrireBrouillon } from './brouillonTouche'
 import { STAGE_LABELS } from '../stages'
 
 const ETAPE = {
@@ -213,7 +214,7 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     expect(dores()).toEqual([])
   })
 
-  it.each([['Pas joint', ['Confirmer']], ['Client joint', ['Confirmer']], ['Reporter', ['Confirmer']]])(
+  it.each([['Client joint', ['Confirmer']], ['Reporter', ['Confirmer']]])(
     'L5S-212 « %s » : le choix pris se lit sans doré, seul « Confirmer » l’est', async (geste, attendu) => {
       monterDisposition(false)
       fireEvent.click(within(document.querySelector('[data-ligne="1"] .cs-ligne__gestes')).getByRole('button', { name: geste }))
@@ -500,5 +501,58 @@ describe('LigneSuivi — L5S-138 l’heure promise et L5S-140 le survol', () => 
       .map((n) => n.getAttribute('title')).filter((t) => !ligne().textContent.includes(t))
     expect(caches).toEqual([])
     expect(bloc.innerHTML).not.toMatch(/hover:|group-hover|data-tooltip/)
+  })
+})
+
+/* L5S-142 — « Pas joint » d'un clic. Le corps attendu est celui que « Fait », « Pas joint », « Confirmer »
+   envoie aujourd'hui : l'essai joue les DEUX chemins et compare. */
+describe('L5S-142 « Pas joint » depuis la ligne', () => {
+  const jouer = (geste) => within(ligne()).getAllByRole('button', { name: geste })[0]
+
+  it('un clic, le même corps d’API que par « Fait » puis « Confirmer »', async () => {
+    const parPanneau = vi.fn().mockResolvedValue({})
+    const vue = monter({}, { onFait: parPanneau })
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    fireEvent.click(jouer('Fait'))
+    fireEvent.click(jouer('Pas joint'))
+    fireEvent.click(jouer('Confirmer'))
+    await waitFor(() => expect(parPanneau).toHaveBeenCalledTimes(1))
+    vue.unmount(); window.localStorage.clear()
+    const direct = vi.fn().mockResolvedValue({})
+    monter({}, { onFait: direct })
+    fireEvent.click(jouer('Pas joint'))
+    await waitFor(() => expect(direct).toHaveBeenCalledTimes(1))
+    expect(direct.mock.calls[0]).toEqual(parPanneau.mock.calls[0])
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull()
+  })
+
+  it('la suite se lit avant le clic : sur la ligne, et dans « Prochaine action »', () => {
+    const etape = { ...ETAPE, suites: { non_joint: ['touche_suivante'] } }
+    monter(etape)
+    const suite = ligne().querySelector('.cs-ligne__effet').textContent
+    expect(suite).toMatch(/^Pas joint : .{10,}/)
+    expect(jouer('Pas joint')).toHaveAttribute('title', suite.replace('Pas joint : ', ''))
+    cleanup()
+    mockMatchMedia(true)
+    render(
+      <MemoryRouter>
+        <DispositionSuivi lignes={[etape]} onOuvrirMessage={vi.fn()} file={<ul><LigneSuivi etape={etape} {...gestes} /></ul>} />
+      </MemoryRouter>,
+    )
+    expect(within(screen.getByRole('region', { name: 'Prochaine action' })).getByText(suite)).toBeInTheDocument()
+  })
+
+  it('un refus du serveur s’écrit sous la ligne ; une saisie laissée n’est jamais écrasée', async () => {
+    const onFait = vi.fn().mockRejectedValue({ response: { status: 400, data: { erreurs: { etape: 'Cette étape est déjà traitée.' } } } })
+    const vue = monter({}, { onFait })
+    fireEvent.click(jouer('Pas joint'))
+    expect(await screen.findByTestId('refus-ligne')).toHaveTextContent('Cette étape est déjà traitée.')
+    vue.unmount()
+    ecrireBrouillon(ETAPE.id, { note: 'à garder' })
+    onFait.mockClear()
+    monter({}, { onFait })
+    // La ligne s'est rouverte avec sa saisie : « Pas joint » n'y est plus un envoi direct.
+    expect(ligne()).toHaveAttribute('data-ouverte', 'oui')
+    expect(onFait).not.toHaveBeenCalled()
   })
 })

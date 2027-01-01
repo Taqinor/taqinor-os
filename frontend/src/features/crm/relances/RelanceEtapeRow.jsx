@@ -460,7 +460,7 @@ export default function RelanceEtapeRow({
   }
 
   // L'envoi lui-même vit dans `envoiFait.js` ; la ligne lui passe son état.
-  const contexteFait = { etape, onFait, fermer, onOuvrirMessage, afficherRefus }
+  const contexteFait = { etape, onFait, fermer, onOuvrirMessage, afficherRefus, annoncer: !dansLigne }
   const payloadFait = () => composerPayload({
     reponseChoisie, note, issueAppel, rappelLe, rappelHeure, motifRefus, motifPerte,
     raisonEffective, exigeFrein, freinEffectif, perduJunk, motifJunkEffectif,

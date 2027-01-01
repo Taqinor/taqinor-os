@@ -27,13 +27,14 @@ export const VEILLE_PROPOSEE_APRES_JOURS = 7
 // state se réinitialise dès le succès dans les parents qui retirent la
 // ligne).
 export function envoyerFait(payload, messageAPropose, {
-  etape, onFait, fermer, onOuvrirMessage, afficherRefus,
+  etape, onFait, fermer, onOuvrirMessage, afficherRefus, annoncer = true,
 }) {
   Promise.resolve(onFait(etape.id, payload)).then((data) => {
     // CAD80 — la touche est enregistrée : le brouillon n'a plus d'objet.
     effacerBrouillon(etape.id)
     fermer()
-    const message = messageProchaineTouche(data?.prochaine_touche)
+    // Dans la file (`annoncer` faux), c'est « Dernier geste » qui dit la suite, une seule fois.
+    const message = annoncer && messageProchaineTouche(data?.prochaine_touche)
     if (message) toastInfo(message)
     // CAD-A — l'accusé convenu (« je ne vous rappellerai plus »…) est
     // PROPOSÉ dans la modale d'aperçu du parent (elle survit au retrait de
@@ -92,6 +93,24 @@ export function composerPayload({
   if (queDarija && afficherDarija) payload.langue = 'darija'
   setErreurOutcome(''); setErreurLangue('')
   return payload
+}
+
+/** Une réponse envoyée d'un seul geste depuis la ligne : le MÊME corps que « Fait » puis « Confirmer », sans
+ *  autre champ que la date d'un rappel. `reponseDirecte` dit si rien d'autre n'est exigé. */
+export function envoyerDirect(etape, reponse, { rappelLe = '', rappelHeure = '', note = '' }, contexte) {
+  const toucheMessage = ['whatsapp', 'email'].includes(etape.canal)
+  const rien = () => {}
+  envoyerFait(composerPayload({
+    reponseChoisie: reponse, note, rappelLe, rappelHeure, toucheMessage,
+    messageOuvertLe: etape.message_ouvert_le, reponseParTelephone: reponse.id === 'joint_telephone',
+    setErreurOutcome: rien, setErreurLangue: rien,
+  }), reponse.message, { etape, fermer: rien, annoncer: false, ...contexte })
+}
+
+/** Vrai quand une réponse peut partir sans passer par « Fait » (la date d'un rappel se choisit à côté). */
+export function reponseDirecte(etape, reponse) {
+  return Boolean(reponse) && !reponse.geste && !reponse.confirmation && !reponse.raison && !reponse.motif_perte
+    && !(etape.appel_decision && reponse.outcome === 'joint')
 }
 
 export function confirmerReporter({

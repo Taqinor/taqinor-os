@@ -607,6 +607,10 @@ span.cs-action__forme::before { content: none; }
 .cs-file .cs-plus__menu [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
 .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
 @media (hover: hover) { .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
+.cs-ligne__effet { display: none; margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-12); line-height: 16px; }
+.cs-suivi[data-disposition='etroite'] .cs-ligne__effet { display: block; }
+.cs-ligne__refus { margin: 0; padding: 0 0 8px; font-size: var(--t-12); color: var(--retard-texte); }
+.cs-action__effets { margin: 10px 0 0; color: var(--nuit-detail); font-size: var(--t-12); line-height: 16px; }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
 /* L5S-291 — « Noter » et « Confier » : un panneau sous la ligne, sans la déplier. */
 .cs-ligne__hors { display: grid; gap: 6px; padding: 8px 0 12px; max-width: 520px; }

@@ -3,10 +3,13 @@ import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from './SigneEtat'
 import RondPersonne from '../signes/RondPersonne'
-import { heureDue, heureTraite, lireBrouillon, ecrireBrouillon, effacerBrouillon } from './brouillonTouche'
+import { heureDue, heureTraite, messageRefus, lireBrouillon, ecrireBrouillon, effacerBrouillon } from './brouillonTouche'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
+import { envoyerDirect, reponseDirecte } from './envoiFait'
+import { erreursDuRefus, nommerErreurs } from './refusGeste'
+import { suiteAnnoncee } from './suite'
 import { MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
@@ -82,7 +85,10 @@ function catalogue(etape, type, props) {
     whatsapp: etape.lead_ne_plus_contacter ? null : { libelle: CANAL_LABELS.whatsapp },
     email: { libelle: CANAL_LABELS.email },
     tache: reponses[0] ? issue(reponses[0].label, reponses[0]) : null,
-    pasjoint: groupe && !verrou ? { libelle: groupe.label, chemin: [groupe.label] }
+    // L5S-142 — un clic note la première réponse du groupe, comme « Fait » puis « Confirmer » ; `suite` se
+    // lit avant ce clic.
+    pasjoint: groupe && !verrou
+      ? { libelle: groupe.label, chemin: [groupe.label], directe: groupe.membres[0].reponse, suite: suiteAnnoncee(etape, groupe.membres[0].reponse) }
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
     // D-SUIVI-4 — le bouton s'écrit « Sans réponse » (mot de la table) ; le libellé entier de la réponse reste
     // le nom lu, avec le même mot en tête.
@@ -124,6 +130,7 @@ export default function LigneSuivi(props) {
   const [montage, setMontage] = useState(0)
   // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [hors, setHors] = useState(null)
+  const [refus, setRefus] = useState('')
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
   const focusRef = useRef(false)
@@ -182,9 +189,20 @@ export default function LigneSuivi(props) {
   const apresContact = () => {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
   }
+  // Une réponse envoyée de la ligne même : un refus du serveur s'écrit sous elle, rien ne se ferme.
+  const envoyer = (reponse, saisie = {}) => {
+    setRefus('')
+    envoyerDirect(etape, reponse, saisie, {
+      onFait: props.onFait, onOuvrirMessage,
+      afficherRefus: (err) => setRefus(
+        Object.values(nommerErreurs(erreursDuRefus(err), 'Rappeler le') ?? {}).flat().join(' ') || messageRefus(err)),
+    })
+  }
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
-    if (code === 'appeler') {
+    // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
+    if (reponseDirecte(etape, offre[code].directe) && !lireBrouillon(etape.id)) envoyer(offre[code].directe)
+    else if (code === 'appeler') {
       // « Appeler » ouvre le panneau d'appel AVANT de composer (CAD152).
       apresContact()
       setAppel(Boolean(etape.lead_telephone))
@@ -213,7 +231,7 @@ export default function LigneSuivi(props) {
     if (ouvert) setSuite([offre.appeler.libelle])
     else faire('appeler')
   }, ligne.slice(1).filter(Boolean).map((code) => ({
-    code, libelle: offre[code].libelle, onClick: () => faire(code),
+    code, libelle: offre[code].libelle, suite: offre[code].directe && offre[code].suite, onClick: () => faire(code),
   }))) : undefined))
 
   return (
@@ -245,6 +263,7 @@ export default function LigneSuivi(props) {
                   type="button" key={code} disabled={busyId === etape.id}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
+                  title={offre[code].directe ? offre[code].suite || undefined : undefined}
                   aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
                   onClick={(e) => faire(code, e.detail === 0)}
                 >
@@ -265,7 +284,12 @@ export default function LigneSuivi(props) {
         {/* L5S-280 — étape traitée : « Annuler » tient dans la ligne, aucune rangée vide dessous. */}
         {!actif && suiteTraitee}
       </div>
+      {/* Affichée en disposition étroite seulement (46-suivi.css) : large, « Prochaine action » le dit. */}
+      {!ouvert && ligne.filter((code) => offre[code]?.directe && offre[code].suite).map((code) => (
+        <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>
+      ))}
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
+      {refus && actif && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
       {hors && actif && (
         <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
           <NoterConfier

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus } from './brouillonTouche'
-import { direGeste } from './direGeste'
+import { direGeste, messageApres } from './direGeste'
 
 /* Les gestes de la ligne qui écrivent, communs au cockpit et au suivi : l'envoi, puis le journal de la
    séance que montre « Dernier geste » (L5S-146). Rien n'est annulé ici sans le serveur : il dit si un geste
@@ -33,7 +33,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
         id, etape, action, texte: direGeste(etape, action, payload),
         suite: messageProchaineTouche(res?.data?.prochaine_touche),
         annulable: CLOTURES.includes(action) && annulation?.possible !== false,
-        refus: '',
+        message: messageApres(etape, action, payload), refus: '',
       }])
       setMontre(true)
       setMouvement({ genre: 'traite', id })
