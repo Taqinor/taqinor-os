@@ -815,7 +815,6 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-suivi-titre .lp-cb-title, .cs-file__entete .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-suivi-compte { font-size: var(--t-14); }
   .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
-  .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; line-height: 18px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
   /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
      défilement de côté ; la rangée gagnée remonte la première ligne. */

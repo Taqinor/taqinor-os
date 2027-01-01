@@ -202,13 +202,13 @@ describe('CKP1/CKP4 RelanceEtapeRow — badges honnêtes (sautée ≠ annulée)'
     expect(screen.getByText(/^Sautée · Commerciale Test · \d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
-  it('« annulee » affiche « Annulée (moteur) · motif », jamais un auteur', () => {
+  it('« annulee » affiche « Annulée automatiquement · motif », jamais un auteur', () => {
     const etape = { ...ETAPE_APPEL, statut: 'annulee', note: 'devis accepté', traite_par_nom: '' }
     render(
       <RelanceEtapeRow etape={etape} onFait={noop} onSauter={noop} onReporter={noop}
         onOuvrirMessage={noop} showStatut readOnly />,
     )
-    expect(screen.getByText('Annulée (moteur) · devis accepté')).toBeInTheDocument()
+    expect(screen.getByText('Annulée automatiquement · devis accepté')).toBeInTheDocument()
     expect(screen.queryByText(/Sautée/)).not.toBeInTheDocument()
   })
 })
