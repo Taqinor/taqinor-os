@@ -88,11 +88,12 @@ function PipelineSection() {
   const [p, setP] = useState(null)
   // 'loading' | 'ok' | 'error' — distingue le chargement d'un échec de fetch.
   const [phase, setPhase] = useState('loading')
+  const [tentative, setTentative] = useState(0)
   useEffect(() => {
     reportingApi.getPipeline()
       .then((r) => { setP(r.data); setPhase('ok') })
       .catch(() => { setP(null); setPhase('error') })
-  }, [])
+  }, [tentative])
   if (phase === 'error') {
     return (
       <Card className="mb-6">
@@ -101,6 +102,10 @@ function PipelineSection() {
           <p className="text-sm text-destructive">
             Valeur du pipeline indisponible
           </p>
+          <Button variant="outline" size="sm" className="mt-2"
+            onClick={() => { setPhase('loading'); setTentative((n) => n + 1) }}>
+            <RefreshCw /> Réessayer
+          </Button>
         </CardContent>
       </Card>
     )
@@ -211,6 +216,8 @@ export function Component() {
   const [caCompare, setCaCompare] = useState(false)
   // WIR100(b) — KPI fédérés (ARC40) : tuiles agrégées des modules actifs.
   const [kpiFederes, setKpiFederes] = useState(null)
+  const [kpiFederesEchec, setKpiFederesEchec] = useState(false)
+  const [kpiFederesTentative, setKpiFederesTentative] = useState(0)
 
   useEffect(() => {
     if (peutLireTableau) dispatch(fetchDashboard())
@@ -218,9 +225,10 @@ export function Component() {
 
   useEffect(() => {
     reportingApi.kpiFederes()
-      .then(r => setKpiFederes(r.data?.tuiles || []))
-      .catch(() => setKpiFederes(null))
-  }, [])
+      .then(r => { setKpiFederes(r.data?.tuiles || []); setKpiFederesEchec(false) })
+      // 403 = compte hors palier (`IsResponsableOrAdmin`) : le bloc reste absent.
+      .catch(e => { setKpiFederes(null); setKpiFederesEchec(e?.response?.status !== 403) })
+  }, [kpiFederesTentative])
 
   const caWindow = useMemo(() => {
     if (!data?.ca_mensuel) return []
@@ -248,7 +256,18 @@ export function Component() {
     .then((r) => downloadXlsx(r.data, 'reporting-dashboard.xlsx'))
     .catch(() => { toast.error("L'export n'a pas pu être fait. Réessayez.") })
 
-  const cartesKpiFederes = kpiFederes && kpiFederes.length > 0 && (
+  const cartesKpiFederes = kpiFederesEchec ? (
+    <Card className="mb-4">
+      <CardHeader><CardTitle>KPI fédérés</CardTitle></CardHeader>
+      <CardContent>
+        <p className="text-sm text-destructive">Indicateurs fédérés indisponibles</p>
+        <Button variant="outline" size="sm" className="mt-2"
+          onClick={() => { setKpiFederesEchec(false); setKpiFederesTentative((n) => n + 1) }}>
+          <RefreshCw /> Réessayer
+        </Button>
+      </CardContent>
+    </Card>
+  ) : kpiFederes && kpiFederes.length > 0 && (
     <Card className="mb-4">
       <CardHeader><CardTitle>KPI fédérés</CardTitle></CardHeader>
       <CardContent>

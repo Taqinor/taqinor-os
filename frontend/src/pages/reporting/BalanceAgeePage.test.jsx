@@ -30,6 +30,7 @@ vi.mock('../../api/reportingApi', () => ({
 }))
 
 import reportingApi from '../../api/reportingApi'
+import ventesApi from '../../api/ventesApi'
 import BalanceAgeePage from './BalanceAgeePage'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
@@ -59,5 +60,17 @@ describe('BalanceAgeePage — un export raté le dit (S4)', () => {
     monter()
     await userEvent.click(await screen.findByRole('button', { name: /Exporter/ }))
     expect(await screen.findByText("L'export n'a pas pu être fait. Réessayez.")).toBeInTheDocument()
+  })
+})
+
+describe('BalanceAgeePage — un chargement raté propose de réessayer (S3)', () => {
+  it('erreur et Réessayer, ni « 0 » ni liste vide, puis les données', async () => {
+    ventesApi.getBalanceAgee.mockRejectedValueOnce(new Error('500'))
+    monter()
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText('Aucun encours client')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    await userEvent.click(reessayer)
+    expect(await screen.findByText('ACME SARL')).toBeInTheDocument()
   })
 })

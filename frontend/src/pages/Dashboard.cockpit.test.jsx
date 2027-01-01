@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -403,6 +403,24 @@ describe('Reporting — un export raté le dit (S4)', () => {
     await waitFor(() => expect(toastErreur).toHaveBeenCalledWith("L'export n'a pas pu être fait. Réessayez."))
     expect(api.get).toHaveBeenCalledWith('/reporting/dashboard/',
       expect.objectContaining({ suppressErrorToast: true }))
+    api.get.mockImplementation(() => Promise.resolve({ data: [] }))
+  })
+})
+
+describe('Reporting — un chargement raté propose de réessayer (S3)', () => {
+  it.each([
+    ['/reporting/pipeline/', 'Valeur du pipeline indisponible'],
+    ['/reporting/reports/kpi-federes/', 'Indicateurs fédérés indisponibles'],
+  ])('%s : message, bouton Réessayer, aucun zéro, puis relance', async (echec, message) => {
+    refuser((url) => url === echec || url === '/reporting/pipeline/')
+    monterReporting(310000)
+    const texte = await screen.findByText(message)
+    const carte = texte.parentElement
+    expect(carte).not.toHaveTextContent(/\b0\b/)
+    const avant = api.get.mock.calls.filter(([url]) => url === echec).length
+    fireEvent.click(within(carte).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === echec).length)
+      .toBe(avant + 1))
     api.get.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 })
