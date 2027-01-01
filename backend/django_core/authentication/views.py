@@ -2041,16 +2041,20 @@ class TwoFactorStatusView(APIView):
 # ── Sessions actives & révocation (N96) ────────────────────────────────────
 class SessionListView(generics.ListAPIView):
     """GET — liste les sessions actives (non révoquées) de l'utilisateur
-    connecté, quelle que soit sa société active (elles sont à lui, et un
-    appareil perdu doit rester visible). La session courante (déduite du cookie
+    connecté dans TOUTES ses sociétés, pas seulement l'active : un appareil
+    perdu doit rester visible. La session courante (déduite du cookie
     refresh) est marquée ``is_current`` pour l'affichage « cet appareil »."""
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = UserSessionSerializer
     pagination_class = None
 
     def get_queryset(self):
-        return UserSession.objects.filter(
-            user=self.request.user, revoked=False)
+        from django.db.models import Q
+
+        from .active_company import companies_for_user
+        user = self.request.user
+        return UserSession.objects.filter(user=user, revoked=False).filter(
+            Q(company__in=companies_for_user(user)) | Q(company__isnull=True))
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()

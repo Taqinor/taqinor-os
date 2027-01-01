@@ -33,8 +33,3 @@ backend/django_core/core/views.py::OutboxEventViewSet
 # NTMIG20 — gabarit CSV STATIQUE par (source, entite) : contenu 100% code
 # (kits), aucune donnee tenant lue ; permission IsDirecteurOuAdmin.
 # Reviewed safe 2026-09-12 (fold vague 1 drain NT).
-# SessionListView (et « Mes appareils » qui en hérite) : les séances de
-# l'appelant SEUL (`user=request.user`). Un compte rattaché à deux sociétés doit
-# voir et fermer les siennes quelle que soit la société active ; aucune ligne
-# d'une autre personne n'est exposée. Relu le 2027-01-01.
-backend/django_core/authentication/views.py::SessionListView
