@@ -27,7 +27,7 @@ from .models import (
 from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
-from .gabarit import champs_de_ligne
+from .gabarit import champs_de_ligne, push_discret
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -610,7 +610,7 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     if prefs.get('push'):
         try:
             _dispatch_webpush(
-                user, str(title), str(body or ''), link=link,
+                user, *push_discret(event_type, title, body), link=link,
                 approval_action=approval_action, badge=badge)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Dispatch web push notification échoué : %s', exc)

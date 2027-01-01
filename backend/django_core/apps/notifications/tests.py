@@ -536,6 +536,21 @@ class WebPushTests(TestCase):
                 notify(self.user, EventType.LEAD_ASSIGNED, 'Nouveau lead')
         disp.assert_called_once()
 
+    def test_le_push_ne_montre_ni_nom_de_client_ni_montant(self):
+        # NT-15 — la cloche garde tout ; l'écran verrouillé, le type seul.
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as disp:
+            with self.captureOnCommitCallbacks(execute=True):
+                ligne = notify(
+                    self.user, EventType.DEVIS_ACCEPTED,
+                    'Devis accepté par Karim Bennani',
+                    body='Le devis DEV-1 (84 500 DH) a été accepté.')
+        self.assertIn('84 500 DH', ligne.body)
+        envoye = ' '.join(str(a) for a in disp.call_args.args[1:])
+        self.assertIn('Devis accepté', envoye)
+        for secret in ('Karim', 'Bennani', '84 500', 'DH'):
+            self.assertNotIn(secret, envoye)
+
     @override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY='')
     def test_notify_no_vapid_keys_does_not_error(self):
         from .models import PushSubscription

@@ -5,6 +5,8 @@ Deux champs courts accompagnent le titre et le texte d'une notification :
 ce prospect. »). Le titre et le texte restent ceux de l'e-mail.
 """
 
+from .types_evenements import EventType
+
 OBJET_MAX = 200
 PHRASE_MAX = 255
 
@@ -45,6 +47,25 @@ def sous_le_seuil(besoins):
             ' ; '.join(f"{ligne['nom']} ({compte(ligne)})"
                        for ligne in besoins[:3])
             + (f' ; et {len(besoins) - 3} autres' if len(besoins) > 3 else ''))
+
+
+#: NT-15 — les seuls types dont le push garde son texte : leurs propres tâches
+#: (un réglage de Tâches les couvre déjà), la sécurité du compte, et les
+#: récapitulatifs, qui ne donnent que des nombres de dossiers.
+PUSH_EN_CLAIR = frozenset({
+    EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_BILAN_SOIR,
+    EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
+    EventType.SECURITY_ALERT, EventType.SECURITY_CHANGE, EventType.DIGEST,
+})
+PUSH_TEXTE = 'Ouvrez la notification pour voir le dossier.'
+
+
+def push_discret(event_type, title, body):
+    """NT-15 — (titre, texte) du push. Un écran verrouillé se lit par-dessus
+    l'épaule : ni nom de client, ni montant, le type d'événement suffit."""
+    if event_type in PUSH_EN_CLAIR:
+        return str(title), str(body or '')
+    return str(EventType(event_type).label), PUSH_TEXTE
 
 
 def champs_de_ligne(objet, phrase, auteur_id):
