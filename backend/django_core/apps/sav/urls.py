@@ -30,6 +30,7 @@ from .views_assistant import (
 from .views_couverture import (
     couverture_de_l_equipement, couverture_du_ticket,
     decider_couverture_de_l_equipement, decider_couverture_du_ticket,
+    deux_garanties_de_l_equipement, saisir_la_garantie_fabricant,
 )
 from .maintenance import ContratMaintenanceViewSet
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
@@ -261,6 +262,13 @@ urlpatterns = [
     path('equipements/<int:pk>/couverture/decider/',
          decider_couverture_de_l_equipement,
          name='sav-equipement-couverture-decider'),
+    # D17 — garantie envers le client et garantie du fabricant.
+    path('equipements/<int:pk>/deux-garanties/',
+         deux_garanties_de_l_equipement,
+         name='sav-equipement-deux-garanties'),
+    path('equipements/<int:pk>/garantie-fabricant/',
+         saisir_la_garantie_fabricant,
+         name='sav-equipement-garantie-fabricant'),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),

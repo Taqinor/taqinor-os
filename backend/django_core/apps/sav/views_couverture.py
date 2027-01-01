@@ -1,5 +1,5 @@
-"""Routes « Garantie : qui paie ? » (D3) — module à part : ``views.py`` est un
-fichier mur. Même portée de visibilité que les listes tickets et équipements ;
+"""Routes « Garantie : qui paie ? » (D3) et des deux garanties (D17) —
+module à part : ``views.py`` est un fichier mur. Même portée de visibilité que les listes tickets et équipements ;
 l'objet d'une autre société répond 404."""
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -20,6 +20,7 @@ from core.parseurs import PARSEURS_JSON
 from .couverture import (
     A_CONFIRMER, COUVERT, LIGNES, PAYANT, ajouter_decision,
     couverture_equipement, couverture_ticket)
+from .garantie_fabricant import deux_garanties, saisir_garantie_fabricant
 from .models import Equipement, Ticket
 
 _LIGNE = inline_serializer('CouvertureLigne', {
@@ -146,3 +147,56 @@ def decider_couverture_de_l_equipement(request, pk):
     _enregistrer(request, equipement, timezone.localdate())
     return _reponse(request,
                     couverture_equipement(equipement, request.user))
+
+
+_DEUX = inline_serializer('DeuxGaranties', {
+    'client_fin': serializers.DateField(allow_null=True),
+    'fabricant_debut': serializers.DateField(allow_null=True),
+    'fabricant_fin': serializers.DateField(allow_null=True),
+    'fabricant_source': serializers.CharField(allow_blank=True),
+    'fabricant_plus_court': serializers.BooleanField(),
+    'fabricant_fini_client_couvert': serializers.BooleanField(),
+    'peut_modifier': serializers.BooleanField(),
+})
+
+
+class _FabricantSerializer(serializers.Serializer):
+    debut = serializers.DateField(required=False, allow_null=True)
+    fin = serializers.DateField(error_messages={
+        'null': 'La date de fin est obligatoire.',
+        'required': 'La date de fin est obligatoire.'})
+    source = ChaineStricte(max_length=160, error_messages={
+        'blank': 'La source est obligatoire.',
+        'required': 'La source est obligatoire.'})
+
+    def validate(self, attrs):
+        debut = attrs.get('debut')
+        if debut and attrs['fin'] < debut:
+            raise serializers.ValidationError({
+                'fin': 'La fin précède le départ.'})
+        return attrs
+
+
+def _reponse_deux(request, equipement):
+    droit = HasPermissionOrLegacy('equipement_gerer')()
+    return Response({**deux_garanties(equipement),
+                     'peut_modifier': droit.has_permission(request, None)})
+
+
+@extend_schema(responses=_DEUX)
+@api_view(['GET'])
+@permission_classes([HasPermissionOrLegacy('equipement_voir')])
+def deux_garanties_de_l_equipement(request, pk):
+    return _reponse_deux(request, _equipement_ou_404(request, pk))
+
+
+@extend_schema(request=_FabricantSerializer, responses=_DEUX)
+@api_view(['POST'])
+@parser_classes(PARSEURS_JSON)
+@permission_classes([HasPermissionOrLegacy('equipement_gerer')])
+def saisir_la_garantie_fabricant(request, pk):
+    equipement = _equipement_ou_404(request, pk)
+    saisie = _FabricantSerializer(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    return _reponse_deux(request, saisir_garantie_fabricant(
+        equipement, request.user, **saisie.validated_data))
