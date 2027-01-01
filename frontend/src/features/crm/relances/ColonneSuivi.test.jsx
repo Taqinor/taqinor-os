@@ -421,6 +421,19 @@ describe('La pièce Contrôle en page entière', () => {
   })
 
   describe('Contrôle en page entière : les nombres', () => {
+    it('D-SUIVI-24 le bloc des retards dit sa part de rappels posés à la main, quand le serveur la sert', async () => {
+      const enRetard = DONNEES.exceptions.en_retard
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, en_retard: { ...enRetard, rappels_manuels: 116 } } }
+      await monterPage()
+      expect(screen.getByTestId('controle-nuit-manuels').textContent)
+        .toBe('dont 116 rappels posés à la main, sans ligne d’étape dans la file')
+    })
+
+    it('D-SUIVI-24 part nulle ou non servie : aucune phrase', async () => {
+      await monterPage()
+      expect(screen.queryByTestId('controle-nuit-manuels')).toBeNull()
+    })
+
     it('« points à voir » = retards + fiches sans suite, les deux nombres de la page', async () => {
       await monterPage()
       expect(screen.getByRole('heading', { name: '3 points à voir' })).toBeInTheDocument()

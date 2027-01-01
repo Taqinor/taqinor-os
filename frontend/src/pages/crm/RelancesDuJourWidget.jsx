@@ -25,7 +25,7 @@ import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog
 import useEstTelephone from '../../hooks/useEstTelephone'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { formatNumber } from '../../lib/format'
-import { pl } from './controleSuiviTexte'
+import { dontRappelsManuels, nombre, pl } from './controleSuiviTexte'
 import { aujourdhuiCasa, heureCasa } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
@@ -457,6 +457,12 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </>
         )}
         {maintenant && !illisible && !loading && <RappelsManuels rappels={file?.rappels_manuels} />}
+        {/* D-SUIVI-24 — LE nombre de retards (le même que le contrôle) et sa part sans étape, quand le serveur les sert. */}
+        {maintenant && !illisible && !loading && dontRappelsManuels(file?.en_retard?.rappels_manuels) && Number.isInteger(file.en_retard.total) && (
+          <p className="cs-controle__nom" data-testid="file-retards-manuels">
+            {nombre(file.en_retard.total)} {pl(file.en_retard.total, 'retard', 'retards')} en tout, {dontRappelsManuels(file.en_retard.rappels_manuels)}.
+          </p>
+        )}
         {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annuler} />}
         {/* L5S-146 — seul, le widget porte « Dernier geste » ; dans la disposition, c'est le pied de la file. */}
         {!habiller && dernierGeste}

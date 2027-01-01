@@ -1063,6 +1063,41 @@ describe('ControleSuiviPanel — détail par étape', () => {
       .toEqual(['5', '3', '1', '0', '1', '1'])
   })
 
+  it('L5S-164 chaque type porte son repère servi : un compte sous le seuil, un pourcentage et la période d’avant au-dessus', async () => {
+    const [premier, second, ...reste] = CONTROLE.par_type
+    crmApi.getControleSuivi.mockResolvedValue(variante({
+      par_type: [
+        { ...premier, du: 19, a_temps: 16, a_temps_pct: 84.2, repere: { cas: 19, precedent: 80, assez_de_cas: false } },
+        { ...second, du: 20, a_temps: 15, a_temps_pct: 75, repere: { cas: 20, precedent: 80, assez_de_cas: true } },
+        ...reste.map((l) => ({ ...l, repere: undefined })),
+      ],
+    }))
+    monter()
+    await attendreVerdict()
+    fireEvent.click(screen.getByRole('button', { name: 'Détail par étape' }))
+    expect(screen.getByTestId(`controle-repere-${premier.type_etape}`).textContent).toBe('16 sur 19 à temps')
+    expect(screen.getByTestId(`controle-repere-${second.type_etape}`).textContent).toBe('75 % à temps, période d’avant : 80 %')
+    // Un type sans repère servi n'en invente pas.
+    for (const l of reste) expect(screen.queryByTestId(`controle-repere-${l.type_etape}`)).not.toBeInTheDocument()
+  })
+
+  it('D-SUIVI-24 « En retard » dit sa part de rappels posés à la main, seulement quand le serveur la sert', async () => {
+    const enRetard = CONTROLE.exceptions.en_retard
+    crmApi.getControleSuivi.mockResolvedValue(variante({
+      exceptions: { ...CONTROLE.exceptions, en_retard: { ...enRetard, total: 878, rappels_manuels: 116 } },
+    }))
+    const { unmount } = monter()
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-manuels-en_retard').textContent).toBe('dont 116 rappels posés à la main')
+    unmount()
+    crmApi.getControleSuivi.mockResolvedValue(variante({
+      exceptions: { ...CONTROLE.exceptions, en_retard: { ...enRetard, rappels_manuels: 0 } },
+    }))
+    monter()
+    await attendreVerdict()
+    expect(screen.queryByTestId('controle-manuels-en_retard')).not.toBeInTheDocument()
+  })
+
   it('les colonnes portent les six mesures du contrat, dans l\'ordre', async () => {
     monter()
     await attendreVerdict()

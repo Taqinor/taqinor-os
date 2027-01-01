@@ -253,6 +253,21 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(screen.getByText('9 étapes prévues')).toBeInTheDocument()
   })
 
+  it.each([
+    [[0, 2, 1], 'Les retards sont ceux du contrôle du suivi, dont 3 rappels posés à la main : ceux-là n’ont pas de ligne d’étape dans la file.'],
+    [[0, 0, 0], 'Les retards sont ceux du contrôle du suivi : aucun rappel posé à la main n’est en retard.'],
+    [[0, undefined, 1], 'Les retards sont ceux du contrôle du suivi.'],
+  ])('D-SUIVI-24 le pied du tableau dit la part de rappels posés à la main (%j), jamais « comme dans la file »', async (parts, phrase) => {
+    servir(controle())
+    suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
+    compte.auth = { role: 'responsable', permissions: [] }
+    const donnees = equipeDe(3)
+    donnees.membres = donnees.membres.map((m, i) => ({ ...m, suivi: { ...m.suivi, rappels_manuels_en_retard: parts[i] } }))
+    await monterEquipe(donnees)
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+    expect(screen.queryByText(/comme dans la file/)).not.toBeInTheDocument()
+  })
+
   it('L5S-168 la journée servie : les colonnes de la maquette, leur total, et qui n’a rien fait depuis des jours', async () => {
     servir(controle())
     suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })

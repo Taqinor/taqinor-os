@@ -3,7 +3,7 @@
 // Aucun appel ici pour les nombres : tout vient de la réponse que le bloc a lue. « Décisions attendues » et le
 // compte du script ne sont pas servis : absents, jamais un zéro.
 import { useState } from 'react'
-import { joursOuvres, nombre, phrasePeriode, pl } from '../../../../pages/crm/controleSuiviTexte'
+import { dontRappelsManuels, joursOuvres, nombre, phrasePeriode, pl } from '../../../../pages/crm/controleSuiviTexte'
 import Piece from '../coque/Piece'
 import SigneEtat from '../SigneEtat'
 import { Comparaison } from './BandeauControle'
@@ -52,6 +52,12 @@ function BlocRetards({ donnees, commerciaux, ownerId, ouvert, onOuvrir }) {
         <span className="cs-nuit__nombre">{nombre(R)}</span>{' '}
         {R > 0 && ancien != null && <span className="cs-nuit__nom">la plus ancienne a {joursOuvres(ancien)}</span>}
       </p>
+      {/* D-SUIVI-24 — pourquoi ce nombre dépasse celui de la file : ces retards-là n'ont pas d'étape. */}
+      {dontRappelsManuels(donnees.exceptions?.en_retard?.rappels_manuels) && (
+        <p className="cs-nuit__nom" data-testid="controle-nuit-manuels">
+          {dontRappelsManuels(donnees.exceptions.en_retard.rappels_manuels)}, sans ligne d’étape dans la file
+        </p>
+      )}
       {barres.length > 0 && (
         <ul className="cs-nuit__barres">
           {barres.map((c) => {

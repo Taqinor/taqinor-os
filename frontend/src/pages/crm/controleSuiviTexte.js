@@ -29,6 +29,26 @@ export const nombre = (n) => formatNumber(n)
  *  serveur ; seul l'accord est fait ici. */
 export const joursOuvres = (n) => `${nombre(n)} ${pl(n, 'jour ouvré', 'jours ouvrés')}`
 
+/** D-SUIVI-24 — « dont 3 rappels posés à la main » : la part des retards qui n'a pas d'étape, donc pas de ligne
+ *  dans la file. Vide si le nombre n'est pas servi ou nul : rien n'est déduit à l'écran. */
+export function dontRappelsManuels(n) {
+  if (!(Number.isInteger(n) && n > 0)) return ''
+  return `dont ${nombre(n)} ${pl(n, 'rappel posé à la main', 'rappels posés à la main')}`
+}
+
+/** L5S-164 — le repère d'un type d'étape (`par_type[].a_temps_pct` et `repere`, servis) : sous le seuil du serveur
+ *  (`assez_de_cas` faux) un compte, « 12 sur 14 à temps », jamais un pourcentage ; sinon le pourcentage, suivi de la
+ *  période d'avant quand elle est servie. `null` si le serveur ne sert pas de repère. */
+export function repereDuType(ligne) {
+  const repere = ligne?.repere
+  if (!repere || typeof repere !== 'object') return null
+  if (!repere.assez_de_cas || typeof ligne.a_temps_pct !== 'number') {
+    return `${nombre(ligne.a_temps)} sur ${nombre(ligne.du)} à temps`
+  }
+  const avant = typeof repere.precedent === 'number' ? `, période d’avant : ${formatPercent(repere.precedent)}` : ''
+  return `${formatPercent(ligne.a_temps_pct)} à temps${avant}`
+}
+
 /** L5S-271 — ce que couvrent les chiffres, écrit d'après la clé `portee` SERVIE (contrat
  *  `controle_suivi`) : jamais déduite du rôle à l'écran. Clé absente ou inconnue : la phrase
  *  neutre, qui ne promet aucune portée. */
