@@ -1,2 +1,65 @@
 /* L5 CRM fiche — le bandeau de la fiche du lead (rond, nom, enregistrement, rang, menu). Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
    Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+.lw-bandeau {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--bandeau);
+  margin: var(--marge) var(--marge) 0;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border-radius: var(--r-entete);
+  background: var(--surface);
+  box-shadow: var(--ombre-carte);
+  color: var(--texte-1);
+  font-family: var(--police);
+}
+.lw-bandeau > .sg-rond { flex: none; }
+.lw-bandeau-qui { flex: 1; min-width: 0; }
+.lw-bandeau-ligne1 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--t-20);
+  line-height: 24px;
+}
+.lw-bandeau-ligne1 .lw-bandeau-nom {
+  color: var(--texte-1);
+  font-family: var(--police-titre);
+  font-size: var(--t-20);
+  font-weight: var(--graisse-forte);
+  line-height: 24px;
+}
+.lw-bandeau-ville { flex: none; color: var(--texte-2); white-space: nowrap; }
+.lw-bandeau .lw-archived-badge { flex: none; margin-left: 2px; color: var(--texte-1); background: var(--surface-2); }
+.lw-bandeau-ligne2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  margin: 0;
+  color: var(--texte-2);
+  font-size: var(--t-12);
+  line-height: 24px;
+}
+.lw-bandeau-fait { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lw-bandeau-suivi { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; white-space: nowrap; }
+.lw-bandeau-sans { color: var(--texte-1); font-weight: var(--graisse-forte); }
+.lw-bandeau-droite { flex: none; display: flex; align-items: center; gap: 8px; }
+.lw-bandeau .lw-nav { gap: 2px; }
+.lw-bandeau .lw-nav-pos { color: var(--texte-2); font-size: var(--t-13); white-space: nowrap; }
+/* Téléphone : deux rangées ; le nom garde la sienne, l'état et le menu restent à droite. */
+@media (max-width: 767px) {
+  .lw-bandeau { flex-wrap: wrap; margin: 8px 8px 0; gap: 4px 10px; padding: 8px; }
+  .lw-bandeau-qui { flex-basis: calc(100% - 60px); }
+  .lw-bandeau-ligne1 { flex-wrap: wrap; }
+  .lw-bandeau-ligne1 .lw-bandeau-nom { white-space: normal; }
+  .lw-bandeau-droite { flex: 1 1 100%; justify-content: flex-end; }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-bandeau-droite button { min-width: var(--cible); min-height: var(--cible); }
+  .lw-bandeau-suivi button { min-height: var(--cible); }
+}
