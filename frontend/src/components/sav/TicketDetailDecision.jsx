@@ -6,6 +6,7 @@ import { TICKET_PRIORITES, statusLabel } from '../../features/sav/ticketStatuses
 import { ymdLocal } from '../../pages/sav/ticketsLogique'
 import {
   Button,
+  FormField,
   Input,
   Textarea,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -13,10 +14,9 @@ import {
 
 function Champ({ libelle, children }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs font-medium text-muted-foreground" aria-hidden="true">{libelle}</span>
+    <FormField label={libelle} className="min-w-0 gap-1 [&>label]:text-xs [&>label]:text-muted-foreground">
       {children}
-    </div>
+    </FormField>
   )
 }
 
@@ -113,7 +113,7 @@ export function EnTeteDecision({
             </SelectContent>
           </Select>
         </Champ>
-        <Champ libelle="Technicien">
+        <Champ libelle="Technicien responsable">
           <Select value={fields.technicien_responsable ? String(fields.technicien_responsable) : '__none'}
                   onValueChange={(v) => set('technicien_responsable', v === '__none' ? '' : v)}
                   disabled={!peutReassigner}>
