@@ -46,6 +46,9 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   À transmettre à la session Ventes (hors périmètre ici, lu dans le code, pas essayé) : sur la page de proposition,
   un changement de taille d'écran efface le tracé de la signature alors que la page croit qu'il existe
   (`apps/web/src/pages/proposition/[...token].astro::setupSignaturePad`).
+- **Une seule PR à la fois pour TOUTE la campagne** (Reda, 01/01/2027 : « you should only have one pr at the time for you
+  and all the cloud sessions ») : le poste et les sessions cloud comptent ensemble. Les sessions cloud poussent des
+  branches et n'ouvrent aucune PR ; le poste plie leurs branches dans l'unique PR.
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
