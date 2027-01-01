@@ -93,7 +93,7 @@ function Chiffre({ nom, n, un, plusieurs, phrase, testId }) {
 }
 
 /** Les six nombres et leur total : chacun ouvre sa liste, à sa place. */
-function SortsDeLaPeriode({ donnees, filtres, version, navigate }) {
+function SortsDeLaPeriode({ donnees, filtres, version, navigate, onEcrit }) {
   const [ouvert, setOuvert] = useState(null)
   const comptes = donnees.verdict?.comptes
   if (!comptes) return null
@@ -120,7 +120,7 @@ function SortsDeLaPeriode({ donnees, filtres, version, navigate }) {
               ) : <span className="cs-sorts__nombre">{nombre(comptes[cle])}</span>}
             </div>
             {ouvert === cle && (
-              <ListeControle cle={cle} nom={nom} filtres={filtres} version={version} navigate={navigate} />
+              <ListeControle cle={cle} nom={nom} filtres={filtres} version={version} navigate={navigate} onEcrit={onEcrit} />
             )}
           </li>
         ))}
@@ -130,7 +130,7 @@ function SortsDeLaPeriode({ donnees, filtres, version, navigate }) {
 }
 
 export default function PageControle({
-  donnees, commerciaux, ownerId, filtres, version, navigate, selecteurs, etat = null, rafraichir,
+  donnees, commerciaux, ownerId, filtres, version, navigate, onEcrit, selecteurs, etat = null, rafraichir,
 }) {
   const [retards, setRetards] = useState(null)
   if (!donnees || donnees.raison === 'hors_role') {
@@ -142,7 +142,7 @@ export default function PageControle({
     )
   }
   const points = total(donnees, 'en_retard') + total(donnees, 'sans_prochaine_etape')
-  const commun = { filtres, version, navigate }
+  const commun = { filtres, version, navigate, onEcrit }
   const bloc = (cle) => donnees.exceptions?.[cle]
   const compteFiches = (n) => `${nombre(n)} ${pl(n, 'fiche', 'fiches')}`
   const personne = commerciaux.find((c) => c.id === retards)?.nom

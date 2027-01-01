@@ -1,0 +1,130 @@
+// L5S-163/165/166 — les gestes d'une ligne du contrôle. Une ligne du contrôle ne porte que la fiche et l'étape :
+// les gestes sont ceux de la file qui n'ont besoin de rien d'autre (`NoterConfier`, `ReporterRapide`), plus deux
+// gestes propres aux fiches sans étape ouverte : « Poser une suite » et « Reprendre ». Un refus se lit sous le geste.
+import { useState } from 'react'
+import crmApi from '../../../../api/crmApi'
+import { toastSuccess } from '../../../../lib/toast'
+import { Button } from '../../../../ui'
+import { SUIVIS_A_POSER } from '../libellesSuivi'
+import { jourCourt } from '../datesSuivi'
+import { SansDore } from '../marqueSuivi'
+import NoterConfier from '../NoterConfier'
+import { erreursDuRefus } from '../refusGeste'
+import ReporterRapide from '../ReporterRapide'
+import suiviApi from '../suiviApi'
+
+const NOMS = {
+  suite: 'Poser une suite', reprendre: 'Reprendre', reporter: 'Reporter', classer: 'Classer', confier: 'Confier', noter: 'Noter',
+}
+
+// Les gestes de chaque liste. Une étape close ne se reporte ni ne se classe : la fiche se confie et se note.
+const CLOSE = ['confier', 'noter']
+const OUVERTE = ['reporter', 'classer', 'confier']
+const GESTES = {
+  sans_prochaine_etape: ['suite', 'classer', 'confier'],
+  mises_au_froid: ['reprendre', 'noter'],
+  standby_echus: ['classer', 'confier', 'noter'],
+  premier_contact_hors_delai: ['classer', 'confier', 'noter'],
+  en_retard: OUVERTE, taches_en_attente: OUVERTE, reports: OUVERTE, ouvertes: OUVERTE,
+  faites: CLOSE, tentees_sans_joindre: CLOSE, reportees: CLOSE, sautees: CLOSE, retirees: CLOSE,
+}
+// Ce qui fait quitter sa liste à une ligne : la classer, lui poser une suite, la reprendre ; la reporter, seulement
+// dans « En retard » (contrat : un report ne sort une étape ni des tâches en attente ni des reportées).
+const reportSort = (cle) => cle === 'en_retard'
+
+const SILENCE = { suppressErrorToast: true }
+
+/** Ce que le serveur dit de son refus, sinon une phrase qui ne promet rien. */
+function phraseRefus(err) {
+  const premier = [Object.values(erreursDuRefus(err) ?? {})[0] ?? err?.response?.data?.detail].flat()[0]
+  if (typeof premier === 'string' && premier) return premier
+  return err?.response?.status === 403
+    ? 'Vous n’avez pas le droit de faire ce geste sur cette fiche.'
+    : 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+}
+
+export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
+  const [ouvert, setOuvert] = useState(null)
+  const [occupe, setOccupe] = useState(false)
+  const [refus, setRefus] = useState('')
+  const gestes = GESTES[cle] ?? CLOSE
+  const fermer = () => { setOuvert(null); setRefus('') }
+
+  const envoyer = async (appel, dire) => {
+    setOccupe(true)
+    setRefus('')
+    try {
+      const { data } = await appel()
+      const manque = dire.verifier?.(data)
+      if (manque) setRefus(manque)
+      else {
+        toastSuccess(dire.fait)
+        if (dire.reste) { fermer(); onEcrit?.() } else onSortie()
+      }
+    } catch (err) { setRefus(phraseRefus(err)) }
+    setOccupe(false)
+  }
+  const reprendre = () => envoyer(
+    () => crmApi.recontacterLead(ligne.lead, { canal: 'reprise' }, SILENCE),
+    { fait: `${ligne.lead_nom} est de nouveau suivie : une étape « Décider la suite » est posée.` },
+  )
+  const poser = ([cadence, nom]) => envoyer(
+    () => crmApi.initialiserRelance(ligne.lead, { cadence }, SILENCE),
+    {
+      fait: `Suivi « ${nom} » posé pour ${ligne.lead_nom}.`,
+      // Le serveur rend le suivi existant quand il a déjà été fait : rien d'ouvert, donc toujours sans suite.
+      verifier: (etapes) => ((Array.isArray(etapes) ? etapes : []).some((e) => e.statut === 'a_faire')
+        ? null : `Le suivi « ${nom} » a déjà été fait pour cette fiche : rien n’a été posé. Choisissez-en un autre.`),
+    },
+  )
+  const reporter = ({ rappelLe, rappelHeure, note }) => envoyer(
+    () => (note
+      ? suiviApi.reporterAvecNote(ligne.etape, { rappel_le: rappelLe, rappel_heure: rappelHeure, note })
+      : crmApi.reporterRelanceEtape(ligne.etape, { rappel_le: rappelLe, rappel_heure: rappelHeure })),
+    { fait: `Étape reportée : ${jourCourt(rappelLe)}, ${rappelHeure}.`, reste: !reportSort(cle) },
+  )
+
+  // Les panneaux de la file lisent une étape : la fiche y tient lieu d'étape quand la ligne n'en a pas.
+  const etape = { ...ligne, id: ligne.etape ?? `fiche-${ligne.lead}` }
+  return (
+    <div className="cs-gestes-controle">
+      <div className="cs-gestes-controle__rang" role="group" aria-label={`Gestes : ${ligne.lead_nom}`}>
+        {gestes.filter((g) => g !== 'reporter' || ligne.etape).map((g, i) => (
+          <Button
+            key={g} type="button" size="sm" variant={i ? 'ghost' : 'secondary'} disabled={occupe}
+            aria-expanded={g === 'reprendre' ? undefined : ouvert === g}
+            onClick={() => {
+              setRefus('')
+              if (g === 'reprendre') reprendre()
+              else setOuvert((o) => (o === g ? null : g))
+            }}
+          >{NOMS[g]}</Button>
+        ))}
+      </div>
+      <SansDore.Provider value>
+        {ouvert === 'suite' && (
+          <div role="group" aria-label={`Poser une suite : ${ligne.lead_nom}`} className="cs-gestes-controle__panneau">
+            <p className="text-xs font-medium">Quel suivi commencer ?</p>
+            <div className="flex flex-wrap gap-2">
+              {SUIVIS_A_POSER.map((s) => (
+                <Button key={s[0]} type="button" size="sm" variant="outline" disabled={occupe} onClick={() => poser(s)}>{s[1]}</Button>
+              ))}
+              <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={fermer}>Annuler</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Le serveur pose les étapes de ce suivi, la première à sa date.</p>
+          </div>
+        )}
+        {ouvert === 'reporter' && (
+          <ReporterRapide etape={etape} joursOuvres={[]} occupe={occupe} refus={refus} onChoisir={reporter} onFerme={fermer} />
+        )}
+        {['classer', 'confier', 'noter'].includes(ouvert) && (
+          <NoterConfier
+            key={ouvert} mode={ouvert} etape={etape} libelle={NOMS[ouvert]} onFerme={fermer}
+            onFicheChangee={ouvert === 'classer' ? onSortie : onEcrit}
+          />
+        )}
+      </SansDore.Provider>
+      {refus && ouvert !== 'reporter' && <p role="alert" className="text-xs text-danger">{refus}</p>}
+    </div>
+  )
+}

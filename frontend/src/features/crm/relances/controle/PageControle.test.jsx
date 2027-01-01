@@ -125,3 +125,79 @@ describe('Contrôle en page entière : les nombres', () => {
     expect(screen.queryByText('Rien à signaler')).toBeNull()
   })
 })
+
+describe('Contrôle en page entière : les gestes des lignes', () => {
+  it('chaque ligne de chaque liste montrée porte au moins un geste', async () => {
+    const page = await monter()
+    const rangs = within(page).getAllByTestId('controle-exception-ligne')
+    expect(rangs.length).toBeGreaterThan(3)
+    for (const r of rangs) expect(within(r).getAllByRole('button').length).toBeGreaterThan(0)
+  })
+
+  it('« Reprendre » envoie le canal `reprise` et la ligne part sans attendre la relecture', async () => {
+    crmApi.recontacterLead.mockResolvedValue({ data: exempleContrat('crm', 'lead_recontact', 'exemple_reprise') })
+    await monter()
+    const zone = screen.getByTestId('controle-froid')
+    crmApi.getControleSuivi.mockImplementation(() => new Promise(() => {}))
+    fireEvent.click(bouton(zone, 'Reprendre'))
+    await waitFor(() => expect(within(zone).queryByText('Compte B')).toBeNull())
+    expect(crmApi.recontacterLead.mock.calls[0].slice(0, 2)).toEqual([72, { canal: 'reprise' }])
+    expect(screen.getByTestId('controle-liste-mises_au_froid')).toHaveFocus()
+  })
+
+  it('« Classer » demande sa raison, met au Froid et retire la fiche de « Sans suite »', async () => {
+    crmApi.updateLead.mockResolvedValue({ data: {} })
+    await monter()
+    const zone = screen.getByTestId('controle-sans-suite')
+    fireEvent.click(bouton(zone, 'Classer'))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    fireEvent.click(bouton(zone, 'Trop cher pour lui'))
+    await waitFor(() => expect(within(zone).queryByText('Compte A')).toBeNull())
+    expect(crmApi.updateLead).toHaveBeenCalledWith(71, { stage: 'COLD', parc_raison: 'trop_cher' })
+  })
+
+  it('« Poser une suite » : un suivi déjà fait ne pose rien, l’écran le dit et garde la fiche', async () => {
+    crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 1, statut: 'fait' }] })
+    await monter()
+    const zone = screen.getByTestId('controle-sans-suite')
+    fireEvent.click(bouton(zone, 'Poser une suite'))
+    fireEvent.click(bouton(zone, 'Prise de contact'))
+    expect(await within(zone).findByRole('alert')).toHaveTextContent('rien n’a été posé')
+    expect(within(zone).getByText('Compte A')).toBeInTheDocument()
+
+    crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 2, statut: 'a_faire' }] })
+    fireEvent.click(bouton(zone, 'Réveil'))
+    await waitFor(() => expect(within(zone).queryByText('Compte A')).toBeNull())
+    expect(crmApi.initialiserRelance.mock.calls[1].slice(0, 2)).toEqual([71, { cadence: 'reveil' }])
+  })
+
+  it('un refus du serveur se lit sur la ligne, qui reste', async () => {
+    crmApi.recontacterLead.mockRejectedValue({ response: { status: 409, data: { detail: 'Lead archivé : restaurez-le pour le rouvrir.' } } })
+    await monter()
+    const zone = screen.getByTestId('controle-froid')
+    fireEvent.click(bouton(zone, 'Reprendre'))
+    expect(await within(zone).findByRole('alert')).toHaveTextContent('Lead archivé')
+    expect(within(zone).getByText('Compte B')).toBeInTheDocument()
+  })
+
+  it('un report sort une étape de « En retard », jamais des tâches en attente', async () => {
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: {} })
+    await monter()
+    const reporter = async (zone) => {
+      fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
+      fireEvent.change(within(zone).getByLabelText('Reporter au'), { target: { value: '2099-01-05' } })
+      fireEvent.click(bouton(zone, 'Reporter à cette date'))
+      await waitFor(() => expect(within(zone).queryByTestId('reporter-rapide')).toBeNull())
+    }
+    const taches = screen.getByTestId('controle-bloc-taches_en_attente')
+    await reporter(taches)
+    expect(within(taches).getAllByTestId('controle-exception-ligne')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voir toutes les étapes en retard' }))
+    const retards = await screen.findByTestId('controle-retards-ouverts')
+    await within(retards).findByText('Compte C')
+    crmApi.getControleSuivi.mockImplementation(() => new Promise(() => {}))
+    await reporter(retards)
+    expect(within(retards).queryByText('Compte C')).toBeNull()
+  })
+})

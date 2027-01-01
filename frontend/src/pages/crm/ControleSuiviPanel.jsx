@@ -76,7 +76,7 @@ function donneesSegment(donnees) {
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
  *  sans changer ni la période ni le commercial choisis. `pleine` (L5S-161) : le même
- *  contrôle en page entière, avec ses listes. */
+ *  contrôle en page entière, avec ses listes et leurs gestes. */
 export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume, pleine = false } = {}) {
   const navigate = useNavigate()
   const repliee = useContext(PieceRepliee)
@@ -222,7 +222,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         donnees={donnees} commerciaux={commerciaux} ownerId={ownerId}
         filtres={{ jours, owner: ownerId ?? undefined, segment: segment ?? undefined }}
         version={`${tentative}|${rafraichir}`} rafraichir={`${tentative}|${rafraichir}`}
-        navigate={navigate}
+        navigate={navigate} onEcrit={() => setTentative((t) => t + 1)}
         selecteurs={selecteurs} etat={<>{etat}{!donnees && selecteurs}</>}
       />
     )

@@ -1,11 +1,12 @@
 // L5S-162 — la liste derrière un nombre du contrôle. Les lignes déjà servies (`bloc`, dix au plus) se montrent
 // d'abord ; « Tout voir » lit la liste entière par pages (`?liste=&page=`, contrat controle_suivi.json), avec les
 // mêmes filtres que le nombre. Une page qui échoue se dit et se relance : les lignes lues restent.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { Button } from '../../../../ui'
 import { nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
 import { LigneDeListe, titreDeListe } from './DetailControle'
+import GestesControle from './GestesControle'
 
 const cleDe = (ligne) => `${ligne.etape ?? 'fiche'}-${ligne.lead}`
 
@@ -23,13 +24,17 @@ async function lirePages(filtres, cle, pages) {
 }
 
 export default function ListeControle({
-  cle, nom, titre = false, seuils, bloc = null, filtres, version, navigate,
+  cle, nom, titre = false, seuils, bloc = null, filtres, version, navigate, onEcrit,
 }) {
   // 0 page demandée = les lignes servies avec le nombre suffisent.
   const [pages, setPages] = useState(bloc ? 0 : 1)
   const [lu, setLu] = useState(null)
   const [panne, setPanne] = useState(false)
   const [tentative, setTentative] = useState(0)
+  // Une fiche traitée quitte la liste tout de suite ; la prochaine lecture du serveur fait foi.
+  const [parties, setParties] = useState({ source: null, cles: [] })
+
+  const cadre = useRef(null)
   const { jours, owner, segment } = filtres
   useEffect(() => {
     if (pages === 0) return undefined
@@ -44,12 +49,19 @@ export default function ListeControle({
   }, [cle, pages, jours, owner, segment, version, tentative])
 
   const source = lu ?? bloc
-  const lignes = source?.lignes ?? []
-  const total = source?.total ?? 0
+  const cles = parties.source === source ? parties.cles : []
+  const lignes = (source?.lignes ?? []).filter((l) => !cles.includes(cleDe(l)))
+  const total = Math.max(0, (source?.total ?? 0) - cles.length)
   const reste = total - lignes.length
   const attend = pages > 0 && lu?.pages !== pages && !panne
+  const sortie = (ligne) => {
+    setParties({ source, cles: [...cles, cleDe(ligne)] })
+    // La ligne part avec son bouton : le clavier reste dans la liste.
+    cadre.current?.focus()
+    onEcrit?.()
+  }
   return (
-    <div className="cs-liste" data-testid={`controle-liste-${cle}`} aria-busy={attend || undefined}>
+    <div ref={cadre} tabIndex={-1} className="cs-liste" data-testid={`controle-liste-${cle}`} aria-busy={attend || undefined}>
       {titre && (
         <header className="cs-carte__tete">
           <h2 className="cs-carte__titre">{titreDeListe(cle, seuils)}</h2>
@@ -59,7 +71,9 @@ export default function ListeControle({
       {lignes.length > 0 && (
         <ul aria-label={nom ?? titreDeListe(cle, seuils)}>
           {lignes.map((ligne) => (
-            <LigneDeListe key={cleDe(ligne)} cle={cle} ligne={ligne} navigate={navigate} />
+            <LigneDeListe key={cleDe(ligne)} cle={cle} ligne={ligne} navigate={navigate}>
+              <GestesControle cle={cle} ligne={ligne} onSortie={() => sortie(ligne)} onEcrit={onEcrit} />
+            </LigneDeListe>
           ))}
         </ul>
       )}

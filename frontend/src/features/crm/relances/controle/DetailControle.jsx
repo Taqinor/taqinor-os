@@ -145,7 +145,7 @@ function LigneException({ liste, ligne, navigate, children }) {
     ligne.owner_nom ? `Responsable : ${ligne.owner_nom}` : '',
   ].filter(Boolean).join(' · ')
   return (
-    <li className={children !== undefined ? 'cs-ctl-ligne' : 'rounded-md border border-border p-2 text-sm'} data-testid="controle-exception-ligne">
+    <li className={children ? 'cs-ctl-ligne' : 'rounded-md border border-border p-2 text-sm'} data-testid="controle-exception-ligne">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <LienLead leadId={ligne.lead} nom={ligne.lead_nom} navigate={navigate} />
         {ligne.libelle && <span>{ligne.libelle}</span>}
