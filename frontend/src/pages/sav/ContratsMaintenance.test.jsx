@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
+import { render, fireEvent, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -306,6 +306,10 @@ describe('ContratsMaintenance — D8 le technicien lit sans prix ni geste', () =
     expect(screen.queryByText('Prix')).toBeNull()
     expect(screen.queryByText('Récurrent')).toBeNull()
     expect(screen.queryByRole('button', { name: /Générer les visites dues|Ajouter|Désactiver|O&M/ })).toBeNull()
+    // Dater une tournée touche des tickets, pas des contrats : il le garde.
+    getTourneePreventive.mockResolvedValue({ data: [{ id: 1, reference: 'SAV-1' }] })
+    fireEvent.click(screen.getByRole('radio', { name: 'Tournée' }))
+    expect(await screen.findByRole('button', { name: 'Planifier la tournée' })).toBeInTheDocument()
     cleanup()
     renderPage(['sav_voir', 'sav_gerer', 'prix_vente_voir'], 'responsable')
     expect((await screen.findAllByText('Prix')).length).toBeGreaterThan(0)

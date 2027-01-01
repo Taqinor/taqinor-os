@@ -292,7 +292,8 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
             return [LectureDuModule()]
         if self.action == 'planifier_tournee':
             # ADRG40 — affecter un technicien en lot = réaffectation (sav_reassign).
-            return [EcritureBureauSav(), DroitDeLaGrille('sav_reassign', champ='technicien_id')()]
+            # D8 ne ferme que les CONTRATS : dater des tickets reste ouvert.
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('sav_reassign', champ='technicien_id')()]
         return [EcritureBureauSav()]
 
     def _check_tenant(self, serializer):
@@ -388,7 +389,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
             'tickets_planifies': drf_serializers.IntegerField(),
         }))
     @action(detail=False, methods=['post'], url_path='planifier-tournee',
-            permission_classes=[EcritureBureauSav])
+            permission_classes=[IsResponsableOrAdmin])
     def planifier_tournee(self, request):
         """FG88 — Affecte EN LOT date + technicien à un lot de visites.
 

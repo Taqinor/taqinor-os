@@ -41,7 +41,7 @@ function DetailLigne({ ligne, ticket }) {
   return (
     <>
       <span className="block">{fin ? `Fin ${formatDateFR(fin)}` : 'Fin pas encore fixée'}</span>
-      <span className="block">D’après : {source}</span>
+      <span className="block">{verdict === 'a_confirmer' ? source : `D’après : ${source}`}</span>
     </>
   )
 }

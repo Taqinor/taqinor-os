@@ -239,7 +239,7 @@ def rendre_appareil(request, pk):
 @api_view(['GET'])
 @permission_classes([HasPermissionOrLegacy('sav_voir')])
 def recu_garde(request, pk, numero, sens):
-    """``GET …/garde-appareil/<numero>/<prise|retour>/`` — le reçu PDF."""
+    """``GET …/garde-appareil/<numero>/recu/<prise|retour>/`` — le reçu PDF."""
     ticket = _ticket(request, pk)
     garde = next(
         (g for g in gardes(ticket) if g['numero'] == numero), None)

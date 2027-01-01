@@ -171,11 +171,11 @@ class D19GardeAppareilTest(TestCase):
 
     def test_recus(self, _dl):
         self._prendre(etat='Boîtier rayé')
-        r = self.api.get(self._url('1/retour/'))
+        r = self.api.get(self._url('1/recu/retour/'))
         self.assertEqual(r.status_code, 404)
         self.api.post(self._url('rendre/'))
         for sens in ('prise', 'retour'):
-            r = self.api.get(self._url(f'1/{sens}/'))
+            r = self.api.get(self._url(f'1/recu/{sens}/'))
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.content[:4], b'%PDF')
         self.ticket.refresh_from_db()
@@ -202,4 +202,4 @@ class D19GardeAppareilTest(TestCase):
         for suite in ('prendre/', 'rendre/'):
             self.assertEqual(autre.post(self._url(suite)).status_code, 404)
         self.assertEqual(autre.get(self._url()).status_code, 404)
-        self.assertEqual(autre.get(self._url('1/prise/')).status_code, 404)
+        self.assertEqual(autre.get(self._url('1/recu/prise/')).status_code, 404)

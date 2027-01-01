@@ -11,6 +11,8 @@ Rien n'est envoyé au client. Résoudre, clôturer ou annuler un ticket met fin
 à l'attente (``terminer_si_ticket_fini``, branché dans ``receivers.py``).
 """
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.champs_stricts import DateStricte
@@ -26,10 +28,16 @@ CHAMPS = (
 _CLIENT = Ticket.AttenteMotif.CLIENT
 
 
+# Texte au schéma : la liste fermée y porte déjà le nom du champ du modèle.
+@extend_schema_field(OpenApiTypes.STR)
+class _Motif(serializers.ChoiceField):
+    pass
+
+
 class MiseEnAttenteRequete(serializers.Serializer):
     """Corps de ``attente-client``. Vide : attente client (ancien appel)."""
 
-    motif = serializers.ChoiceField(
+    motif = _Motif(
         choices=Ticket.AttenteMotif.choices, required=False,
         error_messages={'invalid_choice': "Motif d'attente inconnu."})
     retour_le = DateStricte(required=False, error_messages={

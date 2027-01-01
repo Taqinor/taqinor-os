@@ -272,6 +272,7 @@ export function Component() {
   // D8 — le technicien lit sans prix : aucun geste d'écriture à l'écran.
   const peutEcrire = useDroitBureau()
   const voitPrix = useDroitMetier('prix_vente_voir')
+  // Dater une tournée ne touche que des tickets : même droit que le rapport.
   const peutEditerRapport = useDroitMetier('sav_gerer')
 
   // WIR230 — Tournée préventive (FG88) : file des visites dues avec GPS,
@@ -832,7 +833,7 @@ export function Component() {
                 ))}
               </ul>
             )}
-            {peutEcrire && <div className="flex flex-wrap items-end gap-3">
+            {peutEditerRapport && <div className="flex flex-wrap items-end gap-3">
               {/* Fable review — FormField ne relie PAS label→enfant
                   (ui/Form.jsx) : aria-label explicite comme VehiculeDetail.jsx,
                   sinon `getByLabelText` échoue en CI (« no form control

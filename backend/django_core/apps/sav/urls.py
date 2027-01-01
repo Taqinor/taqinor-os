@@ -280,7 +280,7 @@ urlpatterns = [
          name='sav-garde-prendre'),
     path('tickets/<int:pk>/garde-appareil/rendre/', rendre_appareil,
          name='sav-garde-rendre'),
-    path('tickets/<int:pk>/garde-appareil/<int:numero>/<str:sens>/',
+    path('tickets/<int:pk>/garde-appareil/<int:numero>/recu/<str:sens>/',
          recu_garde, name='sav-garde-recu'),
     path('tickets/regles-a-distance/', regles_a_distance,
          name='sav-regles-a-distance'),

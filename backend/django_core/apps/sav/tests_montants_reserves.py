@@ -580,7 +580,6 @@ class ContratsEtRetoursParRoleTest(TestCase):
             ('post', f'{contrat}/'),
             ('patch', f'{contrat}/{self.contrat.pk}/'),
             ('post', f'{contrat}/generer-dus/'),
-            ('post', f'{contrat}/planifier-tournee/'),
             ('post', f'{rma}/'),
             ('patch', f'{rma}/{self.rma.pk}/'),
             ('post', f'{rma}/{self.rma.pk}/etape/'),

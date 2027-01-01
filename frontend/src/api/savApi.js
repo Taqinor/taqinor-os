@@ -93,7 +93,7 @@ const savApi = {
   prendreAppareil: (id, corps) => api.post(`/sav/tickets/${id}/garde-appareil/prendre/`, corps),
   rendreAppareil: (id) => api.post(`/sav/tickets/${id}/garde-appareil/rendre/`),
   recuGardePdf: (id, numero, sens) =>
-    api.get(`/sav/tickets/${id}/garde-appareil/${numero}/${sens}/`, { responseType: 'blob' }),
+    api.get(`/sav/tickets/${id}/garde-appareil/${numero}/recu/${sens}/`, { responseType: 'blob' }),
   rapportPdf: (id) => api.get(`/sav/tickets/${id}/rapport-pdf/`, { responseType: 'blob' }),
   // XSAV3 — devis de réparation hors garantie depuis le ticket (pré-rempli
   // depuis les pièces consommées, prix de VENTE catalogue).
