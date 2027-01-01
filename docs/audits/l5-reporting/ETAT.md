@@ -72,4 +72,6 @@ Voir la dernière ligne du journal ci-dessous.
 
 ## Journal
 - 01/01/2027 — tour 0, tri, recherche, lot 1 poussés ; PR #1824 ouverte en brouillon.
-- 01/01/2027 — contre-lecture, contrat, décisions, maquettes, lot 2 ajoutés.
+- 01/01/2027 — contre-lecture, contrat, décisions, maquettes, lot 2 ajoutés ; critique du diff serveur : 3 bloquants corrigés
+  (dont `scripts/check_exports_bornes.py`, seul fichier touché hors périmètre : la garde exige que le propriétaire des
+  exports retire ses exceptions mortes). Un export de plus de 5 000 lignes répond maintenant 413.

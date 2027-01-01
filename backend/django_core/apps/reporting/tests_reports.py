@@ -427,3 +427,19 @@ class TestExportsFideles(ReportsBase):
         self.assertIn('"rapport-stock.xlsx"', resp['Content-Disposition'])
         self.assertEqual(ws['C2'].value, 3000)
         self.assertEqual(ws['C2'].data_type, 'n')
+
+    def test_periode_recue_en_texte_et_entete_neutralise(self):
+        # Les rapports terrain et SLA passent la période en texte ISO
+        # (``date_param``) : le nom et l'en-tête se construisent sans erreur.
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from .export_fichier import entete_filtres, nom_periode, octets_xlsx
+        self.assertEqual(nom_periode('r', '2026-12-01', '2026-12-31'),
+                         'r_2026-12-01_2026-12-31.xlsx')
+        self.assertEqual(entete_filtres('2026-12-01', None),
+                         ['Période : depuis le 01/12/2026'])
+        self.assertEqual(nom_periode('r', 'illisible', None), 'r.xlsx')
+        # Un titre de colonne venu d'une donnée ne devient jamais une formule.
+        ws = load_workbook(BytesIO(octets_xlsx(['=1+1'], [[1]]))).active
+        self.assertEqual(ws['A1'].value, "'=1+1")
+        self.assertEqual(ws['A1'].data_type, 's')

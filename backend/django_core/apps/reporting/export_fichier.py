@@ -15,12 +15,25 @@ from apps.records.xlsx import XLSX_CONTENT_TYPE, coerce_cell, neutralize_cell
 from core.dates import maintenant_local
 
 
+def _jour(valeur):
+    """Date reçue en ``date`` ou en texte ISO (``date_param``) ; None sinon."""
+    if isinstance(valeur, datetime.datetime):
+        return valeur.date()
+    if isinstance(valeur, datetime.date):
+        return valeur
+    try:
+        return datetime.date.fromisoformat(str(valeur)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
 def _jour_fr(jour):
     return jour.strftime('%d/%m/%Y')
 
 
 def nom_periode(base, debut=None, fin=None, extension='xlsx'):
     """Nom de fichier portant la période reçue (``base`` seule sinon)."""
+    debut, fin = _jour(debut), _jour(fin)
     if debut and fin:
         base = f'{base}_{debut.isoformat()}_{fin.isoformat()}'
     elif debut:
@@ -36,6 +49,7 @@ def entete_filtres(debut=None, fin=None, **filtres):
     ``filtres`` : libellé -> valeur ; les valeurs vides sont ignorées.
     """
     parties = []
+    debut, fin = _jour(debut), _jour(fin)
     if debut and fin:
         parties.append(f'Période : du {_jour_fr(debut)} au {_jour_fr(fin)}')
     elif debut:
@@ -114,7 +128,8 @@ def _remplir(ws, headers, rows, entete):
         ws.cell(row=numero, column=1, value=_valeur(texte))
     numero += 1
     for idx, titre in enumerate(headers, start=1):
-        ws.cell(row=numero, column=idx, value=titre).font = Font(bold=True)
+        ws.cell(row=numero, column=idx,
+                value=neutralize_cell(coerce_cell(titre))).font = Font(bold=True)
     largeurs = [len(str(h)) for h in headers]
     for row in rows:
         numero += 1
