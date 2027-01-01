@@ -32,9 +32,13 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-#: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
-#: l'identique de ``mesure_cadence.ISSUES_JOINT``.
-ISSUES_JOINT = ('joint', 'interesse')
+def _issues_joint():
+    """L5F-267 — « on a eu le client au bout du fil » : la SEULE définition est
+    ``cadence_plan.ISSUES_CLIENT_JOINT`` (joint, intéressé, visite acceptée),
+    celle du cockpit et du contrôle du suivi. Lue ici, jamais recopiée."""
+    from .cadence_plan import ISSUES_CLIENT_JOINT
+    return ISSUES_CLIENT_JOINT
+
 
 #: Marqueur « ce lead ne porte PAS l'annotation » — distinct d'une annotation
 #: présente qui vaut ``None`` (le fait existe, il est simplement vide).
@@ -144,7 +148,7 @@ def _activites_le(lead):
         lu = LeadActivity.objects.filter(lead=lead).aggregate(
             derniere=Max('created_at'),
             contact=Max('created_at', filter=_q_contact()),
-            jointe=Max('created_at', filter=Q(outcome__in=ISSUES_JOINT)))
+            jointe=Max('created_at', filter=Q(outcome__in=_issues_joint())))
         return lu.get('derniere'), lu.get('contact'), lu.get('jointe')
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("activites le : échec ignoré, comportement dégradé", exc_info=True)
@@ -203,7 +207,7 @@ def signaux_comportement(lead, lu=None):
     questionnaire = (lu['questionnaire'] if lu
                      else _questionnaire_repondu_le(lead))
     jointe = (lu['activites'][2] if lu
-              else _derniere_activite_le(lead, issues=ISSUES_JOINT))
+              else _derniere_activite_le(lead, issues=_issues_joint()))
     return {
         'proposition_ouverte': bool(engagement.get('ouverte')),
         # « Rouverte » = revenue DESSUS, pas juste ouverte une fois.
@@ -275,7 +279,7 @@ def annotations_signaux():
         'sig_derniere_activite_jointe': Subquery(
             activites.annotate(
                 valeur=Max('created_at',
-                           filter=Q(outcome__in=ISSUES_JOINT))
+                           filter=Q(outcome__in=_issues_joint()))
             ).values('valeur')[:1],
             output_field=DateTimeField()),
         'sig_dernier_contact': Subquery(
