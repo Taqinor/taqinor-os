@@ -7,6 +7,7 @@ import { useCanListUsers } from '../../hooks/useHasPermission'
 import { toast } from '../../ui'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { parseBulkResult } from '../../pages/sav/ticketsLogique'
+import { techniciensPossibles } from './techniciens'
 
 // Repli : les techniciens déjà affectés aux tickets chargés.
 function techniciensDesTickets(items) {
@@ -19,7 +20,7 @@ function techniciensDesTickets(items) {
   return [...parId].map(([id, label]) => ({ id, label }))
 }
 
-/** Tous les comptes actifs si l'appelant a le droit de les lister, sinon le repli. */
+/** Tous les collaborateurs actifs si l'appelant a le droit de les lister, sinon le repli. */
 export function useTechniciensAffectables(items) {
   const peutLister = useCanListUsers()
   const [comptes, setComptes] = useState([])
@@ -32,7 +33,7 @@ export function useTechniciensAffectables(items) {
     return () => { actif = false }
   }, [peutLister])
   return useMemo(() => {
-    const actifs = comptes.filter((u) => u.is_active !== false)
+    const actifs = techniciensPossibles(comptes)
       .map((u) => ({ id: String(u.id), label: u.username }))
     const liste = actifs.length ? actifs : techniciensDesTickets(items)
     return liste.sort((a, b) => a.label.localeCompare(b.label, 'fr'))

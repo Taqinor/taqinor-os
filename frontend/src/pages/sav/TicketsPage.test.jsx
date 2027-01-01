@@ -378,6 +378,8 @@ describe('TicketsPage — XS-S11 affecter et dater en lot', () => {
     { id: 9, username: 'Amine', is_active: true },
     { id: 7, username: 'Karim', is_active: true },
     { id: 5, username: 'Ancien', is_active: false },
+    // `GET /users/` rend aussi les comptes de portail : jamais techniciens.
+    { id: 11, username: 'ClientPortail', is_active: true, portee: 'client' },
   ]
   beforeEach(() => {
     api.get.mockImplementation((url) => Promise.resolve({ data: url === '/users/' ? UTILISATEURS : [] }))
