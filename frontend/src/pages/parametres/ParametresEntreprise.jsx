@@ -6,6 +6,7 @@ import { useCanModifierParametres } from '../../features/parametres/useCanModifi
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useDirtyGuard from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
+import viserChamp from './viserChamp'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -29,7 +30,7 @@ import {
 } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import {
-  TABS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
+  TOUS_LES_ONGLETS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
   searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
@@ -75,43 +76,6 @@ import { frenchError } from '../../lib/frenchError'
 import { slugifyCode } from '../../lib/champsPerso'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
-// N96 — onglet « Sécurité du compte » (double authentification 2FA, opt-in).
-// Ajouté localement (sans modifier la liste partagée peConstants.TABS) pour
-// rester dans le périmètre de ce fichier.
-const SECURITE_COMPTE_TAB = { key: 'securite_compte', label: 'Sécurité du compte', group: 'equipe' }
-// N94 — onglet « Traductions » (surcharges d'interface par langue, sans code).
-// Ajouté localement, même logique que l'onglet N96 (hors peConstants.TABS).
-const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'avance' }
-// NTI18N28 — rapport de couverture i18n (lecture seule), à côté de « Traductions ».
-const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture i18n', group: 'avance' }
-// XPLT23 — onglet « Confidentialité » (registre CNDP + demandes de personnes
-// concernées). Ajouté localement, même logique que N96/N94.
-const CONFIDENTIALITE_TAB = { key: 'confidentialite', label: 'Confidentialité', group: 'equipe' }
-// ODX5 — onglet « Applications » (catalogue de modules ODX3, admin-gated).
-// Ajouté localement, même logique que N96/N94/XPLT23.
-const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'avance' }
-// WIR66 — onglet « Référentiels » (taux de TVA / conditions de paiement /
-// unités de mesure). Ajouté localement, même logique que N96/N94/XPLT23/ODX5.
-const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'avance' }
-// Catalogue « Réalisations » (08/09/2026) — installations réelles + page
-// publique, source de la preuve envoyée par la touche J4 du suivi après devis.
-// Rangé dans « Ventes & Devis » : c'est un argument commercial, pas un réglage
-// technique. Ajouté localement, même logique que N96/N94/XPLT23/ODX5/WIR66.
-const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'ventes' }
-// WIR157 — l'onglet « Rétention (Discuter) » (politique de rétention chat +
-// historique des purges) est retiré (SOLMVP42, 2026-09-21) : `chat` est sorti
-// du MVP solaire (Groupe SOLMVP), `chat.RetentionPolicy` n'existe plus.
-// PACT117 — onglet « Modèles brandés » (core.BrandedTemplate FG393 : modèles
-// PDF/email/WhatsApp + aperçu serveur). Ajouté localement, même logique que
-// N96/N94/XPLT23/ODX5/WIR159/WIR66.
-const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'ventes' }
-// PACT123 — onglet « Exports planifiés » (core.ScheduledExport FG383 : livraison
-// récurrente SFTP/S3, distincte de l'export manuel de l'onglet « Données »).
-const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'avance' }
-// NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
-// démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
-const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
-
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
 // `parametres_modifier`) : en lecture seule pour un rôle qui ne le porte pas.
 // Les onglets personnels (2FA) ou gouvernés par d'autres droits (équipe,
@@ -129,9 +93,6 @@ const TABS_ECRITURE_PARAMETRES = [
 // même les champs des onglets masqués (comportement inchangé). Chaque onglet est
 // rendu par son propre composant de section ; les briques de présentation et les
 // constantes sont partagées via ./peComponents et ./peConstants.
-// Liste complète des onglets (partagés + ajouts locaux) ; sert aussi à valider `?onglet=` (CCAT101).
-const TOUS_LES_ONGLETS = [...TABS, SECURITE_COMPTE_TAB, TRADUCTIONS_TAB, I18N_COUVERTURE_TAB, CONFIDENTIALITE_TAB, APPLICATIONS_TAB, REFERENTIELS_TAB, REALISATIONS_TAB, MODELES_BRANDES_TAB, EXPORTS_PLANIFIES_TAB, DEMO_ONBOARDING_TAB]
-
 // AERR72 — une section AUTONOME déjà visitée reste montée (masquée) : changer
 // d'onglet n'efface plus la saisie non enregistrée de son brouillon local.
 function SectionGardee({ actif, vue, children }) {
@@ -157,12 +118,11 @@ export default function ParametresEntreprise() {
 
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
-  const searchResults = searchSettings(search)
   // Liste d'onglets affichée = onglets partagés + N96 (2FA) + N94 (traductions)
   // + XPLT23 (confidentialité) + ODX5 (applications).
   // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
   const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
-  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t !== DEMO_ONBOARDING_TAB)
+  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t.key !== 'demo_onboarding')
   // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
   // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
   // proposée : « societe ». Le chemin ne bouge pas, la garde de saisie non plus.
@@ -181,17 +141,26 @@ export default function ParametresEntreprise() {
   // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
   const tabGroups = groupTabs(allTabs)
   const tabLabel = (key) => (allTabs.find(t => t.key === key)?.label ?? key)
-  const jumpToTab = (key) => { setTab(key); setSearch('') }
-  // TP-12 — ouvre « Devis & Factures » puis place le curseur sur le taux standard.
-  const viserTva = useRef(false)
-  const ouvrirTvaDefaut = () => { viserTva.current = true; setTab('devis') }
+  // TP-18 — seules les sections que la personne voit sont proposées
+  // (« Applications » est fermée à qui n'est pas administrateur).
+  const searchResults = searchSettings(search).filter(r =>
+    allTabs.some(t => t.key === r.tab) && (r.tab !== 'applications' || canManageSensitive))
+  // Champ à viser une fois sa section ouverte (résultat de recherche ; TP-12).
+  const cible = useRef(null)
+  const [viseeDemandee, setViseeDemandee] = useState(0)
+  const ouvrir = (key, champ) => {
+    cible.current = champ ? { tab: key, champ } : null
+    setViseeDemandee(n => n + 1)
+    setTab(key)
+  }
+  const jumpToTab = (key, champ) => { ouvrir(key, champ); setSearch('') }
+  const ouvrirTvaDefaut = () => ouvrir('devis', '#pe-tva-standard')
   useEffect(() => {
-    if (tab !== 'devis' || !viserTva.current) return
-    viserTva.current = false
-    const champ = document.getElementById('pe-tva-standard')
-    champ?.scrollIntoView?.({ block: 'center' })
-    champ?.focus()
-  }, [tab])
+    if (cible.current?.tab !== tab) return undefined
+    const { champ } = cible.current
+    cible.current = null
+    return viserChamp(champ)
+  }, [tab, viseeDemandee])
   // TP-21 — au bureau, le contenu choisi se montre depuis le haut de la page.
   const pageRef = useRef(null)
   const remonter = () => pageRef.current?.scrollIntoView?.({ block: 'start' })
@@ -1039,8 +1008,8 @@ export default function ParametresEntreprise() {
           {searchResults.length === 0 ? (
             <p className="px-3 py-2.5 text-xs text-muted-foreground">Aucun réglage correspondant.</p>
           ) : (
-            searchResults.slice(0, 8).map(({ tab: rt, hits }) => (
-              <button key={rt} type="button" onClick={() => jumpToTab(rt)} data-resultat-reglage
+            searchResults.slice(0, 8).map(({ tab: rt, hits, champ }) => (
+              <button key={rt} type="button" onClick={() => jumpToTab(rt, champ)} data-resultat-reglage
                       className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
                 <span className="text-sm font-medium text-foreground">{tabLabel(rt)}</span>
                 <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>
