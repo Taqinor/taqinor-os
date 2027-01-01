@@ -462,7 +462,7 @@ for (const taille of BUREAUX) {
   test.describe(`le bas à droite à ${taille.width}×${taille.height}`, () => {
     test.use({ viewport: taille })
 
-    test('aucun libellé d’énergie sous sa valeur', async ({ page }) => {
+    test('chaque libellé d’énergie et sa valeur sur une ligne, sans chevauchement', async ({ page }) => {
       const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
         data: { nom: uniq('Énergie E2E'), telephone: telephoneMobileUnique(), facture_hiver: '1975' },
       }), 'création du lead')
@@ -475,7 +475,8 @@ for (const taille of BUREAUX) {
         const n = nom.getBoundingClientRect()
         const v = valeur.getBoundingClientRect()
         const memeLigne = v.top < n.bottom && n.top < v.bottom
-        return memeLigne && v.left - n.right < 6 ? [`${nom.textContent} ${Math.round(v.left - n.right)}`] : []
+        if (!memeLigne) return [`${nom.textContent} à la ligne`]
+        return v.left - n.right < 6 ? [`${nom.textContent} ${Math.round(v.left - n.right)}`] : []
       }))
       expect(serres).toEqual([])
     })

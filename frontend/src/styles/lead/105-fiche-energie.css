@@ -202,6 +202,10 @@
   .crm-jetons .lw-energie__ch {
     column-gap: 6px;
   }
+  /* Pas de largeur plancher : un long libellé et « + Ajouter » tiennent sur une ligne. */
+  .crm-jetons .lw-energie__cellule {
+    min-width: 0;
+  }
 }
 @media (min-width: 768px) {
   @container (min-width: 381px) {
