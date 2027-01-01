@@ -201,7 +201,9 @@ export async function createLead(page, { nom, facture, ville = 'Casablanca' } = 
     await modal.locator('#lf-ville').fill(ville)
   }
   await modal.getByRole('button', { name: 'Créer le lead' }).click()
-  await expect(leadModal(page)).toHaveCount(0)
+  // L5F-184 — la fiche du lead créé s'ouvre ; on la ferme pour revenir à la liste.
+  await expect(leadModal(page).locator('.modal-title')).toContainText(name)
+  await closeLeadModal(page)
   return name
 }
 

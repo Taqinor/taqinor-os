@@ -114,6 +114,9 @@ async function creerLeadJoignable(page, { nom, facture, telephone = '0612345678'
   // de PDF à rendre (run nocturne 37573380397).
   if (ville) await modal.locator('#lf-ville').fill(ville)
   await modal.getByRole('button', { name: 'Créer le lead' }).click()
+  // L5F-184 — la fiche du lead créé s'ouvre ; on la ferme (montage, hors budget).
+  await expect(ficheLead(page).locator('.modal-title')).toContainText(nom)
+  await ficheLead(page).locator('.modal-close').first().click()
   await expect(ficheLead(page)).toHaveCount(0)
   return nom
 }
