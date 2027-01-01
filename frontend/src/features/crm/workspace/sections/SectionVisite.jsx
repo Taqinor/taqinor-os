@@ -22,6 +22,8 @@ import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
 import PhraseExemple from '../../../onboarding/priseEnMain/PhraseExemple'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
 import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
+import ValeurLue from '../ValeurLue'
+import { dateLue } from '../lectureValeur'
 
 // AVIS334 — créneau « 09:00–10:00 » lu de `heure_debut` + `duree_minutes` (contrat
 // `lead_visites`) ; l'heure seule sans durée ; rien sans heure.
@@ -172,12 +174,14 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}
           hint={exemple ? indiceExemple : undefined}
         >
-          <Input
-            id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
-            data-aide={exemple ? 'geste-planifier-visite' : undefined}
-            aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
-            value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
-          />
+          <ValeurLue texte={dateLue(v('visite_prevue_le'))}>
+            <Input
+              id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
+              data-aide={exemple ? 'geste-planifier-visite' : undefined}
+              aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
+              value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
+            />
+          </ValeurLue>
         </FormField>
         <div className="form-group" style={{ alignSelf: 'flex-end' }}>
           <label className="pdf-toggle">

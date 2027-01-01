@@ -458,7 +458,7 @@ describe('LW15 — responsable et relance', () => {
       // Sans responsable, le nom servi n’est pas inventé.
       const vide = render(
         <IdentityRail state={makeState({ owner: null, owner_nom: null })} onAction={onAction} users={[]} />)
-      expect(vide.container.querySelector('.lw-bandeau-suivi')).toHaveTextContent('Non assigné')
+      expect(vide.container.querySelector('.lw-bandeau-suivi')).toHaveTextContent('+ Ajouter un responsable')
     } finally {
       pickerReel.current = false
     }
