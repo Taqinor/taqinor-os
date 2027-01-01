@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 /* APAR19 — la colonne WhatsApp des préférences est grisée « non disponible »
@@ -29,6 +29,7 @@ vi.mock('../../features/pwa/pushSubscribe', () => ({
   noterChoixPush: vi.fn(),
 }))
 
+import notificationsApi from '../../api/notificationsApi'
 import NotificationsPreferences from './NotificationsPreferences'
 
 describe('APAR19 — WhatsApp non disponible', () => {
@@ -43,5 +44,18 @@ describe('APAR19 — WhatsApp non disponible', () => {
     expect(inApp).not.toBeDisabled()
     expect(screen.getByRole('columnheader', { name: /WhatsApp/ }))
       .toHaveAttribute('title', expect.stringMatching(/Non disponible/))
+  })
+})
+
+describe('Réglages en panne (NT-23)', () => {
+  afterEach(cleanup)
+
+  it('le dit, et « Réessayer » relit les réglages', async () => {
+    vi.spyOn(notificationsApi, 'getPreferences').mockRejectedValueOnce(new Error('panne'))
+    render(<MemoryRouter><NotificationsPreferences /></MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vos réglages n’ont pas pu être chargés.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('switch', { name: 'Lead assigné — In-app' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

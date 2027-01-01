@@ -36,6 +36,7 @@ import AttentionPeek from '../../features/queue/AttentionPeek'
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
 import LigneNotification from './LigneNotification'
+import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
@@ -139,6 +140,10 @@ export default function NotificationBell() {
   const [feed, setFeed] = useState([])
   // AERR127 — sondage du fil rejeté : le fil affiché reste (jamais vidé).
   const [feedError, setFeedError] = useState(false)
+  const [feedLu, setFeedLu] = useState(false)
+  // NT-23 — aucun compte reçu et le serveur ne répond pas : la pastille le dit
+  // au lieu d'afficher « 0 ». Un compte déjà reçu reste affiché.
+  const [compteInconnu, setCompteInconnu] = useState(false)
   // VX208(b)/NT-13 — non lues (`unread` = `actions` + `infos`) et, pour la
   // pastille, `non_vues` : les « à faire » que la cloche n'a jamais montrés.
   const [compte, setCompte] = useState({ unread: 0, actions: 0, infos: 0, non_vues: 0, a_faire: 0 })
@@ -218,6 +223,7 @@ export default function NotificationBell() {
         }
       })
       .catch(() => setFeedError(true))
+      .finally(() => setFeedLu(true))
   }
 
   // Sondage léger du compteur non-lu. Si une nouvelle notification est arrivée
@@ -245,10 +251,12 @@ export default function NotificationBell() {
         // Un succès lève immédiatement l'indicateur de panne prolongée.
         unreadFailRef.current = 0
         setStalled(false)
+        setCompteInconnu(false)
         retirerTraitees()
       })
       .catch(() => {
         unreadFailRef.current += 1
+        if (prevUnreadRef.current === null) setCompteInconnu(true)
         if (unreadFailRef.current >= STALL_THRESHOLD) setStalled(true)
       })
   }
@@ -485,6 +493,8 @@ export default function NotificationBell() {
     open && perm === 'default' && pushSupported() &&
     Boolean(VAPID_PUBLIC_KEY) && !promptDismissed
 
+  const nombre = compteInconnu ? 'compte indisponible' : total > 99 ? '99+' : total
+
   return (
     <div className="nb-wrap" ref={ref}>
       <button
@@ -492,11 +502,13 @@ export default function NotificationBell() {
         className="nb-btn"
         // « Notifications : 4 », pas « Notifications (4) » : axe-core 4.14 retire du nom ce qui est entre parenthèses,
         // le chiffre de la pastille doit y être un mot (label-content-name-mismatch). Même forme que la cloche de Tâches.
-        aria-label={`Notifications : ${total > 99 ? '99+' : total}`}
+        aria-label={`Notifications : ${nombre}`}
         onClick={open ? fermer : ouvrir}
       >
         <Bell size={19} aria-hidden="true" />
-        {total > 0 && <span className="nb-badge">{total > 99 ? '99+' : total}</span>}
+        {(total > 0 || compteInconnu) && (
+          <span className="nb-badge">{compteInconnu ? '!' : nombre}</span>
+        )}
       </button>
       {open && (
         <div className="nb-panel" role="menu">
@@ -543,78 +555,67 @@ export default function NotificationBell() {
             </div>
           )}
 
-          {!loaded ? (
-            <div className="nb-empty">Chargement…</div>
-          ) : (
-            <>
-              <div className="nb-vues" role="tablist" aria-label="Notifications">
-                {onglets.map(([id, libelle, n]) => (
-                  <button key={id} type="button" role="tab" aria-selected={vue === id}
-                          className="nb-vue" onClick={() => setVue(id)}>
-                    {libelle}{n > 0 && ` · ${n > 99 ? '99+' : n}`}
-                  </button>
-                ))}
-              </div>
-              {lignes.length > 0 && (
-                <label className="nb-filtre">
-                  <input type="checkbox" checked={nonLuesSeules}
-                         onChange={(e) => setNonLuesSeules(e.target.checked)} />
-                  Non lues seulement
-                </label>
-              )}
-              {(derivedError || feedError) && vide ? (
-                <div className="nb-empty nb-error" role="alert">
-                  Notifications indisponibles
-                </div>
-              ) : vide ? (
-                <div className="nb-empty">
-                  {vue === 'a_faire' ? 'Rien n’attend un geste de vous.' : 'Aucune information récente.'}
-                </div>
-              ) : nonLuesSeules && lignes.length > 0 && sections.length === 0 ? (
-                <div className="nb-empty">Tout est lu.</div>
-              ) : null}
-              {sections.map(([titre, liste]) => (
-                <section key={titre} aria-label={titre}>
-                  <div className="nb-section">{titre}</div>
-                  {liste.map((n, i) => (
-                    <AttentionPeek key={`peek-${n.id}`} item={n}
-                                   onOpen={(it) => it.link && goto(it.link)}>
-                      <LigneNotification
-                        n={n}
-                        onOuvrir={(it) => { if (!it.read) markOne(it.id); if (it.link) goto(it.link) }}
-                        onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
-                        onLu={(it) => markOne(it.id)}
-                        onNonLu={(it) => markOneUnread(it.id)}
-                      >
-                        {vue === 'a_faire' && (
-                          <GestesNotification n={n} principale={i === 0 && !n.read}
-                                              onTerminer={terminer} onReporter={reporter}
-                                              onRepondre={repondre} />
-                        )}
-                      </LigneNotification>
-                      {/* VX217(b) — plusieurs notifications du même dossier. */}
-                      {n.count > 1 && !n.read && (
-                        <div className="nb-group-actions">
-                          <button type="button" className="nb-link-btn"
-                                  onClick={(e) => { e.stopPropagation(); markGroupRead(n) }}>
-                            <Check size={12} aria-hidden="true" /> Tout marquer lu ({n.count})
-                          </button>
-                        </div>
-                      )}
-                    </AttentionPeek>
-                  ))}
-                </section>
+          <div className="nb-vues" role="tablist" aria-label="Notifications">
+            {onglets.map(([id, libelle, n]) => (
+              <button key={id} type="button" role="tab" aria-selected={vue === id}
+                      className="nb-vue" onClick={() => setVue(id)}>
+                {libelle}{n > 0 && ` · ${n > 99 ? '99+' : n}`}
+              </button>
+            ))}
+          </div>
+          {lignes.length > 0 && (
+            <label className="nb-filtre">
+              <input type="checkbox" checked={nonLuesSeules}
+                     onChange={(e) => setNonLuesSeules(e.target.checked)} />
+              Non lues seulement
+            </label>
+          )}
+          <EtatCloche lecture={!loaded || !feedLu} panne={derivedError || feedError}
+                      vide={vide} vue={vue} onVoirInfos={() => setVue('info')}
+                      onReessayer={() => { load(); checkUnread() }} />
+          {nonLuesSeules && lignes.length > 0 && sections.length === 0 && (
+            <div className="nb-empty">Tout est lu.</div>
+          )}
+          {sections.map(([titre, liste]) => (
+            <section key={titre} aria-label={titre}>
+              <div className="nb-section">{titre}</div>
+              {liste.map((n, i) => (
+                <AttentionPeek key={`peek-${n.id}`} item={n}
+                               onOpen={(it) => it.link && goto(it.link)}>
+                  <LigneNotification
+                    n={n}
+                    onOuvrir={(it) => { if (!it.read) markOne(it.id); if (it.link) goto(it.link) }}
+                    onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
+                    onLu={(it) => markOne(it.id)}
+                    onNonLu={(it) => markOneUnread(it.id)}
+                  >
+                    {vue === 'a_faire' && (
+                      <GestesNotification n={n} principale={i === 0 && !n.read}
+                                          onTerminer={terminer} onReporter={reporter}
+                                          onRepondre={repondre} />
+                    )}
+                  </LigneNotification>
+                  {/* VX217(b) — plusieurs notifications du même dossier. */}
+                  {n.count > 1 && !n.read && (
+                    <div className="nb-group-actions">
+                      <button type="button" className="nb-link-btn"
+                              onClick={(e) => { e.stopPropagation(); markGroupRead(n) }}>
+                        <Check size={12} aria-hidden="true" /> Tout marquer lu ({n.count})
+                      </button>
+                    </div>
+                  )}
+                </AttentionPeek>
               ))}
-              {vue === 'a_faire' && (
-                <EcheancesCloche data={data} approbations={approbations}
-                                 isPathVisible={isPathVisible} onOuvrir={goto}
-                                 onDecidee={relireApprobations} />
-              )}
-              {/* NTADM19 — les nouveautés de l'ERP sont des informations. */}
-              {vue === 'info' && annonces.length > 0 && (
-                <AnnoncesTab annonces={annonces} onMarquerLu={marquerAnnonceLue} />
-              )}
-            </>
+            </section>
+          ))}
+          {vue === 'a_faire' && (
+            <EcheancesCloche data={data} approbations={approbations}
+                             isPathVisible={isPathVisible} onOuvrir={goto}
+                             onDecidee={relireApprobations} />
+          )}
+          {/* NTADM19 — les nouveautés de l'ERP sont des informations. */}
+          {vue === 'info' && annonces.length > 0 && (
+            <AnnoncesTab annonces={annonces} onMarquerLu={marquerAnnonceLue} />
           )}
         </div>
       )}

@@ -117,3 +117,7 @@
 .nb-saisie-pied { display: flex; gap: 8px; }
 .nb-saisie-erreur { margin: 0; color: var(--destructive); }
 .nb-geste:disabled { opacity: 0.55; cursor: default; }
+
+/* NT-23 — à jour, ou en panne. */
+.nb-etat { display: grid; justify-items: center; gap: 8px; padding: 24px 16px; color: var(--muted-foreground); }
+.nb-etat strong { color: var(--foreground); font-size: 0.95rem; }

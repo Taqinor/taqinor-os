@@ -222,15 +222,25 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(regler.parentElement.closest('button')).toBeNull()
   })
 
-  it('premier chargement rejeté : « Notifications indisponibles », jamais Rien à signaler', async () => {
-    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+  it('panne au premier chargement : la pastille ne dit pas 0, « Réessayer » relit la liste (NT-23)', async () => {
+    notificationsApi.unreadCount.mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue({ data: { unread: 0 } })
     notificationsApi.list.mockRejectedValueOnce(new Error('boom'))
     renderBell()
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
 
-    expect(screen.getByText('Notifications indisponibles')).toBeInTheDocument()
-    expect(screen.queryByText('Rien à signaler 🎉')).not.toBeInTheDocument()
+    const cloche = screen.getByRole('button', { name: 'Notifications : compte indisponible' })
+    expect(cloche).toHaveTextContent('!')
+    expect(screen.getByRole('alert')).toHaveTextContent('Vos notifications ne sont pas perdues.')
+    expect(screen.queryByText('Vous êtes à jour')).not.toBeInTheDocument()
+
+    servir([])
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve() })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Vous êtes à jour')).toBeInTheDocument()
+    expect(cloche).toHaveAccessibleName('Notifications : 0')
   })
 })
 
