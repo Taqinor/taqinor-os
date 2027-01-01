@@ -27,6 +27,7 @@ from .approbations import (
     decider_approbation_via_push,
 )
 from .kpi_alertes import KpiAlerteViewSet
+from .a_traiter import a_traiter
 from .classeur import ClasseurViewSet
 from .rapport_builder import RapportDefinitionViewSet
 from .integrity_views import integrite_insight
@@ -127,6 +128,8 @@ urlpatterns = [
     # XSAV8 — conformité SLA + KPI SAV avancés (backlog vieilli, préventif vs
     # correctif, ponctualité des visites, réouvertures si disponibles).
     path('insights/sav-sla/', sav_sla_insight, name='insights-sav-sla'),
+    # L5 accueil — la bande « À traiter » (personnelle).
+    path('a-traiter/', a_traiter, name='reporting-a-traiter'),
     # XKB1 — boîte d'approbations centralisée cross-app.
     path('approbations-en-attente/', approbations_en_attente,
          name='reporting-approbations-en-attente'),
