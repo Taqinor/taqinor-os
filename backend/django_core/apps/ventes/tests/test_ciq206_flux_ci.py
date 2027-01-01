@@ -1154,6 +1154,94 @@ class DepartUneBatterieRemiseTests(ciq120.RecomposerBatteriesTests):
         self.assertEqual(Decimal(str(remise['total_ht'])), totaux['ht'])
 
 
+class RecompositionGardeOptionSansTests(ciq120.RecomposerBatteriesTests):
+    """ADNV1 — « Batteries au départ » ne recompose que l'option « avec » :
+    l'option « sans », le prix négocié et les lignes ajoutées à la main
+    survivent (jeux de ``RecomposerBatteriesTests``)."""
+
+    @staticmethod
+    def _lignes_sans(devis):
+        from apps.ventes.utils.options import SANS_BATTERIE, filter_lines_for_option
+        lignes = list(devis.lignes.select_related('produit').order_by('ordre', 'id'))
+        return sorted(
+            (li.produit_id or 0, li.designation, li.quantite, li.prix_unitaire)
+            for li in filter_lines_for_option(lignes, SANS_BATTERIE, devis=devis))
+
+    def _total_sans(self, devis):
+        from apps.ventes.utils.options import SANS_BATTERIE, option_totaux
+        return option_totaux(ciq120.Devis.objects.get(pk=devis.pk), SANS_BATTERIE)['ht']
+
+    def _retoucher(self, devis):
+        """Panneau baissé de 50 HT dans les deux options (elles n'ont pas le
+        même nombre de panneaux : une ligne « sans », une ligne « avec »,
+        aucune commune) + ligne manuelle « Transport »."""
+        from decimal import Decimal
+
+        from apps.ventes.domain.lignes import creer_ligne
+        from apps.ventes.models import LigneDevis
+        panneaux = LigneDevis.objects.filter(devis=devis, produit_id=self.panneau.id)
+        prix = panneaux.first().prix_unitaire - Decimal('50')
+        panneaux.update(prix_unitaire=prix)
+        creer_ligne(devis, designation='Transport', quantite=Decimal('1'),
+                    prix_unitaire=Decimal('3000'), ligne_composee=False, ordre=99)
+        return prix
+
+    def _transport(self, devis):
+        return [(li.quantite, li.prix_unitaire, li.variante or '')
+                for li in devis.lignes.filter(designation='Transport')]
+
+    def _prix_panneaux(self, devis):
+        return {li.prix_unitaire for li in devis.lignes.filter(produit_id=self.panneau.id)}
+
+    def test_prix_retouche_et_ligne_manuelle_gardes(self):
+        from decimal import Decimal
+        devis, reco = self._devis()
+        prix = self._retoucher(devis)
+        sans_avant, total_avant = self._lignes_sans(devis), self._total_sans(devis)
+        panneaux_avant = self._panneaux_avec(devis)
+        transport = [(Decimal('1'), Decimal('3000'), '')]
+        r = self._post(devis.pk, 1)
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(self._lignes_sans(relu), sans_avant)
+        self.assertEqual(self._total_sans(relu), total_avant)
+        self.assertEqual(self._transport(relu), transport)
+        # L'option « avec » : 1 batterie, panneaux réduits, au prix négocié.
+        self.assertEqual(sum(li.quantite for li in relu.lignes.filter(produit_id=reco['produit'])), 1)
+        self.assertLess(self._panneaux_avec(relu), panneaux_avant)
+        self.assertEqual(self._prix_panneaux(relu), {prix})
+        # Retour à R : prix repris, « sans » et « Transport » toujours là.
+        r = self._post(devis.pk, reco['quantite'])
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(self._lignes_sans(relu), sans_avant)
+        self.assertEqual(self._transport(relu), transport)
+        self.assertEqual(self._prix_panneaux(relu), {prix})
+        self.assertEqual(self._panneaux_avec(relu), panneaux_avant)
+
+    def test_article_ajoute_a_la_main_et_note_restent_communs(self):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+        from apps.ventes.domain.lignes import creer_ligne
+        devis, _reco = self._devis()
+        pompe = Produit.objects.create(
+            company=self.co, nom='Afficheur mural', sku='ADNV1-AFF',
+            prix_vente=Decimal('2500'), prix_achat=Decimal('100'))
+        creer_ligne(devis, produit=pompe, designation='Afficheur mural', quantite=Decimal('1'),
+                    prix_unitaire=Decimal('2200'), ligne_composee=False, ordre=98)
+        creer_ligne(devis, type_ligne='note', designation='Accès par la cour', ordre=97,
+                    quantite=Decimal('0'), prix_unitaire=Decimal('0'), ligne_composee=False)
+        r = self._post(devis.pk, 1)
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual([(li.quantite, li.prix_unitaire, li.variante or '')
+                          for li in relu.lignes.filter(produit_id=pompe.id)],
+                         [(Decimal('1'), Decimal('2200'), '')])
+        self.assertEqual(relu.lignes.filter(type_ligne='note',
+                                            designation='Accès par la cour').count(), 1)
+
+
 class DevisFinalEnregistreTests(ciq120.RecomposerBatteriesTests):
     """Fondateur 19/11/2026 (« where is final quote button ») — la case
     « Devis final » s'enregistre par le PATCH fusionnant ``etude-params`` et
@@ -1215,6 +1303,7 @@ _sans_tests_herites(RemplacementCyclesNiveau13DevisTests)
 _sans_tests_herites(SensibilitesNiveau14DevisTests)
 _sans_tests_herites(DepartUneBatterieRemiseTests)
 _sans_tests_herites(DevisFinalEnregistreTests)
+_sans_tests_herites(RecompositionGardeOptionSansTests)
 
 
 class ContratDixiemeEtLibellePosteTests(SimpleTestCase):

@@ -6,9 +6,10 @@ this number should be choosable… with the maximum calculated by the quote
 calculator. » Le vendeur choisit N batteries, 1 ≤ N ≤ R (R = la banque que le
 calculateur trouve) : l'étude est recalculée avec ``options.nb_batteries = N``
 (panneaux redimensionnés pour N, onduleur hybride GARDÉ pour R — « Inverter
-for the maximum »), puis les lignes de l'option « avec » sont RECOMPOSÉES par
-le même code que la création (``lignes_du_scenario`` : la fusion
-``fusionner_kits`` ; l'option « sans » ressort inchangée) et par le même
+for the maximum »), puis les lignes de l'option « avec » SEULE sont
+RECOMPOSÉES (ADNV1, :func:`_composition`) et fusionnées aux lignes « sans » DU
+DEVIS, gardées telles quelles comme les lignes ajoutées à la main ; un article
+déjà dans l'option « avec » garde son prix négocié. Écriture par le même
 écrivain que la révision après visite (``revision_visite_ci`` : pipeline
 ``MODE_ECRIRE``, échéancier re-basé, une transaction).
 
@@ -120,22 +121,118 @@ def _etude(devis, scenario, nombre):
     return etude, avec, int(maxi), lignes_du_scenario(etude, scenario)
 
 
-def _ecrire(devis, avec, nombre, maxi, lignes, user):
+def _composition_du_calcul(lignes):
+    """Les lignes de l'étude seules, au prix du catalogue (celles de la création)."""
+    return [
+        {'produit': ligne['produit_id'], 'designation': ligne['designation'],
+         'quantite': str(ligne['quantite']), 'prix_unitaire': str(ligne['prix_unitaire']),
+         'ordre': ordre, **({'variante': ligne['variante']} if ligne.get('variante') else {})}
+        for ordre, ligne in enumerate(lignes)]
+
+
+def _prix_de_la_taille(produit):
+    """Le prix de cet article dépend-il de la TAILLE composée (paliers, barème
+    au panneau, prestation forfaitaire C&I) ? Le garder d'une banque à l'autre
+    facturerait le forfait de l'ancienne taille."""
+    from apps.ventes.moteur_ci.composition import PRESTATIONS_CI
+    return bool(produit.paliers_prix_vente or produit.prix_fixe_ht is not None
+                or produit.prix_par_panneau_ht is not None
+                or produit.role_ci in dict(PRESTATIONS_CI))
+
+
+def _composition(devis, avec, lignes):
+    """ADNV1 (D-ADNV-1) — ``(composition, lignes sans article)`` : l'option
+    « avec » de l'étude fusionnée aux lignes « sans » DU DEVIS.
+
+    Gardées telles quelles : lignes sans article (sections, notes, texte
+    libre ; l'écrivain les refuse, :func:`_ecrire` les recrée), optionnelles,
+    ajoutées à la main (``ligne_composee`` faux). Un article déjà dans l'option
+    « avec » garde le prix de sa première ligne (remise et TVA comprises), sauf
+    un prix de taille non tapé (:func:`_prix_de_la_taille`). Une ligne commune
+    absente de toute l'étude reste commune."""
+    from apps.ventes.utils.options import panier_de_ligne, texte_classement
+
+    from .etude_ci import lignes_du_devis_ci
+    from .etude_ci_batterie import _fusion_variantee
+    from .lignes import CHAMPS_CLONES
+    from .scenario import SCENARIO_LES_DEUX
+
+    def champs(ligne, **remplaces):
+        return dict({champ: getattr(ligne, champ) for champ in CHAMPS_CLONES}, **remplaces)
+
+    gardees, sans, prix = [], [], {}
+    deux = (devis.etude_params or {}).get('scenario') == SCENARIO_LES_DEUX
+    for ligne in devis.lignes.select_related('produit', 'lot').order_by('ordre', 'id'):
+        if not ligne.produit_id or ligne.optionnelle or ligne.ligne_composee is False:
+            gardees.append(ligne)
+            continue
+        dans_sans, dans_avec = panier_de_ligne(ligne.variante, ligne.role_devis, texte_classement(
+            ligne.designation, ligne.produit.nom))
+        if deux and dans_sans:
+            sans.append(ligne)
+        if dans_avec or not deux:
+            prix.setdefault(ligne.produit_id, ligne)
+
+    def reprise(ligne):
+        """Ce que la ligne « avec » reprend de celle du devis (rien : article nouveau)."""
+        ancienne = prix.get(ligne['produit_id'])
+        if ancienne is None:
+            return {}
+        repris = {champ: getattr(ancienne, champ) for champ in ('remise', 'taux_tva', 'tva_base_legale')}
+        if ancienne.prix_manuel or not _prix_de_la_taille(ancienne.produit):
+            repris.update(prix_unitaire=ancienne.prix_unitaire, prix_manuel=ancienne.prix_manuel)
+        return repris
+
+    nouvelles = [dict(ligne, **reprise(ligne)) for ligne in lignes_du_devis_ci(avec.get('composition'))]
+    etude = {ligne['produit_id'] for ligne in lignes}
+    fusion = _fusion_variantee([{'produit_id': li.produit_id, 'designation': li.designation,
+                                 'quantite': li.quantite, 'prix_unitaire': li.prix_unitaire}
+                                for li in sans], nouvelles)
+    reste_sans, reste_avec = iter(sans), iter(nouvelles)
+    rang, rangees = (sans[0].ordre if sans else 0), [(li.ordre, champs(li)) for li in gardees]
+    for sortie in fusion:
+        ligne = next(reste_sans) if sortie['variante'] != 'avec' else None
+        neuve = next(reste_avec) if sortie['variante'] != 'sans' else None
+        memes = bool(ligne and neuve) and all(
+            neuve.get(champ, getattr(ligne, champ)) == getattr(ligne, champ)
+            for champ in ('remise', 'taux_tva', 'tva_base_legale'))
+        if ligne:
+            rang = ligne.ordre
+            commune = memes or (not neuve and not ligne.variante and not ligne.ligne_composee
+                                and ligne.produit_id not in etude)
+            rangees.append((rang, champs(ligne, variante='' if commune else 'sans')))
+        if neuve and not memes:
+            rangees.append((rang, {
+                **{cle: valeur for cle, valeur in neuve.items() if cle != 'produit_id'},
+                'produit': neuve['produit_id'], 'variante': 'avec' if deux else '', 'ligne_composee': True}))
+    composition, sans_article = [], []
+    for ordre, (_rang, ligne) in enumerate(sorted(rangees, key=lambda rangee: rangee[0])):
+        ligne['ordre'] = ordre
+        if ligne['produit'] is None:
+            sans_article.append(ligne)
+            continue
+        composition.append(dict(ligne, produit=getattr(ligne['produit'], 'pk', ligne['produit']),
+                                lot=getattr(ligne.get('lot'), 'pk', None)))
+    return composition, sans_article
+
+
+def _ecrire(devis, avec, nombre, maxi, lignes, user, *, garder=True):
     """Les entrées (``options.nb_batteries``, ``banque_recommandee``) puis les
-    lignes par le pipeline, l'échéancier re-basé — dans UNE transaction."""
+    lignes par le pipeline, l'échéancier re-basé — dans UNE transaction.
+
+    ``garder=False`` : la simulation de la phrase « une seule batterie », qui
+    compare le devis au système DU CALCULATEUR (refus ``lignes_modifiees``)."""
     from django.db import transaction
 
     from apps.ventes.utils.echeancier import EcheancierIncoherent
 
     from .etude_ci_batterie import CLE_BANQUE_RECOMMANDEE
     from .etude_schema import ECRAN, MOTEUR_CI, ecrire
+    from .lignes import creer_ligne, noter_ligne_ajoutee
     from .modifiabilite import rebaser_echeancier, ttc_du_devis
     from .pipeline import MODE_ECRIRE, ORIGINE_AUTO, IntentionDevis, appliquer
-    composition = [
-        {'produit': ligne['produit_id'], 'designation': ligne['designation'],
-         'quantite': str(ligne['quantite']), 'prix_unitaire': str(ligne['prix_unitaire']),
-         'ordre': ordre, **({'variante': ligne['variante']} if ligne.get('variante') else {})}
-        for ordre, ligne in enumerate(lignes)]
+    composition, sans_article = (_composition(devis, avec, lignes) if garder
+                                 else (_composition_du_calcul(lignes), []))
     options = dict((devis.etude_params or {}).get('options') or {}, nb_batteries=nombre)
     banque = {'produit': avec['batterie'].get('produit'),
               'nom': avec['batterie'].get('nom') or '', 'quantite': maxi}
@@ -147,6 +244,8 @@ def _ecrire(devis, avec, nombre, maxi, lignes, user):
             origine=ORIGINE_AUTO, mode=MODE_ECRIRE, company=devis.company, user=user,
             lead=devis.lead, mode_installation=devis.mode_installation.lower(),
             composition=composition))
+        for champs in sans_article:
+            noter_ligne_ajoutee(creer_ligne(devis, **champs))
         try:
             rebaser_echeancier(devis, ttc_avant=ttc_avant)
         except EcheancierIncoherent as exc:

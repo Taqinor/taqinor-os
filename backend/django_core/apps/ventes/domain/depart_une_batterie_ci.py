@@ -183,7 +183,7 @@ def _simuler(devis, scenario, nombre):
             _etude_n, avec, maxi, lignes = _etude(copie, scenario, nombre)
             if not any(ligne['produit_id'] for ligne in lignes):
                 raise RefusDepart('recomposition', 'aucun article chiffré.')
-            _ecrire(copie, avec, nombre, maxi, lignes, None)
+            _ecrire(copie, avec, nombre, maxi, lignes, None, garder=False)
             raise _Annuler(_lecture_simulee(copie, avec))
     except _Annuler as fin:
         return fin.lecture
