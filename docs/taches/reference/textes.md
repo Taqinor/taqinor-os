@@ -422,7 +422,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 |---|---|
 | Notifications | « Plan du matin » {HH:MM} / Éteint · « Message de {heure} » {HH:MM} / Éteint (le nom suit l'heure) · « Bilan du soir » {HH:MM} / Éteint · « Revue de la semaine » Auto (dernier jour travaillé) / {jour} / Éteinte · « Heure limite » {HH:MM} — « Après cette heure, plus aucun message. Un rappel que tu as posé sonne toujours. » · « Montrer le titre sur l'écran verrouillé » (éteint) · en pause : « {type} : {ignorees} de suite sans être ouverts » [Réactiver] · « Heures de travail de la société : {debut} à {fin}. Hors de ces heures, un message est sauté, jamais envoyé plus tard. » |
 | L'ERP me suggère | « Devis accepté : préparer le chantier » · « Chantier réceptionné : demander un avis » · « Chantier annulé : comprendre pourquoi » · « Visite validée : préparer le devis » (éteinte) · « Toute la société (administrateur) » · « Afficher mes activités ERP dans Aujourd'hui » |
-| Mes données | « Télécharger mes données » (un fichier JSON) · « Tout effacer » (relit aussitôt la pastille d'À trier, R3-097) ; dialogue « Tout effacer ? Tes tâches, projets, réglages et jetons de cette société sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni ton téléphone ne sont touchés. Tape EFFACER pour confirmer. » [Tout effacer] [Fermer] |
+| Mes données | « Télécharger mes données » (un fichier JSON) · « Tout effacer » (relit aussitôt la pastille d'À trier, R3-097) ; dialogue « Tout effacer ? Tes tâches, projets, réglages et jetons de cette société sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni tes autres appareils ne sont touchés ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi. Tape EFFACER pour confirmer. » [Tout effacer] [Fermer] |
 | Avancé | « Messages sans délai » — « Le message « Annuler » reste jusqu'à ce que tu le fermes. » · « Rappel avant chaque tâche à heure » Éteint / {n} min · « Projet à l'arrêt après {n} jours travaillés sans rien de fait » (5 à 30) · « Titres dans le calendrier » · « Titres sur la tuile » ; administrateur : coupe-circuit et activation (§2.21) |
 | Copilote sans clé | les quatre demandes prêtes marchent ; « La conversation libre n'est pas branchée sur ce serveur. Les quatre demandes ci-dessus marchent sans elle. » ; hors ligne : « Le Copilote a besoin du réseau. Ajouter, cocher et reporter marchent hors ligne. » |
 
@@ -870,8 +870,8 @@ Sans objectif} · objectif {nb} ({source}) · {faites} sur {objectif} » ; « Pr
 > **Tes agendas.** L'adresse d'un agenda que tu ajoutes vaut une clé : l'ERP la garde, ne la montre jamais en entier
 > et lit tes rendez-vous sans les enregistrer.
 >
-> **Ce qui ne s'efface pas.** « Tout effacer » ne touche ni les journaux du serveur, ni les sauvegardes, ni ton
-> téléphone.
+> **Ce qui ne s'efface pas.** « Tout effacer » ne touche ni les journaux du serveur, ni les sauvegardes, ni tes autres
+> appareils ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi.
 >
 > **Plusieurs sociétés.** Changer de société change d'espace de tâches ; ta conversation avec le Copilote, elle, te
 > suit d'une société à l'autre. Les jours suivent l'heure du Maroc, même en voyage.

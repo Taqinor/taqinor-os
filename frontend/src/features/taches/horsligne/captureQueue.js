@@ -5,7 +5,7 @@ import {
   classerErreur, planifierTache, saisieRapide, terminerTache,
 } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
-import { EVENEMENT_DECONNEXION, viderCache } from './cacheJournee'
+import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
 
@@ -309,6 +309,20 @@ export async function etatFile(f = fileTaches()) {
   }
 }
 
+// ATCH5 — les deux préfixes de `PREFIXES_VIDES_A_LA_DECONNEXION` (providers/session-bridge.js) propres à Tâches
+const PREFIXES_APPAREIL = ['taches:', 'taqinor:draft:taches:']
+
+/** Vide tout ce que l'appareil garde de Tâches : file, conflits, journée et projets en cache, brouillons. */
+export async function viderAppareil(f = fileTaches()) {
+  await f.clear().catch(() => false) // magasin indisponible : les clés ci-dessous sont vidées quand même
+  memoire = null
+  try {
+    const magasin = window.localStorage
+    Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
+  } catch { /* stockage refusé : rien n'y a été gardé */ }
+  notifier()
+}
+
 // ── Branchements ─────────────────────────────────────────────────────────────
 
 /**
@@ -323,13 +337,7 @@ export function brancherRejeu({ surJetees, f = fileTaches() } = {}) {
     // Raccord F2 — des gestes faits hors ligne viennent d'arriver : les écrans ouverts se relisent une fois
     if (res?.flushed > 0) window.dispatchEvent(new CustomEvent(EVENEMENT_CREEES, { detail: { rejeu: true } }))
   }
-  const surDeconnexion = async () => {
-    await f.clear()
-    conflits().clear()
-    ecrireConflits()
-    viderCache()
-    notifier()
-  }
+  const surDeconnexion = () => viderAppareil(f)
   window.addEventListener('online', surEnLigne)
   window.addEventListener(EVENEMENT_DECONNEXION, surDeconnexion)
   return () => {
