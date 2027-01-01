@@ -1,0 +1,14 @@
+{
+ "appel": "GET relance-etapes absences-apercu",
+ "corps": {
+  "a_traiter": [],
+  "autres_etapes": 0,
+  "date_debut": "2026-10-05",
+  "date_fin": "2026-10-09",
+  "etapes_deplacables": 0,
+  "rappels_promis": 0,
+  "retour_le": "2026-10-12",
+  "utilisateur": "user#1"
+ },
+ "statut": 200
+}

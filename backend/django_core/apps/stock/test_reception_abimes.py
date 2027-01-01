@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -1059,3 +1059,52 @@ class DeuxGestesSimultanesTests(_Gestes, TransactionTestCase):
             self.assertIn('annulé', reponse.data['detail'])
             self.assertFalse(bc.receptions.exists())
             self.assertEqual(self._stock(produit), 0)
+
+    def test_confirmer_pendant_qu_une_suite_cite_la_reception(self):
+        """La provision écrite après une confirmation cite la réception PUIS la
+        commande ; à son COMMIT, PostgreSQL les retient dans cet ordre. Un geste
+        qui tient la commande ne doit pas l'attendre : l'un des deux tombait en
+        500 (interblocage)."""
+        bc, ligne, produit = self._bcf(10)
+        recue = self._brouillon(bc, ligne, 3).data['id']
+        statuts = []
+
+        def confirmer():
+            try:
+                statuts.append(self._action(recue, 'confirmer')().status_code)
+            finally:
+                connection.close()
+
+        fil = threading.Thread(target=confirmer)
+        with transaction.atomic(), connection.cursor() as sql:
+            sql.execute('SELECT 1 FROM stock_receptionfournisseur WHERE id = %s FOR KEY SHARE', [recue])
+            fil.start()
+            fil.join(3)
+            sql.execute('SELECT 1 FROM stock_boncommandefournisseur WHERE id = %s FOR KEY SHARE', [bc.pk])
+        fil.join(60)
+        self.assertEqual((statuts, self._stock(produit)), ([200], 3))
+
+    def test_trois_confirmations_simultanees_un_seul_effet(self):
+        """Trois appuis au même instant : un 200, deux 409, jamais un 500, et la
+        provision de la réception est écrite (elle se perdait en silence)."""
+        from apps.installations.models_gr_ir import ReceptionNonFacturee
+        for tour in range(8):
+            bc, ligne, produit = self._bcf(10)
+            recue = self._brouillon(bc, ligne, 3).data['id']
+            depart, statuts = threading.Barrier(3), []
+
+            def confirmer(geste):
+                try:
+                    depart.wait(30)
+                    statuts.append(geste().status_code)
+                finally:
+                    connection.close()
+
+            fils = [threading.Thread(target=confirmer, args=(self._action(recue, 'confirmer'),))
+                    for _ in range(3)]
+            for fil in fils:
+                fil.start()
+            for fil in fils:
+                fil.join(60)
+            self.assertEqual((sorted(statuts), self._stock(produit)), ([200, 409, 409], 3), tour)
+            self.assertEqual(ReceptionNonFacturee.objects.filter(reception_id=recue).count(), 1, tour)
