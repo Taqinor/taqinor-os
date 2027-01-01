@@ -246,9 +246,12 @@ api.interceptors.response.use(
         // toast dit le message SERVI, jamais le générique « Une erreur est survenue. ».
         const corps = error.response?.data
         if ((typeof Blob !== 'undefined' && corps instanceof Blob) || corps?.erreurs) {
-          return apiErrorMessageServi(error).then((m) => { toastError(m); return Promise.reject(error) })
+          return apiErrorMessageServi(error).then((m) => { toastError(m, { id: m }); return Promise.reject(error) })
         }
-        toastError(errorMessageFrom(error))
+        // C12 — même id pour le même message : une panne qui fait échouer trente lectures
+        // montre UN avis, pas trente identiques empilés.
+        const message = errorMessageFrom(error)
+        toastError(message, { id: message })
       }
     }
     return Promise.reject(error)
