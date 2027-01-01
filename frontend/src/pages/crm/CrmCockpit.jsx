@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Users, UserPlus, Map as MapIcon } from 'lucide-react'
 import { ModuleHero } from '../../ui/module'
 import { Badge, Button } from '../../ui'
 // NTI18N1 — rollout i18n : premier écran CRM migré (sous-titre du cockpit).
 import { useT } from '../../i18n'
-import { fetchClients, fetchLeads } from '../../features/crm/store/crmSlice'
 import { formatDate, formatNumber } from '../../lib/format'
 import crmApi from '../../api/crmApi'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
@@ -30,9 +28,9 @@ import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/Colon
    module » (VX9 AppLauncher, VX10 PinnedApps, VX46 préférence d'atterrissage,
    cf. `pages/preferences/prefs.js:resolveLandingPath`).
    ----------------------------------------------------------------------------
-   Aucune écriture, aucun appel réseau dupliqué : les compteurs viennent des
-   slices REDUX déjà chargées par les écrans CRM (clients/leads — même patron
-   que `Dashboard.jsx`) et le détail KPI réutilise TEL QUEL le panneau
+   Aucune écriture, aucune liste téléchargée pour un nombre (L5S-223) : le
+   compteur des leads actifs est servi par `leads/compteurs/`, celui des clients
+   attend sa route ; le détail KPI réutilise TEL QUEL le panneau
    d'insights existant (VX219/WR9, `leads/CrmInsightsPanel.jsx` — objectifs,
    ROI par source, SLA premier contact). Zéro deuxième implémentation, zéro
    registre d'apps local (ODY1 reste l'unique source « mes apps »).
@@ -161,13 +159,23 @@ function ChaineCommercialePanel({ navigate }) {
   )
 }
 
-/* L5S-224 — un compteur n'est connu qu'une fois SA lecture terminée : avant,
-   la tranche est vide ou partielle (les leads arrivent page par page). */
-const EN_ATTENTE = { clients: 'attente', leads: 'attente' }
+/* L5S-224 — un compteur n'est connu qu'une fois SA lecture terminée.
+   L5S-223 — le cockpit ne télécharge plus aucune liste : le nombre de leads actifs est
+   compté par le serveur (`leads/compteurs/`). Aucune route ne compte encore les clients :
+   la tuile le dit (« donnée absente ») au lieu de recompter une liste paginée. */
+const EN_ATTENTE = { clients: 'absent', leads: 'attente' }
 
 const COMPTEUR_INCONNU = {
   attente: { signe: '…', texte: 'chargement en cours' },
   echec: { signe: '—', texte: 'indisponible' },
+  absent: { signe: '—', texte: 'donnée absente' },
+}
+
+/** Les leads actifs, lus des nombres servis : ni archivés (`total` les écarte par défaut) ni perdus.
+    `null` si la réponse ne porte pas deux entiers : jamais un nombre inventé. */
+function leadsActifsServis(data) {
+  const { total, perdus } = data || {}
+  return Number.isInteger(total) && Number.isInteger(perdus) ? Math.max(0, total - perdus) : null
 }
 
 function valeurCompteur(etat, nombre) {
@@ -181,13 +189,8 @@ function valeurCompteur(etat, nombre) {
   )
 }
 
-function phrasePanne({ clients, leads }) {
-  if (clients === 'echec' && leads === 'echec') {
-    return 'Les nombres de clients et de leads actifs n’ont pas pu être chargés.'
-  }
-  if (clients === 'echec') return 'Le nombre de clients n’a pas pu être chargé.'
-  if (leads === 'echec') return 'Le nombre de leads actifs n’a pas pu être chargé.'
-  return null
+function phrasePanne({ leads }) {
+  return leads === 'echec' ? 'Le nombre de leads actifs n’a pas pu être chargé.' : null
 }
 
 /* L5S-161 — `?vue=controle` : le contrôle en page entière, dans la même coque et sous le même droit que la file. */
@@ -206,9 +209,7 @@ export default function CrmCockpit({ configCoque } = {}) {
 
 function Cockpit({ configCoque }) {
   const t = useT()
-  const dispatch = useDispatch()
   const navigate = useNavigate()
-  const { clients, leads } = useSelector((s) => s.crm)
   // COCKPIT-CONTRÔLE — la file et le contrôle lisent le même suivi : quand la file
   // vient d'écrire (étape traitée, reportée, cadence arrêtée, message ouvert…), le
   // compteur avance et le « Contrôle du suivi » relit le serveur. Sans lui, le bandeau
@@ -224,38 +225,31 @@ function Cockpit({ configCoque }) {
   const redireEquipe = useCallback((lignes, info) => setEquipe({ lignes, ...info }), [])
   const [resumeControle, setResumeControle] = useState(null)
 
-  // VX55 — annule les requêtes en vol au démontage (même patron que
-  // ClientList/LeadsPage) : une réponse tardive ne doit jamais écraser
-  // l'état d'un autre écran après navigation.
+  // Une réponse tardive n'écrit plus rien après le démontage ni après « Réessayer ».
   const [etats, setEtats] = useState(EN_ATTENTE)
+  const [leadsActifs, setLeadsActifs] = useState(null)
   const [tentative, setTentative] = useState(0)
   useEffect(() => {
     let active = true
-    const tc = dispatch(fetchClients())
-    const tl = dispatch(fetchLeads())
-    // `unwrap` : la fin et l'échec de la lecture lancée ICI, pas le drapeau
-    // `loading` de la tranche (partagé avec d'autres requêtes).
-    const suivre = (cle, tache) => {
-      const poser = (etat) => { if (active) setEtats((e) => ({ ...e, [cle]: etat })) }
-      Promise.resolve(tache?.unwrap?.()).then(() => poser('connu'), () => poser('echec'))
+    const poser = (etat, nombre = null) => {
+      if (!active) return
+      setLeadsActifs(nombre)
+      setEtats((e) => ({ ...e, leads: etat }))
     }
-    suivre('clients', tc)
-    suivre('leads', tl)
-    return () => { active = false; tc?.abort?.(); tl?.abort?.() }
-  }, [dispatch, tentative])
+    Promise.resolve().then(() => crmApi.leadCompteurs()).then(({ data } = {}) => {
+      const nombre = leadsActifsServis(data)
+      poser(nombre === null ? 'echec' : 'connu', nombre)
+    }, () => poser('echec'))
+    return () => { active = false }
+  }, [tentative])
   const panne = phrasePanne(etats)
   const reessayer = () => { setEtats(EN_ATTENTE); setTentative((n) => n + 1) }
 
-  // Compteurs légers, dérivés des mêmes champs que Dashboard.jsx
-  // (`leadsChauds`) : is_archived/perdu, jamais un statut de pipeline
-  // STAGES.py (règle #2) — aucune clé de stage n'est lue ici.
-  const stats = useMemo(() => {
-    const leadsActifs = (leads ?? []).filter((l) => l && !l.is_archived && !l.perdu).length
-    return [
-      { label: 'Clients', value: valeurCompteur(etats.clients, (clients ?? []).length), to: '/crm' },
-      { label: 'Leads actifs', value: valeurCompteur(etats.leads, leadsActifs), to: '/crm/leads' },
-    ]
-  }, [clients, leads, etats])
+  // Aucune clé d'étape de STAGES.py n'est lue ici (règle #2) : deux nombres servis.
+  const stats = useMemo(() => [
+    { label: 'Clients', value: valeurCompteur(etats.clients), to: '/crm' },
+    { label: 'Leads actifs', value: valeurCompteur(etats.leads, leadsActifs), to: '/crm/leads' },
+  ], [leadsActifs, etats])
 
   const contenu = (
     <div className="page">
