@@ -4,7 +4,7 @@ import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import crmApi from '../../../api/crmApi'
 import { numeroCherchable } from './numeroCherchable'
-import { getField } from './draftCore'
+import { getField, versionDe } from './draftCore'
 import { SEGMENTS_PRO } from './reglesSections'
 import CinClientLie from './CinClientLie'
 
@@ -128,7 +128,11 @@ export default function BandeauxIdentite({
     if (!ok) return
     setSegmentBusy(true)
     try {
-      await crmApi.updateLead(leadId, { type_installation: valeur })
+      // E-7 — la version lue part avec l'écriture : une fiche changée entre-temps répond 409, dit ci-dessous.
+      const version = versionDe(server)
+      await crmApi.updateLead(leadId, {
+        type_installation: valeur, ...(version == null ? {} : { lock_version: version }),
+      })
     } catch (err) {
       const corps = err?.response?.data
       const motif = corps?.type_installation ?? corps?.detail
