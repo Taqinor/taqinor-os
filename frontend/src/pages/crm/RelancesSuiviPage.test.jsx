@@ -312,6 +312,26 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     return screen.getByRole('checkbox', { name })
   }
 
+  it('onglet du jour : une ancienne faite aujourd’hui reste avec « Annuler » ; « Faites » montre autant de lignes qu’elle en annonce', async () => {
+    const auj = casaISO(new Date())
+    const ancienne = { ...ETAPES[0], id: 901, lead_nom: 'Faite ce jour', due_date: decalerJours(auj, -5), traite_le: new Date().toISOString() }
+    const hier = { ...ETAPES[0], id: 902, lead_nom: 'Faite avant', due_date: decalerJours(auj, -5), traite_le: new Date(Date.now() - 4 * 864e5).toISOString() }
+    const ouverte = { ...ETAPES[1], id: 903, lead_nom: 'Encore à faire', due_date: auj }
+    // Le serveur compte toute la fenêtre de 62 jours : 2 faites, dont une seule est du jour.
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: {
+      ...DONNEES, results: [ancienne, hier, ouverte], resume: { a_faire: 1, en_retard: 0, fait: 2, sautee: 0, annulee: 0 } } })
+    monterAvecUrl()
+    await waitFor(() => expect(lignesVisibles()).toHaveLength(2))
+    expect(screen.queryByText('Faite avant')).not.toBeInTheDocument()
+    caseStatut('Faites')
+    expect(screen.getByText(/Faites\s*:\s*1$/)).toBeInTheDocument()
+    fireEvent.click(caseStatut('Faites'))
+    await waitFor(() => expect(lignesVisibles()).toHaveLength(1))
+    expect(screen.queryByText('Aucune étape sur cette période.')).not.toBeInTheDocument()
+    const ligne = screen.getByText('Faite ce jour').closest('[data-testid="relance-etape-row"]')
+    expect(within(ligne).getByRole('button', { name: /^Annuler/ })).toBeInTheDocument()
+  })
+
   it('cocher « Faites » ne garde que les touches faites et écrit ?statut=fait ; les compteurs restent ceux du serveur', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')

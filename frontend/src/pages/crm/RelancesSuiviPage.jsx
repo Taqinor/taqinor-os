@@ -22,6 +22,7 @@ import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import ControleSuiviPanel from './ControleSuiviPanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
+import { todayLocalIso } from '../../lib/dateLocale'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
@@ -127,12 +128,15 @@ function bornesOnglet(onglet, today) {
 
 // Seul l'onglet « Aujourd'hui + retard » filtre CÔTÉ ÉCRAN (fenêtre serveur
 // volontairement plus large que la plage affichée) : une ligne compte si elle
-// tombe aujourd'hui, OU si elle est encore à faire et déjà en retard. Les
+// tombe aujourd'hui, OU si elle est encore à faire et déjà en retard, OU si
+// elle vient d'être faite ou sautée aujourd'hui (elle garde son « Annuler »). Les
 // trois autres onglets affichent TOUT ce que le serveur renvoie pour leur
 // fenêtre — aucun filtrage supplémentaire.
 function visiblesPourOnglet(onglet, results, today) {
   if (onglet !== 'aujourdhui') return results
-  return results.filter((e) => e.due_date === today || estEnRetard(e))
+  const traiteeCeJour = (e) => ['fait', 'sautee'].includes(e.statut) && e.traite_le
+    && todayLocalIso(new Date(e.traite_le)) === today
+  return results.filter((e) => e.due_date === today || estEnRetard(e) || traiteeCeJour(e))
 }
 
 // SUIVI-FILTRE — les cinq cases à cocher, dans l'ordre des compteurs ; `cle`
@@ -512,9 +516,13 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     .map(([jour, liste]) => [jour, liste.filter((e) => montrees.has(e))])
     .filter(([, liste]) => liste.length > 0)
 
-  const resume = donnees?.resume ?? {
-    a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
-  }
+  // Le compte d'une case = les lignes qu'elle montre. L'onglet du jour montre moins que la fenêtre servie
+  // (62 jours) : ses comptes viennent de ses lignes. Ailleurs, `resume` du serveur, jamais recompté.
+  const lignesDuJour = donnees && onglet === 'aujourdhui'
+    ? visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => !e.exemple) : null
+  const resume = lignesDuJour
+    ? Object.fromEntries(STATUTS_FILTRE.map((f) => [f.cle, lignesDuJour.filter(f.retient).length]))
+    : donnees?.resume ?? {}
 
   // PEM16 — la ligne de la file qui porte les ancres : la première à faire
   // qui offre Appeler et WhatsApp, à défaut la première à faire.
