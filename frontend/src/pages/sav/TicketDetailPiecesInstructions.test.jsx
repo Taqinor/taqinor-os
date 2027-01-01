@@ -135,7 +135,7 @@ describe('TicketDetail — Instructions (WIR233)', () => {
 
   const MASQUE = 'Prévoir la nacelle (montant réservé au bureau)'
   const RESERVE = "Ce texte contient un montant réservé au bureau : il n'a pas été modifié. Le reste est enregistré."
-  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
 
   it('un texte non touché ne part pas : seule la description changée est envoyée', async () => {
     renderDetail({ ...baseTicket, instructions: MASQUE, description: 'Onduleur HS' })

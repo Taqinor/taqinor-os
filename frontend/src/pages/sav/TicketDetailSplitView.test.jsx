@@ -152,7 +152,7 @@ describe('TicketDetail — AERR25 la fiche suit le ticket sélectionné', () => 
     rerender(fiche(ticketB))
     await screen.findByText('SAV-2', { exact: false })
     expect(document.querySelector('aside').getAttribute('aria-label')).toMatch(/SAV-2/)
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalled())
     const [id, data] = savApi.updateTicket.mock.calls[0]
     expect(id).toBe(2)
@@ -231,7 +231,7 @@ describe('TicketDetail — AERR25 la fiche suit le ticket sélectionné', () => 
 })
 
 describe('TicketDetail — XS-S4 en-tête de décision', () => {
-  it('statut, priorité, technicien et Enregistrer sont en tête, une seule fois chacun', async () => {
+  it('statut, priorité, technicien et « Mettre à jour » sont en tête, une seule fois chacun', async () => {
     mockMatchMedia(true)
     renderDetail()
     await screen.findByText('SAV-1', { exact: false })
@@ -239,12 +239,12 @@ describe('TicketDetail — XS-S4 en-tête de décision', () => {
     for (const nom of ['Statut', 'Priorité', 'Technicien responsable']) {
       expect(within(decision).getByRole('combobox', { name: nom })).toBeInTheDocument()
     }
-    expect(within(decision).getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
+    expect(within(decision).getByRole('button', { name: 'Mettre à jour' })).toBeInTheDocument()
     // Pas de doublon dans le corps : un seul de chaque dans toute la fiche.
     expect(screen.getAllByRole('combobox').filter((c) => c.textContent === 'Normale')).toHaveLength(1)
     expect(screen.getAllByRole('combobox').filter((c) => c.textContent === 'En cours')).toHaveLength(1)
     expect(screen.getAllByRole('combobox').filter((c) => c.textContent === '— Non assigné —')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: /Mettre à jour/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Mettre à jour/ })).toHaveLength(1)
   })
 })
 
@@ -260,7 +260,7 @@ describe('TicketDetail — XS-F5 date de tournée dans l\'en-tête', () => {
     await screen.findByText('SAV-1', { exact: false })
     return screen.getByLabelText('Date de tournée')
   }
-  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
 
   it('montre la date du calendrier ; une nouvelle date passe par « replanifier » seul', async () => {
     const date = await ouvrir()
@@ -352,7 +352,7 @@ describe('TicketDetail — XS-F4 chantier et équipement bornés au client', () 
       expect.objectContaining({ installation: 12 })))
     await user.click(screen.getByRole('combobox', { name: 'Statut' }))
     await user.click(await screen.findByRole('option', { name: 'Planifié' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(savApi.planifierTicket).toHaveBeenCalledWith(1))
     expect(savApi.updateTicket).toHaveBeenCalledWith(1, { installation: 12 })
     expect(savApi.updateTicket.mock.invocationCallOrder[0])
@@ -378,7 +378,7 @@ describe('TicketDetail — XS-F4 chantier et équipement bornés au client', () 
     rendre({ ...sansChantier, installation: 12, installation_reference: 'CH-1', equipement: 7 })
     await user.click(await screen.findByRole('combobox', { name: 'Chantier' }))
     await user.click(screen.getByRole('option', { name: 'CH-2' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalledWith(
       1, { installation: 14, equipement: null }))
   }, 60000)

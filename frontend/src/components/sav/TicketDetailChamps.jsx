@@ -1,5 +1,5 @@
 // Fiche ticket — le contexte (client, chantier, équipement) puis les sections
-// du formulaire principal (bouton « Enregistrer », dans l'en-tête de décision :
+// du formulaire principal (bouton « Mettre à jour », dans l'en-tête de décision :
 // TicketDetailDecision.jsx).
 import {
   ClipboardList, ExternalLink, ScanLine,

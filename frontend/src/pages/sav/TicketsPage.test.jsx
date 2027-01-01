@@ -293,7 +293,7 @@ describe("TicketDetail — ADRG22 gestes d'écriture selon les droits de la rout
     await screen.findByText('SAV-1', { exact: false })
     expect(comboTechnicien()).toBeDisabled()
     expect(screen.getAllByRole('combobox').find((c) => c.textContent === 'En cours')).not.toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mettre à jour' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Annuler le ticket/ })).toBeInTheDocument()
   }, 60000)
 

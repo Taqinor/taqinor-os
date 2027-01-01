@@ -758,7 +758,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       />
 
       {/* ── Instructions (WIR233/ZMFG5) — distinct de la description et du
-          chatter ; enregistrée avec le reste du ticket (bouton Enregistrer
+          chatter ; enregistrée avec le reste du ticket (bouton Mettre à jour
           de la fiche, même mécanisme que les autres champs `fields`). ── */}
       <SectionRepliee icon={FileText} title="Instructions" resume={fields.instructions?.trim() ? 'à lire' : null}>
         <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">

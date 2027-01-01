@@ -1,5 +1,5 @@
 // Fiche ticket — l'en-tête de DÉCISION (XS-S4), collant en haut de la fiche :
-// statut, priorité, technicien et « Enregistrer ». Seul exemplaire de ces
+// statut, priorité, technicien et « Mettre à jour ». Seul exemplaire de ces
 // champs (mêmes `fields` que le formulaire), le refus d'enregistrement avec eux.
 import { AlertTriangle, Save } from 'lucide-react'
 import { TICKET_PRIORITES, statusLabel } from '../../features/sav/ticketStatuses'
@@ -153,7 +153,7 @@ export function EnTeteDecision({
           )}
           <Button data-aide="geste-traiter-ticket" type="button" className="px-3 sm:px-4" loading={saving} onClick={save}>
             {/* À 375 px, l'icône cède sa place : les trois gestes tiennent sur une ligne. */}
-            <Save className="hidden sm:block" /> Enregistrer
+            <Save className="hidden sm:block" /> Mettre à jour
           </Button>
         </div>
       )}
