@@ -84,7 +84,8 @@ def reporter(notif, choix, maintenant=None):
     notif.reportee_le = maintenant or timezone.now()
     # Le retour sonne en cloche et en push ; l'e-mail est déjà parti.
     notif.sans_email = True
+    notif.au_resume = False  # sinon le résumé la reprendrait, lue
     notif.save(update_fields=[
         'programmee_pour', 'read', 'read_at', 'vue_le', 'terminee_le',
-        'reportee_le', 'sans_email'])
+        'reportee_le', 'sans_email', 'au_resume'])
     return quand

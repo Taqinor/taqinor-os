@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from authentication.models import Company
 
-from . import gestes
+from . import gestes, resume_directeur
 from .models import Notification
 from .selectors import _CASABLANCA
 from .services import livrer_notifications_differees
@@ -54,6 +54,20 @@ class GestesTests(TestCase):
         self.assertEqual(self.titres(), [])
         livrer_notifications_differees(now=retour)
         self.assertEqual(self.titres(), ['Lead confié'])
+
+    def test_une_ligne_du_resume_reportee_revient_aussi(self):
+        # Déjà annoncée par le résumé de 7 h 30 : lue, masque levé.
+        Notification.objects.filter(pk=self.notif.pk).update(
+            au_resume=True, read=True)
+        retour = self.api.post(
+            f'{BASE}{self.notif.pk}/reporter/', {'report': 'demain'},
+            format='json').data['retour']
+        self.assertEqual(
+            list(resume_directeur.en_attente(self.user, self.company)), [])
+        livrer_notifications_differees(now=retour)
+        self.assertEqual(self.titres(), ['Lead confié'])
+        self.notif.refresh_from_db()
+        self.assertFalse(self.notif.read)
 
     def test_un_report_s_annule_mais_jamais_une_retenue_de_nuit(self):
         url = f'{BASE}{self.notif.pk}/'
