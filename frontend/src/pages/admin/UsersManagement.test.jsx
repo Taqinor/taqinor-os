@@ -715,7 +715,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
   })
 
   it('TR-04 — en groupe : la question dit qui n’est pas touché, et pourquoi', async () => {
-    compteMock.actuel = { permissions: ['passe_outre_directeur'], role_nom: 'Directeur' }
+    compteMock.actuel = { role: 'admin', permissions: ['passe_outre_directeur'], role_nom: 'Directeur' }
     const parti = { ...USERS[1], id: 15, username: 'nour', is_active: false }
     apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM, parti] })
     const user = userEvent.setup()
@@ -1221,6 +1221,45 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
     await user.click((await ligneDe(document, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
     expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: /appareils/ })).toBeNull()
+  })
+
+  it('TR-31 : Admin Ventes lit la liste sans aucun bouton d’écriture', async () => {
+    compteMock.actuel = { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['users_voir', 'crm_voir'] }
+    apiMock.get.mockResolvedValue({ data: [USERS[0], NOUR] })
+    const { container } = renderPage()
+    expect((await ligneDe(container, 'nour')).queryAllByRole('button')).toEqual([])
+    expect(container.querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
+    for (const nom of [/Nouvel utilisateur/, /Inviter/]) expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    compteMock.actuel = {}
+  })
+
+  it('TR-34 : « Voir prix d’achat » donne les noms ; le rôle aussi', async () => {
+    apiMock.get.mockResolvedValue({ data: [
+      USERS[0], { ...NOUR, permissions: ['prix_achat_voir'] }, { ...USERS[1], role: 1 },
+    ] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await ligneDe(container, 'sami')
+    const noms = () => [...container.querySelectorAll('table tbody tr')].map((tr) => ['demo_admin', 'nour', 'sami'].find((n) => tr.textContent.includes(n)))
+    await user.selectOptions(screen.getByLabelText('Filtrer par droit'),
+      screen.getByRole('option', { name: "Données sensibles : Voir prix d'achat & marges" }))
+    await waitFor(() => expect(noms()).toEqual(['demo_admin', 'nour']))
+    await user.selectOptions(screen.getByLabelText('Filtrer par rôle'), 'Administrateur')
+    await waitFor(() => expect(noms()).toEqual(['demo_admin']))
+    await user.click(screen.getByRole('button', { name: 'Tout montrer' }))
+    await waitFor(() => expect(noms()).toHaveLength(3))
+  })
+
+  it('TR-38 : une seule personne administre, l’écran avertit ; à deux, il se tait', async () => {
+    const second = { ...NOUR, permissions: ['roles_gerer'] }
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...second, is_active: false }] })
+    const vue = renderPage()
+    expect(await screen.findByText(/demo_admin est la seule personne à administrer/)).toBeInTheDocument()
+    vue.unmount()
+    apiMock.get.mockResolvedValue({ data: [USERS[0], second] })
+    const { container } = renderPage()
+    await ligneDe(container, 'nour')
+    expect(screen.queryByText(/seule personne à administrer/)).toBeNull()
   })
 
   it('TR-39 : changer le nom et l’adresse ensemble propose une invitation', async () => {

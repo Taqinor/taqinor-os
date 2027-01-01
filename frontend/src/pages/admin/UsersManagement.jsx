@@ -21,13 +21,14 @@ import {
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
-import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { useCanGererComptes, useEstDirecteur } from '../../hooks/useHasPermission'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import { lireReferents, lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
 import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import { formatDate } from '../../lib/format'
 import FichePersonne from './FichePersonne'
+import FiltresComptes from './FiltresComptes'
 import InviterPersonne, { FenetreLien } from './InviterPersonne'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
@@ -95,6 +96,8 @@ function useAccord(role, ouvert) {
 export default function UsersManagement() {
   const currentUsername = useSelector(s => s.auth.user?.username)
   const estDirecteur = useEstDirecteur()
+  const peutGerer = useCanGererComptes() // TR-31
+  const [filtre, setFiltre] = useState(FiltresComptes.TOUS) // TR-34
   const navigate = useNavigate()
   const { confirm: askConfirm } = useConfirmDialog()
   const [users, setUsers] = useState([])
@@ -114,7 +117,7 @@ export default function UsersManagement() {
   const [params] = useSearchParams()
   const priseActive = useModuleActif('prise_en_main')
   const pourEmploye = priseActive && params.get('nouveau') === 'employe'
-  const showForm = formOuvert || pourEmploye
+  const showForm = peutGerer && (formOuvert || pourEmploye)
   // VX104 — `supervisor` réglable dès la création (auparavant seul
   // EquipeSection.jsx le permettait, après coup — hiérarchie oubliée en
   // silence). '' = aucun superviseur choisi.
@@ -168,10 +171,11 @@ export default function UsersManagement() {
   // NTADM8 — statut des sièges pour la bannière (best-effort, silencieux si
   // l'endpoint échoue — jamais bloquant pour l'écran Utilisateurs).
   useEffect(() => {
+    if (!peutGerer) return
     adminopsApi.licenceStatut()
       .then((res) => setLicenceStatut(res.data))
       .catch(() => setLicenceStatut(null))
-  }, [])
+  }, [peutGerer])
 
   const viderFormulaire = () => {
     setForm({
@@ -280,6 +284,7 @@ export default function UsersManagement() {
   }
 
   const adminCount = users.filter(isAdminUser).length
+  const adminsActifs = users.filter((u) => isAdminUser(u) && u.is_active && !u.invitation)
 
   // ── Suppression d'un utilisateur (confirmation maison, jamais window.confirm) ──
   const askDelete = async (u) => {
@@ -581,7 +586,7 @@ export default function UsersManagement() {
             <Button variant="outline" onClick={annulerCreation}>
               Annuler
             </Button>
-          ) : (
+          ) : peutGerer && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setShowForm(true)}>
                 + Nouvel utilisateur
@@ -601,6 +606,17 @@ export default function UsersManagement() {
             <span>
               Vous avez atteint votre quota de {licenceStatut.sieges_max} sièges —
               contactez-nous pour l&apos;augmenter.
+            </span>
+          </p>
+        )}
+
+        {/* TR-38 — la garde du dernier administrateur tient ; l'écran prévient avant d'en avoir besoin. */}
+        {peutGerer && !pourEmploye && !error && adminsActifs.length === 1 && (
+          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {nomDe(adminsActifs[0])} est la seule personne à administrer les comptes. Donnez ce rôle à une deuxième
+              personne de confiance : sans elle, un accès perdu bloque toute l&apos;équipe.
             </span>
           </p>
         )}
@@ -751,27 +767,30 @@ export default function UsersManagement() {
             icon={Users}
             title="Aucun utilisateur"
             description="Créez votre premier utilisateur pour démarrer."
-            action={<Button size="sm" onClick={() => setShowForm(true)}>+ Nouvel utilisateur</Button>}
+            action={peutGerer ? <Button size="sm" onClick={() => setShowForm(true)}>+ Nouvel utilisateur</Button> : undefined}
           />
         ) : (
-          <DataTable
-            data={users}
-            columns={columns}
-            getRowId={(u) => u.id}
-            loading={loading && users.length === 0}
-            searchable
-            searchPlaceholder="Rechercher un utilisateur, poste, email…"
-            rowActions={rowActions}
-            selectable
-            bulkActions={bulkActions}
-            exportName="utilisateurs"
-            emptyTitle="Aucun utilisateur"
-            emptyDescription="Aucun utilisateur ne correspond à cette recherche."
-            aria-label="Liste des utilisateurs"
-          />
+          <>
+            <FiltresComptes roles={roles} filtre={filtre} onChange={setFiltre} />
+            <DataTable
+              data={FiltresComptes.retenir(users, filtre)}
+              columns={columns}
+              getRowId={(u) => u.id}
+              loading={loading && users.length === 0}
+              searchable
+              searchPlaceholder="Rechercher un utilisateur, poste, email…"
+              rowActions={peutGerer ? rowActions : undefined}
+              selectable={peutGerer}
+              bulkActions={peutGerer ? bulkActions : undefined}
+              exportName="utilisateurs"
+              emptyTitle="Aucun utilisateur"
+              emptyDescription="Aucun utilisateur ne correspond à cette recherche."
+              aria-label="Liste des utilisateurs"
+            />
+          </>
         )}
 
-        {fiche && (
+        {fiche && peutGerer && (
           <FichePersonne key={fiche.id} compte={fiche} comptes={users} roles={roles} postes={postes}
             soi={currentUsername} estDirecteur={estDirecteur} confirmerDesactivation={confirmerDesactivation}
             onEnregistre={ficheEnregistree} onPartiel={load} gestes={gestesUrgents(fiche)} onFermer={() => setFicheId(null)}

@@ -60,6 +60,15 @@ export function useCanListUsers() {
   return estAdmin || aUsersGerer
 }
 
+// TR-31 — règle serveur : `authentication/views.py::PeutGererComptes` (palier admin, `users_gerer`, ou
+// compte hérité sans rôle fin) : sans elle, la liste des comptes se lit, rien ne s'y écrit.
+export function useCanGererComptes() {
+  const estAdmin = useHasRole(['admin'])
+  const aUsersGerer = useHasPermission('users_gerer')
+  const sansRoleFin = useSelector((s) => !s.auth.role_nom)
+  return estAdmin || aUsersGerer || sansRoleFin
+}
+
 // NTOBS21 — règle serveur : `core.maintenance_windows.FiabilitePermission` (lecture) :
 // Directeur/Administrateur, palier admin, ou `fiabilite_voir`/`fiabilite_administration`.
 export function useCanLireFiabilite() {
