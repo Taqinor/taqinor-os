@@ -8,11 +8,13 @@
  */
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Star } from 'lucide-react'
 import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 import NoIndex from '../../components/NoIndex'
+import { CadrePublic, LienInvalide, Panne } from '../../components/sav/PagePublique'
+import NoteEtoiles from '../../components/sav/NoteEtoiles'
+import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
@@ -25,9 +27,9 @@ const SOUS_NOTES = [
 
 export default function TicketSuiviPage() {
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | valid | invalid
+  const [status, setStatus] = useState('loading') // loading | valid | invalid | panne
+  const [essai, setEssai] = useState(0)
   const [ticket, setTicket] = useState(null)
-  const [error, setError] = useState(null)
 
   const [note, setNote] = useState(0)
   const [commentaire, setCommentaire] = useState('')
@@ -37,21 +39,22 @@ export default function TicketSuiviPage() {
 
   useEffect(() => {
     let alive = true
-    api.get(`/public/sav/ticket/${token}/`)
+    api.get(`/public/sav/ticket/${token}/`, SILENCIEUX)
       .then((res) => {
         if (!alive) return
         setTicket(res.data)
         setStatus('valid')
       })
       .catch((err) => {
-        if (!alive) return
-        setError(
-          err?.response?.data?.detail
-          || 'Ce lien de suivi est invalide ou introuvable.')
-        setStatus('invalid')
+        if (alive) setStatus(lienInconnu(err) ? 'invalid' : 'panne')
       })
     return () => { alive = false }
-  }, [token])
+  }, [token, essai])
+
+  const reessayer = () => {
+    setStatus('loading')
+    setEssai((n) => n + 1)
+  }
 
   const submitCsat = async (e) => {
     e.preventDefault()
@@ -65,72 +68,67 @@ export default function TicketSuiviPage() {
           Object.entries(sousNotes).filter(([, v]) => Number(v) >= 1))
         if (Object.keys(remplies).length) corps.sous_notes = remplies
       }
-      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps)
+      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps, SILENCIEUX)
       setCsatState('sent')
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      setCsatError(detail || "Impossible d'enregistrer votre réponse.")
+      if (lienInconnu(err)) {
+        setStatus('invalid')
+        return
+      }
+      setCsatError(pannePassagere(err)
+        ? "Votre réponse n'est pas partie. Vérifiez votre connexion et réessayez dans un instant."
+        : err.response.data?.detail || "Impossible d'enregistrer votre réponse.")
       // 409 = déjà répondu : on considère l'enquête close côté client aussi.
       setCsatState(err?.response?.status === 409 ? 'sent' : 'error')
     }
   }
 
-  return (
-    <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
-      <NoIndex />
-      <h2>Suivi de votre ticket</h2>
+  const enqueteOuverte = ticket && !ticket.annule && !ticket.fusionne_dans_reference
+    && RESOLU_STATUTS.includes(ticket.statut)
 
-      {status === 'loading' && <p>Chargement…</p>}
-      {status === 'invalid' && (
-        <p role="alert" className="page-error">{error}</p>
-      )}
+  return (
+    <CadrePublic titre="Suivi de votre demande">
+      <NoIndex />
+
+      {status === 'loading' && <p role="status">Chargement…</p>}
+      {status === 'invalid' && <LienInvalide />}
+      {status === 'panne' && <Panne onReessayer={reessayer} />}
 
       {status === 'valid' && ticket && (
-        <div className="flex flex-col gap-3">
-          <p><strong>Référence :</strong> {ticket.reference}</p>
-          {ticket.fusionne_dans_reference ? (
-            <p role="status">
-              <strong>Fusionné dans {ticket.fusionne_dans_reference}</strong>
-            </p>
-          ) : ticket.annule ? (
-            <p role="status"><strong>Annulé</strong></p>
-          ) : (
-            <p><strong>Statut :</strong> {ticket.statut_display || ticket.statut}</p>
-          )}
-          {ticket.date_modification && (
+        <>
+          <section className={`${CARTE} flex flex-col gap-2`}>
             <p className="text-sm text-muted-foreground">
-              Dernière mise à jour :{' '}
-              {formatDateTime(ticket.date_modification)}
+              Référence : <span className="tabular-nums">{ticket.reference}</span>
             </p>
-          )}
+            {ticket.fusionne_dans_reference ? (
+              <p role="status" className="text-xl font-bold">
+                Fusionné dans {ticket.fusionne_dans_reference}
+              </p>
+            ) : ticket.annule ? (
+              <p role="status" className="text-xl font-bold">Annulé</p>
+            ) : (
+              <p className="text-xl font-bold">{ticket.statut_display || ticket.statut}</p>
+            )}
+            {ticket.date_modification && (
+              <p className="text-sm text-muted-foreground">
+                Dernière mise à jour :{' '}
+                {formatDateTime(ticket.date_modification)}
+              </p>
+            )}
+          </section>
 
-          {!ticket.annule && !ticket.fusionne_dans_reference
-            && RESOLU_STATUTS.includes(ticket.statut) && csatState !== 'sent' && (
-            <form onSubmit={submitCsat} className="flex flex-col gap-2" noValidate>
-              <p className="font-medium">Votre ticket est résolu — êtes-vous satisfait(e) ?</p>
-              <div className="flex gap-1" role="radiogroup" aria-label="Note de satisfaction">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-label={`${n} étoile${n > 1 ? 's' : ''}`}
-                    aria-pressed={note === n}
-                    onClick={() => setNote(n)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
-                  >
-                    <Star
-                      className="size-6"
-                      fill={n <= note ? 'currentColor' : 'none'}
-                      style={{ color: n <= note ? '#f5a623' : '#ccc' }}
-                    />
-                  </button>
-                ))}
-              </div>
+          {enqueteOuverte && csatState !== 'sent' && (
+            <form onSubmit={submitCsat} className={`${CARTE} flex flex-col gap-3`} noValidate>
+              <p className="text-center font-semibold">
+                Votre demande est résolue. Êtes-vous satisfait(e) ?
+              </p>
+              <NoteEtoiles note={note} onChange={setNote} />
               {ticket.csat_detaille_actif && SOUS_NOTES.map(({ cle, libelle }) => (
-                <label key={cle} className="flex items-center gap-2 text-sm">
-                  <span>{libelle} (optionnel)</span>
+                <label key={cle} className="flex items-center justify-between gap-3">
+                  <span>{libelle} <span className="text-muted-foreground">(optionnel)</span></span>
                   <select
                     aria-label={`${libelle} (optionnel)`}
+                    className="min-h-11 w-24 rounded-md border border-input bg-card px-3 text-base focus-ring"
                     value={sousNotes[cle] ?? ''}
                     onChange={(e) => setSousNotes((prev) => ({
                       ...prev, [cle]: e.target.value ? Number(e.target.value) : undefined,
@@ -142,23 +140,28 @@ export default function TicketSuiviPage() {
                 </label>
               ))}
               <Textarea
+                aria-label="Commentaire (optionnel)"
                 placeholder="Commentaire (optionnel)"
+                className="text-base sm:text-base"
                 value={commentaire}
                 onChange={(e) => setCommentaire(e.target.value)}
                 rows={3}
               />
-              {csatError && <p role="alert" className="page-error">{csatError}</p>}
-              <Button type="submit" disabled={!note || csatState === 'sending'}>
-                {csatState === 'sending' ? 'Envoi…' : 'Envoyer ma réponse'}
+              {csatError && <p role="alert" className="text-destructive">{csatError}</p>}
+              <Button type="submit" className={BOUTON} disabled={!note || csatState === 'sending'}>
+                {csatState === 'sending' ? 'Envoi…'
+                  : csatState === 'error' ? 'Réessayer' : 'Envoyer ma réponse'}
               </Button>
             </form>
           )}
 
           {csatState === 'sent' && (
-            <p role="status">Merci pour votre retour !</p>
+            <p role="status" className={`${CARTE} text-center font-semibold`}>
+              Merci pour votre retour !
+            </p>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </CadrePublic>
   )
 }
