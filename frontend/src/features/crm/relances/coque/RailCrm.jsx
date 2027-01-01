@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
 import { ClipboardCheck, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
+import { usePointsControle } from '../controle/pointsControle'
 import { ADRESSE_CONTROLE } from '../libellesSuivi'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 
@@ -36,6 +37,8 @@ export default function RailCrm({ config }) {
   const roleNom = useSelector((s) => s.auth?.role_nom)
   const { pathname, search } = useLocation()
   const [ouvert, setOuvert] = useState(false)
+  // L5S-160 — ce que la page a lu du contrôle : en rouge sur sa tuile ; rien à voir ou rien de lu : rien.
+  const points = usePointsControle()
   const droits = [role, permissions, roleNom]
   const tuiles = TUILES.filter((t) => peutOuvrir(config, t.to, droits))
   const plus = (config?.nav?.items ?? [])
@@ -53,6 +56,12 @@ export default function RailCrm({ config }) {
           <Link key={cle} to={to} className="cs-rail__tuile" aria-current={courante === to ? 'page' : undefined}>
             <Picto size={20} strokeWidth={2.2} aria-hidden="true" focusable="false" />
             <span>{libelle}</span>
+            {cle === 'controle' && points > 0 && (
+              <>
+                {' '}<span className="cs-rail__compte">{points}</span>{' '}
+                <span className="sr-only">{points > 1 ? 'points' : 'point'} à voir</span>
+              </>
+            )}
           </Link>
         )
       })}

@@ -275,6 +275,7 @@ function Cockpit({ configCoque }) {
                 <ControleSuiviPanel
                   rafraichir={versionFile + versionPrise}
                   onCommerciaux={redireEquipe} onResume={setResumeControle}
+                  onEcrit={() => setVersionPrise((v) => v + 1)}
                 />
               </div>
             )}

@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 import config from '../../module.config.jsx'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
 import { mockMatchMedia } from '../../../../test/matchMedia'
+import { usePublierPoints } from '../controle/pointsControle'
 import CoqueSuivi from './CoqueSuivi'
 import Piece from './Piece'
 
@@ -45,6 +46,15 @@ const ROLES = [
 ]
 
 describe('Rail du CRM', () => {
+  it.each([[2, 1, '3 points à voir'], [0, 1, '1 point à voir'], [0, 0, null]])('L5S-160 %i retard(s) et %i sans suite : la tuile Contrôle dit %s', (retards, sans, phrase) => {
+    const donnees = { exceptions: { en_retard: { total: retards }, sans_prochaine_etape: { total: sans } } }
+    const Lecture = () => { usePublierPoints(donnees, true); return null }
+    const { unmount } = render(<Lecture />)
+    rendre()
+    expect(within(rail()).getByRole('link', { name: phrase ? `Contrôle ${phrase}` : 'Contrôle' })).toBeInTheDocument()
+    unmount()
+  })
+
   it.each(ROLES)('%s : chaque entrée du menu est sur le rail ou sous « Plus », aucune de trop', (_nom, role, permissions) => {
     rendre({ role, permissions })
     const attendu = config.nav.items.filter((it) => estAutoriseEntree(it, role, permissions)).map((it) => it.to)

@@ -10,6 +10,7 @@ import { Comparaison } from './BandeauControle'
 import { CommentLire, DetailParEtape, PremierContactEtResultats } from './DetailControle'
 import ListeControle from './ListeControle'
 import { Frise } from './ListesControle'
+import { pointsDuControle } from './pointsControle'
 
 // Les six sorts de `verdict.comptes`, dans l'ordre de la maquette ; leur somme est `total` (contrat).
 const SORTS = [
@@ -141,7 +142,7 @@ export default function PageControle({
       </div>
     )
   }
-  const points = total(donnees, 'en_retard') + total(donnees, 'sans_prochaine_etape')
+  const points = pointsDuControle(donnees)
   const commun = { filtres, version, navigate, onEcrit }
   const bloc = (cle) => donnees.exceptions?.[cle]
   const compteFiches = (n) => `${nombre(n)} ${pl(n, 'fiche', 'fiches')}`

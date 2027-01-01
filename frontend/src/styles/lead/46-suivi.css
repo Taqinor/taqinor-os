@@ -144,6 +144,7 @@ button.cs-jauge { cursor: pointer; }
 .cs-rail__tuile[data-courant='oui'] { color: var(--texte-1); font-weight: 600; text-decoration: underline; }
 .cs-rail__tuile:focus-visible,
 .cs-rail__lien:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-rail__compte { position: absolute; top: 4px; right: 4px; min-width: 20px; padding: 0 6px; border-radius: var(--r-puce); background: var(--regler); color: var(--fond); font-size: var(--t-12); font-weight: 700; line-height: 20px; font-variant-numeric: tabular-nums; }
 .cs-rail__plus { margin-top: auto; }
 .crm-jetons.cs-rail__liste {
   width: auto;
@@ -561,6 +562,13 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-controle__tete > .cs-nuit { grid-column: span 2; }
   .cs-controle__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+/* L5S-161 — le contrôle par-dessus la file : panneau à droite, plein écran au téléphone. */
+.crm-jetons.cs-panneau { width: min(960px, calc(100% - 108px)); gap: var(--marge); padding: 16px 20px 24px; border: 0; background: var(--fond); color: var(--texte-1); }
+.cs-panneau__tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; padding-right: 48px; }
+.cs-panneau .cs-controle__grille { grid-template-columns: minmax(0, 1fr); }
+.cs-panneau .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-panneau .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; }
+@media (max-width: 767px) { .crm-jetons.cs-panneau { width: 100%; padding: 12px 12px 24px; } }
 /* L5S-168 — la page Équipe : le tableau du jour à gauche, ce qui se confie et la permanence à droite. */
 .cs-equipe-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); align-items: start; }
 @media (min-width: 1280px) { .cs-equipe-grille { grid-template-columns: minmax(0, 1fr) 400px; } }

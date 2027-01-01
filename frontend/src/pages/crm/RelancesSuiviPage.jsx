@@ -651,7 +651,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
            que pour qui ne l'a pas, sans lecture en double. */
         controle={isResponsableOuAdmin ? null : (
           <div data-testid="suivi-controle-suivi">
-            <ControleSuiviPanel rafraichir={versionControle} onResume={setResumeControle} />
+            <ControleSuiviPanel rafraichir={versionControle} onResume={setResumeControle} onEcrit={() => charger({ enPlace: true })} />
           </div>
         )}
         resumeControle={resumeControle}

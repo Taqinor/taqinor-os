@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi, { EquipeSuivi } from './ColonneSuivi'
@@ -8,6 +9,7 @@ import PastilleFiltre from './PastilleFiltre'
 import LigneSuivi from './LigneSuivi'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import crmApi from '../../../api/crmApi'
+import { usePointsControle } from './controle/pointsControle'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 
 vi.mock('../../../api/crmApi', () => ({
@@ -350,6 +352,66 @@ describe('La pièce Contrôle en page entière', () => {
   }
   const bouton = (zone, name) => within(zone).getByRole('button', { name })
   const listesLues = () => crmApi.getControleSuivi.mock.calls.map(([p]) => p).filter((p) => p.liste)
+
+  describe('Contrôle ouvert par-dessus la file', () => {
+    const monterPiece = async (props) => {
+      render(<MemoryRouter><RailCompte /><ControleSuiviPanel {...props} /></MemoryRouter>)
+      await screen.findByTestId('controle-chiffre-retard')
+    }
+    const RailCompte = () => <output data-testid="compte-rail">{usePointsControle() ?? ''}</output>
+    const points = (d) => d.exceptions.en_retard.total + d.exceptions.sans_prochaine_etape.total
+
+    it('L5S-161 « Ouvrir » pose le même contenu que la page entière, qui garde son adresse ; Échap rend la pièce', async () => {
+      const user = userEvent.setup()
+      await monterPiece()
+      expect(screen.queryByTestId('controle-page')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Ouvrir le contrôle' }))
+      const panneau = await screen.findByRole('dialog', { name: 'Contrôle du suivi' })
+      expect(await within(panneau).findByTestId('controle-nuit')).toBeInTheDocument()
+      expect(within(panneau).getByRole('link', { name: 'Page entière' })).toHaveAttribute('href', '/crm/cockpit?vue=controle')
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByRole('button', { name: 'Ouvrir le contrôle' })).toHaveFocus()
+    })
+
+    it('L5S-161 la page dessous n’est relue qu’à la fermeture, et seulement si un geste a écrit', async () => {
+      const user = userEvent.setup()
+      const onEcrit = vi.fn()
+      crmApi.recontacterLead.mockResolvedValue({ data: {} })
+      await monterPiece({ onEcrit })
+      await user.click(screen.getByRole('button', { name: 'Ouvrir le contrôle' }))
+      await screen.findByTestId('controle-page')
+      await user.keyboard('{Escape}')
+      expect(onEcrit).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: 'Ouvrir le contrôle' }))
+      await user.click(bouton(await screen.findByTestId('controle-froid'), /^Reprendre/))
+      await waitFor(() => expect(crmApi.recontacterLead).toHaveBeenCalledTimes(1))
+      expect(onEcrit).not.toHaveBeenCalled()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(onEcrit).toHaveBeenCalledTimes(1))
+    })
+
+    it('L5S-160 le compte du rail = la somme des deux nombres de la pièce = le titre du contrôle ouvert', async () => {
+      const user = userEvent.setup()
+      await monterPiece()
+      const attendu = points(DONNEES)
+      expect(attendu).toBeGreaterThan(1)
+      expect(screen.getByTestId('compte-rail')).toHaveTextContent(new RegExp(`^${attendu}$`))
+      await user.click(screen.getByRole('button', { name: 'Ouvrir le contrôle' }))
+      expect(await screen.findByRole('heading', { name: `${attendu} points à voir` })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByTestId('compte-rail')).toHaveTextContent(new RegExp(`^${attendu}$`))
+    })
+
+    it('L5S-160 une relecture en panne retire le compte : jamais un nombre périmé', async () => {
+      const { rerender } = render(<MemoryRouter><RailCompte /><ControleSuiviPanel rafraichir={0} /></MemoryRouter>)
+      await waitFor(() => expect(screen.getByTestId('compte-rail')).not.toBeEmptyDOMElement())
+      crmApi.getControleSuivi.mockRejectedValue(new Error('panne'))
+      rerender(<MemoryRouter><RailCompte /><ControleSuiviPanel rafraichir={1} /></MemoryRouter>)
+      await waitFor(() => expect(screen.getByTestId('compte-rail')).toBeEmptyDOMElement())
+    })
+  })
 
   describe('Contrôle en page entière : les nombres', () => {
     it('« points à voir » = retards + fiches sans suite, les deux nombres de la page', async () => {

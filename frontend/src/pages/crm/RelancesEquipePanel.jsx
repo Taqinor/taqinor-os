@@ -13,6 +13,7 @@ import {
 import { formatPercent } from '../../lib/format'
 import { cn } from '../../lib/cn'
 import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
+import { usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 
 /* ============================================================================
@@ -268,6 +269,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffe
 
   const { donnees } = lu
   const loading = lu.demande !== demande
+  usePublierPoints(donnees, !lu.panne && !loading && !owner)
   const erreur = lu.panne && !donnees
   const verdict = donnees?.verdict
   const exceptions = donnees?.exceptions

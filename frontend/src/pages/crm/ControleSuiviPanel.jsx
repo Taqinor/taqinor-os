@@ -31,7 +31,7 @@
 // ici (voir `controleSuiviTexte.js`) ; les noms d'étapes et de réponses sont lus
 // dans la table du parcours (`parcours_suivi.json`).
 import { useContext, useEffect, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { Badge, Button } from '../../ui'
 import { cn } from '../../lib/cn'
@@ -44,7 +44,8 @@ import {
   Exceptions, DetailParEtape, PremierContactEtResultats, CommentLire, Squelette, SqueletteDetail,
 } from '../../features/crm/relances/controle/DetailControle'
 import PageControle from '../../features/crm/relances/controle/PageControle'
-import { ADRESSE_CONTROLE } from '../../features/crm/relances/libellesSuivi'
+import PanneauControle from '../../features/crm/relances/controle/PanneauControle'
+import { usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
 import SigneEtat from '../../features/crm/relances/SigneEtat'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
@@ -76,16 +77,19 @@ function donneesSegment(donnees) {
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
  *  sans changer ni la période ni le commercial choisis. `pleine` (L5S-161) : le même
- *  contrôle en page entière, avec ses listes et leurs gestes. */
-export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume, pleine = false } = {}) {
+ *  contrôle en page entière, avec ses listes et leurs gestes ; `depart` : les filtres de la pièce qui
+ *  l'a ouvert par-dessus la file, pour annoncer les mêmes nombres. `onEcrit` : un geste a écrit. */
+export default function ControleSuiviPanel({
+  rafraichir = 0, onCommerciaux, onResume, onEcrit, pleine = false, depart = null,
+} = {}) {
   const navigate = useNavigate()
   const repliee = useContext(PieceRepliee)
-  const [jours, setJours] = useState(PERIODE_DEFAUT)
+  const [jours, setJours] = useState(depart?.jours ?? PERIODE_DEFAUT)
   // `null` = toute l'équipe ; sinon l'identifiant du commercial servi par le
   // serveur (jamais un nom écrit dans le code).
-  const [ownerId, setOwnerId] = useState(null)
+  const [ownerId, setOwnerId] = useState(depart?.ownerId ?? null)
   // AGR543 — `null` = tous les segments (aucun paramètre envoyé).
-  const [segment, setSegment] = useState(null)
+  const [segment, setSegment] = useState(depart?.segment ?? null)
   const [tentative, setTentative] = useState(0)
   const [commerciaux, setCommerciaux] = useState([])
   const [resultat, setResultat] = useState({
@@ -142,6 +146,8 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
 
   const chargement = resultat.cle !== cle
   const { donnees, erreurs, panne } = resultat
+  // Ouvert par-dessus la file, c'est la pièce dessous qui tient le compte du rail.
+  usePublierPoints(donnees, !panne && !depart && ownerId === null && segment === null)
 
   // Le résumé d'une ligne du bloc replié (écran étroit) : le niveau et les retards SERVIS.
   const mot = MOTS_NIVEAU[donnees?.verdict?.niveau]
@@ -222,7 +228,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         donnees={donnees} commerciaux={commerciaux} ownerId={ownerId}
         filtres={{ jours, owner: ownerId ?? undefined, segment: segment ?? undefined }}
         version={`${tentative}|${rafraichir}`} rafraichir={`${tentative}|${rafraichir}`}
-        navigate={navigate} onEcrit={() => setTentative((t) => t + 1)}
+        navigate={navigate} onEcrit={() => { setTentative((t) => t + 1); onEcrit?.() }}
         selecteurs={selecteurs} etat={<>{etat}{!donnees && selecteurs}</>}
       />
     )
@@ -249,9 +255,9 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         >
           {detailOuvert ? 'Masquer le détail' : 'Voir le détail'}
         </button>
-        <Link to={ADRESSE_CONTROLE} className="cs-carte__lien cs-carte__lien--suite focus-ring">
-          Ouvrir{' '}<span className="sr-only">le contrôle en page entière</span>
-        </Link>
+        <PanneauControle onEcrit={() => { setTentative((t) => t + 1); onEcrit?.() }}>
+          {(signaler) => <ControleSuiviPanel pleine depart={{ jours, ownerId, segment }} onEcrit={signaler} />}
+        </PanneauControle>
       </div>
       {(commercialActif || segmentServi) && (
         <div className="flex flex-wrap gap-2">
