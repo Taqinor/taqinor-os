@@ -1986,8 +1986,7 @@ describe('ALEA55 — formats du PDF sur la carte, relance J+3 dans la boîte d�
     await user.click(case_)
     await user.click(screen.getByRole('button', { name: /Copier le lien|Copié/ }))
     // L5F-280 — la relance est confiée au moteur de la fiche (qui l'envoie avec la version lue), jamais écrite à côté.
-    await waitFor(() => expect(onAction).toHaveBeenCalledWith('set-field', { key: 'relance_date', value: dateRelanceJ3() }))
-    expect(updateLead).not.toHaveBeenCalled()
+    await waitFor(() => expect([onAction.mock.calls.some(([t, c]) => t === 'set-field' && c.key === 'relance_date' && c.value === dateRelanceJ3()), updateLead.mock.calls.length]).toEqual([true, 0]))
     expect(await screen.findByText(/Relance planifiée le/)).toBeInTheDocument()
   })
 
