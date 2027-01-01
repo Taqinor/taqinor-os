@@ -200,3 +200,12 @@ Contre le courant dominant (plus calme, contraste adouci, plus d'air) : (1) GitH
 - Arabe : rien de neuf trouvé sur l'esthétique des réglages (1 recherche ce tour, 1 au début).
 - Superhuman, Height, Cron/Notion Calendar, Craft, Framer, Arc, Figma, Basecamp : pas de page de langage visuel lue ce tour. Things : seule une page hors sujet.
 - Les plaintes de densité lues portent sur des fiches et tableaux de travail, pas sur des pages de réglages.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T7S-24 | NON TENU | Surfaces : base et small 6 px, MAIS medium et large 12 px ; menu et modale 12 px. « Surfaces rayon 6 px » est incomplet |
+| T7S-49 | NON TENU | « Other members can see the setting but not change it » est dit du seul réglage Events retention ; le point le généralise |

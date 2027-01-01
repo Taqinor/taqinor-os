@@ -161,3 +161,12 @@ Le nombre d'auteurs est compté sur les extraits lus ; un même auteur présent 
 - Recherche dans les réglages : aucune voix neuve ; seul le défilement (1 vote) a été lu.
 - QuickBooks, Zoho, HubSpot, Salesforce : communautés illisibles depuis cette session.
 - Aucun avis de site à classement payé n'a été utilisé ce tour.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T2V-32 | NON TENU | « Merci pour cette info, bien utile pour une association non soumise à la TVA » : info donnée par un partenaire, pas « découverte par hasard » |
+| T2V-35 | NON TENU | Simple question « Comment personnaliser sa facture et supprimer des caractéristiques… » ; ni « gérant » ni « bloqué » sur la page |

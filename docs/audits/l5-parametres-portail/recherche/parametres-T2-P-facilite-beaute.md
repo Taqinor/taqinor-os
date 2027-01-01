@@ -211,3 +211,11 @@ Toutes les lignes : page lue.
 - Arabe : aucune source propre aux formulaires de réglages (unités, champs mixtes) ; les guides arabes lus sont des traductions.
 - Français : aucune source spécifique lue (la recherche française n'a rien donné d'assez précis).
 - Historique des réglages dans des outils pour petites équipes : les exemples lus sont surtout des outils techniques ; Pipedrive, Odoo, Axonaut non couverts.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T2S-24 | NON TENU | Difficile à trouver, 13 pouces débordé : oui. Aucune mention de contraste ; on lit « blur of black lines » et icônes décolorées. |

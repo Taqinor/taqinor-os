@@ -202,3 +202,12 @@ Le courant « un seul espace de réglages où tout est rangé » est contredit p
 - Odoo : recherche dans les Settings, journal d'audit et corbeille non établis. La page d'index des réglages généraux n'a été que survolée.
 - Sellsy et Axonaut : corbeille et journal d'activité non trouvés (l'absence dans cette lecture ne prouve pas l'absence dans le produit).
 - Arabe : 3 pages seulement (Odoo, Zoho Payroll, Qoyod), traductions ou produits RH/paie plus que CRM d'installateur.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T1F-15 | NON TENU | Langue, format, page d'accueil via la photo ; MAIS le fuseau se règle par l'engrenage (Users & Teams > Preferences > Working hours). « fuseau » faux. |
+| T1F-41 | NON TENU | La page ajoute « except when the import updates or deletes leads » ; déclencheurs à date activables par import. Exception omise. |

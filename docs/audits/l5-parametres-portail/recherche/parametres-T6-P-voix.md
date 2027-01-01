@@ -155,3 +155,11 @@ Sans objet : lane de voix, pas d’étude de produit.
 - Aucun billet d’éditeur « ce que notre support entend le plus » avec chiffres.
 - Thème « date d’effet » : les voix d’utilisateurs sont surtout étrangères et anciennes (Square 2021-2022, WooCommerce vers 2018). Rien lu d’un utilisateur marocain.
 - Thème « synchronisation » : à vérifier s’il concerne réellement Paramètres de TAQINOR (dépend des intégrations existantes, non examiné ici).
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T6V-07 | NON TENU | Le code change seulement le libellé de taxe selon la date (« change the tax label »), il ne choisit pas le taux. |

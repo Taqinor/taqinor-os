@@ -235,3 +235,12 @@ Plus de réglages n’est pas toujours mieux : plusieurs éditeurs retirent volo
 - Signature et essai d’envoi : un seul éditeur (Lexware).
 - Gusto, Qonto, Square, ClickUp, Asana, Alan, Pennylane-like RH français : non lus (refus, échec réseau ou non tentés).
 - Arabe : une seule page exploitable (Salla). Maroc : rien. Aucune voix d’utilisateur ce tour : la fréquence des problèmes NEUFS reste à vérifier sur des forums.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T5F-06 | NON TENU | "Classify data sensitivities for fields..." Ni traitement en masse ni feuille dédiée sur la page ; le reste tient. |
+| T5F-56 | NON TENU | Seule la devise : "changing currency after you've issued invoices doesn't retroactively recalculate". Rien de tel sur les taxes. |

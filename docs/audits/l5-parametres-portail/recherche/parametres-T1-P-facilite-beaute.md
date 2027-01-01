@@ -217,3 +217,12 @@ Second contre-argument : la recherche et le repli progressif ne suffisent pas. D
 - Material 3, Slack, Polaris « settings layout » et Apple HTML : non lus.
 
 Requêtes de recherche (20) : réglages Linear (x2) ; NN/g autosave ; Stripe settings ; Shopify settings search ; design system settings danger zone ; Vercel settings ; étude sur les défauts ; ergonomie paramètres (fr) ; page réglages (ar, x3 dont ERP) ; historique des réglages ; plaintes réglages introuvables ; Odoo save/discard ; navigation verticale NN/g ; Material 3 ; étude CHI réglages ; plaintes autosave ; Dolibarr (fr).
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T1S-37 | TENU-CITATION-APPROX | "automatically detect and manage unsaved changes with save and discard actions." Confirmation facultative et garde de navigation confirmées. |
+| T1S-81 | NON TENU | Réglages coupés, date inconnue. Aucun mot sur un historique des changements absent ; un responsable Adobe évoque une migration des préférences. |

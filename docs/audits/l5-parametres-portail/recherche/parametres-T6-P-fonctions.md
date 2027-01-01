@@ -191,3 +191,11 @@ thèmes relevés = 23 ; NEUFS = 4 ; NEUFS avec au moins 3 auteurs/éditeurs dist
 - IA : Shopify Sidekick refusé (résumé : brouillon puis publication) ; Odoo AI, Notion, Zoho Zia non établis ; aucun retour d'utilisateur lu sur ces assistants.
 - Jours fériés variables dans un logiciel marocain, et recalcul après correction d'une date : non établi.
 - Signature de société imposée par l'administrateur avec essai d'envoi : non établie.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T6F-40 | NON TENU | Super admin requis ; IA, données CRM et conversations actifs d'office, MAIS « Files data: ... By default, this setting will be toggled off » (on seulement pour les comptes créés depuis janvier 2026). La phrase généralise trop. |

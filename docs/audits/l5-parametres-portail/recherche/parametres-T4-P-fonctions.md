@@ -263,3 +263,14 @@ Aucune source lue ne dit qu'un réglage métier devrait être rendu impossible �
 - Arabe : aucune page d'aide arabe lue sur ces réglages.
 - Voix d'utilisateurs : un seul commentaire de forum lu ; les fils HubSpot sur les champs obligatoires par étape sont refusés. La plupart des thèmes reposent sur des documentations d'éditeurs.
 - Non lus de la liste proposée : Copper, Zendesk Sell (refusé), Attio (404), folk, monday (refusé), Insightly, Streak, Simpro (vide), Workiz (refusé), FieldPulse, BuildOps, AccuLynx (refusé), Fieldwire, Procore, Knowify, Scoop Solar, Sunbase, Trengo, Callbell, Brevo (refusé).
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T4F-36 | NON TENU | Automatisation = attribution aléatoire seulement ; la tournante est renvoyée à un autre article, non dite « par automatisation ». |
+| T4F-43 | NON TENU | Répétition et ajout aux nouveaux workflows sont des cases à cocher (« make sure “Auto-select” is enabled »), pas un comportement d’office. |
+| T4F-63 | INVÉRIFIABLE | Page refusée à la réouverture (403) ; non contourné. |
+| T4F-64 | INVÉRIFIABLE | Page refusée à la réouverture (403) ; non contourné. |

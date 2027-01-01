@@ -167,3 +167,11 @@ Avertissement de lecture : les portails ClickUp et HighLevel ont servi à l’ou
 - Récits de départ écrits par la petite entreprise elle-même : aucun trouvé ; requêtes essayées : « pourquoi nous avons quitté Odoo… », « why we left Salesforce OR HubSpot… », « تجربتنا مع نظام إدارة العملاء… », « logiciel de gestion artisan nous avons abandonné… ».
 - Aucun chiffre trouvé sur la part des PME bloquées par le paramétrage lui-même.
 - À chercher ensuite : entretiens directs avec des administrateurs (aucune source web ne les remplace), memoires de fin d’études marocains sur Toubkal portant sur CRM et droits d’accès, bases Cairn.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T4V-10 | NON TENU | « the existing ERP are not all adapted to [...] the Moroccan context, to the language used » : « pas tous », non le produit livré ne colle pas. |

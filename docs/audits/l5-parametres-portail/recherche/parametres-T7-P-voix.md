@@ -153,3 +153,11 @@ thèmes relevés = 18 ; NEUFS = 3 ; NEUFS avec au moins 3 auteurs distincts = 1 
 3. Billets « pourquoi nous sommes partis » écrits par de petites structures : trois trouvés (Notion, HubSpot deux fois), aucun sur Zoho, monday, ERPNext, Sage, QuickBooks ou Airtable hors entretien publié.
 4. Secrétaires, office managers, clubs d'utilisateurs : aucun témoignage sur Welcome to the Jungle ni compte rendu public de club Sage, Cegid ou EBP (requêtes : « forum assistante de direction … paramétrage » ; « forum assistantes … personne ne sait paramétrer » ; « Welcome to the Jungle office manager … » ; « club utilisateurs Sage OR Cegid OR EBP … »).
 5. Où chercher encore : entretiens directs (installateurs marocains, experts-comptables) ; la recherche web est proche de l'épuisement sur cette sous-question.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T7V-15 | TENU-CITATION-APPROX | Arabe lu : la plupart des dirigeants informatisent la comptabilité, surtout avec « الأمين » (Al-Ameen), et forment les salariés. « local » non dit. |

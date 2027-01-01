@@ -216,3 +216,12 @@ Réserves sur les NEUFS :
 - Jours fériés : rien chez Lucca, Payfit, Deel ; BambooHR derrière un mur de connexion. Aucune page lue sur les fêtes lunaires marocaines dans un logiciel.
 - Rangement : Harvest, Brevo, Mailchimp, Agicap, Payfit, Doctolib, Planity, Mindbody, SumUp, Zettle, Help Scout (menu complet) : refusés, non trouvés ou non ouverts.
 - Toutes les sources sont des éditeurs (ou un blog) : aucune voix d'utilisateur, aucune mesure d'efficacité.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T7F-10 | NON TENU | La page Home donne un « quick access » à quatre réglages ; rien ne dit qu'ils sont « les plus retouchés » (écart mineur) |
+| T7F-15 | NON TENU | La citation vise l'ajout de membres et la vue du temps ; aucune phrase ne dit que des actions n'existent QUE dans la console |

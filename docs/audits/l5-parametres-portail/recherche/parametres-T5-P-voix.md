@@ -190,3 +190,10 @@ Une partie des utilisateurs juge la configuration acceptable ou déjà réglée 
 - « Pourquoi ils sont partis » : deux cas seulement (photos supprimées, T5V-49 ; abandon de HubSpot dans un récit publicitaire, T5V-26).
 - Non ouverts : Sage City et autres forums déjà lus, boutiques d'applications (Odoo refusée ; AppExchange, Chrome Web Store et Workspace Marketplace non essayées), communautés Notion, Asana et Basecamp (aucun fil pertinent trouvé), Mastodon, Dev.to au-delà d'un article.
 
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T5V-35 | NON TENU | Proposition à 2 panneaux et « empty state » présents ; le « problème : on perd la liste » n’est écrit nulle part. |

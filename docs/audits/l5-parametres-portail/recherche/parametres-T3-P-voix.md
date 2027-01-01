@@ -172,3 +172,11 @@ Trois positions lues contredisent le courant dominant :
 - Non lus faute d'accès : suivis GitHub, Stack Exchange UX, SuiteCRM, Axelor, monday, ClickUp. Non cherchés faute de budget : Kizeo, Teamleader, Jobber, Housecall Pro.
 - Les bogues d'enregistrement Akaunting datent de 3 à 5 ans (dates relatives affichées) et un correctif est annoncé en 3.1.5 ; ils disent un risque, pas l'état actuel du produit.
 
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T3V-09 | NON TENU | Valeurs revenues après enregistrement sur plusieurs pages ; personne ne dit "sans message". Le reste tient. |
+| T3V-43 | NON TENU | Code en dur non "upgrade safe", mais réponse : "you could do this via CSS upgraded safe". Le CSS survit donc, selon la page. |

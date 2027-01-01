@@ -200,3 +200,11 @@ Sans objet : la lane n'étudie pas de produits.
 - Arabe : hors guide Android traduit, aucun texte de concepteur arabophone sur les réglages ; Hsoub (liste ouverte, rien sur le sujet) ; gouvernements saoudien et émirati non lisibles.
 - Pages de réglages réelles analysées par un tiers : seul l'article de studio (application fictive) et des billets d'éditeurs ; Growth.design, Built for Mars (pas de cas sur les réglages dans la liste ouverte), UX Matters et Boxes and Arrows : rien lu.
 - Apple HIG illisible (JavaScript).
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T5S-16 | NON TENU | Le fil finit sur la solution (NBSP tapé/collé) : « YES - this works! ». « Impossible de saisir » est le contraire. |

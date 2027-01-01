@@ -160,3 +160,11 @@ thèmes relevés = 25 ; NEUFS = 4 ; NEUFS avec au moins 3 auteurs distincts = 1
 - Sources arabes et françaises : un seul guide saoudien, qui vise des sites web ; aucune étude arabe de conception de réglages lue ; DSFR non réessayé ce tour.
 - Travaux fondateurs sur la personnalisation (1990-1991) non ouverts : site injoignable.
 - Où chercher ensuite : actes CHI/CSCW sur « access request » et « permission on demand » ; études sur la compréhension des règles d’automatisation en entreprise (pas seulement domotique) ; HAL pour des thèses d’ergonomie sur le paramétrage.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T6S-42 | NON TENU | 39.48% contre 47.41% exact. Mais les 36.3% ne valent qu'après contrôle de la familiarité (nouveaux utilisateurs) ; écart global 193→172 s non significatif (p = 0.172). Condition omise ; méthode : discontinuité de régression. |

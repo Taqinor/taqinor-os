@@ -152,3 +152,12 @@ La difficulté n'est pas toujours celle des réglages : avis lus disant que la m
 - Installateurs solaires ou artisans du bâtiment : aucune voix d'utilisateur lue sur leurs réglages.
 - Français : les fils linuxfr sont anciens (2012-2020) ; le forum dolibarr.fr n'a pas été ouvert (recherches n'y menant qu'à des problèmes d'installation).
 - La plupart des voix lues viennent d'intégrateurs ou de techniciens auto-hébergeurs, peu d'administrateurs non techniques de PME.
+
+## Corrections après recontrôle (01/01/2027)
+
+Un agent neuf a rouvert les pages. Les points ci-dessous ne tiennent pas tels qu'ils sont écrits plus haut ; lire la rectification. Détail : `parametres-recontrole.md`.
+
+| point | verdict | rectification (ce que la page dit) |
+|---|---|---|
+| T1V-10 | NON TENU | La phrase décrit la propre application sur mesure de peterg, pas ERPNext ; il n'y juge pas ce rangement à part. |
+| T1V-37 | NON TENU | Deux auteurs fondus : « every small change » vient d'avin01, qui n'a pas utilisé Odoo ; le développeur (bapetel) ne le dit pas. |
