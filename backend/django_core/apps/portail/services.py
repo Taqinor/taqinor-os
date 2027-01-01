@@ -851,10 +851,12 @@ def revoquer_invitation_portail(company, invitation_id):
     """NTPRT6 — Révoque une invitation. Si déjà acceptée, ferme AUSSI l'accès
     du compte utilisateur créé (même garantie que ``revoquer_acces_client`` :
     une révocation ferme réellement la porte JWT, jamais un simple drapeau
-    métier non lu par l'auth)."""
+    métier non lu par l'auth). Ses séances ouvertes sont closes dans le même
+    geste : une réactivation du compte n'en rouvre aucune."""
     from django.db import transaction
 
     from authentication.models import CustomUser
+    from authentication.selectors import revoke_user_sessions
 
     from .models import InvitationPortail
 
@@ -872,6 +874,7 @@ def revoquer_invitation_portail(company, invitation_id):
         if invitation.utilisateur_cree_id:
             CustomUser.objects.filter(
                 pk=invitation.utilisateur_cree_id).update(is_active=False)
+            revoke_user_sessions(invitation.utilisateur_cree)
     return invitation
 
 
