@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import useGestesSuivi from './useGestesSuivi'
+import { DUREE_REPLI } from './marqueSuivi'
 import { toastError } from '../../../lib/toast'
 
 /** La logique de la file « À faire aujourd'hui » : lecture des touches dues et
@@ -58,8 +59,12 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // Le geste fait quitte la liste ; `useGestesSuivi` en garde le journal, pour « Dernier geste ».
   const gestes = useGestesSuivi({
     trouver: (id) => etapes.find((e) => e.id === id),
-    apresGeste: (id) => {
-      retirer(id)
+    apresGeste: (id, _action, _res, replier) => {
+      // L5S-145 — la ligne n'est plus à faire tout de suite ; elle se replie en 0,2 s, puis quitte la liste.
+      if (replier) {
+        setEtapes((prev) => prev.map((e) => (e.id === id ? { ...e, statut: 'fait', part: true } : e)))
+        setTimeout(() => retirer(id), DUREE_REPLI)
+      } else retirer(id)
       signaler()
       // MRY9/MRY11 — une action peut faire naître une NOUVELLE touche due
       // (report, clôture de cadence…) : refetch silencieux, jamais bloquant.

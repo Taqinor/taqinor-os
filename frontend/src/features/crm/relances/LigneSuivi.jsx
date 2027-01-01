@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from './SigneEtat'
@@ -10,7 +10,7 @@ import { gestesDeLigne } from './gestesLigne'
 import { envoyerDirect, reponseDirecte } from './envoiFait'
 import { erreursDuRefus, nommerErreurs } from './refusGeste'
 import { suiteAnnoncee } from './suite'
-import { MarqueSuivi, SansDore } from './marqueSuivi'
+import { DUREE_REPLI, MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
@@ -193,6 +193,14 @@ export default function LigneSuivi(props) {
     }, 0)
     return () => clearTimeout(minuterie)
   }, [ouvert, suite, montage])
+
+  // L5S-145 — la ligne faite se replie (hauteur, puis rien) ; sans cette animation, elle part d'un coup.
+  useLayoutEffect(() => {
+    const li = racine.current
+    if (!etape.part || typeof li?.animate !== 'function') return
+    li.style.overflow = 'hidden'
+    li.animate([{ height: `${li.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }], { duration: DUREE_REPLI, easing: 'ease-out', fill: 'forwards' })
+  }, [etape.part])
 
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
   const type = typeEtape(etape)

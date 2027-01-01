@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus } from './brouillonTouche'
@@ -10,15 +10,33 @@ import { direGeste, messageApres } from './direGeste'
 
 const CLOTURES = ['fait', 'sauter']
 
+/** L5S-145 — vrai quand la ligne faite peut se replier : le dernier geste est un clic ou un toucher (jamais le
+    clavier), et la personne n'a pas demandé « moins d'animations ». */
+function useRepli() {
+  const souris = useRef(false)
+  useEffect(() => {
+    const clic = () => { souris.current = true }
+    const frappe = () => { souris.current = false }
+    document.addEventListener('pointerdown', clic, true)
+    document.addEventListener('keydown', frappe, true)
+    return () => {
+      document.removeEventListener('pointerdown', clic, true)
+      document.removeEventListener('keydown', frappe, true)
+    }
+  }, [])
+  return () => souris.current && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
 /** La phrase d'une annulation refusée : celle du serveur d'abord. */
 function phraseDuRefus(err) {
   const nomme = Object.values(erreursDuRefus(err) ?? {}).flat()[0]
   return typeof nomme === 'string' && nomme ? nomme : messageRefus(err)
 }
 
-/** `apresGeste(id, action, reponse)` et `apresAnnulation(id, reponse)` : ce que la page fait de sa liste. */
+/** `apresGeste(id, action, reponse, replier)` et `apresAnnulation(id, reponse)` : ce que la page fait de sa liste. */
 export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation }) {
   const [busyId, setBusyId] = useState(null)
+  const peutReplier = useRepli()
   const [journal, setJournal] = useState([])
   const [montre, setMontre] = useState(false)
   // Le dernier mouvement de la file : la disposition y marque la ligne suivante, ou la ligne rendue.
@@ -38,7 +56,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
       setMontre(true)
       setMouvement({ genre: 'traite', id })
     }
-    apresGeste(id, action, res)
+    apresGeste(id, action, res, peutReplier())
   }
 
   const traiter = (id, action, payload) => traiterGesteTouche({

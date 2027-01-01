@@ -22,3 +22,6 @@ export const lignesDuCadre = (cadre) => [...cadre.querySelectorAll(LIGNE)]
 
 /* Vrai dans une pièce repliée : son bouton dit déjà le titre, la pièce ne l'affiche pas une seconde fois. */
 export const PieceRepliee = createContext(false)
+
+/* L5S-145 — le temps, en ms, que met une ligne faite à se replier. */
+export const DUREE_REPLI = 200

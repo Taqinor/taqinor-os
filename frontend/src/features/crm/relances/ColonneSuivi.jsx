@@ -116,6 +116,12 @@ function Replie({ titre, resume, children }) {
 
 const aFaire = (liste) => liste.filter((e) => !e.statut || e.statut === 'a_faire')
 
+// La prochaine ligne à faire après `id`, dans l'ordre de la file ; à défaut, la première qui reste.
+function suivante(ordre, lignes, id) {
+  const restantes = aFaire(lignes).map((e) => e.id).filter((autre) => autre !== id)
+  return ordre.slice(ordre.indexOf(id) + 1).find((autre) => restantes.includes(autre)) ?? restantes[0] ?? null
+}
+
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
   avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
@@ -124,12 +130,16 @@ export default function DispositionSuivi({
   const large = useSyncExternalStore(abonner, estLarge, () => false)
   const [marque, setMarque] = useState(null)
   const cadre = useRef(null)
-  // L5S-146 — une ligne rendue par « Annuler » est marquée, dès que la relecture la remet à sa place.
+  // L5S-145 — après un geste, la ligne SUIVANTE de la file d'avant est marquée, avant même que la ligne faite
+  // ne parte ; L5S-146 — une ligne rendue par « Annuler » l'est dès que la relecture la remet à sa place.
   const [vu, setVu] = useState(mouvement)
+  const [ordre, setOrdre] = useState(() => lignes.map((e) => e.id))
   if (mouvement !== vu) {
     setVu(mouvement)
-    if (mouvement?.genre === 'annule') setMarque(mouvement.id)
+    if (mouvement) setMarque(mouvement.genre === 'annule' ? mouvement.id : suivante(ordre, lignes, mouvement.id))
   }
+  const ids = lignes.map((e) => e.id)
+  if (ids.join() !== ordre.join()) setOrdre(ids)
   // La ligne marquée est une ligne dessinée ; sinon la première à faire de la file ENTIÈRE : un filtre
   // vide ne dit pas « Rien de prévu » quand d'autres relances restent.
   const suivie = aFaire(lignes).find((e) => e.id === marque) ?? aFaire(entiere)[0] ?? null
@@ -199,6 +209,15 @@ export default function DispositionSuivi({
       }
     })
   })
+
+  // L5S-145 — la ligne marquée reçoit le clavier, sauf si la personne écrit déjà ailleurs.
+  useEffect(() => {
+    if (mouvement?.genre !== 'traite' || marque === null) return
+    const ou = document.activeElement
+    if (ou && ou !== document.body && !ou.closest(`[data-ligne="${mouvement.id}"], .cs-action`)) return
+    cadre.current?.querySelector(`[data-ligne="${marque}"] .cs-ligne__phrase`)?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois par geste, jamais quand la marque change ensuite
+  }, [mouvement])
 
   const piece = (
     <MarqueSuivi.Provider key="file" value={liaison}>

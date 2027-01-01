@@ -543,6 +543,74 @@ const monterDisposee = (props = {}) => mount({
   ...props,
 })
 
+describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
+  const animer = vi.fn()
+  beforeEach(() => { animer.mockReset(); window.HTMLElement.prototype.animate = animer })
+  afterEach(() => { delete window.HTMLElement.prototype.animate; vi.unstubAllGlobals() })
+  const moinsDAnimations = (oui) => vi.stubGlobal('matchMedia', (q) => ({
+    matches: q.includes('reduced-motion') ? oui : q.includes('1280'), addEventListener() {}, removeEventListener() {},
+  }))
+  // Un vrai clic pose d'abord le pointeur ; au clavier, une frappe précède le même « click ».
+  const jouer = (nom, annonce) => {
+    const bouton = within(ligneDe(nom)).getByRole('button', { name: 'Pas joint' })
+    annonce(bouton)
+    fireEvent.click(bouton)
+  }
+  const clic = (b) => fireEvent.pointerDown(b)
+  const frappe = (b) => fireEvent.keyDown(b, { key: 'Enter' })
+  const monterFileVivante = async (reduit = false) => {
+    moinsDAnimations(reduit)
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+
+  it('clic : la suivante est marquée et reçoit le clavier pendant le repli ; « Prochaine action » la montre', async () => {
+    await monterFileVivante()
+    jouer('Client Deux', clic)
+    await waitFor(() => expect(animer).toHaveBeenCalledTimes(1))
+    expect(animer.mock.calls[0][1]).toMatchObject({ duration: 200 })
+    // La ligne faite est encore là : la suivante n'attend pas la fin du repli.
+    expect(nomsDeLaFile()).toContain('Client Deux')
+    expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true')
+    expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    expect(screen.getByRole('region', { name: 'Prochaine action' })).toHaveTextContent('Client Trois')
+    expect(screen.getByTestId('annonce-geste')).toHaveTextContent('Client Deux, Appel Deux : Pas de réponse.')
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+  })
+
+  it.each([['au clavier', frappe, false], ['« moins d’animations » demandé', clic, true]])(
+    '%s : aucun repli, la ligne part d’un coup et la suivante est marquée', async (_nom, entree, reduit) => {
+      await monterFileVivante(reduit)
+      jouer('Client Deux', entree)
+      await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+      expect(animer).not.toHaveBeenCalled()
+      expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true')
+      expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    })
+
+  it('rien ne bouge avant l’accord du serveur, ni sur un refus', async () => {
+    await monterFileVivante()
+    crmApi.marquerRelanceEtapeFait.mockRejectedValueOnce({ response: { status: 400, data: { erreurs: { etape: 'Déjà traitée.' } } } })
+    jouer('Client Deux', clic)
+    expect(nomsDeLaFile()).toContain('Client Deux')
+    expect(await screen.findByTestId('refus-ligne')).toHaveTextContent('Déjà traitée.')
+    expect(animer).not.toHaveBeenCalled()
+    expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('la dernière de la file : la marque revient à la première qui reste ; une saisie en cours garde le clavier', async () => {
+    await monterFileVivante()
+    fireEvent.click(ligneDe('Client Un').querySelector('.cs-ligne__phrase'))
+    const menu = within(ligneDe('Client Un')).getByRole('button', { name: /^Plus de gestes/ })
+    jouer('Client Cinq', clic)
+    menu.focus()
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Cinq'))
+    expect(ligneDe('Client Un')).toHaveAttribute('aria-current', 'true')
+    expect(menu).toHaveFocus()
+  })
+})
+
 describe('L5S-146 « Dernier geste »', () => {
   const sauterLigne = (nom) => {
     const li = ligneDe(nom)
