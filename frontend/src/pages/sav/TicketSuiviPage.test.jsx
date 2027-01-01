@@ -44,7 +44,7 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     renderPage('bad-token')
     const alerte = await screen.findByRole('alert')
     expect(alerte).toHaveTextContent("Ce lien n'est pas valide")
-    expect(alerte).toHaveTextContent('Redemandez le lien à TAQINOR')
+    expect(alerte).toHaveTextContent("Redemandez-le à la personne qui vous l'a envoyé")
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 
@@ -125,10 +125,11 @@ describe('TicketSuiviPage — mise en page publique (XS-S9, XS-B5)', () => {
     expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,6}|style="[^"]*color/i)
   })
 
-  it('porte la marque et un titre principal', () => {
-    api.get.mockReturnValueOnce(new Promise(() => {}))
+  it('porte le nom de la société rendu par le serveur et un titre principal', async () => {
+    api.get.mockResolvedValueOnce({ data: {
+      reference: 'SAV-1', statut: 'en_cours', statut_display: 'En cours', societe: 'Soleil du Sud' } })
     renderPage()
-    expect(screen.getByText('TAQINOR')).toBeInTheDocument()
+    expect(await screen.findByText('Soleil du Sud')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Suivi de votre demande')
   })
 })

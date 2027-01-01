@@ -15,7 +15,7 @@ import {
 import {
   formatDateFR,
 } from '../../pages/sav/ticketsLogique'
-import { CollapsibleSection } from '../../pages/sav/SavCommun'
+import { SectionRepliee } from './SectionRepliee'
 
 /** Pièces consommées (N46) — L313 repliable. */
 export function SectionPiecesConsommees({
@@ -23,7 +23,7 @@ export function SectionPiecesConsommees({
   piecesCompatiblesOpts, piecesAutresOpts, pieceBusy, addPiece,
 }) {
   return (
-    <CollapsibleSection icon={Wrench} title="Pièces consommées">
+    <SectionRepliee icon={Wrench} title="Pièces consommées" resume={pieces.length || null}>
       {pieces.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune pièce enregistrée.</p>
       ) : (
@@ -89,7 +89,7 @@ export function SectionPiecesConsommees({
           <Plus /> Ajouter la pièce
         </Button>
       </div>}
-    </CollapsibleSection>
+    </SectionRepliee>
   )
 }
 
@@ -99,7 +99,8 @@ export function SectionPiecesUnifiees({
   retirerBusy, retirerPiece, equipementNeuf, retirerError,
 }) {
   return (
-    <CollapsibleSection icon={Wrench} title="Pièces du ticket (Ajout / Retrait / Recyclage)">
+    <SectionRepliee icon={Wrench} title="Pièces du ticket (Ajout / Retrait / Recyclage)"
+                    resume={piecesUnifiees?.lignes.length || null}>
       {!piecesUnifiees || piecesUnifiees.lignes.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune pièce enregistrée.</p>
       ) : (
@@ -191,6 +192,6 @@ export function SectionPiecesUnifiees({
           {retirerError}
         </div>
       )}
-    </CollapsibleSection>
+    </SectionRepliee>
   )
 }

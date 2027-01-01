@@ -16,7 +16,7 @@ import { Button, Textarea, Input } from '../../ui'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { Camera } from 'lucide-react'
 import { CadrePublic, LienInvalide } from '../../components/sav/PagePublique'
-import { BOUTON, CARTE, SILENCIEUX, lienInconnu, messageRetire, pannePassagere } from '../../components/sav/pagePublique'
+import { BOUTON, CARTE, lienInconnu, messageRetire, pannePassagere } from '../../components/sav/pagePublique'
 
 export default function EquipementSignalerPage() {
   const { token } = useParams()
@@ -31,14 +31,19 @@ export default function EquipementSignalerPage() {
   const [replay, setReplay] = useState(false)
   const [panne, setPanne] = useState(false)
   const [retire, setRetire] = useState(null)
+  const [societe, setSociete] = useState(null)
 
   // XS-F18 — le lien se vérifie à l'ouverture. Seul un 404 retire le
   // formulaire : une vérification en panne n'empêche jamais de signaler.
   const [verification, setVerification] = useState('en_cours') // en_cours | finie | mort
   useEffect(() => {
     let alive = true
-    api.get(`/public/sav/equipement/${token}/`, SILENCIEUX)
-      .then(() => { if (alive) setVerification('finie') })
+    api.get(`/public/sav/equipement/${token}/signaler/`, { suppressErrorToast: true })
+      .then((res) => {
+        if (!alive) return
+        setSociete(res?.data?.societe || null)
+        setVerification('finie')
+      })
       .catch((err) => {
         if (!alive) return
         setRetire(messageRetire(err))
@@ -69,7 +74,7 @@ export default function EquipementSignalerPage() {
       if (photo) form.append('photo', photo)
       const res = await api.post(
         `/public/sav/equipement/${token}/signaler/`, form,
-        { ...SILENCIEUX, headers: { 'Content-Type': 'multipart/form-data' } })
+        { suppressErrorToast: true, headers: { 'Content-Type': 'multipart/form-data' } })
       setReference(res.data?.reference || null)
       // ASAV29 — le serveur répond 200 (et non 201) à un rejeu déjà accepté.
       setReplay(res.status === 200)
@@ -97,7 +102,7 @@ export default function EquipementSignalerPage() {
   }
 
   return (
-    <CadrePublic titre="Signaler un problème">
+    <CadrePublic titre="Signaler un problème" societe={societe}>
       {invalide && (
         <>
           <LienInvalide detail={retire} />

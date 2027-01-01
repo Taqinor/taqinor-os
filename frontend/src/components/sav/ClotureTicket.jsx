@@ -7,7 +7,7 @@ import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, toast } from 
 import TicketClotureWizard from './TicketClotureWizard'
 
 export default function ClotureTicket({
-  ticket, cible, onFermer, onTermine, onRefusNonFacture,
+  ticket, cible, canal, onFermer, onTermine, onRefusNonFacture,
 }) {
   const [lienEnquete, setLienEnquete] = useState('')
   const partiel = useRef(false)
@@ -48,6 +48,7 @@ export default function ClotureTicket({
             <TicketClotureWizard
               ticket={ticket}
               statutCible={cible}
+              canalPropose={canal}
               onAnnuler={fermer}
               onRefusNonFacture={onRefusNonFacture}
               onEnvoiPartiel={() => { partiel.current = true }}

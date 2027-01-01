@@ -70,15 +70,14 @@ export function CadreDetail({
         aria-label={`Détail du ticket ${reference ?? ''}`}
         /* APX30 — 26rem → 32rem : le panneau porte désormais deux chips SLA de
            plus en tête, et les sections de détail y respiraient mal. */
-        className="flex w-[32rem] shrink-0 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-4 xl:sticky xl:top-1"
+        /* XS-S4 — hauteur bornée : le panneau défile lui-même, l’en-tête de
+           décision reste en haut. */
+        className="flex w-[32rem] shrink-0 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-4 xl:sticky xl:top-1 xl:max-h-[calc(100dvh-7rem)] xl:self-start"
       >
         <div className="flex flex-col gap-1.5 border-b border-border pb-3">
           <div className="flex flex-wrap items-center gap-2 font-display text-lg font-semibold">
             {titleContent}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Suivi, équipement, interventions, pièces et historique du ticket.
-          </p>
           {headerContent}
         </div>
         {children}
@@ -94,7 +93,7 @@ export function CadreDetail({
           <SheetTitle className="flex flex-wrap items-center gap-2">
             {titleContent}
           </SheetTitle>
-          <SheetDescription>
+          <SheetDescription className="sr-only">
             Suivi, équipement, interventions, pièces et historique du ticket.
           </SheetDescription>
           {headerContent}
