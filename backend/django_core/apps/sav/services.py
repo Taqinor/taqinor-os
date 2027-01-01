@@ -336,19 +336,6 @@ def assign_technicien_auto(*, company):
     return candidats[0] if candidats else None
 
 
-def technicien_a_la_creation(company):
-    """XSAV9 — technicien à poser sur un ticket NEUF, AVANT son INSERT
-    (la notification de création le voit), pour toute porte de création.
-
-    ``None`` quand le réglage société ``affectation_auto_sav`` est éteint
-    (défaut) ou qu'aucun technicien n'est éligible."""
-    from .models import SavSlaSettings
-
-    if not SavSlaSettings.get(company).affectation_auto_sav:
-        return None
-    return assign_technicien_auto(company=company)
-
-
 # ── AUD519 — Échéance SLA posée par TOUS les producteurs de tickets ─────────
 # Avant AUD519, ``TicketViewSet.perform_create`` était le SEUL point qui
 # calculait ``sla_due_at`` : tous les autres producteurs (WhatsApp, alias
@@ -566,7 +553,6 @@ def create_corrective_ticket(*, company, client, installation, description,
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             company=company, reference=ref, client=client,
             installation=installation, type=Ticket.Type.CORRECTIF,
             description=description, created_by=created_by)
@@ -593,7 +579,6 @@ def creer_ticket_preventif(*, company, client, installation, description,
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             company=company, reference=ref, client=client,
             installation=installation, type=Ticket.Type.PREVENTIF,
             statut=Ticket.Statut.NOUVEAU, priorite=priorite,
@@ -617,7 +602,6 @@ def create_ticket_from_projet_tache(*, company, client, description):
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             company=company, reference=ref, client=client,
             type=Ticket.Type.CORRECTIF, description=description)
     # AUD519 — même échéance SLA que le chemin manuel.
@@ -768,7 +752,6 @@ def _generer_ticket_preventif_compteur(company, equipement, type_releve,
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             reference=ref, company=company, client=client,
             installation=installation, equipement=equipement,
             type=Ticket.Type.PREVENTIF, statut=Ticket.Statut.NOUVEAU,
@@ -869,7 +852,6 @@ def creer_intervention_depuis_installation(
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             company=company, reference=ref, client=installation.client,
             installation=installation, type=Ticket.Type.CORRECTIF,
             description=full_description)
@@ -1255,7 +1237,6 @@ def router_whatsapp_entrant_vers_ticket(*, company, expediteur, texte):
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             company=company, reference=ref, client=client,
             type=Ticket.Type.CORRECTIF,
             description=f'[WhatsApp] {texte}'.strip())
@@ -2058,7 +2039,6 @@ def creer_ticket_depuis_email_alias(message, company):
 
     def _create(ref):
         return Ticket.objects.create(
-            technicien_responsable=technicien_a_la_creation(company),
             company=company, reference=ref, client=client,
             type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
             categorie_equipement=categorie,
@@ -2203,7 +2183,6 @@ def handler_ticket_entrant(message, company):
 
         def _create(ref):
             return Ticket.objects.create(
-                technicien_responsable=technicien_a_la_creation(company),
                 company=company, reference=ref, client=client,
                 type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
                 canal_ouverture=Ticket.CanalOuverture.EMAIL,
@@ -2506,7 +2485,6 @@ def traiter_message_whatsapp(company, *, message_id, telephone, texte):
     if ticket is None:
         def _create(ref):
             return Ticket.objects.create(
-                technicien_responsable=technicien_a_la_creation(company),
                 company=company, reference=ref, client=client,
                 type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
                 canal_ouverture=Ticket.CanalOuverture.WHATSAPP,

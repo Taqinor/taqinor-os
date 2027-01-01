@@ -201,7 +201,6 @@ def generer_visites_dues(company, user, avance_jours=0):
 
             def _save(ref, c=contrat, d=due):
                 return Ticket.objects.create(
-                    technicien_responsable=technicien_a_la_creation(company),
                     reference=ref, company=company, client=c.client,
                     installation=c.installation, type=Ticket.Type.PREVENTIF,
                     statut=Ticket.Statut.NOUVEAU, date_ouverture=d,
@@ -210,7 +209,7 @@ def generer_visites_dues(company, user, avance_jours=0):
 
             # AUD519 — la visite préventive porte la même échéance SLA que le
             # chemin manuel (sans quoi elle était exclue des scans quotidiens).
-            from .services import poser_sla_due_at, technicien_a_la_creation
+            from .services import poser_sla_due_at
             poser_sla_due_at(create_with_reference(Ticket, 'SAV', company, _save))
             contrat.derniere_visite = due
             contrat.save(update_fields=['derniere_visite'])

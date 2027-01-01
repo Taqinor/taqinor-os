@@ -12,7 +12,7 @@ départ fiable, jamais la simple date de dernière sauvegarde du ticket.
 import logging
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
@@ -21,9 +21,25 @@ from core.events import (
     devis_acceptation_annulee, devis_accepted, facture_annulee,
     intervention_completed,
 )
-from .models import Ticket
+from .models import SavSlaSettings, Ticket
 
 logger = logging.getLogger(__name__)
+
+
+@receiver(pre_save, sender=Ticket, dispatch_uid="sav_affecter_technicien_avant_insert")
+def _affecter_technicien_avant_insert(sender, instance, raw=False, **kwargs):
+    """XSAV9 — affectation automatique pour TOUTE porte de création, posée
+    AVANT l'INSERT (la notification de création voit le technicien). Un
+    technicien déjà choisi est gardé ; réglage éteint (défaut) = rien."""
+    if (raw or not instance._state.adding
+            or instance.technicien_responsable_id or not instance.company_id):
+        return
+    if not SavSlaSettings.objects.filter(
+            company_id=instance.company_id, affectation_auto_sav=True).exists():
+        return
+    from .services import assign_technicien_auto
+    instance.technicien_responsable = assign_technicien_auto(
+        company=instance.company)
 
 
 @receiver(post_save, sender=Ticket, dispatch_uid="sav_log_creation_on_ticket_created")

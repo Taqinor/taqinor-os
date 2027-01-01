@@ -1198,11 +1198,6 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         with transaction.atomic():
             type(client)._base_manager.select_for_update().filter(pk=client.pk).first()
             self._refuser_doublon_recent(company, serializer.validated_data)
-            # XSAV9 — sans technicien choisi : affectation automatique posée
-            # AVANT l'INSERT (réglage société éteint par défaut = inchangé).
-            technicien = (
-                serializer.validated_data.get('technicien_responsable')
-                or sav_services.technicien_a_la_creation(company))
             create_with_reference(
                 Ticket, 'SAV', company,
                 lambda ref: serializer.save(
@@ -1211,8 +1206,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                     date_ouverture=date_ouverture,
                     sla_due_at=sla_due_at,
                     sla_echeance_at=sla_echeance_at,
-                    sla_reponse_due_at=sla_reponse_due_at,
-                    technicien_responsable=technicien),
+                    sla_reponse_due_at=sla_reponse_due_at),
             )
         inst = serializer.instance
         # XFSM15 / ACSV51 — la récidive est marquée par le récepteur
@@ -3291,9 +3285,7 @@ class AlarmeOnduleurViewSet(EcritureSansMentionMixin,
                         else Ticket.Priorite.NORMALE),
                     description=description,
                     date_ouverture=timezone.localdate(),
-                    created_by=request.user,
-                    technicien_responsable=(
-                        sav_services.technicien_a_la_creation(company))),
+                    created_by=request.user),
             ))
         alarme.ticket = ticket
         alarme.statut = AlarmeOnduleur.Statut.ESCALADEE
