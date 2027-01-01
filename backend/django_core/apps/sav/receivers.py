@@ -21,6 +21,7 @@ from core.events import (
     devis_acceptation_annulee, devis_accepted, facture_annulee,
     intervention_completed,
 )
+from . import affectation_auto  # noqa: F401 — D16, branche son pre_save
 from .attente import terminer_si_ticket_fini
 from .models import Ticket
 

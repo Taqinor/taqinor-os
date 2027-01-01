@@ -1238,7 +1238,7 @@ def router_whatsapp_entrant_vers_ticket(*, company, expediteur, texte):
     def _create(ref):
         return Ticket.objects.create(
             company=company, reference=ref, client=client,
-            type=Ticket.Type.CORRECTIF,
+            type=Ticket.Type.CORRECTIF, canal_ouverture=Ticket.CanalOuverture.WHATSAPP,
             description=f'[WhatsApp] {texte}'.strip())
     # AUD519 — même échéance SLA que le chemin manuel.
     ticket = poser_sla_due_at(
@@ -2042,7 +2042,7 @@ def creer_ticket_depuis_email_alias(message, company):
             company=company, reference=ref, client=client,
             type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
             categorie_equipement=categorie,
-            equipe=categorie.equipe_responsable,
+            equipe=categorie.equipe_responsable, canal_ouverture=Ticket.CanalOuverture.EMAIL,
             date_ouverture=timezone.localdate(),
             description=description[:4000])
     # AUD519 — même échéance SLA que le chemin manuel.

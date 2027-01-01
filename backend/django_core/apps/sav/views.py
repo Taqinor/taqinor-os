@@ -42,7 +42,7 @@ from apps.records.champs_stricts import RegexStricte
 
 from . import (
     actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
-    textes_reserves, vues_file, attente,
+    textes_reserves, vues_file, attente, affectation_auto,
 )
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
@@ -1193,7 +1193,8 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             company, client, priorite, date_ouverture)[1]
         # ASAV23 — un double clic ne crée qu'un ticket ; ACNC33 — contrôle et
         # création sérialisés par le verrou de la fiche client (sans importer crm).
-        with transaction.atomic():
+        # D16 — saisie au bureau = demande d'un client (affectation auto).
+        with transaction.atomic(), affectation_auto.demande_client():
             type(client)._base_manager.select_for_update().filter(pk=client.pk).first()
             self._refuser_doublon_recent(company, serializer.validated_data)
             create_with_reference(
@@ -1206,16 +1207,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                     sla_echeance_at=sla_echeance_at,
                     sla_reponse_due_at=sla_reponse_due_at),
             )
-        # XSAV9 — affectation automatique si aucun technicien n'a été choisi
-        # à la création et que la société l'a activée (défaut OFF = inchangé).
         inst = serializer.instance
-        if not inst.technicien_responsable_id:
-            sla = SavSlaSettings.get(company)
-            if sla.affectation_auto_sav:
-                technicien = sav_services.assign_technicien_auto(company=company)
-                if technicien is not None:
-                    inst.technicien_responsable = technicien
-                    inst.save(update_fields=['technicien_responsable'])
         # XFSM15 / ACSV51 — la récidive est marquée par le récepteur
         # `post_save` (`services.marquer_recidive`), pour toute porte d'INSERT.
         # XSAV24 — la trace de création (CREATION) est désormais posée
