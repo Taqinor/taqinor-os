@@ -161,9 +161,10 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const lire = useCallback(async () => {
     // Liste paginée (50) : la page 1 suffit tant que `next` est vide, sinon on lit tout (api.md §0).
     const lireStatut = async (statut) => {
-      const premiere = await listerProjets({ statut })
+      const silence = { suppressErrorToast: true } // TT-59 — le bandeau le dit
+      const premiere = await listerProjets({ statut }, silence)
       if (!premiere?.data?.next) return premiere
-      return { data: { ...premiere.data, results: await listerTousLesProjets({ statut }) } }
+      return { data: { ...premiere.data, results: await listerTousLesProjets({ statut }, silence) } }
     }
     try {
       const [a, p] = await Promise.all([lireStatut('actif'), lireStatut('en_pause')])

@@ -238,6 +238,27 @@ describe('TCH42 — conventions', () => {
     await client.lireAujourdhui({ tout: 1 }, {})
     expect(api.get).toHaveBeenLastCalledWith('/taches/aujourdhui/', { params: { tout: 1 } })
   })
+
+  it('TT-59 — les lectures d\'À trier, Projets et Recherche transmettent `suppressErrorToast`, pages comprises', async () => {
+    const silence = { suppressErrorToast: true }
+    const lectures = [
+      [() => client.listerTaches({ vue: 'boite' }, silence), '/taches/taches/'],
+      [() => client.rechercher({ q: 'a' }, silence), '/taches/recherche/'],
+      [() => client.listerProjets({ statut: 'actif' }, silence), '/taches/projets/'],
+      [() => client.listerSuggestions(silence), '/taches/suggestions/'],
+    ]
+    for (const [lire, chemin] of lectures) {
+      await lire()
+      expect(api.get).toHaveBeenLastCalledWith(chemin, expect.objectContaining(silence))
+    }
+    api.get.mockResolvedValue({ data: { results: [], next: null } })
+    await client.listerToutesLesTaches({ vue: 'boite' }, silence)
+    expect(api.get).toHaveBeenLastCalledWith('/taches/taches/', expect.objectContaining(silence))
+    await client.listerTousLesProjets({ statut: 'actif' }, silence)
+    expect(api.get).toHaveBeenLastCalledWith('/taches/projets/', expect.objectContaining(silence))
+    await client.listerTaches({ vue: 'boite' })
+    expect(api.get).toHaveBeenLastCalledWith('/taches/taches/', { params: { vue: 'boite' } })
+  })
 })
 
 describe('TCH42 — codes 409 distingués (erreurs.json)', () => {

@@ -67,7 +67,7 @@ export function SuggereParLErp({ onAjoutee, onRetiree, onEchec, relire = 0 }) {
 
   useEffect(() => {
     let courant = true
-    listerSuggestions()
+    listerSuggestions({ suppressErrorToast: true }) // l'échec est dit à l'écran
       // liste fermée, plafonnée par le serveur (20 au plus, vue APIView sans pagination) : jamais de page suivante
       .then((r) => { if (courant) { const { results } = r.data; setSuggestions(results ?? []); setEchec(''); onEchec?.(false) } })
       .catch((err) => {

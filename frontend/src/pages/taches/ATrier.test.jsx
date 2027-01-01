@@ -65,7 +65,7 @@ describe('TCH86 — écran À trier', () => {
   it('liste les tâches de la boîte et le bandeau « à-faire personnels dans Activités »', async () => {
     monter()
     expect(await screen.findByText('Appeler Karim')).toBeInTheDocument()
-    expect(api.listerToutesLesTaches).toHaveBeenCalledWith({ vue: 'boite' })
+    expect(api.listerToutesLesTaches).toHaveBeenCalledWith({ vue: 'boite' }, { suppressErrorToast: true })
     expect(lignes()).toHaveLength(3)
     const bandeau = screen.getByRole('region', { name: 'Activités personnelles' })
     expect(bandeau).toHaveTextContent('7 à-faire personnels dans Activités')
@@ -216,7 +216,7 @@ describe('TCH86 — écran À trier', () => {
     monter()
     await screen.findByText('Appeler Karim')
     expect(screen.queryByRole('radiogroup', { name: 'Liste' })).toBeNull()
-    expect(api.listerToutesLesTaches).toHaveBeenCalledWith({ vue: 'quelque_jour' })
+    expect(api.listerToutesLesTaches).toHaveBeenCalledWith({ vue: 'quelque_jour' }, { suppressErrorToast: true })
     const replie = await screen.findByRole('button', { name: /^Plus tard\s*2/ })
     expect(replie).toHaveAttribute('aria-expanded', 'false')
     // replié : sous la liste de la boîte, ses lignes cachées
@@ -265,6 +265,11 @@ describe('TCH86 — écran À trier', () => {
     monter()
     await waitFor(() => expect(api.listerSuggestions).toHaveBeenCalled())
     await screen.findByRole('button', { name: 'Réessayer' })
+    // la lecture dite par le bandeau ne lève pas en plus le toast de l'ERP
+    const silence = { suppressErrorToast: true }
+    expect(api.listerToutesLesTaches).toHaveBeenCalledWith({ vue: 'boite' }, silence)
+    expect(api.listerToutesLesTaches).toHaveBeenCalledWith({ vue: 'quelque_jour' }, silence)
+    expect(api.listerSuggestions).toHaveBeenCalledWith(silence)
     expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
     expect(screen.getByText('Pas à jour')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()

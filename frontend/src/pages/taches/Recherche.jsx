@@ -280,18 +280,19 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     // Liste paginée (50) : la page 1 suffit tant que `next` est vide, sinon on lit tout (api.md §0).
     // R3-093 — « Ajoutées récemment » lit TOUTES les ouvertes (les dernières notées peuvent être sur n'importe quelle page).
     // parametres-requete: q, projet, etiquette, priorite_min, inclure_faites, vue, periode, tri
-    const toutes = recentes ? listerToutesLesTaches(filtres).then((taches) => ({ projets: [], taches })) : null
+    const silence = { suppressErrorToast: true } // TT-59 — le bandeau le dit
+    const toutes = recentes ? listerToutesLesTaches(filtres, silence).then((taches) => ({ projets: [], taches })) : null
     const lecture = toutes ?? (serveur
-      ? listerTaches(filtres).then(async (r) => ({
+      ? listerTaches(filtres, silence).then(async (r) => ({
         projets: [],
-        taches: r.data?.next ? await listerToutesLesTaches(filtres) : (r.data?.results ?? []),
+        taches: r.data?.next ? await listerToutesLesTaches(filtres, silence) : (r.data?.results ?? []),
         // R3-093 (contrat L1, `faites_semaine.json`) : `total` et `activites_closes` sont servis sur chaque page de
         // `periode=faites_semaine` — la page 1 suffit pour eux ; la liste, elle, est lue en entier
         semaineServie: periode === FAITES_SEMAINE && Number.isInteger(r.data?.total)
           ? { total: r.data.total, activites: Array.isArray(r.data.activites_closes) ? r.data.activites_closes : [] }
           : null,
       }))
-      : rechercher({ q: mots, limite: 25 }).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
+      : rechercher({ q: mots, limite: 25 }, silence).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
     lecture
       .then((suite) => {
         if (courant) { setResultat(suite); setLu(true); setErreur(''); setEchecLecture(false); setDerniere(new Date().toTimeString().slice(0, 5)) }

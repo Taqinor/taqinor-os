@@ -108,6 +108,9 @@ function LigneATrier({ tache, propose, reserve, actions, aujourdhui, onChoisirJo
   )
 }
 
+/** TT-59 — lectures dites par le bandeau : pas de toast de l'ERP en plus. */
+const DIT_A_L_ECRAN = { suppressErrorToast: true }
+
 export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const navigate = useNavigate()
   const [lignes, setLignes] = useState([])
@@ -132,12 +135,12 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const [propositions, setPropositions] = useState(null)
   const [uneParUne, setUneParUne] = useState(false)
 
-  const lire = useCallback(() => listerToutesLesTaches({ vue: 'boite' })
+  const lire = useCallback(() => listerToutesLesTaches({ vue: 'boite' }, DIT_A_L_ECRAN)
     .then((taches) => { setLignes(taches); setEchec(''); setCharge(true); setDerniere(new Date().toTimeString().slice(0, 5)) })
     .catch((err) => { setEchec(frenchError(err)); setCharge(true) }), [])
   // « Plus tard {n} » est replié en bas de la liste (ecran-a-trier.html) : son compte se lit dès l'ouverture ;
   // une lecture en échec laisse les lignes déjà lues (jamais une fausse réserve vide)
-  const lireReserve = useCallback(() => listerToutesLesTaches({ vue: 'quelque_jour' })
+  const lireReserve = useCallback(() => listerToutesLesTaches({ vue: 'quelque_jour' }, DIT_A_L_ECRAN)
     .then((taches) => { setReserveLignes(taches); setReserveLue(true); setEchecReserve('') })
     .catch((err) => setEchecReserve(frenchError(err))), [])
 

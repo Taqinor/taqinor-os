@@ -284,6 +284,8 @@ describe('R2-070 — Projets : jamais « Aucun projet » sans réponse ; hors li
     api.listerProjets.mockRejectedValue(Object.assign(new Error('http'), { response: { status: 500, data: { detail: 'Erreur du serveur.' } } }))
     monterConnecte()
     await screen.findByRole('button', { name: 'Réessayer' })
+    expect(api.listerProjets).toHaveBeenCalledWith({ statut: 'actif' }, { suppressErrorToast: true })
+    expect(api.listerProjets).toHaveBeenCalledWith({ statut: 'en_pause' }, { suppressErrorToast: true })
     expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
     expect(screen.getByText('Pas à jour')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
