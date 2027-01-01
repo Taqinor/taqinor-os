@@ -1145,7 +1145,7 @@ export default function ParametresEntreprise() {
           <SectionGardee actif={tab === 'exports_planifies'} vue={vues.exports_planifies}><ExportsPlanifiesSection /></SectionGardee>
 
           {/* Bouton d'enregistrement du profil (onglets porteurs de champs) */}
-          {showSave && saveButton}
+          {showSave && !lectureSeule && saveButton}
           </fieldset>
         </form>
 

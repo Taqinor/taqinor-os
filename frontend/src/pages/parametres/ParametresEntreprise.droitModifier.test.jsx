@@ -23,7 +23,7 @@ vi.mock('../../api/notificationsApi', () => ({
 
 /* APAR38 — l'écran Paramètres reflète le droit `parametres_modifier` (garde
    serveur ASEC31) : un Admin RH (palier responsable, sans le droit) voit la
-   page en LECTURE SEULE (« Enregistrer » inerte) ; un Directeur écrit. */
+   page en LECTURE SEULE (sans « Enregistrer », TP-42) ; un Directeur écrit. */
 
 const PROFIL = {
   id: 1, nom: 'Démo', rib: 'RIB', tva_standard: 20, tva_panneaux: 10,
@@ -34,13 +34,13 @@ describe('APAR38 — droit parametres_modifier', () => {
   beforeEach(() => definirProfil(PROFIL))
   afterEach(cleanup)
 
-  it('Admin RH : lecture seule, Enregistrer désactivé, champs inertes', async () => {
+  it('Admin RH : lecture seule, aucun bouton Enregistrer, champs inertes', async () => {
     const { container } = rendreParametresEntreprise({
       role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'],
     })
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.getByTestId('parametres-lecture-seule')).toHaveTextContent(/Lecture seule/)
-    expect(screen.getByRole('button', { name: /Enregistrer/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     expect(container.querySelector('input[name="nom"]')).toBeDisabled()
   })
 
