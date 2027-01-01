@@ -1,0 +1,310 @@
+{
+  "bur-public-partage-jeton-invente.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "net": [
+      "404 GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/partage/essai-l5-etape0-jeton-invente",
+    "text": "Document partagé\n\nCe lien de partage est introuvable ou a été révoqué.",
+    "buttons": []
+  },
+  "bur-public-partage-api-coupee.png": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/partage/essai-l5-etape0-jeton-invente",
+    "text": "Document partagé\n\nCe lien de partage est introuvable ou n'est plus disponible.\n\nConnexion perdue. Vérifiez le réseau, puis réessayez.\nConnexion perdue. Vérifiez le réseau, puis réessayez.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 20,
+        "w": 20
+      }
+    ]
+  },
+  "bur-public-partage-api-500.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    ],
+    "net": [
+      "500 GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/partage/essai-l5-etape0-jeton-invente",
+    "text": "Document partagé\n\nCe lien de partage est introuvable ou n'est plus disponible.\n\nErreur serveur. Réessayez ou contactez le support si le problème persiste.\nErreur serveur. Réessayez ou contactez le support si le problème persiste.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 20,
+        "w": 20
+      }
+    ]
+  },
+  "bur-public-depot-jeton-invente.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "net": [
+      "404 GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/depot/essai-l5-etape0-jeton-invente",
+    "text": "Déposer un document\n\nCe lien de dépôt est introuvable ou a été révoqué.",
+    "buttons": []
+  },
+  "bur-public-depot-api-coupee.png": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/depot/essai-l5-etape0-jeton-invente",
+    "text": "Déposer un document\n\nCe lien de dépôt est introuvable ou a expiré.\n\nConnexion perdue. Vérifiez le réseau, puis réessayez.\nConnexion perdue. Vérifiez le réseau, puis réessayez.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 20,
+        "w": 20
+      }
+    ]
+  },
+  "bur-public-depot-api-500.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    ],
+    "net": [
+      "500 GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/depot/essai-l5-etape0-jeton-invente",
+    "text": "Déposer un document\n\nCe lien de dépôt est introuvable ou a expiré.\n\nErreur serveur. Réessayez ou contactez le support si le problème persiste.\nErreur serveur. Réessayez ou contactez le support si le problème persiste.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 20,
+        "w": 20
+      }
+    ]
+  },
+  "bur-public-signature-jeton-invente.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "net": [
+      "404 GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/signature/essai-l5-etape0-jeton-invente",
+    "text": "Signature électronique\n\nSignature à valeur légale (loi 53-05). Consultez le document avant de signer.\n\nCe lien de signature est introuvable.",
+    "buttons": []
+  },
+  "bur-public-signature-api-coupee.png": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/signature/essai-l5-etape0-jeton-invente",
+    "text": "Signature électronique\n\nSignature à valeur légale (loi 53-05). Consultez le document avant de signer.\n\nCe lien de signature est introuvable ou a expiré.\n\nConnexion perdue. Vérifiez le réseau, puis réessayez.\nConnexion perdue. Vérifiez le réseau, puis réessayez.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 20,
+        "w": 20
+      }
+    ]
+  },
+  "bur-public-signature-api-500.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    ],
+    "net": [
+      "500 GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/signature/essai-l5-etape0-jeton-invente",
+    "text": "Signature électronique\n\nSignature à valeur légale (loi 53-05). Consultez le document avant de signer.\n\nCe lien de signature est introuvable ou a expiré.\n\nErreur serveur. Réessayez ou contactez le support si le problème persiste.\nErreur serveur. Réessayez ou contactez le support si le problème persiste.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 20,
+        "w": 20
+      }
+    ]
+  },
+  "tel-public-partage-jeton-invente.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "net": [
+      "404 GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/partage/essai-l5-etape0-jeton-invente",
+    "text": "Document partagé\n\nCe lien de partage est introuvable ou a été révoqué.",
+    "buttons": []
+  },
+  "tel-public-partage-api-coupee.png": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/partage/essai-l5-etape0-jeton-invente",
+    "text": "Document partagé\n\nCe lien de partage est introuvable ou n'est plus disponible.\n\nConnexion perdue. Vérifiez le réseau, puis réessayez.\nConnexion perdue. Vérifiez le réseau, puis réessayez.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 44,
+        "w": 20
+      }
+    ]
+  },
+  "tel-public-partage-api-500.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    ],
+    "net": [
+      "500 GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/public/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/partage/essai-l5-etape0-jeton-invente",
+    "text": "Document partagé\n\nCe lien de partage est introuvable ou n'est plus disponible.\n\nErreur serveur. Réessayez ou contactez le support si le problème persiste.\nErreur serveur. Réessayez ou contactez le support si le problème persiste.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 44,
+        "w": 20
+      }
+    ]
+  },
+  "tel-public-depot-jeton-invente.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "net": [
+      "404 GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/depot/essai-l5-etape0-jeton-invente",
+    "text": "Déposer un document\n\nCe lien de dépôt est introuvable ou a été révoqué.",
+    "buttons": []
+  },
+  "tel-public-depot-api-coupee.png": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/depot/essai-l5-etape0-jeton-invente",
+    "text": "Déposer un document\n\nCe lien de dépôt est introuvable ou a expiré.\n\nConnexion perdue. Vérifiez le réseau, puis réessayez.\nConnexion perdue. Vérifiez le réseau, puis réessayez.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 44,
+        "w": 20
+      }
+    ]
+  },
+  "tel-public-depot-api-500.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    ],
+    "net": [
+      "500 GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/depot/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/depot/essai-l5-etape0-jeton-invente",
+    "text": "Déposer un document\n\nCe lien de dépôt est introuvable ou a expiré.\n\nErreur serveur. Réessayez ou contactez le support si le problème persiste.\nErreur serveur. Réessayez ou contactez le support si le problème persiste.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 44,
+        "w": 20
+      }
+    ]
+  },
+  "tel-public-signature-jeton-invente.png": {
+    "console": [],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/signature/essai-l5-etape0-jeton-invente",
+    "text": "Signature électronique\n\nSignature à valeur légale (loi 53-05). Consultez le document avant de signer.\n\nChargement…",
+    "buttons": []
+  },
+  "tel-public-signature-api-coupee.png": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "net": [],
+    "api": [
+      "GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/signature/essai-l5-etape0-jeton-invente",
+    "text": "Signature électronique\n\nSignature à valeur légale (loi 53-05). Consultez le document avant de signer.\n\nCe lien de signature est introuvable ou a expiré.\n\nConnexion perdue. Vérifiez le réseau, puis réessayez.\nConnexion perdue. Vérifiez le réseau, puis réessayez.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 44,
+        "w": 20
+      }
+    ]
+  },
+  "tel-public-signature-api-500.png": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    ],
+    "net": [
+      "500 GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "api": [
+      "GET /api/django/ged/signature/essai-l5-etape0-jeton-invente/"
+    ],
+    "url": "/ged/signature/essai-l5-etape0-jeton-invente",
+    "text": "Signature électronique\n\nSignature à valeur légale (loi 53-05). Consultez le document avant de signer.\n\nCe lien de signature est introuvable ou a expiré.\n\nErreur serveur. Réessayez ou contactez le support si le problème persiste.\nErreur serveur. Réessayez ou contactez le support si le problème persiste.",
+    "buttons": [
+      {
+        "t": "submit",
+        "h": 44,
+        "w": 20
+      }
+    ]
+  }
+}

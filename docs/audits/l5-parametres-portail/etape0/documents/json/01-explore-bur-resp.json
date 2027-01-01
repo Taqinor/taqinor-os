@@ -1,0 +1,72 @@
+{
+  "console": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "net": [
+    "401 POST /api/django/token/",
+    "401 GET /api/django/auth/me/",
+    "401 POST /api/django/auth/token/refresh/"
+  ],
+  "steps": [
+    "shot bur-resp-accueil-ged-1.png url=/login?next=%2Fged"
+  ],
+  "measures": {
+    "landing": "http://127.0.0.1:5260/login",
+    "loadMs": 4932,
+    "ged": {
+      "url": "/login?next=%2Fged",
+      "sizes": [
+        "22px",
+        "13.5px",
+        "13px",
+        "15px"
+      ],
+      "nTargets": 5,
+      "small": 2,
+      "tabs": [],
+      "overflowX": 0,
+      "offscreen": [],
+      "targets": [
+        {
+          "t": "Entrez votre identifiant",
+          "w": 340,
+          "h": 47,
+          "x": 550,
+          "y": 416
+        },
+        {
+          "t": "••••••••",
+          "w": 340,
+          "h": 47,
+          "x": 550,
+          "y": 504
+        },
+        {
+          "t": "Afficher",
+          "w": 18,
+          "h": 18,
+          "x": 859,
+          "y": 519
+        },
+        {
+          "t": "Se connecter →",
+          "w": 340,
+          "h": 49,
+          "x": 550,
+          "y": 571
+        },
+        {
+          "t": "← Retour à l'accueil",
+          "w": 115,
+          "h": 17,
+          "x": 663,
+          "y": 631
+        }
+      ]
+    },
+    "text": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil",
+    "navLinks": []
+  }
+}

@@ -1,0 +1,9 @@
+{
+ "console": [],
+ "net": [],
+ "api": [],
+ "steps": [
+  "shot bur-dir-chantier-12-survol.png url=/chantiers?id=73"
+ ],
+ "m": {}
+}

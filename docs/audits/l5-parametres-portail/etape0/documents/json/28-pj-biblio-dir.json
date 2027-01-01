@@ -1,0 +1,11 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot bur-dir-pj-1-recherche-biblio.png url=/ged"
+ ],
+ "m": {}
+}

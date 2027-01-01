@@ -1,0 +1,9 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [],
+ "m": {}
+}

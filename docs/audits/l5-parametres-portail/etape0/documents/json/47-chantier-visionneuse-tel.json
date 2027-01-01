@@ -1,0 +1,12 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot tel-tech-chantier-10-visionneuse-autre.png url=/chantiers?id=73",
+  "shot tel-tech-chantier-11-apres-echap.png url=/chantiers"
+ ],
+ "m": {}
+}

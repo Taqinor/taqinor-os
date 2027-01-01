@@ -1,0 +1,24 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "DELETE /api/django/ged/liens/1/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/ged/documents/6/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/1/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/2/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/7/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/5/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/8/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/3/mettre-en-corbeille/",
+  "POST /api/django/ged/documents/4/mettre-en-corbeille/",
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot bur-dir-nettoyage-2-liens.png url=/ged/tags",
+  "shot bur-dir-nettoyage-3-vide.png url=/ged",
+  "shot bur-dir-nettoyage-4-pieces.png url=/crm/leads?lead=2402"
+ ],
+ "m": {}
+}

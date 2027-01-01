@@ -1,0 +1,12 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot tel-com-apercu-png.png url=/ged",
+  "shot tel-com-apercu-pdf.png url=/ged"
+ ],
+ "m": {}
+}

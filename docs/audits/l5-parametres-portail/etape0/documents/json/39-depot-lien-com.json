@@ -1,0 +1,12 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/ged/depots-publics/"
+ ],
+ "steps": [
+  "shot bur-com-depotlien-2-toast.png url=/ged"
+ ],
+ "m": {}
+}

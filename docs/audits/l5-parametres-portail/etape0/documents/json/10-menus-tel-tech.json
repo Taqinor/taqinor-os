@@ -1,0 +1,120 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot tel-tech-menu-00-arrivee.png url=/apps",
+  "shot tel-tech-menu-01-ged.png url=/ged",
+  "shot tel-tech-menu-02-tiroir.png url=/ged"
+ ],
+ "m": {
+  "landing": "http://127.0.0.1:5261/apps",
+  "loadGed": 1987,
+  "ged": {
+   "url": "/ged",
+   "sizes": [
+    "20px",
+    "14px",
+    "12px",
+    "16px"
+   ],
+   "nTargets": 10,
+   "small": 2,
+   "tabs": [],
+   "overflowX": 0,
+   "offscreen": [
+    {
+     "t": "Assistant documentaire",
+     "w": 202,
+     "h": 44,
+     "x": 248,
+     "y": 212
+    }
+   ],
+   "targets": [
+    {
+     "t": "Nouvelle armoire",
+     "w": 160,
+     "h": 44,
+     "x": 14,
+     "y": 152
+    },
+    {
+     "t": "Actualiser",
+     "w": 116,
+     "h": 44,
+     "x": 182,
+     "y": 152
+    },
+    {
+     "t": "Recherche plein-texte",
+     "w": 200,
+     "h": 40,
+     "x": 27,
+     "y": 245
+    },
+    {
+     "t": "Tous les tags",
+     "w": 180,
+     "h": 44,
+     "x": 27,
+     "y": 313
+    },
+    {
+     "t": "Tous les tags",
+     "w": 1,
+     "h": 44,
+     "x": 26,
+     "y": 356
+    },
+    {
+     "t": "INPUT",
+     "w": 13,
+     "h": 44,
+     "x": 27,
+     "y": 365
+    },
+    {
+     "t": "Rechercher",
+     "w": 124,
+     "h": 44,
+     "x": 27,
+     "y": 425
+    },
+    {
+     "t": "Assistant documentaire",
+     "w": 202,
+     "h": 44,
+     "x": 248,
+     "y": 212
+    },
+    {
+     "t": "Dossier",
+     "w": 87,
+     "h": 44,
+     "x": 276,
+     "y": 507
+    },
+    {
+     "t": "Créer un dossier",
+     "w": 136,
+     "h": 44,
+     "x": 127,
+     "y": 603
+    }
+   ]
+  },
+  "gedText": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nDOCUMENTS\nTECHNICIEN\nDocuments (GED)\nToutes les apps\nDéconnexion\nDocuments (GED)\nFR\nR\nDocuments (GED)\nArborescence documentaire — créez une armoire et un dossier, puis téléversez vos documents.\nNouvelle armoire\nActualiser\nRECHERCHE PLEIN-TEXTE\nTAG\nTous les tags\nTous les tags\nSémantique\nRechercher\nAssistant documentaire\n0 DOSSIER\nDossier\nAucun dossier dans cette armoire.\nCréer un dossier\nAucun dossier sélectionné\nSélectionnez un dossier dans l'arborescence pour afficher ses documents.\nApps\nDocuments (GED)",
+  "nav": [
+   "DOCUMENTS -> /ged",
+   "Documents (GED) -> /ged",
+   "Toutes les apps -> /apps",
+   "Apps -> /apps",
+   "Documents (GED) -> /ged"
+  ],
+  "navText": "TAQINOR Démo\nERP SOLAIRE\nDOCUMENTS\nTECHNICIEN\nDocuments (GED)\nToutes les apps\nDéconnexion\n---\nDocuments (GED)\n---\nApps\nDocuments (GED)",
+  "routes": {}
+ }
+}

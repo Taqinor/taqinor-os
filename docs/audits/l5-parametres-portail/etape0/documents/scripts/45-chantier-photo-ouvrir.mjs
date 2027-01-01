@@ -1,0 +1,15 @@
+import { session, go, ECRAN } from './outils.mjs'
+const s = await session('tech', 'tel'); const { page, log, shot, context } = s
+await go(page, '/chantiers?id=73', 2000)
+console.log('tuile', (await page.getByRole('button', { name: /^photos/i }).first().innerText()).replace(/\n/g, ' '))
+await page.getByRole('button', { name: /^photos/i }).first().click(); await page.waitForTimeout(2000)
+const img = page.locator('img[alt*="essai-l5"]').last()
+console.log('img', await img.count())
+const t = Date.now(); await img.click(); await page.waitForTimeout(2000)
+await shot('chantier-7-galerie-ouverte')
+const d = page.getByRole('dialog')
+console.log('dialogs', await d.count())
+console.log((await d.last().innerText().catch(() => '')).replace(/\n/g, ' / ').slice(0, 400))
+console.log(await page.locator('button:visible, a:visible').evaluateAll((a) => a.map((e) => (e.innerText || e.getAttribute('aria-label') || e.title || '').trim()).filter((x) => /suppr|retirer|télécharg|fermer|corbeille|rotat|annot/i.test(x))))
+const l = await context.request.get(ECRAN + '/api/django/records/attachments/?model=installations.installation&id=73'); console.log((await l.text()).slice(0, 300))
+await s.done('46-chantier-galerie')

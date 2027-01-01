@@ -1,0 +1,15 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/ged/documents/televerser/",
+  "POST /api/django/ged/documents/9/mettre-en-corbeille/",
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot bur-com-corbeille-2-apres-un-clic.png url=/ged",
+  "shot bur-com-corbeille-3-page.png url=/403"
+ ],
+ "m": {}
+}
