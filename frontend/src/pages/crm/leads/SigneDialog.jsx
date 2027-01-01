@@ -21,7 +21,7 @@ import { ResponsiveDialog } from '../../../ui/ResponsiveDialog'
 import { annoncerAffaireSignee, effacerAffaireSignee } from '../../../ui/dealSignedBus'
 import { toastError } from '../../../lib/toast'
 import { useConfirmDialog } from '../../../ui/confirm'
-import { formatMAD } from '../../../lib/format'
+import { formatKwc, formatMAD } from '../../../lib/format'
 import { STATUT_DEVIS_LABELS } from '../../../features/ventes/devisStatuts'
 import { conflitDevis } from '../../../features/ventes/reviserDevis'
 import { optionsDetail } from './signeOptions.js'
@@ -372,7 +372,7 @@ export default function SigneDialog({ lead, onClose, onConfirmed, onAccepted, on
                         <span>{label}</span>
                         {det && (
                           <span className="ml-auto text-sm font-medium tabular-nums text-muted-foreground">
-                            {det.kwc != null ? `≈ ${det.kwc} kWc · ` : ''}
+                            {det.kwc != null ? `${formatKwc(det.kwc)} · ` : ''}
                             {fmtMAD(det.ttc)}
                           </span>
                         )}

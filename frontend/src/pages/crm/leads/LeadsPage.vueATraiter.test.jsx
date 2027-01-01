@@ -426,6 +426,62 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     await dit(`${nombre} fiches masquées : Archivées, Perdues, Ne plus contacter`)
   })
 
+  /* L5F-126 — 1 530 leads, 1 lu : la barre et les colonnes disent le nombre du serveur. */
+  const compteurs1530 = (en = {}) => compte({
+    total: 1510, archives: 20, fiches_masquees: 30, perdus_ou_opposes: 0, par_etape: { [PREMIERE]: 1500, SIGNED: 10 }, ...en,
+  })
+  it('la liste arrive encore : « À traiter » et la colonne disent le nombre du serveur', async () => {
+    premierePage([lead(1, 'Alpha')])
+    repondre(() => compteurs1530())
+    await servir('/crm/leads?vue=a_traiter&view=kanban')
+    await waitFor(() => expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent('À traiter 1500'))
+    expect(screen.getByRole('region', { name: `Étape ${STAGE_LABELS[PREMIERE]} — 1500 leads` })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['les compteurs en panne', () => { throw new Error('panne') }, false],
+    ['des perdus dans les étapes : les colonnes se taisent', () => compteurs1530({ perdus: 3, perdus_ou_opposes: 3 }), true],
+  ])('%s : aucun nombre faux', async (_cas, reponse, barre) => {
+    premierePage([lead(1, 'Alpha')])
+    repondre(reponse)
+    await servir('/crm/leads?vue=a_traiter&view=kanban')
+    if (barre) await waitFor(() => expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent(/1500/))
+    else await waitFor(() => expect(crmApi.leadCompteurs).toHaveBeenCalled())
+    if (!barre) expect(rangee().getByRole('button', { name: /^À traiter/ }).textContent).not.toMatch(/\d/)
+    expect(document.querySelectorAll('.kb-col-count')).toHaveLength(0)
+  })
+
+  /* L5F-247 — un lead d'une page pas encore arrivée se trouve tout de suite. */
+  it('chercher pendant la lecture : le serveur répond, « Recherche… » en attendant', async () => {
+    const loin = lead(900, 'Zoulou', { stage: PREMIERE })
+    let livrer
+    crmApi.getLeads.mockImplementation(({ page = 1, search } = {}) => {
+      // Plus d'une page de réponses : toutes sont lues.
+      if (search && page === 1) return Promise.resolve({ data: { ...LISTE, count: 2, results: [lead(901, 'Zoulette')], next: 'page=2' } })
+      if (search) return new Promise((oui) => { livrer = () => oui({ data: { ...LISTE, count: 2, results: [loin], next: null } }) })
+      return page > 1 ? new Promise(() => {}) : Promise.resolve({
+        data: { ...LISTE, count: 100, next: 'page=2', results: [lead(1, 'Alpha')] },
+      })
+    })
+    await servir('/crm/leads?view=liste')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), 'Zoul')
+    expect((await screen.findAllByText('Recherche…', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/Aucun lead|Rien trouvé/)
+    await waitFor(() => expect(livrer).toBeTypeOf('function'), { timeout: 5000 })
+    const cherches = crmApi.getLeads.mock.calls.filter(([p]) => p?.search)
+    expect(cherches.map(([p]) => [p.search, p.page])).toEqual([['Zoul', 1], ['Zoul', 2]])
+    await act(async () => { livrer() })
+    expect((await screen.findAllByText('Zoulou', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
+  })
+
+  it('toute la liste est lue : la recherche ne demande rien au serveur', async () => {
+    crmApi.getLeads.mockImplementation(async () => ({ data: { ...LISTE, count: 1, next: null, results: [lead(1, 'Alpha')] } }))
+    await servir('/crm/leads?view=liste')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), 'Zoul')
+    await act(() => new Promise((f) => { setTimeout(f, 700) }))
+    expect(crmApi.getLeads.mock.calls.some(([p]) => p?.search)).toBe(false)
+  })
+
   // `?view=` seul n'allume pas « À traiter » : des perdus ET des opposés laissaient
   // la mention sans nombre, même lecture finie. Un lead est ici les deux à la fois.
   it.each([
@@ -461,7 +517,7 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     repondre(() => compte({ archives: 4, fiches_masquees: 4 }))
     const store = configureStore({ reducer: { crm: crmReducer } })
     const filtres = { vue: 'a_traiter', perdus: 'sans', archived: 'actifs' }
-    const { result, rerender } = renderHook(() => useCompteursLeads({ filters: { ...filtres } }), {
+    const { result, rerender } = renderHook(() => useCompteursLeads({ view: 'kanban', filters: { ...filtres } }), {
       wrapper: ({ children }) => createElement(Provider, { store }, children),
     })
     await waitFor(() => expect(result.current?.nombre).toBe(4))

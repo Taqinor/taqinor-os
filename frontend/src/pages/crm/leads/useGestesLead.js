@@ -71,8 +71,7 @@ export default function useGestesLead({ relire }) {
   // code : `return Promise.resolve()` (faux succès) laissait useOptimisticSave
   // GARDER l'étape optimiste 'SIGNED' + « Enregistré » alors que rien n'était
   // enregistré. On REJETTE avec la sentinelle SIGNE_INTERCEPT : le select
-  // revient honnêtement à l'étape réelle (rollback), et l'onError de
-  // l'appelant avale spécifiquement cette sentinelle sans toaster.
+  // revient honnêtement à l'étape réelle (rollback).
   // LB6 — useCallback : passée à CHAQUE carte/ligne via viewProps (bug #4).
   // LB7 — bug recon2-03 #5 : plus de refetch intégral après ce PATCH
   // mono-lead. `updateLead.fulfilled` (crmSlice.js) remplace déjà le lead au

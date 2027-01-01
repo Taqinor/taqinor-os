@@ -190,8 +190,26 @@ describe('SigneDialog — détail par option', () => {
     const texte = (nom) => screen.getByRole('radio', { name: nom }).closest('label')
       .textContent.replace(/\s/g, ' ')
     const mad = (n) => formatMAD(n, { decimals: 0 }).replace(/\s/g, ' ')
-    expect(texte(/Sans batterie/)).toContain(`≈ 7.1 kWc · ${mad(17000)}`)
-    expect(texte(/Avec batterie/)).toContain(`≈ 7.1 kWc · ${mad(26600)}`)
+    expect(texte(/Sans batterie/)).toContain(`7,1 kWc · ${mad(17000)}`)
+    expect(texte(/Avec batterie/)).toContain(`7,1 kWc · ${mad(26600)}`)
+  })
+
+  // Vu à l'essai : 8 + 15 = 23 panneaux comptés sur LES DEUX options.
+  it('deux tailles : la puissance et le total de chaque option, et la victoire dit celle choisie', async () => {
+    const panneaux = (quantite, variante) => ({
+      designation: 'Panneau 710W', quantite, prix_unitaire: '1000', remise: '0', taux_tva: '10', variante })
+    await ouvrirAvec({ ...DEUX_OPTIONS, lignes: [
+      panneaux('8', 'sans'), panneaux('15', 'avec'),
+      { ...LIGNES_DEUX_OPTIONS[1], variante: '' }, { ...LIGNES_DEUX_OPTIONS[2], variante: 'avec' },
+    ] })
+    const texte = (nom) => screen.getByRole('radio', { name: nom }).closest('label')
+      .textContent.replace(/\s/g, ' ')
+    expect(texte(/Sans batterie/)).toContain('5,68 kWc')
+    expect(texte(/Avec batterie/)).toContain('10,65 kWc')
+    fireEvent.click(screen.getByRole('radio', { name: /Avec batterie/ }))
+    confirmer()
+    await waitFor(() => expect(annoncerAffaireSignee).toHaveBeenCalledWith(
+      expect.objectContaining({ kwc: 10.65, montantTtc: 32100 })))
   })
 })
 
@@ -261,7 +279,7 @@ describe('SigneDialog — date d\'acceptation au jour du Maroc', () => {
 describe('optionsDetail — totaux et kWc par option (module pur)', () => {
   const base = { taux_tva: '20', remise_globale: '0', lignes: LIGNES_DEUX_OPTIONS }
 
-  it('sans batterie exclut la ligne batterie ; kWc estimé (≈ 0,71 kWc par panneau)', () => {
+  it('sans batterie exclut la ligne batterie ; kWc au watt lu de chaque panneau', () => {
     const d = optionsDetail(base)
     expect(Math.round(d.avec_batterie.ttc)).toBe(26600)
     expect(Math.round(d.sans_batterie.ttc)).toBe(17000)

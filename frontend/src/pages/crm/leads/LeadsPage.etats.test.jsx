@@ -150,7 +150,7 @@ const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer 
 const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
 
 describe('LeadsPage — états vides', () => {
-  it('kanban sans aucun lead : « + Nouveau lead » ouvre la création, « Importer » l\'import', async () => {
+  it('kanban sans aucun lead : « + Nouveau lead » ouvre la saisie courte, « Importer » l\'import', async () => {
     servir([])
     ouvrir()
     const vide = await blocVide(COACH)
@@ -159,8 +159,8 @@ describe('LeadsPage — états vides', () => {
 
     await userEvent.click(vide.getByRole('button', { name: '+ Nouveau lead' }))
     const creation = await screen.findByRole('dialog', {}, LONG)
-    expect(within(creation).getByRole('button', { name: 'Créer le lead' })).toBeInTheDocument()
-    await userEvent.click(within(creation).getByRole('button', { name: 'Fermer' }))
+    expect(creation).toHaveTextContent('Nouveau lead express')
+    await userEvent.click(within(creation).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     expect(document.querySelector('input[type="file"]')).toBeNull()
@@ -203,7 +203,7 @@ describe('LeadsPage — états vides', () => {
       guetteur.observe(document.body, { childList: true, subtree: true })
       ouvrir(recherche)
       expect(screen.getByText('Lecture des leads…')).toBeInTheDocument()
-      // Jusqu'au squelette (500 ms) : la phrase n'est passée à aucun moment.
+      // Jusqu'au squelette (1 s) : la phrase n'est passée à aucun moment.
       await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
       guetteur.disconnect()
       expect([...dites]).toEqual([])
@@ -293,7 +293,8 @@ describe('LeadsPage — premier chargement et erreur', () => {
     }
   }
 
-  it('l\'en-tête et les filtres sont là tout de suite ; rien, puis l\'attente seule, puis le squelette seul', async () => {
+  // L5F-188 — rien sous 1 s : ni tourniquet ni squelette, l'attente est seulement annoncée.
+  it('l\'en-tête et les filtres sont là tout de suite ; rien pendant 1 s, puis le squelette seul', async () => {
     const serveur = enAttente('')
     expect(champRecherche()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mes leads' })).toBeInTheDocument()
@@ -316,16 +317,35 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument()
   })
 
-  it('vue liste : le squelette a les colonnes et les largeurs du tableau', async () => {
+  it('vue liste : le squelette a les colonnes et l\'en-tête de la liste qui arrive', async () => {
+    const serveur = enAttente('?view=liste')
+    await avance(1100)
+    const forme = (table) => ({
+      entetes: [...table.tHead.rows[0].cells].map((th) => th.textContent.replace(/[^\p{L} ]/gu, '').trim()),
+      largeurs: [...table.querySelectorAll('col')].map((c) => c.style.width),
+    })
+    const squelette = document.querySelector('.lp-skeleton-liste table')
+    const avant = forme(squelette)
+    const lignes = [...squelette.tBodies[0].rows]
+    expect(lignes).toHaveLength(8)
+    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([avant.entetes.length]))
+    expect(lignes[0].querySelectorAll('.lp-squelette-barre').length).toBeGreaterThan(0)
+    expect(document.querySelector('.lp-skeleton-liste :is(a, button, input)')).toBeNull()
+    expect(colonnes()).toHaveLength(0)
+
+    await act(async () => { serveur.livrer() })
+    await avance(50)
+    const liste = [...document.querySelectorAll('.lv-table')].find((t) => !t.closest('.lp-skeleton-liste'))
+    expect(forme(liste).largeurs).toEqual(avant.largeurs)
+    expect(forme(liste).entetes.filter(Boolean)).toEqual(avant.entetes.filter(Boolean))
+  })
+
+  it('au téléphone, le squelette de la liste reste un tableau de lignes qui prend la largeur', async () => {
+    mockMatchMedia(true)
     enAttente('?view=liste')
     await avance(1100)
-    const lignes = [...document.querySelectorAll('.lp-skeleton-liste tbody tr')]
-    const titres = [...document.querySelectorAll('.lp-skeleton-liste th')]
-    const montrees = LIST_COLUMNS.filter((c) => !c.masqueeParDefaut)
+    const lignes = [...document.querySelectorAll('.lp-skeleton-liste tr')]
     expect(lignes).toHaveLength(8)
-    expect(titres.map((th) => [th.textContent, th.style.width])).toEqual(montrees.map((c) => [c.header, `${c.width}px`]))
-    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([montrees.length]))
-    expect(colonnes()).toHaveLength(0)
     // L5F-312 — sans largeur, les barres font 0 px : le cadre reste blanc et muet.
     expect(lignes[0].closest('table')).toHaveClass('w-full')
   })
@@ -338,7 +358,7 @@ describe('LeadsPage — premier chargement et erreur', () => {
 
   it('échec du premier chargement : bloc d\'erreur dans la zone de la vue, la recherche reste, « Réessayer » relit', async () => {
     const serveur = enAttente('')
-    await avance(600)
+    await avance(1100)
     await act(async () => { serveur.echouer() })
     expect(screen.getByText(/^Erreur : /)).toBeInTheDocument()
     // L5F-108 : la panne ne retire plus la barre ; seule la zone de la vue porte l'erreur.
@@ -521,7 +541,8 @@ describe('LeadsPage — aucune lecture en trop', () => {
     const avant = await liste()
     crmApi.createLead.mockResolvedValue({ data: fiche(3, 'Charlie') })
     await userEvent.click(screen.getByRole('button', { name: '+ Nouveau lead' }))
-    const creation = await screen.findByRole('dialog', {}, LONG)
+    await userEvent.click(await screen.findByRole('button', { name: 'Formulaire complet' }, LONG))
+    const creation = await screen.findByRole('dialog', { name: 'Nouveau lead' }, LONG)
     await userEvent.type(within(creation).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
     // L5F-182 — un moyen de contact est exigé à la création.
     await userEvent.type(within(creation).getByRole('textbox', { name: /^Téléphone/ }), '0600000003')

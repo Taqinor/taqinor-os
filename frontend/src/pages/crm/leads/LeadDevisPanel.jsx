@@ -16,7 +16,7 @@ import { usePdfPreview } from '../../../features/ventes/usePdfPreview'
 import PdfPreviewBody from '../../../features/ventes/PdfPreviewBody'
 import { previewBodyProps } from '../../../features/ventes/previewBodyProps'
 import DevisGenerator from '../../ventes/DevisGenerator'
-import { nomLead } from './nomLeadModale'
+import { nomLead } from '../../../features/crm/stages'
 import {
   peutEditerDevis, peutReviserDevis, libelleStatutDevis,
 } from '../../../features/ventes/devisStatuts'

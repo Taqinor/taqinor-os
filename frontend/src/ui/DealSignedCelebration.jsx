@@ -3,7 +3,7 @@ import { ReactReduxContext } from 'react-redux'
 import TaqinorMark from './TaqinorMark'
 import { celebrateDealSigned, PARTY_DURATION_MS } from './celebrate'
 import { voice } from '../lib/voice'
-import { formatMAD } from '../lib/format'
+import { formatKwc, formatMAD, formatNumber } from '../lib/format'
 
 /* La fête « affaire signée » — le moment le plus important de l'ERP (un devis
    SIGNÉ). VX155 posait une carte sobre ; demande du fondateur (08/10/2026) :
@@ -154,7 +154,7 @@ export default function DealSignedCelebration({
         </p>
         {kwc != null && (
           <p className="deal-party__meta tabular-nums">
-            ≈ {kwc} kWc{co2 != null ? ` · ≈ ${co2} t CO₂ évitées/an` : ''}
+            {formatKwc(kwc)}{co2 != null ? ` · ≈ ${formatNumber(co2, { maxDecimals: 1 })} t CO₂ évitées/an` : ''}
           </p>
         )}
         <div className="mt-7 flex items-center justify-center gap-3">
