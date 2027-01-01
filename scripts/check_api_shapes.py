@@ -1619,21 +1619,8 @@ class SerializerReader:
 
         L5F-057 — meme chose pour `choices=Lead.Canal.choices` : l'enumeration
         est imbriquee dans une classe importee."""
-        if not (isinstance(reference, ast.Attribute) and reference.attr == "choices"):
-            return None
-        cible, imbriquee = reference.value, None
-        if isinstance(cible, ast.Attribute):
-            cible, imbriquee = cible.value, cible.attr
-        if not isinstance(cible, ast.Name):
-            return None
-        resolu = self.backend._resolve_class(cible.id, module)
-        if resolu is None:
-            return None
-        classe = resolu[1]
-        if imbriquee is not None:
-            classe = next((c for c in classe.body if isinstance(c, ast.ClassDef)
-                           and c.name == imbriquee), None)
-        return declares._valeurs_de_textchoices(classe) if classe is not None else None
+        return declares.valeurs_importees(
+            reference, lambda nom: self.backend._resolve_class(nom, module))
 
 
 def mocks_contre_serialiseur(serialiseurs, fichiers=None):

@@ -87,7 +87,7 @@ devis accepté), ou dernier devis refusé (le devis précédent encore valable, 
   pas un champ de la fiche : je ne les ai pas changés.
 - **056** : les valeurs par défaut des jetons restent dans `models.py`, comme celles de la salle de vente, car les migrations les y nomment.
 
-- **057, hors périmètre strict** : le lecteur de contrats (`scripts/check_api_shapes.py`) ne suivait pas `choices=Lead.Canal.choices` quand `Lead`
+- **057, hors périmètre strict** : le lecteur de contrats (`scripts/check_api_shapes.py`, `check_choices_declares.py`) ne suivait pas `choices=Lead.Canal.choices` quand `Lead`
   vient d'un autre fichier ; le déplacement effaçait 16 listes de valeurs de `docs/api-contracts.md`. Il les suit maintenant, et en trouve deux
   de plus (`statut_legacy`, chantiers). Test rouge avant : `scripts/tests/test_check_api_shapes.py::test_choix_d_une_enumeration_imbriquee_dans_une_classe_importee`.
 
@@ -118,4 +118,9 @@ pas une constante déplacée. L'exception est écrite sur la ligne de la tâche,
 
 ## Contrôles
 
-CONTROLES
+- **Suite entière** (`apps.crm`, `apps.reporting`, `apps.installations` et deux tableaux de bord des ventes) au commit `8d1d2aef4d` : 11 013 tests,
+  15 rouges. Les 15 mêmes sont rouges sur `origin/main` rejoué ici : pièces jointes, PDF et OCR, sans stockage de fichiers sur ce poste. Les
+  commits suivants ne touchent que `docs/` et `scripts/`.
+- **Gardes** : rouges ici, et rien d'autre : « aucune route servie sans appelant » et son propre test (L5F-069, attend l'écran), le lanceur de
+  gardes (rouge aussi sur `main` sur ce poste), les scripts de nuit (PowerShell absent).
+- Import-linter : 24 contrats tenus. Schéma d'API régénéré après les déplacements : identique. Aucun changement de migration.
