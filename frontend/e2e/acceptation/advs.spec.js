@@ -47,7 +47,7 @@ const donnees = async (r, token) => lireJson(await r.get(`${API}/public/proposal
 const signer = (r, token, corps) => r.post(`${API}/public/proposal/${token}/accept/`, { ...T, data: { consent_esign: true, accepte_conditions: true, ...corps } })
 const voirLigne = async (page, d) => {
   await page.goto('/ventes/devis')
-  await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+  await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
   await expect(page.locator('tr', { has: page.getByTestId(`ref-cell-${d.id}`) }).first()).toBeVisible({ timeout: 60_000 })
 }
 
@@ -347,7 +347,7 @@ sortie({'a': (a.get('eau') or {}).get('debit_declare'), 'b': (b.get('eau') or {}
   expect(s.a, 'débit déclaré : vrai').toBe(true)
   expect(s.b, 'courbe : faux').toBe(false)
   await page.goto('/ventes/devis')
-  await expect(page.getByPlaceholder('Rechercher (référence ou client)…')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByPlaceholder('Référence ou client')).toBeVisible({ timeout: 60_000 })
   suivi.verifie(5)
 })
 

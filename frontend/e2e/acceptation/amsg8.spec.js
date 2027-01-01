@@ -159,7 +159,7 @@ etape('PF8.1-AMSG6-assistant-reel', ['AMSG6'], async ({ page, testInfo }) => {
 
     // Écran nommé par la clause : la LISTE des devis lit toujours un brouillon.
     await page.goto('/ventes/devis')
-    await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+    await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
     const ligne = page.locator(`#devis-row-${d.id}`)
     await expect(ligne, 'le devis est dans la liste').toBeVisible({ timeout: 60_000 })
     await expect(ligne, 'statut « Brouillon » dans la liste').toContainText(/Brouillon/i)

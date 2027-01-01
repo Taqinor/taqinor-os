@@ -111,7 +111,7 @@ sortie({'brouillon': [b.statut, b.reference, str(b.total_ttc)],
 /** Liste des devis → ligne de la vente → « Facturer… » → dialogue « Facturer — <réf> » ouvert. */
 async function ouvrirDialogue(p, v) {
   await p.goto('/ventes/devis')
-  await p.getByPlaceholder('Rechercher (référence ou client)…').fill(v.reference, { timeout: 60_000 })
+  await p.getByPlaceholder('Référence ou client').fill(v.reference, { timeout: 60_000 })
   const ligne = p.locator(`#devis-row-${v.devisId}`)
   await expect(ligne, 'ligne du devis dans la liste').toBeVisible({ timeout: 60_000 })
   await ligne.getByRole('button', { name: 'Facturer…' }).click()
@@ -252,7 +252,7 @@ etape('V7.96-COM', ['ASEC96'], async ({ page, suivi, testInfo }) => {
   expect(apres.factures.length, 'une seule facture de plus').toBe(avant.factures.length + 1)
   // Persistance : écran rechargé, la ligne du devis est là ; la base relue est identique.
   await p.reload()
-  await p.getByPlaceholder('Rechercher (référence ou client)…').fill(v.reference, { timeout: 60_000 })
+  await p.getByPlaceholder('Référence ou client').fill(v.reference, { timeout: 60_000 })
   await expect(p.locator(`#devis-row-${v.devisId}`), 'ligne du devis après rechargement').toBeVisible({ timeout: 60_000 })
   expect(await etatBase(v, f.id), 'base relue après rechargement').toEqual(apres)
   await nettoyer(r, v)

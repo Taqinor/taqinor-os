@@ -104,7 +104,7 @@ sortie(1)`)
     expect(avant.statut).toBe('envoye')
     const histAvant = listeDe(await lireJson(await r.get(`${API}/ventes/devis/${d.id}/historique/`, T), 'historique'))
     await page.goto(`/ventes/devis?devis=${d.id}`)
-    await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+    await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
     await page.getByRole('button', { name: `Plus d'actions — ${d.reference}` }).click()
     await page.getByRole('menuitem', { name: 'Étude bancable' }).click()
     const lancer = page.getByRole('button', { name: /Lancer la simulation/ })
@@ -160,7 +160,7 @@ etape('P3.apercu_409_liste', ['ADEV112'], async ({ page, suivi }) => {
   try {
     // Liste des devis → « Plus d'actions » → « Aperçu du PDF ».
     await page.goto('/ventes/devis')
-    await page.getByPlaceholder('Rechercher (référence ou client)…').fill(x.d.reference, { timeout: 60_000 })
+    await page.getByPlaceholder('Référence ou client').fill(x.d.reference, { timeout: 60_000 })
     await page.getByRole('button', { name: `Plus d'actions — ${x.d.reference}` }).click()
     await page.getByRole('menuitem', { name: 'Aperçu du PDF' }).click()
     await expect(page.getByText(x.detail).first(), 'liste : le detail du 409 affiché tel quel').toBeVisible({ timeout: 120_000 })

@@ -326,7 +326,8 @@ etape('P1.1', ['AVIS1', 'AVIS2', 'AVIS3', 'AVIS4', 'AVIS10', 'AVIS11', 'AVIS14',
 
   // 10. K13 devis — lien « Visite technique » de la ligne du devis (AVIS15).
   await page.goto(`/ventes/devis?q=${encodeURIComponent(devis.reference)}`)
-  // Le lien « Visite technique : Validée (feu vert) · <date> » est affiché directement sur la ligne du devis.
+  // Le lien « Visite technique : Validée (feu vert) · <date> » est dans « Détails », à côté du statut du devis.
+  await page.getByRole('button', { name: /^Détails du statut/ }).first().click()
   await ouvre(page.getByRole('link', { name: /^Visite technique : Validée/ }).first())
 })
 

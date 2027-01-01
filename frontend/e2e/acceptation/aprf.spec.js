@@ -54,7 +54,7 @@ etape('P1.1', ['APRF42'], async ({ page, suivi }) => {
     },
   }), 'devis')
   await page.goto('/ventes/devis')
-  await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+  await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
   const ligne = page.locator('tr', { has: page.getByTestId(`ref-cell-${d.id}`) }).first()
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   // /proposal avant / après : mêmes montants, même nombre de pages.

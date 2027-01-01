@@ -539,7 +539,7 @@ sortie(1)`)
       if (recharger) await p.reload()
       const ligne = p.locator(`#devis-row-${d.id}`)
       await expect(ligne, `${qui} : ligne ${etat} affichée`).toBeVisible({ timeout: 60_000 })
-      const entete = [p.getByRole('button', { name: /Exporter Excel/ }), p.getByRole('button', { name: /Nouveau devis/ })]
+      const entete = [p.getByRole('button', { name: 'Exporter', exact: true }), p.getByRole('button', { name: /Nouveau devis/ })]
       for (const b of entete) {
         if (present) await expect(b.first(), `${qui} : en-tête`).toBeVisible()
         else await expect(b, `${qui} : aucun geste d'en-tête`).toHaveCount(0)
