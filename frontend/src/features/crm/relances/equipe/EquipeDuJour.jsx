@@ -1,6 +1,7 @@
 // L5S-168 — « Aujourd'hui » : une rangée par personne, dans l'ordre servi de l'équipe (aucun classement), et le
-// total. Retards, étapes du jour et étapes faites viennent du contrôle du suivi (`par_commercial`), les fiches
-// suivies du cockpit d'équipe. Un nombre que le serveur n'a pas servi s'écrit « – », jamais zéro.
+// total. La journée de chacun (`jour` : faites, restantes, jointes en 30 jours) et les fiches suivies viennent du
+// cockpit d'équipe, les retards du contrôle du suivi (`par_commercial`) ; un serveur qui ne sert pas `jour` laisse les
+// étapes prévues et faites du contrôle. Un nombre que le serveur n'a pas servi s'écrit « – », jamais zéro.
 import { Link } from 'react-router-dom'
 import RondPersonne from '../../signes/RondPersonne'
 import { nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
@@ -19,28 +20,40 @@ function rangDe(membre, controle) {
     jour: lu('aujourdhui'), faites: lu('touches_faites'),
     retards: servi?.en_retard_actuel ?? membre.suivi.relances_en_retard,
     fiches: membre.pipeline.leads_ouverts,
+    faitesJour: membre.jour?.faites_aujourdhui, restantes: membre.jour?.restantes,
+    jointes: membre.jour?.jointes_30_jours, inactif: membre.jour?.jours_sans_activite,
   }
 }
+
+// Les colonnes de la maquette ; sans la journée servie, celles du contrôle.
+const COLONNES = [['faitesJour', 'Faites'], ['restantes', 'Restantes'], ['retards', 'En retard'], ['fiches', 'Fiches suivies'], ['jointes', 'Jointes, 30 jours']]
+const colonnesDuControle = (controle) => [
+  ['jour', 'Prévues aujourd’hui'], ['retards', 'En retard'], ['fiches', 'Fiches suivies'],
+  ['faites', `Étapes faites${controle ? `, ${nombre(controle.periode_jours)} jours` : ''}`],
+]
 
 const Nombre = ({ n }) => (n === null ? <span title="pas mesuré">–</span> : nombre(n))
 
 export default function EquipeDuJour({ membres, controle, perime, ouvert, onOuvrir }) {
   const rangs = membres.map((m) => rangDe(m, controle))
-  const jour = somme(rangs, 'jour')
+  const journee = membres.length > 0 && membres.every((m) => m.jour)
+  const colonnes = journee ? COLONNES : colonnesDuControle(controle)
+  const reste = somme(rangs, journee ? 'restantes' : 'jour')
   return (
     <>
       <header className="cs-carte__tete">
         <h2 className="cs-carte__titre">Aujourd’hui</h2>
-        {jour !== null && <span className="cs-controle__nom">{nombre(jour)} {pl(jour, 'étape prévue', 'étapes prévues')}</span>}
+        {reste !== null && (
+          <span className="cs-controle__nom">
+            {nombre(reste)} {journee ? pl(reste, 'étape restante', 'étapes restantes') : pl(reste, 'étape prévue', 'étapes prévues')}
+          </span>
+        )}
       </header>
       <Tableau className="cs-gens" nom="Le travail du jour, par personne">
         <thead>
           <tr>
             <th scope="col">Personne</th>
-            <th scope="col">Prévues aujourd’hui</th>
-            <th scope="col">En retard</th>
-            <th scope="col">Fiches suivies</th>
-            <th scope="col">Étapes faites{controle ? `, ${nombre(controle.periode_jours)} jours` : ''}</th>
+            {colonnes.map(([cle, nom]) => <th key={cle} scope="col">{nom}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -52,27 +65,28 @@ export default function EquipeDuJour({ membres, controle, perime, ouvert, onOuvr
                   <span>
                     <Link to={`/crm/leads?owner=${r.id}`}><bdi>{r.nom}</bdi></Link>
                     {r.responsable && <small>responsable de l’équipe</small>}
+                    {r.inactif > 1 && <small>sans activité depuis {nombre(r.inactif)} jours</small>}
+                    {r.inactif === null && <small>aucune activité</small>}
                   </span>
                 </span>
               </th>
-              <td><Nombre n={r.jour} /></td>
-              <td>
-                {r.retards > 0 ? (
-                  <button
-                    type="button" className="cs-gens__retard" aria-expanded={ouvert === r.id} onClick={() => onOuvrir(r.id)}
-                    aria-label={`${nombre(r.retards)} ${pl(r.retards, 'retard', 'retards')} de ${r.nom}, ouvrir la liste`}
-                  >{nombre(r.retards)}</button>
-                ) : <Nombre n={r.retards} />}
-              </td>
-              <td><Nombre n={r.fiches} /></td>
-              <td><Nombre n={r.faites} /></td>
+              {colonnes.map(([cle]) => (
+                <td key={cle}>
+                  {cle === 'retards' && r.retards > 0 ? (
+                    <button
+                      type="button" className="cs-gens__retard" aria-expanded={ouvert === r.id} onClick={() => onOuvrir(r.id)}
+                      aria-label={`${nombre(r.retards)} ${pl(r.retards, 'retard', 'retards')} de ${r.nom}, ouvrir la liste`}
+                    >{nombre(r.retards)}</button>
+                  ) : <Nombre n={r[cle]} />}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr data-testid="equipe-jour-total">
             <th scope="row">Total</th>
-            {['jour', 'retards', 'fiches', 'faites'].map((cle) => <td key={cle}><Nombre n={somme(rangs, cle)} /></td>)}
+            {colonnes.map(([cle]) => <td key={cle}><Nombre n={somme(rangs, cle)} /></td>)}
           </tr>
         </tfoot>
       </Tableau>

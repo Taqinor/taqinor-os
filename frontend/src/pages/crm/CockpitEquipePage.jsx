@@ -154,8 +154,9 @@ export default function CockpitEquipePage({ configCoque } = {}) {
   })
 
   const { donnees: suivi, panne } = controle
-  const fermes = peutConfier && collegues && suivi
+  const deduits = peutConfier && collegues && suivi && !data.comptes_a_vider
     ? (suivi.commerciaux ?? []).filter((c) => !collegues.some((u) => u.id === c.id)) : []
+  const fermes = peutConfier && data.comptes_a_vider ? data.comptes_a_vider : deduits
   const ouverte = [...data.membres, ...(suivi?.commerciaux ?? [])].find((m) => m.id === personne)
 
   return enCoque(
