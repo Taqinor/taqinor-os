@@ -212,3 +212,24 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
 - En cours : un relecteur opus par branche (lecture seule, worktrees `suivi-relu-serveur` et `suivi-relu-ecran`), et `scripts/controle_branche.py` sur les deux.
 - Sessions cloud relancées : écran sur le thème sombre (L5S-288, branche locale `suivi/groupe5-sombre`) ; serveur sur L5S-237, 276, puis 214 à blanc (branche locale `suivi/serveur-suite`). Rien de poussé sans l'accord de Reda dans la session.
 - Le worktree de la session d'orchestration (`jovial-mcnulty-bdeead`) a été vidé par un nettoyage : les commandes git partent désormais du worktree des notes.
+
+### 01/01/2027 : verdicts des deux relecteurs opus (lecture seule)
+
+Écran `869cad0d26` : PAS prête. Quatre corrections renvoyées à la session cloud écran :
+1. « Classer » envoie `perdu` + `motif_perte` (`NoterConfier.jsx:44-47`) alors que la maquette dit « Froid » avec une raison (`maquette-suivi.html:1149`, relu par l'orchestrateur ; D-SUIVI-15).
+2. Motifs archivés proposés dans « Classer » (disparaît avec le point 1).
+3. Deux boutons dorés à la fois, panneau « Noter » ouvert (`LigneSuivi.jsx:204`, `46-suivi.css:415`) ; `LigneSuivi.test.jsx:160` fige un doré pendant un appel, contre le cahier.
+4. La table du parcours et le guide décrivent « Sans réponse » en un geste (L5S-143, non construite) ; « Arrêter » manque à la table ; PDF du guide à refaire sur le poste.
+Tâches selon le relecteur : PROUVÉ 282, 284 ; EN PARTIE 279, 280, 283, 285, 286, 291, 293 ; NON PROUVÉ 281, 294, 287 (tests qui lisent le CSS). Rien n'est coché avant le jugement sur l'ERP d'essai.
+Sorties jouées par le relecteur : vitest 4 rouges sur 2087, aucun dans nos fichiers (2 du passage à 2027 réparés par la PR 1817 ; `AppointmentBooker.test.jsx:50` 09:00 au lieu de 10:00, cause non établie ; `LeadsPage.parcours` délai, vert seul) ; eslint 0 ; `node --test src/features/crm` 272/272.
+Commits à signaler : `9716d257a4` mêle réorganisation et comportement ; `805262c084` change un comportement sans test (historique non réécrit : pas de rebase).
+À dire à « fiche » : cinq composants partagés avec sa `CadenceFrise` changent de couleur ou de retour de focus.
+
+Serveur `120d8f97fa` : aucun défaut bloquant hors les trois gels qui attendent la PR 1817. Quatre retouches renvoyées à la session cloud serveur :
+1. L5S-289 : un rôle sans marqueur `records_scope_*` compte comme responsable de tous (`cadence_touche.py::Demandeur._encadres`) → fermer par défaut.
+2. L5S-267 : `messages_meryem.md` encore cité (`cadence_temps.py:331`, `cadence_visite.py:193`).
+3. L5S-286 : `scope=faites` absent de `P_SCOPE` (`schema_docs.py:162`), liste non paginée, `limite` et `canal` sans effet.
+4. L5S-290 : une fiche dont le seul retard est un rappel manuel n'a pas de ligne dans la file.
+Tâches selon le relecteur (tests LUS, pas joués) : PROUVÉ 264, 270, 274, 275, 289, 290 ; EN PARTIE 267, 273, 286, 292, 293 ; retirées 266, 072 ; sans verdict 073, 075, 259.
+Frontière : aucun modèle, migration ni `webhooks.py` ; gels de nos routes seuls, commit séparé `74fcbcce75`. À faire relire par « fiche » : `schema_docs.py`, `services_split_ast.json`, `services_split_scenario.json`, `docs/api-contracts.md`, `docs/openapi-schema.yml`.
+Rapports entiers, hors dépôt : scratchpad de la session, `RELECTURE-ECRAN-G5-869cad0d.md` et `RELECTURE-SERVEUR-3B-120d8f97.md`.
