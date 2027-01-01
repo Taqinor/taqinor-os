@@ -26,7 +26,7 @@ from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm.geste_touche import CLES_DU_GESTE
-from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.models import Lead, LeadActivity, MotifPerte, RelanceEtape
 from apps.crm.cadence_plan import calculer_echeances_cadence
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CadenceRelanceEtape
@@ -126,6 +126,34 @@ class PlusTardTests(_Base):
         self.assertTrue(LeadActivity.objects.filter(
             lead=self.lead, outcome='rappel',
             body__contains='rangé au Froid').exists())
+
+    def test_une_fiche_signee_n_est_ni_rangee_au_froid_ni_perdue(self):
+        """La ceinture du suivi : le refus nomme le champ, rien n'est écrit."""
+        self._deux_cycles()
+        MotifPerte.objects.create(company=self.company, nom='Prix trop élevé')
+        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.SIGNED)
+        decider = self.lead.relance_etapes.create(
+            company=self.company, cadence='generique', ordre=1,
+            canal='appel', cle='decider_suite', due_at=MERCREDI,
+            due_date=MERCREDI.date(), cadence_depart=MERCREDI,
+            libelle='Décider la suite')
+
+        def etat():
+            return (list(Lead.objects.filter(pk=self.lead.pk).values()),
+                    list(self.lead.relance_etapes.order_by('pk').values()),
+                    self.lead.activites.count())
+
+        avant = etat()
+        for resp in (
+                self._plus_tard(rappel_le='2027-03-01'),
+                self.api.post(
+                    f'/api/django/crm/relance-etapes/{decider.pk}/fait/',
+                    {'reponse': 'perdu', 'motif_perte': 'Prix trop élevé'},
+                    format='json')):
+            self.assertEqual(resp.status_code, 409, resp.data)
+            self.assertEqual(list(resp.data['erreurs']), ['reponse'])
+            self.assertIn('est signée', resp.data['erreurs']['reponse'])
+        self.assertEqual(etat(), avant)
 
     def test_une_date_du_trimestre_en_cours_reste_un_standby(self):
         self._deux_cycles()
