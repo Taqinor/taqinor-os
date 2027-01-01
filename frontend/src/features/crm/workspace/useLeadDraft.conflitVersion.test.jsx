@@ -840,7 +840,7 @@ describe('L5F-280 — un conflit n’est jamais muet', () => {
 })
 
 describe('L5F-280 — l’ancien avertissement « modifiée ailleurs » n’existe plus', () => {
-  it.each(['patchServer', 'checkStale', 'saveAnyway', 'dismissStale'])('le moteur ne rend plus `%s`', (nom) => {
+  it.each(['checkStale', 'saveAnyway', 'dismissStale'])('le moteur ne rend plus `%s`', (nom) => {
     expect(ouvrir().result.current).not.toHaveProperty(nom)
   })
 

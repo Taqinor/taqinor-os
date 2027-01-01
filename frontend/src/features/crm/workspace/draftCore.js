@@ -406,13 +406,13 @@ export function isSuggested(state, key) {
 // questionnaire web) vivent dans `reglesSections.js`. Elles restent servies d'ici, le temps que les composants de la
 // fiche les importent de leur nouvelle adresse.
 export {
-  SEGMENTS_PRO, SECTION_FIELDS, SECTION_TRAVAIL, sectionCoeurGroupes, sectionCoeurKeys, sectionEstVide,
+  SEGMENTS_PRO, SECTION_FIELDS, SECTION_TRAVAIL, sectionCoeurGroupes, sectionEstVide,
   sectionAutoRepliee, WEB_ORIGIN_FIELDS, WEB_QUESTIONNAIRE_STRUCTURED_FIELDS, CHAMPS_SITE, etatChampSite,
   champsSiteAPoser, PERIODICITES_FACTURE, factureAuMois, estValeurWebRenseignee, hasWebQuestionnaireData,
 } from './reglesSections.js'
 
 // ── Transformation de charge utile (PATCH partiel / création) ────────────────
-// Miroir du transform de LeadForm.handleSubmit : '' | undefined → null, les
+// Charge envoyée : '' | undefined → null, les
 // booléens passent tels quels, et l'été suit l'hiver quand `ete_differente`
 // est faux. `subset` = clés dirty (flush) OU tous les champs (création).
 export function toPayload(subset) {
@@ -552,7 +552,6 @@ export function initState({
     touched: false,
     composer: { note: restoredDraft && restoredDraft.note ? restoredDraft.note : '', file: null },
     wa: { selected: [], langue: (lead && lead.langue_preferee) || 'fr', preview: null },
-    bill: { editing: false, hiver: '', ete: '', error: null },
   }
   // Brouillon retrouvé : il est comparé tout de suite à la fiche reçue (un champ changé ailleurs depuis se voit).
   // Une ligne de liste plus ANCIENNE que la copie ne juge rien : la lecture d'ouverture le fera.
@@ -661,8 +660,8 @@ export function reducer(state, action) {
     // vol, statut) ; ce qui n'est pas de la saisie repart à neuf, comme à toute ouverture.
     case 'REPRENDRE': {
       const { etat } = action
-      const { wa, bill, nonRelue } = initState({ lead: etat.server, mode: 'edit' })
-      return { ...etat, wa, bill, nonRelue }
+      const { wa, nonRelue } = initState({ lead: etat.server, mode: 'edit' })
+      return { ...etat, wa, nonRelue }
     }
 
     // MAJEUR2 — « Abandonner » : la saisie de cette fiche est jetée, rien ne reste à envoyer.
@@ -824,18 +823,6 @@ export function reducer(state, action) {
       return { ...state, wa: { ...state.wa, preview: action.preview } }
     case 'WA_RESET':
       return { ...state, wa: { ...state.wa, selected: [], preview: null } }
-
-    case 'BILL_START':
-      return { ...state, bill: { editing: true, hiver: action.hiver ?? '', ete: action.ete ?? '', error: null } }
-    case 'BILL_CANCEL':
-      return { ...state, bill: { editing: false, hiver: '', ete: '', error: null } }
-    case 'BILL_SET':
-      return { ...state, bill: { ...state.bill, ...(action.patch || {}), error: null } }
-    case 'BILL_ERROR':
-      return { ...state, bill: { ...state.bill, error: action.error } }
-
-    case 'SET_SAVE_STATE':
-      return { ...state, saveState: action.saveState, saveError: action.error ?? null }
 
     default:
       return state

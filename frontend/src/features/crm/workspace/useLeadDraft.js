@@ -35,7 +35,7 @@ const MESSAGE_DROIT = "Non enregistré : vous n'avez pas le droit de modifier ce
 const MESSAGE_NOM_REQUIS = 'Nom requis'
 const CHAMPS_DE_SAISIE = 'input, textarea, select, [contenteditable="true"]'
 
-// VX93 — dernière ville saisie (création). Miroir de LeadForm.jsx.
+// VX93 — dernière ville saisie (création).
 const LAST_VILLE_KEY = 'vx93.lead.ville'
 const readLastVille = () => {
   try { return localStorage.getItem(LAST_VILLE_KEY) || '' } catch { return '' }
@@ -632,7 +632,7 @@ export function useLeadDraft(lead, {
     })
     // On lit `leadRef.current` (jamais `lead` directement) pour ne recharger
     // qu'à un VRAI changement d'id/mode (un simple re-rendu du parent ne doit
-    // pas clobberer les éditions en cours — cf. commentaire liveLead LeadForm).
+    // pas clobberer les éditions en cours).
   }, [lead?.id, mode, currentUserId, dispatch])
 
   // ── Autosauvegarde débouncée (édition seulement) ─────────────────────────

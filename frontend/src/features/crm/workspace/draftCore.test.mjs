@@ -60,12 +60,11 @@ test('canonEq — booléens et objets (custom_data) par contenu', () => {
   assert.equal(canonEq({ a: 1 }, { a: 2 }), false)
 })
 
-test('LOAD_LEAD purge TOUT l\'état satellite (wa/note/bill, tri, champs de côté, panne)', () => {
+test('LOAD_LEAD purge TOUT l\'état satellite (wa/note, tri, champs de côté, panne)', () => {
   const dirty = editState({
     draft: { nom: 'X' },
     wa: { selected: [1, 2], langue: 'darija', preview: { message: 'hi' } },
     composer: { note: 'brouillon note', file: {} },
-    bill: { editing: true, hiver: '650', ete: '', error: 'boom' },
     base: { nom: 'Karim' },
     envoye: { nom: ['X'] },
     conflits: { nom: { actuelle: 'Z' } },
@@ -81,7 +80,6 @@ test('LOAD_LEAD purge TOUT l\'état satellite (wa/note/bill, tri, champs de côt
   assert.equal(next.wa.preview, null)
   assert.equal(next.composer.note, '')
   assert.equal(next.composer.file, null)
-  assert.equal(next.bill.editing, false)
   for (const tranche of ['base', 'envoye', 'conflits', 'ecartes', 'messagesEcartes']) assert.deepEqual(next[tranche], {}, tranche)
   for (const tranche of ['refused', 'panne', 'saveError']) assert.equal(next[tranche], null, tranche)
   assert.equal(next.saveState, 'idle')

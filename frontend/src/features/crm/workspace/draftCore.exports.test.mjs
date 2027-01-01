@@ -7,6 +7,7 @@ import * as coeur from './draftCore.js'
 import * as regles from './reglesSections.js'
 
 // [nom, nature] — 'function' ou 'object' (constantes : listes, tables), 'string' pour une constante texte.
+// L5F-208 : `sectionCoeurKeys` retiré (lu par deux tests seulement ; ils lisent `sectionCoeurGroupes`).
 const EXPORTS = [
   ['CHAMPS_ENSEMBLE', 'object'],
   ['CHAMPS_SITE', 'object'],
@@ -56,7 +57,6 @@ const EXPORTS = [
   ['resteAEnvoyer', 'function'],
   ['sectionAutoRepliee', 'function'],
   ['sectionCoeurGroupes', 'function'],
-  ['sectionCoeurKeys', 'function'],
   ['sectionEstVide', 'function'],
   ['signatureCharge', 'function'],
   ['toPayload', 'function'],
@@ -72,6 +72,6 @@ test('draftCore — la liste des exports et leur nature ne bougent pas', () => {
 // L5F-204 — les règles par section vivent dans `reglesSections.js` ; `draftCore.js` sert les MÊMES objets (pas une copie).
 test('reglesSections — chaque règle est servie à l\'identique par draftCore', () => {
   const noms = Object.keys(regles)
-  assert.ok(noms.length >= 16)
+  assert.ok(noms.length >= 15)
   for (const nom of noms) assert.equal(coeur[nom], regles[nom], nom)
 })

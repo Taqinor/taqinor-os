@@ -147,10 +147,6 @@ export function sectionCoeurGroupes(state, id) {
   return requis.filter((g) => Array.isArray(g) && g.some((k) => champs.includes(k)))
 }
 
-export function sectionCoeurKeys(state, id) {
-  return sectionCoeurGroupes(state, id).flat()
-}
-
 // Même sémantique du vide que le serveur (`not lead.facture_hiver`) : un
 // montant à 0 n'est PAS renseigné.
 function rempliCommeServeur(v) {
