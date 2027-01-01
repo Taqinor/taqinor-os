@@ -5,17 +5,17 @@
 // avec planification email et épinglage tableau de bord.
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
+import { BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
 import api from '../api/axios'
 import reportingApi from '../api/reportingApi'
 import fetchAllPages from '../utils/fetchAllPages'
 import crmApi from '../api/crmApi'
-import { downloadXlsx } from '../api/importApi'
+import { downloadXlsx, filenameFromResponse } from '../api/importApi'
 import { downloadBlobInGesture } from '../utils/downloadBlob'
 import { formatNumber } from '../lib/format'
 import {
   Button, Card, CardHeader, CardTitle, CardDescription, CardContent,
-  Tabs, TabsList, TabsTrigger, TabsContent, Skeleton, EmptyState, Input, Spinner,
+  Tabs, TabsList, TabsTrigger, TabsContent, Skeleton, EmptyState, Input,
   Badge,
 } from '../ui'
 // VX28/VX148 — un seul langage de graphique (kit ui/charts), un seul
@@ -26,10 +26,12 @@ import { BarArrondie, ChartEmpty } from '../ui/charts'
 import { PageHeader } from '../ui/PageHeader'
 import { Table as SharedTable } from './reporting/Table'
 import { StateBlock } from '../components/StateBlock'
-import { toast } from '../ui/confirm'
+import BoutonExport from '../features/reporting/socle/BoutonExport'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes } from '../hooks/useHasPermission'
 import useDroitMetier from '../features/sav/useDroitMetier'
 import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
+import { libellePeriode } from '../features/reporting/socle/periodes'
+import { STATUS_LABELS as STATUTS_CHANTIER } from '../features/installations/statuses'
 
 // L9 — types filtrables du Journal d'activité (clés acceptées par ?type=).
 const AUDIT_TYPES = [
@@ -104,9 +106,6 @@ function Table({ headers, rows, footer }) {
 // formatées) — base du pied « Total » L882.
 const sumBy = (arr, key) => (arr || []).reduce((s, o) => s + Number(o[key] || 0), 0)
 
-// L5 D1 (S4) — un export raté le dit.
-const EXPORT_RATE = "L'export n'a pas pu être fait. Réessayez."
-
 // FG101 — Lien de forage (drill-down) : affiche la valeur + un lien vers la
 // liste filtrée.  Peut être utilisé comme cellule de tableau (Row[0]).
 function DrillLink({ to, children }) {
@@ -129,20 +128,15 @@ function Subhead({ children }) {
 // Carte de rapport T13/T14/T15 (export Excel via le chemin /reports/<kind>/).
 // `params` (période) est transmis à l'export pour qu'il honore le filtre.
 function ReportCard({ title, kind, params, exportable = true, children }) {
-  const onExport = () => api
+  const onExport = (sortie) => api
     .get(`/reporting/reports/${kind}/`,
-      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob', suppressErrorToast: true })
-    .then(r => downloadXlsx(r.data, `rapport-${kind}.xlsx`))
-    .catch(() => { toast.error(EXPORT_RATE) })
+      { params: { ...(params || {}), export: 'xlsx', sortie }, responseType: 'blob', suppressErrorToast: true })
+    .then(r => downloadXlsx(r.data, filenameFromResponse(r, `rapport-${kind}.xlsx`)))
   return (
     <Card>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <CardTitle>{title}</CardTitle>
-        {exportable && (
-          <Button variant="outline" size="sm" onClick={onExport}>
-            <Download /> Exporter Excel
-          </Button>
-        )}
+        {exportable && <BoutonExport onExporter={onExport} />}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -151,22 +145,18 @@ function ReportCard({ title, kind, params, exportable = true, children }) {
 
 // Carte « insight » avec un bouton d'export personnalisé (chemin différent des
 // rapports T13/T14/T15). onExport optionnel : pas de bouton si absent.
-// VX172 — `busy` : pending visible pendant l'export.
 // VX189(c) — `className` passthrough (ex. `cv-auto` — content-visibility sur
 // une carte liste/texte sous le pli, jamais sur une carte à graphique).
-function InsightCard({ title, note, onExport, busy, className, children }) {
+function InsightCard({ title, note, portee, onExport, className, children }) {
   return (
     <Card className={className}>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div className="space-y-1">
           <CardTitle>{title}</CardTitle>
           {note && <CardDescription>{note}</CardDescription>}
+          {portee && <CardDescription>{portee}</CardDescription>}
         </div>
-        {onExport && (
-          <Button variant="outline" size="sm" onClick={onExport} disabled={!!busy}>
-            {busy ? <Spinner /> : <Download />} Exporter Excel
-          </Button>
-        )}
+        {onExport && <BoutonExport onExporter={onExport} />}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -174,6 +164,11 @@ function InsightCard({ title, note, onExport, busy, className, children }) {
 }
 
 const fmt = (n) => formatNumber(n)
+
+// S2 — ce que chaque carte Insights écrit sur la période.
+const TOUT_HISTORIQUE = 'La période ne s’applique pas : tout l’historique.'
+const ETAT_ACTUEL = 'La période ne s’applique pas : situation actuelle.'
+const FILTRE_PROPRE = 'La période ne s’applique pas : voir le filtre « Depuis » ci-dessous.'
 
 // ── FG91 — Mes rapports sauvegardés ─────────────────────────────────────────
 // Labels FR pour les choix server.
@@ -264,16 +259,19 @@ function SavedReportForm({ initial, onSave, onCancel }) {
 function MesRapports() {
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
+  // S3 — une lecture ratée se dit ; elle n'est jamais une liste vide.
+  const [erreur, setErreur] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)  // null = nouveau
   const [deletingId, setDeletingId] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
+    setErreur(false)
     // Toutes les pages (fetchAllPages), jamais la seule page 1.
     fetchAllPages((page, extra) => reportingApi.listSavedReports({ page, ...extra }).then(r => r.data))
       .then(rows => setReports(Array.isArray(rows) ? rows : (rows?.results || [])))
-      .catch(() => setReports([]))
+      .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }, [])
 
@@ -314,6 +312,10 @@ function MesRapports() {
         {[1, 2].map(i => <Skeleton key={i} className="h-20 w-full" />)}
       </div>
     )
+  }
+
+  if (erreur) {
+    return <StateBlock error="Vos rapports n'ont pas pu être chargés." onRetry={load} />
   }
 
   return (
@@ -456,9 +458,10 @@ export function Component() {
   const [profitability, setProfitability] = useState(null)
   // État par carte : 'loading' | 'ok' | 'error'.
   const [status, setStatus] = useState({})
-  // Période optionnelle (?from=&to=) appliquée à ventes/stock/service.
+  // Période optionnelle (?from=&to=) : ventes, service, commissions, rentabilité.
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [onglet, setOnglet] = useState('ventes')
   // L9 — filtres du Journal d'activité (l'endpoint accepte ?user, ?type,
   // ?since) : pilotent l'affichage ET l'export .xlsx de la carte Journal.
   const [auditUser, setAuditUser] = useState('')
@@ -493,8 +496,13 @@ export function Component() {
       delete next.stock
       delete next.service
       delete next.attribution
+      delete next.commissions
+      delete next.profitability
       return next
     })
+    // Jamais les montants de l'ancienne période sous les nouvelles dates.
+    setCommissions(null)
+    setProfitability(null)
   }
   const onFrom = (e) => { resetPeriodCards(); setFrom(e.target.value) }
   const onTo = (e) => { resetPeriodCards(); setTo(e.target.value) }
@@ -524,18 +532,28 @@ export function Component() {
     if (peutAttribution) load('attribution', crmApi.getAttributionLeads(attrParams), setAttribution)
   }, [from, to, load, peutLireChantiers, peutVentes, peutStock, peutAttribution])
 
-  // Les insights (all-time) ne sont chargés qu'une fois.
+  // Commissions (admin) et rentabilité (admin, WIR100c) suivent la période ;
+  // une réponse d'une période dépassée est jetée.
+  useEffect(() => {
+    if (!estAdmin) return undefined
+    let actuel = true
+    const params = { ...(from && { from }), ...(to && { to }) }
+    const suivre = (key, promise, setter) => promise
+      .then((r) => { if (actuel) { setter(r.data); setCardStatus(key, 'ok') } })
+      .catch(() => { if (actuel) { setter(null); setCardStatus(key, 'error') } })
+    suivre('commissions', reportingApi.commissions(params), setCommissions)
+    suivre('profitability', reportingApi.profitability(params), setProfitability)
+    return () => { actuel = false }
+  }, [from, to, estAdmin, setCardStatus])
+
+  // Les autres insights (tout l'historique) ne sont chargés qu'une fois.
   useEffect(() => {
     if (peutRecurrent) load('recurring', reportingApi.recurringRevenue(), setRecurring)
     // Réservé owner/responsable — un refus (403) est traité comme « erreur ».
     if (estAdmin) load('jobCosting', reportingApi.jobCosting(), setJobCosting)
     if (peutAnalytics) load('analytics', reportingApi.analytics(), setAnalytics)
-    // N99 — réservé admin.
-    if (estAdmin) load('commissions', reportingApi.commissions(), setCommissions)
     // WIR22 — réservé responsable/admin (backend IsResponsableOrAdmin).
     load('integrite', reportingApi.integriteInsight(), setIntegrite)
-    // WIR100(c) — réservé admin (un 403 est traité comme « erreur »).
-    if (estAdmin) load('profitability', reportingApi.profitability(), setProfitability)
   }, [load, estAdmin, peutRecurrent, peutAnalytics])
 
   // Paramètres de filtre du Journal (envoyés à l'endpoint et à l'export).
@@ -564,17 +582,13 @@ export function Component() {
     resetAuditCard(); setAuditUser(''); setAuditType(''); setAuditSince('')
   }
 
-  // VX172 — geste ouvert AVANT le premier `await` + pending visible par carte
-  // (clé = slug) sur les boutons « Exporter Excel » des Insights.
-  const [insightExportBusy, setInsightExportBusy] = useState({})
-  const exportInsight = (slug, params) => () => {
+  // VX172 — geste ouvert AVANT le premier `await` (iOS).
+  const exportInsight = (slug, params) => (sortie) => {
     const pending = downloadBlobInGesture()
-    setInsightExportBusy((b) => ({ ...b, [slug]: true }))
-    reportingApi.insightXlsx(slug, params)
-      .then(r => pending.deliver(r.data, `${slug}.xlsx`))
-      // Ferme l'onglet vide ouvert dans le geste (iOS) avant de dire l'échec.
-      .catch(() => { pending.win?.close(); toast.error(EXPORT_RATE) })
-      .finally(() => setInsightExportBusy((b) => ({ ...b, [slug]: false })))
+    return reportingApi.insightXlsx(slug, params, sortie)
+      .then(r => pending.deliver(r.data, filenameFromResponse(r, `${slug}.xlsx`)))
+      // Ferme l'onglet vide ouvert dans le geste avant de dire l'échec.
+      .catch((e) => { pending.win?.close(); throw e })
   }
 
   const periodParams = {}
@@ -613,7 +627,7 @@ export function Component() {
     } else if (key === 'analytics') {
       load('analytics', reportingApi.analytics(), setAnalytics)
     } else if (key === 'commissions') {
-      load('commissions', reportingApi.commissions(), setCommissions)
+      load('commissions', reportingApi.commissions(periodParams), setCommissions)
     } else if (key === 'integrite') {
       load('integrite', reportingApi.integriteInsight(), setIntegrite)
     } else if (key === 'audit') {
@@ -637,7 +651,7 @@ export function Component() {
       {/* VX28 — PageHeader unifié (remplace le `.page-header` + `<h2>` nu). */}
       <PageHeader title="Rapports" icon={BarChart3} />
 
-      <Tabs defaultValue="ventes">
+      <Tabs value={onglet} onValueChange={setOnglet}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="ventes">Ventes &amp; pipeline</TabsTrigger>
           <TabsTrigger value="stock">Stock</TabsTrigger>
@@ -646,22 +660,33 @@ export function Component() {
           <TabsTrigger value="mes-rapports">Mes rapports</TabsTrigger>
         </TabsList>
 
-        {/* ── Filtre de période (ventes / stock / service) ── */}
-        <div className="my-3 flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Du</span>
-            <Input type="date" value={from} onChange={onFrom} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Au</span>
-            <Input type="date" value={to} onChange={onTo} />
-          </label>
-          {(from || to) && (
-            <Button variant="outline" size="sm" onClick={onClearPeriod}>
-              Effacer la période
-            </Button>
-          )}
-        </div>
+        {/* ── Filtre de période (ventes / service). S2 — là où le rapport
+            l'ignore, le filtre est retiré et l'écran le dit. ── */}
+        {(onglet === 'ventes' || onglet === 'service' || onglet === 'insights') && (
+          <>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">Du</span>
+                <Input type="date" value={from} onChange={onFrom} />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">Au</span>
+                <Input type="date" value={to} onChange={onTo} />
+              </label>
+              {(from || to) && (
+                <Button variant="outline" size="sm" onClick={onClearPeriod}>
+                  Effacer la période
+                </Button>
+              )}
+            </div>
+            <p className="mb-3 mt-1 text-sm text-muted-foreground">{libellePeriode({ from, to })}</p>
+          </>
+        )}
+        {onglet === 'stock' && (
+          <p className="my-3 text-sm text-muted-foreground">
+            La période ne change pas ce rapport : il montre le stock actuel.
+          </p>
+        )}
 
         {/* ── Ventes & pipeline ── */}
         <TabsContent value="ventes">
@@ -819,13 +844,14 @@ export function Component() {
                 Tickets ouverts : <strong className="tabular-nums">{fmt(service.tickets_ouverts)}</strong>
                 {' · '}résolus : <span className="tabular-nums">{fmt(service.tickets_resolus)}</span>
                 {' · '}garanties expirant ≤90 j : <span className="tabular-nums">{fmt(service.garanties_expirantes_90j)}</span>
+                {(from || to) && ' (à partir d’aujourd’hui, hors période)'}
               </p>
               <Subhead>Chantiers par statut</Subhead>
               {/* VX148 — répartition en graphe AU-DESSUS de la table (qui
                   garde le lien de drill-down par statut). */}
               {service.chantiers_par_statut.length > 0 ? (
                 <BarArrondie
-                  data={service.chantiers_par_statut.map((c) => ({ label: c.statut, value: c.count }))}
+                  data={service.chantiers_par_statut.map((c) => ({ label: STATUTS_CHANTIER[c.statut] || c.statut, value: c.count }))}
                   layout="vertical"
                   tone="info"
                   name="Chantiers"
@@ -839,7 +865,7 @@ export function Component() {
               {/* FG101 — clic sur statut → liste chantiers filtrée */}
               <Table headers={['Statut', 'Nombre']}
                      rows={service.chantiers_par_statut.map(c => [
-                       <DrillLink to={`/chantiers?statut=${encodeURIComponent(c.statut)}`}>{c.statut}</DrillLink>,
+                       <DrillLink to={`/chantiers?statut=${encodeURIComponent(c.statut)}`}>{STATUTS_CHANTIER[c.statut] || c.statut}</DrillLink>,
                        fmt(c.count),
                      ])}
                      footer={['Total', fmt(sumBy(service.chantiers_par_statut, 'count'))]} />
@@ -855,8 +881,8 @@ export function Component() {
         <TabsContent value="insights">
           <div className="space-y-6">
             {peutRecurrent && <InsightCard title="Revenu récurrent (contrats de maintenance)"
-                         onExport={exportInsight('recurring-revenue')}
-                         busy={insightExportBusy['recurring-revenue']}>
+                         portee={ETAT_ACTUEL}
+                         onExport={exportInsight('recurring-revenue')}>
               {status.recurring === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('recurring')} />
               ) : recurring ? (
@@ -876,8 +902,8 @@ export function Component() {
             </InsightCard>}
 
             {peutJournal && <InsightCard title="Journal d'activité (qui a fait quoi)"
-                         onExport={exportInsight('audit-log', auditParams)}
-                         busy={insightExportBusy['audit-log']}>
+                         portee={FILTRE_PROPRE}
+                         onExport={exportInsight('audit-log', auditParams)}>
               {/* L9 — filtres user / type / depuis pilotant l'endpoint et l'export. */}
               <div className="mb-3 flex flex-wrap items-end gap-2">
                 <Input value={auditUser} onChange={onAuditUser}
@@ -912,8 +938,8 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Coût de revient par chantier"
                          note="(interne — visible owner/responsable)"
-                         onExport={jobCosting ? exportInsight('job-costing') : undefined}
-                         busy={insightExportBusy['job-costing']}>
+                         portee={TOUT_HISTORIQUE}
+                         onExport={jobCosting ? exportInsight('job-costing') : undefined}>
               {status.jobCosting === 'error' ? (
                 <p className="text-sm text-muted-foreground">Réservé admin / responsable.</p>
               ) : jobCosting ? (
@@ -937,8 +963,8 @@ export function Component() {
             </InsightCard>}
 
             {peutAnalytics && <InsightCard title="Analytics (délais & kWc installés)"
-                         onExport={exportInsight('analytics')}
-                         busy={insightExportBusy['analytics']}>
+                         portee={TOUT_HISTORIQUE}
+                         onExport={exportInsight('analytics')}>
               {status.analytics === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('analytics')} />
               ) : analytics ? (
@@ -967,11 +993,14 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Commissions commerciales"
                          note="(interne — visible admin ; configuré dans Paramètres)"
+                         portee={`Période sur la date d’acceptation du devis : ${libellePeriode({ from, to })}.`}
                          onExport={commissions?.enabled
-                           ? exportInsight('commissions') : undefined}
-                         busy={insightExportBusy.commissions}>
+                           ? exportInsight('commissions', periodParams) : undefined}>
               {status.commissions === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
+              )}
+              {!commissions && status.commissions !== 'error' && (
+                <p className="text-sm text-muted-foreground">Chargement…</p>
               )}
               {commissions && !commissions.enabled && (
                 <p className="text-sm text-muted-foreground">
@@ -1001,11 +1030,14 @@ export function Component() {
                 jamais client-facing), export xlsx. */}
             {estAdmin && <InsightCard title="Rentabilité par segment"
                          note="(interne — visible admin)"
+                         portee={`Période sur la date de création du chantier : ${libellePeriode({ from, to })}.`}
                          onExport={profitability?.rows?.length
-                           ? exportInsight('profitability') : undefined}
-                         busy={insightExportBusy.profitability}>
+                           ? exportInsight('profitability', periodParams) : undefined}>
               {status.profitability === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
+              )}
+              {!profitability && status.profitability !== 'error' && (
+                <p className="text-sm text-muted-foreground">Chargement…</p>
               )}
               {profitability && (profitability.rows || []).length === 0 && (
                 <p className="text-sm text-muted-foreground">Aucune donnée.</p>
@@ -1026,6 +1058,7 @@ export function Component() {
                 texte (badge + liste), jamais un graphique recharts. */}
             <InsightCard title="Contrôle d'intégrité"
                          note="Anomalies inter-documents (YSERV13)"
+                         portee={ETAT_ACTUEL}
                          className="cv-auto">
               {status.integrite === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('integrite')} />

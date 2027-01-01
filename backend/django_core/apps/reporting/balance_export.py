@@ -15,7 +15,10 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
-from .export_fichier import reponse_xlsx
+from .export_fichier import (
+    PARAM_SORTIE, nom_donnees, reponse_xlsx, sortie_demandee,
+    valider_sortie,
+)
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -53,7 +56,7 @@ def _tranche_de(jours):
     return '90_plus'
 
 
-def _balance(user, tranche=None):
+def _balance(user, tranche=None, totaux=True):
     """(résumé par client, détail par facture), bornés à la société.
 
     Réutilise la même source/bucketing que l'endpoint JSON
@@ -94,7 +97,7 @@ def _balance(user, tranche=None):
     ] for e in ordered for f, cle in sorted(
         e['factures'], key=lambda p: p[0].jours_retard, reverse=True)]
     # Pied de page : totaux par tranche (réconciliation comptable).
-    if rows:
+    if rows and totaux:
         rows.append([
             'Total',
             sum(r[1] for r in rows), sum(r[2] for r in rows),
@@ -113,17 +116,18 @@ def balance_agee_rows(user):
 
 
 @extend_schema(
-    parameters=[OpenApiParameter(
+    parameters=[PARAM_SORTIE, OpenApiParameter(
         'bucket', OpenApiTypes.STR, required=False,
         enum=['all', *TRANCHES])],
     responses={(200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'): OpenApiTypes.BINARY})
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export')])
+@valider_sortie
 def balance_agee_export(request):
     """GET → .xlsx de la balance âgée (résumé par client + détail par facture),
     borné à la société de l'utilisateur connecté. ``?bucket=`` suit la tranche
-    choisie à l'écran."""
+    choisie à l'écran. ``?sortie=donnees`` : une ligne par facture."""
     user = request.user
     if not user.company_id and not user.is_superuser:
         return Response({'detail': 'Accès refusé.'}, status=403)
@@ -131,7 +135,8 @@ def balance_agee_export(request):
     if tranche != 'all' and tranche not in TRANCHES:
         return Response({'detail': 'Tranche inconnue.'}, status=400)
     tranche = None if tranche == 'all' else tranche
-    rows, detail = _balance(user, tranche)
+    donnees = sortie_demandee(request) == 'donnees'
+    rows, detail = _balance(user, tranche, totaux=not donnees)
     # Même « aujourd'hui » que ``Facture.jours_retard``, qui classe les lignes.
     arrete = timezone.now().date()
     nom = f'balance-agee-{arrete.isoformat()}'
@@ -139,6 +144,9 @@ def balance_agee_export(request):
     if tranche:
         nom += '-' + tranche.replace('_plus', '-plus').replace('_', '-')
         libelle = TRANCHES[tranche][1]
+    if donnees:
+        return reponse_xlsx(nom_donnees(nom), DETAIL_HEADERS, detail,
+                            sheet_title='Détail par facture')
     return reponse_xlsx(
         f'{nom}.xlsx', BALANCE_AGEE_HEADERS, rows, sheet_title='Balance âgée',
         entete=[f'Balance âgée arrêtée au {arrete:%d/%m/%Y} — tranche : {libelle}'],

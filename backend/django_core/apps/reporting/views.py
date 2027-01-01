@@ -9,6 +9,9 @@ from apps.ventes.models import Facture, LigneFacture, Devis
 from apps.stock.models import Produit
 from apps.crm.models import Client
 from authentication.permissions import IsResponsableOrAdmin
+from .export_fichier import (
+    PARAM_SORTIE, export_xlsx, ligne_coupure, sortie_demandee, valider_sortie,
+)
 from .gardes_lecture import lecture_source  # ADRG70
 from apps.roles.permissions import DroitDeLaGrille  # ADRG73
 from core.analytics_db import analytics_queryset
@@ -106,6 +109,7 @@ _VIEWS_DASHBOARD_REPONSE = inline_serializer('ViewsDashboardReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('compare', OpenApiTypes.STR, required=False),
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
@@ -116,6 +120,7 @@ _VIEWS_DASHBOARD_REPONSE = inline_serializer('ViewsDashboardReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def dashboard(request):
     """
     Retourne tous les agregats pour la page Reporting en un seul appel.
@@ -256,7 +261,6 @@ def dashboard(request):
     # ── Export .xlsx (KPIs + créances clients) — scopé société ────────────
     if request.query_params.get('export') == 'xlsx':
         from apps.crm.exports import build_xlsx_response
-        from .export_fichier import ligne_coupure
         headers = ['Section', 'Libellé', 'Valeur', 'Détail']
         rows = [
             ['KPI', 'CA encaissé HT (DH)', float(ca_paye), 'Factures payées'],
@@ -273,7 +277,14 @@ def dashboard(request):
                 f"{c['nb_factures']} facture(s) · retard max "
                 f"{c['jours_retard_max']} j",
             ])
-        if nb_clients_debiteurs > len(creances_list):
+        coupe = nb_clients_debiteurs > len(creances_list)
+        if sortie_demandee(request) == 'donnees':
+            return export_xlsx(
+                'reporting-dashboard.xlsx', headers, rows, 'Reporting',
+                request=request,
+                coupure=(len(creances_list), nb_clients_debiteurs)
+                if coupe else None)
+        if coupe:
             rows.append(ligne_coupure(len(creances_list), nb_clients_debiteurs)
                         + ['Créances clients', '', ''])
         return build_xlsx_response(

@@ -57,6 +57,14 @@ class TestSavTicketsPivot(SavPivotBase):
         body = b''.join(resp.streaming_content) if resp.streaming else resp.content
         self.assertTrue(body.startswith(b'PK'))
 
+    def test_export_sortie_donnees_et_sortie_inconnue(self):
+        url = '/api/django/reporting/insights/sav-tickets-pivot/?export=xlsx'
+        resp = self.api.get(url + '&sortie=donnees')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('pivot-tickets-sav_donnees.xlsx',
+                      resp['Content-Disposition'])
+        self.assertEqual(self.api.get(url + '&sortie=autre').status_code, 400)
+
     def test_gated_to_responsable_or_admin(self):
         limited = User.objects.create_user(
             username='zsav7_limited', password='x', company=self.company)

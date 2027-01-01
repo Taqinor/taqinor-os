@@ -20,14 +20,16 @@ const reportingApi = {
   commissions: (params) =>
     api.get('/reporting/insights/commissions/', { params }),
   // Export xlsx d'un insight donné (recurring-revenue, audit-log, analytics).
-  insightXlsx: (slug, params) =>
+  insightXlsx: (slug, params, sortie) =>
     api.get(`/reporting/insights/${slug}/`,
-      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob' }),
+      { params: { ...(params || {}), export: 'xlsx', sortie }, responseType: 'blob' }),
   // Export .xlsx de la balance âgée (créances par client + tranches d'âge),
   // borné à la société côté serveur. `bucket` : la tranche choisie à l'écran.
-  balanceAgeeXlsx: (bucket) =>
-    api.get('/reporting/balance-agee/export/',
-      { params: bucket && bucket !== 'all' ? { bucket } : {}, responseType: 'blob', suppressErrorToast: true }),
+  balanceAgeeXlsx: (bucket, sortie) =>
+    api.get('/reporting/balance-agee/export/', {
+      params: { ...(bucket && bucket !== 'all' ? { bucket } : {}), sortie },
+      responseType: 'blob', suppressErrorToast: true,
+    }),
   // N32 — Archive documentaire (lecture seule) par client / par chantier.
   getArchiveClient: (id) => api.get(`/reporting/archive/client/${id}/`),
   getArchiveChantier: (id) => api.get(`/reporting/archive/chantier/${id}/`),
@@ -167,9 +169,9 @@ const reportingApi = {
   // WIR253/NTEXT11 — export fichier (csv|xlsx) de la définition rejouée.
   // xlsx peut renvoyer 503 si openpyxl est indisponible sur le serveur —
   // l'appelant lit le detail via un blob d'erreur (`messageErreurBlob`).
-  exportRapportDefinition: (id, format) =>
+  exportRapportDefinition: (id, format, sortie) =>
     api.get(`/reporting/rapport-definitions/${id}/export/`, {
-      params: { format }, responseType: 'blob',
+      params: { format, sortie }, responseType: 'blob',
     }),
 
   // WIR22 — contrôle d'intégrité inter-documents (YSERV13) : anomalies

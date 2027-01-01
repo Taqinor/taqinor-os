@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -19,11 +19,6 @@ const { apiGet, reporting } = vi.hoisted(() => {
   }
 })
 
-const toastErreur = vi.hoisted(() => vi.fn())
-vi.mock('../ui/confirm', async (importOriginal) => {
-  const reel = await importOriginal()
-  return { ...reel, toast: { ...reel.toast, error: toastErreur } }
-})
 vi.mock('../api/axios', () => ({ default: { get: apiGet } }))
 vi.mock('../api/reportingApi', () => ({ default: reporting }))
 vi.mock('../api/crmApi', () => ({
@@ -49,6 +44,12 @@ function monter(auth) {
 }
 
 const CARTES_ADMIN = ['Coût de revient par chantier', 'Commissions commerciales', 'Rentabilité par segment']
+
+async function exporter(bouton, choix = /À lire/) {
+  const user = userEvent.setup()
+  await user.click(bouton)
+  await user.click(await screen.findByRole('menuitem', { name: choix }))
+}
 
 async function ouvrir(onglet) {
   await userEvent.setup().click(screen.getByRole('tab', { name: onglet }))
@@ -177,8 +178,8 @@ describe('Rapports — un export raté le dit (S4)', () => {
         : Promise.reject(new Error('500'))))
     monter({ ...DIRECTEUR, permissions: ['stock_voir', 'stock_export'] })
     await ouvrir('Stock')
-    await userEvent.setup().click(await screen.findByRole('button', { name: /Exporter Excel/ }))
-    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
+    await exporter(await screen.findByRole('button', { name: /Exporter Excel/ }))
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument()
   })
 
   it('carte insight : message exact', async () => {
@@ -187,9 +188,9 @@ describe('Rapports — un export raté le dit (S4)', () => {
     monter(DIRECTEUR)
     await ouvrir('Insights')
     const boutons = await screen.findAllByRole('button', { name: /Exporter Excel/ })
-    await userEvent.setup().click(boutons[0])
-    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
-    expect(reporting.insightXlsx).toHaveBeenCalled()
+    await exporter(boutons[0], /Données/)
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument()
+    expect(reporting.insightXlsx).toHaveBeenCalledWith('recurring-revenue', undefined, 'donnees')
   })
 })
 
@@ -202,5 +203,76 @@ describe('Rapports — « Mes rapports » sans code brut (S8)', () => {
     await ouvrir('Mes rapports')
     expect(await screen.findByText(/Envoi : Mensuel/)).toBeInTheDocument()
     expect(screen.getByText(/Tableau de bord/)).toBeInTheDocument()
+  })
+})
+
+describe('Rapports — la période posée est écrite (S2)', () => {
+  it('écrite sur Ventes et Insights ; retirée et annoncée sans effet sur Stock', async () => {
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'stock_voir'] })
+    expect(screen.getByText('Depuis le début')).toBeInTheDocument()
+    await userEvent.setup().type(screen.getByLabelText('Du'), '2026-03-01')
+    expect(screen.getByText('Depuis le 01/03/2026')).toBeInTheDocument()
+    await ouvrir('Insights')
+    expect(screen.getByLabelText('Du')).toHaveValue('2026-03-01')
+    expect(screen.getByText('Depuis le 01/03/2026')).toBeInTheDocument()
+    await ouvrir('Stock')
+    expect(screen.queryByLabelText('Du')).toBeNull()
+    expect(screen.getByText(/il montre le stock actuel/)).toBeInTheDocument()
+  })
+})
+
+describe('Rapports — la période sur Insights (S2)', () => {
+  const ADMIN = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir'] }
+
+  it('commissions et rentabilité suivent la période, leur export aussi', async () => {
+    reporting.commissions.mockResolvedValue({ data: { enabled: true, rows: [], total: '0', base_label: 'HT signé' } })
+    reporting.profitability.mockResolvedValue({ data: {
+      rows: [{ segment_value: 'residentiel', count: 1, revenue_ht: '0', margin: '0', margin_pct: 0 }],
+    } })
+    reporting.insightXlsx.mockRejectedValue(new Error('500'))
+    monter({ ...ADMIN, permissions: ['journal_activite_voir'] })
+    await userEvent.setup().type(screen.getByLabelText('Du'), '2026-03-01')
+    const periode = { from: '2026-03-01' }
+    await waitFor(() => expect(reporting.commissions).toHaveBeenLastCalledWith(periode))
+    expect(reporting.profitability).toHaveBeenLastCalledWith(periode)
+    await ouvrir('Insights')
+    expect(screen.getByText(/Période sur la date d’acceptation du devis/)).toBeInTheDocument()
+    expect(screen.getByText(/Période sur la date de création du chantier/)).toBeInTheDocument()
+    // Les autres cartes disent qu'elles l'ignorent.
+    expect(screen.getAllByText(/La période ne s’applique pas/).length).toBe(5)
+    for (const [titre, slug] of [['Commissions commerciales', 'commissions'],
+      ['Rentabilité par segment', 'profitability']]) {
+      // Le plus proche ancêtre du titre qui porte le bouton : SA carte.
+      let carte = screen.getByText(titre)
+      while (!within(carte).queryByRole('button', { name: /Exporter Excel/ })) carte = carte.parentElement
+      await exporter(within(carte).getByRole('button', { name: /Exporter Excel/ }))
+      expect(reporting.insightXlsx).toHaveBeenLastCalledWith(slug, periode, 'lire')
+    }
+  })
+})
+
+describe('Rapports — lecture ratée et statuts de chantier (S3)', () => {
+  it('« Mes rapports » : erreur et Réessayer, jamais une liste vide', async () => {
+    fetchAllPages.mockRejectedValueOnce(new Error('500'))
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: [] })
+    await ouvrir('Mes rapports')
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText('Aucun rapport sauvegardé')).toBeNull()
+    await userEvent.setup().click(reessayer)
+    expect(await screen.findByText('Aucun rapport sauvegardé')).toBeInTheDocument()
+  })
+
+  it('statuts de chantier en français', async () => {
+    apiGet.mockImplementation((url) => (url === '/reporting/reports/service/'
+      ? Promise.resolve({ data: {
+        chantiers_par_statut: [{ statut: 'materiel_commande', count: 2 }],
+        interventions_par_technicien: [],
+      } })
+      : Promise.reject(new Error('hors test'))))
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['installation_voir'] })
+    await ouvrir('Service')
+    expect(await screen.findByRole('link', { name: 'Matériel commandé' }))
+      .toHaveAttribute('href', '/chantiers?statut=materiel_commande')
+    expect(screen.queryByText('materiel_commande')).toBeNull()
   })
 })
