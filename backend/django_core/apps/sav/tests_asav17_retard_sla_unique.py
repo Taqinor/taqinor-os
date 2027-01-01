@@ -8,13 +8,18 @@ Run :
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.notifications.models import Notification
 from apps.notifications.types_evenements import EventType
+from apps.roles.models import Role
+from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
 from apps.sav import selectors
 from apps.sav.models import SavSlaSettings, Ticket
 from apps.sav.views import scan_sla_breaches
@@ -163,3 +168,129 @@ class RetardSlaUniqueTests(TestCase):
                 f'/sav?id={en_retard.pk}': (en_retard.sla_due_at, 'overdue'),
                 f'/sav?id={sans_echeance.pk}': (None, 'today'),
             })
+
+
+class VuesDuMatinTests(TestCase):
+    """XS-S3 — ``?vue=`` et ``compteurs-vues`` : même code, même portée."""
+
+    BASE = '/api/django/sav/tickets/'
+    VUES = ('en_retard', 'a_risque', 'aujourdhui', 'en_attente')
+
+    def setUp(self):
+        self.today = timezone.localdate()
+        self.company, _ = Company.objects.get_or_create(
+            slug='xss3-co', defaults={'nom': 'XSS3 Co'})
+        self.admin = User.objects.create_user(
+            username='xss3_admin', password='x', role_legacy='admin',
+            company=self.company)
+        role = Role.objects.create(
+            company=self.company, nom='Technicien XSS3',
+            permissions=list(TECHNICIEN_PERMISSIONS) + ['records_scope_equipe'],
+            est_systeme=False)
+        self.tech = User.objects.create_user(
+            username='xss3_tech', password='x', company=self.company,
+            role=role, role_legacy='responsable')
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='XSS3')
+        self._n = 0
+        j = timedelta(days=1)
+        en_cours = Ticket.Statut.EN_COURS
+        self.retard = self._ticket(sla_due_at=self.today - j, statut=en_cours)
+        self.auj = self._ticket(
+            sla_due_at=self.today, date_tournee=self.today)
+        self.demain = self._ticket(sla_due_at=self.today + j, user=self.tech)
+        self.plus_tard = self._ticket(
+            sla_due_at=self.today + 5 * j, date_tournee=self.today + j)
+        # Pause en cours : jamais « à risque », l'échéance est décalée.
+        self.attente = self._ticket(
+            sla_due_at=self.today, en_attente_client=True,
+            attente_depuis=self.today)
+        # Hors vues : annulé, résolu.
+        commun = dict(sla_due_at=self.today - j, date_tournee=self.today,
+                      en_attente_client=True, attente_depuis=self.today)
+        self._ticket(annule=True, **commun)
+        self._ticket(statut=Ticket.Statut.RESOLU, **commun)
+        # Autre société : jamais vu.
+        autre, _ = Company.objects.get_or_create(
+            slug='xss3-autre', defaults={'nom': 'XSS3 Autre'})
+        self._ticket(company=autre, **{**commun, 'en_attente_client': False})
+
+    def _ticket(self, company=None, user=None, **champs):
+        self._n += 1
+        user = user or self.admin
+        t = Ticket.objects.create(
+            company=company or self.company, reference=f'SAV-XSS3-{self._n}',
+            client=self.client_obj, type=Ticket.Type.CORRECTIF,
+            technicien_responsable=user, created_by=user)
+        Ticket.objects.filter(pk=t.pk).update(**champs)
+        t.refresh_from_db()
+        return t
+
+    def _api(self, user):
+        api = APIClient()
+        api.force_authenticate(user)
+        return api
+
+    def _ids(self, api, query):
+        r = api.get(f'{self.BASE}?{query}')
+        self.assertEqual(r.status_code, 200, r.content)
+        rows = r.data['results'] if isinstance(r.data, dict) else r.data
+        return {row['id'] for row in rows}
+
+    def _compteurs(self, api, query=''):
+        r = api.get(f'{self.BASE}compteurs-vues/?{query}')
+        self.assertEqual(r.status_code, 200, r.content)
+        return dict(r.data)
+
+    def test_chaque_vue(self):
+        api = self._api(self.admin)
+        attendu = {
+            'en_retard': {self.retard.pk},
+            'a_risque': {self.auj.pk, self.demain.pk},
+            'aujourdhui': {self.auj.pk},
+            'en_attente': {self.attente.pk},
+        }
+        for vue, ids in attendu.items():
+            with self.subTest(vue=vue):
+                self.assertEqual(self._ids(api, f'vue={vue}'), ids)
+                # « ouvert=tous » n'élargit pas la vue.
+                self.assertEqual(
+                    self._ids(api, f'vue={vue}&ouvert=tous'), ids)
+        self.assertEqual(
+            self._compteurs(api), {v: len(i) for v, i in attendu.items()})
+
+    def test_delai_de_prevenance_de_la_societe(self):
+        sla = SavSlaSettings.get(self.company)
+        sla.sla_warning_days = 5
+        sla.save()
+        self.assertEqual(
+            self._ids(self._api(self.admin), 'vue=a_risque'),
+            {self.auj.pk, self.demain.pk, self.plus_tard.pk})
+
+    def test_compteur_suit_la_portee_et_les_filtres(self):
+        api = self._api(self.tech)
+        compteurs = self._compteurs(api)
+        self.assertEqual(compteurs, {
+            'en_retard': 0, 'a_risque': 1, 'aujourdhui': 0, 'en_attente': 0})
+        for vue in self.VUES:
+            self.assertEqual(len(self._ids(api, f'vue={vue}')), compteurs[vue])
+        filtre = f'technicien={self.tech.pk}'
+        self.assertEqual(
+            self._compteurs(self._api(self.admin), filtre), compteurs)
+
+    def test_vue_inconnue_400(self):
+        for valeur in ('piece', ''):
+            r = self._api(self.admin).get(f'{self.BASE}?vue={valeur}')
+            self.assertEqual(r.status_code, 400, r.content)
+            self.assertIn('vue', str(r.content))
+
+    def test_pas_de_requete_par_ticket(self):
+        api = self._api(self.admin)
+        with CaptureQueriesContext(connection) as avant:
+            self._compteurs(api)
+        for _ in range(5):
+            self._ticket(sla_due_at=self.today)
+            self._ticket(sla_due_at=self.today, jours_pause=2)
+        with CaptureQueriesContext(connection) as apres:
+            self._compteurs(api)
+        self.assertEqual(len(apres), len(avant))

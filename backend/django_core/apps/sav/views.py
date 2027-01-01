@@ -42,7 +42,7 @@ from apps.records.champs_stricts import RegexStricte
 
 from . import (
     actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
-    textes_reserves,
+    textes_reserves, vues_file,
 )
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
@@ -953,6 +953,7 @@ class TicketEnDoubleError(APIException):
         OpenApiParameter('equipe', OpenApiTypes.INT, required=False),
         OpenApiParameter('ouvert', OpenApiTypes.STR, required=False, enum=['tous']),
         OpenApiParameter('annule', OpenApiTypes.STR, required=False, enum=['only', 'sans']),
+        OpenApiParameter('vue', OpenApiTypes.STR, required=False, enum=list(vues_file.VUES)),
     ]))
 class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
     """Tickets SAV + historique « chatter ». Cycle de vie propre (liste fermée
@@ -1035,6 +1036,8 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             raise ValidationError({'annule': ['Valeur attendue : only ou sans.']})
         if self.action == 'list' and annule:
             qs = qs.filter(annule=(annule == 'only'))
+        if self.action == 'list':  # XS-S3 — ``?vue=``
+            qs = vues_file.filtrer_selon_requete(qs, self.request)
         return qs
 
     def get_permissions(self):
@@ -1578,6 +1581,15 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             'traites': traites, 'echecs': echecs,
             'nb_traites': len(traites), 'nb_echecs': len(echecs),
         })
+
+    @extend_schema(responses=vues_file.SCHEMA_COMPTEURS)
+    @action(detail=False, methods=['get'], url_path='compteurs-vues',
+            pagination_class=None,
+            permission_classes=[HasPermissionOrLegacy('sav_voir')])
+    def compteurs_vues(self, request):
+        """XS-S3 — le nombre de tickets de chaque vue du matin."""
+        return Response(vues_file.compteurs(
+            self.filter_queryset(self.get_queryset()), request.user.company))
 
     @extend_schema(responses=TicketActivitySerializer(many=True))
     @action(detail=True, methods=['get'], url_path='historique', pagination_class=None,
