@@ -179,8 +179,52 @@ describe('RapportBuilderPage (PACT146)', () => {
     expect(within(croise).getByText('650')).toBeInTheDocument()
   })
 
-  it('supprime une définition', async () => {
+  it('ne supprime rien si la confirmation est refusée', async () => {
     const user = userEvent.setup()
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<RapportBuilderPage />)
+
+    const ligne = await screen.findByTestId('rapport-definition-4')
+    await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    expect(reportingApi.deleteRapportDefinition).not.toHaveBeenCalled()
+    confirmation.mockRestore()
+  })
+
+  it('affiche les libellés français servis par le catalogue, jamais les codes', async () => {
+    const user = userEvent.setup()
+    coreApi.datasetsExplorateur.list.mockResolvedValue({
+      data: [{
+        ...DATASETS[0],
+        champs: [
+          { name: 'statut', label: 'Statut' },
+          { name: 'technicien__username', label: 'Technicien' },
+          { name: 'cout_interne', label: 'Coût interne' },
+          { name: 'date_creation', label: 'Date de création' },
+        ],
+      }],
+    })
+    reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_PLAT })
+    render(<RapportBuilderPage />)
+
+    const ligne = await screen.findByTestId('rapport-definition-4')
+    expect(within(ligne).getByText('Tickets SAV')).toBeInTheDocument()
+    expect(within(ligne).queryByText('sav_tickets')).toBeNull()
+
+    await user.selectOptions(screen.getByLabelText('Dataset'), 'sav_tickets')
+    expect(screen.getByLabelText('Technicien')).toBeInTheDocument()
+    expect(screen.getAllByRole('option', { name: 'Coût interne' })[0]).toHaveValue('cout_interne')
+    expect(screen.queryByText('cout_interne')).toBeNull()
+
+    await user.click(within(ligne).getByRole('button', { name: 'Exécuter' }))
+    const plat = await screen.findByTestId('rapport-builder-plat')
+    expect(within(plat).getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Statut', 'Date de création'])
+  })
+
+  it('supprime une définition après confirmation', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<RapportBuilderPage />)
 
     const ligne = await screen.findByTestId('rapport-definition-4')

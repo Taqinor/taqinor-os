@@ -24,9 +24,10 @@ const reportingApi = {
     api.get(`/reporting/insights/${slug}/`,
       { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob' }),
   // Export .xlsx de la balance âgée (créances par client + tranches d'âge),
-  // borné à la société côté serveur.
-  balanceAgeeXlsx: () =>
-    api.get('/reporting/balance-agee/export/', { responseType: 'blob' }),
+  // borné à la société côté serveur. `bucket` : la tranche choisie à l'écran.
+  balanceAgeeXlsx: (bucket) =>
+    api.get('/reporting/balance-agee/export/',
+      { params: bucket && bucket !== 'all' ? { bucket } : {}, responseType: 'blob', suppressErrorToast: true }),
   // N32 — Archive documentaire (lecture seule) par client / par chantier.
   getArchiveClient: (id) => api.get(`/reporting/archive/client/${id}/`),
   getArchiveChantier: (id) => api.get(`/reporting/archive/chantier/${id}/`),

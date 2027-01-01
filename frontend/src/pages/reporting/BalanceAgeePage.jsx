@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FileText, Send, CheckCircle2, Download } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import reportingApi from '../../api/reportingApi'
-import { downloadXlsx } from '../../api/importApi'
+import { downloadXlsx, filenameFromResponse } from '../../api/importApi'
+import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { openPdfBlob } from '../../utils/pdfBlob'
 import { formatMAD } from '../../lib/format'
 import { Button, Card, CardContent, Segmented, EmptyState } from '../../ui'
@@ -52,6 +54,12 @@ export default function BalanceAgeePage() {
       return next
     }, { replace: true })
   }
+  // Serveur : `reporting_export` (repli hérité : compte sans rôle fin au
+  // palier responsable/admin), même règle que l'export de /reporting.
+  const aCodeExport = useHasPermission('reporting_export')
+  const palierResponsable = useIsAdminOrResponsable()
+  const sansRoleFin = !useSelector((s) => s.auth.role_nom)
+  const peutExporter = aCodeExport || (sansRoleFin && palierResponsable)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
 
@@ -74,10 +82,10 @@ export default function BalanceAgeePage() {
     setExportError('')
     setExporting(true)
     try {
-      const res = await reportingApi.balanceAgeeXlsx()
-      downloadXlsx(res.data, 'balance-agee.xlsx')
+      const res = await reportingApi.balanceAgeeXlsx(segment)
+      downloadXlsx(res.data, filenameFromResponse(res, 'balance-agee.xlsx'))
     } catch {
-      setExportError('Export indisponible. Réessayez.')
+      setExportError("L'export n'a pas pu être fait. Réessayez.")
     } finally {
       setExporting(false)
     }
@@ -101,10 +109,13 @@ export default function BalanceAgeePage() {
           {!loading && rows.length > 0 && (
             <Segmented size="sm" value={segment} onChange={setSegment} options={SEGMENTS} />
           )}
+          {/* Titre sur l'enveloppe : un bouton grisé ne reçoit pas le survol. */}
           {!loading && rows.length > 0 && (
-            <Button variant="outline" size="sm" onClick={exporter} disabled={exporting}>
-              <Download /> {exporting ? 'Export…' : 'Exporter'}
-            </Button>
+            <span title={peutExporter ? undefined : "Droit d'export du reporting requis"}>
+              <Button variant="outline" size="sm" onClick={exporter} disabled={exporting || !peutExporter}>
+                <Download /> {exporting ? 'Export…' : 'Exporter'}
+              </Button>
+            </span>
           )}
         </div>
       </div>

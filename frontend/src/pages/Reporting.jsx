@@ -16,6 +16,7 @@ import {
   Button, Card, CardHeader, CardTitle, CardContent, CardDescription,
   Stat, Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
 } from '../ui'
+import { toast } from '../ui/confirm'
 // VX28 — un seul langage de graphique (kit ui/charts) + un seul PageHeader.
 // Le camembert « Répartition des factures » reste en recharts natif (le kit ne
 // fournit pas de primitive Pie) ; l'aire CA et les barres top-produits passent
@@ -87,11 +88,12 @@ function PipelineSection() {
   const [p, setP] = useState(null)
   // 'loading' | 'ok' | 'error' — distingue le chargement d'un échec de fetch.
   const [phase, setPhase] = useState('loading')
+  const [tentative, setTentative] = useState(0)
   useEffect(() => {
     reportingApi.getPipeline()
       .then((r) => { setP(r.data); setPhase('ok') })
       .catch(() => { setP(null); setPhase('error') })
-  }, [])
+  }, [tentative])
   if (phase === 'error') {
     return (
       <Card className="mb-6">
@@ -100,6 +102,10 @@ function PipelineSection() {
           <p className="text-sm text-destructive">
             Valeur du pipeline indisponible
           </p>
+          <Button variant="outline" size="sm" className="mt-2"
+            onClick={() => { setPhase('loading'); setTentative((n) => n + 1) }}>
+            <RefreshCw /> Réessayer
+          </Button>
         </CardContent>
       </Card>
     )
@@ -210,6 +216,8 @@ export function Component() {
   const [caCompare, setCaCompare] = useState(false)
   // WIR100(b) — KPI fédérés (ARC40) : tuiles agrégées des modules actifs.
   const [kpiFederes, setKpiFederes] = useState(null)
+  const [kpiFederesEchec, setKpiFederesEchec] = useState(false)
+  const [kpiFederesTentative, setKpiFederesTentative] = useState(0)
 
   useEffect(() => {
     if (peutLireTableau) dispatch(fetchDashboard())
@@ -217,9 +225,10 @@ export function Component() {
 
   useEffect(() => {
     reportingApi.kpiFederes()
-      .then(r => setKpiFederes(r.data?.tuiles || []))
-      .catch(() => setKpiFederes(null))
-  }, [])
+      .then(r => { setKpiFederes(r.data?.tuiles || []); setKpiFederesEchec(false) })
+      // 403 = compte hors palier (`IsResponsableOrAdmin`) : le bloc reste absent.
+      .catch(e => { setKpiFederes(null); setKpiFederesEchec(e?.response?.status !== 403) })
+  }, [kpiFederesTentative])
 
   const caWindow = useMemo(() => {
     if (!data?.ca_mensuel) return []
@@ -242,11 +251,23 @@ export function Component() {
 
   // Export .xlsx (KPIs + créances clients), scopé société côté serveur.
   const exportDashboard = () => api
-    .get('/reporting/dashboard/', { params: { export: 'xlsx' }, responseType: 'blob' })
+    .get('/reporting/dashboard/',
+      { params: { export: 'xlsx' }, responseType: 'blob', suppressErrorToast: true })
     .then((r) => downloadXlsx(r.data, 'reporting-dashboard.xlsx'))
-    .catch(() => {})
+    .catch(() => { toast.error("L'export n'a pas pu être fait. Réessayez.") })
 
-  const cartesKpiFederes = kpiFederes && kpiFederes.length > 0 && (
+  const cartesKpiFederes = kpiFederesEchec ? (
+    <Card className="mb-4">
+      <CardHeader><CardTitle>KPI fédérés</CardTitle></CardHeader>
+      <CardContent>
+        <p className="text-sm text-destructive">Indicateurs fédérés indisponibles</p>
+        <Button variant="outline" size="sm" className="mt-2"
+          onClick={() => { setKpiFederesEchec(false); setKpiFederesTentative((n) => n + 1) }}>
+          <RefreshCw /> Réessayer
+        </Button>
+      </CardContent>
+    </Card>
+  ) : kpiFederes && kpiFederes.length > 0 && (
     <Card className="mb-4">
       <CardHeader><CardTitle>KPI fédérés</CardTitle></CardHeader>
       <CardContent>
@@ -334,8 +355,8 @@ export function Component() {
 
       {/* ── KPIs ── */}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="CA encaissé" value={dhCompact(kpis.ca_paye)} hint="Factures payées" icon={Wallet} />
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente de paiement" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
+        <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="Encaissé HT, factures émises le mois" value={dhCompact(kpis.ca_paye)} icon={Wallet} />
+        <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente, HT" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
         <ClickableStat navigate={navigate} to="/crm" label="Clients actifs" value={formatNumber(kpis.nb_clients)} hint="Total base clients" icon={Users} />
         {/* `null` = le compte n'a pas droit à la valeur du stock de la société : tuile absente. */}
         {kpis.valeur_stock != null && (
