@@ -13,15 +13,14 @@ import { Paperclip, FileText, ImageOff, Trash2 } from 'lucide-react'
 import recordsApi from '../api/recordsApi'
 import api from '../api/axios'
 import { FileUpload } from '../ui/FileUpload'
+import NomDeFichier from '../ui/NomDeFichier'
 import { formatFileSize, compressImage } from '../ui/file-utils'
 import { formatDate } from '../lib/format'
 import { toast, useConfirmDialog } from '../ui/confirm'
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
 const MAX_SIZE = 10 * 1024 * 1024 // 10 Mo
-// L867 — contraintes affichées AVANT tout upload (en plus de la validation
-// client-side du dropzone), pour qu'on les connaisse sans déclencher un rejet.
-const CONSTRAINTS = 'PDF/PNG/JPEG/WebP — 10 Mo max'
+// L867, DT-26 — formats et taille sont dits UNE fois, par la zone de dépôt.
 
 // DT-08 — fiches dont une pièce retirée va à la corbeille (serveur :
 // `records/corbeille_pieces.py::FICHES`) ; ailleurs, la suppression est définitive.
@@ -142,13 +141,10 @@ export default function AttachmentsPanel({ model, id, onChange }) {
         progress={progress}
         // VX240(f) — 5 photos = 1 sélection : « i/N » visible sous le dropzone
         // pendant l'envoi séquentiel, au lieu de 5 cycles complets.
-        hint={uploadStep ? `Envoi ${uploadStep.current}/${uploadStep.total}… — ${CONSTRAINTS}` : CONSTRAINTS}
+        hint={uploadStep ? `Envoi ${uploadStep.current}/${uploadStep.total}…` : undefined}
         onFiles={(files) => upload(files)}
         onReject={(rejected) => setError(rejected[0]?.error ?? 'Fichier refusé.')}
       />
-
-      {/* L867 — contraintes rappelées sous le dropzone (toujours visibles). */}
-      <p className="text-xs text-muted-foreground">{CONSTRAINTS}</p>
 
       {error && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
@@ -196,14 +192,10 @@ export default function AttachmentsPanel({ model, id, onChange }) {
               ) : (
                 <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               )}
-              <span className="truncate">
-                {a.filename}
-                {isImage(a.mime) && brokenThumbs[a.id] && (
-                  <span className="ml-1 text-xs text-muted-foreground">
-                    (Aperçu indisponible)
-                  </span>
-                )}
-              </span>
+              <NomDeFichier nom={a.filename} />
+              {isImage(a.mime) && brokenThumbs[a.id] && (
+                <span className="shrink-0 text-xs text-muted-foreground">(Aperçu indisponible)</span>
+              )}
             </a>
             <span className="shrink-0 text-xs text-muted-foreground">
               {formatFileSize(a.size)}

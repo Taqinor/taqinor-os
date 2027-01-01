@@ -55,6 +55,20 @@ describe('AttachmentsPanel (AERR68)', () => {
   })
 })
 
+describe('AttachmentsPanel (DT-26)', () => {
+  it('deux noms au même début restent distincts ; la limite de taille est écrite une fois', async () => {
+    const noms = ['essai-l5-etape0-facture-lydec-janvier.pdf', 'essai-l5-etape0-facture-lydec-fevrier.pdf']
+    recordsApi.getAttachments.mockResolvedValueOnce({
+      data: noms.map((filename, id) => ({ id, filename, mime: 'application/pdf', size: 10, url: '/x' })),
+    })
+    const { container } = render(<AttachmentsPanel model="crm.lead" id={1} />)
+    for (const [nom, fin] of [[noms[0], 'ec-janvier.pdf'], [noms[1], 'ec-fevrier.pdf']]) {
+      expect((await screen.findByText(fin)).closest('a')).toHaveTextContent(nom)
+    }
+    expect(container.textContent.match(/10(,0)? Mo/g)).toHaveLength(1)
+  })
+})
+
 describe('AttachmentsPanel (DT-08)', () => {
   const PIECE = { id: 7, filename: 'cin.pdf', mime: 'application/pdf', size: 10, url: '/x' }
   const supprimer = async (model) => {
