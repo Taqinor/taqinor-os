@@ -1172,14 +1172,16 @@ class RecompositionGardeOptionSansTests(ciq120.RecomposerBatteriesTests):
         return option_totaux(ciq120.Devis.objects.get(pk=devis.pk), SANS_BATTERIE)['ht']
 
     def _retoucher(self, devis):
-        """Panneau commun baissé de 50 HT + ligne manuelle « Transport »."""
+        """Panneau baissé de 50 HT dans les deux options (elles n'ont pas le
+        même nombre de panneaux : une ligne « sans », une ligne « avec »,
+        aucune commune) + ligne manuelle « Transport »."""
         from decimal import Decimal
 
         from apps.ventes.domain.lignes import creer_ligne
         from apps.ventes.models import LigneDevis
-        panneau = LigneDevis.objects.get(devis=devis, produit_id=self.panneau.id, variante='')
-        prix = panneau.prix_unitaire - Decimal('50')
-        LigneDevis.objects.filter(pk=panneau.pk).update(prix_unitaire=prix)
+        panneaux = LigneDevis.objects.filter(devis=devis, produit_id=self.panneau.id)
+        prix = panneaux.first().prix_unitaire - Decimal('50')
+        panneaux.update(prix_unitaire=prix)
         creer_ligne(devis, designation='Transport', quantite=Decimal('1'),
                     prix_unitaire=Decimal('3000'), ligne_composee=False, ordre=99)
         return prix
