@@ -20,7 +20,8 @@ vi.mock('../../api/notificationsApi', () => ({
   default: {
     list: vi.fn(() => Promise.resolve({ data: { results: [] } })),
     unreadCount: vi.fn(),
-    markRead: vi.fn(),
+    markRead: vi.fn(() => Promise.resolve({ data: {} })),
+    markUnread: vi.fn(() => Promise.resolve({ data: {} })),
     markAllRead: vi.fn(),
     terminer: vi.fn(() => Promise.resolve({ data: {} })),
     rouvrir: vi.fn(() => Promise.resolve({ data: {} })),
@@ -45,6 +46,8 @@ import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
 import crmApi from '../../api/crmApi'
 import NotificationBell from './NotificationBell'
+import NotificationsPage from '../../features/notifications/NotificationsPage'
+import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
 import * as push from '../../features/pwa/pushSubscribe'
 import InvitePush from '../../features/notifications/InvitePush'
 import api from '../../api/axios'
@@ -303,6 +306,26 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
   })
 
+  it('une arrivée attend qu’on la demande, aucune ligne ne bouge (NT-35)', async () => {
+    const neuve = { id: 3, title: 'Lead confié', read: false, is_action: true, link: '/crm/leads?lead=3', created_at: '2027-01-02T09:00:00Z' }
+    servir([neuve, ...deux])
+    notificationsApi.unreadCount.mockResolvedValue(
+      { data: { unread: 2, actions: 2, infos: 0, non_vues: 1, a_faire: 3 } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    await attendre()
+    expect(screen.queryByText('Lead confié')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '1 nouvelle · Afficher' }))
+    expect(screen.getByText('Lead confié')).toBeInTheDocument()
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+  })
+
+  it('Échap ferme la cloche et rend le focus à son bouton (NT-37)', () => {
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toHaveFocus()
+  })
+
   it('« Non lues seulement » ne garde que les non lues', () => {
     fireEvent.click(screen.getByLabelText('Non lues seulement'))
     expect(screen.getByText('Ticket confié')).toBeInTheDocument()
@@ -402,5 +425,68 @@ describe('L’invite de la cloche abonne vraiment l’appareil (NT-29)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Réactiver' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Réactiver' })).toBeNull())
     expect(abonner).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
+  const lignes = [
+    { id: 13, title: 'Visite à valider', read: false, is_action: true, created_at: '2027-01-03T09:00:00Z', link: '/visites/3' },
+    { id: 12, title: 'Ticket confié', read: false, is_action: true, created_at: '2027-01-02T09:00:00Z', link: '/sav?id=2' },
+    { id: 11, title: 'Lead confié', read: false, is_action: true, created_at: '2027-01-01T09:00:00Z', link: '/crm/leads?lead=1' },
+  ]
+  const ouvrir = async () => {
+    vi.clearAllMocks()
+    notificationsApi.unreadCount.mockResolvedValue({ data: { a_faire: 3, infos: 0 } })
+    notificationsApi.list.mockImplementation(({ avant, vue }) => Promise.resolve({
+      data: vue !== 'a_faire' ? { results: [], next: null }
+        : avant ? { results: [{ ...lignes[2], id: 1, title: 'Il y a un mois', created_at: '2026-12-01T09:00:00Z', link: '' }], next: null }
+          : { results: lignes, next: 'suite' } }))
+    render(<ShellWrapper><NotificationsPage /></ShellWrapper>)
+    await screen.findByText('Visite à valider')
+  }
+  const touche = (key) => fireEvent.keyDown(document.activeElement, { key })
+  const courante = () => document.activeElement.closest('[data-ligne]')?.dataset.ligne
+  afterEach(cleanup)
+
+  it('« Voir les plus anciennes » repart de la dernière ligne lue', async () => {
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les plus anciennes' }))
+    expect(await screen.findByText('Il y a un mois')).toBeInTheDocument()
+    expect(notificationsApi.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ vue: 'a_faire', avant: 11 }))
+    expect(screen.queryByRole('button', { name: 'Voir les plus anciennes' })).toBeNull()
+  })
+
+  it('J, K, E, U et Z : la liste se traite sans souris, et Z annule', async () => {
+    await ouvrir()
+    touche('j'); touche('j')
+    expect(courante()).toBe('12')
+    touche('e')
+    await waitFor(() => expect(screen.queryByText('Ticket confié')).toBeNull())
+    expect(notificationsApi.terminer).toHaveBeenCalledWith(12)
+    expect(courante()).toBe('11')
+    touche('u')
+    await waitFor(() => expect(notificationsApi.markRead).toHaveBeenCalledWith(11))
+    expect(courante()).toBe('11')
+    await waitFor(() => { touche('z'); expect(notificationsApi.markUnread).toHaveBeenCalledWith(11) })
+    touche('z')
+    expect(await screen.findByText('Ticket confié')).toBeInTheDocument()
+    expect(notificationsApi.rouvrir).toHaveBeenCalledWith(12)
+    // Dans la recherche, une lettre est du texte.
+    notificationsApi.terminer.mockClear()
+    screen.getByRole('searchbox').focus()
+    touche('e')
+    expect(notificationsApi.terminer).not.toHaveBeenCalled()
+  })
+
+  it('une arrivée n’entre qu’à la demande', async () => {
+    await ouvrir()
+    notificationsApi.list.mockResolvedValue({ data: { results: [
+      { id: 20, title: 'Arrivée à l’instant', read: false, is_action: true, created_at: '2027-01-04T09:00:00Z' }, ...lignes], next: null } })
+    act(() => signalerNotificationsRecues([]))
+    const afficher = await screen.findByRole('button', { name: '1 nouvelle · Afficher' })
+    expect(screen.queryByText('Arrivée à l’instant')).toBeNull()
+    fireEvent.click(afficher)
+    expect(screen.getByText('Arrivée à l’instant')).toBeInTheDocument()
   })
 })

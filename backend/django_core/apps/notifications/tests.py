@@ -226,6 +226,27 @@ class NotificationApiTests(TestCase):
         self.assertEqual(
             Notification.objects.filter(recipient=self.alice, read=False).count(), 0)
 
+    def test_la_liste_complete_cherche_et_continue(self):
+        """NT-34 — la suite, la recherche sans accents, les terminées."""
+        url = '/api/django/notifications/notifications/'
+        lignes = [self._notify_alice(title=f'Villa {ville}')
+                  for ville in ('Fès', 'Salé', 'Rabat')]
+        chez_bob = notify(self.bob, EventType.LEAD_ASSIGNED, 'Villa Agadir')
+
+        def ids(**params):
+            return [r['id'] for r in self.client.get(url, params).data['results']]
+
+        self.assertEqual(ids(search='fes'), [lignes[0].id])
+        self.assertEqual(ids(search='VILLA sale'), [lignes[1].id])
+        # Une ligne terminée entre-temps ne fait rien sauter à la suite.
+        self.client.post(f'{url}{lignes[2].id}/terminer/')
+        self.assertEqual(ids(vue='a_faire', avant=lignes[2].id),
+                         [lignes[1].id, lignes[0].id])
+        self.assertEqual(ids(vue='terminees'), [lignes[2].id])
+        self.assertEqual(ids(avant=chez_bob.id), [])
+        self.assertEqual(
+            self.client.get(url, {'avant': 'x'}).status_code, 400)
+
     def test_cannot_mark_others_notification(self):
         n = notify(self.bob, EventType.LEAD_ASSIGNED, 'B')
         res = self.client.post(

@@ -52,7 +52,7 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
       <div className="nb-ligne-pied">
         {n.reason_label && <span>{n.reason_label} ·</span>}
         <button type="button" className="nb-ligne-geste" onClick={() => onRegler(n)}>Régler</button>
-        {n.read ? (
+        {onLu && (n.read ? (
           <button type="button" className="nb-ligne-geste" aria-label="Marquer non-lu"
                   title="Marquer non lu" onClick={() => onNonLu(n)}>
             <EyeOff size={15} aria-hidden="true" />
@@ -62,7 +62,7 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
                   title="Marquer comme lu" onClick={() => onLu(n)}>
             <Check size={15} aria-hidden="true" />
           </button>
-        )}
+        ))}
       </div>
     </div>
   )

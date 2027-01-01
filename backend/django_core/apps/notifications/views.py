@@ -6,7 +6,8 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 """
 import re as _re
 
-from django.db.models import Q
+from django.db.models import Func, Q, TextField, Value
+from django.db.models.functions import Concat
 from django.utils import timezone
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
@@ -20,6 +21,7 @@ from rest_framework.decorators import (
     authentication_classes, action, api_view, parser_classes,
     permission_classes,
 )
+from rest_framework.filters import SearchFilter
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -28,6 +30,7 @@ from authentication.mixins import TenantMixin
 from core.conflit_etat import ConflitEtat
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, BooleenStrict, ChaineStricte, entier_ou_400
 from core.parametres_requete import choix_ou_400
+from core.recherche_fts import ACCENTS, SANS_ACCENTS, sans_accents
 from core.viewsets import CompanyScopedModelViewSet
 from apps.parametres.views_common import SettingsAuditedMixin  # ASOC82
 from authentication.permissions import (
@@ -57,7 +60,7 @@ from .serializers import (
 )
 from .reglages import regler
 from .services import (
-    acknowledge_annonce, annonce_compliance_report, default_prefs_for,
+    acknowledge_annonce, annonce_compliance_report, appareil_connu, default_prefs_for,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -172,7 +175,7 @@ _UNREAD_VALEURS = ['1', 'true', 'True']
 # publiées au schéma, sans filtre (au lieu d'un 400 qui casserait l'écran).
 _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
 # NT-19 — les deux vues de la cloche.
-_VUES = ['a_faire', 'info']
+_VUES = ['a_faire', 'info', 'terminees']  # NT-34 — la dernière : la page complète.
 _REPORT = inline_serializer('NotificationReport', {
     'report': serializers.ChoiceField(choices=CHOIX_REPORT)})
 _REPORTEE = inline_serializer('NotificationReportee', {
@@ -183,12 +186,29 @@ _CHOIX_REPORT = inline_serializer('NotificationChoixReport', many=True, fields={
     'quand': serializers.DateTimeField()})
 
 
+class _RechercheSansAccents(SearchFilter):
+    """NT-34 — « fes » trouve « Fès » : un client ou un numéro."""
+
+    def get_search_terms(self, request):
+        return [sans_accents(t) for t in super().get_search_terms(request)]
+
+
+_TEXTE_CHERCHE = Func(
+    Concat('objet', Value(' '), 'phrase', Value(' '), 'title', Value(' '),
+           'body', output_field=TextField()),
+    Value(ACCENTS), Value(SANS_ACCENTS), function='translate',
+    output_field=TextField())
+
+
 @extend_schema_view(
     list=extend_schema(parameters=[_q(
         'unread', OpenApiTypes.STR, 'Ne garder que les non lues '
         '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM),
         _q('vue', OpenApiTypes.STR, 'Une seule vue de la cloche : ce qui '
-           'attend un geste, ou les informations.', enum=_VUES)]),
+           'attend un geste, les informations, ou ce qui est terminé.',
+           enum=_VUES),
+        _q('avant', OpenApiTypes.INT, 'La suite de la liste : les lignes plus '
+           'anciennes que cette notification.')]),
 )
 class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     """Mes notifications in-app : liste (filtre `unread`), détail, comptage,
@@ -198,6 +218,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
     permission_classes = [IsAnyRole]
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
+    filter_backends = [_RechercheSansAccents]
+    search_fields = ['cherche']
 
     def get_queryset(self):
         # Scope société (TenantMixin) PUIS destinataire courant : un utilisateur
@@ -216,7 +238,7 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         if unread in ('1', 'true', 'True'):
             qs = qs.filter(read=False)
         vue = choix_ou_400(self.request, 'vue', _VUES)
-        if vue:
+        if vue in ('a_faire', 'info'):
             a_faire = Q(event_type__in=ACTION_EVENT_TYPES)
             qs = qs.filter(a_faire if vue == 'a_faire' else ~a_faire)
         # ASUP43 — le badge (`unread_count`) et « tout marquer lu » portent sur ce
@@ -234,8 +256,24 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             horizon = timezone.now() - _timedelta(days=90)
             qs = qs.filter(
                 archived=False, created_at__gte=horizon,
-                terminee_le__isnull=True)  # NT-20
+                terminee_le__isnull=vue != 'terminees')  # NT-20
+        if self.action == 'list':
+            qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
         return qs
+
+    def _suite(self, qs):
+        """NT-34 — la suite se demande depuis la dernière ligne lue : terminer
+        des lignes entre-temps n'en saute aucune (un numéro de page, si)."""
+        avant = entier_ou_400(
+            self.request.query_params.get('avant'), 'avant', maxi=2147483647)
+        if avant is None:
+            return qs
+        repere = Notification.objects.filter(
+            pk=avant, recipient=self.request.user).first()
+        if repere is None:
+            return qs.none()
+        return qs.filter(Q(created_at__lt=repere.created_at) | Q(
+            created_at=repere.created_at, pk__lt=repere.pk))
 
     @extend_schema(responses=_UNREAD_COUNT)
     @action(detail=False, methods=['get'], url_path='unread-count')
@@ -1056,8 +1094,7 @@ def etat_canaux(request):
     endpoint = (corps.validated_data.get('endpoint') or '').strip()
     return Response({
         'push_configure': bool(resolve_vapid_keys()[0]),
-        'appareil_connu': bool(endpoint) and PushSubscription.objects.filter(
-            user=request.user, endpoint=endpoint).exists(),
+        'appareil_connu': appareil_connu(request.user, endpoint),
         'email_configure': _is_email_configured(),
         'adresse': request.user.email or '',
     })

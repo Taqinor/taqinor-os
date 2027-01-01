@@ -117,6 +117,7 @@ const BASE_PAGE_TITLES = [
   ['/parametres/alertes-kpi', 'Alertes KPI'],
   ['/parametres', 'Paramètres'],
   ['/mon-compte', 'Mon compte'],
+  ['/notifications', 'Toutes les notifications'],
 ]
 
 // Les titres des modules (préfixes distincts, ex. `/comptabilite`) sont ajoutés
