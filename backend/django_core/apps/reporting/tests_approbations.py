@@ -1,5 +1,6 @@
 """XKB1 — boîte d'approbations centralisée cross-app (tests + anti-fuite)."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -758,3 +759,154 @@ class TestDemandeurReel(ApprobationsBase):
     def test_etape_workflow_sans_initiateur_sert_none(self):
         self._etape('wf_systeme', None)
         self.assertEqual(self._demandeurs('workflow'), [None])
+
+
+class TestSlaJoursServi(ApprobationsBase):
+    """L5 accueil (lot 4) — la réponse nomme le seuil qui fait « En retard »."""
+
+    def test_defaut_sans_reglage(self):
+        resp = self.api.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.data['sla_jours'], ApprobationSlaConfig.DEFAULT_SLA_JOURS)
+
+    def test_reglage_de_la_societe_pas_celui_d_une_autre(self):
+        ApprobationSlaConfig.objects.create(
+            company=self.other_company, sla_jours=9)
+        ApprobationSlaConfig.objects.create(company=self.company, sla_jours=5)
+        resp = self.api.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['sla_jours'], 5)
+
+    def test_compte_sans_societe(self):
+        sans = User.objects.create_user(
+            username='xkb1_sans_co', password='x', company=None)
+        api = APIClient()
+        api.force_authenticate(sans)
+        resp = api.get(self._url())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {
+            'items': [], 'total': 0,
+            'sla_jours': ApprobationSlaConfig.DEFAULT_SLA_JOURS})
+
+
+class TestTriUrgenceOrdre(ApprobationsBase):
+    """E4 — ``trier=urgence`` : en retard d'abord, puis le plus ancien."""
+
+    def _dater(self, obj, mois):
+        type(obj).objects.filter(pk=obj.pk).update(
+            date_creation=timezone.make_aware(
+                datetime.datetime(2026, mois, 1, 8, 0, 0)))
+
+    def test_ordre_complet_toutes_sources_confondues(self):
+        ApprobationSlaConfig.objects.create(company=self.company, sla_jours=2)
+        # Créés du plus récent au plus ancien : ni l'ordre des identifiants
+        # ni celui des sources ne donne le résultat attendu.
+        auto_fraiche = AutomationApproval.objects.create(
+            company=self.company, status=AutomationApproval.Status.PENDING)
+        auto_juin = AutomationApproval.objects.create(
+            company=self.company, status=AutomationApproval.Status.PENDING)
+        self._dater(auto_juin, 6)
+        da_fraiche, da_septembre, da_mars = (
+            DemandeAchat.objects.create(
+                company=self.company, reference=reference, objet='X',
+                statut=DemandeAchat.Statut.SOUMISE)
+            for reference in ('DA-E4-NEW', 'DA-E4-SEP', 'DA-E4-MAR'))
+        self._dater(da_septembre, 9)
+        self._dater(da_mars, 3)
+
+        resp = self.api.get(self._url() + '?trier=urgence')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [(it['source'], it['id'], it['en_retard'])
+             for it in resp.data['items']],
+            [('installations', da_mars.pk, True),
+             ('automation', auto_juin.pk, True),
+             ('installations', da_septembre.pk, True),
+             ('automation', auto_fraiche.pk, False),
+             ('installations', da_fraiche.pk, False)])
+
+
+class TestAvisEnEchecNeBloquePas(ApprobationsBase):
+    """A19 — l'envoi de l'avis lève : la décision est gardée, l'API répond
+    200 et l'échec est journalisé, pour chacune des quatre sources."""
+
+    ENVOI = 'apps.notifications.signals.notify'
+    # L'avis de décision GED part par le repli « demandeur, sinon managers ».
+    ENVOI_GED = 'apps.notifications.sweeps.notify'
+    JOURNAL = 'apps.notifications.signals'
+
+    def _decider_envoi_en_panne(self, source, obj_id, decision,
+                                envoi=ENVOI, journal=JOURNAL):
+        corps = {'source': source, 'id': obj_id, 'decision': decision,
+                 'motif': 'Motif du refus' if decision == 'refuser' else ''}
+        with mock.patch(envoi, side_effect=RuntimeError('envoi en panne')) as m:
+            with self.assertLogs(journal, level='ERROR'):
+                resp = self.resp_api.post(
+                    self._url() + 'decider/', corps, format='json')
+        self.assertTrue(m.called, "aucun envoi tenté : le test ne prouve rien")
+        self.assertEqual(resp.status_code, 200, resp.data)
+
+    def test_automation(self):
+        statuts = AutomationApproval.Status
+        for decision, attendu in (('approuver', statuts.APPROVED),
+                                  ('refuser', statuts.REJECTED)):
+            with self.subTest(decision=decision):
+                approval = AutomationApproval.objects.create(
+                    company=self.company, status=statuts.PENDING,
+                    requested_by=self.user)
+                self._decider_envoi_en_panne(
+                    'automation', approval.pk, decision)
+                approval.refresh_from_db()
+                self.assertEqual(approval.status, attendu)
+                self.assertEqual(approval.decided_by_id, self.resp_user.pk)
+
+    def test_ged(self):
+        from apps.ged import services as ged_services
+        from apps.ged.models import APPROBATION_APPROUVE, APPROBATION_REJETE
+        cab = Cabinet.objects.create(company=self.company, nom='Docs A19')
+        folder = Folder.objects.create(
+            company=self.company, cabinet=cab, nom='Entrants A19')
+        for decision, attendu in (('approuver', APPROBATION_APPROUVE),
+                                  ('refuser', APPROBATION_REJETE)):
+            with self.subTest(decision=decision):
+                doc = Document.objects.create(
+                    company=self.company, folder=folder,
+                    nom=f'a19-{decision}.pdf')
+                demande = ged_services.request_review(
+                    doc, user=self.user, approbateur=self.resp_user)
+                self._decider_envoi_en_panne(
+                    'ged', demande.pk, decision, envoi=self.ENVOI_GED)
+                demande.refresh_from_db()
+                self.assertEqual(demande.statut, attendu)
+
+    def test_installations(self):
+        statuts = DemandeAchat.Statut
+        for decision, attendu in (('approuver', statuts.APPROUVEE),
+                                  ('refuser', statuts.REFUSEE)):
+            with self.subTest(decision=decision):
+                da = DemandeAchat.objects.create(
+                    company=self.company, reference=f'DA-A19-{decision}',
+                    objet='X', statut=statuts.SOUMISE, created_by=self.user)
+                self._decider_envoi_en_panne(
+                    'installations', da.pk, decision)
+                da.refresh_from_db()
+                self.assertEqual(da.statut, attendu)
+
+    def test_workflow(self):
+        # Le seul avis qu'une décision déclenche ici est l'activation de
+        # l'étape suivante : il faut donc deux étapes (un refus n'envoie rien).
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code='a19_wf', nom='A19')
+        for ordre in (1, 2):
+            WorkflowStepDefinition.objects.create(
+                definition=wf, ordre=ordre, nom=f'Étape {ordre}')
+        instance = core_workflow.demarrer_workflow(
+            wf, self.company, self.company, user=self.user)
+        premiere = instance.step_instances.get(ordre=1)
+        self._decider_envoi_en_panne(
+            'workflow', premiere.pk, 'approuver', journal='core.events')
+        premiere.refresh_from_db()
+        self.assertEqual(premiere.statut, premiere.STATUT_APPROUVE)
+        instance.refresh_from_db()
+        self.assertEqual(instance.etape_courante, 2)

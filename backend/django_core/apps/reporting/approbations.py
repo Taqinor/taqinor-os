@@ -308,6 +308,7 @@ def _trier_items(items, trier):
 _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsApprobationsEnAttenteReponse', {
     'items': drf_serializers.JSONField(allow_null=True),
     'total': drf_serializers.JSONField(allow_null=True),
+    'sla_jours': drf_serializers.IntegerField(),
 })
 
 
@@ -343,10 +344,16 @@ def approbations_en_attente(request):
     (``ApprovalReminderState``) pour que le DEMANDEUR voie le niveau
     d'escalade de sa propre demande sans devoir être admin/manager ; seule
     la source ``automation`` est balayée par ce sweep aujourd'hui, les
-    autres sources renvoient ces deux champs à ``None`` (jamais fabriqué)."""
+    autres sources renvoient ces deux champs à ``None`` (jamais fabriqué).
+    La réponse porte aussi ``sla_jours`` : le seuil (jours ouvrés) qui a
+    calculé ``en_retard``, celui de la société, sinon le défaut."""
+    from apps.reporting.models import ApprobationSlaConfig
+
     company = _co(request.user)
     if company is None:
-        return Response({'items': [], 'total': 0})
+        return Response({
+            'items': [], 'total': 0,
+            'sla_jours': ApprobationSlaConfig.sla_jours_pour(None)})
 
     source_filter = (
         request.query_params.get('source')
@@ -376,7 +383,9 @@ def approbations_en_attente(request):
     if trier in _TRIS_VALIDES:
         items = _trier_items(items, trier)
 
-    return Response({'items': items, 'total': len(items)})
+    return Response({
+        'items': items, 'total': len(items),
+        'sla_jours': ApprobationSlaConfig.sla_jours_pour(company)})
 
 
 def _decider_approbation_core(company, user, source, obj_id, decision, motif):
