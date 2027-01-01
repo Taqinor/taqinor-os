@@ -1191,6 +1191,38 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     expect(within(fiche).getByText(/reste de la fiche est enregistré/)).toBeInTheDocument()
   })
 
+  it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {
+    const fin = new Date(Date.now() + 60 * 1000)
+    const heure = fin.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...NOUR, bloque_jusqua: fin.toISOString() }] })
+    apiMock.post.mockResolvedValue({ data: { ...NOUR, bloque_jusqua: null } })
+    const succes = vi.spyOn(toast, 'success')
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    const nour = await ligneDe(container, 'nour')
+    expect(nour.getByText(new RegExp(`^Bloqué jusqu'à .*${heure}$`))).toBeInTheDocument()
+    await user.click(nour.getByRole('button', { name: 'Débloquer' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/20/debloquer/', {}, expect.anything()))
+    expect((await ligneDe(container, 'nour')).getByText('Actif')).toBeInTheDocument()
+    expect(succes).toHaveBeenCalledWith('Le compte de Nour Alaoui est débloqué : la personne peut se connecter.')
+  })
+
+  it('TR-37 : fermer tous ses appareils depuis la fiche, après question ; jamais les siens', async () => {
+    apiMock.post.mockResolvedValue({ data: { fermes: 2 } })
+    const succes = vi.spyOn(toast, 'success')
+    const { user, fiche } = await ouvrirFiche([{ ...USERS[0], last_login: ilYA(0) }, NOUR])
+    await user.click(within(fiche).getByRole('button', { name: 'Fermer tous ses appareils' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent(/Nour Alaoui/)
+    expect(apiMock.post).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Fermer les appareils' }))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 appareils fermés pour Nour Alaoui.'))
+    expect(apiMock.post.mock.calls[0][0]).toBe('/users/20/fermer-appareils/')
+    await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
+    await user.click((await ligneDe(document, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
+    expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: /appareils/ })).toBeNull()
+  })
+
   it('TR-39 : changer le nom et l’adresse ensemble propose une invitation', async () => {
     const { user, fiche } = await ouvrirFiche()
     saisir(fiche, { first_name: 'Hind' })

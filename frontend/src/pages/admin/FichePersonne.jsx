@@ -8,6 +8,7 @@ import {
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
+import { derniereConnexion, heureDuBlocage } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import {
   isAdminRole, motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE,
@@ -39,7 +40,7 @@ function ChampChoix({ id, label, valeur, choix, onChange, hint, children }) {
 
 /** La fiche d'une personne : le seul endroit où son compte se modifie (TR-29, TR-30, TR-32). */
 export default function FichePersonne({
-  compte, comptes, roles, postes, soi, estDirecteur, confirmerDesactivation, onEnregistre, onPartiel, onAvatar, onInviter, onFermer,
+  compte, comptes, roles, postes, soi, estDirecteur, confirmerDesactivation, onEnregistre, onPartiel, gestes, onAvatar, onInviter, onFermer,
 }) {
   const [form, setForm] = useState({
     first_name: compte.first_name || '',
@@ -143,6 +144,24 @@ export default function FichePersonne({
               <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
             </FileUpload>
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
+          {compte.bloque_jusqua && compte.is_active && (
+            <p className="font-medium text-destructive">
+              Bloqué jusqu&apos;à {heureDuBlocage(compte.bloque_jusqua)} après trop de mots de passe faux.
+            </p>
+          )}
+          <p className="text-muted-foreground">
+            Dernière connexion : {derniereConnexion(compte).texte}. Double vérification : {compte.totp_enabled ? 'oui' : 'non'}.
+          </p>
+          {gestes.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {gestes.map((g) => (
+                <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
+              ))}
+            </div>
+          )}
         </div>
 
         <FormSection>

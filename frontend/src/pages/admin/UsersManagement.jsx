@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, Send } from 'lucide-react'
+import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, LockOpen, MonitorX, Send } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -34,6 +34,7 @@ import {
   nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { derniereConnexion, etatDuCompte } from './etatCompte'
+import { debloquerCompte, fermerAppareils, peutFermerAppareils } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -346,6 +347,18 @@ export default function UsersManagement() {
     direReactives(faits)
   }
 
+  // TR-36, TR-37 — les deux gestes urgents, offerts seulement quand ils ont un effet.
+  const debloquer = async (u) => {
+    const data = await debloquerCompte(u)
+    if (data) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, bloque_jusqua: data.bloque_jusqua } : x)))
+  }
+  const gestesUrgents = (u) => [
+    u.bloque_jusqua && u.is_active
+      && { id: 'debloquer', label: 'Débloquer', icon: LockOpen, onClick: () => debloquer(u) },
+    peutFermerAppareils(u, { soi: currentUsername, estDirecteur })
+      && { id: 'appareils', label: 'Fermer tous ses appareils', icon: MonitorX, onClick: () => fermerAppareils(u, askConfirm) },
+  ].filter(Boolean)
+
   // TR-24 — renvoyer remplace l'ancien lien ; annuler retire le compte jamais ouvert.
   const renvoyerInvitation = async (u) => {
     try {
@@ -469,6 +482,7 @@ export default function UsersManagement() {
         onClick: () => annulerInvitation(u),
       },
     ]
+    actions.push(...gestesUrgents(u))
     if (!u.is_active || (!soi && !garde)) actions.push(
       u.is_active
         ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => askDeactivate(u) }
@@ -760,7 +774,7 @@ export default function UsersManagement() {
         {fiche && (
           <FichePersonne key={fiche.id} compte={fiche} comptes={users} roles={roles} postes={postes}
             soi={currentUsername} estDirecteur={estDirecteur} confirmerDesactivation={confirmerDesactivation}
-            onEnregistre={ficheEnregistree} onPartiel={load} onFermer={() => setFicheId(null)}
+            onEnregistre={ficheEnregistree} onPartiel={load} gestes={gestesUrgents(fiche)} onFermer={() => setFicheId(null)}
             onInviter={() => { setFicheId(null); setInviter(true) }}
             onAvatar={(photo) => setUsers((list) => list.map((u) => (u.id === fiche.id ? { ...u, ...photo } : u)))} />
         )}
