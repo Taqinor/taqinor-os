@@ -5,6 +5,12 @@ import { autreAnnee } from './datesSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
 import { typeEtape, estTache } from './parcours'
 
+/** L5S-148 — le geste est parti, la réponse n'est pas revenue (délai de 20 s d'`api/axios.js`, passerelle
+ *  coupée) : il est PEUT-ÊTRE enregistré. Une connexion refusée ou une erreur 500 ne l'est pas. */
+export function reponsePerdue(err) {
+  return err?.code === 'ECONNABORTED' || [502, 504].includes(err?.response?.status)
+}
+
 /** SUIVI-BLOCAGE — le message d'un refus qui n'est PAS une erreur de champ :
  *  le rôle (403), une touche déjà traitée, un serveur ou un réseau en panne.
  *  Toujours en clair, sous les réponses — jamais un toast générique. */
@@ -13,6 +19,7 @@ export function messageRefus(err) {
   if (statut === 403) {
     return 'Votre rôle ne permet pas de traiter les relances (responsable ou administrateur requis).'
   }
+  if (reponsePerdue(err)) return 'Peut-être enregistré : le serveur n’a pas répondu. Relisez l’étape avant de recommencer.'
   const detail = err?.response?.data?.detail
   if ((statut === 400 || statut === 409) && typeof detail === 'string' && detail) return detail
   if (statut >= 500) return 'Le serveur n’a pas pu enregistrer la réponse — réessayez dans un instant.'

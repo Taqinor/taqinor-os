@@ -204,7 +204,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     expect(screen.getByRole('button', { name: /Sauter/ })).toBeInTheDocument()
   })
 
-  it('F2 — un échec réseau affiche un toast d\'erreur et laisse la ligne cliquable (jamais un catch muet)', async () => {
+  it('F2 / L5S-148 — un échec réseau se dit sur sa ligne (plus de toast) et laisse la ligne cliquable (jamais un catch muet)', async () => {
     crmApi.marquerRelanceEtapeSautee.mockRejectedValueOnce(new Error('boom'))
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
@@ -212,7 +212,8 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalled())
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.'))
+    expect(await screen.findByTestId('echec-ligne')).toHaveTextContent('Non enregistré : « étape sautée »')
+    expect(toastError).not.toHaveBeenCalled()
     // La ligne n'a PAS été retirée (retirer() jamais appelé sur l'échec) et
     // redevient cliquable (busyId remis à null) — jamais un état bloqué.
     expect(screen.getAllByText(PREMIERE.lead_nom).length).toBeGreaterThan(0)

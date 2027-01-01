@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { ouvrirLigne, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import {
+  act,
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -618,6 +619,8 @@ describe('L5S-149 « Passer » et « Noter »', () => {
   }
   // Tout ce que le banc sait appeler sur le réseau, compté d'un coup.
   const appels = () => Object.values(crmApi).reduce((n, f) => n + (f?.mock?.calls.length ?? 0), 0)
+  // Les relectures différées (1 s) des essais d'avant et les lectures du panneau d'appel sont passées.
+  const auCalme = () => act(() => new Promise((r) => { setTimeout(r, 1100) }))
   const monterFileVivante = async () => {
     window.matchMedia = mockLarge
     serveurVivant(CINQ)
@@ -630,6 +633,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
 
   it('« Passer » : la suivante est marquée et reçoit le clavier, zéro appel d’API, la ligne reste à faire', async () => {
     await monterFileVivante()
+    await auCalme()
     const compte = appels()
     choisirAuMenu('Client Deux', 'Passer')
     await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
@@ -646,6 +650,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await monterFileVivante()
     fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Appeler' }))
     await screen.findByText('Composer le numéro')
+    await auCalme()
     const compte = appels()
     choisirAuMenu('Client Un', 'Passer')
     await waitFor(() => expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true'))
@@ -675,6 +680,77 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     expect(comptes()).toBe(avantNote)
     expect(crmApi.marquerRelanceEtapeFait).not.toHaveBeenCalled()
     expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+  })
+})
+
+describe('L5S-148 un échec se dit sur sa ligne', () => {
+  const SANS_REPONSE = Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+  const etat = (nom) => within(ligneDe(nom)).queryByTestId('echec-ligne')
+  const pasJoint = (nom) => fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: 'Pas joint' }))
+  const envois = (i) => crmApi.marquerRelanceEtapeFait.mock.calls.filter(([id]) => id === CINQ[i].id).length
+  // `relues` : ce que répond la relecture d'une fiche (`scope=lead`) ; la file, elle, reste servie.
+  const monterAvec = async (envoi, relues) => {
+    const faites = serveurVivant(CINQ)
+    const file = crmApi.getRelanceEtapesDues.getMockImplementation()
+    const clore = crmApi.marquerRelanceEtapeFait.getMockImplementation()
+    crmApi.getRelanceEtapesDues.mockImplementation((p) => (p?.scope === 'lead' ? relues(p.lead, faites) : file(p)))
+    crmApi.marquerRelanceEtapeFait.mockImplementation((id) => envoi(id, faites, clore))
+    monterDisposee()
+    await attendreListe()
+  }
+  const fiche = (lead, faites) => Promise.resolve(reponse(CINQ.filter((e) => e.lead === lead)
+    .map((e) => (faites.has(e.id) ? { ...e, statut: 'fait', annulation: { possible: true } } : e))))
+
+  it('trois lignes en échec disent chacune leur état', async () => {
+    let finir
+    await monterAvec((id) => Promise.reject(id === CINQ[0].id ? new Error('Network Error') : SANS_REPONSE),
+      (lead) => (lead === CINQ[1].lead ? new Promise((r) => { finir = r }) : Promise.reject(new Error('Network Error'))))
+    for (const nom of ['Client Un', 'Client Deux', 'Client Trois']) pasJoint(nom)
+    await waitFor(() => expect(etat('Client Un')).toHaveTextContent('Non enregistré : « Pas de réponse ». Votre saisie est gardée.'))
+    await waitFor(() => expect(etat('Client Deux')).toHaveTextContent('Peut-être enregistré : on vérifie avant de renvoyer.'))
+    await waitFor(() => expect(etat('Client Trois')).toHaveTextContent('Peut-être enregistré : la fiche n’a pas pu être relue'))
+    expect(within(etat('Client Un')).getByRole('button')).toHaveTextContent('Réessayer')
+    // Pendant la vérification : aucun « Réessayer », et la ligne n'envoie plus rien.
+    expect(within(etat('Client Deux')).getByRole('button')).toBeDisabled()
+    expect(within(etat('Client Deux')).queryByText('Réessayer')).toBeNull()
+    expect(within(ligneDe('Client Deux')).getByRole('button', { name: 'Pas joint' })).toBeDisabled()
+    expect(within(etat('Client Trois')).getByRole('button')).toHaveTextContent('Vérifier')
+    expect(etat('Client Quatre')).toBeNull()
+    finir(reponse([CINQ[1]]))
+    await waitFor(() => expect(etat('Client Deux')).toHaveTextContent('Non enregistré'))
+  })
+
+  it('un geste reçu sans réponse n’est jamais renvoyé : la fiche relue dit qu’il est enregistré', async () => {
+    await monterAvec((id, faites) => { faites.add(id); return Promise.reject(SANS_REPONSE) }, fiche)
+    pasJoint('Client Deux')
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(screen.getByTestId('bandeau-geste')).toHaveTextContent('Vérifié : c’était bien enregistré, rien à renvoyer.')
+    expect(envois(1)).toBe(1)
+  })
+
+  it('« Réessayer » relit la fiche, puis renvoie le même geste une seule fois', async () => {
+    let coupe = true
+    const relues = vi.fn(fiche)
+    await monterAvec((id, _f, clore) => (coupe ? Promise.reject(new Error('Network Error')) : clore(id)), relues)
+    pasJoint('Client Deux')
+    await waitFor(() => expect(etat('Client Deux')).not.toBeNull())
+    coupe = false
+    fireEvent.click(within(etat('Client Deux')).getByRole('button'))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(relues).toHaveBeenCalledTimes(1)
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls.map(([, corps]) => corps)).toEqual([{ outcome: 'non_joint' }, { outcome: 'non_joint' }])
+  })
+
+  it('relecture ratée, puis « Vérifier » : enregistré, donc aucun second envoi', async () => {
+    let coupe = true
+    await monterAvec((id, faites) => { faites.add(id); return Promise.reject(SANS_REPONSE) },
+      (lead, faites) => (coupe ? Promise.reject(new Error('Network Error')) : fiche(lead, faites)))
+    pasJoint('Client Deux')
+    await waitFor(() => expect(etat('Client Deux')).toHaveAttribute('data-etat', 'doute'))
+    coupe = false
+    fireEvent.click(within(etat('Client Deux')).getByRole('button'))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(envois(1)).toBe(1)
   })
 })
 

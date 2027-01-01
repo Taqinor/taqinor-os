@@ -266,7 +266,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, reussite, file, busyId,
-    signaler, charger, retirer, traiter, annuler, bandeau, mouvement, arreterCadenceLead,
+    signaler, charger, retirer, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
@@ -402,6 +402,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
                       onFait={(id, payload) => traiter(id, 'fait', payload)}
                       onSauter={(id, note) => traiter(id, 'sauter', note)}
                       onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={file?.jours_ouvres}
+                      echec={echecs[etape.id]} onReessayer={reessayer}
                       onOuvrirMessage={setMessageEtape}
                       // CAD101 — « pièce reçue » : la touche est close et une étape
                       // « préparer le devis » est née — la file est relue.

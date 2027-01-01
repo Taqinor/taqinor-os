@@ -113,15 +113,18 @@ export function repartirRefus(erreurs, panneau, reponse) {
  *  réponse (relecture de la liste, retrait de la touche…), puis renvoie
  *  `res.data`. Échec : un refus NOMMÉ est relancé tel quel à la ligne (elle
  *  l'affiche sous le geste, le panneau reste ouvert) ; réseau, 5xx et réponse
- *  sans message restent signalés par le toast — l'échec n'est jamais muet. */
-export async function traiterGesteTouche({ action, id, payload, setBusyId, surSucces }) {
+ *  sans message passent par `surPanne` (la file le dit sur la ligne, L5S-148), à défaut par le
+ *  toast — l'échec n'est jamais muet. */
+export async function traiterGesteTouche({
+  action, id, payload, setBusyId, surSucces, surPanne = () => toastError('Action impossible pour le moment.'),
+}) {
   setBusyId(id)
   try {
     const res = await lancerGesteTouche(action, id, payload)
     surSucces?.(res)
     return res?.data
   } catch (err) {
-    if (!estRefusNomme(err)) toastError('Action impossible pour le moment.')
+    if (!estRefusNomme(err)) surPanne(err)
     throw err
   } finally {
     setBusyId(null)

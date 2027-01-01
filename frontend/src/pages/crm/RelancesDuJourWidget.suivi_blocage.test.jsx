@@ -207,21 +207,23 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(toastError).not.toHaveBeenCalled()
   })
 
-  it('« Sauter » : un échec RÉSEAU garde son toast (F2) ET la phrase claire sous le geste', async () => {
+  it('« Sauter » : un échec RÉSEAU se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.marquerRelanceEtapeSautee.mockRejectedValueOnce(new Error('Network Error'))
     await ouvrirSauter()
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Pas de connexion au serveur')
-    expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
+    expect(toastError).not.toHaveBeenCalled()
     expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
   })
 
-  it('« Reporter » : une 500 garde son toast (F2) ET la phrase claire sous le geste', async () => {
+  it('« Reporter » : une 500 se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.reporterRelanceEtape.mockRejectedValueOnce(refus(500, {}))
     await ouvrirReporter()
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Le serveur n’a pas pu enregistrer')
-    expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
+    expect(toastError).not.toHaveBeenCalled()
   })
 
   // La relecture du cockpit part UNE SECONDE après un geste réussi (une touche

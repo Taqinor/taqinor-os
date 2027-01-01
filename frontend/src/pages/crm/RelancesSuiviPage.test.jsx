@@ -241,13 +241,14 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1)
   })
 
-  it('« Reporter » : un échec RÉSEAU garde son toast (F2) ET la phrase claire sous le geste', async () => {
+  it('« Reporter » : un échec RÉSEAU se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.reporterRelanceEtape.mockRejectedValueOnce(new Error('Network Error'))
     await monterEtOuvrir(/Reporter/)
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demain() } })
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Pas de connexion au serveur')
-    expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
+    expect(toastError).not.toHaveBeenCalled()
   })
 
   // SUIVI-RELOAD (02/11/2026) — ces deux succès relisaient toute la PÉRIODE

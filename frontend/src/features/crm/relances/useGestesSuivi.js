@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
-import { effacerBrouillon, messageProchaineTouche, messageRefus } from './brouillonTouche'
+import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
+import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { direGeste, messageApres } from './direGeste'
 
 /* Les gestes de la ligne qui écrivent, communs au cockpit et au suivi : l'envoi, puis le journal de la
@@ -42,14 +43,19 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   // Le dernier mouvement de la file : la disposition y marque la ligne suivante, ou la ligne rendue.
   const [mouvement, setMouvement] = useState(null)
 
-  const reussir = (id, action, payload, res) => {
+  // L5S-148 — l'échec de chaque ligne : `perdu` (rien n'est parti), `verif` (on relit), `doute` (relecture ratée).
+  const [echecs, setEchecs] = useState({})
+  const direEchec = (id, echec) => setEchecs((avant) => ({ ...avant, [id]: echec }))
+
+  const reussir = (id, action, payload, res, verifie = false) => {
     const etape = trouver(id)
     effacerBrouillon(id)
+    direEchec(id, null)
     if (etape) {
       const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null
       setJournal((j) => [...j.filter((g) => g.id !== id), {
         id, etape, action, texte: direGeste(etape, action, payload),
-        suite: messageProchaineTouche(res?.data?.prochaine_touche),
+        suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : messageProchaineTouche(res?.data?.prochaine_touche),
         annulable: CLOTURES.includes(action) && annulation?.possible !== false,
         message: messageApres(etape, action, payload), refus: '',
       }])
@@ -59,10 +65,56 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
     apresGeste(id, action, res, peutReplier())
   }
 
-  const traiter = (id, action, payload) => traiterGesteTouche({
-    action, id, payload, setBusyId,
-    surSucces: (res) => reussir(id, action, payload, res),
-  })
+  // Relit l'étape sur le serveur. Enregistré : le geste finit comme s'il avait répondu, et l'étape est rendue.
+  // `null` : il ne l'est pas. Une relecture ratée remonte.
+  const relire = async (id, action, payload) => {
+    const etape = trouver(id)
+    direEchec(id, { etat: 'verif', action, payload, texte: direGeste(etape, action, payload) })
+    const lues = await fetchAllPages(() => crmApi.getRelanceEtapesDues(
+      { lead: etape.lead, scope: 'lead' }, { suppressErrorToast: true }).then((r) => r.data))
+    const servie = lues.find((e) => e.id === id)
+    const inchangee = servie?.statut === 'a_faire'
+      && (action !== 'reporter' || (servie.due_at === etape.due_at && servie.due_date === etape.due_date))
+    if (inchangee) return null
+    reussir(id, action, payload, { data: servie }, true)
+    return servie ?? {}
+  }
+
+  const envoyer = async (id, action, payload) => {
+    const texte = trouver(id) ? direGeste(trouver(id), action, payload) : ''
+    try {
+      return await traiterGesteTouche({
+        action, id, payload, setBusyId,
+        surSucces: (res) => reussir(id, action, payload, res),
+        surPanne: () => direEchec(id, { etat: 'perdu', action, payload, texte }),
+      })
+    } catch (err) {
+      if (!reponsePerdue(err)) throw err
+      // Reçu sans réponse, ou jamais reçu : seul le serveur le sait, rien n'est renvoyé avant de l'avoir relu.
+      const servie = await relire(id, action, payload).catch(() => {
+        direEchec(id, { etat: 'doute', action, payload, texte })
+        throw err
+      })
+      if (servie) return servie
+      direEchec(id, { etat: 'perdu', action, payload, texte })
+      throw err
+    }
+  }
+
+  // Après un échec, tout nouvel envoi relit d'abord la fiche (bouton « Réessayer » ou panneau resté ouvert).
+  const traiter = async (id, action, payload) => {
+    const echec = echecs[id]
+    if (!echec) return envoyer(id, action, payload)
+    const servie = await relire(id, echec.action, echec.payload).catch((err) => {
+      direEchec(id, { ...echec, etat: echec.etat === 'perdu' ? 'perdu' : 'doute' })
+      throw err
+    })
+    if (servie) return servie
+    direEchec(id, null)
+    return envoyer(id, action, payload)
+  }
+  // « Réessayer » et « Vérifier » : l'échec éventuel se relit sur la ligne, rien d'autre à dire.
+  const reessayer = (id) => traiter(id, echecs[id].action, echecs[id].payload).then(() => true, () => false)
 
   // Le refus remonte à l'appelant : « Fait aujourd'hui » l'écrit sur sa ligne, le bandeau sous le geste.
   const annuler = async (id) => {
@@ -88,7 +140,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   }
 
   return {
-    busyId, traiter, annuler, mouvement,
+    busyId, traiter, annuler, mouvement, echecs, reessayer,
     bandeau: { geste: dernier, occupe: busyId === dernier?.id, onAnnuler: annulerDernier, onCacher: () => setMontre(false) },
   }
 }

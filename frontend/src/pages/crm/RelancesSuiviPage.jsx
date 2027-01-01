@@ -440,7 +440,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     fusionnerUneLigne(res?.data)
     return apresEtapeChangee(leadId)
   }
-  const { busyId, traiter, annuler, bandeau, mouvement } = useGestesSuivi({
+  const { busyId, traiter, annuler, bandeau, mouvement, echecs, reessayer } = useGestesSuivi({
     trouver: (id) => donnees?.results?.find((e) => e.id === id),
     apresGeste: (id, _action, res) => apresReponse(id, res),
     apresAnnulation: apresReponse,
@@ -721,6 +721,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                           onFait={(id, payload) => traiter(id, 'fait', payload)}
                           onSauter={(id, note) => traiter(id, 'sauter', note)}
                           onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={donnees?.jours_ouvres}
+                      echec={echecs[etape.id]} onReessayer={reessayer}
                           onOuvrirMessage={setMessageEtape}
                           // SUIVI-BLOCAGE — visite planifiée / déplacée / abandonnée,
                           // pièce reçue, réponse écrite sur la fiche : les touches du

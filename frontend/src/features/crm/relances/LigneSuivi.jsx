@@ -8,7 +8,7 @@ import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
 import { envoyerDirect, reponseDirecte } from './envoiFait'
-import { erreursDuRefus, nommerErreurs } from './refusGeste'
+import { erreursDuRefus, estRefusNomme, nommerErreurs } from './refusGeste'
 import { suiteAnnoncee } from './suite'
 import { DUREE_REPLI, MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
@@ -53,6 +53,21 @@ function Quand({ etape }) {
   }
   const h = heureDue(etape)
   return h ? <span className="cs-ligne__quand"><bdi dir="ltr">{h}</bdi></span> : null
+}
+
+/* L5S-148 — ce qu'est devenu un geste sans réponse claire, sur SA ligne. Aucun renvoi pendant la vérification. */
+function EchecLigne({ echec, nom, onReessayer }) {
+  const [phrase, bouton] = {
+    perdu: [`Non enregistré : « ${echec.texte} ». Votre saisie est gardée.`, 'Réessayer'],
+    verif: ['Peut-être enregistré : on vérifie avant de renvoyer.', 'On vérifie…'],
+    doute: ['Peut-être enregistré : la fiche n’a pas pu être relue, rien n’est renvoyé.', 'Vérifier'],
+  }[echec.etat]
+  return (
+    <div className="cs-ligne__echec" data-testid="echec-ligne" data-etat={echec.etat}>
+      <p role="alert">{phrase}</p>
+      <button type="button" className="cs-geste" disabled={echec.etat === 'verif'} aria-label={`${bouton} : ${nom}`} onClick={onReessayer}>{bouton}</button>
+    </div>
+  )
 }
 
 const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
@@ -129,7 +144,7 @@ const sansAbonnement = () => () => {}
 
 export default function LigneSuivi(props) {
   const {
-    etape, whatsappExemple = false, readOnly = false, porteAncres = false, busyId,
+    etape, whatsappExemple = false, readOnly = false, porteAncres = false, echec = null, onReessayer,
     onOuvrirMessage, pied, suiteTraitee = null,
   } = props
   // CAD80 — un brouillon laissé rouvre la ligne avec sa saisie. La ligne d'exemple que la prise en
@@ -140,6 +155,7 @@ export default function LigneSuivi(props) {
   const [appel, setAppel] = useState(false)
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
+  const busyId = echec?.etat === 'verif' ? etape.id : props.busyId
   const carteDoree = useCarteDoree()
   const disposition = useContext(MarqueSuivi)
   const [montage, setMontage] = useState(0)
@@ -221,7 +237,8 @@ export default function LigneSuivi(props) {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
   }
   // Une réponse envoyée de la ligne même : un refus du serveur s'écrit sous elle, rien ne se ferme.
-  const direRefus = (champ) => (err) => setRefus(
+  // Une panne (réseau, délai) se dit par l'état de la ligne (`EchecLigne`), jamais deux fois.
+  const direRefus = (champ) => (err) => (estRefusNomme(err) || !onReessayer) && setRefus(
     [nommerErreurs(erreursDuRefus(err), champ)].flatMap((e) => (e ? [...new Set(Object.values(e).flat())] : [])).join(' ')
       || messageRefus(err))
   const envoyer = (reponse, saisie = {}) => {
@@ -329,6 +346,9 @@ export default function LigneSuivi(props) {
         <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>
       ))}
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
+      {echec && actif && (
+        <EchecLigne echec={echec} nom={etape.lead_nom} onReessayer={() => onReessayer(etape.id).then((fait) => { if (fait) setHors(null) })} />
+      )}
       {refus && actif && !hors && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
       {hors && actif && (
         <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
@@ -363,7 +383,7 @@ export default function LigneSuivi(props) {
         <ul className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}>
           <RelanceEtapeRow
             key={montage}
-            {...props} porteAncres={porteAncres}
+            {...props} busyId={busyId} porteAncres={porteAncres}
             // L5S-151 — un seul « Reporter » par ligne : ouverte ou non, le même panneau.
             onReporterLigne={offre.reporter?.panneau ? () => faire('reporter') : null}
             panneauAppelInitial={appel}
