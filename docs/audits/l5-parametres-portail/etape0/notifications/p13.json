@@ -1,0 +1,42 @@
+{
+ "suivi": [
+  {
+   "etape": "non-lu",
+   "s": 0.108,
+   "pastille_sur_serveur_actions": "0/1"
+  },
+  {
+   "etape": "non-lu",
+   "s": 23.324,
+   "pastille_sur_serveur_actions": "1/1"
+  },
+  {
+   "etape": "non-lu",
+   "fin_s": 40,
+   "pastille_sur_serveur_actions": "1/1"
+  },
+  {
+   "etape": "lu",
+   "s": 0.103,
+   "pastille_sur_serveur_actions": "1/1"
+  },
+  {
+   "etape": "lu",
+   "s": 1.211,
+   "pastille_sur_serveur_actions": "1/0"
+  },
+  {
+   "etape": "lu",
+   "s": 12.212,
+   "pastille_sur_serveur_actions": "0/0"
+  },
+  {
+   "etape": "lu",
+   "fin_s": 75,
+   "pastille_sur_serveur_actions": "0/0"
+  }
+ ],
+ "texte": "Notifications\nTout marquer lu\nActivités\nÉchéances\nFinancier\nAnnonces\nActivité récente\n· 1 info\nNouveau lead assigné\nAssigné à vous · Régler\nNouveau lead assigné\nDernière action\n01/01/2027 17:05\nessai-notif-lead\nOuvrir\nNouveau lead assigné\nAssigné à vous · Régler\nNouvelle connexion depuis un appareil inconnu\nRien à signaler ici",
+ "apresRechargement": "0/0",
+ "log": []
+}

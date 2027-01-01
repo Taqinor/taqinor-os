@@ -1,0 +1,408 @@
+{
+ "leads": [
+  "button|button||Réduire le menu",
+  "button|submit||Déconnexion",
+  "button|button||Accueil — ERP",
+  "button|button|radix-_r_7_|Application CRM — ouvrir le menu de ses sections",
+  "input|search||Recherche globale",
+  "button|button||Recherche et commandes ⌘K",
+  "button|button||Toutes les apps",
+  "button|button||Ouvrir le Copilote",
+  "button|button||Notifications : 3",
+  "button|button|radix-_r_d_|Langue : FR",
+  "button|button||Clair",
+  "button|button||Système",
+  "button|button||Sombre",
+  "button|button|radix-_r_f_|R rev_directeur — Menu utilisateur",
+  "button|button|radix-_r_q_|Vues — vue active : Pipeline 3",
+  "input|search||Rechercher nom, téléphone, email…",
+  "button|button||Filtres",
+  "button|button||Voir les leads archivés",
+  "button|button||Mes leads",
+  "button|button||☎ Rappels",
+  "button|button||Dû aujourd’hui",
+  "button|button||En retard",
+  "button|button||Chauds",
+  "button|button||Touche due",
+  "button|button||≥ 7 tentatives",
+  "button|button|radix-_r_v_|Plus d'actions",
+  "button|submit||+ Nouveau lead",
+  "button|button||Vue kanban",
+  "button|button||Vue liste",
+  "button|button||Vue calendrier",
+  "button|button||Vue graphique",
+  "button|button||Vue carte",
+  "button|button||Vue prévision",
+  "button|button||Plein écran",
+  "button|button||Replier la colonne Nouveau",
+  "input|checkbox||Sélectionner Bouazza Hamid",
+  "button|button|radix-_r_11_|Actions du lead Bouazza Hamid",
+  "button|button||Devis auto",
+  "button|button||?",
+  "input|checkbox||Sélectionner El Amrani Sara",
+  "button|button|radix-_r_19_|Actions du lead El Amrani Sara",
+  "button|button||Devis auto",
+  "button|button||?",
+  "input|checkbox||Sélectionner Idrissi Mehdi",
+  "button|button|radix-_r_1h_|Actions du lead Idrissi Mehdi"
+ ],
+ "sav": [
+  "button|button||Réduire le menu",
+  "button|submit||Déconnexion",
+  "button|button||Accueil — ERP",
+  "button|button|radix-_r_7_|Application APRÈS-VENTE — ouvrir le menu de ses sections",
+  "button|button||Ouvrir la recherche",
+  "button|button||Toutes les apps",
+  "button|button||Ouvrir le Copilote",
+  "button|button||Notifications : 3",
+  "button|button|radix-_r_d_|Langue : FR",
+  "button|button||Clair",
+  "button|button||Système",
+  "button|button||Sombre",
+  "button|button|radix-_r_f_|R rev_directeur — Menu utilisateur",
+  "button|submit||Nouveau ticket",
+  "button|button||Table",
+  "button|button||Kanban",
+  "button|button||Calendrier",
+  "button|submit||Exporter Excel",
+  "button|button||Nouveau\n1",
+  "button|button||Planifié\n0",
+  "button|button||En cours\n1",
+  "button|button||Résolu\n0",
+  "button|button||Clôturé\n1",
+  "input|text||Rechercher (référence, client, chantier, description)…",
+  "button|submit||Urgent & sous garantie",
+  "button|button||Tous statuts",
+  "button|button||Tous types",
+  "button|button||Toutes priorités",
+  "button|button||Tous techniciens",
+  "button|button||Garantie (tous)",
+  "button|button||Ouverts seulement",
+  "button|button||Annulés (tous)",
+  "button|button||⭐ Enregistrer cette vue",
+  "button|button||Vues",
+  "button|submit||Nouvelle vue",
+  "button|button|radix-_r_5a_|Colonnes\n9/9",
+  "button|submit||Exporter",
+  "button|button||Tout sélectionner sur cette page",
+  "button|button||Trier par Référence",
+  "button|button|radix-_r_5c_|Options de la colonne Référence",
+  "button|button||Trier par Client",
+  "button|button|radix-_r_5e_|Options de la colonne Client",
+  "button|button||Trier par Chantier",
+  "button|button|radix-_r_5g_|Options de la colonne Chantier",
+  "button|button||Trier par Statut"
+ ],
+ "taches": [
+  "button|button||Réduire le menu",
+  "button|submit||Déconnexion",
+  "button|button||Accueil — ERP",
+  "button|button|radix-_r_7_|Application Tâches — ouvrir le menu de ses sections",
+  "button|button||Ouvrir la recherche",
+  "button|button||Toutes les apps",
+  "button|button||Ouvrir le Copilote",
+  "button|button||Notifications : 3",
+  "button|button|radix-_r_d_|Langue : FR",
+  "button|button||Clair",
+  "button|button||Système",
+  "button|button||Sombre",
+  "button|button|radix-_r_f_|R rev_directeur — Menu utilisateur",
+  "button|button||Chercher dans mes tâches",
+  "button|button||Copilote",
+  "button|button|radix-_r_q_|Plus d'actions",
+  "button|button||1 faite. Détail de la journée",
+  "button|button||Ajouter une tâche\nn",
+  "button|button||OK",
+  "button|button||Marquer « essai-l5-etape0-retard » comme faite",
+  "button|button||essai-l5-etape0-retard",
+  "button|button|radix-_r_t_|Actions pour « essai-l5-etape0-retard »",
+  "button|button||Marquer « essai-l5-etape0-hier hier » comme faite",
+  "button|button||essai-l5-etape0-hier hier",
+  "button|button|radix-_r_v_|Actions pour « essai-l5-etape0-hier hier »",
+  "button|button||Faites\n1",
+  "button|button||Ailleurs dans l'ERP",
+  "button|button||Ajouter à 07:00",
+  "button|button||Ajouter à 07:30",
+  "button|button||Ajouter à 08:00",
+  "button|button||Ajouter à 08:30",
+  "button|button||Ajouter à 09:00",
+  "button|button||Ajouter à 09:30",
+  "button|button||Ajouter à 10:00",
+  "button|button||Ajouter à 10:30",
+  "button|button||Ajouter à 11:00",
+  "button|button||Ajouter à 11:30",
+  "button|button||Ajouter à 12:00",
+  "button|button||Ajouter à 12:30",
+  "button|button||Ajouter à 13:00",
+  "button|button||Ajouter à 13:30",
+  "button|button||Ajouter à 14:00",
+  "button|button||Ajouter à 14:30",
+  "button|button||Ajouter à 15:00",
+  "button|button||Ajouter à 15:30"
+ ],
+ "chantiers": [
+  "input|search||Rechercher un chantier",
+  "button|button||Plus",
+  "button|button||Tous\n16",
+  "button|button||En retard\n3",
+  "button|button||Matériel manquant\n2",
+  "button|button||Prêts à poser\n1",
+  "button|button||Mes chantiers",
+  "button|button||Par étape",
+  "button|button||Liste",
+  "button|button||Carte",
+  "button|button||essai-l5-etape0\nVille à renseigner\nRésid",
+  "button|button||Villa Opposée — test\nRabat\nRésidentiel\nC",
+  "button|button||Boulangerie Nour\nSalé\nIndustrie · 16 kWc",
+  "button|button||Villa El Amrani\nTémara\nRésidentiel · 4,6",
+  "button|button||Omar Tazi\nCasablanca\nCHT-202612-0001\nà r",
+  "button|button||Ferme Aït Lahcen\nBerrechid\nPompage agric",
+  "button|button||Maison Sans Nouvelle — test\nSalé\nRésiden",
+  "button|button||Villa Idrissi\nMohammedia\nRésidentiel · 5",
+  "button|button||Riad Fassi\nZzville\nRésidentiel · 6,6 kWc",
+  "button|button||Youssef Bennani\nMarrakech\nRésidentiel · ",
+  "button|button||Usine Atlas Plast\nMohammedia\nIndustrie ·",
+  "button|button||Hôtel Al Kasbah\nMarrakech\nIndustrie · 37",
+  "button|button||Omar Chraibi\nRabat\nRésidentiel · 8,1 kWc",
+  "button|button||Coopérative Agdal\nMeknès\nPompage agricol",
+  "button|button||École Al Manar\nKénitra\nIndustrie · 23 kW",
+  "button|button||Villa Tazi\nRabat\nRésidentiel · 6 kWc\nCHT",
+  "button|button||Déplier la colonne Clôturé"
+ ],
+ "devis": [
+  "button|button||Réduire le menu",
+  "button|submit||Déconnexion",
+  "button|button||Accueil — ERP",
+  "button|button|radix-_r_7_|Application VENTES — ouvrir le menu de ses sections",
+  "input|search||Recherche globale",
+  "button|button||Recherche et commandes ⌘K",
+  "button|button||Toutes les apps",
+  "button|button||Ouvrir le Copilote",
+  "button|button||Notifications : 3",
+  "button|button|radix-_r_d_|Langue : FR",
+  "button|button||Clair",
+  "button|button||Système",
+  "button|button||Sombre",
+  "button|button|radix-_r_f_|R rev_directeur — Menu utilisateur",
+  "button|submit||Exporter Excel",
+  "button|submit||Imprimer",
+  "button|submit||Nouveau devis",
+  "button|button||Tous",
+  "button|button||Brouillon",
+  "button|button||Envoyé",
+  "button|button||Accepté",
+  "button|button||Refusé",
+  "button|button||Expiré",
+  "input|search||Rechercher un devis",
+  "button|button||⭐ Enregistrer cette vue",
+  "button|button||Vues",
+  "button|button||Liste",
+  "button|button||Board",
+  "button|button||Tout sélectionner",
+  "button|button||Sélectionner DEV-202701-0001",
+  "button|button||FAC-202701-0001 · Émise",
+  "button|button||Vente de DEV-202701-0001 : reste à payer 68 600,00 MAD, payé 0,00 MAD, facturé 20 580,00 MAD",
+  "button|button||Détails du statut — 3 information(s)",
+  "button|submit||PDF",
+  "button|submit||Facturer…",
+  "button|button|radix-_r_57_|Plus d'actions — DEV-202701-0001",
+  "button|button||Sélectionner DEV-L5-14",
+  "button|button||Vente de DEV-L5-14 : reste à payer 45 000,00 MAD, payé 0,00 MAD, facturé 0,00 MAD",
+  "button|button||Détails du statut — 1 information(s)",
+  "button|submit||PDF",
+  "button|submit||Facturer…",
+  "button|button|radix-_r_5c_|Plus d'actions — DEV-L5-14",
+  "button|button||Sélectionner DEV-L5-13",
+  "button|button||↗ Opposée — test Villa",
+  "button|button||Vente de DEV-L5-13 : reste à payer 40 000,00 MAD, payé 0,00 MAD, facturé 0,00 MAD"
+ ],
+ "api": {
+  "/crm/leads/?page_size=5": {
+   "status": 200,
+   "sample": [
+    [
+     2401,
+     "Opposée — test",
+     "SIGNED",
+     ""
+    ],
+    [
+     2400,
+     "Bouazza",
+     "NEW",
+     ""
+    ],
+    [
+     2399,
+     "El Amrani",
+     "NEW",
+     ""
+    ],
+    [
+     2398,
+     "Idrissi",
+     "NEW",
+     ""
+    ]
+   ]
+  },
+  "/sav/tickets/?page_size=5": {
+   "status": 200,
+   "sample": [
+    [
+     6,
+     "TCK-DEMO-0002",
+     "en_cours",
+     ""
+    ],
+    [
+     5,
+     "TCK-DEMO-0001",
+     "nouveau",
+     ""
+    ]
+   ]
+  },
+  "/installations/chantiers/?page_size=5": {
+   "status": 200,
+   "sample": [
+    [
+     83,
+     "CHT-202701-0001",
+     "signe",
+     6164
+    ],
+    [
+     81,
+     "CHT-202612-0014",
+     "signe",
+     6159
+    ],
+    [
+     80,
+     "CHT-202612-0013",
+     "materiel_commande",
+     6159
+    ],
+    [
+     79,
+     "CHT-202612-0012",
+     "signe",
+     6159
+    ],
+    [
+     78,
+     "CHT-202612-0011",
+     "signe",
+     6159
+    ]
+   ]
+  },
+  "/ventes/devis/?page_size=8": {
+   "status": 200,
+   "sample": [
+    [
+     2294,
+     "DEV-202701-0001",
+     "accepte",
+     ""
+    ],
+    [
+     2293,
+     "DEV-L5-14",
+     "accepte",
+     ""
+    ],
+    [
+     2292,
+     "DEV-L5-13",
+     "accepte",
+     ""
+    ],
+    [
+     2291,
+     "DEV-L5-12",
+     "accepte",
+     ""
+    ],
+    [
+     2290,
+     "DEV-L5-11",
+     "accepte",
+     ""
+    ],
+    [
+     2289,
+     "DEV-L5-10",
+     "accepte",
+     ""
+    ],
+    [
+     2288,
+     "DEV-L5-09",
+     "accepte",
+     ""
+    ],
+    [
+     2287,
+     "DEV-L5-08",
+     "accepte",
+     ""
+    ]
+   ]
+  },
+  "/users/?page_size=30": {
+   "status": 200,
+   "sample": [
+    [
+     6159,
+     "demo_admin",
+     null,
+     ""
+    ],
+    [
+     6160,
+     "demo_resp",
+     null,
+     ""
+    ],
+    [
+     6161,
+     "demo_portail",
+     null,
+     ""
+    ],
+    [
+     6162,
+     "demo_tech",
+     null,
+     ""
+    ],
+    [
+     6163,
+     "demo_tech2",
+     null,
+     ""
+    ],
+    [
+     6164,
+     "rev_directeur",
+     null,
+     ""
+    ],
+    [
+     6165,
+     "rev_responsable",
+     null,
+     ""
+    ],
+    [
+     6166,
+     "rev_technicien",
+     null,
+     ""
+    ]
+   ]
+  }
+ }
+}

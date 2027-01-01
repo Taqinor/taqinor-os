@@ -1,0 +1,73 @@
+{
+ "steps": [],
+ "ticket": [
+  5,
+  "TCK-DEMO-0001",
+  null
+ ],
+ "btns": [
+  "input|number||ID du ticket doublon",
+  "button|button||Fusionner",
+  "button|button||Convertir en opportunité CRM",
+  "button|button||Nouveau prêt",
+  "button|button||Planifier une intervention en un clic",
+  "button|button||Dépannage",
+  "input|date||",
+  "textarea|textarea||",
+  "button|button||Ajouter une intervention",
+  "button|button||Produit de la pièce",
+  "input|number||",
+  "button|button||Décrémenter le stock",
+  "button|button||Ajouter la pièce",
+  "button|button||Produit à retirer",
+  "input|number||",
+  "button|button||Destination",
+  "button|button||Opération",
+  "input|text||",
+  "input|text||N° de série du neuf",
+  "button|button||Retirer une pièce",
+  "textarea|textarea|ticket-instructions|Instructions d'intervention",
+  "button|button||Historique des modifications",
+  "input|text||Écrire une note…",
+  "button|button||Noter",
+  "button|button||Annuler le ticket",
+  "button|button||Supprimer le ticket",
+  "button|button||Facturer",
+  "button|button||Rapport d'intervention (PDF)",
+  "button|button||Fermer",
+  "button|button||Mettre à jour"
+ ],
+ "saveCount": 1,
+ "assign": {
+  "api_s": null,
+  "pastille_s": null,
+  "pastille_avant": "Notifications : 0",
+  "nouvelles": []
+ },
+ "apres": [
+  6166,
+  "nouveau"
+ ],
+ "panel": "Notifications\nTout marquer lu\nActivités\nÉchéances\nFinancier\nAnnonces\nActivité récente\n· 2 infos\nNouvelle connexion depuis un appareil inconnu\nNouvelle connexion depuis un appareil inconnu\nRien à signaler ici",
+ "log": {
+  "console": [],
+  "net": [],
+  "api": [
+   "200 GET /api/django/notifications/attention-summary/",
+   "200 GET /api/django/notifications/notifications/?unread=0",
+   "200 GET /api/django/notifications/notifications/unread-count/",
+   "200 GET /api/django/reporting/notifications/",
+   "200 GET /api/django/notifications/messages-accueil/a-lire/",
+   "200 GET /api/django/notifications/attention-summary/",
+   "200 GET /api/django/notifications/attention-summary/",
+   "200 GET /api/django/notifications/notifications/?unread=0",
+   "200 GET /api/django/reporting/notifications/",
+   "200 GET /api/django/notifications/notifications/unread-count/",
+   "200 GET /api/django/notifications/messages-accueil/a-lire/",
+   "200 GET /api/django/notifications/attention-summary/",
+   "200 GET /api/django/notifications/notifications/unread-count/",
+   "200 GET /api/django/notifications/attention-summary/",
+   "200 GET /api/django/notifications/attention-summary/"
+  ]
+ }
+}

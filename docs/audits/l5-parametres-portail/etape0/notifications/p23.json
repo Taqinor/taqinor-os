@@ -1,0 +1,62 @@
+{
+ "obs": {
+  "rev_directeur": {
+   "avant": [
+    314,
+    310,
+    309,
+    301,
+    299
+   ],
+   "pastille": "Notifications : 2",
+   "apres": "Notifications : 2",
+   "cloche": "Notifications\nTout marquer lu\nActivités\nÉchéances\nFinancier\n2\nAnnonces\nActivité récente\n· 1 info\nessai-l5-etape0 : nouvelle demande SAV\nNouveau chantier assigné — CHT-202701-0001\nDevis accepté\nNouvelle connexion depuis un appareil inconnu\nNouvelle connexion depuis un appareil inconnu\nRien à signaler ici"
+  },
+  "rev_commercial": {
+   "avant": [
+    318,
+    311,
+    303
+   ],
+   "pastille": "Notifications : 0",
+   "apres": "Notifications : 0",
+   "cloche": "Notifications\nTout marquer lu\nActivités\nÉchéances\nFinancier\nAnnonces\nActivité récente\n· 1 info\nNouveau lead assigné\nAssigné à vous · Régler\nNouveau lead assigné\nAssigné à vous · Régler\nNouvelle connexion depuis un appareil inconnu\nRien à signaler ici"
+  },
+  "rev_technicien": {
+   "avant": [
+    304,
+    296
+   ],
+   "pastille": "Notifications : 0",
+   "apres": "Notifications : 0",
+   "cloche": "Notifications\nTout marquer lu\nActivités\nÉchéances\nFinancier\nAnnonces\nActivité récente\n· 2 infos\nNouvelle connexion depuis un appareil inconnu\nNouvelle connexion depuis un appareil inconnu\nRien à signaler ici"
+  }
+ },
+ "respAvant": [
+  317,
+  302,
+  298
+ ],
+ "statut": "accepte",
+ "vus": {},
+ "respNouv": [
+  [
+   "chantier_assigne",
+   "Nouveau chantier assigné — CHT-202701-0002",
+   "Le chantier « CHT-202701-0002 » (client : Bennani) vous est assigné.",
+   "/chantiers?id=84"
+  ]
+ ],
+ "techTous": [
+  [
+   "security_alert",
+   "Nouvelle connexion depuis un appareil inconnu",
+   "Nouvelle connexion depuis un appareil inconnu : Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36"
+  ],
+  [
+   "security_alert",
+   "Nouvelle connexion depuis un appareil inconnu",
+   "Nouvelle connexion depuis un appareil inconnu : Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36"
+  ]
+ ]
+}
