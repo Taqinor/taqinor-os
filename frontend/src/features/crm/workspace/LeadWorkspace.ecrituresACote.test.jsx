@@ -106,10 +106,10 @@ describe('L5F-214 — une saisie en cours survit aux écritures faites à côté
   it('segment depuis le rail', async () => {
     poserServeur({ segment_suggere: { valeur: 'commercial', raison: 'société' } })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const rail = await ouvrir()
+    await ouvrir()
     expect(document.querySelector('[data-nav-id="pro"]')).toBeNull()
     saisir()
-    fireEvent.click(within(rail).getByRole('button', { name: 'Passer en Commercial' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Passer en Commercial' }))
     await avancer(50)
     expect(crmApi.updateLead).toHaveBeenCalledWith(1, { type_installation: 'commercial' })
     expect(document.querySelector('[data-nav-id="pro"]')).not.toBeNull() // relu du serveur
@@ -119,8 +119,8 @@ describe('L5F-214 — une saisie en cours survit aux écritures faites à côté
   it('E-7 — le segment du rail part avec la version lue de la fiche', async () => {
     poserServeur({ lock_version: 7, segment_suggere: { valeur: 'commercial', raison: 'société' } })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const rail = await ouvrir()
-    fireEvent.click(within(rail).getByRole('button', { name: 'Passer en Commercial' }))
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Passer en Commercial' }))
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { type_installation: 'commercial', lock_version: 7 }))
   })
 
@@ -157,14 +157,14 @@ describe('L5F-214 — une saisie en cours survit aux écritures faites à côté
       cin = String(corps.cin).toUpperCase() // le serveur normalise
       return Promise.resolve({ data: { cin } })
     })
-    const rail = await ouvrir()
+    await ouvrir()
     saisir()
-    fireEvent.click(within(rail).getByTestId('lw-cin-ouvrir'))
+    fireEvent.click(screen.getByTestId('lw-cin-ouvrir'))
     await avancer(50)
     fireEvent.change(screen.getByLabelText('CIN du client'), { target: { value: 'ab123456' } })
     fireEvent.click(screen.getByTestId('lw-cin-enregistrer'))
     await avancer(50)
-    fireEvent.click(within(rail).getByTestId('lw-cin-ouvrir'))
+    fireEvent.click(screen.getByTestId('lw-cin-ouvrir'))
     await avancer(50)
     expect(screen.getByLabelText('CIN du client').value).toBe('AB123456')
     await saisieSurvit()
