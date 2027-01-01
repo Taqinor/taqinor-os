@@ -147,6 +147,11 @@
     "leads_travailles": 2,
     "nom": "golden-http-comm",
     "ouvert": 0,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 0,
+     "precedent": null
+    },
     "reportees": 0,
     "sautees": 0,
     "touches_faites": 0,
@@ -163,6 +168,11 @@
     "leads_travailles": 1,
     "nom": "golden-http-resp",
     "ouvert": 0,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 0,
+     "precedent": null
+    },
     "reportees": 0,
     "sautees": 0,
     "touches_faites": 0,
@@ -209,6 +219,11 @@
    "niveau": "ok",
    "ouvert": 0,
    "precedent_a_temps_pct": null,
+   "repere": {
+    "assez_de_cas": false,
+    "cas": 0,
+    "precedent": null
+   },
    "reportees": 0,
    "sautees": 0
   }
