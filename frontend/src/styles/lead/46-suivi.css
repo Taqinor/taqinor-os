@@ -459,6 +459,12 @@ span.cs-action__forme::before { content: none; }
   color: var(--texte-3);
   font-size: var(--t-12);
 }
+.cs-file__aide { margin-left: auto; padding: 4px 8px; color: inherit; }
+.cs-file__aide kbd, .cs-touches kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border: 1px solid var(--filet-fort); border-radius: 6px; background: var(--surface); color: var(--texte-1); font-family: inherit; font-size: var(--t-12); line-height: 16px; text-align: center; }
+.cs-touches { display: grid; gap: 8px; margin: 0; }
+.cs-touches > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; }
+.cs-touches dt { display: flex; gap: 4px; }
+.cs-touches dd { margin: 0; font-size: var(--t-14); color: var(--texte-1); }
 .cs-suivi[data-disposition='large'] .cs-file__pied::before {
   content: '';
   position: absolute;
@@ -467,14 +473,6 @@ span.cs-action__forme::before { content: none; }
   background: linear-gradient(to bottom, transparent, var(--surface));
   pointer-events: none;
 }
-/* L5S-179 — « Clavier ? » au pied de la file, et son aide. Pas au téléphone : il n'a pas de clavier. */
-.cs-file__pied > p { margin: 0; }
-.cs-file__clavier { margin-left: auto; min-height: 32px; padding: 0 8px; background: none; color: var(--texte-2); font-weight: 400; }
-:is(.cs-file__pied, .cs-clavier) kbd { padding: 2px 8px; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--texte-2); font: 600 var(--t-12)/16px var(--police); }
-.cs-clavier { background: var(--surface); color: var(--texte-1); }
-.cs-clavier__touches li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 0; font-size: var(--t-14); }
-.cs-clavier__case { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--t-14); }
-@media (max-width: 767px) { .cs-file__clavier { display: none; } }
 .cs-colonne { position: relative; display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
 .cs-colonne[hidden] { display: none; }
 /* L5S-158 — la fiche à côté : la file se resserre, et la fiche se lit en une colonne, comme au téléphone. */
@@ -485,7 +483,7 @@ span.cs-action__forme::before { content: none; }
 .cs-fiche .lw-zone { overflow: visible; }
 .cs-fiche :is(.lw-rail-identity, .lw-rail-context) { border: 0; border-block: 1px solid var(--filet); }
 .cs-fiche__attente { display: grid; flex: 1; place-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--texte-2); }
-.cs-ligne__fiche { min-width: 0; color: inherit; text-decoration: none; }
+.cs-ligne__fiche { display: inline-block; min-width: 0; margin-top: -6px; padding-top: 6px; color: inherit; text-decoration: none; }
 .cs-ligne__fiche:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; border-radius: 4px; }
 @media (hover: hover) { .cs-ligne__fiche:hover { text-decoration: underline; } }
 .cs-colonne > * { flex: 0 0 auto; }

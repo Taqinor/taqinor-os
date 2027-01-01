@@ -639,28 +639,6 @@ describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
     await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
   })
 
-  // L5S-180 — un geste donne UNE annonce, dans la zone toujours montée ; le bandeau « Annuler » se dit et s'atteint au clavier.
-  it('L5S-180 un geste, une annonce, une seule ; « Annuler » est annoncé et atteignable au clavier', async () => {
-    const dites = () => [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
-      .filter((zone) => zone.textContent.trim() !== '')
-    await monterFileVivante(true)
-    expect(dites()).toEqual([])
-    jouer('Client Deux', frappe)
-    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
-    expect(dites()).toEqual([screen.getByTestId('annonce-geste')])
-    expect(dites()[0]).toHaveTextContent('Client Deux, Appel Deux : Pas de réponse. Annuler est possible.')
-    const annuler = within(screen.getByRole('group', { name: 'Dernier geste' })).getByRole('button', { name: 'Annuler' })
-    expect(annuler).toBeEnabled()
-    expect(annuler.closest('[aria-hidden="true"], [inert], [tabindex="-1"]')).toBeNull()
-    annuler.focus()
-    expect(annuler).toHaveFocus()
-    // Le geste suivant remplace l'annonce : toujours une seule.
-    jouer('Client Trois', frappe)
-    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Trois'))
-    expect(dites()).toEqual([screen.getByTestId('annonce-geste')])
-    expect(dites()[0]).toHaveTextContent(/^Client Trois, Appel Trois : Pas de réponse\./)
-  })
-
   it.each([['au clavier', frappe, false], ['« moins d’animations » demandé', clic, true]])(
     '%s : aucun repli, la ligne part d’un coup et la suivante est marquée', async (_nom, entree, reduit) => {
       await monterFileVivante(reduit)
@@ -1316,5 +1294,106 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
     fireEvent.click(ecrire)
     await act(async () => {})
     expect(lien(MESSAGE)).toBeInTheDocument()
+  })
+})
+
+describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
+  const matchMediaDorigine = window.matchMedia
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => { window.matchMedia = matchMediaDorigine; window.localStorage.clear() })
+  const ouvrirAuClavier = async () => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+  const touche = (key, options) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...options })
+  const marquee = () => document.querySelector('[data-marquee] .cs-ligne__nom').textContent
+  const phrase = (nom) => ligneDe(nom).querySelector('.cs-ligne__phrase')
+  const ecritures = () => [crmApi.marquerRelanceEtapeFait, crmApi.marquerRelanceEtapeSautee, crmApi.reporterRelanceEtape,
+    crmApi.arreterCadence, crmApi.annulerRelanceEtape].reduce((n, f) => n + f.mock.calls.length, 0)
+
+  it('L5S-179 flèches, J et K : la file entière se parcourt, sans sortir de ses bords', async () => {
+    await ouvrirAuClavier()
+    for (const [t, nom] of [['ArrowDown', 'Deux'], ['j', 'Trois'], ['ArrowDown', 'Quatre'], ['j', 'Cinq'], ['j', 'Cinq'],
+      ['k', 'Quatre'], ['ArrowUp', 'Trois'], ['k', 'Deux'], ['k', 'Un'], ['ArrowUp', 'Un']]) {
+      touche(t)
+      expect(marquee()).toBe(`Client ${nom}`)
+      expect(phrase(`Client ${nom}`)).toHaveFocus()
+    }
+  })
+
+  it('L5S-179 Entrée ouvre la ligne marquée, Échap la ferme et lui rend le clavier', async () => {
+    await ouvrirAuClavier()
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(phrase('Client Un')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(phrase('Client Un'), { key: 'Escape' })
+    expect(phrase('Client Un')).toHaveAttribute('aria-expanded', 'false')
+    expect(phrase('Client Un')).toHaveFocus()
+    // Le panneau d'un geste se ferme de même, sans rien envoyer.
+    const avant = ecritures()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.keyDown(ligneDe('Client Un').querySelector('[data-dessous] button'), { key: 'Escape' })
+    expect(document.querySelector('[data-dessous]')).toBeNull()
+    expect(ecritures()).toBe(avant)
+  })
+
+  it('L5S-179 P passe la ligne pour cette session, sans rien écrire', async () => {
+    await ouvrirAuClavier()
+    const avant = ecritures()
+    touche('p')
+    await waitFor(() => expect(marquee()).toBe('Client Deux'))
+    expect(ecritures()).toBe(avant)
+  })
+
+  it('L5S-179 dans un champ, avec « g » ou sous une fenêtre, aucune lettre n’agit ; aucune touche seule n’écrit', async () => {
+    await ouvrirAuClavier()
+    const avant = ecritures()
+    const champ = document.body.appendChild(document.createElement('textarea'))
+    for (const key of ['j', 'k', 'p', 'ArrowDown', 'Enter', '?']) fireEvent.keyDown(champ, { key })
+    champ.remove()
+    touche('g'); touche('p')
+    expect(marquee()).toBe('Client Un')
+    expect(screen.queryByTestId('aide-clavier')).toBeNull()
+    for (const key of 'abcdefhiklmnoqrstuvwxyz0123456789'.split('').concat(['Delete', 'Backspace', ' '])) fireEvent.keyDown(document.body, { key })
+    expect(ecritures()).toBe(avant)
+    expect(nomsDeLaFile()).toHaveLength(5)
+    touche('?')
+    fireEvent.keyDown(await screen.findByTestId('aide-clavier'), { key: 'j' })
+    expect(marquee()).toBe('Client Un')
+  })
+
+  it('L5S-179 « ? » montre l’aide ; on y éteint les touches, et le choix est gardé', async () => {
+    await ouvrirAuClavier()
+    touche('?')
+    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces touches dans la file' }))
+    fireEvent.keyDown(screen.getByTestId('aide-clavier'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('aide-clavier')).toBeNull())
+    touche('j')
+    expect(marquee()).toBe('Client Un')
+    cleanup()
+    await ouvrirAuClavier()
+    touche('j')
+    expect(marquee()).toBe('Client Un')
+    fireEvent.click(screen.getByRole('button', { name: /^Clavier/ }))
+    expect(await screen.findByRole('checkbox', { name: 'Utiliser ces touches dans la file' })).not.toBeChecked()
+  })
+
+  it('L5S-180 un geste : une seule annonce, et « Annuler » s’atteint et se joue au clavier', async () => {
+    await ouvrirAuClavier()
+    const dites = new Set()
+    const veille = new MutationObserver(() => document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')
+      .forEach((z) => { if (/Client Un|Appel Un/.test(z.textContent)) dites.add(z.textContent) }))
+    veille.observe(document.body, { subtree: true, childList: true, characterData: true })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Un'))
+    await act(async () => {})
+    veille.disconnect()
+    expect([...dites]).toEqual(['Client Un, Appel Un : Pas de réponse. Annuler est possible.'])
+    const annuler = within(screen.getByTestId('bandeau-geste')).getByRole('button', { name: 'Annuler' })
+    annuler.focus()
+    expect(annuler).toHaveFocus()
+    touche('z', { ctrlKey: true })
+    await waitFor(() => expect(nomsDeLaFile()).toContain('Client Un'))
   })
 })

@@ -9,6 +9,8 @@ import ProchaineAction from './ProchaineAction'
 import GrilleIssues from './GrilleIssues'
 import FicheACote from './FicheACote'
 import useFicheACote from './useFicheACote'
+import AideClavier from './AideClavier'
+import { useChoixClavier, useClavierFile } from './clavierFile'
 import { familleCanal } from './parcours'
 import { motRetard } from './libellesSuivi'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
@@ -270,15 +272,20 @@ export default function DispositionSuivi({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois par geste, jamais quand la marque change ensuite
   }, [mouvement])
 
+  const racine = useRef(null)
+  const [aide, setAide] = useState(false)
+  const [clavier, choisirClavier] = useChoixClavier()
+  useClavierFile({ racine, actif: clavier, onPasser: () => idSuivie !== null && liaison.passer(idSuivie), onAide: () => setAide(true) })
+
   const piece = (
     <MarqueSuivi.Provider key="file" value={liaison}>
-      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} avis={passe && marque === (passe.apres ?? passe.id) ? direPasse(passe, lignes) : ''}>{file}</FileSuivi>
+      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} onAide={large ? () => setAide(true) : undefined} avis={passe && marque === (passe.apres ?? passe.id) ? direPasse(passe, lignes) : ''}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
   const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} />
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
-    <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>
+    <div className="cs-suivi" ref={racine} data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>
       {large ? [
         piece,
         // Cachée sous la fiche, jamais démontée : ses lectures restent faites.
@@ -305,6 +312,7 @@ export default function DispositionSuivi({
         piece,
         aCote,
       ]}
+      <AideClavier ouverte={aide} onOuvrir={setAide} actif={clavier} onChoisir={choisirClavier} />
     </div>
   )
 }

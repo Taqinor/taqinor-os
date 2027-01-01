@@ -1,12 +1,10 @@
-import { LIGNE, MarqueSuivi, lignesDuCadre } from './marqueSuivi'
-import { useCallback, useContext, useRef, useState } from 'react'
+import { LIGNE, lignesDuCadre } from './marqueSuivi'
+import { useState } from 'react'
 import { Button } from '../../../ui'
 import Piece from './coque/Piece'
 import PastilleFiltre from './PastilleFiltre'
 import useBordsDefilement from './useBordsDefilement'
 import { familleCanal } from './parcours'
-import { useClavierFile } from './clavierFile'
-import AideClavierFile from './AideClavierFile'
 
 /* L5S-134 — la file du suivi en UNE pièce blanche : ce qu'on lui confie défile dans son cadre, avec un
    pied et un fondu au bas. Elle ne lit et ne trie rien : les lignes restent dessinées par l'appelant, dans
@@ -91,14 +89,7 @@ export function SuiteFile({ reste, onSuite }) {
   )
 }
 
-export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = null, avis = '', children, ...reste }) {
-  // L5S-179 — le clavier de la file lit le même cadre que la disposition.
-  const zone = useRef(null)
-  const poserCadre = useCallback((noeud) => {
-    zone.current = noeud
-    cadre?.(noeud)
-  }, [cadre])
-  const clavier = useClavierFile({ cadre: zone, lignes, passer: useContext(MarqueSuivi)?.passer })
+export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = null, avis = '', onAide, children, ...reste }) {
   const marquer = (evenement) => {
     let ligne = evenement.target.closest?.(LIGNE)
     const dessous = ligne?.closest('[data-dessous]')
@@ -110,18 +101,14 @@ export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = nul
   }
   return (
     <Piece className="cs-file" aria-label="File du suivi" {...reste}>
-      <div className="cs-file__cadre" ref={poserCadre} onClickCapture={marquer} onFocusCapture={marquer}>
+      <div className="cs-file__cadre" ref={cadre} onClickCapture={marquer} onFocusCapture={marquer}>
         {children}
       </div>
       {bandeau && <div className="cs-file__bandeau">{bandeau}</div>}
       <p role="status" className={avis ? 'cs-file__avis' : 'sr-only'} data-testid="avis-file">{avis}</p>
-      <div className="cs-file__pied">
-        <p>D’après ce que vous notez : l’ERP ne lit pas WhatsApp.</p>
-        <button type="button" className="cs-aide cs-file__clavier" aria-haspopup="dialog" onClick={() => clavier.setAide(true)}>
-          Clavier <kbd>?</kbd>
-        </button>
-      </div>
-      <AideClavierFile ouverte={clavier.aide} onOuverte={clavier.setAide} allume={clavier.allume} onAllume={clavier.setAllume} />
+      <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.
+        {onAide && <button type="button" className="cs-file__aide focus-ring" onClick={onAide}>Clavier : <kbd>?</kbd></button>}
+      </p>
     </Piece>
   )
 }

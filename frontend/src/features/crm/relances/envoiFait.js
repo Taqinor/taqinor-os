@@ -117,7 +117,7 @@ export function reponseDirecte(etape, reponse) {
 
 export function confirmerReporter({
   etape, reportDate, reportHeure, reportPasse, modeReport,
-  onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
+  onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel, annoncer = true,
 }) {
   if (!reportDate || reportPasse) return
   // F1 — forme SÛRE ancrée Casablanca CÔTÉ SERVEUR (`_parse_rappel`) :
@@ -141,7 +141,7 @@ export function confirmerReporter({
     // montée après un report (la touche est déplacée, pas retirée) et
     // affichait encore « Confirmer » cliquable.
     fermer()
-    const veille = direVeille(etape, payload, data)
+    const veille = annoncer && direVeille(etape, payload, data)
     if (veille) toastInfo(veille)
   }).catch(afficherRefus)
 }

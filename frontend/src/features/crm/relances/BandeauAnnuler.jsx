@@ -23,7 +23,7 @@ export default function BandeauAnnuler({ geste, occupe = false, onAnnuler, onCac
             </button>
           )}
           {geste.annulable && (
-            <button type="button" className="cs-action__geste cs-dernier__bouton" disabled={occupe} onClick={onAnnuler}>Annuler</button>
+            <button type="button" className="cs-action__geste cs-dernier__bouton" data-annuler disabled={occupe} onClick={onAnnuler}>Annuler</button>
           )}
           <button type="button" className="cs-dernier__croix" aria-label="Cacher ce message, sans rien annuler" onClick={onCacher}>
             <X className="size-4" aria-hidden="true" />
