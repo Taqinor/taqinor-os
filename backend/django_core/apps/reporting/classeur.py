@@ -14,6 +14,7 @@ import re
 
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from authentication.permissions import IsAuthenticatedInterne
 from rest_framework.response import Response
 
@@ -196,6 +197,27 @@ class ClasseurSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
 
+def _est_maitre(user, classeur):
+    """Règle des tableaux de bord (APUB14, ``core.proprietaire_seul``) : le
+    propriétaire ; un classeur société (sans propriétaire) = palier
+    administrateur."""
+    if classeur.proprietaire_id:
+        return classeur.proprietaire_id == user.id
+    return bool(user.is_admin_role)
+
+
+def _partage_en_edition(user, classeur):
+    """Le partage interne « Édition » (nominatif ou par rôle) permet de
+    modifier, jamais de supprimer ; « Lecture » ne permet que de lire."""
+    from django.db.models import Q
+    vise = Q(utilisateur=user)
+    role = getattr(user, 'role_legacy', '') or ''
+    if role:  # un partage nominatif porte role='' : il ne vise pas les autres
+        vise |= Q(role=role)
+    return classeur.partages_internes.filter(
+        vise, niveau=ClasseurPartageInterne.Niveau.EDITION).exists()
+
+
 class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
     """XPLT22 — CRUD du classeur + action d'évaluation live des cellules.
 
@@ -226,8 +248,18 @@ class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
         serializer.save(
             company=self.request.user.company, proprietaire=self.request.user)
 
+    def _exiger(self, autorise):
+        if not autorise:
+            raise PermissionDenied('Vous ne pouvez modifier que vos propres classeurs.')
+
     def perform_update(self, serializer):
-        serializer.save(company=self.request.user.company)
+        classeur, user = serializer.instance, self.request.user
+        self._exiger(_est_maitre(user, classeur) or _partage_en_edition(user, classeur))
+        serializer.save(company=user.company)
+
+    def perform_destroy(self, instance):
+        self._exiger(_est_maitre(self.request.user, instance))
+        super().perform_destroy(instance)
 
     @extend_schema(responses=inline_serializer('ClasseurRafraichi', {
         'cellules': drf_serializers.DictField()}))

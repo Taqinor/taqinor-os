@@ -269,6 +269,56 @@ class TestClasseurApi(ClasseurBase):
         titres = [c['titre'] for c in resp.data.get('results', resp.data)]
         self.assertIn('Partagé fin', titres)
 
+    def _api_de(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def test_seul_le_proprietaire_ou_l_edition_modifie(self):
+        """L5 A1 — voir un classeur ne donne pas le droit de le changer :
+        partagé société ou partagé en lecture = 403 et rien d'écrit ; partagé
+        en édition = modifier, pas supprimer ; classeur société = palier
+        administrateur. La lecture et l'aperçu restent ouverts."""
+        Niveau = ClasseurPartageInterne.Niveau
+
+        def classeur(titre, **kw):
+            kw.setdefault('proprietaire', self.owner)
+            return Classeur.objects.create(
+                company=self.company, titre=titre, cellules={'A1': {'valeur': 1}}, **kw)
+
+        def partager(c, niveau, **cible):
+            ClasseurPartageInterne.objects.create(
+                company=self.company, classeur=c, niveau=niveau, **cible)
+        tiers = User.objects.create_user(
+            username='xplt22_tiers', password='x', company=self.company)
+        admin = User.objects.create_user(
+            username='xplt22_admin', password='x', role_legacy='admin', company=self.company)
+        societe = classeur('Partagé société', partage=True)
+        lecture, edition = classeur('Lecture'), classeur('Édition')
+        sans_maitre = classeur('Société', proprietaire=None)
+        partager(lecture, Niveau.LECTURE, utilisateur=self.viewer)
+        partager(edition, Niveau.EDITION, utilisateur=self.viewer)
+        # Visible de tous, en édition pour ``viewer`` seul.
+        nominatif = classeur('Nominatif', partage=True)
+        partager(nominatif, Niveau.EDITION, utilisateur=self.viewer)
+
+        def codes(user, c):
+            api, url = self._api_de(user), f'/api/django/reporting/classeurs/{c.pk}/'
+            return [api.get(url).status_code,
+                    api.post(f'{url}evaluer/', {'formule': '=1+1'}, format='json').status_code,
+                    api.patch(url, {'titre': 'Changé'}, format='json').status_code,
+                    api.delete(url).status_code]
+        for user, c in ((self.viewer, societe), (self.viewer, lecture),
+                        (self.viewer, sans_maitre), (tiers, nominatif), (admin, societe)):
+            with self.subTest(user=user.username, classeur=c.titre):
+                titre = c.titre
+                self.assertEqual(codes(user, c), [200, 200, 403, 403])
+                c.refresh_from_db()
+                self.assertEqual(c.titre, titre)
+        self.assertEqual(codes(self.viewer, edition), [200, 200, 200, 403])
+        self.assertEqual(codes(self.owner, societe), [200, 200, 200, 204])
+        self.assertEqual(codes(admin, sans_maitre), [200, 200, 200, 204])
+
 
 class TestClasseurTypesStricts(ClasseurBase):
     """CI #997 fuzz — ``titre`` est un texte : un nombre JSON n'est plus
