@@ -129,8 +129,11 @@ async function lignesDeLaPhrase(phrase, options) {
   const textes = phrase.textes ?? []
   const corps = textes.length > 1 ? { textes } : { texte: textes[0] ?? '' }
   const { data } = await saisieRapide({ ...corps, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
-  return (data?.lignes ?? []).filter((l) => l.cochee !== false)
+  const lues = data?.lignes ?? []
+  const aCreer = lues.filter((l) => l.cochee !== false)
     .map((l) => avecContexte(construireLigne(l, phrase), phrase.contexte))
+  // ATCH10 — tout est déjà tâche ouverte : le rejeu précédent avait abouti, seule sa réponse s'est perdue
+  return { aCreer, dejaFaite: lues.length > 0 && lues.every((l) => l.cochee === false && l.doublon_de != null) }
 }
 
 async function envoyer(op) {
@@ -138,7 +141,8 @@ async function envoyer(op) {
   const options = { proprietaire: userId }
   if (op.op_type === TYPES.AJOUTER) {
     // une op ANCIENNE (ou une phrase déjà lue) porte ses `lignes` ; une phrase hors ligne porte sa `phrase`
-    const lignes = corps.phrase ? await lignesDeLaPhrase(corps.phrase, options) : corps.lignes
+    const { aCreer: lignes, dejaFaite } = corps.phrase ? await lignesDeLaPhrase(corps.phrase, options) : { aCreer: corps.lignes }
+    if (dejaFaite) return null
     if (!lignes?.length) throw Object.assign(new Error('Aucune ligne lisible.'), { response: { status: 400, data: { detail: 'Aucune ligne lisible.' } } })
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
   }

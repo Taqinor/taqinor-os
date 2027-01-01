@@ -211,6 +211,23 @@ describe('R2-008a — hors ligne, la PHRASE part en file : le serveur la lit au 
     expect(op.serverError ?? null).toBeNull()
   })
 
+  it('une phrase déjà créée au rejeu précédent sort de la file sans refus', async () => {
+    const doublon = lue('Rappeler Karim', { priorite: 0 })
+    Object.assign(doublon.data.lignes[0], { cochee: false, doublon_de: 88 })
+    api.saisieRapide.mockResolvedValue(doublon)
+    await enfilerPhrase({ textes: ['Rappeler Karim'], cid: 'k5' })
+    await rejouerFile(file)
+    expect((await file.pending()).map((op) => op.serverError)).toEqual([])
+    expect(creations()).toHaveLength(0)
+  })
+
+  it('une phrase sans aucune ligne lue reste refusée', async () => {
+    api.saisieRapide.mockResolvedValue({ data: { lignes: [] } })
+    await enfilerPhrase({ textes: ['…'], cid: 'k6' })
+    await rejouerFile(file)
+    expect((await file.pending()).map((op) => op.serverError)).toEqual(['Aucune ligne lisible.'])
+  })
+
   it('une op ANCIENNE (format `lignes`, déjà en file sur un appareil) se rejoue toujours telle quelle', async () => {
     await file.enqueue('ajouter', { type: 'ajouter', corps: { lignes: [LIGNE] }, userId: 7, companyId: 1 }, { queuedAt: '2026-11-16T10:00:00Z' })
     await rejouerFile(file)
