@@ -215,6 +215,7 @@ export const ALL_HOOKS = [
   'is-invalid',
   'overflow-x-auto',
   'md:grid-cols-2',
+  'taqinor.relance.appel',
   'taqinor.relance.brouillon.<id> (session)',
   'crm.cockpit.controle.detail (local)',
   'crm.priseEnMainFermee.<compte> (session)',
