@@ -32,6 +32,7 @@
 }
 
 /* Table des matières « Le reste de la fiche » (L5F-263) */
+.lw-table { padding: 16px 20px; border-radius: var(--r-carte); background: var(--surface); box-shadow: var(--ombre-carte); }
 .lw-table-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lw-table-titre { margin: 0; font-family: var(--police-titre); font-size: var(--t-16); font-weight: var(--graisse-forte); color: var(--texte-1); }
 .lw-table-titre-tel { display: none; }

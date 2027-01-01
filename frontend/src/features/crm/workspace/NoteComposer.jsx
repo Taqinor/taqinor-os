@@ -135,7 +135,7 @@ export default function NoteComposer({
         >
           <Paperclip aria-hidden="true" size={16} />
         </IconButton>
-        <Button type="button" variant="outline" disabled={posting} onClick={postNote}>
+        <Button type="button" variant="outline" className="lw-noter" disabled={posting} onClick={postNote}>
           {posting ? '…' : 'Noter'}
         </Button>
         <CallLogPopover

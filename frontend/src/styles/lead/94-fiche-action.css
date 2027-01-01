@@ -24,7 +24,7 @@
 .lw-action .cs-action__bas { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .lw-action .cs-action__bas::after { content: ''; order: 1; flex-basis: 100%; }
 .lw-action .cs-action__refus { flex-basis: 100%; }
-.lw-action .cs-action__principal { flex: 1 1 60px; width: auto; }
+.lw-action .cs-action__principal { flex: 1 0 auto; width: auto; padding-inline: 12px; text-wrap: nowrap; }
 .lw-action .cs-action__suite { display: contents; }
 .lw-action .cs-action__suite > .cs-action__geste { flex: 1 1 auto; }
 .lw-action .cs-action__geste [data-geste] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

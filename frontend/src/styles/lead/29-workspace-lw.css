@@ -328,6 +328,7 @@
   min-width: 0;
 }
 .lw-haut-droite > .lw-action { flex: 1; }
+.lw-haut-droite > .lw-action > .cs-action { min-height: 100%; }
 .lw-bas-gauche {
   display: flex;
   flex-direction: column;
@@ -355,10 +356,16 @@
   font-weight: var(--graisse-forte);
 }
 /* « Noter » : bleu nuit. Le seul or de la fiche est « Appeler ». */
-.lw-root.crm-jetons .chatter-note-actions > button:last-of-type {
+.lw-root.crm-jetons .chatter-note-actions > .lw-noter {
   border-color: transparent;
   background: var(--nuit);
   color: var(--nuit-texte);
+}
+/* En sombre « nuit » est l'or : « Noter » prend une surface neutre pour laisser l'or à « Appeler ». */
+:root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .chatter-note-actions > .lw-noter {
+  border-color: var(--filet-fort);
+  background: var(--surface-3);
+  color: var(--texte-1);
 }
 @media (min-width: 1024px) {
   .lw-haut,

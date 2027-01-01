@@ -47,6 +47,7 @@
 }
 .lw-bandeau-fait { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lw-bandeau-suivi { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; white-space: nowrap; }
+.lw-bandeau-suivi .ap-trigger, .lw-bandeau-suivi .sg-resp-nom { color: var(--texte-1); font-size: var(--t-12); }
 .lw-bandeau-sans { color: var(--texte-1); font-weight: var(--graisse-forte); }
 .lw-bandeau-droite { flex: none; display: flex; align-items: center; gap: 8px; }
 .lw-bandeau .lw-nav { gap: 2px; }
