@@ -170,6 +170,18 @@ FAMILIES = [
      "Factures payées avec un solde dû non nul", factures_payees_avec_solde),
 ]
 
+#: Module SOURCE de chaque famille : sa lecture est exigée par l'endpoint
+#: (ADRG70) ; une famille sans module déclaré fait échouer ``tests_integrity``.
+MODULE_DES_FAMILLES = {
+    'devis_acceptes_sans_chantier': 'ventes',
+    'chantiers_receptionnes_sans_parc': 'installations',
+    'reservations_non_liberees': 'installations',
+    'interventions_non_terminees_chantier_clos': 'installations',
+    'tickets_clotures_intervention_ouverte': 'sav',
+    'contrats_maintenance_expires': 'sav',
+    'factures_payees_avec_solde': 'ventes',
+}
+
 
 def controle_integrite(company):
     """YSERV13 — exécute TOUTES les familles pour une société.

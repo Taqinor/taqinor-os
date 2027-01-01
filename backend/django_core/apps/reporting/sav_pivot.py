@@ -11,6 +11,7 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsResponsableOrAdmin
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
+from .gardes_lecture import lecture_source  # ADRG70
 from .query_params import DATE_OU_VIDE, date_param
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -57,7 +58,7 @@ PIVOT_CHAMPS = [
     responses={(200, 'application/json'): _SAV_PIVOT_SAV_TICKETS_PIVOT_REPONSE,
                (200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'): OpenApiTypes.BINARY})
 @api_view(['GET'])
-@permission_classes([IsResponsableOrAdmin,
+@permission_classes([IsResponsableOrAdmin, lecture_source('sav'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
 def sav_tickets_pivot(request):
     """ZSAV7 — ``GET reporting/insights/sav-tickets-pivot/``.
@@ -116,7 +117,7 @@ _SAV_PIVOT_SAV_TICKETS_COUT_MOYEN_REPONSE = inline_serializer('SavPivotSavTicket
 @extend_schema(
     responses={200: _SAV_PIVOT_SAV_TICKETS_COUT_MOYEN_REPONSE})
 @api_view(['GET'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([IsResponsableOrAdmin, lecture_source('sav')])
 def sav_tickets_cout_moyen(request):
     """ZSAV7 — coût interne moyen par technicien (mesure gated
     `prix_achat_voir`). Renvoie 403 explicite sans la permission — jamais un
@@ -157,7 +158,7 @@ _SAV_PIVOT_SAV_TAUX_ATTACHE_REPONSE = inline_serializer('SavPivotSavTauxAttacheR
     ],
     responses={200: _SAV_PIVOT_SAV_TAUX_ATTACHE_REPONSE})
 @api_view(['GET'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([IsResponsableOrAdmin, lecture_source('sav')])
 def sav_taux_attache(request):
     """YSERV10 — ``GET reporting/insights/sav-taux-attache/`` : part des
     chantiers réceptionnés de la période (``?date_debut=``/``?date_fin=``,
