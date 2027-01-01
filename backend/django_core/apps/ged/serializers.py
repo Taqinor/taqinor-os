@@ -590,7 +590,9 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
         if request is None:
             return value
         from apps.customfields.serializers import validate_custom_data
-        return validate_custom_data('document', request.user.company, value)
+        from .pieces_comptables import garder_les_reperes
+        propres = validate_custom_data('document', request.user.company, value)
+        return garder_les_reperes(self.instance, propres) if self.instance else propres
 
 
 class DocumentLienSerializer(ChampsStrictsSansDecimalMixin,
