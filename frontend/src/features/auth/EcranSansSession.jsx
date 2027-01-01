@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { AlertCircle, Eye, EyeOff } from 'lucide-react'
 import TaqinorMark from '../../ui/TaqinorMark'
 import './connexion.css'
 
@@ -54,6 +54,24 @@ export function ChampMotDePasse({ id, label, aide, refChamp, ...champ }) {
         </button>
       </div>
       {aide ? <p className="cnx-aide">{aide}</p> : null}
+    </div>
+  )
+}
+
+/** TR-13 — l'erreur sous le champ. Sa place est toujours réservée (rien ne
+    saute) et la zone existe avant le message, pour être lue à voix haute. */
+export function MessageSousLeChamp({ id, message, courte = false }) {
+  return (
+    <div id={id} role="alert" className={`cnx-message${courte ? ' cnx-message--courte' : ''}`}>
+      {message ? (
+        <div>
+          <AlertCircle size={20} aria-hidden="true" />
+          <div>
+            <p>{message.titre}</p>
+            {message.suite ? <p>{message.suite}</p> : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

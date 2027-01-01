@@ -31,6 +31,7 @@ const { themePublic } = vi.hoisted(() => ({
 }))
 vi.mock('../api/portailApi', () => ({ default: { themePublic } }))
 
+import api from '../api/axios'
 import Login from './Login'
 
 function makeStore() {
@@ -152,6 +153,69 @@ describe('Login — champs reliés et clavier', () => {
     renderLogin()
     expect(screen.getByText(/La personne qui gère Taqinor dans votre\s+entreprise vous envoie une invitation/))
       .toBeInTheDocument()
+  })
+})
+
+// TR-13 — le refus est dit sous le champ, avec ce qu'il faut faire.
+describe('Login — refus de connexion', () => {
+  afterEach(() => cleanup())
+
+  const essayer = (refus) => {
+    api.post.mockRejectedValueOnce(refus)
+    fireEvent.change(screen.getByLabelText('Identifiant'), { target: { value: 'salma' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'faux' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+  }
+
+  it('le message est sous le mot de passe, sa place était déjà réservée', async () => {
+    renderLogin()
+    const zone = screen.getByRole('alert')
+    expect(zone).toBeEmptyDOMElement()
+    essayer({ response: { status: 401, data: { detail: 'peu importe' } } })
+    await waitFor(() => expect(zone).toHaveTextContent('Identifiant ou mot de passe incorrect.'))
+    expect(zone).toHaveTextContent('attendez 15 minutes ou choisissez un nouveau mot de passe')
+    const champ = screen.getByLabelText('Mot de passe')
+    expect(champ).toHaveAttribute('aria-describedby', zone.id)
+    expect(champ).toHaveAttribute('aria-invalid', 'true')
+    expect(champ).toHaveFocus()
+  })
+
+  it.each([
+    [{ message: 'Network Error' }, 'Le serveur ne répond pas.'],
+    [{ response: { status: 429, data: {} } }, 'Trop d’essais en peu de temps.'],
+    [{ response: { status: 502, data: '<html>' } }, 'Votre mot de passe n’est pas en cause.'],
+    [{ response: { status: 403, data: { detail: 'Passez par votre annuaire.' } } }, 'Passez par votre annuaire.'],
+  ])('dit la vraie cause : %j', async (refus, phrase) => {
+    renderLogin()
+    essayer(refus)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(phrase))
+  })
+
+  it('pendant l’envoi, le bouton reste actif et n’envoie pas deux fois', async () => {
+    api.post.mockClear()
+    renderLogin()
+    let finir
+    api.post.mockReturnValueOnce(new Promise((_, non) => { finir = non }))
+    fireEvent.change(screen.getByLabelText('Identifiant'), { target: { value: 'salma' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    const bouton = await screen.findByRole('button', { name: 'Connexion en cours…' })
+    expect(bouton).toBeEnabled()
+    fireEvent.click(bouton)
+    expect(api.post).toHaveBeenCalledTimes(1)
+    finir({ response: { status: 401, data: {} } })
+    await screen.findByText('Identifiant ou mot de passe incorrect.')
+  })
+
+  it('le code demandé n’est pas une erreur ; un code faux en est une', async () => {
+    renderLogin()
+    essayer({ response: { status: 401, data: { otp_required: true } } })
+    const code = await screen.findByLabelText('Code de double authentification')
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    api.post.mockRejectedValueOnce({ response: { status: 401, data: { otp_required: true } } })
+    fireEvent.change(code, { target: { value: '000000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce code ne marche pas.'))
   })
 })
 

@@ -6,8 +6,9 @@ import api from '../api/axios'
 import identityApi from '../api/identityApi'
 import { useMarqueDuDomaine } from '../features/auth/marqueDuDomaine'
 import {
-  BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran,
+  BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
 } from '../features/auth/EcranSansSession'
+import { refusDeConnexion } from '../features/auth/refusConnexion'
 // VX46 — module d'atterrissage au login (« Mes préférences »), résolu depuis
 // `moduleConfigs` (UX1) + le dernier module visité (VX11).
 // ODY3 — le repli n'est plus `/dashboard` mais le Menu d'accueil `/apps` (« on
@@ -80,7 +81,7 @@ export default function Login() {
       // On joint `otp` uniquement si l'étape 2FA a été demandée.
       const body = { username, password }
       if (otpRequired) body.otp = otp.trim()
-      const res = await api.post('/token/', body)
+      const res = await api.post('/token/', body, { suppressErrorToast: true })
       // WIR134 / NTSEC28 — accuse la bannière légale (best-effort) si affichée.
       if (banner) { identityApi.loginBanner.acknowledge(username).catch(() => {}) }
       dispatch(setCredentials({
@@ -104,27 +105,23 @@ export default function Login() {
       const next = safeNextPath(searchParams.get('next'))
       navigate(next || resolveLandingFromAuth(store.getState().auth))
     } catch (err) {
-      const data = err.response?.data || {}
+      const codeDemande = !!err.response?.data?.otp_required
       // 2FA requise : on déverrouille le champ code et on demande le code.
-      if (data.otp_required) {
+      if (codeDemande) {
         setOtpRequired(true)
-        // Si on avait déjà un code et qu'il est refusé, on signale l'erreur.
-        setError(otpRequired && otp.trim()
-          ? 'Code de double authentification invalide.'
-          : null)
         setOtp('')
-      } else if (data.detail) {
-        setError(data.detail)
-      } else if (err.message === 'Network Error') {
-        setError('Impossible de contacter le serveur. Vérifiez votre connexion.')
-      } else {
-        setError("Identifiants incorrects. Vérifiez votre nom d'utilisateur et mot de passe.")
+      }
+      setError(refusDeConnexion(err, { codeEnvoye: otpRequired && !!otp.trim() }))
+      if (!codeDemande) {
+        champMotDePasse.current?.focus()
+        champMotDePasse.current?.select()
       }
     } finally {
       setLoading(false)
     }
   }
 
+  const motDePasseRefuse = !!error?.suite && !otpRequired
   const pied = TENANT_SIGNUP_ENABLED ? (
     // PACT116 / ASEC13 — porte de l'inscription, seulement si elle est ouverte.
     <p>Pas encore de société ? <Link to="/register">Créer votre société</Link></p>
@@ -155,6 +152,7 @@ export default function Login() {
         </div>
         <ChampMotDePasse id="login-mot-de-passe" label="Mot de passe" refChamp={champMotDePasse}
                          autoComplete="current-password" value={password}
+                         aria-invalid={motDePasseRefuse} aria-describedby="login-erreur"
                          onChange={(e) => setPassword(e.target.value)} />
 
         {/* N96 — affiché uniquement si le serveur l'exige. */}
@@ -164,7 +162,8 @@ export default function Login() {
             <div className="cnx-saisie">
               <input id="login-code" type="text" value={otp} required autoFocus
                      inputMode="numeric" autoComplete="one-time-code" placeholder="123456"
-                     aria-describedby="login-code-aide"
+                     aria-describedby="login-code-aide login-erreur"
+                     aria-invalid={!!error}
                      onChange={(e) => setOtp(e.target.value)} />
             </div>
             <p className="cnx-aide" id="login-code-aide">
@@ -173,7 +172,7 @@ export default function Login() {
           </div>
         )}
 
-        {error && <div className="cnx-message" role="alert"><div>{error}</div></div>}
+        <MessageSousLeChamp id="login-erreur" message={error} />
 
         <BoutonPrincipal marque={marque} occupe={loading}>
           {loading ? 'Connexion en cours…' : otpRequired ? 'Vérifier le code' : 'Se connecter'}

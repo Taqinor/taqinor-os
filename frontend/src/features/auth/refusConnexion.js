@@ -1,0 +1,40 @@
+/* TR-13 — ce que l'écran de connexion dit d'un refus : une phrase, puis ce
+   qu'il faut faire. Un identifiant inconnu, un mauvais mot de passe et un
+   compte verrouillé reçoivent la même (ASEC14). */
+const INCORRECT = {
+  titre: 'Identifiant ou mot de passe incorrect.',
+  suite: 'Vérifiez les deux. Si vous avez essayé beaucoup de fois, attendez '
+    + '15 minutes ou choisissez un nouveau mot de passe.',
+}
+
+export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
+  const reponse = err?.response
+  const corps = reponse?.data || {}
+  if (!reponse) {
+    return {
+      titre: 'Le serveur ne répond pas.',
+      suite: 'Vérifiez votre connexion internet, puis recommencez.',
+    }
+  }
+  if (corps.otp_required) {
+    if (!codeEnvoye) return null // on demande le code, ce n'est pas un refus
+    return {
+      titre: corps.code === 'otp_deja_utilise' ? corps.detail : 'Ce code ne marche pas.',
+      suite: 'Tapez le code affiché maintenant par votre application, ou un code de secours.',
+    }
+  }
+  if (reponse.status === 401) return INCORRECT
+  if (reponse.status === 429) {
+    return {
+      titre: 'Trop d’essais en peu de temps.',
+      suite: 'Attendez une minute, puis recommencez.',
+    }
+  }
+  if (reponse.status < 500 && typeof corps.detail === 'string') {
+    return { titre: corps.detail }
+  }
+  return {
+    titre: 'La connexion n’a pas marché.',
+    suite: 'Votre mot de passe n’est pas en cause. Recommencez dans une minute.',
+  }
+}
