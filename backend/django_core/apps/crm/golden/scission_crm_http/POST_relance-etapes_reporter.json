@@ -6,6 +6,7 @@
    "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
    "possible": false
   },
+  "annulation_report": "<masque>",
   "appel_decision": false,
   "cadence": "contact",
   "canal": "appel",
@@ -178,6 +179,7 @@
     "maintenant": 1,
     "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
     "prochain_rappel_promis_a": null,
+    "rappels_manuels": [],
     "restantes": 1,
     "semaine": 2,
     "suite_demain": 1,
@@ -220,6 +222,14 @@
    "texte": "Rappel promis au client vendredi à 9 h : « report golden »"
   },
   "posee_le": "2026-09-30T10:00:00Z",
+  "prochaine_touche": {
+   "canal": "appel",
+   "cle": "",
+   "due_at": "2026-10-02T09:00:00+00:00",
+   "due_date": "2026-10-02",
+   "jours_ouvres_retard": 0,
+   "libelle": "Premier appel"
+  },
   "rappel_convenu_le": "2026-10-02",
   "statut": "a_faire",
   "statut_libelle": "À faire",

@@ -13,7 +13,8 @@ def promis_a(company, produit, user=None):
     """Forme ``lignes`` de ``contract_samples/promis_et_compteurs.json``, la pose
     la plus proche d'abord, sans date en dernier."""
     from apps.installations.selectors_promesses import promesses_du_produit
-    return promesses_du_produit(company, produit.pk, user=user)
+    from .droits_gestes import promis_lisibles
+    return promis_lisibles(company, user, promesses_du_produit(company, produit.pk, user=user))
 
 
 def mis_de_cote_par_article(company):

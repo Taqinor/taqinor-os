@@ -29,6 +29,7 @@ from apps.crm.models_cadence import RelanceEtape
 from apps.crm.models_clients import Client
 from apps.crm.serializers_lead import LeadSerializer
 from apps.crm.serializers_clients import ClientSerializer
+from apps.notifications.calendar_utils import ajouter_jours_ouvres
 from apps.notifications.models import Notification
 from apps.onboarding.models import PriseEnMainAccord
 from apps.roles.models import Role
@@ -321,7 +322,9 @@ class CreationTests(SocleExemple):
         rep = self.api.get(fiche)
         self.assertEqual(rep.status_code, 200)
         self.assertTrue(rep.json()['exemple'])
-        demain = str(timezone.localdate() + timedelta(days=1))
+        # « Reporter » refuse un jour non travaillé.
+        demain = str(ajouter_jours_ouvres(
+            timezone.localdate(), 1, self.lead.company))
         for methode, chemin, corps in (
                 ('patch', fiche, {'stage': stages.CONTACTED}),
                 ('patch', fiche, {'relance_date': demain}),

@@ -1,0 +1,59 @@
+{
+ "sha": "eea6e72835aec774d120d1239953a4de59e15df1",
+ "date": "2027-01-01",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1940",
+  "ACHT2025"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "rejeuI1940",
+   "taches": [
+    "ACHT1940"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot9/verdicts/rejeu-I-meteo-portail.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue au code eea6e72835, données semées le 01/01/2027, prévisions lues par la tâche du produit : un chantier sans position, ville « Marrakech », lit « Soleil · 20° * » avec la légende « * météo de la ville », à 1440 et à 390, identique à l’API (ciels, par_ville) ; un chantier à ville inconnue ne lit aucun ciel (« Position à renseigner ») ; le Technicien ne reçoit pas la météo. Gardé comme règle écrite du code : un jour où UN chantier n’a ni position ni ville reconnue dit « météo inconnue » et tait le ciel des autres."
+  },
+  {
+   "id": "rejeuI2025",
+   "taches": [
+    "ACHT2025"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot9/verdicts/rejeu-I-meteo-portail.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Même rejeu : les six tableaux du « Portail client » lus par le Directeur et le Responsable, à 1440 et à 390, disent des noms ou des références (« Omar Tazi », « DEV-DEMO-0001 », « FAC-DEMO-0001 », « Omar Tazi (CHT-202612-0001) ») ; aucun « # » suivi de chiffres, aucun null ; une valeur absente donne un tiret."
+  }
+ ]
+}

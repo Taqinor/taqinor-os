@@ -36,6 +36,7 @@ from apps.crm import controle_listes as cl
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import suite_touche as st
+from apps.crm.cadence_reperes import journaliser_mise_au_froid
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
@@ -379,6 +380,340 @@ class BudgetDesListesTests(_JeuDesListes):
                 self.assertGreater(grosse[cle][2], pleine[cle][2])
                 # Mesuré : une page d'étapes lit ses lignes en une requête de
                 # plus que les listes d'exceptions, déjà lues pour le nombre.
-                attendu = 29 if cle in cl.SORTS else 28
+                attendu = 39 if cle in cl.SORTS else 38
                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
                                  (attendu, attendu))
+
+
+class ReperesDesPourcentagesTests(_BaseControle):
+    """L5S-079 — ``repere`` à côté de chaque ``a_temps_pct``."""
+
+    def _reperes(self, **kw):
+        controle = self._controle(**kw)
+        ligne = next(ligne for ligne in controle['par_commercial']
+                     if ligne['id'] == self.acteur.pk)
+        return controle['verdict']['repere'], ligne['repere']
+
+    def test_dix_neuf_cas_ne_suffisent_pas_vingt_suffisent(self):
+        lead = self._lead()
+        self._suivi(lead)
+        for _ in range(19):
+            self._fait(lead, _jour(-2))
+        attendu = {'cas': 19, 'precedent': None, 'assez_de_cas': False}
+        self.assertEqual(self._reperes(), (attendu, attendu))
+        self._fait(lead, _jour(-2))
+        attendu = {'cas': 20, 'precedent': None, 'assez_de_cas': True}
+        self.assertEqual(self._reperes(), (attendu, attendu))
+
+    def test_la_periode_d_avant_de_chacun(self):
+        """Le verdict lit la portée ; chaque ligne, les dossiers de sa personne
+        — même avec ``owner``, qui ne filtre pas le tableau."""
+        autre = self._utilisateur('autre', role_legacy='responsable')
+        mien, sien = self._lead(), self._lead(owner=autre)
+        for lead in (mien, sien):
+            self._suivi(lead)
+            self._fait(lead, _jour(-2))
+            self._fait(lead, _jour(-15))
+        self._fait(mien, _jour(-16), le=_jour(-14))
+        for owner, du_verdict in ((None, 66.7), (autre.pk, 100.0)):
+            with self.subTest(owner=owner):
+                controle = self._controle(owner=owner)
+                verdict = controle['verdict']
+                self.assertEqual(verdict['repere']['precedent'], du_verdict)
+                self.assertEqual(verdict['precedent_a_temps_pct'], du_verdict)
+                self.assertEqual(
+                    {ligne['id']: ligne['repere']['precedent']
+                     for ligne in controle['par_commercial']},
+                    {self.acteur.pk: 50.0, autre.pk: 100.0})
+
+    def test_la_periode_d_avant_a_la_meme_longueur(self):
+        """Sur 14 jours sans férié : quatorze jours et dix jours ouvrés de
+        chaque côté ; la veille de la période d'avant n'y est pas."""
+        lead = self._lead()
+        self._suivi(lead)
+        self._fait(lead, _jour(-27))                     # premier jour d'avant
+        self._fait(lead, _jour(-28), le=_jour(-26))      # un jour trop tôt
+        self.assertEqual(
+            self._controle()['verdict']['repere']['precedent'], 100.0)
+        for debut, fin in ((-13, 0), (-27, -14)):
+            jours = [_jour(d) for d in range(debut, fin + 1)]
+            self.assertEqual(len(jours), 14)
+            self.assertEqual(sum(j.weekday() < 5 for j in jours), 10)
+
+
+class PeriodePrecedenteTests(_BaseControle):
+    """Besoin 2 de l'écran Contrôle — ``periode_precedente`` : les mêmes
+    nombres, sur les quatorze jours d'avant (``_jour(-27)`` à ``_jour(-14)``)."""
+
+    def _avant(self, **kw):
+        return self._controle(**kw)['periode_precedente']
+
+    def test_chaque_etape_est_comptee_dans_sa_periode(self):
+        lead = self._lead()
+        self._suivi(lead)
+        self._fait(lead, _jour(-27))
+        self._fait(lead, _jour(-14))
+        self._fait(lead, _jour(-28))                     # un jour trop tôt
+        self._fait(lead, _jour(-13))                     # période courante
+        self._fait(lead, _jour(-15), outcome='non_joint')
+        for retiree_le in (-20, -2):
+            etape = self._etape(
+                lead, _jour(-20), statut=RelanceEtape.Statut.ANNULEE)
+            RelanceEtape.objects.filter(pk=etape.pk).update(
+                traite_le=_a(retiree_le, 10))
+        controle = self._controle()
+        avant, courant = (controle['periode_precedente'],
+                          controle['verdict']['comptes'])
+        self.assertEqual((avant['du'], avant['au']),
+                         (_jour(-27).isoformat(), _jour(-14).isoformat()))
+        self.assertEqual(
+            {cle: n for cle, n in avant['comptes'].items() if n},
+            {'total': 4, 'faites': 2, 'tentees_sans_joindre': 1, 'retirees': 1})
+        self.assertEqual((courant['faites'], courant['retirees']), (1, 1))
+
+    def test_les_arrivees_et_leur_premier_contact(self):
+        for jours, minutes in ((-15, 30), (-15, 50), (-2, 10)):
+            lead = self._lead(cree_le=_a(jours, 10))
+            Lead.objects.filter(pk=lead.pk).update(
+                first_contacted_at=_a(jours, 10)
+                + datetime.timedelta(minutes=minutes))
+        controle = self._controle()
+        self.assertEqual(controle['periode_precedente']['premier_contact'], {
+            'nouveaux': 2, 'dans_le_delai': 2, 'mediane_minutes': 40})
+        self.assertEqual(controle['premier_contact']['nouveaux'], 1)
+        self.assertEqual(controle['premier_contact']['mediane_minutes'], 10)
+
+    def test_les_resultats_ne_comptent_pas_la_periode_courante(self):
+        from apps.visites.models import VisiteTerrain
+
+        lead = self._lead()
+        self._suivi(lead)
+        for jours in (-20, -1):
+            visite = VisiteTerrain.objects.create(
+                company=self.company, lead=lead, date_prevue=_jour(4))
+            VisiteTerrain.objects.filter(pk=visite.pk).update(
+                created_at=_a(jours, 10))
+        controle = self._controle()
+        vide = {'devis_envoyes': 0, 'devis_acceptes': 0}
+        self.assertEqual(controle['resultats'],
+                         {'visites_planifiees': 1, **vide})
+        self.assertEqual(controle['periode_precedente']['resultats'],
+                         {'visites_planifiees': 1, **vide})
+
+    def test_les_passages_au_froid_des_sept_jours_d_avant(self):
+        autre = self._utilisateur('autre-froid', role_legacy='responsable')
+        for jours, owner in ((-6, self.acteur), (-7, self.acteur),
+                             (-13, autre), (-14, self.acteur)):
+            lead = self._lead(stage=stages.COLD, owner=owner)
+            note = journaliser_mise_au_froid(lead, 'réveils sans réponse')
+            LeadActivity.objects.filter(pk=note.pk).update(
+                created_at=_a(jours, 10))
+        controle = self._controle()
+        self.assertEqual(controle['exceptions']['mises_au_froid']['total'], 1)
+        self.assertEqual(controle['periode_precedente']['mises_au_froid'], 2)
+        self.assertEqual(self._avant(owner=autre.pk)['mises_au_froid'], 1)
+
+    def _ouvres(self, du, au):
+        from apps.notifications.calendar_utils import jours_ouvres_entre
+        du, au = (datetime.date.fromisoformat(x) for x in (du, au))
+        self.assertLessEqual(du, au)
+        return len(jours_ouvres_entre(self.company, du, au))
+
+    def test_trente_jours_contre_autant_de_jours_ouvres(self):
+        avant = self._avant(jours=30)
+        courant = self._ouvres(_jour(-29).isoformat(), _jour(0).isoformat())
+        self.assertEqual(avant['au'], _jour(-30).isoformat())
+        self.assertEqual(self._ouvres(avant['du'], avant['au']), courant)
+
+    def test_un_ferie_d_avant_fait_reculer_le_debut(self):
+        from apps.notifications.models import Holiday
+
+        # Le mardi 15/09 : dans la période d'avant, qui finit le 16/09.
+        Holiday.objects.create(
+            company=self.company, date=_jour(-15), nom='Férié essai',
+            recurrent_annuel=False)
+        lead = self._lead()
+        self._suivi(lead)
+        self._fait(lead, _jour(-28))
+        avant = self._avant()
+        # Un mercredi de plus : le 02/09 remplace le 15/09.
+        self.assertEqual(avant['du'], _jour(-28).isoformat())
+        self.assertEqual(self._ouvres(avant['du'], avant['au']), 10)
+        self.assertEqual(avant['comptes']['faites'], 1)
+
+    def test_un_ferie_de_la_periode_courante_la_raccourcit(self):
+        from apps.notifications.models import Holiday
+
+        Holiday.objects.create(
+            company=self.company, date=_jour(-2), nom='Férié essai',
+            recurrent_annuel=False)
+        avant = self._avant()
+        self.assertGreater(avant['du'], _jour(-27).isoformat())
+        self.assertEqual(self._ouvres(avant['du'], avant['au']), 9)
+
+    def test_le_controle_vide_n_annonce_aucune_periode(self):
+        from apps.crm.controle_suivi import controle_vide
+
+        self.assertIsNone(controle_vide('hors_role')['periode_precedente'])
+
+
+class SansResponsableTests(_BaseControle):
+    """Besoin 6 de l'écran — la ligne « Sans responsable » et les jours ouvrés."""
+
+    def test_la_ligne_complete_la_somme_des_retards(self):
+        self._etape(self._lead(), _jour(-2))
+        self.assertIsNone(self._controle()['sans_responsable'])
+        for _ in range(2):
+            lead = self._lead()
+            self._etape(lead, _jour(-3))
+            Lead.objects.filter(pk=lead.pk).update(owner=None)
+        controle = self._controle()
+        ligne = controle['sans_responsable']
+        self.assertEqual(
+            (ligne['id'], ligne['nom'], ligne['du'], ligne['ouvert'],
+             ligne['en_retard_actuel']),
+            (None, cs.SANS_RESPONSABLE, 2, 2, 2))
+        self.assertEqual(set(ligne), set(controle['par_commercial'][0]))
+        self.assertNotIn(None, [x['id'] for x in controle['par_commercial']])
+        self.assertEqual(
+            ligne['en_retard_actuel']
+            + sum(x['en_retard_actuel'] for x in controle['par_commercial']),
+            controle['exceptions']['en_retard']['total'])
+
+    def test_les_jours_ouvres_sont_ceux_du_suivi(self):
+        controle = self._controle()
+        with frozen(GEL):
+            suivi = self.api.get(
+                '/api/django/crm/relance-etapes/suivi/',
+                {'date_debut': _jour(0), 'date_fin': _jour(0)})
+        self.assertEqual(controle['jours_ouvres'], suivi.data['jours_ouvres'])
+        self.assertEqual(len(controle['jours_ouvres']), 10)
+
+
+class RappelManuelTests(_BaseControle):
+    """D-SUIVI-24 — une fiche dont le seul retard est un rappel posé à la main
+    est « en retard » partout : contrôle, file « maintenant », équipe."""
+
+    def _fiche(self, jour=-5, **champs):
+        lead = self._lead()
+        Lead.objects.filter(pk=lead.pk).update(
+            relance_date=_jour(jour), **champs)
+        return lead
+
+    def _file(self, **params):
+        with frozen(GEL):
+            resp = self.api.get('/api/django/crm/relance-etapes/',
+                                {'scope': 'all', **params})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_le_controle_et_la_file_la_montrent(self):
+        sans_etape = self._fiche()
+        avec_suite = self._fiche(-2)
+        self._etape(avec_suite, _jour(3))
+        deja_en_retard = self._fiche()
+        self._etape(deja_en_retard, _jour(-1))
+        du_jour = self._fiche(-1)
+        self._etape(du_jour, _jour(0))
+        # Un suivi arrêté laisse sa date sur la fiche : ce n'est pas un rappel.
+        arretee = self._fiche(-4)
+        self._etape(arretee, _jour(-4),
+                    statut=RelanceEtape.Statut.ANNULEE)
+        for jour, champs in ((0, {}), (-3, {'stage': stages.COLD}),
+                             (-3, {'stage': stages.SIGNED}),
+                             (-3, {'perdu': True}),
+                             (-3, {'ne_plus_contacter': True}),
+                             (-3, {'is_archived': True}),
+                             (-3, {'company': Company.objects.create(
+                                 nom='Voisine', slug='rappel-voisine')})):
+            self._fiche(jour, **champs)
+
+        bloc = self._controle()['exceptions']['en_retard']
+        self.assertEqual(bloc['total'], 4)
+        self.assertEqual(
+            [(x['lead'], x['etape'] is None) for x in bloc['lignes']],
+            [(sans_etape.pk, True), (avec_suite.pk, True),
+             (deja_en_retard.pk, False), (du_jour.pk, True)])
+        rappel, etape = bloc['lignes'][0], bloc['lignes'][2]
+        self.assertEqual(set(rappel), set(etape))
+        self.assertEqual(
+            (rappel['libelle'], rappel['due_date'], rappel['jours_de_retard']),
+            (cs.LIBELLE_RAPPEL_MANUEL, _jour(-5).isoformat(), 3))
+
+        data = self._file()
+        self.assertEqual(data['count'], 2)
+        # ``du_jour`` a déjà sa ligne dans la file.
+        self.assertEqual(
+            [(x['lead'], x['jours_ouvres_retard'])
+             for x in data['file']['rappels_manuels']],
+            [(sans_etape.pk, 3), (avec_suite.pk, 2)])
+        autre = self._utilisateur('autre')
+        self.assertEqual(
+            self._file(owner=autre.pk)['file']['rappels_manuels'], [])
+
+    def test_chaque_ligne_dit_l_etape_du_pipeline(self):
+        """Sans elle, l'écran offrait « Classer » sur une fiche signée."""
+        attendus = {self._fiche().pk: stages.CONTACTED}
+        for stage in (stages.SIGNED, stages.QUOTE_SENT):
+            lead = self._lead(stage=stage)
+            self._etape(lead, _jour(-2))
+            attendus[lead.pk] = stage
+        exceptions = self._controle()['exceptions']
+        self.assertEqual(
+            {x['lead']: x['lead_stage']
+             for x in exceptions['en_retard']['lignes']}, attendus)
+        for cle, bloc in exceptions.items():
+            for ligne in bloc['lignes']:
+                self.assertIn('lead_stage', ligne, cle)
+        [rappel] = self._file()['file']['rappels_manuels']
+        self.assertEqual(rappel['lead_stage'], stages.CONTACTED)
+
+    def test_l_equipe_compte_le_meme_nombre(self):
+        from apps.crm.cockpit_equipe import _relances_en_retard
+
+        self._fiche()
+        self._etape(self._lead(), _jour(-1))
+        with frozen(GEL):
+            equipe = _relances_en_retard(self.company, [self.acteur.pk])
+        [ligne] = self._controle()['par_commercial']
+        self.assertEqual(
+            (equipe, ligne['en_retard_actuel']), ({self.acteur.pk: 2}, 2))
+
+
+class DateDOrigineTests(_BaseControle):
+    """L5S-081 — ``nb_reports`` et ``prevu_au_depart`` sur toute liste."""
+
+    def test_une_etape_reportee_deux_fois_garde_sa_premiere_date(self):
+        etape = self._etape(self._lead(), _jour(-2))
+        jamais = self._etape(self._lead(), _jour(-1))
+        for jour in (_jour(1), _jour(2)):
+            resp = self.api.post(
+                f'/api/django/crm/relance-etapes/{etape.pk}/reporter/',
+                {'due_at': _a((jour - AUJOURDHUI).days, 11).isoformat()},
+                format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        # Relue une fois l'échéance repoussée dépassée : elle est en retard.
+        controle = self._controle(maintenant=GEL + datetime.timedelta(days=5))
+        lignes = {
+            cle: {ligne['etape']: (ligne['nb_reports'], ligne['prevu_au_depart'])
+                  for ligne in controle['exceptions'][cle]['lignes']}
+            for cle in ('en_retard', 'reports')}
+        origine = (2, _jour(-2).isoformat())
+        self.assertEqual(lignes['en_retard'], {
+            etape.pk: origine, jamais.pk: (0, _jour(-1).isoformat())})
+        self.assertEqual(lignes['reports'], {etape.pk: origine})
+
+    def test_une_origine_perdue_n_est_pas_inventee(self):
+        etape = self._etape(self._lead(), _jour(-2), nb_reports=1)
+        RelanceEtape.objects.filter(pk=etape.pk).update(due_initial_at=None)
+        [ligne] = self._controle()['exceptions']['en_retard']['lignes']
+        self.assertEqual((ligne['nb_reports'], ligne['prevu_au_depart']),
+                         (1, None))
+
+    def test_la_date_est_aussi_dans_la_liste_ouverte(self):
+        self._fait(self._lead(), _jour(-3))
+        resp = self.api.get(URL, {'liste': 'faites'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        [ligne] = resp.data['liste']['lignes']
+        self.assertEqual((ligne['nb_reports'], ligne['prevu_au_depart']),
+                         (0, _jour(-3).isoformat()))
