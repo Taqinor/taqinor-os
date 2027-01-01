@@ -293,6 +293,12 @@
         "sautees": 1,
         "ouvert": 0,
         "reportees": 2,
+        "a_temps_pct": 85.7,
+        "repere": {
+          "cas": 14,
+          "precedent": 80.0,
+          "assez_de_cas": false
+        },
         "reponses": [
           {
             "cle": "non_joint",
@@ -317,6 +323,12 @@
         "sautees": 0,
         "ouvert": 1,
         "reportees": 1,
+        "a_temps_pct": 60.0,
+        "repere": {
+          "cas": 5,
+          "precedent": null,
+          "assez_de_cas": false
+        },
         "reponses": [
           {
             "cle": "sans_issue",
@@ -943,6 +955,12 @@
         "sautees": 1,
         "ouvert": 0,
         "reportees": 2,
+        "a_temps_pct": 85.7,
+        "repere": {
+          "cas": 14,
+          "precedent": 80.0,
+          "assez_de_cas": false
+        },
         "reponses": [
           {
             "cle": "non_joint",
@@ -967,6 +985,12 @@
         "sautees": 0,
         "ouvert": 1,
         "reportees": 1,
+        "a_temps_pct": 60.0,
+        "repere": {
+          "cas": 5,
+          "precedent": null,
+          "assez_de_cas": false
+        },
         "reponses": [
           {
             "cle": "sans_issue",
@@ -1164,7 +1188,7 @@
     "periode_precedente": "Le repère à écrire à côté de chaque nombre : les MÊMES mesures, même portée, mêmes filtres (`owner`, `segment`), sur la période juste avant (`du` et `au` compris) qui compte autant de jours OUVRÉS (calendrier et fériés de la société) : de même longueur d'ordinaire, plus longue ou plus courte quand un férié ou un week-end sépare les deux. `comptes` répond à `verdict.comptes` (mêmes six clés et leur `total`), `premier_contact` à `premier_contact`, `resultats` à `resultats` ; `mises_au_froid` à `exceptions.mises_au_froid.total`, sur les SEPT jours d'avant les siens (fiches encore au Froid). Lu AUJOURD'HUI : `ouvertes` = les étapes de cette période ENCORE ouvertes, pas celles qui l'étaient à l'époque. Le pourcentage à temps d'avant reste dans `repere.precedent`. `null` sur le contrôle vide (`raison` posée). L'ERP ne garde pas l'état passé des listes de l'instant (en retard, sans suite, décisions) : aucune période d'avant n'est servie pour elles.",
     "erreurs": "400 `{\"erreurs\": {champ: message}}` — `jours` (hors 7/14/30), `owner` (non numérique) ; `owner` entier inconnu ou hors portée : 404, même corps. AGR542 — `segment` (valeur inconnue) : « Segment inconnu : « fellah ». Valeurs admises : residentiel, commercial, industriel, agricole, non_renseigne. »",
     "segment": "AGR503/AGR542 — `?segment=` ∈ residentiel, commercial, industriel, agricole, non_renseigne ; absent = tous les segments (comportement actuel, inchangé). `segment` servi = texte ou null — ÉCHO du paramètre reçu (null quand le paramètre est absent). Le filtre porte sur `crm.Lead.type_installation` du lead de chaque étape (`non_renseigne` = vide) : toutes les listes et tous les compteurs se restreignent aux leads de ce segment ; TOUTES les règles de mesure restent IDENTIQUES (jours ouvrés, reports comptés, même page pour tous les rôles), aucun seuil propre à un segment. Exemple : GET /api/django/crm/relance-etapes/controle/?jours=14&owner=7&segment=agricole.",
-    "repere": "L5S-079 — à côté de chaque `a_temps_pct` (verdict et chaque ligne de `par_commercial`) : `cas` = le nombre d'étapes jugées qui le composent (`du`) ; `precedent` = le même pourcentage sur la période de même longueur juste avant (mêmes règles ; `null` si aucune étape n'y était jugée ; au verdict, égal à `precedent_a_temps_pct`) ; `assez_de_cas` = `cas` vaut 20 ou plus — faux, l'écran ne conclut pas du pourcentage.",
+    "repere": "L5S-079 — à côté de chaque `a_temps_pct` (verdict, chaque ligne de `par_commercial` et de `par_type`) : `cas` = le nombre d'étapes jugées qui le composent (`du`) ; `precedent` = le même pourcentage sur la période de même longueur juste avant (mêmes règles ; `null` si aucune étape n'y était jugée ; au verdict, égal à `precedent_a_temps_pct`) ; `assez_de_cas` = `cas` vaut 20 ou plus — faux, l'écran ne conclut pas du pourcentage.",
     "prevu_au_depart": "L5S-081 — sur toute ligne d'étape, dans toutes les listes : l'échéance d'origine de l'étape (jour Africa/Casablanca), gardée avant tout report humain ; `due_date` si aucune origine n'est gardée et que l'étape n'a jamais été reportée, `null` si elle l'a été sans que son origine ait été gardée. `nb_reports` = le nombre de reports.",
     "definition_joint": "La phrase qui définit « joint » (`controle_suivi.DEFINITION_JOINT`), la même que celle de `kpi-cadences` ; servie aussi sur le contrôle vide.",
     "cohorte_hebdo": "CADV65 (conception v4 §7.7) — une ligne par semaine (lundi local, Africa/Casablanca) de CRÉATION des leads de la portée (archivés écartés, filtre `owner`/`segment` appliqué) sur la fenêtre `periode_jours`, du plus ancien au plus récent ; `[]` sans lead. `crees` = leads créés cette semaine ; `premier_contact_median_h` = médiane en heures entre la création et `first_contacted_at` des seuls leads contactés (`null` si aucun) ; `joints_14j` = leads dont une première issue jointe (`joint`, `interesse`, `visite_acceptee`) est tombée dans les 14 jours suivant la création ; `devis_21j` = leads dont le premier devis a été envoyé dans les 21 jours ; `acceptes` = leads portant au moins un devis accepté. Lecture seule, aucun seuil ni verdict. Producteur : `controle_suivi._cohorte_hebdo` ; affichage en vague 2 (2.13)."
