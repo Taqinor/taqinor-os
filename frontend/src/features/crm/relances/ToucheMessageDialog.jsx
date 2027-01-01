@@ -284,8 +284,8 @@ export default function ToucheMessageDialog({
             {rendu?.repli_langue && (
               <p className="flex items-start gap-1.5 text-xs text-warning-text" data-testid="repli-langue">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                Ce texte n’existe pas encore en {NOM_LANGUE[rendu.langue] ?? rendu.langue} : c’est la
-                version française qui partira.
+                Version {NOM_LANGUE[rendu.langue] ?? rendu.langue} à écrire : ce texte n’existe pas encore,
+                c’est la version française qui partira.
               </p>
             )}
             {/* Règle « aucun chiffre inventé » — un placeholder sans valeur

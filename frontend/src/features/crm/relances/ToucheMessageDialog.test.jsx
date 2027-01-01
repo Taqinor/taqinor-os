@@ -228,7 +228,7 @@ describe('CAD64 — le repli de langue est VISIBLE', () => {
     render(<ToucheMessageDialog etape={ETAPE} open onOpenChange={() => {}} />)
     const bloc = await screen.findByText(REPLI.message)
     expect(screen.getByTestId('repli-langue'))
-      .toHaveTextContent('Ce texte n’existe pas encore en arabe : c’est la version française qui partira.')
+      .toHaveTextContent('Version arabe à écrire : ce texte n’existe pas encore, c’est la version française qui partira.')
     // La version française partie en repli se lit de gauche à droite.
     expect(bloc).toHaveAttribute('dir', 'auto')
     expect(bloc).toHaveAttribute('lang', 'fr')
@@ -239,7 +239,7 @@ describe('CAD64 — le repli de langue est VISIBLE', () => {
     crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: OMISE })
     render(<ToucheMessageDialog etape={ETAPE} open onOpenChange={() => {}} />)
     await screen.findByText(OMISE.message)
-    expect(screen.getByTestId('repli-langue')).toHaveTextContent('pas encore en darija')
+    expect(screen.getByTestId('repli-langue')).toHaveTextContent('Version darija à écrire')
   })
 
   it('texte présent dans la langue demandée : aucun avertissement', async () => {
