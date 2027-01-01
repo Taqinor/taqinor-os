@@ -379,6 +379,11 @@ def _import_message_templates(company, rows, overwrite, user=None):
                 company, user, f'message_template.{cle}',
                 f'Modèle de message « {cle} » — créé', None,
                 r.get('corps_fr', '') or '')
+            for f in MESSAGE_FIELDS[1:]:  # TP-07 — les autres langues aussi
+                _log_config_import_change(
+                    company, user, f'message_template.{cle}.{f}',
+                    f'Modèle de message « {cle} » — {f}', '',
+                    r.get(f, '') or '')
             created += 1
         elif overwrite:
             new_fr = r.get('corps_fr', '') or ''
@@ -439,6 +444,11 @@ def _import_email_templates(company, rows, overwrite, user=None):
                 company, user, f'email_template.{cle}',
                 f"Modèle d'e-mail « {cle} » — créé", None,
                 valeurs.get('sujet', ''))
+            for f in EMAIL_FIELDS[1:]:  # TP-07 — corps et traductions aussi
+                _log_config_import_change(
+                    company, user, f'email_template.{cle}.{f}',
+                    f"Modèle d'e-mail « {cle} » — {f}", '',
+                    valeurs.get(f, ''))
             created += 1
         elif overwrite:
             for f, v in valeurs.items():
@@ -592,7 +602,8 @@ _CREE_MAJ = inline_serializer('ConfigImportCompte', {
         'document_template_fields_changed': serializers.JSONField(),
     }))
 @api_view(['POST'])
-@permission_classes([IsAdminRole])
+# TP-16 — gérer les rôles ne suffit pas : l'import écrit des réglages.
+@permission_classes([IsAdminRole, HasPermissionOrLegacy('parametres_modifier')])
 @parser_classes([JSONParser])  # ENF8 (D2) — aucun upload
 def config_import(request):
     """Importe une configuration dans la société de l'appelant (additif).

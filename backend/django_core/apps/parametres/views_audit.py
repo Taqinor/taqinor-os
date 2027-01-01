@@ -16,7 +16,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from apps.audit.views import CanViewActivityLog
-from authentication.permissions import IsAdminOrResponsableTier, IsAdminRole
+from authentication.permissions import (
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole,
+)
 from .models import SettingsAuditLog
 from .serializers import SettingsAuditLogSerializer
 
@@ -157,6 +159,7 @@ KNOWN_AUDIT_SECTIONS = [
     {'value': 'utilisateurs', 'label': 'Utilisateurs'},
     {'value': 'automatisations', 'label': 'Automatisations'},
     {'value': 'tarification', 'label': 'Tarification & ROI'},
+    {'value': 'relances', 'label': 'Niveaux de relance'},
 ]
 
 
@@ -189,7 +192,8 @@ def settings_audit_sections(request):
     'settings_deleted': serializers.IntegerField(),
 }))
 @api_view(['POST'])
-@permission_classes([IsAdminRole])
+# TP-16 — gérer les rôles ne suffit pas : la purge est un geste de réglage.
+@permission_classes([IsAdminRole, HasPermissionOrLegacy('parametres_modifier')])
 def purge_audit_retention(request):
     """FG26 — purge le journal d'audit de la société au-delà de sa fenêtre de
     rétention (``CompanyProfile.audit_retention_days``). Admin uniquement.

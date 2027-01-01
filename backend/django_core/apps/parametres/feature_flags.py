@@ -65,6 +65,23 @@ def has_feature(company, module_key):
     return module_key in (plan.modules_inclus or [])
 
 
+def plan_code_for_company(company):
+    """ERR125 — code du palier auquel ``company`` est ABONNÉE, ``''`` sans
+    société, sans profil ou sans palier.
+
+    Un palier inactif ou vide rend quand même son code : il ne borne plus les
+    modules (``_plan_effectif``), mais la société y reste abonnée et c'est ce
+    que lit la console de l'éditeur. Lecture PURE, comme ``has_feature`` :
+    jamais ``CompanyProfile.get`` (get-or-CREATE)."""
+    if company is None:
+        return ''
+    from .models import CompanyProfile
+    profile = CompanyProfile.objects.filter(
+        company=company).select_related('plan').first()
+    plan = getattr(profile, 'plan', None)
+    return plan.code if plan is not None else ''
+
+
 # ---------------------------------------------------------------------------
 # SOL9 — branchement sur le chemin unique de `core.feature_flags`
 # ---------------------------------------------------------------------------
