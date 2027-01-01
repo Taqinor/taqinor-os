@@ -43,7 +43,7 @@ vi.mock('../../features/stock/store/stockSlice', () => ({
   updateProduit: () => ({ type: 'stock/updateProduit/noop' }),
   deleteProduit: vi.fn(() => ({ type: 'stock/deleteProduit/noop' })),
   // ASTK83 — thunk simulé : `dispatch(unarchiveProduit(id)).unwrap()`.
-  unarchiveProduit: () => () => ({ unwrap: () => Promise.resolve({}) }),
+  unarchiveProduit: vi.fn(() => () => ({ unwrap: () => Promise.resolve({}) })),
   forceDeleteArchivedProduit: () => ({ type: 'stock/forceDeleteArchivedProduit/noop' }),
 }))
 
@@ -84,7 +84,7 @@ vi.mock('../../features/uxviews/ViewsManagerPopover', () => ({
 }))
 
 import { toastWithUndo } from '../../lib/toast'
-import { deleteProduit, fetchProduits } from '../../features/stock/store/stockSlice'
+import { deleteProduit, fetchProduits, unarchiveProduit } from '../../features/stock/store/stockSlice'
 import { createViewMock } from '../../features/uxviews/useServerSavedViews'
 import StockList from './StockList.jsx'
 import { produitStockBase } from './catalogue.testHelpers.js'
@@ -343,6 +343,20 @@ describe('StockList — annuler un désarchivage (ASTK83)', () => {
     expect(http.delete).not.toHaveBeenCalled()
     expect(deleteProduit).not.toHaveBeenCalled()
     window.confirm.mockRestore()
+  })
+
+  // VX95 — un produit qui a des mouvements n'est pas supprimé mais archivé.
+  it('supprimer un produit que le serveur archive : « Annuler » le désarchive', async () => {
+    toastWithUndo.mockClear()
+    deleteProduit.mockReturnValueOnce(() => ({ unwrap: async () => ({ archived: true, detail: 'Archivé.' }) }))
+    renderPage({ produits: [baseProduit({ id: 8, nom: 'Panneau bougé', sku: 'PAN-8' })] })
+    await userEvent.click((await screen.findAllByRole('button', { name: "Plus d'actions sur la ligne" }))[0])
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Supprimer/ }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(toastWithUndo).toHaveBeenCalledTimes(1))
+    expect(toastWithUndo.mock.calls[0][0].message).toBe('Produit archivé.')
+    await toastWithUndo.mock.calls[0][0].onUndo()
+    expect(unarchiveProduit).toHaveBeenCalledWith(8)
   })
 })
 

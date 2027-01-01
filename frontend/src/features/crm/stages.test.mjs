@@ -185,6 +185,42 @@ test('filterLeads : texte libre, canal, responsable, priorité, tag', () => {
   assert.equal(filterLeads(leads, EMPTY_FILTERS).length, 2)
 })
 
+// ── L5F-085 — un cas par filtre : `garde` passe, `ecarte` ne diffère que sur lui.
+const MAROC = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })
+const PAR_FILTRE = {
+  vue: ['retard', { groupe: 'retard' }, { groupe: 'jour' }],
+  q: ['rabat', { nom: 'Rabat' }, { nom: 'Fes' }],
+  canal: ['site_web', { canal: 'site_web' }, { canal: 'walk_in' }],
+  owner: ['sara', { owner_nom: 'sara' }, { owner_nom: 'moi' }],
+  priorite: ['haute', { priorite: 'haute' }, { priorite: 'basse' }],
+  tag: ['VIP', { tags: 'VIP, toit' }, { tags: 'toit' }],
+  stage: ['SIGNED', { stage: 'SIGNED' }, { stage: 'NEW' }],
+  ville: ['FES', { ville: 'Fès' }, { ville: 'Agadir' }],
+  type_installation: ['agricole', { type_installation: 'agricole' }, { type_installation: 'residentiel' }],
+  relance: ['aujourdhui', { relance_date: MAROC }, { relance_date: '2000-01-03' }],
+  perdus: ['seuls', { perdu: true }, { perdu: false }],
+  contact_preference: ['phone_ok', { contact_preference: 'phone_ok' }, { contact_preference: 'whatsapp_only' }],
+  mesLeads: [true, { owner_nom: 'moi' }, { owner_nom: 'sara' }],
+  score: ['chaud', { score_label: 'Chaud' }, { score_label: 'Froid' }],
+  touche: ['retard', { touche_en_retard: true }, { touche_en_retard: false }],
+  tentatives: ['7plus', { nb_tentatives: 7 }, { nb_tentatives: 6 }],
+}
+// Ni l'un ni l'autre ne trie ici : `archived` est lu par le serveur, `tri` est un ordre.
+const SANS_EFFET = ['archived', 'tri']
+const OPTIONS = { myUsername: 'moi', groupeUrgence: (l) => l.groupe ?? '' }
+
+test('L5F-085 : chaque clé de EMPTY_FILTERS a son cas', () => {
+  assert.deepEqual([...Object.keys(PAR_FILTRE), ...SANS_EFFET].sort(), Object.keys(EMPTY_FILTERS).sort())
+})
+for (const [cle, [valeur, garde, ecarte]] of Object.entries(PAR_FILTRE)) {
+  test(`L5F-085 : filtre « ${cle} » seul : il garde l'un, écarte l'autre ; vide, il garde les deux`, () => {
+    const leads = [{ id: 1, stage: 'NEW', ...garde }, { id: 2, stage: 'NEW', ...ecarte }]
+    const ouvert = { ...EMPTY_FILTERS, perdus: 'avec' }
+    assert.deepEqual(filterLeads(leads, { ...ouvert, [cle]: valeur }, OPTIONS).map((l) => l.id), [1])
+    assert.equal(filterLeads(leads, ouvert, OPTIONS).length, 2)
+  })
+}
+
 test("filterLeads : un numéro dans n'importe quel format retrouve le téléphone stocké", () => {
   const leads = [
     { id: 1, stage: 'QUOTE_SENT', nom: 'Mr', telephone: '212661826837' },

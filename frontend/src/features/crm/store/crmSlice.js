@@ -510,6 +510,23 @@ const { leadsEcrits, listeARelire, lectureDuLead, leadNonRelu, leadCree } = crmS
 // Au-delà, une lecture par lead dépasserait la limite de requêtes du serveur.
 export const LEADS_RELUS_UN_A_UN = 25
 
+// L5F-247 — la recherche du serveur, pendant que la liste arrive : les leads
+// trouvés rejoignent la liste affichée, comme une page de plus. Une panne se
+// tait : la lecture de la liste continue et finira par les apporter.
+export const chercherLeadsServeur = (search, signal) => async (dispatch, getState) => {
+  const requestId = getState().crm.fetchLeadsRequestId
+  const params = JSON.parse(getState().crm.fetchLeadsParams ?? '{}')
+  try {
+    // parametres-requete: archived, search, page_size
+    const { data } = await crmApi.getLeads(
+      { ...params, search, page_size: LEADS_PAGE_SIZE }, { signal, suppressErrorToast: true })
+    // Liste finie entre-temps : elle les porte déjà.
+    if (getState().crm.fetchLeadsInFlight) {
+      dispatch(leadsChunkReceived({ requestId, results: data.results, first: false }))
+    }
+  } catch { /* voir plus haut */ }
+}
+
 const relireLead = (id) => async (dispatch, getState) => {
   // La fin de l'écriture en vol le relira.
   if (getState().crm.leadsEcritures[id]) return

@@ -20,7 +20,9 @@ import ArchivedSearchHint from './ArchivedSearchHint'
 import {
   filtresAffiches, filtresEffaces, listeEstComplete, rienAEffacer,
 } from './vuesLeads'
-import { NombresExacts } from './nombresExacts'
+import { ComptesServis, NombresExacts, RechercheEnCours } from './nombresExacts'
+import useCompteursLeads from './useCompteursLeads'
+import useRechercheServeur from './useRechercheServeur'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
@@ -343,6 +345,13 @@ export default function LeadsPage() {
   // Ce que les vues lisent : sous une recherche, sans la vue d'urgence.
   const filtresVus = useMemo(() => filtresAffiches(filters), [filters])
 
+  // L5F-126/247 — tant que la liste arrive : les nombres du serveur, et la recherche faite par lui.
+  const servis = useCompteursLeads({
+    view, filters, leads, myUsername: currentUser?.username,
+    lienOwner: searchParams.get('owner'), lienEquipe: searchParams.get('equipe'),
+  })
+  const rechercheEnCours = useRechercheServeur(filters)
+
   // LB27 — au premier chargement la barre reste ; seule la zone de vue attend.
   // L5F-188 — rien avant 1 s, puis le squelette, à la forme de la vue.
   // Placé AVANT le retour anticipé error (règle des Hooks).
@@ -403,8 +412,7 @@ export default function LeadsPage() {
   const masquees = (
     <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}
       myUsername={currentUser?.username} complet={complet}
-      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null}
-      lienOwner={searchParams.get('owner')} lienEquipe={searchParams.get('equipe')} />
+      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null} />
   )
 
   return (
@@ -415,7 +423,8 @@ export default function LeadsPage() {
       className={`page lp-page crm-jetons${boardFullscreen ? ' lp-page--fullscreen' : ''}`}
       data-view={view}
     >
-      <NombresExacts.Provider value={complet}>
+      <NombresExacts.Provider value={complet}><ComptesServis.Provider value={servis}>
+      <RechercheEnCours.Provider value={rechercheEnCours}>
       <BarreLeads
         activeViewName={activeViewName} error={error} savedViews={savedViews}
         choisirFiltres={choisirFiltres} menuListes={menuListes}
@@ -480,12 +489,7 @@ export default function LeadsPage() {
         >
         {/* Avant la première page, aucune vue n'est montée sous le squelette. */}
         {pasEncoreLu ? null : (<>
-        {/* LB9-wire — KanbanView (lane LB1, board) accepte désormais 4 props
-            OPTIONNELLES pour ses empty states à deux paliers (0 lead du tout
-            vs 0 résultat filtré), dégradant proprement quand absentes : même
-            trio que ChartsView ci-dessous (totalLeads/onClearFilters) + les
-            deux actions de coach « + Nouveau lead »/« Importer » déjà
-            câblées ailleurs sur la page (openNew, l'item ⋯ Importer). */}
+        {/* `totalLeads` / `onClearFilters` : l'état vide à deux paliers des vues (L5F-128). */}
         {view === 'kanban' && (
           <KanbanView
             {...viewProps}
@@ -495,13 +499,8 @@ export default function LeadsPage() {
             filtres={filtresVus}
             moi={currentUser?.username}
             onClearFilters={effacerFiltres}
-            /* MB6 — en mobile le bouton flottant plus bas EST l'action de
-               creation canonique (fixe, toujours atteignable au-dessus de la
-               barre d'onglets). Laisser l'empty state du kanban en rendre un
-               second ferait DEUX controles portant le meme nom accessible
-               « + Nouveau lead » : ambigu pour un lecteur d'ecran, et le
-               lecteur ne saurait lequel des deux est le principal. KanbanView
-               masque proprement l'action quand la prop est absente. */
+            /* MB6 — en mobile le bouton flottant plus bas EST l'action de création :
+               l'état vide n'en rend pas un second, de même nom. */
             onNewLead={isMobile ? undefined : openNew}
             onImportLeads={() => setShowImport(true)}
             /* (B1) — mode déplacement au doigt (menu ⋯ ci-dessus). */
@@ -515,7 +514,7 @@ export default function LeadsPage() {
           {/* L5F-307 — le téléphone ouvre sur la liste : sans aucun lead, elle
               dit comme « Par étape » quoi faire (créer au bouton flottant, importer). */}
           {view === 'liste' && isMobile && leads.length === 0 && (
-            <EtatVideVueLeads totalLeads={0} title="Aucun lead"
+            <EtatVideVueLeads totalLeads={0}
               descriptionAucun="Créez votre premier lead ou importez votre liste pour démarrer le pipeline."
               actionAucun={(
                 <Button type="button" variant="outline" size="sm" onClick={() => setShowImport(true)}>
@@ -525,7 +524,7 @@ export default function LeadsPage() {
           )}
           {view === 'liste' && !(isMobile && leads.length === 0) && (
             <ListView {...viewProps} filtres={filtresVus} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
-              listeComplete={complet}
+              listeComplete={complet} totalLeads={leads.length} onClearFilters={effacerFiltres}
               razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
           )}
           {view === 'calendrier' && <CalendarView {...propsAnalyse} />}
@@ -539,13 +538,13 @@ export default function LeadsPage() {
           {/* FG37 — Vue carte : leads par GPS, colorés par étape */}
           {view === 'carte' && (
             <CarteView
-              leads={pourAnalyse}
-              onOpenLead={onOpenLead}
+              leads={pourAnalyse} totalLeads={leads.length}
+              onOpenLead={onOpenLead} onClearFilters={effacerFiltres}
             />
           )}
           {/* XSAL15 — Vue prévision : leads ouverts groupés par mois de clôture
               prévue, glisser une carte replanifie le mois. */}
-          {view === 'prevision' && <ForecastView {...propsAnalyse} />}
+          {view === 'prevision' && <ForecastView {...propsAnalyse} totalLeads={leads.length} onClearFilters={effacerFiltres} />}
         </Suspense>
         </>)}
         </FadeSwap>
@@ -592,7 +591,8 @@ export default function LeadsPage() {
           icon={<Plus className="size-5" aria-hidden="true" />}
           onClick={openNew} />
       )}
-      </NombresExacts.Provider>
+      </RechercheEnCours.Provider>
+      </ComptesServis.Provider></NombresExacts.Provider>
     </div>
   )
 }

@@ -17,7 +17,8 @@ import { STAGE_COLORS, STAGE_LABELS, nomLead } from '../../../../features/crm/st
 import { EmptyState } from '../../../../ui'
 import { formatPhoneMA } from '../../../../lib/format'
 import { NombresExacts } from '../nombresExacts'
-import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
+import AvisListeIncomplete from './AvisListeIncomplete'
+import EtatVideVueLeads from './EtatVideVueLeads'
 
 // LB29 — Couleur de l'épingle selon l'étape (repli neutre tokenisé — recon-05
 // hex hunt : STAGE_COLORS renvoie déjà des `var(--stage-*)`, seul CE repli
@@ -36,7 +37,7 @@ function buildPopupHtml(lead) {
   return `<br><em style="font-size:0.85em;color:var(--muted-foreground)">${stage}</em>${tel}`
 }
 
-export default function CarteView({ leads = [], onOpenLead }) {
+export default function CarteView({ leads = [], onOpenLead, totalLeads = null, onClearFilters }) {
   const exact = useContext(NombresExacts)
   // Séparer les leads avec et sans GPS.
   const { withGps, withoutGps } = useMemo(() => {
@@ -78,14 +79,7 @@ export default function CarteView({ leads = [], onOpenLead }) {
   // aucun lead du tout (distinct du cas « des leads existent mais sans GPS »
   // ci-dessous, conservé tel quel).
   if (!leads || leads.length === 0) {
-    if (!exact) return <VideIncomplet />
-    return (
-      <EmptyState
-        icon={Map}
-        title="Aucun lead"
-        description="Aucun lead ne correspond à ces filtres."
-      />
-    )
+    return <EtatVideVueLeads totalLeads={totalLeads} onClearFilters={onClearFilters} icon={Map} />
   }
 
   return (

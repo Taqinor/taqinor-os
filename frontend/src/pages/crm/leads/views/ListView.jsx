@@ -28,7 +28,7 @@ import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
 import LignesUrgence from './LignesUrgence'
 import { NombresExacts } from '../nombresExacts'
-import { VideIncomplet } from './AvisListeIncomplete'
+import EtatVideVueLeads from './EtatVideVueLeads'
 import { TRIS_PAR_URGENCE, avecLesCrees, sectionsUrgence } from './sectionsUrgence'
 import useGestesTableau from './useGestesTableau'
 import useColonnesTableau from './useColonnesTableau'
@@ -59,7 +59,7 @@ export default function ListView({
   // page apprend en retour quelle colonne range le tableau.
   razTri = 0, onTriColonne,
   // Filtres de la page : avec le tri et le groupe, eux seuls remettent le plafond.
-  filtres,
+  filtres, totalLeads = null, onClearFilters,
   // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
   ficheOuverte = false,
   // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
@@ -338,13 +338,7 @@ export default function ListView({
               <td colSpan={emptyColSpan} className="lv-empty">
                 {/* VX147 — « 0 lead » unifié sur `EmptyState` (calqué sur
                     ChartsView) au lieu du texte brut précédent. */}
-                {exact ? (
-                  <EmptyState
-                    icon={List}
-                    title="Aucun lead"
-                    description="Aucun lead ne correspond à ces filtres."
-                  />
-                ) : <VideIncomplet />}
+                <EtatVideVueLeads totalLeads={totalLeads} onClearFilters={onClearFilters} icon={List} />
               </td>
             </tr>
           )}

@@ -29,7 +29,7 @@ import EtatVideVueLeads from './EtatVideVueLeads'
 import { useDeplacementKanban } from './useDeplacementKanban'
 import { avecLesCrees } from './sectionsUrgence'
 import { groupeUrgence } from './groupesUrgence'
-import { NombresExacts } from '../nombresExacts'
+import { ComptesServis, NombresExacts } from '../nombresExacts'
 import { comparerProchaineAction } from './prochaineActionListe'
 import { filtrerLeads } from '../vuesLeads'
 
@@ -166,11 +166,13 @@ const ordonnerColonne = (leads, tri) => [...leads].sort(tri === 'urgence'
 // cartes (`children`) ne sont même pas montées — mais le `<section>` garde
 // EXACTEMENT le même `ref={setNodeRef}`/`id: col.key` qu'en dépliée : elle
 // reste une zone droppable à part entière (surbrillance `kb-over` incluse).
-function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
+function StageColumn({ col, servi, bande, collapsed, onToggleCollapse, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
   const exact = useContext(NombresExacts)
-  const nom = exact
-    ? `Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}` : `Étape ${col.label}`
+  // L5F-126 — liste lue en partie : le nombre du serveur, sinon aucun.
+  const nombre = exact ? col.count : servi ?? null
+  const nom = nombre == null
+    ? `Étape ${col.label}` : `Étape ${col.label} — ${nombre} lead${nombre === 1 ? '' : 's'}`
   const chevronLabel = collapsed
     ? `Déplier la colonne ${col.label}`
     : `Replier la colonne ${col.label}`
@@ -192,7 +194,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   }, [ouverte])
   if (collapsed && bande) {
     // Le nom accessible commence par le texte écrit sur le bouton (libellé, puis nombre s'il est montré).
-    const libelle = `${col.label}${exact ? ` ${col.count}` : ''}, hors de cette liste, ouvrir`
+    const libelle = `${col.label}${nombre == null ? '' : ` ${nombre}`}, hors de cette liste, ouvrir`
     return (
       <section
         ref={setNodeRef}
@@ -208,8 +210,8 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
           onClick={onToggleCollapse}
         >
           <span className="kb-col-title">{col.label}</span>
-          {exact && ' '}
-          {exact && <span className="kb-col-count" id={`kb-bande-${col.key}`}>{col.count}</span>}
+          {nombre != null && ' '}
+          {nombre != null && <span className="kb-col-count" id={`kb-bande-${col.key}`}>{nombre}</span>}
           <span className="kb-col-bande-fleche" aria-hidden="true"><ChevronRight size={16} /></span>
         </button>
       </section>
@@ -238,7 +240,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
             />
           </button>
           {!collapsed && <span className="kb-col-title">{col.label}</span>}
-          {exact && <span className="kb-col-count">{col.count}</span>}
+          {nombre != null && <span className="kb-col-count">{nombre}</span>}
         </div>
         {!collapsed && enRetard != null && <span className="kb-col-retard">{enRetard} en retard</span>}
         {/* Sa ligne est gardée pendant la lecture : les cartes ne bougent pas à la fin. */}
@@ -316,6 +318,9 @@ export default function KanbanView({
   // le hook attache lui-même ses écouteurs natifs pointerdown/move/up/cancel.
   const boardRef = usePanScroll()
   const nombresExacts = useContext(NombresExacts)
+  // « En retard », « Plus tard »… : le serveur ne compte pas ces vues par étape.
+  const servis = useContext(ComptesServis)
+  const parEtape = ['', 'a_traiter'].includes(filtres?.vue ?? '') ? servis?.parEtape : null
   /* PHYSIQUE TACTILE (B1/B2) — deux défauts du TouchSensor, corrigés ensemble.
      B2 : `{ delay: 150, tolerance: 8 }` armait un drag pendant un scroll LENT
      (150 ms de contact, 8 px de tolérance : un pouce qui démarre doucement
@@ -473,9 +478,7 @@ export default function KanbanView({
     return (
       <EtatVideVueLeads
         totalLeads={totalLeads} onClearFilters={onClearFilters} icon={LayoutGrid}
-        title="Aucun lead"
         descriptionAucun="Créez votre premier lead ou importez votre liste pour démarrer le pipeline."
-        descriptionFiltre="Aucun lead ne correspond à ces filtres."
         actionAucun={(onNewLead || onImportLeads) ? (
           <div className="flex flex-wrap items-center justify-center gap-2">
             {onNewLead && (
@@ -536,6 +539,7 @@ export default function KanbanView({
           <StageColumn
             key={col.key}
             col={col}
+            servi={parEtape?.[col.key]}
             bande={estBande(col.key)}
             collapsed={estBande(col.key) ? !bandes[col.key] : collapsedStages.has(col.key)}
             onToggleCollapse={() => (estBande(col.key)
