@@ -18,6 +18,7 @@ from . import schema_docs as sd
 from .params_requete import corps_objet, entier_param, texte_verifie
 from .cadence_reponses import CANAUX_RECONTACT_API
 from .cadence_views import _geste_atomique
+from .suite_choisie import TYPES_DE_SUITE, controler_suite, poser_suite
 from core.champs_stricts import ChaineStricte, entier_ou_400
 from core.parseurs import ChoixDocumente
 from authentication.permissions import HasPermissionOrLegacy, IsAnyRole, IsResponsableOrAdmin
@@ -149,6 +150,7 @@ class LeadCadenceActionsMixin:
                            # ligne l'action retomberait sur IsAdminRole et la
                            # Commerciale — qui arrête — serait refusée.
                            'arreter_relance',
+                           'poser_suite',  # besoin 3 de l'écran Contrôle
                            # MRY30 — placement des anciens leads : même motif (@action IsResponsableOrAdmin).
                            'placement_cadences', 'recontact'):
             return [IsResponsableOrAdmin()]
@@ -281,6 +283,31 @@ class LeadCadenceActionsMixin:
         assurer_prochaine_etape_apres_succes(
             lead, request.user, cle=CLE_DECIDER_SUITE, avec_plan_devis=False)
         return Response({'arretees': arretees}, status=status.HTTP_200_OK)
+
+    @extend_schema(request=sd.corps('CrmPoserSuiteRequest',
+                                    type=serializers.ChoiceField(choices=sorted(TYPES_DE_SUITE)),
+                                    rappel_le=sd.ChampJour(),
+                                    rappel_heure=serializers.RegexField(sd.MOTIF_HEURE, required=False),
+                                    note=ChaineStricte(required=False, allow_blank=True, max_length=500)),
+                   responses=RelanceEtapeSerializer)
+    @action(detail=True, methods=['post'], url_path='relance/poser-suite',
+            permission_classes=[IsResponsableOrAdmin])
+    @_geste_atomique
+    def poser_suite(self, request, pk=None):
+        """« Poser une suite » : UNE étape, au type et à la date choisis, sur une
+        fiche qui n'en a aucune ; contrat ``lead_poser_suite.json``."""
+        lead = self.get_object()
+        texte_verifie(request, 'type', 'rappel_le', 'rappel_heure', 'note')
+        saisie, refus = controler_suite(request.data)
+        if refus:
+            corps = {'erreurs': {refus.champ: refus.phrase}}
+            return Response(corps, status=refus.statut)
+        type_suite, quand, note = saisie
+        etape = poser_suite(
+            lead, request.user, type_suite=type_suite, quand=quand, note=note,
+            heure_donnee=bool((request.data.get('rappel_heure') or '').strip()))
+        return Response(RelanceEtapeSerializer(
+            etape, context={'request': request}).data)
 
     @extend_schema(request=sd.corps('CrmLeadRecontactRequest', canal=ChoixDocumente(choices=CANAUX_RECONTACT_API),
                                     note=ChaineStricte(required=False, allow_blank=True)), responses=sd.OBJ)

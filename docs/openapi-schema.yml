@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5557, operations: 8443, components: 4350}
+counts: {paths: 5559, operations: 8445, components: 4352}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1101,6 +1101,7 @@ operations:
 - get /api/django/crm/leads/{id}/references-proches/ -> django_crm_leads_references_proches_retrieve
 - post /api/django/crm/leads/{id}/relance/arreter/ -> django_crm_leads_relance_arreter_create
 - post /api/django/crm/leads/{id}/relance/initialiser/ -> django_crm_leads_relance_initialiser_create
+- post /api/django/crm/leads/{id}/relance/poser-suite/ -> django_crm_leads_relance_poser_suite_create
 - post /api/django/crm/leads/{id}/restaurer/ -> django_crm_leads_restaurer_create
 - post /api/django/crm/leads/{id}/resume-associe/ -> django_crm_leads_resume_associe_create
 - get /api/django/crm/leads/{id}/salle-vente-analytics/ -> django_crm_leads_salle_vente_analytics_retrieve
@@ -5369,6 +5370,7 @@ operations:
 - get /api/v1/crm/leads/{id}/references-proches/ -> v1_crm_leads_references_proches_retrieve
 - post /api/v1/crm/leads/{id}/relance/arreter/ -> v1_crm_leads_relance_arreter_create
 - post /api/v1/crm/leads/{id}/relance/initialiser/ -> v1_crm_leads_relance_initialiser_create
+- post /api/v1/crm/leads/{id}/relance/poser-suite/ -> v1_crm_leads_relance_poser_suite_create
 - post /api/v1/crm/leads/{id}/restaurer/ -> v1_crm_leads_restaurer_create
 - post /api/v1/crm/leads/{id}/resume-associe/ -> v1_crm_leads_resume_associe_create
 - get /api/v1/crm/leads/{id}/salle-vente-analytics/ -> v1_crm_leads_salle_vente_analytics_retrieve
@@ -11128,6 +11130,8 @@ components:
 - CrmPieceRecueRequestRequest
 - CrmPlacementCadencesRequestRequest
 - CrmPlanifierVisiteRequestRequest
+- CrmPoserSuiteRequestRequest
+- CrmPoserSuiteRequestTypeEnum
 - CrmPublicDetail
 - CrmQuestionnaireLienRequestRequest
 - CrmRelanceFaitRequestRequest

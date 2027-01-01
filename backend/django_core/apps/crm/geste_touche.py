@@ -670,11 +670,11 @@ def controler_note_report(data):
     return note, None
 
 
-def controler_echeance(data):
+def controler_echeance(data, libelle='Reporter au'):
     """La date d'un report : ``{due_at}`` (ISO) ou ``{rappel_le,
     rappel_heure?}``. Rend ``(quand, champ, None)`` ou ``(None, champ,
     refus)`` — ``champ`` est celui du corps reçu. Une date déjà passée lève
-    ``ConflitEtat`` (409)."""
+    ``ConflitEtat`` (409). ``libelle`` : le champ tel que l'écran l'affiche."""
     brut = (data.get('due_at') or '').strip()
     champ = 'due_at' if brut else 'rappel_le'
     quand = None
@@ -696,7 +696,7 @@ def controler_echeance(data):
         quand, trop_ancien = instant_utc(quand)
         if trop_ancien:
             raise ConflitEtat({'erreurs': {champ: (
-                '« Reporter au » : cette date est déjà passée — '
+                f'« {libelle} » : cette date est déjà passée — '
                 'choisissez aujourd’hui ou une date à venir.')}})
     if quand is None:
         return None, champ, Refus(
@@ -707,13 +707,14 @@ def controler_echeance(data):
     # ENF11 (api-fuzz-full 24/10) — « pas dans le passé » dépend de
     # l'horloge du serveur, pas du corps (un date-heure ISO ancien est
     # conforme au schéma) : refus d'ÉTAT, 409, même corps ``erreurs``.
-    refus = _refus_date_passee(quand, 'Reporter au')
+    refus = _refus_date_passee(quand, libelle)
     if refus:
         raise ConflitEtat({'erreurs': {champ: refus}})
     return quand, champ, None
 
 
-def refuser_report_hors_horaires(etape, quand, champ, data):
+def refuser_report_hors_horaires(etape, quand, champ, data,
+                                 libelle='Reporter au'):
     """Un report choisi à la main sur un jour fermé (férié, week-end non
     travaillé, fermeture de la société) ou à une heure fermée pour le canal de
     l'étape : refusé, jamais déplacé en silence. Sans heure donnée, seul le
@@ -729,7 +730,7 @@ def refuser_report_hors_horaires(etape, quand, champ, data):
     if fenetre is None or cadence_absence.couverture(
             company, jour, jour, utilisateurs=()).couvre(None, jour):
         raise ConflitEtat({'erreurs': {champ: (
-            f'« Reporter au » : le {jour:%d/%m/%Y} n’est pas un jour '
+            f'« {libelle} » : le {jour:%d/%m/%Y} n’est pas un jour '
             'travaillé (férié, week-end ou fermeture) — choisissez un autre '
             'jour.')}})
     if champ == 'rappel_le':
@@ -745,7 +746,7 @@ def refuser_report_hors_horaires(etape, quand, champ, data):
     quoi = ('les messages partent' if horaires.est_un_message(etape.canal)
             else 'les appels se font')
     raise ConflitEtat({'erreurs': {champ: (
-        f'« Reporter au » : {local:%H:%M} est une heure fermée. Le '
+        f'« {libelle} » : {local:%H:%M} est une heure fermée. Le '
         f'{jour:%d/%m/%Y}, {quoi} {heures} — choisissez une autre heure.')}})
 
 

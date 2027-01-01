@@ -1,0 +1,39 @@
+{
+  "endpoint": "POST /api/django/crm/leads/<id>/relance/poser-suite/",
+  "pourquoi": "Besoin 3 de l'écran « Contrôle » (L5S-165) : « Poser une suite », avec un type et une date choisis, sur une fiche SANS AUCUNE étape ouverte (`exceptions.sans_prochaine_etape`). Aucune route ne le permettait : `reporter` exige une étape ouverte, `relance/initialiser` démarre un suivi entier à ses propres dates, et `relance_date` sur la fiche ne pose aucune étape (la fiche restait « sans suite »).",
+  "corps": {
+    "type": "appel",
+    "rappel_le": "2026-10-02",
+    "rappel_heure": "11:00",
+    "note": "Essai : rappeler pour la facture."
+  },
+  "forme_serveur": "partielle",
+  "exemple": {
+    "id": 48213,
+    "lead": 1517,
+    "cadence": "generique",
+    "libelle": "Appeler le client",
+    "canal": "appel",
+    "statut": "a_faire",
+    "due_at": "2026-10-02T11:00:00+01:00",
+    "due_date": "2026-10-02",
+    "type_etape": "generique",
+    "note": "Essai : rappeler pour la facture."
+  },
+  "exemple_refus": {
+    "erreurs": {
+      "rappel_le": "« Poser une suite le » : le 04/10/2026 n’est pas un jour travaillé (férié, week-end ou fermeture) — choisissez un autre jour."
+    }
+  },
+  "exemple_refus_fiche": {
+    "detail": "Cette fiche a déjà une étape ouverte : reportez-la."
+  },
+  "notes": {
+    "exemple": "Un extrait : la réponse est l'étape posée, au complet (`relance_etape_v2`).",
+    "type": "Obligatoire. `appel` = « Appeler le client » (« Écrire au client » sur WhatsApp quand il ne veut que WhatsApp) ; `devis` = « Préparer et envoyer le devis » ; `decider_suite` = « Décider la suite ».",
+    "rappel_le": "Obligatoire, AAAA-MM-JJ, aujourd'hui ou plus tard, un jour travaillé. `rappel_heure` (HH:MM) facultative : sans elle, le premier créneau du jour.",
+    "note": "Facultative, 500 signes au plus ; gardée sur l'étape. Sans note : « Suite posée par <prénom>. ».",
+    "refus": "400 `{erreurs: {champ: phrase}}` : `type`, `rappel_le` ou `note` mal écrits. 409 `{erreurs: {rappel_le | rappel_heure: phrase}}` : date ou heure passée, jour ou heure fermés. 409 `{detail}` : fiche perdue, archivée, signée, « ne plus contacter », d'exemple, au Froid (→ « Reprendre », route `recontact`, canal `reprise`) ou qui a déjà une étape ouverte (→ `reporter`). 404 hors portée, 403 pour un rôle qui n'écrit pas.",
+    "effets": "UNE étape ; une ligne SYSTÈME à l'historique ; rien n'est envoyé, l'étape du tunnel ne bouge pas, le premier contact n'est pas posé, et la date n'est pas notée comme promise au client."
+  }
+}

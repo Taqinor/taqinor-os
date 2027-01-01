@@ -116,6 +116,130 @@ class _Base(TestCase):
             cadence_depart=GEL, **champs)
 
 
+class PoserUneSuiteTests(_Base):
+    """Besoin 3 de l'écran Contrôle — ``leads/<id>/relance/poser-suite/`` : une
+    étape au type et à la date choisis, sur une fiche sans aucune suite.
+    Horloge : mercredi 30/09/2026, 10 h."""
+
+    CONTRAT = json.loads(
+        (pathlib.Path(__file__).parent / 'contract_samples' / 'lead_poser_suite.json')
+        .read_text(encoding='utf-8'))
+
+    def _poser(self, lead, **corps):
+        corps = {'type': 'appel', 'rappel_le': '2026-10-02', **corps}
+        return self.api.post(f'/api/django/crm/leads/{lead.pk}/relance/'
+                             'poser-suite/', corps, format='json')
+
+    def _sans_suite(self):
+        resp = self.api.get(f'{URL}controle/?liste=sans_prochaine_etape')
+        return [ligne['lead'] for ligne in resp.data['liste']['lignes']]
+
+    def test_la_fiche_sort_de_la_liste_sans_suite(self):
+        lead = self._lead()
+        self.assertEqual(self._sans_suite(), [lead.pk])
+        corps = self.CONTRAT['corps']
+        resp = self._poser(lead, **corps)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertLessEqual(set(self.CONTRAT['exemple']), set(resp.data))
+        for cle in ('cadence', 'libelle', 'canal', 'statut', 'due_date',
+                    'type_etape', 'note'):
+            self.assertEqual(resp.data[cle], self.CONTRAT['exemple'][cle], cle)
+        self.assertEqual(self._sans_suite(), [])
+        [etape] = lead.relance_etapes.all()
+        self.assertEqual(
+            etape.due_at.astimezone(horaires.CASABLANCA),
+            datetime.datetime(2026, 10, 2, 11, 0, tzinfo=horaires.CASABLANCA))
+        # Ni promesse au client, ni report compté.
+        self.assertEqual((etape.rappel_convenu_le, etape.nb_reports), (None, 0))
+
+    def test_poser_n_est_pas_contacter(self):
+        lead = self._lead(stage=stages.NEW)
+        LeadActivity.objects.filter(lead=lead).delete()
+        self.assertEqual(self._poser(lead).status_code, 200)
+        lead.refresh_from_db()
+        self.assertEqual((lead.stage, lead.first_contacted_at),
+                         (stages.NEW, None))
+        ligne = LeadActivity.objects.get(lead=lead)
+        self.assertIsNone(ligne.user_id)
+        self.assertIn('« Appeler le client » le 02/10/2026', ligne.body)
+
+    def test_chaque_type_pose_son_etape(self):
+        for type_suite, attendu in (
+                ('appel', 'generique'), ('devis', 'devis'),
+                ('decider_suite', 'decider_suite')):
+            with self.subTest(type=type_suite):
+                resp = self._poser(self._lead(), type=type_suite)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual((resp.data['type_etape'], resp.data['due_date']),
+                                 (attendu, '2026-10-02'))
+
+    def test_un_client_qui_ne_veut_que_whatsapp_n_est_pas_appele(self):
+        resp = self._poser(self._lead(
+            contact_preference=Lead.ContactPreference.WHATSAPP_ONLY))
+        self.assertEqual((resp.data['canal'], resp.data['libelle']),
+                         ('whatsapp', 'Écrire au client'))
+
+    def test_aujourd_hui_sans_heure_ne_nait_pas_en_retard(self):
+        resp = self._poser(self._lead(), rappel_le='2026-09-30')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        etape = RelanceEtape.objects.get(pk=resp.data['id'])
+        self.assertGreaterEqual(etape.due_at, GEL)
+        self.assertEqual(str(etape.due_date), '2026-09-30')
+
+    def test_un_corps_mal_ecrit_nomme_son_champ(self):
+        lead = self._lead()
+        for champ, corps in (
+                ('type', {'type': 'visite'}), ('type', {'type': ''}),
+                ('rappel_le', {'rappel_le': ''}),
+                ('rappel_le', {'rappel_le': '31/12/2026'}),
+                ('note', {'note': 'x' * 501})):
+            with self.subTest(corps=corps):
+                resp = self._poser(lead, **corps)
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertEqual(list(resp.data['erreurs']), [champ])
+        self.assertFalse(RelanceEtape.objects.exists())
+
+    def test_une_date_impossible_est_refusee_jamais_deplacee(self):
+        lead = self._lead()
+        for champ, corps in (
+                ('rappel_le', {'rappel_le': '2026-09-29'}),        # hier
+                ('rappel_le', {'rappel_le': '2026-10-04'}),        # dimanche
+                ('rappel_heure', {'rappel_heure': '23:00'}),
+                ('rappel_heure', {'rappel_le': '2026-09-30',
+                                  'rappel_heure': '09:59'})):
+            with self.subTest(corps=corps):
+                resp = self._poser(lead, **corps)
+                self.assertEqual(resp.status_code, 409, resp.data)
+                self.assertEqual(list(resp.data['erreurs']), [champ])
+        self.assertEqual(
+            self._poser(lead, rappel_le='2026-10-04').data['erreurs'],
+            self.CONTRAT['exemple_refus']['erreurs'])
+        self.assertFalse(RelanceEtape.objects.exists())
+
+    def test_les_fiches_qui_ne_recoivent_pas_de_suite(self):
+        occupee = self._lead()
+        self._etape(occupee)
+        for lead in (occupee, self._lead(perdu=True),
+                     self._lead(is_archived=True),
+                     self._lead(ne_plus_contacter=True),
+                     self._lead(stage=stages.SIGNED),
+                     self._lead(stage=stages.COLD)):
+            avant = lead.relance_etapes.count()
+            with self.subTest(stage=lead.stage, perdu=lead.perdu):
+                resp = self._poser(lead)
+                self.assertEqual(resp.status_code, 409, resp.data)
+                self.assertTrue(resp.data['detail'])
+                self.assertEqual(lead.relance_etapes.count(), avant)
+        self.assertEqual(self._poser(occupee).data['detail'],
+                         self.CONTRAT['exemple_refus_fiche']['detail'])
+
+    def test_un_double_clic_ne_pose_qu_une_etape(self):
+        lead = self._lead()
+        self.assertEqual([self._poser(lead).status_code for _ in range(2)],
+                         [200, 409])
+        self.assertEqual(lead.relance_etapes.count(), 1)
+
+
 class SauterUneTacheTests(_Base):
 
     def test_chaque_tache_est_refusee_et_rien_n_est_ecrit(self):
@@ -356,6 +480,10 @@ TABLE = (
     ('initialiser_relance', 'post', 'leads/{lead}/relance/initialiser/',
      {},
      (200, None), (200, None), (403, None), (404, None)),
+    # 409 : la fiche a déjà une étape ouverte (elle se reporte).
+    ('poser_suite', 'post', 'leads/{lead}/relance/poser-suite/',
+     {'type': 'appel', 'rappel_le': '2026-10-01'},
+     (409, None), (409, None), (403, None), (404, None)),
     ('arreter_relance', 'post', 'leads/{lead}/relance/arreter/',
      {'motif': 'essai'},
      (200, None), (200, None), (403, None), (404, None)),
