@@ -19,6 +19,17 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
     `chatter_views.py::LeadChatterMixin`. J'ai déplacé la ligne dans `scripts/palier_seul_dette.txt` (58d62851c8, nombre de
     dettes inchangé) : à reprendre à ton compte si tu préfères un vrai code de la grille.
   - `check_raisons_froid` (test `test_libelle_modifie_cote_serveur`) : en cours d'analyse par la lane CI.
+- **Essai 2, N1 (fenêtre « Signé » : même puissance sur les deux options) — HORS de mes fichiers, demande à la
+  session de la liste ou du moteur** : cause prouvée dans `frontend/src/pages/crm/leads/signeOptions.js`
+  (`optionsDetail`) : les panneaux de toutes les lignes sont additionnés sans filtrer `variante` (8 + 15 = 23 × 0,71 =
+  16,33 kWc affiché sur les deux options, alors que la fiche dit 5,68 et 10,65). Correction proposée : filtrer par
+  `variante` (ou lire la puissance par option servie par `get_comparaison_options`), même format dans `SigneDialog.jsx`
+  (~l. 375) et `ui/DealSignedCelebration.jsx:157` ; attentes de `SigneDialogEntreprise.test.jsx:193-194` à revoir.
+- **Essai 2, corrigés et fusionnés (lane « chiffres », fcb39ccc34)** : N2 (après signature, l'option acceptée commande
+  la puissance et l'étiquette « retenue »), n° 10 (compte Énergie plus jamais plein quand « Il manque » nomme un champ),
+  n° 13 (sans souhait de batterie, la puissance ne désigne plus une option) ; n° 3 déjà tenu (mention en moins de 1 s).
+- **Refusions faites** : moteur e0b78ed555, serveur e814b21b6e, main (jusqu'à 41 commits de plus, conflit sur
+  `tests_cad54_reattribution.py` : test de la route gardé, la CI le juge).
 - **Fichiers touchés hors de ma liste, à connaître** : quatre tests de `pages/crm/leads` (`LeadsPage.etats`,
   `LeadsPage.parcours`, `LeadsPage.retourTelephone`, `LeadsPage.serveurLent` repris tel quel du moteur) : saisie d'un
   téléphone à la création (L5F-182 côté formulaire complet), nom du bouton de fermeture au téléphone, dépliage d'un groupe.
