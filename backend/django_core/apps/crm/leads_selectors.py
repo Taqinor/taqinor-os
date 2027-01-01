@@ -695,12 +695,16 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     portées ``overdue`` et ``today`` de ``cadence_selectors.relances_du_jour``
     (jamais un lead archivé). ``archives`` compte les archivés quel que soit
     ``archived`` ; les autres nombres portent sur les leads de ``total``.
+
+    ``fiches_masquees`` : les fiches que la vue « À traiter » ne montre pas —
+    archivée, Froid, Signé, perdue ou « ne plus contacter » — chacune comptée
+    UNE fois ; comme ``archives``, quel que soit ``archived``.
     """
     from django.db.models import Count, Q
 
     from .cadence_selectors import relances_du_jour
     from .models import Lead
-    from .stages import STAGES
+    from .stages import COLD, SIGNED, STAGES
 
     base = Lead.objects.filter(pk__in=leads.values('pk'))
     if owner is not None:
@@ -729,6 +733,9 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     nombres = base.aggregate(
         total=Count('pk', filter=liste),
         archives=Count('pk', filter=Q(is_archived=True)),
+        fiches_masquees=Count('pk', filter=(
+            Q(is_archived=True) | Q(perdu=True) | Q(ne_plus_contacter=True)
+            | Q(stage__in=(COLD, SIGNED)))),
         perdus=compte(Q(perdu=True)),
         opposes=compte(Q(ne_plus_contacter=True)),
         sans_responsable=compte(Q(owner__isnull=True)),

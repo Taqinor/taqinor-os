@@ -18,7 +18,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client, Lead
-from apps.crm.stages import STAGES
+from apps.crm.stages import COLD, SIGNED, STAGES
 from core.dates import aujourd_hui_local
 from core.test_utils import AssertQueryBudgetMixin
 
@@ -163,6 +163,9 @@ class _BaseCompteurs(TestCase):
                 etape: sum(x.stage == etape for x in liste)
                 for etape in STAGES},
             'archives': sum(x.is_archived for x in leads),
+            'fiches_masquees': sum(
+                x.is_archived or x.perdu or x.ne_plus_contacter
+                or x.stage in (COLD, SIGNED) for x in leads),
             'perdus': sum(x.perdu for x in liste),
             'opposes': sum(x.ne_plus_contacter for x in liste),
             'sans_responsable': sum(x.owner_id is None for x in liste),
@@ -190,6 +193,25 @@ class LeadCompteursTests(_BaseCompteurs):
             self.assertTrue(attendu[cle], cle)
         self.assertEqual(list(recu['par_etape']), list(STAGES))
         self.assertEqual(recu['par_etape'][STAGES[-1]], 0)
+
+    def test_fiche_masquee_pour_deux_raisons_comptee_une_fois(self):
+        """L5F-299 — perdue ET « ne plus contacter » (et même Froid et
+        archivée) : une seule fiche masquée, quel que soit ``?archived=``."""
+        Lead.objects.all().delete()
+        for i, champs in enumerate((
+                {}, {'perdu': True, 'ne_plus_contacter': True},
+                {'perdu': True, 'ne_plus_contacter': True, 'stage': COLD,
+                 'is_archived': True},
+                {'stage': SIGNED}, {'ne_plus_contacter': True})):
+            lead = Lead.objects.create(company=self.company, nom=f'Cas {i}')
+            Lead.objects.filter(pk=lead.pk).update(**champs)
+        for archived in (None, 'all', 'only'):
+            with self.subTest(archived=archived):
+                params = {'archived': archived} if archived else {}
+                recu = self._lire(self.direction, **params)
+                self.assertEqual(recu['fiches_masquees'], 4)
+        recu = self._lire(self.direction)
+        self.assertEqual((recu['perdus'], recu['opposes']), (1, 2))
 
     def test_un_commercial_ne_compte_que_les_siens(self):
         attendu = self._attendu(lambda x: x.owner_id == self.commercial.pk)
