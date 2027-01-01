@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { renderLeadWorkspace, makeStore } from '../../../test/leadWorkspaceHarness'
+import { renderLeadWorkspace, renderAvecConfirmation } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
@@ -35,9 +35,9 @@ describe('position dans la liste : un total est exact ou n’est pas écrit', ()
     { lead: LEAD_A, leadsQueue: FILE, onNavigateLead: vi.fn(), ...extra }, 42, { permissions: ['crm_modifier'] },
   )
 
-  it('liste entièrement lue : « 1 / 3 »', () => {
+  it('liste entièrement lue : « 1 sur 3 »', () => {
     ouvrir()
-    expect(document.querySelector('.lw-nav-pos').textContent).toBe('1 / 3')
+    expect(document.querySelector('.lw-nav-pos').textContent).toBe('1 sur 3')
   })
 
   it('liste lue en partie : la position reste, le total n’est pas écrit', () => {
@@ -69,7 +69,7 @@ describe('LW23 — raccourcis propres (d/n)', () => {
     trigger.remove()
   })
 
-  it('« n » émet lw:open-note-composer avec le leadId (ContextRail — LW19-21 — doit écouter)', () => {
+  it('« n » émet lw:open-note-composer avec le leadId (CorpsFiche — LW19-21 — doit écouter)', () => {
     renderEdit()
     const onEvt = vi.fn()
     window.addEventListener('lw:open-note-composer', onEvt)
@@ -97,18 +97,7 @@ describe('LW16 — reculer d’étape se confirme avant le PATCH', () => {
   const LEAD_AU_DEVIS = { ...LEAD_A, stage: QUOTE_SENT }
   const TITRE_RECUL = `Ramener « ${LEAD_A.nom} » de ${STAGE_LABELS[QUOTE_SENT]} à ${STAGE_LABELS[CONTACTED]} ?`
 
-  function ouvrirAvecConfirmation(lead) {
-    crmApi.getLead.mockResolvedValue({ data: lead })
-    return render(
-      <Provider store={makeStore(42, { permissions: ['crm_modifier'] })}>
-        <MemoryRouter>
-          <ConfirmProvider>
-            <LeadWorkspace lead={lead} onClose={vi.fn()} onSaved={vi.fn()} />
-          </ConfirmProvider>
-        </MemoryRouter>
-      </Provider>,
-    )
-  }
+  const ouvrirAvecConfirmation = (lead) => renderAvecConfirmation(lead, { permissions: ['crm_modifier'] })
 
   async function choisirEtape(cle) {
     fireEvent.keyDown(document.querySelector('.lw-stagepill'), { key: 'Enter' })

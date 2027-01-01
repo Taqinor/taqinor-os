@@ -22,6 +22,20 @@ const monter = (lead) => render(
   <SectionSite state={initState({ lead, mode: 'edit' })} setField={vi.fn()} errors={{}} />,
 )
 
+describe('L5F-225 — `sansBloc`', () => {
+  const lead = { id: 7, type_installation: 'residentiel' }
+  const ids = () => ['lf-surface-toiture', 'lf-batterie'].map((i) => !!document.getElementById(i))
+
+  it('surface et batterie sont retirées, le reste de la section demeure', () => {
+    const etat = initState({ lead, mode: 'edit' })
+    const { rerender } = render(<SectionSite state={etat} setField={vi.fn()} sansBloc />)
+    expect(ids()).toEqual([false, false])
+    expect(document.getElementById('lf-taille-souhaitee')).toBeInTheDocument()
+    rerender(<SectionSite state={etat} setField={vi.fn()} />)
+    expect(ids()).toEqual([true, true])
+  })
+})
+
 describe('AGR517 — Références de pompage proches', () => {
   it('liste vide : le message dit de ne jamais citer un toit', async () => {
     crmApi.getLeadReferencesProches.mockResolvedValue({ data: contrat.exemple_vide })

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, render, screen, cleanup } from '@testing-library/react'
 import { initState } from './draftCore'
-import IdentityRail from './IdentityRail'
+import IdentityRail from '../../../test/FicheIdentite'
 
 /* L5F-202 — fige l'écoute de `lw:open-appel` (barre du pouce) avant le
    découpage du rail : même nom, même cible (`window`), même moment

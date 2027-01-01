@@ -42,9 +42,9 @@ async function leadOuvert(page, etiquette, champs = { facture: 900 }) {
   return nom
 }
 
-/** Le bouton visible du rail (ACAL904) — son libellé peut porter « 📍 ». */
+/** L'action visible de la fiche (ACAL904), à côté du dossier. */
 function boutonDessinerLeToit(page) {
-  return page.getByRole('button', { name: /^Dessiner le toit/ }).first()
+  return page.getByRole('button', { name: /^Calepinage — (Dessiner le toit|Ouvrir le calepinage)/ }).first()
 }
 
 /** Le geste : un clic sur « Dessiner le toit », sans ouvrir de menu. */

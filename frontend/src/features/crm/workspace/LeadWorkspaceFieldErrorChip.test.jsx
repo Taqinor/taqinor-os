@@ -17,7 +17,7 @@ import LeadWorkspace from './LeadWorkspace'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-vi.mock('./ContextRail', () => ({ default: () => null }))
+vi.mock('./TimelineTab', () => ({ default: () => null }))
 vi.mock('./IdentityRail', () => ({
   default: () => <div data-testid="identity-rail" />,
 }))

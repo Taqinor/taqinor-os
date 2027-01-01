@@ -242,7 +242,7 @@ sortie(1)`)
       // Fiche : sélecteur « Responsable » inerte (crm_reassign absent) ; menu ⋯ : écriture selon crm_modifier.
       await p.goto(`/crm/leads/${leads[0].id}`)
       if (passeRe) await p.reload()
-      const picker = p.locator('.lw-rail-triade .ap-trigger')
+      const picker = p.locator('.lw-bandeau-suivi .ap-trigger')
       await expect(picker, `${passeRe}${nomRole} : rail de la fiche rendu`).toBeVisible(V)
       await expect(picker, `${passeRe}${nomRole} : sélecteur « Responsable » du rail inerte`).toBeDisabled()
       // Section « Suivi commercial » (SectionPipeline, #lf-owner) : même sélecteur, rendu désactivé (crm_reassign absent).

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { makeStore, renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
+import { renderAvecConfirmation, renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -26,19 +26,7 @@ vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWork
 
 installerHooksLeadWorkspace()
 
-function renderSigne() {
-  const lead = { ...LEAD_A, stage: SIGNED_STAGE }
-  crmApi.getLead.mockResolvedValue({ data: lead })
-  return render(
-    <Provider store={makeStore()}>
-      <MemoryRouter>
-        <ConfirmProvider>
-          <LeadWorkspace lead={lead} onClose={vi.fn()} onSaved={vi.fn()} />
-        </ConfirmProvider>
-      </MemoryRouter>
-    </Provider>,
-  )
-}
+const renderSigne = () => renderAvecConfirmation({ ...LEAD_A, stage: SIGNED_STAGE })
 
 // Le recul ordinaire (question, « Ramener », « Annuler ») est déjà figé par
 // LeadWorkspace.shortcuts.test.jsx (« LW16 — reculer d’étape se confirme »).

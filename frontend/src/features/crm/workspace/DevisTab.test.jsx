@@ -26,7 +26,7 @@ import { resolveCss } from '../../../test/readCss.mjs'
    `.num`, actions facture/chantier busy-par-id), CTA « Devis automatique »
    (prêt → bouton + menu ; pas prêt → champs manquants cliquables), barre
    WhatsApp multi-devis FR/Darija (état `wa` fourni par le parent — ici des
-   props contrôlées, comme le fera réellement ContextRail). */
+   props contrôlées, comme le fera réellement CorpsFiche). */
 
 const {
   apercuFacturerVente, createFromDevis, whatsappDevis, whatsappDevisApercu, shareLinkDevis, getOffresTaillesDevis,

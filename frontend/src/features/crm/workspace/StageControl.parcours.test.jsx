@@ -57,6 +57,17 @@ describe('L5F-230 — les barres d’étape', () => {
       .toHaveTextContent(`étape 2 sur ${PARCOURS.length} · depuis aujourd'hui`)
   })
 
+  it('le nom lu de chaque barre commence par son texte visible, puis dit son état', () => {
+    const { container } = rendre({ stage: TROISIEME })
+    for (const b of pas(container)) {
+      const visible = [...b.children].filter((e) => !e.classList.contains('sr-only')).map((e) => e.textContent).filter(Boolean)
+      expect(b).not.toHaveAttribute('aria-label')
+      expect(b).toHaveAccessibleName(new RegExp(`^${visible.join('\\W+')}`))
+    }
+    expect(barre(container, PREMIERE)).toHaveAccessibleName(/, passée$/)
+    expect(barre(container, CONVERSION_STAGE)).toHaveAccessibleName(/, pas encore atteinte$/)
+  })
+
   it('passée en vert avec sa date, en cours « Vous êtes ici », à venir en gris et sans date', () => {
     const { container } = rendre({}, { historique: HISTO })
     expect(barre(container, PREMIERE)).toHaveClass('lw-etapes__pas--fait')

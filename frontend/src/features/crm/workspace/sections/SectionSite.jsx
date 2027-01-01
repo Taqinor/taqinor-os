@@ -93,7 +93,9 @@ function ReferencesProches({ leadId }) {
 // a dessiné sur la carte du site public. `roof_point`/`roof_outline` sont des
 // champs SERVEUR en lecture seule (jamais éditables ici) : on les lit donc sur
 // `state.server` via getField, comme IdentityRail.
-export default function SectionSite({ state, setField, errors = {} }) {
+// L5F-225 — `sansBloc` : surface et batterie sont dans la carte « Énergie du client »
+// de la fiche ; elles ne sont pas rendues deux fois.
+export default function SectionSite({ state, setField, errors = {}, sansBloc = false }) {
   const v = (k) => getField(state, k) ?? ''
   const leadId = state?.server?.id ?? null
   return (
@@ -119,27 +121,31 @@ export default function SectionSite({ state, setField, errors = {} }) {
             {enumOptions(TYPES_TOITURE)}
           </select>
         </FormField>
-        <FormField label="Surface (m²)" htmlFor="lf-surface-toiture" error={errors.surface_toiture_m2}>
-          <ChampDecimal
-            id="lf-surface-toiture" invalid={!!errors.surface_toiture_m2}
-            value={v('surface_toiture_m2')} onValue={(x) => setField('surface_toiture_m2', x)}
-          />
-        </FormField>
+        {!sansBloc && (
+          <FormField label="Surface (m²)" htmlFor="lf-surface-toiture" error={errors.surface_toiture_m2}>
+            <ChampDecimal
+              id="lf-surface-toiture" invalid={!!errors.surface_toiture_m2}
+              value={v('surface_toiture_m2')} onValue={(x) => setField('surface_toiture_m2', x)}
+            />
+          </FormField>
+        )}
         <FormField label="Taille souhaitée (kWc)" htmlFor="lf-taille-souhaitee" error={errors.taille_souhaitee_kwc}>
           <ChampDecimal
             id="lf-taille-souhaitee" invalid={!!errors.taille_souhaitee_kwc}
             value={v('taille_souhaitee_kwc')} onValue={(x) => setField('taille_souhaitee_kwc', x)}
           />
         </FormField>
-        <FormField label="Batterie" htmlFor="lf-batterie" error={errors.batterie_souhaitee}>
-          <select
-            id="lf-batterie" className={errors.batterie_souhaitee ? 'form-select is-invalid' : 'form-select'}
-            aria-invalid={errors.batterie_souhaitee ? true : undefined}
-            value={v('batterie_souhaitee')} onChange={(e) => setField('batterie_souhaitee', e.target.value)}
-          >
-            {enumOptions(BATTERIES)}
-          </select>
-        </FormField>
+        {!sansBloc && (
+          <FormField label="Batterie" htmlFor="lf-batterie" error={errors.batterie_souhaitee}>
+            <select
+              id="lf-batterie" className={errors.batterie_souhaitee ? 'form-select is-invalid' : 'form-select'}
+              aria-invalid={errors.batterie_souhaitee ? true : undefined}
+              value={v('batterie_souhaitee')} onChange={(e) => setField('batterie_souhaitee', e.target.value)}
+            >
+              {enumOptions(BATTERIES)}
+            </select>
+          </FormField>
+        )}
       </div>
       <div className="form-row">
         <FormField label="Orientation" htmlFor="lf-orientation" error={errors.orientation}>

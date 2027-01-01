@@ -6,6 +6,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import crmReducer from '../features/crm/store/crmSlice'
 import crmApi from '../api/crmApi'
+import { ConfirmProvider } from '../providers/ConfirmProvider'
 import LeadWorkspace from '../features/crm/workspace/LeadWorkspace'
 
 /* Rendu COMMUN des suites LeadWorkspace (ENF19) : store Redux minimal
@@ -23,6 +24,20 @@ export function renderLeadWorkspace(props = {}, userId = 42, auth = {}) {
     <Provider store={makeStore(userId, auth)}>
       <MemoryRouter>
         <LeadWorkspace onClose={vi.fn()} onSaved={vi.fn()} {...props} />
+      </MemoryRouter>
+    </Provider>,
+  )
+}
+
+/** Le même rendu avec la VRAIE boîte de confirmation ; `lead` est aussi la réponse du GET. */
+export function renderAvecConfirmation(lead, auth = {}) {
+  crmApi.getLead.mockResolvedValue({ data: lead })
+  return render(
+    <Provider store={makeStore(42, auth)}>
+      <MemoryRouter>
+        <ConfirmProvider>
+          <LeadWorkspace lead={lead} onClose={vi.fn()} onSaved={vi.fn()} />
+        </ConfirmProvider>
       </MemoryRouter>
     </Provider>,
   )

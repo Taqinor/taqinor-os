@@ -47,6 +47,86 @@
   color: var(--card-foreground);
 }
 
+/* Deux graisses seulement (400 et 600). La maquette ne dessine que le clair : en sombre
+   et en « plein soleil », les jetons de couleur suivent le thème (même report que la
+   liste des leads, 30-board-lb.css). */
+.lw-root.crm-jetons {
+  --graisse-forte: 600;
+  --graisse-normale: 400;
+}
+.lw-root:has(> .lw-bandeau) {
+  background: var(--fond);
+  color: var(--texte-1);
+  font-family: var(--police);
+}
+.dark .lw-root.crm-jetons,
+:root[data-sunlight='1'] .lw-root.crm-jetons {
+  --fond: var(--background);
+  --surface: var(--card);
+  --surface-2: var(--muted);
+  --surface-3: var(--muted);
+  --a-venir: var(--border);
+  --texte-1: var(--foreground);
+  --texte-2: var(--muted-foreground);
+  --texte-3: var(--muted-foreground);
+  --filet: var(--border);
+  --filet-fort: var(--border);
+  --contour-champ: var(--border);
+  --nuit: var(--primary);
+  --nuit-texte: var(--primary-foreground);
+  --or-texte: var(--warning-text);
+  --ok-texte: var(--success-text);
+  --retard-texte: var(--destructive);
+  --lien: var(--info);
+  --ombre-carte: var(--shadow-xs);
+  --ombre-posee: var(--shadow-xs);
+  --ombre-menu: var(--shadow-lg);
+}
+/* Sombre seulement (« plein soleil » garde le clair). */
+:root.dark:not([data-sunlight='1']) .lw-root.crm-jetons {
+  --regler: var(--destructive);
+  --retard-fond: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --retard-fort-fond: color-mix(in srgb, var(--destructive) 34%, var(--card));
+  --retard-fort-texte: var(--foreground);
+  --or-haut: var(--nuit-texte);
+  --contour-champ: color-mix(in srgb, var(--muted-foreground) 55%, var(--card));
+  --wa: var(--brand-whatsapp);
+  --wa-fond: color-mix(in srgb, var(--brand-whatsapp) 14%, var(--card));
+  --ok: var(--success);
+  --ok-fond: color-mix(in srgb, var(--success) 14%, var(--card));
+  --jour-fond: color-mix(in srgb, var(--info) 14%, var(--card));
+  --surveiller-fond: color-mix(in srgb, var(--warning) 12%, var(--card));
+  --surveiller-filet: color-mix(in srgb, var(--warning) 40%, var(--card));
+  --surveiller-texte: var(--warning-text);
+}
+/* Le panneau « Prochaine action » reste bleu nuit dans tous les thèmes : on y repose ses encres. */
+.dark .lw-root.crm-jetons .lw-action,
+:root[data-sunlight='1'] .lw-root.crm-jetons .lw-action {
+  --nuit: var(--panneau-nuit);
+}
+:root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .lw-action {
+  --nuit-texte: var(--foreground);
+  --or-haut: color-mix(in srgb, var(--or) 82%, var(--foreground));
+  --retard-fort-fond: color-mix(in srgb, var(--destructive) 40%, var(--foreground));
+}
+:root[data-sunlight='1'] .lw-root.crm-jetons .lw-action { --nuit-texte: var(--card); }
+/* Mes initiales : ici « nuit » est l'or, l'encre du rond ne peut pas être l'or. */
+:root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .sg-rond-moi { color: var(--nuit-texte); }
+/* « 3 devis » : la couleur marine de l'ERP ne se lit pas sur une carte sombre. */
+.lw-root.crm-jetons .lead-devis-badge {
+  padding: 2px 10px;
+  border-color: var(--filet-fort);
+  background: var(--surface);
+  color: var(--texte-1);
+  font-size: var(--t-12);
+  font-weight: var(--graisse-forte);
+}
+.lw-root.crm-jetons .lead-devis-badge.is-zero {
+  border-color: transparent;
+  color: var(--texte-2);
+  font-weight: var(--graisse-normale);
+}
+
 /* Bandeau : liseré 2px de l'accent module CRM en haut (jamais un fond). */
 .lw-topbar {
   flex: 0 0 auto;
@@ -192,14 +272,138 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+/* Le plan de la fiche : en haut les étapes et l'action, en bas le fil et la table.
+   Le corps défile ; sur ordinateur le bas remplit la hauteur et ses deux colonnes
+   défilent chacune chez elle. */
 .lw-body--edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--marge);
+  padding: var(--marge);
+  overflow-y: auto;
+}
+.lw-dessus {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--marge);
+}
+.lw-alertes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lw-alertes:empty { display: none; }
+.lw-alerte-oppose {
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--r-tuile);
+  background: var(--retard-fort-fond);
+  color: var(--retard-fort-texte);
+  font-size: var(--t-14);
+}
+.lw-piece {
+  min-width: 0;
+  border-radius: var(--r-carte);
+  background: var(--surface);
+  box-shadow: var(--ombre-posee);
+}
+.lw-haut,
+.lw-bas {
   display: grid;
-  grid-template-columns: 288px minmax(0, 1fr) 384px;
-  /* Rangée BORNÉE à la hauteur du corps : sans ça, la rangée implicite grandit
-     avec le contenu et chaque zone ne peut plus défiler indépendamment (piège
-     de la classe P0). Avec min-height:0 sur .lw-body, cette rangée fixe donne
-     à chaque .lw-zone une hauteur définie → overflow-y:auto opérant. */
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--marge);
+}
+.lw-haut { flex: none; }
+.lw-haut-gauche {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 26px 14px;
+}
+.lw-haut-droite {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.lw-haut-droite > .lw-action { flex: 1; }
+.lw-haut-droite > .lw-action > .cs-action { min-height: 100%; }
+.lw-bas-gauche {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 24px;
+}
+.lw-bas-gauche > .lw-context-timeline { flex: 1; }
+/* Une colonne : le fil garde une hauteur bornée, l'énergie et la table restent proches. */
+.lw-bas-gauche .lw-fil__suite { max-height: 60dvh; }
+.lw-bas-droite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--marge);
+  min-width: 0;
+}
+/* Une seule colonne : c'est le corps qui défile. */
+.lw-zone.lw-bas-droite { overflow-y: visible; }
+.lw-bas-droite .lw-todo { position: static; border-radius: var(--r-tuile); }
+/* Seule dans son groupe, une section a déjà son titre : la ligne de la table. */
+.lw-section--seule > .lw-section-head { display: none; }
+.lw-piece-groupe { margin-top: 16px; }
+.lw-piece-titre {
+  margin: 0;
+  color: var(--texte-1);
+  font-size: var(--t-14);
+  font-weight: var(--graisse-forte);
+}
+/* « Noter » : bleu nuit. Le seul or de la fiche est « Appeler ». */
+.lw-root.crm-jetons .chatter-note-actions > .lw-noter {
+  border-color: transparent;
+  background: var(--nuit);
+  color: var(--nuit-texte);
+}
+/* En sombre « nuit » est l'or : « Noter » prend une surface neutre pour laisser l'or à « Appeler ». */
+:root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .chatter-note-actions > .lw-noter {
+  border-color: var(--filet-fort);
+  background: var(--surface-3);
+  color: var(--texte-1);
+}
+@media (min-width: 1024px) {
+  .lw-haut,
+  .lw-bas { grid-template-columns: minmax(0, 1fr) 500px; }
+  .lw-bas {
+    flex: 1 0 380px;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .lw-bas-gauche {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .lw-bas-gauche .lw-fil__suite { max-height: none; }
+  /* La marge négative laisse l'ombre des cartes hors du bord qui défile. */
+  .lw-zone.lw-bas-droite {
+    min-height: 0;
+    margin: -12px;
+    padding: 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--filet-fort) transparent;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1366px) {
+  .lw-haut,
+  .lw-bas { grid-template-columns: minmax(0, 1fr) 470px; }
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .lw-body--edit,
+  .lw-dessus,
+  .lw-haut,
+  .lw-bas { gap: 12px; }
+}
+@media (max-width: 767px) {
+  .lw-body--edit { padding: 12px; }
+  .lw-haut-gauche { padding: 14px 16px; }
+  .lw-bas-gauche { padding: 14px 16px; }
 }
 .lw-body--create {
   display: block;
@@ -212,36 +416,8 @@
   min-height: 0;
   overflow-y: auto;
 }
-.lw-rail-identity {
-  border-right: 1px solid var(--border);
-  padding: 1rem;
-}
 .lw-center {
   padding: 0;
-}
-.lw-rail-context {
-  border-left: 1px solid var(--border);
-  padding: 1rem;
-}
-/* LW33 — le nom du lead est LE titre --text-h2 de la fenêtre (blueprint
-   D4#3) : seul élément du bloc .lw-* promu à ce palier. */
-.lw-rail-name {
-  margin: 0;
-  font-size: var(--text-h2);
-  line-height: var(--text-h2-lh);
-  letter-spacing: var(--text-h2-ls);
-  font-weight: 600;
-  color: var(--foreground);
-}
-.lw-rail-sub {
-  margin: 0.15rem 0 0;
-  font-size: var(--text-small);
-  color: var(--muted-foreground);
-}
-.lw-rail-hint {
-  margin: 0.5rem 0 0;
-  font-size: var(--text-small);
-  color: var(--muted-foreground);
 }
 
 /* Le <form> de création ne casse jamais la grille/le scroll (display:contents). */
@@ -331,59 +507,6 @@ div:has(+ .lw-note-feuille) {
 @media (hover: hover) {
   .lw-thumbbar-btn:hover:not(:disabled):not([aria-disabled="true"]) {
     background: color-mix(in oklch, var(--muted-foreground) 8%, transparent);
-  }
-}
-
-/* LW34 — ContextRail dans un Sheet à la demande (768-1023, bouton
-   « Contexte »). Padding du kit neutralisé : .lw-zone.lw-rail-context a déjà
-   le sien (1rem) — même patron que .lw-dialog/.lw-sheet (p-0, la grille
-   interne gère tout). */
-.lw-context-sheet {
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* LW34 — 768-1023 : rail identité + centre en 2 colonnes ; le rail contexte
-   quitte la grille (LeadWorkspace.jsx le rend dans un Sheet à la demande via
-   le bouton « Contexte » du bandeau — patron LeadDevisPanel). Données
-   préservées, aucune perte de zone : juste un 3e panneau qui devient un
-   panneau à la demande plutôt qu'un panneau toujours visible. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .lw-body--edit {
-    display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  /* Le squelette d'ouverture (LW25) rend encore 3 panneaux ; à ce palier le
-     rail contexte réel n'est plus dans la grille (Sheet à la demande) — son
-     ombre de squelette doit disparaître avec lui, sinon elle déborde du
-     gabarit 2 colonnes (3e enfant sans piste dédiée). */
-  .lw-body--edit .lw-rail-context.lw-skeleton-pane {
-    display: none;
-  }
-}
-
-/* LW34 — <768 : empilement — bande identité compacte → sections accordéon →
-   onglets contexte (ordre DOM naturel ; le rail contexte reste EN LIGNE ici,
-   seule la tablette le sort en Sheet). SEUL breakpoint restant du bloc
-   .lw-* : la bande morte 721-767px de l'ancien .lead-form-layout à 720px
-   (recon 04 §5) a disparu avec lui. */
-@media (max-width: 767px) {
-  .lw-body--edit {
-    display: block;
-    overflow-y: auto;
-  }
-  .lw-body--edit .lw-zone {
-    overflow: visible;
-  }
-  .lw-rail-identity {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-  .lw-rail-context {
-    border-left: none;
-    border-top: 1px solid var(--border);
   }
 }
 
@@ -604,36 +727,6 @@ div:has(+ .lw-note-feuille) {
   }
 }
 
-/* ── LW14 : rail identité — identité, contact, chips QX28, pile d'actions ──── */
-
-.lw-rail-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.85rem;
-}
-.lw-rail-avatar {
-  flex: 0 0 auto;
-}
-.lw-rail-headtext {
-  min-width: 0;
-}
-/* Nom du lead (échelle --text-h2). Complète la règle .lw-rail-name existante. */
-.lw-rail-headtext .lw-rail-name {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.lw-rail-archived {
-  padding: 0.05rem 0.4rem;
-  border-radius: 9999px;
-  font-size: var(--text-small);
-  font-weight: 600;
-  color: var(--muted-foreground);
-  background: color-mix(in oklch, var(--muted-foreground) 14%, transparent);
-}
-
 .lw-rail-contact {
   display: flex;
   flex-direction: column;
@@ -848,13 +941,6 @@ div:has(+ .lw-note-feuille) {
     transition: none;
   }
 }
-.lw-stagepill-chev {
-  margin-left: auto;
-  flex: 0 0 auto;
-  color: var(--muted-foreground);
-  font-size: var(--text-small);
-  line-height: 1;
-}
 /* Ancienneté d'étape : neutre par défaut, chauffe avec la rampe rotting. Le
    compteur de jours passe par `.num` dans le JSX (StageControl.jsx, LW33) —
    ce `font-variant-numeric` reste pour le mot « depuis…j » hors du span.num. */
@@ -1008,21 +1094,6 @@ div:has(+ .lw-note-feuille) {
   color: var(--muted-foreground);
 }
 
-/* ── LW19 : rail contexte — onglets (Historique · Devis · Activités ·
-   Pièces) — tokens uniquement, zéro hex (D4#6). ──────────────────────────── */
-
-.lw-context-tabs {
-  width: 100%;
-  justify-content: flex-start;
-  /* 5 onglets + compteurs ne tiennent pas toujours sur la largeur du rail :
-     sans retour à la ligne, la rangée force un défilement HORIZONTAL de tout
-     le panneau et « Pièces » disparaît hors écran (incident du 07/09/2026).
-     La rangée passe sur deux lignes au besoin — tout reste visible. */
-  flex-wrap: wrap;
-  row-gap: 0.25rem;
-  height: auto;
-}
-
 .lw-context-timeline,
 .lw-context-devis {
   display: flex;
@@ -1060,36 +1131,6 @@ div:has(+ .lw-note-feuille) {
   background: color-mix(in oklch, var(--info) 8%, transparent);
   font-size: var(--text-small);
   color: var(--muted-foreground);
-}
-
-/* Filtre par type (Tous/Notes/Appels/E-mails/Devis/Système), persisté. */
-.lw-context-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.lw-context-filter-chip {
-  padding: 0.2rem 0.55rem;
-  border-radius: 9999px;
-  font-size: var(--text-small);
-  color: var(--muted-foreground);
-  background: transparent;
-  border: 1px solid var(--border);
-  cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-}
-@media (hover: hover) {
-  .lw-context-filter-chip:hover {
-    color: var(--foreground);
-    background: color-mix(in oklch, var(--muted-foreground) 10%, transparent);
-  }
-}
-.lw-context-filter-chip.is-active {
-  color: var(--foreground);
-  font-weight: 600;
-  background: color-mix(in oklch, var(--module-accent-azur) 14%, transparent);
-  border-color: color-mix(in oklch, var(--module-accent-azur) 30%, transparent);
 }
 
 /* Notes épinglées (ChatterTimeline pinned=true) — section dédiée en tête,
@@ -1486,10 +1527,6 @@ div:has(+ .lw-note-feuille) {
   line-height: var(--text-body-lh);
   margin: 0;
 }
-.lw-context-wa-links {
-  margin: 0.5rem 0 0;
-  padding-left: 1rem;
-}
 .lw-context-wa-dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -1613,10 +1650,6 @@ div:has(+ .lw-note-feuille) {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-}
-.lw-skeleton-pane--center {
-  padding: 1rem;
-  gap: 0.75rem;
 }
 
 /* LW13/LW25 — variante PAGE : `.route-fade` (enveloppe de transition de

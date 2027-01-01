@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, installerHooksLeadWorkspace, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import crmApi from '../../../api/crmApi'
@@ -152,8 +152,8 @@ describe("D-ACAL-154 — onAction('open-devis', 'auto') du rail reprend la taill
     crmApi.getLead.mockImplementation((id) => Promise.resolve({
       data: { id, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, devis_auto: { pret: true, manquants: [] } },
     }))
-    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
     renderEdit()
+    await ouvrirGroupe('devis')
     fireEvent.change(await screen.findByTestId('lw-devis-kwc'), { target: { value: '4.2' } })
     fireEvent.click(screen.getByText('open-devis-auto'))
     expect((await screen.findByTestId('panneau-devis')).getAttribute('data-kwc')).toBe('4.2')
@@ -164,8 +164,8 @@ describe("D-ACAL-154 — onAction('open-devis', 'auto') du rail reprend la taill
     crmApi.getLead.mockImplementation((id) => Promise.resolve({
       data: { id, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, devis_auto: { pret: true, manquants: [] } },
     }))
-    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
     renderEdit()
+    await ouvrirGroupe('devis')
     const champ = await screen.findByTestId('lw-devis-kwc')
     fireEvent.change(champ, { target: { value: '4.2' } })
     fireEvent.blur(champ)

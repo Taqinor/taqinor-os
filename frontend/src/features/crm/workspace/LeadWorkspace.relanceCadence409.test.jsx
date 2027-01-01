@@ -4,7 +4,7 @@
 // COMMITTÉ `apps/crm/contract_samples/lead_relance_initialiser.json`.
 import { describe, it, expect, vi } from 'vitest'
 import { screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { installerHooksLeadWorkspace, LEAD_A } from '../../../test/leadWorkspaceMocks'
+import { installerHooksLeadWorkspace, LEAD_A, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 import crmApi from '../../../api/crmApi'
@@ -25,6 +25,7 @@ installerHooksLeadWorkspace()
 
 async function ouvrir() {
   renderLeadWorkspace({ lead: LEAD_A })
+  await ouvrirGroupe('origine')
   return screen.findByTestId('lf-relance-cadence')
 }
 const question = () => screen.findByTestId('lf-relance-confirmation')

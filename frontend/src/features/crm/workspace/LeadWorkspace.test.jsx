@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -19,7 +19,7 @@ import { toast } from '../../../ui'
 
    L'ancienne fiche n'a plus de bouton « Mettre à jour » : l'édition est
    AUTOSAUVÉE (PATCH partiel débouncé) et la fenêtre reste ouverte (SaveChip
-   « ✓ Enregistré »). Les rails (IdentityRail/ContextRail) sont interceptés —
+   « ✓ Enregistré »). Les rails (IdentityRail/CorpsFiche) sont interceptés —
    mêmes idiomes que LeadWorkspace.onAction.test.jsx — pour cibler le SHELL + le
    MOTEUR + les SECTIONS RÉELLES (frappe de champ → PATCH partiel). Le lien
    SIGNED→SigneDialog est prouvé ici au niveau du shell (le lien
@@ -29,9 +29,6 @@ import { toast } from '../../../ui'
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 // SigneDialog rendu en sonde : prouve l'ouverture par onAction('signe').
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => <div data-testid="signe-dialog" /> }))
-// ContextRail neutralisé : ses appels réseau (historique/records/marketing) sont
-// hors sujet ici — couverts par ContextRail.test.jsx / TimelineTab.test.jsx.
-vi.mock('./ContextRail', () => ({ default: () => null }))
 // IdentityRail intercepté en harnais onAction (patron onAction.test.jsx) —
 // expose un bouton « signe » pour le câblage SIGNED→SigneDialog du shell, et
 // (F4) « relance-cadence » pour le raccourci « ⋯ » qui doit recharger la
@@ -198,6 +195,7 @@ describe('AERR108 — quitter la fiche ne perd plus la frappe', () => {
       const onOpenDuplicate = vi.fn()
       renderEdit({ onOpenDuplicate })
       await settled()
+      await ouvrirGroupe('contact')
       fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
       fireEvent.click(await screen.findByRole('button', { name: /Doublon/ }))
       await waitFor(() => expect(onOpenDuplicate).toHaveBeenCalledWith(77))

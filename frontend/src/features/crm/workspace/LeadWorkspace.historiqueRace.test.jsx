@@ -11,7 +11,7 @@ import LeadWorkspace from './LeadWorkspace'
 // LW43 — garde d'identité sur `historique` (fetch propre au shell, LW41) :
 // une réponse LENTE du lead A ne doit plus jamais peindre le timeline du lead
 // B après une navigation rapide (course reproduite en gardant la promesse de
-// A EN VOL pendant le rerender vers B). ContextRail/TimelineTab sont RÉELS
+// A EN VOL pendant le rerender vers B). CorpsFiche/TimelineTab sont RÉELS
 // ici (le but est de prouver le RENDU final, pas juste l'appel réseau) —
 // seuls les satellites hors-sujet (IdentityRail, dialogues) sont neutralisés.
 // Ni A ni B ne portent `chatter_recent` : chacun déclenche donc SON PROPRE

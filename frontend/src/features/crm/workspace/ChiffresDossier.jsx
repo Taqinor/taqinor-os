@@ -9,6 +9,7 @@
    - onOuvrirDevis()    clic sur le chiffre « Devis » ;
    - onDevisAuto()      bouton « Devis auto » ;
    - onCalepinage()     bouton « Calepinage » (absent sur un lead d'exemple) ;
+   - calepinageNom      ce que fait le bouton, dit au survol et au lecteur d'écran ;
    - devisAutoRefus     texte ou null : refus dit sous les boutons, bouton inactif ;
    - calepinageRefus    texte ou null : idem.
 
@@ -50,7 +51,7 @@ function devisDe(server) {
 
 export default function ChiffresDossier({
   state, onAjouterFacture, onOuvrirDevis, onDevisAuto, onCalepinage,
-  devisAutoRefus = null, calepinageRefus = null,
+  calepinageNom = null, devisAutoRefus = null, calepinageRefus = null,
 }) {
   const server = state?.server ?? {}
   const conception = useConceptionLead(server.id, { creeLe: server.date_creation ?? null })
@@ -61,7 +62,7 @@ export default function ChiffresDossier({
   const gestes = [
     { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', icone: <Zap size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onDevisAuto, refus: devisAutoRefus },
     // Un lead d'exemple n'a pas de calepinage (même règle que le rail).
-    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', icone: <Box size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onCalepinage, refus: calepinageRefus },
+    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', nom: calepinageNom ? `Calepinage — ${calepinageNom}` : undefined, icone: <Box size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onCalepinage, refus: calepinageRefus },
   ].filter(Boolean)
 
   return (
@@ -102,7 +103,7 @@ export default function ChiffresDossier({
         {gestes.map(({ cle, texte, nom, icone, agir, refus }) => (
           <button
             key={cle} type="button" className="lw-chiffres-geste" aria-label={nom}
-            disabled={!!refus} title={refus ?? undefined}
+            disabled={!!refus} title={refus ?? nom}
             aria-describedby={refus ? `${id}-${cle}` : undefined}
             onClick={() => agir?.()}
           >

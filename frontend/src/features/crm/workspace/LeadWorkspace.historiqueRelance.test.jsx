@@ -14,8 +14,8 @@ import crmApi from '../../../api/crmApi'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-// Rail de contexte RÉEL (onglet Historique) : on doit VOIR la ligne relue.
-vi.mock('./ContextRail', async () => (await import('../../../test/leadWorkspaceMocks')).contextRailTimelineMock())
+// Bas de fiche RÉEL (le fil) : on doit VOIR la ligne relue.
+vi.mock('../../../api/recordsApi', async () => (await import('../../../test/recordsApiVide')).recordsApiVide())
 // Le rail capture `onAction` : c'est par lui que « Relance le » écrit
 // (onAction('set-field', { key: 'relance_date', … })).
 let railOnAction = null

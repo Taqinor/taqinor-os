@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, installerHooksLeadWorkspace, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import crmApi from '../../../api/crmApi'
@@ -152,26 +152,27 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
 
   const monter = async (lead = LEAD_A) => {
     crmApi.getLead.mockImplementation((id) => Promise.resolve({ data: FICHE(id) }))
-    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
     window.addEventListener('taqinor:lead-workspace-actions', ecoute)
     renderLeadWorkspace({ lead })
+    await ouvrirGroupe('devis')
     return screen.findByTestId('lw-devis-kwc')
   }
   const lancerPalette = () => act(() => { actions.find((a) => a.id === 'lw-devis-auto').run() })
   const nettoyer = () => { window.removeEventListener('taqinor:lead-workspace-actions', ecoute); sessionStorage.clear() }
 
-  it('cible refusée (« 1.234,5 ») → la palette retient le devis et remontre le champ, même onglet quitté', async () => {
+  it('cible refusée (« 1.234,5 ») → la palette retient le devis et remontre le champ, même groupe replié', async () => {
     const user = userEvent.setup()
     const champ = await monter()
     fireEvent.change(champ, { target: { value: '3.5' } })
     fireEvent.blur(champ)
     fireEvent.change(champ, { target: { value: '1.234,5' } })
     fireEvent.blur(champ)
-    await user.click(screen.getByRole('tab', { name: /Historique/ }))
-    expect(document.getElementById('lw-devis-kwc')).toBeNull()
+    await user.click(document.querySelector('button[data-groupe="devis"]')) // replié
+    expect(document.getElementById('lw-devis-kwc')).not.toBeVisible()
     lancerPalette()
     expect(screen.queryByTestId('devis-panel')).toBeNull()
     expect(await screen.findByText(/Écrivez par exemple 1234,5/)).toBeInTheDocument()
+    await waitFor(() => expect(document.getElementById('lw-devis-kwc')).toBeVisible())
     // La saisie corrigée libère le devis.
     fireEvent.change(document.getElementById('lw-devis-kwc'), { target: { value: '4' } })
     lancerPalette()
@@ -196,7 +197,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     nettoyer()
   })
 
-  it('onglet Devis jamais ouvert → aucune taille (comportement d’avant)', async () => {
+  it('groupe Devis jamais ouvert → aucune taille (comportement d’avant)', async () => {
     window.addEventListener('taqinor:lead-workspace-actions', ecoute)
     renderEdit()
     lancerPalette()
@@ -207,7 +208,6 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
   it('taille tapée sur le lead A → jamais lue pour le lead B', async () => {
     const store = configureStore({ reducer: { crm: crmReducer, auth: (s = { user: { id: 42 } }) => s } })
     crmApi.getLead.mockImplementation((id) => Promise.resolve({ data: FICHE(id) }))
-    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
     window.addEventListener('taqinor:lead-workspace-actions', ecoute)
     const wrap = (lead) => (
       <Provider store={store}>
@@ -217,6 +217,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
       </Provider>
     )
     const { rerender } = render(wrap(LEAD_A))
+    await ouvrirGroupe('devis')
     fireEvent.change(await screen.findByTestId('lw-devis-kwc'), { target: { value: '7' } })
     rerender(wrap({ id: 2, nom: 'Zohra', prenom: 'Idrissi', stage: 'NEW', is_archived: false }))
     lancerPalette()

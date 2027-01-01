@@ -135,7 +135,7 @@ export default function useActionsFiche({
     })
   }, [leadId, leadArchived, leadNom, confirmer, leaveGuard, dispatch, onSaved, onClose])
 
-  // Contrat d'action des rails (IdentityRail/ContextRail — autres lanes) :
+  // Contrat d'action des rails (IdentityRail/CorpsFiche — autres lanes) :
   // toutes les sorties/points de mutation passent par ici.
   const onAction = useCallback((type, payload) => {
     switch (type) {

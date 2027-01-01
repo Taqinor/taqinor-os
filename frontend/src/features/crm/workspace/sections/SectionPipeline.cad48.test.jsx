@@ -78,3 +78,14 @@ describe('SectionPipeline — CAD48 (« Relance le » dit la vérité)', () => {
     expect(screen.queryByTestId('cad48-relance-le-note')).not.toBeInTheDocument()
   })
 })
+
+describe('« Relance le » dans « Origine et suivi »', () => {
+  it('la date est écrite en clair et les jours passés sont fermés', () => {
+    crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { results: [] } })
+    renderSection({ relance_date: '2026-08-01' })
+    expect(screen.getByTestId('relance-en-clair')).toHaveTextContent(/août 2026/)
+    const d = new Date()
+    const jj = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
+    expect(screen.getByLabelText('Relance le')).toHaveAttribute('min', jj)
+  })
+})
