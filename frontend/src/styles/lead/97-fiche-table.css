@@ -146,3 +146,6 @@
   .lw-center .lw-section-body .lw-lu__texte { height: var(--cible); min-height: var(--cible); }
   .lw-center .lw-section-body label:has(> input[type="checkbox"]) { min-height: var(--cible); }
 }
+
+/* Responsable vide : le « + Ajouter » gris commun à la fiche. */
+.lw-bandeau-suivi .lw-vide { color: var(--texte-2); }
