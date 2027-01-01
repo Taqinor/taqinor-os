@@ -34,6 +34,7 @@ const chargerAFacturer = () => api.get('/installations/chantiers/a-facturer/')
 
 export default function PilotageChantiersPage() {
   const { periode, params, changer } = usePeriode()
+  // parametres-requete: from, to
   const rapport = useChargementRapport(chargerRapport, params)
   const facturation = useChargementRapport(chargerAFacturer)
   const report = rapport.data

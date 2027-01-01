@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { AlertOctagon, Clock, ShieldCheck } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import { Badge } from '../../ui'
@@ -29,13 +30,15 @@ const chargerCoutMoyen = () => reportingApi.savTicketsCoutMoyen()
 
 export default function SavSlaPage() {
   const { periode, params, changer } = usePeriode()
+  // parametres-requete: from, to
   const rapport = useChargementRapport(reportingApi.savSlaInsight, params)
   // WIR102 — analytique SAV : un appel par bloc, une panne n'éteint que le sien.
   // Le taux d'attache lit `date_debut`/`date_fin` ; pivot et coût moyen ne lisent rien.
-  const attache = useChargementRapport(reportingApi.savTauxAttache, {
+  const fenetreAttache = useMemo(() => ({
     ...(params.from && { date_debut: params.from }),
     ...(params.to && { date_fin: params.to }),
-  })
+  }), [params])
+  const attache = useChargementRapport(reportingApi.savTauxAttache, fenetreAttache)
   const pivotage = useChargementRapport(reportingApi.savTicketsPivot)
   const couts = useChargementRapport(chargerCoutMoyen)
 

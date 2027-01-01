@@ -43,7 +43,9 @@ export default function CommercialDashboard() {
   // vélocité par étape (`pipeline/velocity/`) porte sur tout l'historique.
   const { periode, params, changer } = usePeriode()
   const dates = libellePeriode(periode)
+  // parametres-requete: from, to
   const tableau = useChargementRapport(reportingApi.commercialDashboard, params)
+  // parametres-requete: from, to
   const gains = useChargementRapport(reportingApi.winLossBySource, params)
   const etapes = useChargementRapport(reportingApi.funnelVelocity)
   const dash = tableau.data

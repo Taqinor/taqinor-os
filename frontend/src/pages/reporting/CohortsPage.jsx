@@ -24,8 +24,10 @@ const GROUP_BY = [
 export default function CohortsPage() {
   const [groupBy, setGroupBy] = useState('')
   const { periode, params, changer } = usePeriode()
-  const { data, loading, error, recharger } = useChargementRapport(
-    reportingApi.cohorts, { ...params, ...(groupBy && { group_by: groupBy }) })
+  // parametres-requete: from, to, group_by
+  const demande = useMemo(
+    () => ({ ...params, ...(groupBy && { group_by: groupBy }) }), [params, groupBy])
+  const { data, loading, error, recharger } = useChargementRapport(reportingApi.cohorts, demande)
   // Sans période choisie, le serveur prend douze mois glissants : on écrit les
   // dates qu'il RENVOIE, jamais « depuis le début ».
   const fenetre = data?.from && data?.to ? { from: data.from, to: data.to } : periode

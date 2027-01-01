@@ -65,7 +65,9 @@ export default function QuoteToCashPage() {
   const defaut = douzeDerniersMois()
   const choisie = Boolean(periode.from || periode.to)
   const fenetre = { from: periode.from || defaut.from, to: periode.to || defaut.to }
-  const bornes = choisie ? { start: fenetre.from, end: fenetre.to } : undefined
+  const bornes = useMemo(
+    () => (choisie ? { start: fenetre.from, end: fenetre.to } : undefined),
+    [choisie, fenetre.from, fenetre.to])
   const tableau = useChargementRapport(ventesApi.getDashboardQuoteToCash, bornes)
   const prevision = useChargementRapport(ventesApi.getCashFlowForecast)
   const facturation = useChargementRapport(ventesApi.getAnalyseFacturation, bornes)

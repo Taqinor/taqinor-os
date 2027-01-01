@@ -42,6 +42,7 @@ const LIGNES = [
 ]
 
 function Fiche({ params }) {
+  // parametres-requete: technicien, from, to
   const { data, loading, error, recharger } = useChargementRapport(reportingApi.technicienScorecard, params)
   if (loading) return <ChargementPage />
   if (error || !data) {
@@ -101,6 +102,8 @@ export default function TechnicienScorecardPage() {
     [techniciens],
   )
 
+  const demande = useMemo(() => ({ technicien: technicienId, ...params }), [technicienId, params])
+
   return (
     <div className="page">
       <PageHeader
@@ -131,7 +134,7 @@ export default function TechnicienScorecardPage() {
           className="my-6"
         />
       ) : (
-        <Fiche params={{ technicien: technicienId, ...params }} />
+        <Fiche params={demande} />
       )}
     </div>
   )

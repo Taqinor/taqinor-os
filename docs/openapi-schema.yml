@@ -9030,40 +9030,42 @@ query_params:
   get /api/django/records/tagged-items/: id model ordering page page_size search
   get /api/django/records/tags/: ordering page page_size q search
   get /api/django/reporting/approbations-en-attente/: categorie priorite source trier
-  get /api/django/reporting/archive/chantier/{id}/: export
-  get /api/django/reporting/archive/client/{id}/: export
+  get /api/django/reporting/archive/chantier/{id}/: export sortie
+  get /api/django/reporting/archive/client/{id}/: export sortie
   get /api/django/reporting/assistant/ca/: au du
   get /api/django/reporting/assistant/diagnostic/: jours
-  get /api/django/reporting/balance-agee/export/: bucket
+  get /api/django/reporting/balance-agee/export/: bucket sortie
   get /api/django/reporting/calendar.ics: token
   get /api/django/reporting/calendar/: assignee from to types
   get /api/django/reporting/classeurs/: ordering page page_size search
   get /api/django/reporting/commercial/dashboard/: from to
   get /api/django/reporting/commercial/win-loss-by-source/: from to
   get /api/django/reporting/dashboard-config/: ordering page page_size search
-  get /api/django/reporting/dashboard/: compare export from to
+  get /api/django/reporting/dashboard/: compare export from sortie to
   get /api/django/reporting/envois-rapports/: ordering page page_size saved_report search statut
   get /api/django/reporting/geo/: statuts types
-  get /api/django/reporting/insights/audit-log/: limit since type user
-  get /api/django/reporting/insights/cf-group-by/: code export module
-  get /api/django/reporting/insights/cohorts/: from group_by to
-  get /api/django/reporting/insights/commissions/: from to
-  get /api/django/reporting/insights/profitability/: from segment to
-  get /api/django/reporting/insights/recurring-revenue/: export
-  get /api/django/reporting/insights/sales-leaderboard/: from to
-  get /api/django/reporting/insights/sav-sla/: export from priorite technicien to
+  get /api/django/reporting/insights/analytics/: sortie
+  get /api/django/reporting/insights/audit-log/: limit since sortie type user
+  get /api/django/reporting/insights/cf-group-by/: code export module sortie
+  get /api/django/reporting/insights/cohorts/: from group_by sortie to
+  get /api/django/reporting/insights/commissions/: from sortie to
+  get /api/django/reporting/insights/job-costing/: sortie
+  get /api/django/reporting/insights/profitability/: from segment sortie to
+  get /api/django/reporting/insights/recurring-revenue/: export sortie
+  get /api/django/reporting/insights/sales-leaderboard/: from sortie to
+  get /api/django/reporting/insights/sav-sla/: export from priorite sortie technicien to
   get /api/django/reporting/insights/sav-taux-attache/: date_debut date_fin
-  get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows
-  get /api/django/reporting/insights/technicien-scorecard/: export from technicien to
+  get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows sortie
+  get /api/django/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/django/reporting/kpi-alertes/: ordering page page_size search
   get /api/django/reporting/problemes/resume/: jours tri
   get /api/django/reporting/rapport-definitions/: ordering page page_size search
-  get /api/django/reporting/rapport-definitions/{id}/export/: format
-  get /api/django/reporting/reports/field/: equipe export from technicien to
+  get /api/django/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/django/reporting/reports/field/: equipe export from sortie technicien to
   get /api/django/reporting/reports/kpi-federes/: vue
-  get /api/django/reporting/reports/sales/: compare export from to
-  get /api/django/reporting/reports/service/: export from to
-  get /api/django/reporting/reports/stock/: export from to
+  get /api/django/reporting/reports/sales/: compare export from sortie to
+  get /api/django/reporting/reports/service/: export from sortie to
+  get /api/django/reporting/reports/stock/: export from sortie to
   get /api/django/reporting/saved-reports/: ordering page page_size search
   get /api/django/reporting/search/: q
   get /api/django/reporting/search/suggest/: q
@@ -9908,40 +9910,42 @@ query_params:
   get /api/v1/records/tagged-items/: id model ordering page page_size search
   get /api/v1/records/tags/: ordering page page_size q search
   get /api/v1/reporting/approbations-en-attente/: categorie priorite source trier
-  get /api/v1/reporting/archive/chantier/{id}/: export
-  get /api/v1/reporting/archive/client/{id}/: export
+  get /api/v1/reporting/archive/chantier/{id}/: export sortie
+  get /api/v1/reporting/archive/client/{id}/: export sortie
   get /api/v1/reporting/assistant/ca/: au du
   get /api/v1/reporting/assistant/diagnostic/: jours
-  get /api/v1/reporting/balance-agee/export/: bucket
+  get /api/v1/reporting/balance-agee/export/: bucket sortie
   get /api/v1/reporting/calendar.ics: token
   get /api/v1/reporting/calendar/: assignee from to types
   get /api/v1/reporting/classeurs/: ordering page page_size search
   get /api/v1/reporting/commercial/dashboard/: from to
   get /api/v1/reporting/commercial/win-loss-by-source/: from to
   get /api/v1/reporting/dashboard-config/: ordering page page_size search
-  get /api/v1/reporting/dashboard/: compare export from to
+  get /api/v1/reporting/dashboard/: compare export from sortie to
   get /api/v1/reporting/envois-rapports/: ordering page page_size saved_report search statut
   get /api/v1/reporting/geo/: statuts types
-  get /api/v1/reporting/insights/audit-log/: limit since type user
-  get /api/v1/reporting/insights/cf-group-by/: code export module
-  get /api/v1/reporting/insights/cohorts/: from group_by to
-  get /api/v1/reporting/insights/commissions/: from to
-  get /api/v1/reporting/insights/profitability/: from segment to
-  get /api/v1/reporting/insights/recurring-revenue/: export
-  get /api/v1/reporting/insights/sales-leaderboard/: from to
-  get /api/v1/reporting/insights/sav-sla/: export from priorite technicien to
+  get /api/v1/reporting/insights/analytics/: sortie
+  get /api/v1/reporting/insights/audit-log/: limit since sortie type user
+  get /api/v1/reporting/insights/cf-group-by/: code export module sortie
+  get /api/v1/reporting/insights/cohorts/: from group_by sortie to
+  get /api/v1/reporting/insights/commissions/: from sortie to
+  get /api/v1/reporting/insights/job-costing/: sortie
+  get /api/v1/reporting/insights/profitability/: from segment sortie to
+  get /api/v1/reporting/insights/recurring-revenue/: export sortie
+  get /api/v1/reporting/insights/sales-leaderboard/: from sortie to
+  get /api/v1/reporting/insights/sav-sla/: export from priorite sortie technicien to
   get /api/v1/reporting/insights/sav-taux-attache/: date_debut date_fin
-  get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows
-  get /api/v1/reporting/insights/technicien-scorecard/: export from technicien to
+  get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows sortie
+  get /api/v1/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/v1/reporting/kpi-alertes/: ordering page page_size search
   get /api/v1/reporting/problemes/resume/: jours tri
   get /api/v1/reporting/rapport-definitions/: ordering page page_size search
-  get /api/v1/reporting/rapport-definitions/{id}/export/: format
-  get /api/v1/reporting/reports/field/: equipe export from technicien to
+  get /api/v1/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/v1/reporting/reports/field/: equipe export from sortie technicien to
   get /api/v1/reporting/reports/kpi-federes/: vue
-  get /api/v1/reporting/reports/sales/: compare export from to
-  get /api/v1/reporting/reports/service/: export from to
-  get /api/v1/reporting/reports/stock/: export from to
+  get /api/v1/reporting/reports/sales/: compare export from sortie to
+  get /api/v1/reporting/reports/service/: export from sortie to
+  get /api/v1/reporting/reports/stock/: export from sortie to
   get /api/v1/reporting/saved-reports/: ordering page page_size search
   get /api/v1/reporting/search/: q
   get /api/v1/reporting/search/suggest/: q

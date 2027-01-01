@@ -22,6 +22,7 @@ const min = (v) => (v == null ? '—' : `${v} min`)
 
 export default function FieldServiceReportPage() {
   const { periode, params, changer } = usePeriode()
+  // parametres-requete: from, to
   const { data, loading, error, recharger } = useChargementRapport(reportingApi.fieldServiceReport, params)
 
   return (
