@@ -61,6 +61,7 @@
   margin-top: 14px;
 }
 .lw-etapes__pas {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -119,7 +120,7 @@
   box-shadow: none;
 }
 /* Colonne étroite (rail) : deux rangées de trois, les noms restent lisibles. */
-@container (max-width: 519px) {
+@container (max-width: 459px) {
   .lw-etapes__barres {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

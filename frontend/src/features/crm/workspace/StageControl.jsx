@@ -220,12 +220,15 @@ export default function StageControl({
                 className={`lw-etapes__pas lw-etapes__pas--${etat}${key === COLD_STAGE ? ' lw-etapes__pas--froid' : ''}`}
                 data-etape={key}
                 aria-current={etat === 'ici' ? 'step' : undefined}
-                aria-label={[label, etat === 'fait' ? 'passée' : etat === 'avenir' && 'pas encore atteinte', detail]
-                  .filter(Boolean).join(', ')}
                 disabled={disabled}
               >
                 <span>{label}</span>
+                {detail && <span className="sr-only">, </span>}
                 <small>{detail}</small>
+                {/* Le nom lu EST le texte visible, suivi de l'état (WCAG 2.5.3). */}
+                {etat !== 'ici' && (
+                  <span className="sr-only">{etat === 'fait' ? ', passée' : ', pas encore atteinte'}</span>
+                )}
               </button>
             </MenuEtapes>
           )
