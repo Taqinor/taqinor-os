@@ -19054,7 +19054,7 @@
      "user": null
     },
     {
-     "body": "[Formulaire Meta] Réponses du prospect (formulaire FORM-RESID) :\n• quelle est votre facture délectricité ? → 1500 dh\n• quand souhaitez-vous commencer ? → dès que possible\n(facture hiver pré-remplie à 1500 MAD depuis la tranche déclarée « 1500 dh » — à préciser au premier appel)",
+     "body": "[Formulaire Meta] Réponses du prospect (formulaire FORM-RESID) :\n• quelle est votre facture délectricité ? → 1500 dh\n• quand souhaitez-vous commencer ? → dès que possible\n(« Facture mensuelle (MAD/mois) » pré-rempli à 1500 MAD depuis la tranche déclarée « 1500 dh » — à préciser au premier appel)",
      "kind": "note",
      "lead": "<crm.Lead#1>",
      "outcome": "",
