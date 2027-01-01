@@ -138,7 +138,8 @@ describe('LW20 — filtre par type', () => {
     renderTab({ historique: entries })
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
     await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
-    expect(screen.queryByText(/Une note/)).toBeNull()
+    // La dernière note reste en haut (L5F-223) : c'est le FIL qui ne la montre plus sous « Appels ».
+    expect(document.querySelector('.lw-fil__suite').textContent).not.toContain('Une note')
     expect(screen.getByRole('img', { name: 'Appel répondu' })).toBeInTheDocument()
     // Historique du lead : le choix n'est plus écrit en mémoire du navigateur (il cachait les notes du client).
     expect(localStorage.getItem('taqinor.lw.timelineFilter')).toBeNull()
@@ -155,7 +156,8 @@ describe('LW20 — filtre par type', () => {
     const user = userEvent.setup()
     const { rerender } = renderTab({ historique: entries })
     await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
-    expect(screen.queryByText(/Une note/)).toBeNull()
+    // La dernière note reste en haut (L5F-223) : c'est le FIL qui ne la montre plus sous « Appels ».
+    expect(document.querySelector('.lw-fil__suite').textContent).not.toContain('Une note')
     rerender(
       <TimelineTab state={initState({ lead: { id: 8, nom: 'Autre' }, mode: 'edit' })} historique={entries}
         refreshHistorique={vi.fn()} composer={composerBase()} setComposer={vi.fn()} resetComposer={vi.fn()} />,
@@ -217,6 +219,7 @@ describe('LW20 — notes épinglées (📌) + épingler/désépingler', () => {
     ]
     renderTab({ historique: entries })
     expect(screen.getByRole('img', { name: 'Note épinglée' })).toBeInTheDocument()
+    expect(document.querySelector('.lw-fil__epingle').textContent).toContain('Note importante')
   })
 
   it('cliquer sur épingler/désépingler appelle le bon endpoint puis refreshHistorique', async () => {

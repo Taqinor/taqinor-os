@@ -105,9 +105,40 @@ function BoutonEpingle({ a, onTogglePin }) {
   )
 }
 
+// L5F-223 — ce qui est épinglé est nommé pour ce que c'est : un appel ne passe jamais pour une note.
+const NOMS_EPINGLE = { note: 'Note épinglée', appel: 'Appel épinglé' }
+
+// La note épinglée (ou toute entrée épinglée), sinon la dernière note écrite par une personne : en haut du fil, hors
+// du défilement. `entrees` est triée de la plus récente à la plus ancienne.
+function EnHaut({ entrees, fuseau, onTogglePin }) {
+  const epinglees = entrees.filter((a) => a.pinned)
+  const derniere = epinglees.length === 0
+    ? entrees.find((a) => matchesTimelineFilter(a, 'notes') && a.body)
+    : null
+  const montrees = derniere ? [derniere] : epinglees
+  if (montrees.length === 0) return null
+  return (
+    <div className="lw-fil__epingles">
+      {montrees.map((a) => {
+        const nom = a.pinned ? NOMS_EPINGLE[a.kind] ?? 'Entrée épinglée' : 'Dernière note'
+        return (
+          <div className="lw-fil__epingle" key={a.id}>
+            <Pin size={14} strokeWidth={1.8} aria-hidden="true" />
+            <div>
+              <strong>{nom} · {dateEnColonne(a.created_at, fuseau).court}</strong>
+              <div>{a.body || a.attachment_filename || lireEntree(a).titre}</div>
+            </div>
+            {a.pinned && <BoutonEpingle a={a} onTogglePin={onTogglePin} />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function Entree({ a, date, onTogglePin }) {
   const { titre, note, detail = [] } = lireEntree(a)
-  const morceaux = detail.filter(Boolean)
+  const morceaux = (a.pinned ? [`${NOMS_EPINGLE[a.kind] ?? 'Entrée épinglée'} en haut du fil`] : detail).filter(Boolean)
   // Les jalons de devis ne s'épinglent pas (id textuel, hors du journal).
   const epinglable = onTogglePin && !String(a.kind).startsWith('devis_')
   return (
@@ -360,6 +391,8 @@ export default function TimelineTab({
           onAction={onAction}
         />
       )}
+
+      <EnHaut entrees={entries} fuseau={fuseau} onTogglePin={togglePin} />
 
       {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
       {touch && touch.count > 0 && (
