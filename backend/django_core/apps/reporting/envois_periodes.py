@@ -8,8 +8,9 @@ from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
-#: Heure d'un envoi sans ``heure_envoi`` : premier passage du planificateur.
-HEURE_PAR_DEFAUT = 6
+#: Le planificateur passe à chaque heure pile de 6 h à 23 h (``celery.py``,
+#: « email-saved-reports »). Sans ``heure_envoi`` : au premier passage.
+HEURE_PAR_DEFAUT, DERNIER_PASSAGE = 6, 23
 
 
 class Periode(namedtuple('Periode', 'du au')):
@@ -94,18 +95,24 @@ def prochain_envoi(report, now):
     if report.schedule == 'none':
         return None
     heure = report.heure_envoi
-    heure = HEURE_PAR_DEFAUT if heure is None else heure
+    heure = max(HEURE_PAR_DEFAUT, heure or 0)
+    # Prochaine heure pile : rien ne part entre deux passages.
+    passage = now.replace(minute=0, second=0, microsecond=0)
+    if passage < now:
+        passage += timedelta(hours=1)
     for ecart in range(0, 63):
         jour = now.date() + timedelta(days=ecart)
         moment = datetime(jour.year, jour.month, jour.day, heure,
                           tzinfo=now.tzinfo)
         if not _jour_du(report, moment):
             continue
-        if ecart == 0 and report.pk and _deja_journalise_ce_jour(report, now):
+        if ecart == 0 and (
+                passage.date() != jour or passage.hour > DERNIER_PASSAGE
+                or report.pk and _deja_journalise_ce_jour(report, now)):
             continue
         if report.schedule == 'monthly' and _deja_envoye_ce_mois(report, moment):
             continue
-        return max(moment, now) if ecart == 0 else moment
+        return max(moment, passage) if ecart == 0 else moment
     return None
 
 

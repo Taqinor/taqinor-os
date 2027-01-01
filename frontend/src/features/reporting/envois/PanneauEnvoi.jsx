@@ -69,7 +69,9 @@ function ChoixRapport({ form, changer, listes, erreur }) {
 
 function ChampsRythme({ form, maj, erreurs }) {
   const heures = [['', `${HEURE_PAR_DEFAUT} h (par défaut)`],
-    ...Array.from({ length: 24 }, (_, h) => [String(h), `${h} h`])]
+    // Le planificateur passe de 6 h à 23 h ; une ancienne heure plus tôt reste lisible.
+    ...Array.from({ length: 24 }, (_, h) => [String(h), h < HEURE_PAR_DEFAUT ? `${h} h (part à ${HEURE_PAR_DEFAUT} h)` : `${h} h`])
+      .filter(([h]) => Number(h) >= HEURE_PAR_DEFAUT || h === form.heure_envoi)]
   const jours = Array.from({ length: 28 }, (_, i) => [String(i + 1), i ? String(i + 1) : '1er'])
   return (
     <>
