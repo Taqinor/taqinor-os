@@ -163,23 +163,16 @@ function libellesDeLaTable(noeud, cle = '', lus = []) {
   return lus
 }
 
-/* Listes FERMÉES des phrases qui disent encore « touche » et qu'on ne peut pas
-   changer seules : les consignes sont épinglées à `docs/crm/messages_meryem.md`
-   (PanneauScriptAppel.test.jsx), les précisions à l'empreinte du guide PDF
-   (`apps/ged/tests_guide_suivi_a_jour.py`). Corriger une phrase la retire d'ici. */
-const CONSIGNES_EPINGLEES = [CONSIGNE_ISSUE, ISSUE_EN_AVANCE]
-const precision = (note) => `La touche est close « non joint » avec la note « ${note} ». `
-  + 'Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic.'
-const PRECISIONS_EPINGLEES = [precision('Numéro invalide'), precision('A bloqué / signalé')]
-
+/* L5S-272 — plus aucune liste d'exceptions : les deux consignes du panneau d'appel et les deux
+   précisions de « Pas joint » disent « étape ». Un mot interdit de plus fait échouer ces tests. */
 describe('lexique du suivi — le panneau d’appel, les réponses et la table', () => {
   it('panneau d’appel : script ouvert, à l’heure et en avance', async () => {
     for (const enAvance of [false, true]) {
       await appelOuvert({ enAvance })
       const consigne = enAvance ? ISSUE_EN_AVANCE : CONSIGNE_ISSUE
-      expect(emploieMotInterdit(consigne)).toBe(true)
       expect(screen.getByTestId('consigne-issue')).toHaveTextContent(consigne)
-      sansMotInterdit(`script d’appel (en avance : ${enAvance})`, CONSIGNES_EPINGLEES)
+      expect(consigne).toMatch(/étape/i)
+      sansMotInterdit(`script d’appel (en avance : ${enAvance})`)
     }
   })
 
@@ -190,20 +183,21 @@ describe('lexique du suivi — le panneau d’appel, les réponses et la table',
     const sous = within(screen.getByTestId('sous-reponses-pas_joint'))
     const noms = sous.getAllByRole('button').map((b) => b.textContent)
     expect(noms).toEqual(expect.arrayContaining(['Numéro invalide', 'A bloqué / signalé']))
-    const servis = [...CONSIGNES_EPINGLEES]
     for (const nom of noms) {
       fireEvent.click(sous.getByRole('button', { name: nom }))
       // La suite annoncée = la phrase du serveur, puis la précision de la table.
-      const suite = screen.getByTestId('suite-reponse').textContent
-      const epinglee = PRECISIONS_EPINGLEES.find((p) => suite.includes(p))
-      sansMotInterdit(`Pas joint > ${nom}`, epinglee ? [...servis, suite] : servis)
-      if (epinglee) expect(emploieMotInterdit(suite.replace(epinglee, ''))).toBe(false)
+      expect(screen.getByTestId('suite-reponse').textContent.trim()).not.toBe('')
+      sansMotInterdit(`Pas joint > ${nom}`)
+    }
+    for (const nom of ['Numéro invalide', 'A bloqué / signalé']) {
+      fireEvent.click(sous.getByRole('button', { name: nom }))
+      expect(screen.getByTestId('suite-reponse')).toHaveTextContent(`L’étape est close « non joint » avec la note « ${nom} ».`)
     }
   })
 
   it('les libellés de la table du parcours', () => {
     const lus = libellesDeLaTable(TABLE)
     expect(lus.length).toBeGreaterThan(40)
-    expect(lus.filter(emploieMotInterdit).sort()).toEqual([...PRECISIONS_EPINGLEES].sort())
+    expect(lus.filter(emploieMotInterdit)).toEqual([])
   })
 })

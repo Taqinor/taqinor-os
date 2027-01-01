@@ -598,15 +598,9 @@ describe('lexique du suivi — aucun mot interne à l’écran', () => {
     expect(emploieMotInterdit('Le client est touché, il retouche')).toBe(false)
   })
 
-  it('les libellés de parcours.js : constat', () => {
-    // Constat : deux précisions (modèles « bloque » et « numero_invalide » de la
-    // table) emploient « touche ». Liste fermée : elle échoue si elle grossit ou
-    // si une entrée est corrigée.
-    const precision = (note) => `La touche est close « non joint » avec la note « ${note} ». `
-      + 'Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic.'
-    const CONSTAT_PARCOURS = [precision('A bloqué / signalé'), precision('Numéro invalide')]
+  it('les libellés de parcours.js n’emploient aucun mot interne (L5S-232 : plus aucun texte toléré)', () => {
     expect(libellesDuParcours().length).toBeGreaterThan(20)
-    expect(fautifs(libellesDuParcours())).toEqual(CONSTAT_PARCOURS)
+    expect(fautifs(libellesDuParcours())).toEqual([])
   })
 
   it('les phrases de suite_phrases.json n’emploient aucun mot interne', () => {
