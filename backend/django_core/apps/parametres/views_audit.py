@@ -19,8 +19,11 @@ from apps.audit.views import CanViewActivityLog
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole,
 )
-from .journal_lisible import FAMILLES, nom_section, sections_de_famille
+from .journal_lisible import (
+    FAMILLES, filtre_onglet, nom_section, sections_de_famille,
+)
 from .models import SettingsAuditLog
+from .selectors import derniere_modification_par_onglet
 from .serializers import SettingsAuditLogSerializer
 
 
@@ -88,6 +91,7 @@ def _entier_borne(nom, description, mini):
         _q('section', OpenApiTypes.STR, 'Section du journal.'),
         _q('famille', OpenApiTypes.STR, 'Famille de réglages.',
            enum=list(FAMILLES)),
+        _q('onglet', OpenApiTypes.STR, 'Écran des Paramètres.'),
         _q('field', OpenApiTypes.STR, 'Champ modifié.'),
         _entier_borne('user', "Identifiant de l'auteur.", 0),
         _q('date_debut', DATE_OU_VIDE, 'Date de début (incluse).'),
@@ -146,6 +150,9 @@ def settings_audit_log(request):
     section = request.GET.get('section')
     if section:
         qs = qs.filter(section=section)
+    onglet = request.GET.get('onglet')
+    if onglet:
+        qs = qs.filter(filtre_onglet(onglet))
     if user_id is not None:
         qs = qs.filter(user_id=user_id)
     champ = request.GET.get('field')
@@ -205,6 +212,22 @@ def settings_audit_sections(request):
             {'value': pk, 'label': f'{prenom} {nom}'.strip() or login}
             for pk, prenom, nom, login in auteurs],
     })
+
+
+@extend_schema(responses=inline_serializer('JournalAuditDernieres', {
+    'onglets': serializers.DictField(child=inline_serializer(
+        'JournalAuditDerniere', {
+            'qui': serializers.CharField(allow_null=True),
+            'timestamp': serializers.DateTimeField(),
+        })),
+}))
+@api_view(['GET'])
+@permission_classes([IsAdminOrResponsableTier, CanViewActivityLog])
+def settings_audit_dernieres(request):
+    """TP-46 — dernière modification de chaque écran des Paramètres (qui,
+    quand). Mêmes droits que le journal ; company-scopé."""
+    company = request.user.company if request.user.company_id else None
+    return Response({'onglets': derniere_modification_par_onglet(company)})
 
 
 @extend_schema(request=None, responses=inline_serializer('PurgeAudit', {

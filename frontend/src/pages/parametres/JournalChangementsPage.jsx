@@ -1,7 +1,7 @@
 // TP-45 — page « Journal des changements » : qui a changé quoi, et quand.
 // Les filtres partent au serveur ; la liste est `SettingsAuditFeed`.
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import parametresApi from '../../api/parametresApi'
 import { dateHeureMaroc } from '../../lib/format'
 import { Button } from '../../ui'
@@ -64,9 +64,12 @@ function Detail({ ligne }) {
 }
 
 export default function JournalChangementsPage() {
+  const [recherche, setRecherche] = useSearchParams()
   const [famille, setFamille] = useState('')
   const [personne, setPersonne] = useState('')
-  const [periode, setPeriode] = useState('30')
+  // « Voir l'historique » montre tout l'écran, pas seulement le dernier mois.
+  const onglet = recherche.get('onglet')
+  const [periode, setPeriode] = useState(onglet ? '' : '30')
   const [choix, setChoix] = useState({ familles: [], personnes: [] })
   const [ligne, setLigne] = useState(null)
 
@@ -81,6 +84,7 @@ export default function JournalChangementsPage() {
   }, [])
 
   const params = {
+    ...(onglet && { onglet }),
     ...(famille && { famille }),
     ...(personne && { user: personne }),
     ...(periode && { date_debut: ilYA(Number(periode)) }),
@@ -104,6 +108,12 @@ export default function JournalChangementsPage() {
           options={options('Toutes les personnes', choix.personnes)} />
         <Filtre nom="Période" valeur={periode} onChange={filtrer(setPeriode)}
           options={PERIODES} />
+        {onglet && (
+          <Button type="button" variant="outline" size="sm"
+            onClick={() => { setRecherche({}); setLigne(null) }}>
+            Voir tous les réglages
+          </Button>
+        )}
       </div>
       <div className={ligne ? 'grid gap-4 lg:grid-cols-[1fr_20rem]' : ''}>
         <SettingsAuditFeed params={params} onChoisir={setLigne} choisie={ligne?.id} />

@@ -6,6 +6,8 @@ ajouter au journal une ligne au nom de l'utilisateur, avec un avant différent
 de l'après. Une route ajoutée demain sans geste, ou sans trace, est NOMMÉE
 dans l'échec. Les exceptions sont ci-dessous, chacune avec sa raison."""
 import datetime
+import json
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -20,6 +22,7 @@ from apps.parametres.fetes_mobiles import enregistrer_fetes_mobiles
 from apps.parametres.models_audit import SettingsAuditLog
 from apps.parametres.models_email import EmailTemplate
 from apps.parametres.models_translations import TranslationOverride
+from apps.parametres.selectors import derniere_modification_par_onglet
 from apps.parametres.serializers_company import CompanyProfileSerializer
 from apps.parametres.serializers_documents import DocumentTemplatesSerializer
 from apps.parametres.serializers_tariff import TariffSettingsSerializer
@@ -157,6 +160,38 @@ class JournalDesReglagesTests(TestCase):
                          [{'value': self.user.pk, 'label': 'tp07'}])
         self.assertIn({'value': 'equipe', 'label': 'Équipe & Sécurité'},
                       options['familles'])
+
+    def test_derniere_modification_de_chaque_ecran(self):
+        ailleurs = Company.objects.create(nom='Autre', slug='tp46-autre')
+        self.user.first_name = 'Reda'
+        self.user.save()
+        self._ecrire('profil', 'nom', 'Nom', 'a', 'b')
+        self._ecrire('profil', 'quote_validity_days', 'Validité', '15', '30')
+        self._ecrire('statuts', 'chantier.x', 'Statut', 'a', 'b',
+                     company=ailleurs)
+        with self.assertNumQueries(1):
+            lu = derniere_modification_par_onglet(self.company)
+        self.assertEqual(sorted(lu), ['devis', 'societe'])
+        r = self.api.get(f'{BASE}audit/dernieres/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['onglets']['devis']['qui'], 'Reda')
+        contrat = json.loads((
+            Path(__file__).parent / 'contract_samples'
+            / 'journal_dernieres.json').read_text(encoding='utf-8'))
+        exemple = contrat['exemple']['onglets']['societe']
+        self.assertEqual(set(r.data), set(contrat['exemple']))
+        self.assertEqual(set(r.data['onglets']['societe']), set(exemple))
+        # « Voir l'historique » : le journal filtré sur ce seul écran.
+        self.assertEqual(
+            [x['field'] for x in self._lire(onglet='devis')],
+            ['quote_validity_days'])
+
+    def test_derniere_modification_sans_le_droit_de_lire_le_journal(self):
+        self.user.role.permissions = [
+            p for p in DIRECTEUR_PERMISSIONS if p != 'journal_activite_voir']
+        self.user.role.save()
+        r = self.api.get(f'{BASE}audit/dernieres/')
+        self.assertEqual(r.status_code, 403, r.data)
 
     def test_les_niveaux_de_relance_sont_parcourus(self):
         routes = {r for b, _m, r in _ecritures() if b == BASE_FACTURATION}

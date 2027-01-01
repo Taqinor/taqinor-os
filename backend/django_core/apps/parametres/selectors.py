@@ -779,3 +779,24 @@ def cgv_mode_societe(company, mode):
         return variante
     puces = cgv_bullets_societe(company)
     return {'bullets': puces} if puces else None
+
+
+def derniere_modification_par_onglet(company):
+    """TP-46 — ``{onglet: {'qui', 'timestamp'}}`` : la dernière modification
+    de chaque écran des Paramètres, en UNE requête. Un écran sans trace est
+    absent."""
+    from .journal_lisible import nom_de, onglet_de
+    from .models_audit import SettingsAuditLog
+
+    lignes = (SettingsAuditLog.objects.filter(company=company)
+              .select_related('user')
+              .order_by('section', 'field', '-timestamp', '-id')
+              .distinct('section', 'field'))
+    dernieres = {}
+    for ligne in lignes:
+        onglet = onglet_de(ligne.section, ligne.field)
+        connue = dernieres.get(onglet)
+        if onglet and (connue is None or ligne.timestamp > connue.timestamp):
+            dernieres[onglet] = ligne
+    return {onglet: {'qui': nom_de(ligne.user), 'timestamp': ligne.timestamp}
+            for onglet, ligne in dernieres.items()}

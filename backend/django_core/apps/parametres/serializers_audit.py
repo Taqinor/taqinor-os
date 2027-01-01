@@ -6,7 +6,7 @@ from rest_framework import serializers
 
 from core.jetons import SansJetonMixin
 
-from .journal_lisible import presenter
+from .journal_lisible import nom_de, presenter
 from .models import SettingsAuditLog
 from .montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
 
@@ -29,9 +29,7 @@ class SettingsAuditLogSerializer(SansJetonMixin, serializers.ModelSerializer):
         """Le changement d'une commission ou du prix cible se lit par tous, ses
         valeurs par le Directeur seul (aucune requête : masquées)."""
         donnees = super().to_representation(instance)
-        auteur = instance.user
-        donnees['qui'] = (auteur.get_full_name() or auteur.get_username()
-                          if auteur else None)
+        donnees['qui'] = nom_de(instance.user)
         lecteur = getattr(self.context.get('request'), 'user', None)
         if valeur_de_journal_reservee(instance.field, lecteur):
             donnees['old_value'] = donnees['new_value'] = VALEUR_RESERVEE

@@ -7,6 +7,8 @@ vaut ``''`` quand il n'est pas sûr (jamais un mauvais écran)."""
 import json
 import re
 
+from django.db.models import Q
+
 from .models_email import EmailTemplate
 from .models_messages import MessageTemplate
 
@@ -104,6 +106,23 @@ def nom_section(code):
     return SECTIONS.get(code, (code.replace('_', ' ').capitalize(),))[0]
 
 
+def onglet_de(section, champ):
+    """L'écran des Paramètres d'une ligne de journal, ``''`` s'il est
+    incertain."""
+    if section == 'profil':
+        return _ONGLET_DU_CHAMP.get(champ, '')
+    return SECTIONS.get(section, ('', '', ''))[2]
+
+
+def filtre_onglet(onglet):
+    """Les lignes de journal d'un écran (même règle que :func:`onglet_de`)."""
+    sections = [code for code, (_n, _f, o) in SECTIONS.items()
+                if o == onglet and code != 'profil']
+    champs = [c for c, o in _ONGLET_DU_CHAMP.items() if o == onglet]
+    return (Q(section__in=sections)
+            | Q(section='profil', field__in=champs))
+
+
 def _valeur(brut, champ=''):
     texte = '' if brut is None else str(brut)
     if texte in ('True', 'False'):
@@ -182,12 +201,16 @@ def _droits(texte):
     return ' ; '.join(parties) or 'Aucun droit changé'
 
 
+def nom_de(auteur):
+    """Le nom d'une personne tel que l'équipe le dit, ``None`` sans auteur."""
+    return (auteur.get_full_name() or auteur.get_username()) if auteur else None
+
+
 def presenter(section, champ, libelle, ancien, nouveau):
     """Les champs lisibles d'une ligne de journal."""
-    nom, famille, onglet = SECTIONS.get(
+    nom, famille, _ = SECTIONS.get(
         section, (nom_section(section), 'avance', ''))
-    if section == 'profil':
-        onglet = _ONGLET_DU_CHAMP.get(champ, '')
+    onglet = onglet_de(section, champ)
     ligne = {
         'section_label': nom, 'famille': famille,
         'famille_label': FAMILLES[famille], 'onglet': onglet, 'note': '',

@@ -19,6 +19,8 @@ const parametresApi = {
   // base), pour construire le filtre dynamiquement (≥ 6 sections, dont
   // « tarification ») au lieu d'un <Select> à 2 options codées en dur.
   getAuditSections: () => api.get('/parametres/audit/sections/'),
+  // TP-46 — dernière modification de chaque écran des Paramètres.
+  getAuditDernieres: () => api.get('/parametres/audit/dernieres/'),
   // N58 — statuts métier configurables (libellé/ordre/visibilité) par domaine.
   // Couche d'AFFICHAGE : les clés canoniques et les transitions restent figées.
   getStatutsEffective: (domaine) =>
