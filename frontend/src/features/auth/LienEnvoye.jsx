@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Mail } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import motDePasseOublieApi from '../../api/motDePasseOublieApi'
+import motDePasseOublieApi from './motDePasseOublieApi'
 import { BoutonPrincipal, EcranSansSession } from './EcranSansSession'
 import { dureeEnMots, refusDeDemande } from './refusConnexion'
 

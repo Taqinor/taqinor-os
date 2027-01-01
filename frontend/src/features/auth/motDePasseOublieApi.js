@@ -1,4 +1,4 @@
-import api from './axios'
+import api from '../../api/axios'
 
 /* TR-15 — « Mot de passe oublié » (routes publiques). Chaque écran dit
    lui-même le refus : pas de second message par-dessus. */

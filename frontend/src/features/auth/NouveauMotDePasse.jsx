@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import motDePasseOublieApi from '../api/motDePasseOublieApi'
+import motDePasseOublieApi from './motDePasseOublieApi'
 import {
   BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
-} from '../features/auth/EcranSansSession'
-import LienEnvoye from '../features/auth/LienEnvoye'
-import { useMarqueDuDomaine } from '../features/auth/marqueDuDomaine'
-import { refusDeDemande } from '../features/auth/refusConnexion'
+} from './EcranSansSession'
+import LienEnvoye from './LienEnvoye'
+import { useMarqueDuDomaine } from './marqueDuDomaine'
+import { refusDeDemande } from './refusConnexion'
 
 /* TR-15 — l'écran ouvert par le lien reçu (`/nouveau-mot-de-passe#<jeton>`).
    Le jeton est après le `#` : le navigateur ne l'envoie à aucun serveur dans

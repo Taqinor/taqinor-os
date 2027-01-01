@@ -42,8 +42,8 @@ const Login = lazy(() => import('../pages/Login'))
 // PACT116 — inscription d'une nouvelle societe (onboarding SaaS). Le backend
 // `POST /auth/register-company/` existait deja ; il n'avait AUCUNE porte.
 const RegisterCompany = lazy(() => import('../pages/RegisterCompany'))
-const MotDePasseOublie = lazy(() => import('../pages/MotDePasseOublie'))
-const NouveauMotDePasse = lazy(() => import('../pages/NouveauMotDePasse'))
+const MotDePasseOublie = lazy(() => import('../features/auth/MotDePasseOublie'))
+const NouveauMotDePasse = lazy(() => import('../features/auth/NouveauMotDePasse'))
 const Dashboard = lazy(() => import('../pages/Dashboard').then(m => ({ default: m.Component })))
 // NTDMO26 — assistant first-run « société réelle » (voir la route ci-dessous).
 const DemarrageWizard = lazy(() => import('../pages/onboarding/DemarrageWizard'))

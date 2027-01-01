@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import motDePasseOublieApi from '../api/motDePasseOublieApi'
-import { BoutonPrincipal, EcranSansSession, MessageSousLeChamp } from '../features/auth/EcranSansSession'
-import LienEnvoye, { RetourConnexion } from '../features/auth/LienEnvoye'
-import { refusDeDemande } from '../features/auth/refusConnexion'
-import { useMarqueDuDomaine } from '../features/auth/marqueDuDomaine'
+import motDePasseOublieApi from './motDePasseOublieApi'
+import { BoutonPrincipal, EcranSansSession, MessageSousLeChamp } from './EcranSansSession'
+import LienEnvoye, { RetourConnexion } from './LienEnvoye'
+import { refusDeDemande } from './refusConnexion'
+import { useMarqueDuDomaine } from './marqueDuDomaine'
 
 /* TR-15 — demander un lien pour choisir un nouveau mot de passe. */
 export default function MotDePasseOublie() {

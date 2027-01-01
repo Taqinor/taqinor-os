@@ -33,8 +33,8 @@ vi.mock('../api/portailApi', () => ({ default: { themePublic } }))
 
 import api from '../api/axios'
 import Login from './Login'
-import MotDePasseOublie from './MotDePasseOublie'
-import NouveauMotDePasse from './NouveauMotDePasse'
+import MotDePasseOublie from '../features/auth/MotDePasseOublie'
+import NouveauMotDePasse from '../features/auth/NouveauMotDePasse'
 
 function makeStore() {
   return configureStore({ reducer: { auth: (s = {}) => s } })
