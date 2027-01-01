@@ -388,6 +388,8 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     version_count = serializers.SerializerMethodField()
     derniere_version = serializers.SerializerMethodField()
     derniere_mime = serializers.SerializerMethodField()
+    # DT-44 — posé par la LISTE (``ClientDesDocumentsMixin``) ; vide ailleurs.
+    client_nom = serializers.CharField(read_only=True, default='')
     # ADOC35 — favori de l'utilisateur de la requête (ZGED7, personnel).
     favori = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
@@ -444,7 +446,7 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
             'id', 'reference', 'folder', 'folder_nom', 'coffre', 'nom',
             'description',
             'custom_data', 'created_by', 'created_by_nom', 'version_count',
-            'derniere_version', 'derniere_mime', 'favori', 'tags',
+            'derniere_version', 'derniere_mime', 'client_nom', 'favori', 'tags',
             'locked_by', 'locked_by_nom', 'locked_at', 'is_locked',
             'statut', 'statut_display', 'transitions_autorisees',
             # GED21 — contrôle de diffusion (filigrane à la diffusion).

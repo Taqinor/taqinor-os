@@ -2,7 +2,7 @@
 fiches, selon les droits : un nom de client ramène sa facture et la photo de son
 lead. Mêmes portes que le volet d'une fiche (``pieces_fiche``).
 """
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import OuterRef, Q, Subquery, prefetch_related_objects
 
 from . import selectors
 from .models import DocumentVersion
@@ -89,3 +89,18 @@ def rechercher(user, q='', **filtres):
     lignes = ([ligne_de_piece(piece, user, fiches.get(cle)) for piece, cle in pieces]
               + [ligne_de_document(document, fiches.get(cle)) for document, cle in documents])
     return total, sorted(lignes, key=lambda ligne: ligne['date'], reverse=True)[:LIMITE]
+
+
+class ClientDesDocumentsMixin:
+    """DT-44 — la liste des documents dit le client de chacun, lu en une fois
+    pour la page, et seulement s'il tient à une fiche que l'on peut ouvrir."""
+
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if page and self.action == 'list':
+            prefetch_related_objects(page, 'liens__content_type')
+            cles = [_cle_du_document(document) for document in page]
+            fiches = _fiches_par_cle(self.request.user, cles)
+            for document, cle in zip(page, cles):
+                document.client_nom = (fiches.get(cle) or {}).get('client_nom', '')
+        return page

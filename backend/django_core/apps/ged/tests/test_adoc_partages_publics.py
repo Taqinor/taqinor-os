@@ -281,6 +281,38 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(facture['origine']['libelle'], 'facture FAC-202701-0007')
         self.assertEqual((facture['source'], facture['mime']), ('document', 'application/pdf'))
 
+    def test_dt35_chaque_piece_s_ouvre_a_son_adresse(self):
+        pieces = self.pieces(self.client_crm, 'crm.client')
+        with mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)), \
+                mock.patch('apps.records.views.fetch_attachment', return_value=(b'jpeg', None)):
+            codes = {p['nom']: auth(self.chef).get(p['url']).status_code for p in pieces}
+        self.assertEqual(codes, {'toit.jpg': 200, 'facade.jpg': 200, 'FAC-202701-0007.pdf': 200})
+
+    def test_dt46_vignette_des_photos_seulement(self):
+        import io
+
+        from PIL import Image
+        photo = io.BytesIO()
+        Image.new('RGB', (1600, 900), 'navy').save(photo, 'JPEG')
+        pieces = {p['nom']: p for p in self.pieces(self.client_crm, 'crm.client')}
+        adresse = {nom: f"{BASE}vignettes/{p['source']}/{p['id']}/" for nom, p in pieces.items()}
+        with mock.patch('apps.ged.vignettes.fetch_attachment', return_value=(photo.getvalue(), None)):
+            resp = auth(self.chef).get(adresse['toit.jpg'])
+            facture = auth(self.chef).get(adresse['FAC-202701-0007.pdf'])
+            ailleurs = auth(self.voisin).get(adresse['toit.jpg'])
+        self.assertEqual((resp.status_code, resp['Content-Type']), (200, 'image/jpeg'))
+        self.assertLessEqual(max(Image.open(io.BytesIO(resp.content)).size), 128)
+        self.assertEqual((facture.status_code, ailleurs.status_code), (404, 404))
+        with mock.patch('apps.ged.vignettes.fetch_attachment', return_value=(b'pas une image', None)):
+            self.assertEqual(auth(self.chef).get(adresse['toit.jpg']).status_code, 404)
+
+    def test_dt44_la_liste_dit_le_client(self):
+        doc = Document.objects.get(company=self.co, nom='FAC-202701-0007.pdf')
+        self.classer('notice.pdf', self.co)
+        lignes = auth(self.chef).get(f'{BASE}documents/').data['results']
+        self.assertEqual({d['nom']: d['client_nom'] for d in lignes},
+                         {doc.nom: 'Benzorgati', 'notice.pdf': ''})
+
     def test_dt35_rien_d_une_autre_societe(self):
         resp = auth(self.voisin).get(f'{BASE}pieces/', {'model': 'crm.client', 'id': self.client_crm.pk})
         self.assertEqual(resp.status_code, 404)

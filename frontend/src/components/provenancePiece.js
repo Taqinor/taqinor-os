@@ -18,6 +18,12 @@ export function provenance(p) {
   return [typeDe(p), origine, [p.auteur, formatDate(p.date)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
 }
 
+/** Une ligne de dossier : « PDF · Bennani · v2 · Salma, 2 janvier ». */
+export const detailsDuDocument = (d) => [
+  typeDe({ mime: d.derniere_mime }), d.client_nom, d.derniere_version > 1 && `v${d.derniere_version}`,
+  [d.created_by_nom, formatDate(d.updated_at)].filter(Boolean).join(', '),
+].filter(Boolean).join(' · ')
+
 /** La même, dans la recherche : le client d'abord, et rien sur un lien. */
 export function provenanceTrouvee(p) {
   const origine = p.origine && (p.source === 'piece' ? `jointe : ${p.origine.libelle}` : p.origine.libelle)

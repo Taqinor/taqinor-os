@@ -58,7 +58,7 @@ describe('GedSearch — ce que la recherche trouve', () => {
     expect(screen.getByText(/jointe : lead Benzorgati/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ouvrir lead Benzorgati' })).toHaveAttribute('href', '/crm/leads?lead=7')
     await userEvent.click(screen.getByRole('button', { name: 'FAC-202701-0007.pdf' }))
-    expect(onOpenDocument).toHaveBeenCalledWith({ id: 2, nom: 'FAC-202701-0007.pdf' })
+    expect(onOpenDocument).toHaveBeenCalledWith({ id: 2, nom: 'FAC-202701-0007.pdf' }, [{ id: 2, nom: 'FAC-202701-0007.pdf' }])
     await userEvent.click(screen.getByRole('button', { name: 'facade.jpg' }))
     expect(await screen.findByRole('img', { name: 'facade.jpg' })).toHaveAttribute('src', '/x/9')
   })
@@ -123,9 +123,9 @@ describe('ZGED7/8/13 — favoris, récents et recherches enregistrées', () => {
     const onOpenDocument = vi.fn()
     ouvrir({ onOpenDocument })
     await userEvent.click(await screen.findByText('facture.pdf'))
-    expect(onOpenDocument).toHaveBeenCalledWith({ id: 8, nom: 'facture.pdf', favori_id: 1 })
+    expect(onOpenDocument).toHaveBeenCalledWith({ id: 8, nom: 'facture.pdf', favori_id: 1 }, expect.any(Array))
     await userEvent.click(screen.getByText('devis.pdf'))
-    expect(onOpenDocument).toHaveBeenCalledWith({ id: 9, nom: 'devis.pdf' })
+    expect(onOpenDocument).toHaveBeenCalledWith({ id: 9, nom: 'devis.pdf' }, expect.any(Array))
   })
 
   it('enregistre la recherche courante, filtres compris', async () => {

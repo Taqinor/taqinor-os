@@ -1,9 +1,9 @@
 // DT-39 — ce que la recherche trouve : documents de la bibliothèque et pièces
 // jointes des fiches, chaque ligne disant d'où elle vient.
 import { useState } from 'react'
-import { Camera, FileText } from 'lucide-react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { estPhoto, provenanceTrouvee } from '../../components/provenancePiece'
+import Vignette from '../../components/Vignette'
 import VisionneusePhoto from '../../components/VisionneusePhoto'
 import { ROUTE } from '../../lib/search/entityRoutes'
 import { Button } from '../../ui'
@@ -26,7 +26,6 @@ function LienFiche({ origine }) {
 }
 
 function Trouvee({ piece: p, onOuvrir }) {
-  const Icone = estPhoto(p) ? Camera : FileText
   const contenu = (
     <>
       <NomDeFichier nom={p.nom} className="font-medium" />
@@ -36,9 +35,7 @@ function Trouvee({ piece: p, onOuvrir }) {
   const forme = 'grid min-w-0 flex-1 basis-40 content-center text-left hover:underline'
   return (
     <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted">
-        <Icone className="size-4 text-muted-foreground" aria-hidden="true" />
-      </span>
+      <Vignette source={p.source} id={p.id} mime={p.mime} />
       {onOuvrir
         ? <button type="button" aria-label={p.nom} className={forme} onClick={onOuvrir}>{contenu}</button>
         : <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={p.nom} className={forme}>{contenu}</a>}
@@ -50,8 +47,9 @@ function Trouvee({ piece: p, onOuvrir }) {
 export default function ResultatsRecherche({ pieces, onOpenDocument }) {
   const [photo, setPhoto] = useState(null)
   const photos = pieces.filter((p) => p.source === 'piece' && estPhoto(p))
+  const documents = pieces.filter((p) => p.source === 'document').map((p) => ({ id: p.id, nom: p.nom }))
   const ouvrir = (p) => {
-    if (p.source === 'document') return onOpenDocument && (() => onOpenDocument({ id: p.id, nom: p.nom }))
+    if (p.source === 'document') return onOpenDocument && (() => onOpenDocument({ id: p.id, nom: p.nom }, documents))
     return estPhoto(p) ? () => setPhoto(photos.indexOf(p)) : null
   }
   return (

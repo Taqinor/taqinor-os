@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Clock, Star, Trash2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { Badge, IconButton, toast } from '../../ui'
+import NomDeFichier from '../../ui/NomDeFichier'
 import { toutesLesPages } from './listesGed'
 
 function Groupe({ titre, icone, children }) {
   const Icone = icone
   return (
-    <section aria-label={titre}>
+    <section aria-label={titre} className="min-w-0">
       <h3 className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
         {Icone && <Icone className="size-3.5" aria-hidden="true" />} {titre}
       </h3>
@@ -18,8 +19,12 @@ function Groupe({ titre, icone, children }) {
   )
 }
 
-function Lien({ children, onClick }) {
-  return <button type="button" className="min-h-6 text-left text-sm [overflow-wrap:anywhere] hover:underline" onClick={onClick}>{children}</button>
+function Lien({ nom, onClick }) {
+  return (
+    <button type="button" aria-label={nom} className="flex min-h-6 min-w-0 max-w-full items-center text-left text-sm hover:underline" onClick={onClick}>
+      <NomDeFichier nom={nom} />
+    </button>
+  )
 }
 
 /** `version` change quand une vue vient d'être enregistrée. */
@@ -38,7 +43,7 @@ export default function RaccourcisGed({ version, onOpenDocument, onVue }) {
     .catch(() => toast.error('Suppression impossible (vue d’un autre utilisateur ?).'))
 
   if (!favoris.length && !recents.length && !vues.length) return null
-  const documents = (liste) => liste.map((d) => <li key={d.id}><Lien onClick={() => onOpenDocument?.(d)}>{d.nom}</Lien></li>)
+  const documents = (liste) => liste.map((d) => <li key={d.id}><Lien nom={d.nom} onClick={() => onOpenDocument?.(d, liste)} /></li>)
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-testid="ged-favoris-recents-vues">
       {favoris.length > 0 && <Groupe titre="Favoris" icone={Star}>{documents(favoris)}</Groupe>}
@@ -47,7 +52,7 @@ export default function RaccourcisGed({ version, onOpenDocument, onVue }) {
         <Groupe titre="Recherches enregistrées">
           {vues.map((v) => (
             <li key={v.id} className="flex items-center gap-1.5">
-              <Lien onClick={() => onVue(v)}>{v.nom}</Lien>
+              <Lien nom={v.nom} onClick={() => onVue(v)} />
               {v.partagee && <Badge tone="info">partagée</Badge>}
               <IconButton variant="ghost" size="sm" label={`Supprimer la recherche ${v.nom}`} onClick={() => supprimer(v)}>
                 <Trash2 />

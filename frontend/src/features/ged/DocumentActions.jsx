@@ -1,7 +1,7 @@
 /* DT-14 — gestes d'une ligne de document : deux boutons visibles au plus, le
    reste sous « … », chacun avec un libellé qui dit ce qu'il fait. */
 import {
-  AppWindow, Download, Eye, FileUp, Info, Link2, Lock, LockOpen, MoreVertical,
+  AppWindow, Download, Eye, FileUp, FolderInput, Info, Link2, Lock, LockOpen, MoreVertical,
   Pencil, ScanText, Share2, ShieldAlert, ShieldOff, Trash2, Workflow,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
@@ -70,6 +70,7 @@ export default function DocumentActions({ doc, gestes, peutGerer }) {
         {peutPartager && <Geste icone={Eye} libelle="Aperçu" onSelect={() => gestes.apercu(doc)} />}
         {peutGerer && <>
           <Geste icone={Link2} libelle="Lier à une fiche…" onSelect={() => gestes.lier(doc)} />
+          <Geste icone={FolderInput} libelle="Déplacer vers…" onSelect={() => gestes.deplacer(doc)} />
         </>}
         <Geste icone={Info} libelle="Détails" onSelect={() => gestes.details(doc)} />
         {peutGerer && <>

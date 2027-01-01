@@ -2525,8 +2525,11 @@ modification, et faire des actions groupées sur plusieurs documents à la fois.
 5. Pour éviter que deux personnes modifient le même document en même temps,
    utilisez « … » → **Réserver** avant modification, puis **Libérer** une fois
    terminé.
-6. Pour déplacer un document ou un dossier, faites glisser ou utilisez le menu
-   « Déplacer ».
+6. Pour déplacer un document : « … » → **Déplacer vers…**, puis le dossier ;
+   **Annuler**, dans le message, le remet où il était. Pour un dossier, le bouton
+   **Déplacer** en haut de sa liste.
+7. Cliquez sur un nom : le document s'affiche à côté de la liste. Les flèches
+   gauche et droite passent au suivant, **Échap** referme.
 
 ### Rechercher un document
 

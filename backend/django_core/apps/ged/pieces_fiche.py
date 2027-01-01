@@ -92,7 +92,7 @@ def ligne_de_document(document, fiche, lien=None):
         'mime': version.mime if version else '', 'taille': version.size if version else 0,
         'date': document.created_at, 'auteur': _nom_de(document.created_by),
         'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
-        'url': f'/api/django/ged/documents/{document.pk}/apercu/',
+        'url': (f'/api/django/ged/versions/{version.pk}/apercu/' if version else document.url_externe),
         'lien': lien, 'peut_retirer': False,
     }
 

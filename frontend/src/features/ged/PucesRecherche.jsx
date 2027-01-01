@@ -55,7 +55,7 @@ function Dates({ criteres, onChanger, fermer }) {
         <Choix key={libelle} libelle={libelle} choisi={criteres.depuis === debut() && !criteres.jusqua}
           onClick={() => { onChanger({ depuis: debut(), jusqua: '' }); fermer() }} />
       ))}
-      <div className="grid grid-cols-2 gap-2 border-t border-border pt-2">
+      <div className="grid gap-2 border-t border-border pt-2">
         {[['depuis', 'Du'], ['jusqua', 'Au']].map(([cle, libelle]) => (
           <div key={cle} className="grid gap-1">
             <Label htmlFor={`ged-${cle}`}>{libelle}</Label>

@@ -51,6 +51,7 @@ from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
     gardes_d_un_lien_client)
+from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
     GedArchiverLegalementCorps,
     GedDemandeDispositionCorps, GedDemandeSignatureCorps, GedLegalHoldCorps,
@@ -431,7 +432,7 @@ class CoffreViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=oa.Q_DOCUMENTS))
-class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Documents logiques (conteneurs versionnés) d'une société.
 
     GED8 — l'ACL coffre-fort est appliquée en lecture : un document placé dans

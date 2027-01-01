@@ -106,7 +106,8 @@ function Trouve({ recherche, onOpenDocument }) {
   )
 }
 
-export default function GedSearch({ onOpenDocument, children }) {
+/** `accueil` : aucun dossier choisi, les documents connus sont proposés. */
+export default function GedSearch({ onOpenDocument, accueil = true, children }) {
   const recherche = useRecherche()
   const { criteres, active, changer } = recherche
   const [enregistre, setEnregistre] = useState(false)
@@ -134,8 +135,10 @@ export default function GedSearch({ onOpenDocument, children }) {
       {active && enregistre && <EnregistrerVue criteres={criteres} onFini={fini} />}
       {active ? <Trouve recherche={recherche} onOpenDocument={onOpenDocument} /> : (
         <>
-          <RaccourcisGed version={version} onOpenDocument={onOpenDocument}
-            onVue={(vue) => changer(criteresDeLaVue(vue, tags))} />
+          {accueil && (
+            <RaccourcisGed version={version} onOpenDocument={onOpenDocument}
+              onVue={(vue) => changer(criteresDeLaVue(vue, tags))} />
+          )}
           {children}
         </>
       )}

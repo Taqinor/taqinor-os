@@ -2,7 +2,7 @@
 // ses devis, factures et chantiers, ou classées dans la bibliothèque. Chaque
 // ligne dit d'où elle vient ; rien n'est déplacé.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Camera, Eye, FileText, Link2, Share2, Trash2, Unlink } from 'lucide-react'
+import { Eye, Link2, Share2, Trash2, Unlink } from 'lucide-react'
 import gedApi from '../api/gedApi'
 import { useDroitGed, usePeutEnvoyerUnLien } from '../features/ged/droits'
 import { LierDocumentDialog } from '../features/ged/LierDialog'
@@ -16,6 +16,7 @@ import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
 import { estPhoto, provenance } from './provenancePiece'
 import SuiviEnvois from './SuiviEnvois'
+import Vignette from './Vignette'
 import VisionneusePhoto from './VisionneusePhoto'
 
 const estVente = (p) => ['ventes.devis', 'facturation.facture'].includes(p.origine?.model)
@@ -39,12 +40,9 @@ function Apercu({ piece, onPhoto }) {
 }
 
 function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer, onPartager }) {
-  const Icone = estPhoto(p) ? Camera : FileText
   return (
     <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted">
-        <Icone className="size-4 text-muted-foreground" aria-hidden="true" />
-      </span>
+      <Vignette source={p.source} id={p.id} mime={p.mime} />
       <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={p.nom}
         className="att-name grid min-w-[10rem] flex-1 content-center text-foreground hover:underline">
         <NomDeFichier nom={p.nom} className="font-medium" />
