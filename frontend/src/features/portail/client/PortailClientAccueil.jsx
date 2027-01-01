@@ -24,7 +24,9 @@ const SECTIONS = [
     to: '/portail/client/devis',
     icone: FileText,
     titre: 'Mes devis',
-    texte: 'Consulter vos propositions et les accepter en ligne.',
+    // PT-32 — jamais « les accepter en ligne » : « Mes devis » ne propose « Accepter » que
+    // sur le devis final, après la visite, et dit pourquoi sur les autres.
+    texte: 'Lire vos devis, et signer le devis final après la visite technique.',
   },
   {
     to: '/portail/client/factures',

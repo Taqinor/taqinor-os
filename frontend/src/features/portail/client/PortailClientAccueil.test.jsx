@@ -91,6 +91,16 @@ describe('PortailClientAccueil — NTPRT9', () => {
     expect(await screen.findByText('Tableau de bord indisponible')).toBeInTheDocument()
   })
 
+  it('PT-32 — l’accueil ne promet pas une signature que « Mes devis » refuse', async () => {
+    portailApi.tableauDeBord.mockResolvedValue(
+      reponseContrat('portail', 'client_tableau_de_bord', 'exemple_vide'))
+    renderPage()
+    await screen.findByText('Prochain jalon chantier')
+    expect(screen.queryByText(/accepter en ligne/)).toBeNull()
+    expect(screen.getByRole('link', { name: /Mes devis/ }))
+      .toHaveTextContent('signer le devis final après la visite technique')
+  })
+
   it('propose un lien vers « Mes chantiers »', async () => {
     portailApi.tableauDeBord.mockResolvedValue(
       reponseContrat('portail', 'client_tableau_de_bord', 'exemple_vide'))
