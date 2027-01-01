@@ -169,7 +169,7 @@ export default function RetentionPage() {
       accessor: (r) => r.object_lock_retain_until || '—',
     },
     {
-      id: 'le', header: 'Archivé le', width: 150, align: 'right',
+      id: 'le', header: 'Archivé le', width: 150,
       accessor: (r) => r.archive_le, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -184,7 +184,7 @@ export default function RetentionPage() {
     },
     { id: 'par', header: 'Posé par', accessor: (r) => r.place_par_nom || '—', width: 140 },
     {
-      id: 'pose', header: 'Posé le', width: 150, align: 'right',
+      id: 'pose', header: 'Posé le', width: 150,
       accessor: (r) => r.date_pose, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -249,7 +249,7 @@ export default function RetentionPage() {
     { id: 'type', header: 'Type d\'accès', accessor: (r) => libelleAcces(r.type_acces), width: 180 },
     { id: 'ip', header: 'IP', accessor: (r) => r.adresse_ip || '—', width: 130 },
     {
-      id: 'le', header: 'Le', width: 150, align: 'right',
+      id: 'le', header: 'Le', width: 150,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])

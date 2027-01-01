@@ -57,7 +57,7 @@ export default function CorbeillePage() {
     { id: 'folder', header: 'Dossier', accessor: (r) => r.folder_nom || '—', width: 160 },
     { id: 'supprime_par', header: 'Supprimé par', accessor: (r) => r.supprime_par_nom || '—', width: 150 },
     {
-      id: 'supprime_le', header: 'Supprimé le', width: 160, align: 'right',
+      id: 'supprime_le', header: 'Supprimé le', width: 160,
       accessor: (r) => r.supprime_le,
       cell: (v) => formatDateTime(v),
     },

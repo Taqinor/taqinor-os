@@ -57,6 +57,13 @@ describe('GED26 CorbeillePage', () => {
     await waitFor(() => expect(gedApi.restaurerCorbeille).toHaveBeenCalledWith(3))
   })
 
+  it('DT-41 — au téléphone, la date est une ligne nommée, pas le gros titre de la carte', async () => {
+    const { container } = renderPage()
+    await screen.findAllByText('ancien.pdf')
+    const carte = within(container.querySelector('[data-dt-cards]'))
+    expect(carte.getByText('Supprimé le').nextSibling).toHaveTextContent('10/06/2026')
+  })
+
   it('purge définitivement après confirmation', async () => {
     renderPage()
     await screen.findAllByText('ancien.pdf')
