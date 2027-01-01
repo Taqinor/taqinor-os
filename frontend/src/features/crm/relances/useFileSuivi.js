@@ -30,6 +30,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // différée (après un geste) demande le segment AFFICHÉ au moment où elle part.
   const demande = useRef(0)
   const segment = useRef(scope)
+  const lu = useRef(null)
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
     const perimee = estPerimee.bind(null, laDemande, demande)
@@ -40,6 +41,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
         setError(false)  // AERR101 — une relecture réussie efface l'avis
         setEtapes(r.data?.results ?? [])
         if (r.data?.file) setFile(r.data.file)
+        lu.current = demandee
         setReussite({ scope: demandee, instant: new Date().toISOString() })
       })
       .catch(() => { if (!perimee()) setError(true) })
@@ -49,7 +51,8 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   useEffect(() => {
     segment.current = scope
-    queueMicrotask(() => setLoading(true))
+    // Une relecture du même segment se fait en place : la file ne se vide jamais pour se remplir.
+    if (lu.current !== scope) queueMicrotask(() => setLoading(true))
     return charger()
   }, [scope, rafraichir])  // `rafraichir` : la page signale une écriture voisine (liste froide)
 

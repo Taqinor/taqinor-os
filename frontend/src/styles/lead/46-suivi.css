@@ -97,6 +97,8 @@ button.cs-jauge { cursor: pointer; }
   font-size: var(--t-12);
 }
 
+.cs-ajour--non { color: var(--texte-2); }
+
 /* Rail : 76 px, rayon 20, tuiles de 64 px. */
 .cs-coque .cs-rail {
   display: flex;
@@ -562,6 +564,23 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-controle__tete > .cs-nuit { grid-column: span 2; }
   .cs-controle__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+/* L5S-173 — la file sans ligne : un signe, un texte, un geste, au centre de la pièce. */
+.cs-etat { display: grid; justify-items: center; gap: 10px; padding: 64px 24px; text-align: center; }
+.cs-etat p { max-width: 52ch; margin: 0; color: var(--texte-2); font-size: var(--t-14); }
+.cs-etat__signe { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 50%; background: var(--surface-3); color: var(--texte-2); }
+.cs-etat__signe[data-genre='fini'] { background: var(--ok-fond); color: var(--ok-texte); }
+.cs-etat__titre { margin: 0; font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; line-height: 1.2; }
+.cs-etat button { margin-top: 8px; }
+/* L5S-174 — des lignes grises à la taille des vraies : rien ne saute quand la file arrive. */
+.cs-attente { cursor: progress; }
+.cs-attente > span { display: grid; gap: 9px; }
+.cs-attente i, .cs-attente__jour i { display: block; height: 12px; border-radius: var(--r-bouton); background: var(--surface-3); }
+.cs-attente .cs-attente__geste { width: 220px; height: 40px; }
+.cs-attente__jour { display: flex; align-items: center; height: 20px; }
+.cs-attente__jour i { width: 190px; }
+@media (prefers-reduced-motion: no-preference) { .cs-attente i, .cs-attente__jour i { animation: cs-pouls 1.6s ease-in-out infinite; } }
+@keyframes cs-pouls { 50% { opacity: 0.5; } }
+@media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 96px; } .cs-attente .cs-attente__geste { width: 90px; } }
 /* L5S-161 — le contrôle par-dessus la file : panneau à droite, plein écran au téléphone. */
 .crm-jetons.cs-panneau { width: min(960px, calc(100% - 108px)); gap: var(--marge); padding: 16px 20px 24px; border: 0; background: var(--fond); color: var(--texte-1); }
 .cs-panneau__tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; padding-right: 48px; }
@@ -785,7 +804,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-suivi-titre .lp-cb-title, .cs-file__entete .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-suivi-compte { font-size: var(--t-14); }
   .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
-  .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
+  .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; line-height: 18px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
   /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
      défilement de côté ; la rangée gagnée remonte la première ligne. */

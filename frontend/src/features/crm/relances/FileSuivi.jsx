@@ -73,8 +73,9 @@ export function CompteFile({ lignes }) {
 }
 
 /** La rangée de filtres. Les comptes sont ceux de la liste entière chargée, jamais de la tranche ;
-    la fiche d'exemple reste hors compteurs (PEM21). Compter n'est pas trier. */
-export function FiltresFile({ lignes, actif, onChoisir }) {
+    la fiche d'exemple reste hors compteurs (PEM21). Compter n'est pas trier. `attente` (L5S-173) : la file
+    n'est pas arrivée, les pastilles tiennent leur place sans aucun nombre. */
+export function FiltresFile({ lignes, actif, onChoisir, attente = false }) {
   const vraies = lignes.filter((e) => !e.exemple)
   // L5S-285 — au téléphone la rangée défile de côté : elle DIT qu'il reste des pastilles (fondu du bord où
   // il en reste, `data-suite` à droite, `data-avant` à gauche). Mesuré, jamais supposé : rien si tout tient.
@@ -87,7 +88,7 @@ export function FiltresFile({ lignes, actif, onChoisir }) {
       {FILTRES.map(({ value, label }) => (
         <PastilleFiltre
           key={value} actif={actif === value} onClick={() => onChoisir(value)}
-          compte={value === 'tout' ? vraies.length : vraies.filter((e) => categorie(e) === value).length}
+          compte={attente ? null : value === 'tout' ? vraies.length : vraies.filter((e) => categorie(e) === value).length}
         >
           {label}
         </PastilleFiltre>

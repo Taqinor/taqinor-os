@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
 import crmApi from '../../api/crmApi'
 import {
-  Card, CardContent, Badge, Spinner,
+  Card, CardContent, Badge,
   Tabs, TabsList, TabsTrigger,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Button, Input, Checkbox,
@@ -18,6 +18,7 @@ import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import { EtatFile, FileEnChargement, FilePasArrivee, FiltreSansResultat } from '../../features/crm/relances/EtatsFile'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ControleSuiviPanel from './ControleSuiviPanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
@@ -523,6 +524,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     ? Object.fromEntries(STATUTS_FILTRE.map((f) => [f.cle, lignesDuJour.filter(f.retient).length]))
     : donnees?.resume ?? {}
 
+  const surLaPeriode = donnees ? visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => !e.exemple).length : 0
+
   // PEM16 — la ligne de la file qui porte les ancres : la première à faire
   // qui offre Appeler et WhatsApp, à défaut la première à faire.
   const ouvertes = groupes.flatMap(([, liste]) => liste).filter((e) => e.statut === 'a_faire')
@@ -571,16 +574,18 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         </h1>
       )}
       <h2 className="cs-suivi-compte">
-        {loading || erreur || !donnees ? 'Relances' : <CompteFile lignes={chargees} />}
+        {loading || erreur || !donnees ? 'Relances à faire' : <CompteFile lignes={chargees} />}
         {telephone && statutsCoches.size > 0 && ' · filtré'}
       </h2>
       {/* Au téléphone, le jour des lignes SERVIES (`jourServi`) sous le compte. */}
-      {telephone && !loading && !erreur && donnees && <p className="cs-suivi-date">{jourTitre(jourServi)}</p>}
+      {telephone && <p className="cs-suivi-date">{jourTitre(jourServi)}</p>}
       {!telephone && enTete && <p className="m-0 text-xs text-muted-foreground">{enTete}</p>}
     </div>
   )
-  const pastilles = !loading && !erreur && groupes.length > 0 && (
-    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} /></div>
+  // L5S-173 — pas arrivée : les pastilles gardent leur place, et aucun nombre nulle part.
+  const attente = loading || erreur || !donnees
+  const pastilles = (attente || groupes.length > 0) && (
+    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} attente={attente} /></div>
   )
   const periodes = (
     <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
@@ -607,7 +612,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                 id={id} aria-label={f.label} checked={statutsCoches.has(f.cle)}
                 onCheckedChange={(v) => basculerStatut(f.cle, v === true)}
               />
-              <Badge tone={f.tone}>{f.label} : {resume[f.cle] ?? 0}</Badge>
+              <Badge tone={f.tone}>{f.label}{attente ? '' : ` : ${resume[f.cle] ?? 0}`}</Badge>
             </label>
           )
         })}
@@ -697,16 +702,22 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             </BlocPanne>
           )}
           {loading ? (
-            <Spinner />
+            <FileEnChargement titreDeJour />
           ) : erreur ? (
-            <BlocPanne onReessayer={() => charger()}>
+            <FilePasArrivee onReessayer={() => charger()}>
               Les étapes de la période n’ont pas pu être chargées.
-            </BlocPanne>
+            </FilePasArrivee>
+          ) : groupes.length === 0 && statutsCoches.size > 0 ? (
+            <FiltreSansResultat reste={surLaPeriode} onEnlever={effacerStatuts}>
+              Aucune étape de cette période n’a le statut choisi.
+            </FiltreSansResultat>
           ) : groupes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune étape sur cette période.</p>
+            <EtatFile genre={pasAJour ? 'panne' : 'fini'} role={undefined} titre={pasAJour ? 'Liste vide à la dernière lecture' : 'Rien à faire ici'}><p>Aucune étape sur cette période.</p></EtatFile>
           ) : (
             <div className="flex flex-col gap-4" data-aide-tete>
-              {retenues.length === 0 && <p className="text-sm text-muted-foreground">{libelleVide}</p>}
+              {retenues.length === 0 && (
+                <FiltreSansResultat reste={chargees.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')}>{libelleVide}</FiltreSansResultat>
+              )}
               {groupesMontres.map(([jour, etapesJour]) => (
                 <div key={jour}>
                   {jour === 'exemple'
@@ -796,6 +807,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
 
   if (!configCoque) return contenu
   return (
-    <CoqueSuivi config={configCoque} titre="Suivi des relances" titreEnH1 lueA={lueA}>{contenu}</CoqueSuivi>
+    <CoqueSuivi config={configCoque} titre="Suivi des relances" titreEnH1 lueA={lueA} attente={loading ? 'chargement' : erreur ? 'panne' : null}>{contenu}</CoqueSuivi>
   )
 }

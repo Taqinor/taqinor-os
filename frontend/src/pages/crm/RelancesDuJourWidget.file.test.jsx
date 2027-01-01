@@ -269,6 +269,32 @@ describe('« À faire aujourd\'hui » — état vide utile', () => {
   })
 })
 
+describe('L5S-173/174 — relue en place', () => {
+  const widget = (rafraichir) => <MemoryRouter><RelancesDuJourWidget rafraichir={rafraichir} /></MemoryRouter>
+
+  it('une relecture voisine garde les lignes à l\'écran, sans repasser par les lignes grises', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL]))
+    const { rerender } = render(widget(0))
+    await attendreListe()
+    crmApi.getRelanceEtapesDues.mockReturnValue(new Promise(() => {}))
+    rerender(widget(1))
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
+    await new Promise((fini) => { setTimeout(fini, 20) })
+    expect(screen.queryByTestId('file-chargement')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+  })
+
+  it('file vide, puis relecture en échec : jamais « c\'est fait »', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([]))
+    const { rerender } = render(widget(0))
+    await screen.findByRole('heading', { name: 'C’est fait pour aujourd’hui' })
+    crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('réseau'))
+    rerender(widget(1))
+    expect(await screen.findByRole('heading', { name: 'Liste vide à la dernière lecture' })).toBeInTheDocument()
+    expect(screen.queryByText(/C’est fait|Tout est traité/)).not.toBeInTheDocument()
+  })
+})
+
 describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » a disparu', () => {
   it('plus de compteur cliquable, et `getKpiAdherence` n\'est plus appelé', async () => {
     mount()

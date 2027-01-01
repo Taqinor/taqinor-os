@@ -133,6 +133,82 @@ function soixanteRelances() {
   return { data: { ...data, results } }
 }
 
+describe('L5S-173/174 — la file sans ligne', () => {
+  const ECRANS_FILE = [
+    ['/crm/cockpit', CrmCockpit, 'getRelanceEtapesDues'],
+    ['/crm/relances', RelancesSuiviPage, 'getRelanceEtapesSuivi'],
+  ]
+  // Le titre, les pastilles, le bandeau et la pièce : aucun nombre (la date du jour mise à part).
+  const sansNombre = () => {
+    const periodes = /7 (prochains |derniers )?jours/g // des noms de période, pas des comptes
+    expect(document.querySelector('.cs-file').textContent.replace(periodes, '')).not.toMatch(/\d/)
+    expect(document.querySelector('.cs-jauge')).toBeNull()
+    expect(document.querySelectorAll('.cs-filtre__compte')).toHaveLength(0)
+  }
+
+  it.each(ECRANS_FILE)('%s : tant que la file arrive, des lignes grises, aucun nombre, jamais « c’est fait »', async (chemin, Page, lecture) => {
+    grandEcran()
+    crmApi[lecture].mockReturnValue(new Promise(() => {}))
+    monter(Page, chemin)
+    expect(await screen.findByText('La file se charge.')).toBeInTheDocument()
+    expect(document.querySelectorAll('.cs-file .cs-ligne')).toHaveLength(4)
+    expect(document.querySelectorAll('.cs-filtre')).toHaveLength(5)
+    expect(document.querySelector('.cs-ajour')).toHaveTextContent('chargement en cours')
+    expect(document.querySelector('.cs-etat')).toBeNull()
+    sansNombre()
+  })
+
+  it.each(ECRANS_FILE)('%s : pas arrivée, « Réessayer », « pas à jour », aucun nombre', async (chemin, Page, lecture) => {
+    grandEcran()
+    crmApi[lecture].mockRejectedValue({ response: { status: 500 } })
+    monter(Page, chemin)
+    const bloc = (await screen.findByRole('heading', { name: 'La file n’est pas arrivée' })).closest('.cs-etat')
+    expect(within(bloc).getAllByRole('button').map((b) => b.textContent)).toEqual(['Réessayer'])
+    expect(bloc).toHaveTextContent('rien n’est marqué comme fait')
+    expect(document.querySelector('.cs-ajour')).toHaveTextContent('pas à jour')
+    expect(document.querySelector('[data-genre="fini"]')).toBeNull()
+    sansNombre()
+  })
+
+  it('tout est traité : « C’est fait pour aujourd’hui », et la suite de demain', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 0, results: [], file: { semaine: 5, maintenant: 0, traitees_aujourdhui: 8, demain: 3 } } })
+    monter(CrmCockpit, '/crm/cockpit')
+    const bloc = (await screen.findByRole('heading', { name: 'C’est fait pour aujourd’hui' })).closest('.cs-etat')
+    expect(bloc).toHaveTextContent('8 étapes faites aujourd’hui.')
+    expect(within(bloc).getAllByRole('button').map((b) => b.textContent)).toEqual(['Voir demain (3)'])
+  })
+
+  it('rien à faire et rien fait : on ne félicite pas', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 0, results: [], file: { semaine: 5, maintenant: 0, traitees_aujourdhui: 0, demain: 0 } } })
+    monter(CrmCockpit, '/crm/cockpit')
+    expect(await screen.findByRole('heading', { name: 'Rien à faire maintenant' })).toBeInTheDocument()
+    expect(screen.queryByText(/C’est fait/)).not.toBeInTheDocument()
+  })
+
+  it('un filtre sans résultat le dit, et « Enlever le filtre » rend la file', async () => {
+    grandEcran()
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    await screen.findByRole('button', { name: 'Voir les 10 suivantes' })
+    fireEvent.click(document.querySelectorAll('.cs-filtre')[4])
+    const bloc = screen.getByRole('heading', { name: 'Aucun résultat pour ce filtre' }).closest('.cs-etat')
+    expect(bloc).toHaveTextContent('60 étapes sont dans le reste de la file.')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Enlever le filtre' }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(50)
+  })
+
+  it('un statut sans résultat se retire du même geste', async () => {
+    grandEcran()
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    await screen.findByRole('button', { name: 'Voir les 10 suivantes' })
+    fireEvent.click(screen.getByRole('button', { name: /^Afficher :/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Faites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enlever le filtre', hidden: true }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(50)
+  })
+})
+
 describe('le suivi dans sa coque — titres, file et aide', () => {
   it.each([
     ['/crm/cockpit', CrmCockpit, 'Relances'],

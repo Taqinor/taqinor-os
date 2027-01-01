@@ -5,7 +5,7 @@ import { CalendarClock } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import {
-  Card, CardHeader, CardTitle, CardDescription, CardContent, Spinner, Segmented,
+  Card, CardHeader, CardTitle, CardDescription, CardContent, Segmented,
   Button, Input, Progress,
 } from '../../ui'
 import LigneSuivi from '../../features/crm/relances/LigneSuivi'
@@ -14,6 +14,7 @@ import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/r
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
 import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 import FaitAujourdhui from '../../features/crm/relances/FaitAujourdhui'
+import { EtatFile, FileEnChargement, FilePasArrivee, FiltreSansResultat } from '../../features/crm/relances/EtatsFile'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import useEstTelephone from '../../hooks/useEstTelephone'
@@ -102,6 +103,7 @@ const VIDE_SCOPE = {
   tomorrow: 'Rien de prévu pour demain.',
   week: 'Rien de prévu dans les 7 prochains jours.',
 }
+const TITRE_VIDE = { tomorrow: 'Demain est libre', week: 'La semaine est libre' }
 
 // Casablanca EXPLICITE (jamais le fuseau du navigateur) — même trick que
 // `RelancesSuiviPage.jsx`/`LeadCard.jsx` (`en-CA` -> AAAA-MM-JJ, comparable
@@ -280,10 +282,11 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const faites = file && Number.isInteger(file.traitees_aujourdhui) ? file.traitees_aujourdhui : null
   const total = faites !== null && Number.isInteger(file.maintenant) ? faites + file.maintenant : null
   const lueA = reussite?.instant ?? null
+  const attente = loading ? 'chargement' : error ? 'panne' : null
   useEffect(() => {
-    onLecture?.({ faites, total, lueA })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de nombre ou d'heure est à dire.
-  }, [faites, total, lueA])
+    onLecture?.({ faites, total, lueA, attente })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de nombre, d'heure ou d'état est à dire.
+  }, [faites, total, lueA, attente])
 
   // Sélecteur : le compteur du segment vient du bloc `file`, jamais recompté.
   const optionsScope = SCOPES.map(({ value, label, cle }) => ({
@@ -312,7 +315,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   )
   // Au téléphone, ces portes passent sous la file : au-dessus d'elle, le titre et les filtres seuls.
   const porteEnBas = enCoque && telephone
-  const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
+  // L5S-173 — pas arrivée : les pastilles gardent leur place, sans aucun nombre.
+  const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} attente={loading || illisible} />
   const periodes = (
     <Segmented
       className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
@@ -339,7 +343,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             tous statuts, filtre Responsable) — ce widget reste volontairement
             limité à la file d'action. */}
         {enCoque
-          ? !loading && !illisible && etapes.length > 0 && <div className="cs-file__filtres">{filtres}</div>
+          ? (loading || illisible || etapes.length > 0) && <div className="cs-file__filtres">{filtres}</div>
           : <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>}
       </CardHeader>
       <CardContent>
@@ -363,24 +367,26 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </BlocPanne>
         )}
         {loading ? (
-          <Spinner />
+          <FileEnChargement />
         ) : error && !perimee ? (
-          <BlocPanne onReessayer={charger}>La file du jour n’a pas pu être chargée.</BlocPanne>
+          <FilePasArrivee onReessayer={charger}>La file du jour n’a pas pu être chargée.</FilePasArrivee>
         ) : etapes.length === 0 ? (
-          <div className="flex flex-col items-start gap-2" data-testid="file-vide">
-            <p className="text-sm text-foreground">{VIDE_SCOPE[scope]}</p>
-            {scope === 'all' && (
-              <p className="text-xs text-muted-foreground">
-                Les suivis démarrent seuls à l&apos;arrivée d&apos;un lead.
-              </p>
-            )}
-            {/* État vide UTILE : la suite de la journée est un clic, avec son compteur. */}
-            {scope === 'all' && file?.demain > 0 && (
-              <Button type="button" size="sm" variant="outline" onClick={() => setScope('tomorrow')}>
+          // « C'est fait » ne se dit que si des étapes ont été faites aujourd'hui (nombre servi).
+          <EtatFile
+            // Relue sans succès : vide à la dernière lecture, mais rien ne dit que c'est fini.
+            genre={error ? 'panne' : 'fini'} role={undefined} data-testid="file-vide"
+            titre={error ? 'Liste vide à la dernière lecture' : TITRE_VIDE[scope] ?? (faites > 0 ? 'C’est fait pour aujourd’hui' : 'Rien à faire maintenant')}
+            /* État vide UTILE : la suite de la journée est un clic, avec son compteur. */
+            geste={scope === 'all' && file?.demain > 0 && (
+              <Button type="button" variant="outline" onClick={() => setScope('tomorrow')}>
                 Voir demain ({formatNumber(file.demain)})
               </Button>
             )}
-          </div>
+          >
+            {!error && scope === 'all' && faites > 0 && <p>{formatNumber(faites)} {pl(faites, 'étape faite', 'étapes faites')} aujourd’hui.</p>}
+            {!error && <p>{VIDE_SCOPE[scope]}</p>}
+            {!error && scope === 'all' && !faites && <p>Les suivis démarrent seuls à l&apos;arrivée d&apos;un lead.</p>}
+          </EtatFile>
         ) : (
           <>
             {!enCoque && filtres}
@@ -389,9 +395,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
             )}
             {visibles.length === 0 ? (
-              <p className="text-sm text-muted-foreground" data-testid="file-filtre-vide">
+              <FiltreSansResultat reste={etapes.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')} data-testid="file-filtre-vide">
                 {libelleVide}
-              </p>
+              </FiltreSansResultat>
             ) : (
               <ul className="space-y-2">
                 {visibles.map((etape) => (
