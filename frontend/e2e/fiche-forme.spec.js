@@ -514,6 +514,8 @@ test.describe('la fiche par son adresse au téléphone', () => {
       return [...lignes.values()]
     })
     expect(fins).not.toContain('·')
+    // Ni ne commence par un : le point d'un début de ligne tombe dans la bande rognée à gauche.
+    await expect(page.locator('.lw-bandeau-ligne2')).toHaveCSS('clip-path', 'inset(-20px -20px -20px 14px)')
     const etoile = await boite(page.locator('.route-fade > div:not(.lw-page) button'))
     expect(etoile.w).toBeGreaterThanOrEqual(43.5)
     expect(etoile.h).toBeGreaterThanOrEqual(43.5)
