@@ -3,9 +3,16 @@
 Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche de notes `l5-pp/notes`.
 
 ## Reprendre ici
-- **Prochaine action unique** : lire `recherche/<module>-SYNTHESE.md` sur les branches `origin/l5-pp/recherche-parametres`,
-  `origin/l5-pp/recherche-portail` et `origin/l5-pp/recherche-documents`, les plier dans `l5-pp/notes`, puis ouvrir UNE
-  session neuve par module pour l'étape 0 à l'écran (ERP d'essai, un compte par rôle) et les maquettes.
+- **Prochaine action unique** : la recherche se fait AU POSTE (la recherche web et l'ouverture de pages y marchent ;
+  vérifié le 01/01/2027), par lanes sonnet `general-purpose`, 30 recherches au plus par lane, six lanes par vague (plafond
+  de 200 recherches par tour). Tour 1 lancé le 01/01 pour Paramètres et Portail client (fichiers
+  `recherche/<module>-T1-<lane>.md`). Ensuite, dans l'ordre : tour 1 de Documents et Notifications, puis de Tâches et de
+  Rôles ; puis tours 2 et 3 (lanes neuves sur les « Zones minces » de chaque fichier), recontrôle par un agent neuf, et
+  `recherche/<module>-SYNTHESE.md`. Trois tours au moins par module avant toute tâche et toute maquette.
+- **Sessions cloud : n'en démarrer AUCUNE de plus** (Reda, 01/01 : « why 6 sessions ?? thats tooo much the idea is that
+  you keep reusing every session you start now »). Les six « L5 research — <module> » démarrées le 01/01 ne peuvent pas
+  ouvrir de pages (environnement par défaut) : elles sont gardées et RÉUTILISÉES pour les lots suivants, qui n'ont pas
+  besoin du web (tâches au plan, tests serveur, corrections). Leur écrire, ne pas en ouvrir d'autres.
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
