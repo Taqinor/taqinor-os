@@ -3,9 +3,9 @@
 Lecture : même règle que les documents — un code du module (``LectureDuModule``,
 posée par les vues) puis l'ACL GED19 (``selectors.folders_visibles``).
 
-« Documents clients » et « Importé » sont rangées par l'ERP (Reda,
-23/11/2026, ``docs/claude-memory/ged-organisation-2311.md`` : « on n'y touche
-pas »). Le palier « normal » (commercial, technicien…) n'y crée, n'y renomme,
+« Documents clients » et « Importé » sont rangées par l'ERP (Reda, 23/11/2026,
+``docs/claude-memory/ged-organisation-2311.md`` : « on n'y touche pas »), comme
+« Chantiers » et « Portail client » (Reda, 01/01/2027). Le palier « normal » (commercial, technicien…) n'y crée, n'y renomme,
 n'y déplace et n'y supprime aucun dossier ; responsable et direction, oui.
 """
 from rest_framework.exceptions import PermissionDenied
@@ -16,7 +16,7 @@ from .services import CABINET_ROUTAGES_DEFAUT
 
 #: Armoires rangées par l'ERP, par leur nom de création (une armoire renommée
 #: reste reconnue par les routages semés qui la visent).
-NOMS_TENUS = (CABINET_ROUTAGES_DEFAUT, 'Importé')
+NOMS_TENUS = (CABINET_ROUTAGES_DEFAUT, 'Importé', 'Chantiers', 'Portail client')
 MESSAGE_TENUE = (
     "L'armoire « {nom} » est rangée par l'ERP : vos droits ne permettent pas "
     "d'y créer ni d'y modifier un dossier.")

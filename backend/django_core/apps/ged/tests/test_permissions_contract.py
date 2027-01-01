@@ -366,6 +366,17 @@ class ArmoiresEtDossiersTests(TestCase):
                 for c in lignes(api.get(f'{BASE}/cabinets/'))}
         self.assertEqual(dits, {'Documents clients': False, 'Atelier': True})
 
+    def test_dt09_chantiers_et_portail_client_fermees_aussi(self):
+        commercial = self._api('commercial', ['ged_voir', 'ged_gerer'])
+        responsable = self._api('responsable', [
+            'ged_voir', 'ged_gerer', 'users_voir'])
+        for nom in ('Chantiers', 'Importé', 'Portail client'):
+            armoire, _ = Cabinet.objects.get_or_create(company=self.co, nom=nom)
+            self.assertEqual(
+                self._creer(commercial, armoire).status_code, 403, nom)
+            self.assertEqual(
+                self._creer(responsable, armoire).status_code, 201, nom)
+
     def test_dt09_la_direction_range_partout(self):
         api = auth(make_user(self.co, 'dt09-admin', 'admin'))
         self.assertEqual(self._creer(api, self.tenue).status_code, 201)
