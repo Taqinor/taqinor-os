@@ -17,11 +17,15 @@ const { getCockpitEquipe, saveObjectif, deleteObjectif } = vi.hoisted(() => ({
 vi.mock('../../api/crmApi', () => ({
   default: { getCockpitEquipe, saveObjectif, deleteObjectif },
 }))
+// Le compte connecté, réglé par essai.
+const compte = vi.hoisted(() => ({ auth: {} }))
+vi.mock('react-redux', async (importOriginal) => ({ ...(await importOriginal()), useSelector: (lire) => lire(compte) }))
 
 import CockpitEquipePage from './CockpitEquipePage'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 beforeEach(() => {
+  compte.auth = { role: 'normal', permissions: ['crm_voir'] }
   // Le membre qui porte l'objectif effacé (id 31) reçoit un nom neutre, après lecture.
   const { data } = reponseContrat('crm', 'cockpit_equipe', 'exemple')
   const membres = data.membres.map((m) => (
@@ -93,6 +97,20 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
     expect(screen.queryByText(/Vous ne dirigez aucune équipe/)).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
+
+  it('L5S-279 un technicien (aucun droit sur le CRM, « equipe: null » servi) lit le refus, pas « aucune équipe »', async () => {
+    compte.auth = { role: 'normal', permissions: ['chantier_voir'] }
+    getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple_vide'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vous n’avez pas accès au cockpit d’équipe.')
+    expect(screen.queryByText(/Vous ne dirigez aucune équipe/)).not.toBeInTheDocument()
+  })
+
+  it('L5S-279 un responsable d’équipe sans droit sur le CRM ouvre quand même son équipe', async () => {
+    compte.auth = { role: 'normal', permissions: ['chantier_voir'] }
+    await monterEquipe(equipeDe(1))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('L5S-279 aucune équipe dirigée : ce n’est pas un refus (aucune alerte)', async () => {

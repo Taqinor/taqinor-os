@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
@@ -204,6 +205,11 @@ function NomMembre({ m }) {
   )
 }
 
+// Le serveur sert cette page à tout compte (un responsable d'équipe l'ouvre même sans lire le CRM) : il répond
+// « aucune équipe », jamais 403, à qui n'a aucun droit sur le CRM. Un rôle sans codes garde la réponse du serveur.
+const sansDroitCrm = ({ auth }) => auth?.role !== 'admin' && (auth?.permissions ?? []).length > 0
+  && !auth.permissions.includes('crm_voir')
+
 const pctPremier = (s) => (s.premier_contact_5min_pct === null || s.premier_contact_5min_pct === undefined
   ? '—' : `${formatNumber(s.premier_contact_5min_pct, { decimals: 0 })} %`)
 
@@ -217,6 +223,7 @@ export default function CockpitEquipePage({ configCoque } = {}) {
   const [erreur, setErreur] = useState(null)
   const [interdit, setInterdit] = useState(false)
   const [cible, setCible] = useState(null)
+  const sansDroit = useSelector(sansDroitCrm)
 
   // Clés EXPLICITES (garde ENF D1 : chaque ?x= doit être déclaré au schéma).
   const charger = useCallback(() => crmApi.getCockpitEquipe({
@@ -235,8 +242,8 @@ export default function CockpitEquipePage({ configCoque } = {}) {
     ? <CoqueSuivi config={configCoque} titre="Cockpit d’équipe" titreEnH1 lueA={lueA}>{contenu}</CoqueSuivi>
     : contenu)
 
-  if (interdit) {
-    // L5S-279 — refusé (403) : la phrase dit QUI ouvre la page ; ce n'est pas « aucune équipe dirigée ».
+  if (interdit || (data && !data.equipe && sansDroit)) {
+    // L5S-279 — refusé (403, ou aucun droit sur le CRM et aucune équipe) : la phrase dit QUI ouvre la page ; ce n'est pas « aucune équipe dirigée ».
     return enCoque(
       <p role="alert" className="p-6 text-sm text-muted-foreground" data-testid="cockpit-equipe-refus">
         Vous n’avez pas accès au cockpit d’équipe. Seuls le responsable d’une équipe commerciale, le directeur
