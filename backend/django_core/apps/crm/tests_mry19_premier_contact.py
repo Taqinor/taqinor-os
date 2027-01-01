@@ -612,3 +612,36 @@ class RetirerPremierContactAnnuleTests(TestCase):
         version = Lead.objects.get(pk=lead.pk).lock_version
         self.assertFalse(self._retirer(lead, traite_le, cloture_pk))
         self.assertEqual(Lead.objects.get(pk=lead.pk).lock_version, version)
+
+
+class UneSeulePoseTests(TestCase):
+    """L5F-070 — une seule fonction pose ``first_contacted_at``."""
+
+    def test_aucune_autre_ecriture_dans_le_crm(self):
+        import ast
+        from pathlib import Path
+
+        racine = Path(__file__).resolve().parent
+        ecrivains = set()
+        for chemin in racine.rglob('*.py'):
+            if chemin.name.startswith('test') or 'migrations' in chemin.parts:
+                continue
+            for fonction in ast.walk(ast.parse(
+                    chemin.read_text(encoding='utf-8'))):
+                if not isinstance(fonction, ast.FunctionDef):
+                    continue
+                for n in ast.walk(fonction):
+                    cibles = n.targets if isinstance(n, ast.Assign) else []
+                    if any(isinstance(c, ast.Attribute)
+                           and c.attr == 'first_contacted_at' for c in cibles):
+                        ecrivains.add((chemin.stem, fonction.name))
+                    if (isinstance(n, ast.Call)
+                            and isinstance(n.func, ast.Attribute)
+                            and n.func.attr in ('update', 'create')
+                            and any(k.arg == 'first_contacted_at'
+                                    for k in n.keywords)):
+                        ecrivains.add((chemin.stem, fonction.name))
+        self.assertEqual(ecrivains, {
+            ('leads_premier_contact', 'marquer_premier_contact'),
+            # Annulation d'une étape (L5F-292) : elle efface, ne pose pas.
+            ('leads_premier_contact', 'retirer_premier_contact_annule')})

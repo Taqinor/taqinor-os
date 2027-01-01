@@ -59,6 +59,19 @@ class LeadChatterMixin:
         return Response(LeadActivitySerializer(
             activites, many=True, context={'request': request}).data)
 
+    def _poser_epingle(self, request, activite_id, epinglee):
+        """L5F-070 — le corps commun d'``epingler`` et ``desepingler``."""
+        lead = self.get_object()
+        try:
+            act = lead.activites.get(pk=activite_id)
+        except (LeadActivity.DoesNotExist, ValueError):
+            return Response({'detail': 'Activité introuvable.'}, status=404)
+        if act.pinned != epinglee:
+            act.pinned = epinglee
+            act.save(update_fields=['pinned'])
+        return Response(LeadActivitySerializer(
+            act, context={'request': request}).data)
+
     @extend_schema(request=None, responses=LeadActivitySerializer,
                    parameters=[sd.P_ACTIVITE_ID])
     @action(detail=True, methods=['post'],
@@ -69,17 +82,7 @@ class LeadChatterMixin:
         hors chronologie). Scopée au lead courant (déjà company-scopé via
         ``get_object()``) : un ``activite_id`` d'un AUTRE lead — même dans la
         même société — ou d'une autre société renvoie 404, jamais une fuite."""
-        lead = self.get_object()
-        from .models import LeadActivity
-        try:
-            act = lead.activites.get(pk=activite_id)
-        except (LeadActivity.DoesNotExist, ValueError):
-            return Response({'detail': 'Activité introuvable.'}, status=404)
-        if not act.pinned:
-            act.pinned = True
-            act.save(update_fields=['pinned'])
-        return Response(LeadActivitySerializer(
-            act, context={'request': request}).data)
+        return self._poser_epingle(request, activite_id, True)
 
     @extend_schema(request=None, responses=LeadActivitySerializer,
                    parameters=[sd.P_ACTIVITE_ID])
@@ -89,17 +92,7 @@ class LeadChatterMixin:
     def desepingler(self, request, pk=None, activite_id=None):
         """LW28 — Désépingle une entrée du chatter (retour dans la
         chronologie normale). Même garde 404 hors-tenant que ``epingler``."""
-        lead = self.get_object()
-        from .models import LeadActivity
-        try:
-            act = lead.activites.get(pk=activite_id)
-        except (LeadActivity.DoesNotExist, ValueError):
-            return Response({'detail': 'Activité introuvable.'}, status=404)
-        if act.pinned:
-            act.pinned = False
-            act.save(update_fields=['pinned'])
-        return Response(LeadActivitySerializer(
-            act, context={'request': request}).data)
+        return self._poser_epingle(request, activite_id, False)
 
     @extend_schema(request={'application/json': CORPS_NOTER_JSON,
                             # ENF11 nocturne — `body` facultatif en multipart : une
