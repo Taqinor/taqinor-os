@@ -99,11 +99,11 @@ class Notification(models.Model):
     sans_email = models.BooleanField(default=False)
     # D-PP-7 — ligne du résumé quotidien du Directeur : masquée par
     # ``programmee_pour`` jusqu'au résumé, que le balayage ne livre pas.
-    au_resume = models.BooleanField(default=False)
+    au_resume = models.BooleanField(default=False, db_default=False)
     # NT-11 — la ligne de la cloche : le dossier, qui a fait quoi, et l'auteur
     # du geste (``gabarit.py``). Vides = la cloche montre le titre.
-    objet = models.CharField(max_length=200, blank=True, default='')
-    phrase = models.CharField(max_length=255, blank=True, default='')
+    objet = models.CharField(max_length=200, blank=True, default='', db_default='')
+    phrase = models.CharField(max_length=255, blank=True, default='', db_default='')
     auteur = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,  # on_delete: trace (auteur du geste)
         null=True, blank=True, related_name='+')
@@ -116,7 +116,7 @@ class Notification(models.Model):
     # personne, qui peut l'annuler (jamais une ligne retenue par la nuit).
     reportee_le = models.DateTimeField(null=True, blank=True)
     # NT-22 — la fiche à traiter (« lead:12 ») : la traiter termine la ligne.
-    dossier = models.CharField(max_length=80, blank=True, default='')
+    dossier = models.CharField(max_length=80, blank=True, default='', db_default='')
 
     class Meta:
         verbose_name = 'Notification'

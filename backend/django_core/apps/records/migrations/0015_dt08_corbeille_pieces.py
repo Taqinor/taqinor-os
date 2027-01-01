@@ -40,4 +40,12 @@ class Migration(migrations.Migration):
                 db_index=True, default=False, verbose_name="Supprimé"
             ),
         ),
+        # Défaut EN BASE : le déploiement migre avant de servir le code neuf, et
+        # un retour arrière ne défait pas le schéma — l'ancien code, qui ignore la
+        # colonne, doit encore pouvoir enregistrer une pièce jointe. Le modèle
+        # (SoftDeleteModel, partagé) garde son défaut Python : l'état ne bouge pas.
+        migrations.RunSQL(
+            'ALTER TABLE "records_attachment" ALTER COLUMN "is_deleted" SET DEFAULT false',
+            reverse_sql=migrations.RunSQL.noop,
+        ),
     ]
