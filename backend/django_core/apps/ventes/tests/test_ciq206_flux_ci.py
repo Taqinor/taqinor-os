@@ -1326,6 +1326,90 @@ class RecompositionGardeOptionSansTests(ciq120.RecomposerBatteriesTests):
         self.assertEqual(relu.lignes.filter(type_ligne='note',
                                             designation='Accès par la cour').count(), 1)
 
+    # ── Critique du lot 2 — un équipement posé à la main n'est jamais compté deux fois ──
+
+    def _refus_ligne_a_la_main(self, devis, designation):
+        """409 qui nomme la ligne ; ni ligne ni nombre de batteries réécrit."""
+        def photo():
+            relu = ciq120.Devis.objects.get(pk=devis.pk)
+            return (sorted(relu.lignes.values_list(
+                'id', 'produit_id', 'designation', 'quantite', 'prix_unitaire', 'variante')),
+                (relu.etude_params.get('options') or {}).get('nb_batteries'))
+        avant = photo()
+        r = self._post(devis.pk, 1)
+        self.assertEqual((r.status_code, r.data.get('field')), (409, 'lignes'), r.data)
+        self.assertIn(designation, r.data['detail'])
+        self.assertEqual(photo(), avant)
+
+    def _remplacer_avec(self, devis, produit_id, nouveau):
+        from apps.ventes.domain.lignes_assistant import appliquer_operation
+        appliquer_operation(devis, 'remplacer', {
+            'ligne': devis.lignes.exclude(variante='sans').get(produit_id=produit_id).pk,
+            'produit': nouveau.pk, 'variante': 'avec'}, utilisateur=self.user)
+
+    def test_batterie_remplacee_a_la_main_refus_nomme(self):
+        devis, reco = self._devis()
+        autre = next(b for b in (self.b10, self.b16) if b.pk != reco['produit'])
+        self._remplacer_avec(devis, reco['produit'], autre)
+        self._refus_ligne_a_la_main(devis, autre.nom)
+
+    def test_structure_remplacee_a_la_main_refus_nomme(self):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+        devis, _reco = self._devis()
+        autre = Produit.objects.create(
+            company=self.co, nom='Ombrière acier', sku='ADNV1-OMB', role_ci='structure_ci',
+            prix_vente=Decimal('900'), prix_achat=Decimal('100'))
+        ancienne = next(li for li in devis.lignes.select_related('produit')
+                        if li.produit_id and li.produit.role_ci == 'structure_ci' and li.variante != 'sans')
+        self._remplacer_avec(devis, ancienne.produit_id, autre)
+        self._refus_ligne_a_la_main(devis, autre.nom)
+
+    def test_batterie_ajoutee_a_cote_de_celle_du_calcul_refus_nomme(self):
+        from decimal import Decimal
+
+        from apps.ventes.domain.lignes import creer_ligne
+        devis, reco = self._devis()
+        creer_ligne(devis, produit_id=reco['produit'], designation='Batterie de plus', variante='avec',
+                    quantite=Decimal('2'), prix_unitaire=Decimal('9000'), ligne_composee=False, ordre=98)
+        self._refus_ligne_a_la_main(devis, 'Batterie de plus')
+
+    def test_panneaux_au_prix_tape_enregistres_par_le_generateur_comptes_une_fois(self):
+        """Prix du panneau retouché dans la fiche du devis, puis devis
+        enregistré par le générateur (``composeRelu`` : prix tapé = ligne à la
+        main) : la ligne tient lieu de celle du calcul, à son prix."""
+        from decimal import Decimal
+
+        from rest_framework.test import APIClient
+        devis, _reco = self._devis()
+        api = APIClient()
+        api.force_authenticate(self.user)
+        prix = devis.lignes.filter(produit_id=self.panneau.id).first().prix_unitaire - Decimal('50')
+        for ligne in devis.lignes.filter(produit_id=self.panneau.id):
+            r = api.patch('/api/django/ventes/devis-lignes/%s/' % ligne.pk,
+                          {'prix_unitaire': str(prix)}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        r = api.post('/api/django/ventes/devis/%s/replace-lines/' % devis.pk, {'lignes': [{
+            'produit': li.produit_id, 'designation': li.designation, 'quantite': str(li.quantite),
+            'prix_unitaire': str(li.prix_unitaire), 'remise': str(li.remise), 'variante': li.variante,
+            'taux_tva': str(li.taux_tva) if li.taux_tva is not None else None,
+            'prix_manuel': li.prix_manuel, 'quantite_manuelle': li.quantite_manuelle,
+            'ligne_composee': not li.prix_manuel,
+        } for li in devis.lignes.order_by('ordre', 'id')]}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(set(relu.lignes.filter(produit_id=self.panneau.id).values_list(
+            'ligne_composee', 'prix_manuel')), {(False, True)})
+        sans_avant, panneaux_avant = self._lignes_sans(relu), self._panneaux_avec(relu)
+        r = self._post(devis.pk, 1)
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(self._panneaux_avec(relu), r.data['nb_panneaux_avec'])
+        self.assertLess(self._panneaux_avec(relu), panneaux_avant)
+        self.assertEqual(self._prix_panneaux(relu), {prix})
+        self.assertEqual(self._lignes_sans(relu), sans_avant)
+
 
 class DevisFinalEnregistreTests(ciq120.RecomposerBatteriesTests):
     """Fondateur 19/11/2026 (« where is final quote button ») — la case
