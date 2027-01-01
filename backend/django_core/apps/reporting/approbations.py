@@ -371,7 +371,8 @@ _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsA
 
 VUE_A_DECIDER = 'a_decider'
 VUE_MES_DEMANDES = 'mes_demandes'
-VUES = (VUE_A_DECIDER, VUE_MES_DEMANDES)
+VUE_DECIDEES = 'decidees'
+VUES = (VUE_A_DECIDER, VUE_MES_DEMANDES, VUE_DECIDEES)
 
 
 def _lignes_de_la_vue(vue, user, sources, voit_tout):
@@ -381,13 +382,15 @@ def _lignes_de_la_vue(vue, user, sources, voit_tout):
 
     if vue == VUE_MES_DEMANDES:
         lignes = approbations_vues.lignes_mes_demandes(user, sources)
+    elif vue == VUE_DECIDEES:
+        lignes = approbations_vues.lignes_decidees(user, sources, voit_tout)
     else:
         lignes = _lignes_a_decider(user, sources, voit_tout)
     return masquer_achats(lignes, user)
 
 
 #: Ordre servi sans ``trier`` : (champ, du plus récent au plus ancien).
-_ORDRES = {VUE_MES_DEMANDES: 'cree_le'}
+_ORDRES = {VUE_MES_DEMANDES: 'cree_le', VUE_DECIDEES: 'decide_le'}
 
 
 def _ordonner(items, vue):
@@ -422,7 +425,8 @@ def approbations_en_attente(request):
     demande qu'il ne peut pas décider porte ``peut_decider: false`` et la
     phrase ``motif_blocage``. Filtres :
       - ``?vue=a_decider`` (défaut), ``mes_demandes`` : ce que ce compte a
-        demandé, dans tous ses états (``approbations_vues``).
+        demandé, dans tous ses états ; ``decidees`` : ce qu'il a décidé, ou
+        qui l'a été en son nom, depuis 60 jours (tout pour le Directeur).
       - ``?source=`` — une seule source (``automation``/
         ``demande_libre``/``ged``/``installations``/``workflow``).
       - ``?categorie=`` — ZCTR9, alias de ``source`` (la seule facette de

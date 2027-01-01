@@ -1054,6 +1054,11 @@ class RolesBase(ApprobationsBase):
             date_debut=maintenant + datetime.timedelta(days=debut),
             date_fin=maintenant + datetime.timedelta(days=fin))
 
+    def _confiees(self, compte):
+        """Ce que la file confie à ``compte`` au nom d'un absent."""
+        return [it for it in self._api(compte).get(self._url()).data['items']
+                if it['au_nom_de']]
+
 
 class TestDroitEgalDecision(RolesBase):
     """L5 (H4, A2) — ce que la file dit décidable est exactement ce que
@@ -1168,11 +1173,6 @@ class TestDroitEgalDecision(RolesBase):
     def test_vue_inconnue_refusee(self):
         resp = self.resp_api.get(self._url() + '?vue=autre')
         self.assertEqual(resp.status_code, 400)
-
-    def _confiees(self, compte):
-        """Ce que la file confie à ``compte`` au nom d'un absent."""
-        return [it for it in self._api(compte).get(self._url()).data['items']
-                if it['au_nom_de']]
 
     def test_suppleant_de_chaque_role(self):
         suppleant = self.comptes['Commercial']
@@ -1491,16 +1491,18 @@ class TestDroitEgalDecision(RolesBase):
         self.assertEqual(mesurer(), (nombre * 5, requetes))
 
 
-class TestMesDemandes(RolesBase):
-    """L5 (H4) — « Mes demandes » : ce que le compte a demandé, dans tous ses
-    états, avec les noms de ceux qui doivent décider."""
-
+class VuesBase(RolesBase):
     def _vue(self, compte, vue='mes_demandes', **filtres):
         resp = self._api(compte).get(self._url(), {'vue': vue, **filtres})
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['vue'], vue)
         self.assertEqual(resp.data['total'], len(resp.data['items']))
         return resp.data['items']
+
+
+class TestMesDemandes(VuesBase):
+    """L5 (H4) — « Mes demandes » : ce que le compte a demandé, dans tous ses
+    états, avec les noms de ceux qui doivent décider."""
 
     def test_les_siennes_de_toutes_les_sources(self):
         moi = self.comptes['Commercial']
@@ -1622,6 +1624,113 @@ class TestMesDemandes(RolesBase):
         avant = mesurer()
         self._demandes(self.tiers, None)
         self.assertEqual(mesurer(), avant)
+
+
+class TestDecidees(VuesBase):
+    """L5 (H4) — « Décidées » : 60 jours de décisions, les siennes et celles
+    prises en son nom ; toutes pour le Directeur."""
+
+    SOURCES = ('automation', 'demande_libre', 'ged')
+
+    def _decider_tout(self, compte, decision='approuver'):
+        """``compte`` décide une demande neuve de chaque source suivie."""
+        self._demandes(self.tiers, None)
+        faites = set()
+        for it in self._vue(compte, 'a_decider'):
+            if it['source'] in self.SOURCES and it['peut_decider']:
+                self.assertEqual(self._decider_seule(
+                    compte, it['source'], it['id'], decision).status_code, 200)
+                faites.add((it['source'], it['id']))
+        return faites
+
+    def _decidees(self, compte):
+        return {(it['source'], it['id']): it
+                for it in self._vue(compte, 'decidees')}
+
+    def test_les_siennes_et_tout_pour_le_directeur(self):
+        directeur = self.comptes['Directeur']
+        refusees = self._decider_tout(directeur, 'refuser')
+        siennes = self._decider_tout(self.resp_user)
+        self.assertEqual({source for source, _ in siennes}, set(self.SOURCES))
+        lignes = self._decidees(self.resp_user)
+        self.assertEqual(set(lignes), siennes)
+        for it in lignes.values():
+            self.assertEqual(
+                (it['etat'], it['decide_par'], it['motif'], it['au_nom_de'],
+                 it['peut_decider'], it['en_retard'], it['attend']),
+                ('approuvee', self.resp_user.username, 'Essai', None,
+                 False, False, []), it)
+        toutes = self._decidees(directeur)
+        self.assertEqual(set(toutes), refusees | siennes)
+        self.assertEqual({toutes[cle]['etat'] for cle in refusees},
+                         {'refusee'})
+        # La plus récente d'abord.
+        dates = [it['decide_le'] for it in toutes.values()]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        for nom in ('Commercial', 'Technicien'):
+            self.assertEqual(self._decidees(self.comptes[nom]), {})
+
+    def test_soixante_jours(self):
+        from apps.automation.models import ApprovalDecision
+        from apps.ged.models import DemandeApprobation
+        self._decider_tout(self.resp_user)
+
+        def dater(jours):
+            le = timezone.now() - datetime.timedelta(days=jours)
+            for modele, champ in (
+                    (ApprovalRequest, 'decided_at'),
+                    (ApprovalDecision, 'date_creation'),
+                    (AutomationApproval, 'decided_at'),
+                    (DemandeApprobation, 'decision_le')):
+                modele.objects.exclude(**{champ: None}).update(**{champ: le})
+            return {source for source, _ in self._decidees(self.resp_user)}
+        self.assertEqual(dater(59), set(self.SOURCES))
+        self.assertEqual(dater(61), set())
+        self.assertEqual(self._decidees(self.comptes['Directeur']), {})
+
+    def test_decidees_en_son_nom(self):
+        absent, suppleant = self.resp_user, self.comptes['Commercial']
+        self._deleguer(absent, suppleant)
+        self._demandes(self.tiers, self.comptes['Technicien'])
+        confiees = set()
+        for it in self._confiees(suppleant):
+            if it['source'] == 'workflow':
+                continue
+            self.assertEqual(self._decider_seule(
+                suppleant, it['source'], it['id']).status_code, 200)
+            confiees.add((it['source'], it['id']))
+        self.assertEqual({s for s, _ in confiees},
+                         {'automation', 'demande_libre'})
+        for compte in (absent, suppleant, self.comptes['Directeur']):
+            lignes = self._decidees(compte)
+            self.assertEqual(set(lignes), confiees)
+            for it in lignes.values():
+                self.assertEqual(it['decide_par'], suppleant.username)
+                self.assertEqual(it['au_nom_de'], {
+                    'id': absent.pk, 'nom': absent.username}, it)
+
+    def test_une_voix_sur_deux_reste_en_attente(self):
+        from apps.automation.services import decide_request
+        demande = ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.tiers,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Deux voix', min_approbations=2,
+                palier_approbateur='responsable'))
+        decide_request(demande, decider=self.resp_user, approve=True,
+                       note='Pour moi oui')
+        it = self._decidees(self.resp_user)[('demande_libre', demande.pk)]
+        self.assertEqual(
+            (it['etat'], it['decide_par'], it['motif'], it['peut_decider']),
+            ('en_attente', self.resp_user.username, 'Pour moi oui', False))
+        self.assertNotIn(self.resp_user.username, it['attend'])
+        self.assertIn(self.comptes['Directeur'].username, it['attend'])
+
+    def test_jamais_celles_d_une_autre_societe(self):
+        AutomationApproval.objects.create(
+            company=self.other_company, status='approved',
+            decided_by=self.resp_user, decided_at=timezone.now())
+        for compte in (self.resp_user, self.comptes['Directeur']):
+            self.assertEqual(self._decidees(compte), {})
 
 
 class TestDemandesLibres(ApprobationsBase):

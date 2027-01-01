@@ -49,7 +49,69 @@ def approvals_demandees(user):
     return (AutomationApproval.objects
             .filter(company_id=user.company_id, requested_by=user)
             .exclude(company=None)
-            .select_related('rule', 'requested_by', 'decided_by'))
+            .select_related('rule', 'requested_by', 'decided_by__role'))
+
+
+def suppleances_notees(approvals):
+    """L5 (H5) — ``{id d'approbation: compte absent}`` : au nom de qui un
+    suppléant a décidé. L'approbation n'a pas de champ pour cela ;
+    ``services.decider_approval`` le note au journal, relu ici pour les SEULES
+    décisions d'un compte sans palier approbateur (donc d'un suppléant)."""
+    from django.contrib.auth import get_user_model
+
+    from core import audit_registry
+    from core.workflow import a_palier_approbateur
+
+    from .services import NOTE_AU_NOM_DE
+    noms = {}
+    for approval in approvals:
+        if (approval.decided_by is None
+                or a_palier_approbateur(approval.decided_by)):
+            continue
+        for ligne in audit_registry.lignes(approval, 'status'):
+            if NOTE_AU_NOM_DE in (ligne.detail or ''):
+                noms[approval] = ligne.detail.rpartition(NOTE_AU_NOM_DE)[2]
+    if not noms:
+        return {}
+    comptes = {(compte.company_id, compte.username): compte
+               for compte in get_user_model().objects.filter(
+                   username__in=set(noms.values()))}
+    return {approval.pk: comptes[approval.company_id, nom]
+            for approval, nom in noms.items()
+            if (approval.company_id, nom) in comptes}
+
+
+def approvals_decidees(company, depuis, compte=None):
+    """L5 — approbations d'automatisation décidées depuis ``depuis`` ; avec
+    ``compte``, les siennes et celles décidées en son nom. Lecture seule."""
+    from django.db.models import Q
+
+    from .models import AutomationApproval
+    decidees = (AutomationApproval.objects
+                .filter(company=company, decided_at__gte=depuis)
+                .exclude(status=AutomationApproval.Status.PENDING)
+                .select_related('rule', 'requested_by', 'decided_by__role'))
+    if compte is None:
+        return decidees
+    en_son_nom = [pk for pk, absent in suppleances_notees(
+        decidees.exclude(decided_by=None)).items() if absent.pk == compte.pk]
+    return decidees.filter(Q(decided_by=compte) | Q(pk__in=en_son_nom))
+
+
+def demandes_libres_decidees(company, depuis, compte=None):
+    """L5 — demandes libres décidées, renvoyées pour complément ou ayant reçu
+    une voix depuis ``depuis`` ; avec ``compte``, celles où il a décidé, ou
+    l'un de ses suppléants en son nom. Lecture seule."""
+    from django.db.models import Q
+
+    demandes = _demandes_libres_suivies(company.pk).filter(
+        Q(decided_at__gte=depuis) | Q(decisions__date_creation__gte=depuis))
+    if compte is not None:
+        demandes = demandes.filter(
+            Q(decided_by=compte) | Q(decided_on_behalf_of=compte)
+            | Q(decisions__decided_by=compte)
+            | Q(decisions__on_behalf_of=compte))
+    return demandes.distinct()
 
 
 def _demandes_libres_suivies(company_id):

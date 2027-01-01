@@ -470,6 +470,10 @@ def create_draft_rule_from_agent(
     )
 
 
+#: Mention du journal relue par ``selectors.suppleances_notees``.
+NOTE_AU_NOM_DE = ' au nom de '
+
+
 class DecisionInterdite(PermissionDenied):
     """APAR46 — le décideur n'a pas le palier approbateur, ou il est le
     demandeur lui-même (séparation des tâches). Traduit en 403."""
@@ -555,7 +559,7 @@ def decider_approval(approval, *, approve, user, motif=''):
             from core import audit_registry
             audit_registry.record(
                 'status', instance=verrou, user=user, company=verrou.company,
-                detail=f'Décidé par {user} au nom de {on_behalf_of}')
+                detail=f'Décidé par {user}{NOTE_AU_NOM_DE}{on_behalf_of}')
         if approve:
             # L'action différée part APRÈS le commit de la décision.
             transaction.on_commit(
