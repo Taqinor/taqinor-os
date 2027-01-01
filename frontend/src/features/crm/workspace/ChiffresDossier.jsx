@@ -21,6 +21,7 @@ import { getField } from './draftCore'
 import { formatKwc, formatNumber } from '../../../lib/format'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 import { devisRetenu } from '../stages'
+import { libelleFacture } from './fieldLabels'
 
 const positif = (v) => (Number(v) > 0 ? Number(v) : null)
 
@@ -70,7 +71,7 @@ export default function ChiffresDossier({
   return (
     <div className="lw-chiffres" data-testid="chiffres-dossier">
       <div className="lw-chiffre" data-testid="chiffre-facture">
-        <span className="lw-chiffre-nom">{"Facture d'hiver"}</span>
+        <span className="lw-chiffre-nom">{libelleFacture(getField(state, 'ete_differente'))}</span>
         {facture === null ? (
           <button type="button" className="lw-chiffre-ajouter" onClick={() => onAjouterFacture?.()}>
             <span className="lw-chiffre-plus" aria-hidden="true">+</span> Ajouter

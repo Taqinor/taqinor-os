@@ -1,7 +1,7 @@
 import { FormField, Input } from '../../../../ui'
 import { getField } from '../draftCore'
 import { jumpToField } from '../jumpToField'
-import fieldLabels from '../fieldLabels'
+import fieldLabels, { libelleChamp, libelleFacture } from '../fieldLabels'
 // CAD157 — les mentions « ce que le chiffre ne compte pas » : UNE source de
 // texte (le script d'appel guidé), partagée par la fiche et le panneau.
 import { NON_COMPTE_TRANCHE_ONEE } from '../../relances/appelGuidance'
@@ -71,8 +71,8 @@ export default function SectionEnergie({ state, setField, errors = {}, sansBloc 
         <div className="form-row">
           <FormField
             label={bimestrielle
-              ? `${eteDifferente ? 'Facture Hiver' : 'Facture'} — montant pour 2 mois (MAD)`
-              : (eteDifferente ? 'Facture Hiver (MAD/mois)' : 'Facture mensuelle (MAD/mois)')}
+              ? `${eteDifferente ? libelleFacture(true) : 'Facture'} — montant pour 2 mois (MAD)`
+              : libelleChamp('facture_hiver', eteDifferente)}
             htmlFor="lf-facture-hiver"
             error={errors.facture_hiver}
             hint={indiceMensuel('facture_hiver')}
@@ -109,7 +109,7 @@ export default function SectionEnergie({ state, setField, errors = {}, sansBloc 
           )}
           {eteDifferente && (
             <FormField
-              label={bimestrielle ? 'Facture Été — montant pour 2 mois (MAD)' : 'Facture Été (MAD/mois)'}
+              label={bimestrielle ? 'Facture d’été — montant pour 2 mois (MAD)' : 'Facture d’été (MAD/mois)'}
               htmlFor="lf-facture-ete" error={errors.facture_ete} hint={indiceMensuel('facture_ete')}
             >
               <ChampDecimal

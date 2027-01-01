@@ -32,7 +32,7 @@ import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { contactDuLead } from './contactLead'
 import { jumpToField } from './jumpToField'
-import fieldLabels, { libelleSection } from './fieldLabels'
+import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
 import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
@@ -476,7 +476,10 @@ export default function LeadWorkspace({
           } : null}
           etat={(
             <SaveChip
-              etat={draft.etatEnregistrement} saveError={state.saveError} lue={!leadLoading && !state.nonRelue}
+              etat={draft.etatEnregistrement}
+              // L5F-198 — le moteur nomme le champ sans lire la case : le même nom qu'à l'écran.
+              saveError={state.saveError?.replace(
+                fieldLabels.facture_hiver.label, libelleChamp('facture_hiver', getField(state, 'ete_differente')))} lue={!leadLoading && !state.nonRelue}
               onRetry={draft.retry}
             />
           )}
@@ -506,6 +509,7 @@ export default function LeadWorkspace({
       {/* L5F-280 — un champ changé ici et ailleurs : montré, jamais écrasé. */}
       <BandeauConflit
         conflits={draft.conflits} users={users} onPrendre={draft.prendreLaSienne}
+        eteDifferente={!!getField(state, 'ete_differente')}
         onGarder={(champ) => {
           // L'étape se rejoue par le même geste que le menu (confirmation de recul comprise).
           const rejouer = draft.garderLaMienne(champ)
@@ -514,7 +518,10 @@ export default function LeadWorkspace({
       />
 
       {mode === 'edit' && (
-        <BandeauChampsFaux errors={errors} type={getField(state, 'type_installation')} rootRef={rootRef} />
+        <BandeauChampsFaux
+          errors={errors} type={getField(state, 'type_installation')} rootRef={rootRef}
+          eteDifferente={!!getField(state, 'ete_differente')}
+        />
       )}
 
       {/* MAJEUR2 — une fiche qui n'a pas pu être relue ne reste jamais périmée en silence. */}

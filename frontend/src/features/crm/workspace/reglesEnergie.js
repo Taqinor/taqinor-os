@@ -23,6 +23,7 @@ export const CHOIX_OCCUPATION_JOUR = {
 const PRESENCE_COURTE = { present: 'Oui', absent: 'Non', partiel: 'Partielle' }
 
 export const LIBELLES_ENERGIE = {
+  // L5F-198 — décoché, la carte dit « Facture mensuelle » (`libelleFacture`).
   facture_hiver: 'Facture d’hiver',
   facture_ete: 'Facture d’été',
   raccordement: 'Raccordement',
