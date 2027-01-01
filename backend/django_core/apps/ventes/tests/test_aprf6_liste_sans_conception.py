@@ -1099,6 +1099,16 @@ class RangerBrouillonsTests(_BaseOnglets):
         self.assertIsNone(ligne['range_le'])
         self.assertFalse(ligne['vieux_brouillon'])
 
+    def test_approuver_la_remise_ou_creer_un_lot_ramene_le_brouillon(self):
+        for action, corps, attendu in (('approuver-remise', {}, 200),
+                                       ('lots', {'nom_lot': 'Site A'}, 201)):
+            with self.subTest(action=action):
+                vieux = self._devis(touche_il_y_a=40)
+                self._ranger([vieux])
+                resp = self.api.post('%s%s/%s/' % (URL, vieux.pk, action), corps, format='json')
+                self.assertEqual(resp.status_code, attendu, resp.data)
+                self.assertIn(vieux.pk, self._ids(brouillons='recents'))
+
     def test_seul_un_vieux_brouillon_est_range(self):
         recent = self._devis(touche_il_y_a=3)
         vieux = self._devis(touche_il_y_a=40)

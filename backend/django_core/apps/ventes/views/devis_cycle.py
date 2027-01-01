@@ -487,7 +487,9 @@ class DevisCycleActionsMixin:
         devis = self.get_object()
         # ADEV33 — la profondeur approuvée est mémorisée avec le booléen.
         from ..domain.tarification import approuver_remise_devis
+        from ..domain.verrou_devis import toucher
         approuver_remise_devis(devis, request.user)
+        toucher(devis)  # lot 7 : un geste humain ramène un vieux brouillon dans la liste
         return Response(
             DevisSerializer(devis, context={'request': request}).data)
 
@@ -752,6 +754,8 @@ class DevisCycleActionsMixin:
                     # Jamais une ligne d'un autre devis (donc d'une autre
                     # société).
                     devis.lignes.filter(id__in=ids).update(lot=lot)
+                from ..domain.verrou_devis import toucher
+                toucher(devis)  # lot 7 : rattacher des lignes est une retouche
         resultat = lots_totaux(devis)
         if resultat is None:
             resultat = {'lots': [], 'hors_lot': None,

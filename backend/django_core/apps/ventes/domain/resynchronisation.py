@@ -28,6 +28,8 @@ NOM DU LOGGER FIGÉ sur ``apps.ventes.services`` : des tests capturent ce nom.
 from decimal import Decimal
 import logging
 
+from apps.ventes.domain import verrou_devis
+
 logger = logging.getLogger("apps.ventes.services")
 
 
@@ -1398,6 +1400,7 @@ def reconcilier(devis, intention):
         # même par accident (règle #4).
         verrou.save(update_fields=[
             'roof_layout', 'layout_hash', 'etude_params'])
+        verrou_devis.toucher(verrou)  # lot 7 : un vieux brouillon redessiné revient dans la liste
 
         logger.info(
             'PV18: devis %s resynchronisé sur son calepinage (%d panneaux, '

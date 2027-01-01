@@ -212,6 +212,21 @@ class TestSyncLayout(TestCase):
                 self.assertEqual(devis.statut, statut)
 
     # ── Court-circuit : même empreinte, zéro écriture ──────────────────────
+    def test_un_vieux_brouillon_redessine_revient_dans_la_liste(self):
+        """Lot 7 (D-VENTES-3) — caché ou rangé, un brouillon dont la toiture change est « touché » aujourd'hui."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+        recents = '/api/django/ventes/devis/?brouillons=recents&q='
+        for range_le in (None, timezone.now() - timedelta(days=1)):
+            with self.subTest(range=bool(range_le)):
+                devis = self._devis(panneaux=12)
+                Devis.objects.filter(pk=devis.pk).update(
+                    updated_at=timezone.now() - timedelta(days=40), range_le=range_le)
+                self.assertNotIn(devis.pk, [d['id'] for d in self.api.get(recents).data['results']])
+                self.assertEqual(self._post(devis, layout(panels=16)).status_code, 200)
+                self.assertIn(devis.pk, [d['id'] for d in self.api.get(recents).data['results']])
+
     def test_meme_layout_inchange_sans_ecriture(self):
         corps = layout(panels=16)
         devis = self._devis(panneaux=12, hash_layout=layout_hash(corps))
