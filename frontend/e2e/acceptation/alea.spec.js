@@ -148,8 +148,6 @@ etape('P1.2', ['ALEA16'], async ({ page, suivi }) => {
   // Création par la vraie fenêtre « Nouveau lead » (attente de l'enregistrement portée à 60 s).
   const nom = `${NOM} UI ${Date.now()}`
   await boutonNouveauLead(page).click()
-  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
-  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const fenetre = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
   await expect(fenetre.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   await fenetre.locator('#lf-nom').fill(nom)

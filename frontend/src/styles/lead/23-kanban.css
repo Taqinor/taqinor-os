@@ -307,10 +307,12 @@
   background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 7%, var(--surface, var(--background)));
 }
 
-/* Le liseré, le fond teinté et le mot « Perdu » le disent : aucun texte pâli. */
-.kb-card.kb-card-perdu .kb-card-value { filter: none; opacity: 1; }
-.kb-card .kb-actionline-perdu { color: var(--retard-texte, var(--destructive)); }
-.kb-card .kb-quick-tel { color: var(--ok-texte, var(--success)); }
+.kb-card-perdu .kb-card-sub,
+.kb-card-perdu .kb-tags,
+.kb-card-perdu .kb-card-foot {
+  filter: saturate(0.5);
+  opacity: 0.9;
+}
 
 .kb-card-head {
   display: flex;

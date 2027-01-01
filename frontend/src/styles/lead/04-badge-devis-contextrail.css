@@ -16,6 +16,8 @@
   white-space: nowrap;
   transition: background var(--motion-base), color var(--motion-base);
 }
+/* En sombre, `--cat-navy` reste la nuit de marque : nuit sur nuit, illisible. */
+.dark .lead-devis-badge:not(.is-zero) { border-color: var(--border); color: var(--foreground); }
 @media (hover: hover) {
   .lead-devis-badge:hover {
     background: var(--cat-navy);

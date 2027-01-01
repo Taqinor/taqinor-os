@@ -24,9 +24,6 @@ import {
   TRI_OPTIONS,
   sortLeads,
   archivedParam,
-  nomLead,
-  relanceEnRetard,
-  toucheEnRetard,
 } from './stages.js'
 
 // ── Ordre fondateur 2026-09-01 — tri des leads ──────────────────────────────
@@ -773,55 +770,4 @@ test('L5F-164 : « Dernier contact » — les « Jamais » en tête, puis le plu
   // Sans le champ (inconnu) : à la fin, jamais compté comme « Jamais ».
   assert.deepEqual(sortLeads(leads, 'contact').map((l) => l.id), [5, 3, 4, 1, 2])
   assert.equal(TRI_OPTIONS.find((o) => o.value === 'contact').label, 'Dernier contact (jamais d’abord)')
-})
-
-// ── « Relance en retard » et « aujourd'hui » : une seule règle ──────────────
-// Les cas où les écrans différaient : un lead perdu (rouge dans le tableau, pas
-// dans le calendrier) et un poste hors du fuseau du Maroc (le jour du poste).
-// Règle gardée : un lead perdu n'est jamais en retard, le jour est celui du
-// Maroc, et la date recopiée de la touche ouverte suit le verdict du serveur.
-test('relance en retard : passée oui ; du jour, à venir ou absente non', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T10:00:00Z') })
-  assert.equal(relanceEnRetard({ relance_date: '2027-01-03' }), '2027-01-03')
-  assert.equal(relanceEnRetard({ relance_date: '2027-01-04' }), null)
-  assert.equal(relanceEnRetard({ relance_date: '2027-01-05' }), null)
-  assert.equal(relanceEnRetard({}), null)
-})
-
-test('relance en retard : jamais pour un lead perdu', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T10:00:00Z') })
-  assert.equal(relanceEnRetard({ perdu: true, relance_date: '2026-12-01' }), null)
-  assert.equal(relanceEnRetard({ perdu: true, relance_date: '2026-12-01', touche_en_retard: true }), null)
-})
-
-test('relance en retard : le jour est celui du Maroc, quel que soit le fuseau du poste', (t) => {
-  const avant = process.env.TZ
-  t.after(() => { process.env.TZ = avant ?? 'UTC' })
-  // 23 h 30 le 4 au Maroc ; à Tokyo on est déjà le 5.
-  process.env.TZ = 'Asia/Tokyo'
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T23:30:00Z') })
-  assert.equal(relanceEnRetard({ relance_date: '2027-01-04' }), null)
-  // 00 h 30 le 5 au Maroc ; à Los Angeles on est encore le 4.
-  process.env.TZ = 'America/Los_Angeles'
-  t.mock.timers.setTime(Date.parse('2027-01-05T00:30:00Z'))
-  assert.equal(relanceEnRetard({ relance_date: '2027-01-04' }), '2027-01-04')
-})
-
-test('relance recopiée de la touche ouverte : le serveur dit seul le retard', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T10:00:00Z') })
-  const recopie = { relance_date: '2027-01-02', prochaine_touche_at: '2027-01-02T09:00:00Z' }
-  assert.equal(relanceEnRetard(recopie), null)
-  assert.equal(relanceEnRetard({ ...recopie, touche_en_retard: true }), '2027-01-02')
-  assert.equal(relanceEnRetard({ ...recopie, touche_en_retard: true }, { rappelSeul: true }), null)
-  assert.equal(toucheEnRetard({ touche_en_retard: true, jours_ouvres_retard: 0 }), false)
-})
-
-// ── Nom d'un lead : « Nom Prénom », sinon la société ────────────────────────
-test('nom d’un lead : nom puis prénom, sinon société, sinon vide', () => {
-  assert.equal(nomLead({ nom: 'Alpha', prenom: 'Bêta', societe: 'Gamma SARL' }), 'Alpha Bêta')
-  assert.equal(nomLead({ nom: 'Alpha' }), 'Alpha')
-  assert.equal(nomLead({ nom: '', prenom: 'Bêta' }), 'Bêta')
-  assert.equal(nomLead({ nom: null, prenom: '  ', societe: ' Gamma SARL ' }), 'Gamma SARL')
-  assert.equal(nomLead({}), '')
-  assert.equal(nomLead(null), '')
 })

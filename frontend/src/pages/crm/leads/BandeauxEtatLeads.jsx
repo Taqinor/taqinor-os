@@ -1,9 +1,11 @@
 /* Les bandeaux d'état de la page des leads, et le squelette de la zone de vue. */
 import { X } from 'lucide-react'
-import { Button, IconButton, SkeletonCard, SkeletonTableRow } from '../../../ui'
+import { Button, IconButton, Skeleton, SkeletonCard } from '../../../ui'
 import StateBlock from '../../../components/StateBlock'
 import { errorMessageFrom } from '../../../lib/toast'
 import crmApi from '../../../api/crmApi'
+import { formatPhoneMA } from '../../../lib/format'
+import { LIST_COLUMNS } from './views/colonnesLeads'
 
 // ERR-W33-WA-MOTIFS — les deux codes de réactivation renvoyés par `prepare_whatsapp`
 // (les autres motifs du serveur sont déjà en français).
@@ -41,10 +43,10 @@ export function BandeauLienEchec({ statut, onFermer }) {
   )
 }
 
-// LB27 — squelette EN FORME de la vue active (blueprint I9) : 6 colonnes ×
-// 3 SkeletonCard en kanban/prévision (la forme du board), SkeletonTableRow en
-// liste ; calendrier/graphique/carte retombent sur le même bloc kanban (des
-// vues moins fréquentes au premier chargement, une forme neutre suffit).
+// LB27, L5F-188 — squelette EN FORME de la vue active : quatre colonnes et deux
+// bandes par étape ; en liste, les colonnes, largeurs et hauteurs du tableau.
+// Calendrier, graphiques et carte prennent la forme par étape.
+const COLONNES_MONTREES = LIST_COLUMNS.filter((c) => !c.masqueeParDefaut)
 export function SqueletteVue({ view }) {
   if (view === 'liste') {
     return (
@@ -52,9 +54,14 @@ export function SqueletteVue({ view }) {
         {/* L5F-312 — `w-full` : sans largeur, chaque cellule ne garde que ses
             marges et les barres font 0 px (cadre blanc, sans un mot). */}
         <table className="lv-table w-full">
+          <thead><tr>{COLONNES_MONTREES.map((c) => (
+            <th key={c.id} className={c.classeEntete} style={{ width: c.width }}>{c.header}</th>
+          ))}</tr></thead>
           <tbody>
             {Array.from({ length: 8 }).map((unused, i) => (
-              <SkeletonTableRow key={i} columns={7} />
+              <tr key={i}>{COLONNES_MONTREES.map((c) => (
+                <td key={c.id} className={c.classeEntete}><Skeleton className="h-3.5 w-3/4" /></td>
+              ))}</tr>
             ))}
           </tbody>
         </table>
@@ -63,13 +70,15 @@ export function SqueletteVue({ view }) {
   }
   return (
     <div className="lp-skeleton-kanban" aria-hidden="true">
-      {Array.from({ length: 6 }).map((unused, col) => (
+      {Array.from({ length: 4 }).map((unused, col) => (
         <div key={col} className="lp-skeleton-col">
           {Array.from({ length: 3 }).map((unused2, card) => (
             <SkeletonCard key={card} />
           ))}
         </div>
       ))}
+      <Skeleton className="lp-skeleton-bande" />
+      <Skeleton className="lp-skeleton-bande" />
     </div>
   )
 }
@@ -116,7 +125,7 @@ export default function BandeauxEtatLeads({
                   <a href={q.wa_url} target="_blank" rel="noopener noreferrer"
                     onClick={() => noterOuverture(q)}
                     onAuxClick={(e) => { if (e.button === 1) noterOuverture(q) }}>
-                    {q.nom} ({q.phone})
+                    <bdi>{q.nom}</bdi> (<bdi dir="ltr">{formatPhoneMA(q.phone)}</bdi>)
                   </a>
                 </li>
               ))}

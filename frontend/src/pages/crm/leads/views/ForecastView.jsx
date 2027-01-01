@@ -14,7 +14,6 @@ import {
 import {
   buildKanbanAnnouncements, leadKeyboardOptions, leadScreenReaderInstructions, toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
-import { dateDuJourMaroc } from '../../../../lib/dateLocale'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { useOptimisticSave } from '../../../../hooks/useOptimisticSave'
 import { EmptyState } from '../../../../ui'
@@ -81,7 +80,7 @@ function totauxColonne(leads, probas) {
 // Les N prochains mois (clé triable) à partir d'aujourd'hui, pour que les
 // colonnes proches existent même sans lead dedans (repère visuel constant).
 function upcomingMonthKeys(n = 6) {
-  const now = dateDuJourMaroc()
+  const now = new Date()
   const out = []
   for (let i = 0; i < n; i += 1) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
@@ -124,7 +123,7 @@ function groupByMonth(leads, probas) {
 // LB5). Avant ce fix, ForecastView ne passait déjà rien (ni `onChanged` ni
 // mutation) — corriger ici évite d'introduire une régression sur cette vue.
 //
-// LB28 — équivalent clavier du glisser (parité KanbanView) : un
+// LB28 — équivalent clavier du glisser : un
 // <select> mois par carte, MÊME hook `useOptimisticSave` (affordance
 // « Enregistrement… »/« Enregistré », rollback auto en cas d'échec réseau).
 // « Non daté » reste une cible interdite (même règle que le glisser :
@@ -178,7 +177,7 @@ function MonthMover({ lead, monthOptions, onCommitDate, busy }) {
 
 // LB28 — listeners de drag isolés sur une poignée (la carte), plus sur TOUTE
 // la ligne : le sélecteur de mois (MonthMover) vit HORS du conteneur
-// `{...listeners}`, même isolation que KanbanView — sinon un clic
+// `{...listeners}`, isolé comme dans KanbanView — sinon un clic
 // clavier/souris sur le select démarrerait un drag au lieu d'ouvrir la liste.
 // LB35 — memo() (blueprint I4, parité KanbanView/LB6) : sans lui, CHAQUE
 // rendu de ForecastView ré-exécutait `useDraggable` et recréait la

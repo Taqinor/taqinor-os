@@ -362,6 +362,74 @@ describe('LeadsPage — gestes', () => {
   })
 })
 
+describe('LeadsPage — après une création (L5F-184)', () => {
+  const nouveau = () => screen.getByRole('button', { name: /Nouveau lead/ })
+  const fiche = () => screen.findByRole('dialog', { name: /Lead — Charlie|Charlie/ })
+  beforeEach(() => {
+    const cree = lead(9, 'Charlie')
+    crmApi.createLead.mockImplementation(async () => ({ data: cree }))
+    // Par numéro : la fiche pré-charge aussi ses voisins de file.
+    crmApi.getLead.mockImplementation(async (id) => ({ data: [cree, ...LEADS].find((l) => l.id === id) }))
+  })
+  const remplir = async ({ unAutre = false } = {}) => {
+    monter()
+    await attendreCarte('Alpha')
+    const avant = crmApi.getLeads.mock.calls.length
+    await userEvent.click(nouveau())
+    const formulaire = await screen.findByRole('dialog', { name: /Nouveau lead/ })
+    await userEvent.type(formulaire.querySelector('#lf-nom'), 'Charlie')
+    if (unAutre) await userEvent.click(within(formulaire).getByRole('switch', { name: /Créer un autre/ }))
+    await userEvent.click(within(formulaire).getByRole('button', { name: /^(Créer|Enregistrer)( le lead)?$/ }))
+    await waitFor(() => expect(crmApi.createLead).toHaveBeenCalledTimes(1))
+    return avant
+  }
+
+  it('la fiche du lead créé s\'ouvre, la liste n\'est pas relue', async () => {
+    const avant = await remplir()
+    expect(await fiche()).toBeInTheDocument()
+    expect(crmApi.getLead.mock.calls.some(([id]) => id === 9)).toBe(true)
+    expect(crmApi.getLeads.mock.calls.length).toBe(avant)
+  })
+
+  it('« Créer un autre » : le formulaire reste, vide ; le fermer n\'ouvre aucune fiche', async () => {
+    await remplir({ unAutre: true })
+    await waitFor(() => expect(document.querySelector('#lf-nom')).toHaveValue(''))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('saisie express : la fiche du lead créé s\'ouvre', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
+    const saisie = await screen.findByRole('dialog')
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    // L5F-182 : un nom et un moyen de contact.
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie@exemple.ma')
+    await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
+    expect(await fiche()).toBeInTheDocument()
+  })
+})
+
+describe('LeadsPage — la première page d\'abord (L5F-160)', () => {
+  it('responsables, délai, modèles et doublons ne partent qu\'après elle', async () => {
+    const annexes = ['getAssignableUsers', 'getSlaBreach', 'getMessageTemplates', 'getDoublons']
+    const appels = () => annexes.map((nom) => crmApi[nom].mock.calls.length)
+    annexes.forEach((nom) => crmApi[nom].mockClear())
+    let livrer
+    const servie = crmApi.getLeads.getMockImplementation()
+    crmApi.getLeads.mockImplementation((...args) => new Promise((oui) => { livrer = () => oui(servie(...args)) }))
+    monter()
+    await waitFor(() => expect(crmApi.getLeads).toHaveBeenCalled())
+    await act(async () => { await new Promise((f) => { setTimeout(f, 50) }) })
+    expect(appels()).toEqual([0, 0, 0, 0])
+    await act(async () => { livrer() })
+    await attendreCarte('Alpha')
+    await waitFor(() => expect(appels()).toEqual([1, 1, 1, 1]))
+  })
+})
+
 describe('LeadsPage — retour de la fiche dans la liste', () => {
   it('fermer la fiche repère la ligne ouverte', async () => {
     installerShimsJsdom({ pointerCapture: true })
@@ -722,11 +790,27 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     crmApi.getLead.mockReset()
     crmApi.getLead.mockImplementation(async () => ({ data: { ...servi, note: '' } }))
     monter({ url: `/crm/leads?lead=${id}` })
-    const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
-    expect(fiche).toHaveTextContent(servi.nom)
+    expect(await screen.findByRole('dialog', {}, { timeout: 10000 })).toHaveTextContent(servi.nom)
     await waitFor(() => expect(crmApi.getLeads).toHaveBeenCalled())
     await act(async () => { await new Promise((r) => setTimeout(r, 800)) })
     expect(crmApi.getLead.mock.calls.filter(([lu]) => String(lu) === String(id))).toHaveLength(1)
+  }, 20000)
+
+  it('L5F-185 : saisie express, numéro déjà connu : « Ouvrir » ouvre la fiche trouvée, rien n\'est créé', async () => {
+    resetPrefetchCache()
+    crmApi.checkDuplicates.mockResolvedValue({ data: [{ id: 2, nom: 'Bravo' }] })
+    crmApi.getLead.mockReset()
+    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[1], note: '' } })
+    monter()
+    await attendreCarte('Alpha')
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
+    const saisie = await screen.findByRole('dialog')
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^Téléphone/ }), '0600000002')
+    await userEvent.click(await within(saisie).findByRole('button', { name: 'Ouvrir Bravo' }))
+    expect(await screen.findByRole('dialog', { name: /Bravo/ }, { timeout: 10000 })).toBeInTheDocument()
+    expect(screen.queryByText(/Nouveau lead express/)).toBeNull()
+    expect(crmApi.createLead).not.toHaveBeenCalled()
   }, 20000)
 })
 
@@ -1087,89 +1171,4 @@ describe('L5F-311 — sous « la plus urgente d’abord », la première page po
     expect(crmApi.getLeads.mock.calls.map(([p]) => Object.keys(p).sort())).toEqual([['page', 'page_size']])
     expect(affiches()).toEqual(['Recent', 'Moyen', 'Vieux'])
   })
-})
-
-describe('LeadsPage — « Nouveau lead » : la saisie courte d\'abord', () => {
-  const nouveau = () => userEvent.click(screen.getByRole('button', { name: '+ Nouveau lead' }))
-  const saisie = () => screen.findByRole('dialog', {}, { timeout: 10000 })
-  const creerCharlie = () => {
-    const charlie = lead(9, 'Charlie', { telephone: '0600000009' })
-    crmApi.createLead.mockResolvedValue({ data: charlie })
-    crmApi.getLead.mockResolvedValue({ data: { ...charlie, note: '' } })
-  }
-
-  it.each([
-    ['au bureau', false, '/crm/leads'],
-    ['au téléphone', true, '/crm/leads'],
-    ['par l\'adresse `?new=1`', false, '/crm/leads?new=1'],
-  ])('L5F-182 : %s, la création courte vient d\'abord, le formulaire complet à un clic', async (_, mobile, url) => {
-    mockMatchMedia(mobile)
-    monter({ url })
-    if (!url.includes('new=1')) {
-      await attendreCarte('Alpha')
-      await nouveau()
-    }
-    expect(await saisie()).toHaveTextContent('Nouveau lead express')
-    await userEvent.click(within(screen.getByRole('dialog'))
-      .getByRole('button', { name: 'Formulaire complet' }))
-    await waitFor(() => expect(screen.queryByText(/Nouveau lead express/)).toBeNull())
-    const complet = await saisie()
-    expect(complet.querySelector('#lf-nom')).not.toBeNull()
-  })
-
-  it('L5F-184 : la fiche du lead créé s\'ouvre sans relire la liste ; « Créer un autre » rouvre la saisie', async () => {
-    creerCharlie()
-    monter({ url: VUE_LISTE_ })
-    await attendreLead('Alpha')
-    const pages = crmApi.getLeads.mock.calls.length
-
-    await nouveau()
-    const court = await saisie()
-    await userEvent.type(within(court).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
-    await userEvent.type(within(court).getByRole('textbox', { name: /^Téléphone/ }), '0600000009')
-    await userEvent.click(within(court).getByRole('button', { name: 'Créer le lead' }))
-
-    expect(await screen.findByRole('dialog', { name: /Charlie/ }, { timeout: 10000 })).toBeInTheDocument()
-    expect(screen.queryByText(/Nouveau lead express/)).toBeNull()
-    expect(await screen.findByText('Lead créé')).toBeInTheDocument()
-    expect(crmApi.getLeads.mock.calls.length).toBe(pages)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Créer un autre' }))
-    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Nouveau lead express'))
-    expect(screen.queryByRole('dialog', { name: /Charlie/ })).toBeNull()
-    expect(within(screen.getByRole('dialog')).getByRole('textbox', { name: /^Nom/ })).toHaveValue('')
-  })
-
-  it('L5F-185 : « Ouvrir » sur un doublon ferme la saisie et ouvre la fiche trouvée', async () => {
-    crmApi.checkDuplicates.mockResolvedValue({ data: [{ id: 2, nom: 'Bravo' }] })
-    // Les voisins préchargés restent 60 s en mémoire d'un test à l'autre : un cas précédent y a
-    // rangé la fiche d'« Alpha » sous le numéro 2 (son faux serveur rend la même fiche pour tout numéro).
-    resetPrefetchCache()
-    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[1], note: '' } })
-    monter()
-    await attendreCarte('Alpha')
-    await nouveau()
-    const court = await saisie()
-    await userEvent.type(within(court).getByRole('textbox', { name: /^Téléphone/ }), '0600000002')
-    await userEvent.click(await within(court).findByRole('button', { name: 'Ouvrir Bravo' }))
-
-    expect(await screen.findByRole('dialog', { name: /Bravo/ }, { timeout: 10000 })).toBeInTheDocument()
-    expect(screen.queryByText(/Nouveau lead express/)).toBeNull()
-    expect(crmApi.getLead).toHaveBeenCalledWith(2)
-    expect(crmApi.createLead).not.toHaveBeenCalled()
-  })
-
-  it.each([['par étape', '/crm/leads'], ['graphique', '/crm/leads?view=graphique']])(
-    'L5F-160 (vue %s) : doublons, délai de contact, modèles et responsables attendent la première page', async (_, url) => {
-      let servirPage
-      crmApi.getLeads.mockImplementation(() => new Promise((resolve) => { servirPage = resolve }))
-      const appels = ['getDoublons', 'getSlaBreach', 'getMessageTemplates', 'getAssignableUsers']
-      monter({ url, permissions: [...PERMISSIONS, 'crm_reassign'], role: 'admin' })
-      await waitFor(() => expect(crmApi.getLeads).toHaveBeenCalled())
-      await act(() => new Promise((resolve) => { setTimeout(resolve, 700) }))
-      expect(appels.filter((nom) => crmApi[nom].mock.calls.length > 0)).toEqual([])
-
-      await act(async () => { servirPage({ data: { ...LISTE, count: 2, results: LEADS, next: null } }) })
-      await waitFor(() => expect(appels.filter((nom) => crmApi[nom].mock.calls.length === 0)).toEqual([]))
-    })
 })

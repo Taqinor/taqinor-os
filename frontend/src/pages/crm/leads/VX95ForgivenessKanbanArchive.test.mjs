@@ -50,11 +50,11 @@ test('LeadsPage.runBulk : archive/unarchive en masse déclenchent toastWithUndo 
   assert.match(block, /bulkLeads\(\{ ids, action: reverse \}\)/)
 })
 
-test('LeadsPage.changeStage : le drop kanban en avant réussi affiche toastWithUndo restaurant l’étape antérieure EXACTE', () => {
+test('LeadsPage.changeStage : le drop kanban en avant réussi propose annulerEtape (L5F-253) restaurant l’étape antérieure EXACTE', () => {
   const start = LEADS_PAGE.indexOf('const changeStage =')
   assert.ok(start > 0)
   const block = LEADS_PAGE.slice(start, start + 3000)
-  assert.match(block, /toastWithUndo\(/)
+  assert.match(block, /annulerEtape\(/)
   // Restaure `prev` (l'étape AVANT le drop), pas une valeur recalculée.
   assert.match(block, /leadStagePatched\(\{ id: lead\.id, stage: prev \}\)/)
   // LB39 — le PATCH arrière porte désormais le marqueur d'annulation : sans
@@ -64,7 +64,7 @@ test('LeadsPage.changeStage : le drop kanban en avant réussi affiche toastWithU
   // courte) — il n'autorise rien à lui seul.
   assert.match(block, /updateLead\(\{\s*id: lead\.id, data: \{ stage: prev, undo: true \},\s*\}\)/)
   // Le chemin AVANT (le drop lui-même) ne porte JAMAIS le marqueur d'undo.
-  const forward = block.slice(0, block.indexOf('toastWithUndo('))
+  const forward = block.slice(0, block.indexOf('annulerEtape('))
   assert.match(forward, /const data = \{ stage: newStage \}/)
   assert.doesNotMatch(forward, /undo: true/)
   // ORDRE FONDATEUR 2026-08-01 — le marqueur de RECUL CONFIRMÉ n'est ajouté au
