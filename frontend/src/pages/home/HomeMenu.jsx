@@ -33,13 +33,13 @@ import {
   DndContext, KeyboardSensor, PointerSensor, TouchSensor,
   closestCenter, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { GripVertical, Play, RotateCcw, Search, Star } from 'lucide-react'
+import { GripVertical, Inbox, Play, RotateCcw, Search, Star } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import { etapeTerrain } from '../visites/visiteHelpers'
 import useInstalledApps from '../../lib/apps/useInstalledApps'
 import {
   readPinned, writePinned, readRecent, pushRecent, readOrder, writeOrder, applyOrder,
-  resumeTarget, readLastApp, adopterCompte,
+  resumeTarget, readLastApp, adopterCompte, readBandeMasquee, writeBandeMasquee,
 } from '../../lib/apps/appPrefs'
 // ODY29 — préférence « à l'ouverture d'une app » (proposer / toujours
 // reprendre / toujours le cockpit), rangée avec les autres réglages VX46.
@@ -52,7 +52,8 @@ import { prefetchRoute } from '../../router/prefetchMap'
 import { EmptyState } from '../../ui/EmptyState'
 import { Button } from '../../ui/Button'
 import { useIsAdmin } from '../../hooks/useHasPermission'
-import useAppBadges from '../../lib/apps/useAppBadges'
+import { badgesDepuisLignes, useATraiter } from '../../lib/apps/useAppBadges'
+import BandeATraiter from './BandeATraiter'
 import CarteAccueil from '../../features/onboarding/priseEnMain/CarteAccueil'
 // ODY6 — LE MÊME écran sert d'accueil mobile : sous 768 px la grille passe en
 // 3-4 colonnes (CSS) et le type-ahead bureau cède la place à une barre de
@@ -140,17 +141,11 @@ function CelluleApp({
             size="lg"
             style={{ '--app-icon-size': 'var(--home-tile-size, 64px)' }}
           />
-          {/* ODY10 — badge vivant : rendu APRÈS la grille (la réponse fédérée
-              arrive plus tard), jamais un « 0 », et absent pour une app dont
-              le module est désactivé (le serveur ne l'émet même pas). */}
-          {badge && (
-            <span className="home-menu-tile-badge" title={badge.label}>
-              <span aria-hidden="true">{badge.valeur}</span>
-              <span className="sr-only">{`${badge.valeur} — ${badge.label}`}</span>
-            </span>
-          )}
         </span>
         <span className="home-menu-tile-label">{app.label}</span>
+        {/* L5 H2 — ce qui attend la personne dans cette app, avec son mot ;
+            rien n'attend → aucun chiffre. */}
+        {badge && <span className="home-menu-tile-compte">{badge}</span>}
       </button>
       <button
         type="button"
@@ -202,10 +197,9 @@ function CelluleApp({
 /* AVIS62 — « Ma journée » du technicien, lue UNE fois (aucun appel sans l'app
    Visites ; un échec de lecture ne casse jamais le menu). E6 : « aucune visite »
    et « lecture en panne » sont deux états distincts ; `relire` réessaie, et rien
-   ne s'affiche la première seconde d'attente. AVIS330 : la même
+   ne s'affiche la première seconde d'attente. AVIS330 : cette
    lecture sert la carte « Reprendre la visite » (arrivée pointée, non terminée,
-   même règle que `MaJourneePage`) ET le badge de la tuile Visites. */
-const STATUTS_CLOS = ['terminee', 'validee', 'annulee']
+   même règle que `MaJourneePage`). */
 function useMaJournee(aAppVisites) {
   const [visites, setVisites] = useState([])
   // 'attente' → 'lente' (1 s) → 'lue' | 'panne' → 'relance' (nouvel essai).
@@ -240,9 +234,26 @@ async function pointerJalonAccueil(visiteId, jalon) {
   return pointerJalon(visiteId, jalon, await positionAppareil())
 }
 
+/* L5 H9 — la tuile « Approbations », posée par l'accueil (pas un module du
+   registre) : la boîte vit dans ANALYSE, ouverte à tous les paliers — qui n'a
+   pas ANALYSE n'a pas la tuile. En dernière place de la grille par défaut. */
+function avecTuileApprobations(apps) {
+  const analyse = apps.find((a) => a.key === 'reporting')
+  if (!analyse) return apps
+  return [...apps, {
+    key: 'approbations',
+    label: 'APPROBATIONS',
+    to: '/approbations',
+    accent: analyse.accent,
+    description: 'Les demandes à approuver',
+    icon: <Inbox size={17} strokeWidth={1.75} aria-hidden="true" />,
+  }]
+}
+
 export default function HomeMenu() {
   const navigate = useNavigate()
-  const apps = useInstalledApps()
+  const appsInstallees = useInstalledApps()
+  const apps = useMemo(() => avecTuileApprobations(appsInstallees), [appsInstallees])
   const {
     visites: maJournee, etat: etatJournee, relire: relireJournee,
   } = useMaJournee(apps.some((a) => a.key === 'visites'))
@@ -278,33 +289,19 @@ export default function HomeMenu() {
   // Poste partagé — les listes de CE compte, avant leur première lecture ci-dessous.
   const utilisateur = useSelector((s) => s.auth.user)
   useState(() => adopterCompte(utilisateur))
+  // L5 E10 — l'interrupteur : sans bande, l'accueil d'avant, au choix du compte.
+  const [bandeMasquee, setBandeMasquee] = useState(readBandeMasquee)
+  const basculerBande = (masquee) => { writeBandeMasquee(masquee); setBandeMasquee(masquee) }
   // Lues UNE fois au montage : la grille est justement l'écran où l'on revient
   // APRÈS avoir quitté une app, donc l'état du stockage y est déjà à jour.
   const [reprisePref] = useState(getAppResumePref)
   // ODY32 — l'app d'où l'on ressort : c'est SA tuile qui doit récupérer le
   // focus, pour que sortir et revenir ne perde jamais la place du clavier.
   const [derniereApp] = useState(readLastApp)
-  // ODY10 — badges vivants : UN appel agrégé (endpoint fédéré ARC40), cache
-  // court, JAMAIS bloquant — `{}` au premier rendu, la grille est peinte
-  // d'abord et les compteurs arrivent ensuite.
-  const badgesFederes = useAppBadges()
-  // AVIS330 — la tuile Visites compte SES visites non terminées du jour (le
-  // compte fédéré est celui de la société) ; journée vide → badge fédéré.
-  const visitesComptees = maJournee.filter((v) => !STATUTS_CLOS.includes(v.statut))
-  const nbVisitesDuJour = visitesComptees.length
-  // La journée servie contient aussi les retards : le libellé le dit quand il y en a.
-  const avecRetard = visitesComptees.some(
-    (v) => v.jourServi && v.date_prevue && v.date_prevue < v.jourServi)
-  const badges = useMemo(() => (nbVisitesDuJour > 0
-    ? {
-      ...badgesFederes,
-      visites: {
-        valeur: nbVisitesDuJour,
-        label: avecRetard ? 'Mes visites du jour et en retard' : 'Mes visites du jour',
-        unite: '',
-      },
-    }
-    : badgesFederes), [badgesFederes, nbVisitesDuJour, avecRetard])
+  // L5 H1/H2 — ce qui attend la personne : la bande ET le chiffre des tuiles,
+  // d'un seul appel JAMAIS bloquant (la grille est peinte d'abord).
+  const aTraiter = useATraiter()
+  const badges = useMemo(() => badgesDepuisLignes(aTraiter.lignes), [aTraiter.lignes])
   const [query, setQuery] = useState('')
   const [pinned, setPinned] = useState(readPinned)
   const [recent] = useState(readRecent)
@@ -527,6 +524,38 @@ export default function HomeMenu() {
     return acc
   }, [sections])
 
+  // Les visites en panne ne se disent qu'une fois : par la bande quand elle le
+  // sait, et son « Réessayer » relit aussi la journée.
+  const bandeDitVisites = !bandeMasquee && (aTraiter.nonCharge.includes('visites') || (
+    (aTraiter.etat === 'panne' || aTraiter.etat === 'relance')
+    && aTraiter.lignes.length === 0 && aTraiter.nonCharge.length === 0))
+  const reessayerBande = () => {
+    aTraiter.relire()
+    if (etatJournee === 'panne') relireJournee()
+  }
+
+  const recherchePortail = (
+    <div className="home-menu-searchbar">
+      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+      <input
+        ref={inputRef}
+        type="search"
+        className="home-menu-search-input"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onSearchKeyDown}
+        placeholder="Rechercher une application…"
+        aria-label="Rechercher une application"
+        autoComplete="off"
+        // ODY6 — clavier logiciel de RECHERCHE (touche « Rechercher »
+        // plutôt que « Entrée ») ; la taille ≥16px imposée en CSS empêche
+        // iOS de zoomer sur le champ au focus.
+        inputMode="search"
+        enterKeyHint="search"
+      />
+    </div>
+  )
+
   return (
     <div
       className={`home-menu${tactile ? ' home-menu--tactile' : ''}`}
@@ -543,35 +572,22 @@ export default function HomeMenu() {
               ? 'Touchez une application pour y entrer.'
               : 'Choisissez une application pour y entrer. Tapez pour filtrer.'}
           </p>
+          {bandeMasquee && (
+            <Button type="button" variant="ghost" className="home-menu-bande-remettre" onClick={() => basculerBande(false)}>
+              Afficher « À traiter »
+            </Button>
+          )}
         </header>
 
         {/* C-03 — la connexion mène ici : au téléphone, la prise en main s'y lit. */}
         {tactile && <CarteAccueil className="mb-4" />}
 
-        <div className="home-menu-searchbar">
-          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="search"
-            className="home-menu-search-input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKeyDown}
-            placeholder="Rechercher une application…"
-            aria-label="Rechercher une application"
-            autoComplete="off"
-            // ODY6 — clavier logiciel de RECHERCHE (touche « Rechercher »
-            // plutôt que « Entrée ») ; la taille ≥16px imposée en CSS empêche
-            // iOS de zoomer sur le champ au focus.
-            inputMode="search"
-            enterKeyHint="search"
-          />
-        </div>
+        {bandeMasquee && recherchePortail}
 
         {etatJournee === 'lente' && (
           <p role="status" className="mb-3 text-sm">Visites du jour : chargement…</p>
         )}
-        {(etatJournee === 'panne' || etatJournee === 'relance') && (
+        {!bandeDitVisites && (etatJournee === 'panne' || etatJournee === 'relance') && (
           <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>Visites du jour : non chargé</span>
             <Button
@@ -610,6 +626,21 @@ export default function HomeMenu() {
             </Button>
             {jalonErreur && <p role="alert" className="mt-1 text-sm text-destructive">{jalonErreur}</p>}
           </div>
+        )}
+
+        {!bandeMasquee && (
+          <>
+            <BandeATraiter
+              etat={aTraiter.etat}
+              lignes={aTraiter.lignes}
+              nonCharge={aTraiter.nonCharge}
+              tactile={tactile}
+              sansBoutonPlein={Boolean(visiteCommencee || visiteADemarrer)}
+              onReessayer={reessayerBande}
+              onMasquer={() => basculerBande(true)}
+            />
+            {recherchePortail}
+          </>
         )}
 
         {sections.length === 0 ? (

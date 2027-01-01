@@ -625,3 +625,66 @@
   border-left: 3px solid var(--module-accent, var(--border));
 }
 
+
+/* ── L5 H1 — la bande « À traiter », au-dessus de la grille (portail nuit). ── */
+.home-menu-bande {
+  margin-bottom: 16px;
+  border: 1px solid var(--portal-line);
+  border-radius: 16px;
+  background: var(--portal-field);
+  color: var(--portal-fg);
+}
+.home-menu-bande-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.home-menu-bande-titre { font-size: 1rem; font-weight: 600; }
+.home-menu-bande-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--portal-line);
+}
+.home-menu-bande-ouvre {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 44px;
+  color: inherit;
+}
+.home-menu-bande-nombre {
+  min-width: 2ch;
+  text-align: right;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.home-menu-bande-texte { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.home-menu-bande-quoi { font-weight: 600; }
+.home-menu-bande-detail { font-size: 0.875rem; color: var(--portal-fg-soft); }
+.home-menu-bande-retard { color: #ff8a7a; }
+.home-menu-bande-action { min-height: 44px; min-width: 10rem; }
+.home-menu--tactile .home-menu-bande-action { width: 100%; }
+.home-menu-bande-tout { width: 100%; min-height: 44px; color: var(--portal-fg); }
+
+/* L5 H2 — le chiffre d'une tuile, en mots, sous son nom. */
+.home-menu-tile-compte {
+  font-size: 0.8125rem;
+  line-height: 1rem;
+  color: var(--portal-fg-soft);
+  white-space: nowrap;
+}
+
+/* L5 E10 — masquer / remettre la bande. */
+.home-menu-bande-masquer { min-height: 44px; color: var(--portal-fg-soft); }
+.home-menu-bande-remettre { min-height: 44px; margin-top: 4px; color: var(--portal-fg-soft); }
+.home-menu-bande-masquer:hover,
+.home-menu-bande-remettre:hover { background: var(--portal-field); color: var(--portal-fg); }
