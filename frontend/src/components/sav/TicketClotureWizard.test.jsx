@@ -260,6 +260,29 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
   })
 })
 
+describe('Retouches après essai sur le serveur', () => {
+  it('sans intervention, le compte rendu part en note, à part des motifs, et ne repart pas', async () => {
+    installationsApi.getInterventions.mockResolvedValueOnce({ data: [] })
+    savApi.addTicketPiece.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Stock insuffisant.' } } })
+    const onTermine = vi.fn()
+    await rendreEtChargerReferentiels({ onTermine })
+    cliquer('Cause non trouvée')
+    saisir('Pourquoi la cause n\'est pas trouvée', 'panne disparue')
+    cliquer('Remplacement pièce')
+    await remplirTerrain()
+    expect(screen.getByText(/sera écrit en note sur le ticket/)).toBeInTheDocument()
+    cliquer('Clôturer le ticket')
+    await screen.findByText(/Stock insuffisant\./)
+    cliquer('Réessayer l\'envoi')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(savApi.noterTicket.mock.calls).toEqual([
+      [9, 'Cause non trouvée : panne disparue'],
+      [9, 'Compte rendu : Fusible remplacé.'],
+    ])
+    expect(installationsApi.updateIntervention).not.toHaveBeenCalled()
+  })
+})
+
 describe('ClotureTicket (dialogue de la fiche)', () => {
   it('fermer après un envoi partiel fait relire le ticket par la fiche', async () => {
     savApi.addTicketPiece.mockRejectedValueOnce({

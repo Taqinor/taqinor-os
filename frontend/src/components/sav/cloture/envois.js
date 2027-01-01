@@ -40,14 +40,20 @@ function envoisTerrain({ ticket, saisie, produits, intervention }) {
     libelle: `Photo : ${ph.fichier.name}`,
     envoyer: async () => recordsApi.uploadAttachment('sav.ticket', id, await compressImage(ph.fichier)),
   }))
-  const texte = saisie.compteRendu
-  const compteRendu = intervention && texte !== null && texte !== (intervention.compte_rendu || '')
-    ? [{
-      cle: 'compte-rendu',
-      libelle: 'Compte rendu',
-      envoyer: () => installationsApi.updateIntervention(intervention.id, { compte_rendu: texte }),
-    }] : []
-  return [...pieces, ...photos, ...compteRendu]
+  return [...pieces, ...photos, ...envoisCompteRendu(id, saisie.compteRendu, intervention)]
+}
+
+// Sur l'intervention quand il y en a une, sinon en note sur le ticket.
+function envoisCompteRendu(id, texte, intervention) {
+  if (texte === null) return [] // pas touché
+  if (intervention ? texte === (intervention.compte_rendu || '') : !texte.trim()) return []
+  return [{
+    cle: 'compte-rendu',
+    libelle: 'Compte rendu',
+    envoyer: () => (intervention
+      ? installationsApi.updateIntervention(intervention.id, { compte_rendu: texte })
+      : savApi.noterTicket(id, `Compte rendu : ${texte.trim()}`)),
+  }]
 }
 
 export function construireEnvois(contexte) {

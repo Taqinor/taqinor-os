@@ -133,7 +133,7 @@ export function SectionCompteRendu({ saisie, maj, interventions, intervention, v
       <Titre texte="Compte rendu" />
       {!intervention && (
         <p className="text-sm text-muted-foreground">
-          Aucune intervention sur ce ticket : le compte rendu s&apos;écrit sur une intervention, à créer depuis la fiche.
+          Aucune intervention sur ce ticket : le compte rendu sera écrit en note sur le ticket.
         </p>
       )}
       {interventions.liste.length > 1 && (
@@ -146,11 +146,9 @@ export function SectionCompteRendu({ saisie, maj, interventions, intervention, v
           ))}
         </select>
       )}
-      {intervention && (
-        <textarea aria-label="Compte rendu" rows={3} className={CHAMP} disabled={verrou}
-          value={saisie.compteRendu ?? intervention.compte_rendu ?? ''}
-          onChange={(e) => maj({ compteRendu: e.target.value })} />
-      )}
+      <textarea aria-label="Compte rendu" rows={3} className={CHAMP} disabled={verrou}
+        value={saisie.compteRendu ?? intervention?.compte_rendu ?? ''}
+        onChange={(e) => maj({ compteRendu: e.target.value })} />
     </section>
   )
 }
