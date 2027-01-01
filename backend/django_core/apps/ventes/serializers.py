@@ -1048,6 +1048,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             'signataire_nom': sig.signataire_nom,
             'signed_at': sig.signed_at.isoformat() if sig.signed_at else None,
             'has_pdf': bool(sig.signed_pdf_key),
+            # Signature du CLIENT (lien public, portail, avenant) et non une
+            # acceptation saisie par l'équipe : consentement ET trace du
+            # navigateur (la saisie au bureau n'en passe jamais, y compris
+            # avant ADVS19 où elle posait les drapeaux de consentement).
+            'signee_par_client': bool(
+                (sig.consentement_explicite or sig.consent_esign)
+                and (sig.ip_address or sig.user_agent)),
             # ERR-ACCEPTATION-PDF-SIGNE-SYNCHRONE — rendu hors requête :
             # « pret » / « en_preparation » / « refuse » / « absent ».
             'pdf_signe': etat_pdf_signe(sig),

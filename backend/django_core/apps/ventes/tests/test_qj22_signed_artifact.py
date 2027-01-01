@@ -465,3 +465,38 @@ class TestClientEmailServi(TestCase):
         for serializer in (DevisSerializer, DevisListeSerializer):
             self.assertEqual(
                 serializer(devis).data['client_email'], 'client@exemple.ma')
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# (j) Signature du client vs acceptation saisie par l'équipe
+# ═══════════════════════════════════════════════════════════════════════════
+
+class TestSigneeParClient(TestCase):
+
+    def setUp(self):
+        self.company = _make_company('qj22-qui', 'QJ22 Qui')
+        self.client_obj = _make_client(self.company, 'QJ22 Qui Client')
+
+    def _info(self, ref, **preuve):
+        devis = _make_devis(self.company, self.client_obj, ref,
+                            statut=Devis.Statut.ACCEPTE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='X',
+            signed_at=timezone.now(), **preuve)
+        return DevisSerializer(devis).data['signature_info']
+
+    def test_signature_en_ligne_du_client(self):
+        info = self._info(
+            'DEV-QJ22-Q01', consentement_explicite=True, consent_esign=True,
+            ip_address='203.0.113.7', user_agent='Navigateur')
+        self.assertIs(info['signee_par_client'], True)
+
+    def test_saisie_equipe_sans_consentement(self):
+        info = self._info('DEV-QJ22-Q02', consentement_explicite=False,
+                          consent_esign=False)
+        self.assertIs(info['signee_par_client'], False)
+
+    def test_saisie_equipe_ancienne_avec_drapeaux_mais_sans_navigateur(self):
+        info = self._info('DEV-QJ22-Q03', consentement_explicite=True,
+                          consent_esign=True)
+        self.assertIs(info['signee_par_client'], False)

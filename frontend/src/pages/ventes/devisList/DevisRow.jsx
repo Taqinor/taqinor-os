@@ -157,11 +157,13 @@ export default function DevisRow({ d, ctx }) {
         Option : {d.option_acceptee === 'avec_batterie' ? 'Avec batterie' : 'Sans batterie'}
       </span>
     ) : null,
-    /* QJ22 — « Proposition signée » : un DevisSignature (loi 53-05) existe. */
+    /* QJ22 — un DevisSignature (loi 53-05) existe : signé par le client, ou
+       acceptation saisie au bureau (`signee_par_client` servi à false). */
     d.est_signe ? (
       <span className="inline-flex items-center gap-1 font-medium text-success">
         <Check className="size-3" aria-hidden="true" />
-        Proposition signée
+        {d.signature_info?.signee_par_client === false
+          ? 'Acceptation saisie par l’équipe' : 'Proposition signée'}
         {d.signature_info?.signataire_nom ? ` — ${d.signature_info.signataire_nom}` : ''}
         {d.signature_info?.signed_at ? ` le ${formatDateTime(d.signature_info.signed_at)}` : ''}
       </span>

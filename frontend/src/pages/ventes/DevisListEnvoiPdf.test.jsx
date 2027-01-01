@@ -363,3 +363,27 @@ describe('« Envoyer par email » — l’adresse du client', () => {
     expect(boite.queryByText(/Ce client n’a pas d’adresse e-mail/)).toBeNull()
   })
 })
+
+describe('Badge de signature — client ou saisie par l’équipe', () => {
+  const signe = (id, reference, parClient) => brouillon({
+    id, reference, statut: 'accepte', est_signe: true,
+    signature_info: { signataire_nom: 'M. X', signed_at: null, signee_par_client: parClient },
+  })
+
+  const details = async (extra) => {
+    const user = userEvent.setup()
+    renderList([extra])
+    await user.click(screen.getByRole('button', { name: /Détails du statut/ }))
+  }
+
+  it('signé par le client : « Proposition signée »', async () => {
+    await details(signe(64, 'DEV-SIG-CLIENT', true))
+    expect(await screen.findByText(/Proposition signée/)).toBeInTheDocument()
+  })
+
+  it('saisie par l’équipe : jamais dite « Proposition signée »', async () => {
+    await details(signe(65, 'DEV-SIG-EQUIPE', false))
+    expect(await screen.findByText(/Acceptation saisie par l’équipe/)).toBeInTheDocument()
+    expect(screen.queryByText(/Proposition signée/)).toBeNull()
+  })
+})
