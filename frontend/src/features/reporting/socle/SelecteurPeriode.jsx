@@ -1,0 +1,24 @@
+// Socle Reporting (S2) — choix de période en haut de page, dates écrites.
+import { Segmented } from '../../../ui'
+import { PERIODES, bornesDe, cleDe, libellePeriode } from './periodes'
+
+const CHAMP = 'min-h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground'
+
+export default function SelecteurPeriode({ periode, onChange }) {
+  const borne = (cle) => (e) => onChange({ ...periode, [cle]: e.target.value })
+  return (
+    <div className="mb-4 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="max-w-full overflow-x-auto">
+          <Segmented aria-label="Période" options={PERIODES} value={cleDe(periode)}
+            onChange={(cle) => onChange(bornesDe(cle))} />
+        </div>
+        <input type="date" aria-label="Du" className={CHAMP} value={periode.from}
+          max={periode.to || undefined} onChange={borne('from')} />
+        <input type="date" aria-label="Au" className={CHAMP} value={periode.to}
+          min={periode.from || undefined} onChange={borne('to')} />
+      </div>
+      <p className="text-sm text-muted-foreground" role="status">{libellePeriode(periode)}</p>
+    </div>
+  )
+}
