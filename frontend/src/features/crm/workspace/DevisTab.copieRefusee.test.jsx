@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import DevisTab from './DevisTab'
+import { dateRelanceJ3 } from './devisTabLogique'
+import { toast } from '../../../ui'
 import { leadState, ouvrirEnvoi, installerHooksDevisTab } from '../../../test/devisTabHarness'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
@@ -10,7 +12,10 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
    refusé APRÈS l'envoi. Même harnais que ce fichier (mêmes mocks d'API, même
    `renderTab`, même `ouvrirEnvoi`), réduit à ce que ce cas lit. */
 
-const { shareLinkDevis } = vi.hoisted(() => ({
+const { shareLinkDevis, updateLead, getLead } = vi.hoisted(() => ({
+  // L5F-280 — la fiche relue juste avant de poser la relance, et son écriture.
+  updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+  getLead: vi.fn(() => Promise.resolve({ data: {} })),
   // L5/L-NIV-UI/L-INTPREV — mint/réutilisation du ShareLink (format de POST .../share-link/).
   shareLinkDevis: vi.fn(() => Promise.resolve({
     data: {
@@ -41,7 +46,8 @@ vi.mock('../../../api/crmApi', () => ({
     whatsappDevis: vi.fn(() => Promise.resolve({ data: {} })),
     whatsappDevisApercu: vi.fn(),
     noterLead: vi.fn(() => Promise.resolve({ data: {} })),
-    updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    updateLead,
+    getLead,
     getLeadSalleVenteAnalytics: () => Promise.resolve({ data: null }),
   },
 }))
@@ -146,5 +152,48 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : l’onglet Dev
     expect(facture.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
     expect(facture.getByText(RAISON_OPPOSE)).toBeInTheDocument()
     expect(facture.getByRole('button', { name: 'E-mail' })).toBeInTheDocument()
+  })
+})
+
+describe('L5F-280 — relance J+3 posée à l’envoi, sans moteur de fiche', () => {
+  const devis1 = {
+    id: 1, reference: 'DEV-1', statut: 'brouillon', total_ttc: '5000',
+    date_creation: '2026-01-01', chantier: null,
+  }
+
+  // Sans moteur de fiche (`onAction` absent) : l'envoi relit la fiche et envoie la version.
+  const envoyerAvecRelance = async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true, writable: true,
+    })
+    updateLead.mockClear()
+    renderTab({ state: leadState({ devis: [devis1] }), onAction: undefined })
+    await ouvrirEnvoi(user, { avance: false })
+    await user.click(screen.getByRole('checkbox', { name: 'Proposer une relance J+3' }))
+    await user.click(screen.getByRole('button', { name: /Copier le lien/ }))
+  }
+
+  it('L5F-280 : la relance part avec la version de la fiche relue', async () => {
+    getLead.mockResolvedValueOnce({ data: { lock_version: 4, relance_date: null } })
+    await envoyerAvecRelance()
+    await waitFor(() => expect(updateLead).toHaveBeenCalledWith(7, { relance_date: dateRelanceJ3(), lock_version: 4 }))
+  })
+
+  it('L5F-280 : une date posée entre-temps par un collègue n’est pas écrasée', async () => {
+    getLead.mockResolvedValueOnce({ data: { lock_version: 5, relance_date: '2026-11-20' } })
+    await envoyerAvecRelance()
+    expect(await screen.findByText(/Relance déjà planifiée le .* conservée/)).toBeInTheDocument()
+    expect(updateLead).not.toHaveBeenCalled()
+  })
+
+  it('L5F-280 : refus 409, dit en clair, rien n’est annoncé planifié', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    getLead.mockResolvedValueOnce({ data: { lock_version: 4 } })
+    updateLead.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'La fiche a changé.' } } })
+    await envoyerAvecRelance()
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith('Relance non planifiée : La fiche a changé.'))
+    expect(screen.queryByText(/Relance planifiée le/)).toBeNull()
+    erreur.mockRestore()
   })
 })
