@@ -102,6 +102,19 @@ describe("TP-19 — l'adresse suit la section choisie", () => {
     expect(ouverte()).toBe('Leads')
   })
 
+  // TP-21 — au bureau, la page était restée défilée au niveau du lien cliqué.
+  it('choisir une section remonte en haut de la page', async () => {
+    rendreParametresAvecRouteur()
+    const titre = await screen.findByRole('heading', { level: 2, name: /Paramètres/ })
+    const vises = []
+    window.HTMLElement.prototype.scrollIntoView = function defile(o) { vises.push([this, o]) }
+    choisir('Devis & Factures')
+    delete window.HTMLElement.prototype.scrollIntoView
+    expect(vises).toHaveLength(1)
+    expect(vises[0][0]).toContainElement(titre)
+    expect(vises[0][1]).toEqual({ block: 'start' })
+  })
+
   it('saisie non enregistrée : rien au changement de section, question en quittant la page', async () => {
     const { container, router } = rendreParametresAvecRouteur()
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())

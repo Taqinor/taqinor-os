@@ -192,6 +192,9 @@ export default function ParametresEntreprise() {
     champ?.scrollIntoView?.({ block: 'center' })
     champ?.focus()
   }, [tab])
+  // TP-21 — au bureau, le contenu choisi se montre depuis le haut de la page.
+  const pageRef = useRef(null)
+  const remonter = () => pageRef.current?.scrollIntoView?.({ block: 'start' })
   // Onglets déjà visités (état dérivé pendant le rendu — patron React).
   const [vues, setVues] = useState({})
   if (!vues[tab]) setVues((v) => ({ ...v, [tab]: true }))
@@ -1051,7 +1054,7 @@ export default function ParametresEntreprise() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="mx-auto max-w-[1100px] p-6">
+      <div ref={pageRef} className="mx-auto max-w-[1100px] p-6">
 
         {/* ── Titre de page ── */}
         <div className="mb-4">
@@ -1070,6 +1073,7 @@ export default function ParametresEntreprise() {
             groups={tabGroups}
             activeTab={tab}
             onSelect={setTab}
+            onRemonter={remonter}
             searchSlot={searchBlock}
           />
 

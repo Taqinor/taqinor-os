@@ -11,12 +11,12 @@
 //
 // TP-02 — sous `md` (téléphone) la liste est derrière un bouton : le contenu
 // passe d'abord, le choix (onglet ou résultat de recherche) la referme et rend
-// le focus au bouton. À partir de `md`, rien ne change.
+// le focus au bouton. À partir de `md`, le choix remonte la page (TP-21).
 import { useId, useRef, useState } from 'react'
 import { Menu } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-export default function SettingsSidebar({ groups, activeTab, onSelect, searchSlot }) {
+export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonter, searchSlot }) {
   const [ouvert, setOuvert] = useState(false)
   const boutonRef = useRef(null)
   const panneauId = useId()
@@ -82,7 +82,12 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, searchSlo
       <div
         id={panneauId}
         className={cn('max-md:mt-3', !ouvert && 'max-md:hidden')}
-        onClick={e => { if (e.target.closest('li button, [data-resultat-reglage]')) refermer() }}
+        onClick={e => {
+          if (!e.target.closest('li button, [data-resultat-reglage]')) return
+          // Panneau cliquable alors qu'il n'est pas « ouvert » : c'est le bureau.
+          if (ouvert) refermer()
+          else onRemonter?.()
+        }}
       >
         {searchSlot && <div className="mb-3">{searchSlot}</div>}
         {liste}
