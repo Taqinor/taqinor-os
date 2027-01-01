@@ -31,6 +31,7 @@ import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes
 import useDroitMetier from '../features/sav/useDroitMetier'
 import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
 import { libellePeriode } from '../features/reporting/socle/periodes'
+import { STATUS_LABELS as STATUTS_CHANTIER } from '../features/installations/statuses'
 
 // L9 — types filtrables du Journal d'activité (clés acceptées par ?type=).
 const AUDIT_TYPES = [
@@ -252,16 +253,19 @@ function SavedReportForm({ initial, onSave, onCancel }) {
 function MesRapports() {
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
+  // S3 — une lecture ratée se dit ; elle n'est jamais une liste vide.
+  const [erreur, setErreur] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)  // null = nouveau
   const [deletingId, setDeletingId] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
+    setErreur(false)
     // Toutes les pages (fetchAllPages), jamais la seule page 1.
     fetchAllPages((page, extra) => reportingApi.listSavedReports({ page, ...extra }).then(r => r.data))
       .then(rows => setReports(Array.isArray(rows) ? rows : (rows?.results || [])))
-      .catch(() => setReports([]))
+      .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }, [])
 
@@ -302,6 +306,10 @@ function MesRapports() {
         {[1, 2].map(i => <Skeleton key={i} className="h-20 w-full" />)}
       </div>
     )
+  }
+
+  if (erreur) {
+    return <StateBlock error="Vos rapports n'ont pas pu être chargés." onRetry={load} />
   }
 
   return (
@@ -636,19 +644,19 @@ export function Component() {
         {(onglet === 'ventes' || onglet === 'service') && (
           <>
             <div className="mt-3 flex flex-wrap items-end gap-3">
-            <label className="text-sm">
-              <span className="mb-1 block text-xs text-muted-foreground">Du</span>
-              <Input type="date" value={from} onChange={onFrom} />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-xs text-muted-foreground">Au</span>
-              <Input type="date" value={to} onChange={onTo} />
-            </label>
-            {(from || to) && (
-              <Button variant="outline" size="sm" onClick={onClearPeriod}>
-                Effacer la période
-              </Button>
-            )}
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">Du</span>
+                <Input type="date" value={from} onChange={onFrom} />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">Au</span>
+                <Input type="date" value={to} onChange={onTo} />
+              </label>
+              {(from || to) && (
+                <Button variant="outline" size="sm" onClick={onClearPeriod}>
+                  Effacer la période
+                </Button>
+              )}
             </div>
             <p className="mb-3 mt-1 text-sm text-muted-foreground">{libellePeriode({ from, to })}</p>
           </>
@@ -824,7 +832,7 @@ export function Component() {
                   garde le lien de drill-down par statut). */}
               {service.chantiers_par_statut.length > 0 ? (
                 <BarArrondie
-                  data={service.chantiers_par_statut.map((c) => ({ label: c.statut, value: c.count }))}
+                  data={service.chantiers_par_statut.map((c) => ({ label: STATUTS_CHANTIER[c.statut] || c.statut, value: c.count }))}
                   layout="vertical"
                   tone="info"
                   name="Chantiers"
@@ -838,7 +846,7 @@ export function Component() {
               {/* FG101 — clic sur statut → liste chantiers filtrée */}
               <Table headers={['Statut', 'Nombre']}
                      rows={service.chantiers_par_statut.map(c => [
-                       <DrillLink to={`/chantiers?statut=${encodeURIComponent(c.statut)}`}>{c.statut}</DrillLink>,
+                       <DrillLink to={`/chantiers?statut=${encodeURIComponent(c.statut)}`}>{STATUTS_CHANTIER[c.statut] || c.statut}</DrillLink>,
                        fmt(c.count),
                      ])}
                      footer={['Total', fmt(sumBy(service.chantiers_par_statut, 'count'))]} />

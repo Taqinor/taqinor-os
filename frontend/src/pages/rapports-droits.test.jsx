@@ -220,3 +220,29 @@ describe('Rapports — la période posée est écrite (S2)', () => {
     expect(screen.getByText(/il montre le stock actuel/)).toBeInTheDocument()
   })
 })
+
+describe('Rapports — lecture ratée et statuts de chantier (S3)', () => {
+  it('« Mes rapports » : erreur et Réessayer, jamais une liste vide', async () => {
+    fetchAllPages.mockRejectedValueOnce(new Error('500'))
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: [] })
+    await ouvrir('Mes rapports')
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText('Aucun rapport sauvegardé')).toBeNull()
+    await userEvent.setup().click(reessayer)
+    expect(await screen.findByText('Aucun rapport sauvegardé')).toBeInTheDocument()
+  })
+
+  it('statuts de chantier en français', async () => {
+    apiGet.mockImplementation((url) => (url === '/reporting/reports/service/'
+      ? Promise.resolve({ data: {
+        chantiers_par_statut: [{ statut: 'materiel_commande', count: 2 }],
+        interventions_par_technicien: [],
+      } })
+      : Promise.reject(new Error('hors test'))))
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['installation_voir'] })
+    await ouvrir('Service')
+    expect(await screen.findByRole('link', { name: 'Matériel commandé' }))
+      .toHaveAttribute('href', '/chantiers?statut=materiel_commande')
+    expect(screen.queryByText('materiel_commande')).toBeNull()
+  })
+})
