@@ -3,6 +3,7 @@
 // et `CadenceFrise`. Une seule copie (garde `check_duplicats_litteraux.py`) :
 // un refus NOMMÉ par le serveur se lit ici, une fois, quel que soit le statut.
 import crmApi from '../../../api/crmApi'
+import suiviApi from './suiviApi'
 import { toastError } from '../../../lib/toast'
 
 /** Envoie le geste choisi sur la touche `id` (`fait` | `sauter` | `reporter`). */
@@ -10,7 +11,7 @@ async function lancerGesteTouche(action, id, payload) {
   let res
   if (action === 'fait') res = await crmApi.marquerRelanceEtapeFait(id, payload)
   else if (action === 'sauter') res = await crmApi.marquerRelanceEtapeSautee(id, payload)
-  else if (action === 'reporter') res = await crmApi.reporterRelanceEtape(id, payload)
+  else if (action === 'reporter') res = await (payload.note ? suiviApi.reporterAvecNote : crmApi.reporterRelanceEtape)(id, payload)
   return res
 }
 
@@ -48,6 +49,7 @@ const CHAMPS_REFUSES = {
   perdu_junk: 'Motif junk',
   motif_perte: 'Motif de perte',
   langue: 'Langue du client',
+  note: 'Note',
 }
 const CLES_DE_CHAMP = [...Object.keys(CHAMPS_REFUSES),
   'rappel_le', 'rappel_heure', 'etape', 'frein_principal', 'mode']

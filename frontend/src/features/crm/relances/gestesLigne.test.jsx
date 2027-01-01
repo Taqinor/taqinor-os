@@ -11,6 +11,8 @@ import { RAISONS_CLASSER } from './libellesSuivi'
 import { RAISONS_FROID } from '../raisonsFroid'
 import { COLD_STAGE, SIGNED_STAGE } from '../stages'
 import LigneSuivi from './LigneSuivi'
+import suiviApi from './suiviApi'
+import { traiterGesteTouche } from './refusGeste'
 import { AnnulerArreterControl } from './AnnulerArreter'
 import { PARCOURS, gestes as gestesDeLaTable, typeEtape } from './parcours'
 import { LEXIQUE } from './lexique'
@@ -449,5 +451,66 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
     fireEvent.click(within(document.querySelector('[data-dessous]')).getByRole('button', { name: 'Reporter' }))
     expect(screen.getAllByTestId('reporter-rapide')).toHaveLength(1)
     expect(screen.queryByLabelText('Reporter au')).toBeNull()
+  })
+
+  const precise = (p, date, heure) => {
+    fireEvent.click(p.getByRole('button', { name: /^Date précise/ }))
+    fireEvent.change(p.getByLabelText('Reporter au'), { target: { value: date } })
+    if (heure) fireEvent.change(p.getByLabelText('Heure'), { target: { value: heure } })
+    fireEvent.click(p.getByRole('button', { name: 'Reporter à cette date' }))
+  }
+
+  it.each([
+    ['un jour férié', '2026-10-14', null, /mercredi 14 n’est pas un jour travaillé/],
+    ['une heure fermée', '2026-10-16', '12:30', /12:30 est hors des heures ouvertes ce jour-là : de 09:00 à 20:00, sauf de 11:30 à 15:00/],
+    ['une date passée', '2026-10-09', null, /déjà passée/],
+  ])('L5S-152 %s : écrit sous le champ, rien ne part, la saisie reste', (_nom, date, heure, phrase) => {
+    gestes.onReporter.mockReset().mockResolvedValue({})
+    const p = ouvrir(...SEMAINES.veille)
+    fireEvent.change(p.getByLabelText('Note'), { target: { value: 'Voir le toit' } })
+    precise(p, date, heure)
+    expect(gestes.onReporter).not.toHaveBeenCalled()
+    const refus = p.getByRole('alert')
+    expect(refus).toHaveTextContent(phrase)
+    expect(p.getByLabelText('Reporter au')).toHaveAttribute('aria-describedby', refus.id)
+    expect(p.getByLabelText('Reporter au')).toHaveValue(date)
+    expect(p.getByLabelText('Note')).toHaveValue('Voir le toit')
+  })
+
+  it('L5S-152 un refus du serveur se lit sous le champ, la date et la note restent', async () => {
+    gestes.onReporter.mockReset().mockRejectedValue({ response: { status: 409, data: { erreurs: { rappel_le: 'cette date n’est plus libre.' } } } })
+    const p = ouvrir(...SEMAINES.lundi)
+    fireEvent.change(p.getByLabelText('Note'), { target: { value: 'Voir le toit' } })
+    precise(p, '2026-10-15')
+    expect(await p.findByRole('alert')).toHaveTextContent('« Reporter au » : cette date n’est plus libre.')
+    expect(p.getByLabelText('Reporter au')).toHaveValue('2026-10-15')
+    expect(p.getByLabelText('Note')).toHaveValue('Voir le toit')
+  })
+
+  it('L5S-152 un rappel promis : « prévenez-le avant », sans bloquer ; la note part avec le report', () => {
+    gestes.onReporter.mockReset().mockResolvedValue({})
+    const p = ouvrir(...SEMAINES.lundi, { rappel_convenu_le: '2026-10-12', due_at: '2026-10-12T10:00:00Z' })
+    expect(p.getByTestId('rappel-promis')).toHaveTextContent(/^Rappel promis au client à \d{2}:\d{2} : prévenez-le avant/)
+    fireEvent.change(p.getByLabelText('Note'), { target: { value: ' Voir le toit ' } })
+    fireEvent.click(p.getByRole('button', { name: /^Demain/ }))
+    expect(gestes.onReporter.mock.calls[0][1]).toMatchObject({ rappel_le: '2026-10-13', note: 'Voir le toit' })
+  })
+
+  it('L5S-152 la note traverse jusqu’au serveur ; sans note, l’appel d’aujourd’hui est inchangé', async () => {
+    const avec = vi.spyOn(suiviApi, 'reporterAvecNote').mockResolvedValue({ data: {} })
+    const sans = vi.spyOn(crmApi, 'reporterRelanceEtape').mockResolvedValue({ data: {} })
+    const envoyer = (payload) => traiterGesteTouche({ action: 'reporter', id: 3, payload, setBusyId: vi.fn() })
+    const corps = { rappel_le: '2026-10-13', rappel_heure: '11:00' }
+    await envoyer({ ...corps, note: 'Voir le toit' })
+    expect(avec).toHaveBeenCalledWith(3, { ...corps, note: 'Voir le toit' })
+    await envoyer(corps)
+    expect(sans).toHaveBeenCalledWith(3, corps)
+    expect(avec).toHaveBeenCalledTimes(1)
+  })
+
+  it('L5S-152 la note servie se relit sur la ligne', () => {
+    monter({ note: 'Voir le toit' })
+    fireEvent.click(document.querySelector('.cs-ligne__phrase'))
+    expect(screen.getByText('Voir le toit')).toBeInTheDocument()
   })
 })

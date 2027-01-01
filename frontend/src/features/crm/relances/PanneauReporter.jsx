@@ -65,8 +65,8 @@ export function ReporterLigne({ etape, libelle, joursOuvres, occupe, refus, onRe
         etape={etape} joursOuvres={joursOuvres} occupe={occupe} refus={refus} onDate={setDate} onFerme={onFerme}
         avant={<GenreReport modeReport={modeReport} reportMode={reportMode} setReportMode={setReportMode} veilleProposee={veilleProposee} />}
         suite={modeReport === 'decaler' && <p className="text-xs text-muted-foreground">{GLISSEMENT_DU_PLAN}</p>}
-        onChoisir={({ rappelLe, rappelHeure }) => onReporter({
-          rappel_le: rappelLe, rappel_heure: rappelHeure, ...(modeReport === 'veille' ? { mode: 'veille' } : {}),
+        onChoisir={({ rappelLe, rappelHeure, note }) => onReporter({
+          rappel_le: rappelLe, rappel_heure: rappelHeure, ...(modeReport === 'veille' ? { mode: 'veille' } : {}), ...(note ? { note } : {}),
         })}
       />
     </div>

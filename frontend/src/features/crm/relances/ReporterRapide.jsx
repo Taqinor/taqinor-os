@@ -1,14 +1,15 @@
 import { useContext, useState } from 'react'
-import { Button, Input, Label } from '../../../ui'
+import { Button, Input, Label, Textarea } from '../../../ui'
 import { SansDore } from './marqueSuivi'
+import { LONGUEUR_NOTE } from './suiviApi'
 import BoutonChoix from './BoutonChoix'
 import BoutonDore from './BoutonDore'
 import {
   aujourdhuiCasa, heureCasa, heureDuJour, heureOuverte, heuresDe, jourCourt, joursProposes,
 } from './datesSuivi'
 
-/* L5S-150 — choisir un jour et une heure (maquette, panneau « Reporter ») : le jour, l'heure, la suite,
-   puis une seule phrase d'aide. Toucher un jour envoie aussitôt `onChoisir({ rappelLe, rappelHeure })`, avec
+/* L5S-150 — choisir un jour et une heure (maquette, panneau « Reporter ») : le jour, l'heure, la note, la suite,
+   puis une seule phrase d'aide. Toucher un jour envoie aussitôt `onChoisir({ rappelLe, rappelHeure, note? })`, avec
    l'heure écrite sur son bouton. Jours et heures viennent de `file.jours_ouvres` (réglages et congés de la
    société) ; au-delà des jours servis, une date précise part telle quelle : c'est le serveur qui juge. */
 
@@ -26,7 +27,9 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
   })
   const [precise, setPrecise] = useState(jours.length ? null : { date: '', heure: HEURE_PAR_DEFAUT })
   const [erreur, setErreur] = useState('')
+  const [note, setNote] = useState('')
   const champ = `report-${etape.id}`
+  const choisir = (date) => onChoisir({ ...date, ...(note.trim() ? { note: note.trim() } : {}) })
 
   const changer = (valeurs) => {
     setErreur('')
@@ -44,19 +47,25 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
       const plage = plageDu(precise.date)
       setErreur(`${precise.heure} est hors des heures ouvertes ce jour-là : de ${plage.debut} à ${plage.fin}${
         plage.pause ? `, sauf de ${plage.pause.debut} à ${plage.pause.fin}` : ''}.`)
-    } else onChoisir({ rappelLe: precise.date, rappelHeure: precise.heure })
+    } else choisir({ rappelLe: precise.date, rappelHeure: precise.heure })
   }
   const dit = erreur || refus
   return (
     <div className="cs-report" data-testid="reporter-rapide">
       {avant}
+      {/* L5S-152 — dit, jamais bloqué : c'est au commercial de prévenir. */}
+      {etape.rappel_convenu_le && (
+        <p className="text-xs font-medium text-warning-text" data-testid="rappel-promis">
+          Rappel promis au client{heureCasa(etape.due_at) && <> à <bdi dir="ltr">{heureCasa(etape.due_at)}</bdi></>} : prévenez-le avant de changer.
+        </p>
+      )}
       <div className="cs-report__jours" role="group" aria-label="Jour">
         {jours.map(({ nom, date }, i) => {
           const h = heureDuJour(plageDu(date), heure)
           return (
             <Button
               key={date} type="button" variant={i || sansDore || precise ? 'outline' : 'default'} className="cs-report__jour" disabled={occupe}
-              onClick={() => onChoisir({ rappelLe: date, rappelHeure: h })}
+              onClick={() => choisir({ rappelLe: date, rappelHeure: h })}
             >
               <span>{nom}</span>
               <small>{jourCourt(date)}, <bdi dir="ltr">{h}</bdi></small>
@@ -102,6 +111,13 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
           ))}
         </div>
       )}
+      <div className="cs-report__note">
+        <Label className="text-xs" htmlFor={`${champ}-note`}>Note</Label>
+        <Textarea
+          id={`${champ}-note`} rows={1} maxLength={LONGUEUR_NOTE} value={note} dir="auto"
+          placeholder="Facultatif : revient sur la ligne ce jour-là" onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
       {suite}
       <div className="cs-report__pied">
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Fermer</Button>
