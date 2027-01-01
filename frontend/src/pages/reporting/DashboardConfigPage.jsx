@@ -15,6 +15,8 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import DashboardFilterBar from '../../features/reporting/DashboardFilterBar'
 import RepartitionLangueWidget from '../../features/reporting/RepartitionLangueWidget'
 import { ChargementPage } from '../../ui/ChargementPage'
+import PageHeader from '../../components/layout/PageHeader'
+import { StateBlock } from '../../components/StateBlock'
 
 /* WR8 — Gestionnaire de configuration de tableau de bord (FG96).
    CRUD des configs par UTILISATEUR ou par PALIER de rôle : choix des cartes
@@ -50,6 +52,14 @@ const TIERS = [
   { value: 'normal', label: 'Normal' },
 ]
 const TIER_LABEL = Object.fromEntries(TIERS.map((t) => [t.value, t.label]))
+
+// Provenance servie par `dashboard-config/effective/`.
+const SOURCE_LABELS = {
+  per_user: 'Réglage personnel',
+  role_default: 'Réglage de votre rôle',
+  python_default: 'Réglage d’origine',
+  global_default: 'Réglage d’origine',
+}
 
 const SCOPES = [
   { value: 'tier', label: 'Palier de rôle' },
@@ -90,13 +100,21 @@ export default function DashboardConfigPage() {
   const [selectedDashboardId, setSelectedDashboardId] = useState('')
   const [selectedLayout, setSelectedLayout] = useState(null)
 
+  const [dashboardsEnEchec, setDashboardsEnEchec] = useState(false)
+  // « Réessayer » relance toutes les lectures de l'écran.
+  const [essai, setEssai] = useState(0)
+  const reessayer = () => setEssai((n) => n + 1)
   useEffect(() => {
     let active = true
     coreApi.dashboards.list()
-      .then((r) => { if (active) setDashboards(r.data?.results ?? r.data ?? []) })
-      .catch(() => { if (active) setDashboards([]) })
+      .then((r) => {
+        if (!active) return
+        setDashboards(r.data?.results ?? r.data ?? [])
+        setDashboardsEnEchec(false)
+      })
+      .catch(() => { if (active) setDashboardsEnEchec(true) })
     return () => { active = false }
-  }, [])
+  }, [essai])
 
   const selectDashboard = (id) => {
     setSelectedDashboardId(id)
@@ -129,11 +147,12 @@ export default function DashboardConfigPage() {
         setConfigs(c)
         setEffective(e.data)
         setUsers(u)
+        setConfigsEnEchec(false)
       })
       .catch(() => { if (active) setConfigsEnEchec(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [essai])
 
   const openCreate = () => {
     setScope('tier')
@@ -208,18 +227,16 @@ export default function DashboardConfigPage() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">Configuration des tableaux de bord</h1>
-        <div className="page-subtitle">
-          Choisissez les cartes affichées par utilisateur ou par palier de rôle.
-        </div>
-      </div>
+      <PageHeader
+        title="Configuration des tableaux de bord"
+        subtitle="Choisissez les cartes affichées par utilisateur ou par palier de rôle."
+      />
 
       {effective && (
         <Card className="mb-4">
           <CardContent className="flex flex-wrap items-center gap-2 p-4" data-testid="effective-config">
             <span className="text-sm font-semibold">Ma configuration effective</span>
-            <Badge tone="neutral">{effective.source}</Badge>
+            <Badge tone="neutral">{SOURCE_LABELS[effective.source] || effective.source}</Badge>
             <span className="text-sm text-muted-foreground">
               {(effective.cards || []).map((k) => CARD_LABELS[k] || k).join(', ')}
             </span>
@@ -230,6 +247,10 @@ export default function DashboardConfigPage() {
       {/* XPLT9 — sélecteur de dashboard FG381 + sa barre de filtres globaux
           (plage de dates, commercial, canal, catégorie produit), persistés
           dans `layout.globalFilters`. */}
+      <StateBlock
+        error={dashboardsEnEchec && 'Impossible de lire la liste des tableaux de bord.'}
+        onRetry={reessayer}
+      />
       {dashboards.length > 0 && (
         <Card className="mb-4">
           <CardContent className="flex flex-col gap-3 p-4">
@@ -246,6 +267,12 @@ export default function DashboardConfigPage() {
                 </SelectContent>
               </Select>
             </div>
+            {/* Le serveur lit `layout.global_filters`, la barre écrit
+                `globalFilters` : ces filtres n'agissent sur aucun chiffre. */}
+            <p className="text-sm text-muted-foreground">
+              Ces filtres sont enregistrés avec le tableau de bord, mais ils ne
+              changent pas encore les chiffres affichés.
+            </p>
             {selectedDashboardId && (
               <DashboardFilterBar
                 dashboardId={Number(selectedDashboardId)}
@@ -273,7 +300,7 @@ export default function DashboardConfigPage() {
       {configsEnEchec && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           Configurations pas à jour — lecture impossible.{' '}
-          <Button size="sm" variant="outline" onClick={reload}>Réessayer</Button>
+          <Button size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>
       )}
       {loading ? (

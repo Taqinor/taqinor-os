@@ -3,12 +3,13 @@ import { Copy, Link2, Plus, Ban, Users } from 'lucide-react'
 import coreApi from '../../api/coreApi'
 import fetchAllPages, { lireToutesLesPages } from '../../utils/fetchAllPages'
 import {
-  Badge, Button, DataTable, EmptyState, Select, SelectTrigger, SelectValue,
+  Badge, Button, DataTable, EmptyState, StatusPill, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { TableauNu } from '../../ui/TableauDefilant'
+import PageHeader from '../../components/layout/PageHeader'
 
 /* ============================================================================
    XPLT10 — Partage de dashboard : lien public tokenisé (créer/révoquer).
@@ -80,6 +81,10 @@ export default function DashboardSharePage() {
   // AERR130 — relecture en échec : liens et partages restent, avis + Réessayer.
   const [liensEnEchec, setLiensEnEchec] = useState(false)
   const [internesEnEchec, setInternesEnEchec] = useState(false)
+  // « Réessayer » relance les lectures du bloc (pas seulement la liste).
+  const [essaiLiens, setEssaiLiens] = useState(0)
+  const [essaiInternes, setEssaiInternes] = useState(0)
+  const [internesLus, setInternesLus] = useState(false)
   const reload = () => fetchAllPages((page, { page_size: pageSize } = {}) =>
     coreApi.dashboardsPartages.list({ page, page_size: pageSize }).then((r) => r.data))
     .then((rows) => { setPartages(Array.isArray(rows) ? rows : (rows?.results ?? [])); setLiensEnEchec(false) })
@@ -97,11 +102,12 @@ export default function DashboardSharePage() {
         if (!active) return
         setDashboards(d.data?.results ?? d.data ?? [])
         setPartages(p)
+        setLiensEnEchec(false)
       })
       .catch(() => { if (active) setLiensEnEchec(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [essaiLiens])
 
   const creerLien = () => {
     if (!selectedDashboard) return
@@ -137,10 +143,12 @@ export default function DashboardSharePage() {
         if (!active) return
         setInternes(i)
         setMembres(u)
+        setInternesEnEchec(false)
       })
       .catch(() => { if (active) setInternesEnEchec(true) })
+      .finally(() => { if (active) setInternesLus(true) })
     return () => { active = false }
-  }, [])
+  }, [essaiInternes])
 
   const partagerEnInterne = (event) => {
     event.preventDefault()
@@ -202,7 +210,9 @@ export default function DashboardSharePage() {
     {
       id: 'statut', header: 'Statut', width: 120,
       accessor: (r) => (r.actif ? 'Actif' : 'Révoqué'),
-      cell: (v, r) => <Badge tone={r.actif ? 'success' : 'neutral'}>{r.actif ? 'Actif' : 'Révoqué'}</Badge>,
+      cell: (v, r) => (
+        <StatusPill tone={r.actif ? 'success' : 'neutral'} label={r.actif ? 'Actif' : 'Révoqué'} />
+      ),
     },
     {
       id: 'actions', header: '', width: 120, align: 'right',
@@ -219,12 +229,10 @@ export default function DashboardSharePage() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">Partage de tableaux de bord</h1>
-        <div className="page-subtitle">
-          Liens publics en lecture seule, ouverts sans connexion et révocables à tout moment.
-        </div>
-      </div>
+      <PageHeader
+        title="Partage de tableaux de bord"
+        subtitle="Liens publics en lecture seule, ouverts sans connexion et révocables à tout moment."
+      />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
@@ -244,7 +252,7 @@ export default function DashboardSharePage() {
       {liensEnEchec && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           Liens pas à jour — le serveur n’a pas répondu.{' '}
-          <Button size="sm" variant="outline" onClick={reload}>Réessayer</Button>
+          <Button size="sm" variant="outline" onClick={() => setEssaiLiens((n) => n + 1)}>Réessayer</Button>
         </p>
       )}
       {loading ? (
@@ -373,10 +381,10 @@ export default function DashboardSharePage() {
         {internesEnEchec && (
           <p role="status" className="mb-3 text-sm text-muted-foreground">
             Partages internes pas à jour.{' '}
-            <Button size="sm" variant="outline" onClick={reloadInternes}>Réessayer</Button>
+            <Button size="sm" variant="outline" onClick={() => setEssaiInternes((n) => n + 1)}>Réessayer</Button>
           </p>
         )}
-        {internes.length === 0 ? (!internesEnEchec && (
+        {!internesLus ? <ChargementPage /> : internes.length === 0 ? (!internesEnEchec && (
           <EmptyState
             icon={Users}
             title="Aucun partage interne"
