@@ -291,3 +291,21 @@ lancés par cette session. Mesure fine à faire par `cout_session.py` à la prem
 - En cours : verdict par exigence par un autre agent (`maquette/VERDICT.md`) ; liste ordonnée des tâches (`TACHES.md`).
 - Ensuite : corriger la maquette d'après le verdict ; poser les questions à Reda en une fois ; ajuster les deux cartes cloud d'après `TACHES.md` (elles ne démarrent que sur son clic) ; reporter les tâches dans les plans au premier lot.
 - Toujours vrai : aucun fichier de produit modifié, aucun test lancé, aucune PR ouverte.
+
+## PR 1819 FUSIONNÉE le 01/01/2027 à 20:00 UTC (`0bf8ae9939`) — NON DÉPLOYÉE
+
+Lot 2 (restes de la liste et serveur hors liste). Sortie une première fois de la file à 16:55 UTC (deux contrôles de file
+rouges, `api-fuzz-pr (3)` et `backend-tests`, que la CI d'une PR ne joue pas), puis conflits avec `main` résolus ; remise
+en file à 19:13 UTC sur `d27a278db1`, file verte.
+
+- **Cochées (14), total 138 sur 312** : 033, 046, 058, 059, 060, 068, 070, 074, 142, 164, 289, 291, 295, 299.
+  Preuves : `taches-prouvees-pr1819.md` et `essai-lot2.md` (dossier de preuves hors dépôt).
+- **Laissées ouvertes** : 069 (le bouton WhatsApp de la fiche n'appelle pas encore `discussion-ouverte` ; vu à l'essai),
+  034 (deux fonctions restent dans `serializers.py`), 071 (l'action en masse n'écrit ni auteur ni date), 073, 163, 165, 256.
+- **En construction, pas encore en PR** (une seule PR à venir, `l5-crm-fiche/fiche`) : fiche écran, fiche moteur et part de
+  la liste, lot 3 serveur, lot 3 liste. Vérificateurs du 01/01 : 16 tâches de la fiche et 19 du serveur jugées prouvées à la
+  lecture, à cocher après fusion ; défauts renvoyés aux sessions (`taches-prouvees-fiche-1.md`,
+  `taches-prouvees-lot3-serveur.md`, `essai-fiche-1.md`).
+- **Décision prise sans Reda, à lui redire** : L5F-267, les 3 points de score « visite acceptée » sont retirés (la tâche
+  interdit de changer une décision automatique).
+- **ERP d'essai** : partagé avec la campagne suivi ; lire `/opt/taqinor-essai/code-courant-sha` et prévenir avant de livrer.
