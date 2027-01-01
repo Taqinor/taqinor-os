@@ -12,11 +12,12 @@ Ce qui est rangé (contrat ``contract_samples/conception_lead.json``) : la
 sortie du moteur, dont ``blocs`` = le contenu COMPLET de ``etude_params`` tel
 que le devis automatique né de cette conception le porterait (sans les notes
 vendeur ``journal_auto``), et ``declencheur`` dont la ``raison`` est LA phrase
-que lit l'utilisateur (« Recalculé le 23/11 à 14 h 05 : Facture hiver 900 →
+que lit l'utilisateur (« Recalculé le 23/11 à 14 h 05 : Facture mensuelle (MAD/mois) 900 →
 1 200 MAD »), recopiée telle quelle par le chatter du CRM. Aucune clé d'achat ni de
 marge n'entre dans ``valeurs`` ni ``blocs`` (parcours récursif). Aucun devis
 n'est lu ni écrit ici : un devis envoyé ou accepté ne bouge jamais.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -321,8 +322,20 @@ class SaisieRefusee(ValueError):
         self.champ = champ
 
 
+@contextmanager
+def _pose_lue_une_fois():
+    """L93K-1 — l'aperçu n'écrit rien : la simulation du calepinage et le productible qu'il en tire y sont lus une
+    fois. Une taille autre que la pose (l'option à 5 panneaux d'une pose de 8) les relisait 27 fois."""
+    from apps.ventes.conception.porte_calepinage import une_publication_par_dossier
+    from apps.ventes.horaire.productible_pose import servi_lu_une_fois
+
+    with une_publication_par_dossier(), servi_lu_une_fois():
+        yield
+
+
+@_pose_lue_une_fois()
 def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, saisies=None, imposes=None,
-                      investissement=None, devis=None):
+                      investissement=None, devis=None, deux_options=False):
     """ADEV137/ADEV152 — la sortie du moteur (contrat, clés ``CLES_SORTIE``)
     pour des valeurs TAPÉES et non enregistrées, SANS AUCUNE ÉCRITURE : le
     porteur (lead, ou calepinage sans lead) est copié en mémoire, ses colonnes
@@ -333,7 +346,9 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     illisible. E7d (M1) : ``investissement`` = ``{option: MAD TTC de vente}`` des
     lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``).
     MAJEUR1i : ``devis`` = le devis ouvert ; la pose écartée par la saisie, le calcul se fait sur SA
-    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé."""
+    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé.
+    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options : « sans » y garde les
+    journées types de son document (D-ACAL-416 : plus tard)."""
     import copy
 
     from django.core.exceptions import ValidationError
@@ -382,12 +397,14 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
                                                 imposition_du_corps(imposes or {}) or None)
         try:
             resultat = calculer_conception(copie, company, imposes=composition, investissement=prix,
-                                           calepinage_id=pk, souple=souple,
+                                           calepinage_id=pk, souple=souple, pour_l_ecran=True,
+                                           deux_options=deux_options,
                                            devis_ouvert=devis if lu is not None and pk is None else None)
         except SimulationEnCours:
             if nomme:
                 raise
-            resultat = calculer_conception(copie, company, imposes=composition, investissement=prix, souple=souple)
+            resultat = calculer_conception(copie, company, imposes=composition, investissement=prix, souple=souple,
+                                           pour_l_ecran=True)
             resultat.suppositions = [*resultat.suppositions, P.pose_non_simulee()]
         _tailles_des_options(resultat)
     for champ in saisies:
@@ -574,9 +591,9 @@ def premier_calcul_en_masse(company, lead_id):
 # ── La phrase « pourquoi » (lue telle quelle au chatter du lead) ─────────────
 
 def phrase_du_declencheur(lead, champs, origine, quand, company=None):
-    """« Recalculé le 23/11 à 14 h 05 : Facture hiver 900 → 1 200 MAD » — date et
+    """« Recalculé le 23/11 à 14 h 05 : Facture mensuelle (MAD/mois) 900 → 1 200 MAD » — date et
     heure locales, chaque champ changé sous le libellé que montrent la fiche et
-    l'historique du lead (``crm.activity.TRACKED_FIELDS``), avant → après."""
+    l'historique du lead (``crm.selectors.libelle_champ_lead``), avant → après."""
     from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
     from core.tz_display import to_company_tz
 
@@ -656,11 +673,11 @@ def _champ_du_modele(lead, champ):
 
 
 def libelle_champ(lead, champ):
-    # Le libellé de l'historique du lead : la ligne « pourquoi » s'y pose (ALEA69).
+    # Le nom du champ tel que la fiche du lead l'affiche (L5F-198) : la ligne « pourquoi » s'y pose (ALEA69).
     from apps.crm.selectors import libelle_champ_lead
     from apps.ventes.conception.societe import LIBELLES
 
-    libelle = LIBELLES.get(champ) or libelle_champ_lead(champ)
+    libelle = LIBELLES.get(champ) or libelle_champ_lead(champ, lead)
     if libelle:
         return libelle
     modele = _champ_du_modele(lead, champ)

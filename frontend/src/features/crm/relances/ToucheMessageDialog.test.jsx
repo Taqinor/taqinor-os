@@ -127,7 +127,7 @@ describe('CAD70 — sans catalogue Réalisations, le J4 le dit et guide', () => 
     crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: SANS_PREUVE })
     render(<ToucheMessageDialog etape={ETAPE_J4} open onOpenChange={() => {}} />)
     const aide = await screen.findByTestId('preuve-manquante')
-    expect(aide).toHaveTextContent('Aucune réalisation publiée : choisissez-en une ou passez cette touche.')
+    expect(aide).toHaveTextContent('Aucune réalisation publiée : choisissez-en une ou passez cette étape.')
     expect(aide.querySelector('a')).toHaveAttribute('href', '/parametres')
     expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Copier/ })).not.toBeInTheDocument()
@@ -276,5 +276,86 @@ describe('A6-06 — sur la fiche d’exemple, un simple message WhatsApp prêt',
     expect(screen.getByRole('heading', { name: 'WhatsApp — Exemple' })).toBeInTheDocument()
     expect(screen.getByText('Message WhatsApp prêt : relisez-le, puis ouvrez WhatsApp.')).toBeInTheDocument()
     expect(screen.queryByTestId('touche-appel-dialogue')).toBeNull()
+  })
+})
+
+/* MRY14/MRY13 — aperçu du message AVANT ouverture de WhatsApp (décision D5 :
+   aucun envoi automatique, le clic humain reste seul maître). Cas venus de
+   l'ancien chemin `pages/crm/`, retiré : même composant, mêmes attentes. */
+const MESSAGE_OMISE = exempleContrat('crm', 'relance_etape_message', 'exemple_phrase_omise')
+const MESSAGE_INVALIDE = exempleContrat('crm', 'relance_etape_message', 'exemple_numero_invalide')
+const ETAPE_SIMPLE = { id: 412, lead: 1489, lead_nom: 'Client Test' }
+
+describe('MRY14 ToucheMessageDialog', () => {
+  it('charge et affiche le message rendu au montage', async () => {
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open onOpenChange={() => {}} />)
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(ETAPE_SIMPLE.id))
+    expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
+  })
+
+  it('« Ouvrir WhatsApp » ouvre le lien PUIS marque la touche côté serveur', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
+    const onSent = vi.fn()
+    const onOpenChange = vi.fn()
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open onOpenChange={onOpenChange} onSent={onSent} />)
+    await screen.findByText(MESSAGE.message)
+    fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(openSpy).toHaveBeenCalledWith(MESSAGE.wa_url, '_blank', 'noopener')
+    await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledWith(ETAPE_SIMPLE.id))
+    await waitFor(() => expect(onSent).toHaveBeenCalledWith(ETAPE_SIMPLE.id, expect.any(Object)))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    openSpy.mockRestore()
+  })
+
+  it('affiche l\'avertissement quand une phrase a été omise (placeholder manquant)', async () => {
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: MESSAGE_OMISE })
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open onOpenChange={() => {}} />)
+    expect(await screen.findByText(MESSAGE_OMISE.message)).toBeInTheDocument()
+    expect(screen.getByText(/date_validite/)).toBeInTheDocument()
+  })
+
+  it('numéro inexploitable : bouton « Ouvrir WhatsApp » désactivé', async () => {
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: MESSAGE_INVALIDE })
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open onOpenChange={() => {}} />)
+    await screen.findByText(MESSAGE_INVALIDE.message)
+    expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeDisabled()
+    expect(screen.getByText(/Aucun numéro exploitable/)).toBeInTheDocument()
+  })
+
+  it('un message en darija se lit de droite à gauche (dir="rtl")', async () => {
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: { ...MESSAGE, langue: 'darija' } })
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open onOpenChange={() => {}} />)
+    const bloc = await screen.findByText(MESSAGE.message)
+    expect(bloc).toHaveAttribute('dir', 'rtl')
+    expect(bloc).toHaveAttribute('lang', 'ar')
+  })
+
+  it('un message en français garde le sens de lecture automatique', async () => {
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open onOpenChange={() => {}} />)
+    const bloc = await screen.findByText(MESSAGE.message)
+    expect(bloc).toHaveAttribute('dir', 'auto')
+  })
+
+  it('ne charge rien quand fermé', () => {
+    render(<ToucheMessageDialog etape={ETAPE_SIMPLE} open={false} onOpenChange={() => {}} />)
+    expect(crmApi.getRelanceEtapeMessage).not.toHaveBeenCalled()
+  })
+
+  // CAD-A — l'accusé de RÉPONSE (« stop_contact », « rappel_plus_tard ») : même
+  // forme de contrat, rendu pour le client de la touche ; la touche est DÉJÀ
+  // close, donc rien n'est journalisé comme « message ouvert ».
+  it('message_cle : charge le texte de réponse et ne marque aucune touche', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
+    const onOpenChange = vi.fn()
+    const etape = { ...ETAPE_SIMPLE, message_cle: 'stop_contact' }
+    render(<ToucheMessageDialog etape={etape} open onOpenChange={onOpenChange} />)
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage)
+      .toHaveBeenCalledWith(ETAPE_SIMPLE.id, 'stop_contact'))
+    await screen.findByText(MESSAGE.message)
+    fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(openSpy).toHaveBeenCalledWith(MESSAGE.wa_url, '_blank', 'noopener')
+    expect(crmApi.whatsappRelanceEtape).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    openSpy.mockRestore()
   })
 })

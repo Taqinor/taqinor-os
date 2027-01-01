@@ -13,7 +13,7 @@ CAD97 (« demain » annoncé pour un barreau posé à son délai).
 
 LA RÉPONSE. La promesse n'est plus écrite à l'écran : elle est CALCULÉE ICI, à
 partir des MÊMES tables et fonctions de décision que le moteur
-(``CADENCES_ARRETEES_PAR_ISSUE``, ``_palier_sans_reponse``, les libellés de
+(``CADENCES_ARRETEES_PAR_ISSUE``, ``prochain_palier_sans_reponse``, les libellés de
 filet et de visite, les barreaux actifs du gabarit, ``REPONSES_TOUCHE``), et
 servie avec la touche (clé ``suites`` du contrat ``relance_etape_v2``) : pour
 chaque réponse que l'écran propose, une LISTE DE CODES D'EFFET. L'écran ne
@@ -151,7 +151,7 @@ ETAPE_RAPPEL_CONVENU_A_LA_DATE = 'etape_rappel_convenu_a_la_date'
 # SUIVI E12 (30/09/2026) — « Planifier la visite » sans réponse : l'étape est
 # reposée pour demain.
 ETAPE_PLANIFIER_DEMAIN = 'etape_planifier_demain'
-# D-CADV22-PROMESSE (Reda, 02/11/2026) — la dernière touche ne peut pas parquer
+# D-CADV22-PROMESSE (fondateur, 02/11/2026) — la dernière touche ne peut pas parquer
 # (trop peu d'appels tracés, ou aucune touche) : un autre appel, jamais le devis
 # (``cadence_plan._poser_touche_avant_froid``). ``conditions_de_parcage`` dit
 # le compte, servi à côté des codes (clé ``conditions_suite``).
@@ -794,7 +794,7 @@ def _codes_filet(etape, issue, est_actif):
     return [ETAPE_DEVIS_DEMAIN_SAUF_SUIVI]
 
 
-def _codes_a_cote_du_plan(issue, *, visite, cle=''):
+def _codes_a_cote_du_plan(issue, *, cle=''):
     """Une touche posée À CÔTÉ du plan en cours (geste de visite, passation) :
     ce qu'elle déclenche dépend de ce qui reste OUVERT à côté d'elle — d'où
     des phrases conditionnelles, vérifiées dans chacune de leurs branches.
@@ -844,7 +844,7 @@ def _codes_sauter(etape, *, nature, derniere, au_froid, est_actif, lecteur=None)
     if nature == NATURE_FILET:
         return _codes_filet(etape, '', est_actif)
     if nature in (NATURE_VISITE, NATURE_PASSATION):
-        return _codes_a_cote_du_plan('', visite=nature == NATURE_VISITE)
+        return _codes_a_cote_du_plan('')
     return _codes_barreau(etape, '', derniere=derniere, au_froid=au_froid,
                           est_actif=est_actif, lecteur=lecteur)
 
@@ -1023,9 +1023,9 @@ def _ce_que_la_cloture_trace(cle, etape, lecteur):
 
 
 def conditions_de_parcage(etape, *, ordres=None, lecteur=None):
-    """D-CADV22-PROMESSE (Reda, 02/11/2026) — ``{cle: phrase}`` pour chaque
+    """D-CADV22-PROMESSE (fondateur, 02/11/2026) — ``{cle: phrase}`` pour chaque
     réponse de la DERNIÈRE touche qui n'atteindrait pas la mise au Froid :
-    « 3 appels sur 5 tracés », « Aucune touche tracée ». Vide sinon.
+    « 3 appels sur 5 tracés », « Aucune étape tracée ». Vide sinon.
 
     La règle est celle du parcage (``fiche_funnel.manque_au_parcage``), lue APRÈS
     la clôture que la réponse ferait ; aucune écriture, aucune requête hors d'une
@@ -1067,7 +1067,7 @@ def conditions_de_parcage(etape, *, ordres=None, lecteur=None):
         conditions[cle] = (
             f'{trouves} appel{"s" if trouves > 1 else ""} sur {requis} '
             f'tracé{"s" if trouves > 1 else ""}' if requis
-            else 'Aucune touche tracée')
+            else 'Aucune étape tracée')
     return conditions
 
 
@@ -1202,9 +1202,7 @@ def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
             elif nature == NATURE_FILET:
                 codes = _codes_filet(etape, issue, est_actif)
             elif nature in (NATURE_VISITE, NATURE_PASSATION):
-                codes = _codes_a_cote_du_plan(
-                    issue, visite=nature == NATURE_VISITE,
-                    cle=cle_de(etape))
+                codes = _codes_a_cote_du_plan(issue, cle=cle_de(etape))
             else:
                 codes = _codes_barreau(
                     etape, issue, derniere=derniere, au_froid=au_froid,

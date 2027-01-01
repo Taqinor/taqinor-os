@@ -30,24 +30,24 @@
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-perdu,
   .lv-table tbody tr.lv-row-perdu:hover {
-    background: color-mix(in srgb, var(--destructive, #dc2626) 8%, transparent);
+    background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 8%, transparent);
   }
 }
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-perdu:hover {
-    background: color-mix(in srgb, var(--destructive, #dc2626) 14%, transparent);
+    background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 14%, transparent);
   }
 }
 
 /* Lead archivé : ligne grisée/atténuée (visible via Tous / Archivés). */
 .lv-table tbody tr.lv-row-archived {
   opacity: 0.55;
-  background: var(--muted, #f1f5f9);
+  background: var(--surface-2, var(--muted));
 }
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-archived:hover {
     opacity: 0.75;
-    background: var(--accent, #e2e8f0);
+    background: var(--surface-2, var(--accent));
   }
 }
 
@@ -67,18 +67,18 @@
 }
 @media (hover: hover) {
   .lv-th-btn:hover {
-    color: var(--cat-navy, #0b1f3a);
+    color: var(--texte-1, var(--cat-navy));
   }
 }
 .lv-th-btn:focus-visible {
-  outline: 2px solid var(--cat-gold, #f5a623);
+  outline: 2px solid var(--or, var(--cat-gold));
   outline-offset: 2px;
   border-radius: 4px;
 }
 .lv-sort-ind {
-  font-size: 0.6rem;
+  font-size: var(--t-12, 0.6rem);
   min-width: 0.7em;
-  color: var(--cat-gold, #f5a623);
+  color: var(--or, var(--cat-gold));
 }
 
 /* ── Colonne Lead ── */
@@ -90,23 +90,24 @@
 }
 .lv-lead-name {
   font-weight: 600;
-  color: var(--cat-navy, #0b1f3a);
+  color: var(--texte-1, var(--cat-navy));
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
+.lv-nom-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-lead-societe {
-  font-size: 0.75rem;
-  color: var(--muted-foreground, #94a3b8);
+  font-size: var(--t-12, 0.75rem);
+  color: var(--texte-2, var(--muted-foreground));
 }
 .lv-badge-perdu {
   display: inline-block;
   padding: 1px 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--destructive, #dc2626) 14%, transparent);
-  color: var(--destructive, #b91c1c);
-  font-size: 0.66rem;
-  font-weight: 700;
+  background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 14%, transparent);
+  color: var(--retard-texte, var(--destructive));
+  font-size: var(--t-12, 0.66rem);
+  font-weight: var(--graisse-forte, 700);
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -116,29 +117,272 @@
   display: inline-block;
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--t-12, 0.74rem);
+  font-weight: var(--graisse-forte, 700);
   white-space: nowrap;
+}
+
+/* ── Cellules de la maquette : rond devant le nom, téléphone, colonnes de droite ── */
+.lv-nom { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lv-nom > .lv-lead-cell { flex: 1 1 auto; }
+.lv-tel { display: inline-flex; align-items: center; gap: 8px; }
+.lv-tel > a:first-child { color: inherit; font-variant-numeric: tabular-nums; }
+.lv-tel-bouton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--texte-3);
+}
+@media (hover: hover) {
+  .lv-table tbody tr:hover .lv-tel-bouton { background: var(--surface-3); color: var(--texte-1); }
+  .lv-table tbody tr .lv-tel-bouton:hover { background: var(--surface-2); }
+}
+.lv-table th.lv-dte, .lv-table td.lv-dte {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Au bureau, l'appel est dans la colonne Téléphone ; WhatsApp ne se montre
+   qu'au survol ou au clavier, la cellule Nom reste celle de la maquette. */
+@media (min-width: 769px) {
+  .lv-lead-contact a[href^="tel:"] { display: none; }
+}
+@media (min-width: 769px) and (hover: hover) {
+  .lv-lead-contact a { opacity: 0; }
+  .lv-row:hover .lv-lead-contact a, .lv-lead-contact a:focus-visible { opacity: 1; }
+}
+
+/* L5F-170 — la prochaine action : pastille ou signe, puis ses mots. */
+.lv-quoi { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; vertical-align: middle; }
+.lv-quoi-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
+.lv-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.lv-etat + .lv-quoi-action { margin-left: -4px; }
+/* Rappel dépassé : l'action n'est jamais coupée, la date passe à la ligne. */
+.lv-quoi-rappel { flex-wrap: wrap; column-gap: 7px; row-gap: 0; line-height: 18px; white-space: normal; }
+.lv-quoi-rappel .lv-quoi-action { overflow: visible; white-space: normal; }
+/* Le triangle dit déjà le retard : la date et l'action gardent la place. */
+.lv-quoi .quoi-mot { font-size: 0; }
+.lv-etat::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--or-trait);
+  border-radius: 50%;
+}
+.lv-etat-retard { color: var(--regler); font-weight: 600; }
+.lv-etat-retard::before {
+  width: 0;
+  height: 0;
+  border: 0;
+  border-right: 6px solid transparent;
+  border-bottom: 10px solid var(--regler);
+  border-left: 6px solid transparent;
+  border-radius: 0;
+}
+.lv-etat-jour { color: var(--lien); font-weight: 600; }
+.lv-etat-jour::before { border: 0; background: var(--lien); }
+.lv-etat-plus { color: var(--texte-2); }
+.lv-etat-plus::before { border-color: var(--texte-3); }
+.lv-etat-rien { color: var(--or-texte); }
+
+/* L5F-171 — géométrie de la maquette : lignes de 38 px à la souris et 44 px au
+   doigt, filets légers arrêtés avant la case, survol sans rien qui bouge. Au
+   téléphone le tableau devient des cartes : ces règles n'y touchent pas. */
+.lp-page.crm-jetons {
+  --ombre-entete: inset 0 -1px 0 var(--filet-fort);
+}
+@media (min-width: 769px) {
+  .lv-wrap .lv-table thead th {
+    height: 38px;
+    padding: 0 10px;
+    overflow: hidden;
+    border-bottom: 0;
+    box-shadow: var(--ombre-entete, inset 0 -1px 0 var(--filet-fort));
+    background: var(--surface);
+    color: var(--texte-3);
+    font-size: var(--t-12, 12px);
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    text-overflow: ellipsis;
+  }
+  .lv-wrap .lv-table tbody td {
+    height: 38px;
+    padding: 0 10px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--filet);
+    line-height: 20px;
+    text-overflow: ellipsis;
+  }
+  .lv-wrap .lv-table tbody tr:last-child td { border-bottom: 0; }
+  .lv-wrap .lv-table thead th.lv-check-col,
+  .lv-wrap .lv-table tbody td.lv-check-col {
+    padding: 0 4px 0 8px;
+    border-bottom-color: transparent;
+    text-overflow: clip;
+  }
+  .lv-table tbody tr.lv-row { transition: background-color 0.12s; }
+  /* L5F-171 — la carte descend jusqu'au pied : à 1366×768 ces marges basses
+     coûtaient une ligne entière. */
+  .lp-page.crm-jetons[data-view="liste"] > .lp-view-area { margin-top: 0; padding-bottom: 0; }
+  .lp-page.crm-jetons[data-view="liste"] > .lp-pied { margin-top: 2px; }
+  .lv-wrap { border-radius: 0 0 var(--r-carte) var(--r-carte); }
+}
+/* La préférence « compacte » garde des lignes plus serrées à la souris. */
+@media (min-width: 769px) and (pointer: fine) {
+  [data-density='compact'] .lv-wrap .lv-table tbody tr.lv-row td { height: 34px; }
+}
+@media (min-width: 769px) and (pointer: coarse) {
+  .lv-wrap .lv-table tbody td { height: 44px; }
+  .lv-wrap .lv-table tbody td > * { vertical-align: middle; }
+}
+@media (min-width: 769px) and (hover: hover) {
+  .lv-table tbody tr.lv-row:where(:not(.lv-row-perdu, .lv-row-archived, .lv-row-selected)):hover,
+  .lv-table tbody tr.lv-row:where(:not(.lv-row-perdu, .lv-row-archived, .lv-row-selected)):hover td.lv-sticky-name {
+    background: color-mix(in srgb, var(--fond) 55%, var(--surface));
+  }
+}
+/* L5F-255 — titre de groupe de 30 px et « Voir les N autres ». */
+.lv-wrap .lv-table tbody tr.lv-titre td {
+  height: 30px;
+  font-size: var(--t-12, 12px);
+  line-height: 16px;
+}
+.lv-titre-n { color: var(--texte-3); }
+.lv-titre-autres { color: var(--texte-2); font-weight: 600; }
+.lv-wrap .lv-table tbody tr.lv-suivantes td { font-size: var(--t-13, 13px); }
+.lv-suite {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lien);
+  font: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .lv-suite:hover { text-decoration: underline; }
+}
+/* Au téléphone, titre et « Voir les N autres » ne sont pas des cartes. */
+@media (max-width: 768px) {
+  .lv-table.data-table tr.lv-titre,
+  .lv-table.data-table tr.lv-suivantes {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .lv-table.data-table tr.lv-titre td,
+  .lv-table.data-table tr.lv-suivantes td { justify-content: flex-start; gap: 4px; border: 0; }
+  .lv-table.data-table tr.lv-titre td.lv-check-col,
+  .lv-table.data-table tr.lv-suivantes td.lv-check-col { display: none; }
+}
+/* « N fiches masquées · Tout montrer », au bout du premier titre. */
+.lv-titre-mention { margin-left: auto; }
+.lv-titre-mention .lp-masquees {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--texte-2);
+  font-weight: 400;
+}
+.lv-titre-mention .lp-masquees button { min-height: 24px; height: auto; padding: 0; }
+/* La case, le nom et le numéro se cliquent sur 24 px au moins. */
+.lv-wrap .lv-check-col button {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  border-color: var(--contour-champ);
+  border-radius: 5px;
+}
+.lv-check-col button::after { content: ''; position: absolute; inset: -4px; }
+@media (pointer: coarse) { .lv-check-col button::after { inset: -14px; } }
+.lv-wrap .lv-table .lv-lead-name { min-height: 24px; min-width: 0; max-width: 100%; color: var(--texte-1); font-weight: 600; }
+.lv-tel > a:first-child { display: inline-flex; align-items: center; min-height: 24px; }
+.lv-wrap .lv-table td.lv-dte .ie-cell { font-weight: 600; }
+.lv-wrap .lv-table td.lv-dte .ie-cell:has(.ie-placeholder) { font-weight: 400; }
+/* 1366 de large : « Suivi par » n'a que le rond, la place va aux autres. */
+@media (min-width: 769px) and (max-width: 1400px) {
+  .lv-table col[data-col='owner'] { width: 80px !important; }
+}
+.lv-wrap .lv-table .actions-cell { gap: 2px; }
+/* Avec « Actions », les colonnes tiennent encore à 1366 sans défiler : les
+   cellules se resserrent et « Suivi par » ne garde que le rond. */
+@media (min-width: 769px) and (max-width: 1600px) {
+  .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
+  .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
+  .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions col[data-col='stage'] { width: 120px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 180px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 160px !important; }
+  .lv-table.lv-avec-actions .lv-tel { gap: 2px; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 64px !important; }
+  .lv-table.lv-avec-actions col[data-col='facture'] { width: 74px !important; }
+  .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
+  /* « Actions » : ses quatre boutons, sans vide. */
+  .lv-table.lv-avec-actions col[data-col='actions'] { width: 110px !important; }
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td[data-label='Actions'] { padding: 0 4px; }
+  .lv-table.lv-avec-actions td .sg-resp-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Sous 1440 px la place manque pour l'icône d'appel : le numéro, lui, appelle. */
+/* Le nom prend toute la place que les colonnes à largeur fixe laissent. Au
+   doigt, sa largeur propre (plus bas) reste. */
+@media (min-width: 769px) and (pointer: fine) {
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='lead'] { width: auto !important; }
+}
+/* Le surplus allant au nom, l'étape et la ville prennent d'abord ce qu'il
+   faut à « Devis envoyé » et « Sidi Slimane ». */
+@media (min-width: 769px) and (max-width: 1600px) and (pointer: fine) {
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='stage'] { width: 140px !important; }
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='ville'] { width: 100px !important; }
+  /* « Dernier contact » ajoutée : la ville reste étroite, pour ne pas défiler à 1366. */
+  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) col[data-col='ville'] { width: 72px !important; }
+}
+/* Grand écran : les mêmes deux colonnes, avec des marges plus larges. */
+@media (min-width: 1601px) and (pointer: fine) {
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='stage'] { width: 168px !important; }
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='ville'] { width: 128px !important; }
+}
+@media (min-width: 769px) and (max-width: 1439px) {
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 168px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 132px !important; }
+  .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
+  /* Sous cette largeur le nom garde ses 180 px et le tableau défile. */
+  .lv-table.lv-avec-actions.lv-nom-elastique { min-width: 1004px; }
+  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) { min-width: 1054px; }
 }
 
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
-  font-size: 0.95rem;
+  font-size: var(--t-14, 0.95rem);
   letter-spacing: 1px;
   white-space: nowrap;
 }
-/* LB31 — aligned on .kb-star (was raw #d1d5db, same token the kanban side
+/* LB31 — aligned on .kb-star (was a raw grey, same token the kanban side
    already uses). */
 .lv-star {
-  color: var(--border, #d1d5db);
+  color: var(--filet-fort, var(--border));
 }
 .lv-star-on {
-  color: var(--cat-gold, #f5a623);
+  color: var(--or, var(--cat-gold));
 }
 
 /* ── Relance en retard ── */
 .lv-relance-late {
-  color: var(--destructive, #dc2626);
+  color: var(--retard-texte, var(--destructive));
   font-weight: 600;
 }
 
@@ -152,7 +396,7 @@
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: var(--t-12, 0.7rem);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -160,7 +404,7 @@
 /* ── État vide ── */
 .lv-empty {
   text-align: center;
-  color: var(--muted-foreground, #94a3b8);
+  color: var(--texte-2, var(--muted-foreground));
   padding: 24px 14px;
 }
 
@@ -175,20 +419,20 @@
   margin-top: 8px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--color-info-muted, rgba(37, 99, 235, 0.1));
-  font-size: 0.8rem;
+  background: var(--jour-fond, color-mix(in srgb, var(--info) 10%, transparent));
+  font-size: var(--t-13, 0.8rem);
   z-index: 1;
 }
 
-.lv-call-nudge-text { flex: 1; color: var(--foreground, #0b1f3a); }
+.lv-call-nudge-text { flex: 1; color: var(--texte-1, var(--foreground)); }
 
 .lv-call-nudge-log {
   border: none;
-  background: var(--color-info, #2342b5);
-  color: #fff;
+  background: var(--lien, var(--color-info));
+  color: var(--nuit-texte, var(--destructive-foreground));
   border-radius: 4px;
   padding: 3px 10px;
-  font-size: 0.78rem;
+  font-size: var(--t-13, 0.78rem);
   font-weight: 600;
   cursor: pointer;
 }
@@ -196,10 +440,10 @@
 .lv-call-nudge-dismiss {
   border: none;
   background: transparent;
-  color: var(--muted-foreground, #64748b);
+  color: var(--texte-2, var(--muted-foreground));
   cursor: pointer;
   padding: 0 3px;
-  font-size: 0.78rem;
+  font-size: var(--t-13, 0.78rem);
 }
 
 /* ── Mobile (≤768px) : la table globale passe en cartes ; on garde la
@@ -224,7 +468,295 @@
 @media (hover: hover) {
   .lv-row-selected,
   .lv-table tbody tr.lv-row-selected:hover {
-    background: color-mix(in srgb, var(--primary, #0f172a) 10%, transparent);
+    background: color-mix(in srgb, var(--nuit, var(--primary)) 10%, transparent);
   }
 }
 
+
+/* Marques des signes communs dans le tableau et la ligne du téléphone (leur
+      style de base est dans 45-signes.css). */
+/* Les mots ne prennent jamais la place du nom ni de la ville : dans le tableau
+   ils passent sous le nom, sur la ligne du téléphone à la ligne suivante. */
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; row-gap: 0; }
+.lv-wrap .lv-table .lv-lead-cell > .sg-oppose,
+.lv-wrap .lv-table .lv-lead-cell > .sg-rappel { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
+/* Le nom cède la place : les mots ne font qu'une ligne de plus, pas deux. */
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) > .lv-lead-name { flex: 1 1 0; min-width: 0; }
+.lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; }
+/* ── L5F-179 : la ligne du téléphone. Rond, nom, prochaine action, « ville ·
+      étape », WhatsApp et Appeler. ── */
+@media (max-width: 768px) {
+  .lv-table.data-table tr.lv-row { padding: 0; border-left-width: 1px; }
+  .lv-table.data-table td.lv-tl-cellule { display: block; padding: 0; text-align: left; }
+  .lv-tl { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 2px 8px 8px; }
+  .lv-tl-rond { position: relative; display: inline-flex; flex: none; }
+  /* La case couvre le rond : cible de 44 px, visible une fois cochée. */
+  .lv-wrap .lv-tl-rond > button {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+  }
+  .lv-wrap .lv-tl-rond > button[data-state='checked'] {
+    background: radial-gradient(circle, var(--nuit) 0 14px, transparent 14.5px);
+    color: var(--nuit-texte);
+  }
+  .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .lv-tl-gestes { display: flex; flex: none; align-items: center; margin-right: -2px; }
+  .lv-wrap .lv-tl-gestes button[aria-label="Actions du lead"] { width: 44px; height: 44px; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name {
+    display: block;
+    max-width: 100%;
+    min-height: 18px;
+    padding: 0;
+    overflow: hidden;
+    line-height: 18px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
+  .lv-tl .lv-quoi-rappel { display: flex; column-gap: 6px; white-space: normal; }
+  .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
+  .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
+  table .lv-tl span.sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
+  table .lv-tl .sg-jr.sg-jr-fort { background: var(--retard-fort-fond); }
+  .lv-tl-ou {
+    display: flex;
+    gap: 4px;
+    max-width: 100%;
+    color: var(--texte-3);
+    font-size: var(--t-12);
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .lv-tl-ville { overflow: hidden; text-overflow: ellipsis; }
+  /* L'étape reste un texte ; sa zone de 44 px monte sur la ligne de l'action. */
+  .lv-tl-etape { flex: none; }
+  .lv-wrap .lv-tl-etape .ie-cell,
+  .lv-wrap .lv-tl-etape .ie-display {
+    position: relative;
+    display: inline-flex;
+    align-items: flex-end;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -22px 0 -6px;
+    padding: 0 0 6px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  .lv-wrap .lv-tl-etape .ie-input { min-height: 44px; margin: -14px 0; font-size: var(--t-16); }
+  .lv-tl .lv-lead-contact { display: flex; flex: none; gap: 8px; margin: 0; }
+  .lv-tl .lv-tl-gestes .lv-lead-contact { gap: 0; }
+  .lv-wrap .lv-tl .lv-lead-contact > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-tuile);
+    opacity: 1;
+  }
+  .lv-wrap .lv-tl .lv-lead-contact .lv-message { order: 1; color: var(--wa); }
+  .lv-wrap .lv-tl .lv-lead-contact .lv-appel { order: 2; background: var(--surface-3); color: var(--texte-1); }
+  .lv-wrap .lv-tl .lv-lead-contact span.lv-message { color: var(--texte-3); }
+}
+
+/* ── L5F-256 : au téléphone, une seule carte par groupe, des filets entre les
+      leads, une seule ombre. ── */
+@media (max-width: 768px) {
+  /* Les cartes se posent sur le fond de la page, sans le bac beige. */
+  .lp-view-area:has(.lv-view) { background: none; }
+  .lv-view .lv-wrap { border: 0; background: none; box-shadow: none; }
+  .lv-wrap .lv-table.data-table { border: 0; background: none; box-shadow: none; }
+  .lv-table.data-table tbody.lv-carte {
+    margin-bottom: 4px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--ombre-posee);
+  }
+  .lv-table.data-table tbody.lv-carte:empty { display: none; }
+  .lv-table.data-table tbody.lv-carte tr {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--filet);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .lv-table.data-table tbody.lv-carte tr:last-child { border-bottom: 0; }
+  .lv-table.data-table tbody.lv-carte tr.lv-row-selected {
+    background: color-mix(in srgb, var(--nuit) 10%, transparent);
+  }
+  .lv-table.data-table tbody.lv-carte tr.lv-row-repere { outline-offset: -2px; }
+  /* Le titre du groupe, hors de la carte. */
+  .lv-wrap .lv-table.data-table tr.lv-titre { margin: 0; }
+  .lv-wrap .lv-table.data-table tr.lv-titre td {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 4px;
+    align-items: center;
+    font-size: var(--t-12);
+    white-space: nowrap;
+  }
+  .lv-wrap .lv-table.data-table tr.lv-suivantes td { display: flex; justify-content: center; padding: 0; }
+  .lv-wrap .lv-suite { width: 100%; min-height: 44px; }
+}
+
+/* ── L5F-181 : sur tout écran tactile, tablette comprise, une cible fait
+      44 px. Borné à la vue Liste et à ses barres ; les cases à cocher gardent
+      leur dessin (leur zone est déjà agrandie par `::after`). ── */
+@media (pointer: coarse) {
+  /* Les barres valent pour toutes les vues ; dans la vue « Par étape », les
+     boutons des cartes gardent leur boîte et portent leur zone (38-carte-lead). */
+  .lp-page :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-selection)
+    button:not([role="checkbox"], .lv-lead-name),
+  .lp-page:has(.lv-view) .lp-view-area button:not([role="checkbox"], .lv-lead-name) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .lp-page .lp-masquees button { min-height: 44px; }
+  .lp-page input[type="search"] { min-height: 44px; }
+  .lp-page .fb-select { min-height: 44px; }
+}
+/* La case du tableau : sa boîte reste petite, sa zone fait 44 px. */
+@media (min-width: 769px) and (pointer: coarse) {
+  .lv-wrap .lv-check-col button::after { inset: -15px; }
+  /* La colonne fait 44 px : à 36 (`<col>` de ListView), la cellule rognait la zone. */
+  .lv-wrap .lv-table col:not([data-col]) { width: 44px !important; }
+  .lv-wrap .lv-table thead th.lv-check-col,
+  .lv-wrap .lv-table tbody td.lv-check-col { padding: 0; text-align: center; }
+  /* En-tête collé en haut du défilement : 2 px pour ne pas rogner la zone. */
+  .lv-wrap .lv-table thead th.lv-check-col button { top: 2px; }
+}
+/* Téléphone : comme dans la maquette, tout le texte de la ligne ouvre la fiche
+   (zone du nom) ; l'étape, peinte après, garde la sienne. */
+@media (max-width: 768px) and (pointer: coarse) {
+  .lv-tl-texte,
+  .lv-tl-etape { position: relative; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name { display: flex; align-items: center; gap: 6px; overflow: visible; }
+  .lv-tl .lv-lead-name .lv-nom-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name::after { content: ''; position: absolute; inset: -8px 0; }
+}
+@media (min-width: 769px) and (pointer: coarse) {
+  /* Les deux boutons de contact prennent 88 px : la colonne du nom les rend. */
+  .lv-wrap .lv-table col[data-col='lead'] { width: 260px !important; }
+  .lv-wrap .lv-table .lv-lead-name { min-height: 44px; }
+  .lv-wrap .lv-tel > a:first-child { min-height: 44px; }
+  .lv-wrap .lv-table :is(.lv-appel, .lv-message, .lv-tel-bouton) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* ── Marques propres à la liste (features/crm/signesListe/). ── */
+/* « Ne plus contacter » : des mots, sur la ligne comme sur la carte. */
+.sg-oppose {
+  flex: none;
+  padding: 0 7px;
+  border-radius: var(--r-puce);
+  background: var(--retard-fort-fond);
+  color: var(--retard-fort-texte);
+  font-size: var(--t-12);
+  font-weight: var(--graisse-forte);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.sg-rappel {
+  flex: none;
+  color: var(--texte-2, var(--muted-foreground));
+  font-size: var(--t-12);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.sg-et { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.sg-et-traits { display: inline-flex; gap: 2px; }
+.sg-et-traits u { width: 4px; height: 12px; border-radius: 2px; background: var(--filet-fort); }
+.sg-et-traits u.sg-et-plein { background: var(--nuit); }
+.sg-et-froid { width: 28px; border-top: 2px dashed var(--contour-champ); }
+/* Message « Annuler » (annulerEtape.js). La liste basse-centre ne sert qu'à lui. */
+[data-sonner-toaster] [data-sonner-toast].sg-annule {
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: 0 6px 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--nuit);
+  color: var(--nuit-texte);
+  font-family: var(--police);
+  font-size: var(--t-13);
+  font-weight: 400;
+  box-shadow: var(--ombre-menu, var(--shadow-lg));
+}
+.sg-annule [data-icon] { display: none; }
+[data-sonner-toaster] .sg-annule [data-button] {
+  flex: none;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--nuit-texte, var(--primary-foreground)) 12%, transparent);
+  color: var(--nuit-texte);
+  font: 600 var(--t-13) var(--police);
+  cursor: pointer;
+}
+[data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 24px; }
+@media (max-height: 800px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
+}
+/* Au téléphone, au-dessus de la barre du pouce. */
+@media (max-width: 640px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
+  [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
+}
+
+/* La liste se lit page après page : la phrase qui le dit, au-dessus de la vue. */
+/* « Lecture des leads en cours… » vit dans l'en-tête, à côté du titre : elle ne
+   pousse pas la liste (MB6) et ne recouvre ni bouton ni titre de colonne. */
+.lp-lecture {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0; /* la place libre, jamais plus */
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-13, 0.8rem);
+  color: var(--texte-2, var(--muted-foreground));
+  white-space: nowrap;
+}
+.lp-lecture > :first-child { flex: none; }
+.lp-lecture > :last-child { overflow: hidden; text-overflow: ellipsis; }
+/* Au bureau elle prend la place de la date, qui garde sa largeur. */
+@media (min-width: 769px) {
+  .lp-bandeau-date { position: relative; }
+  .lp-bandeau-date:has(> .lp-lecture) > :first-child { visibility: hidden; }
+  .lp-bandeau-date > .lp-lecture { position: absolute; inset: 0 -12px 0 0; }
+}
+@media (min-width: 1340px) {
+  .lp-bandeau-date > .lp-lecture { inset-inline-end: auto; }
+}

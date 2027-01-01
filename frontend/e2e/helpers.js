@@ -165,13 +165,14 @@ export async function gotoLeads(page) {
 }
 
 // view: 'kanban' | 'liste'
-// LB32 — ViewSwitcher rebâti sur ui/Segmented (role="radiogroup" > role="radio",
-// pas des <button> nus) : le sélecteur suit le nouveau rôle ARIA réel. Le nom
-// accessible pinné ('Vue kanban'/'Vue liste') est inchangé (blueprint §STRATÉGIE
-// E2E, mis à jour DANS la tâche qui a touché ce hook).
+// La rangée de vues est un radiogroup « Changer de vue » (« Liste », « Par
+// étape ») ; la requête s'y limite car le regroupement de la liste offre aussi
+// un choix « Par étape » au pied de l'écran.
 export async function setLeadsView(page, view) {
-  const label = view === 'liste' ? 'Vue liste' : 'Vue kanban'
-  await page.getByRole('radio', { name: label }).click()
+  const label = view === 'liste' ? 'Liste' : 'Par étape'
+  await page.getByRole('radiogroup', { name: 'Changer de vue' })
+    .getByRole('radio', { name: new RegExp(`^${label}`) })
+    .click()
 }
 
 const leadModal = (page) => page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
@@ -204,14 +205,31 @@ export async function createLead(page, { nom, facture, ville = 'Casablanca' } = 
   return name
 }
 
-// Open a lead (works from kanban card or list row) into the edit modal.
-export async function openLead(page, name) {
+// La liste ne montre pas tout : une vue d'urgence par défaut, quelques cartes
+// par colonne « Par étape ». La recherche porte sur toute la liste et suspend la
+// vue : on cherche le lead par son nom, puis on rend sa carte et sa ligne (une
+// seule des deux existe selon la vue). Le terme reste dans le champ.
+export async function chercherLead(page, name) {
+  await page.getByRole('searchbox', { name: 'Chercher' }).fill(name)
+  // L'adresse porte `q` une fois la saisie appliquée : cliquer avant laisserait
+  // la liste se redessiner sous le geste suivant.
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(name)
   const card = page.locator('article.kb-card', { hasText: name }).first()
   const row = page.locator('tr.lv-row', { hasText: name }).first()
-  // Wait for the lead to render in whichever view is active (avoids racing the
-  // post-create refetch), then click its NAME — the row's other cells are
-  // inline-editors that stop propagation and would not open the lead.
-  await expect(card.or(row)).toBeVisible()
+  // Si la colonne ne monte pas encore la carte, « Voir les N suivantes ».
+  const suite = page.locator('.kb-voir-suivantes').first()
+  await expect(async () => {
+    if (!(await card.or(row).isVisible()) && await suite.isVisible()) await suite.click()
+    await expect(card.or(row)).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+  return { card, row }
+}
+
+// Open a lead (works from kanban card or list row) into the edit modal.
+export async function openLead(page, name) {
+  const { card, row } = await chercherLead(page, name)
+  // Click its NAME — the row's other cells are inline-editors that stop
+  // propagation and would not open the lead.
   if (await card.isVisible()) {
     await card.locator('.kb-card-name').click()
   } else {
@@ -525,6 +543,21 @@ export const ECRANS_PLEIN_ECRAN = {
     raison: 'ACAL1826 — maquette v2 « Démarrage rapide » plein écran, sans coquille '
       + '(sortie par le fil d’Ariane « Réglages / Calepinage »)',
   },
+  '/crm/cockpit': {
+    marqueur: '[data-testid="cs-bandeau"]',
+    raison: 'coque du suivi (Relances) : sur ordinateur la page porte son rail et son bandeau, sans la coquille '
+      + '(au téléphone la coquille de l’app reste en place)',
+  },
+  '/crm/relances': {
+    marqueur: '[data-testid="cs-bandeau"]',
+    raison: 'coque du suivi (Suivi des relances) : sur ordinateur la page porte son rail et son bandeau, sans la '
+      + 'coquille (au téléphone la coquille de l’app reste en place)',
+  },
+  '/crm/cockpit-equipe': {
+    marqueur: '[data-testid="cs-bandeau"]',
+    raison: 'coque du suivi (Cockpit d’équipe) : sur ordinateur la page porte son rail et son bandeau, sans la '
+      + 'coquille (au téléphone la coquille de l’app reste en place)',
+  },
 }
 
 // ── Rail guidé du calepinage (ACAL395/ACAL396) ──────────────────────────────
@@ -561,7 +594,7 @@ export async function lireJson(res, quoi) {
  *  roof_layout_v2, ses sommets en mètres ramenés en lon/lat sur un toit de Casablanca (même procédé qu'ACAL987, la
  *  limite de 10 hectares d'ACAL2167 tenue). Sans toit, la garde « aucun toit tracé » (CoqueAtelier.jsx) ferme en Guidé
  *  les étapes après le Toit dès que l'outil a démarré. À appeler AVANT d'ouvrir (ou de rouvrir) l'atelier. */
-export async function poserToitParApi(request, calepinageId, { simple = false } = {}) {
+export async function poserToitParApi(request, calepinageId, { simple = false, pose = null } = {}) {
   const CAL = `${API_DJANGO}/calepinage`
   const T = { timeout: 120_000 }
   const contrat = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'backend', 'django_core', 'apps',
@@ -570,11 +603,33 @@ export async function poserToitParApi(request, calepinageId, { simple = false } 
   document.zones = document.zones.map((zone) => ({
     ...zone, vertices: zone.vertices.map(([x, y]) => [-7.5899 + x * 1.08e-5, 33.5732 + y * 9e-6]),
   }))
+  // `pose` : l'orientation des modules, que l'atelier enregistre (ACAL608) et que l'exemple du contrat ne porte pas.
+  if (pose) document.zones.forEach((zone) => { zone.geometry.panelOrientation = pose })
   if (simple) document.poseSurfaces = [] // toit seul : un champ au sol ajoute son entrée « Terrain » à l'étape Toit
   const lu = await lireJson(await request.get(`${CAL}/calepinages/${calepinageId}/layout/`, T), 'layout')
   await lireJson(await request.post(`${CAL}/calepinages/${calepinageId}/layout/`, {
     ...T, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },
   }), 'écriture du layout')
+}
+
+/** Clé de carte FACTICE, imagerie refusée : l'atelier et l'écran client démarrent sur leur fond de repli, sur toute pile. Sans
+ *  clé (la CI n'en a pas), ils disent « Carte indisponible » et ne montent aucune carte. */
+export async function carteRefusee(context) {
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    try {
+      const reelle = await route.fetch()
+      const corps = await reelle.json()
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal988', mapboxToken: null }
+      await route.fulfill({ response: reelle, json: corps })
+    } catch { /* page ou contexte fermés pendant la requête : rien à servir */ }
+  })
+  // ACAL1346 — l'atelier d'un LEAD (`/devis-design/:id`) lit sa clé sur `/ventes/roof-config/` : même clé factice.
+  await context.route(/\/ventes\/roof-config\/(\?|$)/, (route) => route.fulfill({
+    json: { available: true, maptilerKey: 'cle-factice-acal988', mapboxToken: null },
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
 }
 
 /** CADV132 (« visite d'abord, signature après ») — coche « Devis final » comme

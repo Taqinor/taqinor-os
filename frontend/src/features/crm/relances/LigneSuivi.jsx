@@ -1,0 +1,248 @@
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
+import { MessageCircle, Phone, Mail } from 'lucide-react'
+import PastilleRetard from '../signes/PastilleRetard'
+import SigneEtat from './SigneEtat'
+import RondPersonne from '../signes/RondPersonne'
+import { heureDue, heureTraite, lireBrouillon, ecrireBrouillon, effacerBrouillon } from './brouillonTouche'
+import RelanceEtapeRow from './RelanceEtapeRow'
+import MenuPlus from './MenuPlus'
+import { gestesDeLigne } from './gestesLigne'
+import { MarqueSuivi } from './marqueSuivi'
+import LigneDepliee from './LigneDepliee'
+import { CANAL_LABELS } from './libellesSuivi'
+import { LEXIQUE } from './lexique'
+import {
+  PARCOURS, estTache, gestes, organiserReponses, reponsesDeLEtape, typeEtape,
+} from './parcours'
+
+/* L5S-138 — la ligne de la file : le nom, l'heure promise ou le retard, la phrase du serveur.
+   Sous elle s'ouvrent les panneaux de `RelanceEtapeRow`, avec les mêmes gestionnaires. */
+
+// Un seul signal de retard par ligne. Rien n'est calculé ici : `jours_ouvres_retard` est servi ou absent.
+function Quand({ etape }) {
+  if (etape.statut && etape.statut !== 'a_faire') {
+    const a = heureTraite(etape.traite_le)
+    return (
+      <span className="cs-ligne__quand">
+        {etape.statut_libelle}
+        {a && <> à <bdi dir="ltr">{a}</bdi></>}
+        {etape.traite_par_nom && <> <bdi>{etape.traite_par_nom}</bdi></>}
+      </span>
+    )
+  }
+  if (etape.overdue) {
+    return (
+      <span className="cs-ligne__quand">
+        {Number.isInteger(etape.jours_ouvres_retard) && etape.jours_ouvres_retard >= 1
+          ? <PastilleRetard jours={etape.jours_ouvres_retard} />
+          : <SigneEtat etat="regler">En retard</SigneEtat>}
+      </span>
+    )
+  }
+  if (etape.rappel_convenu_le) {
+    const h = heureTraite(etape.due_at)
+    return <span className="cs-ligne__quand">{h ? <>promis au client, <bdi dir="ltr">{h}</bdi></> : 'promis au client'}</span>
+  }
+  const h = heureDue(etape)
+  return h ? <span className="cs-ligne__quand"><bdi dir="ltr">{h}</bdi></span> : null
+}
+
+const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
+const ANCRES = { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp', reporter: 'geste-fixer-rappel' }
+const capitale = (mot) => mot.charAt(0).toUpperCase() + mot.slice(1)
+
+// La suite de boutons de `RelanceEtapeRow` qui mène à une réponse : son groupe, puis elle.
+function cheminVers(reponses, cible) {
+  if (!cible) return []
+  const item = organiserReponses(reponses)
+    .find((it) => it.membres?.some((m) => m.reponse.id === cible.id))
+  if (!item) return [cible.label]
+  return item.genre === 'groupe' && item.membres[0].reponse.id === cible.id
+    ? [item.label] : [item.label, cible.label]
+}
+
+// Ce que la table offre sur cette étape : libellé et réponse visée par chaque code.
+function catalogue(etape, type, props) {
+  const reponses = reponsesDeLEtape(type, etape)
+  const table = Object.fromEntries(gestes(etape.lead_segment).map((g) => [g.id, g.label]))
+  const nonJoint = reponses.find((r) => r.outcome === 'non_joint')
+  const groupe = organiserReponses(reponses).find((it) => it.cle === 'pas_joint')
+  const repondu = reponses.find((r) => r.outcome === 'joint')
+  // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
+  const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
+  // Sur `decider_suite`, classer EST le premier geste de la tâche : offert une seule fois.
+  const classer = reponses.find((r) => r.motif_perte && !(estTache(type) && r === reponses[0]))
+  // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
+  // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
+  const verrou = props.enAvance && !estTache(type)
+    && !(['whatsapp', 'email'].includes(etape.canal) && heureTraite(etape.message_ouvert_le))
+  const issue = (libelle, cible) => (verrou ? null : { libelle, chemin: cheminVers(reponses, cible) })
+  return {
+    appeler: { libelle: table.appeler },
+    whatsapp: etape.lead_ne_plus_contacter ? null : { libelle: CANAL_LABELS.whatsapp },
+    email: { libelle: CANAL_LABELS.email },
+    tache: reponses[0] ? issue(reponses[0].label, reponses[0]) : null,
+    pasjoint: groupe && !verrou ? { libelle: groupe.label, chemin: [groupe.label] }
+      : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
+    sansreponse: sansReponse ? issue(sansReponse.label, sansReponse) : null,
+    repondu: repondu ? issue(repondu.label, repondu) : null,
+    classer: classer ? issue(classer.label, classer) : null,
+    reporter: { libelle: table.reporter },
+    passer: estTache(type) || props.enAvance ? null : { libelle: capitale(LEXIQUE.passer) },
+  }
+}
+
+export default function LigneSuivi(props) {
+  const {
+    etape, whatsappExemple = false, readOnly = false, porteAncres = false, busyId,
+    onOuvrirMessage, pied,
+  } = props
+  // CAD80 — un brouillon laissé rouvre la ligne avec sa saisie. La ligne d'exemple que la prise en
+  // main désigne (`porteAncres`) s'ouvre d'emblée : repliée, elle n'a pas tous les gestes à montrer.
+  const [ouvert, setOuvert] = useState(
+    () => whatsappExemple || (!readOnly && (Boolean(porteAncres && etape.exemple) || Boolean(lireBrouillon(etape.id)))),
+  )
+  const [appel, setAppel] = useState(false)
+  const [suite, setSuite] = useState([])
+  const [annonce, setAnnonce] = useState('')
+  const [montage, setMontage] = useState(0)
+  const dessous = useRef(null)
+  // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
+  const focusRef = useRef(false)
+
+  const ouvrir = (chemin = []) => { setOuvert(true); setSuite(chemin) }
+  // La saisie « Fait » mise de côté le temps d'ouvrir un AUTRE panneau.
+  const gardeeRef = useRef(null)
+  const rendreSaisie = () => {
+    if (gardeeRef.current && !lireBrouillon(etape.id)) ecrireBrouillon(etape.id, gardeeRef.current)
+  }
+  // Un geste ouvre toujours SON panneau : les panneaux sont remontés à neuf. Hors « Fait »,
+  // la saisie laissée est écartée le temps du clic (elle rouvrirait « Fait »), puis rendue.
+  const ouvrirPanneau = (chemin) => {
+    rendreSaisie()
+    gardeeRef.current = null
+    if (chemin[0] !== 'Fait') {
+      gardeeRef.current = lireBrouillon(etape.id)
+      effacerBrouillon(etape.id)
+    }
+    setMontage((n) => n + 1)
+    ouvrir(chemin)
+  }
+  // Un geste presse, dans les panneaux ouverts sous la ligne, les boutons qui existent déjà :
+  // mêmes gestionnaires, aucun envoi ajouté. Un bouton absent (verrou « à venir ») s'ignore.
+  useEffect(() => {
+    if (!suite.length) return undefined
+    const minuterie = setTimeout(() => {
+      const bouton = [...(dessous.current?.querySelectorAll('button') ?? [])]
+        .find((b) => b.textContent.trim().startsWith(suite[0]))
+      const dejaChoisi = ['aria-pressed', 'aria-expanded'].some((a) => bouton?.getAttribute(a) === 'true')
+      if (bouton && !bouton.disabled && !dejaChoisi) bouton.click()
+      // Le dernier bouton pressé : le panneau voulu est ouvert, la saisie écartée est rendue.
+      if (suite.length === 1 && gardeeRef.current && !lireBrouillon(etape.id)) {
+        ecrireBrouillon(etape.id, gardeeRef.current)
+      }
+      setSuite((s) => s.slice(1))
+    }, 0)
+    return () => clearTimeout(minuterie)
+  }, [suite, etape.id])
+
+  useEffect(() => {
+    if (!focusRef.current || !ouvert || suite.length) return undefined
+    const minuterie = setTimeout(() => {
+      focusRef.current = false
+      const zone = dessous.current
+      ;(zone?.querySelector('input, textarea, select') ?? zone)?.focus()
+    }, 0)
+    return () => clearTimeout(minuterie)
+  }, [ouvert, suite, montage])
+
+  const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
+  const type = typeEtape(etape)
+  const offre = actif ? catalogue(etape, type, props) : {}
+  const { ligne, menu, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
+
+  const apresContact = () => {
+    if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
+  }
+  const faire = (code, clavier = false) => {
+    focusRef.current = clavier
+    if (code === 'appeler') {
+      // « Appeler » ouvre le panneau d'appel AVANT de composer (CAD152).
+      apresContact()
+      setAppel(Boolean(etape.lead_telephone))
+      ouvrir()
+    } else if (code === 'whatsapp') {
+      apresContact()
+      // Sans numéro, la ligne s'ouvre et dit pourquoi.
+      if (etape.lead_whatsapp || etape.lead_telephone) onOuvrirMessage(etape)
+      else ouvrir()
+    } else if (code === 'email') ouvrirPanneau([offre.email.libelle])
+    else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
+    else if (code === 'passer') ouvrirPanneau([PARCOURS.gestes.find((g) => g.id === 'sauter').label])
+    else ouvrirPanneau(['Fait', ...offre[code].chemin])
+  }
+
+  // La disposition sait qu'une ligne est ouverte, et lui demande son appel.
+  const disposition = useContext(MarqueSuivi)
+  useEffect(() => (ouvert ? disposition?.ouverte() : undefined), [ouvert, disposition])
+  useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
+    if (ouvert) setSuite([offre.appeler.libelle])
+    else faire('appeler')
+  }) : undefined))
+
+  return (
+    <li className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id} data-ouverte={ouvert ? 'oui' : undefined}>
+      <div className="cs-ligne__rang">
+        <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>
+        <div className="cs-ligne__texte">
+          <div className="cs-ligne__tete">
+            <bdi className="cs-ligne__nom">{etape.lead_nom}</bdi>
+            {etape.exemple && !ouvert && <span className="cs-ligne__exemple">Exemple</span>}
+            <Quand etape={etape} />
+          </div>
+          <button type="button" className="cs-ligne__phrase" aria-expanded={ouvert} onClick={() => { rendreSaisie(); setSuite([]); setAppel(false); setOuvert((v) => !v) }}>
+            <span className="cs-ligne__coupe">{etape.libelle}</span>
+          </button>
+        </div>
+        {actif && (
+          <div className="cs-ligne__gestes">
+            {/* Ouverte, la ligne montre ses gestes dans le panneau : jamais deux fois. */}
+            {!ouvert && ligne.map((code, i) => {
+              if (!code) return <span key={i} />
+              const Icone = ICONES[code]
+              return (
+                <button
+                  type="button" key={code} disabled={busyId === etape.id}
+                  className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
+                  data-aide={porteAncres ? ANCRES[code] : undefined}
+                  onClick={(e) => faire(code, e.detail === 0)}
+                >
+                  {Icone && <Icone className="size-4" aria-hidden="true" />}
+                  <span>{offre[code].libelle}</span>
+                </button>
+              )
+            })}
+            <MenuPlus
+              nom={etape.lead_nom}
+              entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
+            >
+              {pied}
+            </MenuPlus>
+          </div>
+        )}
+      </div>
+      {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
+      {ouvert && <LigneDepliee etape={etape} />}
+      {ouvert && (
+        <ul className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}>
+          <RelanceEtapeRow
+            key={montage}
+            {...props} porteAncres={porteAncres}
+            panneauAppelInitial={appel}
+            dansLigne
+          />
+        </ul>
+      )}
+    </li>
+  )
+}

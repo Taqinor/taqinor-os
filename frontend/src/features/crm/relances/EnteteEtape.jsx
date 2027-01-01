@@ -1,5 +1,6 @@
 // L'en-tête d'une ligne de relance (nom du lead, badges, infos de visite) :
 // AFFICHAGE seul, sans état. La ligne elle-même est `RelanceEtapeRow.jsx`.
+import { Link } from 'react-router-dom'
 import { Badge } from '../../../ui'
 import ScoreBadge from '../ScoreBadge'
 import { PRIORITE_LABELS } from '../stages'
@@ -26,14 +27,25 @@ const CADENCE_TONE = {
   generique: 'outline',
 }
 
-export default function EnteteEtape({ etape, type, estTacheLibre, compact, showStatut, navigate }) {
+export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansLigne, showStatut, navigate }) {
   const estToucheVisite = type.famille === 'Visite technique'
   const whatsappSeulement = etape.lead_contact_preference === 'whatsapp_only'
   const heure = heureDue(etape)
 
   return (
     <>
-      {!compact && (
+      {/* Sous une ligne de la file : ni nom, ni phrase, ni score une seconde fois ; la fiche reste
+          ouvrable, le responsable et le canal adapté restent dits. */}
+      {dansLigne && (
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          <Link to={`/crm/leads?lead=${etape.lead}`} className="text-sm font-medium text-foreground hover:underline">
+            Ouvrir la fiche
+          </Link>
+          {etape.lead_owner_nom && <span>{etape.lead_owner_nom}</span>}
+          {etape.canal_adapte && <span data-testid="canal-adapte">{etape.canal_adapte}</span>}
+        </div>
+      )}
+      {!compact && !dansLigne && (
         <div className="flex items-start justify-between gap-2">
           <button
             type="button"
@@ -84,8 +96,11 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, showS
             {`Reportée ${etape.nb_reports}×`}
           </Badge>
         )}
+        {/* L5S-228 — UNE seule mention du retard : avec `showStatut`, c'est le
+            badge de statut (plus bas) qui la porte. Aucun nombre de jours : le
+            serveur ne le sert pas sur cette ligne. */}
         {etape.overdue ? (
-          <Badge tone="danger">En retard{heure ? ` · ${heure}` : ''}</Badge>
+          !showStatut && <Badge tone="danger">En retard</Badge>
         ) : (
           <Badge tone="neutral">{heure ?? '—'}</Badge>
         )}

@@ -20,14 +20,21 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
 }))
 
 import crmApi from '../../api/crmApi'
-import { arreterCadenceAvecMotif } from '../../test/arreterCadenceMotif'
+import api from '../../api/axios'
+import { arreterSuiviAvecMotif } from '../../features/crm/relances/arreterSuiviMotif.testkit'
 
 function casaISO(d) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
 }
 
+// L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
+// réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
+  vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve({
+    data: url.includes('fiche-exemple')
+      ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
+  }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -43,7 +50,7 @@ describe('RelancesSuiviPage — CAD50 (« Annuler »/« Arrêter » hors fiche)'
     mount()
     await screen.findAllByTestId('relance-etape-row')
 
-    await arreterCadenceAvecMotif(crmApi, ETAPE_MODELE.lead)
+    await arreterSuiviAvecMotif(crmApi, ETAPE_MODELE.lead)
   })
 
   it('une touche « fait » traitée il y a moins de 24h porte « Annuler », qui appelle crmApi.annulerRelanceEtape', async () => {

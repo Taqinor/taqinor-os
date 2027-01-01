@@ -214,7 +214,7 @@ MESSAGE_FACTURE_ETE_NON_LUE = ("Facture d'été non prise en compte : la consomm
 #: supposé égal à l'hiver (règle résidentielle), DIT en nommant le champ à remplir.
 CODE_ETE_SUPPOSE = 'ete_suppose_egal_hiver'
 MESSAGE_ETE_SUPPOSE = ("Facture d'été supposée égale à celle d'hiver (« Été différent » coché "
-                       "sans montant) : renseignez « Facture été » sur la fiche.")
+                       "sans montant) : renseignez « Facture Été » sur la fiche.")
 
 
 def alerte_facture_ete_non_lue(lead, feuille_retenue, ete_lu=False):

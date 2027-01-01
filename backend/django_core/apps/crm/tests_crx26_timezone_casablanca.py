@@ -129,6 +129,109 @@ class SitesMetierTests(TestCase):
             self.assertFalse(RelanceEtapeSerializer(etape).data['overdue'])
 
 
+class BasculeDuJourListeTests(TestCase):
+    """L5F-312 — « Aujourd'hui » et « En retard » de la liste des leads
+    changent de jour à MINUIT AU MAROC (UTC+0 depuis le 20/09/2026), pas une
+    heure plus tôt : à 23 h 30 UTC le jour est encore le même, à 00 h 30 UTC
+    il a changé. Horloge entière figée (``testkit.time.frozen``).
+
+    Avec une base de fuseaux d'avant le décret (UTC+1), 23 h 30 UTC serait
+    déjà « demain » : tout ce qui était dû aujourd'hui passerait en retard —
+    c'est ce que l'essai du 28/12 a montré (« Aujourd'hui 0 / En retard 613 »
+    à 23 h 21 UTC)."""
+
+    JOUR = dt.date(2026, 12, 16)  # un mercredi ; le jeudi 17 est ouvré aussi
+    SOIR = dt.datetime(2026, 12, 16, 23, 30, tzinfo=UTC)
+    NUIT = dt.datetime(2026, 12, 17, 0, 30, tzinfo=UTC)
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.crm.models import Lead
+        from apps.records.models import Activity, ActivityType
+
+        self.company = Company.objects.create(
+            nom='Taqinor L5F-312', slug='taqinor-l5f-312')
+        self.user = get_user_model().objects.create_user(
+            username='l5f312', password='x', role_legacy='admin',
+            company=self.company)
+
+        def lead(nom, **champs):
+            return Lead.objects.create(
+                company=self.company, nom=nom, owner=self.user, **champs)
+
+        self.rappel = lead('Rappel du jour', relance_date=self.JOUR)
+        self.touche = lead('Touche du jour')
+        RelanceEtape.objects.create(
+            company=self.company, lead=self.touche, ordre=1,
+            due_date=self.JOUR,
+            due_at=dt.datetime(2026, 12, 16, 9, 0, tzinfo=UTC),
+            canal=RelanceEtape.Canal.APPEL, libelle='Relancer')
+        self.activite = lead('Activité du jour')
+        Activity.objects.create(
+            company=self.company, object_id=self.activite.pk,
+            content_type=ContentType.objects.get_for_model(Lead),
+            activity_type=ActivityType.objects.create(
+                company=self.company, nom='Appel'),
+            summary='Rappeler', due_date=self.JOUR)
+
+    def _lectures(self, instant):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.crm.selectors import relances_du_jour
+        from testkit.time import frozen
+
+        with frozen(instant):
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=(
+                f'Bearer {AccessToken.for_user(self.user)}'))
+            compteurs = api.get('/api/django/crm/leads/compteurs/').json()
+            liste = api.get(
+                '/api/django/crm/leads/', {'ordering': 'urgence'}).json()
+            lignes = {ligne['id']: ligne for ligne in liste['results']}
+
+            def portee(scope):
+                return set(relances_du_jour(
+                    self.company, self.user, scope=scope
+                ).values_list('pk', flat=True))
+
+            return {
+                'jour': aujourd_hui_local(),
+                'rappels_du_jour': portee('today'),
+                'rappels_en_retard': portee('overdue'),
+                'compteur_aujourdhui': compteurs['aujourdhui'],
+                'compteur_en_retard': compteurs['en_retard'],
+                'touche_en_retard':
+                    lignes[self.touche.pk]['touche_en_retard'],
+                'etat_activite':
+                    lignes[self.activite.pk]['next_activity']['state'],
+            }
+
+    def test_a_23h30_utc_le_jour_n_a_pas_change(self):
+        self.assertEqual(self._lectures(self.SOIR), {
+            'jour': self.JOUR,
+            'rappels_du_jour': {self.rappel.pk},
+            'rappels_en_retard': set(),
+            'compteur_aujourdhui': 1,
+            'compteur_en_retard': 0,
+            'touche_en_retard': False,
+            'etat_activite': 'today',
+        })
+
+    def test_a_00h30_utc_le_jour_a_change(self):
+        self.assertEqual(self._lectures(self.NUIT), {
+            'jour': self.JOUR + dt.timedelta(days=1),
+            'rappels_du_jour': set(),
+            'rappels_en_retard': {self.rappel.pk},
+            'compteur_aujourdhui': 0,
+            'compteur_en_retard': 1,
+            'touche_en_retard': True,
+            'etat_activite': 'overdue',
+        })
+
+
 # ── Garde : aucun nouveau `timezone.localdate()` nu dans apps/crm ────────────
 
 _RACINE_CRM = Path(__file__).resolve().parent

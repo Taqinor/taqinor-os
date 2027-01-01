@@ -9,15 +9,17 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Button, Input, Checkbox,
 } from '../../ui'
-import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
+import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import { AnnulerArreterControl } from '../../features/crm/relances/AnnulerArreter'
 import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
-import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
-import ToucheMessageDialog from './ToucheMessageDialog'
+import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
+import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
+import ControleSuiviPanel from './ControleSuiviPanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
@@ -27,6 +29,12 @@ import { useModuleActif } from '../../hooks/useModuleActif'
 import useFicheExemple from '../../features/onboarding/priseEnMain/useFicheExemple'
 import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/onboarding/priseEnMain/commun'
 import { getApiError } from '../../lib/apiError'
+import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
+import Piece from '../../features/crm/relances/coque/Piece'
+import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
+import { CompteFile, FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
+import useEstTelephone from '../../hooks/useEstTelephone'
+import MenuAfficher from '../../features/crm/relances/MenuAfficher'
 
 /* ============================================================================
    MRY31 — Écran « Suivi des relances » (`/crm/relances`) : la commerciale et sa
@@ -123,7 +131,7 @@ function bornesOnglet(onglet, today) {
 // fenêtre — aucun filtrage supplémentaire.
 function visiblesPourOnglet(onglet, results, today) {
   if (onglet !== 'aujourdhui') return results
-  return results.filter((e) => e.due_date === today || estEnRetard(e, today))
+  return results.filter((e) => e.due_date === today || estEnRetard(e))
 }
 
 // SUIVI-FILTRE — les cinq cases à cocher, dans l'ordre des compteurs ; `cle`
@@ -148,10 +156,10 @@ function lireStatuts(searchParams) {
 }
 
 /** Aucune case cochée = tout ; sinon l'UNION des règles cochées. */
-function visiblesPourStatuts(coches, results, today) {
+function visiblesPourStatuts(coches, results) {
   if (coches.size === 0) return results
   const regles = STATUTS_FILTRE.filter((s) => coches.has(s.cle))
-  return results.filter((e) => regles.some((s) => s.retient(e, today)))
+  return results.filter((e) => regles.some((s) => s.retient(e)))
 }
 
 
@@ -197,7 +205,10 @@ function fermerPriseEnMain(compte) {
   try { sessionStorage.setItem(clePriseEnMain(compte), '1') } catch { console.warn('RelancesSuiviPage (fermerPriseEnMain) : stockage indisponible') }
 }
 
-export default function RelancesSuiviPage() {
+export default function RelancesSuiviPage({ configCoque } = {}) {
+  // L5S-211 — en pleine fenêtre, le titre est au bandeau de la coque ; au téléphone, pas de bandeau.
+  const telephone = useEstTelephone()
+  const auBandeau = Boolean(configCoque) && !telephone
   const navigate = useNavigate()
   const isResponsableOuAdmin = useIsAdminOrResponsable()
   const currentUserId = useSelector((s) => s.auth.user?.id)
@@ -205,6 +216,7 @@ export default function RelancesSuiviPage() {
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
+  const [effectif, setEffectif] = useState(null)
   const { retiree: finVue } = useFin(priseEnMain)
   const carte = priseEnMain && !finVue && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
@@ -223,7 +235,13 @@ export default function RelancesSuiviPage() {
   // rafraîchissement a échoué alors que des touches étaient déjà à l'écran.
   // Distinct de `erreur`, qui dit « rien à montrer pour cette fenêtre ».
   const [pasAJour, setPasAJour] = useState(false)
+  // Heure de la dernière lecture réussie de la période, dite par l'avis ci-dessus.
+  const [lueA, setLueA] = useState(null)
   const [donnees, setDonnees] = useState(null)
+  // La pièce Contrôle relit après tout geste réussi et après une relecture en
+  // place de la file, jamais une seconde fois au montage.
+  const [versionControle, setVersionControle] = useState(0)
+  const [resumeControle, setResumeControle] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
 
@@ -259,7 +277,10 @@ export default function RelancesSuiviPage() {
   // borne la file à lui (re-cliquer revient à toute l'équipe).
   const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
-  const today = useMemo(() => aujourdhuiCasa(), [])
+  // L'écran reste ouvert des heures : le jour est relu après minuit et au retour
+  // sur l'onglet, et un jour qui change relit la liste (effet plus bas).
+  const [today, setToday] = useState(aujourdhuiCasa)
+  useEffect(() => suivreLeJour(setToday), [])
   const owner = ownerFiltre === 'moi'
     ? currentUserId
     : (ownerFiltre === 'tous' ? '' : ownerFiltre)
@@ -279,9 +300,20 @@ export default function RelancesSuiviPage() {
   // par un spinner : les lignes étaient démontées et toute fenêtre ouverte
   // (planification de la visite) disparaissait avec elles. Le spinner ne vaut
   // que pour un onglet ou un filtre qui change.
-  const charger = ({ enPlace = false } = {}) => {
+  // La fenêtre (onglet, responsable) des lignes réellement servies.
+  const servie = useRef(null)
+  // L5S-241 — jour des lignes SERVIES : l'onglet du jour filtre avec lui jusqu'à la lecture réussie du nouveau jour.
+  const [jourServi, setJourServi] = useState(today)
+  const demande = useRef(0) // seule la DERNIÈRE demande a le droit d'écrire l'écran
+  const charger = ({ enPlace: demandeEnPlace = false } = {}) => {
     let active = true
+    const numero = ++demande.current
+    const perimee = () => !active || numero !== demande.current
     const { date_debut, date_fin } = bornes
+    const fenetre = `${onglet}|${owner}`
+    const jourDemande = today
+    // « En place » n'a de sens que sur des lignes de CETTE fenêtre.
+    const enPlace = demandeEnPlace && servie.current === fenetre
     // setState différé au prochain microtask (jamais synchrone dans l'effet) —
     // évite react-hooks/set-state-in-effect, même patron que
     // `RelancesDuJourWidget.jsx`/`KpiRelancesPanel.jsx`.
@@ -289,7 +321,15 @@ export default function RelancesSuiviPage() {
     const params = { date_debut, date_fin }
     if (owner) params.owner = owner
     crmApi.getRelanceEtapesSuivi(params)
-      .then((r) => { if (active) { setDonnees(r.data); setPasAJour(false) } })
+      .then((r) => {
+        if (perimee()) return
+        servie.current = fenetre
+        setJourServi(jourDemande)
+        setDonnees(r.data)
+        setPasAJour(false)
+        setLueA(new Date().toISOString())
+        if (enPlace) setVersionControle((v) => v + 1)
+      })
       // SUIVI-RELOAD (02/11/2026) — une relecture EN PLACE qui échoue ne VIDE
       // plus l'écran. Mesuré en production ce jour-là : la relecture de la
       // période (~1,5 Mo) dépassait le délai d'attente du navigateur pendant
@@ -301,16 +341,21 @@ export default function RelancesSuiviPage() {
       // de NOUVELLE fenêtre (onglet, responsable) tombe en erreur : les
       // lignes de l'ancienne fenêtre ne répondraient pas à la question posée.
       .catch(() => {
-        if (!active) return
+        if (perimee()) return
         if (enPlace) setPasAJour(true); else setErreur(true)
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (!perimee()) setLoading(false) })
     return () => { active = false }
   }
 
-  useEffect(() => charger(),
+  // Seul le jour change (minuit, retour sur l'onglet) : relecture en place.
+  const fenetreDemandee = useRef(null)
+  useEffect(() => {
+    const jourSeul = fenetreDemandee.current === `${onglet}|${owner}`
+    fenetreDemandee.current = `${onglet}|${owner}`
+    return charger({ enPlace: jourSeul })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` recrée une fermeture à chaque rendu (owner/today/onglet la referment déjà) ; l'ajouter provoquerait un rechargement à chaque frappe sans rien changer aux dépendances réelles. (D-ENF22)
-    [onglet, owner, today])
+  }, [onglet, owner, today])
 
   // Z22 A3-09 — « Prise en main » : la touche reportée de la fiche d'exemple est à venir.
   useEffect(() => {
@@ -348,7 +393,7 @@ export default function RelancesSuiviPage() {
   const fusionnerUneLigne = (ligne) => {
     if (ligne?.id == null) return false
     setDonnees((prev) => (prev
-      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes, today)
+      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes)
       : prev))
     return true
   }
@@ -375,10 +420,17 @@ export default function RelancesSuiviPage() {
           const ids = new Set(prev.results
             .filter((e) => e.lead === leadId).map((e) => e.id))
           return fusionnerLignes(
-            prev, ids, servies.filter((e) => e.lead === leadId), bornes, today)
+            prev, ids, servies.filter((e) => e.lead === leadId), bornes)
         })
       })
       .catch(() => setPasAJour(true))
+  }
+
+  // Un geste réussi a changé une étape : le lead est relu, et la pièce Contrôle
+  // aussi (ses comptes viennent de changer).
+  const apresEtapeChangee = (leadId) => {
+    setVersionControle((v) => v + 1)
+    return rafraichirLead(leadId)
   }
 
   // CKP4 / SUIVI-REFUS — voir `traiterGesteTouche` (`features/crm/relances/
@@ -392,7 +444,7 @@ export default function RelancesSuiviPage() {
       // sans attendre le réseau), puis les touches sœurs du lead.
       surSucces: (res) => {
         fusionnerUneLigne(res?.data)
-        rafraichirLead(leadId)
+        apresEtapeChangee(leadId)
       },
     })
   }
@@ -404,7 +456,7 @@ export default function RelancesSuiviPage() {
     try {
       const res = await crmApi.annulerRelanceEtape(id)
       fusionnerUneLigne(res?.data)
-      await rafraichirLead(leadId)
+      await apresEtapeChangee(leadId)
     } catch {
       toastError('Annulation impossible pour le moment.')
     }
@@ -417,10 +469,10 @@ export default function RelancesSuiviPage() {
     try {
       await crmApi.arreterCadence(leadId, { motif })
       // Un arrêt annule PLUSIEURS touches du lead : c'est le lead qu'on relit.
-      await rafraichirLead(leadId)
+      await apresEtapeChangee(leadId)
       return true
     } catch {
-      toastError('Arrêt de la cadence impossible pour le moment.')
+      toastError('Arrêt du suivi impossible pour le moment.')
       return false
     }
   }
@@ -446,7 +498,7 @@ export default function RelancesSuiviPage() {
 
   const groupes = useMemo(() => {
     const lignes = donnees
-      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today), today)
+      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, jourServi))
       : []
     const map = new Map()
     // PEM28 — la fiche d'exemple (`exemple`, PEM21) passe devant les jours.
@@ -456,7 +508,16 @@ export default function RelancesSuiviPage() {
       map.get(cle).push(etape)
     }
     return [...map.entries()]
-  }, [donnees, onglet, today, statutsCoches])
+  }, [donnees, onglet, jourServi, statutsCoches])
+
+  // L5S-136 — filtre par type et tranche de 50, sur la liste affichée : l'ordre et les jours restent.
+  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(`${onglet}|${[...statutsCoches].sort().join(',')}`)
+  const chargees = groupes.flatMap(([, liste]) => liste)
+  const retenues = chargees.filter(garde)
+  const montrees = new Set(retenues.slice(0, limite))
+  const groupesMontres = groupes
+    .map(([jour, liste]) => [jour, liste.filter((e) => montrees.has(e))])
+    .filter(([, liste]) => liste.length > 0)
 
   const resume = donnees?.resume ?? {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
@@ -483,73 +544,61 @@ export default function RelancesSuiviPage() {
   let enTete = null
   if (priseEnMain && donnees && !loading && !erreur && onglet === 'aujourdhui'
     && (!isResponsableOuAdmin || ownerFiltre === 'moi')) {
-    const aFaire = visiblesPourOnglet(onglet, donnees.results, today).filter((e) => e.statut === 'a_faire')
+    const aFaire = visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => e.statut === 'a_faire')
     const n = new Set(aFaire.filter((e) => !e.exemple).map((e) => e.lead)).size
     enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
   }
 
-  return (
-    <div className={carte ? 'page xl:relative xl:!max-w-[1616px] xl:min-h-[calc(100dvh-7rem)] xl:pr-[416px]' : 'page'}>
-      <div className="lp-controlbar crm-controlbar mb-3">
+  /* 17/11/2026 — confier ces dossiers à un collègue (droit crm_reassign, testé par le bouton) ; avec un
+     responsable précis choisi, il agit sur SES dossiers (`de`), sinon sur les miens. */
+  const delegation = (
+    <BoutonDeleguerDossiers
+      de={deDelegation} deNom={deNomDelegation}
+      onDone={() => charger({ enPlace: true })}
+    />
+  )
+
+  // SE13 — la tête de file, comme au cockpit : le compte et les pastilles sur une rangée, les périodes
+  // et les réglages sur la suivante. Au téléphone : le compte et la date, les périodes, puis les
+  // pastilles ; les réglages passent sous la file. Le compte vient des lignes de la pastille « Tout » (`CompteFile`), jamais de
+  // `resume`, qui couvre toute la fenêtre lue.
+  const titre = (
+    <div className="cs-suivi-titre">
+      {!auBandeau && (
         <h1 className="lp-cb-title flex items-center gap-2">
           <CalendarClock className="h-5 w-5" aria-hidden="true" />
           Suivi des relances
         </h1>
-        {isResponsableOuAdmin && (
-          <Select value={ownerFiltre} onValueChange={setOwnerFiltre}>
-            <SelectTrigger className="w-48" aria-label="Responsable"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="moi">Moi</SelectItem>
-              <SelectItem value="tous">Toute l&apos;équipe</SelectItem>
-              {users.map((u) => (
-                <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {/* 17/11/2026 — confier ces dossiers à un collègue (droit crm_reassign,
-            testé par le bouton) ; avec un responsable précis choisi, il agit
-            sur SES dossiers (`de`), sinon sur les miens. */}
-        <BoutonDeleguerDossiers
-          de={deDelegation} deNom={deNomDelegation}
-          onDone={() => charger({ enPlace: true })}
-        />
-      </div>
-
-      {enTete && <p className="mb-3 text-sm text-muted-foreground">{enTete}</p>}
-
-      {/* PEM28 — à droite de la file sur grand écran (maquette `Main`). */}
-      {carte && (
-        <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
-          <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
-              onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
-          </div>
-        </div>
       )}
-
-      {/* SUIVI-ÉQUIPE — la vue d'équipe des responsables, AVANT la file ; elle
-          suit le sélecteur Responsable ci-dessus (tuiles, frise) et sert la
-          barre de TOUS les commerciaux quel qu'il soit. */}
-      {isResponsableOuAdmin && (
-        <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} />
-      )}
-
-      <Tabs value={onglet} onValueChange={setOnglet}>
-        <TabsList>
-          {ONGLETS.map((o) => (
-            <TabsTrigger key={o.value} value={o.value} aria-controls="suivi-liste">{o.label}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      {/* SUIVI-FILTRE — les compteurs du serveur (`resume`, jamais recomptés)
-          sont aussi les cases du filtre d'écran. */}
-      <div
-        className="mt-3 flex flex-wrap items-center gap-2" role="group"
-        aria-label="Filtrer par statut" data-testid="relances-suivi-resume"
+      <h2 className="cs-suivi-compte">
+        {loading || erreur || !donnees ? 'Relances' : <CompteFile lignes={chargees} />}
+        {telephone && statutsCoches.size > 0 && ' · filtré'}
+      </h2>
+      {/* Au téléphone, le jour des lignes SERVIES (`jourServi`) sous le compte. */}
+      {telephone && !loading && !erreur && donnees && <p className="cs-suivi-date">{jourTitre(jourServi)}</p>}
+      {!telephone && enTete && <p className="m-0 text-xs text-muted-foreground">{enTete}</p>}
+    </div>
+  )
+  const pastilles = !loading && !erreur && groupes.length > 0 && (
+    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} /></div>
+  )
+  const periodes = (
+    <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
+      <TabsList>
+        {ONGLETS.map((o) => (
+          <TabsTrigger key={o.value} value={o.value} aria-controls="suivi-liste">{o.label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  )
+  const reglages = (
+    <div className="cs-suivi-outils">
+      {/* SUIVI-FILTRE — les compteurs du serveur (`resume`, jamais recomptés) sont aussi les cases du
+          filtre d'écran. */}
+      <MenuAfficher
+        nombre={statutsCoches.size} role="group" aria-label="Filtrer par statut"
+        data-testid="relances-suivi-resume"
       >
-        <span className="text-xs text-muted-foreground">Afficher :</span>
         {STATUTS_FILTRE.map((f) => {
           const id = `statut-filtre-${f.cle}`
           return (
@@ -567,45 +616,97 @@ export default function RelancesSuiviPage() {
             Tout afficher
           </Button>
         )}
-      </div>
+      </MenuAfficher>
+      {isResponsableOuAdmin && (
+        <Select value={ownerFiltre} onValueChange={setOwnerFiltre}>
+          <SelectTrigger className="cs-suivi-responsable" aria-label="Responsable"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="moi">Moi</SelectItem>
+            <SelectItem value="tous">Toute l&apos;équipe</SelectItem>
+            {users.map((u) => (
+              <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {delegation}
+    </div>
+  )
+
+  const contenu = (
+    <div className="page">
+      <DispositionSuivi
+        lignes={loading || erreur ? [] : groupesMontres.flatMap(([, liste]) => liste)}
+        // « Prochaine action » suit l'onglet entier : ni les cases de statut ni les pastilles ne la vident.
+        entiere={loading || erreur || !donnees ? [] : visiblesPourOnglet(onglet, donnees.results, today)}
+        illisible={Boolean(erreur)}
+        chargement={loading} onOuvrirMessage={setMessageEtape}
+        avant={carte ? (
+          <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
+            onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
+        ) : null}
+        /* Le responsable lit déjà la route du contrôle par sa vue d'équipe : la pièce ne se monte
+           que pour qui ne l'a pas, sans lecture en double. */
+        controle={isResponsableOuAdmin ? null : (
+          <div data-testid="suivi-controle-suivi">
+            <ControleSuiviPanel rafraichir={versionControle} onResume={setResumeControle} />
+          </div>
+        )}
+        resumeControle={resumeControle}
+        equipe={isResponsableOuAdmin ? (
+          /* SUIVI-ÉQUIPE — la vue d'équipe des responsables ; elle suit le sélecteur Responsable
+             (tuiles, frise) et sert la barre de TOUS les commerciaux quel qu'il soit. */
+          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} onEffectif={setEffectif} />
+        ) : null}
+        resumeEquipe={effectif > 0 ? `${effectif} ${effectif > 1 ? 'personnes' : 'personne'}` : null}
+        file={(
+          <div className="cs-suivi-pile">
+      {telephone ? (
+        <>
+          <div className="cs-suivi-tete">{titre}{periodes}</div>
+          {pastilles}
+        </>
+      ) : (
+        <>
+          <div className="cs-suivi-tete">{titre}{pastilles}</div>
+          <div className="cs-suivi-barre">{periodes}{reglages}</div>
+        </>
+      )}
 
       {exempleRetire && (
         <p role="status" className="mt-3 text-sm font-medium">Votre fiche d’exemple est retirée</p>
       )}
 
       {/* `suivi-liste` = le panneau commun que désignent les onglets (axe). */}
-      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour" id="suivi-liste" role="tabpanel" aria-label="Touches de la période">
+      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour" id="suivi-liste" role="tabpanel" aria-label="Étapes de la période">
         <CardContent className="pt-4">
           {/* SUIVI-RELOAD — le serveur n'a pas répondu, mais les touches
               affichées restent : on le DIT au lieu de vider l'écran, et on
               offre de réessayer. « Réessayer » relit la période en place. */}
           {pasAJour && !erreur && (
-            <div
-              className="mb-3 flex flex-wrap items-center gap-2"
-              role="status" data-testid="suivi-pas-a-jour"
+            <BlocPanne
+              role="status" className="mb-3" data-testid="suivi-pas-a-jour"
+              onReessayer={() => charger({ enPlace: true })}
             >
-              <span className="text-sm text-muted-foreground">
-                Liste non rafraîchie — le serveur n’a pas répondu. Les touches
-                affichées datent du dernier chargement réussi ; vos gestes
-                enregistrés, eux, sont bien partis.
-              </span>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => charger({ enPlace: true })}
-              >
-                Réessayer
-              </Button>
-            </div>
+              Liste non rafraîchie — le serveur n’a pas répondu. Les étapes
+              affichées {lueA
+                ? `sont à jour à ${heureCasa(lueA).replace(':', ' h ')}`
+                : 'datent du dernier chargement réussi'} ; vos gestes
+              enregistrés, eux, sont bien partis.
+            </BlocPanne>
           )}
           {loading ? (
             <Spinner />
           ) : erreur ? (
-            <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+            <BlocPanne onReessayer={() => charger()}>
+              Les étapes de la période n’ont pas pu être chargées.
+            </BlocPanne>
           ) : groupes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
+            <p className="text-sm text-muted-foreground">Aucune étape sur cette période.</p>
           ) : (
             <div className="flex flex-col gap-4" data-aide-tete>
-              {groupes.map(([jour, etapesJour]) => (
+              {retenues.length === 0 && <p className="text-sm text-muted-foreground">{libelleVide}</p>}
+              {groupesMontres.map(([jour, etapesJour]) => (
                 <div key={jour}>
                   {jour === 'exemple'
                     ? (
@@ -613,11 +714,11 @@ export default function RelancesSuiviPage() {
                         <span className="inline-flex h-[22px] items-center rounded-full border border-dashed border-muted-foreground px-2.5 text-xs font-semibold text-muted-foreground">Exemple</span>
                       </h3>
                     )
-                    : <h3 className="mb-1.5 text-sm font-semibold capitalize">{jourTitre(jour)}</h3>}
+                    : <h3 className="mb-1.5 text-sm font-semibold">{jourTitre(jour)}</h3>}
                   <ul className="space-y-2">
                     {etapesJour.map((etape) => (
                       <Fragment key={etape.id}>
-                        <RelanceEtapeRow
+                        <LigneSuivi
                           etape={etape} busyId={busyId} navigate={navigate}
                           showStatut porteAncres={etape.id === etapeAncree}
                           whatsappExemple={etape.id === ligneFaite?.id}
@@ -630,15 +731,21 @@ export default function RelancesSuiviPage() {
                           // SUIVI-BLOCAGE — visite planifiée / déplacée / abandonnée,
                           // pièce reçue, réponse écrite sur la fiche : les touches du
                           // LEAD sont relues (SUIVI-RELOAD), jamais toute la période.
-                          onVisiteChanged={() => rafraichirLead(etape.lead)}
-                          onPieceRecue={() => rafraichirLead(etape.lead)}
-                          onLeadEcrit={() => rafraichirLead(etape.lead)}
+                          onVisiteChanged={() => apresEtapeChangee(etape.lead)}
+                          onPieceRecue={() => apresEtapeChangee(etape.lead)}
+                          onLeadEcrit={() => apresEtapeChangee(etape.lead)}
+                          // L5S-139 — sur une étape à faire, « Arrêter » est rangé sous « ⋯ ».
+                          pied={!etape.exemple && etape.statut === 'a_faire' ? (
+                            <AnnulerArreterControl
+                              etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
+                            />
+                          ) : null}
                         />
                         {etape.exemple ? (
                           exemple.fiche?.lead === etape.lead && (
                             <RetraitExemple avis={exemple.fiche.avis} onRetirer={retirerExemple} />
                           )
-                        ) : (
+                        ) : etape.statut !== 'a_faire' && (
                           <AnnulerArreterControl
                             etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
                           />
@@ -648,12 +755,20 @@ export default function RelancesSuiviPage() {
                   </ul>
                 </div>
               ))}
+              <SuiteFile reste={retenues.length - montrees.size} onSuite={voirSuite} />
             </div>
           )}
         </CardContent>
       </Card>
+      {telephone && enTete && <p className="mt-3 text-xs text-muted-foreground">{enTete}</p>}
+      {telephone && <div className="mt-3">{reglages}</div>}
 
-      <MesureCadencePanel />
+          </div>
+        )}
+      />
+
+      {/* L5S-134 — sous la file, en pièce blanche. */}
+      <Piece as="div" className="cs-bloc mt-4"><MesureCadencePanel /></Piece>
 
       {/* SUIVI-RELOAD — le clic « Ouvrir WhatsApp » (POST `whatsapp/`) renvoie
           DÉJÀ la touche à jour (`etape` de la forme rendue, RLC3 « message
@@ -670,7 +785,15 @@ export default function RelancesSuiviPage() {
           setMessageEtape(null)
           if (!fusionnerUneLigne(data?.etape)) rafraichirLead(leadId)
         }}
+        // CAD63 — la langue écrite sur la fiche : seules les touches du lead
+        // sont relues, la fenêtre reste ouverte.
+        onLangueEnregistree={() => rafraichirLead(messageEtape?.lead)}
       />
     </div>
+  )
+
+  if (!configCoque) return contenu
+  return (
+    <CoqueSuivi config={configCoque} titre="Suivi des relances" titreEnH1 lueA={lueA}>{contenu}</CoqueSuivi>
   )
 }

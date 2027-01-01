@@ -75,7 +75,7 @@ sortie(dict(role=r.pk, a=a.pk, b=b.pk, pii=[u.can_view_client_pii, c.can_view_cl
     // Ce que la VRAIE route rend à une session donnée pour `?search=`.
     const recherche = async (api, terme) => listeDe(await lireJson(await api.get(`${API}/crm/leads/?search=${encodeURIComponent(terme)}`, T), `search=${terme}`)).map((l) => l.id)
     const chercherAEcran = async (p, terme) => {
-      const champ = p.getByPlaceholder('Rechercher nom, téléphone, email…')
+      const champ = p.getByPlaceholder('Nom, téléphone, ville…')
       await champ.fill(terme)
       await expect(champ).toHaveValue(terme)
       await p.waitForTimeout(600) // débounce de la barre (250 ms) puis recalcul différé de la liste
@@ -84,7 +84,7 @@ sortie(dict(role=r.pk, a=a.pk, b=b.pk, pii=[u.can_view_client_pii, c.can_view_cl
     const ouvrirLeads = async (p, passe) => {
       await p.goto('/crm/leads')
       await setLeadsView(p, 'kanban')
-      await expect(p.getByPlaceholder('Rechercher nom, téléphone, email…'), `${passe}écran Leads`).toBeVisible({ timeout: 60_000 })
+      await expect(p.getByPlaceholder('Nom, téléphone, ville…'), `${passe}écran Leads`).toBeVisible({ timeout: 60_000 })
       await p.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => undefined)
     }
 

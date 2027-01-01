@@ -108,12 +108,12 @@ describe('axios — expiration d’une écriture (ACAL2047)', () => {
 /* ACAL1351 — une LECTURE (GET) dont la réponse expire : sans option, le toast global « délai dépassé » s'affiche ;
    marquée `silencieuxExpiration`, l'écran dit lui-même l'attente et AUCUN toast ne s'y ajoute (rejet rendu intact). */
 describe('axios — expiration d’une lecture GET (ACAL1351)', () => {
-  const lire = async (config) => {
+  const lire = async (config, panne = { code: 'ECONNABORTED' }) => {
     vi.resetModules()
     const api = (await import('./axios')).default
     const { toastError } = await import('../lib/toast')
     const gestionnaire = api.interceptors.response.handlers.find((h) => h && h.rejected)
-    const issue = gestionnaire.rejected({ code: 'ECONNABORTED', config: { method: 'get', url: '/calepinage/calepinages/1/pret-a-envoyer/', ...config } })
+    const issue = gestionnaire.rejected({ ...panne, config: { method: 'get', url: '/calepinage/calepinages/1/pret-a-envoyer/', ...config } })
     return { issue, toastError }
   }
 
@@ -124,6 +124,19 @@ describe('axios — expiration d’une lecture GET (ACAL1351)', () => {
     expect(toastError).toHaveBeenCalledTimes(1)
     expect(toastError).toHaveBeenCalledWith(MESSAGE_DELAI_DEPASSE, expect.anything())
   })
+
+  it.each([['délai dépassé', { code: 'ECONNABORTED' }], ['serveur en erreur', { response: { status: 500, data: {} } }]])(
+    'L93 — écran montré au client, lecture ratée (%s) : aucun avis technique ; un geste raté se dit toujours', async (_cas, panne) => {
+      window.history.replaceState({}, '', '/calepinage/751/client')
+      try {
+        const { issue, toastError } = await lire({}, panne)
+        await expect(issue).rejects.toBeTruthy()
+        expect(toastError).not.toHaveBeenCalled()
+        const geste = await lire({ method: 'post' }, panne)
+        await expect(geste.issue).rejects.toBeTruthy()
+        expect(geste.toastError).toHaveBeenCalledTimes(1)
+      } finally { window.history.replaceState({}, '', '/') }
+    })
 
   it('ACAL1351 — lecture GET avec `silencieuxExpiration` : aucun toast, l’erreur est rendue telle quelle', async () => {
     const { issue, toastError } = await lire({ silencieuxExpiration: true })

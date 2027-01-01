@@ -46,9 +46,6 @@ const bouton = (texte) => {
 const cliquer = async (el) => { await act(async () => { fireEvent.click(el) }) }
 const taper = async (el, valeur) => { await act(async () => { fireEvent.change(el, { target: { value: valeur } }) }) }
 
-// Le <select> natif caché du Select Radix porte `onValueChange` (CI #752).
-const selectNatifDe = (id) => document.getElementById(id)?.parentElement?.querySelector('select')
-
 const LEAD_KWH_INCOHERENT = {
   ...LEAD, id: 78, nom: 'Bennani', prenom: 'Kwh', facture_hiver: '300',
   conso_mensuelle_kwh: '5000',
@@ -93,12 +90,8 @@ describe('SPL41 — golden des gestes du générateur', () => {
     expect(champs).not.toContain('16800')
   }, 60000)
 
-  const autoRemplirAgricole = async (donnees) => {
-    const vue = await monter('/ventes/devis/nouveau', {
-      avant: (apis) => {
-        void apis
-      },
-    })
+  const autoRemplirAgricole = async (donnees, avant = () => {}) => {
+    const vue = await monter('/ventes/devis/nouveau', { avant })
     const axios = (await import('../../api/axios')).default
     axios.post.mockImplementation((url) => (String(url).includes('etude-pompage/preview')
       ? Promise.resolve({ data: donnees })
@@ -118,6 +111,24 @@ describe('SPL41 — golden des gestes du générateur', () => {
   it('Auto-remplir agricole (pompe à courbe, aperçu pompage serveur)', async () => {
     const vue = await autoRemplirAgricole(exempleContrat('ventes', 'etude_pompage_preview', 'exemple'))
     await figerGeste(vue, 'autofill-agricole')
+  }, 60000)
+
+  it('lot 93 (P3) — catalogue non lu : aucune ligne remplie, le motif est dit, « Réessayer » relit puis tout se remplit', async () => {
+    let lecture
+    let stock
+    const vue = await autoRemplirAgricole(exempleContrat('ventes', 'etude_pompage_preview', 'exemple'), ({ stockApi }) => {
+      stock = stockApi
+      lecture = stockApi.getProduits.getMockImplementation()
+      stockApi.getProduits.mockImplementation(() => Promise.reject({ response: { status: 502 } }))
+    })
+    expect(screen.getByTestId('autofill-erreur')).toHaveTextContent('aucune ligne n’a été remplie')
+    expect(screen.queryByTestId('pompage-auto-rempli')).toBeNull()
+    stock.getProduits.mockImplementation(lecture)
+    await cliquer(screen.getByTestId('autofill-relire-catalogue'))
+    await stable(vue)
+    expect(screen.queryByTestId('autofill-erreur')).toBeNull()
+    await cliquer(screen.getByTestId('btn-auto-remplir'))
+    expect(screen.getByTestId('pompage-auto-rempli')).toBeInTheDocument()
   }, 60000)
 
   it('lot 92 — Auto-remplir agricole sur un devis de 8 panneaux : tout suit les 14 panneaux du kit posé', async () => {
@@ -280,7 +291,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
   it('lead/client : chercher et choisir un client, nouveau client, puis choisir un lead', async () => {
     const vue = await monter('/ventes/devis/nouveau', {
       avant: ({ crmApi }) => {
-        crmApi.searchClients.mockResolvedValue({ data: [CLIENT] })
+        crmApi.getClients.mockResolvedValue({ data: [CLIENT] })
       },
     })
     await stable(vue)
@@ -300,9 +311,10 @@ describe('SPL41 — golden des gestes du générateur', () => {
       await stable(vue)
       fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' })
     }
-    // Lead choisi par le sélecteur (Radix → select natif caché).
-    const natif = selectNatifDe('gen-lead')
-    if (natif) await taper(natif, String(LEAD.id))
+    // Lead cherché au serveur puis choisi (lot 93, G1).
+    await cliquer(document.getElementById('gen-lead'))
+    await stable(vue)
+    await cliquer(document.querySelector('[role="option"]'))
     await figerGeste(vue, 'lead-client')
   }, 60000)
 

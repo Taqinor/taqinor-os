@@ -44,6 +44,9 @@ from apps.parametres.models_relance import (
     CADENCES_DEFAUT, CADENCES_MOTEUR, Cadence, CadenceRelanceEtape,
 )
 
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
+
 User = get_user_model()
 
 GEL = datetime.datetime(2026, 9, 23, 10, 0, tzinfo=horaires.CASABLANCA)
@@ -211,7 +214,7 @@ class PalierDesactiveTests(_Base):
     def test_message_creneau_desactive_passe_au_dernier_essai(self):
         self._desactiver('message_creneau')
         appel = self._touche(cadence='generique', ordre=1,
-                             libelle=cadence_reperes.FILET_APPEL_LIBELLE,
+                             libelle=LIB_APPEL,
                              cle='appel_apres_reponse')
 
         self._fait(appel, outcome='non_joint')
@@ -333,7 +336,7 @@ class EtapeAvantLaCleTests(_Base):
 
     def test_le_predicat(self):
         for libelle in (cadence_reperes.FILET_JOINT_LIBELLE,
-                        cadence_reperes._FILET_JOINT_LIBELLE_ANCIEN):
+                        cadence_config.LIBELLE_DEVIS_ANCIEN):
             with self.subTest(libelle=libelle):
                 self.assertTrue(cadence_config.est_etape(
                     RelanceEtape(libelle=libelle), 'devis'))
@@ -351,7 +354,7 @@ class EtapeAvantLaCleTests(_Base):
         cle = self._touche(cadence='generique', ordre=1,
                            libelle='Faire le devis', cle='devis')
         ancienne = self._touche(cadence='generique', ordre=1,
-                                libelle=cadence_reperes._FILET_JOINT_LIBELLE_ANCIEN)
+                                libelle=cadence_config.LIBELLE_DEVIS_ANCIEN)
         self._touche(cadence='generique', ordre=1, libelle='Faire le devis')
         trouvees = set(self.lead.relance_etapes.filter(
             cadence_config.q_etape('devis')).values_list('pk', flat=True))
@@ -422,7 +425,7 @@ class SamediEtDimancheDuBarreauMoteurTests(_Base):
         # Palier ACTIF (jamais désactivé ici) : « non_joint » escalade bien
         # vers `message_creneau` (`_FILET_SANS_REPONSE_PALIERS`).
         return self._touche(cadence='generique', ordre=1,
-                            libelle=cadence_reperes.FILET_APPEL_LIBELLE,
+                            libelle=LIB_APPEL,
                             cle='appel_apres_reponse')
 
     def _message_creneau(self):

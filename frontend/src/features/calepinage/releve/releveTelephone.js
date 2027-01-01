@@ -12,6 +12,9 @@
      * Photos → les photos de site (genres de `PhotoSite.Genre` : drone / oblique / sol)
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
+import { useEffect, useLayoutEffect, useState } from 'react'
+import api from '../../../api/axios'
+import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { identiteCarte, villeDe } from '../CalepinageList.helpers'
 
@@ -199,6 +202,10 @@ const metresSaisis = (v) => {
 /** Deux cotes au dixième près : la même. */
 const memeCote = (a, b) => a !== null && b !== null && b !== undefined && Math.abs(a - b) < 0.1 - 1e-9
 
+/** ACAL1836 (M2) — à 5 % près, le toit DESSINÉ est encore celui du relevé (12,4 corrigé en 12,5) : son plan reste, avec ses panneaux. */
+const TOLERANCE_DESSIN = 0.05
+const memeToit = (a, b) => a !== null && b != null && Math.abs(a - b) <= TOLERANCE_DESSIN * b
+
 /**
  * P89-2 — le dessin et ses cotes disent LE MÊME toit. Le plan de l'atelier (10 × 6) portait les cotes du relevé
  * (12,6 × 8,1) : quand le toit dessiné est un rectangle et que le relevé en donne d'autres cotes, le dessin est le
@@ -210,7 +217,10 @@ export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
   const [l, w] = [metresSaisis(longueur), metresSaisis(largeur)]
   if (!plan) return { plan: null, source: null, debout: false, montrerLongueur: true, montrerLargeur: true }
   const [memeL, memeW] = [memeCote(l, cotesToit?.[LONGUEUR]), memeCote(w, cotesToit?.[LARGEUR])]
-  if (l !== null && w !== null && !(memeL && memeW) && cotesToit?.[LONGUEUR] != null) {
+  if (memeToit(l, cotesToit?.[LONGUEUR]) && memeToit(w, cotesToit?.[LARGEUR])) {
+    return { plan, source: 'atelier', debout: plan.maxY - plan.minY > plan.maxX - plan.minX, montrerLongueur: true, montrerLargeur: true }
+  }
+  if (l !== null && w !== null && cotesToit?.[LONGUEUR] != null) {
     return {
       plan: {
         pans: [[{ x: 0, y: 0 }, { x: l, y: 0 }, { x: l, y: w }, { x: 0, y: w }]],
@@ -281,8 +291,8 @@ export function penteDuPan(zone, pente = null) {
   const provenance = provenancePente(zone)
   if (!provenance) {
     return {
-      valeur: `${degres(deg)} · à confirmer`, nombre: degres(deg), provenance: 'à confirmer',
-      aide: 'Valeur de départ du pan, jamais mesurée.', bouton: 'Mesurer',
+      valeur: `${degres(deg)} · valeur de départ, à confirmer`, nombre: degres(deg), provenance: 'valeur de départ, à confirmer',
+      aide: null, bouton: 'Mesurer',
     }
   }
   return {
@@ -328,16 +338,22 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
   const n = Number(enAttente) || 0
   const m = Number(mesures) || 0
   const photos = n === 0 ? ''
-    : n === 1 ? '1 photo gardée sur cet appareil. Elle partira dès le retour du réseau.'
-      : `${n} photos gardées sur cet appareil. Elles partiront dès le retour du réseau.`
+    : n === 1 ? '1 photo gardée sur ce téléphone. Elle partira dès le retour du réseau.'
+      : `${n} photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.`
   const compte = m === 1 ? '1 mesure' : `${m} mesures`
+  // L93 (ACAL1836) — photos ET mesures : la phrase de la maquette, en deux lignes. Une mesure ne part qu'avec le relevé
+  // terminé : « Elles partiront » n'est dit qu'une fois ce relevé en file.
+  if (n && m) {
+    return `${n === 1 ? '1 photo' : `${n} photos`} et ${compte} gardées sur ce téléphone. ${releveEnFile ? 'Elles partiront dès le retour du réseau.'
+      : `«\u00a0Terminer le relevé\u00a0» enregistre ${m === 1 ? 'la mesure' : 'les mesures'}.`}`
+  }
   let texte = ''
   if (releveEnFile) {
     texte = PHRASES_HORS_LIGNE.termine(m ? ` (${compte})` : '')
   } else if (m) {
-    texte = m === 1 ? '1 mesure gardée sur cet appareil : elle s’enregistre avec « Terminer le relevé ».'
-      : `${m} mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».`
-  } else if (!enLigne) {
+    texte = m === 1 ? '1 mesure gardée sur ce téléphone : elle s’enregistre avec « Terminer le relevé ».'
+      : `${m} mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».`
+  } else if (!enLigne && !n) { // des photos en attente disent déjà « dès le retour du réseau »
     texte = `Hors ligne : ${PHRASES_HORS_LIGNE.aTerminer}`
   }
   return [photos, texte].filter(Boolean).join(' ')
@@ -345,3 +361,85 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
 
 /** Degrés à l'entier pour l'affichage (« 24° ») ; la valeur stockée reste exacte. */
 export const degres = (v) => `${Math.round(Number(v))}°`
+
+/* L93 (ACAL1836) — la vue du ciel sous le contour, comme la maquette Telephone : les tuiles satellite du fournisseur de l'étape Toit
+   (MapTiler, même clé servie par `ventes/roof-config/`), calées par les coordonnées du toit. Elles couvrent la carte autour du
+   plan : quatre tuiles au plus, jamais au-delà du zoom 19. */
+const TOUR_DE_TERRE_M = 40075016.686
+const ZOOM_MAX = 19
+export function tuilesDuCiel(plan, cle) {
+  const [lng, lat] = plan?.origine ?? []
+  if (!cle || !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lat) > 80) return null
+  const cote = 2.2 * (Math.max(plan.maxX - plan.minX, plan.maxY - plan.minY) + 4)
+  const parTour = TOUR_DE_TERRE_M * Math.cos((lat * Math.PI) / 180)
+  const z = Math.min(ZOOM_MAX, Math.floor(Math.log2(parTour / cote)))
+  const n = 2 ** z
+  const repere = creerRepere({ origine_lnglat: plan.origine, ordre: ORDRE_LNGLAT })
+  const coin = (x, y) => lngLatVersMetres(repere, [(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI], ORDRE_LNGLAT)
+  const [cx, cy] = [(plan.minX + plan.maxX) / 2, (plan.minY + plan.maxY) / 2]
+  const rad = (lat * Math.PI) / 180
+  // Le centre du plan en tuiles (décimal) : l'origine, puis les mètres rapportés à la largeur d'une tuile.
+  const x0 = ((lng + 180) / 360) * n + (cx * n) / parTour
+  const y0 = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n - (cy * n) / parTour
+  const demi = (cote / 2) * (n / parTour)
+  const tuiles = []
+  for (let x = Math.floor(x0 - demi); x <= Math.floor(x0 + demi); x += 1) {
+    for (let y = Math.floor(y0 - demi); y <= Math.floor(y0 + demi); y += 1) {
+      const [hg, bd] = [coin(x, y), coin(x + 1, y + 1)]
+      tuiles.push({ url: `https://api.maptiler.com/tiles/satellite-v2/${z}/${x}/${y}.jpg?key=${encodeURIComponent(cle)}`, x: hg.x, y: hg.y, largeur: bd.x - hg.x, hauteur: hg.y - bd.y })
+    }
+  }
+  return tuiles
+}
+
+/** Les tuiles à poser, ou `null` : sans clé, une tuile en échec, ou une société qui a choisi un autre fournisseur (le schéma reste).
+ *  ACAL1836 (M2) — hors ligne, la vue déjà obtenue reste à l'écran ; ouverte sans réseau, la page n'a pas de clé : le schéma. */
+export function useVueDuCiel(plan, enLigne) {
+  const [cle, setCle] = useState(null)
+  const voulue = Boolean(plan?.origine) && enLigne
+  useEffect(() => {
+    if (!voulue) return undefined
+    let vivant = true
+    Promise.all([api.get('/ventes/roof-config/'), Promise.resolve().then(() => calepinageApi.parametres.get()).catch(() => null)]).then(([config, reglages]) => {
+      const choisi = reglages?.data?.imagerie?.fournisseur_imagerie
+      if (vivant && config?.data?.available && (!choisi || choisi === 'maptiler')) setCle(config.data.maptilerKey || null)
+    }).catch(() => {}) // sans clé : le schéma reste
+    return () => { vivant = false }
+  }, [voulue])
+  return { tuiles: tuilesDuCiel(plan, cle), perdre: () => setCle(null) }
+}
+
+/**
+ * L93K-1836-1 — la place des deux cotes d'après le bord RÉEL du toit dessiné (`pans` : les boîtes à l'écran des contours), aux
+ * écarts de la maquette : la cote du dessus à cheval sur le bord supérieur (11 px plus haut, jamais sous l'en-tête), celle de
+ * droite à 23 px du bord droit, à mi-hauteur. Rien de mesurable : `null`, la feuille de style garde sa place fixe.
+ */
+export function placesDesCotes(cadre, pans) {
+  const vus = pans.filter((p) => p.width > 0 && p.height > 0)
+  if (!vus.length || !(cadre?.width > 0)) return null
+  const [gauche, haut] = [Math.min(...vus.map((p) => p.left)) - cadre.left, Math.min(...vus.map((p) => p.top)) - cadre.top]
+  const [droite, bas] = [Math.max(...vus.map((p) => p.right)) - cadre.left, Math.max(...vus.map((p) => p.bottom)) - cadre.top]
+  return {
+    longueur: { top: Math.max(74, Math.round(haut - 11)), left: Math.round((gauche + droite) / 2) - 4 },
+    largeur: { top: Math.round((haut + bas) / 2 - 11), left: Math.round(Math.min(droite + 23, cadre.width - 72)), right: 'auto' },
+  }
+}
+
+/** `placesDesCotes`, relu quand le dessin change et quand la carte change de taille (rotation, tablette). */
+export function usePlacesDesCotes(carte, dessin, ciel) {
+  const [places, setPlaces] = useState(null)
+  useLayoutEffect(() => {
+    const noeud = carte.current
+    if (!noeud) return undefined
+    const lire = () => {
+      const lues = placesDesCotes(noeud.getBoundingClientRect(), [...noeud.querySelectorAll('.cal-client-pan')].map((n) => n.getBoundingClientRect()))
+      setPlaces((avant) => (JSON.stringify(avant) === JSON.stringify(lues) ? avant : lues))
+    }
+    lire()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const guet = new ResizeObserver(lire)
+    guet.observe(noeud)
+    return () => guet.disconnect()
+  }, [carte, dessin, ciel])
+  return places
+}

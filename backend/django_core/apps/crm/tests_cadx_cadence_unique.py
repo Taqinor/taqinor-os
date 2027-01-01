@@ -15,12 +15,16 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.crm import cadence_config
 from apps.crm import cadence_touche
 from apps.crm import cadence_filet
 from apps.crm import cadence_plan
 from apps.crm import cadence_reperes
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from authentication.models import Company
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -74,7 +78,7 @@ class GardeCadenceUniqueTests(CadxBase):
         contact.refresh_from_db()
         self.assertEqual(contact.statut, RelanceEtape.Statut.ANNULEE)
         self.assertIsNone(contact.traite_par)
-        self.assertIn('remplacée par la cadence « apres_devis »',
+        self.assertIn('remplacée par le suivi « apres_devis »',
                       contact.note)
 
     def test_reveil_refuse_sous_toute_cadence_active(self):
@@ -99,7 +103,7 @@ class GardeCadenceUniqueTests(CadxBase):
         self.assertEqual(resultat, [])
         self.assertTrue(LeadActivity.objects.filter(
             lead=self.lead,
-            body__icontains='Une seule cadence à la fois').exists())
+            body__icontains='Un seul suivi à la fois').exists())
 
     def test_le_refus_de_la_vue_nomme_le_champ(self):
         from rest_framework.test import APIClient
@@ -260,7 +264,7 @@ class TreadmillTests(CadxBase):
             self.lead, self.user, avec_plan_devis=False,
             libelle_touche_close=cadence_reperes.FILET_JOINT_LIBELLE)
         self.assertIsNotNone(etape)
-        self.assertEqual(etape.libelle, cadence_reperes.FILET_REFUS_LIBELLE)
+        self.assertEqual(etape.libelle, LIB_REFUS)
 
     def test_un_plan_redemarre_fait_naitre_ses_propres_barreaux(self):
         # Génération (ancre) : les ordres consommés par l'ANCIEN plan clos ne

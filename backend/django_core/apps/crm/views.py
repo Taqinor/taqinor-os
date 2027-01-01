@@ -1,60 +1,41 @@
 import logging
 from contextlib import contextmanager
 
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
-from rest_framework import filters, serializers, status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework import filters, serializers, status
+from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
-from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from core.entite_scoping import EntiteScopeMixin
-from core.mixins import TenantMixin
 from core.viewsets import CompanyScopedModelViewSet
-from apps.core.destroy_mixins import UsageGuardedDestroyMixin
-from .params_requete import (
-    CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, CORPS_REORDER_VUE, CORPS_RESOUDRE_GPS, CORPS_VILLE_STATUT,
-    NOTER_REPERE, PARAMETRES_MENU, RESOUDRE_GPS_REPERE, booleen_param, corps_lu, corps_objet, liste_ids,
-    refus_page_reorder, texte_param, texte_verifie)
-from .models import (
-    LeadActivity, Lead, LeadTag, MotifPerte, Canal, SavedView, SiteProfile,
-    WebsiteLeadPayload,
-)
-from .serializers import (
-    LeadSerializer, LeadActivitySerializer, LeadTagSerializer, MotifPerteSerializer,
-    CanalSerializer, _tag_en_usage, _motif_en_usage, SiteProfileSerializer,
-    WebsiteLeadPayloadSerializer, SavedViewSerializer,
-)
-from .exemple_prise_en_main import refuser_champs_figes, refuser_piece_exemple
+from .params_requete import corps_objet, texte_verifie
+from .models import Lead
+from .serializers_lead import LeadSerializer
+from .exemple_prise_en_main import refuser_champs_figes
 from .exemple_views import ExempleDuLead, _leads_avec_jointures
-from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin, _RepliIsAdminMixin
+from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _RepliIsAdminMixin
+from .archivage_views import LeadArchivageMixin
+from .chatter_views import LeadChatterMixin
+from .fiche_ecritures import (
+    effets_apres_modification, journaliser_modification, lire_heure_du_rappel,
+    preparer_champs_ecrits, reporter_touche_du_patch)
+from .geo_views import LeadGeoMixin
 from .leads_views import LeadIntakeActionsMixin
+from .liste_views import LeadListeMixin
+from .masse_export_views import LeadMasseExportMixin
 from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
 from .visites_views import LeadVisitesActionsMixin
 from .devis_views import LeadDevisActionsMixin
-from .cadence_views import (
-    DateRappelPubliee, LeadCadenceActionsMixin, MOTIF_HEURE_RAPPEL, _best_effort,
-    _geste_atomique, _parse_rappel, rappel_saisi)
+from .cadence_views import LeadCadenceActionsMixin, _best_effort, _parse_rappel
 from . import activity, stages
-from .fiche_bulk import BULK_ACTIONS  # SPL3 (main) : déplacé de services ; ENF6 l'expose au schéma
 from . import schema_docs as sd
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminRole, IsAnyRole, IsResponsableOrAdmin, LectureDuModule,
+    HasPermissionOrLegacy, IsAdminRole, IsResponsableOrAdmin,
 )
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC50
 
 logger = logging.getLogger(__name__)
-
-
-class ReportToucheEchoue(APIException):
-    """ALEA30 — le report de la prochaine touche a échoué : la transaction
-    (écriture du lead + chatter + report) est annulée, RIEN n'est écrit, et la
-    réponse le dit explicitement (jamais un 200 sur un état divergent)."""
-    status_code = 500
-    default_detail = ('Le report de la prochaine touche a échoué : rien n’a '
-                      'été enregistré. Réessayez.')
-    default_code = 'report_touche_echoue'
 
 
 class SortieSigneRefusee(APIException):
@@ -101,30 +82,101 @@ def _save_borne_aux_champs(instance, champs):
             instance.save = original
 
 
-@extend_schema(
-    parameters=PARAMETRES_MENU,
-    responses=sd.liste('CrmAssignableUser'))
-@api_view(['GET'])
-@permission_classes([IsResponsableOrAdmin])
-def assignable_users(request):
-    """Employés assignables comme responsable d'un lead (société courante).
+def _droits_de_lecture(vue):
+    """VTA4 (12/09/2026, bug CI #25 en sens inverse) — la lecture des leads
+    exige le code fin ``crm_voir`` : get_permissions PRIME sur tout, donc
+    l'attribut ``read_permission`` posé sur la classe était MORT et le rôle
+    « Commercial terrain » (app Visites seule) listait l'annuaire leads en 200.
+    ``OrLegacy`` préserve les comptes historiques sans Role fin ; tous les
+    rôles métier seedés (Responsable :509, Commercial resp :641, Commercial
+    :682, Viewer :807) portent déjà crm_voir.
 
-    Léger et accessible à la Commerciale (le sélecteur de responsable doit
-    fonctionner pour elle, pas seulement pour l'admin) — contrairement à
-    /users/ réservé à l'admin. Avatar Odoo (initiales/photo), nom, prénom, poste.
-    """
-    from .collegues import collegues_assignables, filtrer_par_permission
-    from .selectors import ligne_assignable
-    qs = filtrer_par_permission(collegues_assignables(request.user).order_by('username'),
-                                request.query_params.get('permission'), request.query_params.get('lead'), request.user)
-    return Response([ligne_assignable(u) for u in qs])  # ACHT1504 — nom servi
+    CRX19/CRX37 — l'historique COMPLET d'un lead (et ses jalons devis, qui sont
+    le même historique vu côté ventes) exige ``crm_voir`` : posée seulement sur
+    l'@action, la garde fine était morte — `historique` retombait sur IsAnyRole
+    (ouvert à TOUT porteur de rôle) et `jalons_devis`, absent de toutes les
+    listes, sur le `[IsAdminRole()]` final (403 pour la Commerciale).
+
+    ASEC50 / D-ASEC-4 — l'export exige EN PLUS ``crm_export``."""
+    return [HasPermissionOrLegacy('crm_voir')()] + droits_de_la_grille(
+        vue, export_xlsx=[DroitDeLaGrille('crm_export')])
+
+
+def _droits_resume_associe(vue):
+    """AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou admin)."""
+    return [IsResponsableOrAdmin()]
+
+
+def _droits_locataire(vue):
+    """CAD164 — LIRE la proposition « locataire » est une lecture de la fiche
+    (`crm_voir`) ; créer la fiche du propriétaire ou clore « Perdu —
+    Locataire » est une écriture commerciale ordinaire (`crm_modifier`)."""
+    code = ('crm_voir' if vue.request.method in ('GET', 'HEAD', 'OPTIONS')
+            else 'crm_modifier')
+    return [HasPermissionOrLegacy(code)()]
+
+
+def _droits_de_modification(vue):
+    """VX199 — fusion / conversion de lead : permission ERP FINE
+    (crm_modifier), pas le grossier IsResponsableOrAdmin. LW28 —
+    épingler/désépingler suivent la même règle."""
+    return [HasPermissionOrLegacy('crm_modifier')()]
+
+
+def _droits_d_ecriture(vue):
+    """L'archivage réversible est ouvert à la Commerciale.
+
+    ASEC50 / D-ASEC-4 — réaffecter (bulk ``reassign`` ou changement d'``owner``
+    au PATCH) exige ``crm_reassign`` ; la suppression en masse ``delete`` exige
+    ``crm_supprimer``."""
+    return [IsResponsableOrAdmin()] + droits_de_la_grille(
+        vue, create=[DroitDeLaGrille('crm_creer')],  # ASEC76
+        bulk=[DroitDeLaGrille('crm_reassign', operation='reassign'),
+              DroitDeLaGrille('crm_supprimer', operation='delete')],
+        update=[DroitDeLaGrille('crm_reassign', champ='owner')],
+        partial_update=[DroitDeLaGrille('crm_reassign', champ='owner')])
+
+
+def _droits_de_suppression(vue):
+    """La suppression DÉFINITIVE reste réservée à l'admin/propriétaire ET
+    exige ``crm_supprimer`` (ASEC50)."""
+    return [IsAdminRole(), DroitDeLaGrille('crm_supprimer')()]
+
+
+# Action -> droits de ``LeadViewSet``. Une action absente suit la chaîne des
+# mixins (``super().get_permissions()``).
+_DROITS_PAR_ACTION = {
+    **dict.fromkeys(READ_ACTIONS + [
+        'export_xlsx', 'historique', 'jalons_devis',
+        # AGR516 — les réalisations proches sont une LECTURE de la fiche.
+        'references_proches',
+    ], _droits_de_lecture),
+    'resume_associe': _droits_resume_associe,
+    'locataire': _droits_locataire,
+    **dict.fromkeys(('epingler', 'desepingler', 'whatsapp_ouvert'),
+                    _droits_de_modification),
+    **dict.fromkeys(WRITE_ACTIONS + [
+        'noter', 'archiver', 'restaurer',
+        'synchroniser_client',
+        'bulk',
+        'log_interaction',
+        # GPS7 — sans cette ligne, resoudre-gps retomberait sur IsAdminRole et
+        # la Commerciale serait refusée alors que l'@action déclare
+        # crm_modifier.
+        'resoudre_gps',
+        # VREF — même motif (bug CI #25) pour « Vérifier la ville ».
+        'ville_statut',
+    ], _droits_d_ecriture),
+    'destroy': _droits_de_suppression,
+}
 
 
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
 class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
-                  LeadDevisActionsMixin, _RepliIsAdminMixin, EntiteScopeMixin,
-                  CompanyScopedModelViewSet):
+                  LeadDevisActionsMixin, LeadArchivageMixin, LeadChatterMixin,
+                  LeadMasseExportMixin, LeadGeoMixin, LeadListeMixin,
+                  _RepliIsAdminMixin, EntiteScopeMixin, CompanyScopedModelViewSet):
     """Leads + historique « chatter » (journal automatique + notes manuelles).
 
     L'utilisateur acteur et la société viennent toujours de la requête côté
@@ -164,44 +216,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
     ordering_fields = ['nom', 'date_creation', 'stage', 'score']
     ordering = ['-date_creation', 'id']  # départage déterministe (golden GET leads ; même ligne que #956)
 
-    def list(self, request, *args, **kwargs):
-        # YOPSB13 — cartes {lead_id/devis_id: …} préchargées en UNE requête
-        # pour toute la page (``_serialiser_leads_en_lot``), jamais une par
-        # ligne (tests_yopsb13_lead_query_budget.py / tests_perf_n1_leads.py).
-        # CRXB1 (PACT10) — l'enveloppe est un DICT EXPLICITE, lisible par
-        # ``check_api_shapes`` (contrat ``contract_samples/lead_list.json``) :
-        # mêmes clés, même ordre que ``PageNumberPagination`` (octet pour
-        # octet). Le viewset est toujours paginé (``StandardPagination``,
-        # ``page_size`` jamais nul) : ``page`` n'est donc jamais ``None``.
-        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
-        return Response({
-            'count': self.paginator.page.paginator.count,
-            'next': self.paginator.get_next_link(),
-            'previous': self.paginator.get_previous_link(),
-            'results': self._serialiser_leads_en_lot(page),
-        })
-
-    def _serialiser_leads_en_lot(self, objects):
-        """APRF18 (C-APRF-009) — LA sérialisation EN LOT d'une liste de
-        leads : les cartes ``{lead_id/devis_id: …}`` (prochaine activité,
-        chantiers, ancienneté d'étape, liens de partage, lectures) sont
-        calculées UNE fois pour tout le lot et posées dans le contexte, que le
-        sérialiseur préfère à son repli requête-par-ligne. Partagée par
-        ``list``, ``relances`` et ``sla_breach`` : aucune des trois ne paie
-        une requête par lead."""
-        objects = list(objects)
-        extra_context = {
-            'next_activity_map': self._next_activity_map(objects),
-            'chantier_map': self._chantier_map(objects),
-            'stage_since_map': self._stage_since_map(objects),
-            'share_link_map': self._share_link_map(objects),
-            'lecture_map': self._lecture_map(objects),
-        }
-        serializer = self.get_serializer(
-            objects, many=True, context={
-                **self.get_serializer_context(), **extra_context})
-        return serializer.data
-
     def retrieve(self, request, *args, **kwargs):
         """LW30 — pose ``include_chatter_recent`` dans le contexte pour que
         ``LeadSerializer`` embarque les 50 dernières activités du chatter
@@ -215,89 +229,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                 'include_chatter_recent': True, 'include_vente': True,  # VNT70
             })
         return Response(serializer.data)
-
-    @staticmethod
-    def _next_activity_map(leads):
-        """{lead_id: Activity} — l'activité ouverte la plus proche par lead,
-        en UNE requête pour tout le lot (au lieu d'une par lead)."""
-        from django.contrib.contenttypes.models import ContentType
-
-        from apps.records.models import Activity
-
-        ids = [lead.id for lead in leads]
-        if not ids:
-            return {}
-        ct = ContentType.objects.get_for_model(Lead)
-        out = {}
-        acts = (Activity.objects
-                .filter(content_type=ct, object_id__in=ids, done=False,
-                        due_date__isnull=False)
-                .select_related('activity_type')
-                .order_by('object_id', 'due_date'))
-        for act in acts:
-            # order_by garantit due_date croissant par lead — on ne garde
-            # que la PREMIÈRE (la plus proche) rencontrée par lead.
-            out.setdefault(act.object_id, act)
-        return out
-
-    @staticmethod
-    def _chantier_map(leads):
-        """{devis_id: chantier-summary} pour TOUS les devis de TOUS les leads
-        du lot, en UNE requête (au lieu d'une par lead via get_devis)."""
-        from apps.installations.selectors import (
-            installation_summaries_for_devis,
-        )
-        devis_ids = [d.id for lead in leads for d in lead.devis.all()]
-        if not devis_ids:
-            return {}
-        from apps.ventes.models import Devis
-        rows = Devis.objects.filter(id__in=devis_ids)
-        return installation_summaries_for_devis(rows)
-
-    @staticmethod
-    def _share_link_map(leads):
-        """{devis_id: {niveau, otp_lecture, sections}} pour TOUS les devis de
-        TOUS les leads du lot, en UNE requête (au lieu d'une par lead via
-        ``get_devis``). Sans ce préchargement, L-NIV-UI ré-interrogeait
-        ``ShareLink`` pour CHAQUE ligne de la liste (N+1 réel : le budget de
-        requêtes passait de 17 à 22 entre 5 et 10 leads). Lecture cross-app
-        par ``apps.ventes.selectors`` uniquement."""
-        from apps.ventes.selectors import share_link_niveau_map
-        devis_ids = [d.id for lead in leads for d in lead.devis.all()]
-        if not devis_ids:
-            return {}
-        return share_link_niveau_map(devis_ids)
-
-    @staticmethod
-    def _lecture_map(leads):
-        """QJ-VUES — {devis_id: {nombre_vues, premiere/derniere_consultation}}
-        pour TOUS les devis du lot en UNE requête (même garde N+1 que
-        ``_share_link_map`` juste au-dessus). Lecture cross-app par
-        ``apps.ventes.selectors`` uniquement."""
-        from apps.ventes.selectors import share_link_lecture_map
-        devis_ids = [d.id for lead in leads for d in lead.devis.all()]
-        if not devis_ids:
-            return {}
-        return share_link_lecture_map(devis_ids)
-
-    @staticmethod
-    def _stage_since_map(leads):
-        """{lead_id: datetime du dernier changement d'étape} pour tout le lot
-        en UNE requête (au lieu d'une par lead via get_stage_since_days)."""
-        from .models import LeadActivity
-        ids = [lead.id for lead in leads]
-        if not ids:
-            return {}
-        out = {}
-        rows = (LeadActivity.objects
-                .filter(lead_id__in=ids,
-                        kind=LeadActivity.Kind.MODIFICATION, field='stage')
-                .order_by('lead_id', '-created_at')
-                .values('lead_id', 'created_at'))
-        for r in rows:
-            # -created_at → on garde la PREMIÈRE (la plus récente) par lead.
-            out.setdefault(r['lead_id'], r['created_at'])
-        return out
 
     def get_queryset(self):
         # PEM21 — société puis portée, sauf quand SA fiche d'exemple est ouverte.
@@ -319,6 +250,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                 qs = qs.filter(is_archived=True)
             elif archived != 'all':
                 qs = qs.filter(is_archived=False)
+            qs = self._annoter_dernier_contact(qs, self.request.user.company)
         qs = self._annoter_prochaine_touche(qs, self.request.user.company)
         # CAD133 (correctif de budget) — le score d'une ligne lit désormais
         # des signaux de COMPORTEMENT (proposition ouverte/rouverte/lue,
@@ -347,67 +279,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         from .selectors import leads_en_portee
         return filtre_entite_demandee(
             leads_en_portee(self.request.user), self.request)
-
-    @staticmethod
-    def _annoter_prochaine_touche(qs, company):
-        """MRY5 — la prochaine touche de cadence, EN UNE requête.
-
-        Le badge « touche due » et la chip « À relancer » (MRY16) doivent
-        s'afficher sur 50 cartes sans coûter 50 requêtes : ces trois valeurs
-        arrivent donc par Subquery/Exists dans le queryset, jamais par un
-        `SerializerMethodField` qui interrogerait la base par lead.
-        """
-        from django.db.models import (
-            Count, DateTimeField, F, IntegerField, OuterRef, Subquery)
-        from django.db.models.functions import Coalesce
-
-        from .models import LeadActivity, RelanceEtape
-
-        ouvertes = RelanceEtape.objects.filter(
-            lead=OuterRef('pk'), statut=RelanceEtape.Statut.A_FAIRE)
-        prochaines = ouvertes.order_by(
-            F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
-        return qs.annotate(
-            prochaine_touche_at=Subquery(
-                prochaines.values('due_at')[:1],
-                output_field=DateTimeField()),
-            prochaine_touche_canal=Subquery(
-                prochaines.values('canal')[:1]),
-            # ALEA32 — « en retard » = au moins un jour COMPTÉ (calendrier
-            # de la société) depuis l'échéance. Le queryset ne porte que la
-            # PLUS ANCIENNE échéance ouverte (même requête) ; le sérialiseur
-            # la compare au seuil unique ``seuil_retard``, lu UNE fois par
-            # requête et SEULEMENT si une échéance est déjà passée :
-            # « ∃ échéance < seuil » ⇔ « min(échéances) < seuil ». Une action
-            # qui ne sérialise pas le lead (historique…) ne lit plus le
-            # calendrier pour rien.
-            plus_ancienne_touche_ouverte=Subquery(
-                ouvertes.filter(due_date__isnull=False)
-                .order_by('due_date').values('due_date')[:1]),
-            # MRY20 — combien de fois a-t-on VRAIMENT essayé ? Seules les
-            # tentatives HUMAINES comptent (appel / WhatsApp / e-mail avec un
-            # auteur) : compter les lignes système gonflerait le chiffre
-            # jusqu'à le rendre inutilisable, et c'est lui qui décide quand
-            # un dossier a été assez travaillé pour être classé.
-            # APRF20 — sous-requête CORRÉLÉE (et non un ``Count`` joint) : la
-            # page de leads ne joint plus ``crm_leadactivity`` au niveau
-            # principal, le tri/limite ne porte plus sur leads × activités.
-            nb_tentatives=Coalesce(
-                Subquery(
-                    LeadActivity.objects
-                    .filter(lead=OuterRef('pk'), user__isnull=False,
-                            kind__in=[
-                                LeadActivity.Kind.APPEL,
-                                LeadActivity.Kind.WHATSAPP,
-                                LeadActivity.Kind.EMAIL,
-                            ])
-                    .order_by()
-                    .values('lead')
-                    .annotate(n=Count('pk'))
-                    .values('n')[:1],
-                    output_field=IntegerField()),
-                0),
-        )
 
     def perform_create(self, serializer):
         # COP2-C — UN SEUL chemin de création d'un lead saisi : le même que la
@@ -472,27 +343,9 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         return False
 
     def perform_update(self, serializer):
-        # CAD156 — « Je vous rappelle jeudi à 18 h » : l'HEURE promise au
-        # téléphone n'avait aucun champ (`relance_date` est une date). Elle
-        # passe par le MÊME chemin que le report d'une touche (date + heure →
-        # `reporter_prochaine_touche`), sans second champ ni second système de
-        # rappel (MRY10). `relance_heure` (HH:MM) n'est pas une colonne : lue
-        # dans le corps, validée AVANT toute écriture, refus qui NOMME le champ.
-        quand_rappel = None
-        brut_heure = self.request.data.get('relance_heure') \
-            if hasattr(self.request.data, 'get') else None
-        brut_heure = (str(brut_heure or '')).strip()
-        if brut_heure:
-            date_rappel = serializer.validated_data.get('relance_date')
-            if not date_rappel:
-                raise DRFValidationError({'relance_heure': [(
-                    '« Heure du rappel » : choisissez d’abord la date de '
-                    'relance.')]})
-            quand_rappel = _parse_rappel(date_rappel.isoformat(), brut_heure)
-            if quand_rappel is None:
-                raise DRFValidationError({'relance_heure': [(
-                    f'« Heure du rappel » : « {brut_heure} » n’est pas une '
-                    'heure (HH:MM attendu).')]})
+        # CAD156 — heure du rappel promise au téléphone, validée AVANT tout.
+        brut_heure, quand_rappel = lire_heure_du_rappel(
+            self.request.data, serializer.validated_data, _parse_rappel)
         # Snapshot avant écriture pour journaliser ancien → nouveau.
         old = Lead.objects.get(pk=serializer.instance.pk)
         instance = serializer.instance
@@ -518,31 +371,8 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         # l'assistante corrige le nom) se révertaient l'un l'autre — le second
         # save réécrivait TOUTES les colonnes depuis sa copie périmée.
         vd = serializer.validated_data
-        # QJR583 — corriger la ville efface la ville de rattachement devenue
-        # périmée (sinon l'ancienne ville continue de piloter productible,
-        # PDF, transport). Une ville de rattachement envoyée avec la nouvelle
-        # ville est gardée telle quelle.
-        if ('ville' in vd and (vd['ville'] or '') != (old.ville or '')
-                and old.ville_reference
-                and ('ville_reference' not in vd
-                     or vd['ville_reference'] == old.ville_reference)):
-            vd['ville_reference'] = ''
-        # QJR584 — le WhatsApp qui n'était qu'une copie du téléphone suit la
-        # correction du téléphone ; un WhatsApp distinct n'est jamais touché.
-        if 'telephone' in vd and 'whatsapp' not in vd:
-            from .leads_doublons import normalize_phone
-            if (old.whatsapp and normalize_phone(old.whatsapp)
-                    == normalize_phone(old.telephone)
-                    and normalize_phone(vd['telephone'])
-                    != normalize_phone(old.telephone)):
-                vd['whatsapp'] = vd['telephone']
-        ecrits = set(vd.keys()) | serializer.colonnes_du_marqueur(vd)
-        if self.request.user.company_id:
-            ecrits.add('company')  # forcée côté serveur (TenantMixin)
-        ecrits.add('updated_by')
-        for source, derivee in self.COLONNES_DERIVEES.items():
-            if source in ecrits:
-                ecrits.add(derivee)
+        ecrits = preparer_champs_ecrits(
+            serializer, old, self.request.user, self.COLONNES_DERIVEES)
         # ALEA30 — l'écriture, son chatter et le report de la prochaine touche
         # forment UNE transaction : un report en panne n'écrit RIEN (avant, la
         # `relance_date` du lead était persistée et la touche restait à son
@@ -551,10 +381,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         # sont best-effort, chacun dans son point de sauvegarde : leur panne
         # est journalisée et n'échoue plus un PATCH déjà écrit (LFICHE-5).
         from django.db import transaction
-        from .leads_score import recompute_lead_score
-        from .cadence_plan import reporter_prochaine_touche, sync_relance_activity
-        from .fiche_funnel import _emit_stage_changed
-        from .leads_premier_contact import maybe_set_first_contacted_at
         with transaction.atomic():
             # Décision fondateur 08/10/2026 — SORTIR de « Signé » par une
             # action utilisateur dés-accepte le(s) devis du lead (retour à
@@ -573,211 +399,22 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                 super().perform_update(serializer)
 
             new_lead = serializer.instance
-            # CRX25 — l'instance en mémoire peut porter des valeurs PÉRIMÉES
-            # sur les champs NON écrits (une requête concurrente les a changés
-            # entre la lecture et l'écriture) : on relit avant de journaliser,
-            # sinon le chatter annoncerait un changement qui n'a jamais été
-            # persisté — et la réponse renverrait au client un état qui n'est
-            # pas celui de la base.
-            new_lead.refresh_from_db()
-            activity.log_changes(old, new_lead, self.request.user)
-            _best_effort('relance', sync_relance_activity,
-                         new_lead, self.request.user)
-            # FG28 — Pose first_contacted_at à la première sortie de NEW.
-            _best_effort('premier contact', maybe_set_first_contacted_at,
-                         old, new_lead)
-            # QJ6 — Recalcule et persiste le score après chaque mise à jour.
-            _best_effort('score', recompute_lead_score, new_lead)
-            # NTCRM12 — édition manuelle de l'étape depuis l'écran lead.
-            _best_effort('étape', _emit_stage_changed, new_lead, old.stage,
-                         new_lead.stage, self.request.user)
-            # MRY10 — UN SEUL système de rappel. Le rival historique
-            # (`CallLogPopover`, qui PATCHe `relance_date` seul) reste
-            # fonctionnel : sur un lead à cadence active, ce PATCH est traité
-            # comme un report de la prochaine touche, sinon les deux dates
-            # divergeraient dès le premier appel — exactement ce que
-            # l'invariant de `sync_relance_activity` interdit.
-            # CAD156 — une HEURE saisie reporte la touche même si la date ne
-            # change pas (« toujours jeudi, mais à 18 h »).
-            if quand_rappel is not None or (
-                    'relance_date' in serializer.validated_data
-                    and new_lead.relance_date
-                    and new_lead.relance_date != old.relance_date):
-                try:
-                    reporter_prochaine_touche(
-                        new_lead, self.request.user,
-                        quand_rappel or new_lead.relance_date)
-                except Exception as exc:
-                    logger.warning(
-                        'ALEA30: report de touche échoué sur le lead #%s — '
-                        'PATCH annulé', new_lead.pk, exc_info=True)
-                    raise ReportToucheEchoue() from exc
-        # AGR522 — au passage à « accordé » (approbation préalable FDA), une
-        # étape MANUELLE datée rappelle le délai de 3 mois (interne, hors
-        # gabarit). Best-effort : jamais bloquant pour l'enregistrement.
-        # ACRM45 — et quand le statut QUITTE « accordé », l'étape est
-        # annulée (même point d'entrée, clé stable ``rappel_fda``).
-        accorde = Lead.DossierSubvention.ACCORDE
-        if ((new_lead.dossier_subvention == accorde
-             and (old.dossier_subvention != new_lead.dossier_subvention
-                  or old.dossier_subvention_le
-                  != new_lead.dossier_subvention_le))
-                or (old.dossier_subvention == accorde
-                    and new_lead.dossier_subvention != accorde)):
-            from .cadence_filet import poser_rappel_subvention
-            try:
-                poser_rappel_subvention(new_lead, self.request.user)
-            except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-                logger.warning('AGR522: rappel FDA non posé (lead #%s)',
-                               new_lead.pk, exc_info=True)
-        # CIQ513 — « Qui décide » noté au téléphone (conjoint/famille,
-        # associé/direction, propriétaire tiers) pose l'étiquette « Décision à
-        # plusieurs » (même effet que les réponses de touche). Idempotent ;
-        # repasser à « seul » ne retire rien. Jamais bloquant.
-        if old.decideur != new_lead.decideur:
-            from .cadence_reponses import poser_decision_a_plusieurs_depuis_decideur
-            try:
-                poser_decision_a_plusieurs_depuis_decideur(
-                    new_lead, self.request.user)
-            except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-                logger.warning('CIQ513: étiquette non posée (lead #%s)',
-                               new_lead.pk, exc_info=True)
-        # AGR525 — la pompe passe au butane sur un agricole déjà contacté :
-        # la tâche FDA apparaît pour les étapes atteintes (idempotent).
-        if (old.pompe_alim_actuelle != new_lead.pompe_alim_actuelle
-                and new_lead.pompe_alim_actuelle == 'butane'):
-            from .fiche_funnel import rattraper_playbooks_pompe
-            try:
-                rattraper_playbooks_pompe(new_lead)
-            except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-                logger.warning('AGR525: tâche FDA non générée (lead #%s)',
-                               new_lead.pk, exc_info=True)
-        # CIQ517 — un commercial/industriel déjà contacté passe en MT, en
-        # régularisation 82-21 ou veut revendre : la tâche « raccordement et
-        # autorisations du site » apparaît (idempotent, comme AGR525).
-        if any(getattr(old, champ) != getattr(new_lead, champ)
-               for champ in ('tension_raccordement', 'regularisation_8221',
-                             'objectif_projet')):
-            from .fiche_funnel import rattraper_playbooks_8221
-            try:
-                rattraper_playbooks_8221(new_lead)
-            except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-                logger.warning('CIQ517: tâche 82-21 non générée (lead #%s)',
-                               new_lead.pk, exc_info=True)
-        # QJR590 — une correction d'identité du lead suit sur SA fiche Client
-        # (imprimée sur le PDF) tant que celle-ci n'a pas divergé à la main.
-        # CIQ403 — un client ENTREPRISE suit aussi son identité légale.
-        if ecrits & {'nom', 'prenom', 'email', 'telephone', 'adresse',
-                     'ville', 'societe', 'fonction_contact', 'ice', 'rc',
-                     'if_fiscal', 'adresse_siege', 'tva_recuperable'}:
-            from .clients_identite import synchroniser_identite_client
-            try:
-                synchroniser_identite_client(new_lead, old, self.request.user)
-            except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-                logger.warning(
-                    'QJR590: synchronisation client échouée (lead #%s)',
-                    new_lead.pk, exc_info=True)
-        # ACVI31 — bascules perdu, opposition, réouverture et responsable.
-        from .fiche_ecritures import appliquer_bascules_fiche
-        appliquer_bascules_fiche(old, new_lead, self.request.user)
+            journaliser_modification(
+                old, new_lead, self.request.user, _best_effort)
+            reporter_touche_du_patch(
+                old, new_lead, serializer.validated_data, quand_rappel,
+                self.request.user)
+        effets_apres_modification(old, new_lead, ecrits, self.request.user)
 
     def get_permissions(self):
-        if self.action in READ_ACTIONS + [
-                'export_xlsx', 'historique', 'jalons_devis',
-                # AGR516 — les réalisations proches sont une LECTURE de la
-                # fiche : même garde fine que l'@action (sinon le
-                # `[IsAdminRole()]` final).
-                'references_proches']:
-            # VTA4 (12/09/2026, bug CI #25 en sens inverse) — la lecture des
-            # leads exige le code fin ``crm_voir`` : ce get_permissions PRIME
-            # sur tout, donc l'attribut ``read_permission`` posé sur la classe
-            # était MORT et le rôle « Commercial terrain » (app Visites seule)
-            # listait l'annuaire leads en 200. ``OrLegacy`` préserve les
-            # comptes historiques sans Role fin ; tous les rôles métier seedés
-            # (Responsable :509, Commercial resp :641, Commercial :682,
-            # Viewer :807) portent déjà crm_voir.
-            # CRX19/CRX37 — l'historique COMPLET d'un lead (et ses jalons
-            # devis, qui sont le même historique vu côté ventes) exige
-            # ``crm_voir``. get_permissions() PRIME sur le permission_classes
-            # de l'@action : posée seulement là-bas, la garde fine était morte
-            # — `historique` retombait sur IsAnyRole (ouvert à TOUT porteur de
-            # rôle) et `jalons_devis`, absent de toutes les listes, sur le
-            # `return [IsAdminRole()]` final (403 pour la Commerciale).
-            # ASEC50 / D-ASEC-4 — l'export exige EN PLUS ``crm_export``.
-            return [HasPermissionOrLegacy('crm_voir')()] + droits_de_la_grille(
-                self, export_xlsx=[DroitDeLaGrille('crm_export')])
-        elif self.action == 'resume_associe':
-            # AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou
-            # admin) ; get_permissions() PRIME sur elle (bug CI #25), d'où
-            # cette branche explicite plutôt que le `[IsAdminRole()]` final.
-            return [IsResponsableOrAdmin()]
-        elif self.action == 'locataire':
-            # CAD164 — LIRE la proposition « locataire » est une lecture de la
-            # fiche (`crm_voir`) ; créer la fiche du propriétaire ou clore
-            # « Perdu — Locataire » est une écriture commerciale ordinaire
-            # (`crm_modifier`). Listé ICI : get_permissions() PRIME sur
-            # l'@action (bug CI #25).
-            code = ('crm_voir' if self.request.method in ('GET', 'HEAD',
-                                                          'OPTIONS')
-                    else 'crm_modifier')
-            return [HasPermissionOrLegacy(code)()]
-        elif self.action in ('epingler', 'desepingler', 'whatsapp_ouvert'):
-            # VX199 — fusion / conversion de lead : permission ERP FINE
-            # (crm_modifier), pas le grossier IsResponsableOrAdmin. get_permissions
-            # PRIME sur le permission_classes de l'@action, donc la garde fine
-            # doit être ICI. LW28 — épingler/désépingler suivent la même règle.
-            return [HasPermissionOrLegacy('crm_modifier')()]
-        elif self.action in WRITE_ACTIONS + [
-            'noter', 'archiver', 'restaurer',
-            'synchroniser_client',
-            'bulk',
-            'log_interaction',
-            # GPS7 — même motif : sans cette ligne, resoudre-gps
-            # retomberait sur IsAdminRole et la Commerciale serait
-            # refusée alors que l'@action déclare crm_modifier.
-            'resoudre_gps',
-            # VREF — même motif (bug CI #25) pour « Vérifier la ville ».
-            'ville_statut',
-        ]:
-            # L'archivage réversible est ouvert à la Commerciale.
-            # ASEC50 / D-ASEC-4 — réaffecter (bulk ``reassign`` ou changement
-            # d'``owner`` au PATCH) exige ``crm_reassign`` ; la suppression en
-            # masse ``delete`` exige ``crm_supprimer``.
-            return [IsResponsableOrAdmin()] + droits_de_la_grille(
-                self, create=[DroitDeLaGrille('crm_creer')],  # ASEC76
-                bulk=[DroitDeLaGrille('crm_reassign', operation='reassign'),
-                      DroitDeLaGrille('crm_supprimer', operation='delete')],
-                update=[DroitDeLaGrille('crm_reassign', champ='owner')],
-                partial_update=[DroitDeLaGrille('crm_reassign', champ='owner')])
-        elif self.action == 'destroy':
-            # La suppression DÉFINITIVE reste réservée à l'admin/propriétaire
-            # ET exige ``crm_supprimer`` (ASEC50).
-            return [IsAdminRole(), DroitDeLaGrille('crm_supprimer')()]
+        # La table ``_DROITS_PAR_ACTION`` PRIME sur le permission_classes des
+        # @action (bug CI #25) : une action à garde fine doit y figurer.
+        droits = _DROITS_PAR_ACTION.get(self.action)
+        if droits is not None:
+            return droits(self)
         # SPL75 — les actions des mixins (cadence…) se gardent elles-mêmes ;
         # la chaîne finit sur _RepliIsAdminMixin ([IsAdminRole()]).
         return super().get_permissions()
-
-    @extend_schema(request=None, responses=LeadSerializer)
-    @action(detail=True, methods=['post'], url_path='archiver',
-            permission_classes=[IsResponsableOrAdmin])
-    def archiver(self, request, pk=None):
-        """Archive un lead (réversible). Le retire des vues par défaut."""
-        from .fiche_bulk import archiver_lead
-        lead = self.get_object()
-        if not lead.is_archived:
-            archiver_lead(lead, request.user)
-        return Response(LeadSerializer(lead, context={'request': request}).data)
-
-    @extend_schema(request=None, responses=LeadSerializer)
-    @action(detail=True, methods=['post'], url_path='restaurer',
-            permission_classes=[IsResponsableOrAdmin])
-    def restaurer(self, request, pk=None):
-        """Restaure un lead archivé (le ramène dans les vues par défaut)."""
-        from .fiche_ecritures import restaurer_lead
-        lead = self.get_object()
-        if lead.is_archived:
-            restaurer_lead(lead, request.user)
-        return Response(LeadSerializer(lead, context={'request': request}).data)
 
     @extend_schema(request=sd.corps('CrmResumeAssocieRequest', accord_client=serializers.ChoiceField(choices=[True]),
                                     devis_id=serializers.IntegerField(),
@@ -807,7 +444,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         from apps.ventes.utils.whatsapp import build_wa_url
 
         from .models import LeadActivity
-        from .serializers import pii_masquee_pour
+        from .serializers_communs import pii_masquee_pour
         from .cadence_messages import garde_contact_du_lead, message_resume_associe
 
         if pii_masquee_pour(request.user):
@@ -886,89 +523,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             'champs_mis_a_jour': champs,
         })
 
-    @extend_schema(responses={200: sd.corps('CrmLeadSupprime', corbeille_id=serializers.IntegerField(allow_null=True),
-                                            id=serializers.IntegerField())})
-    def destroy(self, request, *args, **kwargs):
-        """Suppression RÉVERSIBLE (admin) — VX96 : soft-delete + undo 30 min.
-
-        Le lead n'est plus détruit : ``soft_delete`` le masque des querysets par
-        défaut (``Lead.objects``) et journalise une entrée de corbeille
-        (``DeletionRecord``) restaurable pendant 30 min via ``/core/corbeille/``.
-        Toujours bloqué si des devis sont liés (on n'orpheline jamais de pièces
-        financières). L'événement est journalisé (qui/quand) côté serveur ; la
-        réponse porte l'``corbeille_id`` pour l'undo-toast du front."""
-        from .leads_fusion import raison_refus_suppression
-        lead = self.get_object()
-        # ACAL177 — UNE garde (devis liés + calepinage ouvert), partagée avec
-        # l'opération en masse ``delete``.
-        refus = raison_refus_suppression(lead)
-        if refus is not None:
-            return Response(refus, status=status.HTTP_409_CONFLICT)
-        logging.getLogger('crm.audit').warning(
-            'SOFT DELETE lead id=%s "%s" par user=%s (company=%s)',
-            lead.id, lead, getattr(request.user, 'username', '?'),
-            getattr(lead, 'company_id', None),
-        )
-        lead.soft_delete(request.user)
-        # Entrée de corbeille tout juste créée (undo dans la fenêtre de 30 min).
-        from django.contrib.contenttypes.models import ContentType
-        from core.models import DeletionRecord
-        ct = ContentType.objects.get_for_model(Lead)
-        record = (DeletionRecord.objects
-                  .filter(content_type=ct, object_id=lead.pk,
-                          restored_at__isnull=True)
-                  .order_by('-id').first())
-        return Response(
-            {'corbeille_id': getattr(record, 'id', None), 'id': lead.id},
-            status=status.HTTP_200_OK,
-        )
-
-    @extend_schema(responses=LeadActivitySerializer(many=True))
-    @action(detail=True, methods=['get'], url_path='historique', pagination_class=None,
-            permission_classes=[HasPermissionOrLegacy('crm_voir')])
-    def historique(self, request, pk=None):
-        """Timeline chatter du lead (auto + notes), du plus récent au plus ancien.
-
-        LW8 — ``select_related('user','attachment')`` : sans lui,
-        ``LeadActivitySerializer.get_user_nom``/``get_attachment_*`` retouchent
-        chacune une FK PAR LIGNE (N+1 réel, recon 02 §5). ``order_by`` explicite
-        (au lieu du tri implicite ``Meta.ordering`` du modèle) — LW28 : les
-        notes ÉPINGLÉES remontent en tête, hors chronologie.
-
-        CRX19 — deux corrections : la lecture exige ``crm_voir`` (elle était
-        ouverte à TOUT porteur de rôle, alors qu'elle sert l'historique
-        complet d'un lead), et le CONTEXTE est propagé au sérialiseur, sans
-        quoi le masquage PII du chatter ne s'appliquerait pas ici."""
-        lead = self.get_object()
-        from core.archive_union import archive_demandee
-        if archive_demandee(request):
-            from .views_archive import historique_avec_archive
-            return historique_avec_archive(request, lead)
-        activites = (
-            lead.activites
-            .select_related('user', 'attachment')
-            .order_by('-pinned', '-created_at')
-        )
-        return Response(LeadActivitySerializer(
-            activites, many=True, context={'request': request}).data)
-
-    @extend_schema(responses=sd.OBJ)
-    @action(detail=True, methods=['get'], url_path='references-proches',
-            permission_classes=[HasPermissionOrLegacy('crm_voir')])
-    def references_proches(self, request, pk=None):
-        """AGR516 — les réalisations RÉELLES proches de ce lead (« allez voir
-        chez un voisin »). Lecture seule, bornée à la société (``get_object``
-        → 404 pour un lead d'une autre société). Le choix, le filtre de
-        segment (AGR513) et le tri par distance vivent dans la fondation
-        ``parametres`` (``selectors.realisations_proches``) ; forme du contrat
-        ``lead_references_proches.json``. Aucune écriture."""
-        from apps.parametres.selectors import realisations_proches
-        lead = self.get_object()
-        return Response({
-            'segment': lead.type_installation or '',
-            'references': realisations_proches(lead, limite=5),
-        })
-
     @extend_schema(responses=sd.OBJ)
     @action(detail=True, methods=['get'], url_path='jalons-devis',
             pagination_class=None,  # ENF15 : liste calculée complète, jamais paginée
@@ -989,156 +543,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
 
         lead = self.get_object()
         return Response({'results': lead_jalons_devis(lead)})
-
-    @extend_schema(request=None, responses=LeadActivitySerializer,
-                   parameters=[sd.P_ACTIVITE_ID])
-    @action(detail=True, methods=['post'],
-            url_path=r'activites/(?P<activite_id>[^/.]+)/epingler',
-            permission_classes=[HasPermissionOrLegacy('crm_modifier')])
-    def epingler(self, request, pk=None, activite_id=None):
-        """LW28 — Épingle une entrée du chatter (mise en avant en tête,
-        hors chronologie). Scopée au lead courant (déjà company-scopé via
-        ``get_object()``) : un ``activite_id`` d'un AUTRE lead — même dans la
-        même société — ou d'une autre société renvoie 404, jamais une fuite."""
-        lead = self.get_object()
-        from .models import LeadActivity
-        try:
-            act = lead.activites.get(pk=activite_id)
-        except (LeadActivity.DoesNotExist, ValueError):
-            return Response({'detail': 'Activité introuvable.'}, status=404)
-        if not act.pinned:
-            act.pinned = True
-            act.save(update_fields=['pinned'])
-        return Response(LeadActivitySerializer(
-            act, context={'request': request}).data)
-
-    @extend_schema(request=None, responses=LeadActivitySerializer,
-                   parameters=[sd.P_ACTIVITE_ID])
-    @action(detail=True, methods=['post'],
-            url_path=r'activites/(?P<activite_id>[^/.]+)/desepingler',
-            permission_classes=[HasPermissionOrLegacy('crm_modifier')])
-    def desepingler(self, request, pk=None, activite_id=None):
-        """LW28 — Désépingle une entrée du chatter (retour dans la
-        chronologie normale). Même garde 404 hors-tenant que ``epingler``."""
-        lead = self.get_object()
-        from .models import LeadActivity
-        try:
-            act = lead.activites.get(pk=activite_id)
-        except (LeadActivity.DoesNotExist, ValueError):
-            return Response({'detail': 'Activité introuvable.'}, status=404)
-        if act.pinned:
-            act.pinned = False
-            act.save(update_fields=['pinned'])
-        return Response(LeadActivitySerializer(
-            act, context={'request': request}).data)
-
-    @extend_schema(request=CORPS_RESOUDRE_GPS, responses=sd.OBJ, extensions=RESOUDRE_GPS_REPERE)
-    @action(detail=False, methods=['post'], url_path='resoudre-gps',
-            permission_classes=[HasPermissionOrLegacy('crm_modifier')])
-    def resoudre_gps(self, request):
-        """GPS7 — résout des coordonnées GPS, SANS RIEN ÉCRIRE.
-
-        Corps : ``{lien}`` (lien Google Maps, y compris lien court) OU
-        ``{adresse, ville}``. L'écran remplit ``gps_lat``/``gps_lng`` (et
-        ``lien_maps``) avec la réponse ; l'enregistrement normal du lead
-        persiste et journalise — ce résolveur reste PUR, utilisable aussi
-        en création avant tout enregistrement. ``lien`` accepte un lien
-        Google, des coordonnées, un plus code ou une adresse. ``precision``
-        dit d'où vient le point : ``lien`` (exact, choisi par le client),
-        ``adresse`` (géocodeur), ``lieu-dit``, ``ville`` (centre-ville
-        approximatif)."""
-        from .geolocalisation import (
-            coords_depuis_adresse, est_lien_court, resoudre_lien_maps)
-        corps = corps_lu(request, CORPS_RESOUDRE_GPS)  # ERR-ENF11-FUZZ-CRM
-        if lien := corps.get('lien', '').strip():
-            resultat = resoudre_lien_maps(lien, corps.get('ville', ''))
-            if resultat is None:  # rien à trouver dans ce lien : 404
-                return Response(
-                    {'detail': "Ce lien court n'a pas pu être ouvert : "
-                               'collez plutôt les coordonnées (latitude, '
-                               'longitude).' if est_lien_court(lien) else
-                               'Aucune position trouvée dans ce texte : '
-                               'collez un lien Google Maps, des coordonnées '
-                               'ou un plus code.'},
-                    status=status.HTTP_404_NOT_FOUND)
-            lat, lng, precision = resultat
-        else:
-            resultat = coords_depuis_adresse(
-                corps.get('adresse'), corps.get('ville'))
-            if resultat is None:
-                return Response(
-                    {'detail': "Adresse introuvable (ni géocodable, ni une "
-                               'ville connue du gazetier).'},
-                    status=status.HTTP_404_NOT_FOUND)
-            lat, lng, precision = resultat
-        return Response({
-            'gps_lat': str(lat), 'gps_lng': str(lng),
-            'precision': precision,
-        })
-
-    @extend_schema(request=CORPS_VILLE_STATUT, responses=sd.OBJ)
-    @action(detail=False, methods=['post'], url_path='ville-statut',
-            permission_classes=[HasPermissionOrLegacy('crm_modifier')])
-    def ville_statut(self, request):
-        """VREF — statut d'une ville tapée + villes ERP proches, SANS RIEN
-        ÉCRIRE (l'écran « Vérifier la ville » décide, l'enregistrement
-        normal persiste).
-
-        Corps : ``{ville, gps_lat?, gps_lng?}``. La position pour les villes
-        proches vient du GPS fourni (le repère du lead — le plus fiable),
-        sinon du géocodage de la ville tapée (Nominatim, repli gazetier).
-        ``statut`` ∈ exacte/corrigee/ambigue/inconnue ; ``proches`` liste
-        les villes ERP triées par distance (vide sans position)."""
-        from apps.parametres.villes_resolution import (
-            resoudre_ville, villes_proches)
-        ville = corps_lu(request, CORPS_VILLE_STATUT).get('ville', '').strip()
-        resultat = resoudre_ville(ville)
-        position = None
-        proches = []
-        gps_hors_zone = False
-        # ``proches: true`` = l'écran-carte (dialogue) ; le simple contrôle
-        # de statut (débouncé à la frappe) reste PUR — aucun géocodage réseau.
-        if booleen_param(request.data, 'proches', nul_refuse=True):
-            try:
-                lat = float(request.data.get('gps_lat'))
-                lng = float(request.data.get('gps_lng'))
-                # Garde de PLAUSIBILITÉ (incident 08/09 : un GPS de test à
-                # 19.59/-30.61 — plein Atlantique — rendait « Bir Ghandouz,
-                # 1 466 km » comme ville la plus proche). Hors de l'emprise
-                # Maroc + Sahara, le repère est IGNORÉ et signalé — jamais
-                # une liste de villes calculée depuis un point absurde.
-                if 20.0 <= lat <= 36.5 and -17.5 <= lng <= -0.9:
-                    position = (lat, lng)
-                elif -90 <= lat <= 90 and -180 <= lng <= 180:
-                    gps_hors_zone = True
-            except (TypeError, ValueError):
-                position = None
-            if position is None and resultat['coords']:
-                position = (float(resultat['coords'][0]),
-                            float(resultat['coords'][1]))
-            if position is None and ville:
-                from .geolocalisation import coords_depuis_adresse
-                geo = coords_depuis_adresse(ville)
-                if geo:
-                    position = (float(geo[0]), float(geo[1]))
-            if position:
-                proches = villes_proches(position[0], position[1])
-        return Response({
-            'statut': resultat['statut'],
-            'ville_canonique': resultat['ville'],
-            # T4-U3-020 — la phrase que l'écran imprime à côté du champ.
-            'raison': resultat['raison'],
-            # T4-U3-019 — la seule ville que l'écran peut cocher d'avance : une
-            # ville RECONNUE ; sinon ``null`` (les proches restent des
-            # suggestions, jamais un choix fait à la place de l'utilisateur).
-            'preselection': (resultat['ville'] if resultat['statut']
-                             in ('exacte', 'corrigee') else None),
-            'candidats': resultat['candidats'],
-            'position': ({'lat': position[0], 'lng': position[1]}
-                         if position else None),
-            'proches': proches,
-            'gps_hors_zone': gps_hors_zone,
-        })
 
     # ── VISITE-CADENCE — LA VISITE TECHNIQUE, VUE DEPUIS LA FICHE LEAD ───────
     #
@@ -1229,661 +633,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                           'motif_perte': lead.motif_perte or ''},
         }, status=status.HTTP_201_CREATED if cree else status.HTTP_200_OK)
 
-    @extend_schema(request={'application/json': CORPS_NOTER_JSON,
-                            # ENF11 nocturne — `body` facultatif en multipart : une
-                            # pièce jointe seule EST une note (VX111, « Pièce
-                            # jointe ») ; sans texte NON BLANC ni fichier → 400
-                            # `body` (corps : `params_requete._corps_noter`).
-                            'multipart/form-data': CORPS_NOTER_MULTIPART},
-                   responses={201: LeadActivitySerializer},
-                   extensions=NOTER_REPERE)
-    @action(detail=True, methods=['post'], url_path='noter',
-            permission_classes=[IsResponsableOrAdmin],
-            parser_classes=[MultiPartParser, FormParser, JSONParser])
-    @_geste_atomique
-    def noter(self, request, pk=None):
-        """Note manuelle (appel, commentaire…) — auteur pris de la requête.
-
-        FG28 : si le lead est encore en NEW et n'a jamais été contacté, cette
-        note constitue la première prise de contact → first_contacted_at est posé.
-
-        VX111 — accepte en plus un fichier multipart optionnel (`file`, ex.
-        photo prise depuis mobile pendant une visite) : réutilise le magasin
-        `records.Attachment` EXISTANT (déjà whitelisté ('crm','lead')) — la
-        pièce jointe créée cible directement le LEAD (visible aussi dans
-        AttachmentsPanel) et est liée à cette note. Jamais un second magasin.
-        """
-        lead = self.get_object()
-        body = texte_verifie(request, 'body')
-        file = request.FILES.get('file')
-        refuser_piece_exemple(lead, file)  # PEM21 — aucune vraie pièce
-        if not body and not file:
-            return Response({'body': 'Note vide.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        attachment = None
-        if file:
-            from apps.records.storage import store_attachment
-            from apps.records.models import Attachment
-            from django.contrib.contenttypes.models import ContentType
-            meta, err = store_attachment(file, company=request.user.company)
-            if err:
-                return Response({'file': err}, status=status.HTTP_400_BAD_REQUEST)
-            # ACRM22 — supprimée du stockage si le geste échoue ensuite.
-            request._acrm22_cles.append(meta.get('file_key'))
-            ct = ContentType.objects.get(app_label='crm', model='lead')
-            attachment = Attachment.objects.create(
-                company=request.user.company, content_type=ct, object_id=lead.id,
-                uploaded_by=request.user, **meta)
-        act = activity.log_note(lead, request.user, body or '📎 Pièce jointe')
-        if attachment:
-            act.attachment = attachment
-            act.save(update_fields=['attachment'])
-        # FG28/MRY19 — première note = premier contact. La condition
-        # « lead encore en NEW » a DISPARU : un lead saisi à la main, déjà
-        # CONTACTED, ne recevait jamais d'horodatage et sortait du KPI.
-        from .leads_premier_contact import marquer_premier_contact
-        marquer_premier_contact(lead)
-        return Response(LeadActivitySerializer(
-            act, context={'request': request}).data,
-                        status=status.HTTP_201_CREATED)
-
-    # FG30 — Interaction typée (appel/e-mail) dans le chatter ─────────────────
-    @extend_schema(request=sd.corps('CrmLogInteractionRequest',
-                                    kind=serializers.ChoiceField(choices=[LeadActivity.Kind.APPEL,
-                                                                          LeadActivity.Kind.EMAIL,
-                                                                          LeadActivity.Kind.WHATSAPP]),
-                                    body=serializers.CharField(required=False, allow_blank=True),
-                                    outcome=serializers.ChoiceField(choices=[k for k, _ in LeadActivity.OUTCOMES if k],
-                                                                    required=False),
-                                    rappel_le=DateRappelPubliee(required=False, allow_blank=True),
-                                    rappel_heure=serializers.RegexField(MOTIF_HEURE_RAPPEL, required=False,
-                                                                        allow_blank=True)),
-                   responses={201: LeadActivitySerializer})
-    @action(detail=True, methods=['post'], url_path='log-interaction',
-            permission_classes=[IsResponsableOrAdmin])
-    def log_interaction(self, request, pk=None):
-        """Enregistre un appel ou un e-mail dans le chatter du lead.
-
-        Corps requis :
-          - kind : 'appel' | 'email'
-          - body : texte libre (résumé de l'échange), facultatif
-          - outcome : parmi les choix LeadActivity.OUTCOMES, facultatif
-
-        L'auteur et la société sont toujours pris côté serveur.
-        """
-        from .models import LeadActivity
-        lead = self.get_object()
-        # ENF11 nocturne — `rappel_heure: {}` (falsy) passait `or ''` et la
-        # requête était acceptée : tout champ texte non texte → 400 nommé.
-        kind = texte_verifie(
-            request, 'kind', 'body', 'outcome', 'rappel_le', 'rappel_heure')
-        # MRY10 — le WhatsApp est le canal PRINCIPAL de Meryem : il devait
-        # être journalisable comme un appel, pas noyé dans une note libre.
-        valid_kinds = {LeadActivity.Kind.APPEL, LeadActivity.Kind.EMAIL,
-                       LeadActivity.Kind.WHATSAPP}
-        if kind not in valid_kinds:
-            return Response(
-                {'kind': f"Valeur invalide. Choisir parmi : {', '.join(valid_kinds)}."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        body = (request.data.get('body') or '').strip()
-        outcome = (request.data.get('outcome') or '').strip()
-        valid_outcomes = {k for k, _ in LeadActivity.OUTCOMES}
-        if outcome and outcome not in valid_outcomes:
-            return Response(
-                {'outcome': f"Valeur invalide. Choisir parmi : {', '.join(valid_outcomes)}."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        # MRY10 — « rappelez-moi jeudi » : le rappel demandé au téléphone
-        # DÉPLACE la touche de cadence au lieu d'ouvrir un second système de
-        # rappel à côté d'elle.
-        rappel_le = (request.data.get('rappel_le') or '').strip()
-        rappel_heure = (request.data.get('rappel_heure') or '').strip()
-        quand, refus = rappel_saisi(rappel_le, rappel_heure)  # forme publiée, toujours
-        if refus:
-            return Response(refus, status=status.HTTP_400_BAD_REQUEST)
-        quand = quand if outcome == 'rappel' else None
-        # ALEA30 — l'interaction, le premier contact et le report de la
-        # touche forment UNE transaction : un report en panne n'écrit rien
-        # (avant : chatter écrit puis 500, touche jamais déplacée).
-        from django.db import transaction
-        from .cadence_plan import reporter_prochaine_touche
-        from .leads_premier_contact import marquer_premier_contact
-        with transaction.atomic():
-            act = activity.creer_activite(
-                lead=lead,
-                company=lead.company,
-                kind=kind,
-                body=body or None,
-                outcome=outcome,
-                user=request.user,
-            )
-            # FG28/MRY19 — tout contact direct = première prise de contact,
-            # posée par LA source unique. Aucune chaîne d'étape ici.
-            marquer_premier_contact(lead)
-            if quand is not None:
-                try:
-                    reporter_prochaine_touche(lead, request.user, quand)
-                except Exception as exc:
-                    logger.warning(
-                        'ALEA30: report de touche échoué sur le lead #%s — '
-                        'interaction annulée', lead.pk, exc_info=True)
-                    raise ReportToucheEchoue() from exc
-        return Response(LeadActivitySerializer(
-            act, context={'request': request}).data,
-                        status=status.HTTP_201_CREATED)
-
-    @extend_schema(request=sd.corps('CrmBulkLeadsRequest',
-                                    action=serializers.ChoiceField(choices=sorted(BULK_ACTIONS)),
-                                    ids=sd.ids_requis()),
-                   responses=sd.OBJ,
-                   extensions=sd.corps_bulk(BULK_ACTIONS))
-    @action(detail=False, methods=['post'], url_path='bulk',
-            permission_classes=[IsResponsableOrAdmin])
-    def bulk(self, request):
-        """Actions EN MASSE sur une sélection de leads (liste + kanban).
-
-        Corps : {ids: [...], action: 'reassign'|'add_tag'|'remove_tag'|
-        'set_stage'|'set_relance'|'clear_relance'|'set_perdu'|'unset_perdu'|
-        'archive'|'unarchive'|'delete', + paramètres de l'action}. La société et
-        l'acteur viennent du serveur ; la règle métier (funnel, garde-fous,
-        Historique « en masse ») vit dans services.apply_bulk_action."""
-        from .fiche_bulk import BULK_ACTIONS, BULK_ADMIN_ONLY, ReferenceInconnue, apply_bulk_action
-        op = corps_objet(request).get('action')
-        ids = request.data.get('ids') or []
-        # ENF11 (api-fuzz) — `action: {}` (non hachable) levait TypeError (500).
-        if not isinstance(op, str) or op not in BULK_ACTIONS:
-            return Response({'detail': 'Action en masse inconnue.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        if not isinstance(ids, list) or not ids:
-            return Response({'detail': 'Sélectionnez au moins un lead.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        if op in BULK_ADMIN_ONLY and not request.user.is_admin_role:
-            return Response(
-                {'detail': "Action réservée à l'administrateur."},
-                status=status.HTTP_403_FORBIDDEN)
-        try:
-            # ALEA27 — la sélection est bornée par la portée du viewset : un
-            # id hors portée (lead d'un collègue hors équipe) est ignoré.
-            result = apply_bulk_action(
-                company=request.user.company, user=request.user,
-                lead_ids=ids, op=op, params=request.data,
-                queryset=self._leads_en_portee())
-        except ValueError as exc:
-            return Response({'detail': str(exc)},
-                            status=status.HTTP_404_NOT_FOUND if isinstance(
-                                exc, ReferenceInconnue) else status.HTTP_400_BAD_REQUEST)
-        return Response(result)
-
-    @extend_schema(request=sd.corps('CrmLeadsExportRequest', ids=sd.ids_requis()), responses=sd.EXPORT_XLSX)
-    @action(detail=False, methods=['post'], url_path='export-xlsx',
-            permission_classes=[IsAnyRole])
-    def export_xlsx(self, request):
-        """Exporte une sélection de leads en .xlsx (société courante).
-
-        Corps : {ids: [...]} — la sélection. Vide → 400 (l'UI exporte une
-        sélection). Borné à la société de l'utilisateur."""
-        from .exports import export_leads_xlsx
-        from .fiche_bulk import coerce_id_list
-        raw_ids = corps_objet(request).get('ids') or []
-        if not isinstance(raw_ids, list) or not raw_ids:
-            return Response({'detail': 'Sélectionnez au moins un lead.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        try:
-            ids = coerce_id_list(raw_ids)
-        except ValueError:
-            return Response({'detail': 'Identifiant de lead invalide.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        # CRX16 — l'export passe par ``self.get_queryset()`` (parité
-        # ClientViewSet.export_xlsx) : la PORTÉE DE VISIBILITÉ du rôle
-        # s'applique enfin. Le filtre société brut d'origine exportait tous
-        # les leads de la société, y compris ceux qu'un rôle restreint ne peut
-        # même pas ouvrir dans la liste.
-        from django.db.models import Prefetch
-        from apps.ventes.models import Devis
-        leads = (
-            self.get_queryset()
-            .filter(id__in=ids)
-            # On remplace les prefetch de la LISTE par un prefetch ORDONNÉ :
-            # ``lead_row`` a besoin du DERNIER devis. Un prefetch nu ne suffit
-            # pas — ``lead.devis.order_by(...).first()`` re-requête et ignore
-            # le cache (1 requête PAR LIGNE, plus 1 par devis pour ses lignes
-            # via ``total_ttc``). Le tri vit donc DANS le prefetch, exposé sous
-            # ``devis_ordonnes`` (lu par ``exports.lead_row``) : O(1) requêtes
-            # quelle que soit la taille de la sélection.
-            .prefetch_related(None)
-            .select_related('owner')
-            .prefetch_related(Prefetch(
-                'devis',
-                queryset=Devis.objects.order_by(
-                    '-date_creation').prefetch_related('lignes'),
-                to_attr='devis_ordonnes'))
-            .order_by('id'))
-        from apps.audit.recorder import record
-        from apps.audit.models import AuditLog
-        record(AuditLog.Action.EXPORT,
-               detail=f'Export leads (.xlsx) — {len(ids)} ligne(s)')
-        # ACRM4 — sans ``client_pii_voir`` : export sans colonnes PII.
-        from .serializers import pii_masquee_pour
-        return export_leads_xlsx(
-            leads, masquer_pii=pii_masquee_pour(request.user))
-
-
-class LeadTagViewSet(UsageGuardedDestroyMixin, CompanyScopedModelViewSet):
-    """Étiquettes de lead gérées (Paramètres → CRM). Lecture tout rôle,
-    écriture admin. Garde-fou (L780) : une étiquette référencée par des leads
-    ne se supprime pas — l'admin l'archive plutôt (l'historique est préservé).
-    VX241(b) — la suppression effective écrit désormais une ligne AuditLog
-    (UsageGuardedDestroyMixin) : LeadTag n'est pas dans TRACKED_MODELS."""
-    parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload sur cette vue
-    queryset = LeadTag.objects.all()
-    serializer_class = LeadTagSerializer
-
-    def get_permissions(self):
-        if self.action in READ_ACTIONS:
-            return [LectureDuModule()]
-        return [IsAdminRole()]
-
-    def list(self, request, *args, **kwargs):
-        # MRY2 — amorçage paresseux des étiquettes standard. ACRM25 — UNE
-        # fois par société, quand la liste est VIDE (patron ``seed_canaux``) :
-        # à chaque GET, une étiquette standard supprimée ou renommée
-        # ressuscitait.
-        if (request.user.company_id and not LeadTag.objects.filter(
-                company=request.user.company).exists()):
-            seed_tags(request.user.company)
-        return super().list(request, *args, **kwargs)
-
-    def perform_update(self, serializer):
-        """ACRM25 — renommer une étiquette EN USAGE renomme aussi le jeton
-        dans ``Lead.tags`` (une ligne « en masse » au chatter de chaque
-        lead) : sinon l'étiquette renommée comptait 0 lead et les fiches
-        gardaient l'ancien libellé."""
-        ancien = serializer.instance.nom
-        tag = serializer.save()
-        if tag.nom != ancien:
-            _renommer_tag_sur_leads(tag.company, ancien, tag.nom,
-                                    self.request.user)
-
-    def destroy_guard_message(self, tag):
-        if _tag_en_usage(tag.company, tag.nom) > 0:
-            return ("Cette étiquette est utilisée par des leads — "
-                    "archivez-la plutôt que de la supprimer.")
-        return None
-
-
-# PUB28 — motifs de perte standards, seedés au premier chargement (idempotent,
-# additive-only — même patron que ``seed_canaux`` ci-dessous). ``est_junk=True``
-# = le lead n'était jamais un vrai prospect ; ``False`` = perte commerciale
-# réelle. Vocabulaire pris tel quel dans le texte de la tâche fondateur.
-_DEFAULT_MOTIFS_PERTE = [
-    ('Numéro invalide', True),
-    ('Spam/bot', True),
-    ('Hors zone', True),
-    ('Jamais répondu', True),
-    ('Prix', False),
-    ('Concurrent', False),
-    ('Reporté', False),
-    # MRY2 — les cinq motifs que Meryem utilise réellement au téléphone et qui
-    # manquaient : sans eux, « Autre » avalait les vraies raisons et le KPI
-    # « perdus avec motif » (MRY21) ne disait plus rien. Aucun n'est « junk » :
-    # ce sont des pertes commerciales réelles, pas des faux prospects.
-    ('Locataire', False),
-    ('Consommation trop faible', False),
-    ('Déjà équipé', False),
-    ('Ne plus contacter', False),
-    ('Devis refusé', False),
-    # AGR521 (05/10/2026) — pompage : un accord refusé (subvention FDA, DPA)
-    # ou un forage trop faible finissait en « Autre » / « Reporté », et rien
-    # n'était appris. Pertes commerciales réelles, jamais « junk ».
-    ('Subvention non obtenue', False),
-    ('Eau insuffisante / forage', False),
-    # CIQ514 (06/10/2026) — pertes d'une affaire PRO (commerce, industrie) : la
-    # banque a refusé, la direction a reporté, le bailleur des murs a dit non,
-    # le budget passe à l'exercice suivant… Jusqu'ici tout finissait en
-    # « Reporté » ou « Autre » et rien n'était appris. Pertes commerciales
-    # réelles, jamais « junk » ; ajoutées SANS migration par
-    # `completer_motifs_perte`. Libellés ✎ à valider par Reda.
-    ('Financement refusé (banque / organisme)', False),
-    ('Décision interne reportée', False),
-    ('Refus du bailleur des murs', False),
-    ("Budget reporté à l'exercice suivant", False),
-    ('Contrainte de raccordement au réseau', False),
-    ('Toiture ou structure inadaptée (visite)', False),
-    ('Consultation : autre prestataire retenu', False),
-]
-
-# MRY2 — étiquettes standard. `Lead.tags` reste un TEXTE LIBRE : cette liste
-# n'est qu'une source de suggestions et de couleurs, jamais une contrainte.
-# Les deux dernières sont celles que `poser_tag_lead` écrit à la clôture d'une
-# cadence (MRY11) : les seeder évite qu'elles arrivent sans couleur ni libellé
-# dans l'écran Paramètres → CRM.
-_DEFAULT_TAGS = [
-    'Compare les devis',
-    'Facilité de paiement',
-    'Décision à plusieurs',
-    "Client à l'étranger",
-    'En construction',
-    'Déjà équipé',
-    'Attente facture',
-    'Injoignable 6 appels',
-    'Devis sans suite',
-    # MRY30 — l'étiquette du dormant JAMAIS CHIFFRÉ, posée par
-    # `services.placer_anciens_leads` : seedée pour la même raison que les
-    # deux précédentes (arriver sans couleur ni libellé dans Paramètres → CRM
-    # ferait croire à une saisie libre).
-    'Jamais chiffré',
-    # SUIVI E26 (30/09/2026) — l'étiquette de clôture de la cadence courte
-    # « deuxième affaire » (`services._CLOTURE_TAG_DEUXIEME_AFFAIRE`), seedée
-    # comme les autres étiquettes de clôture ; un test garde les deux libellés
-    # identiques.
-    'Deuxième affaire sans réponse',
-    # AGR520 (05/10/2026) — l'étiquette posée par la réponse « En attente
-    # d'un accord (DPA / banque) » (`services.TAG_ATTENTE_ACCORD`).
-    'Attend un accord (DPA / banque)',
-    # CIQ508 (06/10/2026) — une étiquette par RAISON de l'attente B2B
-    # (`services.RAISONS_ATTENTE`) ; `administration` pose celle d'AGR520.
-    'Attend la direction / le comité',
-    "Attend la banque / l'organisme de financement",
-    'Attend le bailleur des murs',
-    "Budget de l'exercice suivant",
-    'Consultation en cours',
-]
-
-
-def seed_tags(company):
-    """MRY2 — pose les étiquettes standard manquantes (idempotent, ADDITIF).
-
-    `LeadTag` n'avait aucun seeder : chaque société démarrait avec une liste
-    vide. `get_or_create` par `(company, nom)` — jamais de doublon, jamais de
-    modification d'une étiquette existante (couleur ou archivage compris),
-    jamais de suppression."""
-    if company is None:
-        return
-    for nom in _DEFAULT_TAGS:
-        LeadTag.objects.get_or_create(company=company, nom=nom,
-                                      defaults={'couleur': ''})
-
-
-def completer_motifs_perte(company):
-    """MRY2 — ajoute les motifs standard MANQUANTS d'une société.
-
-    `seed_motifs_perte` ne seede QUE les sociétés qui n'ont AUCUN motif : une
-    société déjà personnalisée n'a donc jamais reçu les cinq motifs de MRY2.
-    Cette fonction complète, sans jamais toucher un motif existant (libellé,
-    `est_junk`, archivage) ni en supprimer un.
-
-    ACRM25 — chaque motif standard n'est proposé qu'UNE fois par société
-    (``MotifPerteStandardPropose``) : un motif standard renommé ou supprimé
-    par la société ne ressuscite jamais ; un motif standard ajouté plus tard
-    au référentiel est proposé une fois."""
-    from .models import MotifPerteStandardPropose
-
-    if company is None:
-        return
-    deja = set(MotifPerteStandardPropose.objects.filter(
-        company=company).values_list('nom', flat=True))
-    for nom, est_junk in _DEFAULT_MOTIFS_PERTE:
-        if nom in deja:
-            continue
-        MotifPerte.objects.get_or_create(
-            company=company, nom=nom, defaults={'est_junk': est_junk})
-        MotifPerteStandardPropose.objects.get_or_create(
-            company=company, nom=nom)
-
-
-def _renommer_motif_sur_leads(company, ancien, nouveau, user):
-    """ACRM25 — ``Lead.motif_perte`` suit le renommage du motif, avec une
-    ligne « modification en masse » au chatter de chaque lead."""
-    for lead in Lead.objects.filter(company=company,
-                                    motif_perte__iexact=ancien):
-        activity.log_bulk_change(lead, user, 'motif_perte',
-                                 lead.motif_perte, nouveau)
-        Lead.objects.filter(pk=lead.pk).update(motif_perte=nouveau)
-
-
-def _renommer_tag_sur_leads(company, ancien, nouveau, user):
-    """ACRM25 — le JETON ``ancien`` de ``Lead.tags`` (texte libre séparé
-    par des virgules, comparaison insensible à la casse) devient
-    ``nouveau`` ; une ligne « modification en masse » au chatter de chaque
-    lead touché."""
-    cible = (ancien or '').strip().casefold()
-    if not cible:
-        return
-    for lead in Lead.objects.filter(company=company, tags__icontains=ancien):
-        jetons = [(t or '').strip() for t in (lead.tags or '').split(',')]
-        if not any(j.casefold() == cible for j in jetons):
-            continue
-        nouveaux = [nouveau if j.casefold() == cible else j
-                    for j in jetons if j]
-        valeur = ', '.join(nouveaux)[:500]
-        activity.log_bulk_change(lead, user, 'tags', lead.tags, valeur)
-        Lead.objects.filter(pk=lead.pk).update(tags=valeur)
-
-
-def seed_motifs_perte(company):
-    """Crée les motifs de perte standards pour une société qui n'en a AUCUN
-    (idempotent, additif) — mêmes garanties que ``seed_canaux`` : ne touche
-    jamais une liste déjà personnalisée par le fondateur, jamais de doublon
-    (``get_or_create`` par nom), jamais de modification d'un motif existant."""
-    from .models import MotifPerteStandardPropose
-
-    if company is None or MotifPerte.objects.filter(company=company).exists():
-        return
-    for nom, est_junk in _DEFAULT_MOTIFS_PERTE:
-        MotifPerte.objects.get_or_create(
-            company=company, nom=nom, defaults={'est_junk': est_junk})
-        # ACRM25 — mémoire : proposé une fois, jamais ressuscité.
-        MotifPerteStandardPropose.objects.get_or_create(
-            company=company, nom=nom)
-
-
-class MotifPerteViewSet(UsageGuardedDestroyMixin, CompanyScopedModelViewSet):
-    """Motifs de perte gérés (Paramètres → CRM). Lecture tout rôle,
-    écriture admin. Garde-fou (L779) : un motif utilisé par des leads ne se
-    supprime pas — l'admin l'archive plutôt (comme pour les canaux).
-    VX241(b) — la suppression effective écrit désormais une ligne AuditLog
-    (UsageGuardedDestroyMixin) : MotifPerte n'est pas dans TRACKED_MODELS."""
-    parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload sur cette vue
-    queryset = MotifPerte.objects.all()
-    serializer_class = MotifPerteSerializer
-
-    def get_permissions(self):
-        if self.action in READ_ACTIONS:
-            return [LectureDuModule()]
-        return [IsAdminRole()]
-
-    def list(self, request, *args, **kwargs):
-        # PUB28 — amorçage paresseux : à la 1re consultation, on peuple les
-        # motifs de perte standards de la société (même patron que
-        # CanalViewSet.list — préserve le comportement existant : une société
-        # ayant déjà des motifs n'est jamais touchée).
-        if request.user.company_id:
-            seed_motifs_perte(request.user.company)
-            # MRY2 — `seed_motifs_perte` ne sert QUE les sociétés sans aucun
-            # motif : une liste déjà personnalisée n'avait donc jamais reçu
-            # les motifs standard ajoutés après coup. On COMPLÈTE ici, sans
-            # jamais modifier ni supprimer un motif existant. ACRM25 — chaque
-            # motif standard n'est proposé qu'UNE fois (mémoire
-            # ``MotifPerteStandardPropose``) : renommé ou supprimé, il ne
-            # ressuscite plus.
-            completer_motifs_perte(request.user.company)
-        return super().list(request, *args, **kwargs)
-
-    def perform_update(self, serializer):
-        """ACRM25 — renommer un motif EN USAGE renomme aussi
-        ``Lead.motif_perte`` des leads qui le portent (une ligne « en masse »
-        au chatter de chacun)."""
-        ancien = serializer.instance.nom
-        motif = serializer.save()
-        if motif.nom != ancien:
-            _renommer_motif_sur_leads(motif.company, ancien, motif.nom,
-                                      self.request.user)
-
-    def destroy_guard_message(self, motif):
-        if _motif_en_usage(motif.company, motif.nom) > 0:
-            return ("Ce motif est utilisé par des leads — archivez-le "
-                    "plutôt que de le supprimer.")
-        return None
-
-
-# Canaux par défaut (clés = Lead.Canal) — 'site_web' est PROTÉGÉ (webhook site).
-_DEFAULT_CANAUX = [
-    ('meta_ads', 'Publicité Meta', False),
-    ('whatsapp_ctwa', 'WhatsApp/CTWA', False),
-    ('site_web', 'Site web', True),
-    ('google_ads', 'Google Ads', False),
-    ('reference', 'Référence', False),
-    ('telephone', 'Téléphone', False),
-    ('walk_in', 'Visite/Walk-in', False),
-    ('autre', 'Autre', False),
-]
-
-
-def seed_canaux(company):
-    """Crée les canaux par défaut pour une société qui n'en a aucun (idempotent,
-    additif). 'site_web' est marqué protégé."""
-    if company is None or Canal.objects.filter(company=company).exists():
-        return
-    for i, (cle, libelle, protege) in enumerate(_DEFAULT_CANAUX):
-        Canal.objects.get_or_create(
-            company=company, cle=cle,
-            defaults={'libelle': libelle, 'ordre': i, 'protege': protege})
-
-
-class CanalViewSet(UsageGuardedDestroyMixin, CompanyScopedModelViewSet):
-    """Canaux / sources de lead gérés (Paramètres → CRM). Lecture tout rôle,
-    écriture admin. Garde-fous : un canal protégé ('site_web') ne se supprime
-    pas, et aucun canal utilisé par des leads ne se supprime.
-    VX241(b) — la suppression effective écrit désormais une ligne AuditLog
-    (UsageGuardedDestroyMixin) : Canal n'est pas dans TRACKED_MODELS."""
-    parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload sur cette vue
-    queryset = Canal.objects.all()
-    serializer_class = CanalSerializer
-
-    def get_permissions(self):
-        if self.action in READ_ACTIONS:
-            return [LectureDuModule()]
-        return [IsAdminRole()]
-
-    def list(self, request, *args, **kwargs):
-        # Amorçage paresseux : à la 1re consultation, on peuple les canaux par
-        # défaut de la société (préserve le comportement existant).
-        if request.user.company_id:
-            seed_canaux(request.user.company)
-        return super().list(request, *args, **kwargs)
-
-    def destroy_guard_message(self, canal):
-        if canal.protege:
-            return ("Ce canal est protégé (utilisé par le site web) et "
-                    "ne peut pas être supprimé.")
-        if Lead.objects.filter(company=canal.company, canal=canal.cle).exists():
-            return ("Ce canal est utilisé par des leads — archivez-le "
-                    "plutôt que de le supprimer.")
-        return None
-
-
-# ── QX16 — Surface de rejeu des payloads leads site web ──────────────────────
-
-@extend_schema_view(list=extend_schema(parameters=[sd.param('all',
-                                                            description='Inclure aussi les payloads déjà rattachés.')]))
-class WebsiteLeadPayloadViewSet(_PorteeEnfantsMixin, TenantMixin, viewsets.ReadOnlyModelViewSet):
-    """QX16 — « Jamais perdre un lead » (webhooks.py) devient opérationnel :
-    liste des payloads bruts, avec un filtre par défaut sur ceux qui méritent
-    une action (mapping en erreur OU sans lead rattaché). ``?all=1`` renvoie
-    la liste complète (comportement admin). LECTURE SEULE — la seule écriture
-    possible est l'action ``replay``, qui rejoue EXACTEMENT le même mapping
-    que le webhook (jamais une seconde implémentation)."""
-    parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload sur cette vue
-    # ACRM52 — détail/rejeu désormais adressables hors filtre « à traiter » :
-    # bornés à la portée du lead rattaché (sans lead : visible, comme avant).
-    portee_leads = ('lead',)
-    portee_clients = ()
-    queryset = WebsiteLeadPayload.objects.select_related('lead').all()
-    serializer_class = WebsiteLeadPayloadSerializer
-    permission_classes = [IsResponsableOrAdmin]
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        # AACQ30 — le filtre « à traiter » ne vaut que pour la LISTE : un
-        # payload déjà rattaché reste adressable en détail et rejouable
-        # (« Déjà rattaché au lead #… », jamais 404 ni second lead).
-        if self.action != 'list' or self.request.query_params.get('all'):
-            return qs
-        # Défaut : ce qui mérite une action — erreur de mapping OU jamais
-        # rattaché à un lead (payload traité mais orphelin, ex. ping
-        # d'engagement QW7 sans lead correspondant — n'est pas une PERTE,
-        # mais reste utile à voir).
-        from django.db.models import Q
-        return qs.filter(Q(error__gt='') | Q(lead__isnull=True))
-
-    @extend_schema(request=None, responses={200: sd.OBJ, 422: sd.OBJ})
-    @action(detail=True, methods=['post'], url_path='replay',
-            permission_classes=[IsResponsableOrAdmin])
-    def replay(self, request, pk=None):
-        """QX16 — rejoue ce payload à travers le mapping webhook standard.
-
-        CRX2 — le chemin de rejeu suit la SOURCE de la ligne : site web →
-        ``replay_website_lead_payload``, Meta Lead Ads →
-        ``replay_meta_lead_payload``. Chacun réutilise le mapping de SON
-        webhook (jamais une seconde implémentation).
-
-        Renvoie 200 avec le lead résultant en cas de succès, 422 si le rejeu
-        échoue encore (le payload reste rejouable — jamais supprimé)."""
-        from . import webhook_rejeu, webhooks
-
-        payload = self.get_object()
-        if payload.source == WebsiteLeadPayload.Source.META_LEAD_ADS:
-            ok, detail, lead = webhooks.replay_meta_lead_payload(payload)
-        else:
-            ok, detail, lead = webhook_rejeu.replay_website_lead_payload(payload)
-        payload.refresh_from_db()
-        data = WebsiteLeadPayloadSerializer(payload).data
-        if not ok:
-            return Response({'detail': detail, 'payload': data}, status=422)
-        return Response({'detail': detail, 'payload': data}, status=200)
-
-
-# ── DC12 — Profil site/énergie réutilisable par client ───────────────────────
-
-@extend_schema_view(list=extend_schema(parameters=[sd.param('client', OpenApiTypes.INT)]))
-class SiteProfileViewSet(_PorteeEnfantsMixin, CompanyScopedModelViewSet):
-
-    """DC12 — profil site/énergie réutilisable, attaché au client.
-
-    Saisi une fois par client, le générateur de devis le pré-remplit ensuite
-    (y compris pour les devis sans lead). Société ET créateur forcés côté
-    serveur (jamais lus du corps de requête). Lecture tout rôle, écriture
-    responsable/admin. Filtrable par ?client=<id>."""
-    # ACRM9 — lectures bornées à la portée (leads : — ;
-
-    # clients : client).
-
-    parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload sur cette vue
-    portee_leads = ()
-
-    portee_clients = ('client',)
-    queryset = SiteProfile.objects.select_related('client').all()
-    serializer_class = SiteProfileSerializer
-
-    def get_permissions(self):
-        if self.action in READ_ACTIONS:
-            return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        client_id = self.request.query_params.get('client')
-        if client_id:
-            qs = qs.filter(client_id=client_id)
-        return qs
-
-    def perform_create(self, serializer):
-        serializer.save(
-            company=self.request.user.company,
-            created_by=self.request.user,
-        )
-
 
 # ── ZSAL2 — Plans d'activité ──────────────────────────────────────────────────
 
@@ -1907,85 +656,6 @@ class SiteProfileViewSet(_PorteeEnfantsMixin, CompanyScopedModelViewSet):
 
 
 # ── NTCRM12 — Playbooks de vente par étape ───────────────────────────────────
-
-
-# ── LB48 — Vues enregistrées par compte ────────────────────────────────────
-
-@extend_schema_view(list=extend_schema(parameters=[sd.param('page')]))
-class SavedViewViewSet(CompanyScopedModelViewSet):
-    """LB48 — vues enregistrées PERSONNELLES (filtres + disposition) pour une
-    page donnée (ex. ``crm.leads``).
-
-    Double scoping systématique : société (``TenantMixin``, hérité de
-    ``CompanyScopedModelViewSet``) ET utilisateur — chaque utilisateur ne
-    voit/modifie QUE ses propres vues, jamais celles d'un collègue même dans
-    la même société (``get_queryset`` filtre en plus sur
-    ``request.user``, donc un id d'une autre personne rend 404, pas 403).
-    ``company``/``user`` sont toujours posés côté serveur dans
-    ``perform_create`` — jamais lus du corps de requête.
-
-    Routes :
-      GET/POST         /crm/vues-enregistrees/?page=crm.leads
-      GET/PATCH/DELETE  /crm/vues-enregistrees/{id}/
-      POST              /crm/vues-enregistrees/reorder/
-                         {"page": "crm.leads", "ids": [3, 1, 2]}
-    """
-    parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload sur cette vue
-    queryset = SavedView.objects.all()
-    serializer_class = SavedViewSerializer
-    # Pagination COUPÉE : listes personnelles minuscules, et surtout le
-    # paramètre de filtre `?page=crm.leads` entrerait en collision avec le
-    # `?page=<n>` du paginateur DRF (→ 404 « Page non valide », attrapé au
-    # rig). Sans paginateur, `page` redevient un filtre libre.
-    pagination_class = None
-
-    def get_permissions(self):
-        return [LectureDuModule()]
-
-    def get_queryset(self):
-        qs = super().get_queryset().filter(user=self.request.user)
-        page = texte_param(self.request, 'page')
-        if page:
-            qs = qs.filter(page=page)
-        return qs
-
-    def perform_create(self, serializer):
-        serializer.save(
-            company=self.request.user.company,
-            user=self.request.user,
-        )
-
-    @extend_schema(request=CORPS_REORDER_VUE,
-                   responses=SavedViewSerializer(many=True))
-    @action(detail=False, methods=['post'])
-    def reorder(self, request):
-        """Réordonne en bloc les vues de l'utilisateur pour une page :
-        ``{"page": "crm.leads", "ids": [3, 1, 2]}`` → ``rank`` = index dans la
-        liste fournie. Les ids qui n'appartiennent pas à l'utilisateur actif
-        pour cette page (autre page, autre utilisateur, id inconnu) sont
-        silencieusement ignorés — jamais d'erreur pour un id étranger."""
-        from django.db import transaction
-        page = corps_objet(request).get('page')
-        ids = liste_ids(request.data, 'ids')
-        if (refus := refus_page_reorder(page)) is not None:
-            return refus
-        owned_by_id = {
-            v.id: v for v in SavedView.objects.filter(
-                company=request.user.company, user=request.user,
-                page=page, id__in=ids)
-        }
-        with transaction.atomic():
-            for index, view_id in enumerate(ids):
-                view = owned_by_id.get(view_id)
-                if view is None:
-                    continue
-                if view.rank != index:
-                    view.rank = index
-                    view.save(update_fields=['rank'])
-        result = SavedView.objects.filter(
-            company=request.user.company, user=request.user, page=page,
-        ).order_by('rank', 'id')
-        return Response(SavedViewSerializer(result, many=True).data)
 
 
 # ── QJ-EQUIPE-2 (14/09/2026) — écran de revue T-TRACE + registre équipe ──────

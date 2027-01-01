@@ -5,15 +5,14 @@
 // autre mois PATCHe `date_cloture_prevue` via l'endpoint existant. Colonne
 // « Non daté » pour les leads sans date. L'équivalent de la forecast view
 // d'Odoo — réutilise @dnd-kit déjà installé (aucune nouvelle dépendance).
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useContext, useMemo, useState } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
-  formatMAD, isPerdu, latestDevisTotal, CONVERSION_STAGE,
+  formatMAD, isPerdu, estOppose, latestDevisTotal, CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
 import {
-  buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
+  buildKanbanAnnouncements, leadKeyboardOptions, leadScreenReaderInstructions, toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { useOptimisticSave } from '../../../../hooks/useOptimisticSave'
@@ -21,6 +20,8 @@ import { EmptyState } from '../../../../ui'
 import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import LeadCard from './LeadCard'
 import BoutonChargerPlus from './BoutonChargerPlus'
+import { NombresExacts } from '../nombresExacts'
+import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
 
 const MONTH_LABELS = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -58,9 +59,23 @@ function dateDansMois(dateStr, key) {
   return `${key}-${String(Math.min(jour, dernierJour)).padStart(2, '0')}`
 }
 
-// Un lead est « ouvert » pour la prévision : ni perdu, ni déjà converti
+// Un lead est « ouvert » pour la prévision tant qu'il n'est pas converti
 // (SIGNED = couche funnel, règle #2 — jamais recodé en dur ici).
-const isOpenLead = (lead) => !isPerdu(lead) && lead?.stage !== CONVERSION_STAGE
+const isOpenLead = (lead) => lead?.stage !== CONVERSION_STAGE
+
+// Perdus et opposés n'arrivent ici que si la liste les demande (`filterLeads`) :
+// montrés grisés, comptés dans aucun total (mêmes chiffres avec et sans eux).
+const horsTotaux = (lead) => isPerdu(lead) || estOppose(lead)
+
+function totauxColonne(leads, probas) {
+  const comptes = leads.filter((l) => !horsTotaux(l))
+  return {
+    count: comptes.length,
+    totalBrut: comptes.reduce((s, l) => s + latestDevisTotal(l), 0),
+    totalPondere: probas && comptes.reduce(
+      (s, l) => s + ponderer(probas, l.stage, latestDevisTotal(l)), 0),
+  }
+}
 
 // Les N prochains mois (clé triable) à partir d'aujourd'hui, pour que les
 // colonnes proches existent même sans lead dedans (repère visuel constant).
@@ -94,17 +109,10 @@ function groupByMonth(leads, probas) {
   const monthKeys = [...byMonth.keys()].sort()
   const columns = monthKeys.map((key) => {
     const inMonth = byMonth.get(key)
-    const totalBrut = inMonth.reduce((s, l) => s + latestDevisTotal(l), 0)
-    const totalPondere = probas && inMonth.reduce(
-      (s, l) => s + ponderer(probas, l.stage, latestDevisTotal(l)), 0)
-    return { key, label: monthLabel(key), leads: inMonth, totalBrut, totalPondere }
+    return { key, label: monthLabel(key), leads: inMonth, ...totauxColonne(inMonth, probas) }
   })
-  const undatedTotalBrut = undated.reduce((s, l) => s + latestDevisTotal(l), 0)
-  const undatedTotalPondere = probas && undated.reduce(
-    (s, l) => s + ponderer(probas, l.stage, latestDevisTotal(l)), 0)
   columns.push({
-    key: UNDATED_KEY, label: 'Non daté', leads: undated,
-    totalBrut: undatedTotalBrut, totalPondere: undatedTotalPondere,
+    key: UNDATED_KEY, label: 'Non daté', leads: undated, ...totauxColonne(undated, probas),
   })
   return columns
 }
@@ -181,7 +189,7 @@ const DraggableCard = memo(function DraggableCard({
   lead, busy, onOpen, onAutoQuote, users, onReassign, onPlanifierRelance, onMarkPerdu,
   monthOptions, onCommitDate,
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
     data: { lead },
     disabled: busy,
@@ -189,13 +197,18 @@ const DraggableCard = memo(function DraggableCard({
   return (
     <div
       ref={setNodeRef}
-      className={isDragging ? 'kb-drag-wrap kb-drag-source' : 'kb-drag-wrap'}
+      className={[
+        'kb-drag-wrap',
+        isDragging && 'kb-drag-source',
+        horsTotaux(lead) && 'fv-ecarte',
+      ].filter(Boolean).join(' ')}
     >
       {/* LB35 — `data-lead-id` sur le MÊME nœud que `{...listeners}
           {...attributes}` (celui qui porte réellement `tabIndex`/`role` via
           dnd-kit) : c'est lui que `handleDragEnd` refocalise après un
           déplacement réussi, exactement comme LB12 côté KanbanView. */}
-      <div data-lead-id={lead.id} {...listeners} {...attributes}>
+      <div ref={setActivatorNodeRef} data-lead-id={lead.id} {...listeners} {...attributes}
+        onKeyDown={toucheCarteLead(listeners, { enGlisser: isDragging, ouvrir: onOpen && (() => onOpen(lead)) })}>
         <LeadCard lead={lead} busy={busy} onOpen={onOpen} onAutoQuote={onAutoQuote}
                   users={users} onReassign={onReassign}
                   onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu} />
@@ -206,6 +219,7 @@ const DraggableCard = memo(function DraggableCard({
 })
 
 function MonthColumn({ col, children }) {
+  const exact = useContext(NombresExacts)
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
   return (
     <section
@@ -220,12 +234,12 @@ function MonthColumn({ col, children }) {
       <header className="kb-col-header">
         <div className="kb-col-title-row">
           <span className="kb-col-title">{col.label}</span>
-          <span className="kb-col-count">{col.leads.length}</span>
+          {exact && <span className="kb-col-count">{col.count}</span>}
         </div>
-        {col.totalBrut > 0 && (
+        {exact && col.totalBrut > 0 && (
           <span className="kb-col-money">{formatMAD(col.totalBrut)}</span>
         )}
-        {col.totalBrut > 0 && (
+        {exact && col.totalBrut > 0 && (
           <span
             className="kb-col-forecast block text-[11px] text-muted-foreground"
             title="Prévisionnel pondéré (probabilité par étape)"
@@ -241,7 +255,7 @@ function MonthColumn({ col, children }) {
           // à y déposer une carte serait mensonger — seule une vraie colonne
           // de mois affiche l'invitation.
           col.key === UNDATED_KEY ? (
-            <div className="kb-col-empty">Aucun lead</div>
+            <div className="kb-col-empty">{exact ? 'Aucun lead' : 'Rien parmi les leads lus'}</div>
           ) : (
             <div className="fv-col-drop-hint">Déposer un lead ici</div>
           )
@@ -262,7 +276,7 @@ export default function ForecastView({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, leadKeyboardOptions),
   )
   // LB35 — drag-to-pan sur l'espace vide du board (motif LB11 réutilisé TEL
   // QUEL, `features/kanban/usePanScroll.js`) : callback-ref à poser sur
@@ -270,6 +284,7 @@ export default function ForecastView({
   // (donc survit au démontage/remontage du board sur un état vide).
   const boardRef = usePanScroll()
   const probas = useProbabilitesEtape()
+  const exact = useContext(NombresExacts)
   const columns = useMemo(() => groupByMonth(leads, probas), [leads, probas])
   // LB28 — options du <select> mois (MonthMover), calculées UNE fois pour
   // toutes les cartes (jamais une seconde table de mois par carte) ; exclut
@@ -361,12 +376,13 @@ export default function ForecastView({
   const handleDragCancel = () => setActiveLead(null)
 
   // LB28 — EmptyState global sur les leads OUVERTS (et non le tableau brut
-  // `leads` reçu, qui peut contenir des perdus/signés) : couvre à la fois
+  // `leads` reçu, qui peut contenir des signés) : couvre à la fois
   // « 0 lead du tout » et « tous filtrés/fermés » (recon2-03 #9 gap connu —
   // ForecastView ne recevait jusqu'ici AUCUN empty state, même vide elle
   // affichait 7 colonnes texte).
   const openCount = columns.reduce((s, col) => s + col.leads.length, 0)
   if (openCount === 0) {
+    if (!exact) return <VideIncomplet />
     return (
       <EmptyState
         icon={CalendarClock}
@@ -377,57 +393,60 @@ export default function ForecastView({
   }
 
   return (
-    <DndContext
-      sensors={sensors}
-      accessibility={{
-        announcements,
-        screenReaderInstructions: kanbanScreenReaderInstructions,
-      }}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onDragCancel={handleDragCancel}
-    >
-      {/* LB41 — même contrat que le kanban : le board est le scrolleur unique
-          des deux axes, focalisable pour le défilement clavier. */}
-      <div className="kb-board fv-board" ref={boardRef} tabIndex={0} aria-label="Board de prévision">
-        {columns.map((col) => {
-          // CRX36 — plafond de RENDU par colonne (parité APX9/KanbanView).
-          // Les données sont DÉJÀ en mémoire : « Charger plus » ne déclenche
-          // aucun appel réseau, il monte simplement la suite des cartes. La
-          // colonne « Non daté » est le pire cas — elle ramasse TOUS les leads
-          // sans `date_cloture_prevue`, donc potentiellement le portefeuille
-          // entier, et montait jusqu'ici d'un seul bloc.
-          const limite = limiteParColonne[col.key] ?? RENDER_CAP
-          const restants = Math.max(0, col.leads.length - limite)
-          return (
-            <MonthColumn key={col.key} col={col}>
-              {col.leads.slice(0, limite).map((lead) => (
-                <DraggableCard
-                  key={lead.id}
-                  lead={lead}
-                  busy={lead.id === busyLeadId || lead.id === savingId}
-                  onOpen={onOpenLead}
-                  onAutoQuote={onAutoQuote}
-                  users={users}
-                  onReassign={onReassign}
-                  onPlanifierRelance={onPlanifierRelance}
-                  onMarkPerdu={onMarkPerdu}
-                  monthOptions={monthOptions}
-                  onCommitDate={commitDate}
-                />
-              ))}
-              <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
-            </MonthColumn>
-          )
-        })}
-      </div>
-      <DragOverlay>
-        {activeLead ? (
-          <div className="kb-drag-overlay">
-            <LeadCard lead={activeLead} />
-          </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+    <>
+      <AvisListeIncomplete sujet="ces prévisions ne portent" />
+      <DndContext
+        sensors={sensors}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: leadScreenReaderInstructions,
+        }}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
+        {/* LB41 — même contrat que le kanban : le board est le scrolleur unique
+            des deux axes, focalisable pour le défilement clavier. */}
+        <div className="kb-board fv-board" ref={boardRef} tabIndex={0} aria-label="Board de prévision">
+          {columns.map((col) => {
+            // CRX36 — plafond de RENDU par colonne (parité APX9/KanbanView).
+            // Les données sont DÉJÀ en mémoire : « Charger plus » ne déclenche
+            // aucun appel réseau, il monte simplement la suite des cartes. La
+            // colonne « Non daté » est le pire cas — elle ramasse TOUS les leads
+            // sans `date_cloture_prevue`, donc potentiellement le portefeuille
+            // entier, et montait jusqu'ici d'un seul bloc.
+            const limite = limiteParColonne[col.key] ?? RENDER_CAP
+            const restants = Math.max(0, col.leads.length - limite)
+            return (
+              <MonthColumn key={col.key} col={col}>
+                {col.leads.slice(0, limite).map((lead) => (
+                  <DraggableCard
+                    key={lead.id}
+                    lead={lead}
+                    busy={lead.id === busyLeadId || lead.id === savingId}
+                    onOpen={onOpenLead}
+                    onAutoQuote={onAutoQuote}
+                    users={users}
+                    onReassign={onReassign}
+                    onPlanifierRelance={onPlanifierRelance}
+                    onMarkPerdu={onMarkPerdu}
+                    monthOptions={monthOptions}
+                    onCommitDate={commitDate}
+                  />
+                ))}
+                <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
+              </MonthColumn>
+            )
+          })}
+        </div>
+        <DragOverlay>
+          {activeLead ? (
+            <div className="kb-drag-overlay">
+              <LeadCard lead={activeLead} />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </>
   )
 }

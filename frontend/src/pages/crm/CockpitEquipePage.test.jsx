@@ -21,7 +21,12 @@ import CockpitEquipePage from './CockpitEquipePage'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 beforeEach(() => {
-  getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
+  // Le membre qui porte l'objectif effacé (id 31) reçoit un nom neutre, après lecture.
+  const { data } = reponseContrat('crm', 'cockpit_equipe', 'exemple')
+  const membres = data.membres.map((m) => (
+    Object.values(m.objectifs).some((o) => o.objectif_id === 31) ? { ...m, nom: 'Commerciale Test' } : m
+  ))
+  getCockpitEquipe.mockResolvedValue({ data: { ...data, membres } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -30,12 +35,12 @@ describe('CockpitEquipePage — AERR118', () => {
     const user = userEvent.setup()
     render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Commerciale Test'))
     await user.click(within(ligne).getByText(/\/ 40/))
     await user.click(await screen.findByRole('button', { name: 'Effacer l’objectif' }))
 
     const boite = await screen.findByRole('alertdialog')
-    expect(boite).toHaveTextContent('Sara')
+    expect(boite).toHaveTextContent('Commerciale Test')
     expect(boite).toHaveTextContent('Octobre 2026')
     await user.click(within(boite).getByRole('button', { name: 'Annuler' }))
     expect(deleteObjectif).not.toHaveBeenCalled()
@@ -101,5 +106,18 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
     await monterEquipe(equipeDe(n))
     expect(screen.queryByRole('button', { name: /confier|déléguer/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('CockpitEquipePage — premier chargement raté', () => {
+  it('le dit, et « Réessayer » affiche le cockpit', async () => {
+    const user = userEvent.setup()
+    getCockpitEquipe.mockRejectedValueOnce(new Error('panne de test'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Le cockpit d’équipe n’a pas pu être chargé.')
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Octobre 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

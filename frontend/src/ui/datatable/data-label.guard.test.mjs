@@ -65,7 +65,17 @@ function lirePageEtSesExtraits(file) {
         .map((f) => readFileSync(join(dossier, f), 'utf8'))
     }
   } catch { /* pas de dossier frère */ }
-  return [readFileSync(file, 'utf8'), ...extraits].join('\n')
+  const page = readFileSync(file, 'utf8')
+  // L5F-149 — la ligne d'un tableau peut vivre dans un fichier voisin importé par la page
+  // (`views/ListView.jsx` → `./LigneLead`) : une page qui pose elle-même le tableau est jugée
+  // avec ses imports directs du même dossier, sinon le déplacement de la ligne ferait croire les libellés perdus.
+  const voisins = !page.includes('className="data-table') ? [] : [...page.matchAll(/from '\.\/([A-Za-z0-9_]+)'/g)].map((m) => {
+    for (const ext of ['.jsx', '.js']) {
+      try { return readFileSync(join(dirname(file), m[1] + ext), 'utf8') } catch { /* autre extension */ }
+    }
+    return ''
+  })
+  return [page, ...extraits, ...voisins].join('\n')
 }
 
 test('tout fichier de page rendant un tableau data-table avec des <td> porte au moins un data-label', () => {

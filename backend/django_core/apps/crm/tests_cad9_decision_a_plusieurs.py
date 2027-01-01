@@ -164,7 +164,7 @@ class ContratPartageTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         contrat = json.loads((CONTRATS / 'relance_etape_v2.json')
                              .read_text(encoding='utf-8'))
-        self.assertEqual(set(resp.data) - {'prochaine_touche'},
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'},
                          set(contrat['exemple']['results'][0]))
         self.assertEqual(resp.data['prochaine_touche']['canal'],
                          RelanceEtape.Canal.WHATSAPP)

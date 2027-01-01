@@ -470,6 +470,60 @@ class PlanPoseRouteTest(TestCase):
                 self._affecter(user)
                 self.assertEqual(self._statuts(user), (200, 200))
 
+    def test_l93f17_le_chantier_ne_propose_que_les_liens_que_le_compte_ouvre(self):
+        """L93F-17 — le technicien affecté recevait « Plan de pose (PDF) », « Plan de pose 3D » et « Voir le
+        calepinage » : trois refus. Un lien servi s'ouvre, un lien fermé n'est pas servi, pour chaque rôle."""
+        from apps.calepinage.tests.test_cal171_planche import LAYOUT
+
+        calepinage = Calepinage.objects.create(company=self.company, client=self.client_obj, devis=self.devis,
+                                               titre='Plan L93F-17', roof_layout=LAYOUT)
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(company=self.company, calepinage=calepinage, nom='V1',
+                                              roof_layout=LAYOUT, retenue=True)
+        liens = {'planche_url': f'/api/django/calepinage/calepinages/{calepinage.pk}/',
+                 'plan_pose_pdf_url': f'/api/django/calepinage/calepinages/{calepinage.pk}/sorties/',
+                 'plan_pose_url': f'/api/django/ventes/devis/{self.devis.pk}/'}
+        for role, ouverts in (('Technicien', False), ('Technicien responsable', False), ('Directeur', True)):
+            with self.subTest(role=role):
+                user = self._terrain(role)
+                self._affecter(user)
+                api = APIClient()
+                api.force_authenticate(user)
+                bloc = api.get(f'/api/django/installations/chantiers/{self.chantier.pk}/').data['calepinage']
+                self.assertEqual(bloc['calepinage_id'], calepinage.pk)
+                for cle, route in liens.items():
+                    self.assertEqual(bool(bloc[cle]), ouverts, cle)
+                    self.assertEqual(api.get(route).status_code == 200, ouverts, cle)
+                self.assertIn('<svg', api.get(self.url).data['plan_pose_svg'] or '')
+
+    def test_acal1254_le_plan_dessine_ne_dit_ni_prix_ni_marge_au_technicien(self):
+        """ACAL1254, essai (2) — le plan RÉEL (dessiné, sans mock) du chantier affecté : les seules
+        clés du contrat, et aucun des montants du devis, prix d'achat compris."""
+        from apps.calepinage.tests.test_cal171_planche import LAYOUT
+
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau 1254 550W', sku=f'ACAL1254-{self.devis.pk}',
+            prix_vente=Decimal('5678.91'), prix_achat=Decimal('4321.17'), quantite_stock=50)
+        self.devis.lignes.create(produit=produit, designation='Panneau 1254 550W', quantite=Decimal('12'),
+                                 prix_unitaire=Decimal('5678.91'))
+        calepinage = Calepinage.objects.create(company=self.company, client=self.client_obj, devis=self.devis,
+                                               titre='Plan 1254', roof_layout=LAYOUT)
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(company=self.company, calepinage=calepinage, nom='V1',
+                                              roof_layout=LAYOUT, retenue=True)
+        user = self._terrain('Technicien')
+        api = APIClient()
+        api.force_authenticate(user)
+        self.assertEqual(api.get(self.url).status_code, 404)  # pas encore affecté
+        self._affecter(user)
+        reponse = api.get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(set(reponse.data), set(_contrat_plan_pose()['exemple']))
+        self.assertIn('<svg', reponse.data['plan_pose_svg'] or '', reponse.data['motif'])
+        texte = json.dumps(reponse.data, ensure_ascii=False).lower()
+        for interdit in ('4321', '5678', '4 321', '5 678', 'prix', 'marge', 'mad', ' dh'):
+            self.assertNotIn(interdit, texte)
+
     def test_technicien_non_affecte_404_comme_la_fiche(self):
         self._affecter(self.user)  # l'intervention d'un AUTRE n'ouvre rien
         for role in ('Technicien', 'Technicien responsable'):

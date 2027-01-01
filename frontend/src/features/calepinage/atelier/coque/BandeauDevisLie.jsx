@@ -29,13 +29,15 @@ export default function BandeauDevisLie({ contexte, lectureSeule = false, onRevi
     <div className="cal-alerte-entiere" data-testid="cal-devis-fige-directeur" data-ton="info" role="status">
       <p><strong>Lecture seule</strong></p>
       <p>{`${contexte.raison_lecture_seule || 'Le devis lié ne suit plus la conception.'} En tant que directeur, vous pouvez passer outre.`}</p>
-      <div>
+      {/* L93 — deux gestes distincts : le sûr d'abord, plein ; le risqué à part, en contour (ils se lisaient comme une seule phrase). */}
+      <div className="flex flex-wrap items-center gap-6">
         {peutReviser && (
-          <button type="button" data-testid="acal-reviser-lecture-seule" onClick={() => onReviser(lie.id, lie.reference ?? '')}>
+          <button type="button" className="rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground"
+            data-testid="acal-reviser-lecture-seule" onClick={() => onReviser(lie.id, lie.reference ?? '')}>
             Réviser (nouvelle version)
           </button>
         )}
-        {onPasserOutre && <button type="button" data-testid="cal-passer-outre-bandeau" onClick={onPasserOutre}>{passerOutre}</button>}
+        {onPasserOutre && <button type="button" className="rounded-lg border border-foreground/40 px-3 text-sm font-medium text-foreground" data-testid="cal-passer-outre-bandeau" onClick={onPasserOutre}>{passerOutre}</button>}
       </div>
     </div>
   )

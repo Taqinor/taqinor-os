@@ -935,15 +935,17 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
    *  la poignée de sommet que l'utilisateur voit (`VERTEX_GRAB_PX`), converti en mètres au zoom courant (convention
    *  de `aimantTolM` / snap.ts). Sans point écran (clavier, appel programmatique) ou sans zoom lisible : jamais une
    *  fermeture — un coin se pose comme avant. */
-  function clicSurLePremierCoin(p: LngLat, pt: { x: number; y: number } | null | undefined): boolean {
-    const premier = ctx.vertices[0];
+  /** L94 (W1) — au-delà, deux appuis sont deux coins, même s'ils se touchent à l'écran (carte dézoomée : 14 px y font des mètres). */
+  const COIN_DOUBLE_MAX_M = 1.5;
+  const clicSurLePremierCoin = (p: LngLat, pt: { x: number; y: number } | null | undefined) => clicSurLeCoin(ctx.vertices[0], p, pt);
+  function clicSurLeCoin(premier: LngLat | undefined, p: LngLat, pt: { x: number; y: number } | null | undefined, maxM = Infinity): boolean {
     if (!premier || !pt) return false;
     const zoom = typeof map.getZoom === 'function' ? map.getZoom() : Number.NaN;
     if (!Number.isFinite(zoom)) return false;
     const rayonM = VERTEX_GRAB_PX * metresParPixel(premier[1], zoom);
     const dx = (p[0] - premier[0]) * DEG2M * Math.cos(premier[1] * DEG2RAD);
     const dy = (p[1] - premier[1]) * DEG2M;
-    return Math.hypot(dx, dy) <= rayonM;
+    return Math.hypot(dx, dy) <= Math.min(rayonM, maxM);
   }
 
   let dernierRefusCoin: string | null = null; // E110-2 — le motif du dernier coin refusé
@@ -955,6 +957,12 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     // validations (contour croisé refusé…). Un point voisin, un appel sans point écran, le clavier : un coin, comme avant.
     if (ctx.vertices.length >= 3 && clicSurLePremierCoin(v, pointEcran)) {
       if (finishBtn && !finishBtn.disabled) finishBtn.click();
+      return;
+    }
+    // L94 (W1, ACAL1346) — un second appui sur un coin déjà posé (sur sa pastille : VERTEX_GRAB_PX = 14 px d'écran), au doigt comme à la
+    // souris, n'ajoute rien : le coin double, invisible, faisait refuser l'enregistrement (« nœud papillon »).
+    if (ctx.vertices.some((coin) => clicSurLeCoin(coin, v, pointEcran, COIN_DOUBLE_MAX_M))) {
+      setStatus('Ce coin est déjà posé : touchez le coin suivant du toit.');
       return;
     }
     // CALX89 — le point cliqué passe d'abord par les AIDES AU TRACÉ (magnétisme angulaire).

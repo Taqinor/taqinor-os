@@ -5,6 +5,7 @@
     "joints_sous_5j_pct": 58.0,
     "cadences_completes": 12,
     "cadences_arretees_joint": 31,
+    "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "perdus_avec_motif_pct": 92.0,
     "signatures": 4,
     "devis_envoyes": 19,
@@ -14,15 +15,17 @@
     "joints_sous_5j_pct": null,
     "cadences_completes": 0,
     "cadences_arretees_joint": 0,
+    "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "perdus_avec_motif_pct": null,
     "signatures": 0,
     "devis_envoyes": 0,
     "tentatives_moy_avant_abandon": null
   },
   "notes": {
-    "joints_sous_5j_pct": "leads dont une activité porte `outcome` ∈ {joint, interesse} dans les 5 jours OUVRÉS suivant la création / leads créés sur la période.",
+    "definition_joint": "La phrase qui définit « joint », la même que celle du contrôle du suivi (`controle_suivi.DEFINITION_JOINT`).",
+    "joints_sous_5j_pct": "leads dont une activité porte `outcome` ∈ {joint, interesse, visite_acceptee} dans les 5 jours OUVRÉS suivant la création / leads créés sur la période.",
     "cadences_completes": "cadences `contact` dont la dernière étape est traitée (statut ≠ à faire).",
-    "cadences_arretees_joint": "étapes passées en « sautée » avec le motif « joint » (arrêt MRY9).",
+    "cadences_arretees_joint": "étapes passées en « sautée » avec le motif « joint » ou « visite acceptée » (arrêt MRY9).",
     "signatures": "passages d'étape vers SIGNED sur la période, lus dans `LeadActivity` (field='stage') — jamais une liste d'étapes littérale (STAGES.py fait foi).",
     "tentatives_moy_avant_abandon": "moyenne de `nb_tentatives` (MRY20) des leads passés COLD par la clôture de cadence (MRY11)."
   }

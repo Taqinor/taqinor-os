@@ -292,6 +292,23 @@ class EtudesDeLaRevision(TestCase):
             self.assertIsNotNone(
                 (reponse.data.get('etude_params') or {}).get(cle), cle)
 
+    def test_lot93_la_meme_demande_renvoyee_rend_la_reponse_perdue_et_ce_qui_a_change(self):
+        """Lot 93, P5 — l'écran resté sans réponse renvoie la même demande sous la même clé : la version déjà créée et
+        son bilan reviennent, aucune seconde version. Mutant : sans ``_rejouable``, 409 « remplacé »."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.models import Devis
+
+        api = APIClient()
+        api.force_authenticate(self.user)
+        url = f'/api/django/ventes/devis/{self.v1.pk}/reviser/'
+        premiere, seconde = (api.post(url, HTTP_IDEMPOTENCY_KEY='geste-1') for _ in range(2))
+        self.assertEqual((premiere.status_code, seconde.status_code), (201, 201), seconde.content)
+        self.assertEqual(seconde.json()['id'], premiere.json()['id'])
+        self.assertEqual(seconde.json()['revision'], premiere.json()['revision'])
+        self.assertIn('lignes_changees', seconde.json()['revision'])
+        self.assertEqual(Devis.objects.filter(company=self.v1.company, version=2).count(), 1)
+
     def test_etudes_en_echec_journalisees_revision_actee(self):
         from unittest import mock
 

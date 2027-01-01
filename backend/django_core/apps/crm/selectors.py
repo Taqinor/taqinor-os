@@ -219,13 +219,32 @@ def cibles_du_sujet(company, subject_identifier):
     return _cibles(company, subject_identifier)
 
 
-def libelle_champ_lead(champ):
-    """Le libellé d'une colonne du lead dans son historique
-    (``activity.TRACKED_FIELDS``), ou ``None`` : lu par la phrase « pourquoi »
-    de la conception (ventes, relecture m3) sans importer ``crm.activity``."""
+def libelle_champ_lead(champ, lead=None):
+    """Le nom d'un champ du lead tel que sa fiche l'affiche, ou ``None`` : lu par
+    les phrases de la conception (ventes) sans importer ``crm.activity``.
+
+    L5F-198 (fondateur, 27/12/2026) — ``facture_hiver`` suit la case « L'été est
+    différent de l'hiver ? » (``lead.ete_differente``, ``SectionEnergie.jsx``) ;
+    sans ``lead`` : le libellé case non cochée."""
     from .activity import TRACKED_FIELDS
 
+    if champ == 'facture_hiver':
+        return ('Facture Hiver (MAD/mois)' if getattr(lead, 'ete_differente', False)
+                else 'Facture mensuelle (MAD/mois)')
+    if champ == 'facture_ete':
+        return 'Facture Été (MAD/mois)'
     return TRACKED_FIELDS.get(champ)
+
+
+def libelle_raison_froid(code):
+    """L5F-296 — le libellé français d'une raison de mise au Froid
+    (``Lead.ParcRaison``), ou ``None`` pour un code inconnu ou vide : lu par
+    le contrôle du suivi, qui n'importe pas le modèle."""
+    from .models import Lead
+
+    if not isinstance(code, str) or not code:
+        return None
+    return dict(Lead.ParcRaison.choices).get(code)
 
 
 def lead_efface(lead):
@@ -330,10 +349,37 @@ def derniers_contacts_par_lead(company, lead_ids):
     joint » n'en est pas une) pour les leads ``lead_ids`` de ``company``. Un
     lead sans contact est absent. Lecture seule, une requête pour N leads."""
     from django.db.models import Max
+    return dict(activites_de_contact(company).filter(
+        lead_id__in=list(lead_ids),
+    ).order_by().values_list('lead_id').annotate(d=Max('created_at')))
+
+
+def activites_de_contact(company):
+    """Les lignes du journal de ``company`` qui sont un contact (ACHT1904) —
+    LA définition, partagée avec la liste des leads (L5F-298)."""
     from .models import LeadActivity
     genres = LeadActivity.Kind
-    return dict(LeadActivity.objects.filter(
-        company=company, lead_id__in=list(lead_ids),
+    return LeadActivity.objects.filter(
+        company=company,
         kind__in=(genres.APPEL, genres.WHATSAPP, genres.EMAIL),
-    ).exclude(kind=genres.APPEL, outcome='non_joint').order_by()
-        .values_list('lead_id').annotate(d=Max('created_at')))
+    ).exclude(kind=genres.APPEL, outcome='non_joint')
+
+
+def pages_equipe_visibles(user):
+    """L5F-291 — les pages d'équipe qui ont un contenu pour ``user`` (le menu
+    ne montre que celles-là), avec les conditions des pages elles-mêmes :
+    ``dispatch.pilote`` (cockpit d'équipe) et
+    ``dispatch.attribution_a_un_contenu`` (attribution des leads). Tout est
+    faux pour un compte anonyme, du portail, sans société ou sans ``crm_voir``.
+    Deux requêtes au maximum."""
+    from core.permissions import _user_has_or_legacy
+    from . import dispatch
+    equipes = []
+    if (_user_has_or_legacy(user, 'crm_voir')
+            and getattr(user, 'portee', 'interne') == 'interne'):
+        equipes = dispatch.equipes_de_la_societe(user)
+    return {
+        'cockpit_equipe_visible': any(dispatch.pilote(user, e) for e in equipes),
+        'attribution_leads_visible': bool(equipes) and (
+            dispatch.attribution_a_un_contenu(user, equipes)),
+    }

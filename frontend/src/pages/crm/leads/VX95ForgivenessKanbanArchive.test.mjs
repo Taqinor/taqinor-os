@@ -11,8 +11,10 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const LIST_VIEW = readFileSync(join(HERE, 'views', 'ListView.jsx'), 'utf8')
-const LEADS_PAGE = readFileSync(join(HERE, 'LeadsPage.jsx'), 'utf8')
+const LIST_VIEW = readFileSync(join(HERE, 'views', 'useGestesTableau.js'), 'utf8')
+// L'écran des leads vit dans la page et les hooks qu'elle assemble.
+const LEADS_PAGE = ['LeadsPage.jsx', 'useActionsMasse.js', 'useGestesLead.js']
+  .map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n')
 const STOCK_LIST = readFileSync(
   join(HERE, '..', '..', 'stock', 'StockList.jsx'), 'utf8',
 )
@@ -42,7 +44,7 @@ test('VX95/EZ14 : restaurer un lead offre l’undo dont l’inverse est archiveL
 test('LeadsPage.runBulk : archive/unarchive en masse déclenchent toastWithUndo avec action inverse sur le même lot', () => {
   const start = LEADS_PAGE.indexOf('const runBulk =')
   assert.ok(start > 0)
-  const block = LEADS_PAGE.slice(start, start + 1200)
+  const block = LEADS_PAGE.slice(start, start + 2400)
   assert.match(block, /toastWithUndo\(/)
   assert.match(block, /reverse = action === 'archive' \? 'unarchive' : 'archive'/)
   assert.match(block, /bulkLeads\(\{ ids, action: reverse \}\)/)

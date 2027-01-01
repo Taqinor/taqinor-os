@@ -32,6 +32,7 @@ import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
 import CinClientLie from './CinClientLie'
+import { plusRecentContact } from '../contactReel'
 import { catalogueCiBloque, raisonCatalogueCi } from './devisTabLogique'
 // CAD152 — le panneau d'appel guidé : « Appeler » l'ouvre AVANT de composer.
 import PanneauScriptAppel from '../relances/PanneauScriptAppel'
@@ -55,7 +56,7 @@ function toIsoLocal(d) {
 // LWC2 — « Dernier échange » : les seules touches HUMAINES du chatter (une
 // modification de champ ou une création automatique n'est pas un échange).
 // Vocabulaire de `kind` identique à `TimelineTab.matchesTimelineFilter`.
-const ECHANGE_KINDS = new Set(['note', 'appel', 'email'])
+const ECHANGE_KINDS = new Set(['note', 'appel', 'whatsapp', 'email'])
 
 // AGR417 — libellés des segments (`crm.Lead.TypeInstallation`) dans les
 // bandeaux « incohérence » et « segment probable ».
@@ -107,7 +108,7 @@ function demanderALAssistant(leadId) {
   }))
 }
 
-export default function IdentityRail({ state, onAction, users = [], archiveBusy = false }) {
+export default function IdentityRail({ state, onAction, onFusion, users = [], archiveBusy = false }) {
   const server = state.server || {}
 
   // ── Triade (LW15) : responsable · prochaine action · relance ────────────────
@@ -194,11 +195,13 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     if (!ok) return
     try {
       await crmApi.mergeLeads(leadId, [otherId])
+      onFusion?.()
       setDups((d) => d.filter((x) => x.id !== otherId))
       onAction('refresh')
       setDupOpen(false)
     } catch (err) {
       toast.error(err?.response?.data?.detail ?? 'La fusion a échoué — réessayez.')
+      onFusion?.()  // sans réponse, elle a pu avoir lieu : le parent relit sa liste
     }
   }
 
@@ -286,7 +289,6 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     setSegmentBusy(true)
     try {
       await crmApi.updateLead(leadId, { type_installation: valeur })
-      onAction?.('refresh')
     } catch (err) {
       const corps = err?.response?.data
       const motif = corps?.type_installation ?? corps?.detail
@@ -294,6 +296,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         : (motif || 'le changement n’a pas été enregistré.')}`)
     } finally {
       setSegmentBusy(false)
+      onAction?.('refresh')  // acceptée, refusée ou sans réponse : relue
     }
   }
 
@@ -419,6 +422,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     }
     return best
   }, [server.chatter_recent])
+  // Le mot « échange » exige un contact réel ce jour-là (règle du score, L5F-300).
+  const contactLe = plusRecentContact(server.chatter_recent)
+  const motEchange = contactLe && formatDate(contactLe) === formatDate(dernierEchange) ? 'Dernier échange' : 'Dernière activité'
   const hasFacts = !!(dernierDevis || conceptionCalepinage || canalLabel || dernierEchange != null)
 
   // ── Actions ─────────────────────────────────────────────────────────────────
@@ -877,7 +883,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           )}
           {dernierEchange != null && (
             <div className="lw-facts-line">
-              <dt className="lw-facts-label">Dernier échange</dt>
+              <dt className="lw-facts-label">{motEchange}</dt>
               <dd className="lw-facts-value num">{formatDate(dernierEchange)}</dd>
             </div>
           )}

@@ -4,34 +4,61 @@
 // appelle l'API et journalise « en masse » côté serveur). L'export passe par
 // onExport. Les règles du funnel sont appliquées SERVEUR — ici, on ne fait que
 // présenter les actions.
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Download, X, MoreHorizontal } from 'lucide-react'
 import {
-  PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS, PRIORITE_LABELS, COLD_STAGE,
+  PIPELINE_STAGES, STAGE_LABELS, PRIORITE_LABELS, COLD_STAGE,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import useCanaux from '../../../features/crm/useCanaux'
 import {
   Button, Input,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
+import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { BulkDestructiveConfirm } from '../../../ui/BulkDestructiveConfirm'
 
 // Radix Select interdit la valeur chaîne vide → sentinelle pour « aucun ».
 const NO_OWNER = '__none'
 
+/* Combien des `ids` sélectionnés n'ont ni carte ni ligne à l'écran (groupe ou
+   colonne repliés, au-delà du palier « Charger plus »). Kanban, liste et
+   prévision posent `data-lead-id` ; on lit le DOM, car le repli et le palier
+   sont des états internes aux vues. Sans `ids` (autres vues) : on ne dit rien. */
+const suivreEcran = (relire) => {
+  const observateur = new MutationObserver(relire)
+  observateur.observe(document.body, { childList: true, subtree: true })
+  return () => observateur.disconnect()
+}
+
+function useNonAffiches(ids) {
+  return useSyncExternalStore(suivreEcran, () => {
+    if (!ids) return 0
+    const affiches = new Set(Array.from(
+      document.querySelectorAll('[data-lead-id]'), (noeud) => noeud.getAttribute('data-lead-id')))
+    return [...ids].filter((id) => !affiches.has(String(id))).length
+  })
+}
+
 export default function BulkActionBar({
-  count, users = [], canDelete, hasArchivedSelected = false,
+  count, ids, users = [], canDelete, hasArchivedSelected = false,
   canReassign = true, canWrite = true, canExport = true, // ADRG20 — droits des gestes (crm_*)
   busy, onAction, onExport, onClear, messageTemplates = [],
 }) {
   // panneau ouvert ('reassign' | 'stage' | 'tag' | 'relance' | 'perdu' | null)
   const [panel, setPanel] = useState(null)
+  const nonAffiches = useNonAffiches(ids)
   const [owner, setOwner] = useState('')
   const [stage, setStage] = useState(PIPELINE_STAGES[0])
   const [parcRaison, setParcRaison] = useState('')
   const versFroid = stage === COLD_STAGE
-  const [canal, setCanal] = useState(Object.keys(CANAL_LABELS)[0])
+  // L5F-308 — les refus du serveur, affichés sous la raison.
+  const [refusFroid, setRefusFroid] = useState([])
+  const { proposables: canaux } = useCanaux()
+  const [canalChoisi, setCanal] = useState(null)
+  // Tant que rien n'est choisi (ou que le choix n'est plus proposé) : le premier.
+  const canal = canaux.some((c) => c.value === canalChoisi) ? canalChoisi : canaux[0]?.value
   const [priorite, setPriorite] = useState('normale')
   const [tag, setTag] = useState('')
   const [relance, setRelance] = useState('')
@@ -47,14 +74,32 @@ export default function BulkActionBar({
   // exact sélectionné doit être retapé pour confirmer.
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
 
+  // Au téléphone : « Annuler » à côté du compte, l'export rangé sous « ⋯ ».
+  const isMobile = useIsMobile()
+  const annuler = (
+    <Button type="button" size="sm" variant="ghost" className="bulk-bar-clear"
+            onClick={onClear}>
+      <X /> Annuler
+    </Button>
+  )
+
   const toggle = (name) => setPanel((p) => (p === name ? null : name))
   const run = (action, params) => { onAction(action, params); setPanel(null) }
+  // Mise au Froid : le panneau ne se ferme que si le serveur n'a rien refusé.
+  const mettreAuFroid = async () => {
+    setRefusFroid([])
+    const refus = await onAction('set_stage', { stage, parc_raison: parcRaison })
+    if (refus?.length) setRefusFroid(refus)
+    else setPanel((p) => (p === 'stage' ? null : p))
+  }
 
   return (
     <div className="bulk-bar" role="region" aria-label="Actions en masse">
       <div className="bulk-bar-count">
         <strong>{count}</strong> sélectionné{count > 1 ? 's' : ''}
+        {nonAffiches > 0 && `, dont ${nonAffiches} non affiché${nonAffiches > 1 ? 's' : ''}`}
       </div>
+      {isMobile && annuler}
 
       {/* VX20 — « soupe d'actions » réduite : Responsable/Étape/Archiver/
           Export restent des boutons directs (les plus fréquents) ; le reste
@@ -73,19 +118,25 @@ export default function BulkActionBar({
                 onClick={() => run('archive')} disabled={busy}>
           Archiver
         </Button>}
-        {canExport && <Button type="button" size="sm" variant="outline"
+        {canExport && !isMobile && <Button type="button" size="sm" variant="outline"
                 onClick={onExport} disabled={busy}>
           <Download /> Exporter Excel
         </Button>}
-        {(canWrite || canDelete) && <DropdownMenu>
+        {(canWrite || canDelete || (isMobile && canExport)) && <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" size="sm" variant="outline" disabled={busy}
                     aria-label="Plus d'actions en masse">
               <MoreHorizontal className="size-4" aria-hidden="true" />
-              Plus
+              {!isMobile && 'Plus'}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">{canWrite && <>
+          <DropdownMenuContent align="start" className="bulk-menu">
+            {isMobile && canExport && (
+              <DropdownMenuItem onSelect={onExport}>
+                Exporter Excel
+              </DropdownMenuItem>
+            )}
+            {canWrite && <>
             <DropdownMenuItem onSelect={() => toggle('canal')}>
               Canal
             </DropdownMenuItem>
@@ -124,10 +175,7 @@ export default function BulkActionBar({
             )}
           </DropdownMenuContent>
         </DropdownMenu>}
-        <Button type="button" size="sm" variant="ghost" className="bulk-bar-clear"
-                onClick={onClear} disabled={busy}>
-          <X /> Désélectionner
-        </Button>
+        {!isMobile && annuler}
       </div>
 
       {panel === 'reassign' && (
@@ -153,7 +201,7 @@ export default function BulkActionBar({
 
       {panel === 'stage' && (
         <div className="bulk-panel">
-          <Select value={stage} onValueChange={setStage}>
+          <Select value={stage} onValueChange={(v) => { setStage(v); setRefusFroid([]) }}>
             <SelectTrigger className="bulk-field"><SelectValue /></SelectTrigger>
             <SelectContent>
               {PIPELINE_STAGES.map((s) => (
@@ -162,8 +210,11 @@ export default function BulkActionBar({
             </SelectContent>
           </Select>
           {versFroid && (
-            <Select value={parcRaison} onValueChange={setParcRaison}>
-              <SelectTrigger className="bulk-field" aria-label="Raison de mise au Froid">
+            <Select value={parcRaison}
+                    onValueChange={(v) => { setParcRaison(v); setRefusFroid([]) }}>
+              <SelectTrigger className="bulk-field" aria-label="Raison de mise au Froid"
+                             aria-invalid={refusFroid.length ? true : undefined}
+                             aria-describedby={refusFroid.length ? 'bulk-refus-froid' : undefined}>
                 <SelectValue placeholder="Raison…" />
               </SelectTrigger>
               <SelectContent>
@@ -173,14 +224,18 @@ export default function BulkActionBar({
               </SelectContent>
             </Select>
           )}
-          <Button type="button" size="sm" disabled={versFroid && !parcRaison}
-                  onClick={() => run('set_stage', versFroid
-                    ? { stage, parc_raison: parcRaison } : { stage })}>
+          <Button type="button" size="sm" disabled={versFroid && (!parcRaison || busy)}
+                  onClick={() => (versFroid ? mettreAuFroid() : run('set_stage', { stage }))}>
             Appliquer
           </Button>
           <span className="bulk-hint">
             Ne recule jamais une étape ; ignore les leads Perdu.
           </span>
+          {versFroid && refusFroid.length > 0 && (
+            <div id="bulk-refus-froid" className="form-error" role="alert">
+              {refusFroid.map((texte) => <p key={texte}>{texte}</p>)}
+            </div>
+          )}
         </div>
       )}
 
@@ -189,8 +244,8 @@ export default function BulkActionBar({
           <Select value={canal} onValueChange={setCanal}>
             <SelectTrigger className="bulk-field"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {Object.entries(CANAL_LABELS).map(([k, v]) => (
-                <SelectItem key={k} value={k}>{v}</SelectItem>
+              {canaux.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
               ))}
             </SelectContent>
           </Select>

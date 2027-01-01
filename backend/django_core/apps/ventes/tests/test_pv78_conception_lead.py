@@ -113,6 +113,20 @@ class ConceptionPourLeadTest(TestCase):
                          refus={'code': 'localisation_inconnue', 'champ': 'ville', 'message': 'x'})
         self.assertIsNone(conception_pour_lead(self.lead, self.company)['kwc'])
 
+    def test_lot93_la_facture_porte_le_nom_du_champ_affiche_par_la_fiche(self):
+        """L5F-198 (fondateur, 27/12/2026) — la phrase « pourquoi » et l'objet d'un refus nomment la facture comme la
+        fiche du lead l'affiche, selon la case « L'été est différent de l'hiver ? »."""
+        from apps.ventes.conception.service import libelle_champ
+        from apps.ventes.conception.societe import objet_du_refus
+
+        for coche, hiver in ((False, 'Facture mensuelle (MAD/mois)'), (True, 'Facture Hiver (MAD/mois)')):
+            with self.subTest(ete_differente=coche):
+                self.lead.ete_differente = coche
+                self.assertEqual(libelle_champ(self.lead, 'facture_hiver'), hiver)
+                self.assertEqual(objet_du_refus('facture_hiver', self.lead),
+                                 'le champ « %s » de la fiche du lead' % hiver)
+                self.assertEqual(libelle_champ(self.lead, 'facture_ete'), 'Facture Été (MAD/mois)')
+
     def test_lot42_le_refus_servi_dit_son_objet_en_mots(self):
         """Lot 42 (R42-3) — la conception refusée servie à la fiche du lead porte ``refus.objet`` : l'objet
         du refus en mots de métier (« le panneau du catalogue »), que le bandeau affiche à la place du nom
@@ -1404,6 +1418,27 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
             tapee = demander(calepinage=nomme, imposes={'nb_panneaux': 6, 'panneau_produit_id': autre.pk})
             self.assertEqual((nombre(tapee), produit(tapee), tapee['sur_la_pose']), (6, autre.pk, False))
 
+    def test_l93f15_sans_facture_la_pose_simulee_donne_la_production_jamais_les_economies(self):
+        """L93F-15 — lead sans facture, pose simulée : l'aperçu sert la production de la pose, sans économie."""
+        from apps.crm.models import Lead
+
+        posees = {}
+        company, lead, calepinage, demander = self._neuf(posees)
+        posees[calepinage.pk] = dict(self._pose(6), module_produit=self._panneau(company).pk)
+
+        def lues(corps):
+            valeurs = next(iter(corps['valeurs'].values()))
+            return [valeurs[cle] for cle in ('production_annuelle', 'production_mensuelle', 'economies_annuelles')]
+        avec_facture = lues(demander())
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=None, facture_ete=None, conso_mensuelle_kwh=None)
+        sans = demander()
+        self.assertEqual((sans['etat'], sans['sur_la_pose']), ('complet', True), sans['refus'])
+        annuelle, mensuelle, economies = lues(sans)
+        self.assertEqual((annuelle['source'], economies['valeur']), ('pose', None))
+        self.assertEqual(round(annuelle['valeur']), round(avec_facture[0]['valeur']))
+        self.assertEqual(len(mensuelle['valeur']), 12)
+        self.assertAlmostEqual(sum(mensuelle['valeur']), annuelle['valeur'], delta=6)
+
     def test_devis_neuf_jamais_la_pose_d_un_autre_lead_ni_une_impasse(self):
         """Le calepinage d'un autre lead, archivé, ou d'une autre société n'entre jamais ; une pose pas encore
         simulée : le devis neuf se calcule sans elle et le dit, l'écran n'est pas bloqué."""
@@ -1835,20 +1870,20 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
             self.assertEqual(reponse.status_code, 200, reponse.content[:400])
             return reponse.json()
 
-        roles = {}
-        for ligne in Devis.objects.get(pk=self.devis.pk).lignes.select_related('produit'):
-            if ligne.type_ligne == 'produit' and (ligne.variante or '') in ('', 'avec'):
-                roles.setdefault(role_de_ligne(ligne, '') or '', ligne)
+        roles, lignes = {}, Devis.objects.get(pk=self.devis.pk).lignes.filter(type_ligne='produit')
+        reseau = next(li for li in lignes if role_de_ligne(li, '') == 'onduleur_reseau')
+        for ligne in lignes.exclude(variante='sans'):
+            roles.setdefault(role_de_ligne(ligne, '') or '', ligne)
         panneaux = int(roles['panneau'].quantite)
         rendu = apercu(self.calepinage.pk, {})
         if rendu['valeurs']['avec']['nb_panneaux']['valeur'] != panneaux:
-            rendu = apercu(None, {
-                'nb_panneaux': panneaux, 'panneau_produit_id': roles['panneau'].produit_id,
-                'onduleur_produit_id': roles['onduleur_hybride'].produit_id,
-                'batterie_produit_id': roles['batterie'].produit_id})
-        verdict = rendu['livrabilite'] or {}
-        sans = verdict['option'] == 'sans' if verdict.get('option') else (
-            (verdict.get('avec') or {}).get('livrable') is False)
+            module = {'nb_panneaux': panneaux, 'panneau_produit_id': roles['panneau'].produit_id}
+            rendu = apercu(None, {**module, 'onduleur_produit_id': roles['onduleur_hybride'].produit_id,
+                                  'batterie_produit_id': roles['batterie'].produit_id})
+            sans = apercu(None, {**module, 'onduleur_produit_id': reseau.produit_id})  # L93J-1 : l'autre option
+            self.assertEqual((sans['etat'], list(sans['valeurs'])), ('complet', ['sans']), sans.get('refus'))
+        dit = rendu['livrabilite'] or {}
+        sans = dit['option'] == 'sans' if dit.get('option') else (dit.get('avec') or {}).get('livrable') is False
         return self.SANS if sans else self.AVEC
 
     def test_majeur1i_l_ecran_et_le_document_disent_la_meme_option_a_toute_taille(self):

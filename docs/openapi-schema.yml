@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5553, operations: 8439, components: 4345}
+counts: {paths: 5557, operations: 8443, components: 4350}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -611,6 +611,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/export-projet.json/ -> django_calepinage_calepinages_export_projet.json_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.csv/ -> django_calepinage_calepinages_export.csv_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.dxf/ -> django_calepinage_calepinages_export.dxf_retrieve
+- get /api/django/calepinage/calepinages/{id}/export.dxf/apercu.svg/ -> django_calepinage_calepinages_export.dxf_apercu.svg_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.kml/ -> django_calepinage_calepinages_export.kml_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.xlsx/ -> django_calepinage_calepinages_export.xlsx_retrieve
 - post /api/django/calepinage/calepinages/{id}/fixation/ -> django_calepinage_calepinages_fixation_create
@@ -1054,6 +1055,7 @@ operations:
 - post /api/django/crm/leads/ -> django_crm_leads_create
 - post /api/django/crm/leads/bulk/ -> django_crm_leads_bulk_create
 - get /api/django/crm/leads/check-duplicates/ -> django_crm_leads_check_duplicates_list
+- get /api/django/crm/leads/compteurs/ -> django_crm_leads_compteurs_retrieve
 - get /api/django/crm/leads/deleguer/ -> django_crm_leads_deleguer_retrieve
 - post /api/django/crm/leads/deleguer/ -> django_crm_leads_deleguer_create
 - get /api/django/crm/leads/doublons/ -> django_crm_leads_doublons_list
@@ -4877,6 +4879,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/export-projet.json/ -> v1_calepinage_calepinages_export_projet.json_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.csv/ -> v1_calepinage_calepinages_export.csv_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.dxf/ -> v1_calepinage_calepinages_export.dxf_retrieve
+- get /api/v1/calepinage/calepinages/{id}/export.dxf/apercu.svg/ -> v1_calepinage_calepinages_export.dxf_apercu.svg_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.kml/ -> v1_calepinage_calepinages_export.kml_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.xlsx/ -> v1_calepinage_calepinages_export.xlsx_retrieve
 - post /api/v1/calepinage/calepinages/{id}/fixation/ -> v1_calepinage_calepinages_fixation_create
@@ -5320,6 +5323,7 @@ operations:
 - post /api/v1/crm/leads/ -> v1_crm_leads_create
 - post /api/v1/crm/leads/bulk/ -> v1_crm_leads_bulk_create
 - get /api/v1/crm/leads/check-duplicates/ -> v1_crm_leads_check_duplicates_list
+- get /api/v1/crm/leads/compteurs/ -> v1_crm_leads_compteurs_retrieve
 - get /api/v1/crm/leads/deleguer/ -> v1_crm_leads_deleguer_retrieve
 - post /api/v1/crm/leads/deleguer/ -> v1_crm_leads_deleguer_create
 - get /api/v1/crm/leads/doublons/ -> v1_crm_leads_doublons_list
@@ -8667,6 +8671,7 @@ query_params:
   get /api/django/crm/forecast/rollup/: equipe periode
   get /api/django/crm/leads/: archived entite ordering page page_size search source stage
   get /api/django/crm/leads/check-duplicates/: email exclude ordering page page_size phone search telephone
+  get /api/django/crm/leads/compteurs/: archived canal entite owner source stage type_installation ville
   get /api/django/crm/leads/deleguer/: de vers
   post /api/django/crm/leads/deleguer/: de vers
   get /api/django/crm/leads/doublons/: archived ordering page page_size search
@@ -8675,6 +8680,7 @@ query_params:
   get /api/django/crm/leads/mesure-cadence/: jours
   get /api/django/crm/leads/relances/: scope
   get /api/django/crm/leads/roi-sources/: canal from ordering page page_size search to
+  get /api/django/crm/leads/sla-breach/: limit resume
   post /api/django/crm/leads/{id}/appliquer-plan/: ordering page page_size search
   get /api/django/crm/leads/{id}/client-match/: ordering search
   get /api/django/crm/leads/{id}/duplicates/: ordering page page_size search
@@ -8697,9 +8703,9 @@ query_params:
   get /api/django/crm/points-contact/: lead ordering page page_size search
   get /api/django/crm/rapports/attribution/: debut fin
   get /api/django/crm/regles-attribution/: equipe ordering page page_size search
-  get /api/django/crm/relance-etapes/: lead owner scope
+  get /api/django/crm/relance-etapes/: canal compte curseur depuis lead limite ordre owner scope
   get /api/django/crm/relance-etapes/cadences-echues/: jours
-  get /api/django/crm/relance-etapes/controle/: jours owner segment
+  get /api/django/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/django/crm/relance-etapes/journal/: lead
   get /api/django/crm/relance-etapes/suivi/: date_debut date_fin owner statut
   get /api/django/crm/relance-etapes/{id}/message/: cle langue
@@ -9543,6 +9549,7 @@ query_params:
   get /api/v1/crm/forecast/rollup/: equipe periode
   get /api/v1/crm/leads/: archived entite ordering page page_size search source stage
   get /api/v1/crm/leads/check-duplicates/: email exclude ordering page page_size phone search telephone
+  get /api/v1/crm/leads/compteurs/: archived canal entite owner source stage type_installation ville
   get /api/v1/crm/leads/deleguer/: de vers
   post /api/v1/crm/leads/deleguer/: de vers
   get /api/v1/crm/leads/doublons/: archived ordering page page_size search
@@ -9551,6 +9558,7 @@ query_params:
   get /api/v1/crm/leads/mesure-cadence/: jours
   get /api/v1/crm/leads/relances/: scope
   get /api/v1/crm/leads/roi-sources/: canal from ordering page page_size search to
+  get /api/v1/crm/leads/sla-breach/: limit resume
   post /api/v1/crm/leads/{id}/appliquer-plan/: ordering page page_size search
   get /api/v1/crm/leads/{id}/client-match/: ordering search
   get /api/v1/crm/leads/{id}/duplicates/: ordering page page_size search
@@ -9573,9 +9581,9 @@ query_params:
   get /api/v1/crm/points-contact/: lead ordering page page_size search
   get /api/v1/crm/rapports/attribution/: debut fin
   get /api/v1/crm/regles-attribution/: equipe ordering page page_size search
-  get /api/v1/crm/relance-etapes/: lead owner scope
+  get /api/v1/crm/relance-etapes/: canal compte curseur depuis lead limite ordre owner scope
   get /api/v1/crm/relance-etapes/cadences-echues/: jours
-  get /api/v1/crm/relance-etapes/controle/: jours owner segment
+  get /api/v1/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/v1/crm/relance-etapes/journal/: lead
   get /api/v1/crm/relance-etapes/suivi/: date_debut date_fin owner statut
   get /api/v1/crm/relance-etapes/{id}/message/: cle langue
@@ -11092,11 +11100,13 @@ components:
 - CrmJournalRelance
 - CrmKpiCadences
 - CrmKpiPremierContact
+- CrmLeadCompteurs
 - CrmLeadLocataire
 - CrmLeadLocataireIssue
 - CrmLeadMergeRequestRequest
 - CrmLeadMessageVisite
 - CrmLeadRecontactRequestRequest
+- CrmLeadSlaBreach
 - CrmLeadSupprime
 - CrmLeadVisitePassee
 - CrmLeadVisitePlanifiee
@@ -13476,6 +13486,9 @@ components:
 - ReinitialiserMotDePasseReponse
 - ReinitialiserMotDePasseRequeteRequest
 - RelanceEtape
+- RelanceEtapeAnnulation
+- RelanceEtapePhrase
+- RelanceEtapePhraseCodeEnum
 - RelanceEtapeStatutEnum
 - RelanceImpayeLigne
 - RelanceLog

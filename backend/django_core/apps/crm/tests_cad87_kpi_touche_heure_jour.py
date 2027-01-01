@@ -109,13 +109,10 @@ class _Base(TestCase):
             traite_par=(self.acteur if traite_par == -1 else traite_par))
 
     def _issue(self, touche, outcome, *, decalage_secondes=1):
-        """L'issue de la touche, telle que la clôture l'écrit.
-
-        Deux chemins selon l'état du schéma : la colonne de CAD118 quand elle
-        existe, la ligne de chatter écrite par la même requête sinon."""
-        if mesure_cadence._colonne_issue_disponible():
-            setattr(touche, mesure_cadence.CHAMP_ISSUE, outcome)
-            touche.save(update_fields=[mesure_cadence.CHAMP_ISSUE])
+        """L'issue de la touche, telle que la clôture l'écrit : la colonne de
+        CAD118 et la ligne de chatter de la même requête."""
+        setattr(touche, mesure_cadence.CHAMP_ISSUE, outcome)
+        touche.save(update_fields=[mesure_cadence.CHAMP_ISSUE])
         return self._activite(
             touche.lead, outcome=outcome, company=touche.company,
             quand=touche.traite_le + datetime.timedelta(

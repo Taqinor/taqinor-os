@@ -2,7 +2,7 @@
 // PV64 — TROIS VARIANTES LISIBLES du balayage V6 déjà calculé (densité max plein sud /
 // Est-Ouest / aligné toit). Couche d'AFFICHAGE + SÉLECTION uniquement : `pickVariantCards`
 // est pure, ne pave rien, ne résout rien, et ne fait que refléter des lignes existantes.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { fineGridMatrixV6, type MatrixEvalV6, type MatrixV6Result } from '../src/lib/estimatorBrainV6';
 import { createOptimizer, phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
 import { sousLaMarge } from '../src/scripts/roofPro11/poseAnnoncee';
@@ -10,6 +10,11 @@ import { texteTotalProduction } from '../src/scripts/roofPro11/affichageErp';
 import { fmt, fmtKwc } from '../src/scripts/roofPro11/dom';
 import { montagePlat } from '../src/scripts/roofPro11/montageOptimiseur.testutil'; // lot 17 — le clic sur la carte
 import { type LngLat } from '../src/lib/roof';
+
+// L'affinage d'une inclinaison choisie part 280 ms après le clic (`ensurePvgisForLockedTilt`) : sur une machine chargée il tombait après la fin
+// du fichier (« document is not defined », suite entière rouge). Ces cas lisent l'écran juste après le clic : la minuterie ne part pas.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+afterAll(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 const DEG = Math.PI / 180;
 /** Rectangle `wEW` × `hNS` m TOURNÉ de `rotDeg` (ouvre l'axe « aligné toit »). */

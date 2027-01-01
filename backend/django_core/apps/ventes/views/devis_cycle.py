@@ -495,6 +495,7 @@ class DevisCycleActionsMixin:
                    responses={201: DevisReviseSerializer, 409: D.ErreurDetail})
     @action(detail=True, methods=['post'], url_path='reviser',
             permission_classes=[IsResponsableOrAdmin])
+    @_rejouable('reviser')  # lot 93, P5 : l'écran resté sans réponse relit ce que la révision a changé
     def reviser(self, request, pk=None):
         """Révise un devis en une NOUVELLE version (v2, v3…). La nouvelle version
         clone les lignes et repart en brouillon ; l'ancienne devient inactive et

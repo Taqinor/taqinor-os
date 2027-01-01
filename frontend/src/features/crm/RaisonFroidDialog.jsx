@@ -4,7 +4,7 @@ import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { RAISONS_FROID } from './raisonsFroid'
 
-export default function RaisonFroidDialog({ lead, onFin }) {
+export default function RaisonFroidDialog({ lead, refus, enCours, onChangeRaison, onFin }) {
   const [raison, setRaison] = useState('')
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFin(null) }} className="sm:max-w-lg" showClose={false}>
@@ -14,16 +14,22 @@ export default function RaisonFroidDialog({ lead, onFin }) {
       <div className="modal-body">
         <label className="form-label" htmlFor="raison-froid">Raison de mise au Froid</label>
         <select id="raison-froid" className="form-select" value={raison}
-                onChange={(e) => setRaison(e.target.value)}>
+                aria-invalid={refus ? true : undefined}
+                aria-describedby={refus ? 'raison-froid-refus' : undefined}
+                onChange={(e) => { setRaison(e.target.value); onChangeRaison?.() }}>
           <option value="">Raison…</option>
           {RAISONS_FROID.map(([code, libelle]) => (
             <option key={code} value={code}>{libelle}</option>
           ))}
         </select>
+        {/* L5F-308 — le refus du serveur, tel quel, sous le champ. */}
+        {refus && <p id="raison-froid-refus" className="form-error" role="alert">{refus}</p>}
       </div>
       <div className="modal-footer">
-        <Button type="button" variant="outline" onClick={() => onFin(null)}>Annuler</Button>
-        <Button type="button" disabled={!raison} onClick={() => onFin(raison)}>
+        <Button type="button" variant="outline" onClick={() => onFin(null)}>
+          {enCours ? 'Fermer' : 'Annuler'}
+        </Button>
+        <Button type="button" disabled={!raison || enCours} onClick={() => onFin(raison)}>
           Mettre au Froid
         </Button>
       </div>

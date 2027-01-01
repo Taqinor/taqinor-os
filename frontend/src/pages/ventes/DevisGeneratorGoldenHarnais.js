@@ -289,6 +289,7 @@ export function configurer({ crmApi, stockApi, parametresApi, ventesApi }, {
   }
   crmApi.getClients.mockResolvedValue({ data: clients })
   crmApi.getLeads.mockResolvedValue({ data: leads })
+  crmApi.getClient.mockImplementation((id) => Promise.resolve({ data: clients.find((c) => String(c.id) === String(id)) || null }))
   crmApi.getLead.mockImplementation((id) => Promise.resolve({
     data: leads.find((l) => String(l.id) === String(id)) || LEAD,
   }))

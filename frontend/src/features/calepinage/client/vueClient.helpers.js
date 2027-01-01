@@ -74,7 +74,7 @@ export function planDessus(document, moteur = null) {
   const tous = [...pans.flat(), ...modules.flat()]
   const xs = tous.map((p) => p.x)
   const ys = tous.map((p) => p.y)
-  return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  return { origine: zones[0].vertices[0], pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
 /** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
@@ -92,7 +92,8 @@ const DIRECTIONS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'o
 
 /** J1 — l'orientation du toit, SEULEMENT si elle est certaine : la face SERVIE de chaque pan tracé
     (`geometry.azimuthDeg`, 0 = nord, 180 = sud — la face lue par `#rp9-facing-value`) ; un seul pan → « pan sud »,
-    tous les pans dans la même direction → « orienté sud » ; une face manquante ou deux directions → rien. */
+    tous les pans dans la même direction → « orienté sud » ; deux directions, ou une face manquante : le seul nombre de
+    pans tracés, « 2 pans » (L93, ACAL1837) ; un seul pan sans face → rien. */
 export function orientationToit(document) {
   const zones = zonesTracees(document)
   if (!zones.length) return ''
@@ -101,7 +102,7 @@ export function orientationToit(document) {
     if (z?.geometry?.azimuthDeg == null || !Number.isFinite(az)) return null
     return DIRECTIONS[Math.round((((az % 360) + 360) % 360) / 45) % 8]
   })
-  if (directions.some((d) => d === null) || new Set(directions).size !== 1) return ''
+  if (directions.some((d) => d === null) || new Set(directions).size !== 1) return zones.length > 1 ? `${zones.length} pans` : ''
   return zones.length === 1 ? `pan ${directions[0]}` : `orienté ${directions[0]}`
 }
 
@@ -113,6 +114,34 @@ export function instantSoleilChoisi(document) {
   const s = document?.scene
   if (!s || !Number.isFinite(Number(s.sunDay)) || !Number.isFinite(Number(s.sunHour))) return false
   return !(Number(s.sunDay) === INSTANT_PAR_DEFAUT.sunDay && Number(s.sunHour) === INSTANT_PAR_DEFAUT.sunHour)
+}
+
+/* L92L-1 — LE SOLEIL DU DÉCOR suit l'heure et la saison. Sa hauteur et son azimut sont ceux que le constructeur donne à la
+   lumière de la maison (`sunDirection`, passée par l'hôte) ; le disque se pose du côté d'où elle vient, vu du cap de la caméra.
+   Repère de la maquette TelephoneClient : à midi, à l'ouverture, il est à 81,5 % de la largeur (318 px sur 390) ; le 21 juin, tout en haut. */
+const X_MAQUETTE = 0.815
+const X_BORDS = [0.08, 0.93]
+const JOUR_ETE = 172
+/** Le côté d'où vient la lumière à l'écran : -1 à gauche, +1 à droite, 0 au-dessus ou dans l'axe. */
+const cote = ({ elevationDeg, azimuthDeg }, cap) => Math.cos((elevationDeg * Math.PI) / 180) * Math.sin(((azimuthDeg - cap) * Math.PI) / 180)
+
+/** `{ x, bas }` : la part de la largeur (0 à 1) et la descente vers l'horizon (0 au plus haut, 1 à l'horizon), ou `null` quand
+ *  la latitude, la date ou l'heure manque (le disque garde alors sa place de la maquette, aucune position supposée). */
+export function soleilDuDecor({ sunDirection, latitude, date, heure, cap, capOuverture = cap, xMaquette = X_MAQUETTE }) {
+  const [a, m, j] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')?.slice(1).map(Number) ?? []
+  if (!sunDirection || !Number.isFinite(latitude) || !a || heure == null || !Number.isFinite(cap)) return null
+  const jour = Math.round((Date.UTC(a, m - 1, j) - Date.UTC(a, 0, 1)) / 86400000) + 1
+  const direction = sunDirection(latitude, jour, Number(heure))
+  const [c, c0] = [cote(direction, cap), cote(sunDirection(latitude, jour, 12), capOuverture)]
+  const x = c >= c0 ? xMaquette + ((c - c0) / (1 - c0)) * (X_BORDS[1] - xMaquette) : xMaquette - ((c0 - c) / (1 + c0)) * (xMaquette - X_BORDS[0])
+  const haut = Math.sin((Math.max(0, direction.elevationDeg) * Math.PI) / 180) / Math.sin((sunDirection(latitude, JOUR_ETE, 12).elevationDeg * Math.PI) / 180)
+  return { x, bas: (1 - Math.min(1, haut)) ** 1.5 }
+}
+
+/** La latitude du toit enregistré (premier sommet du premier pan), ou `null`. */
+export const latitudeDuToit = (document) => {
+  const lat = Number(zonesTracees(document)[0]?.vertices?.[0]?.[1] ?? NaN)
+  return Number.isFinite(lat) ? lat : null
 }
 
 /** La puissance installée du toit ENREGISTRÉ, lue par le serveur sur ce document (`resultat.pose.kwc`,
@@ -144,11 +173,11 @@ export const PRODUCTION_PAS_ENCORE_CALCULEE = 'Production pas encore calculée p
 const calculVivant = (resultat, chiffrage) => resultat?.simulation_automatique?.en_cours === true
   || resultat?.conception?.en_recalcul === true || calculEnCours(chiffrage)
 
-/** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
-    (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
+/** La pilule de la carte bleu nuit : « Estimation », comme la maquette, même pour le P50 de l'étape Résultats — devant le client, une
+    production simulée en reste une (ACAL1837, fondateur, 28/12/2026 ; l'atelier garde « Simulation à jour ») ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
     « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
     pose » »). */
-export const ETIQUETTE_SIMULATION = 'Simulation à jour'
+export const ETIQUETTE_SIMULATION = 'Estimation'
 export const ETIQUETTE_PARTIELLE = 'Simulation partielle' // lot 69 (P95-12) — des panneaux câblés manquent au calcul
 export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
 
@@ -205,7 +234,7 @@ export const PART_A_SIMULER = 'de votre consommation : simulation à lancer'
 /**
  * Les tuiles de la maquette, dans son ordre ; une donnée non servie ⇒ tuile omise.
  * Lot 23 (rejeu R89, D-ACAL-86) — LA PRODUCTION EST CELLE DE L'ÉTAPE RÉSULTATS, lue par son sélecteur (`etatSimulation`) :
- * simulation à jour et complète de cette pose ⇒ son P50 (`production.total.p50_kwh`), « Simulation à jour », sans prédicat de
+ * simulation à jour et complète de cette pose ⇒ son P50 (`production.total.p50_kwh`), pilule « Estimation », sans prédicat de
  * taille (c'est la pose elle-même) ; sinon, comme l'atelier dans le même état, la production de la CONCEPTION COURANTE du lead
  * (ACAL2023, D-ACAL-97 : bloc `chiffrage` du design-context), à côté d'une pose de la même taille seulement (B1). Aucune
  * estimation propre à la vue, aucun calcul. Les pertes par défaut de la conception sont DITES (`nature: 'pertes'`) ; la
@@ -312,6 +341,9 @@ function useRelectures(lectures) {
   return useCallback(() => enEchec.forEach((l) => l.reessayer()), [etats]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** Les tuiles qui dépendent du résultat publié et du moteur : retenues tant que l'un des deux n'est pas lu. */
+const TUILES_DE_PRODUCTION = ['miseajour', 'kwh', 'couverture', 'calcul']
+
 /** Les lectures de la vue client (GET seulement, PARTAGÉES avec l'atelier : `panneaux/lectures.js`) : document
     enregistré, contexte, résultat publié. `contexte` déjà chargé par l'atelier : aucune seconde lecture ;
     `lireContexte: false` (l'atelier démarre et le lira) : le contexte n'est pas lu ici.
@@ -338,6 +370,7 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
   const donnees = lu.donnees
   const ok = lu.etat === 'ok' && donnees !== null && typeof donnees === 'object'
   const document = ok && donnees.roof_layout && typeof donnees.roof_layout === 'object' ? donnees.roof_layout : {}
+  const resultatConnu = (resultat !== null || lectureResultat.etat !== 'chargement') && (moteur !== null || moteurEchec)
   const doc = { etat: ok ? 'ok' : ETAT_DOC[lu.etat] ?? 'chargement', document: ok ? document : null }
   const ville = (contexte?.calepinage?.client_ville ?? '').trim()
   return {
@@ -346,14 +379,18 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
     plan: ok ? planDessus(document, moteur) : null,
     moteurEchec, // ACAL1353 — le moteur n'a pas pu se charger : plan 2D des pans seul ; l'écran le dit (`AvisMoteurEchec`)
     // ACAL2023 — la conception courante servie (bloc `chiffrage` du design-context) : la vue ne calcule rien.
-    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur) : [],
+    // L93 — tant que le résultat (ou le moteur) n'est pas lu, rien n'est affirmé sur la production : ni « calculée à la mise à
+    // jour… » (vue 3 s sur un dossier simulé), ni un chiffre qu'un autre remplacerait. Une lecture en échec ne retient plus rien.
+    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur)
+      .filter((t) => !TUILES_DE_PRODUCTION.includes(t.cle) || resultatConnu) : [],
     // Le nom servi du projet ; sinon le client du devis lié (servi) ; sinon le nom que l'atelier donne lui-même
     // au calepinage (« Calepinage N », coque/projet.js).
     titre: (contexte?.calepinage?.titre ?? '').trim() || (contexte?.calepinage?.devis_lie?.client_nom ?? '').trim()
       || (contexte ? `Calepinage ${id}` : ''),
     ville,
     // J1 — l'orientation seulement si elle est certaine (face servie de chaque pan), jamais le nom d'un pan.
-    sousTitre: [ville, ok ? orientationToit(document) : ''].filter(Boolean).join(' · '),
+    // L93 — avec la ville seulement une fois le contexte lu : « pan sud » seul, sans nom ni ville, ne disait rien.
+    sousTitre: [ville, ok && contexte ? orientationToit(document) : ''].filter(Boolean).join(' · '),
     reessayer,
   }
 }

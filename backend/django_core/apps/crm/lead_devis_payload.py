@@ -7,6 +7,8 @@ cross-app par ``apps.ventes.selectors`` / ``apps.installations.selectors``
 seulement (jamais leurs modèles).
 """
 
+from .devis_retenu import devis_du_plus_recent, devis_retenu_du_lead
+
 
 def prefetch_devis_liste_leads():
     """ERR-PERF-CRM-N1 + AOOM1 — LE préchargement d'une LISTE de leads
@@ -41,11 +43,8 @@ def lignes_devis_du_lead(obj, context):
     # ``LeadViewSet``), ré-exécutant une requête PAR ligne (N+1). On lit le
     # cache via ``.all()`` puis on trie en Python (ordre identique), sans
     # importer le modèle ``ventes`` (frontière inter-app respectée).
-    rows = sorted(
-        obj.devis.all(),
-        key=lambda d: (d.date_creation is not None, d.date_creation),
-        reverse=True,
-    )
+    rows = devis_du_plus_recent(obj.devis.all())
+    retenu = devis_retenu_du_lead(obj, rows)
     chantier_map = context.get('chantier_map')
     if chantier_map is not None:
         chantiers = {d.id: chantier_map.get(d.id) for d in rows}
@@ -132,6 +131,9 @@ def lignes_devis_du_lead(obj, context):
             # déjà chargée ; null si jamais corrigé. Le cockpit dit alors
             # « lu le X — avant la correction du Y ».
             'corrige_le': _corrige_le(d),
+            # L5F-284 — vrai sur UNE ligne au plus : l'écran lit ce drapeau
+            # au lieu de choisir lui-même.
+            'retenu': retenu is not None and d.id == retenu.id,
             **vente_de.get(d.id, {}),
         }
         for d in rows

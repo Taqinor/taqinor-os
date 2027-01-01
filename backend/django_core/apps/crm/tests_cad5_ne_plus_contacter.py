@@ -28,6 +28,7 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -35,12 +36,17 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_touche import annuler_touche_relance, AnnulationToucheRefusee
-from apps.crm.cadence_reperes import FILET_REFUS_LIBELLE
 from apps.crm.cadence_reponses import MOTIF_NE_PLUS_CONTACTER
+from apps.crm.cadence_reperes import QUESTION_PRIX_LIBELLE
+from apps.crm.tests_fiche_exemple import SocleExemple
 from apps.parametres.models import CompanyProfile
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -119,7 +125,7 @@ class NePlusContacterTests(_Base):
         self._repondre(self._touche())
         libelles = set(self.lead.relance_etapes.values_list(
             'libelle', flat=True))
-        self.assertNotIn(FILET_REFUS_LIBELLE, libelles)
+        self.assertNotIn(LIB_REFUS, libelles)
         self.assertEqual(self._ouvertes(), [])
 
     def test_la_note_typee_est_sur_la_ligne_de_la_touche(self):
@@ -178,6 +184,77 @@ class ToutesCadencesTests(_Base):
                 self.lead.refresh_from_db()
                 self.assertTrue(self.lead.ne_plus_contacter)
                 self.assertEqual(self._ouvertes(), [])
+
+
+#: L5S-011/L5S-038 — ce que CHAQUE pose d'étape fait sur une fiche « ne plus
+#: contacter » : toutes refusent, sauf le rappel que le client demande.
+POSES_SUR_UN_OPPOSE = {
+    '_poser_etape_de_filet': 'refuse',
+    '_poser_etape_visite': 'refuse',
+    'initialiser_plan_relance': 'refuse',
+    'poser_touche_signal': 'refuse',
+    '_poser_touche_rappel_demande': 'pose',  # D-APUB-1 : le client le demande
+    '_poser_etape_passation': 'refuse',
+    'assurer_prochaine_etape_apres_succes': 'refuse',
+}
+
+
+def _appels_de_pose(user):
+    """Les sept poses, chacune appelée avec un minimum d'arguments valides."""
+    from apps.crm import cadence_filet, cadence_plan, cadence_signaux
+    from apps.crm.cadence_reponses import _poser_etape_passation
+
+    return {
+        '_poser_etape_de_filet': lambda lead: (
+            cadence_filet._poser_etape_de_filet(
+                lead, note='Essai', libelle='Étape d\'essai',
+                canal=RelanceEtape.Canal.APPEL, vise=MERCREDI)),
+        '_poser_etape_visite': lambda lead: (
+            cadence_filet._poser_etape_visite(
+                lead, cle=cadence_filet.CLE_PLANIFIER,
+                ordre=cadence_filet.VISITE_ORDRE_FILET,
+                quand=MERCREDI.date() + datetime.timedelta(days=1))),
+        'initialiser_plan_relance': lambda lead: (
+            cadence_plan.initialiser_plan_relance(
+                lead, user, cadence='contact')),
+        'poser_touche_signal': lambda lead: (
+            cadence_signaux.poser_touche_signal(
+                lead, cadence_signaux.SIGNAL_QUESTIONNAIRE)),
+        '_poser_touche_rappel_demande': lambda lead: (
+            cadence_signaux._poser_touche_rappel_demande(lead)),
+        '_poser_etape_passation': _poser_etape_passation,
+        'assurer_prochaine_etape_apres_succes': lambda lead: (
+            cadence_filet.assurer_prochaine_etape_apres_succes(lead, user)),
+    }
+
+
+class PosesSurUnOpposeTests(_Base):
+    """L5S-011 — quelles poses d'étape vérifient « ne plus contacter »."""
+
+    slug = 'cad5-poses'
+
+    def _resultat(self, appel, *, oppose):
+        lead = Lead.objects.create(
+            company=self.company, nom='Essai suivi 001', owner=self.acteur,
+            stage=stages.CONTACTED, ne_plus_contacter=oppose)
+        appel(lead)
+        posee = lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).exists()
+        return 'pose' if posee else 'refuse'
+
+    def test_temoin_chaque_appel_pose_sur_une_fiche_sans_opposition(self):
+        """Sans quoi un « refuse » pourrait venir d'un appel mal formé."""
+        appels = _appels_de_pose(self.acteur)
+        self.assertEqual(set(appels), set(POSES_SUR_UN_OPPOSE))
+        for nom, appel in appels.items():
+            with self.subTest(pose=nom):
+                self.assertEqual(self._resultat(appel, oppose=False), 'pose')
+
+    def test_seul_le_rappel_demande_par_le_client_reste_pose(self):
+        resultats = {
+            nom: self._resultat(appel, oppose=True)
+            for nom, appel in _appels_de_pose(self.acteur).items()}
+        self.assertEqual(resultats, POSES_SUR_UN_OPPOSE)
 
 
 class RefusNommeTests(_Base):
@@ -282,7 +359,7 @@ class ContratPartageTests(_Base):
         resp = self._repondre(self._touche())
         self.assertEqual(resp.status_code, 200, resp.data)
         attendu = set(_contrat('relance_etape_v2')['exemple']['results'][0])
-        self.assertEqual(set(resp.data) - {'prochaine_touche'}, attendu)
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, attendu)
         self.assertIsNone(resp.data['prochaine_touche'])
 
     def test_l_accuse_stop_contact_est_propose_a_la_forme_du_contrat(self):
@@ -303,3 +380,79 @@ class ContratPartageTests(_Base):
             {'cle': 'offre_reda'})
         self.assertEqual(resp.status_code, 400)
         self.assertIn('cle', resp.data['erreurs'])
+
+
+class VeilleSurLaFicheExempleTests(SocleExemple):
+    """L5S-038 — la fiche d'exemple garde son plan de réveil.
+
+    ``peut_contacter`` la refuse, mais la veille longue arrête la cadence
+    PUIS pose le réveil : refuser là laisserait la fiche sans aucune étape."""
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        super().setUp()
+
+    def test_la_veille_a_quarante_jours_pose_les_touches_de_reveil(self):
+        lead = self.creer()
+
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/reporter/',
+            {'mode': 'veille', 'rappel_le': (
+                MERCREDI.date() + datetime.timedelta(days=40)).isoformat()},
+            format='json')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        ouvertes = RelanceEtape.objects.filter(
+            lead=lead, statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(
+            sorted(ouvertes.values_list('cadence', flat=True)),
+            ['reveil', 'reveil'])
+
+
+class GestesSurLaFicheExempleTests(SocleExemple):
+    """L5S-237 — « Question de prix » et « Rappel convenu » montrent sur la
+    fiche d'exemple le même parcours que sur une vraie fiche : l'étape
+    suivante et la note, sans aucun envoi."""
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        super().setUp()
+        self.creer()
+
+    def _fait(self, corps, **touche):
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(**touche)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/fait/',
+            corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(mail.outbox, [])
+
+    def _ouverte_et_note(self, debut_note):
+        ouverte = RelanceEtape.objects.get(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE)
+        note = LeadActivity.objects.get(
+            lead=self.lead, kind=LeadActivity.Kind.NOTE,
+            body__startswith=debut_note)
+        self.assertIsNone(note.user)
+        return ouverte
+
+    def test_question_de_prix_pose_l_appel_et_la_note(self):
+        self._fait({'reponse': 'question_prix'}, cadence='apres_devis')
+
+        ouverte = self._ouverte_et_note('Suivi de proposition en pause')
+        self.assertEqual(ouverte.libelle, QUESTION_PRIX_LIBELLE)
+
+    def test_rappel_convenu_pose_l_appel_a_la_date_et_la_note(self):
+        jour = MERCREDI.date() + datetime.timedelta(days=5)
+
+        self._fait({'outcome': 'rappel', 'rappel_le': jour.isoformat()},
+                   cadence='contact', ordre=99)
+
+        ouverte = self._ouverte_et_note('Créneau convenu avec le client')
+        self.assertEqual(
+            (ouverte.cle, ouverte.due_date),
+            (cadence_config.CLE_RAPPEL_CONVENU, jour))

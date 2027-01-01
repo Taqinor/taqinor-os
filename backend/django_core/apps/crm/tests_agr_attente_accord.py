@@ -24,7 +24,7 @@ from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_plan import calculer_echeances_cadence
 from apps.crm.cadence_messages import TAG_ATTENTE_ACCORD
 from apps.crm.cadence_reponses import REPONSES_TOUCHE
-from apps.crm.views import _DEFAULT_TAGS
+from apps.crm.referentiels_views import _DEFAULT_TAGS
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CadenceRelanceEtape
 

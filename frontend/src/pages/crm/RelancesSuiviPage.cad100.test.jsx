@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesSuiviHarness'
 import { isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ReactReduxContext } from 'react-redux'
@@ -24,10 +24,17 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
 }))
 
 import crmApi from '../../api/crmApi'
+import api from '../../api/axios'
 
+// L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
+// réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
   crmApi.getMesureCadence.mockResolvedValue(reponseContrat('crm', 'mesure_cadence'))
+  vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve({
+    data: url.includes('fiche-exemple')
+      ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
+  }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -72,7 +79,7 @@ describe('RelancesSuiviPage — CAD100 (KPI touche × heure × jour × canal)', 
     delete crmApi.getMesureCadence
     expect(() => mount()).not.toThrow()
     await waitFor(() => expect(
-      screen.getByText(/Mesure de la cadence indisponible/),
+      screen.getByText(/Mesure du suivi indisponible/),
     ).toBeInTheDocument())
     crmApi.getMesureCadence = original
   })
@@ -143,7 +150,7 @@ describe('RelancesSuiviPage — CIQ519 (colonnes C&I du tableau « Par segment �
     mount()
     const tableau = await screen.findByTestId('mesure-par-segment')
     for (const titre of [
-      'Attentes par raison', 'Touches converties (e-mail / appel)',
+      'Attentes par raison', 'Étapes converties (e-mail / appel)',
       'Joints par créneau', 'Délais devis → signature (jours)',
     ]) {
       expect(within(tableau).getByText(titre)).toBeInTheDocument()
@@ -213,6 +220,8 @@ function monterResponsable({ permissions = [] } = {}) {
       <MemoryRouter><RelancesSuiviPage /></MemoryRouter>
     </ReactReduxContext.Provider>,
   )
+  // Sous 1280 px (jsdom), l'équipe est repliée après la file : on l'ouvre.
+  fireEvent.click(screen.getByRole('button', { name: /^Équipe/ }))
 }
 
 const preparer = (n) => {
@@ -253,7 +262,7 @@ describe('RelancesSuiviPage — vue d’équipe avec 0, 1 et 3 personnes', () =>
     lignes.forEach((li, i) => {
       expect(within(li).getByRole('button', { name: EQUIPE[i].first_name })).toBeInTheDocument()
       expect(within(li).getByRole('img')).toHaveAttribute('aria-label',
-        `${EQUIPE[i].first_name} : ${30 - i} touche(s) jugée(s) — ${s.ouvert} toujours en retard, `
+        `${EQUIPE[i].first_name} : ${30 - i} étape(s) jugée(s) — ${s.ouvert} toujours en retard, `
         + `${s.en_retard} traitées en retard, ${s.a_temps} à temps, ${s.sautees} sautées`)
       expect(li).toHaveTextContent(`${s.en_retard_actuel} en retard`)
     })
@@ -329,7 +338,7 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
     monterResponsable()
     const boite = await ouvrirEtChoisir(user, 'Déléguer mes dossiers', EQUIPE[0])
     await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
-    expect(await within(boite).findByText(refus.vers[0])).toBeInTheDocument()
+    expect(await within(boite).findByText(`« Collègue » : ${refus.vers[0]}`)).toBeInTheDocument()
     expect(screen.getByTestId('delegation-dialog')).toBeInTheDocument()
   })
 

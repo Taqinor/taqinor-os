@@ -2,8 +2,8 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
-import { fmtMad } from './dom';
+import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE, p50DuPan } from './affichageErp';
+import { fmtKwc, fmtKwcCourt, fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import type { Ctx } from './context';
@@ -84,6 +84,31 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
       const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: echec(SANS_FACTURE), rendementPvgis: null }, 8);
       createOptimizer(ctx, deps as never).liveResolveFlat();
       expect(tiretEtNote(doc.getElementById('rp9-reco-prod'))).toEqual(attendu); // la carte (capture ACAL547-sansfacture-1)
+      // Lot 93 (ACAL853) — deux pans : la carte du pan ouvert dit SA part servie par la simulation, jamais « — » quand elle existe.
+      const kwcCarte = Number(doc.getElementById('rp9-reco-kwc')?.textContent?.replace(',', '.').replace(/[^\d.]/g, ''));
+      const deuxPans = montagePlat(rectRing(10, 7), { chiffrage: { ...echec(SANS_FACTURE), simulation: { a_jour: true, p50_kwh: 12100, kwc: kwcCarte + 3, pans: [{ cle: ctx.activeAreaId, kwc: kwcCarte, p50_kwh: 8300 }] } }, rendementPvgis: null }, 8);
+      (deuxPans.ctx.areas as unknown[]).push({ ...(deuxPans.ctx.areas as object[])[0], id: 'autre' });
+      createOptimizer(deuxPans.ctx, deuxPans.deps as never).liveResolveFlat();
+      expect(doc.getElementById('rp9-reco-prod')?.textContent).toBe(`${fr(8300)} kWh/an · simulation`);
+      // E1 — la conception du site est d'une autre taille que la zone. La somme des zones vaut le Total au kWh près ; un pan sans P50
+      // servi, ou une simulation périmée, se dit : ni « — » muet, ni chiffre d'un autre calcul. Sans réponse du serveur : « — ».
+      const carteDe = (simulation: object | null, seul = false) => {
+        const m = montagePlat(rectRing(10, 7), { chiffrage: { kwc: { valeur: kwcCarte + 3, etat: 'servi' }, ...(simulation ? { simulation } : {}) }, rendementPvgis: null }, 8);
+        if (!seul) m.ctx.areas.push({ ...m.ctx.areas[0], id: 'autre' } as never);
+        createOptimizer(m.ctx, m.deps as never).liveResolveFlat();
+        return doc.getElementById('rp9-reco-prod')?.textContent;
+      };
+      const site = { a_jour: true, p50_kwh: 12100.4, kwc: kwcCarte + 3 };
+      const pans = [{ cle: ctx.activeAreaId, kwc: kwcCarte, p50_kwh: 8300.3 }, { cle: 'autre', kwc: 3, p50_kwh: 3800.1 }];
+      expect(carteDe({ ...site, pans })).toBe(`${fr(8300)} kWh/an · simulation`);
+      const total = texteTotalProduction(1, kwcCarte + 3, true, { simulation: site } as never);
+      expect(total).toBe(`${fr(12100)} kWh/an · simulation`);
+      expect(Math.abs(pans.reduce((n, p) => n + Math.round(p50DuPan({ simulation: { ...site, pans } } as never, p.cle, p.kwc) ?? NaN), 0) - 12100)).toBeLessThanOrEqual(1);
+      for (const sim of [{ a_jour: false }, { ...site, pans: [pans[1]] }]) expect(carteDe(sim)).toBe('—simulation à refaire');
+      expect(carteDe(null)).toBe('—');
+      // F2 — retouche non enregistrée : la carte le dit, avec un pan comme avec plusieurs, jamais « — » muet.
+      for (const seul of [false, true]) expect(carteDe({ a_jour: false, a_enregistrer: true }, seul)).toBe('—enregistrez pour recalculer');
+      expect(carteDe({ a_jour: false }, true)).toBe('—');
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, texteTotalProduction(5000, 5.68, true, echec(SANS_FACTURE)));
       expect(tiretEtNote(doc.getElementById('tot'))).toEqual(attendu); // le Total
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, `${(5000).toLocaleString('fr-FR')} kWh/an`);
@@ -209,6 +234,13 @@ describe('R26-5 — site à plusieurs pans : jamais un pan opposé à la concept
     expect(kwcDuSite(4.97, [{ engine: { modules: 18 }, moduleWc: null }])).toBeNull(); // module du champ inconnu : aucune phrase, jamais un faux écart
     expect([cePanEstLeSite(1, []), cePanEstLeSite(1, SOL), cePanEstLeSite(2, [])]).toEqual([true, false, false]);
   });
+  it('L94 (V6, ACAL853) — 39 × 715 W additionnés un par un : « 27,89 » comme la conception, et aucune phrase d’écart', () => {
+    const pose = Array.from({ length: 39 }).reduce<number>((t) => t + 0.715, 0);
+    expect(pose).toBeLessThan(27.885); // le résidu du calcul, celui qui faisait lire 27,88
+    expect([fmtKwc(pose), fmtKwcCourt(pose), phraseTaillesDuChiffrage(conception(27.89), pose), phraseTaillesDuChiffrage(conception(27.89), 27.885)])
+      .toEqual(['27,89', '27,89', '', '']);
+    expect(phraseTaillesDuChiffrage(conception(27.88), 27.89)).not.toBe(''); // un vrai centième d'écart reste dit
+  });
   it('la carte d’UN pan : jamais « votre pose en compte » quand le site compte un champ au sol ou un autre pan', () => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
@@ -280,6 +312,21 @@ describe('ACAL853 — la production du rapport : un mot de source, jamais l’é
     expect(texteEconomie(DU_RAPPORT, 3.6, '1 MAD/an')).toBe(ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS);
     expect(bande(DU_RAPPORT)).toContain(`Année 1 ~${fr(5131)} kWh/an (simulation).`);
     expect(bande(DU_RAPPORT)).not.toContain('MAD');
+  });
+  it('G2 (ACAL1612) — plusieurs pans : l’Année 1 de CE pan et la raison SERVIE sur la durée, comme avec un pan', () => {
+    const site = (duree: object) => ({ kwc: { valeur: 7.2, etat: 'servi' }, production_annuelle_kwh: { valeur: 12288, etat: 'servi' },
+      simulation: { p50_kwh: 12288, a_jour: true, kwc: 7.2, duree, pans: [{ cle: 'a', kwc: 3.6, p50_kwh: 5109 }, { cle: 'b', kwc: 3.6, p50_kwh: 7179 }] } }) as never;
+    const duPan = (chiffrage: never, pan: string) => {
+      const el = new JSDOM('<!doctype html><p></p>').window.document.querySelector('p') as HTMLElement;
+      peindreBande(el, carte, 4000, true, chiffrage, false, 3.6, null, pan);
+      return el.textContent ?? '';
+    };
+    const sans = site({ projection: [{ annee: 1, p50_kwh: 12288 }], motif_omission: 'La fiche du module ne porte pas sa dégradation : tableau omis.' });
+    expect(duPan(sans, 'a')).toBe(`Année 1 ~${fr(5109)} kWh/an (simulation). Production sur la durée : la fiche du module ne porte pas sa dégradation.`);
+    expect(duPan(sans, 'inconnu')).toBe('Année 1 : —. Production sur la durée : la fiche du module ne porte pas sa dégradation.');
+    // Une projection servie est celle du site : elle le dit, à côté de l'année 1 du pan.
+    const avec = site({ motif_omission: '', projection: [{ annee: 1, p50_kwh: 12288 }, { annee: 25, p50_kwh: 10300 }] });
+    expect(duPan(avec, 'b')).toContain(`Année 1 ~${fr(7179)} kWh/an (simulation). Dans la durée, tous les pans : Année 25 ~${fr(10300)} kWh/an`);
   });
   it('production de la conception : « estimation », avec SON économie (la même base)', () => {
     expect(texteTotalProduction(4362, 3.6, true, CONCEPTION)).toBe(`${fr(5000)} kWh/an · estimation`);

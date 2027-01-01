@@ -3,18 +3,16 @@ MessageTemplateSerializer), déplacés de ``serializers.py`` à l'identique
 (move only). Dépendance à sens unique : ce module importe ``.serializers``,
 jamais l'inverse.
 """
-from drf_spectacular.utils import extend_schema_field
+from functools import partial
+
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
-from . import cadence_temps
+from . import file_suivi, lecture_touches
 from .champs_api import MAPPING_TEXTE_STRICT, CorpsGabarit
-from .models import Lead, LeadActivity, MessageTemplate, RelanceEtape
-from .serializers import (
-    nom_affichable_lead, nom_affichable_responsable, pii_masquee_pour,
-)
-import logging
-
-logger = logging.getLogger(__name__)
+from .models import MessageTemplate, RelanceEtape
+from .serializers import nom_affichable_lead, nom_affichable_responsable
+from .serializers_communs import pii_masquee_pour
 
 
 class RelanceEtapeSerializer(serializers.ModelSerializer):
@@ -37,6 +35,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # (`type_installation`, '' si non renseigné). Lecture seule : il ne sert
     # qu'aux CONSIGNES d'écran, jamais au rythme de la cadence.
     lead_segment = serializers.SerializerMethodField()
+    # L5S-293 (contrat `relance_etape_v2.json`, additif) — l'étape de la fiche
+    # dans le parcours de vente : la CLÉ de `STAGES.py`, jamais un libellé.
+    lead_stage = serializers.SerializerMethodField()
     # 17/11/2026 (contrat `relance_etape_v2.json`, additif) — le lead a-t-il
     # déjà reçu un devis ? Lu par la table du parcours (contexte `sans_devis`) :
     # sur le débrief d'une visite faite AVANT tout devis, les réponses de devis
@@ -51,6 +52,12 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     lead_frein_principal = serializers.SerializerMethodField()
     devis_reference = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
+    # L5S-202 (contrat `relance_etape_v2`, additif) — le nombre de la
+    # pastille « N j » ; 0 quand l'étape n'est pas en retard.
+    jours_retard = serializers.SerializerMethodField()
+    # L5S-262 (additif) — le retard de la FICHE, le même sur toutes ses
+    # étapes : date de relance posée à la main comprise.
+    jours_ouvres_retard = serializers.SerializerMethodField()
     # MRY30 — QUI a traité la touche, et QUAND. Le modèle les portait déjà
     # (`traite_par`/`traite_le`, écrits par `marquer_etape_relance`) mais rien
     # ne les servait : l'écran « Suivi des relances » montrait une touche
@@ -68,7 +75,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # l'activité « WhatsApp ouvert » (posée par le clic humain,
     # ``services.journaliser_whatsapp_ouvert`` — jamais un envoi), ou ``null``.
     # Le panneau « Fait » d'une touche MESSAGE le rappelle et, à défaut,
-    # demande une confirmation explicite : Meryem peut avoir écrit depuis son
+    # demande une confirmation explicite : la commerciale peut avoir écrit depuis son
     # téléphone, donc jamais un blocage — seulement une question.
     message_ouvert_le = serializers.SerializerMethodField()
     # CAD32 — sur un lead « WhatsApp uniquement », les barreaux d'appel du
@@ -126,6 +133,12 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # PEM21 — additif : la ligne de la fiche d'exemple de l'employé.
     exemple = serializers.BooleanField(source='lead.exemple', read_only=True)
 
+    # L5S-058 (contrat `relance_etape_v2`, additif) — « Annuler » marchera-t-il
+    # sur cette touche, sinon la phrase exacte du refus.
+    annulation = serializers.SerializerMethodField()
+    # L5S-070 (contrat `relance_etape_v2`, additif) — pourquoi cette ligne.
+    phrase = serializers.SerializerMethodField()
+
     class Meta:
         model = RelanceEtape
         # MRY5 — forme `relance_etape_v2` (contrat MRY25).
@@ -169,12 +182,47 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_visite_prevue_ou_faite',
             # PEM21 — additif (contrat `relance_etape_v2.json`).
             'exemple',
+            # L5S-058 — additif (contrat `relance_etape_v2.json`).
+            'annulation',
+            # L5S-070 — additif (contrat `relance_etape_v2.json`).
+            'phrase',
+            # L5S-202 — additif (contrat `relance_etape_v2.json`).
+            'jours_retard',
+            # L5S-262 — additif (contrat `relance_etape_v2.json`).
+            'jours_ouvres_retard',
+            # L5S-293 — additif (contrat `relance_etape_v2.json`).
+            'lead_stage',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
             'libelle', 'template_cle', 'devis', 'traite_le', 'cle',
             'nb_reports', 'due_initial_at', 'rappel_convenu_le',
         ]
+
+    @extend_schema_field(inline_serializer('RelanceEtapeAnnulation', {
+        'possible': serializers.BooleanField(),
+        'motif': serializers.CharField(allow_blank=True),
+        'jusqu_a': serializers.DateTimeField(allow_null=True),
+    }))
+    def get_annulation(self, obj):
+        """L5S-058 — ``lecture_touches.annulations_par_etape``."""
+        possible, motif, jusqu_a = self._lu_par_etape(
+            '_l5s058_annulations', obj,
+            partial(lecture_touches.annulations_par_etape, self.context))
+        if jusqu_a is not None:
+            jusqu_a = serializers.DateTimeField().to_representation(jusqu_a)
+        return {'possible': possible, 'motif': motif, 'jusqu_a': jusqu_a}
+
+    @extend_schema_field(inline_serializer('RelanceEtapePhrase', {
+        'code': serializers.ChoiceField(choices=(
+            'rappel', 'reponse', 'remarque', 'devis', 'note', 'ordinaire')),
+        'texte': serializers.CharField(),
+    }))
+    def get_phrase(self, obj):
+        """L5S-070 — ``file_suivi.phrases_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s070_phrases', obj,
+            partial(file_suivi.phrases_par_etape, self.context))
 
     def get_lead_nom(self, obj) -> str:
         return nom_affichable_lead(obj.lead)
@@ -195,6 +243,16 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         prix) : traitable dès maintenant, jamais « sautée ». Pur."""
         from .suite_touche import est_tache
         return est_tache(obj)
+
+    def _lu_par_lot(self, memo, obj, lire):
+        """La valeur d'``obj`` lue EN LOT (``lecture_touches.lu_par_lot``)."""
+        return lecture_touches.lu_par_lot(
+            self.context, memo, getattr(self, 'parent', None), obj, lire)
+
+    def _lu_par_etape(self, memo, obj, lire):
+        """Comme ``_lu_par_lot``, pour une valeur propre à l'étape."""
+        return lecture_touches.lu_par_lot(
+            self.context, memo, getattr(self, 'parent', None), obj, lire, cle='pk')
 
     def _pii_masquee(self) -> bool:
         """MRY5 — MÊME règle que ``LeadSerializer.PII_FIELDS`` : un rôle sans
@@ -222,43 +280,22 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         aucune requête de plus)."""
         return getattr(obj.lead, 'type_installation', None) or ''
 
+    def get_lead_stage(self, obj) -> str:
+        """L5S-293 — ``Lead.stage`` (clé de ``STAGES.py`` ; lead déjà chargé :
+        aucune requête de plus)."""
+        return getattr(obj.lead, 'stage', None) or ''
+
     def get_lead_devis_envoye(self, obj) -> bool:
-        """17/11/2026 — ``True`` si le lead a déjà reçu un devis : stade « Devis
-        envoyé » ou au-delà (Relance, Signé — couvre un devis parti hors ERP),
-        sinon un devis sorti du brouillon dans Ventes (``selectors`` de ventes,
-        UNE requête pour toutes les touches de la page, jamais une par touche)."""
-        from . import stages
-
-        stades_avec_devis = (stages.QUOTE_SENT, stages.FOLLOW_UP, stages.SIGNED)
-        if getattr(obj.lead, 'stage', None) in stades_avec_devis:
-            return True
-        cache = self.context.setdefault('_leads_avec_devis', {'lus': set(), 'avec': set()})
-        if obj.lead_id not in cache['lus']:
-            from apps.ventes.selectors import leads_ayant_recu_un_devis
-
-            # Même patron que ``_visite_du_lead`` : sur une LISTE, ``self.parent``
-            # est le ListSerializer et son ``.instance`` (déjà lu) porte toutes
-            # les touches de la réponse — une seule lecture pour tous les leads.
-            instances = getattr(getattr(self, 'parent', None), 'instance', None)
-            ids = {obj.lead_id}
-            if instances is not None:
-                ids |= {t.lead_id for t in instances
-                        if getattr(t.lead, 'stage', None) not in stades_avec_devis}
-            cache['avec'] |= leads_ayant_recu_un_devis(obj.company_id, ids)
-            cache['lus'] |= ids
-        return obj.lead_id in cache['avec']
+        """17/11/2026 — ``True`` si le lead a déjà reçu un devis
+        (``lecture_touches.devis_envoye_par_lead``)."""
+        return self._lu_par_lot(
+            '_leads_avec_devis', obj, lecture_touches.devis_envoye_par_lead)
 
     def get_appel_decision(self, obj) -> bool:
-        """CADV118 — ``cadence_config.est_appel_de_decision`` ; les ordres du
-        barreau lus UNE fois par société pour toute la réponse."""
-        from .cadence_config import est_appel_de_decision, ordres_appel_decision
-
-        if obj.cadence != 'apres_devis':
-            return False
-        cache = self.context.setdefault('_cadv118_ordres_decision', {})
-        if obj.company_id not in cache:
-            cache[obj.company_id] = ordres_appel_decision(obj.company_id)
-        return est_appel_de_decision(obj, cache[obj.company_id])
+        """CADV118 — ``lecture_touches.appels_decision_par_etape``."""
+        return self._lu_par_etape(
+            '_cadv118_appels', obj,
+            partial(lecture_touches.appels_decision_par_etape, self.context))
 
     def get_lead_frein_principal(self, obj) -> str:
         """T5-01 — ``Lead.frein_principal`` sur l'appel de décision, ``''``
@@ -282,62 +319,15 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return bool(getattr(obj.lead, 'ne_plus_contacter', False))
 
     def get_canal_adapte(self, obj) -> str:
-        """CAD32 — la phrase qui explique un canal qui n'est pas celui du
-        libellé. Jamais un comportement caché."""
-        if (getattr(obj.lead, 'contact_preference', '')
-                == Lead.ContactPreference.WHATSAPP_ONLY):
-            return ('Canal adapté à la préférence du client : '
-                    'WhatsApp uniquement.')
-        # CIQ505 — la conversion d'un fixe (e-mail, sinon appel) : la MÊME
-        # fonction pure que le moteur (`cadence_temps.conversion_numero`),
-        # appliquée aux seules touches nées WhatsApp au protocole.
-        if (obj.canal in (cadence_temps.CANAL_EMAIL, cadence_temps.CANAL_APPEL)
-                and obj.template_cle
-                and self._canal_protocole(obj) == cadence_temps.CANAL_WHATSAPP):
-            conversion = cadence_temps.conversion_numero(
-                obj.lead, obj.template_cle)
-            if conversion is not None and conversion[0] == obj.canal:
-                return conversion[1]
-        return ''
-
-    def _canal_protocole(self, obj) -> str:
-        """CIQ505 — le canal que le PROTOCOLE de la société donne à cette
-        touche (par cadence et rang), mis en cache pour la réponse : sert à
-        reconnaître une touche née WhatsApp puis convertie. Lecture seule —
-        jamais ``cadence_pour``, qui sème à la volée."""
-        cache = self.context.setdefault('_ciq505_canaux_protocole', {})
-        cle = (obj.company_id, obj.cadence)
-        if cle not in cache:
-            from apps.parametres.models_relance import CadenceRelanceEtape
-            cache[cle] = dict(CadenceRelanceEtape.objects.filter(
-                company_id=obj.company_id, cadence=obj.cadence, actif=True,
-            ).values_list('ordre', 'canal'))
-        return cache[cle].get(obj.ordre, '')
+        """CAD32 — ``lecture_touches.canaux_adaptes_par_etape``."""
+        return self._lu_par_etape(
+            '_cad32_canaux', obj,
+            partial(lecture_touches.canaux_adaptes_par_etape, self.context))
 
     def get_lead_est_junk(self, obj) -> bool:
-        """CAD11 — ``True`` si le lead est PERDU avec un motif « junk » de sa
-        société (même rapprochement insensible à la casse que le signal
-        qualité PUB28 : ``Lead.motif_perte`` reste un texte libre).
-
-        COÛT BORNÉ : aucune requête pour un lead non perdu (le cas de toute
-        touche encore dans la file), et une seule lecture des motifs junk par
-        société et par réponse (cache dans le contexte partagé du
-        sérialiseur, liste comprise)."""
-        lead = obj.lead
-        if not getattr(lead, 'perdu', False):
-            return False
-        motif = (getattr(lead, 'motif_perte', '') or '').strip().lower()
-        if not motif:
-            return False
-        cache = self.context.setdefault('_cad11_motifs_junk', {})
-        if lead.company_id not in cache:
-            from .models import MotifPerte
-            cache[lead.company_id] = {
-                (nom or '').strip().lower()
-                for nom in MotifPerte.objects.filter(
-                    company_id=lead.company_id, est_junk=True,
-                ).values_list('nom', flat=True)}
-        return motif in cache[lead.company_id]
+        """CAD11 — ``lecture_touches.junk_par_lead``."""
+        return self._lu_par_lot(
+            '_cad11_leads_junk', obj, lecture_touches.junk_par_lead)
 
     # ERR-ENF11-FUZZ-CRM : un lead jamais noté a un score ``null``.
     @extend_schema_field(serializers.IntegerField(allow_null=True))
@@ -349,7 +339,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
 
     def get_devis_reference(self, obj) -> str:
         # `select_related('devis')` côté sélecteur : jamais une requête par
-        # ligne dans la file de Meryem.
+        # ligne dans la file de la commerciale.
         return getattr(obj.devis, 'reference', '') or ''
 
     def get_overdue(self, obj) -> bool:
@@ -360,6 +350,18 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         memo = (self.context.setdefault('_alea32_retard', {})
                 if isinstance(self.context, dict) else None)
         return etape_en_retard(obj, memo=memo)
+
+    def get_jours_retard(self, obj) -> int:
+        """L5S-202 — ``file_suivi.jours_retard_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s202_retards', obj,
+            partial(file_suivi.jours_retard_par_etape, self.context))
+
+    def get_jours_ouvres_retard(self, obj) -> int:
+        """L5S-262 — ``file_suivi.jours_ouvres_retard_par_etape``."""
+        return self._lu_par_lot(
+            '_l5s262_retards', obj,
+            partial(file_suivi.jours_ouvres_retard_par_etape, self.context))
 
     def get_traite_par_nom(self, obj) -> str:
         # `select_related('traite_par')` côté sélecteur de période : jamais
@@ -375,52 +377,23 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     def get_suites(self, obj):
         """CAD17 — ``{cle_de_reponse: [codes d'effet]}`` pour une touche À
         FAIRE ; ``{}`` pour une touche déjà traitée (plus rien à annoncer).
-
-        COÛT BORNÉ : aucune requête pour une touche traitée ; sinon UNE lecture
-        des barreaux actifs par (société, cadence) et par réponse, mise en
-        cache dans le contexte partagé du sérialiseur (liste comprise) — même
-        patron que ``get_lead_est_junk``."""
+        ``lecture_touches.suites_par_etape``."""
         if obj.statut != RelanceEtape.Statut.A_FAIRE:
             return {}
-        from .suite_touche import (
-            lecteur_paliers_actifs, ordres_de_la_cadence, promesses_touche)
-        cache = self.context.setdefault('_cad17_ordres', {})
-        cle = (obj.company_id, obj.cadence)
-        if cle not in cache:
-            cache[cle] = ordres_de_la_cadence(obj.company_id, obj.cadence)
-        # PARAM-CADENCE — les paliers gardés par la société : UN lecteur
-        # paresseux par société et par réponse (au plus une requête).
-        paliers = self.context.setdefault('_param_cad_paliers', {})
-        if obj.company_id not in paliers:
-            paliers[obj.company_id] = lecteur_paliers_actifs(obj.company_id)
-        conditions = self.get_conditions_suite(obj)
-        return promesses_touche(obj, ordres=cache[cle],
-                                est_actif=paliers[obj.company_id],
-                                conditions=conditions,
-                                lecteur=self.context.get('_cadv22_lecteur'))
+        return self._lu_par_etape(
+            '_cad17_suites', obj,
+            partial(lecture_touches.suites_par_etape, self.context,
+                    conditions=self.get_conditions_suite))
 
     @extend_schema_field(serializers.DictField(child=serializers.CharField()))
     def get_conditions_suite(self, obj):
-        """D-CADV22-PROMESSE — voir ``suite_touche.conditions_de_parcage``. Aucune
-        requête hors d'une dernière touche À FAIRE ; lue une fois par touche
-        (``get_suites`` la relit)."""
+        """D-CADV22-PROMESSE — ``lecture_touches.conditions_par_etape``."""
         if obj.statut != RelanceEtape.Statut.A_FAIRE:
             return {}
-        from .suite_touche import LecteurParcage, conditions_de_parcage
-        lues = self.context.setdefault('_cadv22_conditions', {})
-        if obj.pk not in lues:
-            if '_cadv22_lecteur' not in self.context:
-                instances = getattr(self.parent, 'instance', None)
-                self.context['_cadv22_lecteur'] = LecteurParcage(
-                    [t for t in instances
-                     if t.statut == RelanceEtape.Statut.A_FAIRE]
-                    if instances is not None else None,
-                    message_ouvert=self.get_message_ouvert_le)
-            ordres = self.context.setdefault('_cad17_ordres', {}).get(
-                (obj.company_id, obj.cadence))
-            lues[obj.pk] = conditions_de_parcage(
-                obj, ordres=ordres, lecteur=self.context['_cadv22_lecteur'])
-        return lues[obj.pk]
+        return self._lu_par_etape(
+            '_cadv22_conditions', obj,
+            partial(lecture_touches.conditions_par_etape, self.context,
+                    message_ouvert=self.get_message_ouvert_le))
 
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_visite_prevue_le(self, obj):
@@ -429,59 +402,14 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         jour = getattr(obj.lead, 'visite_prevue_le', None)
         return jour.isoformat() if jour else None
 
-    @staticmethod
-    def _visite_prevue_ou_faite(lead) -> bool:
-        """T5-02 — LA règle sans requête : ``Lead.visite_prevue_le`` (date
-        posée par la visite, vidée à son annulation — ACVI69) ou
-        ``Lead.visite_effectuee`` (posée à la fin de la visite)."""
-        return bool(getattr(lead, 'visite_prevue_le', None)
-                    or getattr(lead, 'visite_effectuee', False))
-
     def get_lead_visite_prevue_ou_faite(self, obj) -> bool:
-        return self._visite_prevue_ou_faite(obj.lead)
+        return lecture_touches.visite_prevue_ou_faite(obj.lead)
 
     def _visite_du_lead(self, obj):
-        """``(id, retour_disponible)`` de la visite terrain la PLUS RÉCENTE
-        du lead, lue par le sélecteur de l'app visites (frontière M3 : jamais
-        ``apps.visites.models``), ou ``(None, False)``.
-
-        D2 — COÛT BORNÉ, quel que soit le nombre de leads : aucune requête
-        pour un lead sans visite prévue ni effectuée (le cas de presque toute
-        la file) ; sinon UNE lecture EN LOT (``visites_recentes_par_lead``),
-        jamais une par lead. Sur une réponse de LISTE, ``self.parent`` est le
-        ``ListSerializer`` et son ``.instance`` porte TOUTES les touches de
-        cette page (``select_related('lead')`` côté sélecteur : lire
-        ``t.lead`` ici ne coûte rien de plus) — la première touche qui a
-        besoin d'une visite déclenche UNE lecture qui couvre tous les leads
-        candidats de la page, mise en cache dans le contexte partagé du
-        sérialiseur (même patron que ``get_lead_est_junk``). Sur un DÉTAIL
-        (``self.parent`` absent), un seul lead. Avant ce correctif : UNE
-        lecture par lead ET par réponse (mesuré 11 requêtes pour 1 lead, 21
-        pour 6). Best-effort : une lecture en échec rend ``(None, False)``,
-        jamais une erreur de file."""
-        lead = obj.lead
-        if not self._visite_prevue_ou_faite(lead):
-            return None, False
-        cache = self.context.setdefault('_param_cad_visites', {})
-        if lead.pk not in cache:
-            instances = getattr(self.parent, 'instance', None)
-            if instances is not None:
-                candidats = {
-                    t.lead_id for t in instances
-                    if self._visite_prevue_ou_faite(t.lead)}
-            else:
-                candidats = {lead.pk}
-            try:
-                from apps.visites.selectors import visites_recentes_par_lead
-                lignes = visites_recentes_par_lead(lead.company, candidats)
-            except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
-                logger.warning('%s : échec ignoré (dégradé)', '_visite_du_lead', exc_info=True)
-                lignes = {}
-            for lid in candidats:
-                ligne = lignes.get(lid)
-                cache[lid] = ((ligne['id'], bool(ligne['retour_disponible']))
-                              if ligne else (None, False))
-        return cache[lead.pk]
+        """``(id, retour_disponible)`` de la visite la plus récente du lead
+        (``lecture_touches.visites_par_lead``)."""
+        return self._lu_par_lot(
+            '_param_cad_visites', obj, lecture_touches.visites_par_lead)
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_visite_id(self, obj):
@@ -495,53 +423,15 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         """RLC3 — quand le message de cette touche a été OUVERT (dernière
         activité « WhatsApp ouvert » portant son libellé), sinon ``None``.
 
-        COÛT BORNÉ, délibérément : une requête, et seulement pour une touche
-        MESSAGE encore À FAIRE — le seul cas où le panneau « Fait » peut
-        s'ouvrir et donc le seul où la réponse sert. Une touche d'appel, ou
-        déjà traitée, ne paie rien : la file du jour et l'écran de suivi (qui
-        servent surtout de l'historique) ne gagnent pas une requête par ligne.
-
-        Le préfixe de reconnaissance vient de ``services`` — la même fonction
-        que l'écriture, jamais un second littéral."""
-        if not self._message_eligible(obj):
+        COÛT BORNÉ, délibérément : seule une touche MESSAGE encore À FAIRE lit
+        — le seul cas où le panneau « Fait » peut s'ouvrir. Une touche d'appel,
+        ou déjà traitée, ne paie rien."""
+        if not lecture_touches.message_eligible(obj):
             return None
-        from .cadence_reperes import prefixe_activite_message_ouvert
-        # APRF21 — lecture EN LOT : la première touche éligible de la page
-        # lit UNE fois les activités « WhatsApp ouvert » de tous les leads
-        # éligibles (patron ``_visite_du_lead``), carte posée en contexte.
-        cache = self.context.setdefault('_aprf21_messages_ouverts', {})
-        if obj.lead_id not in cache:
-            instances = getattr(self.parent, 'instance', None)
-            touches = ([t for t in instances if self._message_eligible(t)]
-                       if instances is not None else [obj])
-            if obj not in touches:
-                touches.append(obj)
-            lead_ids = {t.lead_id for t in touches}
-            import os.path
-            commun = os.path.commonprefix(
-                [prefixe_activite_message_ouvert(t) for t in touches])
-            for lid in lead_ids:
-                cache[lid] = []
-            for lid, body, cree in (
-                    LeadActivity.objects
-                    .filter(lead_id__in=lead_ids,
-                            kind=LeadActivity.Kind.WHATSAPP,
-                            body__startswith=commun)
-                    .order_by('-created_at')
-                    .values_list('lead_id', 'body', 'created_at')):
-                cache[lid].append((body, cree))
-        prefixe = prefixe_activite_message_ouvert(obj)
-        for body, cree in cache[obj.lead_id]:
-            if (body or '').startswith(prefixe):
-                return cree
-        return None
-
-    @staticmethod
-    def _message_eligible(obj):
-        """RLC3 — seule une touche MESSAGE encore À FAIRE lit « ouvert »."""
-        return (obj.statut == RelanceEtape.Statut.A_FAIRE
-                and obj.canal in (RelanceEtape.Canal.WHATSAPP,
-                                  RelanceEtape.Canal.EMAIL))
+        activites = self._lu_par_lot(
+            '_aprf21_messages_ouverts', obj,
+            lecture_touches.messages_ouverts_par_lead)
+        return lecture_touches.message_de_la_touche(obj, activites)
 
 
 class MessageTemplateSerializer(serializers.ModelSerializer):

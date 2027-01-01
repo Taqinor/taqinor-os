@@ -4,6 +4,11 @@
   "count": 5,
   "results": [
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -18,6 +23,8 @@
     "est_tache": false,
     "exemple": false,
     "id": "etape#1",
+    "jours_ouvres_retard": 0,
+    "jours_retard": 0,
     "lead": "lead#1",
     "lead_contact_preference": "",
     "lead_devis_envoye": false,
@@ -32,6 +39,7 @@
     "lead_priorite": "normale",
     "lead_score": null,
     "lead_segment": "",
+    "lead_stage": "NEW",
     "lead_telephone": "+212661000001",
     "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
@@ -41,6 +49,10 @@
     "note": "",
     "ordre": 1,
     "overdue": false,
+    "phrase": {
+     "code": "ordinaire",
+     "texte": "Premier contact à établir : appelez le client."
+    },
     "posee_le": "2026-09-30T10:00:00Z",
     "rappel_convenu_le": null,
     "statut": "a_faire",
@@ -86,6 +98,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -100,6 +117,8 @@
     "est_tache": false,
     "exemple": false,
     "id": "etape#2",
+    "jours_ouvres_retard": 0,
+    "jours_retard": 0,
     "lead": "lead#2",
     "lead_contact_preference": "",
     "lead_devis_envoye": false,
@@ -114,6 +133,7 @@
     "lead_priorite": "normale",
     "lead_score": null,
     "lead_segment": "",
+    "lead_stage": "CONTACTED",
     "lead_telephone": "+212661000002",
     "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
@@ -123,6 +143,10 @@
     "note": "",
     "ordre": 2,
     "overdue": false,
+    "phrase": {
+     "code": "ordinaire",
+     "texte": "Premier contact à établir : appelez le client."
+    },
     "posee_le": "2026-09-30T10:00:00Z",
     "rappel_convenu_le": null,
     "statut": "a_faire",
@@ -168,6 +192,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -182,6 +211,8 @@
     "est_tache": false,
     "exemple": false,
     "id": "etape#3",
+    "jours_ouvres_retard": 0,
+    "jours_retard": 0,
     "lead": "lead#2",
     "lead_contact_preference": "",
     "lead_devis_envoye": false,
@@ -196,6 +227,7 @@
     "lead_priorite": "normale",
     "lead_score": null,
     "lead_segment": "",
+    "lead_stage": "CONTACTED",
     "lead_telephone": "+212661000002",
     "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
@@ -205,6 +237,10 @@
     "note": "",
     "ordre": 3,
     "overdue": false,
+    "phrase": {
+     "code": "ordinaire",
+     "texte": "Premier contact à établir : appelez le client."
+    },
     "posee_le": "2026-09-30T10:00:00Z",
     "rappel_convenu_le": null,
     "statut": "a_faire",
@@ -250,6 +286,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -264,6 +305,8 @@
     "est_tache": false,
     "exemple": false,
     "id": "etape#4",
+    "jours_ouvres_retard": 0,
+    "jours_retard": 0,
     "lead": "lead#3",
     "lead_contact_preference": "",
     "lead_devis_envoye": true,
@@ -278,6 +321,7 @@
     "lead_priorite": "normale",
     "lead_score": null,
     "lead_segment": "",
+    "lead_stage": "QUOTE_SENT",
     "lead_telephone": "+212661000003",
     "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
@@ -287,6 +331,10 @@
     "note": "",
     "ordre": 4,
     "overdue": false,
+    "phrase": {
+     "code": "ordinaire",
+     "texte": "Premier contact à établir : appelez le client."
+    },
     "posee_le": "2026-09-30T10:00:00Z",
     "rappel_convenu_le": null,
     "statut": "a_faire",
@@ -332,6 +380,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -346,6 +399,8 @@
     "est_tache": false,
     "exemple": false,
     "id": "etape#5",
+    "jours_ouvres_retard": 0,
+    "jours_retard": 0,
     "lead": "lead#3",
     "lead_contact_preference": "",
     "lead_devis_envoye": true,
@@ -360,6 +415,7 @@
     "lead_priorite": "normale",
     "lead_score": null,
     "lead_segment": "",
+    "lead_stage": "QUOTE_SENT",
     "lead_telephone": "+212661000003",
     "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
@@ -369,6 +425,10 @@
     "note": "",
     "ordre": 5,
     "overdue": false,
+    "phrase": {
+     "code": "ordinaire",
+     "texte": "Premier contact à établir : appelez le client."
+    },
     "posee_le": "2026-09-30T10:00:00Z",
     "rappel_convenu_le": null,
     "statut": "a_faire",

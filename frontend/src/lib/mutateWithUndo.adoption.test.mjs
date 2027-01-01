@@ -13,7 +13,7 @@ const lire = (p) => lf(readFileSync(join(HERE, p), 'utf8'))
 
 const UTIL = lire('mutateWithUndo.js')
 const TOAST = lire('toast.js')
-const LISTE = lire('../pages/crm/leads/views/ListView.jsx')
+const LISTE = lire('../pages/crm/leads/views/useGestesTableau.js')
 const KANBAN = lire('../pages/crm/leads/views/KanbanView.jsx')
 const SHOWCASE = lire('../pages/ui/UIShowcase.jsx')
 

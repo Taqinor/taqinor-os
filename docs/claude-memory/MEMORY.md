@@ -4,79 +4,97 @@ Importée par CLAUDE.md : chargée par toute session Claude, sur tout poste et t
 Faits durables seulement (décisions fondateur, accords permanents, incidents ouverts) — une entrée = un fichier ci-dessous.
 Ajouter/modifier ici via une PR, comme le reste du dépôt ; ne jamais y mettre de secret (clés, jetons, mots de passe).
 
-- [Prod read access](prod-read-access.md) — accord permanent pour LIRE la prod (lecture seule) ; une correction de données demandée par Reda, Claude l'applique lui-même (02/12) ; 21/12 : vérifier dans le code qu'une commande « de lecture » ne met rien en file, lecture sûre = ORM direct
-- [COUV-HOR donut incident](couv-hor-donut-incident.md) — 28 % vs 37 % donut, bills÷1.20; #738 merged, 128 quotes repaired, open items + handoff doc path
-- [Décisions devis C&I 26-27/10](ci-decisions-2610.md) — devis C&I : devis préliminaire jamais vide, rien d'incertain ni « C&I » côté client, 1 onduleur d'abord, horizon unique 10 ans ; 19/11 : « Devis final » = plus de « préliminaire »
-- [C&I sizing: conso only](ci-autoquote-conso-only.md) — founder decision: C&I sweep uses national-grid conso, keeps old savings model
-- [QA coherence auditor](qa-coherence-auditor.md) — the 4 QA checks on real data (nightly prod auditor, figure parity, property tests, anonymised prod snapshot) and how to run them
-- [Re-confirm client-visible repairs](reconfirm-client-visible-repairs.md) — dry-run diff before prod repairs; re-ask if sent quotes' figures change
-- [Memory shared via repo](memory-shared-via-repo.md) — durable taqinor-os facts also go to docs/claude-memory/ (PR), imported by CLAUDE.md
-- [Set up missing tools](setup-missing-tools.md) — founder rule: install/configure missing prerequisites (docker, keys, deps) instead of reporting a blocker
-- [Demo accounts on prod](demo-accounts-prod-incident.md) — CLOSED 30/09: seeded demo_admin/demo_resp deactivated, 9 demo documents neutralised; seed catalogue/clients/leads kept (real use)
-- [Suivi commercial : table du parcours](suivi-commercial-table-parcours.md) — 30/09/2026 : UNE table (parcours_suivi.json) tient écran + garde de test + guide PDF GED ; verrou CAD44 précisé (tâches jamais verrouillées) ; planification avant enregistrement
-- [Cockpit : contrôle du suivi](cockpit-controle-suivi.md) — 30/09/2026 : règles de mesure dans le contrat `controle_suivi.json` (retard en jours ouvrés, reports comptés, pas de note unique, même page pour tous) ; garde scénario + oracle indépendant
-- [Typed kWh vs bills](kwh-declare-vs-factures.md) — founder rule 30/09: typed kWh contradicting the bills (>2×) blocks saving the quote until the lead is corrected
-- [Devis : parcours modifiable (QJR5)](devis-parcours-modifiable-qjr5.md) — 30/09/2026 : envoyé corrigé sur place, accepté → Réviser V2 tout rôle, fusion au recalcul, notes client, historique + restauration ; groupe QJR500-670 de PLAN2
-- [Décisions QJR5](qjr5-decisions-fondateur.md) — 30/09–01/10 : réponses du fondateur aux 11 questions QJR659-669, QJR612 (panneaux ajoutés pour batterie pleine), changements visibles client confirmés
-- [Leçons de la construction QJR5](lecons-construction-qjr5.md) — 02/10/2026 : 7 causes prouvées de tâches cochées mais fausses (déployable ≠ vert) → critères d'acceptance obligatoires
-- [Maquettes : comparer avant de dire « construit »](maquettes-comparer-avant-de-dire-construit.md) — 22/11/2026 : 13 maquettes découpées en ~130 tâches, 0 écran fidèle ; la coque d'abord, preuve = capture à la taille de la maquette à côté d'elle, relecteur neuf, verdict FIDÈLE/PROCHE/ÉLOIGNÉ/ABSENT
-- [Propriété des fichiers](propriete-fichiers.md) — 02→04/10/2026 : une tâche va dans le plan du propriétaire de ses fichiers (unités de docs/audits/unites.yml) ; multi-propriétaires → docs/plans/PLAN_AUDIT_TRANSVERSE.md ; registre docs/ownership.yml, garde check_ownership.py
-- [Audit de la méthode d'audit (AMET, PR #907)](audit-methode-v3.md) — 09/10/2026 : faits mesurés sur la méthode d'audit, 9 décisions fondateur, où tout vit, ordre de construction, leçons de run (≤ 3 agents sur 16 Go) ; détail dans le fichier
-- [Audits : méthode v3](audits-modules.md) — 09/10/2026 : METHODE v3 (clauses calculées, `vérifie` dû, sondes au dépôt, parcours PA1-PA7, decisions.yml) ; fusions crm→lead et générateur→devis
-- [Décisions devis agricole (D-AGR)](agricole-decisions-fondateur.md) — 02/10/2026 : moteur serveur agricole, 3 pages, volume déclaré d'abord, visite avant devis si forage inconnu, économies déclarées sur 10 ans ; seuls les nouveaux devis comptent
-- [Décisions devis commercial & industriel (D-CIQ)](ci-decisions-fondateur.md) — 03/10 et 08/10/2026 : moteur serveur C&I, autoconsommation heure par heure sur profil déclaré, taille = règle des 10 ans, visite avant devis si MT/inconnues, pas de tiers-investisseur
-- [Décisions calepinage (D-ACAL)](calepinage-decisions-fondateur.md) — LIRE avant tout travail calepinage : calepinage = unique conception ; un seul moteur, un seul chiffre par valeur ; maquette v2 fait foi ; refus dits en clair, avec le champ ; dernière entrée 23/12/2026 (à confirmer)
-- [Décisions YanBow (06/10)](yanbow-decisions-fondateur.md) — YanBow = Ltd UK + SARLAU marocaine à nommer ; SolarBow remplace Ancreto ; site public FR+EN, rendez-vous, sans prix (PLAN_YANBOW_WEB)
-- [Décisions revue sécurité vague 3 (ASEC)](asec-decisions-fondateur.md) — 07/10/2026 : verrou par compte+IP, compte verrouillé = même 401 ; 19/11 : « Commercial responsable » voit TOUT (à changer dans le code, jamais en prod) ; prod en settings.prod
-- [Décisions audit stock (ASTK)](astk-decisions-fondateur.md) — 06/10/2026 : écart d'inventaire = stock à la saisie ; seed_catalogue ne comble que les fiches vides ; RAS-TVA sur toute la TVA ; 16/11 : facture jamais bloquée par la quarantaine
-- [Sauvegardes de la prod](prod-sans-sauvegarde.md) — incident CLOS le 10/11 : 38 sauvegardes réussies depuis le 09/10 ; copie hors serveur décidée le 10/11 (autre fournisseur, D-ADCG-1) mais pas encore posée (geste de Reda) ; fichiers sauvegardés depuis ADCG30
-- [Devis envoyés : nouveaux rendus seulement](devis-envoyes-nouveaux-rendus.md) — 05/12 : plus de date de coupure, les corrections touchent aussi les devis envoyés (D-ACAL-181) ; 21/12 : accord permanent sans liste montrée à Reda, mais liste à blanc relue, gros écart = arrêt, signés exclus
-- [Lead sorti de « Signé » = dés-acceptation](lead-sortie-signe-desaccepte.md) — 08/10/2026 : devis → « envoyé », chantier/contrat/commission auto défaits, 409 si facture/BC/chantier avancé ; preuve de signature gardée
-- [Décisions audits (08/10)](decisions-audit-0810.md) — 08/10/2026 : SAV (garantie remplacement, monitoring rendu utilisable), facturation (annulation, paiements, J+7, contestée), Odoo MANUEL et l'ERP fait foi, moteur PDF (tout traduire, m³/jour étiqueté), chantiers, deploy, générateur, lead
-- [Décisions audit pdf (D-APDF)](apdf-decisions-fondateur.md) — 09/10/2026 : bande légale du devis depuis le seul profil société (capital + forme, sans gérant) ; ICE/IF/RC/patente sur BL, PV, remise ; prestations hors PV/BL
-- [Décisions paramètres (D-APAR-1, D-APAR-2)](apar-decisions-fondateur.md) — 09/10/2026 : profil `tva_standard` unique source ; `discount_approval_threshold` seul réglage d'approbation ; 12/11 : se déconnecter ne coupe plus les notifications push
-- [Tous les contrôles bloquants](enforce-all-checks.md) — 09/10/2026 : api-fuzz tous checks bloquant, aucun contrôle advisory, dettes des gardes ramenées à zéro
-- [Décisions deploy (D-ADEP-3, D-ADEP-103)](deploy-decisions-fondateur.md) — 09/10/2026 : clés absentes du .env prod, une fonction ne s'allume qu'en ajoutant sa clé ; 25/10 : IP Cloudflare crue seulement avec le secret de relais (Worker d'abord, puis serveur)
-- [Merge queue sur main](merge-queue-main.md) — 09/10/2026 : `main` derrière une merge queue GitHub ; `gh pr merge --auto --merge` met en file, plus jamais de boucle update-branch ; CI répond à `merge_group`
-- [Auto-fix toujours allumé](auto-fix-toujours.md) — 27/10/2026 : Auto-fix sur TOUTE PR dès l'ouverture, jamais demander ; `mcp__ccd_pr__set_monitor` autorisé dans les réglages utilisateur
-- [Décisions audit crm (D-ACRM-5, D-ACRM-6)](acrm-decisions-fondateur.md) — 09/10/2026 : opposé exclu de toute audience pub, empreinte hachée après effacement, rappel demandé lève l'opposition ; routes sans écran retirées ou parquées
-- [CI d'abord, Docker en parallèle](ci-avant-docker.md) — règle de Reda pour tout travail (10/10) : la CI vérifie EN PREMIER ; Docker local seulement en parallèle d'un run CI lancé, jamais à sa place
-- [Pool partagé : claims minimales, tâches maximales, débloquantes d'abord](pool-claims-rule.md) — 10/10/2026 : règle fondateur pour « work on all plans » multi-postes ; claims tenues jusqu'au merge (D-CLAIMS-MERGE)
-- [Messagerie Microsoft 365 (14/10/2026)](messagerie-m365.md) — mail @taqinor.ma passé d'ADK (mort) à Microsoft 365 (tenant AtlenciaX) : comptes, boîtes partagées, DNS Cloudflare ; migration IMAP ADK encore à faire
-- [Décisions dimensionnement résidentiel (23/10/2026)](dimensionnement-decisions-2310.md) — lead 1635 : présence en journée = défaut PARTOUT ; balayage adaptatif ; > 120 panneaux = recommander ET signaler, plafond dur 2 000
-- [Polydesign BESS + partenariat Huawei](polydesign-bess.md) — appel d'offres BESS TFZ PERDU (dit par Reda le 23/11/2026) ; canal Huawei, société enregistrée chez Huawei ; dossier complet dans OneDrive - Atlencia
-- [Décisions résidentiel 27/10 (D-RES-2710)](residentiel-decisions-2710.md) — cahier des charges (lead 1658) : ombrage du calepinage câblé dans le moteur résidentiel ; VE déjà possédé = aucune couche ; réponse = 3 devis /proposal + mémoire sans prix ; code non planifié au 27/10
-- [Tokens IA pour les commerciaux (27/10/2026)](tokens-ia-commerciaux.md) — 27/10/2026 : abonnement Max = Reda seul (interdit via l'ERP) ; crédits API mensuels à réclamer, perdus sinon ; groupe AIC construit et accepté (29/10) ; bascule prod = geste de Reda
-- [Run L3 devis 27-28/10 : passation PC1→PC2, rapport, audit](passation-pc2/README.md) — 9 lanes PC2 mergées + #1114 ; audit Fable final → #1134/#1135 ; recette CE2E (9 défauts v3) ; décisions à revoir ; branches/worktrees à nettoyer
-- [Décisions cadence v4 (D-CADV-1..12)](cadence-v4-decisions.md) — 01/11/2026 : protocole 5 appels + 3 WhatsApp / 7 j, après-devis J28 + validité 30 j découplée, file partagée (C&I gardent leur propriétaire) ; docs/crm/cadence-v4-design-2026-11-01.md
-- [Boucle quotidienne des problèmes (revue L3 03/11)](boucle-problemes-quotidienne.md) — journal YJPB OK en prod, mais l'ENTRÉE de la boucle d'erreurs est morte (nightly QA, auditeur de cohérence, autopilot, issues nocturnes sans lecteur) ; 14 ERR-JPB, groupe BPQ, décisions D-JPB-1..7 ouvertes
-- [Décisions audits (10/11)](decisions-audit-1011.md) — 10/11/2026 : copie des sauvegardes chez un autre fournisseur que l'hébergeur (geste de Reda restant), fusion automatique des seuls correctifs de sécurité mono-paquet, micro-onduleur = onduleur réseau, productible garanti au profil mensuel
-- [Décisions audits (11/11)](decisions-audit-1111.md) — 11/11/2026 : 33 réponses (droits, portée du rôle, accès publics, tests, messages : STOP étendu à toutes les fiches, rien vers Meta pour un opposé) ; réparations de données seulement après liste montrée
-- [Décisions audits (13/11)](decisions-audit-1311.md) — 13/11/2026 : 13 réponses (suppression et archivage, tâches planifiées, paiement en double confirmé, encaissement soldé refusé) ; une tâche répondue sort de sa section GATED
-- [Décisions audits (17/11)](decisions-audit-1711.md) — 17/11/2026 : D-ASUP-8 = refuser l'anonymisation d'un client (fiche ou demande de droit) tant qu'une facture émise reste à payer ou qu'un contentieux est ouvert ; motif 409 qui dit quoi faire, affiché à l'écran ; tâche ASUP70 (plan transverse)
-- [Décisions audits (18/11)](decisions-audit-1811.md) — 18/11/2026 : D-ADRG-15, le rapport figé « stock » exige `stock_export` en plus de `reporting_export` sur toutes ses sorties ; envois existants suspendus, jamais supprimés
-- [Copilote commercial (13/11/2026)](copilote-commercial.md) — assistant = poste de travail de la commerciale, textes WhatsApp validés seulement ; éteint au merge (`ASSISTANT_COPILOTE`, `ASSISTANT_MOTEUR`) ; 19/11 : il agit dans tout l'ERP ; docs/assistant-copilote.md
-- [Clarté des cadences + liste froide (16-17/11)](cadence-clarte-1711.md) — 16-20/11/2026 : dernier réveil sans réponse → Froid sans rien poser ; restes Odoo sans responsable servis EN PREMIER ; liste d'exceptions à zéro plutôt qu'automatisation
-- [Calculateur : tout ce qui est supposé est dit](calculateur-suppositions-dites.md) — 17/11/2026 : toute entrée supposée par un calcul de devis est annoncée avec le champ de la fiche ; les deux options affichées côte à côte ; câble AC jamais sous 10 mm²
-- [Tâches et agenda personnels (17-18/11/2026)](taches-decisions-fondateur.md) — D-TCH-1..5, plus aucune question à Reda ; Directeur et Administrateur portent le module ; gestes iPhone et production pour Reda ; dernière entrée 19/11/2026
-- [Deploy manuel seulement (17/11)](deploy-manuel-1711.md) — 17/11/2026 : auto-deploy arrêté, un merge n'est en ligne qu'après `scripts/deploy-prod.ps1` ; ne jamais réactiver la minuterie ; 06/12 : seule la session calepinage L5 déploie ses lots, les autres s'arrêtent à la fusion
-- [Batterie C&I : durée de vie par les cycles (19/11)](batterie-duree-cycles.md) — 19/11 : D-BATCYC-1, remplacement = ⌊cycles publiés ÷ cycles par an⌋ + 1, plus la garantie, rien au-delà de 25 ans ; niveau de règles 13 (envoyés inchangés)
-- [Clés d'IA : secrets du dépôt](cles-ia-secrets-depot.md) — 18/11/2026 : les vraies clés (Claude, Groq) seulement dans le .env serveur et les secrets GitHub ; essai réel = workflow temporaire `zz-scratch-acceptation-*`, sans rien demander à Reda
-- [Sensibilités C&I des deux options (19/11)](sensibilites-deux-options.md) — 19/11 : D-SENS-1, retour de chaque scénario au dixième ; l'option « avec batterie » a ses propres sensibilités ; niveau de règles 14 (envoyés inchangés)
-- [Niveaux L4 et L5 de go-deep (20/11)](go-deep-l4-l5.md) — « go L4 » = relecteurs neufs sur le produit réel jusqu'au contrat de sortie ; « go L5 » = un lot par session, tri A-J, preuve au moins cher (26/12) ; jamais choisis automatiquement ; pile de revue : jamais le vrai `.env`
-- [Données d'essai neutralisées en prod (21/11)](essais-prod-neutralises-2111.md) — 21/11/2026 : données d'essai neutralisées en prod, 4 vraies signatures (toutes en octobre) ; piège : `Lead.delete()` est définitif, la corbeille notifie à tort « Nouveau lead assigné »
-- [Documents de l'ERP : où va quoi (23/11)](ged-organisation-2311.md) — 23/11/2026 : guides dans « Documentation », fichiers de Meryem dans « Documents internes → Vidéos et publicité » ; ajout par `docs/meryem/manifest.json` : publier = envoyer
-- [Stratégie TAQINOR v2 (23/11)](strategie-v2-2311.md) — 23/11/2026 : réponses de Reda (trésorerie, remise > 5 % = son accord, file partagée éteinte), plan pour faire rentrer de l'argent ; rien envoyé ni publié ; « construit » ≠ « allumable »
-- [Dossier contractuel d'un chantier (24/11)](contrats-chantier-decisions.md) — 24/11/2026 : quatre actes créés avec le chantier ; pas de pénalité chiffrée, logo du devis sur TOUS les PDF ; signature à distance (04/12), jamais le quitus ; docs/contrats/, textes à faire relire
-- [Décisions réponse client (02/12)](decisions-reponse-client-0212.md) — 02-03/12/2026 : visite avant signature, délai 24 h / 72 h ouvrées, dossier 82-21 inclus, jamais « nous demanderons » ; inclinaison supposée 20°, seuil 11 kW sur la plus petite puissance
-- [Hybrides haute tension et puissance maximale (24/11)](ci-hybrides-ht-puissance-max-2411.md) — 24/11/2026 : devis industriel, hybrides haute tension aussi pour « avec batterie » ; consommation estimée depuis la puissance max, charge 50 % ; produit reconnu au rôle et à la fiche avant le nom
-- [Le directeur peut tout](directeur-peut-tout.md) — 03/12/2026 : un gel par statut reste la règle de l'équipe, jamais une impasse pour le Directeur (seule source `core/passe_outre.py`) ; quelques cas restent fermés pour tous
-- [Agents légers : moins de tokens pour le même travail](agents-legers-economie-tokens.md) — 04/12/2026 : lane = `lane-legere`, rejeu = `relecteur-leger`, relecteur ou éclaireur = `verificateur-leger`, jamais `general-purpose` ; un lot = une session neuve ; un agent à worktree par message
-- [Page client : batteries (04/12)](page-client-batteries-0412.md) — Reda 04/12/2026 : page client, ajouter une batterie ne retire JAMAIS de panneaux ; onduleur jugé par l'écrêtage simulé, jamais la règle des 80 % ; capacité affichée NOMINALE
-- [Décisions visites L5 (05/12)](visites-decisions-l5.md) — campagne L5 Visites (05/12) : créneau heure + durée, visite = seule source du rendez-vous, messages client en un toucher WhatsApp, PDF sans prix ; docs/audits/l5-visites/ETAT.md
-- [Restes du calepinage : réponses du 06/12](restes-calepinage-reponses-0612.md) — 06/12/2026 : fiche 715 W corrigée en prod, chaînes d'un chantier listées par numéro, marqueur de la migration 0164 à retirer sauf devis signés électroniquement (pas construit)
-- [Questionnaire client L5 (08/12)](questionnaire-client-l5.md) — 08/12/2026 : direction « Cinéma » (sombre, or), facture d'abord, une question par écran ; 09/12 : TVA et prix du butane plus demandés ; docs/audits/l5-questionnaire/
-- [Visite d'abord, signature après (12/12)](visite-dabord-1212.md) — 12/12/2026 : plus de signature sur le premier devis, visite gratuite d'abord, « Visite faite » en un geste ; agricole garde la signature, à confirmer par Reda ; CADV127-141
-- [Chantiers L5 : la maquette fait foi (19/12)](chantiers-decisions-l5.md) — 27/12/2026 : lot 7 (PR #1787), non déployé ; campagne finie, 316 tâches sur 320 ; seuls les prix sont masqués au Technicien ; reprise : docs/audits/l5-chantiers/ETAT.md
-- [Des scripts plutôt que des tokens (25/12)](economie-tokens-scripts-2512.md) — 25/12/2026 : Reda accepte des scripts plus lents s'ils ne coûtent pas de tokens ; la CI toujours d’abord, le contrôle local en parallèle (15 min) ; contrôle, assemblage, rapports cloud et tirages passent par `scripts/`
-- [Prise en main L5 : décisions du 26/12](prise-en-main-decisions-l5.md) — 26/12/2026 : une seule prise en main remplace les cinq mécanismes d'accueil, fiche d'exemple pour le commercial, le référent valide « Prêt », texte et image d'abord ; reprise : docs/audits/l5-onboarding/ETAT.md
+**Longueur des lignes (fondateur, 28/12/2026) : chaque ligne de cet index fait 160 caractères AU PLUS, lien compris.**
+Format : `- [Titre court](fichier.md) — accroche`. L'accroche dit QUAND ouvrir le fichier, ou l'interdit principal. Dates, numéros de PR,
+états et chiffres vont dans le fichier. Mettre à jour une entrée REMPLACE son accroche, ne l'allonge jamais. Ligne trop longue croisée :
+déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrôle avant commit (doit ne rien afficher) :
+`python -c "[print(len(l),l[:70]) for l in open('docs/claude-memory/MEMORY.md',encoding='utf-8').read().split('\n') if l[:3]=='- [' and len(l)>160]"`
+
+## Façon de travailler
+- [Deploy manuel seulement](deploy-manuel-1711.md) — un merge n'est pas en ligne ; ne jamais réactiver la minuterie ; exception calepinage L5.
+- [Lecture de la prod](prod-read-access.md) — accord permanent en lecture seule (ORM direct) ; correction demandée par Reda = Claude l'applique.
+- [Réparations visibles client](reconfirm-client-visible-repairs.md) — essai à blanc comparé avant réparation en prod ; quand re-demander.
+- [Devis envoyés : nouveaux rendus](devis-envoyes-nouveaux-rendus.md) — les corrections les touchent aussi ; liste à blanc relue ; signés exclus.
+- [CI d'abord, Docker en parallèle](ci-avant-docker.md) — la CI vérifie en premier ; Docker local jamais à sa place.
+- [Des scripts plutôt que des tokens](economie-tokens-scripts-2512.md) — contrôle, assemblage, rapports et tirages passent par `scripts/`.
+- [Agents légers](agents-legers-economie-tokens.md) — lane, rejeu, relecteur : jamais `general-purpose` ; un lot = une session neuve.
+- [Niveaux L4 et L5 de go-deep](go-deep-l4-l5.md) — seulement si Reda les nomme ; pile de revue : jamais le vrai `.env`.
+- [Merge queue sur main](merge-queue-main.md) — `gh pr merge --auto --merge` met en file ; plus de boucle update-branch.
+- [Auto-fix toujours allumé](auto-fix-toujours.md) — sur TOUTE PR dès l'ouverture, sans demander.
+- [Tous les contrôles bloquants](enforce-all-checks.md) — aucun contrôle seulement indicatif ; dettes des gardes à zéro.
+- [Pool partagé : claims](pool-claims-rule.md) — « work on all plans » à plusieurs postes ; claims tenues jusqu'au merge.
+- [Propriété des fichiers](propriete-fichiers.md) — une tâche va dans le plan du propriétaire de ses fichiers.
+- [Outils manquants](setup-missing-tools.md) — les installer et les configurer au lieu d'annoncer un blocage.
+- [Mémoire partagée via le dépôt](memory-shared-via-repo.md) — un fait durable s'écrit aussi ici, par PR.
+- [Maquettes : comparer d'abord](maquettes-comparer-avant-de-dire-construit.md) — avant de dire « construit » : capture à côté de la maquette.
+- [Leçons de la construction QJR5](lecons-construction-qjr5.md) — pourquoi des tâches cochées étaient fausses ; critères d'acceptance.
+- [Le directeur peut tout](directeur-peut-tout.md) — un gel par statut n'est jamais une impasse pour lui (`core/passe_outre.py`).
+
+## Audits et qualité
+- [Audits : méthode v3](audits-modules.md) — avant tout audit : clauses calculées, `vérifie` dû, parcours, decisions.yml.
+- [Audit de la méthode d'audit](audit-methode-v3.md) — faits mesurés et 9 décisions fondateur sur la méthode ; ≤ 3 agents sur 16 Go.
+- [Auditeur de cohérence](qa-coherence-auditor.md) — les 4 contrôles QA sur données réelles et comment les lancer.
+- [Boucle quotidienne des problèmes](boucle-problemes-quotidienne.md) — l'entrée de la boucle d'erreurs était morte ; D-JPB-1..7.
+- [Décisions audits 08/10](decisions-audit-0810.md) — SAV, facturation, Odoo manuel (l'ERP fait foi), moteur PDF, chantiers, lead.
+- [Décisions audits 10/11](decisions-audit-1011.md) — copie des sauvegardes, correctifs de sécurité automatiques, micro-onduleur, productible.
+- [Décisions audits 11/11](decisions-audit-1111.md) — droits, accès publics, STOP sur toutes les fiches ; réparer après liste montrée.
+- [Décisions audits 13/11](decisions-audit-1311.md) — suppression, archivage, tâches planifiées, paiement en double.
+- [Décisions audits 17/11](decisions-audit-1711.md) — quand refuser l'anonymisation d'un client (D-ASUP-8).
+- [Décisions audits 18/11](decisions-audit-1811.md) — le rapport figé « stock » exige aussi `stock_export` (D-ADRG-15).
+- [Décisions sécurité (ASEC)](asec-decisions-fondateur.md) — verrou de compte ; « Commercial responsable » voit TOUT.
+- [Décisions stock (ASTK)](astk-decisions-fondateur.md) — écart d'inventaire, seed_catalogue, RAS-TVA, quarantaine non bloquante.
+- [Décisions pdf (D-APDF)](apdf-decisions-fondateur.md) — bande légale du devis, identifiants sur BL/PV/remise.
+- [Décisions paramètres (D-APAR)](apar-decisions-fondateur.md) — source unique de la TVA, seuil d'approbation de remise, notifications push.
+- [Décisions deploy (D-ADEP)](deploy-decisions-fondateur.md) — clés absentes du .env prod ; IP Cloudflare crue seulement avec le secret.
+- [Décisions crm (D-ACRM)](acrm-decisions-fondateur.md) — opposé exclu de toute audience pub ; routes sans écran retirées ou parquées.
+
+## Devis et dimensionnement
+- [Devis : parcours modifiable](devis-parcours-modifiable-qjr5.md) — envoyé corrigé sur place, accepté → Réviser V2, historique.
+- [Décisions QJR5](qjr5-decisions-fondateur.md) — réponses QJR659-669, panneaux ajoutés pour batterie pleine.
+- [Calculateur : suppositions dites](calculateur-suppositions-dites.md) — toute entrée supposée est annoncée ; câble AC jamais sous 10 mm².
+- [kWh saisis contre factures](kwh-declare-vs-factures.md) — un écart de plus de 2× bloque l'enregistrement du devis.
+- [Incident donut COUV-HOR](couv-hor-donut-incident.md) — couverture affichée fausse, devis réparés ; points encore ouverts.
+- [Dimensionnement résidentiel](dimensionnement-decisions-2310.md) — présence en journée par défaut ; plafonds de panneaux.
+- [Résidentiel 27/10 (D-RES-2710)](residentiel-decisions-2710.md) — ombrage du calepinage dans le moteur, VE déjà possédé, cahier des charges.
+- [Page client : batteries](page-client-batteries-0412.md) — ajouter une batterie ne retire JAMAIS de panneaux ; capacité NOMINALE.
+- [Réponse client](decisions-reponse-client-0212.md) — visite avant signature, délais, dossier 82-21 inclus, jamais « nous demanderons ».
+- [Visite d'abord, signature après](visite-dabord-1212.md) — plus de signature sur le premier devis ; cas agricole à confirmer.
+- [Devis agricole (D-AGR)](agricole-decisions-fondateur.md) — moteur serveur, 3 pages, visite avant devis si forage inconnu.
+- [Commercial & industriel (D-CIQ)](ci-decisions-fondateur.md) — autoconsommation horaire, règle des 10 ans, visite avant devis si MT.
+- [Devis C&I 26-27/10](ci-decisions-2610.md) — devis préliminaire jamais vide, rien d'incertain ni « C&I » côté client.
+- [C&I : consommation seule](ci-autoquote-conso-only.md) — le balayage prend la conso réseau et garde l'ancien modèle d'économies.
+- [C&I : hybrides haute tension](ci-hybrides-ht-puissance-max-2411.md) — aussi « avec batterie » ; consommation estimée depuis la puissance max.
+- [C&I : durée de vie batterie](batterie-duree-cycles.md) — remplacement calculé par les cycles (D-BATCYC-1).
+- [C&I : sensibilités par option](sensibilites-deux-options.md) — l'option « avec batterie » a les siennes (D-SENS-1).
+
+## Calepinage, visites, chantiers
+- [Décisions calepinage (D-ACAL)](calepinage-decisions-fondateur.md) — LIRE avant tout travail calepinage : moteur unique, maquette v2 fait foi.
+- [Restes du calepinage](restes-calepinage-reponses-0612.md) — fiche 715 W, chaînes par numéro, marqueur de la migration 0164 (pas construit).
+- [Décisions visites L5](visites-decisions-l5.md) — visite = seule source du rendez-vous, un toucher WhatsApp, PDF sans prix.
+- [Chantiers L5](chantiers-decisions-l5.md) — la maquette fait foi ; seuls les prix sont masqués au Technicien.
+- [Dossier contractuel d'un chantier](contrats-chantier-decisions.md) — quatre actes ; signature à distance, jamais le quitus ; pas de pénalité chiffrée.
+
+## CRM et suivi commercial
+- [Table du parcours](suivi-commercial-table-parcours.md) — `parcours_suivi.json` tient écran, garde et guide ; tâches jamais verrouillées.
+- [Cockpit : contrôle du suivi](cockpit-controle-suivi.md) — règles de mesure du retard ; pas de note unique, même page pour tous.
+- [Cadence v4 (D-CADV)](cadence-v4-decisions.md) — protocole d'appels et WhatsApp, après-devis, validité, file partagée.
+- [Clarté des cadences, liste froide](cadence-clarte-1711.md) — quand un lead passe Froid ; restes Odoo servis EN PREMIER.
+- [Lead sorti de « Signé »](lead-sortie-signe-desaccepte.md) — vaut dés-acceptation ; 409 si facture, BC ou chantier avancé.
+- [Questionnaire client L5](questionnaire-client-l5.md) — direction « Cinéma », facture d'abord, une question par écran.
+- [Copilote commercial](copilote-commercial.md) — textes WhatsApp validés seulement ; éteint au merge ; agit dans tout l'ERP.
+- [Tâches et agenda personnels](taches-decisions-fondateur.md) — D-TCH-1..5 ; plus aucune question à Reda.
+- [Prise en main L5](prise-en-main-decisions-l5.md) — une seule prise en main remplace les cinq ; le référent valide « Prêt ».
+- [Suivi commercial L5](suivi-commercial-decisions-l5.md) — avant de toucher annulation, gels, thème ou retard du suivi.
+
+## Société, comptes, exploitation
+- [Stratégie TAQINOR v2](strategie-v2-2311.md) — réponses de Reda (trésorerie, remises) ; « construit » ≠ « allumable ».
+- [Décisions YanBow](yanbow-decisions-fondateur.md) — sociétés, SolarBow remplace Ancreto, site FR+EN sans prix.
+- [Polydesign BESS + Huawei](polydesign-bess.md) — appel d'offres BESS TFZ PERDU ; canal Huawei ouvert.
+- [Messagerie Microsoft 365](messagerie-m365.md) — comptes, boîtes partagées, DNS ; migration IMAP ADK à faire.
+- [Documents de l'ERP : où va quoi](ged-organisation-2311.md) — attention : ajouter au manifest de Meryem = publier.
+- [Tokens IA des commerciaux](tokens-ia-commerciaux.md) — abonnement Max = Reda seul, interdit via l'ERP ; crédits API à réclamer.
+- [Clés d'IA](cles-ia-secrets-depot.md) — seulement dans le .env serveur et les secrets GitHub ; comment faire un essai réel.
+- [Sauvegardes de la prod](prod-sans-sauvegarde.md) — incident CLOS ; copie hors serveur décidée, geste de Reda restant.
+- [Comptes de démo en prod](demo-accounts-prod-incident.md) — CLOS : comptes désactivés ; catalogue, clients et leads semés gardés.
+- [Données d'essai en prod](essais-prod-neutralises-2111.md) — neutralisées ; `Lead.delete()` est définitif, la corbeille notifie à tort.
+- [Run devis 27-28/10, passation PC2](passation-pc2/README.md) — rapport, décisions à revoir, branches à nettoyer.

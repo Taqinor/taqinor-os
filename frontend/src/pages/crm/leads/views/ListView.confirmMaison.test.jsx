@@ -69,10 +69,20 @@ let confirmNatif
 let alertNatif
 beforeEach(() => {
   vi.clearAllMocks()
+  // L5F-169 — « Actions » est une colonne au choix : montrée ici, tout est coché.
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
   confirmNatif = vi.spyOn(window, 'confirm').mockReturnValue(true)
   alertNatif = vi.spyOn(window, 'alert').mockImplementation(() => {})
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear() })
+
+// « Supprimer » est rangé dans le menu « ⋯ » de la ligne.
+async function supprimerDepuisLeMenu(user) {
+  await user.click(await screen.findByRole('button', { name: 'Actions du lead' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
+}
 
 describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
   it('Archiver depuis la liste : confirmation qui nomme le lead', async () => {
@@ -101,7 +111,7 @@ describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
   it('Supprimer : la boîte nomme le lead', async () => {
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Aziz Benali')
   })
 })
@@ -121,7 +131,7 @@ describe('ALEA22 — ListView : confirmation maison', () => {
     deleteLead.mockResolvedValue({ data: { corbeille_id: 3 } })
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     const dialogue = await screen.findByRole('alertdialog')
     expect(dialogue).toHaveTextContent(/Supprimer ce lead/)
     expect(confirmNatif).not.toHaveBeenCalled()
@@ -135,7 +145,7 @@ describe('ALEA22 — ListView : confirmation maison', () => {
   it('Annuler dans le dialogue → rien n’est supprimé', async () => {
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     const dialogue = await screen.findByRole('alertdialog')
     await user.click([...dialogue.querySelectorAll('button')]
       .find((b) => b.textContent.trim() === 'Annuler'))
@@ -149,7 +159,7 @@ describe('ALEA22 — ListView : confirmation maison', () => {
     })
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     const dialogue = await screen.findByRole('alertdialog')
     await user.click([...dialogue.querySelectorAll('button')]
       .find((b) => b.textContent.trim() === 'Supprimer'))
@@ -169,7 +179,7 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.blur(select)
   }
 
-  it('Froid : la raison choisie part avec le PATCH, sans « Annuler »', async () => {
+  it('Froid : la raison choisie part avec le PATCH, « Annuler » renvoie l’étape d’avant', async () => {
     const onInlineSave = vi.fn(() => Promise.resolve({}))
     const user = userEvent.setup()
     rendre({ onInlineSave })
@@ -179,6 +189,24 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.click(bouton)
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
       LEAD, 'stage', 'COLD', expect.objectContaining({ parcRaison: 'budget' })))
+    await waitFor(() => expect(toastWithUndo).toHaveBeenCalledTimes(1))
+    await toastWithUndo.mock.calls[0][0].onUndo()
+    expect(onInlineSave).toHaveBeenLastCalledWith(LEAD, 'stage', 'NEW', { undo: true })
+  })
+
+  it('Froid refusé par le serveur : aucun « Annuler » pour un changement qui n’a pas eu lieu', async () => {
+    const onInlineSave = vi.fn(() => Promise.reject({ detail: 'Refusé.' }))
+    const user = userEvent.setup()
+    rendre({ onInlineSave })
+    await choisirEtape(user, 'COLD')
+    const bouton = await screen.findByRole('button', { name: 'Mettre au Froid' })
+    fireEvent.change(screen.getByLabelText('Raison de mise au Froid'), { target: { value: 'budget' } })
+    fireEvent.click(bouton)
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledTimes(1))
+    // L5F-308 — le refus reste sous la raison ; le dialogue quitté, la cellule n'a pas bougé.
+    expect(await screen.findByText('Refusé.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Nouveau/ })).toBeInTheDocument())
     expect(toastWithUndo).not.toHaveBeenCalled()
   })
 

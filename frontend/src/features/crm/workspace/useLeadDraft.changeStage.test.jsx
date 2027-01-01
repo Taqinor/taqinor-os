@@ -6,7 +6,7 @@ import { toast } from '../../../ui'
 import { useLeadDraft } from './useLeadDraft'
 import { getPrefetched, setPrefetched } from './leadPrefetch'
 import StageControl from './StageControl'
-import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
+import { COLD_STAGE, CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../stages'
 
 // LW42 — `changeStage` : messages d'erreur fidèles. Avant ce fix, TOUT 400
 // affichait le même toast fixe « Retour d'étape non autorisé » (un lead perdu
@@ -122,10 +122,14 @@ describe('changeStage — Annuler comme le kanban (AERR119)', () => {
     expect(result.current.state.server.stage).toBe('CONTACTED')
   })
 
-  it('recul confirmé ou Froid avec raison : pas d\'« Annuler »', async () => {
+  // L5F-274 — le titre date d'avant : un Froid avec raison offre désormais « Annuler »
+  // (voir « passage au Froid depuis la fiche »), sauf en sortie de « Signé ».
+  it('recul confirmé, ou sortie de « Signé » : pas d\'« Annuler »', async () => {
     const { result } = renderHook(() => useLeadDraft(AHMED, { mode: 'edit', currentUserId: 42 }))
     await act(async () => { await result.current.changeStage('NEW', { confirmeRecul: true }) })
-    await act(async () => { await result.current.changeStage('COLD', { parcRaison: 'pas_interesse' }) })
+    const signe = renderHook(() => useLeadDraft(
+      { ...AHMED, id: 43, stage: CONVERSION_STAGE }, { mode: 'edit', currentUserId: 42 }))
+    await act(async () => { await signe.result.current.changeStage(COLD_STAGE, { parcRaison: 'pas_interesse' }) })
     expect(undoToast.fn).not.toHaveBeenCalled()
   })
 })
@@ -650,7 +654,8 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(result.current.state.server.stage).toBe(TROISIEME)
     expect(result.current.state.server.ville).toBe('Rabat')
     expect(result.current.dirty).toBe(false)
-    expect(onSaved).toHaveBeenCalledTimes(2)   // une fois pour le brouillon (avec la fiche), une fois pour l'étape (sans)
+    expect(onSaved).toHaveBeenCalledTimes(2)   // une fois pour le brouillon, une fois pour l'étape
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, stage: TROISIEME }), 1)
     expect(undoToast.fn).toHaveBeenCalledTimes(1)
     const { message, onUndo } = undoToast.fn.mock.calls[0][0]
     expect(message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[TROISIEME]}`)
@@ -659,15 +664,26 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(result.current.state.server.stage).toBe(DEUXIEME)
     expect(result.current.state.server.ville).toBe('Rabat')   // « Annuler » ne défait que l'étape, pas la saisie
     expect(onSaved).toHaveBeenCalledTimes(3)
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, stage: DEUXIEME }), 1)
+  })
+
+  it('étape refusée : le parent est prévenu du seul identifiant, pour relire ce lead', async () => {
+    const onSaved = vi.fn()
+    const { result } = ouvrir(FICHE, { onSaved })
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Interdit' } } })
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    expect(onSaved.mock.calls).toEqual([[undefined, 1]])
   })
 
   it('« Annuler » en échec : un message, l’étape nouvelle reste', async () => {
-    const { result } = ouvrir()
+    const onSaved = vi.fn()
+    const { result } = ouvrir(FICHE, { onSaved })
     await act(async () => { await result.current.changeStage(TROISIEME) })
     crmApi.updateLead.mockRejectedValueOnce(new Error('Network Error'))
     await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
     expect(toast.error).toHaveBeenCalledWith('Annulation impossible — vérifiez votre connexion.')
     expect(result.current.state.server.stage).toBe(TROISIEME)
+    expect(onSaved).toHaveBeenLastCalledWith(undefined, 1)
   })
 
   it('l’étape n’entre jamais dans le brouillon : sans saisie, un seul PATCH, celui de l’étape', async () => {
@@ -676,6 +692,51 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(corps()).toEqual([{ stage: TROISIEME }])
     expect(result.current.state.draft).toEqual({})
     expect(result.current.dirty).toBe(false)
+  })
+
+  describe('passage au Froid depuis la fiche', () => {
+    const MOTIF = 'pas_interesse'
+    const auFroid = async (depart = FICHE) => {
+      const { result } = ouvrir(depart)
+      act(() => { result.current.setField('ville', 'Rabat') })
+      await act(async () => { await result.current.changeStage(COLD_STAGE, { parcRaison: MOTIF }) })
+      return result
+    }
+
+    it('la même écriture qu’avant : le brouillon, puis l’étape et sa raison, rien de plus', async () => {
+      const result = await auFroid()
+      expect(corps()).toEqual([{ ville: 'Rabat' }, { stage: COLD_STAGE, parc_raison: MOTIF }])
+      expect(result.current.state.server.stage).toBe(COLD_STAGE)
+      expect(result.current.dirty).toBe(false)
+    })
+
+    it('« Annuler » est offert une fois et renvoie l’étape d’origine avec `undo`', async () => {
+      const result = await auFroid()
+      expect(undoToast.fn).toHaveBeenCalledTimes(1)
+      const { message, onUndo } = undoToast.fn.mock.calls[0][0]
+      expect(message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[COLD_STAGE]}`)
+      // Le serveur rend aussi la raison d'avant : la fiche prend sa réponse, sans autre lecture.
+      crmApi.updateLead.mockImplementationOnce((id, c) => Promise.resolve(
+        { data: { ...FICHE, ville: 'Rabat', stage: c.stage, parc_raison: null, date_modification: 'c' } }))
+      crmApi.getLead.mockClear()
+      await act(async () => { await onUndo() })
+      expect(corps().slice(2)).toEqual([{ stage: DEUXIEME, undo: true }])
+      expect(result.current.state.server).toMatchObject({ stage: DEUXIEME, parc_raison: null, ville: 'Rabat' })
+    })
+
+    it('annulation en échec : un message, le lead reste au Froid', async () => {
+      const result = await auFroid()
+      crmApi.updateLead.mockRejectedValueOnce(new Error('Network Error'))
+      await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
+      expect(toast.error).toHaveBeenCalledWith('Annulation impossible — vérifiez votre connexion.')
+      expect(result.current.state.server.stage).toBe(COLD_STAGE)
+    })
+
+    it('depuis « Signé » : pas d’« Annuler »', async () => {
+      await auFroid({ ...FICHE, stage: CONVERSION_STAGE })
+      expect(corps()[1]).toEqual({ stage: COLD_STAGE, parc_raison: MOTIF })
+      expect(undoToast.fn).not.toHaveBeenCalled()
+    })
   })
 
   it('même étape, ou fiche en création : rien ne part, pas même le brouillon', async () => {

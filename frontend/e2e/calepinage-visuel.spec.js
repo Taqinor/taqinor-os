@@ -43,7 +43,10 @@ async function figerHorloge(page) {
   await page.clock.setFixedTime(new Date((creeLe ?? Date.now()) + 60_000))
 }
 
+const FIN_DU_CALCUL_MS = 120_000
+
 test.beforeAll(async ({ browser }, testInfo) => {
+  test.setTimeout(FIN_DU_CALCUL_MS + 120_000)
   const ctx = await browser.newContext({
     baseURL: testInfo.project.use.baseURL, storageState: AUTH_FILE,
   })
@@ -64,6 +67,15 @@ test.beforeAll(async ({ browser }, testInfo) => {
     calepinageId = /\/calepinage\/(\d+)/.exec(new URL(page.url()).pathname)?.[1] ?? null
     const res = await page.request.get(`${API}/calepinages/${calepinageId}/design-context/`)
     if (res.ok()) carteServie = Boolean((await res.json()).carte?.available)
+    // L93G-25 — le calcul lancé à la création du lead propose ensuite le matériel : capturé avant sa fin, Documents disait « 7 contrôles
+    // sur 17 » et « Non désigné », après « 8 sur 17 » et une ligne de plus (11 % d'écart, sans changement de code). On attend sa fin ;
+    // un serveur qui ne le joue pas (aucun calcul en file) garde un seul état, que le compte rendu du test nomme.
+    const materiel = async () => {
+      const r = await page.request.get(`${API}/calepinages/${calepinageId}/pret-a-envoyer/`)
+      return r.ok() ? (await r.json()).controles?.find((c) => c.code === 'materiel_designe')?.valeur_texte ?? '' : ''
+    }
+    const fini = await expect.poll(materiel, { timeout: FIN_DU_CALCUL_MS, intervals: [2_000] }).toBe('Proposé par le calcul').then(() => true, () => false)
+    if (!fini) testInfo.annotations.push({ type: 'calcul du lead', description: `pas fini en ${FIN_DU_CALCUL_MS / 1000} s : « ${await materiel()} »` })
   } finally {
     await ctx.close()
   }

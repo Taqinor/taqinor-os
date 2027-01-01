@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
+import { destinationManque } from '../../production/lienManque'
 import useDroitMetier from '../../../sav/useDroitMetier'
 import { usePointsBloquantLeDevis } from '../../commun/lecturePretAEnvoyer'
 import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
+import { abonnerIssuesDevis, cleVerrouDevis, lireIssueDevis } from '../contexteAtelier'
 import { BoutonMarine, Icone, Segmente } from './primitives'
 import useTablette from './useTablette'
 
@@ -22,7 +24,7 @@ import useTablette from './useTablette'
 const FENETRE_CLIC_MS = 5000
 // Lot 69 — un clic du haut attend que la fiche soit lue (BoutonDevis::DevisFicheNonLue) : le bouton et un statut le disent.
 const MOTIF_ATTENTE_LECTURE = 'Lecture de la fiche…'
-const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
+const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert', titre: 'Tous les réglages, et tous les documents classés par destinataire' }]
 // R26-6 — en deçà, le nom du projet ne se lit plus : la pièce suivante passe dans « Plus » (ACAL2139 : il passe à la ligne).
 const TITRE_MIN_PX = 96
 // R26-6 — et la phrase d'attente (deux lignes au plus, `.cal-barre-attente`) garde au moins cette largeur avant tout repli.
@@ -152,6 +154,21 @@ function CommandesCarte() {
   )
 }
 
+/* L94 (W2, L93G-21) — « Générer le devis » devenait « Resynchroniser le devis » en cours de chargement et poussait Guidé | Expert de
+   45 px. Le bouton garde la largeur du plus court : la suite (« le devis ») reste lue (nom accessible), elle ne se dessine plus. */
+const SUITE_DU_LIBELLE = /^(Resynchroniser|Resynchronisation|Génération)( (?:le|du) devis)(.*)$/
+function libelleCourt(libelle) {
+  const m = SUITE_DU_LIBELLE.exec(libelle)
+  return m ? <span>{m[1]}<span className="cal-libelle-suite">{m[2]}</span>{m[3]}</span> : libelle
+}
+
+/** ACAL2181 (L94) — un motif au repos : à 1280 px, sa case ne tient que son début (« Aucun panneau posé »), qui se lit entier au lieu d'être
+    coupé au milieu d'un mot ; la suite reste dans l'info-bulle et pour les lecteurs d'écran (feuille 56). */
+function MotifAuRepos({ texte }) {
+  const [debut, ...suite] = texte.split(' : ')
+  return suite.length ? <>{debut}<span className="cal-barre-motif-suite"> : {suite.join(' : ')}</span></> : texte
+}
+
 export default function BarreProjet({
   retour, titre, sousTitre = '', onEcart = null, enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
@@ -161,6 +178,8 @@ export default function BarreProjet({
   refusDevis = null,
   // ACAL351 S-H — la phrase du devis lié FIGÉ (« Devis accepté : lecture seule », `projet.phraseDevisFige`) ; sinon `null`.
   devisFige = null,
+  // Q1 — pourquoi le dernier clic du haut n'a rien lancé (`CoqueAtelier::cliquerBoutonDevisQuandPret`) ; `null` sinon.
+  motifClic = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -195,9 +214,17 @@ export default function BarreProjet({
   // `permissions.peut_deroger`), le bouton du haut se désactive et dit le même motif court. Lecture absente ou périmée : rien.
   const peutDeroger = useDroitMetier('calepinage_approuver')
   const bloquants = usePointsBloquantLeDevis(calepinageId)
-  const motifBloque = !peutDeroger && bloquants?.length > 0
-    ? `Devis bloqué : ${[...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler'}.`
-    : null
+  // Q1 — la raison se lit aussi pour qui peut déroger (son bouton reste actif) ; le nom du point mène à son réglage.
+  const bloque = bloquants?.length > 0
+    ? { noms: [...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler',
+      lien: bloquants[0].cible?.onglet ? destinationManque(calepinageId, { cible: bloquants[0].cible }) : null } : null
+  const phraseBloque = bloque && `Devis bloqué : ${bloque.noms}.`
+  // L94 (Y1, ACAL1286) — entier dans le bandeau : le premier point et combien d'autres ; la liste complète est dans l'info-bulle.
+  const autres = new Set(bloquants?.map((p) => p.libelle).filter(Boolean)).size - 1
+  const nomsCourts = autres > 0 ? `${bloquants.find((p) => p.libelle).libelle} et ${autres} autre${autres > 1 ? 's' : ''}` : bloque?.noms
+  // L93 — le bouton de l'étape (Documents), monté et désactivé : celui-ci l'est aussi, avec la même raison.
+  const verrou = useSyncExternalStore(abonnerIssuesDevis, () => lireIssueDevis(cleVerrouDevis(calepinageId)))
+  const motifBloque = peutDeroger ? verrou?.motif ?? null : phraseBloque
   // R26-6 — ce qui ne tient pas passe dans « Plus », dans cet ordre : Guidé | Expert, puis l'entrée de visite (ACAL1809 : elle
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
@@ -240,6 +267,25 @@ export default function BarreProjet({
         )}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
+      {/* ACAL2181 puis L94 (W3) — le motif au repos se pose dans l'espace libre, à GAUCHE de tous les boutons : ni « Montrer au client »,
+          ni « Enregistrer », ni Guidé | Expert ne bougent quand il arrive (au téléphone, sa ligne reste sous le bouton : `order`, feuille 56). */}
+      {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
+      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}><MotifAuRepos texte={devisFige} /></p>}
+      {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut"><MotifAuRepos texte={refusDevis} /></p>
+      )}
+      {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
+          {/* L93K (ACAL1835, ACAL1312) — tablette : deux mots, un texte ; le lien vers le réglage est dans « Plus » (22 commandes au plus). */}
+          {tablette && bloque.lien ? <strong>Devis bloqué</strong>
+            /* L94 (Y1, ACAL1286) — bureau guidé : un texte. L'étape à régler est déjà dans le rail (« N à régler ») ; un lien de plus portait
+               l'écran à 36 commandes pour 35. En Expert il reste. */
+            : <>Devis bloqué : {expert && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{nomsCourts}</Link> : <strong>{nomsCourts}</strong>}.</>}
+        </p>
+      )}
+      {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
+        <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || <MotifAuRepos texte={verrou.motif} />}</p>
+      )}
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
           elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
       {!replie.has('visite') && entree()}
@@ -257,13 +303,12 @@ export default function BarreProjet({
           {replie.has('mode') && segmente()}
           {replie.has('visite') && entree()}
           {tablette && <CommandesCarte />}
+          {tablette && bloque?.lien && <Link {...bloque.lien} className="cal-barre-entree" title={phraseBloque}>{`À régler : ${nomsCourts}`}</Link>}
         </MenuPlus>
       )}
       {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient
           de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
           l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
-      {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
-      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}>{devisFige}</p>}
       {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut" title={PHRASE_ATTENTE_SIMULATION}>
           {PHRASE_ATTENTE_SIMULATION}
@@ -271,12 +316,6 @@ export default function BarreProjet({
       )}
       {onDevis && peutDevis && attenteLecture && !gesteParti && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-lecture-haut">{MOTIF_ATTENTE_LECTURE}</p>
-      )}
-      {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
-      )}
-      {onDevis && peutDevis && motifBloque && !refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente cal-barre-motif" role="status" title={motifBloque} data-testid="cal-devis-bloque-avant-haut">{motifBloque}</p>
       )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
@@ -286,10 +325,10 @@ export default function BarreProjet({
           calepinageId={calepinageId} />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
-          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null}
-          title={(!occupe && (refusDevis || motifBloque)) || undefined}
+          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null || verrou != null}
+          title={occupe ? undefined : refusDevis || motifBloque || (SUITE_DU_LIBELLE.test(libelleDevis) ? libelleDevis : undefined)}
           aria-busy={occupe || undefined}>
-          {occupe ? libelleOccupe : libelleDevis}
+          {libelleCourt(occupe ? libelleOccupe : libelleDevis)}
         </BoutonMarine>
       )}
       {/* Lot 69 — lead agricole : à la place du bouton, le renvoi vers le devis agricole (décidé par `LienDevisAgricole`). */}

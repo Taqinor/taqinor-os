@@ -8197,7 +8197,7 @@ decisions:
         texte: "Garder les deux"
     reponse: rapport_d_etude
     date: "2026-12-21"
-    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres ; construit depuis au lot 69 (ACAL2147 : 75a725afe6), pour les brouillons ; la liste reste à montrer au fondateur"
     taches: [ACAL2147, ACAL2149]
   - id: D-ACAL-311
     question: "Option « avec batterie » : un seul calcul ou deux ?"
@@ -8208,7 +8208,7 @@ decisions:
         texte: "Garder le calcul du moteur du devis en plus"
     reponse: un_seul_calcul
     date: "2026-12-21"
-    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres ; construit depuis au lot 69 (ACAL2148 : 8b8a4a01a4 et suite), pour les brouillons ; la liste reste à montrer au fondateur"
     taches: [ACAL2148, ACAL2149]
   - id: D-ACAL-312
     question: "Panneau et onduleur incompatibles : que fait la génération du devis ?"
@@ -8397,8 +8397,8 @@ decisions:
         texte: "Le plafond est relevé"
     reponse: replier_derriere_plus
     date: "2026-12-23"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : frontend, atelier/coque/BarreProjet.jsx, etapes/EtapePanneaux.jsx, useTablette.js ; commit c9648f8255"
-    taches: []
+    source: "prise par l'orchestrateur le 23/12/2026 (lot 73), CONFIRMÉE par le fondateur le 28/12/2026 (« Oui, voulu », outil de question, transmise par la session de l'orchestrateur) : à la tablette 1180 × 820, les boutons secondaires de l'étape Toit vont dans « Plus » ; code : frontend, atelier/coque/BarreProjet.jsx, etapes/EtapePanneaux.jsx, useTablette.js ; commit c9648f8255"
+    taches: [ACAL1809]
   - id: D-ACAL-329
     question: "Niveau de rendu des documents à la livraison (production à 2, le niveau 3 jamais livré) : quel niveau ?"
     options:
@@ -10500,6 +10500,50 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, message du 27/12/2026 (« Tick at Déposé »)"
     taches: []
+  - id: D-CHL5-100
+    question: "Qui peut retirer une photo de la fiche d'un chantier (vers la corbeille) ?"
+    options:
+      - cle: directeur_admin
+        texte: "Le Directeur et l'Administrateur seulement"
+      - cle: avec_responsable
+        texte: "Le Responsable aussi"
+    reponse: directeur_admin
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep Directeur + Admin (Recommended) »)"
+    taches: []
+  - id: D-CHL5-101
+    question: "La photo libre d'une intervention et le mémo vocal sont-ils détruits ou mis à la corbeille ?"
+    options:
+      - cle: corbeille
+        texte: "Les deux partent à la corbeille, rien n'est détruit"
+      - cle: destruction
+        texte: "Ils restent réellement supprimés"
+    reponse: corbeille
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Send both to the trash (Recommended) »)"
+    taches: []
+  - id: D-CHL5-102
+    question: "Admin Ventes peut-il gérer la fiche d'un chantier ?"
+    options:
+      - cle: lecture
+        texte: "Non, lecture seule"
+      - cle: gestion
+        texte: "Oui, comme le Responsable"
+    reponse: lecture
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep read-only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-103
+    question: "Comment fermer les quatre tâches non jouables sur la pile de revue (ACHT1921, ACHT1932, ACHT1940, ACHT2025) ?"
+    options:
+      - cle: prod_apres_deploy
+        texte: "Lecture seule sur l'ERP réel après le deploy du fondateur"
+      - cle: ouvertes
+        texte: "Les laisser ouvertes"
+    reponse: prod_apres_deploy
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Check on prod after deploy (Recommended) »)"
+    taches: []
   - id: D-ACAL-384
     question: "Les 12 barres mensuelles d'un devis résidentiel dont la pose n'est pas simulée"
     options:
@@ -10608,7 +10652,7 @@ decisions:
         texte: "Non : un pourcentage est exigé à chaque étape"
     reponse: accepter
     date: "2026-12-27"
-    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Accepter cette attente ») ; aucun code changé"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Accepter cette attente »), confirmée le 28/12/2026 (« Accepter l'attente », outil de question, transmise par la session de l'orchestrateur) : l'écran dit l'attente, jamais d'estimation ; aucun code changé"
     taches: [ACAL1917]
   - id: D-ACAL-394
     question: "Pompage sans aucun pan dessiné, fiche du lead avec une autre pente : sur quel plan calculer le m³/jour ? (précise D-ACAL-390)"
@@ -10632,3 +10676,299 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, 27/12/2026 (« Juger chaque ligne »), transmise par la session de l'orchestrateur ; renverse D-ACAL-365 sur ce point"
     taches: [ACAL2173]
+  - id: D-ACAL-396
+    question: "ACAL2024, ACAL1612 et ACAL2025 : leurs textes sont périmés, faut-il les réécrire comme proposé au rapport du lot 93 ?"
+    options:
+      - cle: reecrire
+        texte: "Oui : les réécritures du rapport remplacent les textes ; aucune tâche n'est cochée, elles sont jugées à l'écran sur le nouveau texte"
+      - cle: garder
+        texte: "Non : les textes d'origine restent"
+    reponse: reecrire
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« Oui, réécrire », outil de question), transmise par la session de l'orchestrateur ; la preuve en direct sans numéro de dossier (faite pour ACAL2025) étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, confirmée par le fondateur (D-ACAL-404)"
+    taches: [ACAL1612, ACAL2024, ACAL2025]
+  - id: D-ACAL-397
+    question: "ACAL1951, remplacée par ACAL2012 et ACAL2025 (D-ACAL-255) : comment la fermer ?"
+    options:
+      - cle: fermer_remplacee
+        texte: "La fermer comme remplacée, sans la dire prouvée à l'écran"
+      - cle: garder_ouverte
+        texte: "La garder ouverte jusqu'à une preuve à l'écran"
+    reponse: fermer_remplacee
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« La fermer comme remplacée », outil de question), transmise par la session de l'orchestrateur ; précise D-ACAL-255 ; forme : « BLOCKED: sans objet », comme ASAV72, sans coche"
+    taches: [ACAL1951]
+  - id: D-ACAL-398
+    question: "ACAL1806 et ACAL1839 : le test utilisateur de la partie 2 est-il encore exigé ?"
+    options:
+      - cle: renoncer
+        texte: "Non : la clause est retirée, les deux tâches restent ouvertes pour leurs autres clauses"
+      - cle: exiger
+        texte: "Oui : il reste dû avant toute coche"
+    reponse: renoncer
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« Y renoncer », outil de question), transmise par la session de l'orchestrateur ; étendue à ACAL1726 et ACAL1834 à ACAL1838, qui portent la même clause : lecture de l'orchestrateur, à confirmer par le fondateur au prochain bilan"
+    taches: [ACAL1726, ACAL1806, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838, ACAL1839]
+  - id: D-ACAL-399
+    question: "Révision d'un devis qui retire une ligne en double : le nouveau montant est-il annoncé avant ou après la création du brouillon ?"
+    options:
+      - cle: apres_creation
+        texte: "Après, comme aujourd'hui : la fenêtre annonce le montant une fois le brouillon créé"
+      - cle: avant_creation
+        texte: "Avant : le montant est annoncé, puis le brouillon est créé"
+    reponse: apres_creation
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« Garder ainsi », outil de question), transmise par la session de l'orchestrateur ; rien à construire"
+    taches: []
+  - id: D-ACAL-400
+    question: "Tâches d'écran « à la maquette » (ACAL1833 à ACAL1838, ACAL1307, ACAL1726) : quel verdict permet de les cocher ?"
+    options:
+      - cle: attendre_fidele
+        texte: "FIDÈLE seulement ; la branche « OU écarts listés et chiffrés » de leur texte ne suffit plus"
+      - cle: ecarts_listes
+        texte: "FIDÈLE, ou des écarts listés et chiffrés"
+    reponse: attendre_fidele
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026 (« Attendre fidèle », outil de question), transmise par la session de l'orchestrateur ; les huit lignes du plan ne sont pas réécrites, cette décision prime sur leur texte"
+    taches: [ACAL1307, ACAL1726, ACAL1833, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838]
+  - id: D-ACAL-401
+    question: "ACAL2147 : une session a corrigé des arrondis avant la liste attendue (D-ACAL-381) : 1 kWh sur les brouillons résidentiels et un panneau compté en trop dans l'étude commerciale, avec une régression sur l'option avec batterie ; que garde-t-on ?"
+    options:
+      - cle: garder_residentiel
+        texte: "Garder le 1 kWh résidentiel ; la partie étude commerciale est retirée et attend la liste des devis touchés et la correction de la régression"
+      - cle: garder_tout
+        texte: "Garder les deux corrections"
+    reponse: garder_residentiel
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Garder le 1 kWh, retirer le commercial ») ; D-ACAL-381 reste vraie pour le reste"
+    taches: [ACAL2147]
+  - id: D-ACAL-402
+    question: "Devis à deux options qui chiffrent chacune moins de panneaux que la pose (10 et 12 pour 23) : il reste « pas à jour » et sa mise à jour est refusée ; garde-t-on cette règle ?"
+    options:
+      - cle: garder_regle
+        texte: "Oui : on réduit la pose, ou on porte une option à la pose"
+      - cle: changer
+        texte: "Non : la règle change"
+    reponse: garder_regle
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Garder la règle »)"
+    taches: [ACAL935]
+  - id: D-ACAL-403
+    question: "ACAL2148 : quand le calepinage n'a pas simulé de batterie, que doit afficher le devis pour l'option « avec batterie » ?"
+    options:
+      - cle: son_calcul_dit
+        texte: "Le devis garde son propre calcul de l'option avec batterie et le dit"
+      - cle: autre
+        texte: "Ne pas garder le calcul propre du devis"
+    reponse: son_calcul_dit
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Son propre calcul, en le disant »)"
+    taches: [ACAL2148]
+  - id: D-ACAL-404
+    question: "Une preuve en direct cite un dossier d'essai disparu, ou un écran qui n'affiche pas la valeur, et le comportement est prouvé sur un dossier équivalent : peut-on réécrire ces preuves ?"
+    options:
+      - cle: reecrire
+        texte: "Oui : réécrite sans numéro de dossier figé, rejouée telle que réécrite, réécriture inscrite au registre"
+      - cle: garder
+        texte: "Non : les preuves d'origine restent"
+    reponse: reecrire
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, réécrire ») ; vaut pour ACAL2024, 935, 1286, 2060 et 853 ; confirme l'extension à ACAL1612 lue par l'orchestrateur sous D-ACAL-396"
+    taches: [ACAL853, ACAL935, ACAL1286, ACAL1612, ACAL2024, ACAL2060]
+  - id: D-ACAL-405
+    question: "L'atelier affiche des mentions absentes de la maquette v2 (« Pose actuelle », « ≈ 53 % », « 710 Wc », « Sens de pose », « Marge gardée », bloc Obstacles et Notes) : qu'en fait-on ?"
+    options:
+      - cle: garder
+        texte: "Les garder : voulues, elles ne comptent plus comme des écarts à la maquette"
+      - cle: retirer
+        texte: "Les retirer, comme la maquette"
+    reponse: garder
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Les garder »)"
+    taches: [ACAL1302, ACAL1307, ACAL1312, ACAL1314, ACAL1726, ACAL1833, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838, ACAL1839]
+  - id: D-ACAL-406
+    question: "Annexe technique du PDF : la liste de matériel compte tous les organes dessinés, inverseur de source (ATS) compris ; on garde ?"
+    options:
+      - cle: liste_egale_schema
+        texte: "Oui : liste = schéma ; un devis signé garde son annexe d'avant"
+      - cle: sans_ats
+        texte: "Non : l'inverseur de source hors de la liste"
+    reponse: liste_egale_schema
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, liste = schéma »)"
+    taches: [ACAL2060]
+  - id: D-ACAL-407
+    question: "ACAL2181 (la bascule Guidé | Expert ne bouge plus quand un motif arrive) : le texte exigeait que le motif reste « juste avant le bouton qu'il explique » et que sa place soit tenue dès le premier rendu ; la correction le place à gauche des boutons, et c'est ce placement qui empêche tout de bouger. Réécrit-on la clause ?"
+    options:
+      - cle: reecrire
+        texte: "Oui : « le motif est rendu à gauche des boutons de la barre, sur la zone du nom ; aucun bouton ne bouge à son arrivée »"
+      - cle: garder
+        texte: "Non : le texte d'origine reste (R41-12)"
+    reponse: reecrire
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, réécrire »)"
+    taches: [ACAL2181]
+  - id: D-ACAL-408
+    question: "ACAL700 (le dossier d'étude) : tout est joué et bon, sauf une clause qui compare à PVGIS, en panne jusqu'au 4 janvier. Que fait-on ?"
+    options:
+      - cle: attendre_pvgis
+        texte: "Attendre PVGIS : la tâche reste ouverte tant que la comparaison ne peut pas être jouée"
+      - cle: fermer_sans
+        texte: "La fermer sans la comparaison à PVGIS"
+    reponse: attendre_pvgis
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Attendre PVGIS »)"
+    taches: [ACAL700]
+  - id: D-ACAL-409
+    question: "ACAL1307 (étape Documents) : les cinq cartes ont chacune « Aperçu » et « Télécharger » ; le DXF n'a pas d'aperçu, l'écran dit « Pas d'aperçu : un fichier DXF s'ouvre dans un logiciel de dessin ». Que fait-on ?"
+    options:
+      - cle: construire_apercu
+        texte: "Construire un aperçu du DXF : la clause reste (les cinq pièces, DXF compris) ; l'aperçu est une image du même tracé que le fichier téléchargé, sans bibliothèque payante"
+      - cle: sans_apercu
+        texte: "Garder le DXF sans aperçu et corriger le texte de la tâche"
+    reponse: construire_apercu
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Construire un aperçu du DXF »)"
+    taches: [ACAL1307]
+  - id: D-ACAL-410
+    question: "ACAL1834 (« Jumeaux : la liste de documents du mode Expert : même cartes ») : aujourd'hui l'Expert garde son panneau d'origine. Que fait-on ?"
+    options:
+      - cle: memes_cartes
+        texte: "Mêmes cartes en Expert : le mode Expert affiche les mêmes cartes que le mode Guidé, sans rien perdre de ce que l'Expert permet"
+      - cle: panneau_origine
+        texte: "L'Expert garde son panneau d'origine et la clause est corrigée"
+    reponse: memes_cartes
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Mêmes cartes en Expert »)"
+    taches: [ACAL1834]
+  - id: D-ACAL-411
+    question: "ACAL1314 : sans devis lié, la tâche dit que le bouton « Envoyer le lien » n'est pas proposé ; l'écran le montre inactif avec « Aucun devis lié » (D-ACAL-191). Corrige-t-on le texte de la tâche ?"
+    options:
+      - cle: bouton_grise
+        texte: "Oui, bouton grisé : sans devis lié, le bouton est inactif et dit « Aucun devis lié »"
+      - cle: bouton_absent
+        texte: "Non : sans devis lié, le bouton n'est pas proposé"
+    reponse: bouton_grise
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, bouton grisé »)"
+    taches: [ACAL1314]
+  - id: D-ACAL-412
+    question: "Chaque tâche d'écran porte une ligne du type « Code net : lignes nettes attendues ≤ 120 ». C'était une estimation écrite avant le travail. Le vrai travail a souvent demandé plus (ACAL1726 : 149 à 389 lignes selon ce qu'on compte ; ACAL1837 : 415 pour 60 prévues). Comment traiter cette ligne ?"
+    options:
+      - cle: estimation
+        texte: "C'est une estimation : pour toute la campagne calepinage, pour toute tâche ACAL portant cette clause, « lignes nettes attendues ≤ N » ne bloque plus une coche ; le dépassement est écrit en réserve de la coche avec le chiffre mesuré ; le reste de « Code net » (réutiliser tel fichier, une seule définition) reste exigé"
+      - cle: bloquant
+        texte: "Bloquant, réduire le code"
+      - cle: cas_par_cas
+        texte: "Au cas par cas"
+    reponse: estimation
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« C'est une estimation », outil de question)"
+    taches: [ACAL1726, ACAL1837]
+  - id: D-ACAL-413
+    question: "ACAL1837 demande que chaque écart avec la maquette soit « mesuré des deux côtés » (tailles de texte, rayons, couleurs, nombre de commandes). Le relecteur a jugé l'écran FIDÈLE à l'œil, sans tout mesurer. Que fait-on pour les tâches de ce type ?"
+    options:
+      - cle: mesurer
+        texte: "Mesurer, comme écrit : un verdict FIDÈLE à l'œil ne remplace pas le relevé chiffré quand la tâche le demande"
+      - cle: verdict_suffit
+        texte: "Le verdict FIDÈLE suffit"
+    reponse: mesurer
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Mesurer, comme écrit », outil de question)"
+    taches: [ACAL1837]
+  - id: D-ACAL-414
+    question: "Contrôle « tension des chaînes par forte chaleur » : la règle suppose des panneaux ventilés (66 °C). La simulation suppose des panneaux posés à plat sur le toit (environ 100 °C, D-ACAL-84). Sur un cas reproduit (4 panneaux en série, onduleur qui démarre à 140 V), la règle dit « conforme » pendant que la simulation perd 39,9 % de la production. La règle doit-elle juger à la température de la pose réelle ?"
+    options:
+      - cle: pose_reelle
+        texte: "Oui, pose réelle : la règle `vmp_hot_over_mppt_min` juge à la même température que la simulation ; avant la mise en production, une liste en lecture seule des dossiers aujourd'hui « conformes » qui passeraient en alerte est montrée au fondateur ; un devis signé ne change jamais"
+      - cle: garder_66
+        texte: "Non, garder 66 °C"
+      - cle: alerte_sans_bloquer
+        texte: "Alerte sans bloquer"
+    reponse: pose_reelle
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Oui, pose réelle », outil de question)"
+    taches: []
+  - id: D-ACAL-415
+    question: "La simulation compte zéro production pour toute heure où la tension est trop basse pour l'onduleur ; un onduleur réel continue souvent à produire, un peu moins bien. On garde ce calcul prudent ?"
+    options:
+      - cle: calcul_prudent
+        texte: "Garder le calcul prudent : aucun changement du moteur"
+      - cle: modeliser_fin
+        texte: "Modéliser plus finement"
+    reponse: calcul_prudent
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Garder le calcul prudent », outil de question)"
+    taches: []
+  - id: D-ACAL-416
+    question: "Devis résidentiel à deux options : la colonne « sans batterie » se calcule sur douze journées types (5 538 MAD/an sur l'exemple), alors qu'un devis sans aucune batterie se calcule heure par heure (5 814, +5 %). Aligner ferait baisser le gain affiché de la batterie de 2 198 à 1 922 MAD/an. Que fait-on ?"
+    options:
+      - cle: aligner_nouveaux_brouillons
+        texte: "Aligner les nouveaux et les brouillons : la colonne « sans batterie » suit la méthode heure par heure pour les nouveaux devis et les brouillons ; envoyés et signés gardent leurs chiffres ; à construire dans un lot suivant, pas dans le lot 95"
+      - cle: aligner_aussi_envoyes
+        texte: "Aligner aussi les envoyés"
+      - cle: ne_rien_changer
+        texte: "Ne rien changer"
+    reponse: aligner_nouveaux_brouillons
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Aligner les nouveaux et les brouillons », outil de question)"
+    taches: []
+  - id: D-ACAL-417
+    question: "« Envoyer le lien » de l'écran client du téléphone : la tâche dit qu'il partage le lien de proposition existant, « sans nouveau lien ». Constat : quand le devis n'a encore aucun lien, le bouton en crée un. Que doit-il faire ?"
+    options:
+      - cle: creer_le_lien
+        texte: "Créer le lien, comme aujourd'hui : le bouton crée le lien de proposition du devis s'il n'existe pas (le même que « Copier le lien » de la liste des devis), jamais un second lien ; le statut du devis ne change pas (comportement actuel, gardé)"
+      - cle: inactif_sans_lien
+        texte: "Bouton inactif sans lien"
+      - cle: creer_apres_confirmation
+        texte: "Créer après confirmation"
+    reponse: creer_le_lien
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Créer le lien, comme aujourd'hui », outil de question) ; corrigé le 28/12/2026 : l'option disait que créer le lien fait passer le devis à « envoyé », erreur de rédaction de l'orchestrateur ; « comme aujourd'hui », c'est `whatsapp-preview`, qui crée le lien sans changer le statut"
+    taches: [ACAL1314]
+  - id: D-ACAL-418
+    question: "ACAL1307 : une clause du 22/11 dit que `PanneauDocuments.jsx` (891 lignes ce jour-là) « ne grossit pas ». Il en fait 1 301 aujourd'hui (1 320 à la base du lot). Comment traiter cette clause ?"
+    options:
+      - cle: estimation
+        texte: "Estimation, comme les lignes nettes : pour toute la campagne, une clause « tel fichier ne grossit pas » s'écrit en réserve avec les chiffres mesurés et ne bloque plus une coche ; le contrôle automatique de la forme du code reste le garde-fou"
+      - cle: decouper
+        texte: "Découper le fichier"
+    reponse: estimation
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Estimation, comme les lignes nettes », outil de question)"
+    taches: [ACAL1307]
+  - id: D-ACAL-419
+    question: "La maquette et la tâche prévoient une pilule « ● Estimation » sur la carte de production de l'écran client ; l'écran dit « Simulation à jour » une fois la simulation faite. Quel mot le client doit-il voir ?"
+    options:
+      - cle: estimation_maquette
+        texte: "« Estimation », comme la maquette : correction de code due ; ACAL1837 reste non cochée d'ici là"
+      - cle: simulation_a_jour
+        texte: "Garder « Simulation à jour »"
+    reponse: estimation_maquette
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« « Estimation », comme la maquette », outil de question)"
+    taches: [ACAL1837]
+  - id: D-ACAL-420
+    question: "Câblage fait à la main : la simulation et les contrôles de tension lisent les chaînes AUTOMATIQUES, pas le câblage réellement dessiné. Exemple mesuré : 8 panneaux câblés à la main en 2 chaînes de 4, onduleur qui démarre à 200 V : l'écran affiche 11 097 kWh/an et « conforme », alors que ce câblage réel ne produirait rien. Défaut ancien, déjà en ligne. Que fait-on ?"
+    options:
+      - cle: lire_cablage_reel
+        texte: "Lire le câblage réel : la simulation et les contrôles jugent le câblage dessiné ; avant la mise en ligne, une liste en lecture seule des dossiers câblés à la main dont la production ou le verdict changerait est montrée au fondateur ; un devis signé ne change jamais ; travail de fond, dans un lot suivant le lot 95"
+      - cle: alerte_seulement
+        texte: "Alerte seulement"
+      - cle: ne_rien_changer
+        texte: "Ne rien changer"
+    reponse: lire_cablage_reel
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Lire le câblage réel », outil de question)"
+    taches: []
+  - id: D-ACAL-421
+    question: "Le contrôle de tension par forte chaleur juge maintenant à la température de la pose réelle (D-ACAL-414), mais la composition AUTOMATIQUE des chaînes calcule encore à 66 °C : elle peut proposer 4 panneaux par chaîne que le contrôle met aussitôt en alerte. L'aligner ?"
+    options:
+      - cle: aligner_automatique
+        texte: "Aligner l'automatique : la composition automatique et le refus « chaîne trop courte » utilisent la même température que le contrôle ; les dossiers déjà enregistrés gardent leurs chaînes tant qu'on ne les recompose pas ; même liste montrée au fondateur avant la mise en ligne"
+      - cle: laisser_66
+        texte: "Laisser à 66 °C"
+    reponse: aligner_automatique
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Aligner l'automatique », outil de question)"
+    taches: []

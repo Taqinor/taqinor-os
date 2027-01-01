@@ -1,26 +1,22 @@
-// Vue kanban des leads CRM, façon Odoo : 6 colonnes canoniques (stages.js,
-// miroir de STAGES.py — jamais de liste d'étapes en dur ici), glisser-déposer
+// Vue kanban des leads CRM : une colonne par étape active et une bande étroite
+// pour « Signé » et « Froid » (étapes lues dans stages.js), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
-import { ChevronDown, LayoutGrid, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
-  COLD_STAGE, formatMAD, groupLeadsByStage, isSortieSigne, isStageMoveAllowed,
-  isStageMoveBackward, PIPELINE_STAGES, STAGE_LABELS,
+  COLD_STAGE, groupLeadsByStage, SIGNED_STAGE, STAGE_LABELS,
 } from '../../../../features/crm/stages'
 import {
   buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
+  leadKeyboardOptions,
+  leadScreenReaderInstructions,
+  toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
 import { readCollapsedStages, writeCollapsedStages } from '../../../../features/kanban/collapsedColumns'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { usePrefersReducedMotion } from '../../../../hooks/usePrefersReducedMotion'
-// ORDRE FONDATEUR 2026-08-01 — un recul d'étape se DEMANDE. La formulation
-// (elle nomme le lead et les deux étapes) est mutualisée avec la fenêtre lead :
-// une seule phrase pour tous les gestes qui font reculer un lead.
-import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
-import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 // EZ14 — undo universel : appliquer tout de suite, inverser à l'annulation.
 // Un board se démonte au moindre changement de vue : aucun commit différé ici.
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
@@ -29,9 +25,16 @@ import { Button } from '../../../../ui'
 // `(pointer: coarse)` — c'est le POINTEUR qui décide, jamais une largeur.
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import LeadCard from './LeadCard'
-import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import EtatVideVueLeads from './EtatVideVueLeads'
-import BoutonChargerPlus from './BoutonChargerPlus'
+import { useDeplacementKanban } from './useDeplacementKanban'
+import { groupeUrgence } from './groupesUrgence'
+import { NombresExacts } from '../nombresExacts'
+import { comparerProchaineAction } from './prochaineActionListe'
+import { filtrerLeads } from '../vuesLeads'
+
+// Ces deux étapes n'ont pas de retard, et une vue d'urgence (`filtres.vue`) les
+// laisse hors de la liste : elles sont alors une bande étroite.
+const HORS_URGENCE = [SIGNED_STAGE, COLD_STAGE]
 
 // VX135 — dropAnimation dnd-kit par défaut désalignée des tokens de
 // mouvement de l'app ; alignée --motion-*/--ease-out (tokens.css). Sous
@@ -55,15 +58,15 @@ const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 // re-rendu mais pas le travail de DraggableCard lui-même en amont.
 const DraggableCard = memo(function DraggableCard({
   lead, busy, onOpen, onAutoQuote, users, onReassign,
-  selected, onToggleSelect, onPlanifierRelance, onMarkPerdu,
+  selected, onToggleSelect, onPlanifierRelance, onMarkPerdu, onDeplacer,
   // LB38 — booléen « une sélection est en cours quelque part sur le board »
   // (jamais le `Set` entier) : révèle la case de TOUTES les cartes pendant
   // qu'on constitue une sélection (blueprint D3). Primitive → memo intact.
   selectionActive,
   // ACVI73 — primitives issues de `sla-breach` → memo intact.
-  slaHours, slaEnRetard,
+  slaHours, slaEnRetard, moi,
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
     data: { lead },
     disabled: busy,
@@ -83,13 +86,15 @@ const DraggableCard = memo(function DraggableCard({
       {/* LB12 — `data-lead-id` sur ce MÊME nœud (celui qui porte réellement
           `tabIndex`/`role` via `attributes` dnd-kit) : c'est lui que
           `handleDragEnd` refocalise après un déplacement réussi. */}
-      <div data-lead-id={lead.id} {...listeners} {...attributes}>
+      <div ref={setActivatorNodeRef} data-lead-id={lead.id} {...listeners} {...attributes}
+        onKeyDown={toucheCarteLead(listeners, { enGlisser: isDragging, ouvrir: onOpen && (() => onOpen(lead)) })}>
         <LeadCard lead={lead} busy={busy} onOpen={onOpen} onAutoQuote={onAutoQuote}
                   users={users} onReassign={onReassign}
                   selected={selected} onToggleSelect={onToggleSelect}
                   selectionActive={selectionActive}
-                  slaHours={slaHours} slaEnRetard={slaEnRetard}
-                  onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu} />
+                  slaHours={slaHours} slaEnRetard={slaEnRetard} moi={moi}
+                  onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu}
+                  onDeplacer={onDeplacer} />
       </div>
     </div>
   )
@@ -101,36 +106,55 @@ const DraggableCard = memo(function DraggableCard({
    l'en-tête (LB9) reste ; le contrat d'absence vit dans
    KanbanActivityBar.apx6.test.mjs. */
 
-/* APX9 — PLAFOND DE RENDU PAR COLONNE.
-   ---------------------------------------------------------------------------
-   `fetchLeads` charge TOUTES les pages en mémoire (`fetchAllPages`) et cette
-   vue montait ensuite CHAQUE carte (`col.leads.map`, aucun découpage). Sur
-   500+ leads cela fait des milliers de nœuds DOM ; densifier les cartes (APX2)
-   ne fait qu'atteindre ce mur plus tôt, puisqu'il en tient davantage à l'écran.
+/* CARTES MONTRÉES AU REPOS, à la souris : cinq par colonne, quatre quand la
+   fenêtre est basse ; « Voir les N suivantes » montre le reste, déjà en mémoire
+   (aucune relecture). Les compteurs et sommes d'en-tête restent les totaux de
+   l'étape.
 
-   Le plafond ne touche QUE le RENDU : les données sont déjà là, « Charger
-   plus » ne fait que découper plus loin dans le tableau en mémoire — ZÉRO
-   appel réseau, ZÉRO dépendance (la virtualisation react-window reste
-   refusée : c'est une dépendance). Les compteurs et sommes d'en-tête restent
-   les totaux RÉELS de l'étape : on ne cache pas des leads, on en diffère
-   l'affichage. */
-export const RENDER_CAP = 40
-/* ORDRE FONDATEUR 2026-08-01 : « pourquoi Charger plus ? mets-les TOUS —
-   l'utilisateur balaie vers le bas de toute façon ».
-   ---------------------------------------------------------------------------
-   Le plafond tactile de 10 cartes par étape est RETIRÉ — constante ET bouton.
-   Il avait été posé pour alléger le geste, mais il payait le mauvais prix : au
-   téléphone la colonne est un rouleau qu'on parcourt AU POUCE — un bouton qui coupe ce
-   rouleau tous les 10 leads est exactement l'interruption qu'on cherche à
-   supprimer, et il rendait le pipeline illisible (on ne voit plus la fin de
-   son étape). Le vrai poids du balayage était ailleurs et il est corrigé
-   (round 4 : la colonne ne vole plus le geste ; round 3 : StageMover non
-   monté au doigt). AU POINTEUR GROSSIER ON MONTE DONC TOUT, sans plafond ni
-   bouton. Le desktop garde APX9 intact (RENDER_CAP = 40 + « Charger plus »),
-   parce que là 6 colonnes sont visibles EN MÊME TEMPS — le mur de nœuds y est
-   réel, alors que le pager mobile n'en montre qu'une. */
+   ORDRE FONDATEUR 2026-08-01 : « pourquoi Charger plus ? mets-les TOUS —
+   l'utilisateur balaie vers le bas de toute façon ». AU DOIGT, DONC AUCUN
+   BOUTON : toutes les fiches s'atteignent en défilant. L5F-310 — elles ne sont
+   plus montées d'un coup (1 579 sur l'essai) mais par paquets, le suivant quand
+   la personne a défilé jusqu'à la fin de la colonne. */
+const CARTES_AU_REPOS = 5
+const CARTES_AU_REPOS_FENETRE_BASSE = 4
+const CARTES_PAR_PAQUET_AU_DOIGT = 20
 
-// Colonne d'étape : zone droppable, accent couleur, compteur, total devis.
+// Fin de colonne au doigt : le paquet suivant n'arrive que sur un DÉFILEMENT qui
+// amène cette fin en bas de la zone défilée (la colonne au téléphone, le tableau
+// à la tablette). Rien ne se monte de lui-même : un IntersectionObserver pris sur
+// une colonne aussi haute que ses cartes voyait la fin « en vue » sans arrêt.
+function SuiteDeColonne({ cle, montees, onSuite }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const auDefilement = ({ target: zone }) => {
+      if (!(zone.scrollTop > 0) || !zone.contains(ref.current)) return
+      if (ref.current.getBoundingClientRect().top > zone.getBoundingClientRect().bottom + 1) return
+      onSuite(cle, montees + CARTES_PAR_PAQUET_AU_DOIGT)
+    }
+    // `scroll` ne remonte pas : on l'écoute en capture.
+    document.addEventListener('scroll', auDefilement, true)
+    return () => document.removeEventListener('scroll', auDefilement, true)
+  }, [cle, montees, onSuite])
+  return <div ref={ref} className="kb-col-suite h-px shrink-0" aria-hidden="true" />
+}
+
+const libelleSuivantes = (restants, exact) => {
+  if (!exact) return 'Voir les suivantes'
+  return restants === 1 ? 'Voir la suivante' : `Voir les ${restants} suivantes`
+}
+
+// Une fiche reçue deux fois (pages relues pendant une écriture) n'a qu'une carte.
+const sansDoublon = (leads) => [...new Map((leads ?? []).map((l) => [l.id, l])).values()]
+
+// Les retards d'abord ; avec le tri « la plus urgente d'abord », tout l'ordre
+// d'urgence. Le tri est stable : à rang égal l'ordre choisi est gardé.
+const ordonnerColonne = (leads, tri) => [...leads].sort(tri === 'urgence'
+  ? comparerProchaineAction
+  : (a, b) => (groupeUrgence(b) === 'retard') - (groupeUrgence(a) === 'retard'))
+
+// Colonne d'étape : zone droppable, compteur, retards, total devis. Une bande
+// (`bande`) repliée reste une zone de dépôt, comme toute colonne repliée.
 // LB9 — région nommée (axe/lecteur d'écran atteignent chaque colonne par son
 // libellé + compteur) ; en-têtes déjà épinglés hors du corps scrollant depuis
 // LB2 (P0 fondateur), aucune retouche nécessaire pour ça ici.
@@ -140,23 +164,52 @@ export const RENDER_CAP = 40
 // cartes (`children`) ne sont même pas montées — mais le `<section>` garde
 // EXACTEMENT le même `ref={setNodeRef}`/`id: col.key` qu'en dépliée : elle
 // reste une zone droppable à part entière (surbrillance `kb-over` incluse).
-function StageColumn({ col, collapsed, onToggleCollapse, children }) {
+function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
-  // Prévisionnel pondéré : total devis × probabilité SERVIE de l'étape (AANA67).
-  const probas = useProbabilitesEtape()
-  const forecast = ponderer(probas, col.key, col.totalDevis)
+  const exact = useContext(NombresExacts)
+  const nom = exact
+    ? `Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}` : `Étape ${col.label}`
   const chevronLabel = collapsed
     ? `Déplier la colonne ${col.label}`
     : `Replier la colonne ${col.label}`
   const sectionClassName = [
     'kb-col',
     isOver && 'kb-over',
-    collapsed && 'kb-col-collapsed',
+    collapsed && !bande && 'kb-col-collapsed',
+    collapsed && bande && 'kb-col-bande',
   ].filter(Boolean).join(' ')
+  // « N en retard » : la règle de la vue « En retard », comptée sur la colonne.
+  const enRetard = !exact || HORS_URGENCE.includes(col.key)
+    ? null : col.leads.filter((l) => groupeUrgence(l) === 'retard').length
+  if (collapsed && bande) {
+    // Le nom accessible commence par le texte écrit sur le bouton (libellé, puis nombre s'il est montré).
+    const libelle = `${col.label}${exact ? ` ${col.count}` : ''}, hors de cette liste, ouvrir`
+    return (
+      <section
+        ref={setNodeRef}
+        aria-label={nom}
+        className={sectionClassName}
+      >
+        <button
+          type="button"
+          className="kb-col-bande-btn"
+          aria-expanded="false"
+          aria-label={libelle}
+          title={libelle}
+          onClick={onToggleCollapse}
+        >
+          <span className="kb-col-title">{col.label}</span>
+          {exact && ' '}
+          {exact && <span className="kb-col-count" id={`kb-bande-${col.key}`}>{col.count}</span>}
+          <span className="kb-col-bande-fleche" aria-hidden="true"><ChevronRight size={16} /></span>
+        </button>
+      </section>
+    )
+  }
   return (
     <section
       ref={setNodeRef}
-      aria-label={`Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}`}
+      aria-label={nom}
       className={sectionClassName}
       style={{ '--kb-accent': col.color }}
     >
@@ -176,22 +229,12 @@ function StageColumn({ col, collapsed, onToggleCollapse, children }) {
             />
           </button>
           {!collapsed && <span className="kb-col-title">{col.label}</span>}
-          <span className="kb-col-count">{col.count}</span>
+          {exact && <span className="kb-col-count">{col.count}</span>}
         </div>
-        {/* LB9 — une SEULE rangée « total MAD · Prév. pondéré » (au lieu de
-            deux lignes empilées) ; le tooltip explique la pondération
-            la table SERVIE (useProbabilitesEtape — jamais une table locale).
-            APX6 — la somme porte explicitement `.num` (typographie de données)
-            et s'aligne à DROITE de l'en-tête. */}
-        {!collapsed && col.totalDevis > 0 && (
-          <span
-            className="kb-col-money num"
-            title={probas
-              ? `Prévisionnel pondéré à ${Math.round((probas[col.key] ?? 0) * 100)} % (probabilité de conversion à cette étape)`
-              : 'Prévisionnel pondéré indisponible'}
-          >
-            {formatMAD(col.totalDevis)} · Prév. {forecast == null ? '—' : formatMAD(forecast)}
-          </span>
+        {!collapsed && enRetard != null && <span className="kb-col-retard">{enRetard} en retard</span>}
+        {/* Sa ligne est gardée pendant la lecture : les cartes ne bougent pas à la fin. */}
+        {!collapsed && !exact && !HORS_URGENCE.includes(col.key) && (
+          <span className="kb-col-retard-place" aria-hidden="true">&nbsp;</span>
         )}
       </header>
       {collapsed ? (
@@ -201,7 +244,8 @@ function StageColumn({ col, collapsed, onToggleCollapse, children }) {
            unique) : le tabindex clavier a déménagé sur .kb-board. */
         <div className="kb-col-body">
           {col.count === 0 ? (
-            <div className="kb-col-empty">Déposer un lead ici</div>
+            /* Liste lue en partie : une colonne sans carte ne se dit pas vide. */
+            <div className="kb-col-empty">{exact ? 'Déposer un lead ici' : 'Lecture en cours…'}</div>
           ) : (
             children
           )}
@@ -226,7 +270,7 @@ export default function KanbanView({
   onToggleSelect,
   onPlanifierRelance,
   onMarkPerdu,
-  // ACVI73 — réponse de `sla-breach` ({ sla_hours, results }), portée par LeadsPage.
+  // ACVI73 — résumé `sla-breach` ({ sla_hours, ids, … }), porté par LeadsPage.
   sla,
   // LB9 — coach d'état vide à DEUX paliers, même idiome que ChartsView
   // (totalLeads/onClearFilters déjà câblés là-bas sur `leads.length`/
@@ -245,6 +289,12 @@ export default function KanbanView({
   // comportement au desktop et perd seulement le drag tactile.
   dragMode = false,
   onExitDragMode,
+  // Les bandes comptent les fiches que la vue courante masque : tous les leads
+  // chargés, les filtres (sans la vue) et le compte connecté. Absents, les
+  // bandes lisent `leads`.
+  poolHorsListe,
+  filtres,
+  moi,
 }) {
   // VX135 — préférence reduced-motion lue en JS : le tilt (transform statique
   // posé par dnd-kit/CSS) et le dropAnimation (JS pur) échappent tous deux au
@@ -254,11 +304,7 @@ export default function KanbanView({
   // usePanScroll.js) : ref à poser sur `.kb-board`, aucun autre câblage —
   // le hook attache lui-même ses écouteurs natifs pointerdown/move/up/cancel.
   const boardRef = usePanScroll()
-  // ORDRE FONDATEUR 2026-08-01 — le bandeau éphémère « On ne recule pas une
-  // étape » DISPARAÎT : il annonçait un refus qui n'existe plus. Un recul se
-  // demande maintenant (useConfirmerRecul), il ne se signale plus après coup.
-  const confirmerRecul = useConfirmerRecul()
-  const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
+  const nombresExacts = useContext(NombresExacts)
   /* PHYSIQUE TACTILE (B1/B2) — deux défauts du TouchSensor, corrigés ensemble.
      B2 : `{ delay: 150, tolerance: 8 }` armait un drag pendant un scroll LENT
      (150 ms de contact, 8 px de tolérance : un pouce qui démarre doucement
@@ -286,7 +332,7 @@ export default function KanbanView({
     activationConstraint: { delay: 300, tolerance: 5 },
   })
   // VX192 — sensor clavier natif (@dnd-kit/core), 0 dépendance.
-  const keyboardSensor = useSensor(KeyboardSensor)
+  const keyboardSensor = useSensor(KeyboardSensor, leadKeyboardOptions)
   // `useSensors` filtre les entrées nulles : l'arité de l'appel (donc ses
   // dépendances) reste constante, seul le tableau produit rétrécit.
   const sensors = useSensors(
@@ -315,26 +361,42 @@ export default function KanbanView({
     return () => el.removeEventListener('scrollend', onSettle)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- boardRef est un ref stable (D-ENF22)
   }, [pointerCoarse])
-  const columns = useMemo(() => groupLeadsByStage(leads, tri), [leads, tri])
+  const enUrgence = Boolean(filtres?.vue)
+  const columns = useMemo(() => {
+    let colonnes = groupLeadsByStage(sansDoublon(leads), tri)
+    if (enUrgence && poolHorsListe) {
+      const sansVue = filtrerLeads(sansDoublon(poolHorsListe), { ...filtres, vue: '' }, { myUsername: moi })
+      const horsVue = groupLeadsByStage(sansVue, tri)
+      colonnes = colonnes.map((col, i) => (HORS_URGENCE.includes(col.key) ? horsVue[i] : col))
+    }
+    return colonnes.map((col) => ({ ...col, leads: ordonnerColonne(col.leads, tri) }))
+  }, [leads, tri, enUrgence, poolHorsListe, filtres, moi])
+  const estBande = (cle) => enUrgence && HORS_URGENCE.includes(cle)
+  const dansLaListe = useMemo(() => new Set((leads ?? []).map((l) => l.id)), [leads])
+  // Une bande est fermée à chaque visite : son ouverture n'est pas gardée.
+  const [bandes, setBandes] = useState({})
   const slaHours = sla?.sla_hours ?? 0
-  const slaIds = useMemo(() => new Set((sla?.results ?? []).map((l) => l.id)), [sla])
-  const [activeLead, setActiveLead] = useState(null)
+  // Un serveur ancien (pendant un déploiement) ne sert pas `ids` : ses `results` portent tous les leads.
+  const slaIds = useMemo(() => new Set(sla?.ids ?? (sla?.results ?? []).map((r) => r.id)), [sla])
 
   // LB10 — repli de colonne PERSISTÉ (localStorage, features/kanban/
   // collapsedColumns.js) : lu UNE FOIS au montage (lazy useState — jamais de
   // repli par défaut, `readCollapsedStages()` renvoie `[]` tant que
   // l'utilisatrice n'a jamais replié une colonne), écrit à chaque bascule.
-  // APX9 — combien de cartes sont MONTÉES par étape (jamais combien sont
-  // chargées : tout est déjà en mémoire). Défaut RENDER_CAP.
-  // Cet état ne sert QU'AU DESKTOP : au doigt on monte tout (ordre fondateur
-  // 2026-08-01), il n'y a donc ni plafond à repousser ni bouton pour le faire.
-  const [limiteParEtape, setLimiteParEtape] = useState({})
-  const chargerPlus = useCallback((stageKey) => {
-    setLimiteParEtape((prev) => ({
-      ...prev,
-      [stageKey]: (prev[stageKey] ?? RENDER_CAP) + RENDER_CAP,
-    }))
+  // Les colonnes dont « Voir les N suivantes » a été cliqué (à la souris).
+  const [colonnesEntieres, setColonnesEntieres] = useState(() => new Set())
+  const voirSuivantes = useCallback((stageKey) => {
+    setColonnesEntieres((prev) => new Set(prev).add(stageKey))
   }, [])
+  // L5F-310 — au doigt, le nombre de cartes montées par colonne ; il ne fait que
+  // croître : une carte montée (donc cochable) le reste.
+  const [monteesAuDoigt, setMonteesAuDoigt] = useState({})
+  const monterSuite = useCallback((stageKey, nombre) => {
+    setMonteesAuDoigt((prev) => ({ ...prev, [stageKey]: nombre }))
+  }, [])
+  const parPaquets = pointerCoarse
+  const fenetreBasse = useIsMobile('(max-height: 800px)')
+  const cartesAuRepos = fenetreBasse ? CARTES_AU_REPOS_FENETRE_BASSE : CARTES_AU_REPOS
 
   /* EZ14 — adoption n°7 : sur le board, la RÉASSIGNATION gagne l'undo.
      (L'adoption n°8 — l'étape au clavier via StageMover — est morte avec le
@@ -365,67 +427,21 @@ export default function KanbanView({
     })
   }, [])
 
+  const {
+    activeLead, handleDragStart, handleDragEnd, handleDragCancel,
+    deplacerDepuisMenu, dialogueRaisonFroid,
+  } = useDeplacementKanban(onChangeStage)
+
   // VX192 — annonces FR : id de lead → nom, id de colonne → libellé d'étape.
   const announcements = useMemo(() => {
-    const byId = new Map((leads ?? []).map((l) => [l.id, l]))
+    const byId = new Map(columns.flatMap((c) => c.leads).map((l) => [l.id, l]))
     const labelFor = (id) => {
       if (STAGE_LABELS[id]) return STAGE_LABELS[id]
       const l = byId.get(id)
       return l?.nom || `#${id}`
     }
     return buildKanbanAnnouncements(labelFor)
-  }, [leads])
-
-  const handleDragStart = ({ active }) => {
-    setActiveLead(active.data.current?.lead ?? null)
-  }
-
-  const handleDragEnd = async ({ active, over }) => {
-    setActiveLead(null)
-    const lead = active.data.current?.lead
-    if (!lead || !over || over.id === lead.stage || !onChangeStage) return
-    // LB4 — garde-fou UI : MÊME règle que le serveur (isStageMoveAllowed,
-    // miroir _bulk_stage_allowed, stages.js). Bug #7 (recon2-03) : l'ancien
-    // `stageRank` local classait COLD au rang le plus HAUT → tout drag
-    // COLD→actif était refusé comme un recul, alors que le serveur autorise
-    // DÉJÀ cette réactivation (COLD est un parking, pas un rang avancé).
-    // ORDRE FONDATEUR 2026-08-01 — un drop EN ARRIÈRE n'est plus refusé : il
-    // pose une question. Confirmée, elle emprunte le MÊME chemin
-    // d'enregistrement avec le marqueur `confirmeRecul` (que LeadsPage traduit
-    // en `confirme_recul` dans le PATCH) ; annulée, on ne touche à rien — la
-    // carte n'a jamais quitté sa colonne (aucun optimiste n'a été dispatché).
-    // Les deux prédicats sont exclusifs et couvrent tout couple distinct : ce
-    // `return` défensif ne se déclenche donc jamais en pratique.
-    const enAvant = isStageMoveAllowed(lead.stage, over.id)
-    const enArriere = isStageMoveBackward(lead.stage, over.id)
-    if (!enAvant && !enArriere) return
-    if (enArriere && !(await confirmerRecul(lead, over.id))) return
-    // Décision fondateur 08/10/2026 — quitter « Signé » vers Froid (pas un
-    // recul) dés-accepte AUSSI le devis côté serveur : même question.
-    if (!enArriere && isSortieSigne(lead.stage, over.id)
-        && !(await confirmerRecul(lead, over.id))) return
-    // ACVI9 — le Froid exige une raison côté serveur : on la demande avant le PATCH.
-    let parcRaison
-    if (over.id === COLD_STAGE) {
-      parcRaison = await demanderRaisonFroid(lead)
-      if (!parcRaison) return
-    }
-    onChangeStage(lead, over.id, { confirmeRecul: enArriere, parcRaison })
-    // LB12 — la carte déposée se RE-PARENTE dans sa nouvelle colonne (React
-    // démonte/remonte l'instance — un `key={lead.id}` qui change de tableau
-    // parent n'est jamais un simple déplacement DOM) : sans ça, le focus
-    // retombe sur `<body>` (recon-05 a11y #4). `requestAnimationFrame`
-    // laisse le re-rendu déclenché par `onChangeStage` (dispatch Redux
-    // optimiste) se poser avant de chercher le nœud dans sa NOUVELLE colonne
-    // — même chemin, souris OU clavier (KeyboardSensor passe par ce même
-    // `handleDragEnd`). Un drop refusé/annulé/sur-place ne re-parente rien :
-    // le focus reste naturellement sur la carte d'origine, aucun code requis.
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-lead-id="${lead.id}"]`)?.focus()
-    })
-  }
-
-  const handleDragCancel = () => setActiveLead(null)
+  }, [columns])
 
   // VX147 — « 0 lead » unifié sur `EmptyState` (calqué sur ChartsView, la
   // seule vue déjà correcte) au lieu de 6 colonnes vides en texte brut.
@@ -461,7 +477,7 @@ export default function KanbanView({
       sensors={sensors}
       accessibility={{
         announcements,
-        screenReaderInstructions: kanbanScreenReaderInstructions,
+        screenReaderInstructions: leadScreenReaderInstructions,
       }}
       // LB11 — autoScroll intégré à DndContext (blueprint D2) : était inerte
       // tant qu'aucun conteneur ne scrollait réellement (LB2 l'a réveillé).
@@ -500,18 +516,17 @@ export default function KanbanView({
           <StageColumn
             key={col.key}
             col={col}
-            collapsed={collapsedStages.has(col.key)}
-            onToggleCollapse={() => toggleCollapsed(col.key)}
+            bande={estBande(col.key)}
+            collapsed={estBande(col.key) ? !bandes[col.key] : collapsedStages.has(col.key)}
+            onToggleCollapse={() => (estBande(col.key)
+              ? setBandes((prev) => ({ ...prev, [col.key]: !prev[col.key] }))
+              : toggleCollapsed(col.key))}
           >
-            {/* APX9 — plafond de RENDU au DESKTOP : on ne monte que les N
-                premières cartes, le reste attend « Charger plus ». Les données
-                sont déjà en mémoire — aucun appel réseau ici.
-                AU DOIGT : aucun plafond (ordre fondateur 2026-08-01) — la
-                colonne est un rouleau qu'on parcourt au pouce, `restants`
-                vaut donc 0 et le bouton n'est jamais rendu. */}
             {(() => {
               const visibles = col.leads
-              const limite = pointerCoarse ? visibles.length : (limiteParEtape[col.key] ?? RENDER_CAP)
+              let limite = pointerCoarse || colonnesEntieres.has(col.key)
+                ? visibles.length : cartesAuRepos
+              if (parPaquets) limite = monteesAuDoigt[col.key] ?? CARTES_PAR_PAQUET_AU_DOIGT
               const restants = Math.max(0, visibles.length - limite)
               return (
                 <>
@@ -519,6 +534,7 @@ export default function KanbanView({
                     <DraggableCard
                       key={lead.id}
                       lead={lead}
+                      moi={moi}
                       slaHours={slaHours}
                       slaEnRetard={slaIds.has(lead.id)}
                       busy={lead.id === busyLeadId}
@@ -529,12 +545,22 @@ export default function KanbanView({
                       onReassign={onReassign ? reassignAvecUndo : undefined}
                       selected={selected.has(lead.id)}
                       selectionActive={selected.size > 0}
-                      onToggleSelect={onToggleSelect}
+                      // Une fiche hors de la liste ne se coche pas : la barre
+                      // en masse n'agit que sur ce que la liste montre.
+                      onToggleSelect={dansLaListe.has(lead.id) ? onToggleSelect : undefined}
                       onPlanifierRelance={onPlanifierRelance}
                       onMarkPerdu={onMarkPerdu}
+                      onDeplacer={onChangeStage ? deplacerDepuisMenu : undefined}
                     />
                   ))}
-                  <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
+                  {restants > 0 && parPaquets && (
+                    <SuiteDeColonne cle={col.key} montees={limite} onSuite={monterSuite} />
+                  )}
+                  {restants > 0 && !parPaquets && (
+                    <button type="button" className="kb-voir-suivantes" onClick={() => voirSuivantes(col.key)}>
+                      {libelleSuivantes(restants, nombresExacts)}
+                    </button>
+                  )}
                 </>
               )
             })()}

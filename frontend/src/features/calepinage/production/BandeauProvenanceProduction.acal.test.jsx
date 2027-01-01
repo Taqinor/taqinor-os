@@ -285,6 +285,22 @@ describe('Production de la conception — devis envoyé déjà révisé (R27-2),
   }
   const montrer = (b) => render(<MemoryRouter><ProductionDeLaConception bloc={b} /></MemoryRouter>)
 
+  it('L93 (ACAL1833, dossier 984) — une seule carte pour une fiche absente : la désignation ne redit pas le refus du moteur', () => {
+    const phrase = 'L’onduleur désigné à l’étape Électrique (« fiche produit #1273 ») n’est pas chiffré : il n’est pas au catalogue de vente de la société (inconnu ou archivé).'
+    const refuse = { production_annuelle_kwh: null, designations: [phrase], devis_envoye: null, devis_lie: null }
+    const lire = (motif, extra = {}) => {
+      const { container, unmount } = render(<MemoryRouter><ProductionDeLaConception bloc={{ ...bloc(null), ...refuse, ...extra }} conceptionRefusee={motif && { champ: 'conception', motif }} /></MemoryRouter>)
+      const lu = container.textContent
+      unmount()
+      return lu
+    }
+    const motif = 'Produit 1273 introuvable dans le catalogue vendable de la société (inconnu, archivé ou sans prix de vente).'
+    expect(lire(motif)).toBe('')
+    expect(lire(motif, { production_annuelle_kwh: 9000 })).toMatch(/^Production de la conception : 9.000 kWh par an$/)
+    // une autre fiche, un autre refus, ou aucun refus : la phrase reste dite
+    for (const autre of [motif.replace('1273', '88'), 'Aucune facture sur le lead.', null]) expect(lire(autre)).toContain(phrase)
+  })
+
   it('lot 90 (B68) — l’onduleur nommé est celui de l’étape Électrique : une phrase écrite pour l’ancien est tue, et l’attente est dite', () => {
     const phrase = "Onduleur désigné à la main « Onduleur A 100kW » : il sert l'option sans batterie."
     const lire = (extra, reference) => {
@@ -544,6 +560,13 @@ describe('R104-12 — la consommation qui n’est pas celle du devis est dite', 
     ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')), ...plus })
   const note = (data, props = {}) => {
     render(<MemoryRouter><TuilesResultat data={data} {...props} /></MemoryRouter>)
+    // L93 (ACAL1302) — sous l'anneau, un mot le dit et la phrase s'ouvre avec « Pourquoi ce chiffre ? » (tuile de 212 px).
+    const [mot, pourquoi] = [document.querySelector('[data-tuile="devis-different"]'), screen.queryByRole('button', { name: 'Pourquoi ce chiffre ?' })]
+    if (mot) {
+      expect(mot).toHaveTextContent('Consommation autre que celle du devis')
+      expect(document.querySelector('[data-tuile="consommation-du-devis"]')).toBeNull()
+      fireEvent.click(pourquoi)
+    }
     return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="consommation-du-devis"]')
   }
 

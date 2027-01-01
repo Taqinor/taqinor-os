@@ -20,6 +20,7 @@ Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 import datetime
 import itertools
 import json
+import pathlib
 import re
 from unittest import mock
 
@@ -46,13 +47,21 @@ from apps.crm.cadence_views import (
 from apps.crm.views import LeadViewSet
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
-from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+from apps.roles.permissions_registre import (
+    CANONICAL_SYSTEM_ROLES, COMMERCIAL_PERMISSIONS,
+    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+from apps.crm.controle_listes import LISTES as LISTES_DU_CONTROLE
+from apps.crm.tests_cockpit_controle import URL as URL_CONTROLE
+from apps.crm.tests_cockpit_controle import _Base as _BaseControle
 
 User = get_user_model()
 
 GEL = datetime.datetime(2026, 9, 30, 10, 0, tzinfo=horaires.CASABLANCA)
 URL = '/api/django/crm/relance-etapes/'
 A_FAIRE = RelanceEtape.Statut.A_FAIRE
+CONTRAT_CONTROLE = json.loads(
+    (pathlib.Path(__file__).parent / 'contract_samples'
+     / 'controle_suivi.json').read_text(encoding='utf-8'))
 
 #: Une étape de chaque TYPE-TÂCHE de la table : (cadence, clé, libellé).
 TACHES = (
@@ -281,11 +290,10 @@ TABLE = (
     ('chaine_commerciale', 'get', 'relance-etapes/chaine-commerciale/',
      {},
      (200, 0), (200, 0), (403, None), (200, 0)),
-    # constat : le Technicien (aucun droit CRM) est servi sur ``controle/``,
-    # et y lit la ligne d'un commercial de son équipe (même superviseur).
+    # L5S-043 : sans droit CRM ni fiche à suivre, le contrôle est vide.
     ('controle', 'get', 'relance-etapes/controle/',
      {},
-     (200, 2), (200, 1), (200, 1), (200, 0)),
+     (200, 2), (200, 1), (200, 0), (200, 0)),
     ('message', 'get', 'relance-etapes/{whatsapp}/message/',
      {},
      (200, None), (200, None), (403, None), (404, None)),
@@ -504,6 +512,38 @@ class TableRolesRoutesTests(_Base):
                         getattr(reponse, 'data', None))
         self.assertEqual(mail.outbox, [])
 
+    def _controle(self, role, requete=''):
+        return self._appeler(
+            role, 'get', 'relance-etapes/controle/' + requete, {})
+
+    def test_sans_droit_ni_fiche_le_controle_est_vide_et_le_dit(self):
+        """L5S-043 — 200 (jamais 403), aucune ligne, aucun nom, la raison ;
+        les paramètres ne sont pas lus (aucun responsable devinable)."""
+        commercial = self.comptes['commercial']
+        for requete in ('', f'?owner={commercial.pk}', '?owner=999999',
+                        '?jours=abc'):
+            with self.subTest(requete=requete):
+                reponse = self._controle('technicien', requete)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(
+                    reponse.data, CONTRAT_CONTROLE['exemple_hors_role'])
+                corps = json.dumps(reponse.data)
+                self.assertNotIn(commercial.username, corps)
+                self.assertNotIn('Essai suivi', corps)
+
+    def test_avec_le_droit_ou_une_fiche_le_controle_est_servi(self):
+        """Témoin : une réponse servie porte ``raison`` nulle."""
+        for role in ('directeur', 'commercial', 'autre_societe'):
+            with self.subTest(role=role):
+                self.assertIsNone(self._controle(role).data['raison'])
+        self._touche(self._fiche(
+            self.company, self.comptes['technicien'], 9,
+            stage=stages.CONTACTED), heures=-72)
+        reponse = self._controle('technicien')
+        self.assertIsNone(reponse.data['raison'])
+        self.assertIn(self.comptes['technicien'].pk,
+                      [c['id'] for c in reponse.data['commerciaux']])
+
     def _lectures(self, roles):
         """Le corps JSON de chaque GET de la table, pour ces rôles, sans
         l'identifiant de requête (neuf à chaque refus)."""
@@ -531,3 +571,336 @@ class TableRolesRoutesTests(_Base):
         for cle, corps in self._lectures(('autre_societe',)).items():
             with self.subTest(cle=cle):
                 self.assertNotIn(f'Essai suivi {self.company.pk}-', corps)
+
+
+# ── L5S-044 — deux sociétés aux mêmes noms et mêmes dates ────────────────────
+#: Les routes d'ÉCRITURE de la table qui rendent un compteur.
+ECRITURES_A_COMPTEUR = ('deleguer', 'placement_cadences', 'liste_froide')
+#: Une seule chose lue (une fiche, une touche) : rien de neuf à y compter.
+LECTURES_D_UNE_FICHE = ('message', 'journal', 'panneau_appel')
+
+
+def _routes_a_liste_ou_compteur():
+    return [(action, methode, chemin, corps)
+            for action, methode, chemin, corps, *_ in TABLE
+            if methode == 'get' or action in ECRITURES_A_COMPTEUR]
+
+
+class DepartageDesEgalitesTests(_Base):
+    """L5S-240 — deux étapes à égalité TOTALE de tri (même jour, même heure,
+    même rang, même fiche jumelle) sortent toujours dans le même ordre : par
+    identifiant. Sans départage, la base rend l'ordre qu'elle veut."""
+
+    def _deux_etapes_a_egalite(self):
+        etapes = [self._etape(self._lead(nom='Prospect égalité'))
+                  for _ in range(2)]
+        # Réécrire la PREMIÈRE la place après la seconde dans la table : sans
+        # départage, c'est l'ordre que la base rend.
+        RelanceEtape.objects.filter(pk=etapes[0].pk).update(libelle='Appel')
+        return [e.pk for e in etapes]
+
+    def _ids_servis(self, url):
+        reponse = self.api.get(url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        lignes = reponse.data
+        if not isinstance(lignes, list):
+            lignes = lignes['results']
+        return [ligne['id'] for ligne in lignes]
+
+    def test_la_file_departage_par_identifiant(self):
+        attendus = self._deux_etapes_a_egalite()
+        for _ in range(3):
+            self.assertEqual(self._ids_servis(URL + '?scope=all'), attendus)
+
+    def test_le_suivi_departage_par_identifiant(self):
+        attendus = self._deux_etapes_a_egalite()
+        jour = GEL.astimezone(horaires.CASABLANCA).date()
+        url = (f'{URL}suivi/?date_debut={jour - datetime.timedelta(days=1)}'
+               f'&date_fin={jour + datetime.timedelta(days=1)}')
+        for _ in range(3):
+            self.assertEqual(self._ids_servis(url), attendus)
+
+
+class DeuxSocietesTests(_Base):
+    """L5S-044 — chaque liste et chaque compteur du suivi, lus dans une société
+    qui a une JUMELLE : mêmes noms, mêmes dates, mêmes gestes."""
+
+    _appeler = TableRolesRoutesTests._appeler
+    _compte = TableRolesRoutesTests._compte
+    _touche = TableRolesRoutesTests._touche
+
+    def setUp(self):
+        super().setUp()
+        for cible in ('notify', 'notify_many'):
+            patcheur = mock.patch(f'apps.notifications.services.{cible}')
+            patcheur.start()
+            self.addCleanup(patcheur.stop)
+        jumelle = Company.objects.create(
+            nom=f'Essai jumelle {self.n}', slug=f'essai-jumelle-{self.n}')
+        CompanyProfile.objects.get_or_create(company=jumelle)
+        self.societes = {'ici': self._societe(self.company),
+                         'jumelle': self._societe(jumelle)}
+
+    def _societe(self, company):
+        directeur = self._compte(company, 'Directeur')
+        commercial = self._compte(company, 'Commercial', directeur)
+        for compte, prenom in ((directeur, 'Essai D'), (commercial, 'Essai C')):
+            compte.first_name = prenom
+            compte.save(update_fields=['first_name'])
+        equipe = EquipeCommerciale.objects.create(
+            company=company, nom='Équipe essai', responsable=directeur)
+        equipe.membres.add(commercial)
+        return {'company': company, 'directeur': directeur,
+                'commercial': commercial, 'equipe': equipe, 'rang': 0}
+
+    def _fiche_jumelle(self, societe, owner, **champs):
+        societe['rang'] += 1
+        champs.setdefault('stage', stages.CONTACTED)
+        return Lead.objects.create(
+            company=societe['company'], owner=owner,
+            nom=f'Essai jumeau {societe["rang"]:03d}',
+            telephone=f'+212600001{societe["rang"]:03d}', **champs)
+
+    def _lot(self, nom):
+        """De quoi faire bouger chaque liste et chaque compteur."""
+        societe = self.societes[nom]
+        lots = {}
+        for qui in (societe['commercial'], societe['directeur']):
+            lots[qui.pk] = self._lot_de(societe, qui)
+        societe.setdefault('lot', lots[societe['commercial'].pk])
+
+    def _lot_de(self, societe, qui):
+        jour = GEL.date()
+        due = self._fiche_jumelle(societe, qui, relance_date=jour)
+        etape = self._touche(due)
+        whatsapp = self._touche(
+            self._fiche_jumelle(societe, qui), heures=-72, ordre=1,
+            libelle="Message d'identité", canal=RelanceEtape.Canal.WHATSAPP)
+        self._touche(due, heures=-1, ordre=1, statut=RelanceEtape.Statut.FAIT,
+                     traite_le=GEL, traite_par=qui, outcome='joint')
+        joint = self._fiche_jumelle(societe, qui)
+        LeadActivity.objects.create(
+            company=societe['company'], lead=joint, user=qui,
+            kind=LeadActivity.Kind.APPEL, outcome='joint', body='Essai')
+        self._fiche_jumelle(societe, qui, visite_prevue_le=jour
+                            + datetime.timedelta(days=3))
+        self._touche(self._fiche_jumelle(societe, qui), cadence='generique',
+                     cle=CLE_DEVIS, libelle='Préparer le devis')
+        self._fiche_jumelle(societe, qui, stage=stages.NEW)
+        self._fiche_jumelle(societe, qui, stage=stages.COLD)
+        # Une cadence menée à son terme : le compteur absolu du bilan.
+        self._touche(self._fiche_jumelle(societe, qui),
+                     statut=RelanceEtape.Statut.FAIT, traite_le=GEL,
+                     traite_par=qui, outcome='joint')
+        self._fiche_jumelle(societe, None, stage=stages.NEW,
+                            source=Lead.Source.ODOO_IMPORT_TEST)
+        return {'lead': due.pk, 'etape': etape.pk, 'whatsapp': whatsapp.pk}
+
+    def _lire(self, nom):
+        """Les réponses de la société ``nom``, pour son Directeur et son
+        Commercial, sans l'identifiant de requête ni celui de la touche qu'une
+        écriture annulée venait de créer (neufs à chaque appel)."""
+        societe = self.societes[nom]
+        self.comptes = {role: societe[role]
+                        for role in ('directeur', 'commercial')}
+        self.ids = {**societe['lot'], 'equipe': societe['equipe'].pk,
+                    'commercial': societe['commercial'].pk}
+        lues = {}
+        for action, methode, chemin, corps in _routes_a_liste_ou_compteur():
+            for role in self.comptes:
+                reponse = self._appeler(role, methode, chemin, corps)
+                lues[action, methode, chemin, role] = (
+                    reponse.status_code, re.sub(
+                        r'"request_id": "[0-9a-f]+"'
+                        + (r'|"etape": \d+' if methode == 'post' else ''), '',
+                        json.dumps(getattr(reponse, 'data', None),
+                                   sort_keys=True, default=str)))
+        return lues
+
+    def _inchangees(self, avant, apres):
+        for cle, lue in avant.items():
+            with self.subTest(route=cle):
+                self.assertEqual(apres[cle], lue)
+
+    def test_rien_de_la_jumelle_dans_les_listes_ni_les_compteurs(self):
+        self._lot('ici')
+        self._lot('jumelle')
+        ici = self._lire('ici')
+        self._lot('jumelle')
+        self._inchangees(ici, self._lire('ici'))
+        jumelle = self._lire('jumelle')
+        self._lot('ici')
+        self._inchangees(jumelle, self._lire('jumelle'))
+        # Témoin : le même lot posé ICI se voit sur chaque route — aucune ne
+        # passe l'essai parce qu'elle ne lisait rien.
+        apres = self._lire('ici')
+        muettes = {f'{methode} {chemin}'
+                   for (action, methode, chemin, role), lue in ici.items()
+                   if action not in LECTURES_D_UNE_FICHE
+                   and '?lead=' not in chemin
+                   and all(apres[action, methode, chemin, r] == ici[
+                       action, methode, chemin, r]
+                       for r in ('directeur', 'commercial'))}
+        self.assertEqual(muettes, set())
+
+
+class PorteeServieTests(_BaseControle):
+    """L5S-271 — ``portee`` dit ce que couvrent les chiffres du demandeur."""
+
+    def _compte(self, nom, permissions, **champs):
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom=nom,
+            defaults={'permissions': list(permissions)})
+        return self._utilisateur(
+            f'p{next(self._k)}', role=role, **champs)
+
+    def _portee(self, compte, requete=''):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        resp = api.get(URL_CONTROLE + requete)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data['portee']
+
+    def test_un_commercial_lit_ses_dossiers(self):
+        commercial = self._compte('Commercial', COMMERCIAL_PERMISSIONS)
+        self.assertEqual(self._portee(commercial), 'mes_dossiers')
+        self.assertEqual(
+            self._portee(commercial, f'?owner={commercial.pk}'),
+            'mes_dossiers')
+
+    def test_un_commercial_qui_encadre_lit_son_equipe(self):
+        chef = self._compte('Commercial', COMMERCIAL_PERMISSIONS)
+        membre = self._compte(
+            'Commercial', COMMERCIAL_PERMISSIONS, supervisor=chef)
+        self.assertEqual(self._portee(chef), 'mon_equipe')
+        # La portée est celle du DEMANDEUR, pas celle du filtre ``owner``.
+        self.assertEqual(
+            self._portee(chef, f'?owner={membre.pk}'), 'mon_equipe')
+        self.assertEqual(self._portee(membre), 'mes_dossiers')
+
+    def test_un_commercial_responsable_lit_toute_la_societe(self):
+        compte = self._compte(
+            'Commercial responsable', COMMERCIAL_RESP_PERMISSIONS)
+        self.assertEqual(self._portee(compte), 'toute_la_societe')
+
+    def test_un_directeur_lit_toute_la_societe(self):
+        compte = self._compte('Directeur', DIRECTEUR_PERMISSIONS)
+        self.assertEqual(self._portee(compte), 'toute_la_societe')
+        self.assertEqual(
+            self._portee(compte, f'?owner={self.acteur.pk}'),
+            'toute_la_societe')
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Les bornes publiées de CHAQUE paramètre de requête des routes du suivi
+# ═══════════════════════════════════════════════════════════════════════════
+HORS_DE_TOUT = 10 ** 30
+
+
+class BornesPublieesDesParametresTests(_Base):
+    """Le schéma publié dit, pour CHAQUE paramètre de requête des lectures du
+    suivi, ce que la route accepte (api-fuzz) : toute valeur limite publiée
+    est servie, toute valeur juste hors des bornes publiées est refusée en
+    4xx, et un entier publié sans borne est servi quel qu'il soit."""
+
+    #: Les paramètres publiés SANS borne d'un côté au moins : la route les
+    #: sert quel que soit l'entier ou le texte. Un paramètre neuf sans borne
+    #: rougit ici tant qu'il n'est pas borné ou inscrit.
+    SANS_BORNE = {
+        ('', 'lead'), ('', 'owner'), ('', 'scope'),
+        ('suivi/', 'owner'), ('journal/', 'lead'),
+        ('cadences-echues/', 'jours'), ('cockpit-equipe/', 'equipe'),
+    }
+
+    #: Un paramètre que la route ne lit qu'AVEC un autre : ``page`` est la
+    #: page d'une ``liste`` (sans ``liste``, le contrôle entier est servi et
+    #: ``page`` n'est pas lue).
+    AVEC = {('controle/', 'page'): {'liste': LISTES_DU_CONTROLE[0]}}
+
+    def setUp(self):
+        super().setUp()
+        self.lead = self._lead()
+        self.etape = self._etape(self.lead)
+        jour = GEL.date().isoformat()
+        base = 'api/django/crm/'
+        self.routes = {
+            '': (f'/{base}relance-etapes/', {}),
+            'suivi/': (f'/{base}relance-etapes/suivi/',
+                       {'date_debut': jour, 'date_fin': jour}),
+            'controle/': (f'/{base}relance-etapes/controle/', {}),
+            'journal/': (f'/{base}relance-etapes/journal/',
+                         {'lead': self.lead.pk}),
+            'cadences-echues/': (
+                f'/{base}relance-etapes/cadences-echues/', {'jours': 3}),
+            'message/': (
+                f'/{base}relance-etapes/{self.etape.pk}/message/', {}),
+            'cockpit-equipe/': (f'/{base}cockpit-equipe/', {}),
+        }
+
+    def _publies(self):
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+
+        schema = SchemaGenerator(patterns=[
+            path('api/django/crm/', include(crm_urls)),
+        ]).get_schema(request=None, public=True)
+        publies = {}
+        for nom, (url, _base) in self.routes.items():
+            chemin = url.replace(f'/{self.etape.pk}/', '/{id}/')
+            operation = schema['paths'][chemin]['get']
+            publies[nom] = {
+                p['name']: p['schema']
+                for p in operation.get('parameters', ())
+                if p['in'] == 'query'}
+        return publies
+
+    @staticmethod
+    def _sondes(schema):
+        """``(servies, refusées, sans borne)`` : les valeurs limites que le
+        schéma admet, celles juste au-delà, et s'il laisse un côté ouvert."""
+        servies, refusees, ouvert = [], [], False
+        for forme in schema.get('anyOf', [schema]):
+            if 'enum' in forme:
+                servies += forme['enum']
+            elif forme['type'] == 'integer':
+                for cle, pas, loin in (('minimum', -1, -HORS_DE_TOUT),
+                                       ('maximum', 1, HORS_DE_TOUT)):
+                    if cle in forme:
+                        servies.append(forme[cle])
+                        refusees.append(forme[cle] + pas)
+                    else:
+                        servies.append(loin)
+                        ouvert = True
+            elif forme.get('maxLength') == 0:
+                servies.append('')
+            elif not ('format' in forme
+                      or {'pattern', 'maxLength'} <= forme.keys()):
+                servies += ['x' * 5000, 'é ù']
+                ouvert = True
+        return servies, refusees, ouvert
+
+    def test_chaque_borne_publiee_est_celle_de_la_route(self):
+        sans_borne, fautes, sondes = set(), [], 0
+        for route, parametres in self._publies().items():
+            url, base = self.routes[route]
+            for nom, schema in parametres.items():
+                servies, refusees, ouvert = self._sondes(schema)
+                if ouvert:
+                    sans_borne.add((route, nom))
+                for attendu, valeurs in (('servie', servies),
+                                         ('refusée', refusees)):
+                    for valeur in valeurs:
+                        sondes += 1
+                        statut = self.api.get(url, {
+                            **base, **self.AVEC.get((route, nom), {}),
+                            nom: valeur}).status_code
+                        juste = (400 <= statut < 500 if attendu == 'refusée'
+                                 else statut != 400 and statut < 500)
+                        if not juste:
+                            fautes.append(
+                                f'{route}?{nom}={str(valeur)[:24]} : '
+                                f'{statut}, attendue {attendu}')
+        self.assertEqual(fautes, [])
+        self.assertEqual(sans_borne, self.SANS_BORNE)
+        self.assertGreater(sondes, 60)

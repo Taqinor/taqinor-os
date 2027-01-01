@@ -17,6 +17,7 @@ import {
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
+import useDroitMetier from '../../sav/useDroitMetier'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
@@ -42,6 +43,7 @@ import { devisIntent } from './devisTabLogique'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import ContextRail from './ContextRail'
+import NoteFeuille from './NoteFeuille'
 import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
@@ -157,6 +159,8 @@ function lireTout(get) {
 export default function LeadWorkspace({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
+  // Faux tant que la liste n'est pas lue en entier : le total n'est pas écrit.
+  leadsQueueComplete = true,
   initialDevis = null, focusSection = null,
   onOpenDuplicate = null,
   onSigneRefuse = null,
@@ -170,6 +174,10 @@ export default function LeadWorkspace({
   // Même famille que `isMobile` ci-dessus (useIsMobile générique, requête
   // dédiée) — le SEUL jeu de seuils du bloc .lw-* reste 768/1024.
   const isTablet = useIsMobile('(min-width: 768px) and (max-width: 1023px)')
+  // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : l'onglet Historique).
+  const peutNoter = useDroitMetier('crm_modifier')
+  const noteEnFeuille = isMobile && peutNoter
+  const boutonNoteRef = useRef(null)
   const [contextSheetOpen, setContextSheetOpen] = useState(false)
   // Critique Fable #8 : à 768-1023 le rail contexte n'est monté QUE dans le
   // Sheet — « n » / actions ⌘K (lw:open-*) partaient dans le vide. Le shell
@@ -311,15 +319,15 @@ export default function LeadWorkspace({
   // fiche, recharge la frise ET relit l'historique (le serveur y écrit la ligne ; rien n'est
   // inventé à l'écran). `refreshHistorique` ne part qu'une fois par geste (une lecture en vol).
   const apresGesteRelance = useCallback(() => {
-    const relu = draft.refreshServer()
+    const relu = draft.refreshServer(leadId)
     setRelanceVersion((n) => n + 1)
     refreshHistorique()
     return relu
-  }, [draft, refreshHistorique])
+  }, [draft, leadId, refreshHistorique])
   // MAJEUR2 — en pleine page la fiche reste ouverte après « Signé » : elle se relit (puis `onSaved`) ; en fenêtre
   // elle est déjà fermée, seule la liste est prévenue.
   const apresSigne = useCallback(
-    () => (variant === 'page' ? apresGesteRelance() : onSaved?.()), [variant, apresGesteRelance, onSaved])
+    () => (variant === 'page' ? apresGesteRelance() : onSaved?.(undefined, leadId)), [variant, apresGesteRelance, onSaved, leadId])
   // PV22 — « Concevoir la toiture (3D) » : la liste des brouillons à départager
   // (plusieurs candidats) et le message SERVEUR quand le dimensionnement
   // automatique est refusé. `null` = aucun dialogue ouvert.
@@ -369,11 +377,11 @@ export default function LeadWorkspace({
             description: 'Retrouvable avec le filtre « Archivés » de la liste des leads.',
             duration: 10000,
             onUndo: () => {
-              dispatch(restoreLead(leadId)).unwrap().then(() => onSaved?.()).catch(() => {})
+              dispatch(restoreLead(leadId)).unwrap().then(() => onSaved?.(undefined, leadId)).catch(() => {})
             },
           })
         }
-        onSaved?.()
+        onSaved?.(undefined, leadId)
         onClose?.()
       } catch { console.warn('LeadWorkspace (relay) : silencieux') } finally { setArchiveBusy(false) }
     })
@@ -400,8 +408,10 @@ export default function LeadWorkspace({
     }
     // ACVI9 — le Froid exige une raison : demandée avant le PATCH, annulée rien ne part.
     if (cible === COLD_STAGE) {
-      const parcRaison = await demanderRaisonFroid(fiche)
-      return parcRaison ? changeStage(cible, { parcRaison }) : undefined
+      // L5F-308 — l'écriture part du dialogue, qui garde le refus sous la raison.
+      await demanderRaisonFroid(fiche,
+        (parcRaison) => changeStage(cible, { parcRaison, refusSousChamp: true }))
+      return undefined
     }
     if (!isStageMoveBackward(stageCourant, cible)) return changeStage(cible)
     const ok = await confirmerRecul(fiche, cible)
@@ -534,7 +544,7 @@ export default function LeadWorkspace({
       // 'apply-card' : volontairement inerte pour l'instant (hors périmètre).
       // Un `refresh` générique ne change pas la relance : fiche + historique seulement, aucun bump
       // de `relanceVersion` (il relirait la frise et les étapes pour rien).
-      case 'refresh': { const relu = draft.refreshServer(); refreshHistorique(); return relu }
+      case 'refresh': { const relu = draft.refreshServer(leadId); refreshHistorique(); return relu }
       // MRY15 — raccourcis du menu « ⋯ » du rail identité (contrat
       // PerduPopover : jamais de crmApi direct dans le rail, il passe
       // toujours par onAction). Cadence par défaut 'contact' — le choix
@@ -719,7 +729,7 @@ export default function LeadWorkspace({
   // picker Responsable de l'IdentityRail (hook DOM stable `.ap-trigger` —
   // fichier d'une autre lane, jamais importé), `n` bascule Historique +
   // focus composer (événement `lw:open-note-composer`, ContextRail — LW19-21
-  // — DOIT écouter). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
+  // — DOIT écouter ; au téléphone, `NoteFeuille`). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
   const focusedHandlers = useMemo(() => ({
@@ -799,7 +809,7 @@ export default function LeadWorkspace({
     : (!waPhone ? 'Numéro de téléphone invalide' : null)
 
   const bandeauExemple = leadExemple && (
-    <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(); onClose?.() }} />
+    <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(undefined, leadId); onClose?.() }} />
   )
 
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
@@ -816,7 +826,7 @@ export default function LeadWorkspace({
                 ◀
               </IconButton>
               {queueIndex >= 0 && (
-                <span className="lw-nav-pos">{queueIndex + 1} / {leadsQueue.length}</span>
+                <span className="lw-nav-pos">{queueIndex + 1}{leadsQueueComplete ? ` / ${leadsQueue.length}` : ''}</span>
               )}
               <IconButton
                 label="Lead suivant (touche J)" variant="ghost" size="icon-sm"
@@ -947,7 +957,8 @@ export default function LeadWorkspace({
         >
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
-            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy} />
+            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
+              onFusion={() => { if (variant !== 'page') onSaved?.() }} />
             <SectionsPane
               state={state}
               setField={setField}
@@ -993,6 +1004,7 @@ export default function LeadWorkspace({
                 // réducteur — le repli local de ContextRail devient inactif et
                 // le miroir sessionStorage anti-perte couvre aussi la note.
                 dispatch={draft.dispatch}
+                noteEnFeuille={noteEnFeuille}
                 kwcCible={kwcCible}
                 onKwcCibleChange={onKwcCibleChange}
                 kwcRefus={kwcRefus}
@@ -1035,8 +1047,7 @@ export default function LeadWorkspace({
       {/* LW34 — barre-pouce mobile (<768) : les 3 actions rapides du rail
           identité (☎/🟢 déjà là, plus « Note ») en sticky bas safe-area,
           toujours atteignables sans défiler le formulaire. La « Note »
-          réutilise l'événement `lw:open-note-composer` déjà écouté par
-          ContextRail (câblage lane 4, inchangé). */}
+          émet `lw:open-note-composer`, que `NoteFeuille` écoute au téléphone. */}
       {mode === 'edit' && isMobile && !leadLoading && raisonNumero && (
         <p className="lw-raison-numero lw-raison-numero--pouce">{raisonNumero}</p>
       )}
@@ -1072,6 +1083,7 @@ export default function LeadWorkspace({
             </button>
           )}
           <button
+            ref={boutonNoteRef}
             type="button"
             className="lw-thumbbar-btn"
             onClick={() => window.dispatchEvent(new Event('lw:open-note-composer'))}
@@ -1112,12 +1124,23 @@ export default function LeadWorkspace({
           existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
           targetKwc={devisKwc}
           pdfInitial={panelPdf}
-          onDevisChanged={draft.refreshServer}
-          onClose={() => { setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null); draft.refreshServer() }}
+          onDevisChanged={() => draft.refreshServer(leadId)}
+          onClose={() => { setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null); draft.refreshServer(leadId) }}
         />
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
+      {noteEnFeuille && (
+        <NoteFeuille
+          key={leadId}
+          boutonRef={boutonNoteRef}
+          leadId={state.leadId}
+          composer={state.composer}
+          dispatch={draft.dispatch}
+          refreshHistorique={refreshHistorique}
+          onAction={onAction}
+        />
+      )}
       {/* AERR120 — en pleine page, la fête joue sur la page : « Confirmer »
           ferme le dialogue sans quitter `/crm/leads/<id>` (un refus le rouvre). */}
       {signeOpen && (
@@ -1133,14 +1156,14 @@ export default function LeadWorkspace({
         <PlanActiviteDialog
           lead={state.server}
           onClose={() => setPlanOpen(false)}
-          onApplied={() => onSaved?.()}
+          onApplied={() => onSaved?.(undefined, leadId)}
         />
       )}
       {convertOpen && (
         <ConvertirClientDialog
           lead={state.server}
           onClose={() => setConvertOpen(false)}
-          onConverted={draft.refreshServer}
+          onConverted={() => draft.refreshServer(leadId)}
         />
       )}
       {/* LANE Q-C — « Envoyer un questionnaire » : même state.server que les

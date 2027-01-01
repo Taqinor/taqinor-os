@@ -264,7 +264,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const zone = () => document.querySelector('[data-zone="depart-hors-defaut"]')
     await waitFor(() => expect(zone()?.textContent).toBe(servi.module_de_depart.explication))
     // ACAL1835 — dite SOUS les cartes de taille, jamais entre le choix du panneau et elles.
-    expect(screen.getByTestId('cal-panneaux-option-max').compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('cal-panneaux-option-max').compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })); try { rendre(); expect(zone()).toBeNull(); fireEvent.click(screen.getByText('Plus : sens de pose, disposition, chiffres')); await waitFor(() => expect([zone()?.textContent, !!zone()?.closest('[data-testid="cal-panneaux-disposition"]')]).toEqual([servi.module_de_depart.explication, true])) } finally { vi.unstubAllGlobals() } // L93K (ACAL1835) : tablette, dans « Plus »
   })
 
   it('D-ACAL-169 (rejeu 2) — le départ est le panneau par défaut (explication nulle) : aucune ligne', async () => {
@@ -1382,7 +1382,7 @@ describe('étape Panneaux — sur la carte', () => {
     rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { panels: [{}, {}], solarAccess: { values: [0.2, 0.4] } } }] }) } })
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     expect(bloc).toHaveTextContent(texte)
-    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere); vi.unstubAllGlobals()
+    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(0, 34, 78) 0%')).toBe(rampeEntiere); vi.unstubAllGlobals()
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
@@ -1424,13 +1424,13 @@ describe('étape Panneaux — sur la carte', () => {
   })
 
   it('puce : production PUBLIÉE fraîche et complète → le libellé de l’étape Résultats, jamais « estimation »', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: false, autoconsommation: { taux_couverture: 0.524 }, // Rejeu 24 — la part de Résultats
+    servir({ resultat: { simule: true, simulation_perimee: false, autoconsommation: { taux_couverture: 0.524, energie: { production_kwh: 52695, consommation_kwh: 40000 } }, // Rejeu 24 — la part de Résultats
       production: { total: { p50_kwh: 52695, kwc: 25.56, complete: true } }, pose: { total_modules: 36, kwc: 25.56 } } })
-    monterConstructeur({ panneaux: '36 × 710 W', kwc: '25,56 kWc', prod: '39 255 kWh/an', cover: '590 %' })
+    monterConstructeur({ besoin: '400', lePlus: true, tiennent: 36, panneaux: '36 × 710 W', kwc: '25,56 kWc', prod: '39 255 kWh/an', cover: '590 %' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
-    for (const t of ['52 695 kWh', '36', '25,56 kWc']) expect(puce).toHaveTextContent(t)
+    for (const [ou, t] of [[puce, '52 695 kWh'], [puce, '36'], [puce, '25,56 kWc'], [screen.getByTestId('cal-panneaux-option-max'), /^Le plus de panneauxdépasse la consommation36 panneaux · 25,56 kWc · ≈ 52 % de la consommation$/]]) expect(ou).toHaveTextContent(t) // ACAL1835 : la phrase de la maquette ; ACAL1917 : ET le pourcentage
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
     expect(puce).toHaveTextContent('De la consommation52 %') // ACAL2028 : LE chiffre de la tuile des Résultats, jamais 590 %
     expect(puce).not.toHaveTextContent('estimation')
@@ -1828,8 +1828,8 @@ describe('étape Panneaux — sur la carte', () => {
     for (const mot of ['Ombragé', 'Plein soleil']) expect(bloc).toHaveTextContent(mot)
     // la rampe de la maquette (palette « atelier » posée par l'écran), lue de la MÊME fonction que la carte
     const fond = bloc.querySelector('.cal-pan-degrade').style.background
-    expect(fond).toContain('rgb(31, 59, 115) 0%')
-    expect(fond).toContain('rgb(245, 158, 11) 100%')
+    expect(fond).toContain('rgb(0, 34, 78) 0%')
+    expect(fond).toContain('rgb(254, 232, 56) 100%')
     expect(bloc).not.toHaveTextContent('Touchez le titre')
     fireEvent.click(titre)
     expect(carte).toHaveBeenCalledTimes(1)

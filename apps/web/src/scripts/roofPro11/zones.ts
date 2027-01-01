@@ -20,7 +20,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { motPanneaux, peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
+import { motPanneaux, p50DuPan, peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { kwcDuSite, peindrePhraseTailles } from './tailleConception'; // T4-X9-007, R26-5
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // ACAL2167
@@ -663,6 +663,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
+        const kwhPan = areas.length < 2 ? null : p50DuPan(ctx.opts?.chiffrage, a.id, kwcPan); // lot 93 (ACAL853) — la part servie de ce pan : la somme des zones se lit
         const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
@@ -685,7 +686,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} ${motPanneaux(vivante?.panels ?? 0)}, non comptée` : `${panels} ${panels === '1' ? 'panneau' : 'panneaux'} · ${kwc}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} ${motPanneaux(vivante?.panels ?? 0)}, non comptée` : `${panels} ${panels === '1' ? 'panneau' : 'panneaux'} · ${kwc}${kwhPan == null ? '' : ` · ${fmt(Math.round(kwhPan))} kWh/an`}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
           <span class="ml-auto flex items-center gap-2">${garderBtn}${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;
@@ -951,7 +952,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   }
 
   /** Remplit le panneau avec les cotes RÉELLES du pan actif (jamais une cote devinée). */
-  function syncGeometryPanel() {
+  function syncGeometryPanel(champActifAussi = false) {
     if (!geometryPanelEl) return;
     geometryPanelEl.hidden = !ctx.closed || ctx.vertices.length < 3;
     if (geometryPanelEl.hidden) return;
@@ -964,19 +965,19 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const dims = dimensionsRectangleM(ctx.vertices);
     // Lot 65 — l'arrondi des cotes de la carte ; la valeur exacte reste lue par « Appliquer » tant que le champ n'est pas retouché.
     const fmtDim = (el: HTMLInputElement, v: number) => { el.dataset.exact = String(v); return (el.dataset.affiche = chiffreCote(v)); };
-    if (panLargeurEl && document.activeElement !== panLargeurEl) {
+    if (panLargeurEl && (champActifAussi || document.activeElement !== panLargeurEl)) {
       panLargeurEl.value = dims ? fmtDim(panLargeurEl, dims.largeurM) : '';
       // Pan non rectangulaire : les cotes n'existent pas, on ne les invente pas.
       panLargeurEl.disabled = !dims;
     }
-    if (panLongueurEl && document.activeElement !== panLongueurEl) {
+    if (panLongueurEl && (champActifAussi || document.activeElement !== panLongueurEl)) {
       panLongueurEl.value = dims ? fmtDim(panLongueurEl, dims.longueurM) : '';
       panLongueurEl.disabled = !dims;
     }
-    if (!dims) {
-      direRefusGeometrie(
-        `${nomDuPanActif()} : la saisie largeur/longueur ne s’applique qu’à un pan à 4 côtés. La rotation, elle, reste disponible.`,
-      );
+    // Un état du pan, pas une réponse au geste : dit près des champs, jamais à la place du message du geste (« Sommet inséré… »).
+    if (!dims && panErreurEl) {
+      panErreurEl.textContent = `${nomDuPanActif()} : la saisie largeur/longueur ne s’applique qu’à un pan à 4 côtés. La rotation, elle, reste disponible.`;
+      panErreurEl.hidden = false;
     }
   }
 
@@ -999,7 +1000,10 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (t.id === 'rp9-pan-existant') {
       if (t.checked) pan.existant = true; else { delete pan.existant; delete pan.anneeMiseEnService; } // absent = pan neuf : octet pour octet
       syncBoutonDisposition(); // ACAL574
+      direRefusGeometrie(null); // ACAL2088 — la case change : l'ancien refus n'a plus cours, et les champs reprennent les cotes réelles
       renderAreasPanel(); // ACAL1431 — l'étiquette « · Existant <année> » suit la case, comme le cadenas
+      syncGeometryPanel(true);
+      if (!t.checked) deps.setStatus?.(`${nomDuPanActif()} : ses modules se modifient de nouveau.`);
       return;
     }
     const v = anneeValide(t.value);
@@ -1067,7 +1071,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       if (ctx.activeAreaId !== sourceId) aller(sourceId);
       snapshotActiveAreaGeometry();
       appliquerReglagesAuxPans(source, cibles);
-      for (const id of [...cibles.map((c) => c.id), sourceId]) aller(id);
+      for (const id of [...cibles.map((c) => c.id), sourceId]) { aller(id); if (id !== sourceId) garderPoseProposee(ctx, id); } // N1 — re-pavé par ce geste : posé, jamais une simple proposition
       deps.setStatus?.(`Réglages de ${nom(source)} appliqués à ${compte(cibles.length, 'pan, re-pavé', 'pans, re-pavés')}.`);
       box.remove();
     });
@@ -1076,11 +1080,19 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // défile la ramène sous les yeux (au plus près, sans sauter en haut), au lieu de la laisser hors de l'écran.
     box.scrollIntoView?.({ block: 'nearest' });
   }
+  const premiereMajuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+  function nomDuModule(id: string): string {
+    const connu = [...(ctx.modulesDuDocument ?? []), ...catalogueAtelier.grises.map((g) => g.module)]
+      .find((m) => (m as ModuleDocument | null)?.id === id) as ModuleDocument | undefined;
+    return connu?.libelle ? `le module « ${connu.libelle} »` : 'le module de ce pan';
+  }
   function refusModulePan(source: AreaRecord): string | null {
     if (!source.moduleId) return null;
     const m = resoudreModuleDuPan(catalogueAtelier.choisissables, source.moduleId); // même règle que CALX109
     const c = estRefus(m) ? m : cotesDeModule(m);
-    return estRefus(c) ? `${source.label || source.id} : ${c.message}` : null;
+    // L94 (Q5) — un module sorti du catalogue est dit par son NOM (document, sinon catalogue), jamais par « produit-1041 ».
+    const brut = estRefus(c) ? c.message.replace(`Le module « ${source.moduleId} »`, premiereMajuscule(nomDuModule(source.moduleId))) : null;
+    return brut === null ? null : `${source.label || source.id} : ${brut}`;
   }
   ctx.dom.areasListEl?.addEventListener('click', (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-area-report]')?.dataset.areaReport;
@@ -1268,9 +1280,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       // que ce pan est revenu au module par défaut de son plein gré.
       if (a.moduleId && moduleSelectEl.value !== a.moduleId) {
         // T4-U4-007 — le module est NOMMÉ par son libellé (document, sinon catalogue), jamais par l'identifiant interne.
-        const connu = [...(ctx.modulesDuDocument ?? []), ...catalogueAtelier.grises.map((g) => g.module)]
-          .find((m) => (m as ModuleDocument | null)?.id === a.moduleId) as ModuleDocument | undefined;
-        const nom = connu?.libelle ? `le module « ${connu.libelle} »` : 'le module de ce pan';
+        const nom = nomDuModule(a.moduleId);
         // T4-U4-026 — `modulesDisponibles: null` = la LECTURE du catalogue a échoué (useAtelierBoot) : le module n'est
         // pas sorti du catalogue, il n'a pas pu être vérifié. Le geste est « Réessayer » de la barre d'enregistrement.
         direRefusModule(ctx.opts?.modulesDisponibles === null

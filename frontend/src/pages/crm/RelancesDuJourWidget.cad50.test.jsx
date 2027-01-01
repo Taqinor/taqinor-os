@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { noterClientJoint } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesWidgetHarness'
 import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
@@ -21,7 +22,7 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/cadenceFriseMo
 vi.mock('../../lib/toast', () => ({ toastError: vi.fn() }))
 
 import crmApi from '../../api/crmApi'
-import { arreterCadenceAvecMotif } from '../../test/arreterCadenceMotif'
+import { arreterSuiviAvecMotif } from '../../features/crm/relances/arreterSuiviMotif.testkit'
 
 beforeEach(() => {
   crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 1, results: [PREMIERE] } })
@@ -34,16 +35,14 @@ describe('RelancesDuJourWidget — CAD50 (« Annuler »/« Arrêter » hors fich
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
 
-    await arreterCadenceAvecMotif(crmApi, PREMIERE.lead)
+    await arreterSuiviAvecMotif(crmApi, PREMIERE.lead)
   })
 
   it('une touche marquée « Fait » quitte la liste et rejoint « Annuler », qui appelle crmApi.annulerRelanceEtape', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
 
-    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await noterClientJoint()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalled())
 
     // La liste principale (RelanceEtapeRow) l'a retirée, mais elle réapparaît

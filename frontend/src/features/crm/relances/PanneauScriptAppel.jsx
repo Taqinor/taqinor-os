@@ -50,7 +50,7 @@ import { QuestionPosee, SectionQuestions } from './QuestionsAppel'
 import IssuesAppel from './IssuesAppel'
 
 const PANNEAU_INDISPONIBLE = 'Questions indisponibles pour le moment — le '
-  + 'script de la touche reste lisible.'
+  + 'script de l’étape reste lisible.'
 
 // Écritures de droite à gauche — seulement quand le texte EST dans cette
 // langue (jamais pour une version française partie en repli, CAD64).

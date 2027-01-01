@@ -19,7 +19,10 @@ from .cadence_plan import (
     nombre_reveils_permis,
     sync_relance_activity,
 )
-from .cadence_reperes import _CLOTURE_TAGS
+from .cadence_reperes import (
+    RAISON_FROID_DORMANT, _CLOTURE_TAGS, journaliser_mise_au_froid,
+    ordre_prochaine_touche,
+)
 from .fiche_funnel import avancer_stage_lead_vers, poser_tag_lead
 from .models import Lead, LeadActivity, RelanceEtape
 from .activity import journal_systeme
@@ -71,7 +74,7 @@ logger = logging.getLogger(__name__)
 PLACEMENT_FENETRE_JOURS = 14
 
 #: Réveils démarrés par JOUR OUVRÉ. Lancer 200 réveils le même matin
-#: saturerait la journée de Meryem et ferait partir 200 messages en rafale
+#: saturerait la journée de la commerciale et ferait partir 200 messages en rafale
 #: depuis le même numéro — le meilleur moyen de se faire signaler comme spam.
 PLACEMENT_REVEILS_PAR_JOUR = 8
 
@@ -111,12 +114,12 @@ PLACEMENT_MARQUEUR = 'moteur, 06/09/2026'
 #: `contract_samples/placement_anciens_leads.json` : (code, libellé, cadence).
 PLACEMENT_DECISIONS = (
     ('contact_complete',
-     "Contact — depuis la première touche (Message d'identité)", 'contact'),
+     "Contact — depuis la première étape (Message d'identité)", 'contact'),
     ('contact_positionne',
-     "Contact — positionné selon l'ancienneté, touches passées sautées",
+     "Contact — positionné selon l'ancienneté, étapes passées sautées",
      'contact'),
     ('apres_devis_positionne',
-     'Après devis — positionné depuis l\'envoi, touches passées sautées',
+     'Après devis — positionné depuis l\'envoi, étapes passées sautées',
      'apres_devis'),
     ('dormant_devis',
      'Dormant — Froid, tag « Devis sans suite », réveil étalé', 'reveil'),
@@ -521,12 +524,10 @@ def _etaler_reveils(dormants, company, maintenant, *, gabarit=None):
 
 def _placement_touches_creees(lead, cadence, devis=None):
     """Les touches de CETTE cadence, relues triées par échéance."""
-    from django.db.models import F
     qs = lead.relance_etapes.filter(cadence=cadence)
     if devis is not None:
         qs = qs.filter(devis=devis)
-    return list(qs.order_by(F('due_at').asc(nulls_last=True), 'due_date',
-                            'ordre'))
+    return list(qs.order_by(*ordre_prochaine_touche()))
 
 
 def _placer_cadence_positionnee(entree, *, user, maintenant):
@@ -562,7 +563,7 @@ def _placer_cadence_positionnee(entree, *, user, maintenant):
         raise PlacementImpossible(str(exc))
     if not etapes:
         raise PlacementImpossible(
-            f'aucune touche créée (cadence {entree["cadence"]})')
+            f'aucune étape créée (suivi {entree["cadence"]})')
     if not entree['positionne']:
         return True
 
@@ -624,7 +625,7 @@ def _placer_dormant(entree, *, user):
     except CadenceActiveConflit as exc:
         raise PlacementImpossible(str(exc))
     if not etapes and _dormant_a_des_reveils(entree):
-        raise PlacementImpossible('aucune touche de réveil créée')
+        raise PlacementImpossible('aucune étape de réveil créée')
     if entree['code'] == 'dormant_devis':
         for etape, cle in zip(sorted(etapes, key=lambda e: e.ordre),
                               _PLACEMENT_CLES_REVEIL_DEVIS):
@@ -643,7 +644,7 @@ def _placer_un(entree, *, user, maintenant):
             # (`_trancher_cadence_positionnee`) : si la matérialisation dit le
             # contraire, c'est une anomalie — comptée, jamais silencieuse.
             raise PlacementImpossible(
-                'cadence intégralement passée après décision')
+                'suivi intégralement passé après décision')
     else:
         _placer_dormant(entree, user=user)
 
@@ -653,9 +654,8 @@ def _placer_un(entree, *, user, maintenant):
     a_faire = [e for e in touches if e.statut == RelanceEtape.Statut.A_FAIRE]
     if entree['cadence'] == 'reveil' and not a_faire:
         # CADV25 — ni touche à nommer ni cadence : la note le dit (système, cf. FG28).
-        journal_systeme(
-            company=lead.company, lead=lead,
-            kind=LeadActivity.Kind.NOTE,
+        journaliser_mise_au_froid(
+            lead, RAISON_FROID_DORMANT,
             body=f'Placé au Froid, sans réveil ({PLACEMENT_MARQUEUR}).')
         return True
     reference = (a_faire or touches or [None])[0]
@@ -674,11 +674,13 @@ def _placer_un(entree, *, user, maintenant):
     # faussé du même coup. Même choix, trois lignes plus haut, que la note de
     # `initialiser_plan_relance`. QUI a lancé le placement reste tracé : par
     # les lignes de modification (étape, étiquette), qui portent l'acteur.
-    journal_systeme(
-        company=lead.company, lead=lead,
-        kind=LeadActivity.Kind.NOTE,
-        body=f'Placé dans la cadence {entree["cadence"]} à la touche '
-             f'« {libelle} » ({PLACEMENT_MARQUEUR}).')
+    body = (f'Placé dans la cadence {entree["cadence"]} à la touche '
+            f'« {libelle} » ({PLACEMENT_MARQUEUR}).')
+    if entree['cadence'] == 'reveil':  # L5S-055 : un dormant part au Froid.
+        journaliser_mise_au_froid(lead, RAISON_FROID_DORMANT, body=body)
+    else:
+        journal_systeme(company=lead.company, lead=lead,
+                        kind=LeadActivity.Kind.NOTE, body=body)
     return True
 
 

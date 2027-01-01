@@ -17,6 +17,7 @@ touche du protocole est le message d'identité, et la demi-heure pendant
 laquelle Meryem écrit compte pour du travail.
 """
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -29,10 +30,15 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
-from apps.crm.models import Lead, LeadActivity
-from apps.crm.selectors import kpi_premier_contact
+from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.cadence_plan import initialiser_plan_relance
+from apps.crm.cadence_reperes import prefixe_activite_touche
+from apps.crm.selectors import kpi_premier_contact, leads_sla_depasse
 from apps.crm.fiche_funnel import avancer_stage_new_vers_contacted
-from apps.crm.leads_premier_contact import marquer_premier_contact, maybe_set_first_contacted_at
+from apps.crm.leads_premier_contact import (
+    marquer_premier_contact, maybe_set_first_contacted_at,
+    retirer_premier_contact_annule,
+)
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -343,3 +349,249 @@ class KpiApiTests(AssertQueryBudgetMixin, TestCase):
         avant = LeadActivity.objects.count()
         self.api.get(KPI_URL)
         self.assertEqual(LeadActivity.objects.count(), avant)
+
+
+#: Un mercredi 10:00, jour et heure ouvrés.
+GEL_ANNULATION = datetime.datetime(2026, 9, 30, 10, 0, tzinfo=CASA)
+CONTROLE_URL = '/api/django/crm/relance-etapes/controle/'
+
+
+class RetirerPremierContactAnnuleTests(TestCase):
+    """L5F-292 — « joint » puis « Annuler » : le premier contact qui n'a pas
+    eu lieu ne reste pas mesuré."""
+
+    def setUp(self):
+        gel = frozen(GEL_ANNULATION)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = _company('l5f292')
+        self.acteur = User.objects.create_user(
+            username='l5f292-u', password='x', role_legacy='responsable',
+            company=self.company)
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+
+    def _lead(self, nom, cree_le):
+        lead = Lead.objects.create(
+            company=self.company, nom=nom, owner=self.acteur,
+            telephone=f'+212662292{Lead.objects.count():03d}')
+        Lead.objects.filter(pk=lead.pk).update(date_creation=cree_le)
+        lead.refresh_from_db()
+        initialiser_plan_relance(
+            lead, self.acteur, depart=GEL_ANNULATION, cadence='contact')
+        return lead
+
+    def _ancien(self):
+        """Créé six jours plus tôt, jamais contacté : hors délai."""
+        return self._lead('Ancien', GEL_ANNULATION - datetime.timedelta(days=6))
+
+    def _recent(self):
+        """Créé une heure plus tôt : encore dans le délai."""
+        return self._lead('Récent', GEL_ANNULATION - datetime.timedelta(hours=1))
+
+    def _joint(self, lead):
+        etape = lead.relance_etapes.filter(statut='a_faire').order_by(
+            'due_at', 'ordre').first()
+        res = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/fait/',
+            {'outcome': 'joint'}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        etape.refresh_from_db()
+        return etape
+
+    def _annuler(self, etape):
+        """Annule par la route et rend ``(traite_le, pk de la ligne close)``,
+        lus AVANT l'annulation (elle efface ``traite_le``)."""
+        traite_le = etape.traite_le
+        cloture = LeadActivity.objects.filter(
+            lead_id=etape.lead_id,
+            body__startswith=prefixe_activite_touche(etape),
+        ).order_by('-pk').first()
+        self._annuler_par_la_route(etape)
+        return traite_le, cloture.pk
+
+    def _retirer(self, lead, traite_le, cloture_pk):
+        lead.refresh_from_db()
+        return retirer_premier_contact_annule(
+            lead, traite_le=traite_le, cloture_pk=cloture_pk)
+
+    def _quatre_valeurs(self):
+        res = self.api.get(CONTROLE_URL)
+        self.assertEqual(res.status_code, 200, res.content)
+        mesure = res.data['premier_contact']
+        return {
+            'mediane_minutes': mesure['mediane_minutes'],
+            'dans_le_delai': mesure['dans_le_delai'],
+            'plus_longue_attente_heures': mesure['plus_longue_attente_heures'],
+            'premier_contact_hors_delai':
+                res.data['exceptions']['premier_contact_hors_delai']['total'],
+        }
+
+    def _hors_delai(self):
+        return set(leads_sla_depasse(self.company).values_list('pk', flat=True))
+
+    def test_annuler_rend_les_quatre_valeurs_et_le_hors_delai(self):
+        ancien, recent = self._ancien(), self._recent()
+        avant = self._quatre_valeurs()
+        self.assertIsNone(avant['mediane_minutes'])
+        self.assertEqual(avant['dans_le_delai'], 0)
+        self.assertEqual(avant['premier_contact_hors_delai'], 1)
+        self.assertEqual(self._hors_delai(), {ancien.pk})
+
+        gestes = [(lead, *self._annuler(self._joint(lead)))
+                  for lead in (ancien, recent)]
+        faux = self._quatre_valeurs()
+        for cle, valeur in avant.items():
+            self.assertNotEqual(faux[cle], valeur, cle)
+
+        for lead, traite_le, cloture_pk in gestes:
+            version = Lead.objects.get(pk=lead.pk).lock_version
+            self.assertTrue(self._retirer(lead, traite_le, cloture_pk))
+            self.assertIsNone(lead.first_contacted_at)
+            self.assertEqual(lead.lock_version, version + 1)
+            self.assertIsNone(
+                Lead.objects.get(pk=lead.pk).first_contacted_at)
+        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._hors_delai(), {ancien.pk})
+
+    def test_un_autre_contact_le_garde(self):
+        lead = self._ancien()
+        LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, body='Appel saisi à la main.')
+        traite_le, cloture_pk = self._annuler(self._joint(lead))
+        self.assertFalse(self._retirer(lead, traite_le, cloture_pk))
+        lead.refresh_from_db()
+        self.assertIsNotNone(lead.first_contacted_at)
+
+    def test_joint_annule_deux_fois_de_suite(self):
+        """La ligne close d'une touche DÉJÀ annulée n'est pas un contact."""
+        lead = self._ancien()
+        for _ in range(2):
+            traite_le, cloture_pk = self._annuler(self._joint(lead))
+            self.assertTrue(self._retirer(lead, traite_le, cloture_pk))
+            lead.refresh_from_db()
+            self.assertIsNone(lead.first_contacted_at)
+
+    def _jumelle(self, etape):
+        """Une seconde touche à faire de MÊME libellé (second cycle du suivi
+        après un réveil)."""
+        return RelanceEtape.objects.create(
+            company=etape.company, lead=etape.lead, cadence=etape.cadence,
+            ordre=etape.ordre + 50, canal=etape.canal, libelle=etape.libelle,
+            due_date=etape.due_date, due_at=etape.due_at)
+
+    def _deux_jointes(self):
+        """Deux touches « joint » de même libellé, à dix minutes d'écart (hors
+        de la fenêtre des effets de la première), et leurs deux lignes."""
+        lead = self._ancien()
+        premiere = self._joint(lead)
+        with frozen(GEL_ANNULATION + datetime.timedelta(minutes=10)):
+            seconde = self._jumelle(premiere)
+            res = self.api.post(
+                f'/api/django/crm/relance-etapes/{seconde.pk}/fait/',
+                {'outcome': 'joint'}, format='json')
+            self.assertEqual(res.status_code, 200, res.content)
+            seconde.refresh_from_db()
+        lignes = list(LeadActivity.objects.filter(
+            lead=lead, body__startswith=prefixe_activite_touche(premiere),
+        ).order_by('pk').values_list('pk', flat=True))
+        self.assertEqual(len(lignes), 2)
+        return lead, premiere, seconde, lignes
+
+    def _annuler_par_la_route(self, etape, branchee=False):
+        """« Annuler » par la route. ``branchee`` faux : sans l'appel que la
+        route fait à ``retirer_premier_contact_annule`` (L5S-264), pour juger
+        la fonction seule, appelée ensuite par ``_retirer``."""
+        url = f'/api/django/crm/relance-etapes/{etape.pk}/annuler/'
+        if branchee:
+            res = self.api.post(url, {}, format='json')
+        else:
+            with mock.patch(
+                    'apps.crm.leads_premier_contact'
+                    '.retirer_premier_contact_annule', return_value=False):
+                res = self.api.post(url, {}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def test_annuler_par_la_route_rend_les_quatre_mesures(self):
+        """L5S-264 — « joint » puis « Annuler », par les routes seules : les
+        quatre mesures et la liste « hors délai » reviennent à l'état d'avant
+        le geste."""
+        ancien, recent = self._ancien(), self._recent()
+        avant = self._quatre_valeurs()
+        self.assertEqual(self._hors_delai(), {ancien.pk})
+        for lead in (ancien, recent):
+            etape = self._joint(lead)
+            self.assertIsNotNone(
+                Lead.objects.get(pk=lead.pk).first_contacted_at)
+            self._annuler_par_la_route(etape, branchee=True)
+            self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
+        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._hors_delai(), {ancien.pk})
+
+    def test_la_route_garde_le_premier_contact_dun_autre_contact(self):
+        lead = self._ancien()
+        LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, body='Appel saisi à la main.')
+        self._annuler_par_la_route(self._joint(lead), branchee=True)
+        self.assertIsNotNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
+
+    def test_joint_annule_deux_fois_de_suite_par_la_route(self):
+        """La note d'annulation du premier tour est relue au second."""
+        lead = self._ancien()
+        for _ in range(2):
+            self._annuler_par_la_route(self._joint(lead), branchee=True)
+            self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
+
+    def test_deux_touches_de_meme_libelle_la_premiere_annulee(self):
+        """La note d'annulation de la PREMIÈRE ne défait pas la ligne de la
+        SECONDE, toujours debout : ce contact garde le premier contact."""
+        lead, premiere, _seconde, lignes = self._deux_jointes()
+        traite_le = premiere.traite_le
+        self._annuler_par_la_route(premiere)
+        self.assertFalse(self._retirer(lead, traite_le, lignes[0]))
+        lead.refresh_from_db()
+        self.assertIsNotNone(lead.first_contacted_at)
+
+    def test_deux_touches_de_meme_libelle_les_deux_annulees(self):
+        """La première puis la seconde annulées : plus aucun contact."""
+        lead, premiere, seconde, lignes = self._deux_jointes()
+        traite_premiere, traite_seconde = premiere.traite_le, seconde.traite_le
+        self._annuler_par_la_route(premiere)
+        self.assertFalse(self._retirer(lead, traite_premiere, lignes[0]))
+        self._annuler_par_la_route(seconde)
+        # La seconde est hors de la fenêtre du premier contact : rien.
+        self.assertFalse(self._retirer(lead, traite_seconde, lignes[1]))
+        # Rejouée pour la première, plus aucune ligne debout : il part.
+        self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
+        self.assertIsNone(lead.first_contacted_at)
+
+    def test_hors_de_la_fenetre_il_reste(self):
+        lead = self._ancien()
+        traite_le, cloture_pk = self._annuler(self._joint(lead))
+        for pose_le in (traite_le - datetime.timedelta(seconds=1),
+                        traite_le + datetime.timedelta(minutes=2, seconds=1)):
+            Lead.objects.filter(pk=lead.pk).update(first_contacted_at=pose_le)
+            self.assertFalse(self._retirer(lead, traite_le, cloture_pk))
+            lead.refresh_from_db()
+            self.assertEqual(lead.first_contacted_at, pose_le)
+
+    def test_la_fiche_d_une_autre_societe_n_est_pas_touchee(self):
+        lead = self._ancien()
+        traite_le, cloture_pk = self._annuler(self._joint(lead))
+        intrus = Lead.objects.get(pk=lead.pk)
+        intrus.company = _company('l5f292-autre')
+        self.assertFalse(retirer_premier_contact_annule(
+            intrus, traite_le=traite_le, cloture_pk=cloture_pk))
+        self.assertIsNotNone(
+            Lead.objects.get(pk=lead.pk).first_contacted_at)
+
+    def test_idempotente(self):
+        lead = self._ancien()
+        traite_le, cloture_pk = self._annuler(self._joint(lead))
+        self.assertTrue(self._retirer(lead, traite_le, cloture_pk))
+        version = Lead.objects.get(pk=lead.pk).lock_version
+        self.assertFalse(self._retirer(lead, traite_le, cloture_pk))
+        self.assertEqual(Lead.objects.get(pk=lead.pk).lock_version, version)

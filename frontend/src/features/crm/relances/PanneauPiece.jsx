@@ -34,7 +34,7 @@ export default function PanneauPiece({
       {/* La conséquence est DITE avant le clic (règle CAD17 : jamais un
           effet caché) : c'est exactement ce que le serveur fait. */}
       <p className="text-xs text-muted-foreground" data-testid="suite-piece-recue">
-        La touche est close (le client a répondu), le document est joint à la fiche et
+        L’étape est close (le client a répondu), le document est joint à la fiche et
         l’étape « Préparer et envoyer le devis » est posée.
       </p>
       <div className="flex flex-col gap-1">

@@ -110,7 +110,9 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     cascade = servi.get('cascade') or {}
     rendu.update(
         perime=bool(motif), motif=motif, kwc_simule=kwc, p50_kwh=p50,
-        kwh_kwc_annuel=round(p50 / kwc, 1),
+        # ACAL2147 — SANS arrondi, comme ses 12 mois (ACAL2029) : au dixième, remultiplié par 13,49 kWc, le devis
+        # imprimait 15 607 kWh pour un P50 de 15 606.
+        kwh_kwc_annuel=p50 / kwc,
         kwh_kwc_mensuel=_mensuel_au_p50(production.get('mensuel') or (), p50, kwc),
         complete=complete, pertes_et_ombrage_inclus=complete,
         etapes_omises=list(cascade.get('etapes_omises') or ()),
@@ -406,7 +408,7 @@ def production_comptee_du_calepinage(calepinage):
         kwc = kwc_document  # la règle ACAL2023 du contrat : le P50 rapporté au kWc POSÉ
     return {'hors_chaine': servis['modules'],
             'phrase': phrase_production_comptee(resultat, _pose_rangee(calepinage, resultat)),
-            'kwh_kwc_annuel': round(p50 / kwc, 1) if p50 and kwc and kwc_document else None}
+            'kwh_kwc_annuel': p50 / kwc if p50 and kwc and kwc_document else None}
 
 
 def _p50_nul(resultat):
@@ -505,6 +507,18 @@ def conception_retenue_du_devis_id(devis_id, company):
     return lire(devis_id, company)
 
 
+def devis_est_signe(devis):
+    """Relais de ``ventes.selectors_calepinage.devis_est_signe``."""
+    from apps.ventes.selectors_calepinage import devis_est_signe as lire
+    return lire(devis)
+
+
+def garde_ce_qui_est_signe(devis):
+    """Relais de ``ventes.selectors_conception.garde_ce_qui_est_signe`` (D-ACAL-414)."""
+    from apps.ventes.selectors_conception import garde_ce_qui_est_signe as lire
+    return lire(devis)
+
+
 def devis_lu_par_pk(devis_id):
     """Relais de ``ventes.selectors_calepinage.devis_lu_par_pk``."""
     from apps.ventes.selectors_calepinage import devis_lu_par_pk as lire
@@ -552,3 +566,11 @@ def document_du_devis_lie(devis):
         return _layout_des_surfaces(layout, _selection_du_devis(devis, calepinage))
     except DevisRefuse:  # la sélection écrite au devis ne désigne plus aucune surface posée
         return None
+
+
+def options_sous_la_pose(devis):
+    """Relais de ``ventes.domain.compte_de_la_pose.options_sous_la_pose``, sur le document du calepinage lié."""
+    from apps.ventes.selectors_listes import options_sous_la_pose as lire
+
+    layout = document_du_devis_lie(devis)
+    return lire(devis, layout) if layout else None

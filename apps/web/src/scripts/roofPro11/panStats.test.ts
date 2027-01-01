@@ -224,7 +224,8 @@ describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () =>
         liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 },
         shadeAnnualFactor: 1, horizonAnnualFactor: 1,
         dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
-      createZones(ctx, { setStatus: () => undefined }).renderAreasPanel();
+      const etats: string[] = [];
+      createZones(ctx, { setStatus: (t: string) => { etats.push(t); } }).renderAreasPanel();
       const caseEl = document.getElementById('rp9-pan-existant') as HTMLInputElement;
       expect(caseEl.checked).toBe(true);
       expect(caseEl.disabled).toBe(false);
@@ -233,14 +234,42 @@ describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () =>
       expect((document.getElementById('rp9-pan-longueur') as HTMLInputElement).value).not.toBe('');
       expect(document.querySelectorAll('[data-area-row]')).toHaveLength(1);
       expect(document.querySelector('[data-area-row="area-1"]')?.textContent).toContain('2019');
+      // ACAL2088 — une cote refusée (champ encore actif) : décocher efface le refus et rend la cote réelle du pan
+      const largeur = document.getElementById('rp9-pan-largeur') as HTMLInputElement;
+      const [reelle, erreur] = [largeur.value, document.getElementById('rp9-pan-geometry-erreur')!];
+      largeur.focus();
+      largeur.value = '4,00';
+      document.getElementById('rp9-pan-coter')!.click();
+      expect(erreur.textContent).toContain('décochez « Modules déjà en place »');
+      expect(document.getElementById('rp9-pan-existant')!.parentElement!.textContent).toContain('Modules déjà en place');
       // décochable : le pan redevient neuf, octet pour octet
       caseEl.checked = false;
       caseEl.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
       expect('existant' in pan).toBe(false);
       expect('anneeMiseEnService' in pan).toBe(false);
       expect((document.getElementById('rp9-pan-existant') as HTMLInputElement).checked).toBe(false);
+      expect([erreur.hidden, erreur.textContent, largeur.value, etats.at(-1)]).toEqual([true, '', reelle, 'Zone 1 : ses modules se modifient de nouveau.']);
     } finally { g.document = avant; }
   });
+});
+
+// L93J (ACAL1286, CALX130) — la phrase des cotes remplaçait le message du geste (« Sommet inséré sur le côté… ») à chaque rendu.
+it('pan à cinq côtés : la raison des cotes grisées se lit près des champs, jamais à la place du message du geste', () => {
+  const g = globalThis as unknown as { document?: Document };
+  const avant = g.document;
+  g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="rp9-areas-list"></ul></div></body>').window.document;
+  try {
+    const [a, b, ...reste] = rectRing(9, 7);
+    const pan = zone('area-1', { vertices: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 3e-5], b, ...reste], roofType: 'flat' });
+    const ctx = { ...ctxDeBase([pan]), vertices: pan.vertices, closed: true, activeArea: () => pan,
+      liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+      dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
+    const etats: string[] = [];
+    createZones(ctx, { setStatus: (t: string) => { etats.push(t); } }).renderAreasPanel();
+    const raison = document.getElementById('rp9-pan-geometry-erreur')!;
+    expect([raison.hidden, raison.textContent]).toEqual([false, 'Zone 1 : la saisie largeur/longueur ne s’applique qu’à un pan à 4 côtés. La rotation, elle, reste disponible.']);
+    expect(etats).toEqual([]);
+  } finally { g.document = avant; }
 });
 
 // ACAL1404 clause 5 — dimensions relues, liste des pans visible, case décochable, sur un pan rouvert « existant ».

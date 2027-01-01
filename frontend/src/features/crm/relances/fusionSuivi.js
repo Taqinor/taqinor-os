@@ -25,9 +25,9 @@ export function estEnRetard(etape) {
 }
 
 /** Le tri de LECTURE du serveur (`cadence_selectors.relance_etapes_periode` :
- *  `due_date`, puis `due_at` croissant NULLS LAST, puis `ordre`), rejoué à
- *  l'identique : une touche fusionnée se range à SA place dans sa journée, et
- *  jamais en fin de groupe (l'écran groupe par `due_date`). */
+ *  `due_date`, puis `due_at` croissant NULLS LAST, puis `ordre`, puis `pk`),
+ *  rejoué à l'identique : une touche fusionnée se range à SA place dans sa
+ *  journée, et jamais en fin de groupe (l'écran groupe par `due_date`). */
 export function comparerLignes(a, b) {
   if (a.due_date !== b.due_date) return a.due_date < b.due_date ? -1 : 1
   if (a.due_at !== b.due_at) {
@@ -35,17 +35,17 @@ export function comparerLignes(a, b) {
     if (!b.due_at) return -1
     return a.due_at < b.due_at ? -1 : 1
   }
-  return (a.ordre ?? 0) - (b.ordre ?? 0)
+  return (a.ordre ?? 0) - (b.ordre ?? 0) || (a.id ?? 0) - (b.id ?? 0)
 }
 
 /** Les compteurs de `resume` auxquels une ligne appartient. « En retard » est
  *  un SOUS-ENSEMBLE de « à faire » (contrat), jamais un cinquième statut :
  *  une touche ouverte et échue compte dans les deux. La fiche d'exemple
  *  (`exemple`, PEM21) n'appartient à aucun : le serveur ne la compte pas. */
-function seauxResume(etape, today) {
+function seauxResume(etape) {
   if (etape.exemple) return []
   const seaux = [etape.statut]
-  if (estEnRetard(etape, today)) seaux.push('en_retard')
+  if (estEnRetard(etape)) seaux.push('en_retard')
   return seaux
 }
 
@@ -65,7 +65,7 @@ function seauxResume(etape, today) {
  *  période entière. `bornes` est la fenêtre SERVEUR de l'onglet courant,
  *  celle-là même que `resume` compte : une touche reportée au-delà quitte la
  *  liste ET les compteurs, exactement comme à la prochaine relecture. */
-export function fusionnerLignes(donnees, idsRemplaces, servies, bornes, today) {
+export function fusionnerLignes(donnees, idsRemplaces, servies, bornes) {
   if (!donnees || !Array.isArray(donnees.results)) return donnees
   const dansFenetre = (e) => Boolean(e?.due_date)
     && e.due_date >= bornes.date_debut && e.due_date <= bornes.date_fin
@@ -79,7 +79,7 @@ export function fusionnerLignes(donnees, idsRemplaces, servies, bornes, today) {
     .sort(comparerLignes)
   const resume = { ...(donnees.resume || {}) }
   const bouger = (lignes, signe) => lignes.forEach(
-    (e) => seauxResume(e, today).forEach((cle) => {
+    (e) => seauxResume(e).forEach((cle) => {
       if (typeof resume[cle] === 'number') {
         resume[cle] = Math.max(0, resume[cle] + signe)
       }

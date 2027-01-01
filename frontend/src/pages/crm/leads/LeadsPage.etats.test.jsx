@@ -64,7 +64,7 @@ import crmApi from '../../../api/crmApi'
 import importApi from '../../../api/importApi'
 import LeadsPage from './LeadsPage'
 import crm from '../../../features/crm/store/crmSlice'
-import { PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
+import { COLD_STAGE, PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
@@ -94,6 +94,10 @@ const lectures = () => crmApi.getLeads.mock.calls.length
 const ECRITS = () => crmApi.updateLead.mock.calls
 
 beforeEach(() => {
+  // L5F-169 — « Actions » et « Priorité » sont des colonnes au choix : tout montré ici.
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
   mockMatchMedia(false)
   servir(DEUX)
   crmApi.getLeads.mockImplementation(async () => page(leadsServis))
@@ -133,13 +137,13 @@ function ouvrir(recherche = '') {
 
 const LONG = { timeout: 10000 }
 const voir = (texte) => screen.findByText(texte, {}, LONG)
-const champRecherche = () => screen.getByPlaceholderText('Rechercher nom, téléphone, email…')
+const champRecherche = () => screen.getByPlaceholderText('Nom, téléphone, ville…')
 const rechercheAppliquee = (q) => waitFor(() =>
   expect(JSON.parse(sessionStorage.getItem('taqinor.leads.filters')).q).toBe(q))
 const boutons = (nom) => screen.queryAllByRole('button', { name: nom })
 // Le bloc d'un état vide : le parent de sa phrase.
 const blocVide = async (phrase) => within((await voir(phrase)).parentElement)
-const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
+const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
 const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer le pipeline.'
 const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
 
@@ -170,6 +174,56 @@ describe('LeadsPage — états vides', () => {
     expect(vide.getByRole('button', { name: 'Importer' })).toBeInTheDocument()
     expect(vide.queryByRole('button', { name: '+ Nouveau lead' })).toBeNull()
     expect(boutons('+ Nouveau lead')).toHaveLength(1)
+  })
+
+  it('au téléphone : « N fiches masquées » se lit à côté du premier titre, sans les raisons', async () => {
+    mockMatchMedia(true)
+    servir([...DEUX, fiche(3, 'Froidin', { stage: COLD_STAGE })])
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    await screen.findByRole('button', { name: 'Tout montrer' }, LONG)
+    await waitFor(() => expect(document.querySelector('tr.lv-titre')).toContainElement(
+      screen.getByRole('button', { name: 'Tout montrer' })), LONG)
+    // Archivés pas chargés : le nombre n'est pas exact, il n'est pas écrit.
+    expect(screen.getByText('Fiches masquées ·')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tout montrer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Revenir à ma vue' }, LONG))
+    await voir('Fiches masquées ·')
+  })
+
+  it.each(['?view=kanban', '?view=liste'])(
+    '%s : avant la première page, « Lecture des leads… » et aucune phrase sur le contenu',
+    async (recherche) => {
+      crmApi.getLeads.mockImplementation(() => new Promise(() => {}))
+      const dites = new Set()
+      const guetteur = new MutationObserver(() => {
+        if (document.body.textContent.includes('Rien parmi les leads déjà lus')) dites.add('vide')
+      })
+      guetteur.observe(document.body, { childList: true, subtree: true })
+      ouvrir(recherche)
+      expect(screen.getByText('Lecture des leads…')).toBeInTheDocument()
+      // Jusqu'au squelette (500 ms) : la phrase n'est passée à aucun moment.
+      await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
+      guetteur.disconnect()
+      expect([...dites]).toEqual([])
+    })
+
+  it('au téléphone, sans aucun groupe : la mention et « Tout montrer » restent', async () => {
+    mockMatchMedia(true)
+    servir([fiche(3, 'Froidin', { stage: COLD_STAGE })])
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    expect(await screen.findByRole('button', { name: 'Tout montrer' }, LONG)).toBeInTheDocument()
+    expect(document.querySelector('tr.lv-titre')).toBeNull()
+  })
+
+  // L5F-309 — la maquette ne montre aucun montant dans les filtres au téléphone.
+  it('au téléphone : le panneau « Filtres » ne montre aucun montant sans libellé', async () => {
+    mockMatchMedia(true)
+    servir([fiche(1, 'Alpha', { devis: [{ id: 9, statut: 'envoye', total_ttc: '90000', total_ttc_affiche: '90000' }] })])
+    ouvrir()
+    await screen.findAllByText('Alpha', {}, LONG)
+    await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    await waitFor(() => expect(document.querySelector('.fb-panel')).not.toBeNull())
+    expect(document.querySelector('.fb-panel').textContent).not.toMatch(/MAD/)
   })
 
   it.each([
@@ -230,7 +284,7 @@ describe('LeadsPage — premier chargement et erreur', () => {
     const serveur = enAttente('')
     expect(champRecherche()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mes leads' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Vues —/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Autres listes/ })).toBeInTheDocument()
     await avance(299)
     expect(spinner()).toBeNull()
     expect(squeletteVisible()).toBe(false)
@@ -258,6 +312,8 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(lignes).toHaveLength(8)
     expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([7]))
     expect(colonnes()).toHaveLength(0)
+    // L5F-312 — sans largeur, les barres font 0 px : le cadre reste blanc et muet.
+    expect(lignes[0].closest('table')).toHaveClass('w-full')
   })
 
   it('vue prévision : même squelette en colonnes que le kanban', async () => {
@@ -272,7 +328,7 @@ describe('LeadsPage — premier chargement et erreur', () => {
     await act(async () => { serveur.echouer() })
     expect(screen.getByText(/^Erreur : /)).toBeInTheDocument()
     // L5F-108 : la panne ne retire plus la barre ; seule la zone de la vue porte l'erreur.
-    expect(screen.getByPlaceholderText(/^Rechercher nom/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/^Nom, téléphone/)).toBeInTheDocument()
     expect(document.querySelector('.page-error, .page-loading')).toBeNull()
 
     const avant = lectures()
@@ -305,7 +361,7 @@ describe('LeadsPage — une frappe ne redessine pas les cartes', () => {
 
   it('liste : la recherche s\'applique sans redessiner une seule ligne', async () => {
     ouvrir('?view=liste')
-    await screen.findByRole('button', { name: 'Alpha' }, LONG)
+    await screen.findByRole('link', { name: 'Alpha' }, LONG)
     await new Promise((fini) => setTimeout(fini, 400))
     const avant = rendus.lignes
     expect(avant).toBeGreaterThan(0)
@@ -341,7 +397,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
   async function liste(leads = DEUX) {
     servir(leads)
     ouvrir('?view=liste')
-    await screen.findByRole('button', { name: leads[0].nom }, LONG)
+    await screen.findByRole('link', { name: leads[0].nom }, LONG)
     return lectures()
   }
   // Une case éditable de la ligne : on l'ouvre, on choisit, la sortie enregistre.
@@ -368,7 +424,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(within(question).getAllByRole('button').at(-1))
     await waitFor(() => expect(ECRITS()).toEqual([[1, { stage: ETAPE_1, confirme_recul: true }]]))
 
-    await annuler(/Étape/)
+    await annuler(/^Étape modifiée/)
     await waitFor(() => expect(ECRITS()[1]).toEqual([1, { stage: ETAPE_2, undo: true }]))
     expect(lectures()).toBe(avant)
   })
@@ -404,8 +460,8 @@ describe('LeadsPage — aucune lecture en trop', () => {
 
   it.each([
     ['la liste filtrée', async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-      await userEvent.click(await screen.findByRole('menuitem', { name: /Exporter Excel/ }))
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: /^Exporter/ }))
     }],
     ['la sélection', async () => {
       await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Alpha' }))
@@ -436,7 +492,9 @@ describe('LeadsPage — aucune lecture en trop', () => {
     crmApi.deleteLead.mockResolvedValue({ data: { corbeille_id: 77 } })
     role = 'admin'
     const avant = await liste()
-    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Supprimer' }))
+    // « Supprimer » est rangé dans le menu « ⋯ » de la ligne.
+    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Actions du lead' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(lectures()).toBe(avant + 1))
     await annuler('Lead supprimé.')
@@ -454,17 +512,33 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await waitFor(() => expect(lectures()).toBe(avant + 1))
   })
 
-  it('fusionner des doublons relit la liste', async () => {
+  it('fusionner des doublons relit la liste : les devis changent de lead', async () => {
     crmApi.getDoublons.mockResolvedValue({
-      data: [{ members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'] }],
+      data: [{
+        members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
     })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
     await waitFor(() => expect(lectures()).toBe(avant + 1))
+    expect(crmApi.getLead).not.toHaveBeenCalled()
+  })
+
+  // LB34 (axe label-content-name-mismatch, WCAG 2.5.3) — le nombre AFFICHÉ dans le bouton fait partie de son nom.
+  it('le bouton « ⋯ » fermé porte le nombre de groupes de doublons', async () => {
+    crmApi.getDoublons.mockResolvedValue({
+      data: [{
+        members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
+    })
+    await liste()
+    const bouton = screen.getByRole('button', { name: /^Autres actions de la liste/ })
+    await waitFor(() => expect(within(bouton).getByText('1')).toBeInTheDocument())
+    expect(bouton).toHaveAccessibleName('Autres actions de la liste — groupes de doublons détectés : 1')
   })
 
   it('importer un fichier relit la liste', async () => {
@@ -473,7 +547,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     })
     importApi.commit.mockResolvedValue({ data: { created: 1, skipped: [], errors: [] } })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Importer/ }))
     await userEvent.upload(document.querySelector('input[type="file"]'),
       new File(['Nom'], 'leads.csv', { type: 'text/csv' }))
@@ -484,7 +558,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
   it('enregistrer une fiche existante met la liste à jour sans la relire', async () => {
     crmApi.getLead.mockResolvedValue({ data: fiche(1, 'Alpha') })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
     const ouverte = await screen.findByRole('dialog', {}, LONG)
     const montant = await within(ouverte).findByRole('textbox', { name: /^Montant estimé/ })
     await userEvent.type(montant, '1000')

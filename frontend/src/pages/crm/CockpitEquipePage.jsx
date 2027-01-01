@@ -8,6 +8,10 @@ import {
 } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
 import { formatMAD, formatNumber } from '../../lib/format'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
+import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
+import Piece from '../../features/crm/relances/coque/Piece'
+import useEstTelephone from '../../hooks/useEstTelephone'
 
 /* ============================================================================
    Cockpit d'équipe (fondateur, 28/10/2026) — `/crm/cockpit-equipe`.
@@ -40,7 +44,7 @@ const nombre = (v) => formatNumber(v, { decimals: Number.isInteger(v) ? 0 : 1 })
 
 function classesPct(pct) {
   if (pct >= 100) return { barre: 'bg-success', texte: 'text-success' }
-  if (pct >= 70) return { barre: 'bg-warning', texte: 'text-warning' }
+  if (pct >= 70) return { barre: 'bg-warning', texte: 'text-warning-text' }
   return { barre: 'bg-destructive', texte: 'text-destructive' }
 }
 
@@ -185,7 +189,11 @@ function NomMembre({ m }) {
 const pctPremier = (s) => (s.premier_contact_5min_pct === null || s.premier_contact_5min_pct === undefined
   ? '—' : `${formatNumber(s.premier_contact_5min_pct, { decimals: 0 })} %`)
 
-export default function CockpitEquipePage() {
+export default function CockpitEquipePage({ configCoque } = {}) {
+  // L5S-211 — en pleine fenêtre, le titre est au bandeau de la coque ; au téléphone, pas de bandeau.
+  const telephone = useEstTelephone()
+  const auBandeau = Boolean(configCoque) && !telephone
+  const [lueA, setLueA] = useState(null)
   const [params, setParams] = useState({})
   const [data, setData] = useState(null)
   const [erreur, setErreur] = useState(null)
@@ -197,7 +205,7 @@ export default function CockpitEquipePage() {
     equipe: params.equipe, periode: params.periode, annee: params.annee,
     mois: params.mois, trimestre: params.trimestre,
   })
-    .then((res) => { setData(res.data); setErreur(null); setInterdit(false) })
+    .then((res) => { setData(res.data); setErreur(null); setInterdit(false); setLueA(new Date().toISOString()) })
     .catch((e) => {
       if (e?.response?.status === 403) { setInterdit(true); return }
       setErreur(apiErrorMessage(e, 'Le chargement du cockpit d’équipe a échoué.'))
@@ -205,13 +213,23 @@ export default function CockpitEquipePage() {
 
   useEffect(() => { charger() }, [charger])
 
+  const enCoque = (contenu) => (configCoque
+    ? <CoqueSuivi config={configCoque} titre="Cockpit d’équipe" titreEnH1 lueA={lueA}>{contenu}</CoqueSuivi>
+    : contenu)
+
   if (interdit) {
-    return <p role="alert" className="p-6 text-sm text-muted-foreground">Vous n’avez pas accès au cockpit d’équipe.</p>
+    return enCoque(<p role="alert" className="p-6 text-sm text-muted-foreground">Vous n’avez pas accès au cockpit d’équipe.</p>)
   }
-  if (erreur && !data) return <p role="alert" className="p-6 text-sm text-destructive">{erreur}</p>
-  if (!data) return <div className="p-6"><Spinner /></div>
+  if (erreur && !data) {
+    return enCoque(
+      <BlocPanne className="p-6" onReessayer={charger}>
+        Le cockpit d’équipe n’a pas pu être chargé.
+      </BlocPanne>,
+    )
+  }
+  if (!data) return enCoque(<div className="p-6"><Spinner /></div>)
   if (!data.equipe) {
-    return <p className="p-6 text-sm text-muted-foreground">Vous ne dirigez aucune équipe commerciale.</p>
+    return enCoque(<p className="p-6 text-sm text-muted-foreground">Vous ne dirigez aucune équipe commerciale.</p>)
   }
 
   const { equipe, periode, metriques, membres, equipe_totaux: tot } = data
@@ -226,10 +244,10 @@ export default function CockpitEquipePage() {
   const lignesSuivi = [...membres.map((m) => ({ m, s: m.suivi })), ...(tot ? [{ s: tot.suivi }] : [])]
   const lignesPipeline = [...membres.map((m) => ({ m, p: m.pipeline })), ...(tot ? [{ p: tot.pipeline }] : [])]
 
-  return (
+  return enCoque(
     <div className="space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-foreground">Cockpit d’équipe</h1>
+        {!auBandeau && <h1 className="text-xl font-semibold text-foreground">Cockpit d’équipe</h1>}
         {data.equipes_accessibles.length > 1 ? (
           <select aria-label="Équipe" value={equipeId}
                   onChange={(e) => setParams({ equipe: Number(e.target.value) })}
@@ -249,7 +267,7 @@ export default function CockpitEquipePage() {
       </header>
       {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
 
-      <Card><CardContent className="pt-4">
+      <Piece as="div" className="cs-bloc"><Card><CardContent className="pt-4">
         <h2 className="mb-2 text-base font-semibold text-foreground">Objectifs</h2>
         <Tableau>
           <thead><tr>
@@ -260,7 +278,7 @@ export default function CockpitEquipePage() {
             {membres.map((m) => (
               <tr key={m.id} className="border-t border-border">
                 <td className={TD}>
-                  <NomMembre m={m} equipeId={equipeId} />
+                  <NomMembre m={m} />
                   {m.fonction && <div className="text-xs text-muted-foreground">{m.fonction}</div>}
                 </td>
                 {metriques.map((mt) => (
@@ -283,9 +301,9 @@ export default function CockpitEquipePage() {
             )}
           </tbody>
         </Tableau>
-      </CardContent></Card>
+      </CardContent></Card></Piece>
 
-      <Card><CardContent className="pt-4">
+      <Piece as="div" className="cs-bloc"><Card><CardContent className="pt-4">
         <h2 className="mb-2 text-base font-semibold text-foreground">Discipline de suivi</h2>
         <Tableau>
           <thead><tr>
@@ -296,7 +314,7 @@ export default function CockpitEquipePage() {
           <tbody>
             {lignesSuivi.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} equipeId={equipeId} /> : 'Équipe'}</td>
+                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>
                   {pctPremier(l.s)}
                   {l.s.premier_contact_mesures > 0 && (
@@ -310,9 +328,9 @@ export default function CockpitEquipePage() {
             ))}
           </tbody>
         </Tableau>
-      </CardContent></Card>
+      </CardContent></Card></Piece>
 
-      <Card><CardContent className="pt-4">
+      <Piece as="div" className="cs-bloc"><Card><CardContent className="pt-4">
         <h2 className="mb-2 text-base font-semibold text-foreground">Pipeline</h2>
         <Tableau>
           <thead><tr>
@@ -322,7 +340,7 @@ export default function CockpitEquipePage() {
           <tbody>
             {lignesPipeline.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} equipeId={equipeId} /> : 'Équipe'}</td>
+                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>{l.p.leads_ouverts}</td>
                 <td className={TD}>{l.p.devis_ouverts}</td>
                 <td className={TD}>{formatMAD(l.p.valeur_devis_ouverts, { decimals: 0 })}</td>
@@ -330,7 +348,7 @@ export default function CockpitEquipePage() {
             ))}
           </tbody>
         </Tableau>
-      </CardContent></Card>
+      </CardContent></Card></Piece>
 
       {cible && (
         <DialogueObjectif cible={cible} periode={periode} onFermer={() => setCible(null)}

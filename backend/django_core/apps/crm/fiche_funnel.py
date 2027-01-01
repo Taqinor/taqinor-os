@@ -12,7 +12,7 @@ from .cadence_messages import (
     SEGMENTS_PRO, _nom_affiche_conseiller, _nom_affiche_marque,
     _omettre_phrases_incompletes, _societe_du_lead, langue_relance_du_lead,
 )
-from .cadence_reperes import _CLOTURE_RAISONS
+from .cadence_reperes import _CLOTURE_RAISONS, journaliser_mise_au_froid
 from .leads_premier_contact import marquer_premier_contact
 from .models import Lead, LeadActivity
 from .visites_rdv import resoudre_lien_rdv
@@ -678,17 +678,44 @@ def manque_au_parcage(lead, raison, exiger_touche=True, *, appel_en_plus=False,
     return None
 
 
-def _refus_parcage(lead, raison, exiger_touche):
-    """Le message du refus de ce parcage, ou ``None``."""
+def _refus_parcage(lead, raison, exiger_touche, sans_touche=None):
+    """Le message du refus de ce parcage, ou ``None``. ``sans_touche`` : la
+    phrase à rendre pour un lead jamais contacté (L5F-308, geste à l'écran)."""
     manque = manque_au_parcage(lead, raison, exiger_touche)
     if manque is None:
         return None
     trouves, exiges = manque
     if not exiges:
-        return 'aucun parcage à 0 touche'
+        return sans_touche or 'aucun parcage à 0 touche'
     pluriel = 's' if exiges > 1 else ''
     return (f'injoignable exige {exiges} appel{pluriel} tracé{pluriel} '
             f'({trouves} trouvé{"s" if trouves > 1 else ""})')
+
+
+def refus_lead_jamais_contacte(nombre=None):
+    """L5F-308 — le refus d'une mise au Froid sans aucun contact noté, écrit
+    pour la personne qui fait le geste : ce qui manque et quoi faire. Les
+    raisons qui ne demandent pas de contact sont nommées par leur libellé
+    (``Lead.ParcRaison``), jamais recopiées ici. ``nombre`` : la phrase d'un
+    LOT, qui dit combien de fiches sont refusées."""
+    libelles = dict(Lead.ParcRaison.choices)
+    sans_contact = [libelles[code] for code in Lead.ParcRaison.values
+                    if code in RAISONS_SANS_TOUCHE]
+    choix = ' ou '.join(filter(None, [
+        ', '.join(sans_contact[:-1]), sans_contact[-1]]))
+    if nombre is None:
+        debut = ("Ce lead n'a encore jamais été contacté : il ne peut pas "
+                 "passer")
+    elif nombre == 1:
+        debut = ("1 fiche n'a encore jamais été contactée : elle ne peut pas "
+                 "passer")
+    else:
+        debut = (f"{nombre} fiches n'ont encore jamais été contactées : elles "
+                 "ne peuvent pas passer")
+    return (
+        f"{debut} au Froid pour cette raison. Notez d'abord un premier "
+        "contact (appel, WhatsApp ou e-mail), ou choisissez une raison qui ne "
+        f"demande pas de contact : {choix}.")
 
 
 def refus_mise_au_froid(lead, raison):
@@ -696,10 +723,22 @@ def refus_mise_au_froid(lead, raison):
     raison est obligatoire, codes Nurture ou Archive (standby : pas de Froid)."""
     if ETAT_PAR_RAISON.get(raison) not in ('nurture', 'archive'):
         return 'Raison de mise au Froid obligatoire.'
-    return _refus_parcage(lead, raison, True)
+    return _refus_parcage(lead, raison, True, refus_lead_jamais_contacte())
 
 
-def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=True):
+def _ligne_de_mise_au_froid(lead, raison):
+    """L5F-296 — la ligne du geste : le code de la raison dans le champ lu par
+    le contrôle du suivi, son LIBELLÉ dans la phrase de l'historique (repli
+    sur le code pour une raison sans libellé)."""
+    from .selectors import libelle_raison_froid
+
+    libelle = libelle_raison_froid(raison) or raison
+    return journaliser_mise_au_froid(
+        lead, raison, body=f'Mise au Froid : {libelle}.')
+
+
+def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=True,
+                 ligne_controle=False):
     """CADV21 — LE point d'écriture unique du parcage d'un lead : pose
     ``parc_etat`` (dicté par ``raison``, table ``ETAT_PAR_RAISON``),
     ``parc_raison`` et ``parc_jusqu_au``, range le lead au Froid
@@ -710,7 +749,11 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
     ``ValueError`` (``jusqu_au`` est ignorée hors standby). Renvoie ``lead``.
     CADV22 — ``ParcRefuse`` sous min(5, appels du gabarit) tracés (« injoignable »)
     ou à 0 touche, et rien n'est écrit ; ``exiger_touche=False`` : le seul parcage après
-    expiration d'un devis envoyé (CADV84), l'envoi est la touche."""
+    expiration d'un devis envoyé (CADV84), l'envoi est la touche.
+
+    L5F-296 — ``ligne_controle=True`` (geste d'une personne, jamais un import
+    en masse) écrit aussi la ligne lue par « Fiches passées au Froid »
+    (``journaliser_mise_au_froid``). Le moteur écrit déjà la sienne."""
     etat = ETAT_PAR_RAISON.get(raison)
     if etat is None:
         raise ValueError(f'Raison de parcage inconnue : {raison!r}.')
@@ -723,6 +766,10 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
     # se range à nouveau : sinon ses réveils partiraient sur un lead hors Froid.
     if ((ancienne, lead.parc_etat, lead.parc_jusqu_au) == (raison, etat, jusqu_au)
             and (etat == 'standby' or lead.stage == stages.COLD)):
+        # Le PATCH (``journal=False``) a déjà posé l'étape avant l'appel : le
+        # parcage d'avant resté sur la fiche ne doit pas taire son geste.
+        if ligne_controle and not journal and etat != 'standby':
+            _ligne_de_mise_au_froid(lead, raison)
         return lead
     refus = _refus_parcage(lead, raison, exiger_touche)
     if refus:
@@ -735,6 +782,8 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
         activity.log_bulk_change(lead, user, 'parc_raison', ancienne, raison)
     if etat != 'standby':
         avancer_stage_lead_vers(lead, user, stages.COLD)
+        if ligne_controle:
+            _ligne_de_mise_au_froid(lead, raison)
     return lead
 
 

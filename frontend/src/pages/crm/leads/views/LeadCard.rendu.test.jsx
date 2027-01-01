@@ -7,15 +7,14 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import LeadCard from './LeadCard'
 import PerduPopover from '../PerduPopover'
-import { fuseauMaroc } from '../../../../lib/dateLocale'
-import { NEW_STAGE, CONTACTED_STAGE, CANAL_LABELS, TYPE_INSTALLATION_LABELS } from '../../../../features/crm/stages'
+import { NEW_STAGE, CONTACTED_STAGE, TYPE_INSTALLATION_LABELS } from '../../../../features/crm/stages'
 
 vi.mock('../PerduPopover', async (original) => {
   const { default: Reel } = await original()
   return { default: vi.fn((props) => <Reel {...props} />) }
 })
 
-afterEach(() => { cleanup(); vi.useRealTimers() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks() })
 
 const fiche = (over = {}) => ({
   id: 7, nom: 'Golf', prenom: 'Hotel', societe: 'Société Inventée',
@@ -33,10 +32,10 @@ async function ouvrirMenu(user) {
 const libelles = (items) => items.map((i) => i.textContent.trim())
 
 describe('LeadCard — identité et ouverture', () => {
-  it('nom puis prénom, société à côté', () => {
+  it('nom puis prénom, société en fin de deuxième ligne', () => {
     monter(fiche())
     expect(screen.getByText('Golf Hotel')).toBeInTheDocument()
-    expect(screen.getByText('Société Inventée')).toBeInTheDocument()
+    expect(zone('value')).toHaveTextContent('Société Inventée')
   })
 
   it('sans nom : la société tient lieu de nom, une seule fois', () => {
@@ -52,6 +51,36 @@ describe('LeadCard — identité et ouverture', () => {
     monter(lead, r)
     await user.click(screen.getByText('Golf Hotel'))
     expect(r.onOpen).toHaveBeenCalledWith(lead)
+  })
+})
+
+describe('LeadCard — le nom est un lien, le menu suit au clavier', () => {
+  const nom = () => screen.getByRole('link', { name: 'Golf Hotel' })
+
+  it('vise la fiche du lead ; un clic simple l’ouvre sur place', () => {
+    const r = rappels()
+    const lead = fiche()
+    monter(lead, r)
+    expect(nom()).toHaveAttribute('href', '/crm/leads/7')
+    expect(fireEvent.click(nom())).toBe(false)
+    expect(r.onOpen).toHaveBeenCalledTimes(1)
+    expect(r.onOpen).toHaveBeenCalledWith(lead)
+  })
+
+  it.each(['ctrlKey', 'metaKey', 'shiftKey'])('%s + clic : le navigateur garde le lien', (touche) => {
+    const r = rappels()
+    monter(fiche(), r)
+    expect(fireEvent.click(nom(), { [touche]: true })).toBe(true)
+    expect(r.onOpen).not.toHaveBeenCalled()
+  })
+
+  it('Tab atteint le nom puis « ⋯ »', async () => {
+    const user = userEvent.setup()
+    monter(fiche(), rappels())
+    await user.tab()
+    expect(nom()).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Actions du lead Golf Hotel' })).toHaveFocus()
   })
 })
 
@@ -119,139 +148,176 @@ describe('LeadCard — menu de la carte', () => {
 
 const carte = () => screen.getByRole('article')
 const zone = (nom) => carte().querySelector(`.kb-card-${nom}`)
-const signaux = () => within(zone('value')).queryAllByRole('img')
-  .filter((n) => n.classList.contains('kb-card-signal'))
+const TYPE = Object.keys(TYPE_INSTALLATION_LABELS)[0]
 const pleine = (over = {}) => fiche({
   montant_estime: '12000', score: 80, stage_since_days: 4, ville: 'Ville Inventée',
-  type_installation: Object.keys(TYPE_INSTALLATION_LABELS)[0],
-  canal: Object.keys(CANAL_LABELS)[0],
-  tags: 'un, deux, trois, quatre, cinq', facture_hiver: '900', ...over,
+  type_installation: TYPE, taille_souhaitee_kwc: '6.50', societe: null,
+  tags: 'un, deux, trois', facture_hiver: '900', ...over,
 })
 
-describe('LeadCard — trois lignes au repos, le reste révélé', () => {
-  it('la tête ne porte que nom, société et menu ; le score est sur la ligne du montant', () => {
-    monter(pleine(), rappels())
+describe('LeadCard — trois lignes, rien de plus', () => {
+  it('rond, nom et menu ; ville, type et kWc ; prochaine action et responsable', () => {
+    monter(pleine({ owner_nom: 'sami' }), rappels())
     expect(carte()).toHaveClass('kb-card', 'kb-card--lead')
+    expect(Array.from(carte().children).map((n) => n.className))
+      .toEqual(['kb-card-head', 'kb-card-value', 'kb-card-foot'])
+    expect(zone('head').querySelector('.sg-rond')).not.toBeNull()
     expect(within(zone('head')).getByText('Golf Hotel')).toHaveClass('kb-card-name')
-    expect(within(zone('head')).getByText('Société Inventée')).toHaveClass('kb-card-societe')
-    expect(zone('head')).not.toHaveTextContent('80')
-    expect(within(zone('value')).getByText(/^est\./)).toHaveClass('kb-card-montant', 'num')
-    expect(zone('value').querySelector('.kb-card-score-micro')).toHaveTextContent('80')
+    expect(zone('value').querySelector('.kb-card-lieu'))
+      .toHaveTextContent(`Ville Inventée · ${TYPE_INSTALLATION_LABELS[TYPE]} · 6,5 kWc`)
+    expect(zone('foot').querySelector('.kb-quoi')).not.toBeNull()
+    expect(zone('foot')).toHaveTextContent('S')
   })
 
-  it('le pied : points d’étiquettes (3 puis + n), âge, responsable', () => {
-    monter(pleine())
-    const points = within(zone('foot')).getByLabelText('Étiquettes : un, deux, trois, quatre, cinq')
-    expect(points.querySelectorAll('.kb-tag-dot')).toHaveLength(3)
-    expect(points).toHaveTextContent('+2')
-    expect(within(zone('foot')).getByText('4 j')).toHaveClass('kb-age-pill')
-    expect(zone('foot').querySelector('.kb-card-assignee [style]')).toHaveStyle({ width: '16px', height: '16px' })
-    expect(carte()).not.toHaveTextContent(/Inactif/)
+  it.each([['absents', null], ['nuls', '0.00']])('kWc %s : rien n’est écrit', (_cas, taille) => {
+    monter(pleine({ taille_souhaitee_kwc: taille }))
+    expect(carte()).not.toHaveTextContent('kWc')
   })
 
-  it('type, action, canal et ville, préparation et étiquettes en clair : révélés, après le pied', () => {
-    const lead = pleine()
-    monter(lead)
-    const revele = zone('reveal')
-    for (const classe of ['.kb-card-type', '.kb-card-actionline', '.kb-foot-meta', '.kb-readi', '.kb-tags']) {
-      expect(revele.querySelector(classe)).not.toBeNull()
-    }
-    expect(revele).toHaveTextContent(`${CANAL_LABELS[lead.canal]} · Ville Inventée`)
-    const suit = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(suit(zone('value'), zone('foot'))).toBe(true)
-    expect(suit(zone('foot'), revele)).toBe(true)
+  it('ni montant, ni score, ni âge, ni étiquettes sur la carte ; la stagnation reste le liseré', () => {
+    monter(pleine({ stage_since_days: 60 }))
+    expect(carte()).not.toHaveTextContent(/12|80|60 j|deux/)
+    expect(carte()).toHaveAttribute('data-rot', 'danger')
   })
 
-  it('les actions rapides sont sur la ligne du montant, pas dans la zone révélée', () => {
-    monter(pleine({ telephone: '0600000000' }))
-    expect(within(zone('value')).getByRole('link', { name: /^Appeler/ })).toBeInTheDocument()
-    expect(within(zone('reveal')).queryByRole('link', { name: /^Appeler/ })).toBeNull()
+  it('le liseré de stagnation dit depuis combien de jours, à la souris et au lecteur d’écran', () => {
+    monter(pleine({ stage_since_days: 60 }))
+    const lisere = screen.getByRole('img', { name: 'Stagne depuis 60 j dans cette étape' })
+    expect(lisere).toHaveAttribute('title', lisere.getAttribute('aria-label'))
+    cleanup()
+    monter(pleine({ stage_since_days: 1 }))
+    expect(screen.queryByRole('img', { name: /Stagne/ })).toBeNull()
   })
 
-  it.each(['est. ', '4 j', 'Ville Inventée'])('un clic sur « %s » ouvre la fiche', async (texte) => {
+  it.each(['Ville Inventée', 'Rappeler'])('un clic sur « %s » ouvre la fiche', async (texte) => {
     const user = userEvent.setup()
     const r = rappels()
-    const lead = pleine()
+    const lead = pleine({ relance_date: '2000-01-01' })
     monter(lead, r)
     await user.click(screen.getByText(texte, { exact: false }))
     expect(r.onOpen).toHaveBeenCalledWith(lead)
   })
 })
 
-describe('LeadCard — un seul signal d’action, par ordre de priorité', () => {
+describe('LeadCard — la troisième ligne ne dit qu’une chose, par ordre de priorité', () => {
+  const MAINTENANT = new Date('2026-06-10T12:00:00Z')
   const tout = {
-    perdu: true, statut: 'perdu', relance_date: '2000-01-01', contact_preference: 'phone_ok',
-    devis: [{ statut: 'expire', total_ttc: '100' }],
-    next_activity: { state: 'today', summary: 'Visite inventée', due_date: '2000-01-02' },
-    devis_auto: { pret: false, message: 'Facture manquante' },
+    perdu: true, statut: 'perdu', touche_en_retard: true, parc_etat: 'au_parc',
+    contact_preference: 'phone_ok', devis_auto: { pret: false, message: 'Facture manquante' },
   }
   const sans = (...cles) => Object.fromEntries(Object.entries(tout).filter(([k]) => !cles.includes(k)))
   const P = ['perdu', 'statut']
   const neuf = { stage: NEW_STAGE, date_creation: '2000-01-01T00:00:00Z' }
+  const quoi = () => zone('foot').querySelectorAll('.kb-quoi')
+  const monterLe = (champs, props) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(MAINTENANT)
+    monter(fiche(champs), props)
+  }
 
   it.each([
-    ['Perdu', 'perdu', 'Perdu', tout, {}],
-    ['Relance en retard', 'danger', '⚠ Relance en retard', sans(...P), {}],
-    ['Rappel demandé', 'info', '☎ Rappel demandé', sans(...P, 'relance_date'), {}],
-    ['Devis expiré', 'warning', 'Devis expiré', sans(...P, 'relance_date', 'contact_preference'), {}],
-    ['Activité planifiée', 'warning', '⏰ Visite inventée',
-      sans(...P, 'relance_date', 'contact_preference', 'devis'), {}],
-    ['À contacter — premier contact en attente', 'warning', '⏱ À contacter',
-      { ...neuf, devis_auto: tout.devis_auto }, { slaHours: 1 }],
-    ['À contacter — premier contact en attente', 'danger', '⏱ À contacter',
-      neuf, { slaHours: 1, slaEnRetard: true }],
-    ['Facture à renseigner', 'warning', '→ Renseigner la facture', { devis_auto: tout.devis_auto }, {}],
-    ['Envoyer un devis', 'muted', '→ Envoyer un devis', {}, {}],
-  ])('%s (%s)', (label, ton, texte, champs, props) => {
-    monter(fiche(champs), props)
-    expect(signaux()).toHaveLength(1)
-    expect(signaux()[0]).toHaveAccessibleName(label)
-    expect(signaux()[0]).toHaveClass(`kb-signal-${ton}`)
-    expect(zone('reveal')).not.toContainElement(signaux()[0])
-    const lignes = carte().querySelectorAll('.kb-card-actionline')
-    expect(lignes).toHaveLength(1)
-    expect(lignes[0].textContent.trim().startsWith(texte)).toBe(true)
-    expect(zone('reveal')).toContainElement(lignes[0])
+    ['perdu', 'Perdu', tout, {}],
+    ['en retard', 'En retard· Rappeler', sans(...P), {}],
+    ['premier contact en attente', 'À contacter — il y a', { ...neuf, devis_auto: tout.devis_auto }, { slaHours: 1 }],
+    ['activité du jour', "Aujourd'hui· Visite inventée",
+      { next_activity: { state: 'today', summary: 'Visite inventée', due_date: '2026-06-10' } }, {}],
+    ['relance demain', 'Demain· Rappeler', { relance_date: '2026-06-11' }, {}],
+    ['rappel demandé', '☎ Rappel demandé', sans(...P, 'touche_en_retard', 'parc_etat'), {}],
+    ['facture à saisir', '→ Renseigner la facture', { devis_auto: tout.devis_auto }, {}],
+    ['rien', 'Rien de prévu', {}, {}],
+  ])('%s', (_cas, texte, champs, props) => {
+    monterLe(champs, props)
+    expect(quoi()).toHaveLength(1)
+    expect(quoi()[0].textContent.startsWith(texte)).toBe(true)
   })
 
-  it('une fiche qui stagne porte la pastille sur la ligne du montant', () => {
-    monter(fiche({ stage_since_days: 60 }))
-    expect(within(zone('value')).getByRole('img', { name: 'Lead qui stagne' })).toHaveClass('kb-rot-dot')
+  it.each([
+    ['activité du jour', { next_activity: { state: 'today', summary: 'Visite inventée', due_date: '2026-06-10' } }],
+    ['en retard', { touche_en_retard: true }],
+    ['lead parqué', { parc_etat: 'au_parc' }],
+    ['rien de prévu', {}],
+  ])('rappel demandé reste écrit, une seule fois : %s', (_cas, champs) => {
+    monterLe({ ...champs, contact_preference: 'phone_ok' })
+    expect(within(carte()).getAllByText('☎ Rappel demandé')).toHaveLength(1)
+    expect(quoi()).toHaveLength(1)
+  })
+
+  it('perdu : aucun rappel demandé', () => {
+    monterLe({ perdu: true, statut: 'perdu', contact_preference: 'phone_ok' })
+    expect(carte()).not.toHaveTextContent('Rappel demandé')
+  })
+
+  it('premier contact dépassé : le ton vient du serveur', () => {
+    monterLe(neuf, { slaHours: 1, slaEnRetard: true })
+    expect(quoi()[0]).toHaveClass('kb-sla', 'kb-actionline-danger')
+  })
+
+  it('retard : la pastille seulement quand le serveur sert le nombre de jours', () => {
+    monterLe({ touche_en_retard: true, jours_ouvres_retard: 3 })
+    expect(quoi()[0].querySelector('.sg-jr')).toHaveTextContent('3 j')
+    cleanup()
+    monterLe({ touche_en_retard: true })
+    expect(carte().querySelector('.sg-jr')).toBeNull()
+  })
+
+  it('la ligne qui porte la touche prévue est marquée, et dite en retard par le serveur', () => {
+    monterLe({ prochaine_touche_at: '2026-06-05T08:30:00Z', touche_en_retard: true })
+    expect(quoi()[0]).toHaveClass('kb-card-touche-micro', 'kb-card-touche-micro--retard')
+  })
+
+  it('« Planifier une relance » : un geste sur la ligne, sans ouvrir la fiche', async () => {
+    const user = userEvent.setup()
+    const r = rappels()
+    const lead = fiche({ stage: 'QUOTE_SENT' })
+    monter(lead, r)
+    await user.click(screen.getByRole('button', { name: /Planifier une relance/ }))
+    expect(r.onPlanifierRelance).toHaveBeenCalledWith(lead)
+    expect(r.onOpen).not.toHaveBeenCalled()
   })
 })
 
-describe('LeadCard — préparation au devis (icônes, jamais un « manquant »)', () => {
-  const contour = [[0, 0], [0, 1], [1, 1]]
-  const noms = () => Array.from(carte().querySelectorAll('.kb-readi [role="img"]'))
-    .map((n) => n.getAttribute('aria-label'))
+describe('LeadCard — où en est le devis', () => {
+  const devis = (statut, over = {}) => ({ id: 1, statut, is_active: true, total_ttc: '1000', ...over })
+  const pictos = () => carte().querySelectorAll('.kb-card-devis')
 
   it.each([
-    ['contour tracé (3 sommets)', { roof_outline: contour, roof_point: { lat: 0 } }, ['Contour de toit tracé']],
-    ['2 sommets et un repère', { roof_outline: contour.slice(0, 2), roof_point: { lat: 0 } }, ['Toit épinglé (GPS)']],
-    ['facture saisie', { facture_hiver: '900' }, ['Facture saisie']],
-    ['devis prêt', { devis_auto: { pret: true } }, ['Prêt à deviser en 1 clic']],
-    ['relevé du point d’eau à faire',
-      { devis_auto: { pret: true, visite_point_eau_avant_devis: { requise: true, motifs: ['niveau'] } } }, []],
-    ['rien de saisi', { facture_hiver: '' }, []],
-  ])('%s', (_cas, champs, attendu) => {
-    monter(fiche(champs))
-    expect(noms()).toEqual(attendu)
-    if (attendu.length) expect(zone('reveal')).toContainElement(carte().querySelector('.kb-readi'))
-    else expect(carte().querySelector('.kb-readi')).toBeNull()
+    ['brouillon', 'Devis en brouillon'],
+    ['envoye', 'Devis envoyé'],
+  ])('%s : un pictogramme, les mots au survol et au lecteur d’écran', (statut, mots) => {
+    monter(fiche({ devis: [devis(statut)] }))
+    expect(pictos()).toHaveLength(1)
+    expect(pictos()[0].getAttribute('title')).toBe(mots)
+    expect(pictos()[0].textContent).toBe(mots)
   })
 
-  it('contour tracé et repère GPS se distinguent à l’œil : deux dessins d’icône', () => {
-    const dessin = (champs) => {
-      monter(fiche(champs))
-      const svg = carte().querySelector('.kb-readi [role="img"] svg').innerHTML
-      cleanup()
-      return svg
-    }
-    const trace = dessin({ roof_outline: contour, roof_point: { lat: 0 } })
-    const repere = dessin({ roof_point: { lat: 0 } })
-    expect(trace).not.toBe('')
-    expect(repere).not.toBe('')
-    expect(trace).not.toBe(repere)
+  it.each([
+    ['aucun devis', []],
+    ['accepté', [devis('accepte')]],
+    ['refusé', [devis('refuse')]],
+    ['expiré', [devis('expire')]],
+  ])('%s : aucun pictogramme', (_cas, liste) => {
+    monter(fiche({ devis: liste }))
+    expect(pictos()).toHaveLength(0)
+  })
+
+  it('expiré : la carte le dit en toutes lettres', () => {
+    monter(fiche({ devis: [devis('expire')] }))
+    expect(screen.getByText('Devis expiré')).toHaveClass('kb-card-expire')
+  })
+
+  it.each([
+    ['fiche perdue', { perdu: true }],
+    ['relance en retard', { touche_en_retard: true }],
+    ['rappel demandé', { contact_preference: 'phone_ok' }],
+    ['un devis plus récent', { devis: [devis('envoye'), devis('expire')] }],
+  ])('%s : « Devis expiré » ne s’affiche pas', (_cas, over) => {
+    monter(fiche({ devis: [devis('expire')], ...over }))
+    expect(screen.queryByText('Devis expiré')).toBeNull()
+  })
+
+  it('le devis de la fiche : le plus récent, sauté s’il est refusé ou remplacé', () => {
+    monter(fiche({ devis: [devis('refuse'), devis('brouillon', { is_active: false }), devis('envoye')] }))
+    expect(pictos()[0].getAttribute('title')).toBe('Devis envoyé')
   })
 })
 
@@ -277,62 +343,6 @@ describe('LeadCard — menu : devis auto et motif de perte partagé', () => {
   })
 })
 
-describe('LeadCard — prochaine touche de cadence', () => {
-  const MAINTENANT = new Date('2026-06-10T12:00:00Z')
-  const format = (iso, options) => new Intl.DateTimeFormat('fr-FR', {
-    ...options, timeZone: fuseauMaroc(iso),
-  }).format(new Date(iso))
-  const heure = (iso) => format(iso, { hour: '2-digit', minute: '2-digit' })
-  const jour = (iso) => format(iso, { weekday: 'short' })
-  const badge = () => carte().querySelector('.kb-card-touche-micro')
-  const monterLe = (over) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(MAINTENANT)
-    monter(fiche(over))
-  }
-
-  it.each([['aucune', null], ['vide', '']])('%s touche programmée : aucun badge', (_c, iso) => {
-    monterLe({ prochaine_touche_at: iso })
-    expect(badge()).toBeNull()
-  })
-
-  it('aujourd’hui : l’heure du Maroc seule', () => {
-    const iso = '2026-06-10T08:30:00Z'
-    monterLe({ prochaine_touche_at: iso })
-    expect(badge().textContent).toBe(heure(iso))
-    expect(badge()).toHaveAttribute('aria-label', expect.stringContaining('Prochaine touche'))
-    expect(badge()).not.toHaveClass('kb-card-touche-micro--retard')
-  })
-
-  it.each([
-    ['dans trois jours', '2026-06-13T08:30:00Z'],
-    ['il y a cinq jours', '2026-06-05T08:30:00Z'],
-  ])('%s : jour court puis heure', (_c, iso) => {
-    monterLe({ prochaine_touche_at: iso })
-    expect(badge().textContent).toBe(`${jour(iso)} ${heure(iso)}`)
-  })
-
-  it('le jour est celui du Maroc, pas celui d’UTC', () => {
-    const iso = '2026-06-09T23:30:00Z'
-    monterLe({ prochaine_touche_at: iso })
-    expect(badge().textContent).toBe(heure(iso))
-  })
-
-  it('en retard : classe et nom dédiés', () => {
-    monterLe({ prochaine_touche_at: '2026-06-05T08:30:00Z', touche_en_retard: true })
-    expect(badge()).toHaveClass('kb-card-touche-micro--retard')
-    expect(badge()).toHaveAttribute('aria-label', expect.stringContaining('Touche en retard'))
-  })
-
-  // Comportement actuel, figé tel quel : un horodatage illisible laisse un
-  // badge vide dont le nom accessible dit « null ».
-  it('horodatage illisible : badge vide, nom « … — null »', () => {
-    monterLe({ prochaine_touche_at: 'pas-une-date' })
-    expect(badge().textContent).toBe('')
-    expect(badge().getAttribute('aria-label')).toMatch(/— null$/)
-  })
-})
-
 describe('LeadCard — au doigt : la carte ne se traîne pas, appeler reste à un geste', () => {
   it('un balayage latéral ne déplace ni ne modifie rien, et laisse le défilement au navigateur', () => {
     const r = rappels()
@@ -354,12 +364,10 @@ describe('LeadCard — au doigt : la carte ne se traîne pas, appeler reste à u
     expect(screen.getAllByRole('link', { name: /^Ouvrir WhatsApp/ })).toHaveLength(1)
   })
 
-  // La zone repliée se referme au doigt : les actions doivent vivre hors d'elle.
-  it('les actions rapides sont sur la rangée du montant, hors de la zone repliée', () => {
+  it('les actions rapides sont sur la deuxième ligne', () => {
     monter(fiche({ telephone: '0600000000', whatsapp: '0600000000' }))
     const actions = screen.getByLabelText('Actions rapides')
     expect(actions.closest('.kb-card-value')).not.toBeNull()
-    expect(actions.closest('.kb-card-reveal')).toBeNull()
     for (const nom of [/^Appeler/, /^Ouvrir WhatsApp/]) {
       expect(actions).toContainElement(screen.getByRole('link', { name: nom }))
     }

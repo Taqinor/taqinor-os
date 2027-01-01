@@ -28,7 +28,7 @@ import threading
 from celery.exceptions import SoftTimeLimitExceeded
 from django.db import transaction
 
-from .fraicheur import NATURE_SIMULATION_PERIMEE, avec_nature
+from .fraicheur import avec_nature
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,12 @@ DELAI_REGROUPEMENT_S = 10
 DUREE_MARQUEUR_S = 300
 #: Durée (s) pendant laquelle l'empreinte du catalogue déjà jugé est retenue : au-delà, on rejuge une fois.
 DUREE_CATALOGUE_S = 7 * 24 * 3600
+#: Où la dernière passe de la société s'est arrêtée (cache, sans migration) : la suivante repart du dossier d'après.
+CLE_REPRISE = 'calepinage.jugement.reprise'
+#: La dernière société commencée par la passe de nuit : la nuit suivante commence par celle d'après.
+CLE_SOCIETE_COMMENCEE = 'calepinage:jugement:societe'
+#: Durée (s) de vie de ces deux repères ; perdus (cache vidé), la passe repart du premier, comme une première fois.
+DUREE_REPRISE_S = 30 * 24 * 3600
 #: Durée (s) au-delà de laquelle un dossier est abandonné, et le suivant jugé (une ou deux d'ordinaire).
 DUREE_MAX_DOSSIER_S = 30
 
@@ -101,16 +107,16 @@ def ranger_nature(calepinage, nature):
     return True
 
 
-def jugee_perimee(jugement, cle):
-    """La colonne dit-elle « périmée » pour ce que ``cle`` désigne ? Un verdict « à jour » ne rend jamais la ligne
-    « à jour » : il lève seulement un ancien « périmée »."""
-    return (isinstance(jugement, dict) and jugement.get('cle') == cle
-            and jugement.get('nature') == NATURE_SIMULATION_PERIMEE)
+def nature_jugee(jugement, cle):
+    """La nature que la colonne porte pour ce que ``cle`` désigne, ``None`` sans verdict sur ce contenu. Un verdict
+    « à jour » ne rend jamais la ligne « à jour » : il lève un ancien « périmée » et un doute sur la pose rangée."""
+    return jugement.get('nature') if isinstance(jugement, dict) and jugement.get('cle') == cle else None
 
 
-def _nature_du_jour(calepinage):
-    """La nature que ``GET resultat/`` servirait maintenant, ``None`` sans simulation empreintée. Lecture seule :
-    aucune relance mise en file, aucun appel à la météo (une température de repli n'entre pas dans l'empreinte)."""
+def servi_du_jour(calepinage):
+    """Ce que ``GET resultat/`` servirait maintenant, ``production_nature`` comprise ; ``None`` sans simulation
+    empreintée. Lecture seule : aucune relance mise en file, aucun appel à la météo (une température de repli n'entre
+    pas dans l'empreinte)."""
     from ..selectors import resultat_servi
     from .devis_retenu import lecture_de_liste
     from .temperatures_tmy import temperatures_sans_reseau
@@ -118,7 +124,12 @@ def _nature_du_jour(calepinage):
     if _cle_du_calepinage(calepinage) is None:
         return None
     with lecture_de_liste(), temperatures_sans_reseau():
-        return avec_nature(resultat_servi(calepinage))['production_nature']
+        return avec_nature(resultat_servi(calepinage))
+
+
+def _nature_du_jour(calepinage):
+    """La nature que ``GET resultat/`` servirait maintenant (:func:`servi_du_jour`)."""
+    return (servi_du_jour(calepinage) or {}).get('production_nature')
 
 
 def simulees(company, *, lead_id=None, devis_id=None, calepinage_id=None):
@@ -131,36 +142,85 @@ def simulees(company, *, lead_id=None, devis_id=None, calepinage_id=None):
                                      **portee).order_by('pk')
 
 
-def juger(company, *, ranger=True, **portee):
+def _tour_depuis(valeurs, dernier):
+    """``valeurs`` en un tour complet qui commence juste après ``dernier`` (``None`` : dans l'ordre)."""
+    valeurs = sorted(valeurs)
+    if dernier is None:
+        return valeurs
+    return [v for v in valeurs if v > dernier] + [v for v in valeurs if v <= dernier]
+
+
+def societes_de_la_nuit(societes):
+    """Les sociétés de la passe de nuit, en commençant par celle qui suit la dernière commencée : une société qui
+    prend toute la nuit n'empêche pas les autres d'être jugées la nuit suivante."""
+    from django.core.cache import cache
+
+    par_pk = {societe.pk: societe for societe in societes}
+    for pk in _tour_depuis(par_pk, cache.get(CLE_SOCIETE_COMMENCEE)):
+        cache.set(CLE_SOCIETE_COMMENCEE, pk, DUREE_REPRISE_S)
+        yield par_pk[pk]
+
+
+class PasseCoupee(SoftTimeLimitExceeded):
+    """Une passe en file arrêtée par sa durée : ``vus`` dossiers faits, ``reste`` à voir pour finir le tour."""
+
+    def __init__(self, vus, reste, changees):
+        super().__init__('jugement coupé après %d dossier(s), %d à voir' % (vus, reste))
+        self.vus, self.reste, self.changees = vus, reste, changees
+
+
+def juger(company, *, ranger=True, reprendre=False, reste=None, **portee):
     """Rejuge les simulations de la portée. Rend ``[(pk, ancienne nature, nouvelle nature)]`` des lignes dont le
     verdict rangé change ; ``ranger=False`` : rien n'est écrit. Un dossier illisible, ou
-    plus long que :data:`DUREE_MAX_DOSSIER_S`, est journalisé et sauté."""
-    from ..models import Calepinage
+    plus long que :data:`DUREE_MAX_DOSSIER_S`, est journalisé et sauté. ``reprendre`` (les passes en file) : le tour
+    commence après le dernier dossier vu par la passe précédente, donc par ceux jugés il y a le plus longtemps ; un
+    dossier sauté compte comme vu, sinon il reviendrait en tête et prendrait la place des autres. Coupée par sa
+    durée, elle lève :class:`PasseCoupee` ; ``reste`` borne la suite aux dossiers que son tour n'a pas vus."""
+    from core import cache as cache_societe
 
     changees = []
-    for pk in list(simulees(company, **portee).values_list('pk', flat=True)):
-        # Un dossier à la fois : ``resultat`` porte la série horaire (plusieurs Mo).
-        calepinage = Calepinage.objects.select_related('company').filter(pk=pk, company=company).first()
-        if calepinage is None:
-            continue
-        try:
-            with _borne_de_temps(DUREE_MAX_DOSSIER_S):
-                nature = _nature_du_jour(calepinage)
-        except SoftTimeLimitExceeded:
-            raise  # les verdicts déjà rangés restent ; la passe suivante finit
-        except DossierTropLong:
-            logger.error('ACAL2173 : simulation du calepinage #%s non jugée en %s s', pk, DUREE_MAX_DOSSIER_S)
-            continue
-        except Exception:  # noqa: BLE001 — un dossier illisible n'empêche pas de juger les autres (D-ENF22-BLE001)
-            logger.exception('ACAL2173 : simulation du calepinage #%s non jugée', pk)
-            continue
-        cle, ancien = _cle_du_calepinage(calepinage), calepinage.jugement_simulation
-        ancienne = ancien.get('nature') if isinstance(ancien, dict) and ancien.get('cle') == cle else None
-        if nature is not None and nature != ancienne:
-            changees.append((pk, ancienne, nature))
-        if ranger:
-            ranger_nature(calepinage, nature)
+    pks = list(simulees(company, **portee).values_list('pk', flat=True))
+    if reprendre:
+        pks = _tour_depuis(pks, cache_societe.get(company.pk, CLE_REPRISE))[:reste]
+    vus = 0
+    try:
+        for pk in pks:
+            _juger_un_dossier(company, pk, changees, ranger=ranger)
+            if reprendre:
+                cache_societe.set(company.pk, CLE_REPRISE, pk, DUREE_REPRISE_S)
+            vus += 1
+    except SoftTimeLimitExceeded as exc:  # les verdicts déjà rangés restent
+        if not reprendre:
+            raise
+        raise PasseCoupee(vus, len(pks) - vus, changees) from exc
     return changees
+
+
+def _juger_un_dossier(company, pk, changees, *, ranger):
+    """Un dossier de :func:`juger` : ``changees`` reçoit sa ligne quand son verdict rangé change."""
+    from ..models import Calepinage
+
+    # Un dossier à la fois : ``resultat`` porte la série horaire (plusieurs Mo).
+    calepinage = Calepinage.objects.select_related('company').filter(pk=pk, company=company).first()
+    if calepinage is None:
+        return
+    try:
+        with _borne_de_temps(DUREE_MAX_DOSSIER_S):
+            nature = _nature_du_jour(calepinage)
+    except SoftTimeLimitExceeded:
+        raise
+    except DossierTropLong:
+        logger.error('ACAL2173 : simulation du calepinage #%s non jugée en %s s', pk, DUREE_MAX_DOSSIER_S)
+        return
+    except Exception:  # noqa: BLE001 — un dossier illisible n'empêche pas de juger les autres (D-ENF22-BLE001)
+        logger.exception('ACAL2173 : simulation du calepinage #%s non jugée', pk)
+        return
+    cle, ancien = _cle_du_calepinage(calepinage), calepinage.jugement_simulation
+    ancienne = ancien.get('nature') if isinstance(ancien, dict) and ancien.get('cle') == cle else None
+    if nature is not None and nature != ancienne:
+        changees.append((pk, ancienne, nature))
+    if ranger:
+        ranger_nature(calepinage, nature)
 
 
 def _empreinte_du_materiel_vendu(company):
@@ -172,17 +232,25 @@ def _empreinte_du_materiel_vendu(company):
     return '%s|%s' % (marques(company), catalogue(company))
 
 
-def juger_apres_ecriture(company, *, si_catalogue_change=False, **portee):
+def juger_apres_ecriture(company, *, si_catalogue_change=False, reste=None, **portee):
     """Le corps de la tâche. ``si_catalogue_change`` (écriture d'un PRODUIT) : rien n'est rejugé quand l'empreinte
-    du catalogue est celle du dernier jugement de la société. Rend le nombre de verdicts changés."""
+    du catalogue est celle du dernier jugement de la société. ``reste`` : la suite d'une passe coupée ; le catalogue
+    a pu changer entre les deux, son empreinte n'est donc pas retenue. Une passe coupée remet le reste de son tour en
+    file, puis lève :class:`PasseCoupee` ; celle qui n'a pas avancé attend la suivante. Rend le nombre de verdicts
+    changés."""
     from core import cache as cache_societe
 
     nom, empreinte = 'calepinage.jugement.catalogue', None
-    if not portee:
+    if not portee and reste is None:
         empreinte = _empreinte_du_materiel_vendu(company)
         if si_catalogue_change and cache_societe.get(company.pk, nom) == empreinte:
             return 0
-    changees = juger(company, **portee)
+    try:
+        changees = juger(company, reprendre=not portee, reste=reste, **portee)
+    except PasseCoupee as coupee:
+        if coupee.vus:
+            _mettre_en_file(company.pk, {'reste': coupee.reste})
+        raise
     if empreinte is not None:
         cache_societe.set(company.pk, nom, empreinte, DUREE_CATALOGUE_S)
     return len(changees)
@@ -207,7 +275,7 @@ def _mettre_en_file(company_id, portee):
     from ..models import Calepinage
     from ..tasks import juger_simulations_calepinage
 
-    cible = {nom: valeur for nom, valeur in portee.items() if nom != 'si_catalogue_change'}
+    cible = {nom: valeur for nom, valeur in portee.items() if nom not in ('si_catalogue_change', 'reste')}
     cible = {'pk' if nom == 'calepinage_id' else nom: valeur for nom, valeur in cible.items()}
     cle = _marqueur(company_id, portee)
     try:
@@ -224,6 +292,13 @@ def _mettre_en_file(company_id, portee):
     except Exception:  # noqa: BLE001 — l'écriture est faite ; la passe de nuit rattrape (D-ENF22-BLE001)
         logger.warning('ACAL2173 : jugement des simulations non mis en file (société %s, %s)', company_id, portee,
                        exc_info=True)
+
+
+def juger_les_autres(societes, *, sauf):
+    """Met en file une passe entière pour chaque société de ``societes`` hors ``sauf`` (la nuit coupée avant elles)."""
+    for societe in societes:
+        if societe.pk not in sauf:
+            _mettre_en_file(societe.pk, {})
 
 
 def programmer_jugement(company_id, **portee):

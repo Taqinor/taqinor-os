@@ -16,7 +16,7 @@ from authentication.models import Company
 from apps.crm import stages, leads_intake
 from apps.crm import leads_doublons
 from apps.crm.models import Lead
-from apps.crm.serializers import LEAD_PII_FIELDS
+from apps.crm.serializers_communs import LEAD_PII_FIELDS
 from apps.roles.models import Role
 from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 

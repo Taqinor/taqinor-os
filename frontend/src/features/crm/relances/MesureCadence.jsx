@@ -60,7 +60,7 @@ export function MesureCadencePanel() {
     return (
       <Card className="mt-3">
         <CardContent className="pt-4">
-          <p className="text-sm text-muted-foreground">Mesure de la cadence indisponible pour le moment.</p>
+          <p className="text-sm text-muted-foreground">Mesure du suivi indisponible pour le moment.</p>
         </CardContent>
       </Card>
     )
@@ -79,7 +79,7 @@ export function MesureCadencePanel() {
       <CardContent className="flex flex-col gap-4 pt-4">
         <section>
           <h3 className="mb-1.5 text-sm font-semibold">
-            Taux de joint par touche × heure × jour × canal
+            Taux de joint par étape × heure × jour × canal
           </h3>
           {creneaux.length === 0 ? (
             <p className="text-xs text-muted-foreground">—</p>
@@ -89,7 +89,7 @@ export function MesureCadencePanel() {
               tete={(
                 <thead>
                   <tr className="border-b border-border text-left text-muted-foreground">
-                    <th className="py-1 pr-2">Touche</th>
+                    <th className="py-1 pr-2">Étape</th>
                     <th className="py-1 pr-2">Canal</th>
                     <th className="py-1 pr-2">Jour</th>
                     <th className="py-1 pr-2 text-right">Heure</th>
@@ -119,14 +119,14 @@ export function MesureCadencePanel() {
           )}
         </section>
         <section>
-          <h3 className="mb-1.5 text-sm font-semibold">Signatures par nombre de touches consommées</h3>
+          <h3 className="mb-1.5 text-sm font-semibold">Signatures par nombre d’étapes consommées</h3>
           {distribution.length === 0 ? (
             <p className="text-xs text-muted-foreground">—</p>
           ) : (
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-muted-foreground">
-                  <th className="py-1 pr-2">Touches consommées</th>
+                  <th className="py-1 pr-2">Étapes consommées</th>
                   <th className="py-1 text-right">Signatures</th>
                 </tr>
               </thead>
@@ -248,7 +248,7 @@ function MesureParSegment({ lignes }) {
                 <th className="py-1 pr-2">Dossiers de subvention</th>
                 <th className="py-1 pr-2 text-right" title={AIDE_INCOHERENTS}>Incohérents</th>
                 <th className="py-1 pr-2">Attentes par raison</th>
-                <th className="py-1 pr-2">Touches converties (e-mail / appel)</th>
+                <th className="py-1 pr-2">Étapes converties (e-mail / appel)</th>
                 <th className="py-1 pr-2">Joints par créneau</th>
                 <th className="py-1">Délais devis → signature (jours)</th>
               </tr>

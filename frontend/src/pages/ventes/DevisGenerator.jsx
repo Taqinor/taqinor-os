@@ -39,11 +39,9 @@ import {
   POMPAGE_SAISIE_VIDE, etatPompageEcran, poserSaisie, libelleProvenance, siteDuLead, devisSansVariateur,
 } from '../../features/ventes/etudePompagePreviewPur'
 import { entreesPompageDuLead, appliquerSaisiePompageLead } from '../../features/ventes/quote/entreesPompageLead'
-import crmApi from '../../api/crmApi'
 import { useCatalogueProduits } from '../../hooks/useCatalogueProduits'
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
-import { fetchAllPages } from '../../utils/fetchAllPages'
 import ClientQuickCreateModal from './ClientQuickCreateModal'
 // QJR100 — `DevisLineRow` n'est plus importé ici : c'est `LigneTable` qui
 // l'enrobe désormais (un seul endroit monte une ligne de devis).
@@ -55,7 +53,6 @@ import DevisOffresTailles from './DevisOffresTailles'
 import { useConfirmDialog } from '../../ui/confirm'
 import { rechargerSansGarde } from '../../ui/useDirtyGuard'
 // APX11 — en-tête unique VX28 + accent de module (identité Ventes).
-import { searchCompanies } from '../../features/crm/companyLookup'
 import {
   // QJR100 — `IconButton` est parti avec la table de lignes (suppression d'une
   // villa), seul endroit de cet écran qui l'utilisait.
@@ -196,6 +193,7 @@ import { useLignesEcran } from './generator/hooks/useLignesEcran'
 import { useCompositionEcran } from './generator/hooks/useCompositionEcran'
 import { useLeadClientEcran } from './generator/hooks/useLeadClientEcran'
 import { useApercuEtude } from './generator/hooks/useApercuEtude'
+import { useFichesLeadClient, useFichesChoisies } from './generator/hooks/useFichesLeadClient'
 import { useClientDuDevis } from './generator/hooks/useVilleSansLead'
 import { useBrouillonEcran } from './generator/hooks/useBrouillonEcran'
 // SPL43 — aides de module déplacées (fabrique de lignes, défauts d'écran).
@@ -301,18 +299,14 @@ function EcranDevis({
   const [renameBusy, setRenameBusy] = useState(false)
   const [renameError, setRenameError] = useState(null)
 
-  const [clients, setClients] = useState([])
-  const [leads, setLeads] = useState([])
+  // Lot 93 (G1) — les fiches lead et client CONNUES de l'écran : lues à la demande, jamais la liste entière.
+  const {
+    leads, setLeads, clients, setClients, onSearchLead, onSearchClient, lireLead, lireClient, lireClientsParEmail,
+    echecsFiches, relireFiches,
+  } = useFichesLeadClient()
   // ERR-QAH-VENTES-EDITION-PERD-LEAD — le lead du devis rouvert (`?edit=`),
-  // relu par son id : la liste `leads` n'est que la PREMIÈRE page paginée, un
-  // lead plus ancien n'y figurait pas et le sélecteur repartait vide.
+  // relu par son id par le chargeur d'édition.
   const [leadDuDevis, setLeadDuDevis] = useState(null)
-  // AGNR19 — le client d'ARRIVÉE (`?client=<id>`) relu par son id : jamais
-  // cherché dans une page de la liste.
-  const [clientArrivee, setClientArrivee] = useState(null)
-  const clientsConnus = (clientArrivee
-    && !clients.some(c => String(c.id) === String(clientArrivee.id)))
-    ? [...clients, clientArrivee] : clients
   const { produits, setProduits, lireProduits } = useCatalogueProduits() // lot 90 (B80)
   // STKCAT10 — LES STRUCTURES RÉELLEMENT SÉLECTIONNABLES de la société (non
   // archivées, chiffrées, de catégorie typée « structure »). Une seule et même
@@ -329,11 +323,8 @@ function EcranDevis({
   // factures dont l'écart avec la facture d'hiver du lead a déjà été
   // CONFIRMÉ par le vendeur (second clic sur Enregistrer).
   const facturesEcartConfirmeRef = useRef(null)
-  // Chargement des référentiels (leads/clients/produits) : on distingue
-  // « en cours » (selects affichent « Chargement… ») de « échec réseau »
-  // (bannière rouge explicite plutôt qu'un select vide silencieux).
+  // Le catalogue se charge (« Chargement… ») ; son échec est dit par `useCatalogueProduits`.
   const [refsLoading, setRefsLoading] = useState(true)
-  const [loadFailed, setLoadFailed] = useState([])
   const [searchParams] = useSearchParams()
   const autoRan = useRef(false)
   // QJR99 — LA MACHINE À ÉTATS DU DIMENSIONNEMENT (QJR87) remplace les SIX
@@ -798,30 +789,7 @@ function EcranDevis({
   }
 
   useEffect(() => {
-    // Les trois échecs réseau sont SURFACÉS (bannière) au lieu d'avaler l'erreur :
-    // un select vide sans explication n'aide personne. (refsLoading/loadFailed
-    // partent déjà de true/[] ; on ne re-set rien de synchrone dans l'effet.)
-    const fail = (label) => setLoadFailed(prev =>
-      prev.includes(label) ? prev : [...prev, label])
-    // RÉGRESSION CONFIRMÉE (CI run 32200473257, e2e devis.spec.js E4, même
-    // appel que LeadDevisPanel.jsx) — `stockApi.getProduits()` sans
-    // paramètre ne renvoie que la PAGE 1 (50 produits, triés par nom). Un
-    // catalogue de plus de 50 références perd silencieusement une famille
-    // triée après la coupure (« Panneau… » est passée en page 2 sur le
-    // catalogue de démo, count=101) : l'auto-remplissage la voit comme
-    // absente du stock. `fetchAllPages` (VX54, déjà le chemin de
-    // stockSlice.js) lit le catalogue ENTIER.
-    Promise.allSettled([
-      // ALEA40 — clients et leads lus EN ENTIER (pagination DRF 50) : un
-      // client ou un lead hors des 50 plus récents reste sélectionnable. Lot 92 — pages de 50, trois lectures à la fois
-      // au plus pour les deux listes (deux pour les leads, une pour les clients) : par 200 et 8 à la fois, une seule
-      // ouverture occupait tout le serveur.
-      fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getClients({ page, page_size: pageSize }).then((r) => r.data), { pageSize: 50, concurrency: 1 })
-        .then((d) => setClients(d?.results ?? d)).catch(() => { fail('clients'); throw 0 }),
-      fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getLeads({ page, page_size: pageSize }).then((r) => r.data), { pageSize: 50, concurrency: 2 })
-        .then((d) => setLeads(d?.results ?? d)).catch(() => { fail('leads'); throw 0 }),
-      lireProduits(),
-    ]).finally(() => setRefsLoading(false))
+    Promise.resolve().then(lireProduits).catch(() => {}).finally(() => setRefsLoading(false))
   }, [lireProduits])
 
   // Table par défaut du simulateur une fois le stock chargé — T4-U3-006 : celle du MARCHÉ.
@@ -969,7 +937,7 @@ function EcranDevis({
   // SPL51 — dérivations d'aperçu et d'étude horaire (déplacées telles quelles dans le hook, même position : l'ordre des hooks est inchangé).
   const {
     capaciteBatterieInconnue, consoAnnuelleReelle,
-    facturesSaisies, moisNonSaisis, leadsListe,
+    facturesSaisies, facturesLues, moisNonSaisis, leadsListe,
     selectedLead, typeLeadEffectif, marcheSegment,
     bandeauSegment, rappelIce, rappelIceAcceptation, changerTypeLead, roi,
     villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees,
@@ -987,7 +955,7 @@ function EcranDevis({
   } = useApercuEtude({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
-    leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
+    leadId, modeInstallation, clientsConnus: clients, clientId, confirm, editId, editDevis, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty, sansLead,
   })
   // MAJEUR1f — le conseil automatique est l'option SERVIE par le moteur (`livrabilite`) ; un choix explicite reste.
@@ -1303,11 +1271,9 @@ function EcranDevis({
     // `applyLead` réécrirait les 12 factures réelles stockées par une
     // estimation hiver/été sans aucun geste du vendeur.
     if (!leadParam || autoRan.current || editId) return
-    if ((refsLoading && !leads.length) || !produits.length) return // PEM23 — liste vide : relu par son id
+    if (!produits.length) return
     autoRan.current = true
-    // AGNR19 — le lead d'ARRIVÉE est relu PAR SON ID (jamais cherché dans la
-    // page 1 d'une liste paginée) ; la liste chargée ne sert que de repli, et
-    // un id introuvable des deux côtés est DIT.
+    // AGNR19 — le lead d'ARRIVÉE est lu PAR SON ID ; un id introuvable est DIT, une panne se relance.
     const appliquerArrivee = (lead) => {
       if (!lead) {
         signalerLeadIntrouvable(leadParam)
@@ -1323,33 +1289,8 @@ function EcranDevis({
         if (discount) setDiscountPct(discount)
       }
     }
-    // Présent dans la liste chargée : appliqué tout de suite (comportement
-    // d'avant) ; sinon relu PAR SON ID, puis appliqué.
-    const dejaCharge = leads.find(l => String(l.id) === String(leadParam))
-    if (dejaCharge) {
-      appliquerArrivee(dejaCharge)
-      return
-    }
-    Promise.resolve()
-      .then(() => crmApi.getLead(leadParam))
-      .then((rep) => (rep?.data && String(rep.data.id) === String(leadParam) ? rep.data : null))
-      .catch(() => null)
-      .then((lead) => {
-        if (lead) setLeadDuDevis(lead)
-        appliquerArrivee(lead)
-      })
-  }, [leads, produits, refsLoading]) // eslint-disable-line react-hooks/exhaustive-deps -- arrivée par ?lead= appliquée une seule fois (autoRan), au premier chargement de leads et produits (D-ENF22)
-
-  // AGNR19 — le client d'arrivée (`?client=<id>`, plein écran sans lead) est
-  // relu par son id, une fois.
-  const clientArriveeLu = useRef(false)
-  useEffect(() => {
-    if (clientArriveeLu.current || embedded) return
-    const id = searchParams.get('client')
-    if (!id || searchParams.get('lead')) return
-    clientArriveeLu.current = true
-    crmApi.getClient(id).then(({ data }) => { if (data) setClientArrivee(data) }).catch(() => {})
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- client d'arrivée relu une seule fois (clientArriveeLu) au montage (D-ENF22)
+    lireLead(leadParam, appliquerArrivee)
+  }, [produits]) // eslint-disable-line react-hooks/exhaustive-deps -- arrivée par ?lead= appliquée une seule fois (autoRan), au premier chargement des produits (D-ENF22)
 
   // ── Factures : estimation hiver/été + suggestion panneaux ──
   // Règle fondateur du 18/08 — même chaîne palier/payback que applyLead/
@@ -1504,7 +1445,10 @@ function EcranDevis({
     recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, phaseSansLead: sansLead.phase, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
   })
 
-  const selectedClient = clientsConnus.find(c => String(c.id) === String(clientId))
+  useFichesChoisies({
+    editId, leadId, selectedLead, clients, clientId, tiersPayeur: conditions.tiersPayeur, lireLead, lireClient, lireClientsParEmail,
+  })
+  const selectedClient = clients.find(c => String(c.id) === String(clientId))
 
   // ZSAL9 — avertissements de vente (« sale warnings ») : message du client
   // sélectionné + des produits présents dans les lignes. Purement informatif à
@@ -1536,23 +1480,6 @@ function EcranDevis({
     }
     return out
   }, [selectedClient, lines, produits])
-
-  // QC1 — recherche client sur les données propres (endpoint /search/). On ne
-  // retient QUE les correspondances de source « client » : le devis a besoin
-  // d'un id client réel (un fournisseur/lead n'est pas sélectionnable ici). Le
-  // client choisi est ajouté à la liste locale s'il n'y figure pas déjà.
-  const onSearchClient = async (query) => {
-    const hits = await searchCompanies(query, { searcher: crmApi.searchClients })
-    const clientHits = hits.filter(h => h.source === 'client')
-    setClients((cs) => {
-      const known = new Set(cs.map(c => String(c.id)))
-      const news = clientHits
-        .filter(h => !known.has(String(h.id)))
-        .map(h => ({ id: h.id, nom: h.nom, adresse: h.adresse, telephone: h.telephone }))
-      return news.length ? [...cs, ...news] : cs
-    })
-    return clientHits.map(h => ({ value: String(h.id), label: h.nom }))
-  }
 
   // ── KPI multi-marchés : étude industrielle, pompage, prix/kWc, marge ──
   const kpiTotal = optionArgent === 'avec' ? totals.totalAvec : totals.totalSans
@@ -1787,7 +1714,7 @@ function EcranDevis({
           clear={clear} setRechargeEdit={setRechargeEdit} forcerSansJetonRef={forcerSansJetonRef}
           handleSubmit={handleSubmit} brouillonProposable={brouillonProposable} restored={restored}
           handleRestoreDraft={handleRestoreDraft} discard={discard} savedAt={savedAt}
-          refsLoading={refsLoading} loadFailed={loadFailed} saleWarnings={saleWarnings} dirty={dirty} confirm={confirm} enregistrer={enregistrerAvantModele}
+          refsLoading={refsLoading} loadFailed={echecsFiches} relireFiches={relireFiches} saleWarnings={saleWarnings} dirty={dirty} confirm={confirm} enregistrer={enregistrerAvantModele}
         />
         {/* ── Mode d'installation (marché) ── */}
         <Card>
@@ -1913,7 +1840,7 @@ function EcranDevis({
 
         {/* SPL50 — carte Lead & Client (déplacée telle quelle). */}
         <CarteLeadClient
-          clients={clients} saving={saving} errors={errors} editId={editId} editDevis={editDevis}
+          clients={clients} onSearchLead={onSearchLead} saving={saving} errors={errors} editId={editId} editDevis={editDevis}
           leadId={leadId} clientId={clientId} setClientQuickCreateOpen={setClientQuickCreateOpen}
           leadsListe={leadsListe} selectedLead={selectedLead}
           resolvedClientLabel={resolvedClientLabel} applyLead={applyLead} applyClient={applyClient}
@@ -2033,7 +1960,7 @@ function EcranDevis({
           totals={totals} avecRec={avecRec} batterieInvendableServeur={batterieInvendableServeur}
           verdictBatterieServeur={verdictBatterieServeur} apercuEcoAvec={apercuEcoAvec}
           apercuPaybackAvecJamais={apercuPaybackAvecJamais} apercuPaybackAvec={apercuPaybackAvec} apercuPaybackAvecAbsent={apercuPaybackAvecAbsent}
-          capaciteBatterieInconnue={capaciteBatterieInconnue} facturesSaisies={facturesSaisies}
+          capaciteBatterieInconnue={capaciteBatterieInconnue} facturesSaisies={facturesLues}
           chartData={chartData} apercuAvecAbsent={apercuAvecAbsent} leadId={leadId}
           editDevis={editDevis} simulationRepliee={simulationRepliee}
           basculerCarte={basculerCarte}
@@ -2155,7 +2082,7 @@ function EcranDevis({
         )}
         {/* SPL49 — échéancier, notes client, avertissements et carte Création (déplacés tels quels). */}
         <CarteCreation
-          embedded={embedded} clients={clients} saving={saving} errors={errors} warnings={warnings}
+          embedded={embedded} clients={clients} onSearchClient={onSearchClient} saving={saving} errors={errors} warnings={warnings}
           cancel={annuler} editDevis={editDevis} superieurBusy={superieurBusy}
           superieurMsg={superieurMsg} contacterSuperieur={contacterSuperieur} note={note}
           setNote={setNote} echeancierSaisie={echeancierSaisie} termesEffectifs={termesEffectifs}

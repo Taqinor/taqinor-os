@@ -37,8 +37,8 @@ export default function PanneauReporter({
       </div>
       <p className="text-xs text-muted-foreground" data-testid="suite-report">
         {modeReport === 'veille'
-          ? 'La cadence se tait jusqu’à cette date et reprend à cette même touche — aucune relance ne part d’ici là. Au-delà d’un mois, elle bascule en réveil daté.'
-          : 'Cette touche est déplacée à la date choisie.'}
+          ? 'Le suivi se tait jusqu’à cette date et reprend à cette même étape — aucune relance ne part d’ici là. Au-delà d’un mois, elle bascule en réveil daté.'
+          : 'Cette étape est déplacée à la date choisie.'}
       </p>
       {veilleProposee && !reportMode && (
         <p className="text-xs text-warning" data-testid="veille-proposee">
@@ -50,13 +50,16 @@ export default function PanneauReporter({
           <Label className="text-xs" htmlFor={`report-date-${etape.id}`}>Reporter au</Label>
           <Input id={`report-date-${etape.id}`} type="date" className="w-40"
                  min={aujourdhui} aria-invalid={reportPasse || Boolean(erreurRappel)}
+                 aria-describedby={reportPasse || erreurRappel ? `erreur-report-date-${etape.id}` : undefined}
                  value={reportDate}
                  onChange={(e) => { setReportDate(e.target.value); setErreurRappel('') }} />
         </div>
         <div className="flex flex-col gap-1">
           <Label className="text-xs" htmlFor={`report-heure-${etape.id}`}>Heure</Label>
           <Input id={`report-heure-${etape.id}`} type="time" className="w-28"
-                 value={reportHeure} onChange={(e) => setReportHeure(e.target.value)} />
+                 aria-describedby={reportPasse || erreurRappel ? `erreur-report-date-${etape.id}` : undefined}
+                 value={reportHeure}
+                 onChange={(e) => { setReportHeure(e.target.value); setErreurRappel('') }} />
         </div>
       </div>
       {/* CAD46 — décaler une touche décale TOUT le plan (les touches
@@ -73,7 +76,8 @@ export default function PanneauReporter({
           `erreurs.rappel_le`, message qui nomme « Reporter au ») s'affiche
           dans le MÊME emplacement que le refus d'écran, sous son champ. */}
       {(reportPasse || erreurRappel) && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-report-date">
+        <p className="text-xs text-danger" role="alert" data-testid="erreur-report-date"
+           id={`erreur-report-date-${etape.id}`}>
           {reportPasse
             ? '« Reporter au » : cette date est déjà passée — choisissez aujourd’hui ou une date à venir.'
             : erreurRappel}

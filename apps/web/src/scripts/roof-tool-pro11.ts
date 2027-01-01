@@ -103,7 +103,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
+import { departDuPas } from './roofPro11/besoinRouvert'; import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -243,7 +243,7 @@ import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; //
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
 import { refleterPrioriteRemplissage, translaterPavage } from './roofPro11/prioriteRemplissage'; import { REGLAGE_ECART_TEXTE, REGLAGE_TEXTE_ZONE, remonterEtiquettes } from './roofPro11/etiquettesEcran'; import { anneauxCoupuresDuPanActif, monterChampsCoupures } from './roofPro11/coupuresPavage'; import { monterChampPortee } from './roofPro11/piedsChassis'; import { monterChampsChassis } from './roofPro11/chassisPavage'; import { grouperStructurePose } from './roofPro11/structurePose'; // ACAL576, ACAL579, ACAL585, ACAL1522
 import { createSoleilPlayer, curseurSoleil, type SoleilPlayer } from './roofPro11/soleilPlay';
-import { apiCamera, appliquerVue } from './roofPro11/cadrageToit'; // ACAL435 + F6 (cadrage du toit)
+import { apiCamera, appliquerVue, sceneDessinee, sceneReprise } from './roofPro11/cadrageToit'; // ACAL435 + F6 (cadrage du toit)
 import { cibleDepuisCarte, phraseCible } from './roofPro11/cibleProduction'; // ACAL470, ACAL1618
 import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
@@ -1293,7 +1293,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   const matrix = createMatrix(ctx, {
     renderConfig: (o) => optimizer.renderConfig(o),
     monthlyBill: () => monthlyBill(),
-    obstructionRings, obstructionClearances, setbacksOf, // demande croisée — retraits/dégagements du balayage, comme buildMatrix
+    obstructionRings, obstructionClearances, setbacksOf, apresBalayage: () => { renderMatrixOptimumCard(); optimizer.renderVariantCards(); }, // demande croisée — retraits/dégagements du balayage, comme buildMatrix ; L94 (Q6)
   });
   const paintComparison = matrix.paintComparison;
   const renderMatrixRow = matrix.renderMatrixRow;
@@ -1692,7 +1692,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // — Scène 3D Three.js (couche WebGL custom MapLibre) : voir roofPro11/scene3d.ts. Le
   // module possède le renderer/scène/caméra/soleil + la photo de toit (W70) ; l'entrée
   // garde la construction de la carte et le boot map.on('load') (qui ajoute customLayer).
-  const scene3d = createScene3d(ctx, { map, lowEnd, shadowSize, setbacksOf }); // CALX101 — retrait d'acrotère réglé
+  const scene3d = sceneReprise(map, createScene3d(ctx, { map, lowEnd, shadowSize, setbacksOf })); // CALX101 — retrait d'acrotère réglé ; L92M — contexte WebGL perdu : la maison revient
   const customLayer = scene3d.customLayer;
   const disposeScene = scene3d.disposeScene;
   // R75 — le bandeau d'« Appliquer ce plan » s'efface dès qu'un rendu pose un AUTRE compte (jamais périmé).
@@ -2404,7 +2404,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     const w = matrixResult.winner;
     optimumCard.hidden = !estLigneRecommandee(ctx, w.placedCount); // lot 69 (D4)
     if (optimumLabelEl) optimumLabelEl.textContent = matrixResult.optimumRow.label;
-    if (optimumSourceEl) optimumSourceEl.textContent = matrixResult.yieldSource === 'pvgis' ? 'PVGIS · GPS exact' : 'estimé · table committée';
+    if (optimumSourceEl) optimumSourceEl.textContent = matrixResult.yieldSource === 'pvgis' ? 'PVGIS · GPS exact' : 'estimé · table de secours';
     if (optimumKwcEl) optimumKwcEl.textContent = w.kwc > 0 ? fmt(Math.round(w.kwc * 100) / 100) : '—';
     if (optimumPanelsEl) optimumPanelsEl.textContent = String(w.placedCount);
     if (optimumProdEl) optimumProdEl.textContent = w.annualKwh > 0 ? fmt(Math.round(w.annualKwh)) : '—';
@@ -2855,7 +2855,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     }
     // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
     if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
-    tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
+    if (!edgesUi.isEdgeMode() && !edgesUi.isAzimuthMode()) tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point); // L93J — arête à désigner : un obstacle voisin n'avale pas le clic
   });
   map.on('mousemove', (e) => {
     if (glisseFond) {
@@ -2901,7 +2901,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
       if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
-      tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
+      if (!edgesUi.isEdgeMode() && !edgesUi.isAzimuthMode()) tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point); // L93J — arête à désigner : un obstacle voisin n'avale pas le clic
     }
   });
   map.on('touchmove', (e) => {
@@ -3148,9 +3148,9 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     renderActive();
   }
   needMinusEl?.addEventListener('click', () => {
-    if (neededPanels > 0) setNeeded((needInputEl?.dataset.lePlus ? Number((needInputEl.dataset.besoinFacture ?? '').replace(/\D/g, '')) || neededPanels : neededPanels) - 1); // T4-X8-012 — depuis « le plus » : le besoin affiché − 1
+    const depart = departDuPas(ctx); if (depart > 0) setNeeded((neededPanels > 0 && needInputEl?.dataset.lePlus ? Number((needInputEl.dataset.besoinFacture ?? '').replace(/\D/g, '')) || depart : depart) - 1); // T4-X8-012 — depuis « le plus » : le besoin affiché − 1
   });
-  needPlusEl?.addEventListener('click', () => setNeeded(neededPanels + 1));
+  needPlusEl?.addEventListener('click', () => setNeeded(departDuPas(ctx) + 1)); // ACAL401
   needInputEl?.addEventListener('input', () => {
     const v = parseInt((needInputEl.value || '').replace(/\D/g, ''), 10);
     if (Number.isFinite(v) && v > 0) setNeeded(v); const refus = phraseBesoinRefuse(v, neededPanels); if (refus && needNoteEl) needNoteEl.textContent = refus; // lot 69 — jamais remis en silence : « 0 » ou « 500 » est dit sous le champ, qui garde ce qui est tapé jusqu'à la sortie
@@ -4332,7 +4332,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     renderCarteAccesHd: (scale) => shadingUi.avecCarteDAcces(async (periode) => ajouterLegendeAuPng(await scene3d.renderOffscreen(scale), periode)), // ACAL726, ACAL1621 — légende dans l'image
     exporterSceneGltf: () => scene3d.exporterSceneGltf(), // ACAL537
     enregistrerOrbite: (o) => enregistrerOrbite(map, o), // ACAL896 — vidéo d'orbite, hors /proposal
-    ...(camera = apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene() }, !!opts.reducedMotion)), // ACAL435 + F6 ; ACAL1839 — volume
+    ...(camera = apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene(), dessinee: () => sceneDessinee(map) }, !!opts.reducedMotion)), // ACAL435 + F6 ; ACAL1839 — volume
     // CAL104 — vue 2D plan : on PROJETTE la géométrie déjà posée (contour de la zone
     // active + centres de modules du plan gagnant), on ne re-pave rien. Le compte et les
     // cotes de la 2D sont donc ceux de la 3D, par construction.

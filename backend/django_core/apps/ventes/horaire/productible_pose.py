@@ -237,6 +237,20 @@ def _servi_du_brouillon(devis):
     return servi
 
 
+def _base_au_kwc_du_devis(devis, servi, kwc, produits=None):
+    """ACAL2147 — :func:`base_depuis_servi`, rapportée au kWc que l'étude RÉSIDENTIELLE remultiplie (deux décimales)
+    quand la pose compte les mêmes panneaux : 19 × 715 Wc font 13,585 kWc au toit et 13,59 au devis, qui imprimait
+    15 612 kWh pour un P50 de 15 606. L'étude C&I compte des panneaux entiers à leur puissance exacte : inchangée."""
+    base, motif = base_depuis_servi(servi, kwc=kwc, produits=produits)
+    simule = servi.get('kwc_simule') if isinstance(servi, dict) else None
+    if (base and simule and kwc and getattr(devis, 'mode_installation', None) == 'residentiel'
+            and round(round(float(simule), 3), 2) == round(float(kwc), 2)):
+        juste = float(simule) / float(kwc)
+        base.update(kwh_kwc_annuel=base['kwh_kwc_annuel'] * juste,
+                    kwh_kwc_mensuel=[mois * juste for mois in base['kwh_kwc_mensuel']])
+    return base, motif
+
+
 def _kwc_du_devis(devis):
     from apps.ventes.domain.scenario import puissance_kwc_du_devis
     if _EN_LISTE.get():
@@ -260,7 +274,7 @@ def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
             return None, 'règles d’avant le 21/11'
         if getattr(devis, 'mode_installation', None) not in marches:
             return None, 'marché non résidentiel'
-        return base_depuis_servi(servi_moteur, kwc=_kwc_du_devis(devis) if kwc is None else kwc)
+        return _base_au_kwc_du_devis(devis, servi_moteur, _kwc_du_devis(devis) if kwc is None else kwc)
     if devis is None or not getattr(devis, 'pk', None):
         return None, 'devis non enregistré'
     if not regles_au_moins(devis, REGLES_POSE_REELLE_2111):
@@ -291,6 +305,8 @@ def _base_dessinee(devis):
         if a_quitte_le_brouillon(devis):
             return rangee if rangee and rangee.get('source') == SOURCE_POSE_DESSINEE else None
         return base_pose_dessinee(devis, rangee=rangee, en_liste=_EN_LISTE.get())
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — dessin ou PVGIS illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
         logger.warning('pose dessinée illisible (devis %s)', getattr(devis, 'pk', None), exc_info=True)
         return None
@@ -312,9 +328,10 @@ def _base_du_brouillon(devis, kwc):
             # ``base_depuis_servi`` ne lit pas ici — un brouillon sans pose ne les relit plus.
             # ACAL2147 : une simulation seulement incomplète passe, elle, les gardes du kWc et des lignes.
             return base_depuis_servi(servi)
-        return base_depuis_servi(
-            servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc,
-            produits=_produits_du_devis(devis))
+        return _base_au_kwc_du_devis(
+            devis, servi, _kwc_du_devis(devis) if kwc is None else kwc, _produits_du_devis(devis))
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — lecture cross-app, jamais bloquante (D-ENF22-BLE001)
         logger.warning('base de production illisible (devis %s)',
                        getattr(devis, 'pk', None), exc_info=True)

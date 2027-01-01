@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ouvrirLaFile, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import {
   render, screen, cleanup, waitFor, within, fireEvent,
 } from '@testing-library/react'
@@ -19,12 +20,19 @@ import CrmCockpit from './CrmCockpit'
    d'insights, pas le comportement interne du panneau (déjà couvert
    ailleurs). */
 
+// L5S-224 — par défaut les deux lectures ne font rien ; un test en retarde ou
+// en fait échouer une avec `lectures.<nom>.mockImplementationOnce`.
+const lectures = vi.hoisted(() => ({
+  clients: vi.fn(() => ({ type: 'crm/fetchClients/noop' })),
+  leads: vi.fn(() => ({ type: 'crm/fetchLeads/noop' })),
+}))
+
 vi.mock('../../features/crm/store/crmSlice', async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
-    fetchClients: () => ({ type: 'crm/fetchClients/noop' }),
-    fetchLeads: () => ({ type: 'crm/fetchLeads/noop' }),
+    fetchClients: () => lectures.clients(),
+    fetchLeads: () => lectures.leads(),
   }
 })
 
@@ -43,6 +51,26 @@ vi.mock('./DormantAccountsWidget', () => ({
 vi.mock('./dashboard/PortfolioWidget', () => ({
   default: () => <div data-testid="portfolio-widget-stub" />,
 }))
+
+// L5S-245 — les blocs du cockpit qu'un test ne pilote pas lisent `api` pour de vrai : chacun
+// reçoit ici la réponse vide de son contrat. Un test qui espionne une méthode de `crmApi` passe avant.
+const REPONSES_VIDES = [
+  ['/relance-etapes/cadences-echues/', 'cadences_echues'],
+  ['/relance-etapes/chaine-commerciale/', 'chaine_commerciale'],
+  ['/relance-etapes/controle/', 'controle_suivi'],
+  ['/relance-etapes/', 'relance_etape_v2'],
+  ['/leads/kpi-cadences/', 'kpi_cadences'],
+  ['/leads/kpi-premier-contact/', 'kpi_premier_contact'],
+  ['/leads/liste-froide/', 'liste_froide'],
+]
+beforeEach(() => {
+  vi.spyOn(api, 'get').mockImplementation((url) => {
+    const contrat = REPONSES_VIDES.find(([route]) => url.includes(route))
+    return contrat
+      ? Promise.resolve(reponseContrat('crm', contrat[1], 'exemple_vide'))
+      : Promise.reject(new Error(`route non simulée : ${url}`))
+  })
+})
 
 // La préférence « détail du contrôle déplié » du navigateur ne doit pas fuir d'un test à l'autre.
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear() })
@@ -87,7 +115,7 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
     expect(screen.getByRole('button', { name: /Carte/ })).toBeInTheDocument()
   })
 
-  it('affiche les compteurs KPI dérivés des clients/leads chargés', () => {
+  it('affiche les compteurs KPI dérivés des clients/leads chargés', async () => {
     mount({
       clients: [{ id: 1 }, { id: 2 }],
       leads: [
@@ -97,7 +125,7 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
     })
     const stats = screen.getByTestId('crm-cockpit-stats')
     expect(stats).toHaveTextContent('Clients')
-    expect(stats).toHaveTextContent('2')
+    await waitFor(() => expect(stats).toHaveTextContent('2'))
     expect(stats).toHaveTextContent('Leads actifs')
     expect(stats).toHaveTextContent('1')
   })
@@ -114,13 +142,21 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
 // Seul `crmApi.getChaineCommerciale` est espionné (`vi.spyOn`, jamais un
 // `vi.mock` du module entier) : les autres widgets du cockpit
 // (RelancesDuJourWidget, KpiRelancesPanel…) gardent leur comportement réel
-// déjà toléré par les tests smoke ci-dessus (appel réseau qui échoue vite en
-// environnement de test, géré par chacun).
+// des tests smoke ci-dessus : leurs lectures reçoivent les réponses vides du haut
+// du fichier.
 describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it('affiche les trois tuiles depuis le contrat committé, avec liens et « et N autres »', async () => {
-    const donnees = exempleContrat('crm', 'chaine_commerciale')
+    const servi = exempleContrat('crm', 'chaine_commerciale')
+    // Le premier dossier servi reçoit un nom neutre, après lecture de l'exemple.
+    const [premier, ...autres] = servi.joints_sans_devis.leads
+    const donnees = {
+      ...servi,
+      joints_sans_devis: {
+        ...servi.joints_sans_devis, leads: [{ ...premier, prenom: 'Compte', nom: 'A' }, ...autres],
+      },
+    }
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue({ data: donnees })
     mount()
     const panneau = await screen.findByTestId('chaine-commerciale-panel')
@@ -129,7 +165,7 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     expect(screen.getByTestId('chaine-total-visites_a_venir')).toHaveTextContent('1')
     expect(screen.getByTestId('chaine-total-devis_a_preparer')).toHaveTextContent('2')
     // Chaque dossier servi est un LIEN vers sa fiche (/crm/leads?lead=<id>).
-    const lien = screen.getByRole('link', { name: 'Fatima Alaoui' })
+    const lien = screen.getByRole('link', { name: 'Compte A' })
     expect(lien).toHaveAttribute('href', '/crm/leads?lead=1489')
     // « et N autres » : total (3) > le seul dossier servi → N = 2 ; la
     // limite (5) affichée vient du contrat, jamais devinée côté écran.
@@ -151,19 +187,18 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     expect(screen.getAllByText('Aucun dossier.')).toHaveLength(3)
   })
 
-  it('erreur réseau : le panneau se tait — jamais un cockpit cassé', async () => {
+  it('erreur réseau : la chaîne le dit, le reste du cockpit tient', async () => {
     vi.spyOn(crmApi, 'getChaineCommerciale').mockRejectedValue(new Error('network'))
     mount()
     expect(screen.getByRole('heading', { name: 'CRM' })).toBeInTheDocument()
-    await waitFor(() => expect(crmApi.getChaineCommerciale).toHaveBeenCalled())
+    expect(await screen.findByText('La chaîne commerciale n’a pas pu être chargée.')).toBeInTheDocument()
     expect(screen.queryByTestId('chaine-commerciale-panel')).not.toBeInTheDocument()
-    expect(screen.queryByText('Où en est la chaîne')).not.toBeInTheDocument()
   })
 })
 
 // COCKPIT-CONTRÔLE passe 2 (fondateur, 30/09/2026) — UNE seule page, le MÊME ordre
-// pour tous les rôles (aucune branche par rôle) : en-tête, « Contrôle du suivi »
-// (repliable), insights, chaîne commerciale, la file du jour, puis la grille ;
+// pour tous les rôles (aucune branche par rôle). Depuis L5S-134 (nouveau dessin) :
+// « Contrôle du suivi », la file du jour, puis en-tête, insights, chaîne et grille ;
 // l'ancienne vue « Adhérence » et les tuiles perso CKP4 ont quitté la page.
 // Charges utiles = les exemples COMMITTÉS du contrat (PACT10).
 describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôles', () => {
@@ -172,7 +207,7 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     vi.spyOn(crmApi, 'getRelanceEtapesDues').mockResolvedValue(reponseContrat('crm', 'relance_etape_v2'))
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue(reponseContrat('crm', 'chaine_commerciale'))
     // Espion SANS remplacement sur le client HTTP : on relève les routes que le
-    // cockpit demande vraiment (les autres widgets, eux, gardent leur appel réel).
+    // cockpit demande vraiment (les autres widgets reçoivent la réponse vide posée en haut).
     vi.spyOn(api, 'get')
   })
   afterEach(() => { vi.restoreAllMocks() })
@@ -197,8 +232,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
 
   // Les blocs de la page, par leur hook DOM, dans l'ordre où on les rencontre.
   const BLOCS = [
-    'crm-cockpit-stats', 'cockpit-controle-suivi', 'crm-insights-stub', 'chaine-commerciale-panel',
-    'cockpit-file', 'kpi-relances-panel', 'placement-anciens-leads-card', 'dormant-accounts-stub',
+    'cockpit-file', 'cockpit-controle-suivi', 'crm-cockpit-stats', 'crm-insights-stub',
+    'chaine-commerciale-panel', 'kpi-relances-panel', 'placement-anciens-leads-card', 'dormant-accounts-stub',
     'portfolio-widget-stub',
   ]
   const ordreDuDocument = () => [...document.querySelectorAll('[data-testid]')]
@@ -206,12 +241,12 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     .filter((id) => BLOCS.includes(id))
 
   it.each(['admin', 'responsable', 'normal'])(
-    '%s : le MÊME ordre — en-tête, contrôle, insights, chaîne, file, puis la grille',
+    '%s : le MÊME ordre — file, contrôle, puis en-tête, insights, chaîne et la grille (étroit)',
     async (role) => {
       await monterEtAttendre(role)
       expect(ordreDuDocument()).toEqual([
-        'crm-cockpit-stats', 'cockpit-controle-suivi', 'crm-insights-stub', 'chaine-commerciale-panel',
-        'cockpit-file', 'kpi-relances-panel',
+        'cockpit-file', 'cockpit-controle-suivi', 'crm-cockpit-stats', 'crm-insights-stub',
+        'chaine-commerciale-panel', 'kpi-relances-panel',
         // La carte de placement se gate elle-même aux rôles responsable / admin
         // (MRY33) : c'est la SEULE différence entre les rôles.
         ...(role === 'normal' ? [] : ['placement-anciens-leads-card']),
@@ -226,6 +261,10 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
       await screen.findByTestId('controle-verdict')
       expect(within(screen.getByTestId('cockpit-controle-suivi')).getByTestId('controle-suivi-panel'))
         .toBeInTheDocument()
+      // Sous 1280 px : replié sur une ligne (le verdict et ses retards servis), puis son bandeau.
+      const bloc = await screen.findByRole('button', { name: /^Contrôle (Tout va bien|À surveiller|En alerte)/ })
+      expect(bloc).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(bloc)
       expect(screen.getByRole('button', { name: 'Voir le détail' })).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByTestId('controle-frise')).not.toBeInTheDocument()
       unmount()
@@ -243,16 +282,13 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     }
   })
 
-  it.each(['admin', 'normal'])('%s : le contrôle est sous l\'en-tête et AU-DESSUS du reste de la page', async (role) => {
+  it.each(['admin', 'normal'])('%s : la file puis le contrôle sont AU-DESSUS du reste de la page (L5S-134)', async (role) => {
     const {
       controle, file, insights, chaine, dormants,
     } = await monterEtAttendre(role)
     const entete = screen.getByRole('heading', { name: 'CRM' })
-    expect(precede(entete, controle)).toBe(true)
-    ;[insights, chaine, file, dormants].forEach((reste) => expect(precede(controle, reste)).toBe(true))
-    // La file du jour vient APRÈS la chaîne commerciale et AVANT la grille.
-    expect(precede(chaine, file)).toBe(true)
-    expect(precede(file, dormants)).toBe(true)
+    expect(precede(file, controle)).toBe(true)
+    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(controle, reste)).toBe(true))
   })
 
   it('pleine largeur : ni le contrôle ni la file ne sont dans la grille à deux colonnes', async () => {
@@ -293,7 +329,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     vi.spyOn(crmApi, 'marquerRelanceEtapeSautee').mockResolvedValue({ data: { statut: 'sautee' } })
     await monterEtAttendre('responsable')
     expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
-    const sautable = screen.getAllByTestId('relance-etape-row')
+    await ouvrirLaFile()
+    const sautable = lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
       .find((ligne) => within(ligne).queryByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(sautable).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(sautable).getByRole('button', { name: 'Confirmer' }))
@@ -304,8 +341,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
 })
 
 /* Ce qui se voit quand UN chargement du cockpit échoue : chaque appel rejette à son
-   tour, tous les autres répondent l'exemple du contrat (ou une liste vide). « constat »
-   = la panne ne dit rien à l'écran. */
+   tour, tous les autres répondent l'exemple du contrat (ou une liste vide). Une panne
+   nomme ce qui manque et se relance ; « constat » = la panne ne dit rien à l'écran. */
 describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
   const INDISPONIBLE = 'Indisponible pour le moment.'
   const panne = () => Promise.reject(new Error('panne de test'))
@@ -346,16 +383,28 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     await attendreLesBlocs('controle')
     const controle = within(screen.getByTestId('cockpit-controle-suivi'))
     expect(await controle.findByText(INDISPONIBLE)).toBeInTheDocument()
+    // Replié, son résumé dit déjà la panne ; « Réessayer » est à un clic.
+    fireEvent.click(screen.getByRole('button', { name: 'Contrôle Indisponible' }))
     expect(controle.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
-  it('constat : file du jour en panne : elle dit « Indisponible » sans « Réessayer »', async () => {
+  /** La panne se lit dans un bloc d'alerte ; « Réessayer » relance ce chargement. */
+  async function relancer(message, methode, reponse) {
+    const bloc = (await screen.findByText(message)).closest('[role="alert"]')
+    expect(bloc).not.toBeNull()
+    crmApi[methode].mockResolvedValue(reponse)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument())
+  }
+
+  it('file du jour en panne : elle le dit et « Réessayer » la recharge', async () => {
     crmApi.getRelanceEtapesDues.mockImplementation(panne)
     mount()
     await attendreLesBlocs('file')
+    await relancer('La file du jour n’a pas pu être chargée.', 'getRelanceEtapesDues',
+      reponseContrat('crm', 'relance_etape_v2'))
     const file = within(screen.getByTestId('cockpit-file'))
-    expect(await file.findByText(INDISPONIBLE)).toBeInTheDocument()
-    expect(file.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    expect(await file.findAllByTestId('relance-etape-row')).not.toHaveLength(0)
   })
 
   it('constat : cadences échues en panne : la ligne « à clore » disparaît sans rien dire', async () => {
@@ -366,32 +415,46 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     expect(screen.queryByText(INDISPONIBLE)).not.toBeInTheDocument()
   })
 
-  it('constat : chaîne commerciale en panne : le panneau disparaît sans rien dire', async () => {
+  it('chaîne commerciale en panne : elle le dit et « Réessayer » la recharge', async () => {
     crmApi.getChaineCommerciale.mockImplementation(panne)
     mount()
     await attendreLesBlocs('chaine')
-    expect(screen.queryByTestId('chaine-commerciale-panel')).not.toBeInTheDocument()
-    expect(screen.queryByText('Où en est la chaîne')).not.toBeInTheDocument()
-    expect(screen.queryByText(INDISPONIBLE)).not.toBeInTheDocument()
+    await relancer('La chaîne commerciale n’a pas pu être chargée.', 'getChaineCommerciale',
+      reponseContrat('crm', 'chaine_commerciale'))
+    expect(await screen.findByTestId('chaine-commerciale-panel')).toBeInTheDocument()
   })
 
   it.each(['getKpiPremierContact', 'getKpiCadences'])(
-    '%s en panne : la carte « Premier contact & cadences » entière dit « Indisponible »',
+    '%s en panne : la carte « Premier contact & relances » le dit et « Réessayer » la recharge',
     async (methode) => {
       crmApi[methode].mockImplementation(panne)
       mount()
       await attendreLesBlocs()
+      await relancer('Les chiffres de premier contact et de relances n’ont pas pu être chargés.',
+        methode, reponseContrat('crm', methode === 'getKpiCadences' ? 'kpi_cadences' : 'kpi_premier_contact'))
       const carte = within(screen.getByTestId('kpi-relances-panel'))
-      expect(await carte.findByText(INDISPONIBLE)).toBeInTheDocument()
+      expect(await carte.findByText('Relances complètes')).toBeInTheDocument()
     },
   )
 
-  it('constat : liste froide en panne : la carte disparaît sans rien dire', async () => {
+  it('liste froide en panne : elle le dit et « Réessayer » la recharge', async () => {
     crmApi.getListeFroide.mockImplementation(panne)
     mount()
     await attendreLesBlocs('froide')
-    expect(screen.queryByTestId('liste-froide-card')).not.toBeInTheDocument()
-    expect(screen.queryByText(INDISPONIBLE)).not.toBeInTheDocument()
+    await relancer('La liste froide n’a pas pu être chargée.', 'getListeFroide',
+      reponseContrat('crm', 'liste_froide'))
+    expect(await screen.findByTestId('liste-froide-vivier')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['getChaineCommerciale', 'chaine', 'chaine-commerciale-panel'],
+    ['getListeFroide', 'froide', 'liste-froide-card'],
+  ])('%s refusé (403) : un droit manquant n’est pas une panne, le bloc reste absent', async (methode, nom, testid) => {
+    crmApi[methode].mockRejectedValue(Object.assign(new Error('refus'), { response: { status: 403 } }))
+    mount()
+    await attendreLesBlocs(nom)
+    expect(screen.queryByTestId(testid)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
   })
 
   it('la liste froide, quand elle répond, se range avant les comptes dormants', async () => {
@@ -459,4 +522,38 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
       expect(screen.getAllByText('Données indisponibles — réessayez.')).toHaveLength(1)
     },
   )
+})
+
+describe('CrmCockpit — L5S-224 (un compteur attend au lieu d’afficher zéro)', () => {
+  const lecture = (promesse) => () => () => ({ unwrap: () => promesse })
+  const tuile = (nom) => within(screen.getByTestId('crm-cockpit-stats'))
+    .getByRole('button', { name: new RegExp(`^${nom}`) })
+
+  it('réponse retardée : ni zéro ni total partiel, puis le nombre', async () => {
+    let finir
+    lectures.leads.mockImplementationOnce(lecture(new Promise((ok) => { finir = ok })))
+    lectures.clients.mockImplementationOnce(lecture(new Promise(() => {})))
+    // La tranche ne porte encore qu'une partie des leads.
+    mount({ leads: [{ id: 1, is_archived: false, perdu: false }] })
+    for (const nom of ['Clients', 'Leads actifs']) {
+      expect(tuile(nom)).toHaveTextContent('chargement en cours')
+      expect(tuile(nom)).not.toHaveTextContent(/\d/)
+    }
+    finir()
+    await waitFor(() => expect(tuile('Leads actifs')).toHaveTextContent('1'))
+    expect(tuile('Clients')).toHaveTextContent('chargement en cours')
+    expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
+  })
+
+  it('réponse en échec : un message le dit, jamais un nombre, et « Réessayer » relit', async () => {
+    lectures.clients.mockImplementationOnce(lecture(Promise.reject(new Error('panne de test'))))
+    mount({ clients: [] })
+    const bloc = await screen.findByTestId('cockpit-compteurs-panne')
+    expect(bloc).toHaveTextContent('Le nombre de clients n’a pas pu être chargé.')
+    expect(tuile('Clients')).toHaveTextContent('indisponible')
+    expect(tuile('Clients')).not.toHaveTextContent(/\d/)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(tuile('Clients')).toHaveTextContent('0'))
+    expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
+  })
 })

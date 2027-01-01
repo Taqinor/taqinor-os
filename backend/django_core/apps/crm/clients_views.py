@@ -36,7 +36,8 @@ from .models import (
     RevueCompte, SalleVente, SalleVenteItem, VisiteExterne,
 )
 from .parcage import ApporteursParquesMixin
-from .serializers import LeadActivitySerializer, masquer_pii_dict, pii_masquee_pour
+from .serializers_journal import LeadActivitySerializer
+from .serializers_communs import masquer_pii_dict, pii_masquee_pour
 from .serializers_clients import (
     AppareilEquipeSerializer, ClientSerializer, PartenaireSerializer,
     SalleVenteSerializer, SalleVenteItemSerializer, ApporteurSerializer,
@@ -73,12 +74,21 @@ def _garde_ecriture(vue):
 
 
 class _RechercheSansPii(filters.SearchFilter):
-    """ALEC32 — sans ``client_pii_voir``, ``?search=`` ignore e-mail, téléphone et CIN."""
+    """ALEC32 — sans ``client_pii_voir``, ``?search=`` ignore e-mail, téléphone,
+    WhatsApp et CIN. S19 — une vue peut fournir sa ``condition_recherche(termes,
+    champs)`` ; elle ne reçoit que les champs permis à l'appelant."""
 
     def get_search_fields(self, view, request):
         champs = super().get_search_fields(view, request) or []
         masque = pii_masquee_pour(request.user)
-        return [c for c in champs if not (masque and c in ('email', 'telephone', 'cin'))]
+        return [c for c in champs if not (masque and c in ('email', 'telephone', 'whatsapp', 'cin'))]
+
+    def filter_queryset(self, request, queryset, view):
+        condition = getattr(view, 'condition_recherche', None)
+        termes = self.get_search_terms(request) if condition else []
+        if not termes:
+            return super().filter_queryset(request, queryset, view)
+        return queryset.filter(condition(termes, self.get_search_fields(view, request)))
 
 
 @extend_schema_view(create=extend_schema(extensions=sd.SALLE_CIBLE_UNIQUE),
@@ -959,7 +969,6 @@ class ClientViewSet(CompanyScopedModelViewSet):
         }
         # ACRM53 — même règle que ``ClientSerializer`` : un rôle sans
         # ``client_pii_voir`` reçoit l'export sans téléphone/email/adresse.
-        from .serializers import masquer_pii_dict
         masquer_pii_dict(identite, request.user)
         documents = {
             'devis': [
@@ -1205,40 +1214,15 @@ class LeadClientsActionsMixin:
         """
         lead = self.get_object()
         company = request.user.company
-        from .models import Client as ClientModel
-        # 25/08/2026 — LANE NUMÉROS INTERNATIONAUX : bascule depuis
-        # `apps.ventes.utils.phone.normalize_ma_phone` (forçait un préfixe
-        # '212', ne rapprochait jamais un lead à numéro étranger) vers la
-        # même clé QW10 que `selectors.find_client_by_phone` juste au-dessus.
-        from .leads_doublons import normalize_phone
+        from .clients_selectors import clients_correspondants
 
-        conditions = []
-        phone_norm = normalize_phone(lead.telephone or '') if lead.telephone else None
-        email_norm = (lead.email or '').strip().lower() or None
-        if phone_norm:
-            conditions.append(
-                Lead._meta.model.objects.none()  # placeholder — on fait direct
-            )
-
-        # Recherche directe sur Client
         # ALEA27 (jumeau) — bornée par la portée client de l'utilisateur
         # (même règle que ``ClientViewSet.get_queryset``) : un client hors
         # portée n'est jamais rendu.
-        client_qs = scope_client_queryset(
-            ClientModel.objects.filter(company=company), request.user)
-        found = []
-        pks_seen = set()
-        if phone_norm:
-            for c in client_qs:
-                norm = normalize_phone(c.telephone or '') if c.telephone else None
-                if norm and norm == phone_norm and c.pk not in pks_seen:
-                    found.append(c)
-                    pks_seen.add(c.pk)
-        if email_norm:
-            for c in client_qs.filter(email__iexact=email_norm):
-                if c.pk not in pks_seen:
-                    found.append(c)
-                    pks_seen.add(c.pk)
+        found = clients_correspondants(
+            scope_client_queryset(
+                Client.objects.filter(company=company), request.user),
+            lead.telephone, lead.email)
 
         result = []
         for c in found:
@@ -1248,8 +1232,8 @@ class LeadClientsActionsMixin:
                 'nom': f"{c.nom} {c.prenom or ''}".strip(),
                 'email': c.email,
                 'telephone': c.telephone,
-                'nb_devis': c.devis.count(),
-                'nb_chantiers': c.installations.count() if hasattr(c, 'installations') else 0,
+                'nb_devis': len(c.devis.all()),
+                'nb_chantiers': len(c.installations.all()),
             }, request.user))
         return Response(result)
 

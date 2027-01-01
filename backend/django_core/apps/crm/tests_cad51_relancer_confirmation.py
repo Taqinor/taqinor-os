@@ -124,7 +124,7 @@ class RelancerAvecConfirmationTests(TestCase):
         self.assertEqual(remplacement['cadences_arretees'], ['contact'])
         self.assertEqual(remplacement['touches_ouvertes'], 3)
         self.assertIn('« Prise de contact »', reponse.data['detail'])
-        self.assertIn('3 touches ouvertes', reponse.data['detail'])
+        self.assertIn('3 étapes ouvertes', reponse.data['detail'])
         self.assertEqual(
             {e.statut for e in RelanceEtape.objects.filter(
                 pk__in=[e.pk for e in contact])},
@@ -179,5 +179,5 @@ class MoteurInchangeTests(TestCase):
         self.assertTrue(etapes)
         self.contact.refresh_from_db()
         self.assertEqual(self.contact.statut, RelanceEtape.Statut.ANNULEE)
-        self.assertIn('remplacée par la cadence « apres_devis »',
+        self.assertIn('remplacée par le suivi « apres_devis »',
                       self.contact.note)

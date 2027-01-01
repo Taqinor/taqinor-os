@@ -27,7 +27,8 @@ vi.mock('../../../api/crmApi', async (importOriginal) =>
     getCanaux: vi.fn(() => Promise.resolve({ data: [] })),
     getObjectifsAttainment: vi.fn(() => Promise.resolve({ data: [] })),
     getRoiSources: vi.fn(() => Promise.resolve({ data: [] })),
-    getSlaBreach: vi.fn(() => Promise.resolve({ data: [] })),
+    getSlaBreach: vi.fn(async () => (await import('../../../test/fixtures/contractSamples')).reponseContrat(
+      'crm', 'lead_sla_resume', 'exemple_vide')),
   }))
 
 import FilterBar from './FilterBar'
@@ -39,7 +40,7 @@ beforeAll(polyfillResizeObserver)
 beforeEach(() => { mockMatchMedia(false); mobileCanonique.mockClear() })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
-const CHAMP = 'Rechercher nom, téléphone, email…'
+const CHAMP = 'Nom, téléphone, ville…'
 const champ = () => screen.getByPlaceholderText(CHAMP)
 const taper = (texte) => fireEvent.change(champ(), { target: { value: texte } })
 const attendre = (ms) => act(() => { vi.advanceTimersByTime(ms) })
@@ -157,13 +158,12 @@ describe('FilterBar — recherche débouncée', () => {
   })
 })
 
-const VUES = [
-  ['kanban', 'Vue kanban', 'lucide-layout-grid'],
-  ['liste', 'Vue liste', 'lucide-list'],
-  ['calendrier', 'Vue calendrier', 'lucide-calendar'],
-  ['graphique', 'Vue graphique', 'lucide-chart-column'],
-  ['carte', 'Vue carte', 'lucide-map'],
-  ['prevision', 'Vue prévision', 'lucide-calendar-clock'],
+const DIRECTES = [
+  ['liste', 'Liste', 'lucide-layout-list'],
+  ['kanban', 'Par étape', 'lucide-columns-3'],
+]
+const AUTRES = [
+  ['calendrier', 'Calendrier'], ['carte', 'Carte'], ['graphique', 'Graphiques'], ['prevision', 'Prévision'],
 ]
 
 function monterSelecteur() {
@@ -178,27 +178,38 @@ function monterSelecteur() {
 
 /* Les rôles « radio » et ces noms sont ceux que `setLeadsView`
    (e2e/helpers.js) clique dans les parcours Playwright. */
-describe('ViewSwitcher — un seul groupe de boutons radio', () => {
-  it('six vues nommées, chacune avec son icône', () => {
+describe('ViewSwitcher — « Liste », « Par étape » et « Autres vues »', () => {
+  it('deux vues en boutons radio, chacune avec son icône', () => {
     monterSelecteur()
     expect(screen.getByRole('radiogroup', { name: 'Changer de vue' })).toBeInTheDocument()
-    expect(screen.queryByRole('group')).toBeNull()
     const radios = screen.getAllByRole('radio')
-    expect(radios).toHaveLength(VUES.length)
-    VUES.forEach(([, nom, icone], i) => {
+    expect(radios).toHaveLength(DIRECTES.length)
+    DIRECTES.forEach(([, nom, icone], i) => {
       expect(radios[i]).toHaveAccessibleName(nom)
       expect(radios[i].querySelector('svg')).toHaveClass(icone)
     })
-    expect(radios[0]).toHaveAttribute('aria-checked', 'true')
+    expect(radios[1]).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('les quatre autres vues sont au menu, et la vue ouverte s\'y lit', async () => {
+    const user = userEvent.setup()
+    const choix = monterSelecteur()
+    await user.click(screen.getByRole('button', { name: /Autres vues/ }))
+    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent.trim()))
+      .toEqual(AUTRES.map(([, nom]) => nom))
+    await user.click(screen.getByRole('menuitem', { name: 'Carte' }))
+    expect(choix).toEqual(['carte'])
+    expect(screen.getByRole('button', { name: 'Autres vues — vue active : Carte' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
   })
 
   it('flèches, Fin et Début au clavier, avec une seule entrée de tabulation', async () => {
     const user = userEvent.setup()
     const choix = monterSelecteur()
     await user.tab()
-    expect(screen.getByRole('radio', { name: 'Vue kanban' })).toHaveFocus()
-    await user.keyboard('{ArrowRight}{End}{Home}')
-    expect(choix).toEqual(['liste', 'prevision', 'kanban'])
+    expect(screen.getByRole('radio', { name: 'Par étape' })).toHaveFocus()
+    await user.keyboard('{ArrowLeft}{End}{Home}')
+    expect(choix).toEqual(['liste', 'kanban', 'liste'])
     await user.tab()
     expect(screen.queryAllByRole('radio').some((r) => r === document.activeElement)).toBe(false)
   })

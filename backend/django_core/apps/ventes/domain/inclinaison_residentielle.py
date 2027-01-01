@@ -172,6 +172,8 @@ def _base_sert(devis):
     from apps.ventes.horaire.productible_pose import base_de_production
     try:
         return base_de_production(devis)
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — base illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
         logger.warning('base de la pose illisible', exc_info=True)
         return False

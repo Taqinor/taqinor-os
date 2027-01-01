@@ -35,6 +35,8 @@ const crmApi = {
   // Leads / opportunities
   // VX55 — même `config` optionnel (signal d'annulation) que getClients.
   getLeads: (params, config) => api.get('/crm/leads/', { params, ...config }),
+  // L5F-299 — les nombres de la liste, comptés par le serveur.
+  leadCompteurs: (params) => api.get('/crm/leads/compteurs/', { params }),
   getLead: (id, config) => api.get(`/crm/leads/${id}/`, config),
   createLead: (data) => api.post('/crm/leads/', data),
   updateLead: (id, data) => api.patch(`/crm/leads/${id}/`, data),
@@ -298,7 +300,8 @@ const crmApi = {
   // FG34 — ROI agrégé par canal / campagne UTM (surface consultative).
   getRoiSources: (params) => api.get('/crm/leads/roi-sources/', { params }),
   // FG28 — leads NEW non contactés au-delà du SLA société.
-  getSlaBreach: () => api.get('/crm/leads/sla-breach/'),
+  // `resume=1` : nombre, ids et premières lignes, sans les fiches.
+  getSlaBreach: () => api.get('/crm/leads/sla-breach/', { params: { resume: 1 } }),
   // FG39 — objectifs commerciaux : atteinte (réalisé vs cible).
   getObjectifsAttainment: (params) =>
     api.get('/crm/objectifs/attainment/', { params }),

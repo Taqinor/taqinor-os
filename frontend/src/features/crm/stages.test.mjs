@@ -77,8 +77,10 @@ test('groupLeadsByStage : défaut « recent » DANS chaque colonne ; « priorite
 })
 
 test('« tri » est un ORDRE, pas un filtre : défaut « recent », ignoré par filterLeads, options complètes', () => {
+  // Le neutre reste « recent » (vues et adresses d'avant) ; l'ouverture pose « urgence ».
   assert.equal(EMPTY_FILTERS.tri, 'recent')
-  assert.deepEqual(TRI_OPTIONS.map((o) => o.value), ['recent', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(TRI_OPTIONS.map((o) => o.value),
+    ['urgence', 'recent', 'contact', 'facture', 'nom', 'ancien', 'priorite', 'score'])
   for (const { value } of TRI_OPTIONS) {
     assert.ok(LEAD_SORTERS[value], `comparateur manquant pour ${value}`)
   }
@@ -281,7 +283,9 @@ test('filterLeads : relances en retard et cette semaine', () => {
     { id: 3, stage: 'NEW', nom: 'Loin', relance_date: local(future) },
     { id: 4, stage: 'NEW', nom: 'Sans' },
   ]
-  assert.deepEqual(filterLeads(leads, { relance: 'retard' }).map((l) => l.id), [1])
+  // Le retard n'est plus calculé ici : la règle est passée par la page (L5F-163).
+  const groupeUrgence = (l) => (l.id === 1 ? 'retard' : 'plus')
+  assert.deepEqual(filterLeads(leads, { relance: 'retard' }, { groupeUrgence }).map((l) => l.id), [1])
   // « cette semaine » inclut aujourd'hui, exclut le passé et le lointain.
   const week = filterLeads(leads, { relance: 'semaine' }).map((l) => l.id)
   assert.ok(week.includes(2))
@@ -442,7 +446,7 @@ const dansNJours = (n) => {
 
 test('L5F-085 : valeurs de départ de EMPTY_FILTERS figées (clés et valeurs)', () => {
   assert.deepEqual(EMPTY_FILTERS, {
-    q: '',
+    vue: '', ville: '', q: '',
     canal: '',
     owner: '',
     priorite: '',
@@ -534,7 +538,8 @@ test('L5F-085 : clé « relance » — aujourdhui, retard, semaine (bornes diman
   // Un dimanche, la borne de fin de semaine EST aujourd'hui.
   const duJour = joursAvantDimanche === 0 ? [2, 3] : [2]
   assert.deepEqual(idsFiltres(leads, { relance: 'aujourdhui' }), duJour)
-  assert.deepEqual(idsFiltres(leads, { relance: 'retard' }), [1])
+  const groupeUrgence = (l) => (l.id === 1 ? 'retard' : 'plus')
+  assert.deepEqual(filterLeads(leads, { relance: 'retard' }, { groupeUrgence }).map((l) => l.id), [1])
   assert.deepEqual(idsFiltres(leads, { relance: 'semaine' }), [2, 3])
 })
 
@@ -588,17 +593,29 @@ test('L5F-085 : clé « tentatives » — 7plus', () => {
 })
 
 test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas son entrée', () => {
-  assert.deepEqual(Object.keys(LEAD_SORTERS), ['recent', 'ancien', 'priorite', 'score'])
-  assert.deepEqual(TRI_OPTIONS, [
-    { value: 'recent', label: 'Plus récent d’abord' },
-    { value: 'ancien', label: 'Plus ancien d’abord' },
-    { value: 'priorite', label: 'Priorité haute d’abord' },
-    { value: 'score', label: 'Score (chauds d’abord)' },
+  assert.deepEqual(Object.keys(LEAD_SORTERS),
+    ['urgence', 'recent', 'contact', 'facture', 'nom', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(TRI_OPTIONS.map((o) => `${o.value} : ${o.label}`), [
+    'urgence : La plus urgente d’abord', 'recent : Le plus récent d’abord',
+    'contact : Dernier contact (jamais d’abord)',
+    'facture : Facture d’hiver', 'nom : Nom', 'ancien : Plus ancien d’abord',
+    'priorite : Priorité haute d’abord', 'score : Score (chauds d’abord)',
   ])
   const entree = [F(1, { date_creation: '2026-01-01' }), F(2, { date_creation: '2026-08-01' })]
   const sortie = sortLeads(entree)
   assert.deepEqual(sortie.map((l) => l.id), [2, 1])
   assert.deepEqual(entree.map((l) => l.id), [1, 2])
+})
+
+test('L5F-164 : tris « Facture d’hiver » (sans facture à la fin), « Nom », et « urgence » qui garde l’ordre reçu', () => {
+  const leads = [
+    F(1, { nom: 'Zed', facture_hiver: null }),
+    F(2, { nom: 'Émile', facture_hiver: '900.00' }),
+    F(3, { nom: 'Ali', facture_hiver: '1500' }),
+  ]
+  assert.deepEqual(sortLeads(leads, 'facture').map((l) => l.id), [3, 2, 1])
+  assert.deepEqual(sortLeads(leads, 'nom').map((l) => l.id), [3, 2, 1])
+  assert.deepEqual(sortLeads(leads, 'urgence').map((l) => l.id), [1, 2, 3])
 })
 
 // ── Le montant de devis lu d'un lead ────────────────────────────────────────
@@ -720,4 +737,37 @@ test('recherche : filtrer 1 530 leads d’essai prend 50 ms au plus (médiane)',
   const mediane = durees[Math.floor(durees.length / 2)]
   console.log(`# mesure : médiane ${mediane.toFixed(2)} ms, max (première passe comprise) ${durees.at(-1).toFixed(2)} ms`)
   assert.ok(mediane <= 50, `médiane ${mediane.toFixed(2)} ms`)
+})
+
+// ── L5F-312 — le jour bascule à minuit au MAROC, quel que soit le fuseau du poste
+// (poste ici à Paris, UTC+1 : à 23 h 30 UTC il se croit déjà au lendemain).
+test('L5F-312 — « Aujourd’hui » et « Cette semaine » : jour du Maroc à 23 h 30 et 00 h 30 UTC', (t) => {
+  const poste = process.env.TZ
+  process.env.TZ = 'Europe/Paris'
+  t.after(() => { if (poste === undefined) delete process.env.TZ; else process.env.TZ = poste })
+  // Dimanche 3 puis lundi 4 janvier 2027.
+  const leads = [{ id: 1, relance_date: '2027-01-03' }, { id: 2, relance_date: '2027-01-04' }]
+  const ids = (relance) => filterLeads(leads, { ...EMPTY_FILTERS, relance }).map((l) => l.id)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-03T23:30:00Z') })
+  assert.deepEqual(ids('aujourdhui'), [1])
+  assert.deepEqual(ids('semaine'), [1])
+  t.mock.timers.setTime(Date.parse('2027-01-04T00:30:00Z'))
+  assert.deepEqual(ids('aujourdhui'), [2])
+  assert.deepEqual(ids('semaine'), [2])
+})
+
+test('L5F-164 : « Dernier contact » — les « Jamais » en tête, puis le plus ancien contact', () => {
+  const C = (id, dernier, cree = '2026-01-01T10:00:00Z') => ({
+    id, date_creation: cree, ...(dernier === undefined ? {} : { dernier_contact_le: dernier }),
+  })
+  const leads = [
+    C(1, '2026-12-20T09:00:00Z'),
+    C(2, undefined),
+    C(3, null, '2026-02-01T10:00:00Z'),
+    C(4, '2025-11-05T09:00:00Z'),
+    C(5, null, '2026-03-01T10:00:00Z'),
+  ]
+  // Sans le champ (inconnu) : à la fin, jamais compté comme « Jamais ».
+  assert.deepEqual(sortLeads(leads, 'contact').map((l) => l.id), [5, 3, 4, 1, 2])
+  assert.equal(TRI_OPTIONS.find((o) => o.value === 'contact').label, 'Dernier contact (jamais d’abord)')
 })

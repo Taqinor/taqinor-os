@@ -156,7 +156,7 @@ etapeCR('PF12.1-AERR100', ['AERR100'], async ({ page, suivi, testInfo }) => {
   const ligneB = lignes.filter({ hasText: `AERR100 B ${m}` })
   await p.goto(`/crm/leads?view=liste&q=${m}`)
   await expect(lignes, 'les 3 leads sont listés').toHaveCount(3, { timeout: 60_000 })
-  await ligneB.locator('button.lv-lead-name').click()
+  await ligneB.locator('.lv-lead-name').click()
   const fiche = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: new RegExp(`AERR100 B ${m}`) }) })
   await expect(fiche, 'la fiche du 2e lead est ouverte').toBeVisible({ timeout: 60_000 })
   // Panne : la relecture de la liste (GET /crm/leads/?page=…) répond 500 — coupée AVANT tout geste.
@@ -362,8 +362,8 @@ etapeCR('PF12.5-AERR104', ['AERR104'], async ({ page, suivi, testInfo }) => {
   await compteRole(nom, 'Commercial responsable')
   const p = await ecran(page, suivi, testInfo, nom)
   await p.goto('/crm/leads')
-  await p.getByRole('button', { name: "Plus d'actions" }).first().click({ timeout: 60_000 })
-  await p.getByRole('menuitem', { name: /Express/ }).click()
+  await p.getByRole('button', { name: 'Autres actions de la liste' }).first().click({ timeout: 60_000 })
+  await p.getByRole('menuitem', { name: 'Saisie express' }).click()
   const boite = p.getByRole('dialog').filter({ hasText: 'Nouveau lead express' })
   await expect(boite).toBeVisible({ timeout: 30_000 })
   const nomLead = `AERR104 ${m}`
@@ -391,7 +391,7 @@ etapeCR('PF12.5-AERR104', ['AERR104'], async ({ page, suivi, testInfo }) => {
   expect(await py(`from apps.crm.models import Lead
 sortie(Lead.all_objects.filter(nom=${J(nomLead)}).count())`), 'rien n\'est écrit sur refus').toBe(0)
   await p.reload()
-  await expect(p.getByRole('button', { name: "Plus d'actions" }).first()).toBeVisible({ timeout: 60_000 })
+  await expect(p.getByRole('button', { name: 'Autres actions de la liste' }).first()).toBeVisible({ timeout: 60_000 })
   await expect(p.getByText(nomLead), 'après rechargement : aucun lead créé').toHaveCount(0)
   await auRepos(suivi)
   await montrer(page)
@@ -1005,7 +1005,7 @@ Client.objects.filter(pk=${cl}).delete()`))
 l = Lead.objects.get(pk=${lead}); sortie([l.stage, bool(getattr(l, 'perdu', False))])`), 'refus : rien d\'écrit').toEqual(['CONTACTED', false])
   await p.keyboard.press('Escape')
   // Vue enregistrée de la liste des leads : boîte maison.
-  await p.getByRole('button', { name: /^Vues — vue active/ }).click()
+  await p.getByRole('button', { name: /^Autres listes/ }).click()
   await p.getByRole('menuitem', { name: /Enregistrer la vue actuelle/ }).click()
   const vue = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Enregistrer la vue' }) })
   await expect(vue, 'leads : boîte maison « Enregistrer la vue »').toBeVisible({ timeout: 30_000 })

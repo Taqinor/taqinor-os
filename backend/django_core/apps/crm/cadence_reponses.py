@@ -1,8 +1,8 @@
 """Réponses de touche : replis, passation, opposition, veille, perdu (SPL4, extrait de crm/services.py : déplacement
 pur).
 
-Module RACINE de la scission : il importe ``.services`` au niveau module ;
-aucun module de type (a) ne l'importe et ``services`` ne le réexporte pas.
+Module RACINE de la scission : aucun module de type (a) ne l'importe au niveau
+module et ``services`` ne le réexporte pas.
 """
 import datetime
 import logging
@@ -27,6 +27,7 @@ from .cadence_config import (
 )
 from .leads_socle import motif_refus_valide
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 from .cadence_visite import (
     CAUSE_RDV_NE_PLUS_CONTACTER,
     _debrief_ouvert,
@@ -43,7 +44,6 @@ from .cadence_filet import (
     _poser_etape_visite,
     _visite_a_venir,
     assurer_prochaine_etape_apres_succes,
-    prochain_palier_sans_reponse,
 )
 from .cadence_plan import (
     CADENCE_DEUXIEME_AFFAIRE,
@@ -68,12 +68,13 @@ from .cadence_reperes import (
     CLE_VALIDITE_A_RENOUVELER,
     FILET_JOINT_DELAI_JOURS,
     PASSATION_LIBELLE,
+    RAISON_FROID_PLUS_TARD,
+    journaliser_mise_au_froid,
     PREFIXE_NOTE_VEILLE,
     QUESTION_PRIX_LIBELLE,
     VISITE_ORDRE_DEBRIEF,
     VISITE_ORDRE_FILET,
     _CANAL_VERS_KIND,
-    _canal_configure,
     _lead_porte_tag,
     annuler_etapes_moteur_ouvertes,
     prefixe_activite_touche,
@@ -84,61 +85,6 @@ from .leads_consentement import (
 from .leads_doublons import _marquer_lead_ne_plus_contacter, find_duplicates_by_contact, normalize_phone
 
 logger = logging.getLogger(__name__)
-
-
-# ── CAD-A ── CAD18 — l'étape de filet hérite d'un script ─────────────────────
-#
-#: CAD18 — clé de gabarit de message pour une étape de FILET, par libellé.
-#:
-#: LE TROU : en régime réactif, seule la touche 1 existe. Un lead qui RÉPOND
-#: au message d'identité avant l'appel J0+3 min se fait marquer « joint », ce
-#: qui arrête la prise de contact ; le filet pose alors « appeler le client —
-#: il a répondu au message », et cette étape naissait SANS aucun gabarit. Le
-#: dossier le plus chaud du portefeuille était le seul appel sans script.
-#:
-#: POURQUOI PAS ``appel_ouverture`` : ce script ouvre par « vous venez de
-#: remplir notre formulaire », ce qui est FAUX pour quelqu'un qui vient de
-#: répondre — il a déjà eu un échange. D'où une clé propre,
-#: ``appel_apres_reponse``.
-#:
-#: Les autres étapes de filet n'ont PAS de gabarit : aucun texte validé
-#: n'existe pour elles, et on n'en invente pas.
-#:
-#: PARAM-CADENCE (25/09/2026) — la clé de gabarit vit désormais SUR LE
-#: BARREAU (« Après l'appel (avant devis) », ``template_cle``), réglable par
-#: société : ce dictionnaire est la lecture des DÉFAUTS, plus jamais lue par
-#: le moteur.
-FILET_TEMPLATE_CLES = {
-    e['libelle']: e['template_cle']
-    for e in gabarit_relance.CADENCE_APRES_CONTACT_DEFAUT if e['template_cle']
-}
-
-
-def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
-    """CAD102 — le palier suivant de l'escalier « ne décroche pas », ou
-    ``None`` si cette clôture n'en déclenche aucun.
-
-    Rend ``(libelle, canal, delai_jours)`` — ceux du barreau de ``company``
-    (Paramètres), ou les défauts livrés sans société. ``touche_close`` : la
-    touche close, ou son libellé (reconnu s'il est un libellé par défaut)."""
-    if isinstance(touche_close, str):
-        touche_close = RelanceEtape(libelle=touche_close)
-    if company is None:
-        def _config(cle):
-            defaut = gabarit_relance.barreau_par_defaut(
-                cadence_config.CADENCE_DE_LA_CLE[cle], cle)
-            return dict(defaut, actif=True)
-    else:
-        def _config(cle):
-            return cadence_config.config_cle(company, cle)
-    cle = prochain_palier_sans_reponse(
-        cle_de(touche_close), issue_touche_close,
-        lambda c: _config(c)['actif'])
-    if cle is None:
-        return None
-    config = _config(cle)
-    return (config['libelle'], _canal_configure(config),
-            config['delai_jours'])
 
 
 # ── CAD-D ── CAD54 — réattribuer un lead : la passation se dit ───────────────
@@ -162,7 +108,8 @@ def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
 PASSATION_TEMPLATE_CLE = 'passation'
 
 #: Le libellé de la touche, lui, est déclaré plus haut avec ses sœurs de
-#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET` doit le connaître, et un
+#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET_HORS_GABARIT` doit le
+#: connaître, et un
 #: second littéral aurait dérivé au premier ajustement de la phrase.
 
 #: Rang hors de la plage des gabarits (1-10), même précaution que les étapes
@@ -199,6 +146,8 @@ def _poser_etape_passation(lead):
     if ouverte is not None:
         # COCKPIT-CONTRÔLE — déplacée par le MOTEUR : rien n'est compté.
         return deplacer_echeance_etape(ouverte, echeance)
+    if not peut_contacter(lead, RelanceEtape.Canal.WHATSAPP):
+        return None
     return RelanceEtape.objects.create(
         company=lead.company, lead=lead, cadence='generique',
         ordre=PASSATION_ORDRE, canal=RelanceEtape.Canal.WHATSAPP,
@@ -564,15 +513,15 @@ def refus_reponse_touche(etape, cle):
     if spec is None:
         return f'Réponse inconnue : « {cle} ».'
     if etape.statut != RelanceEtape.Statut.A_FAIRE:
-        return ('Cette touche est déjà traitée : la réponse du client se '
-                'saisit sur une touche encore à faire.')
+        return ('Cette étape est déjà traitée : la réponse du client se '
+                'saisit sur une étape encore à faire.')
     libelle = spec['libelle']
     cadences = spec.get('cadences')
     if cadences is not None and etape.cadence not in cadences:
         if tuple(cadences) == ('apres_devis',):
-            return (f'« {libelle} » ne vaut que sur une touche du suivi de '
+            return (f'« {libelle} » ne vaut que sur une étape du suivi de '
                     'proposition (après envoi du devis).')
-        return (f'« {libelle} » ne vaut pas sur une touche de la cadence '
+        return (f'« {libelle} » ne vaut pas sur une étape du suivi '
                 f'« {etape.cadence} ».')
     # SUIVI-PARCOURS (30/09/2026) — une réponse peut ne valoir que sur
     # certaines ÉTAPES (reconnues par leur CLÉ, jamais leur libellé) ou sur
@@ -589,12 +538,12 @@ def refus_reponse_touche(etape, cle):
     canaux = spec.get('canaux')
     if canaux is not None and etape.canal not in canaux:
         noms = ' ou '.join(RelanceEtape.Canal(c).label for c in canaux)
-        return (f'« {libelle} » ne vaut que sur une touche écrite ({noms}) : '
+        return (f'« {libelle} » ne vaut que sur une étape écrite ({noms}) : '
                 'sur un appel, choisissez « Client joint ».')
     # SUIVI E16 — une réponse réservée aux touches du PROTOCOLE : une étape
     # posée par le moteur (geste de visite, étape de filet) a sa CLÉ.
     if spec.get('barreaux_seulement') and cle_de(etape):
-        return (f'« {libelle} » ne vaut que sur une touche du protocole '
+        return (f'« {libelle} » ne vaut que sur une étape du protocole '
                 '(prise de contact, suivi de proposition, réveil).')
     return None
 
@@ -740,7 +689,8 @@ def _instant_de_veille(quand):
     return quand
 
 
-def mettre_en_veille(lead, user, quand, *, etape=None, journaliser=True):
+def mettre_en_veille(lead, user, quand, *, etape=None, journaliser=True,
+                     note=''):
     """CAD26 — met le dossier en VEILLE jusqu'à ``quand`` (date du client).
 
     * attente ≤ ``VEILLE_BASCULE_REVEIL_JOURS`` : la touche ``etape`` (sinon
@@ -763,17 +713,18 @@ def mettre_en_veille(lead, user, quand, *, etape=None, journaliser=True):
     jour = quand.astimezone(horaires.CASABLANCA).date()
     if (jour - aujourd_hui_local()).days > VEILLE_BASCULE_REVEIL_JOURS:
         return _basculer_veille_en_reveil(
-            lead, user, cible, quand, journaliser=journaliser)
-    return _veille_simple(lead, user, cible, quand, journaliser=journaliser)
+            lead, user, cible, quand, journaliser=journaliser, note=note)
+    return _veille_simple(
+        lead, user, cible, quand, journaliser=journaliser, note=note)
 
 
-def _veille_simple(lead, user, cible, quand, *, journaliser=True):
+def _veille_simple(lead, user, cible, quand, *, journaliser=True, note=''):
     """CAD26 — la VEILLE SIMPLE : ``cible`` n'est pas consommée, elle est
     déplacée à la date du client avec la suite de sa cadence et son ancre
     (``reporter_prochaine_touche``) ; la reprise se fait au MÊME barreau.
     Renvoie la touche déplacée, ou ``None``."""
     deplacee = reporter_prochaine_touche(
-        lead, user, quand, etape=cible, journaliser=False)
+        lead, user, quand, etape=cible, journaliser=False, note=note)
     if deplacee is not None and journaliser:
         libelle = (deplacee.libelle or '').strip() \
             or deplacee.get_canal_display()
@@ -782,12 +733,14 @@ def _veille_simple(lead, user, cible, quand, *, journaliser=True):
             kind=LeadActivity.Kind.NOTE,
             body=(PREFIXE_NOTE_VEILLE
                   + f'jusqu’au {deplacee.due_date:%d/%m/%Y} à '
-                  'la demande du client — la cadence reprendra à la touche '
-                  f'« {libelle} », aucune touche ne part d’ici là.'))
+                  'la demande du client — le suivi reprendra à l’étape '
+                  f'« {libelle} », aucune étape ne part d’ici là.'
+                  + (f' Note : {note}' if note else '')))
     return deplacee
 
 
-def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True):
+def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True,
+                               note=''):
     """CAD26 — plus d'un mois d'attente : la cadence en cours s'ARRÊTE (motif
     tracé sur chaque touche + note) et un RÉVEIL est daté du jour demandé.
 
@@ -810,7 +763,7 @@ def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True):
     gabarits = CadenceRelanceEtape.cadence_pour(lead.company, 'reveil')
     if not gabarits:
         return _veille_simple(lead, user, cible, quand,
-                              journaliser=journaliser)
+                              journaliser=journaliser, note=note)
     arreter_cadence(
         lead, user=user,
         motif=(f'mise en veille jusqu’au {jour:%d/%m/%Y} — plus d’un mois '
@@ -825,6 +778,9 @@ def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True):
         etapes = []
     ouvertes = [e for e in etapes if e.statut == RelanceEtape.Statut.A_FAIRE]
     reveil = ouvertes[0] if ouvertes else None
+    if note and reveil is not None:
+        reveil.note = note
+        reveil.save(update_fields=['note'])
     if journaliser:
         suite = (f'un réveil est daté du {reveil.due_date:%d/%m/%Y}'
                  if reveil is not None else 'aucun réveil n’a pu être daté')
@@ -833,8 +789,9 @@ def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True):
             kind=LeadActivity.Kind.NOTE,
             body=(PREFIXE_NOTE_VEILLE
                   + f'demandée jusqu’au {jour:%d/%m/%Y} : plus '
-                  f'd’un mois d’attente, la cadence « {cible.cadence} » est '
-                  f'arrêtée et {suite}.'))
+                  f'd’un mois d’attente, le suivi « {cible.cadence} » est '
+                  f'arrêté et {suite}.'
+                  + (f' Note : {note}' if note else '')))
     return reveil
 
 
@@ -876,14 +833,14 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
         suite = 'troisième « plus tard » hors du trimestre : dossier rangé au Froid'
     elif reprise is not None and reprise.pk == etape.pk:
         suite = (f'dossier en veille jusqu’au {reprise.due_date:%d/%m/%Y}, '
-                 'reprise à cette même touche — aucun barreau consommé')
+                 'reprise à cette même étape — aucun barreau consommé')
     elif reprise is not None:
-        suite = (f'plus d’un mois d’attente : la cadence est arrêtée et un '
+        suite = (f'plus d’un mois d’attente : le suivi est arrêté et un '
                  f'réveil est daté du {reprise.due_date:%d/%m/%Y}')
     else:
-        suite = (f'veille demandée jusqu’au {jour_convenu:%d/%m/%Y}, aucune touche à '
+        suite = (f'veille demandée jusqu’au {jour_convenu:%d/%m/%Y}, aucune étape à '
                  'reprendre')
-    corps = (f'Réponse du client sur la touche « {libelle} » : « '
+    corps = (f'Réponse du client sur l’étape « {libelle} » : « '
              f'{spec["note"]} » — {suite}.')
     if body:
         corps += f' {body}'
@@ -897,7 +854,10 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
     # Après la ligne de réponse : elle est la touche que CADV22 exige.
     try:
         if au_froid:
+            deja_froid = lead.stage == stages.COLD
             parquer_lead(lead, 'pas_maintenant_sans_date', None, user)
+            if lead.stage == stages.COLD and not deja_froid:
+                journaliser_mise_au_froid(lead, RAISON_FROID_PLUS_TARD)
         else:
             parquer_lead(lead, 'plus_tard_date', jour_convenu, user)
     except ParcRefuse as refus:
@@ -995,6 +955,8 @@ def _poser_etape_validite_a_renouveler(lead, decision):
     etape = _poser_etape_de_filet(
         lead, libelle=libelle, canal=RelanceEtape.Canal.APPEL, vise=vise,
         note=_texte_validite_a_renouveler(devis.reference, validite, decision))
+    if etape is None:
+        return None
     if etape.cle != CLE_VALIDITE_A_RENOUVELER:
         etape.cle = CLE_VALIDITE_A_RENOUVELER
         etape.save(update_fields=['cle'])
@@ -1050,18 +1012,18 @@ def repondre_attente_accord(etape, user, quand, *, raison=None, note='',
     jour = quand.astimezone(horaires.CASABLANCA).date()
     if reprise is not None and reprise.pk == etape.pk:
         suite = (f'dossier en veille jusqu’au {reprise.due_date:%d/%m/%Y}, '
-                 'reprise à cette même touche — aucun barreau consommé')
+                 'reprise à cette même étape — aucun barreau consommé')
     elif reprise is not None:
-        suite = (f'plus d’un mois d’attente : la cadence est arrêtée et un '
+        suite = (f'plus d’un mois d’attente : le suivi est arrêté et un '
                  f'réveil est daté du {reprise.due_date:%d/%m/%Y}')
         # CIQ508 — la première touche du réveil daté dit POURQUOI on rappelle
         # (le script `reveil_a1` ne parle plus de « nouveau », CIQ501).
         reprise.note = f'Rappel convenu — {raison_libelle}'
         reprise.save(update_fields=['note'])
     else:
-        suite = (f'veille demandée jusqu’au {jour:%d/%m/%Y}, aucune touche à '
+        suite = (f'veille demandée jusqu’au {jour:%d/%m/%Y}, aucune étape à '
                  'reprendre')
-    corps = (f'Réponse du client sur la touche « {libelle} » : « '
+    corps = (f'Réponse du client sur l’étape « {libelle} » : « '
              f"En attente d'un accord — {raison_libelle} — rappel le "
              f'{jour:%d/%m} » — étiquette « {etiquette} » posée, {suite}.')
     if body:
@@ -1114,8 +1076,10 @@ def repondre_question_prix(etape, user, *, note='', body=''):
         lead, libelle=QUESTION_PRIX_LIBELLE, canal=RelanceEtape.Canal.APPEL,
         vise=timezone.now() + datetime.timedelta(days=FILET_JOINT_DELAI_JOURS),
         note='Posée automatiquement : question de prix — le suivi de '
-             'proposition est en pause.')
+             'proposition est en pause.', exemple_admis=True)
     _recaler_file(lead, user)
+    if pause is None:
+        return etape
     # Note SYSTÈME (``user=None``) : poser une étape n'est pas un contact.
     activity.journal_systeme(
         company=lead.company, lead=lead,
@@ -1487,9 +1451,11 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
         if lead.stage == stages.COLD:
             avancer_stage_lead_vers(lead, user, stages.CONTACTED)
     rappel = _poser_etape_de_filet(
-        lead, cle=CLE_RAPPEL_CONVENU, a_la_date=quand,
+        lead, cle=CLE_RAPPEL_CONVENU, a_la_date=quand, exemple_admis=True,
         note='Posée : créneau d’appel convenu avec le client.')
     _recaler_file(lead, user)
+    if rappel is None:
+        return etape, None
     quand_local = rappel.due_at.astimezone(horaires.CASABLANCA)
     quand_lisible = quand_local.strftime('%d/%m/%Y à %H:%M')
     # Note SYSTÈME (``user=None``) : poser une étape n'est pas un contact.
@@ -1509,7 +1475,7 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
 # le texte, et un message entrant est une note SYSTÈME (``user=None``) que les
 # récepteurs d'arrêt ignorent — volontairement : un « merci » ne doit jamais
 # tuer une cadence (décision confirmée au round 2, CAD61). Le geste reste donc
-# HUMAIN : Meryem dit « pièce reçue » sur la touche ouverte.
+# HUMAIN : la commerciale dit « pièce reçue » sur la touche ouverte.
 
 #: Les pièces qu'un client envoie spontanément, et leur libellé.
 TYPES_PIECE_RECUE = {
@@ -1523,8 +1489,8 @@ def refus_piece_recue(etape, type_piece):
     """CAD101 — ``(champ, message)`` si le geste ne vaut pas, sinon ``None``.
     Le message NOMME le champ tel que l'écran l'affiche."""
     if etape.statut != RelanceEtape.Statut.A_FAIRE:
-        return ('etape', '« Pièce reçue » : cette touche est déjà traitée — '
-                'le geste se fait sur une touche encore à faire.')
+        return ('etape', '« Pièce reçue » : cette étape est déjà traitée — '
+                'le geste se fait sur une étape encore à faire.')
     # Audit des cadences (17/11/2026) — un dossier signé ne repart pas vers le
     # devis : refus d'ÉTAT (409, comme une touche déjà traitée).
     if getattr(etape.lead, 'stage', None) == stages.SIGNED:
@@ -1590,7 +1556,8 @@ def enregistrer_piece_recue(etape, user, *, type_piece, attachment=None,
             ligne.attachment = attachment
             ligne.save(update_fields=['attachment'])
     _recaler_file(lead, user)
-    etape_devis.refresh_from_db()
+    if etape_devis is not None:
+        etape_devis.refresh_from_db()
     return etape, etape_devis
 
 
@@ -1611,7 +1578,10 @@ CANAUX_RECONTACT = {
     'evenement': 'inscription à un événement',  # ACVI13
     'locataire': 'coordonnées données par son locataire',  # ACVI13
 }
-CANAUX_RECONTACT_API = ('whatsapp', 'appel')
+#: L5S-057 — ``reprise`` : c'est NOUS qui remettons la fiche en suivi, le
+#: client n'a rien fait ; il n'a donc pas de libellé de canal client.
+CANAL_REPRISE = 'reprise'
+CANAUX_RECONTACT_API = ('whatsapp', 'appel', CANAL_REPRISE)
 
 
 def refus_recontact(lead, canal):
@@ -1622,7 +1592,7 @@ def refus_recontact(lead, canal):
     from core.conflit_etat import ConflitEtat
 
     if canal not in CANAUX_RECONTACT_API:
-        raise ValidationError({'canal': 'Canal attendu : whatsapp ou appel.'})
+        raise ValidationError({'canal': 'Canal attendu : whatsapp, appel ou reprise.'})
     if lead.perdu:
         raise ConflitEtat('Lead perdu : décochez « Perdu » pour le rouvrir.')
     if lead.is_archived:
@@ -1644,10 +1614,22 @@ def enregistrer_recontact(lead, user, *, canal, note=''):
     Le devis éventuel ne démarre rien (``avec_plan_devis=False``) : la suite
     d'une réponse est l'appel. Les touches encore ouvertes (réveils) sont
     annulées d'abord, sinon le filet ne poserait rien. L'appelant vérifie
-    ``refus_recontact`` avant. Renvoie l'étape posée."""
-    arreter_cadence(lead, user=user, motif='le client a recontacté')
+    ``refus_recontact`` avant. Renvoie l'étape posée.
+
+    L5S-057 — ``canal='reprise'`` : « Remise en suivi par <personne> », et
+    l'étape posée est « Décider la suite »."""
+    from .serializers import nom_affichable_responsable
+
+    reprise = canal == CANAL_REPRISE
+    arreter_cadence(lead, user=user,
+                    motif='remise en suivi' if reprise else 'le client a recontacté')
     reprendre_lead(lead, user, stages.CONTACTED)
-    corps = f'Le client a recontacté ({CANAUX_RECONTACT[canal]}).'
+    if reprise:
+        titre = 'Lead remis en suivi'
+        corps = f'Remise en suivi par {nom_affichable_responsable(user)}.'
+    else:
+        titre = 'Lead rouvert — le client a recontacté'
+        corps = f'Le client a recontacté ({CANAUX_RECONTACT[canal]}).'
     if (note or '').strip():
         corps += f' Note : {note.strip()}'
     activity.creer_activite(
@@ -1655,12 +1637,13 @@ def enregistrer_recontact(lead, user, *, canal, note=''):
         kind=LeadActivity.Kind.NOTE, body=corps)
     etape = assurer_prochaine_etape_apres_succes(
         lead, user, avec_plan_devis=False,
-        canal_touche=LeadActivity.Kind.WHATSAPP)
+        canal_touche=None if reprise else LeadActivity.Kind.WHATSAPP,
+        cle=CLE_DECIDER_SUITE if reprise else None)
     responsable = lead.owner
     if responsable is not None and responsable != user:
         from apps.notifications.services import notify
         notify(user=responsable, event_type='lead_assigned',
-               title='Lead rouvert — le client a recontacté', body=corps,
+               title=titre, body=corps,
                link=f'/crm/leads?lead={lead.pk}', reason='assigne_a_vous')
     return etape
 
@@ -1963,23 +1946,11 @@ def creer_lead_proprietaire(locataire, user, donnees, *, queryset=None):
 def clore_locataire_sans_proprietaire(lead, user):
     """CAD164 — le locataire ne communique pas son propriétaire (ou il est
     injoignable) : « Perdu — Locataire », motif EXISTANT, et toutes ses
-    touches s'arrêtent (même conséquence que la bascule « perdu » de la
-    fiche, MRY9). Idempotente. Renvoie ``True`` si le lead vient de passer
-    perdu."""
-    import copy
-
+    touches s'arrêtent (``marquer_lead_perdu``). Idempotente. Renvoie
+    ``True`` si le lead vient de passer perdu."""
     _marquer_locataire(lead, user)
     if lead.perdu:
         return False
     motif = (motif_refus_valide(lead.company, MOTIF_PERTE_LOCATAIRE)
              or MOTIF_PERTE_LOCATAIRE)
-    avant = copy.copy(lead)
-    lead.perdu = True
-    lead.motif_perte = motif
-    lead.save(update_fields=['perdu', 'motif_perte'])
-    activity.log_changes(avant, lead, user)
-    arreter_cadence(lead, user=user, motif=motif)
-    # ACVI24 — le rendez-vous en attente s'annule avec le lead perdu.
-    from .cadence_visite import annuler_rendez_vous_sur_arret, cause_rdv_perdu
-    annuler_rendez_vous_sur_arret(lead, user, cause=cause_rdv_perdu(motif))
-    return True
+    return marquer_lead_perdu(lead, user, motif)

@@ -1,4 +1,7 @@
+import { useContext } from 'react'
 import { Button, EmptyState } from '../../../../ui'
+import { NombresExacts } from '../nombresExacts'
+import { VideIncomplet } from './AvisListeIncomplete'
 
 /* État vide d'une vue de leads à DEUX paliers : `totalLeads === 0` (vraiment
    aucun lead) reçoit le coach illustré (VX40) ; « filtré à 0 » garde l'icône
@@ -8,6 +11,7 @@ export default function EtatVideVueLeads({
   totalLeads, onClearFilters, icon, title, descriptionAucun, descriptionFiltre,
   actionAucun = null,
 }) {
+  if (!useContext(NombresExacts)) return <VideIncomplet />
   const aucunDuTout = totalLeads != null && totalLeads === 0
   if (aucunDuTout) {
     return (

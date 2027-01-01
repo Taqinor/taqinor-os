@@ -14,8 +14,16 @@ import { peindreChampBesoin } from './affichageErp';
 import { besoinAutoRelu } from './cible';
 import type { Ctx } from './context';
 import { $ } from './dom';
+import { poseDessineeDuPanActif } from './optimizer';
 
 type ZoneRelue = Record<string, unknown> & { id?: unknown; geometry?: { panels?: unknown[]; count?: unknown } | null };
+
+/** ACAL401 — d'où part un clic sur « − » ou « + » : le besoin du pan ; dans l'atelier ERP sans besoin, les panneaux posés
+ *  (`tient` = ce que la proposition affichée pose, écrit sur « − » par `syncNeedControl`). « − » restait grisé devant 12 panneaux, « + » n'en laissait qu'un. */
+export function departDuPas(ctx: Ctx, tient = Number($('rp9-need-minus')?.dataset.tient) || 0): number {
+  if (ctx.neededPanels > 0 || ctx.opts?.chiffrage === undefined || !ctx.closed || (ctx.devisMode && ctx.cibleVendue)) return ctx.neededPanels;
+  return poseDessineeDuPanActif(ctx) ?? tient;
+}
 
 /** La géométrie telle que LUE, par géométrie dont le compte a été levé. */
 const geometriesLues = new WeakMap<object, unknown>();
@@ -48,7 +56,7 @@ export function rendreBesoinAuto(ctx: Ctx): void {
   if (pan) pan.neededPanels = ctx.neededPanels;
   const champ = $<HTMLInputElement>('rp9-need-input');
   if (champ) peindreChampBesoin(champ, ctx.neededPanels, true, null, document.activeElement !== champ);
-  // Mêmes règles que `optimizer.ts::syncNeedControl` : sans besoin, « moins » n'a rien à retirer.
+  // Mêmes règles que `optimizer.ts::syncNeedControl`.
   const editable = ctx.neededPanels > 0 || !!ctx.devisMode;
-  for (const [el, ferme] of [[champ, !editable], [$<HTMLButtonElement>('rp9-need-plus'), !editable], [$<HTMLButtonElement>('rp9-need-minus'), ctx.neededPanels <= 1]] as const) if (el) el.disabled = ferme;
+  for (const [el, ferme] of [[champ, !editable], [$<HTMLButtonElement>('rp9-need-plus'), !editable], [$<HTMLButtonElement>('rp9-need-minus'), departDuPas(ctx) <= 1]] as const) if (el) el.disabled = ferme;
 }

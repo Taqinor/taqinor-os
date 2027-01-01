@@ -24,7 +24,10 @@ Run :
 """
 from __future__ import annotations
 
+import ast
 import copy
+import csv
+import io
 import json
 import pathlib
 import sys
@@ -39,12 +42,17 @@ if __name__ == '__main__':  # pragma: no cover — chemin « --write » seulemen
 
     django.setup()
 
+from django.core.management import call_command
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 
+from apps.calepinage.models import Calepinage
 from apps.calepinage.services import chaine_pertes, simulation
 from apps.calepinage.services.chaine_pertes import (
     ChaineInvalide, ETAPES_PAN, appliquer_chaine,
 )
+from apps.calepinage.services.production import avec_noms_distincts
 from apps.calepinage.services.simulation import (
     MOTIF_ECRETAGE_SANS_AFFECTATION, simuler_calepinage,
 )
@@ -52,7 +60,9 @@ from apps.calepinage.services.validation import ecart_vs_pvcalc
 from apps.calepinage.tests.test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage, _reponse_meteo,
 )
-from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
+from apps.ventes.models import Devis
+from .acal_livrables_helpers import patch_materiel, sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
+from .test_api_liste import BaseApiCalepinage
 
 GOLDEN = (pathlib.Path(__file__).resolve().parent / 'golden_simulation'
           / 'multi_pans_est_ouest_un_onduleur.json')
@@ -268,6 +278,17 @@ class DeuxPansTest(SimpleTestCase):
             self.assertIsNotNone(ligne['p90_kwh'], ligne['pan'])
             self.assertLess(ligne['p90_kwh'], ligne['p50_kwh'])
 
+    def test_deux_pans_de_meme_nom_gardent_chacun_leur_production(self):
+        """Lot 93, F1 — la série d'un pan est rangée sous son nom : à nom égal, le second écrasait le premier."""
+        zones = [_zone(1, 10), _zone(2, 4, 90.0)]
+        attendu = _simuler(_layout(*zones))['production']
+        document = _layout(zones[0], dict(zones[1], label=zones[0]['label']))
+        avant = copy.deepcopy(document)
+        rendu = _simuler(document)['production']
+        self.assertEqual(rendu['total'], attendu['total'])
+        self.assertEqual([p['p50_kwh'] for p in rendu['par_pan']], [p['p50_kwh'] for p in attendu['par_pan']])
+        self.assertEqual(document, avant)  # le document du dossier n'est pas renommé
+
     def test_un_pan_reste_strictement_inchange(self):
         # Mono-pan : une seule passe, toute la chaîne d'affilée.
         appels = []
@@ -312,6 +333,82 @@ def _resume(blocs):
     }
 
 
+class PansDeMemeNomTest(BaseApiCalepinage):
+    """Lot 93, F1 — ``compter_pans_meme_nom`` : le dossier dont deux pans portent le même nom, son devis, la production
+    qu'il sert et celle du calcul corrigé ; lecture seule."""
+
+    def _dossier(self, statut, *noms):
+        zones = [_zone(1, 10), _zone(2, 4, 90.0)]
+        for zone, nom in zip(zones, noms):
+            zone['label'] = nom
+        devis = Devis.objects.create(company=self.company, client=self.client_a, statut=statut,
+                                     reference='DEV-202612-9%03d' % Devis.objects.count())
+        return Calepinage.objects.create(company=self.company, client=self.client_a, devis=devis,
+                                         roof_layout=_layout(*zones),
+                                         resultat={'production': {'total': {'p50_kwh': 61.4}}})
+
+    def test_la_commande_liste_sans_rien_ecrire_ni_mettre_en_file(self):
+        touche = self._dossier('envoye', 'Zone 1', 'Zone 1')
+        self._dossier('brouillon', 'Zone 1', 'Zone 2')
+        attendue = _simuler(_layout(_zone(1, 10), _zone(2, 4, 90.0)))['production']['total']['p50_kwh']
+        client = _ClientParOrientation()
+        sortie, fin = io.StringIO(), io.StringIO()
+        with patch_materiel(), mock.patch('apps.calepinage.services.simulation.ClientPvgis', return_value=client), \
+                mock.patch('celery.app.task.Task.apply_async') as tache, self.captureOnCommitCallbacks() as en_file, \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('compter_pans_meme_nom', company_id=self.company.pk, stdout=sortie, stderr=fin)
+        tache.assert_not_called()
+        self.assertEqual(en_file, [])
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        ligne, = csv.DictReader(io.StringIO(sortie.getvalue()))
+        self.assertEqual([ligne[cle] for cle in ('calepinage', 'statut_devis', 'pans_meme_nom', 'panneaux_meme_nom',
+                                                 'simulation', 'motif')],
+                         [str(touche.pk), 'envoye', '2', '14', 'jamais', ''])
+        self.assertEqual(float(ligne['production_servie_kwh']), 61.4)
+        self.assertAlmostEqual(float(ligne['production_corrigee_kwh']), attendue, places=1)
+        self.assertIn('2 document(s) lu(s), 1 touché(s) (envoye : 1) ; rien écrit', fin.getvalue())
+        self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
+        self.assertNotIn('Zone 1', sortie.getvalue())
+
+    def test_un_lead_jamais_calcule_est_liste_sans_relancer_sa_conception(self):
+        """Matériel du stock réel (aucune fiche) et conception jamais calculée : rien n'est écrit ni relancé, le
+        dossier reste listé, avec sa raison quand il ne se simule pas."""
+        from apps.crm.models import Lead
+        from apps.parametres.models_tariff import TariffSettings
+
+        TariffSettings.get(company=self.company)  # la ligne de réglages, déjà là pour toute société en service
+        dossier = self._dossier('brouillon', 'Zone 1', 'Zone 1')
+        lead = Lead.objects.create(company=self.company, nom='Essai F1', facture_hiver=900, ville='Casablanca')
+        Calepinage.objects.filter(pk=dossier.pk).update(client=None, lead_id=lead.pk)
+        sortie = io.StringIO()
+        with mock.patch('apps.calepinage.services.simulation.ClientPvgis', return_value=_ClientParOrientation()), \
+                mock.patch('celery.app.task.Task.apply_async') as tache, self.captureOnCommitCallbacks() as en_file, \
+                mock.patch('apps.ventes.conception.receivers.mettre_en_file') as relance, \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('compter_pans_meme_nom', company_id=self.company.pk, stdout=sortie, stderr=io.StringIO())
+        tache.assert_not_called()
+        relance.assert_not_called()
+        self.assertEqual(en_file, [])
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        ligne, = csv.DictReader(io.StringIO(sortie.getvalue()))
+        self.assertEqual(ligne['calepinage'], str(dossier.pk))
+        self.assertNotIn('écriture en base refusée', ligne['motif'])
+        self.assertTrue(ligne['production_corrigee_kwh'] or ligne['motif'], ligne)
+
+    def test_les_noms_distincts_ne_touchent_ni_le_document_ni_un_nom_deja_pris(self):
+        document = _layout(*[dict(_zone(rang, 1), label=nom) for rang, nom in
+                             enumerate(('Zone 1', 'Zone 1', 'Zone 1 (2)'), start=1)])
+        document['poseSurfaces'] = [{'id': 's1', 'label': 'Zone 1'}]
+        avant = copy.deepcopy(document)
+        rendu = avec_noms_distincts(document)
+        self.assertEqual([e['label'] for e in rendu['zones'] + rendu['poseSurfaces']],
+                         ['Zone 1', 'Zone 1 (3)', 'Zone 1 (2)', 'Zone 1 (4)'])
+        self.assertEqual(document, avant)
+        self.assertIs(avec_noms_distincts(rendu), rendu)
+
+
 class GoldenMultiPansTest(SimpleTestCase):
     """Est 10 modules + ouest 6 modules sur UN onduleur de 3 kW : écrêtage
     sur la somme, cascade de la somme, pans dissymétriques."""
@@ -347,3 +444,211 @@ if __name__ == '__main__':  # pragma: no cover — chemin « --write » seulemen
     if '--write' not in sys.argv[1:]:
         raise SystemExit('--write est obligatoire : écrire écrase le golden.')
     print(ecrire_le_golden())
+
+
+class ListeDesOptionsSousLaPoseTest(BaseApiCalepinage):
+    """Lot 94, R5 — ``lister_devis_options_sous_la_pose`` : les brouillons dont une option a moins de panneaux que la
+    pose de leur calepinage, ce que la mise à jour en ferait ; lecture seule."""
+
+    def _dossier(self, *lignes, pose=23, **champs):
+        """Un devis aux lignes de panneaux ``(variante, quantité, tapée)`` et le calepinage lié, posé à ``pose``."""
+        devis = Devis.objects.create(**{'company': self.company, 'client': self.client_a, 'statut': 'brouillon',
+                                        'reference': 'DEV-202612-8%03d' % Devis.objects.count(), **champs})
+        for variante, quantite, tapee in lignes:
+            devis.lignes.create(designation='Panneau Canadian Solar 715 Wc', variante=variante, quantite=quantite,
+                                quantite_manuelle=tapee, prix_unitaire=1000)
+        Calepinage.objects.create(company=self.company, client=self.client_a, devis=devis,
+                                  roof_layout=_layout(_zone(1, pose)))
+        return devis
+
+    def _lister(self):
+        sortie, fin = io.StringIO(), io.StringIO()
+        with mock.patch('celery.app.task.Task.apply_async') as tache, self.captureOnCommitCallbacks() as en_file, \
+                mock.patch('urllib.request.urlopen', side_effect=AssertionError('aucun appel réseau')), \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('lister_devis_options_sous_la_pose', company_id=self.company.pk, stdout=sortie, stderr=fin)
+        tache.assert_not_called()
+        self.assertEqual(en_file, [])
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if (q['sql'] or 'refusée').split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
+        return list(csv.DictReader(io.StringIO(sortie.getvalue()))), fin.getvalue()
+
+    def test_la_commande_liste_sans_rien_ecrire_ni_mettre_en_file(self):
+        deux = self._dossier(('sans', 10, False), ('avec', 12, False))
+        une_seule = self._dossier(('sans', 10, False), ('avec', 23, False))
+        tapee = self._dossier(('', 10, True))
+        suivra = self._dossier(('', 10, False))
+        self._dossier(('sans', 23, False), ('avec', 23, False))  # à la pose
+        self._dossier(('', 30, False))  # au-dessus : une autre question
+        self._dossier(('', 10, False), statut='envoye')
+        self._dossier(('', 10, False), is_active=False)
+        self._dossier(('', 10, False), mode_installation='agricole')
+        lignes, fin = self._lister()
+        cles = ('deux_options', 'panneaux_sans', 'panneaux_avec', 'panneaux_poses', 'manque_sans', 'manque_avec',
+                'quantite_saisie', 'mise_a_jour', 'motif')
+        self.assertEqual({int(li['devis']): tuple(li[cle] for cle in cles) for li in lignes}, {
+            deux.pk: ('oui', '10', '12', '23', '13', '11', 'non', 'refusée', ''),
+            une_seule.pk: ('oui', '10', '23', '23', '13', '0', 'non', 'possible', ''),
+            tapee.pk: ('non', '10', '10', '23', '13', '13', 'oui', 'refusée', ''),
+            suivra.pk: ('non', '10', '10', '23', '13', '13', 'non', 'possible', '')})
+        self.assertIn('7 brouillon(s) relié(s) lu(s), dont 1 de pompage non jugé(s) ; 4 avec une option sous la pose, '
+                      'dont 2 que la mise à jour refuse ; 0 en erreur ; rien écrit', fin)
+
+    def test_un_devis_en_erreur_ou_qui_ecrirait_est_dit_et_la_liste_continue(self):
+        """La garde de lecture seule refuse l'écriture ; le devis suivant est lu quand même."""
+        from apps.calepinage import selectors_devis
+
+        casse, bon = self._dossier(('', 10, False)), self._dossier(('', 10, False))
+        lire = selectors_devis.options_sous_la_pose
+
+        def ecrit(devis):
+            if devis.pk == casse.pk:
+                with connection.cursor() as curseur:
+                    curseur.execute("UPDATE ventes_devis SET note = 'essai' WHERE id = %s", [devis.pk])
+            return lire(devis)
+
+        with mock.patch.object(selectors_devis, 'options_sous_la_pose', side_effect=ecrit):
+            lignes, fin = self._lister()
+        self.assertEqual([int(li['devis']) for li in lignes], [casse.pk, bon.pk])
+        self.assertIn('écriture en base refusée', lignes[0]['motif'])
+        self.assertEqual((lignes[1]['panneaux_poses'], lignes[1]['motif']), ('23', ''))
+        self.assertIn('1 en erreur', fin)
+
+
+class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
+    """J1-a — ``lister_calepinages_chaud_de_pose`` : les calepinages « conformes » que la température de la pose
+    réelle met en alerte ; lecture seule, par société."""
+
+    AIR = {'temperature_min_c': 5.0, 'temperature_max_c': 35.0, 'base': 'essai'}
+    TABLE = {'simulation': {'thermique_par_pose': {'source': 'texte', 'reference': 'essai', 'valeur': {
+        'dos_isole': {'uc_w_m2k': 15.0, 'uv_w_m3sk': 0.0, 'source': 'texte', 'reference': 'essai'},
+        'pose_libre': {'uc_w_m2k': 29.0, 'uv_w_m3sk': 0.0, 'source': 'texte', 'reference': 'essai'}}}}}
+
+    def _calepinage(self, pose, flush, **champs):
+        zone = _zone(1, pose)
+        zone['geometry'].pop('family', None)
+        zone['geometry']['flush'] = flush
+        return Calepinage.objects.create(**{'company': self.company, 'client': self.client_a,
+                                            'roof_layout': _layout(zone), **champs})
+
+    def _lister(self, air):
+        from apps.calepinage.services import electrique as E
+        from .test_calx5_simulation import MATERIEL
+
+        materiel = copy.deepcopy(MATERIEL)
+        materiel['module'].update(vmp_v=40.40, voc_v=48.3, noct_c=45.0, pmax_wc=710.0, temp_coeff_pmax_pct_c=-0.29)
+        materiel['onduleur'].update(mppt_v_min=140.0, mppt_v_max=980.0, n_mppt=2, v_max_abs=1100.0)
+        sortie, fin = io.StringIO(), io.StringIO()
+        ancien = E.enregistrer_fournisseur_temperatures(lambda lat, lon: air and dict(air))
+        try:
+            with mock.patch('celery.app.task.Task.apply_async') as tache, \
+                    mock.patch.object(E, 'resoudre_materiel', return_value=materiel), \
+                    mock.patch.object(E, 'parametres_societe', return_value=self.TABLE), \
+                    mock.patch('urllib.request.urlopen', side_effect=AssertionError('aucun appel réseau')), \
+                    CaptureQueriesContext(connection) as requetes:
+                call_command('lister_calepinages_chaud_de_pose', company_id=self.company.pk, stdout=sortie, stderr=fin)
+        finally:
+            E.enregistrer_fournisseur_temperatures(ancien)
+        tache.assert_not_called()
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if (q['sql'] or 'refusée').split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
+        return list(csv.DictReader(io.StringIO(sortie.getvalue()))), fin.getvalue()
+
+    def test_liste_la_seule_pose_a_plat_trop_courte(self):
+        devis = Devis.objects.create(company=self.company, client=self.client_a, statut='envoye',
+                                     reference='DEV-202612-8999')
+        touche = self._calepinage(4, True, devis=devis)
+        self._calepinage(4, False)  # sur châssis : conforme avant comme après
+        self._calepinage(8, True)  # à plat, chaîne assez longue
+        self._calepinage(4, True, devis=Devis.objects.create(  # signé : la règle neuve ne le touche pas
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8998'))
+        lignes, fin = self._lister(self.AIR)
+        self.assertEqual(lignes, [{
+            'societe': str(self.company.pk), 'calepinage': str(touche.pk), 'devis': str(devis.pk),
+            'reference': 'DEV-202612-8999', 'statut_devis': 'envoye', 'pose': 'à plat sur la couverture',
+            'panneaux_par_chaine': '4', 'temperature_avant_c': '66.2', 'temperature_apres_c': '101.7',
+            'tension_avant_v': '142.3', 'tension_apres_v': '125.7', 'plancher_onduleur_v': '140.0',
+            'demarrage_v': lignes[0]['demarrage_v'], 'seuil_franchi': lignes[0]['seuil_franchi'],
+            'autre_defaut': lignes[0]['autre_defaut'], 'motif': ''}])
+        self.assertIn('plage de travail', lignes[0]['seuil_franchi'])
+        self.assertIn('4 calepinage(s) lu(s), 1 passe(nt) en alerte, 0 non jugé(s)', fin)
+
+    def test_sans_meteo_le_calepinage_est_compte_non_juge(self):
+        self._calepinage(4, True)
+        lignes, fin = self._lister(None)
+        self.assertEqual(lignes, [])
+        self.assertIn('1 calepinage(s) lu(s), 0 passe(nt) en alerte, 1 non jugé(s)', fin)
+
+
+class CommandesListerSansRelanceTest(SimpleTestCase):
+    """Lot 69 (ecretage-fige, point 4) — garde STRUCTURELLE (arbre syntaxique, aucune exécution, aucune base) :
+    dans une commande ``lister_*`` (lecture seule), chaque appel d'un lecteur qui peut mettre une relance de la
+    conception en file est fait sous ``devis_retenu.lecture_de_liste``, directement ou dans une fonction du module
+    que l'on n'appelle que sous ce bloc. Un nouvel appel nu fait rougir ce test."""
+
+    #: Les lecteurs dont la lecture peut aboutir à ``conception_ou_calcul`` sans ``en_liste`` (relance en file).
+    RELANCENT = frozenset({
+        'resultat_servi', 'resultat_calepinage', 'production_servie_seule', 'productible_pose_servi',
+        'production_annoncee_du_devis', 'productible_pose_du_calepinage', 'conception_du_calepinage',
+        'materiel_de_la_conception', 'resoudre_materiel', 'conception_ou_calcul', 'conception_courante'})
+    GARDE = 'lecture_de_liste'
+
+    @staticmethod
+    def _nom(noeud):
+        return noeud.id if isinstance(noeud, ast.Name) else noeud.attr if isinstance(noeud, ast.Attribute) else None
+
+    def _sites(self, arbre):
+        """``[(nom appelé ou référencé, fonction englobante, sous la garde)]`` de tout le module."""
+        sites = []
+
+        def visiter(noeud, fonction, garde):
+            if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                fonction, garde = noeud.name, False
+            elif isinstance(noeud, ast.With) and any(
+                    isinstance(i.context_expr, ast.Call) and self._nom(i.context_expr.func) == self.GARDE
+                    for i in noeud.items):
+                garde = True
+            if isinstance(noeud, ast.Call) and self._nom(noeud.func):
+                sites.append((self._nom(noeud.func), fonction, garde))
+            elif isinstance(noeud, ast.Name) and isinstance(noeud.ctx, ast.Load):
+                sites.append((noeud.id, fonction, garde))  # une fonction passée en valeur : un appel à venir
+            for enfant in ast.iter_child_nodes(noeud):
+                if not (isinstance(noeud, ast.Call) and enfant is noeud.func):
+                    visiter(enfant, fonction, garde)
+
+        visiter(arbre, None, False)
+        return sites
+
+    def _appels_nus(self, source):
+        arbre = ast.parse(source)
+        fonctions = {n.name for n in ast.walk(arbre) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        sites = self._sites(arbre)
+        gardees, change = set(), True
+        while change:  # point fixe : une fonction n'est appelée que sous la garde ou par une fonction gardée
+            change = False
+            for nom in fonctions - gardees:
+                appels = [(f, g) for n, f, g in sites if n == nom and f != nom]
+                if appels and all(g or f in gardees for f, g in appels):
+                    gardees.add(nom)
+                    change = True
+        return sorted({'%s() dans %s' % (n, f) for n, f, g in sites
+                       if n in self.RELANCENT and not g and f not in gardees})
+
+    def test_chaque_commande_lister_lit_sous_lecture_de_liste(self):
+        dossier = pathlib.Path(__file__).resolve().parents[1] / 'management' / 'commands'
+        commandes = sorted(dossier.glob('lister_*.py'))
+        self.assertTrue(commandes)
+        for chemin in commandes:
+            with self.subTest(commande=chemin.name):
+                self.assertEqual(self._appels_nus(chemin.read_text(encoding='utf-8')), [])
+
+    def test_la_garde_voit_un_appel_nu_et_suit_les_fonctions_appelees_sous_le_bloc(self):
+        nu = 'def ligne(c):\n    return resoudre_materiel(c.company, {}, calepinage=c)\n'
+        self.assertEqual(self._appels_nus(nu), ['resoudre_materiel() dans ligne'])
+        couvert = ('def _lire(c):\n    return production_servie_seule(c)\n\n'
+                   'def ligne(c):\n    with lecture_de_liste():\n        return _lire(c)\n')
+        self.assertEqual(self._appels_nus(couvert), [])
+        en_valeur = couvert + '\ndef handle(c):\n    return list(map(_lire, [c]))\n'
+        self.assertEqual(self._appels_nus(en_valeur), ['production_servie_seule() dans _lire'])

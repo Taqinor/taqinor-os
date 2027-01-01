@@ -25,7 +25,8 @@ logger = logging.getLogger(__name__)
 #: (forme rangée changée : toute conception rangée est périmée et refaite par le filet).
 #: D-ACAL-324 : sans batterie, le bilan de la simulation à jour remplace la journée moyenne (idem).
 #: Lot 69 (AGEN12) : la batterie d'une taille imposée change (conceptions rangées à recalculer).
-VERSION_MOTEUR = 'moteur-unique-5'
+#: L93F-22 : la batterie simulée au calepinage est lue comme au devis (idem).
+VERSION_MOTEUR = 'moteur-unique-6'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
 #: Lot 69 (ville-inconnue) — une ville tapée qu'aucune table ne situe.
@@ -101,6 +102,10 @@ class ResultatConception:
     plan_a_produire: object = None
     #: MAJEUR1i — le devis enregistré que l'aperçu rejuge à une autre taille : sa production. Jamais servi.
     devis_ouvert: object = None
+    #: L93K-1 — l'aperçu de l'écran : sans les profils comparatifs, qu'il ne montre pas. Jamais servi.
+    pour_l_ecran: bool = False
+    #: L93K-4 — l'option imposée est la colonne d'un devis à deux options (journées types). Jamais servi.
+    deux_options: bool = False
     suppositions_plan: list = field(default_factory=list)
     #: Reste d'ACAL2020 — résidentiel : la forme 24 h (somme = 1) de la consommation que le
     #: moteur horaire a utilisée (occupation + équipements), servie par ``valeurs``.
@@ -117,7 +122,8 @@ class ResultatConception:
 
 
 def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None, investissement=None,
-                        calepinage_id=None, souple=False, devis_ouvert=None):
+                        calepinage_id=None, souple=False, devis_ouvert=None, pour_l_ecran=False,
+                        deux_options=False):
     """La conception du ``lead`` (de ``company`` seulement), SANS ÉCRITURE.
 
     ``entrees`` : ``EntreesConception`` déjà lues (sinon ``entrees_pour``) ;
@@ -150,7 +156,7 @@ def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None,
         lead, entrees = porte, None
     with reglages_lus_sans_creer(company):
         return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple,
-                         devis_ouvert)
+                         devis_ouvert, pour_l_ecran, deux_options)
 
 
 def separer_consommation(imposes):
@@ -197,14 +203,15 @@ def reglages_lus_sans_creer(company):
 
 
 def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id=None, souple=False,
-              devis_ouvert=None):
+              devis_ouvert=None, pour_l_ecran=False, deux_options=False):
     from apps.ventes.conception.entrees import entrees_pour
     from apps.ventes.domain.regles_calcul import REGLES_COURANTES
 
     entrees = entrees or entrees_pour(lead, company, toit=toit)
     resultat = ResultatConception(
         marche=entrees.marche, entrees_utilisees=entrees.entrees_utilisees,
-        niveau_regles=REGLES_COURANTES, empreinte=empreinte_conception(entrees, imposes))
+        niveau_regles=REGLES_COURANTES, empreinte=empreinte_conception(entrees, imposes), pour_l_ecran=pour_l_ecran,
+        deux_options=deux_options)
     designes, imposes = (imposes, None) if souple and entrees.marche == 'residentiel' else (None, imposes)
     pose = pose_reelle(company, calepinage_id, entrees.marche)
     # Décision du fondateur du 18/12/2026 (un seul chiffre partout) : une pose COMPLÈTE donne aussi
@@ -505,14 +512,16 @@ def _base_de_la_pose(resultat, devis, company):
     resultat.productible_pose = servi
     devis.productible_pose_moteur = servi
     # D-ACAL-324 — sans batterie, l'étude lit aussi le BILAN de cette simulation (ou dit pourquoi non).
-    from apps.ventes.horaire.bilan_sans_batterie import ATTRIBUT_BILAN
-    from apps.ventes.selectors_calepinage import bilan_sans_batterie_de_la_pose
-    try:
-        bilan = bilan_sans_batterie_de_la_pose(calepinage_id, company)
-    except Exception:  # noqa: BLE001 — la journée moyenne reste, et c'est dit (D-ENF22-BLE001)
-        logger.warning('Bilan sans batterie de la pose non lu (moteur unique)', exc_info=True)
-        bilan = None
-    setattr(devis, ATTRIBUT_BILAN, bilan)
+    # L93F-22 — avec batterie aussi : l'économie de la conception est celle que le devis lira.
+    from apps.ventes.horaire import batterie_servie, bilan_sans_batterie
+    from apps.ventes.selectors_calepinage import bilan_de_la_pose
+    for lecteur, batterie in ((bilan_sans_batterie, False), (batterie_servie, True))[int(resultat.deux_options):]:
+        try:
+            bilan = bilan_de_la_pose(calepinage_id, company, batterie=batterie)
+        except Exception:  # noqa: BLE001 — le calcul du devis reste (D-ENF22-BLE001)
+            logger.warning('Bilan de la pose non lu (moteur unique, batterie : %s)', batterie, exc_info=True)
+            bilan = None
+        setattr(devis, lecteur.ATTRIBUT_BILAN, bilan)
 
 
 def sans_cles_interdites(noeud):
@@ -664,13 +673,14 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
                                                arrondis=resultat.arrondis)
             resultat.option_designee = demande
             compte_non_tape = imposes['nb_panneaux']  # P100-03 : CALCULÉ (la facture), jamais une saisie
-        elif completer and imposes.get('onduleur_produit_id'):
+        elif imposes.get('onduleur_produit_id'):
             # ACAL2095 — la pose complète donne déjà le compte : l'onduleur désigné garde SON option
-            # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109).
+            # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109). L93J-1 : de même
+            # l'onduleur de la ligne d'un devis, sinon « sans batterie » était refusée faute de batterie pour lui.
             from apps.ventes.domain import resolution_catalogue as rc
             famille = getattr(rc.entree_du_produit(company, imposes['onduleur_produit_id']), 'famille', None)
             demande = demande_option or {rc.FAMILLE_HYBRIDE: 'avec', rc.FAMILLE_RESEAU: 'sans'}.get(famille)
-            resultat.option_designee = demande
+            resultat.option_designee = demande if completer else resultat.option_designee
         elif module_du_moteur and not imposes.get('panneau_produit_id'):
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
@@ -791,8 +801,9 @@ def _etudes(resultat, devis, contexte, *, sortie=None):
     if marche == 'residentiel':
         _au_mieux(resultat, 'etude_horaire', _horaire)
     _au_mieux(resultat, 'dimensionnement', _dimensionnement)
-    _au_mieux(resultat, 'profils_comparatifs', lambda: _fusion(
-        devis, es.MOTEUR_PROFILS, profils_comparatifs=profils_comparatifs_estampilles(contexte)))
+    if not resultat.pour_l_ecran:  # L93K-1 : deux dimensionnements entiers, que l'écran ne montre pas
+        _au_mieux(resultat, 'profils_comparatifs', lambda: _fusion(
+            devis, es.MOTEUR_PROFILS, profils_comparatifs=profils_comparatifs_estampilles(contexte)))
     if marche != 'residentiel':
         design = _conception_electrique(resultat, contexte, garde=True)
     if marche in ('commercial', 'industriel'):

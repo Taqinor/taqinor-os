@@ -1,6 +1,11 @@
 {
  "appel": "POST relance-etapes reporter",
  "corps": {
+  "annulation": {
+   "jusqu_a": null,
+   "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+   "possible": false
+  },
   "appel_decision": false,
   "cadence": "contact",
   "canal": "appel",
@@ -14,7 +19,178 @@
   "due_initial_at": "2026-09-30T11:00:00Z",
   "est_tache": false,
   "exemple": false,
+  "file": {
+   "comptes": {
+    "canaux": {
+     "appel": 1,
+     "email": 0,
+     "message": 0,
+     "tache": 0
+    },
+    "count": 1,
+    "demain": 1,
+    "faites_aujourdhui": 1,
+    "groupes": [
+     {
+      "cle": "aujourd_hui",
+      "compte": 1,
+      "titre": "Aujourd'hui"
+     }
+    ],
+    "jours_ouvres": [
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-09-30",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-01",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": {
+        "debut": "11:30",
+        "fin": "15:00"
+       }
+      },
+      "date": "2026-10-02",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-05",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-06",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-07",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-08",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": {
+        "debut": "11:30",
+        "fin": "15:00"
+       }
+      },
+      "date": "2026-10-09",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-12",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-13",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     }
+    ],
+    "maintenant": 1,
+    "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
+    "prochain_rappel_promis_a": null,
+    "restantes": 1,
+    "semaine": 2,
+    "suite_demain": 1,
+    "traitees_aujourdhui": 1
+   },
+   "lignes_ajoutees": [],
+   "lignes_retirees": [
+    "etape#1"
+   ]
+  },
   "id": "etape#1",
+  "jours_ouvres_retard": 0,
+  "jours_retard": 0,
   "lead": "lead#1",
   "lead_contact_preference": "",
   "lead_devis_envoye": false,
@@ -29,15 +205,20 @@
   "lead_priorite": "normale",
   "lead_score": null,
   "lead_segment": "",
+  "lead_stage": "NEW",
   "lead_telephone": "+212661000001",
   "lead_visite_prevue_ou_faite": false,
   "lead_whatsapp": "",
   "libelle": "Premier appel",
   "message_ouvert_le": null,
   "nb_reports": 1,
-  "note": "",
+  "note": "report golden",
   "ordre": 1,
   "overdue": false,
+  "phrase": {
+   "code": "rappel",
+   "texte": "Rappel promis au client vendredi à 9 h : « report golden »"
+  },
   "posee_le": "2026-09-30T10:00:00Z",
   "rappel_convenu_le": "2026-10-02",
   "statut": "a_faire",

@@ -177,7 +177,9 @@ export function momentTraitement(iso, jour) {
 // ── Verdict ────────────────────────────────────────────────────────────────
 /** UNE phrase construite depuis les cinq listes d'exceptions (les retards d'abord). */
 export function phraseExceptions(exceptions, niveau) {
-  const ex = exceptions || {}
+  // Pas de réponse : on ne sait rien, on ne dit surtout pas que rien n'attend.
+  if (!exceptions) return 'Contrôle indisponible.'
+  const ex = exceptions
   const total = (cle) => Number(ex[cle]?.total) || 0
   const parts = []
 
@@ -219,10 +221,17 @@ export function phraseExceptions(exceptions, niveau) {
     parts.push(`${nombre(sans)} ${pl(sans, 'dossier sans prochaine étape', 'dossiers sans prochaine étape')}`)
   }
 
+  const standby = total('standby_echus')
+  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby échu', 'standby échus')}`)
+
   const premier = total('premier_contact_hors_delai')
   if (premier > 0) {
     parts.push(`${nombre(premier)} ${pl(premier, 'premier contact', 'premiers contacts')} hors délai`)
   }
+
+  // L5S-056 — une fiche passée au Froid faute de réponse est une exception comme les autres.
+  const froid = total('mises_au_froid')
+  if (froid > 0) parts.push(`${nombre(froid)} ${pl(froid, 'fiche passée', 'fiches passées')} au Froid`)
 
   if (parts.length > 0) return `${parts.join(', ')}.`
   if (niveau === 'vide') return "Aucune étape n'était due sur cette période."
@@ -311,20 +320,11 @@ export function libelleSegment(cle) {
 // ── Table du parcours ──────────────────────────────────────────────────────
 const TYPES = new Map(PARCOURS.etapes.map((t) => [t.id, t]))
 
-/** Le type d'étape de la table pour son identifiant, ou `undefined`. */
-export const typeDeLaTable = (id) => TYPES.get(id)
-
 /** Le NOM du type lu dans la table ; identifiant tel quel s'il n'y figure pas, '' s'il est vide. */
 export function nomType(id) {
   if (!id) return ''
   return TYPES.get(id)?.nom ?? id
 }
-
-/** La FAMILLE du type lue dans la table (« Visite technique »…), '' si inconnue. */
-export const familleType = (id) => TYPES.get(id)?.famille ?? ''
-
-/** Une TÂCHE selon la table (préparer le devis, décider la suite…). */
-export const typeEstTache = (id) => Boolean(TYPES.get(id)?.tache)
 
 /** REPLI UNIQUE : le libellé GÉNÉRIQUE de chaque issue enregistrée par le
  *  serveur (`par_type[].reponses[].cle`). Il sert quand la clé ne désigne pas UNE

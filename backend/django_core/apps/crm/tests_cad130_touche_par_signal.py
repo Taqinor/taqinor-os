@@ -27,10 +27,14 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import cadence_temps, horaires, stages, cadence_signaux
 from apps.crm import cadence_reperes
 from apps.crm.models import Client, Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
+
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 User = get_user_model()
 
@@ -253,13 +257,13 @@ class ToucheParSignalTests(TestCase):
             company=self.company, lead=self.lead, cadence='apres_devis',
             ordre=cadence_reperes.VISITE_ORDRE_CONFIRMATION,
             canal=RelanceEtape.Canal.APPEL,
-            libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE,
+            libelle=LIB_CONFIRMATION,
             due_at=JEUDI_10H, due_date=JEUDI_10H.date())
         touche = self._signal()
         self.assertEqual(_local(touche.due_at), VENDREDI_9H)
         # Le geste de visite n'est pas une touche du plan : il ne bouge pas.
         visite = RelanceEtape.objects.get(
-            lead=self.lead, libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE)
+            lead=self.lead, libelle=LIB_CONFIRMATION)
         self.assertEqual(_local(visite.due_at), JEUDI_10H)
 
     # ── Garde 4 : jamais sur un lead qu'on ne relance plus ──

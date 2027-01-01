@@ -81,7 +81,7 @@
 - frontend/src/api/crmApi.js :: attribuerLead -> /api/django/crm/dispatch/<>/attribuer
     id:inconnu, owner:inconnu, owner_nom:inconnu
 - frontend/src/api/crmApi.js :: bulkLeads -> /api/django/crm/leads/bulk
-    count:nombre, detail:texte, ok:booleen, op:texte, queue:inconnu, skipped:inconnu, total:nombre, unchanged:inconnu, updated:inconnu
+    count:nombre, detail:texte, erreurs:inconnu, ok:booleen, op:texte, queue:inconnu, skipped:inconnu, total:nombre, unchanged:inconnu, updated:inconnu
 - frontend/src/api/crmApi.js :: checkDevisAuto -> /api/django/crm/leads/<>/devis-auto
     detail:inconnu, ok:booleen
 - frontend/src/api/crmApi.js :: clientDataExport -> /api/django/crm/clients/<>/data-export
@@ -103,7 +103,7 @@
 - frontend/src/api/crmApi.js :: getComptesDormants -> /api/django/crm/clients/dormants
     count:nombre, results:inconnu, seuil:inconnu
 - frontend/src/api/crmApi.js :: getControleSuivi -> /api/django/crm/relance-etapes/controle
-    cohorte_hebdo:inconnu, commerciaux:inconnu, exceptions:inconnu, jours:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, premier_contact:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
+    cohorte_hebdo:inconnu, commerciaux:inconnu, definition_joint:inconnu, exceptions:inconnu, jours:inconnu, liste:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, portee:inconnu, premier_contact:inconnu, raison:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
 - frontend/src/api/crmApi.js :: getDispatch -> /api/django/crm/dispatch
     en_attente:inconnu, equipe:inconnu, equipes_reglables:inconnu, leads:inconnu, membres:inconnu
 - frontend/src/api/crmApi.js :: getEquipesStatistiques -> /api/django/crm/equipes/statistiques
@@ -125,9 +125,9 @@
 - frontend/src/api/crmApi.js :: getPermanences -> /api/django/crm/dispatch/permanences/<>
     equipe:inconnu, permanences:liste
 - frontend/src/api/crmApi.js :: getRelanceEtapeMessage -> /api/django/crm/relance-etapes/<>/message
-    crochets:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/crmApi.js :: getRelanceEtapeMessageLangue -> /api/django/crm/relance-etapes/<>/message
-    crochets:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/crmApi.js :: getRelanceEtapesDues -> /api/django/crm/relance-etapes
     count:nombre, file:objet, results:inconnu
 - frontend/src/api/crmApi.js :: getRelanceEtapesLead -> /api/django/crm/relance-etapes
@@ -135,9 +135,11 @@
 - frontend/src/api/crmApi.js :: getRelances -> /api/django/crm/leads/relances
     count:nombre, results:inconnu
 - frontend/src/api/crmApi.js :: getSlaBreach -> /api/django/crm/leads/sla-breach
-    count:nombre, results:inconnu, sla_hours:inconnu
+    count:nombre, ids:inconnu, results:inconnu, sla_hours:inconnu
 - frontend/src/api/crmApi.js :: journaliserMessageVisiteOuvert -> /api/django/crm/leads/<>/message-visite/ouvert
     cle:inconnu, etape:inconnu, journalise:booleen, langue:inconnu
+- frontend/src/api/crmApi.js :: leadCompteurs -> /api/django/crm/leads/compteurs
+    archives:inconnu, aujourdhui:inconnu, en_retard:inconnu, fiches_masquees:inconnu, opposes:inconnu, par_etape:inconnu, perdus:inconnu, sans_responsable:inconnu, total:inconnu
 - frontend/src/api/crmApi.js :: mintQuestionnaireLien -> /api/django/crm/leads/<>/questionnaire-lien
     detail:texte, expires_at:texte, manquantes:inconnu, questions:inconnu, token:inconnu, url:inconnu, url_interne:inconnu
 - frontend/src/api/crmApi.js :: parrainageStats -> /api/django/crm/parrainages/stats
@@ -167,9 +169,9 @@
 - frontend/src/api/crmApi.js :: villeStatut -> /api/django/crm/leads/ville-statut
     candidats:inconnu, gps_hors_zone:inconnu, position:inconnu, preselection:inconnu, proches:inconnu, raison:inconnu, statut:inconnu, ville_canonique:inconnu
 - frontend/src/api/crmApi.js :: whatsappRelanceEtape -> /api/django/crm/relance-etapes/<>/whatsapp
-    crochets:inconnu, etape:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, etape:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/crmApi.js :: whatsappRelanceEtapeLangue -> /api/django/crm/relance-etapes/<>/whatsapp
-    crochets:inconnu, etape:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, etape:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/customFieldsApi.js :: reorder -> /api/django/custom-fields/definitions/reorder
     count:nombre, ok:booleen
 - frontend/src/api/demoApi.js :: resetDemo -> /api/django/companies/<>/reset-demo
@@ -905,6 +907,11 @@
 - frontend/src/api/crmApi.js :: createAppointment -> /api/django/crm/appointments  [AppointmentSerializer]
     champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
+- frontend/src/api/crmApi.js :: createClient -> /api/django/crm/clients  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/api/crmApi.js :: createConcurrentPerte -> /api/django/crm/concurrents-perte  [ConcurrentPerteSerializer]
     champs: company, concurrent_nom, concurrent_prix, date_modification, devise, id, lead, lead_nom, motif, notes, saisi_le, saisi_par, saisi_par_nom
 - frontend/src/api/crmApi.js :: createDefi -> /api/django/crm/defis  [DefiSerializer]
@@ -927,6 +934,11 @@
 - frontend/src/api/crmApi.js :: deleteAppointment -> /api/django/crm/appointments/<>  [AppointmentSerializer]
     champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
+- frontend/src/api/crmApi.js :: deleteClient -> /api/django/crm/clients/<>  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/api/crmApi.js :: deleteEquipe -> /api/django/crm/equipes/<>  [EquipeCommercialeSerializer]
     champs: actif, commercial_par_defaut, company, confirmation_responsable, date_creation, delai_attribution_minutes, departement, file_a_prendre, id, membres, nb_membres, nom, recoit_leads, responsable, responsable_nom
 - frontend/src/api/crmApi.js :: deleteMessageTemplate -> /api/django/crm/message-templates/<>  [MessageTemplateSerializer]
@@ -941,6 +953,16 @@
 - frontend/src/api/crmApi.js :: getAppointments -> /api/django/crm/appointments  [AppointmentSerializer]
     champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
+- frontend/src/api/crmApi.js :: getClient -> /api/django/crm/clients/<>  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
+- frontend/src/api/crmApi.js :: getClients -> /api/django/crm/clients  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/api/crmApi.js :: getConcurrentsPerte -> /api/django/crm/concurrents-perte  [ConcurrentPerteSerializer]
     champs: company, concurrent_nom, concurrent_prix, date_modification, devise, id, lead, lead_nom, motif, notes, saisi_le, saisi_par, saisi_par_nom
 - frontend/src/api/crmApi.js :: getDefis -> /api/django/crm/defis  [DefiSerializer]
@@ -978,9 +1000,19 @@
     champs: created_at, id, name, page, payload, rank, user
 - frontend/src/api/crmApi.js :: majExperienceCadence -> /api/django/crm/experiences-cadence/<>  [ExperienceCadenceSerializer]
     champs: changement, date, date_lecture, effet_attendu, id, metrique, resultat
+- frontend/src/api/crmApi.js :: patchClient -> /api/django/crm/clients/<>  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/api/crmApi.js :: updateAppointment -> /api/django/crm/appointments/<>  [AppointmentSerializer]
     champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
+- frontend/src/api/crmApi.js :: updateClient -> /api/django/crm/clients/<>  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/api/crmApi.js :: updateSiteProfile -> /api/django/crm/site-profiles/<>  [SiteProfileSerializer]
     champs: client, company, conso_mensuelle_kwh, date_creation, date_modification, ete_differente, facture_ete, facture_hiver, gps_lat, gps_lng, id, inclinaison_deg, ombrage, ombrage_notes, orientation, pompe_actuelle_cv, pompe_debit_m3h, pompe_hmt_m, raccordement, regularisation_8221, surface_toiture_m2, tranche_onee, type_installation, type_toiture
     ombrage ∈ {aucun, important, partiel}
@@ -1938,6 +1970,11 @@
     champs: actif, bin, bin_code, created_at, id, produit, quantite_cible, seuil
 - frontend/src/features/stock/api/expeditionsApi.js :: listCasiers -> /api/django/installations/bin-locations  [BinLocationSerializer]
     champs: affectations, allee, archived, casier, categorie, categorie_nom, code, created_by, date_creation, date_modification, emplacement, emplacement_nom, id, note, ordre, zone
+- frontend/src/features/stock/api/expeditionsApi.js :: listClients -> /api/django/crm/clients  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/features/stock/api/kitsApi.js :: creerKit -> /api/django/stock/kits  [KitProduitSerializer]
     champs: composants, date_creation, date_mise_a_jour, description, disponibilite_potentielle, id, is_archived, nb_composants, nom, sku
 - frontend/src/features/stock/api/kitsApi.js :: getKit -> /api/django/stock/kits/<>  [KitProduitSerializer]
@@ -1948,6 +1985,11 @@
     champs: composants, date_creation, date_mise_a_jour, description, disponibilite_potentielle, id, is_archived, nb_composants, nom, sku
 - frontend/src/features/stock/api/kitsApi.js :: supprimerKit -> /api/django/stock/kits/<>  [KitProduitSerializer]
     champs: composants, date_creation, date_mise_a_jour, description, disponibilite_potentielle, id, is_archived, nb_composants, nom, sku
+- frontend/src/features/stock/api/negoceApi.js :: listClients -> /api/django/crm/clients  [ClientSerializer]
+    champs: adresse, adresse_siege, anonymized_at, avertissement_bloquant, avertissement_vente, cin, code_parrainage, company, contact_fonction, contact_nom, created_by, created_by_nom, custom_data, date_creation, date_modification, delai_paiement_jours, derniere_alerte_dormance, devis_count, email, exemple, fin_de_mois, ice, id, identite_entreprise, if_fiscal, is_anonymized, langue_document, liste_prix, ne_plus_contacter, nom, parent, plafond_credit, prenom, raison_sociale_a_confirmer, rc, releve_mensuel_auto, telephone, tiers, total_facture_ttc, total_paye, tva_recuperable, type_client
+    langue_document ∈ {ar, fr}
+    tva_recuperable ∈ {ne_sait_pas, non, oui}
+    type_client ∈ {entreprise, particulier}
 - frontend/src/features/stock/api/portailsTiersApi.js :: generer -> /api/django/stock/portails-tiers  [PortailTiersTokenSerializer]
     champs: created_at, est_valide, expires_at, id, last_used_at, lien_public, revoked, tiers_nom, token
 - frontend/src/features/stock/api/portailsTiersApi.js :: list -> /api/django/stock/portails-tiers  [PortailTiersTokenSerializer]

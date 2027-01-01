@@ -9,7 +9,7 @@ d'équipe. Lecture pure. Aucune règle n'est réécrite ici :
   ``crm/objectifs/attainment/`` — jamais deux chiffres) ;
 * premier contact = la règle de ``leads/kpi-premier-contact/`` (leads
   ``OS_NATIVE`` non archivés, minutes OUVRÉES, objectif de la société) ;
-* relances en retard = ``controle_suivi.seuil_retard`` + ``etape_en_retard``
+* relances en retard = ``controle_suivi.seuil_retard`` + ``etapes_en_retard``
   (ALEA32, la définition unique) ;
 * pipeline = ``clients_selectors._lignes_pipeline_ouvertes`` (étapes de
   STAGES.py) et les devis ``envoye`` en vigueur lus par ``lead.devis`` —
@@ -57,15 +57,15 @@ VIDE = {'equipes_accessibles': [], 'equipe': None, 'periode': None,
 
 # ── Accès ────────────────────────────────────────────────────────────────────
 def equipes_pilotees(user):
-    """Équipes ACTIVES de la société que ``user`` pilote (``peut_regler``),
-    par nom."""
+    """Équipes de la société que ``user`` pilote (``dispatch.pilote`` : actives
+    et ``peut_regler``), par nom."""
     if not getattr(user, 'company_id', None):
         return []
     equipes = (EquipeCommerciale.objects
-               .filter(company_id=user.company_id, actif=True)
+               .filter(company_id=user.company_id)
                .select_related('company', 'departement', 'responsable')
                .order_by('nom', 'id'))
-    return [e for e in equipes if dispatch.peut_regler(user, e)]
+    return [e for e in equipes if dispatch.pilote(user, e)]
 
 
 def peut_fixer_objectif(user, owner_id):
@@ -247,18 +247,17 @@ def _premier_contact(company, membre_ids, debut, fin, responsable_id=None):
 def _relances_en_retard(company, membre_ids):
     """{owner_id: étapes ouvertes en retard} — ALEA32 (jours COMPTÉS,
     absences du responsable comprises)."""
-    from .controle_suivi import etape_en_retard, seuil_retard
+    from .controle_suivi import etapes_en_retard, seuil_retard
     from .models import RelanceEtape
     today = aujourd_hui_local()
     etapes = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.A_FAIRE,
         lead__is_archived=False, lead__exemple=False,
         lead__owner_id__in=membre_ids,
-        due_date__lt=seuil_retard(company, today)).select_related('lead')
-    memo, out = {}, {}
-    for etape in etapes:
-        if etape_en_retard(etape, aujourd_hui=today, memo=memo):
-            out[etape.lead.owner_id] = out.get(etape.lead.owner_id, 0) + 1
+        due_date__lt=seuil_retard(company, today))
+    out = {}
+    for etape in etapes_en_retard(etapes, company, today):
+        out[etape.lead.owner_id] = out.get(etape.lead.owner_id, 0) + 1
     return out
 
 

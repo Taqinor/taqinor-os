@@ -9,6 +9,7 @@ import {
 import useDroitMetier from '../../sav/useDroitMetier'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { toastSuccess } from '../../../lib/toast'
+import { nommerRefus } from './refusGeste'
 
 /* ============================================================================
    « Déléguer mes dossiers » (fondateur, 17/11/2026) — confier d'un geste les
@@ -75,6 +76,11 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
     clearAll()
   }
 
+  // Un refus sur une clé que la boîte ne range sous aucun champ se dit quand même.
+  const autresRefus = Object.entries(errors)
+    .filter(([cle]) => !['vers', 'de', 'prevenir_clients'].includes(cle))
+    .map(([, message]) => message).join(' ')
+
   const deleguer = () => {
     if (!vers) {
       setFromResponse({ vers: ['Choisissez le collègue à qui confier les dossiers.'] })
@@ -119,7 +125,9 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
           </select>
           {(errors.vers || errors.de) && (
             <p id="delegation-vers-erreur" role="alert" className="text-sm text-destructive">
-              {errors.vers || errors.de}
+              {errors.vers
+                ? nommerRefus('Collègue', errors.vers)
+                : nommerRefus('Dossiers à confier', errors.de)}
             </p>
           )}
         </div>
@@ -129,17 +137,20 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
         <div className="flex items-start gap-2">
           <Checkbox
             id="delegation-prevenir" checked={prevenir}
-            onCheckedChange={(v) => setPrevenir(v === true)}
+            onCheckedChange={(v) => { setPrevenir(v === true); clearField('prevenir_clients') }}
+            aria-describedby={errors.prevenir_clients ? 'delegation-prevenir-erreur' : undefined}
           />
           <label htmlFor="delegation-prevenir" className="text-sm">
             Poser une étape de passation sur chaque dossier déjà contacté (message à envoyer par vous)
           </label>
         </div>
         {errors.prevenir_clients && (
-          <p role="alert" className="text-sm text-destructive">{errors.prevenir_clients}</p>
+          <p id="delegation-prevenir-erreur" role="alert" className="text-sm text-destructive">
+            {nommerRefus('Étape de passation', errors.prevenir_clients)}
+          </p>
         )}
-        {errors.submit && (
-          <p role="alert" className="text-sm text-destructive">{errors.submit}</p>
+        {autresRefus && (
+          <p role="alert" className="text-sm text-destructive">{autresRefus}</p>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Annuler</Button>
@@ -155,14 +166,15 @@ export default function BoutonDeleguerDossiers({ de = null, deNom = '', onDone, 
   const peut = useDroitMetier('crm_reassign')
   const [open, setOpen] = useState(false)
   if (!peut) return null
+  const libelle = de ? `Déléguer les dossiers de ${deNom || 'ce collègue'}` : 'Déléguer mes dossiers'
   return (
     <>
       <Button
-        variant="outline" size="sm" className={className}
+        variant="outline" size="sm" className={className} title={libelle}
         onClick={() => setOpen(true)} data-testid="bouton-deleguer-dossiers"
       >
         <Users className="h-4 w-4" aria-hidden="true" />
-        {de ? `Déléguer les dossiers de ${deNom || 'ce collègue'}` : 'Déléguer mes dossiers'}
+        {libelle}
       </Button>
       {open && (
         <DelegationDialog

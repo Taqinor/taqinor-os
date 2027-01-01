@@ -37,14 +37,19 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_visite
 from apps.crm import cadence_filet
 from apps.crm import cadence_reperes
-from apps.crm import cadence_reponses
 from apps.crm import suite_touche as st
 from apps.crm.models import Client, Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
-from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape, barreau_par_defaut
+
+(LIB_DERNIER_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DERNIER_APPEL)
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 User = get_user_model()
 
@@ -115,7 +120,7 @@ class DebriefSansDevisTests(_Base):
         super().setUp()
         cadence_visite.appliquer_visite_planifiee(self.lead, self.acteur, VISITE_LE)
         self.confirmation = self._ouverte(
-            cadence_reperes.VISITE_CONFIRMATION_LIBELLE).get()
+            LIB_CONFIRMATION).get()
         self.debrief = self._ouverte(cadence_reperes.VISITE_DEBRIEF_LIBELLE).get()
 
     def test_la_confirmation_close_sans_issue_ne_change_rien(self):
@@ -136,18 +141,18 @@ class DebriefSansDevisTests(_Base):
         self._fait(self.debrief, 'non_joint')
 
         self._jamais_au_froid(stages.CONTACTED)
-        essai = self._ouverte(cadence_reperes.FILET_DERNIER_APPEL_LIBELLE).get()
+        essai = self._ouverte(LIB_DERNIER_APPEL).get()
         self.assertEqual(essai.canal, APPEL)
         self.assertEqual(essai.due_date, self._demain_au_creneau_d_appel())
         self.assertEqual(
             set(self.lead.relance_etapes.filter(statut=A_FAIRE)
                 .values_list('libelle', flat=True)),
-            {cadence_reperes.FILET_DERNIER_APPEL_LIBELLE})
+            {LIB_DERNIER_APPEL})
 
     def test_le_dernier_essai_sans_reponse_retombe_sur_le_devis(self):
         self._fait(self.confirmation)
         self._fait(self.debrief, 'non_joint')
-        essai = self._ouverte(cadence_reperes.FILET_DERNIER_APPEL_LIBELLE).get()
+        essai = self._ouverte(LIB_DERNIER_APPEL).get()
 
         self._fait(essai, 'non_joint')
 
@@ -155,7 +160,7 @@ class DebriefSansDevisTests(_Base):
         devis = self._ouverte(cadence_reperes.FILET_JOINT_LIBELLE).get()
         self.assertEqual(devis.due_date, self._demain_au_creneau_d_appel())
         self.assertFalse(
-            self._ouverte(cadence_reperes.FILET_DERNIER_APPEL_LIBELLE).exists())
+            self._ouverte(LIB_DERNIER_APPEL).exists())
 
     def test_le_debrief_devis_modifie_sans_reponse_ne_part_pas_au_froid(self):
         self.debrief.libelle = cadence_reperes.VISITE_DEVIS_LIBELLE
@@ -166,7 +171,7 @@ class DebriefSansDevisTests(_Base):
 
         self._jamais_au_froid(stages.CONTACTED)
         self.assertTrue(
-            self._ouverte(cadence_reperes.FILET_DERNIER_APPEL_LIBELLE).exists())
+            self._ouverte(LIB_DERNIER_APPEL).exists())
 
 
 class FiletVisiteSansReponseTests(_Base):
@@ -225,6 +230,18 @@ class DebriefAvecPlanPendantTests(_Base):
             {plan.pk})
 
 
+def _palier_par_defaut(libelle, issue):
+    """(libellé, canal, délai) du palier suivant, au gabarit livré — ou
+    ``None``."""
+    cle = cadence_filet.prochain_palier_sans_reponse(
+        cadence_config.cle_de(RelanceEtape(libelle=libelle)), issue,
+        lambda _cle: True)
+    if cle is None:
+        return None
+    defaut = barreau_par_defaut(cadence_config.CADENCE_DE_LA_CLE[cle], cle)
+    return defaut['libelle'], defaut['canal'], defaut['delai_jours']
+
+
 class PromesseTests(SimpleTestCase):
     """CAD17 — l'écran ne promet plus le Froid."""
 
@@ -250,9 +267,9 @@ class PromesseTests(SimpleTestCase):
                         cadence_reperes.VISITE_DEVIS_LIBELLE):
             with self.subTest(libelle=libelle):
                 self.assertEqual(
-                    cadence_reponses._palier_sans_reponse(libelle, 'non_joint'),
-                    (cadence_reperes.FILET_DERNIER_APPEL_LIBELLE, APPEL,
+                    _palier_par_defaut(libelle, 'non_joint'),
+                    (LIB_DERNIER_APPEL, APPEL,
                      cadence_reperes.FILET_JOINT_DELAI_JOURS))
         # Après le dernier essai : plus aucun palier, le devis.
-        self.assertIsNone(cadence_reponses._palier_sans_reponse(
-            cadence_reperes.FILET_DERNIER_APPEL_LIBELLE, 'non_joint'))
+        self.assertIsNone(_palier_par_defaut(
+            LIB_DERNIER_APPEL, 'non_joint'))

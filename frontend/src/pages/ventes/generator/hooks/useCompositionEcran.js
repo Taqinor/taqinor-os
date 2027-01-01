@@ -59,6 +59,8 @@ export function refusAvecChamp(detail, champ, leadId) {
 
 const MESSAGE_MOTEUR_MUET = 'Le serveur n’a pas rendu le dimensionnement à temps : '
 const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours… le remplissage suivra dès qu’il est prêt.'
+// Lot 93 (P3) — sans catalogue, les lignes sortaient sans produit, à 0 MAD, avec un message de succès : rien n'est rempli.
+export const MESSAGE_CATALOGUE_NON_LU = 'Le catalogue des produits est vide ou n’a pas encore pu être lu : aucune ligne n’a été remplie.'
 const MESSAGE_LEAD_EN_COURS = 'Lead en cours de chargement — réessayez dans un instant.'
 
 export function useCompositionEcran(ctx) {
@@ -215,7 +217,17 @@ export function useCompositionEcran(ctx) {
     queueMicrotask(() => setErrors(e => (e.autofill === MESSAGE_LEAD_EN_COURS ? { ...e, autofill: suite } : e)))
   }, [attendLead, leadApplique, setErrors])
 
+  const catalogueLu = produits.length > 0
+  useEffect(() => {
+    if (!catalogueLu) return
+    queueMicrotask(() => setErrors(e => (e.autofill === MESSAGE_CATALOGUE_NON_LU ? { ...e, autofill: null } : e)))
+  }, [catalogueLu, setErrors])
+
   const handleAutoFill = async () => {
+    if (!catalogueLu) {
+      setErrors(e => ({ ...e, autofill: MESSAGE_CATALOGUE_NON_LU }))
+      return
+    }
     // PVOND — le bandeau des onduleurs grisés appartient au DERNIER
     // auto-remplissage : on le vide d'abord, sinon un message du run précédent
     // survivrait à un changement de mode (le pompage n'a pas d'onduleur).

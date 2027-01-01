@@ -2,23 +2,17 @@ import { ChevronDown, Link2 } from 'lucide-react'
 import {
   Button,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator,
+  DropdownMenuSeparator, DropdownMenuLabel,
 } from '../../../ui'
 import { toastSuccess, toastError } from '../../../lib/toast'
 
-// LB50 — LE TITRE EST LE SÉLECTEUR DE VUES (patron Twenty/Attio/Folk,
-// docs/design/leads-cockpit-blueprint.md) : `[Pipeline · 143 ▾]`. Le trigger
-// porte le nom de la vue ACTIVE (« Pipeline » par défaut, sinon le nom de la
-// SavedView appliquée) + le compteur filtré ; le menu porte les vues du
-// compte (★ rang 1 = défaut de connexion, ▲▼ réordonner, 🔗 copier le lien,
-// ✕ supprimer) + « ⭐ Enregistrer la vue actuelle… ». Il remplace le <h2>,
-// les chips SavedViewsBar inline ET l'item ⋯ « Enregistrer » — desktop ET
-// mobile. Pure re-présentation : tout l'état vit dans LeadsPage
-// (useAccountViews + applySavedView/saveCurrentView/moveSavedView/
-// deleteSavedView/buildShareUrl).
+// L5F-163 — « Autres listes » : les listes hors de « À traiter », puis les vues
+// enregistrées du compte (★ rang 1 = défaut de connexion, ▲▼ réordonner, lien,
+// ✕ supprimer) et « Enregistrer la vue actuelle… ». Le bouton prend le nom de
+// la liste ou de la vue affichée. Tout l'état vit dans la page.
 export default function LeadViewPicker({
-  activeName, count, savedViews,
-  onApply, onSave, onMove, onDelete, buildShareUrl, onOpenChange, erreurLecture,
+  activeName, savedViews, listes, onListe, open, onOpenChange,
+  onApply, onSave, onMove, onDelete, buildShareUrl, erreurLecture,
 }) {
   const copyLink = async (v) => {
     if (!buildShareUrl) return
@@ -30,26 +24,34 @@ export default function LeadViewPicker({
     }
   }
 
-  // L5F-108 — liste jamais lue : le nombre n'est pas connu (`null`), on n'en affiche aucun.
-  const compteConnu = count != null
-
   return (
-    <DropdownMenu onOpenChange={onOpenChange}>
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant={activeName ? 'default' : 'outline'}
           className="lvp-trigger"
-          // le nom lu porte aussi le compteur affiché ; l'espace en tête du compteur sépare les deux textes pour le
-          // lecteur (sinon « Pipeline143 », un seul mot pour axe-core 4.14) et n'est pas rendu (début de ligne)
-          aria-label={`Vues — vue active : ${activeName}${compteConnu ? ` ${count}` : ''}`}
+          aria-label={activeName ? `Autres listes : ${activeName}` : 'Autres listes'}
         >
-          <span className="lvp-name">{activeName}</span>
-          {compteConnu && <span className="count-badge">{` ${count}`}</span>}
+          <span className="lvp-name">{activeName ?? 'Autres listes'}</span>
           <ChevronDown aria-hidden="true" className="lvp-chevron" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="lvp-menu">
+        {listes.map((l) => (
+          <DropdownMenuItem
+            key={l.cle}
+            className="lvp-liste"
+            aria-current={l.active ? 'true' : undefined}
+            onSelect={() => onListe(l.cle)}
+          >
+            {l.libelle}
+            {l.compte != null && ' '}
+            {l.compte != null && <span className="lvp-compte">{l.compte}</span>}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Mes vues enregistrées</DropdownMenuLabel>
         {/* L5F-110 — « pas lue » n'est pas « aucune vue ». */}
         {erreurLecture && savedViews.length === 0 && (
           <p className="px-2 py-1 text-sm text-destructive" role="status" data-testid="vues-illisibles">

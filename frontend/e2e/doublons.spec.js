@@ -25,8 +25,8 @@ test('E11: doublons view renders and merging a cluster completes', async ({ page
   // lieu de l'emoji 🔀 : on ouvre le menu puis on choisit l'item (même patron
   // Radix que mobile.spec E16+). Le nom accessible de l'item est « Doublons »
   // (+ le compteur de groupes s'il est >0) → match par regex, robuste au badge.
-  await page.getByRole('button', { name: "Plus d'actions" }).click()
-  await page.getByRole('menuitem', { name: /Doublons/ }).click()
+  await page.getByRole('button', { name: 'Autres actions de la liste' }).click()
+  await page.getByRole('menuitem', { name: /doublons/i }).click()
   const panel = page.locator('.dbl-panel')
   await expect(panel.getByRole('heading', { name: /Doublons/ })).toBeVisible()
 

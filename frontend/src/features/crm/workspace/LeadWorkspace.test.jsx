@@ -11,6 +11,7 @@ import TimelineTab from './TimelineTab'
 import { Provider } from 'react-redux'
 import { makeStore } from '../../../test/leadWorkspaceHarness'
 import { initState } from './draftCore'
+import { toast } from '../../../ui'
 
 /* LW37 — sémantiques MIGRÉES des anciennes suites LeadForm.test.jsx +
    LeadFormVX89ResponsiveDialog.test.jsx sur le NOUVEAU cockpit, PLUS les tests
@@ -56,6 +57,28 @@ function renderCreate(props = {}) {
 async function settled() {
   await waitFor(() => expect(crmApi.getLead).toHaveBeenCalled())
 }
+
+// L5F-302 — 409 de version à l'autosauvegarde : le texte à l'écran, sans attribuer le changement.
+describe('L5F-302 — la fiche a changé depuis son ouverture', () => {
+  it('l\'écran le dit, sans nommer quelqu\'un ni montrer le code machine', async () => {
+    const annonce = vi.spyOn(toast, 'error')
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: {
+      detail: 'Cet enregistrement a été modifié par quelqu\'un d\'autre depuis son ouverture.',
+      code: 'conflit_version', lock_version: 4, actuel: {},
+      champs_changes: [{ champ: 'ville', libelle: 'Ville', valeur_actuelle: 'Fès' }],
+    } } })
+    renderEdit()
+    await settled()
+    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
+    await waitFor(() => expect(annonce.mock.calls).toEqual(
+      [['La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.']]), { timeout: 4000 })
+    expect(document.body).not.toHaveTextContent(/quelqu'un|conflit_version/)
+    annonce.mockRestore()
+    cleanup()
+    sessionStorage.clear() // la saisie refusée ne doit pas passer au test suivant
+    localStorage.clear()
+  })
+})
 
 describe('LW37 — fenêtre : édition autosauvée (migré de LeadForm.test / VX89)', () => {
   it('une édition autosauvée garde la fenêtre OUVERTE et affiche « ✓ Enregistré »', async () => {

@@ -37,14 +37,13 @@ import re
 
 from core.exemple_ouverture import lead_ouvert
 
+from .cadence_plan import ISSUES_CLIENT_JOINT
+
 logger = logging.getLogger(__name__)
 
-#: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
-#: l'identique de ``kpi_cadences`` (``selectors.py``) et de la définition de
-#: CAD131 (« issue joint ou intéressé ») : deux KPI qui comptent « joint »
-#: autrement seraient impossibles à confronter. ``visite_acceptee`` en est
-#: volontairement absente pour cette seule raison de comparabilité.
-ISSUES_JOINT = ('joint', 'interesse')
+#: « Joint » se lit dans ``cadence_plan.ISSUES_CLIENT_JOINT`` (D-SUIVI-3,
+#: 27/12/2026), visite acceptée comprise : le même nombre au cockpit, au
+#: contrôle et à la mesure.
 
 #: Les statuts de touche CLOSE PAR UN HUMAIN (CKP3, ``_STATUTS_CLOS_HUMAIN``).
 #: Une annulation MOTEUR (`annulee`) n'a jamais été tentée par personne : la
@@ -52,16 +51,8 @@ ISSUES_JOINT = ('joint', 'interesse')
 #: geste n'ait changé.
 STATUTS_CLOS_HUMAIN = ('fait', 'sautee')
 
-#: Nom de la colonne d'issue portée par ``RelanceEtape`` depuis CAD118. Tant
-#: qu'elle n'existe pas, l'issue se retrouve par la fenêtre d'appariement
-#: ci-dessous — c'est exactement le bricolage que CAD118 supprime.
+#: Nom de la colonne d'issue portée par ``RelanceEtape`` depuis CAD118.
 CHAMP_ISSUE = 'outcome'
-
-#: Fenêtre d'appariement de REPLI entre une touche close et la ligne de
-#: chatter écrite par la MÊME requête (même valeur et même raisonnement que
-#: ``selectors._JOURNAL_FENETRE`` : une requête HTTP, pas une journée). Elle
-#: casse en silence dès qu'un traitement ralentit — d'où CAD118.
-FENETRE_APPARIEMENT = datetime.timedelta(minutes=2)
 
 #: Profondeur par défaut des mesures, en jours. 90 et non 30 : un agrégat
 #: croisé (touche × heure × jour × canal) sur 30 jours n'a presque aucune
@@ -69,60 +60,11 @@ FENETRE_APPARIEMENT = datetime.timedelta(minutes=2)
 JOURS_MESURE_DEFAUT = 90
 
 
-def _colonne_issue_disponible():
-    """``True`` quand ``RelanceEtape`` porte la colonne d'issue de CAD118."""
-    from .models import RelanceEtape
-    return any(champ.name == CHAMP_ISSUE
-               for champ in RelanceEtape._meta.get_fields())
-
-
 def _issues_par_touche(touches, company):
-    """``{id de touche: issue}`` pour un lot de touches closes.
-
-    Deux chemins, un seul contrat de sortie :
-
-    * la colonne d'issue existe (CAD118) → elle est lue telle quelle, en UNE
-      requête ;
-    * sinon → repli d'appariement : la ligne de chatter écrite par la même
-      requête que la clôture (même lead, même auteur, à moins de deux minutes
-      de ``traite_le``). Deux requêtes au total, jamais une par touche.
-    """
-    from .models import LeadActivity
-
-    if _colonne_issue_disponible():
-        return {ligne['id']: (ligne.get(CHAMP_ISSUE) or '')
-                for ligne in touches.values('id', CHAMP_ISSUE)}
-
-    closes = list(touches.values('id', 'lead_id', 'traite_par_id', 'traite_le'))
-    if not closes:
-        return {}
-    instants = [c['traite_le'] for c in closes if c['traite_le'] is not None]
-    if not instants:
-        return {}
-    activites = list(
-        LeadActivity.objects
-        .filter(company=company,
-                lead_id__in={c['lead_id'] for c in closes},
-                created_at__gte=min(instants) - FENETRE_APPARIEMENT,
-                created_at__lte=max(instants) + FENETRE_APPARIEMENT)
-        .exclude(outcome='')
-        .values('lead_id', 'user_id', 'created_at', 'outcome'))
-    par_lead = {}
-    for activite in activites:
-        par_lead.setdefault(activite['lead_id'], []).append(activite)
-
-    issues = {}
-    for close in closes:
-        instant = close['traite_le']
-        if instant is None:
-            continue
-        for activite in par_lead.get(close['lead_id'], ()):
-            if activite['user_id'] != close['traite_par_id']:
-                continue
-            if abs(activite['created_at'] - instant) <= FENETRE_APPARIEMENT:
-                issues[close['id']] = activite['outcome'] or ''
-                break
-    return issues
+    """``{id de touche: issue}`` pour un lot de touches closes, lu sur la
+    colonne d'issue de CAD118, en UNE requête."""
+    return {ligne['id']: (ligne.get(CHAMP_ISSUE) or '')
+            for ligne in touches.values('id', CHAMP_ISSUE)}
 
 
 def _pct(numerateur, denominateur):
@@ -175,7 +117,7 @@ def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT):
             'heure': local.hour, 'jour_semaine': local.weekday(),
             'closes': 0, 'joints': 0})
         case['closes'] += 1
-        if issues.get(ligne['id'], '') in ISSUES_JOINT:
+        if issues.get(ligne['id'], '') in ISSUES_CLIENT_JOINT:
             case['joints'] += 1
 
     lignes = []
@@ -533,7 +475,7 @@ def par_segment(company, *, jours=JOURS_MESURE_DEFAUT):
     for ligne in touches.values('id', 'lead_id', 'traite_le'):
         bloc = sortie[segment_du_lead[ligne['lead_id']]]
         bloc['_closes'] += 1
-        if issues.get(ligne['id'], '') in ISSUES_JOINT:
+        if issues.get(ligne['id'], '') in ISSUES_CLIENT_JOINT:
             bloc['_joints'] += 1
             # CIQ518 — les joints par CRÉNEAU (compte, jamais un %).
             if ligne['traite_le'] is not None:
@@ -609,8 +551,8 @@ def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
     Population : les leads créés sur la fenêtre (archivés et miroir Odoo
     écartés, comme ``par_segment``) qui ont AU MOINS UNE touche close par un
     humain de la cadence — c'est le dénominateur (``leads``). Pour chaque lead,
-    le RANG (``ordre``) de sa PREMIÈRE touche jointe (``ISSUES_JOINT``, même
-    définition que ``taux_joint_par_creneau``) ; ``cumul`` / ``cumul_pct`` sont
+    le RANG (``ordre``) de sa PREMIÈRE touche jointe (``ISSUES_CLIENT_JOINT``,
+    même définition que ``taux_joint_par_creneau``) ; ``cumul`` / ``cumul_pct`` sont
     la part des leads déjà joints au plus tard à ce rang. Un lead jamais joint
     reste au dénominateur (``jamais_joints``). ``{}`` sans aucune touche close ;
     seuls les segments ayant au moins un lead figurent (aucun 0 % inventé).
@@ -644,7 +586,7 @@ def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
         bloc['leads'] += 1
         jointes = sorted(
             (t for t in entree['touches']
-             if issues.get(t['id'], '') in ISSUES_JOINT),
+             if issues.get(t['id'], '') in ISSUES_CLIENT_JOINT),
             key=lambda t: (t['traite_le'] is None, t['traite_le'],
                            t['ordre']))
         if not jointes:
@@ -708,8 +650,8 @@ def cohorte_hebdomadaire(company, maintenant=None):
     cusum, limite_h, signal, controle, reperes}`` (``reperes`` = ids des
     ``ExperienceCadence`` datées dans la semaine). Population : leads
     comptés (``q_lead_compte``, CADV2), archivés et miroir Odoo écartés.
-    « Joint » = ``ISSUES_JOINT`` (une seule définition). ``[]`` sans lead mûr.
-    Même instant ⇒ même série."""
+    « Joint » = ``ISSUES_CLIENT_JOINT`` (une seule définition). ``[]`` sans lead
+    mûr. Même instant ⇒ même série."""
     import math
 
     from django.utils import timezone
@@ -741,7 +683,7 @@ def cohorte_hebdomadaire(company, maintenant=None):
     for lead_id, instant in (
             LeadActivity.objects
             .filter(company=company, lead_id__in=ids,
-                    outcome__in=ISSUES_JOINT)
+                    outcome__in=ISSUES_CLIENT_JOINT)
             .order_by('created_at', 'pk')
             .values_list('lead_id', 'created_at')):
         joint_le.setdefault(lead_id, instant)
@@ -809,16 +751,14 @@ def mesure_cadence(company, *, jours=JOURS_MESURE_DEFAUT):
     """Les mesures de CAD87 (+ CAD178), en une seule lecture (forme du
     contrat).
 
-    ``source_issue`` dit d'où vient l'issue de chaque touche — ``colonne``
-    quand CAD118 est en place, ``appariement_2min`` tant qu'il faut la
-    retrouver dans le chatter. Un chiffre dont on ne sait pas comment il est
-    fabriqué n'est pas un chiffre.
+    ``source_issue`` dit d'où vient l'issue de chaque touche : ``colonne``,
+    celle de CAD118. Un chiffre dont on ne sait pas comment il est fabriqué
+    n'est pas un chiffre.
     """
     jours = int(jours)
     return {
         'jours': jours,
-        'source_issue': ('colonne' if _colonne_issue_disponible()
-                         else 'appariement_2min'),
+        'source_issue': 'colonne',
         'taux_joint_par_creneau': taux_joint_par_creneau(
             company, jours=jours),
         'signatures_par_touches_consommees': signatures_par_touches_consommees(
@@ -889,9 +829,9 @@ def _messages_reactivation(company, *, depuis=None, avant=None):
 
 
 def _reactions_reactivation(company, lead_ids):
-    """``{lead_id: [(instant, nature)]}`` : ``conversation`` (``ISSUES_JOINT``, une
-    seule définition), ``reponse`` (autre issue dite par la personne), ``stop``
-    (opposition cochée), ``bloc`` (« A bloqué »), ``signature`` (passage à Signé)."""
+    """``{lead_id: [(instant, nature)]}`` : ``conversation``
+    (``ISSUES_CLIENT_JOINT``), ``reponse`` (autre issue dite par la personne),
+    ``stop`` (opposition cochée), ``bloc`` (« A bloqué »), ``signature`` (passage à Signé)."""
     from django.db.models import Q
 
     from . import activity, stages
@@ -900,13 +840,13 @@ def _reactions_reactivation(company, lead_ids):
     par_lead = {}
     for lead_id, instant, issue, champ in (
             LeadActivity.objects.filter(company=company, lead_id__in=list(lead_ids))
-            .filter(Q(outcome__in=ISSUES_JOINT + ('rappel', 'refuse', 'visite_acceptee'))
+            .filter(Q(outcome__in=ISSUES_CLIENT_JOINT + ('rappel', 'refuse'))
                     | Q(outcome='non_joint', body__contains=NOTE_A_BLOQUE)
                     | Q(field='ne_plus_contacter', new_value=activity._BOOL_LABELS[True])
                     | Q(field='stage', new_value=stages.STAGE_LABELS[stages.SIGNED]))
             .values_list('lead_id', 'created_at', 'outcome', 'field')):
         nature = ({'ne_plus_contacter': 'stop', 'stage': 'signature'}.get(champ)
-                  or ('conversation' if issue in ISSUES_JOINT else None)
+                  or ('conversation' if issue in ISSUES_CLIENT_JOINT else None)
                   or ('bloc' if issue == 'non_joint' else 'reponse'))
         par_lead.setdefault(lead_id, []).append((instant, nature))
     return par_lead
@@ -985,14 +925,34 @@ def _motif_arret_lot(company, maintenant, debut, fin):
     return 'reponses_hostiles' if hostiles >= HOSTILES_MAX else None
 
 
+def _nombre_de_commerciaux(company):
+    """Les personnes actives qui portent des fiches (ni archivées ni d'exemple)
+    et ont le droit ``crm_voir``, jugé comme ``HasPermissionOrLegacy`` ; le nom
+    du rôle ne compte pas."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    from .models import Lead
+
+    porteurs = Lead.objects.filter(
+        company=company, is_archived=False, exemple=False,
+        owner__isnull=False).values('owner_id')
+    return get_user_model().objects.filter(
+        company=company, is_active=True, pk__in=porteurs,
+    ).filter(
+        Q(is_superuser=True)
+        | Q(role__permissions__contains=['crm_voir'])
+        | Q(role__isnull=True, role_legacy__in=['admin', 'responsable']),
+    ).count()
+
+
 def lot_reactivation(company, maintenant=None, *, seau=None):
     """CADV106 — ``{taille, motif_arret}`` (contrat ``reactivation_seaux.json``,
     clé ``lot``), en LECTURE SEULE : taille = min(marge, 40), où marge = 112 touches
-    par commercial actif (rôle « Commercial », comme l'attribution) moins les touches
+    par commercial actif (``_nombre_de_commerciaux``) moins les touches
     faites la semaine passée ; 0 avec son motif nommé dès qu'une règle d'arrêt tombe,
     ou ``marge_nulle``. ``seau='k6_p2'`` ajoute l'arrêt définitif du palier 2.
     Même instant ⇒ même lot."""
-    from django.contrib.auth import get_user_model
     from django.utils import timezone
 
     from core.dates import aujourd_hui_local
@@ -1007,8 +967,7 @@ def lot_reactivation(company, maintenant=None, *, seau=None):
     motif = _motif_arret_lot(company, maintenant, debut, fin)
     if motif:
         return {'taille': 0, 'motif_arret': motif}
-    commerciaux = get_user_model().objects.filter(
-        company=company, is_active=True, role__nom='Commercial').count()
+    commerciaux = _nombre_de_commerciaux(company)
     faites = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.FAIT, lead__exemple=False,
         traite_le__gte=debut, traite_le__lt=fin).count()

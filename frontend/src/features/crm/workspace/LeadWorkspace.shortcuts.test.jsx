@@ -25,6 +25,23 @@ function renderEdit(lead = LEAD_A) {
   return renderLeadWorkspace({ lead }, 42, { permissions: ['crm_modifier'] }) // ADRG121 — l'étape exige le droit
 }
 
+describe('position dans la liste : un total est exact ou n’est pas écrit', () => {
+  const FILE = [LEAD_A, { ...LEAD_A, id: 2 }, { ...LEAD_A, id: 3 }]
+  const ouvrir = (extra) => renderLeadWorkspace(
+    { lead: LEAD_A, leadsQueue: FILE, onNavigateLead: vi.fn(), ...extra }, 42, { permissions: ['crm_modifier'] },
+  )
+
+  it('liste entièrement lue : « 1 / 3 »', () => {
+    ouvrir()
+    expect(document.querySelector('.lw-nav-pos').textContent).toBe('1 / 3')
+  })
+
+  it('liste lue en partie : la position reste, le total n’est pas écrit', () => {
+    ouvrir({ leadsQueueComplete: false })
+    expect(document.querySelector('.lw-nav-pos').textContent).toBe('1')
+  })
+})
+
 describe('LW23 — raccourcis propres (d/n)', () => {
   it('« a » n’archive PLUS le lead (incident 02/10/2026 — archiver est toujours confirmé)', async () => {
     renderEdit()

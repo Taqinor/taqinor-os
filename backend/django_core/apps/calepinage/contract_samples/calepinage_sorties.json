@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/calepinage/calepinages/<int:pk>/sorties/",
-  "pourquoi": "CONTRAT D'ABORD (PACT10, incident « AO — Tableau de bord » du 03/08/2026 : 0 clé sur 6 concordante). Les SORTIES d'un calepinage se construisent des deux côtés à la fois — une lane backend écrit les rendus (planche, note de calcul, DXF, tableur, pack) et une lane frontend écrit le bloc « Documents » qui les propose. Les deux lanes sont file-disjointes par construction (`plan_lanes.py`), donc sans ce fichier elles inventent mécaniquement deux vocabulaires. Ce document est le porteur : le backend affirme que sa réponse lui est égale (`scripts/check_api_shapes.py`), le frontend l'IMPORTE au lieu d'écrire un `PAYLOAD` à la main (PACT13). CE QUE L'AGRÉGAT DIT, ET RIEN DE PLUS : quelles sorties existent pour CE calepinage, à quelle adresse on les télécharge, et — quand l'une manque — POURQUOI elle manque, en français, nommée. Il ne produit AUCUN document : c'est un inventaire, pas une fabrique. OÙ LE PNG EST PRODUIT : jamais ici. Aucun rasteriseur SVG n'est installé (weasyprint 62.3 n'a plus de sortie PNG, ni cairosvg ni svglib ne sont des dépendances) ; le PNG est une conversion NAVIGATEUR du SVG servi par cette même API (`frontend/src/features/ao/studio/svgToPng.js`) ; et le RENDU 3D n'a aucun endpoint propre — son URL présignée voyage dans l'agrégat de détail (clé `image`), donc son `endpoint` ici est celui du détail, jamais une route `image/` qui n'existe pas (annoncer une route morte, c'est PACT10 reproduit). C'est pourquoi chaque entrée porte `produit_par` : « serveur » (le fichier se télécharge tel quel) ou « navigateur » (le client convertit le SVG frère). DISCIPLINE DU NULL : une empreinte ou une version de moteur non encore calculée vaut `null`, jamais `\"\"` ni `0` — un calepinage sans conception n'a pas une empreinte vide, il n'en a pas. AUCUN PRIX : les sorties de ce module sont des pièces TECHNIQUES (implantation, note de calcul, nomenclature) ; elles ne portent ni `prix_achat`, ni coût de revient, ni marge, et le devis CLIENT reste rendu par le seul moteur premium (règle #4) — aucune entrée de cet inventaire n'ouvre un second chemin vers un PDF de devis. `exemple_vide` = un calepinage créé mais SANS conception enregistrée : toutes les clés restent présentes, toutes les sorties restent listées (on ne cache pas une sortie, on dit pourquoi elle n'est pas prête) et chacune porte son motif. Valeurs : des placeholders assumés (empreinte visiblement factice), aucun chiffre client. POURQUOI PAS `forme_serveur: complete` : le lecteur statique de `check_api_shapes.py` remonte, dans cette vue, le dictionnaire de la fonction interne qui compose UNE sortie (`code`/`disponible`/…) au lieu du dictionnaire de racine — la déclaration rougirait donc sur une prémisse fausse, exactement ce que la doctrine « un doute ne rougit jamais » du script interdit. La garantie est portée ailleurs, et plus fort : `tests/test_cal175_sorties.py` confronte la réponse RÉELLE à CE fichier dans LES DEUX SENS (clés de racine, clés d'une sortie, codes, ordre et adresses). Un renommage de clé côté serveur rougit en CI. `exemple_chaines_non_calculables` (lot 73 E, lot 69) = la même pose, enregistrée, dont le calcul NOMME ce qui empêche les chaînes (aucun verdict de chaîne servi) : `dxf_sans_chaines_cause` vaut `chaines_non_calculables` et `dxf_sans_chaines_motif` porte la cause, le geste et la cible de l'étape Électrique ; dès qu'un verdict de chaîne est servi, il ne manque que l'affectation et la cause redevient `sans_affectation`.",
+  "pourquoi": "CONTRAT D'ABORD (PACT10, incident « AO — Tableau de bord » du 03/08/2026 : 0 clé sur 6 concordante). Les SORTIES d'un calepinage se construisent des deux côtés à la fois — une lane backend écrit les rendus (planche, note de calcul, DXF, tableur, pack) et une lane frontend écrit le bloc « Documents » qui les propose. Les deux lanes sont file-disjointes par construction (`plan_lanes.py`), donc sans ce fichier elles inventent mécaniquement deux vocabulaires. Ce document est le porteur : le backend affirme que sa réponse lui est égale (`scripts/check_api_shapes.py`), le frontend l'IMPORTE au lieu d'écrire un `PAYLOAD` à la main (PACT13). CE QUE L'AGRÉGAT DIT, ET RIEN DE PLUS : quelles sorties existent pour CE calepinage, à quelle adresse on les télécharge, et — quand l'une manque — POURQUOI elle manque, en français, nommée. Il ne produit AUCUN document : c'est un inventaire, pas une fabrique. OÙ LE PNG EST PRODUIT : jamais ici. Aucun rasteriseur SVG n'est installé (weasyprint 62.3 n'a plus de sortie PNG, ni cairosvg ni svglib ne sont des dépendances) ; le PNG est une conversion NAVIGATEUR du SVG servi par cette même API (`frontend/src/features/ao/studio/svgToPng.js`) ; et le RENDU 3D n'a aucun endpoint propre — son URL présignée voyage dans l'agrégat de détail (clé `image`), donc son `endpoint` ici est celui du détail, jamais une route `image/` qui n'existe pas (annoncer une route morte, c'est PACT10 reproduit). C'est pourquoi chaque entrée porte `produit_par` : « serveur » (le fichier se télécharge tel quel) ou « navigateur » (le client convertit le SVG frère). DISCIPLINE DU NULL : une empreinte ou une version de moteur non encore calculée vaut `null`, jamais `\"\"` ni `0` — un calepinage sans conception n'a pas une empreinte vide, il n'en a pas. APERÇU (ACAL1307) : `apercu` = l'adresse d'une image SVG rendue depuis le fichier lui-même, pour une pièce que le navigateur ne sait pas ouvrir (le DXF) ; `null` ailleurs. AUCUN PRIX : les sorties de ce module sont des pièces TECHNIQUES (implantation, note de calcul, nomenclature) ; elles ne portent ni `prix_achat`, ni coût de revient, ni marge, et le devis CLIENT reste rendu par le seul moteur premium (règle #4) — aucune entrée de cet inventaire n'ouvre un second chemin vers un PDF de devis. `exemple_vide` = un calepinage créé mais SANS conception enregistrée : toutes les clés restent présentes, toutes les sorties restent listées (on ne cache pas une sortie, on dit pourquoi elle n'est pas prête) et chacune porte son motif. Valeurs : des placeholders assumés (empreinte visiblement factice), aucun chiffre client. POURQUOI PAS `forme_serveur: complete` : le lecteur statique de `check_api_shapes.py` remonte, dans cette vue, le dictionnaire de la fonction interne qui compose UNE sortie (`code`/`disponible`/…) au lieu du dictionnaire de racine — la déclaration rougirait donc sur une prémisse fausse, exactement ce que la doctrine « un doute ne rougit jamais » du script interdit. La garantie est portée ailleurs, et plus fort : `tests/test_cal175_sorties.py` confronte la réponse RÉELLE à CE fichier dans LES DEUX SENS (clés de racine, clés d'une sortie, codes, ordre et adresses). Un renommage de clé côté serveur rougit en CI. `exemple_chaines_non_calculables` (lot 73 E, lot 69) = la même pose, enregistrée, dont le calcul NOMME ce qui empêche les chaînes (aucun verdict de chaîne servi) : `dxf_sans_chaines_cause` vaut `chaines_non_calculables` et `dxf_sans_chaines_motif` porte la cause, le geste et la cible de l'étape Électrique ; dès qu'un verdict de chaîne est servi, il ne manque que l'affectation et la cause redevient `sans_affectation`.",
   "exemple": {
     "calepinage": 41,
     "titre": "Toiture atelier — Bouskoura",
@@ -9,6 +9,7 @@
     "dxf_porte_les_chaines": false,
     "dxf_sans_chaines_cause": "sans_affectation",
     "dxf_sans_chaines_motif": null,
+    "plan_pose_en_points": false,
     "sorties": [
       {
         "code": "planche_pdf",
@@ -18,7 +19,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "planche_svg",
@@ -28,7 +30,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "planche_png",
@@ -38,7 +41,8 @@
         "produit_par": "navigateur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_pose_pdf",
@@ -48,7 +52,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_toiture_pdf",
@@ -58,7 +63,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_masse_pdf",
@@ -68,7 +74,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune parcelle saisie : le plan de masse ne dessine jamais une limite de parcelle qui n'a pas été fournie.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "note_calcul_pdf",
@@ -78,7 +85,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "dxf",
@@ -88,7 +96,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": "/api/django/calepinage/calepinages/41/export.dxf/apercu.svg/"
       },
       {
         "code": "tableur_xlsx",
@@ -98,7 +107,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "tableur_csv",
@@ -108,17 +118,19 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "image_3d",
         "libelle": "Rendu 3D de la toiture",
         "format": "png",
-        "endpoint": "/api/django/calepinage/calepinages/41/",
+        "endpoint": "/api/django/calepinage/calepinages/41/roof-image/fichier/",
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "pack_technique",
@@ -128,7 +140,8 @@
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null,
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_lestage_pdf",
@@ -138,7 +151,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucun système de fixation n'est saisi dans le catalogue de la société : la nomenclature de fixation n'est pas calculée. Saisissez un système et ses composants (rôle, unité, règle de quantité, source) pour l'obtenir.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       }
     ]
   },
@@ -158,6 +172,7 @@
         "champ": ""
       }
     },
+    "plan_pose_en_points": false,
     "sorties": [
       {
         "code": "planche_pdf",
@@ -253,7 +268,7 @@
         "code": "image_3d",
         "libelle": "Rendu 3D de la toiture",
         "format": "png",
-        "endpoint": "/api/django/calepinage/calepinages/41/",
+        "endpoint": "/api/django/calepinage/calepinages/41/roof-image/fichier/",
         "produit_par": "serveur",
         "disponible": true,
         "motif_indisponible": null
@@ -286,6 +301,7 @@
     "dxf_porte_les_chaines": false,
     "dxf_sans_chaines_cause": "non_enregistre",
     "dxf_sans_chaines_motif": null,
+    "plan_pose_en_points": false,
     "sorties": [
       {
         "code": "planche_pdf",
@@ -295,7 +311,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": "/api/django/calepinage/calepinages/41/export.dxf/apercu.svg/"
       },
       {
         "code": "planche_svg",
@@ -305,7 +322,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "planche_png",
@@ -315,7 +333,8 @@
         "produit_par": "navigateur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_pose_pdf",
@@ -325,7 +344,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_toiture_pdf",
@@ -335,7 +355,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_masse_pdf",
@@ -345,7 +366,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune parcelle saisie : le plan de masse ne dessine jamais une limite de parcelle qui n'a pas été fournie.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "note_calcul_pdf",
@@ -355,7 +377,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la note de calcul ne se rend pas à partir de grandeurs absentes.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "dxf",
@@ -365,7 +388,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": "/api/django/calepinage/calepinages/42/export.dxf/apercu.svg/"
       },
       {
         "code": "tableur_xlsx",
@@ -375,7 +399,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "tableur_csv",
@@ -385,17 +410,19 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "image_3d",
         "libelle": "Rendu 3D de la toiture",
         "format": "png",
-        "endpoint": "/api/django/calepinage/calepinages/42/",
+        "endpoint": "/api/django/calepinage/calepinages/42/roof-image/fichier/",
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucun rendu 3D enregistré pour ce calepinage.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "pack_technique",
@@ -405,7 +432,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune pièce disponible : un dossier technique ne se remet pas amputé en silence.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       },
       {
         "code": "plan_lestage_pdf",
@@ -415,7 +443,8 @@
         "produit_par": "serveur",
         "disponible": false,
         "motif_indisponible": "Aucune conception enregistrée : le plan de lestage se dessine sur la géométrie stockée.",
-        "sans_objet": false
+        "sans_objet": false,
+        "apercu": null
       }
     ]
   }

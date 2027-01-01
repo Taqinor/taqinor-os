@@ -285,6 +285,24 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       outilVide()
       calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: { id: 'p-715', libelle: 'Panneau 715' } }] } })
     })
+    it('lot 93 — d’autres pans portent des panneaux : les chiffres du pan ouvert disent « ce pan » ; un seul pan posé : rien', async () => {
+      document.getElementById('rp9-need-note').dataset.tiennent = '15'
+      document.getElementById('rp9-need-note').textContent = '15 tiennent sur ce toit.'
+      document.getElementById('rp9-need-input').value = '4'
+      document.getElementById('rp9-reco-panels').textContent = '4 × 715 W'
+      document.getElementById('rp9-reco-kwc').textContent = '2,86 kWc'
+      calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 33, kwc: 23.595, module_wc: 715 }, refus: '' } })
+      rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, { ...Z2, geometry: { count: 4, kwc: 2.86 } }] })
+      const max = await screen.findByTestId('cal-panneaux-option-max')
+      await waitFor(() => expect(max).toHaveTextContent(/15 panneaux · 10,73 kWc · ce pan/))
+      // E2 (ACAL1917) — la carte de la facture aussi : 15 tiennent ici sur les 33 de la cible ; F3 — les mêmes kWc que « Le plus ».
+      await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent(/15 panneaux · 10,73 kWc · ce pan · 33 cible/))
+      expect(document.querySelector('[data-zone="pose-actuelle"]')).toHaveTextContent('Pose actuelle : 4 panneaux · ce pan')
+      cleanup()
+      rendrePanneaux({ activeAreaId: 'a2', zones: [{ ...Z1, geometry: { count: 0, kwc: 0, panels: [] } }, { ...Z2, geometry: { count: 4, kwc: 2.86 } }] })
+      expect(await screen.findByTestId('cal-panneaux-option-max')).toHaveTextContent(/15 panneaux/)
+      expect(screen.getByTestId('cal-panneaux-option-max')).not.toHaveTextContent('ce pan')
+    })
     it('les phrases nomment le pan ouvert et disent où est la pose', async () => {
       rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, Z2] })
       const max = await screen.findByTestId('cal-panneaux-option-max')
@@ -348,10 +366,11 @@ describe('P89-9 — tablette : les commandes secondaires de l’étape Panneaux 
       const puce = within(within(surCarte).getByTestId('cal-sur-carte-resume'))
       expect(screen.queryByTestId('cal-panneaux-sens-pose')).toBeNull()
       expect(puce.queryAllByRole('button', { name: 'Pourquoi ce chiffre ?' })).toHaveLength(0)
-      fireEvent.click(puce.getByText('Plus : d’où viennent ces chiffres ?'))
-      expect(puce.getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
-      fireEvent.click(screen.getByText('Plus : sens de pose et disposition'))
+      // L93K (ACAL1835) — sans avis à dire, aucune commande sur la bande : l'origine des chiffres est dans le même « Plus ».
+      expect(surCarte.querySelector('.cal-pan-puce-sources')).toBeNull()
+      fireEvent.click(screen.getByText('Plus : sens de pose, disposition, chiffres'))
       const disposition = within(screen.getByTestId('cal-panneaux-disposition'))
+      expect(disposition.getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
       expect(disposition.getByTestId('cal-panneaux-sens-pose')).toHaveTextContent('Paysage')
       expect(disposition.getByRole('button', { name: 'Retirer un panneau' })).toBeInTheDocument()
     } finally { window.matchMedia = avant }

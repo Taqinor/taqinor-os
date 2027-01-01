@@ -302,6 +302,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-size: 0.75rem;
 }
 .cal-coque .cal-rail-avance { min-height: 56px; }
+/* L93 (ACAL1834) — pictogrammes de 22 px (20 pour « Avancé ») et tuile « N à régler » de 76 px, comme Documents.dc.html. */
+.cal-coque .cal-rail-etape svg { width: 22px; height: 22px; }
+.cal-coque .cal-rail-avance svg { width: 20px; height: 20px; }
+.cal-coque .cal-rail-etape:has(.cal-rail-a-regler) { padding-block: 6px; }
 /* ACAL1802 — l'étape active : tuile bleu nuit, texte clair, pictogramme or (sombre : tuile or, texte bleu nuit). */
 .cal-coque .cal-rail-etape[aria-current='step'] {
   background: var(--cal-actif);
@@ -501,6 +505,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p,
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child { white-space: normal; max-width: none; flex: 1; overflow: visible; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p + p { flex: 1; }
+/* L93 (ACAL1286) — « À régler » suivi de sa phrase : le titre ne prend que sa largeur (il prenait la moitié de la bande, la phrase
+   montait à trois lignes et le bandeau à 71 px). */
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child:has(+ p) { flex: none; }
 /* Le motif de lecture seule se lit en entier, scène courte comprise (la règle d'ACAL1982, feuille 56, coupe les paragraphes
    par « … ») : d'où `:not(…)` répétés, pour la spécificité. Son titre « Lecture seule » ne prend que sa largeur. */
 .cal-coque .cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-alerte-entiere[data-testid='pv20-lecture-seule']:not(.sr-only):not([role='alert']) > p { white-space: normal; max-width: none; overflow: visible; }
@@ -508,6 +515,15 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > div { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }
 .cal-coque .cal-alerte-courte { display: none; } /* ACAL1807 : au téléphone seulement (56) */
 .cal-coque .cal-coque-alertes-contenu button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+/* L93 (ACAL1833) — étapes Résultats et Documents : l'alerte tient sur UNE ligne de 40 px (elle descendait tout l'écran de 112 px) ; son texte
+   entier est derrière « En savoir plus ». Un conflit d'enregistrement reste lu en entier. */
+.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > [data-doublon]:not(.sr-only) { display: none; }
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] { padding-block: 0; }
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only),
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-plus { min-height: 40px; }
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :is([data-testid='cal-a-regler-module'], [data-testid='cal-ecart-module']):not(.sr-only) > p:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ACAL1302 (M3) — Résultats : une alerte de deux lignes ne touche plus les bords du bandeau ; une seule ligne garde ses 40 px. */
+.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-alerte-entiere:not(.sr-only) { box-sizing: border-box; padding: 5px 0; line-height: 18px; }
 .cal-coque .cal-coque-alertes-plus {
   flex: none;
   min-height: 44px;
@@ -553,8 +569,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-panneau-etape-tete { padding: 18px 22px 14px; }
 .cal-coque .cal-progression-etapes { display: flex; gap: 4px; margin-bottom: 14px; }
 .cal-coque .cal-progression-etapes > span { flex: 1; height: 4px; border-radius: 2px; background: var(--cal-progression-a-venir); }
-.cal-coque .cal-progression-etapes > span[data-etat='fait'] { background: var(--cal-progression-faite); }
-.cal-coque .cal-progression-etapes > span[data-etat='actif'] { background: var(--cal-action); }
+/* L93 (ACAL1835) — dorés jusqu'à l'étape affichée, comme les quatre maquettes v2 (remplace « l'étape courante seule » d'ACAL1986) */
+.cal-coque .cal-progression-etapes > span:is([data-etat='passe'], [data-etat='actif']) { background: var(--cal-action); }
 .cal-coque .cal-panneau-etape-rang { margin: 0; font-size: 0.75rem; font-weight: 500; color: var(--cal-texte-3); }
 .cal-coque .cal-panneau-etape-titre {
   margin: 2px 0 0;

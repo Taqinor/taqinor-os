@@ -138,7 +138,7 @@ def _motif_de_refus(lead, *, maintenant=None):
     # Ne jamais empiler une touche sur une touche encore ouverte : le dormant
     # a déjà quelque chose à l’écran de la commerciale.
     if touches.filter(statut=RelanceEtape.Statut.A_FAIRE).exists():
-        return ('Une touche est encore ouverte sur ce dormant : rien ne '
+        return ('Une étape est encore ouverte sur ce dormant : rien ne '
                 's’empile par-dessus.')
     # « pour les dormants qui retombent HORS de cette fenêtre » : celui dont
     # le réveil J60 est déjà tombé en pleine saison a eu son message au bon
@@ -206,8 +206,9 @@ def poser_reveils_saisonniers(company, user=None, *, maintenant=None,
                               limite=REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE):
     """Passe la fenêtre sur les dormants d'une société : renvoie les touches
     posées. Best-effort lead par lead — un dormant en échec n'arrête pas les
-    autres. Destinée au crochet planifié (qui n'existe pas encore : voir le
-    rapport de la tâche), jamais déclenchée à l'insu de la commerciale.
+    autres. Appelée chaque jour par la tâche planifiée
+    ``crm.poser_reveils_saisonniers`` (``tasks.py``) ; aucun message n'est
+    envoyé.
     """
     from django.db.models import Exists, OuterRef, Q, Subquery
 

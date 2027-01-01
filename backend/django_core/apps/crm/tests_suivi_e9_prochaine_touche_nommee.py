@@ -23,6 +23,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import cadence_reponses
 from apps.crm.cadence_config import CLE_DEVIS
@@ -30,6 +31,11 @@ from apps.crm.models import Lead, RelanceEtape
 from apps.crm.cadence_views import _prochaine_touche_publique
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
+(LIB_MESSAGE_CRENEAU,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_MESSAGE_CRENEAU)
 
 User = get_user_model()
 
@@ -133,14 +139,14 @@ class ReponsesNommentLEtapeTests(_Base):
     def test_le_report_d_une_etape_de_filet_la_nomme(self):
         filet = self._touche(cadence='generique', ordre=1,
                              canal=RelanceEtape.Canal.APPEL,
-                             libelle=cadence_reperes.FILET_REFUS_LIBELLE)
+                             libelle=LIB_REFUS)
         resp = self.api.post(
             f'/api/django/crm/relance-etapes/{filet.pk}/fait/',
             {'outcome': 'rappel', 'rappel_le': '2026-09-28',
              'rappel_heure': '11:00'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         prochaine = resp.data['prochaine_touche']
-        self.assertEqual(prochaine['libelle'], cadence_reperes.FILET_REFUS_LIBELLE)
+        self.assertEqual(prochaine['libelle'], LIB_REFUS)
         self.assertEqual(prochaine['cle'], 'decider_suite')
         self.assertEqual(prochaine['due_date'], '2026-09-28')
 
@@ -203,9 +209,100 @@ class LaPlusProcheToucheTests(_Base):
         creneau = self._touche(cadence='generique', ordre=1,
                                canal=RelanceEtape.Canal.WHATSAPP,
                                cle='message_creneau',
-                               libelle=cadence_reperes.FILET_MESSAGE_CRENEAU_LIBELLE)
+                               libelle=LIB_MESSAGE_CRENEAU)
         resp = self._rappel(creneau)
         self.assertTrue(self.lead.relance_etapes.filter(
             cle='rappel_convenu', statut=A_FAIRE,
             due_date=datetime.date(2026, 9, 28)).exists())
         self._assert_la_plus_proche(resp)
+
+
+class LaFicheToucheeEstRendueTests(_Base):
+    """L5S-075 — la réponse d'un geste porte ``file`` : l'appliquer à la liste
+    d'avant donne exactement la liste relue."""
+
+    URL = '/api/django/crm/relance-etapes/'
+
+    def _file(self):
+        resp = self.api.get(self.URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def _voisines(self):
+        """D'autres fiches, avant et après celle du geste dans la file."""
+        for rang, jours in enumerate((-4, -1, 0, 0, 0)):
+            autre = Lead.objects.create(
+                company=self.company, nom=f'Voisine {rang}',
+                stage=stages.CONTACTED, owner=self.acteur)
+            quand = GEL + datetime.timedelta(days=jours, hours=rang - 1)
+            self._touche(lead=autre, cadence='contact', ordre=2,
+                         canal=RelanceEtape.Canal.APPEL, libelle='Appel',
+                         due_at=quand, due_date=quand.date())
+
+    def _appliquer(self, lignes, bloc):
+        lignes = [li for li in lignes
+                  if li['id'] not in bloc['lignes_retirees']]
+        for ajout in bloc['lignes_ajoutees']:
+            rang = 0 if ajout['apres'] is None else 1 + [
+                li['id'] for li in lignes].index(ajout['apres'])
+            lignes.insert(rang, ajout['ligne'])
+        return lignes
+
+    def _verifier(self, geste, etape, corps):
+        avant = self._file()
+        resp = self.api.post(f'{self.URL}{etape.pk}/{geste}/', corps,
+                             format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        apres = self._file()
+        bloc = json.loads(resp.content)['file']
+        self.assertEqual(
+            set(bloc), {'lignes_retirees', 'lignes_ajoutees', 'comptes'})
+        self.assertEqual(
+            self._appliquer(json.loads(json.dumps(avant['results'])), bloc),
+            json.loads(json.dumps(apres['results'])))
+        self.assertEqual(
+            bloc['comptes'], json.loads(json.dumps(
+                {'count': apres['count'], **apres['file']})))
+        return bloc
+
+    def test_dix_gestes_differents(self):
+        self._voisines()
+        gestes = (
+            ('fait', 'appel', {'outcome': 'joint'}),
+            ('fait', 'appel', {'outcome': 'non_joint'}),
+            ('fait', 'appel', {'outcome': 'rappel', 'rappel_le': '2026-09-23',
+                               'rappel_heure': '16:00'}),
+            ('fait', 'appel', {'outcome': 'rappel', 'rappel_le': '2026-09-28',
+                               'rappel_heure': '11:00'}),
+            ('fait', 'appel', {'reponse': 'ne_plus_contacter'}),
+            ('fait', 'whatsapp', {}),
+            ('sauter', 'appel', {}),
+            ('reporter', 'appel', {'rappel_le': '2026-09-23',
+                                   'rappel_heure': '17:00'}),
+            ('reporter', 'appel', {'rappel_le': '2026-09-30'}),
+            ('piece-recue', 'whatsapp', {'type_piece': 'facture'}),
+            ('annuler', 'appel', {}),
+        )
+        for rang, (geste, canal, corps) in enumerate(gestes):
+            with self.subTest(geste=geste, corps=corps):
+                lead = Lead.objects.create(
+                    company=self.company, nom=f'Geste {rang}',
+                    conso_mensuelle_kwh=450, ville='Casablanca',
+                    stage=stages.CONTACTED, owner=self.acteur,
+                    telephone=f'+2126619{rang:05d}')
+                etape = self._touche(
+                    lead=lead, cadence='contact', ordre=2, canal=canal,
+                    libelle="Appel d'ouverture", cadence_depart=GEL)
+                if geste == 'annuler':
+                    self.api.post(f'{self.URL}{etape.pk}/fait/',
+                                  {'outcome': 'joint'}, format='json')
+                bloc = self._verifier(geste, etape, corps)
+                if geste != 'annuler':
+                    self.assertIn(etape.pk, bloc['lignes_retirees'])
+
+    def test_un_geste_refuse_ne_rend_pas_la_fiche(self):
+        etape = self._touche(cadence='contact', ordre=2,
+                             canal=RelanceEtape.Canal.APPEL, libelle='Appel')
+        resp = self.api.post(f'{self.URL}{etape.pk}/fait/', {}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertNotIn('file', resp.data)

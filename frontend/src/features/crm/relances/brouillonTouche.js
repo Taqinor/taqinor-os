@@ -1,6 +1,7 @@
 // Fonctions sans affichage de la ligne de relance (`RelanceEtapeRow.jsx`) :
 // messages d'après geste, dates en clair et brouillon de la note.
-import { fuseauMaroc } from '../../../lib/dateLocale'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { autreAnnee } from './datesSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
 import { typeEtape, estTache } from './parcours'
 
@@ -46,7 +47,7 @@ export function messageProchaineTouche(prochaine) {
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
-    : `Prochaine touche programmée le ${quand}.`
+    : `Prochaine étape programmée le ${quand}.`
 }
 
 /** `due_at` (ISO) → « HH:MM » heure Casablanca, ou « maintenant » si déjà
@@ -65,13 +66,15 @@ export function heureDue(etape) {
 }
 
 /** Instant ISO → « JJ/MM » à l'heure de Casablanca (l'échéance d'ORIGINE d'une
-    étape reportée, `due_initial_at`). `null` si absent/invalide. */
+    étape reportée, `due_initial_at`), « JJ/MM/AAAA » hors de l'année en cours.
+    `null` si absent/invalide. */
 export function jourMoisCasablanca(iso) {
   if (!iso) return null
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return null
   return new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit', month: '2-digit', timeZone: fuseauMaroc(t),
+    ...(autreAnnee(todayLocalIso(new Date(t))) && { year: 'numeric' }),
   }).format(t)
 }
 
@@ -82,22 +85,38 @@ export function joursEntre(debut, fin) {
 }
 
 // CAD80 — « Appeler » cède la main au téléphone (`tel:`) : sur mobile la page
-// se décharge et se recharge au retour d'appel, et la note déjà tapée dans le
-// panneau « Fait » disparaissait. Le BROUILLON (note du panneau « Fait ») est
+// se décharge et se recharge au retour d'appel, et la saisie du panneau « Fait »
+// disparaissait. Le BROUILLON (note, réponse, motifs, rappel, frein, langue) est
 // donc gardé dans le stockage de SESSION de l'onglet — il survit au
 // rechargement, meurt avec l'onglet — et restauré au remontage. Effacé dès
 // que la touche est enregistrée ou que le panneau est annulé. Lecture et
 // écriture best-effort : un stockage indisponible ne bloque jamais le geste.
+// Pas par `lib/safeStorage.js` : il n'écrit que dans `localStorage`, qui
+// garderait la saisie après la fermeture de l'onglet.
 const CLE_BROUILLON = (id) => `taqinor.relance.brouillon.${id}`
 
 export function lireBrouillon(id) {
   try {
     const brut = window.sessionStorage.getItem(CLE_BROUILLON(id))
     const brouillon = brut ? JSON.parse(brut) : null
-    return typeof brouillon?.note === 'string' && brouillon.note ? brouillon : null
+    return brouillon && typeof brouillon === 'object' ? composerBrouillon(brouillon) : null
   } catch {
     return null
   }
+}
+
+const CHAMPS_BROUILLON = [
+  'note', 'parAppel', 'reponse', 'groupe', 'rappelLe', 'rappelHeure',
+  'motifRefus', 'motifPerte', 'perduJunk', 'motifJunk', 'raisonAttente', 'frein', 'queDarija',
+]
+
+/** La saisie à garder : les seuls champs REMPLIS. `null` quand rien n'est saisi
+    (« par appel » ou un groupe déplié ne sont pas une saisie). */
+export function composerBrouillon(saisie) {
+  const rempli = Object.fromEntries(CHAMPS_BROUILLON
+    .map((champ) => [champ, saisie[champ]])
+    .filter(([, v]) => (typeof v === 'string' ? v.trim() !== '' : Boolean(v) || v === 0)))
+  return Object.keys(rempli).some((c) => c !== 'parAppel' && c !== 'groupe') ? rempli : null
 }
 
 export function ecrireBrouillon(id, brouillon) {

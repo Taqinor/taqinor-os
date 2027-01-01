@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CarteView from './CarteView'
+import { NombresExacts } from '../nombresExacts'
 
 /* FG37/LB29 — CarteView pilote Leaflet en impératif via components/MapView
    (N85) : on le mocke ici (comme ForecastView.test.jsx mocke LeadCard) plutôt
@@ -74,5 +75,28 @@ describe('CarteView (FG37/LB29)', () => {
     expect(btn).not.toHaveAttribute('aria-current')
     await userEvent.click(btn)
     expect(onOpenLead).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }))
+  })
+})
+
+const lot = (n) => Array.from({ length: n }, (_, i) => ({
+  id: 100 + i, nom: `Lead ${i + 1}`, stage: 'NEW', devis: [], tags: [], perdu: false,
+}))
+
+const PARTIE = /La liste n’est pas entièrement lue/
+const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExacts.Provider>
+
+describe('CarteView — liste lue en partie', () => {
+  it('ni « X / Y avec GPS », ni nombre de leads sans GPS', () => {
+    const [avec, ...sans] = lot(3)
+    render(partielle(<CarteView leads={[{ ...avec, gps_lat: '33.5', gps_lng: '-7.6' }, ...sans]} />))
+    expect(screen.getByText(PARTIE)).toBeInTheDocument()
+    expect(document.body.textContent).toMatch(/Leads sans GPS \(non affichés\)/)
+    expect(document.body.textContent).not.toMatch(/avec GPS|\d+ leads? sans GPS/)
+  })
+
+  it('sans aucun résultat : jamais « Aucun lead »', () => {
+    render(partielle(<CarteView leads={[]} />))
+    expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
   })
 })

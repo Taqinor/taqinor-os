@@ -1,8 +1,10 @@
+import { SolDecor } from './DecorClient'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import ventesApi from '../../../api/ventesApi'
 import { frenchError } from '../../../lib/frenchError'
+import { toastWarning } from '../../../lib/toast'
 import usePeutGenererDevis from '../usePeutGenererDevis'
 import { Icone } from '../atelier/coque/primitives'
 import { DEPUIS_RELEVE } from './vueClient.helpers'
@@ -20,26 +22,47 @@ import { DEPUIS_RELEVE } from './vueClient.helpers'
 
 const RAISON_SANS_DEVIS = 'Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'
 const RAISON_LECTURE = 'Recherche du devis lié…'
+// L93J (ACAL1314) — le serveur met plusieurs secondes à rendre le lien : le bouton grisé le dit, il ne se tait plus.
+const RAISON_EN_COURS = 'Le lien WhatsApp se prépare.'
 const RAISON_ECHEC = 'Le lien de la page client n’a pas pu être préparé. Réessayez.'
 // `share-link` est réservé aux responsables (IsResponsableOrAdmin) : un 403 le dit simplement, sans « Réessayez ».
 const RAISON_DROITS = 'L’envoi du lien au client est réservé aux responsables.'
+// L93 (H4) — le client regarde cet écran : un refus du serveur n'y montre que ces mots ; son motif attend le vendeur dans l'atelier.
+const RAISON_NON_PARTI = 'Le lien n’est pas parti : revenez à l’atelier.'
+const RAISON_OMBRAGE = 'l’ombrage date d’avant un changement de panneaux. Relancez-le à l’étape Panneaux, puis renvoyez le lien.'
 // Les motifs de la garde de contact du serveur (`MOTIF_CONTACT_REFUSE`, `MOTIF_LEAD_PERDU_ARCHIVE`), dits AVANT le geste.
 const RAISON_OPPOSE = 'Contact refusé : la personne a demandé à ne plus être contactée.'
 const RAISON_PERDU_ARCHIVE = 'Envoi refusé : le lead de ce devis est perdu ou archivé.'
 
+/** ACAL1314 — la raison d'un bouton grisé AVANT tout geste, en trois mots dans le bouton : la phrase entière (lecteur d'écran et
+ *  info-bulle) prenait deux lignes sous le pied, remontait la feuille de 47 px au téléphone et couvrait le soleil au bureau. */
+const RAISON_COURTE = {
+  [RAISON_LECTURE]: 'Recherche du devis…',
+  [RAISON_SANS_DEVIS]: 'Aucun devis lié',
+  [RAISON_OPPOSE]: 'Contact refusé',
+  [RAISON_PERDU_ARCHIVE]: 'Lead perdu ou archivé',
+  [RAISON_NON_PARTI]: 'Lien non parti',
+  [RAISON_EN_COURS]: 'Préparation du lien…',
+}
+
 /** Le toit enregistré vu de dessus (pans + modules du document). */
-export function PlanDessus({ plan }) {
+/* L93 (ACAL1836) — `fond` : les tuiles de la vue du ciel, posées en mètres dans le repère du plan (relevé seulement) ; le toit n'est alors que
+   son contour doré et ses poignées, comme la maquette Telephone. `onFondPerdu` : une tuile manque, l'hôte revient au schéma. */
+export function PlanDessus({ plan, fond = null, onFondPerdu, sommets = Boolean(fond) }) {
   const marge = 2
   const larg = plan.maxX - plan.minX + 2 * marge
   const haut = plan.maxY - plan.minY + 2 * marge
   const pt = (p) => `${(p.x - plan.minX + marge).toFixed(2)},${(plan.maxY - p.y + marge).toFixed(2)}`
   return (
     <>
-    <svg className="cal-client-plan" viewBox={`0 0 ${larg.toFixed(2)} ${haut.toFixed(2)}`}
+    <svg className="cal-client-plan" data-fond={fond ? 'ciel' : undefined} viewBox={`0 0 ${larg.toFixed(2)} ${haut.toFixed(2)}`}
       preserveAspectRatio="xMidYMid meet" role="img" data-testid="client-plan"
       aria-label={`Le toit vu de dessus : ${plan.pans.length} pan${plan.pans.length > 1 ? 's' : ''}${plan.sansModules ? '' : `, ${plan.modules.length} panneau${plan.modules.length > 1 ? 'x' : ''} dessiné${plan.modules.length > 1 ? 's' : ''}`}`}>
+      {fond?.map((t) => <image key={t.url} href={t.url} preserveAspectRatio="none" onError={onFondPerdu}
+        x={(t.x - plan.minX + marge).toFixed(3)} y={(plan.maxY - t.y + marge).toFixed(3)} width={t.largeur.toFixed(3)} height={t.hauteur.toFixed(3)} />)}
       {plan.pans.map((pan, i) => <polygon key={`p${i}`} className="cal-client-pan" points={pan.map(pt).join(' ')} />)}
-      {plan.modules.map((q, i) => <polygon key={`m${i}`} className="cal-client-module" points={q.map(pt).join(' ')} />)}
+      {!fond && plan.modules.map((q, i) => <polygon key={`m${i}`} className="cal-client-module" points={q.map(pt).join(' ')} />)}
+      {sommets && plan.pans.flat().map((p, i) => <circle key={`c${i}`} className="cal-client-poignee" cx={(p.x - plan.minX + marge).toFixed(2)} cy={(plan.maxY - p.y + marge).toFixed(2)} r={larg / 50} />)}
     </svg>
     {plan.motifs?.length > 0 && (<p className="cal-client-plan-motif" data-testid="client-plan-motif">{`${plan.motifs.join(' ; ')}.`.replace(/^./, (c) => c.toUpperCase())}</p>)}
     </>
@@ -51,8 +74,9 @@ export function PlanDessus({ plan }) {
 export function AttenteScene() {
   return (
     <div className="cal-client-attente" data-testid="client-attente" aria-hidden="true">
-      <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMax meet" focusable="false">
-        <path className="cal-client-attente-colline" d="M0 200V164c70-14 140-18 210-8s80 2 110-4v48z" />
+      {/* L92M (M4) — le ciel et les collines du décor, d'un bord à l'autre : dessinées avec la maison, elles s'arrêtaient net au bureau. */}
+      <SolDecor testid="client-attente-sol" />
+      <svg className="cal-client-attente-dessin" viewBox="68 58 184 120" preserveAspectRatio="xMidYMax meet" focusable="false">
         <path className="cal-client-attente-maison" d="M88 176V116h144v60z" />
         <path className="cal-client-attente-toit" d="M72 118L160 62l88 56z" />
       </svg>
@@ -121,32 +145,33 @@ export function PuceProjet({ titre, sousTitre }) {
 /** La mention sous les chiffres, seulement avec ses données servies (jamais un montant). Lot 23 — les mots de l'étape
     Résultats : « Production la première année » (simulation à jour ; « année moyenne » seulement quand le résultat le sert,
     `portee`) ; avant un résultat complet, « Estimation de la pose » (D-ACAL-88) — jamais à côté du P50. */
-function Mentions({ tuiles, ville }) {
+function Mentions({ tuiles, ville, sansDevis = false }) {
   const miseAJour = tuiles.find((t) => t.cle === 'miseajour')
   const kwh = tuiles.find((t) => t.cle === 'kwh')
+  // ACAL1314 — sans devis lié (ou pas encore trouvé : rien n'est affirmé pendant la recherche, L93), « Les montants figurent dans le devis » renvoyait à un devis qui n'existe pas.
+  const montants = sansDevis ? '' : ' Les montants figurent dans le devis.'
   const lieu = ville ? ` à ${ville}` : ''
   return (
     <>
       {miseAJour && <span className="cal-client-mention" data-testid="client-mention-miseajour">{miseAJour.libelle}</span>}
       {kwh?.nature === 'simulation' && (
         <span className="cal-client-mention" data-testid="client-mention-simulation">
-          {`Simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}. `
-            + 'Les montants figurent dans le devis.'}
+          {`Simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}.${montants}`}
         </span>
       )}
       {kwh?.comptee && <span className="cal-client-mention" data-testid="client-mention-comptee">{kwh.comptee}</span>}
       {kwh?.devisEnvoye && <span className="cal-client-mention" data-testid="client-mention-devis-envoye">{kwh.devisEnvoye}</span>}
       {kwh && !kwh.nature && (
         <span className="cal-client-mention">
-          {`Estimation de la pose${lieu}. Les montants figurent dans le devis.`}
+          {`Estimation de la pose${lieu}.${montants}`}
         </span>
       )}
-      {!kwh && (
+      {!kwh && !sansDevis && (
         <span className="cal-client-mention" data-testid="client-mention-montants">Les montants figurent dans le devis.</span>
       )}
       {kwh?.nature === 'pertes' && (
         <span className="cal-client-mention" data-testid="client-mention-pertes">
-          {'Estimation de la pose : pertes par défaut. Les montants figurent dans le devis.'}
+          {`Estimation de la pose : pertes par défaut.${montants}`}
         </span>
       )}
     </>
@@ -167,10 +192,10 @@ function Chiffre({ tuile }) {
 
 /**
  * ACAL1837 — LA CARTE BLEU NUIT (maquette TelephoneClient : 358 × 178 r22) : la production en grand (46 px ; 72 px au
- * bureau) avec sa pilule (lot 23 : le mot de l'atelier, `tuile.etiquette` — « Simulation à jour » ou « Conception »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
+ * bureau) avec sa pilule (`tuile.etiquette` — « Estimation », « Estimation de la pose »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
  * donnée non servie est omise, jamais fabriquée. Au bureau, le sur-titre et les mentions entrent dans la carte.
  */
-export function TuilesClient({ tuiles, ville, bureau = false }) {
+export function TuilesClient({ tuiles, ville, bureau = false, sansDevis = false }) {
   const kwh = tuiles.find((t) => t.cle === 'kwh') ?? null
   const autres = tuiles.filter((t) => t.cle !== 'kwh' && t.cle !== 'miseajour')
   return (
@@ -194,9 +219,9 @@ export function TuilesClient({ tuiles, ville, bureau = false }) {
                 {autres.map((t) => <Chiffre key={t.cle} tuile={t} />)}
               </div>
             )}
-            {bureau && <div className="cal-client-marine-mentions"><Mentions tuiles={tuiles} ville={ville} /></div>}
+            {bureau && <div className="cal-client-marine-mentions"><Mentions tuiles={tuiles} ville={ville} sansDevis={sansDevis} /></div>}
           </section>
-          {!bureau && <Mentions tuiles={tuiles} ville={ville} />}
+          {!bureau && <Mentions tuiles={tuiles} ville={ville} sansDevis={sansDevis} />}
         </div>
       )}
     </>
@@ -234,7 +259,7 @@ export function PiedClient({ id, contexte = null }) {
   const peutDevis = usePeutGenererDevis()
   const etatAdresse = useLocation().state
   const depuisReleve = etatAdresse?.depuis === DEPUIS_RELEVE.depuis
-  const [envoi, setEnvoi] = useState({ enCours: false, echec: false })
+  const [envoi, setEnvoi] = useState({ enCours: false, echec: false, motif: null })
   const devisId = contexte?.calepinage?.devis_lie?.id ?? null
   const leadId = contexte?.calepinage?.lead ?? null
   // Le lead servi, lu une fois : un lead opposé (ou perdu, archivé) grise le bouton AVANT le geste.
@@ -250,7 +275,8 @@ export function PiedClient({ id, contexte = null }) {
   }, [peutDevis, devisId, leadId])
   const refus = refusContact(lead)
   const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : refus
-    || envoi.echec || null
+    || (envoi.enCours ? RAISON_EN_COURS : envoi.echec) || null
+  const courte = RAISON_COURTE[raison] ?? null
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre
     // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
@@ -264,35 +290,44 @@ export function PiedClient({ id, contexte = null }) {
       setEnvoi({ enCours: false, echec: false })
     } catch (err) {
       onglet?.close()
-      // 403 : réservé aux responsables ; sinon le motif SERVI (409 opposé, numéro absent…) ou, à défaut, RAISON_ECHEC.
-      setEnvoi({ enCours: false, echec: err?.response?.status === 403 ? RAISON_DROITS : frenchError(err, RAISON_ECHEC) })
+      // 403 : réservé aux responsables ; ombrage périmé : le geste, en une phrase ; sinon le motif SERVI (409 opposé, numéro
+      // absent…). Aucun motif servi (réseau, panne) : RAISON_ECHEC, présentable telle quelle.
+      const { status, data } = err?.response ?? {}
+      const motif = status === 403 ? RAISON_DROITS : data?.code === 'ombrage_a_recalculer' ? RAISON_OMBRAGE : frenchError(err, RAISON_ECHEC)
+      setEnvoi(status >= 400 && status < 500 && motif !== RAISON_ECHEC ? { enCours: false, echec: RAISON_NON_PARTI, motif }
+        : { enCours: false, echec: RAISON_ECHEC, motif: null })
     }
   }
+  // L93 (H4) — dit au vendeur une fois la vue client quittée, jamais devant le client.
+  const direLeRefus = () => { if (envoi.motif) toastWarning(`Lien non envoyé au client : ${envoi.motif}`, { duration: 15000 }) }
   return (
     <>
     <footer className="cal-tel-pied" data-vue-client="">
       {!depuisReleve ? (
-        <Link to={`/calepinage/${id}`} className="cal-tel-pied-secondaire" data-testid="client-retour-atelier">
+        <Link to={`/calepinage/${id}`} className="cal-tel-pied-secondaire" onClick={direLeRefus} data-testid="client-retour-atelier">
           <Icone nom="retour" taille={18} epaisseur={2} />
           {'Retour à l’atelier'}
         </Link>
       ) : (
-        <Link to={`/calepinage/${id}/releve`} state={etatAdresse?.origine ? { depuis: etatAdresse.origine } : undefined} className="cal-tel-pied-secondaire" data-testid="client-retour-releve">
+        <Link to={`/calepinage/${id}/releve`} state={etatAdresse?.origine ? { depuis: etatAdresse.origine } : undefined} className="cal-tel-pied-secondaire" onClick={direLeRefus} data-testid="client-retour-releve">
           <Icone nom="retour" taille={18} epaisseur={2} />
           Retour au relevé
         </Link>
       )}
       {peutDevis && (
         <button type="button" className="cal-tel-pied-or" disabled={devisId == null || !!refus || envoi.enCours}
-          aria-busy={envoi.enCours || undefined} aria-describedby={raison ? 'client-lien-raison' : undefined}
+          aria-busy={envoi.enCours || undefined} aria-describedby={raison ? 'client-lien-raison' : undefined} title={courte ? raison : undefined}
           onClick={envoyer} data-testid="client-envoyer-lien">
           <Icone nom="partager" taille={18} epaisseur={2} />
-          Envoyer le lien
+          <span className="cal-tel-pied-mots">
+            Envoyer le lien
+            {courte && <small aria-hidden="true" data-testid="client-lien-raison-courte">{courte}</small>}
+          </span>
         </button>
       )}
     </footer>
     {peutDevis && raison && (
-      <p id="client-lien-raison" className="cal-client-mention cal-client-raison" role="status" data-vue-client=""
+      <p id="client-lien-raison" className={courte ? 'sr-only' : 'cal-client-mention cal-client-raison'} role="status" data-vue-client=""
         data-testid="client-lien-raison">{raison}</p>
     )}
     </>
