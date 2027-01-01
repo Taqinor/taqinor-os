@@ -530,12 +530,9 @@ function ApprobationsFileTab() {
     reload()
   }
 
+  // L5 B2 — la demande, puis qui et combien, la source ensuite. La 1re colonne
+  // est le titre de la carte au téléphone.
   const columns = useMemo(() => [
-    {
-      id: 'source', header: 'Source', width: 140,
-      accessor: (r) => SOURCE_LABELS[r.source] || r.source,
-      cell: (v, r) => <Badge tone="neutral">{SOURCE_LABELS[r.source] || r.source}</Badge>,
-    },
     {
       id: 'libelle', header: 'Demande',
       accessor: (r) => r.libelle || `#${r.id}`,
@@ -547,14 +544,23 @@ function ApprobationsFileTab() {
     },
     { id: 'demandeur', header: 'Demandeur', width: 160, accessor: (r) => r.demandeur || '—' },
     {
+      // Chiffre en grand de la carte du téléphone : sans montant, rien n'y
+      // est affiché (le tiret reste au bureau).
+      id: 'montant', header: 'Montant', width: 140, align: 'right', mobileMetric: true,
+      accessor: (r) => (r.montant ?? null),
+      cell: (v) => (v === null || v === undefined
+        ? <span className="hidden dt-desktop:inline">—</span>
+        : formatMAD(v)),
+    },
+    {
+      id: 'source', header: 'Source', width: 140,
+      accessor: (r) => SOURCE_LABELS[r.source] || r.source,
+      cell: (v, r) => <Badge tone="neutral">{SOURCE_LABELS[r.source] || r.source}</Badge>,
+    },
+    {
       id: 'priorite', header: 'Priorité', width: 110,
       accessor: (r) => r.priorite || '—',
       cell: (v, r) => (r.priorite ? <Badge tone="warning">{r.priorite}</Badge> : '—'),
-    },
-    {
-      id: 'montant', header: 'Montant', width: 140, align: 'right',
-      accessor: (r) => (r.montant ?? null),
-      cell: (v) => (v === null || v === undefined ? '—' : formatMAD(v)),
     },
     {
       id: 'anciennete', header: 'Ancienneté', width: 190,

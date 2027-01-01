@@ -534,3 +534,41 @@ describe('ApprobationsPage — L5 B6 l’attente dite en mots', () => {
     expect(screen.queryByText(/j ouvré\(s\)/)).toBeNull()
   })
 })
+
+describe('ApprobationsPage — L5 B2 la demande d’abord, la source ensuite', () => {
+  async function ouvrir() {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce({ data: { total: 2, items: [
+      { source: 'automation', id: 1, libelle: 'Règle X', demandeur: 'sami', anciennete_jours: 2 },
+      { source: 'installations', id: 7, libelle: 'Réquisition R-007', demandeur: 'nadia',
+        montant: 1200, anciennete_jours: 1 },
+    ] } })
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    return [...document.querySelector('[data-dt-cards]').children]
+  }
+
+  it('ligne : demande, qui, combien, puis la source', async () => {
+    await ouvrir()
+    const entetes = screen.getAllByRole('columnheader')
+      .map((th) => th.textContent.trim()).filter(Boolean)
+    expect(entetes.slice(0, 4)).toEqual(['Demande', 'Demandeur', 'Montant', 'Source'])
+  })
+
+  it('carte : la demande en titre, le montant en grand, la source après « qui »', async () => {
+    const [, avecMontant] = await ouvrir()
+    expect(avecMontant.querySelector('.text-sm.font-semibold').textContent).toBe('Réquisition R-007')
+    expect(avecMontant.querySelector('.text-2xl').textContent).toMatch(/1.?200/)
+    const texte = avecMontant.textContent
+    expect(texte.indexOf('Demandeur')).toBeLessThan(texte.indexOf('Source'))
+  })
+
+  it('carte sans montant : aucun « — » en grand (le bureau garde le sien)', async () => {
+    const [sansMontant] = await ouvrir()
+    expect(sansMontant.querySelector('.text-sm.font-semibold').textContent).toBe('Règle X')
+    // Rien d'affiché sous 768 px : le tiret n'est visible qu'au bureau.
+    const enGrand = sansMontant.querySelector('.text-2xl')
+    for (const noeud of enGrand.childNodes) {
+      expect(noeud.className).toMatch(/(^| )hidden( |$)/)
+    }
+  })
+})
