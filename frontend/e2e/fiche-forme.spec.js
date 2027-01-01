@@ -419,3 +419,40 @@ test.describe('la fiche en sombre, groupes ouverts', () => {
     expect(await releverSombre(page)).toEqual({ clairs: [], faibles: [] })
   })
 })
+
+// Un doublon se lit après la fiche : le bandeau qu'il pose ne doit déplacer ni la note ni le fil.
+for (const taille of BUREAUX) {
+  test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('« doublon probable » arrive sans déplacer la note, le fil ni la page', async ({ page }) => {
+      const telephone = telephoneMobileUnique()
+      const creer = async (nomLead) => lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq(nomLead), telephone, ville: 'Casablanca' },
+      }), nomLead)
+      await creer('Jumeau E2E')
+      const lead = await creer('Doublé E2E')
+      // La réponse est la vraie, seulement retardée : la fiche est déjà là quand elle arrive.
+      await page.route(/\/crm\/leads\/\d+\/duplicates\//, async (route) => {
+        await new Promise((fin) => setTimeout(fin, 2000))
+        await route.continue()
+      })
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-fil__suite`)).toBeVisible()
+      await expect(page.locator(`${CORPS} .lw-bas-gauche textarea`)).toBeVisible()
+      const releves = new Set()
+      for (let i = 0; i < 50; i += 1) {
+        releves.add(await page.evaluate((corps) => {
+          const c = document.querySelector(corps)
+          const haut = (s) => Math.round(c.querySelector(s).getBoundingClientRect().top)
+          const zone = document.querySelector('.layout-content')
+          return `note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`
+        }, CORPS))
+        await page.waitForTimeout(100)
+      }
+      await expect(page.getByText(/doublon probable/).first()).toBeVisible()
+      expect([...releves]).toHaveLength(1)
+      expect([...releves][0]).toMatch(/page 0$/)
+    })
+  })
+}
