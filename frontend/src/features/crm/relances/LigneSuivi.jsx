@@ -220,6 +220,7 @@ export default function LigneSuivi(props) {
     <li
       className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}
       data-ouverte={ouvert ? 'oui' : undefined} data-traitee={!actif && suiteTraitee ? 'oui' : undefined}
+      onClickCapture={() => disposition?.agir(etape.id)} onFocusCapture={() => disposition?.agir(etape.id)}
     >
       <div className="cs-ligne__rang">
         <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>

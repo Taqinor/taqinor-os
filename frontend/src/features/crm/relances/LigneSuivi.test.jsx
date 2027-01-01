@@ -191,13 +191,26 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     expect(dores()).toEqual([])
   })
 
-  it('L5S-212 deux lignes ouvertes : le doré est à la dernière, puis revient à la première', () => {
+  it.each([['Pas joint', ['Confirmer']], ['Client joint', ['Confirmer']], ['Reporter', ['Confirmer']]])(
+    'L5S-212 « %s » : le choix pris se lit sans doré, seul « Confirmer » l’est', async (geste, attendu) => {
+      monterDisposition(false)
+      fireEvent.click(within(document.querySelector('[data-ligne="1"] .cs-ligne__gestes')).getByRole('button', { name: geste }))
+      await screen.findByRole('button', { name: 'Confirmer' })
+      await waitFor(() => expect(document.querySelector('[data-dessous] button[aria-pressed="true"]')).not.toBeNull())
+      expect(dores()).toEqual(attendu)
+    })
+
+  it('L5S-212 deux lignes ouvertes : le doré est à la dernière, passe à celle où l’on agit, puis revient à la première', () => {
     monterDisposition(true)
     fireEvent.click(phrase(1))
     const seul = dores()
     expect(seul).toHaveLength(1)
     gesteDe(2, 'Noter')
     expect(dores()).toEqual(['Écrire la note'])
+    // Agir dans la première la reprend : son « Confirmer » est le seul doré.
+    fireEvent.click(within(document.querySelector('[data-ligne="1"]')).getByRole('button', { name: 'Reporter' }))
+    expect(dores()).toEqual(['Confirmer'])
+    fireEvent.click(within(document.querySelector('[data-ligne="1"] [data-dessous]')).getByRole('button', { name: 'Annuler' }))
     fireEvent.click(within(screen.getByTestId('panneau-noter')).getByRole('button', { name: 'Annuler' }))
     expect(dores()).toEqual(seul)
   })

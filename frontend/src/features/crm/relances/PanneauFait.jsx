@@ -6,6 +6,7 @@ import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
 import BoutonDore from './BoutonDore'
+import BoutonChoix from './BoutonChoix'
 import { suiteAnnoncee } from './suite'
 import { FREINS_DECISION } from './parcours'
 import { GLISSEMENT_DU_PLAN } from './envoiFait'
@@ -103,23 +104,23 @@ export default function PanneauFait({
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={questionsTouche.question}
            aria-describedby={erreurOutcome ? `erreur-outcome-${etape.id}` : undefined}>
         {affichageReponses.map((item) => (item.genre === 'reponse' ? (
-          <Button
+          <BoutonChoix
             key={`reponse-${item.idx}`} type="button" size="sm"
-            variant={reponseId === item.reponse.id ? 'default' : 'outline'}
+            choisi={reponseId === item.reponse.id} aria-pressed={reponseId === item.reponse.id}
             onClick={() => { setGroupeOuvert(''); choisirReponse(item.idx) }}
           >
             {item.reponse.label}
-          </Button>
+          </BoutonChoix>
         ) : (
-          <Button
+          <BoutonChoix
             key={`groupe-${item.cle}`} type="button" size="sm"
             data-testid={`groupe-${item.cle}`}
             aria-expanded={groupeOuvert === item.cle}
-            variant={groupeOuvert === item.cle ? 'default' : 'outline'}
+            choisi={groupeOuvert === item.cle}
             onClick={() => cliquerGroupe(item)}
           >
             {item.label}
-          </Button>
+          </BoutonChoix>
         )))}
       </div>
       {/* La SECONDE rangée du groupe déplié : « Pas joint » (précision
@@ -134,14 +135,14 @@ export default function PanneauFait({
           <div className="flex flex-wrap gap-1.5" role="group"
                aria-label={groupeActif.titre || groupeActif.label}>
             {groupeActif.membres.map(({ idx, reponse }) => (
-              <Button
+              <BoutonChoix
                 key={`membre-${idx}`} type="button" size="sm"
                 aria-pressed={reponseId === reponse.id}
-                variant={reponseId === reponse.id ? 'default' : 'outline'}
+                choisi={reponseId === reponse.id}
                 onClick={() => choisirReponse(idx, false)}
               >
                 {reponse.label}
-              </Button>
+              </BoutonChoix>
             ))}
           </div>
         </div>

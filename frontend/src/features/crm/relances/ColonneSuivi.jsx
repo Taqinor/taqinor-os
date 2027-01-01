@@ -125,7 +125,7 @@ export default function DispositionSuivi({
   // Un seul doré à l'écran : il s'éteint dès qu'une ligne est ouverte (son panneau a le sien, un
   // appel compris) ou que la carte de prise en main montre le sien.
   const [ouvertes, setOuvertes] = useState(0)
-  // Plusieurs lignes ouvertes : le doré est à la dernière ouverte.
+  // Plusieurs lignes ouvertes : le doré est à la dernière ouverte, ou à celle où l'on agit.
   const [pile] = useState(() => ({ ids: [], abonnes: new Set() }))
   const carteDoree = useCarteDoree()
   const dore = !carteDoree && ouvertes === 0
@@ -149,6 +149,11 @@ export default function DispositionSuivi({
       pile.ids.push(id)
       dire()
       return () => { pile.ids.splice(pile.ids.indexOf(id), 1); dire() }
+    },
+    agir: (id) => {
+      if (pile.ids.at(-1) === id || !pile.ids.includes(id)) return
+      pile.ids.push(...pile.ids.splice(pile.ids.indexOf(id), 1))
+      pile.abonnes.forEach((rappel) => rappel())
     },
     suivreDore: (rappel) => {
       pile.abonnes.add(rappel)

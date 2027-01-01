@@ -4,6 +4,7 @@
 // propriétés.
 import { Button, Input } from '../../../ui'
 import BoutonDore from './BoutonDore'
+import BoutonChoix from './BoutonChoix'
 import fieldLabels from '../workspace/fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../ventes/solar'
 import {
@@ -223,14 +224,14 @@ function Question({
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={entree.libelle}>
             {entree.choix.map((c) => (
-              <Button
+              <BoutonChoix
                 key={String(c.valeur)} type="button" size="sm"
-                variant={coches.includes(c.valeur) ? 'default' : 'outline'}
+                choisi={coches.includes(c.valeur)}
                 aria-pressed={coches.includes(c.valeur)}
                 disabled={occupe} onClick={() => basculer(c.valeur)}
               >
                 {c.libelle}
-              </Button>
+              </BoutonChoix>
             ))}
           </div>
           <BoutonDore
@@ -278,14 +279,14 @@ function Question({
                 data-testid={`periode-${entree.champ}`}
               >
                 {PERIODES_FACTURE.map((p) => (
-                  <Button
+                  <BoutonChoix
                     key={p.valeur} type="button" size="sm"
-                    variant={periode === p.valeur ? 'default' : 'outline'}
+                    choisi={periode === p.valeur}
                     aria-pressed={periode === p.valeur}
                     disabled={occupe} onClick={() => onPeriode(p.valeur)}
                   >
                     {p.libelle}
-                  </Button>
+                  </BoutonChoix>
                 ))}
               </div>
             </>

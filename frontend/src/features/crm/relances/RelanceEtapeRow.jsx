@@ -28,7 +28,7 @@ import {
   organiserReponses, proposerDarija, confirmationMessageExigee,
   AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
-import { SansDore } from './marqueSuivi'
+import { ChoixSobres, SansDore } from './marqueSuivi'
 import { recouvrirEcran, useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExemple'
 
@@ -552,7 +552,7 @@ export default function RelanceEtapeRow({
   const eteint = dansLigne && (sansDore || Boolean(panneauAppelOuvert))
 
   return (
-    <SansDore.Provider value={eteint}>
+    <ChoixSobres.Provider value={dansLigne}><SansDore.Provider value={eteint}>
     <li className="rounded-md border border-border p-2" data-testid="relance-etape-row" ref={racine}>
       <EnteteEtape
         etape={etape} type={type} estTacheLibre={estTacheLibre}
@@ -693,6 +693,6 @@ export default function RelanceEtapeRow({
         onSansDate={gestePlanification === 'planification' ? enregistrerSansDate : undefined}
       />
     </li>
-    </SansDore.Provider>
+    </SansDore.Provider></ChoixSobres.Provider>
   )
 }

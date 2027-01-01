@@ -11,6 +11,9 @@ export const MarqueSuivi = createContext(null)
 /* L5S-212 — vrai là où aucun bouton n'est doré : appel en cours, ou doré tenu par un autre panneau. */
 export const SansDore = createContext(false)
 
+/* L5S-212 — vrai dans la file : un choix pris (`BoutonChoix`) ne s'y marque pas en doré. */
+export const ChoixSobres = createContext(false)
+
 export const LIGNE = '[data-testid="relance-etape-row"]'
 
 // Les panneaux ouverts sous une ligne portent la même accroche : ils ne comptent pas.
