@@ -19,6 +19,9 @@
 | D-PP-13 | Documents | Que faire des 35 écrans et modèles vides sur 46 ? | **Les cacher** du menu ; données et code gardés. |
 | D-PP-14 | Documents | Pièces comptables (factures, justificatifs de dépense, notes de frais) : effacement définitif refusé, le Directeur passe outre avec trace ? | **Oui, comme construit.** |
 | D-PP-15 | Documents | Fermer aussi « Chantiers » et « Portail client » aux remaniements des rôles ordinaires ? | **Oui**, comme « Documents clients » et « Importé ». |
+| D-PP-16 | Notifications | Qui d'autre que le Directeur reçoit « stock bas » ? | **Ceux qui tiennent le stock** (rôle stock), dans leur cloche ; le Directeur le garde dans le résumé de 7 h 30. |
+| D-PP-17 | Notifications | « Concurrent suspect » et « appareil partagé » : résumé ou tout de suite ? | **Tout de suite** au Directeur. |
+| D-PP-18 | Notifications / Rôles | Une page pour voir et fermer ses propres séances ? | **Oui, « Mes appareils »** dans le menu du compte ; l'alerte « nouvel appareil » y mène. |
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT

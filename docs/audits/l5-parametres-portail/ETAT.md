@@ -27,6 +27,13 @@
   base `l5-pp/roles-lot1`). Rapport de chacune : `lots/rapports/<branche>.md` sur SA branche. Elles ne préviennent pas :
   regarder par `git fetch` + `git branch -r | grep l5-pp/`. Ordre de pliage en PR, une à la fois : #1828, puis
   roles-lot2, puis portail, puis les autres ; critique finale avant chaque merge.
+- **01/01/2027, 22 h 45** : #1828 (Rôles lot 1) MERGÉE à 21 h 30, déploiement lancé par le bureau. PR ouverte : **#1831**
+  (`l5-pp/pr2-roles` = `l5-pp/roles-lot2` + main + règle de déploiement), brouillon, critique finale opus en cours
+  (`revues/roles-lot2/critique-finale.md`), revue en direct à faire avant le merge. Revue en direct du lot 1 faite
+  (`revues/roles-lot1/constats.md`, 7 points, donnés à la session cloud Rôles). Ordre des PR suivantes : Portail
+  (`claude/exciting-rubin-yvd6un`), Documents (`claude/epic-allen-p6ql1d`, migration `records/0015`), Paramètres, Notifications, Tâches.
+  Minuterie de 30 minutes posée (CronCreate, vit avec la session). Pile de revue : `batir.sh` échoue sous Windows sur des
+  fichiers jumeaux par la casse (`EcartsDevis.jsx` / `ecartsDevis.js`…) : préciser les extensions dans la copie exportée.
 - **Les sessions cloud ne poussent pas toutes sur `l5-pp/...`** : Portail pousse sur `claude/exciting-rubin-yvd6un` (seule
   branche qu'elle a le droit de pousser). Chercher aussi les branches `claude/*` récentes
   (`git for-each-ref --sort=-committerdate refs/remotes/origin/claude | head`). Leurs questions au fondateur sont dans leur
