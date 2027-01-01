@@ -17,13 +17,22 @@ def log_devis_note(devis, user, body):
 
 def log_devis_a_facturer_reminder(devis, jours):
     """ZFAC12 — rappel de courtoisie « à facturer » : devis accepté depuis
-    plus de N jours sans facture liée. Note SYSTÈME (user=None), une seule
-    fois par jour calendaire (le cron peut tourner plusieurs fois/jour)."""
+    plus de N jours sans facture liée. Note SYSTÈME (user=None), UNE SEULE
+    par acceptation (le cron quotidien ne la répète jamais)."""
     from django.utils import timezone
     today = timezone.now().date().isoformat()
-    deja = devis.activites.filter(
-        field='a_facturer', new_value=today).exists()
-    if deja:
+    rappels = devis.activites.filter(field='a_facturer')
+    # L'entrée « Acceptation » du chatter date le GESTE : une ré-acceptation
+    # après annulation rouvre le droit à une note, même antidatée. Sans elle
+    # (devis accepté hors de ``accept_devis``), repli sur ``date_acceptation``.
+    geste = devis.activites.filter(
+        field='statut', field_label='Acceptation',
+    ).order_by('-created_at').first()
+    if geste is not None:
+        rappels = rappels.filter(created_at__gte=geste.created_at)
+    elif devis.date_acceptation:
+        rappels = rappels.filter(created_at__date__gte=devis.date_acceptation)
+    if rappels.exists():
         return None
     return DevisActivity.objects.create(
         company=devis.company, devis=devis, user=None,
