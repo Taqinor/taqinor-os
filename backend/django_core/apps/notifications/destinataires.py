@@ -41,3 +41,15 @@ def est_son_propre_geste(user, event_type, auteur=AUTEUR_COURANT):
     if event_type in POUR_L_AUTEUR_AUSSI:
         return False
     return user.pk == _pk_auteur(auteur)
+
+
+def personnes_du_devis(devis):
+    """NT-05 — les personnes ACTIVES liées à un devis, sans doublon : son
+    créateur, la commerciale du lead, le responsable du chantier lié."""
+    from apps.installations.selectors import installation_for_devis
+
+    chantier = installation_for_devis(devis)
+    liees = (devis.created_by, getattr(devis.lead, 'owner', None),
+             getattr(chantier, 'technicien_responsable', None))
+    return list({u.pk: u for u in liees
+                 if u is not None and u.is_active}.values())

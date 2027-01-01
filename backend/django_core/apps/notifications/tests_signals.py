@@ -387,3 +387,58 @@ class SonPropreGesteTests(SoclePassations):
             self.auteur, EventType.LEAD_ASSIGNED, 'T', auteur=self.auteur))
         self.assertIsNotNone(notify(
             self.auteur, EventType.SECURITY_ALERT, 'T', auteur=self.auteur))
+
+
+class DevisAccepteTests(SoclePassations):
+    """NT-05 — l'acceptation prévient les personnes liées au dossier."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.installations.models import Installation
+        self.commerciale = self.compte('nt-commerciale')
+        self.charge = self.compte('nt-charge')
+        client = Client.objects.create(company=self.company, nom='Client D')
+        lead = Lead.objects.create(
+            company=self.company, nom='Lead D', owner=self.commerciale)
+        self.devis = Devis.objects.create(
+            company=self.company, client=client, lead=lead,
+            reference='DEV-NT-1', created_by=self.collegue,
+            statut=Devis.Statut.ENVOYE)
+        Installation.objects.create(
+            company=self.company, client=client, reference='CHT-NT-1',
+            devis=self.devis, technicien_responsable=self.charge)
+        Notification.objects.all().delete()
+
+    def accepter(self, auteur):
+        from unittest import mock
+        self.devis.statut = self.devis.Statut.ACCEPTE
+        with mock.patch('apps.audit.recorder.current_user',
+                        return_value=auteur), \
+                mock.patch('core.audit_registry._CURRENT_USER',
+                           return_value=auteur):
+            self.devis.save()
+
+    def prevenus(self):
+        return set(Notification.objects.filter(
+            event_type=EventType.DEVIS_ACCEPTED,
+            link=f'/ventes/devis?devis={self.devis.pk}',
+        ).values_list('recipient__username', flat=True))
+
+    def test_createur_commerciale_et_charge_recoivent_pas_l_auteur(self):
+        self.accepter(self.auteur)
+        self.assertEqual(
+            self.prevenus(), {'nt-collegue', 'nt-commerciale', 'nt-charge'})
+
+    def test_la_commerciale_qui_accepte_ne_se_previent_pas(self):
+        self.accepter(self.commerciale)
+        self.assertEqual(self.prevenus(), {'nt-collegue', 'nt-charge'})
+
+    def test_un_envoi_rejoue_plus_tard_se_souvient_de_l_auteur(self):
+        from core.models import OutboxEvent
+
+        from apps.notifications.signals import EFFET_DEVIS_ACCEPTE, livrer_devis_accepte
+        self.accepter(self.commerciale)
+        Notification.objects.all().delete()
+        livrer_devis_accepte(OutboxEvent.objects.get(
+            event_name=EFFET_DEVIS_ACCEPTE))
+        self.assertEqual(self.prevenus(), {'nt-collegue', 'nt-charge'})

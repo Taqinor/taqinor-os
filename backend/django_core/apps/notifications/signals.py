@@ -116,12 +116,14 @@ def devis_post_save(sender, instance, created, **kwargs):
     from apps.ventes.selectors import predecesseur_accepte
     if predecesseur_accepte(instance) is not None:
         return
-    if getattr(instance, 'created_by', None) is None:
-        return
     # NTPLT11 — l'envoi est un effet DURABLE de l'outbox : livré tout de suite
     # (dans la transaction, comme avant) et, si la livraison échoue (Redis
     # coupé, panne), REJOUÉ par le worker au redémarrage — jamais perdu.
-    _confier_a_l_outbox(EFFET_DEVIS_ACCEPTE, instance)
+    # NT-05 — l'auteur voyage avec l'effet : rejoué plus tard, hors de toute
+    # requête, l'envoi sait encore qui ne pas prévenir.
+    from core.audit_registry import current_user
+    _confier_a_l_outbox(EFFET_DEVIS_ACCEPTE, instance,
+                        auteur_id=getattr(current_user(), 'pk', None))
 
 
 # ── NTPLT11 — effets durables (outbox) des notifications de devis ───────────
@@ -134,7 +136,7 @@ EFFET_DEVIS_ACCEPTE = 'notifications.devis_accepted'
 EFFET_DEVIS_EXPIRE = 'notifications.devis_expired'
 
 
-def _confier_a_l_outbox(effet, devis):
+def _confier_a_l_outbox(effet, devis, **extra):
     """Écrit l'effet dans l'outbox et le livre tout de suite (point de
     sauvegarde) — jamais bloquant pour le save d'origine."""
     from django.db import transaction
@@ -142,7 +144,7 @@ def _confier_a_l_outbox(effet, devis):
     from core.events import IMMEDIAT_TRANSACTION, enqueue_durable
     try:
         with transaction.atomic():
-            enqueue_durable(effet, {'devis_id': devis.pk},
+            enqueue_durable(effet, {'devis_id': devis.pk, **extra},
                             company=devis.company_id,
                             immediat=IMMEDIAT_TRANSACTION)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
@@ -161,20 +163,24 @@ def _devis_de(outbox_event):
 
 
 def livrer_devis_accepte(outbox_event):
-    """Handler durable de ``EFFET_DEVIS_ACCEPTE`` : notifie le créateur."""
+    """Handler durable de ``EFFET_DEVIS_ACCEPTE`` : NT-05, prévient les
+    personnes liées au dossier, jamais celle qui vient d'accepter."""
+    from .destinataires import personnes_du_devis
     devis = _devis_de(outbox_event)
-    recipient = getattr(devis, 'created_by', None)
-    if recipient is None:
+    if devis is None:
         return
-    notify(
-        user=recipient,
-        event_type=EventType.DEVIS_ACCEPTED,
-        title='Devis accepté',
-        body=f'Le devis {devis.reference} a été accepté.',
-        # QX12be — deep-link qui ATTERRIT : /devis/<pk> n'existe pas côté
-        # front ; DevisList consomme le param ?devis=<pk>.
-        link=f'/ventes/devis?devis={devis.pk}',
-    )
+    for personne in personnes_du_devis(devis):
+        notify(
+            user=personne,
+            event_type=EventType.DEVIS_ACCEPTED,
+            title='Devis accepté',
+            body=f'Le devis {devis.reference} a été accepté.',
+            # QX12be — deep-link qui ATTERRIT : /devis/<pk> n'existe pas côté
+            # front ; DevisList consomme le param ?devis=<pk>.
+            link=f'/ventes/devis?devis={devis.pk}',
+            company=devis.company,
+            auteur=(outbox_event.payload or {}).get('auteur_id'),
+        )
 
 
 def livrer_devis_expire(outbox_event):
