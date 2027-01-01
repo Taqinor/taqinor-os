@@ -287,3 +287,31 @@ describe('ApprobationsPage — L5 F3 chargement en échec', () => {
     expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
   })
 })
+
+describe('ApprobationsPage — L5 F4 le message du serveur est affiché', () => {
+  const pending = (p) => Promise.resolve({ data: { results: p?.status === 'pending'
+    ? [{ id: 9, status: 'pending', request_type_nom: 'Achat', payload: {} }] : [] } })
+
+  async function approuver(erreurServeur) {
+    automationApi.getApprovalRequests.mockImplementationOnce(pending)
+      .mockImplementationOnce(pending)
+    automationApi.approveApprovalRequest.mockRejectedValueOnce(erreurServeur)
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Approuver/ }))
+    await waitFor(() => expect(erreur).toHaveBeenCalled())
+    const message = erreur.mock.calls[0][0]
+    erreur.mockRestore()
+    return message
+  }
+
+  it('detail du serveur repris tel quel', async () => {
+    expect(await approuver({ response: { data: { detail: 'Réservé à un autre approbateur.' } } }))
+      .toBe('Réservé à un autre approbateur.')
+  })
+
+  it('sans detail : phrase générique, sans hypothèse entre parenthèses', async () => {
+    expect(await approuver(new Error('boom'))).toBe('Décision impossible.')
+  })
+})

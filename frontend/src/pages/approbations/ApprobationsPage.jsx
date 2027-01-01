@@ -756,7 +756,7 @@ function DemandesAdHocTab() {
       toast.success('Type créé.')
       setTypeForm({ nom: '', champs: '', palier: 'responsable' })
       load()
-    } catch { toast.error('Création impossible (réservé admin ?).') }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Création impossible.') }
     finally { setBusy(false) }
   }
 
@@ -772,7 +772,11 @@ function DemandesAdHocTab() {
       toast.success('Demande soumise.')
       setDemTypeId(''); setDemValues({})
       load()
-    } catch { toast.error('Soumission impossible (champs requis manquants ?).') }
+    } catch (err) {
+      const refus = err?.response?.data
+      // Le serveur nomme les champs manquants sous `payload`, sans `detail`.
+      toast.error(refus?.detail || refus?.payload?.[0] || 'Soumission impossible.')
+    }
     finally { setBusy(false) }
   }
 
@@ -788,7 +792,7 @@ function DemandesAdHocTab() {
       else await automationApi.rejectApprovalRequest(id, motif.trim())
       toast.success('Décision enregistrée.')
       load()
-    } catch { toast.error('Décision impossible (séparation des tâches ?).') }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Décision impossible.') }
     finally { setBusy(false) }
   }
 
