@@ -18,7 +18,7 @@ import { aujourdhuiCasa, decalerJour } from './datesSuivi'
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getControleSuivi: vi.fn(), getRelanceEtapesSuivi: vi.fn(), recontacterLead: vi.fn(),
-    updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(),
+    updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(), getAssignableUsers: vi.fn(),
   },
 }))
 vi.mock('../../../hooks/useHasPermission', async (original) => ({ ...(await original()), useIsAdminOrResponsable: () => true }))
@@ -451,6 +451,22 @@ describe('La pièce Contrôle en page entière', () => {
       expect(within(screen.getByTestId('controle-barre-3')).queryByRole('button')).toBeNull()
     })
 
+    it('L5S-161 neuf retards : neuf fois 1 ; trois : un tiers ; zéro : piste vide, sans bouton', async () => {
+      const gens = [{ id: 7, nom: 'Une' }, { id: 3, nom: 'Deux' }, { id: 5, nom: 'Trois' }]
+      const nombres = { 7: 9, 3: 3, 5: 0 }
+      servi = {
+        ...DONNEES, commerciaux: gens,
+        par_commercial: gens.map((g) => ({ ...DONNEES.par_commercial[0], id: g.id, nom: g.nom, en_retard_actuel: nombres[g.id] })),
+      }
+      await monterPage()
+      const part = (id) => Number(screen.getByTestId(`controle-barre-${id}`).querySelector('i').style.getPropertyValue('--part'))
+      expect(part(7)).toBe(1)
+      expect(part(3)).toBeCloseTo(3 / 9, 10)
+      expect(part(5)).toBe(0)
+      expect(within(screen.getByTestId('controle-barre-7')).getByRole('button')).toBeInTheDocument()
+      expect(within(screen.getByTestId('controle-barre-5')).queryByRole('button')).toBeNull()
+    })
+
     it('une barre ouvre les retards de cette personne seulement', async () => {
       await monterPage()
       fireEvent.click(within(screen.getByTestId('controle-barre-7')).getByRole('button'))
@@ -531,6 +547,34 @@ describe('La pièce Contrôle en page entière', () => {
       fireEvent.click(bouton(zone, 'Trop cher pour lui'))
       await waitFor(() => expect(within(zone).queryByText('Compte A')).toBeNull())
       expect(crmApi.updateLead).toHaveBeenCalledWith(71, { stage: 'COLD', parc_raison: 'trop_cher' })
+    })
+
+    it('L5S-165 « Confier » depuis « Sans suite » : rien ne part sans personne choisie, puis la fiche passe au collègue', async () => {
+      crmApi.getAssignableUsers.mockResolvedValue({ data: [{ id: 12, nom: 'Collègue Un' }, { id: 13, nom: 'Collègue Deux' }] })
+      crmApi.updateLead
+        .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Seul le responsable réaffecte une fiche.' } } })
+        .mockResolvedValueOnce({ data: {} })
+      await monterPage()
+      const zone = screen.getByTestId('controle-sans-suite')
+      fireEvent.click(bouton(zone, 'Confier'))
+      const envoyer = within(zone).getByRole('button', { name: 'Confier la fiche' })
+      // Personne choisie : le geste reste fermé, rien n'est envoyé.
+      expect(envoyer).toBeDisabled()
+      await within(zone).findByRole('option', { name: 'Collègue Deux' })
+      const champ = within(zone).getByLabelText('À qui confier cette fiche ?')
+      fireEvent.change(champ, { target: { value: '13' } })
+      fireEvent.click(envoyer)
+      // Le refus du serveur se lit sous son champ, et la fiche reste.
+      const refus = await within(zone).findByRole('alert')
+      expect(refus).toHaveTextContent('Seul le responsable réaffecte une fiche.')
+      expect(champ).toHaveAttribute('aria-describedby', refus.id)
+      expect(within(zone).getByText('Compte A')).toBeInTheDocument()
+      fireEvent.change(champ, { target: { value: '13' } })
+      fireEvent.click(within(zone).getByRole('button', { name: 'Confier la fiche' }))
+      await waitFor(() => expect(crmApi.updateLead).toHaveBeenLastCalledWith(71, { owner: 13 }))
+      // Confiée, elle n'a toujours pas de suite : elle reste dans « Sans suite », le panneau se referme.
+      await waitFor(() => expect(within(zone).queryByTestId('panneau-confier')).toBeNull())
+      expect(within(zone).getByText('Compte A')).toBeInTheDocument()
     })
 
     it('L5S-164 chaque nombre porte sa période d’avant, quand le serveur la sert', async () => {
