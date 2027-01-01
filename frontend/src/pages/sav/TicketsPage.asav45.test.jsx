@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import CONTRAT from '../../../../backend/django_core/apps/sav/contract_samples/ticket_detail.json'
@@ -9,7 +9,16 @@ import CONTRAT from '../../../../backend/django_core/apps/sav/contract_samples/t
 // constructeur.
 
 vi.mock('../../features/sav/store/ticketsSlice', async (io) => (await import('./__tests__/ticketDetailMocks.js')).ticketsSliceMock(await io()))
-vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailMocks.js')).savApiMock())
+vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailMocks.js')).savApiMock({
+  // D3 — trois lignes « qui paie ? » servies pour la fiche ticket.
+  getTicketCouverture: vi.fn(() => Promise.resolve({ data: {
+    date_reference: '2026-12-29', ticket: { id: 1, reference: 'SAV-1' }, peut_decider: false,
+    lignes: [
+      { ligne: 'materiel', verdict: 'couvert', fin: '2031-03-14', source: 'Garantie de l’équipement' },
+      { ligne: 'main_oeuvre', verdict: 'a_confirmer', fin: null, source: 'Garantie de pose' },
+      { ligne: 'deplacement', verdict: 'payant', fin: '2026-01-05', source: 'Contrat de maintenance' },
+    ] } })),
+}))
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
@@ -99,5 +108,20 @@ describe('TicketDetail — ASAV111 bandeau de garantie = verdict servi', () => {
     const [bandeau] = await screen.findAllByText(/Garantie expirée le 12\/12\/2026 \(légale\)/)
     expect(bandeau.textContent).toBe('Garantie expirée le 12/12/2026 (légale)')
     expect(screen.queryByText(/Garantie jusqu'au/)).toBeNull()
+  })
+})
+
+describe('TicketDetail — D3 / XS-F9 « Garantie : qui paie ? »', () => {
+  it('les trois lignes sous le chantier, sans contredire la mention du matériel', async () => {
+    renderDetail({ equipement_fin_garantie: null,
+      equipement_fin_garantie_effective: '2027-02-10', sous_garantie_effectif: 'oui' })
+    const liste = await screen.findByRole('list', { name: 'Garantie : qui paie ?' })
+    const lignes = within(liste).getAllByRole('listitem').map((li) => li.textContent)
+    expect(lignes[0]).toMatch(/^Matériel.*Couvert.*Garantie de l’équipement, jusqu’au 14\/03\/2031/)
+    expect(lignes[1]).toMatch(/^Main-d’œuvre.*À confirmer.*Garantie de pose/)
+    expect(lignes[2]).toMatch(/^Déplacement.*Payant.*Contrat de maintenance, terminée le 05\/01\/2026/)
+    expect(screen.getByText('jugé au 29 déc.')).toBeInTheDocument()
+    // La mention sous le titre dit qu’elle ne parle que du matériel.
+    expect(screen.getByText('Matériel :')).toBeInTheDocument()
   })
 })

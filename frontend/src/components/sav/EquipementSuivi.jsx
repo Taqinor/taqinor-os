@@ -1,6 +1,7 @@
-// XS-F15 « Ce qui a déjà été fait » et XS-F26 « Supervision » de la fiche
-// équipement. Deux lectures séparées : la panne de l'une ne cache pas l'autre.
-import { useEffect, useState } from 'react'
+// Suivi de la fiche équipement : « Qui paie ? », les deux garanties, XS-F26
+// « Supervision » et XS-F15 « Ce qui a déjà été fait ». Lectures séparées : la
+// panne de l'une ne cache pas les autres.
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle, ChevronRight, CircleHelp, History, Package, RefreshCw, RotateCcw, Ticket, Undo2,
@@ -9,6 +10,9 @@ import {
 import savApi from '../../api/savApi'
 import { ROUTE } from '../../lib/search/entityRoutes'
 import { Button, confirmLeaveIfDirty } from '../../ui'
+import DeuxGaranties from './DeuxGaranties'
+import QuiPaie from './QuiPaie'
+import { useLecture } from './useLecture'
 
 const LIGNES_VISIBLES = 5
 const DELAI_SYNCHRO_MS = 48 * 3600 * 1000
@@ -53,25 +57,6 @@ function phraseSupervision({ etat, fournisseur, derniere_synchro: synchro }, luL
   return luLe - date.getTime() > DELAI_SYNCHRO_MS
     ? { Icone: AlertTriangle, alerte: true, texte: `${debut}, il y a plus de 48 heures.` }
     : { Icone: Wifi, texte: `${debut}.` }
-}
-
-/** Lecture relançable : `etat` vaut chargement, ok ou panne. */
-function useLecture(lire) {
-  const [essai, setEssai] = useState(0)
-  const [lu, setLu] = useState({ essai: -1 })
-  useEffect(() => {
-    let annule = false
-    const rendre = (r) => { if (!annule) setLu({ essai, ...r }) }
-    Promise.resolve().then(lire).then(
-      (donnees) => rendre({ etat: 'ok', donnees, luLe: Date.now() }),
-      () => rendre({ etat: 'panne' }),
-    )
-    return () => { annule = true }
-    // `lire` ne change qu'avec l'équipement, et la fiche est alors remontée.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [essai])
-  const courant = lu.essai === essai ? lu : { etat: 'chargement' }
-  return { ...courant, relancer: () => setEssai((n) => n + 1) }
 }
 
 function Panne({ texte, relancer }) {
@@ -184,6 +169,8 @@ function Historique({ equipementId, dirty }) {
 export default function EquipementSuivi({ equipementId, dirty = false }) {
   return (
     <div className="flex flex-col gap-4">
+      <QuiPaie cible="equipement" id={equipementId} />
+      <DeuxGaranties equipementId={equipementId} />
       <Supervision equipementId={equipementId} />
       <Historique equipementId={equipementId} dirty={dirty} />
     </div>

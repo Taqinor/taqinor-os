@@ -38,9 +38,13 @@ export function MentionGarantie({ current, finGarantie, baseGarantie }) {
   return finGarantie ? (
     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <ShieldCheck className="size-3.5" aria-hidden="true" />
-      {current.sous_garantie_effectif === 'non'
-        ? `Garantie expirée le ${formatDateFR(finGarantie)}${baseGarantie}`
-        : `Garantie jusqu'au ${formatDateFR(finGarantie)}${baseGarantie}`}
+      {/* D3 — cette date ne dit rien de la main-d'œuvre ni du déplacement. */}
+      <span>Matériel :</span>
+      <span>
+        {current.sous_garantie_effectif === 'non'
+          ? `Garantie expirée le ${formatDateFR(finGarantie)}${baseGarantie}`
+          : `Garantie jusqu'au ${formatDateFR(finGarantie)}${baseGarantie}`}
+      </span>
     </span>
   ) : null
 }
