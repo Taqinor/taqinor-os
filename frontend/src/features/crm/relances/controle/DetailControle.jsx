@@ -9,7 +9,7 @@ import { useIsAdminOrResponsable } from '../../../../hooks/useHasPermission'
 import { STAGE_LABELS } from '../../stages'
 import {
   decimal, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
-  noteJoursOuvres, phrasePremierContact, phraseReportee, phraseResultats, pl, seuil,
+  noteJoursOuvres, phrasePremierContact, phraseReportee, phraseResultats, pl, repereDuType, seuil,
 } from '../../../../pages/crm/controleSuiviTexte'
 import TableauDefilant from '../../../../ui/TableauDefilant'
 import { Forme } from './BandeauControle'
@@ -291,6 +291,7 @@ export function DetailParEtape({ parType }) {
                     <th scope="row" colSpan={6} className="px-1 pb-0.5 pt-2 text-left font-normal sm:px-2">
                       <span className="font-medium">{nom}</span>
                       {ligne.est_tache && <Badge tone="primary" className="ml-1.5">Tâche</Badge>}
+                      {repereDuType(ligne) && <span className="block text-muted-foreground">{repereDuType(ligne)}</span>}
                     </th>
                   </tr>
                   <tr>

@@ -3,7 +3,7 @@
 // Aucun appel ici pour les nombres : tout vient de la réponse que le bloc a lue. « Décisions attendues » et le
 // compte du script ne sont pas servis : absents, jamais un zéro.
 import { useState } from 'react'
-import { joursOuvres, nombre, phrasePeriode, pl } from '../../../../pages/crm/controleSuiviTexte'
+import { dontRappels, joursOuvres, nombre, phrasePeriode, pl } from '../../../../pages/crm/controleSuiviTexte'
 import Piece from '../coque/Piece'
 import SigneEtat from '../SigneEtat'
 import { Comparaison } from './BandeauControle'
@@ -40,6 +40,7 @@ function Titre({ children, compte }) {
 function BlocRetards({ donnees, commerciaux, ownerId, ouvert, onOuvrir }) {
   const R = total(donnees, 'en_retard')
   const ancien = donnees.exceptions?.en_retard?.lignes?.[0]?.jours_de_retard
+  const rappels = dontRappels(donnees.exceptions?.en_retard?.rappels_manuels)
   const barres = commerciaux
     .filter((c) => ownerId === null || c.id === ownerId)
     .map((c) => ({ ...c, n: donnees.par_commercial?.find((p) => p.id === c.id)?.en_retard_actuel }))
@@ -52,6 +53,7 @@ function BlocRetards({ donnees, commerciaux, ownerId, ouvert, onOuvrir }) {
         <span className="cs-nuit__nombre">{nombre(R)}</span>{' '}
         {R > 0 && ancien != null && <span className="cs-nuit__nom">la plus ancienne a {joursOuvres(ancien)}</span>}
       </p>
+      {rappels && <p className="cs-nuit__nom">{rappels}</p>}
       {barres.length > 0 && (
         <ul className="cs-nuit__barres">
           {barres.map((c) => {

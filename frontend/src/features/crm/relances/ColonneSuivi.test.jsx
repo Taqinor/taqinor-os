@@ -425,6 +425,14 @@ describe('La pièce Contrôle en page entière', () => {
       expect(screen.getByTestId('controle-carte-sans-suite')).toHaveTextContent('1 fiche')
     })
 
+    it.each([[0, null], [1, 'dont 1 rappel posé à la main']])('D-SUIVI-24 %i rappel posé à la main parmi les retards', async (n, dit) => {
+      const { en_retard } = DONNEES.exceptions
+      crmApi.getControleSuivi.mockResolvedValue({ data: { ...DONNEES, exceptions: { ...DONNEES.exceptions, en_retard: { ...en_retard, rappels_manuels: n } } } })
+      await monterPage()
+      if (dit) expect(screen.getByTestId('controle-nuit')).toHaveTextContent(dit)
+      else expect(screen.getByTestId('controle-nuit')).not.toHaveTextContent('à la main')
+    })
+
     it('une barre par personne, dans l’ordre servi, longue de son nombre sur le plus grand ; zéro ne s’ouvre pas', async () => {
       await monterPage()
       const part = (id) => screen.getByTestId(`controle-barre-${id}`).querySelector('i').style.getPropertyValue('--part')

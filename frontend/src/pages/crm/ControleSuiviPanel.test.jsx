@@ -53,6 +53,7 @@ vi.mock('../../hooks/useHasPermission', () => ({
 
 import crmApi from '../../api/crmApi'
 import ControleSuiviPanel from './ControleSuiviPanel'
+import { repereDuType } from './controleSuiviTexte'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
@@ -1044,6 +1045,18 @@ describe('ControleSuiviPanel — détail par étape', () => {
     expect(within(devis).getByText('Tâche')).toBeInTheDocument()
     expect(within(within(devis).getAllByRole('row')[1]).getAllByRole('cell').map((c) => c.textContent))
       .toEqual(['5', '3', '1', '0', '1', '1'])
+  })
+
+  it('L5S-164 chaque type dit son repère : le compte sous vingt cas, sinon la part et celle de la période d’avant', async () => {
+    monter()
+    await attendreVerdict()
+    fireEvent.click(screen.getByRole('button', { name: 'Détail par étape' }))
+    expect(screen.getByTestId('controle-type-contact_appel')).toHaveTextContent('12 sur 14 à temps')
+    expect(screen.getByTestId('controle-type-contact_appel')).not.toHaveTextContent('période d’avant')
+    const type = { du: 40, a_temps: 30, a_temps_pct: 75, repere: { cas: 40, precedent: 62.5, assez_de_cas: true } }
+    expect(repereDuType(type).replace(/\s/g, ' ')).toBe('75,0 % à temps, 62,5 % sur la période d’avant')
+    expect(repereDuType({ ...type, repere: { ...type.repere, precedent: null } }).replace(/\s/g, ' ')).toBe('75,0 % à temps')
+    expect(repereDuType({ ...type, repere: undefined })).toBeNull()
   })
 
   it('les colonnes portent les six mesures du contrat, dans l\'ordre', async () => {

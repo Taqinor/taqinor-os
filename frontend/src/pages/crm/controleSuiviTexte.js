@@ -249,6 +249,18 @@ export function partOuCompte(n, total, pct) {
   return assezDeCas(total) ? formatPercent(pct, { decimals: 1 }) : `${nombre(n)} sur ${nombre(total)}`
 }
 
+/** D-SUIVI-24 — les retards qui ne sont pas des étapes : « dont 2 rappels posés à la main » ; '' sans aucun. */
+export const dontRappels = (n) => (n > 0 ? `dont ${nombre(n)} ${pl(n, 'rappel posé', 'rappels posés')} à la main` : '')
+
+/** L5S-164 — le repère d'un type d'étape : la part à temps et celle de la période d'avant ; trop peu de cas
+ *  (`repere.assez_de_cas` faux) : le compte seul. `null` sans repère servi. */
+export function repereDuType({ a_temps, du, a_temps_pct, repere }) {
+  if (!repere || a_temps_pct == null) return null
+  if (!repere.assez_de_cas) return `${nombre(a_temps)} sur ${nombre(du)} à temps`
+  const avant = repere.precedent == null ? '' : `, ${formatPercent(repere.precedent, { decimals: 1 })} sur la période d’avant`
+  return `${formatPercent(a_temps_pct, { decimals: 1 })} à temps${avant}`
+}
+
 /** « Sur 14 jours : 36 étapes sur 42 traitées à temps (86 %), 3 traitées en retard, 1 sautée,
  *  2 toujours en retard — dont 6 reportées au moins une fois. »
  *  `ouvert` = encore à faire ET déjà en retard (contrat `notes.verdict`) ; `reportees` est

@@ -279,6 +279,13 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(screen.getByTestId('equipe-jour-103')).toHaveTextContent('aucune activité')
   })
 
+  it.each([[[0, 0, 0], ''], [[1, 0, 0], ', dont 1 rappel posé à la main'], [[1, 0, 2], ', dont 3 rappels posés à la main']])('D-SUIVI-24 %j : la phrase dit les rappels posés à la main', async (comptes, dit) => {
+    const equipe = equipeDe(3)
+    equipe.membres = equipe.membres.map((m, i) => ({ ...m, suivi: { ...m.suivi, rappels_manuels_en_retard: comptes[i] } }))
+    await monter(controle(), equipe)
+    expect(screen.getByText(`Les retards sont ceux du contrôle du suivi${dit}.`)).toBeInTheDocument()
+  })
+
   it('L5S-171 les comptes servis par le serveur : fermé ou sans connexion, avec leurs nombres, sans aucune lecture de plus', async () => {
     const user = userEvent.setup()
     servir(controle())
