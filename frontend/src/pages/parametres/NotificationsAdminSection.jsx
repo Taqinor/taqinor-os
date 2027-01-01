@@ -1,3 +1,4 @@
+import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Send, CheckCircle2, XCircle } from 'lucide-react'
 import notificationsApi from '../../api/notificationsApi'
@@ -12,7 +13,7 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import useBrouillonGarde from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
-import { EtatEnregistrement } from './SectionEnregistrement'
+import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
 
 /* ============================================================================
    WIR154 — Administration Notifications (Paramètres > Notifications). Quatre
@@ -48,6 +49,7 @@ const ROLES = [
 ]
 
 function RoutingRulesPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [rules, setRules] = useState([])
   const [loading, setLoading] = useState(true)
@@ -118,7 +120,7 @@ function RoutingRulesPanel() {
             </SelectContent>
           </Select>
         </div>
-        <Button type="button" onClick={creer}><Plus className="size-4" /> Ajouter</Button>
+        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       {loading ? <Spinner /> : rules.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune règle définie.</p>
@@ -145,6 +147,7 @@ function RoutingRulesPanel() {
 }
 
 function CalendrierPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [wh, setWh] = useState(null)
   const [holidays, setHolidays] = useState([])
@@ -220,7 +223,7 @@ function CalendrierPanel() {
           <Input type="number" step="any" value={wh.hours_per_day ?? ''}
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
         </div>
-        <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>
+        {estAdmin && <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>}
         <EtatEnregistrement resultat={resultat} />
       </div>
 
@@ -241,7 +244,7 @@ function CalendrierPanel() {
                   onCheckedChange={(v) => setHolForm((f) => ({ ...f, recurrent_annuel: !!v }))} />
           Récurrent
         </label>
-        <Button type="button" onClick={ajouterFerie}><Plus className="size-4" /> Ajouter</Button>
+        {estAdmin && <Button type="button" onClick={ajouterFerie}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       {/* CAD42 — « Récurrent » figerait une fête lunaire sur la même date
           grégorienne, pour toujours. On avertit à la SAISIE plutôt que de
@@ -278,6 +281,7 @@ function CalendrierPanel() {
 }
 
 function AnnoncesPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
@@ -334,7 +338,7 @@ function AnnoncesPanel() {
                   onCheckedChange={(v) => setForm((f) => ({ ...f, lecture_obligatoire: !!v }))} />
           Lecture obligatoire
         </label>
-        <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>
+        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : annonces.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune annonce.</p>
@@ -368,6 +372,7 @@ function AnnoncesPanel() {
 }
 
 function WhatsAppTemplatesPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -426,7 +431,7 @@ function WhatsAppTemplatesPanel() {
           <Input value={form.body_fr}
                  onChange={(e) => setForm((f) => ({ ...f, body_fr: e.target.value }))} />
         </div>
-        <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>
+        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun gabarit.</p>
@@ -469,12 +474,16 @@ function WhatsAppTemplatesPanel() {
 }
 
 export default function NotificationsAdminSection() {
+  const estAdmin = useIsAdmin() // TP-42 — écritures `IsAdminRole` côté serveur
   return (
     <div>
+      {!estAdmin && <PhraseLectureSeule />}
+      <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />
       <AnnoncesPanel />
       <WhatsAppTemplatesPanel />
+      </fieldset>
     </div>
   )
 }

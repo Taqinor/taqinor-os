@@ -57,9 +57,9 @@ function champsServis() {
 const CHAMPS_LOT5 = champsServis()
 
 // ALEC28 — l'écran lit le droit `journal_activite_voir` (historique masqué sans).
-function rendreEcran() {
+function rendreEcran(auth = { role: 'admin', role_nom: null, permissions: [] }) {
   const store = configureStore({
-    reducer: { auth: (s = { role: 'admin', role_nom: null, permissions: [] }) => s },
+    reducer: { auth: (s = auth) => s },
   })
   return render(<Provider store={store}><TarificationSection /></Provider>)
 }
@@ -435,5 +435,15 @@ describe('TP-39 tarification : réseau coupé', () => {
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByText(/Non enregistré, votre saisie est gardée\./))
       .toHaveAttribute('role', 'alert')
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 TarificationSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
+    await waitFor(() => expect(champ('tou_source')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })

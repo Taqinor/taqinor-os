@@ -7,6 +7,7 @@
 //
 // Section autonome (comme StatutsSection) : charge ses propres réglages, édite
 // en local, enregistre via parametresApi.updateDocumentTemplates.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useCallback, useEffect, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -128,6 +129,7 @@ export default function DocumentsSection() {
   const [version, setVersion] = useState(1)
   const { resultat, reussir, echouer } = useResultatEnregistrement([form, bullets, cgvPro])
   const [saving, setSaving] = useState(false)
+  const peutModifier = useCanModifierParametres() // TP-42
   // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const recaler = useBrouillonGarde([form, bullets, cgvPro])
@@ -306,7 +308,7 @@ export default function DocumentsSection() {
       )}
 
       <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        desactive={lectureEchouee} />
+        lectureSeule={!peutModifier} desactive={lectureEchouee} />
     </>
   )
 }

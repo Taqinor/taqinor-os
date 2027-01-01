@@ -1,6 +1,7 @@
 // Onglet « Messages & relances » de la page Paramètres (niveaux de relance,
 // modèles WhatsApp FR/Darija). Restylé sur le système de design (@/ui) ;
 // champs, libellés et comportement identiques.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { AlertCircle, Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
 import { SectionTitle, Field } from './peComponents'
@@ -32,6 +33,7 @@ export default function MessagesSection({
   messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
   echecs = {}, relire = {},
 }) {
+  const peutModifier = useCanModifierParametres() // TP-42
   return (
     <>
       {/* Niveaux de relance */}
@@ -87,12 +89,14 @@ export default function MessagesSection({
             <Button type="button" size="sm" variant="outline" onClick={addNiveau}>
               <Plus className="size-3.5" aria-hidden="true" /> Ajouter un niveau
             </Button>
-            <Button type="button" variant={niveauxSaved ? 'success' : 'destructive'}
-                    onClick={saveNiveaux}>
-              {niveauxSaved ? (
-                <><Check className="size-4" aria-hidden="true" /> Niveaux enregistrés</>
-              ) : 'Enregistrer les niveaux'}
-            </Button>
+            {peutModifier && (
+              <Button type="button" variant={niveauxSaved ? 'success' : 'destructive'}
+                      onClick={saveNiveaux}>
+                {niveauxSaved ? (
+                  <><Check className="size-4" aria-hidden="true" /> Niveaux enregistrés</>
+                ) : 'Enregistrer les niveaux'}
+              </Button>
+            )}
           </div>
           {/* ERR63 — échec par-ligne remonté en français (au lieu d'être avalé). */}
           {niveauxError && (
@@ -152,13 +156,15 @@ export default function MessagesSection({
                 )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                <Button type="button" size="sm"
-                        variant={msgSavedCle === m.cle ? 'success' : 'default'}
-                        onClick={() => saveMessage(m)}>
-                  {msgSavedCle === m.cle ? (
-                    <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
-                  ) : 'Enregistrer'}
-                </Button>
+                {peutModifier && (
+                  <Button type="button" size="sm"
+                          variant={msgSavedCle === m.cle ? 'success' : 'default'}
+                          onClick={() => saveMessage(m)}>
+                    {msgSavedCle === m.cle ? (
+                      <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
+                    ) : 'Enregistrer'}
+                  </Button>
+                )}
                 {/* L776 — réinitialiser ce modèle au texte par défaut. */}
                 {resetMessage && (
                   <Button type="button" size="sm" variant="outline"

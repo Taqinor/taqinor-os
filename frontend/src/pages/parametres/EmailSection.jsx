@@ -5,6 +5,7 @@
 // variables d'environnement côté serveur ; tant qu'aucune clé n'est posée,
 // l'envoi reste un NO-OP qui préserve le comportement actuel (aucun email réel
 // n'est envoyé). Aucun secret n'est affiché ici.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useEffect, useState } from 'react'
 import { CheckCircle2, AlertCircle, Mail, Inbox, Check, RotateCcw } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
@@ -25,6 +26,7 @@ const LANGUES_TRADUITES = [
 ]
 
 export default function EmailSection() {
+  const peutModifier = useCanModifierParametres() // TP-42
   const [config, setConfig] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -211,17 +213,19 @@ export default function EmailSection() {
                 </details>
               ))}
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                <Button type="button" size="sm"
-                        variant={cleRetour === t.cle && resultat?.ok ? 'success' : 'default'}
-                        onClick={() => saveTemplate(t)}>
-                  {cleRetour === t.cle && resultat?.ok ? (
-                    <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
-                  ) : 'Enregistrer'}
-                </Button>
-                <Button type="button" size="sm" variant="outline"
-                        onClick={() => resetTemplate(t)}>
-                  <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
-                </Button>
+                {peutModifier && (<>
+                  <Button type="button" size="sm"
+                          variant={cleRetour === t.cle && resultat?.ok ? 'success' : 'default'}
+                          onClick={() => saveTemplate(t)}>
+                    {cleRetour === t.cle && resultat?.ok ? (
+                      <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
+                    ) : 'Enregistrer'}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline"
+                          onClick={() => resetTemplate(t)}>
+                    <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
+                  </Button>
+                </>)}
                 {cleRetour === t.cle && !resultat?.ok && <EtatEnregistrement resultat={resultat} />}
               </div>
             </div>

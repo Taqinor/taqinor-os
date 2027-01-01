@@ -8,6 +8,7 @@
 // gère son propre état d'édition et s'enregistre via l'endpoint dédié
 // (parametresApi.saveStatuts). Tant que rien n'est modifié, l'affichage reste
 // identique aux libellés codés en dur.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Save, CheckCircle2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -51,6 +52,7 @@ function DomaineList({ domaine, label, hint, icon }) {
   const [rows, setRows] = useState(null) // null = en cours de chargement
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [saving, setSaving] = useState(false)
+  const peutModifier = useCanModifierParametres() // TP-42
   const { resultat, reussir, echouer } = useResultatEnregistrement(rows)
   const recaler = useBrouillonGarde(rows)
 
@@ -154,7 +156,7 @@ function DomaineList({ domaine, label, hint, icon }) {
               ))}
             </div>
 
-            <BoutonEnregistrer save={save} saving={saving} resultat={resultat} />
+            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} />}
           </>
         )}
       </CardContent>

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { screen, cleanup, fireEvent } from '@testing-library/react'
 
 vi.mock('../../api/parametresApi', () => ({
   default: { getStatutsEffective: vi.fn(), saveStatuts: vi.fn() },
@@ -7,6 +7,11 @@ vi.mock('../../api/parametresApi', () => ({
 
 import parametresApi from '../../api/parametresApi'
 import StatutsSection from './StatutsSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 // TP-11 — une lecture ratée ne laisse ni liste vide ni « Enregistrer ».
 describe('TP-11 statuts illisibles', () => {
@@ -15,7 +20,7 @@ describe('TP-11 statuts illisibles', () => {
   it('dit « Chargement impossible » par liste, sans « Enregistrer », puis relit', async () => {
     parametresApi.getStatutsEffective.mockImplementation(
       () => Promise.reject({ response: { status: 500 } }))
-    render(<StatutsSection />)
+    afficher(<StatutsSection />)
     expect(await screen.findAllByText('Chargement impossible.')).toHaveLength(3)
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     parametresApi.getStatutsEffective.mockImplementation(() => Promise.resolve({
@@ -38,7 +43,7 @@ describe('TP-39 statuts : le résultat reste à côté du bouton', () => {
     servir()
     parametresApi.saveStatuts.mockImplementation(
       () => Promise.reject(new Error('Network Error')))
-    render(<StatutsSection />)
+    afficher(<StatutsSection />)
     const champ = await screen.findByLabelText('Libellé du statut a')
     fireEvent.change(champ, { target: { value: 'En cours' } })
     const boutons = screen.getAllByRole('button', { name: /^Enregistrer$/ })
@@ -52,7 +57,7 @@ describe('TP-39 statuts : le résultat reste à côté du bouton', () => {
     servir()
     parametresApi.saveStatuts.mockImplementation(() => Promise.resolve({ data: {
       results: [{ cle: 'a', libelle: 'Neuf', libelle_defaut: 'Ouvert', actif: true }] } }))
-    render(<StatutsSection />)
+    afficher(<StatutsSection />)
     const champ = await screen.findByLabelText('Libellé du statut a')
     fireEvent.change(champ, { target: { value: 'Neuf' } })
     fireEvent.click(screen.getAllByRole('button', { name: /^Enregistrer$/ })[1])
@@ -61,5 +66,15 @@ describe('TP-39 statuts : le résultat reste à côté du bouton', () => {
     expect(screen.getByRole('button', { name: /Enregistré !/ })).toBeInTheDocument()
     fireEvent.change(champ, { target: { value: 'Autre' } })
     expect(screen.queryByRole('button', { name: /Enregistré !/ })).toBeNull()
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est dite par la page).
+describe('TP-42 StatutsSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    afficher(<StatutsSection />, LECTEUR)
+    await screen.findAllByDisplayValue('Ouvert')
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
   })
 })

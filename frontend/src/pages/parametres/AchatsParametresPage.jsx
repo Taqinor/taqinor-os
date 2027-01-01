@@ -1,3 +1,4 @@
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useEffect, useState } from 'react'
 import useFormulaireReglages from './useFormulaireReglages'
 import { Link } from 'react-router-dom'
@@ -43,6 +44,7 @@ export default function AchatsParametresPage() {
   const {
     id, setId, form, setForm, loading, setLoading, saving, setSaving, setField, ...retour
   } = useFormulaireReglages(emptyForm)
+  const peutModifier = useCanModifierParametres() // TP-42
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }  // AERR124 — fini le « Enregistrer » muet
@@ -125,7 +127,8 @@ export default function AchatsParametresPage() {
           Réglages illisibles — paramètres achats non lus, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <FormulaireReglages onSubmit={submit} saving={saving} resultat={retour.resultat} disabled={!id || echecLecture}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={retour.resultat}
+        lectureSeule={!peutModifier} disabled={!id || echecLecture}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

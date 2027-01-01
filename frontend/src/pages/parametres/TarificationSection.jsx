@@ -16,6 +16,7 @@
 // AUCUNE valeur n'y est préremplie : un champ vide reste vide, et chaque bloc
 // porte ses champs source/date. Un refus (avant envoi ou 400 du serveur, clé =
 // nom du champ) s'affiche SOUS le champ fautif, et un bandeau le nomme.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useCallback, useEffect, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -53,6 +54,7 @@ export default function TarificationSection() {
   const [tiers, setTiers] = useState([])
   const [version, setVersion] = useState(1)
   const [saving, setSaving] = useState(false)
+  const peutModifier = useCanModifierParametres() // TP-42
   // VX233 — historique de la tarification, révélé à la demande.
   const [showHistory, setShowHistory] = useState(false)
   // ALEC28 (D-ALEC-3) — l'historique lit le journal : `journal_activite_voir`.
@@ -473,7 +475,7 @@ export default function TarificationSection() {
       )}
 
       <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        desactive={lectureEchouee} />
+        lectureSeule={!peutModifier} desactive={lectureEchouee} />
 
       {/* VX233 — historique des changements de la TARIFICATION (section
           « tarification » seule) : qui a changé le barème/ROI, quand,

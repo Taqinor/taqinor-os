@@ -12,6 +12,8 @@
 // Section autonome (comme ReferentielsSection) : elle charge ses données et
 // écrit via parametresApi. L'écriture est réservée admin/responsable côté
 // serveur (403 sinon).
+import { PhraseLectureSeule } from './SectionEnregistrement'
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -61,6 +63,7 @@ const CLASSE_SELECT = 'h-9 w-full rounded-md border border-input bg-card px-2 te
 export default function RealisationsSection() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
+  const peutModifier = useCanModifierParametres() // TP-42
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState(BROUILLON_VIDE)
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
@@ -165,9 +168,9 @@ export default function RealisationsSection() {
                     <option key={cle} value={cle}>{libelle}</option>
                   ))}
                 </select>
-                <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
+                <Switch checked={row.actif} disabled={!peutModifier} onCheckedChange={() => toggle(row)}
                   aria-label="Active" />
-                <IconButton title="Supprimer" onClick={() => remove(row)}>
+                <IconButton title="Supprimer" disabled={!peutModifier} onClick={() => remove(row)}>
                   <Trash2 size={16} />
                 </IconButton>
               </div>
@@ -199,7 +202,9 @@ export default function RealisationsSection() {
             tant qu'aucune n'existe, la touche J4 n'est pas posée pour eux.
           </p>
           <div className="sm:col-span-2">
-            <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>
+            {peutModifier
+              ? <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>
+              : <PhraseLectureSeule />}
           </div>
         </div>
       </CardContent>

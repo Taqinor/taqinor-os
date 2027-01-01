@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* CIQ313 — Paramètres › Documents : « CGV commerciales » et « CGV
@@ -21,6 +21,11 @@ vi.mock('../../ui/confirm', () => ({
 }))
 
 import DocumentsSection from './DocumentsSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -34,7 +39,7 @@ async function rendre(cgvParMode = {}) {
   getDocumentTemplates.mockResolvedValue({ data: {
     cgv_titre: '', cgv_bullets: null, cgv_par_mode: cgvParMode, version: 3,
   } })
-  render(<DocumentsSection />)
+  afficher(<DocumentsSection />)
   await screen.findByTestId('cgv-pro')
 }
 
@@ -102,13 +107,13 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     getDocumentTemplates.mockResolvedValue({ data: {
       cgv_titre: '', cgv_bullets: ['Tarifs de référence : barème ONEE/SRM'], cgv_par_mode: {}, version: 3,
     } })
-    render(<DocumentsSection />)
+    afficher(<DocumentsSection />)
     expect(await screen.findByLabelText('Puce 1')).toHaveValue('Tarifs de référence : barème ONEE/SRM')
   })
 
   it('serveur sans cgv_par_mode : les éditeurs ne s’affichent pas', async () => {
     getDocumentTemplates.mockResolvedValue({ data: { cgv_titre: '', version: 1 } })
-    render(<DocumentsSection />)
+    afficher(<DocumentsSection />)
     await screen.findByLabelText('Puce 1')
     expect(screen.queryByTestId('cgv-pro')).toBeNull()
   })
@@ -127,5 +132,15 @@ describe('TP-39 documents : l’échec reste à côté du bouton', () => {
     expect(alerte).toHaveTextContent('Non enregistré, votre saisie est gardée.')
     expect(alerte).toHaveTextContent('Titre trop long.')
     expect(screen.getByLabelText('Puce 1 — CGV industrielles')).toHaveValue('Réserves.')
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 DocumentsSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    afficher(<DocumentsSection />, LECTEUR)
+    await screen.findByTestId('cgv-pro')
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })

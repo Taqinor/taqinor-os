@@ -18,9 +18,21 @@ export function EtatEnregistrement({ resultat }) {
   )
 }
 
+/* TP-42 — en lecture seule, la phrase prend la place du bouton. Les onglets de
+   `TABS_ECRITURE_PARAMETRES` la disent déjà en tête de page : là, la section
+   retire seulement son bouton. */
+export function PhraseLectureSeule() {
+  return (
+    <p data-testid="section-lecture-seule" className="text-sm text-muted-foreground">
+      Lecture seule : votre rôle ne permet pas de modifier ces réglages.
+    </p>
+  )
+}
+
 /* Après un succès le bouton lui-même dit « Enregistré ! » (pas de second
    message) ; après un échec la phrase paraît à côté de lui. */
-export function BoutonEnregistrer({ save, saving, resultat, desactive = false }) {
+export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false }) {
+  if (lectureSeule) return <PhraseLectureSeule />
   const saved = Boolean(resultat?.ok)
   return (
     <span className="inline-flex flex-wrap items-center gap-2">

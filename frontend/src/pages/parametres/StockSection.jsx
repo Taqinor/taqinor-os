@@ -1,6 +1,7 @@
 // Onglet « Stock » de la page Paramètres (marques, catégories, fournisseurs).
 // Restylé sur le système de design (@/ui) ; champs, libellés et comportement
 // identiques.
+import { PhraseLectureSeule } from './SectionEnregistrement'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   createCategorie, updateCategorie, deleteCategorie,
@@ -50,7 +51,7 @@ export default function StockSection({
                       onCheckedChange={v => setForm(f => ({ ...f, stock_scan_actif: v }))} />
               Scan code-barres (panneaux de réception scan-first)
             </label>
-            {boutonEnregistrer}
+            {lectureSeule ? <PhraseLectureSeule /> : boutonEnregistrer}
           </div>
       </CarteSection>
       {/* Stock — Marques */}
