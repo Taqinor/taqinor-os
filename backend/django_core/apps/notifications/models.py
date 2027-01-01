@@ -107,6 +107,9 @@ class Notification(models.Model):
     auteur = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,  # on_delete: trace (auteur du geste)
         null=True, blank=True, related_name='+')
+    # NT-13 — vue dans la cloche ouverte (la pastille se vide) ; elle reste
+    # « non lue » ligne par ligne.
+    vue_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Notification'

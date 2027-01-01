@@ -21,6 +21,7 @@ vi.mock('../../api/notificationsApi', () => ({
     unreadCount: vi.fn(),
     markRead: vi.fn(),
     markAllRead: vi.fn(),
+    marquerVues: vi.fn(() => Promise.resolve({ data: {} })),
     attentionSummary: vi.fn(() => Promise.resolve({ data: { approbations: 0 } })),
   },
 }))
@@ -169,6 +170,27 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('YA')).toBeInTheDocument()
     expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
     expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
+  })
+
+  it('la pastille ignore les informations, et le compteur suit le geste sans attendre le sondage (NT-13)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue(
+      { data: { unread: 42, actions: 2, infos: 40, non_vues: 0 } })
+    notificationsApi.markRead.mockResolvedValue({})
+    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
+      { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
+      { id: 2, title: 'Visite à valider', read: false, is_action: true, link: '/visites/2' },
+    ] } })
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByLabelText('Notifications : 0'))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    expect(screen.getByRole('tab', { name: /Activités ?2/ })).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[0])
+      for (let i = 0; i < 4; i++) await Promise.resolve()
+    })
+    expect(screen.getByRole('tab', { name: /Activités ?1/ })).toBeInTheDocument()
   })
 
   it('premier chargement rejeté : « Notifications indisponibles », jamais Rien à signaler', async () => {

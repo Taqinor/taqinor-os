@@ -66,6 +66,25 @@ class AttentionCountersTests(TestCase):
         self.assertEqual(resp.data['actions'], 1)
         self.assertEqual(resp.data['infos'], 1)
 
+    def test_la_pastille_compte_les_a_faire_jamais_vus(self):
+        # NT-13 — 40 informations : rien ; ouvrir la cloche vide la pastille,
+        # la ligne reste non lue.
+        base = '/api/django/notifications/notifications/'
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user,
+            event_type=EventType.DEVIS_OPENED, title='Info')
+            for _ in range(40)])
+        self.assertEqual(
+            self.api.get(f'{base}unread-count/').data['non_vues'], 0)
+        Notification.objects.create(
+            company=self.company, recipient=self.user,
+            event_type=EventType.LEAD_ASSIGNED, title='À faire')
+        self.assertEqual(
+            self.api.get(f'{base}unread-count/').data['non_vues'], 1)
+        self.assertEqual(self.api.post(f'{base}vues/').status_code, 200)
+        apres = self.api.get(f'{base}unread-count/').data
+        self.assertEqual((apres['non_vues'], apres['actions']), (0, 1))
+
     def test_serializer_exposes_severity_category_is_action(self):
         Notification.objects.create(
             company=self.company, recipient=self.user,

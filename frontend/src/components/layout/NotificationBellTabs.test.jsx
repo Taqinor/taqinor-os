@@ -81,12 +81,16 @@ describe('NotificationBell — onglets internes déclaratifs (VX14)', () => {
   })
   afterEach(() => {
     cleanup()
+    localStorage.clear()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
   it('affiche 4 onglets, un seul groupe actif à la fois, compteurs corrects', async () => {
     renderBell()
+    await act(async () => { await Promise.resolve() })
+    // 3 alertes calculées + 0 notification = 3, tant que la cloche est fermée.
+    expect(screen.getByLabelText('Notifications : 3')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
 
     await act(async () => { await Promise.resolve() })
@@ -116,9 +120,10 @@ describe('NotificationBell — onglets internes déclaratifs (VX14)', () => {
     expect(screen.getByText('FAC-001')).toBeInTheDocument()
     expect(screen.queryByText('Onduleur X')).not.toBeInTheDocument()
 
-    // Le compteur total (somme des groupes) reste correct sur le bouton cloche :
-    // 3 alertes dérivées + 0 non-lu du feed = 3.
-    expect(screen.getByLabelText('Notifications : 3')).toBeInTheDocument()
+    // NT-13 — ouvrir la cloche vide la pastille, et la refermer ne la remet pas.
+    expect(screen.getByLabelText('Notifications : 0')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Notifications : 0'))
+    expect(screen.getByLabelText('Notifications : 0')).toBeInTheDocument()
   })
 
   it('onglet vide affiche un message dédié plutôt qu’un panneau vide silencieux', async () => {

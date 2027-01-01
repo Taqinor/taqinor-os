@@ -80,6 +80,7 @@ _UNREAD_COUNT = inline_serializer('NotificationsNonLues', {
     'unread': serializers.IntegerField(),
     'actions': serializers.IntegerField(),
     'infos': serializers.IntegerField(),
+    'non_vues': serializers.IntegerField(),
 })
 _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'event_type': serializers.CharField(),
@@ -175,7 +176,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(read=False)
         # ASUP43 — le badge (`unread_count`) et « tout marquer lu » portent sur ce
         # que la LISTE montre : jamais les non-lues archivées par la purge.
-        if self.action in ('list', 'unread_count', 'mark_all_read'):
+        if self.action in (
+                'list', 'unread_count', 'mark_all_read', 'marquer_vues'):
             # VX209(c) — `list()` renvoyait TOUT sans borne (croissance sans
             # fin). Bornée à 90 j + non archivées (la purge quotidienne
             # supprime les lues > 60 j et archive les non-lues > 60 j — cette
@@ -198,12 +200,24 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         # vs INFOS (point gris) — un `DIGEST` (ou tout event non-action) ne
         # doit JAMAIS gonfler le badge d'actions. Additif : `unread` reste le
         # total inchangé pour les consommateurs existants.
-        actions = sum(
-            1 for et in qs.values_list('event_type', flat=True)
-            if severity_module.is_action(et))
+        vues = [vue for et, vue in qs.values_list('event_type', 'vue_le')
+                if severity_module.is_action(et)]
+        actions = len(vues)
         return Response({
             'unread': count, 'actions': actions, 'infos': count - actions,
+            # NT-13 — la pastille : les « à faire » non lus et jamais vus.
+            'non_vues': vues.count(None),
         })
+
+    @extend_schema(request=None, responses=_OK_UPDATED)
+    @action(detail=False, methods=['post'], url_path='vues')
+    def marquer_vues(self, request):
+        """NT-13 — la cloche vient d'être ouverte : la pastille se vide."""
+        ids = list(self.get_queryset().filter(
+            vue_le__isnull=True).values_list('id', flat=True))
+        updated = Notification.objects.filter(
+            id__in=ids, recipient=request.user).update(vue_le=timezone.now())
+        return Response({'updated': updated, 'ids': ids})
 
     @extend_schema(request=None, responses=NotificationSerializer)
     @action(detail=True, methods=['post'], url_path='read')

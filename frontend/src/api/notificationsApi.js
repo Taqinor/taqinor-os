@@ -10,6 +10,8 @@ const notificationsApi = {
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
+  // NT-13 — la cloche vient d'être ouverte : la pastille se vide.
+  marquerVues: () => api.post('/notifications/notifications/vues/'),
 
   // ── Préférences de canaux par événement ──
   getPreferences: () => api.get('/notifications/preferences/'),

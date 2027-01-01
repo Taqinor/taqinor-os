@@ -12,6 +12,7 @@
 // fait qu'enregistrer la PERMISSION ; l'abonnement réel sera ajouté ensuite.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useSelector } from 'react-redux'
 import {
   Bell, Clock, ShieldCheck, Banknote, X, BellRing, Check, Settings,
   CalendarClock, RefreshCw, Inbox,
@@ -36,6 +37,7 @@ import AttentionPeek from '../../features/queue/AttentionPeek'
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
 import LigneNotification from './LigneNotification'
+import { lireVues, nonVues, retenirVues } from './clocheVues'
 
 // Bip court (Web Audio) joué à l'arrivée d'une nouvelle notification quand
 // l'app est ouverte. Best-effort : échoue silencieusement si l'autoplay audio
@@ -202,13 +204,14 @@ export default function NotificationBell() {
   const [loaded, setLoaded] = useState(false)
   // N75 — notifications in-app PERSISTÉES (moteur unifié) : feed + compteur.
   const [feed, setFeed] = useState([])
-  const [feedUnread, setFeedUnread] = useState(0)
   // AERR127 — sondage du fil rejeté : le fil affiché reste (jamais vidé).
   const [feedError, setFeedError] = useState(false)
-  // VX208(b) — deux compteurs distincts : ACTIONS (badge rouge cloche, un
-  // `DIGEST` n'y contribue JAMAIS) vs INFOS (point gris, informationnel).
-  const [feedActionsUnread, setFeedActionsUnread] = useState(0)
-  const [feedInfosUnread, setFeedInfosUnread] = useState(0)
+  // VX208(b)/NT-13 — non lues (`unread` = `actions` + `infos`) et, pour la
+  // pastille, `non_vues` : les « à faire » que la cloche n'a jamais montrés.
+  const [compte, setCompte] = useState({ unread: 0, actions: 0, infos: 0, non_vues: 0 })
+  const { unread: feedUnread, actions: feedActionsUnread, infos: feedInfosUnread } = compte
+  const utilisateurId = useSelector((s) => s.auth?.user?.id)
+  const [vues, setVues] = useState(() => lireVues(utilisateurId))
   const [open, setOpen] = useState(false)
   // NTADM19 — annonces produit. Chargées PARESSEUSEMENT à la première
   // ouverture du panneau (jamais au montage) : la cloche vit sur toute la
@@ -315,11 +318,11 @@ export default function NotificationBell() {
           refreshFeed(true)
         }
         prevUnreadRef.current = n
-        setFeedUnread(n)
-        // VX208(b) — additif : `actions`/`infos` n'existent que depuis ce
-        // fix ; `?? 0` couvre un backend pas encore redéployé.
-        setFeedActionsUnread(r.data?.actions ?? 0)
-        setFeedInfosUnread(r.data?.infos ?? 0)
+        // `?? 0` couvre un backend pas encore redéployé.
+        setCompte({
+          unread: n, actions: r.data?.actions ?? 0, infos: r.data?.infos ?? 0,
+          non_vues: r.data?.non_vues ?? r.data?.actions ?? 0,
+        })
         // Un succès lève immédiatement l'indicateur de panne prolongée.
         unreadFailRef.current = 0
         setStalled(false)
@@ -350,23 +353,37 @@ export default function NotificationBell() {
     { fn: checkUnread, intervalMs: 30 * 1000 },
   ])
 
+  // NT-13 — les compteurs suivent le geste, sans attendre le sondage : les
+  // lignes `ids` passent à lu (ou à non lu). Le repère du sondage suit aussi :
+  // remettre une ligne « non lue » n'est pas une arrivée (ni bip, ni toast).
+  const basculer = (ids, lu) => {
+    const changees = feed.filter((n) => ids.includes(n.id) && Boolean(n.read) !== lu)
+    const actions = changees.filter((n) => n.is_action).length
+    const sens = lu ? -1 : 1
+    const borne = (v) => Math.max(0, v)
+    setFeed((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, read: lu } : n)))
+    setCompte((c) => ({
+      unread: borne(c.unread + sens * changees.length),
+      actions: borne(c.actions + sens * actions),
+      infos: borne(c.infos + sens * (changees.length - actions)),
+      non_vues: lu ? borne(c.non_vues - actions) : c.non_vues,
+    }))
+    if (prevUnreadRef.current !== null) {
+      prevUnreadRef.current = borne(prevUnreadRef.current + sens * changees.length)
+    }
+  }
+
   // Marque une notification persistée comme lue, puis recharge le compteur.
   // On ne met à jour l'UI QUE si le serveur a confirmé (succès) : un échec ne
   // doit pas faire chuter le compteur faussement — le prochain poll fait foi.
   const markOne = (id) => {
-    notificationsApi.markRead(id).then(() => {
-      setFeed((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
-      setFeedUnread((c) => Math.max(0, c - 1))
-    }).catch(() => {})
+    notificationsApi.markRead(id).then(() => basculer([id], true)).catch(() => {})
   }
 
   // VX208(c) — bouton « Marquer non-lu » : `mark_unread` (`views.py:68`,
   // `notificationsApi.js:11`) existait déjà sans le moindre consommateur.
   const markOneUnread = (id) => {
-    notificationsApi.markUnread(id).then(() => {
-      setFeed((prev) => prev.map((n) => (n.id === id ? { ...n, read: false } : n)))
-      setFeedUnread((c) => c + 1)
-    }).catch(() => {})
+    notificationsApi.markUnread(id).then(() => basculer([id], false)).catch(() => {})
   }
 
   // VX208(c) — « Tout lu » cesse d'être irréversible : le backend renvoie
@@ -379,14 +396,16 @@ export default function NotificationBell() {
     notificationsApi.markAllRead().then((r) => {
       const ids = r.data?.ids ?? []
       const prevFeed = feed
-      const prevUnread = feedUnread
+      const prevCompte = compte
       setFeed((prev) => prev.map((n) => ({ ...n, read: true })))
-      setFeedUnread(0)
+      setCompte({ unread: 0, actions: 0, infos: 0, non_vues: 0 })
+      prevUnreadRef.current = 0
       toastWithUndo({
         message: `${ids.length || 'Tout'} marqué${ids.length > 1 ? 's' : ''} lu.`,
         onUndo: () => {
           setFeed(prevFeed)
-          setFeedUnread(prevUnread)
+          setCompte(prevCompte)
+          prevUnreadRef.current = prevCompte.unread
           ids.forEach((id) => { notificationsApi.markUnread(id).catch(() => {}) })
         },
       })
@@ -405,28 +424,19 @@ export default function NotificationBell() {
     })
     if (idsToMark.length === 0) return
     const prevFeed = feed
-    const prevUnread = feedUnread
-    setFeed((prev) => prev.map((f) => (
-      idsToMark.includes(f.id) ? { ...f, read: true } : f)))
-    setFeedUnread((c) => Math.max(0, c - idsToMark.length))
+    const prevCompte = compte
+    basculer(idsToMark, true)
     idsToMark.forEach((id) => { notificationsApi.markRead(id).catch(() => {}) })
     toastWithUndo({
       message: `${idsToMark.length} notification${idsToMark.length > 1 ? 's' : ''} marquée${idsToMark.length > 1 ? 's' : ''} lue${idsToMark.length > 1 ? 's' : ''}.`,
       onUndo: () => {
         setFeed(prevFeed)
-        setFeedUnread(prevUnread)
+        setCompte(prevCompte)
+        prevUnreadRef.current = prevCompte.unread
         idsToMark.forEach((id) => { notificationsApi.markUnread(id).catch(() => {}) })
       },
     })
   }
-
-  useEffect(() => {
-    const onDoc = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [])
 
   // NTADM19 — chargement PARESSEUX des annonces : uniquement quand le panneau
   // est ouvert (jamais au montage de la coquille).
@@ -435,16 +445,30 @@ export default function NotificationBell() {
   }, [open, refreshAnnonces])
 
   const derivedTotal = data?.total ?? 0
-  // Le compteur de la cloche cumule les alertes dérivées et les notifications
-  // in-app persistées non lues. VX207 — inclut désormais les approbations en
-  // attente (même compteur canonique `attention-summary` que le badge
-  // sidebar et l'en-tête « Ma file » via `useApprobationsCount`) : avant ce
-  // fix, la cloche pouvait afficher « 0 » pendant que la rangée « N
-  // approbations » du panneau ouvert affichait 5 — un badge qui ment.
-  // VX208(b) — utilise `feedActionsUnread` (jamais `feedUnread` brut) : un
-  // `DIGEST` non lu ne doit JAMAIS gonfler ce badge ACTIONS ; il reste visible
-  // séparément (point gris INFOS) sans jamais compter ici.
-  const total = derivedTotal + feedActionsUnread + (showApprobationsRow ? approbationsTotal : 0)
+  // NT-13 — la pastille : les « à faire » jamais vus (notifications, échéances
+  // calculées, approbations du compteur partagé VX207). Jamais une information.
+  const approbations = showApprobationsRow ? approbationsTotal : 0
+  // Cloche ouverte = tout est vu, y compris ce qui arrive pendant ce temps.
+  const total = open ? 0 : compte.non_vues + nonVues(data, approbations, vues)
+
+  const toutEstVu = () => {
+    setVues(retenirVues(utilisateurId, data, approbations))
+    if (compte.non_vues === 0) return
+    setCompte((c) => ({ ...c, non_vues: 0 }))
+    notificationsApi.marquerVues().catch(() => {})
+  }
+  const ouvrir = () => { toutEstVu(); setOpen(true) }
+  const fermer = () => { toutEstVu(); setOpen(false) }
+
+  // Un clic hors du panneau ouvert le ferme.
+  useEffect(() => {
+    if (!open) return undefined
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) fermer()
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  })
 
   // VX82 — préfixe `(N)` sur le titre d'onglet quand des notifications sont
   // non lues (chrome navigateur vivant). La cloche vit dans le header, monté
@@ -465,7 +489,7 @@ export default function NotificationBell() {
   const goto = (path) => {
     if (path.startsWith('/api/')) window.location.assign(path)
     else navigate(path)
-    setOpen(false)
+    fermer()
   }
 
   // Demande l'autorisation à la DEMANDE de l'utilisateur (clic), jamais avant.
@@ -484,6 +508,9 @@ export default function NotificationBell() {
     }
   }
 
+  const digestFeed = feed.filter((n) => n.event_type === 'digest')
+  const otherFeed = dedupeByLink(feed.filter((n) => n.event_type !== 'digest'))
+
   // L'invite ne s'affiche QUE : cloche ouverte, push supporté, permission encore
   // « default » (jamais demandée), clé VAPID présente, et non fermée par l'user.
   const showPrompt =
@@ -498,7 +525,7 @@ export default function NotificationBell() {
         // « Notifications : 4 », pas « Notifications (4) » : axe-core 4.14 retire du nom ce qui est entre parenthèses,
         // le chiffre de la pastille doit y être un mot (label-content-name-mismatch). Même forme que la cloche de Tâches.
         aria-label={`Notifications : ${total > 99 ? '99+' : total}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={open ? fermer : ouvrir}
       >
         <Bell size={19} aria-hidden="true" />
         {total > 0 && <span className="nb-badge">{total > 99 ? '99+' : total}</span>}
@@ -612,12 +639,8 @@ export default function NotificationBell() {
               {/* VX208 — DIGEST est toujours une INFO pure (jamais une
                   action, jamais mêlé aux vraies notifications) : replié dans
                   son propre groupe, jamais compté dans le badge ACTIONS. */}
-              {currentTab === 'activites' && isGroupVisible('feed') && (() => {
-                const digestFeed = feed.filter((n) => n.event_type === 'digest')
-                const otherFeed = dedupeByLink(
-                  feed.filter((n) => n.event_type !== 'digest'))
-                if (otherFeed.length === 0 && digestFeed.length === 0) return null
-                return (
+              {currentTab === 'activites' && isGroupVisible('feed')
+                && (otherFeed.length > 0 || digestFeed.length > 0) && (
                   <div className="nb-group">
                     <div className="nb-group-title">
                       <BellRing size={13} aria-hidden="true" /> Activité récente
@@ -675,8 +698,7 @@ export default function NotificationBell() {
                       </details>
                     )}
                   </div>
-                )
-              })()}
+              )}
               {currentTab === 'activites' && isGroupVisible('activites_en_retard') && data && (data.activites_en_retard?.length ?? 0) > 0 && (
                 <div className="nb-group">
                   <div className="nb-group-title">
