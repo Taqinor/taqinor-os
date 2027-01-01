@@ -537,7 +537,9 @@ describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
       { id: 4, client: 8, reference: 'CH-4' }] }))
     api.get.mockClear()
     api.get.mockImplementation((url) => Promise.resolve({
-      data: url === '/users/' ? [{ id: 12, username: 'Hamza' }] : [] }))
+      data: url === '/users/' ? [{ id: 12, username: 'Hamza' },
+        { id: 13, username: 'compte_client', portee: 'portail_client' },
+        { id: 14, username: 'parti', is_active: false }] : [] }))
   })
 
   async function ouvrir(permissions = [], role = 'admin') {
@@ -569,8 +571,10 @@ describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
     await user.click(chantiers.getByRole('button', { name: /CH-3/ }))
     await user.click(within(await f.findByRole('group', { name: /Équipement/ }))
       .getByRole('button', { name: /Onduleur 12 kW/ }))
-    await user.click(within(await f.findByRole('group', { name: /Technicien/ }))
-      .getByRole('button', { name: 'Hamza' }))
+    // Ni compte de portail, ni compte fermé : seul Hamza peut être choisi.
+    const techniciens = within(await f.findByRole('group', { name: /Technicien/ }))
+    expect(techniciens.getAllByRole('button').map((b) => b.textContent)).toEqual(['Hamza'])
+    await user.click(techniciens.getByRole('button', { name: 'Hamza' }))
     await user.click(f.getByRole('button', { name: 'Créer et ouvrir le ticket' }))
     expect(savApi.createTicket).toHaveBeenCalledWith({
       client: 7, type: 'correctif', description: 'Batterie bloquée', priorite: 'haute',

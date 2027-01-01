@@ -53,8 +53,10 @@ def affecter_technicien(tickets, technicien_id, request):
     """ZSAV10 — affecte (ou retire) le technicien d'un lot, journalisé."""
     technicien = None
     if technicien_id:
-        technicien = get_user_model().objects.filter(
-            id=technicien_id, company=request.user.company).first()
+        compte = get_user_model()
+        technicien = compte.objects.filter(
+            id=technicien_id, company=request.user.company,
+            portee=compte.PORTEE_INTERNE).first()
         if technicien is None:
             raise NotFound({'technicien': 'Technicien inconnu.'})
     for ticket in tickets:

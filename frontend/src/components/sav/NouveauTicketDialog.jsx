@@ -13,6 +13,7 @@ import { toast } from '../../ui/confirm'
 import { ChampTypeTicket } from '../../pages/sav/SavCommun'
 import { formatDateFR } from '../../pages/sav/ticketsLogique'
 import { StatutPill } from './TicketBadges'
+import { techniciensPossibles } from './techniciens'
 import { Bascule } from './cloture/Champs'
 import { upsertTicket } from '../../features/sav/store/ticketsSlice'
 import { TICKET_PRIORITES } from '../../features/sav/ticketStatuses'
@@ -153,7 +154,7 @@ function ChampsFacultatifs({ saisie, poser }) {
       <ChampChoix libelle="Équipement" options={enOptions(equipements, libelleEquipement)}
                   value={saisie.equipement} onChange={(equipement) => poser({ equipement })} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <ChampChoix libelle="Technicien" options={enOptions(utilisateurs, (u) => u.username)}
+        <ChampChoix libelle="Technicien" options={enOptions(techniciensPossibles(utilisateurs), (u) => u.username)}
                     value={saisie.technicien} onChange={(technicien) => poser({ technicien })} />
         <ChampTypeTicket value={saisie.type} onValueChange={(type) => poser({ type })} />
       </div>
