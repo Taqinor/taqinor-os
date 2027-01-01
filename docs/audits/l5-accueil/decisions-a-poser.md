@@ -1,9 +1,21 @@
 # Décisions à poser au fondateur — accueil et approbations
 
-Une seule liste, prête pour UNE série de questions. Le poste la pose, maquettes ouvertes. Maquettes : dossier
-`maquettes/` (fichiers `.html`), images du même nom dans `maquettes/captures/`. Données fictives.
+**RÉPONDU le 01/01/2027.** Reda a répondu lui-même dans la fenêtre de questions du poste, maquettes montrées ; réponses
+transmises à cette session par le poste. **Il a pris l'option recommandée partout.** Le reste du fichier est gardé comme posé.
+
+| Question | Réponse (libellé de l'option) |
+|---|---|
+| H1 | « Yes, a 'À traiter' band », en sachant que cela revient sur D-ASUP-7 |
+| H2 | « Things waiting for me » (sinon aucun chiffre) |
+| H4 | « What I can decide + my requests » (le Directeur voit tout) |
+| H5 | « Yes, for chosen dates » (averti, voit, décide, « au nom de », date de fin obligatoire) |
+| H8 | « 'Approuvé, Annuler' for a few seconds » (confirmation pour un lot ou l'irréversible ; le refus garde son motif) |
+| H11 | « Yes, add the field » (une migration additive) |
+| H3, H6, H7, H9, H10 | « Yes, all five » ; H7 : sa propre demande, motif obligatoire, « Passe-outre du directeur » |
+
+Pas encore répondu : le § C (références visuelles, mots d'ambiance).
+Maquettes : dossier `maquettes/` (fichiers `.html`), images dans `maquettes/captures/`. Données fictives.
 Preuves : `recherche/SYNTHESE-RECHERCHE.md`, notre usage lu dans le code (`inventaire.md`), jamais mesuré en production.
-**Rien de ce qui suit n'est construit.** La première option de chaque question est la recommandée.
 
 ## A. Six vraies questions
 

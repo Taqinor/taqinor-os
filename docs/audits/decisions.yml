@@ -4898,6 +4898,8 @@ decisions:
     reponse: retirer
     date: "2026-11-17"
     source: "Reda, question interactive, 17/11/2026 (session loop work on all plans) ; avant : vague d'acceptation 6 (16-17/11/2026, relecture adverse du rejeu d'ASUP60) : grep des lecteurs front des clés servies : 0 hors `approbations` ; non posée (option recommandée en premier)"
+    # 01/01/2027 : remplacée POUR L'ACCUEIL SEULEMENT par H1 du L5 accueil (bande « À traiter »), réponse de Reda transmise par
+    # le poste ; voir docs/claude-memory/accueil-approbations-decisions-l5.md. La route attention-summary reste réduite.
     taches: [ASUP64]
 
   - id: D-ASUP-8
