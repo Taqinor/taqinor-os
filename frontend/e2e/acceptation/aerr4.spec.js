@@ -374,7 +374,7 @@ Notification.objects.filter(recipient_id=${co.id}).delete()`))
   const p = await ecran(page, suivi, testInfo, co.nom)
   const cloche = p.getByRole('button', { name: /^Notifications : \d+\+?$/ }).first()
   const panneau = p.locator('.nb-panel')
-  const lues = panneau.locator('.nb-item').filter({ hasText: `AERR127 lue` })
+  const lues = panneau.locator('.nb-ligne').filter({ hasText: `AERR127 lue` })
   const FIL = /\/api\/django\/notifications\/notifications\/\?/
   // Le panneau se ferme par un clic hors de lui ou un second clic sur la cloche (Échap ne le ferme pas).
   const ouvrir = async () => { await cloche.click({ timeout: 60_000 }); await expect(panneau).toBeVisible({ timeout: 30_000 }) }
@@ -393,14 +393,14 @@ sortie(1)`)
   await expect.poll(() => coupure.hits.n, { message: 'le fil a été relu (sondage) et la lecture rejetée', timeout: 75_000 }).toBeGreaterThan(0)
   await ouvrir()
   await expect(lues, 'sondage rejeté : les 3 notifications restent dans le menu').toHaveCount(3, { timeout: 30_000 })
-  await expect(panneau.getByText('Rien à signaler 🎉'), 'jamais « Rien à signaler » sur un sondage rejeté').toHaveCount(0)
+  await expect(panneau.getByText('Rien n’attend un geste de vous.'), 'jamais le message vide sur un sondage rejeté').toHaveCount(0)
   await cliche(p, 'PF12.3-AERR127', 'sondage-rejete')
   await fermer()
   // Persistance : API rétablie, recharger ⇒ le fil relu montre les 4 (base).
   await coupure.lever()
   await p.reload()
   await ouvrir()
-  await expect(panneau.locator('.nb-item').filter({ hasText: 'AERR127' }), 'après rechargement : 4 notifications').toHaveCount(4, { timeout: 30_000 })
+  await expect(panneau.locator('.nb-ligne').filter({ hasText: 'AERR127' }), 'après rechargement : 4 notifications').toHaveCount(4, { timeout: 30_000 })
   const n = await py(`from apps.notifications.models import Notification
 sortie(Notification.objects.filter(recipient_id=${co.id}, title__startswith='AERR127').count())`)
   expect(n, 'en base : 4 notifications').toBe(4)
@@ -410,7 +410,7 @@ sortie(Notification.objects.filter(recipient_id=${co.id}, title__startswith='AER
   await p.reload()
   await ouvrir()
   await expect(panneau.getByText('Notifications indisponibles'), 'premier chargement rejeté : avis').toBeVisible({ timeout: 30_000 })
-  await expect(panneau.getByText('Rien à signaler 🎉')).toHaveCount(0)
+  await expect(panneau.getByText('Rien n’attend un geste de vous.')).toHaveCount(0)
   await cliche(p, 'PF12.3-AERR127', 'premier-chargement-rejete')
 })
 

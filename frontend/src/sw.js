@@ -128,7 +128,7 @@ self.addEventListener('push', (event) => {
     // les jetons d'approbation en un geste (si cette notification en porte).
     // `renotify: true` remplace tag identique SANS perdre `data` (chaque
     // `showNotification` reçoit son propre `data`, jamais fusionné).
-    data: { link: data.link || '/', approval: data.approval || null },
+    data: { link: data.link || '/', approval: data.approval || null, id: data.id },
   }
   // NTMOB7 — actions natives « Approuver »/« Refuser » (Notification API
   // `actions`), UNIQUEMENT quand le serveur en a posé (catégorie approbation

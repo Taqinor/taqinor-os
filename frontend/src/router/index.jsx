@@ -106,6 +106,8 @@ const LexiquePage = lazy(() => import('../pages/aide/LexiquePage'))
 // WIR177 — écran DESTINATAIRE des annonces internes (XKB5/XKB6). Atteint
 // depuis les notifications « annonce publiée » et « relance de lecture », dont
 // le lien porte désormais `/annonces?annonce=<pk>`.
+// D-PP-18 — « Mes appareils », depuis le menu du compte et l'alerte de connexion.
+const MesAppareilsPage = lazy(() => import('../features/auth/MesAppareilsPage'))
 const AnnoncesPage = lazy(() => import('../features/notifications/AnnoncesPage'))
 const MonCompte = lazy(() => import('../pages/parametres/MonCompte'))
 // NTPRT8 — shell + écrans du PORTAIL CLIENT authentifié (hors shell ERP).
@@ -677,6 +679,8 @@ const router = createBrowserRouter([
   // TP-01 — « Mon compte » : mot de passe, double vérification, appareils ; tout compte connecté.
   // contextuelle: ouverte par le menu de l'avatar (en haut à droite), pas depuis le menu
   { path: '/mon-compte', loader: authLoader, element: <WithLayout><MonCompte /></WithLayout> },
+  // contextuelle: atteinte depuis le menu du compte et l'alerte « nouvel appareil »
+  { path: '/mes-appareils', loader: authLoader, element: <WithLayout><MesAppareilsPage /></WithLayout> },
 
   // Stock — migré vers frontend/src/features/stock/module.config.jsx (ARC48).
 

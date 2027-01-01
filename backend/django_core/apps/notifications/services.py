@@ -24,6 +24,10 @@ from .models import (
     NotificationPreference,
     NotificationRoutingRule,
 )
+from .destinataires import (
+    AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
+)
+from .gabarit import champs_de_ligne, cle_d_approbation, push_discret
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -269,7 +273,8 @@ def _vapid_private_for_push(private_key):
         return private_key
 
 
-def _dispatch_webpush(user, title, body, link=None, approval_action=None, badge=None):
+def _dispatch_webpush(user, title, body, link=None, approval_action=None,
+                      badge=None, notification=None):
     """Best-effort : envoie un Web Push à TOUS les appareils de l'utilisateur.
 
     NO-OP silencieux si les clés VAPID sont absentes OU si l'utilisateur n'a
@@ -309,6 +314,8 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None, badge=
         'title': str(title), 'body': str(body or ''),
         'link': str(link or ''),
     }
+    if notification is not None:  # NT-22 — pour la retirer de l'appareil
+        payload_dict['id'] = notification.pk
     if badge is not None:  # TCH21 — pastille d'icône (Badging API), sinon aucun champ
         payload_dict['badge'] = int(badge)
     source = (approval_action or {}).get('source')
@@ -460,9 +467,9 @@ def resolve_recipients(company, event_type):
         la société de ce PALIER (APAR21 : ``menu_tier`` dérivé du Role,
         ``role_legacy`` seulement en repli).
 
-    Si AUCUNE règle n'est configurée pour cet événement + société, on retombe
-    sur le comportement historique : les managers (palier admin/responsable)
-    internes actifs de la société.
+    Si AUCUNE règle n'est configurée (NT-06) : jamais « tous les
+    responsables » par défaut — voir ``destinataires_par_defaut``. Un appelant
+    qui connaît la personne liée à l'objet la prévient directement.
 
     Retourne un QuerySet d'utilisateurs (peut être vide). Best-effort :
     toute erreur renvoie un QuerySet vide plutôt que de propager l'exception."""
@@ -477,12 +484,8 @@ def resolve_recipients(company, event_type):
         from .selectors import utilisateurs_internes_actifs
         internes = utilisateurs_internes_actifs(company)
         if not rules:
-            # Comportement historique : managers actifs de la société
-            # (APAR20 — internes seulement, jamais un compte portail ;
-            # APAR21 — palier faisant autorité, plus `role_legacy`).
             return internes.filter(pk__in=[
-                u.pk for u in internes.select_related('role')
-                if est_manager(u)])
+                u.pk for u in destinataires_par_defaut(internes, event_type)])
 
         # Construire l'ensemble des PKs destinataires depuis les règles actives.
         user_pks = set()
@@ -509,17 +512,17 @@ def resolve_recipients(company, event_type):
 
 
 def notify_many(recipients, event_type, title, body='', link=None, company=None,
-                reason=''):
+                reason='', **ligne):
     """Émet une notification vers une liste de destinataires.
 
     Appelle `notify()` pour chaque utilisateur. Best-effort par destinataire :
     une erreur sur l'un n'interrompt pas les suivants. `reason` (VX212(a)) —
-    transmise telle quelle à chaque `notify()`."""
+    transmise telle quelle à chaque `notify()`, comme `objet`/`phrase`."""
     created = []
     for user in recipients:
         try:
             n = notify(user, event_type, title, body=body, link=link,
-                       company=company, reason=reason)
+                       company=company, reason=reason, **ligne)
             if n is not None:
                 created.append(n)
         except Exception as exc:  # pragma: no cover - défensif
@@ -579,6 +582,8 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     Partagé par ``notify()`` (envoi immédiat) et par la livraison différée
     (N1, ``livrer_notifications_differees``) : un seul chemin de diffusion,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
+    from .liens import lien_a_ouvrir
+    link = lien_a_ouvrir(user, event_type, link) or None
     if prefs.get('email') and not skip_email:
         email_ok = False
         try:
@@ -608,8 +613,9 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     if prefs.get('push'):
         try:
             _dispatch_webpush(
-                user, str(title), str(body or ''), link=link,
-                approval_action=approval_action, badge=badge)
+                user, *push_discret(event_type, title, body), link=link,
+                approval_action=approval_action, badge=badge,
+                notification=instance)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Dispatch web push notification échoué : %s', exc)
 
@@ -625,7 +631,8 @@ def destinataire_actif(user, *, lead=None):
 
 def notify(user, event_type, title, body='', link=None, company=None,
            skip_email=False, reason='', respect_quiet_hours=True,
-           approval_action=None, badge=None):
+           approval_action=None, badge=None, auteur=AUTEUR_COURANT,
+           objet='', phrase='', dossier=''):
     """Émet une notification pour `user` en respectant ses préférences.
 
     - Crée la ligne in-app si le canal in-app est activé (défaut : oui).
@@ -663,11 +670,17 @@ def notify(user, event_type, title, body='', link=None, company=None,
     sauté, et un événement « critique » attend lui aussi l'ouverture. Passer
     `False` garde l'envoi immédiat à toute heure (réservé aux alertes de
     sécurité) — voir `_report_hors_fenetre`.
+
+    `auteur` (NT-04) : celui qui a fait le geste ; par défaut, le compte de la
+    requête en cours. Il n'est pas prévenu de ce qu'il vient de faire.
+    `objet`/`phrase` (NT-11), `dossier` (NT-22) : voir `gabarit.py`.
     """
     if user is None or not getattr(user, 'pk', None):
         return None
     if event_type not in EventType.values:
         logger.warning('notify(): type d\'événement inconnu %r', event_type)
+        return None
+    if est_son_propre_geste(user, event_type, auteur):
         return None
 
     company = company if company is not None else getattr(user, 'company', None)
@@ -679,6 +692,9 @@ def notify(user, event_type, title, body='', link=None, company=None,
     from .module_gating import event_module_disabled
     if event_module_disabled(event_type, company):
         return None
+    from .droits import peut_voir
+    if not peut_voir(user, event_type):  # NT-07
+        return None
 
     prefs = resolve_prefs(user, event_type)
     if not getattr(user, 'is_active', True):
@@ -687,8 +703,17 @@ def notify(user, event_type, title, body='', link=None, company=None,
         prefs = {'in_app': prefs.get('in_app')}
     from .models import NotificationReason
     reason = reason if reason in NotificationReason.values else ''
-    programmee_pour = _report_hors_fenetre(
+    from .resume_directeur import va_au_resume
+    au_resume = va_au_resume(user, event_type, company, reason)
+    programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
         event_type, company, respect_quiet_hours)
+    ligne_cloche = dict(
+        company=company, recipient=user, event_type=event_type,
+        title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
+        link=str(link or '')[:512], reason=reason,
+        **champs_de_ligne(
+            objet, phrase, auteur_a_ecrire(auteur),
+            dossier or cle_d_approbation(approval_action), link))
 
     if programmee_pour is not None:
         # N1 — hors fenêtre : la ligne est créée MAINTENANT (rien ne se perd)
@@ -704,12 +729,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
             # jamais la transaction de l'émetteur (encaissement, signature…).
             with transaction.atomic():
                 ligne = Notification.objects.create(
-                    company=company, recipient=user, event_type=event_type,
-                    title=str(title)[:255],
-                    body=str(body or '')[:MAX_BODY_LEN],
-                    link=str(link or '')[:512], reason=reason,
-                    programmee_pour=programmee_pour,
-                    sans_email=bool(skip_email))
+                    **ligne_cloche, programmee_pour=programmee_pour,
+                    sans_email=bool(skip_email), au_resume=au_resume)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification différée échouée : %s', exc)
             return None
@@ -720,11 +741,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
         try:
             # APAR48 — création in-app sous point de sauvegarde (cf. plus haut).
             with transaction.atomic():
-                created = Notification.objects.create(
-                    company=company, recipient=user, event_type=event_type,
-                    title=str(title)[:255],
-                    body=str(body or '')[:MAX_BODY_LEN],
-                    link=str(link or '')[:512], reason=reason)
+                created = Notification.objects.create(**ligne_cloche)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification in-app échouée : %s', exc)
             created = None
@@ -826,6 +843,7 @@ def livrer_notifications_differees(now=None, limite=LIVRAISON_LOT_MAX):
     ids = list(
         Notification.objects.filter(
             programmee_pour__isnull=False, programmee_pour__lte=maintenant,
+            au_resume=False,  # D-PP-7 : le résumé de 7 h 30 s'en charge
         ).order_by('programmee_pour', 'id').values_list('pk', flat=True)[
             :limite])
     livrees = 0
@@ -1410,7 +1428,7 @@ def sweep_approval_reminders(company, *, today=None):
                 count += _sweep_one_pending_approval(
                     company, approval, approver=approver,
                     requester=approval.requested_by,
-                    link=f'/approbations/automation/{approval.pk}',
+                    link='/approbations?source=automation',
                     description=approval.description or 'Une action',
                     relance_days=relance_days, escalade_days=escalade_days,
                     today=today,
@@ -1453,9 +1471,9 @@ def sweep_workflow_step_reminders(company, *, now=None):
             title = "Relance d'approbation"
             body = (f'L\'étape « {step.step_def.nom} » attend toujours une '
                     'décision (plus de la moitié du délai SLA écoulé).')
-            # NTWFL15 — deep-link « un clic » : /approbations/:source/:id
-            # (le push mobile ouvre directement la carte de décision).
-            link = f'/approbations/workflow/{step.pk}'
+            # NT-08 — la boîte filtrée sur la source : l'écran « une
+            # approbation » (/approbations/:source/:id) n'existe pas.
+            link = '/approbations?source=workflow'
             for approver in _managers(company, EventType.APPROVAL_REMINDER):
                 notify(
                     approver, EventType.APPROVAL_REMINDER, title, body=body,

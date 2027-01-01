@@ -97,6 +97,26 @@ class Notification(models.Model):
     # AMSG78 — l'émetteur gère LUI-MÊME l'e-mail (``skip_email``) : le drapeau
     # survit au report, le réveil livre cloche/push/WhatsApp sans e-mail.
     sans_email = models.BooleanField(default=False)
+    # D-PP-7 — ligne du résumé quotidien du Directeur : masquée par
+    # ``programmee_pour`` jusqu'au résumé, que le balayage ne livre pas.
+    au_resume = models.BooleanField(default=False)
+    # NT-11 — la ligne de la cloche : le dossier, qui a fait quoi, et l'auteur
+    # du geste (``gabarit.py``). Vides = la cloche montre le titre.
+    objet = models.CharField(max_length=200, blank=True, default='')
+    phrase = models.CharField(max_length=255, blank=True, default='')
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,  # on_delete: trace (auteur du geste)
+        null=True, blank=True, related_name='+')
+    # NT-13 — vue dans la cloche ouverte (la pastille se vide) ; elle reste
+    # « non lue » ligne par ligne.
+    vue_le = models.DateTimeField(null=True, blank=True)
+    # NT-20 — « Terminé » : la ligne quitte la cloche, sans être supprimée.
+    terminee_le = models.DateTimeField(null=True, blank=True)
+    # NT-20 — « Reporter » : retenue par ``programmee_pour`` à la demande de la
+    # personne, qui peut l'annuler (jamais une ligne retenue par la nuit).
+    reportee_le = models.DateTimeField(null=True, blank=True)
+    # NT-22 — la fiche à traiter (« lead:12 ») : la traiter termine la ligne.
+    dossier = models.CharField(max_length=80, blank=True, default='')
 
     class Meta:
         verbose_name = 'Notification'
@@ -110,6 +130,11 @@ class Notification(models.Model):
             models.Index(
                 fields=['programmee_pour'], name='notif_programmee_pour_idx',
                 condition=models.Q(programmee_pour__isnull=False)),
+            # NT-22 — les seules lignes encore ouvertes d'un dossier.
+            models.Index(
+                fields=['company', 'dossier'], name='notif_dossier_ouvert_idx',
+                condition=models.Q(terminee_le__isnull=True)
+                & ~models.Q(dossier='')),
         ]
 
     def __str__(self):

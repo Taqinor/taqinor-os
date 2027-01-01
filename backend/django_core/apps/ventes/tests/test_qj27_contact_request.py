@@ -86,7 +86,7 @@ class ContactRequestRecipientsTests(ContactRequestBase):
         self.owner.save(update_fields=['supervisor'])
         role = Role.objects.create(
             company=self.company, nom='Commercial responsable',
-            permissions=['crm_voir'])
+            permissions=['crm_voir', 'ventes_voir'])
         manager = _user(self.company, 'qj27-manager', role=role)
         self._post()
         recipients = set(Notification.objects.filter(
@@ -98,7 +98,7 @@ class ContactRequestRecipientsTests(ContactRequestBase):
         self.lead.owner = None
         self.lead.save(update_fields=['owner'])
         role = Role.objects.create(
-            company=self.company, nom='Directeur', permissions=['crm_voir'])
+            company=self.company, nom='Directeur', permissions=['crm_voir', 'ventes_voir'])
         directeur = _user(self.company, 'qj27-directeur', role=role)
         self._post()
         recipients = set(Notification.objects.filter(
@@ -109,7 +109,7 @@ class ContactRequestRecipientsTests(ContactRequestBase):
     def test_company_scoped_never_notifies_other_company(self):
         other = _company('qj27-autre')
         role = Role.objects.create(
-            company=other, nom='Directeur', permissions=['crm_voir'])
+            company=other, nom='Directeur', permissions=['crm_voir', 'ventes_voir'])
         etranger = _user(other, 'qj27-etranger', role=role)
         self.owner.supervisor = None
         self.owner.save(update_fields=['supervisor'])
@@ -196,18 +196,19 @@ class QJ2SupervisorExtensionTests(TestCase):
         ).values_list('recipient_id', flat=True))
         self.assertEqual(recipients, {self.owner.pk, self.boss.pk})
 
-    def test_owner_without_supervisor_falls_back_to_managers(self):
+    def test_owner_without_supervisor_reste_seul_prevenu(self):
+        # NT-06 — seules les personnes liées au lead : plus de repli.
         self.owner.supervisor = None
         self.owner.save(update_fields=['supervisor'])
         role = Role.objects.create(
             company=self.company, nom='Commercial responsable',
             permissions=['crm_voir'])
-        manager = _user(self.company, 'qj2-manager', role=role)
+        _user(self.company, 'qj2-manager', role=role)
         notify_new_lead(self.lead)
         recipients = set(Notification.objects.filter(
             event_type=EventType.LEAD_NEW,
         ).values_list('recipient_id', flat=True))
-        self.assertEqual(recipients, {self.owner.pk, manager.pk})
+        self.assertEqual(recipients, {self.owner.pk})
 
 
 class DeclinPropositionTests(ContactRequestBase):

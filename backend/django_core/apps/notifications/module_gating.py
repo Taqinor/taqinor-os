@@ -57,6 +57,7 @@ EVENT_MODULE = {
     EventType.WARRANTY_EXPIRING: 'sav',
     EventType.MAINTENANCE_DUE: 'sav',
     EventType.SAV_TICKET_OPENED: 'sav',
+    EventType.SAV_TICKET_ASSIGNE: 'sav',  # NT-01
     EventType.SAV_TICKET_BREACHING: 'sav',
     EventType.SAV_ACTIVITE_DUE: 'sav',
     EventType.SAV_TICKET_FOLLOWED_UPDATE: 'sav',

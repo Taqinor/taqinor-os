@@ -498,6 +498,9 @@ class EventType(models.TextChoices):
     # balayage ``core.balayer_travaux_orphelins`` (transverse : aucun module).
     TRAVAIL_DE_FOND_ECHOUE = (
         'travail_de_fond_echoue', 'Travail de fond interrompu')
+    # NT-01 — un ticket SAV change de main : la personne à qui on le confie
+    # est prévenue (``sav_ticket_opened`` ne parle que de la création).
+    SAV_TICKET_ASSIGNE = ('sav_ticket_assigne', 'Ticket SAV confié')
     # TCH20 — gestionnaire de tâches personnel (module ``taches``) : push +
     # in-app seuls (défauts génériques : e-mail et WhatsApp coupés).
     TACHES_PLAN_DU_JOUR = ('taches_plan_du_jour', 'Tâches : plan du jour')
