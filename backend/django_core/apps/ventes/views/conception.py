@@ -46,8 +46,8 @@ _APERCU_RESSERRE = {EXTENSION_CORPS_RESSERRE: {
         'calepinage': {'maximum': _ID_MAX},
         'client': {'maximum': _ID_MAX},
         'devis': {'maximum': _ID_MAX},
-        'imposes': {'type': 'object', 'additionalProperties': False,
-                    'properties': {champ: {} for champ in CHAMPS_IMPOSES}},
+        **{cle: {'type': 'object', 'additionalProperties': False,
+                 'properties': {champ: {} for champ in CHAMPS_IMPOSES}} for cle in ('imposes', 'imposes_avec')},
         'entrees': {'type': 'object', 'additionalProperties': False,
                     'properties': {champ: {} for champ in sorted(
                         {c for champs in CHAMPS_ENTREES.values() for c in champs})}},
@@ -121,6 +121,10 @@ def _sans_conception():
             help_text='Devis ouvert à l’écran (scopé société) : sa production juge une taille autre que la pose.'),
         'deux_options': serializers.BooleanField(
             required=False, help_text='L’option imposée est la colonne d’un devis à deux options (L93K-4).'),
+        'imposes_avec': serializers.DictField(
+            required=False, help_text='Devis à deux options (L93K-1) : les champs imposés de l’option « avec '
+                                      'batterie » ; « imposes » est alors l’option « sans ». La réponse porte '
+                                      '« colonne_avec », même si son calcul échoue.'),
     }),
     extensions=_APERCU_RESSERRE,
     responses={200: OpenApiResponse(description=_FORME), 400: _ERREUR, 404: _ERREUR, 409: _ERREUR},
@@ -133,7 +137,7 @@ def _sans_conception():
 @parser_classes([JSONParser])
 def apercu_conception(request):
     from ..conception.porte_calepinage import SimulationEnCours
-    from ..conception.service import SaisieRefusee, apercu_conception as apercu
+    from ..conception.service import SaisieRefusee, apercu_conception as apercu, apercu_des_deux_colonnes
 
     corps = request.data if isinstance(request.data, dict) else None
     if corps is None:
@@ -145,12 +149,12 @@ def apercu_conception(request):
     devis, introuvable = _devis_du_corps(company, corps, lead)
     if introuvable is not None:
         return introuvable
-    entrees, imposes = corps.get('entrees') or {}, corps.get('imposes') or {}
-    if not isinstance(entrees, dict) or not isinstance(imposes, dict):
-        return Response({'detail': 'Corps de requête invalide : « entrees » et « imposes » sont des objets.'},
-                        status=400)
+    entrees, imposes, avec = corps.get('entrees') or {}, corps.get('imposes') or {}, corps.get('imposes_avec')
+    if not isinstance(entrees, dict) or not isinstance(imposes, dict) or not isinstance(avec or {}, dict):
+        return Response({'detail': 'Corps de requête invalide : « entrees », « imposes » et « imposes_avec » sont '
+                                   'des objets.'}, status=400)
     from ..conception.consommation_imposee import CLE as CLE_CONSOMMATION
-    inconnus = sorted(set(imposes) - set(CHAMPS_IMPOSES) - {CLE_CONSOMMATION})  # reste d'ACAL2020
+    inconnus = sorted((set(imposes) | set(avec or {})) - set(CHAMPS_IMPOSES) - {CLE_CONSOMMATION})  # reste d'ACAL2020
     if inconnus:
         return Response({'detail': 'Champ imposé inconnu : %s.' % ', '.join(inconnus), 'champ': inconnus[0]},
                         status=400)
@@ -159,10 +163,13 @@ def apercu_conception(request):
         entrees, trouve = completer_la_ville(company, _entier(corps.get('client')) or None, entrees)
         if not trouve:
             return Response({'detail': 'Client introuvable.', 'champ': 'client'}, status=404)
+    commun = {'calepinage': calepinage, 'saisies': entrees, 'imposes': imposes, 'devis': devis,
+              'investissement': corps.get('investissement')}  # E7d (M1)
     try:
-        sortie, refus = apercu(lead, company, calepinage=calepinage, saisies=entrees, imposes=imposes,
-                               investissement=corps.get('investissement'), devis=devis,
-                               deux_options=corps.get('deux_options') is True)  # E7d (M1)
+        if avec:  # L93K-1 : les deux colonnes d'un devis à deux tailles, en une réponse
+            sortie, refus = apercu_des_deux_colonnes(lead, company, imposes_avec=avec, **commun)
+        else:
+            sortie, refus = apercu(lead, company, deux_options=corps.get('deux_options') is True, **commun)
     except SaisieRefusee as exc:
         return Response({'detail': str(exc), 'champ': exc.champ}, status=400)
     except SimulationEnCours as exc:  # Rejeu 25 — la pose pas encore simulée : sa phrase, jamais un 500

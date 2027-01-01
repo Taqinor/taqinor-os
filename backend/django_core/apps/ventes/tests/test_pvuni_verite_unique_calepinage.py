@@ -26,9 +26,11 @@ Run:
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
+from apps.calepinage.tests import test_acal_ecart_devis as _ecart
 from apps.crm.models import Client
 from apps.stock.models import Produit
 from apps.ventes.models import Devis
@@ -973,3 +975,80 @@ class CommandesDeListeNeMettentRienEnFileTest(BaseDevisLive):
         self.assertEqual([lu['simule'] for lu in lectures], [True] * 3)
         self.assertEqual(lectures[1:], lectures[:1] * 2)
         self.assertEqual(publie.call_count, 1)
+
+
+class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
+    """ACAL2148 — le devis à deux options de tailles différentes (8 panneaux sans batterie, 5 avec), tel que l'éditeur
+    de devis le demande à ``conception/apercu/``."""
+
+    _deux_options_8_et_5 = _ecart.EcartDevisTest._deux_options_8_et_5
+
+    def setUp(self):
+        from apps.calepinage.services import pose_pour_moteur
+        from apps.calepinage.tests._m0_en_attente import pvgis_injoignable
+
+        super().setUp()
+        manquants = pose_pour_moteur._manquants
+        for bouchon in (pvgis_injoignable(),
+                        patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=_ecart.MATERIEL),
+                        patch.object(pose_pour_moteur, '_manquants',  # la pose complète : la taille vendue s'en écarte
+                                     side_effect=lambda *a, **k: (*manquants(*a, **k)[:2], []))):
+            bouchon.__enter__()
+            self.addCleanup(bouchon.__exit__, None, None, None)
+        self.devis, self.lire = self._deux_options_8_et_5()
+        produits = {p.sku[-1]: p.pk for p in Produit.objects.filter(sku__startswith='L93F18-')}
+        calepinage = django_apps.get_model('calepinage', 'Calepinage').objects.get(devis=self.devis)
+        self.sans = {'nb_panneaux': 8, 'panneau_produit_id': produits['0'], 'onduleur_produit_id': produits['1']}
+        self.avec = {'nb_panneaux': 5, 'panneau_produit_id': produits['0'], 'onduleur_produit_id': produits['2'],
+                     'batterie_produit_id': produits['3']}
+        self.corps = {'lead': self.devis.lead_id, 'devis': self.devis.pk, 'entrees': {},
+                      'calepinage': calepinage.pk}
+
+    def _apercu(self, **plus):
+        reponse = self.api.post('/api/django/ventes/conception/apercu/', dict(self.corps, **plus), format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return reponse.json()
+
+    @staticmethod
+    def _economie(apercu, option):
+        return round(apercu['valeurs'][option]['economies_annuelles']['valeur'])
+
+    def test_l93k1_deux_tailles_une_reponse_lectures_bornees_et_la_colonne_sans_reste(self):
+        """L93K-1 — l'éditeur demandait « 8 sans » puis « 5 + batterie » en deux requêtes et n'affichait aucun chiffre
+        quand la seconde était coupée. Une réponse porte les deux colonnes, la pose du calepinage lue une fois pour
+        les deux et les réglages des gammes une fois (60 requêtes sur 141 avant) ; la colonne batterie en échec
+        laisse la colonne « sans » servie."""
+        from django.db import connection, reset_queries
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.services import electrique
+        from apps.ventes.conception import service
+
+        seules = {'sans': self._apercu(imposes=self.sans, deux_options=True),
+                  'avec': self._apercu(imposes=self.avec, deux_options=True)}
+        reset_queries()  # chaque requête HTTP vide le journal : le compte part de zéro
+        with patch.object(electrique, 'conception_du_calepinage',
+                          wraps=electrique.conception_du_calepinage) as publiee, \
+                CaptureQueriesContext(connection) as requetes:
+            lue = self._apercu(imposes=self.sans, imposes_avec=self.avec)
+        gammes = [q for q in requetes.captured_queries if 'ventes_parametresgammes' in q['sql']]
+        nombre = len(requetes.captured_queries)
+        self.assertEqual((self._economie(lue, 'sans'), self._economie(lue['colonne_avec'], 'avec')),
+                         (self._economie(seules['sans'], 'sans'), self._economie(seules['avec'], 'avec')))
+        self.assertEqual(self._economie(lue['colonne_avec'], 'avec'), self.lire.editeur()['tuile'])
+        # La pose une fois, puis son résultat sous ses trois lectures (câblage, productible, bilan), pour les DEUX
+        # colonnes : 7 avec les deux requêtes de l'éditeur.
+        self.assertEqual(publiee.call_count, 4)
+        self.assertLessEqual(len(gammes), 4)  # une fois par calcul : 60 et 52 avant
+        self.assertLess(nombre, 150)  # 124 mesurées ; 329 avant, pour les deux requêtes de l'éditeur
+        calcul = service.apercu_conception
+
+        def batterie_en_echec(*args, **options):
+            if options['imposes'] == self.avec:
+                raise RuntimeError('calcul de la colonne batterie interrompu')
+            return calcul(*args, **options)
+        with patch.object(service, 'apercu_conception', side_effect=batterie_en_echec), self.assertLogs(service.logger):
+            coupee = self._apercu(imposes=self.sans, imposes_avec=self.avec)
+        self.assertEqual(self._economie(coupee, 'sans'), self._economie(seules['sans'], 'sans'))
+        self.assertEqual(coupee['colonne_avec'], {'etat': 'echec', 'code': 'colonne_avec_indisponible',
+                                                  'detail': service.MESSAGE_COLONNE_INDISPONIBLE})

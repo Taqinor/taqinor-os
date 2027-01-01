@@ -133,12 +133,39 @@ def verdicts_electriques(company, design, onduleurs, puissance_kwc):
 
 # ── ACAL2018 / ADEV149 — la pose du toit tracé, par la façade du calepinage ──
 
+#: L93K-1 — la pose servie d'un aperçu (lecture pure), lue une fois par calepinage sous :func:`pose_lue_une_fois`.
+_POSE_LUE = ContextVar('porte_calepinage_pose_lue', default=None)
+
+
+@contextmanager
+def pose_lue_une_fois():
+    """Le temps d'un aperçu, qui n'écrit rien : :func:`pose_du_calepinage` ne relit pas la pose d'un même calepinage
+    (l'aperçu la demandait deux fois par colonne). Hors du bloc : relue à chaque appel."""
+    if _POSE_LUE.get() is not None:
+        yield
+        return
+    jeton = _POSE_LUE.set({})
+    try:
+        yield
+    finally:
+        _POSE_LUE.reset(jeton)
+
+
 def pose_du_calepinage(company, calepinage_id):
     """``pose_servie`` de la façade (``{nb_panneaux, kwc, complete, a_la_main,
     empreinte_pose, manquants}``), ``None`` sans calepinage de la société."""
+    import copy
+
     from apps.calepinage.services.pose_pour_moteur import pose_servie
 
-    return pose_servie(company, calepinage_id) if calepinage_id else None
+    if not calepinage_id:
+        return None
+    lues, cle = _POSE_LUE.get(), (getattr(company, 'pk', None), calepinage_id)
+    if lues is None:
+        return pose_servie(company, calepinage_id)
+    if cle not in lues:
+        lues[cle] = pose_servie(company, calepinage_id)
+    return copy.deepcopy(lues[cle])
 
 
 def cablage_de_la_pose(company, calepinage_id, layout=None):
