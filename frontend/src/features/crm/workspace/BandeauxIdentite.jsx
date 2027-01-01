@@ -3,7 +3,8 @@ import { Button, Dialog, DialogContent, DialogTitle } from '../../../ui'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import crmApi from '../../../api/crmApi'
-import { getField, SEGMENTS_PRO } from './draftCore'
+import { getField } from './draftCore'
+import { SEGMENTS_PRO } from './reglesSections'
 import CinClientLie from './CinClientLie'
 
 // AGR417 — libellés des segments (`crm.Lead.TypeInstallation`) dans les

@@ -1,7 +1,7 @@
 import { createElement, useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { ErrorBoundary } from '../../../ui'
 import { useKeyboardAwareScroll } from '../../../hooks/useKeyboardAwareScroll'
-import { sectionAutoRepliee } from './draftCore'
+import { sectionAutoRepliee } from './reglesSections'
 // ROUND 5 — « ce qui manque » : une source unique, partagée avec l'onglet Devis.
 import { chipsAComplete, sectionsPointees } from './missingFields'
 import { jumpToField } from './jumpToField'
