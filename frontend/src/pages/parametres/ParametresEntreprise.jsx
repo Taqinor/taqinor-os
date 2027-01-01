@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useHasPermission } from '../../hooks/useHasPermission'
+import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useDirtyGuard from '../../ui/useDirtyGuard'
@@ -33,11 +33,12 @@ import {
 import { useConfirmDialog } from '../../ui/confirm'
 import {
   TOUS_LES_ONGLETS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
-  searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS,
+  searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS, ETAT_SYSTEME,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
+import { usePagesConsultation } from './etatSysteme'
 import OnboardingSection from './OnboardingSection'
 import DemoOnboardingSection from './DemoOnboardingSection'
 import SocieteSection from './SocieteSection'
@@ -119,8 +120,7 @@ export default function ParametresEntreprise() {
   const canModifier = useCanModifierParametres()
 
   // TP-45 — mêmes droits que la lecture du journal côté serveur.
-  const droitJournal = useHasPermission('journal_activite_voir')
-  const palierJournal = useIsAdminOrResponsable()
+  const pagesConsultation = usePagesConsultation()
 
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
@@ -145,12 +145,23 @@ export default function ParametresEntreprise() {
   }
   // VX35 — onglets rangés en familles pour la sidebar verticale (ordre =
   // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
-  const tabGroups = groupTabs(allTabs)
-  const tabLabel = (key) => (allTabs.find(t => t.key === key)?.label ?? key)
+  // TP-25 — « État du système », en bas : les pages qu'on ne fait que lire.
+  const tabGroups = [
+    ...groupTabs(allTabs.filter(t => !ETAT_SYSTEME.sections.includes(t.key))),
+    {
+      ...ETAT_SYSTEME,
+      tabs: [
+        ...pagesConsultation.map(p => ({ key: p.to, ...p })),
+        ...allTabs.filter(t => ETAT_SYSTEME.sections.includes(t.key)),
+      ],
+    },
+  ]
+  const entrees = tabGroups.flatMap(g => g.tabs)
+  const tabLabel = (key) => (entrees.find(t => t.key === key)?.label ?? key)
   // TP-18 — seules les sections que la personne voit sont proposées
   // (« Applications » est fermée à qui n'est pas administrateur).
   const searchResults = searchSettings(search).filter(r =>
-    allTabs.some(t => t.key === r.tab) && (r.tab !== 'applications' || canManageSensitive))
+    entrees.some(t => t.key === r.tab) && (r.tab !== 'applications' || canManageSensitive))
   // Champ à viser une fois sa section ouverte (résultat de recherche ; TP-12).
   const cible = useRef(null)
   const [viseeDemandee, setViseeDemandee] = useState(0)
@@ -968,13 +979,18 @@ export default function ParametresEntreprise() {
           {searchResults.length === 0 ? (
             <p className="px-3 py-2.5 text-xs text-muted-foreground">Aucun réglage correspondant.</p>
           ) : (
-            searchResults.slice(0, 8).map(({ tab: rt, hits, champ }) => (
-              <button key={rt} type="button" onClick={() => jumpToTab(rt, champ)} data-resultat-reglage
-                      className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
-                <span className="text-sm font-medium text-foreground">{tabLabel(rt)}</span>
-                <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>
-              </button>
-            ))
+            searchResults.slice(0, 8).map(({ tab: rt, hits, champ }) => {
+              // TP-25 — un résultat à route propre est un lien vers son adresse.
+              const Resultat = rt.startsWith('/') ? Link : 'button'
+              const cible = rt.startsWith('/') ? { to: rt } : { type: 'button', onClick: () => jumpToTab(rt, champ) }
+              return (
+                <Resultat key={rt} {...cible} data-resultat-reglage
+                          className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
+                  <span className="text-sm font-medium text-foreground">{tabLabel(rt)}</span>
+                  <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>
+                </Resultat>
+              )
+            })
           )}
         </div>
       )}
@@ -1007,12 +1023,6 @@ export default function ParametresEntreprise() {
             onSelect={setTab}
             onRemonter={remonter}
             searchSlot={searchBlock}
-            pied={droitJournal && palierJournal && (
-              <Link to="/parametres/journal"
-                className="mt-4 flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground md:min-h-0">
-                Journal des changements
-              </Link>
-            )}
           />
 
           <div className="min-w-0 flex-1">
