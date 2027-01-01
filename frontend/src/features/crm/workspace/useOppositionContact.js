@@ -4,6 +4,7 @@ import { useCallback, useRef } from 'react'
 import { toast, useConfirmDialog } from '../../../ui/confirm'
 import { toastWithUndo } from '../../../lib/toast'
 import crmApi from '../../../api/crmApi'
+import fetchAllPages from '../../../utils/fetchAllPages'
 import { jourTitre } from '../relances/datesSuivi'
 import { etapePrincipale } from './prochaineActionFiche'
 
@@ -33,8 +34,8 @@ export default function useOppositionContact({ draft, leadId, leadNom, apresGest
       if (await poser(false)) toast.success(`Contact de nouveau autorisé. ${quoi} ${NON_RETABLIE}`)
       return
     }
-    const etape = await crmApi.getRelanceEtapesLead(leadId)
-      .then((r) => etapePrincipale(r.data?.results)).catch(() => null)
+    const etape = await fetchAllPages(() => crmApi.getRelanceEtapesLead(leadId).then((r) => r.data))
+      .then((lues) => etapePrincipale(lues)).catch(() => null)
     const quoi = nommer(etape)
     const ok = await confirmer({
       title: `Ne plus contacter « ${leadNom || 'ce lead'} » ?`,

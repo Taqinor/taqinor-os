@@ -202,7 +202,8 @@ export default function LeadWorkspace({
     lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
     lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
     if (peutAssignables) {
-      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => (Array.isArray(r.data) ? r.data : (r.data?.results ?? []))), setUsers, setRefNonLus, seulement)
+      // Route non paginée : lue d'un coup, sans « ?page= » (que son schéma ne déclare pas).
+      lireListe('responsables', () => fetchAllPages(() => crmApi.getAssignableUsers().then((r) => r.data)).then((rows) => (Array.isArray(rows) ? rows : [])), setUsers, setRefNonLus, seulement)
     }
   }, [peutAssignables])
   useEffect(() => { lireReferentiels() }, [lireReferentiels])
