@@ -373,9 +373,10 @@ export default function CoquilleTaches({
     definirProprietaire(userId)
     definirCompteFile(userId, companyId)
     if (userId === null) return undefined
-    const retirer = brancherRejeu({ surJetees: () => proposerAnnuler({ message: MESSAGE_AUTRE_COMPTE }) })
+    const direAutreCompte = () => proposerAnnuler({ message: MESSAGE_AUTRE_COMPTE })
+    const retirer = brancherRejeu({ surJetees: direAutreCompte })
     const retirerCache = viderCacheALaDeconnexion()
-    rejouerFile()
+    rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte() }) // ATCH8 — au montage aussi
     return () => { retirer(); retirerCache() }
   }, [userId, companyId])
 

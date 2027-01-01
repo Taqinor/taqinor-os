@@ -453,6 +453,21 @@ describe('TCH100 — dans la coquille', () => {
     await vi.waitFor(() => expect(screen.queryByText(/En attente d'envoi/)).toBeNull())
   })
 
+  it('au montage, une op d\'un autre compte retirée est dite', async () => {
+    const phrase = "Une action d'un autre compte a été retirée de la file."
+    const sans = monter()
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Geste effectué' })).toBeNull())
+    sans.unmount()
+
+    await file.enqueue('cocher', { tacheId: 41, userId: 8, companyId: 1 })
+    monter()
+    window.dispatchEvent(new Event('online')) // les deux rejeux courent ensemble : un seul message à l'écran
+    expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(phrase)
+    expect(screen.getAllByRole('group', { name: 'Geste effectué' })).toHaveLength(1)
+    expect(api.terminerTache).not.toHaveBeenCalled()
+    expect(await file.count()).toBe(0)
+  })
+
   it('un geste refusé reste dit avec son motif et s\'abandonne', async () => {
     const motif = 'Le module Tâches n\'est pas activé pour votre rôle.'
     api.saisieRapide.mockRejectedValue(erreurHttp(403, { detail: motif }))
