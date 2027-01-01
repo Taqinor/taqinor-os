@@ -175,6 +175,9 @@ const reportingApi = {
   // détectées AUJOURD'HUI, sans attendre la notification Beat hebdomadaire
   // ni lire les logs serveur. Réservé responsable/admin (backend).
   integriteInsight: () => api.get('/reporting/insights/integrite/'),
+
+  // L5 H1 — ce qui attend ce compte (bande « À traiter » de l'accueil).
+  aTraiter: () => api.get('/reporting/a-traiter/'),
 }
 
 export default reportingApi

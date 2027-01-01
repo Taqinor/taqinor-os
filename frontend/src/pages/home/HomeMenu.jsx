@@ -52,7 +52,8 @@ import { prefetchRoute } from '../../router/prefetchMap'
 import { EmptyState } from '../../ui/EmptyState'
 import { Button } from '../../ui/Button'
 import { useIsAdmin } from '../../hooks/useHasPermission'
-import useAppBadges from '../../lib/apps/useAppBadges'
+import useAppBadges, { useATraiter } from '../../lib/apps/useAppBadges'
+import BandeATraiter from './BandeATraiter'
 import CarteAccueil from '../../features/onboarding/priseEnMain/CarteAccueil'
 // ODY6 — LE MÊME écran sert d'accueil mobile : sous 768 px la grille passe en
 // 3-4 colonnes (CSS) et le type-ahead bureau cède la place à une barre de
@@ -288,6 +289,8 @@ export default function HomeMenu() {
   // court, JAMAIS bloquant — `{}` au premier rendu, la grille est peinte
   // d'abord et les compteurs arrivent ensuite.
   const badgesFederes = useAppBadges()
+  // L5 H1 — ce qui attend la personne.
+  const aTraiter = useATraiter()
   // AVIS330 — la tuile Visites compte SES visites non terminées du jour (le
   // compte fédéré est celui de la société) ; journée vide → badge fédéré.
   const visitesComptees = maJournee.filter((v) => !STATUTS_CLOS.includes(v.statut))
@@ -527,6 +530,16 @@ export default function HomeMenu() {
     return acc
   }, [sections])
 
+  // Les visites en panne ne se disent qu'une fois : par la bande quand elle le
+  // sait, et son « Réessayer » relit aussi la journée.
+  const bandeDitVisites = aTraiter.nonCharge.includes('visites') || (
+    (aTraiter.etat === 'panne' || aTraiter.etat === 'relance')
+    && aTraiter.lignes.length === 0 && aTraiter.nonCharge.length === 0)
+  const reessayerBande = () => {
+    aTraiter.relire()
+    if (etatJournee === 'panne') relireJournee()
+  }
+
   return (
     <div
       className={`home-menu${tactile ? ' home-menu--tactile' : ''}`}
@@ -548,30 +561,10 @@ export default function HomeMenu() {
         {/* C-03 — la connexion mène ici : au téléphone, la prise en main s'y lit. */}
         {tactile && <CarteAccueil className="mb-4" />}
 
-        <div className="home-menu-searchbar">
-          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="search"
-            className="home-menu-search-input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKeyDown}
-            placeholder="Rechercher une application…"
-            aria-label="Rechercher une application"
-            autoComplete="off"
-            // ODY6 — clavier logiciel de RECHERCHE (touche « Rechercher »
-            // plutôt que « Entrée ») ; la taille ≥16px imposée en CSS empêche
-            // iOS de zoomer sur le champ au focus.
-            inputMode="search"
-            enterKeyHint="search"
-          />
-        </div>
-
         {etatJournee === 'lente' && (
           <p role="status" className="mb-3 text-sm">Visites du jour : chargement…</p>
         )}
-        {(etatJournee === 'panne' || etatJournee === 'relance') && (
+        {!bandeDitVisites && (etatJournee === 'panne' || etatJournee === 'relance') && (
           <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>Visites du jour : non chargé</span>
             <Button
@@ -611,6 +604,35 @@ export default function HomeMenu() {
             {jalonErreur && <p role="alert" className="mt-1 text-sm text-destructive">{jalonErreur}</p>}
           </div>
         )}
+
+        <BandeATraiter
+          etat={aTraiter.etat}
+          lignes={aTraiter.lignes}
+          nonCharge={aTraiter.nonCharge}
+          tactile={tactile}
+          sansBoutonPlein={Boolean(visiteCommencee || visiteADemarrer)}
+          onReessayer={reessayerBande}
+        />
+
+        <div className="home-menu-searchbar">
+          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            type="search"
+            className="home-menu-search-input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onSearchKeyDown}
+            placeholder="Rechercher une application…"
+            aria-label="Rechercher une application"
+            autoComplete="off"
+            // ODY6 — clavier logiciel de RECHERCHE (touche « Rechercher »
+            // plutôt que « Entrée ») ; la taille ≥16px imposée en CSS empêche
+            // iOS de zoomer sur le champ au focus.
+            inputMode="search"
+            enterKeyHint="search"
+          />
+        </div>
 
         {sections.length === 0 ? (
           <EmptyState

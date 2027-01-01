@@ -56,7 +56,8 @@ vi.mock('../../router/prefetchMap', () => ({
 // ODY10 — l'appel fédéré des badges est doublé : la grille ne doit JAMAIS
 // dépendre de lui (elle se peint d'abord).
 const { badgesMock } = vi.hoisted(() => ({ badgesMock: vi.fn(() => Promise.resolve({ data: { badges: [] } })) }))
-vi.mock('../../api/reportingApi', () => ({ default: { kpiBadges: badgesMock } }))
+const { aTraiterMock } = vi.hoisted(() => ({ aTraiterMock: vi.fn() }))
+vi.mock('../../api/reportingApi', () => ({ default: { kpiBadges: badgesMock, aTraiter: aTraiterMock } }))
 
 // AVIS62 — la journée du technicien (carte « Reprendre la visite »).
 const { maJourneeMock } = vi.hoisted(() => ({ maJourneeMock: vi.fn() }))
@@ -99,9 +100,22 @@ import {
   PINNED_KEY, RECENT_KEY, ORDER_KEY, applyOrder, resumeKey, resumeTarget, LAST_APP_KEY,
 } from '../../lib/apps/appPrefs'
 import { APP_RESUME_KEY, APP_RESUME_ALWAYS, APP_RESUME_NEVER } from '../preferences/prefs'
-import { _resetBadgeCache } from '../../lib/apps/useAppBadges'
+import { _resetBadgeCache, _resetATraiterCache } from '../../lib/apps/useAppBadges'
 import { reinitialiserBadgeTaches } from '../../features/taches/useBadgeTaches'
 import contratPriseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+
+// L5 — réponse « rien n’attend », la forme EXACTE du contrat de `a-traiter`.
+const servir = (lignes = [], nonCharge = []) => Promise.resolve({
+  data: { lignes, non_charge: nonCharge },
+})
+const ligne = (cle, n, extra = {}) => ({
+  cle, n, en_retard: 0, precision: null, lien: `/liste/${cle}`, ...extra,
+})
+beforeEach(() => {
+  _resetATraiterCache()
+  aTraiterMock.mockReset()
+  aTraiterMock.mockImplementation(() => servir())
+})
 
 function renderHome({
   role = 'admin', permissions = [], modulesDesactives = [], user = null,
@@ -826,5 +840,127 @@ describe('E12 — une source en panne ne vide jamais l’accueil', () => {
     renderHome({ role: 'normal' })
     await grilleIntacte(ficheMock)
     expect(screen.getByRole('complementary', { name: 'Ma prise en main' })).toBeInTheDocument()
+  })
+})
+
+describe('L5 H1 — la bande « À traiter »', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    mobileMock.mockReturnValue(false)
+    maJourneeMock.mockReset()
+    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
+  })
+  const bande = () => screen.getByTestId('bande-a-traiter')
+
+  it('une ligne par famille, accordée, précision telle quelle, au-dessus de la grille', async () => {
+    aTraiterMock.mockImplementation(() => servir([
+      ligne('approbations', 6, { en_retard: 2, precision: 'La plus ancienne : 5 jours' }),
+      ligne('relances_retard', 1, { en_retard: 1 }),
+      ligne('relances_jour', 2),
+      ligne('visites', 1),
+      ligne('taches', 2),
+    ]))
+    renderHome()
+    await screen.findByTestId('bande-a-traiter')
+    expect(bande()).toHaveTextContent('6à approuver, dont 2 en retardLa plus ancienne : 5 jours')
+    expect(bande()).toHaveTextContent('1relance en retard')
+    expect(bande()).toHaveTextContent('2relances aujourd’hui')
+    expect(bande()).toHaveTextContent('1visite aujourd’hui')
+    expect(bande()).toHaveTextContent('2tâches pour aujourd’hui')
+    expect(within(bande()).getByRole('link', { name: /relance en retard/ }))
+      .toHaveAttribute('href', '/liste/relances_retard')
+    expect(bande().compareDocumentPosition(screen.getAllByRole('listitem')[0])
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('un seul bouton plein, sur la première ligne', async () => {
+    aTraiterMock.mockImplementation(() => servir([ligne('approbations', 1), ligne('taches', 1)]))
+    renderHome()
+    expect(await screen.findByRole('link', { name: 'Décider' }))
+      .toHaveAttribute('href', '/liste/approbations')
+    expect(within(bande()).queryByRole('link', { name: 'Commencer' })).toBeNull()
+  })
+
+  it('visite commencée : sa carte reste en tête et garde seule le bouton plein', async () => {
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 62, statut: 'brouillon', arrivee_le: '2026-12-05T09:00:00Z', lead_nom: 'Villa Test' },
+    ] } })
+    moduleConfigs.push({ key: 'visites', nav: { label: 'Visites', items: [{ to: '/visites', roles: ['admin'] }] } })
+    aTraiterMock.mockImplementation(() => servir([ligne('approbations', 1)]))
+    try {
+      renderHome()
+      const carte = await screen.findByRole('button', { name: /Reprendre la visite —/ })
+      await screen.findByTestId('bande-a-traiter')
+      expect(carte.compareDocumentPosition(bande()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(screen.queryByRole('link', { name: 'Décider' })).toBeNull()
+    } finally {
+      moduleConfigs.pop()
+    }
+  })
+
+  it('téléphone : 4 lignes au plus, « Voir tout (5) » donne le reste', async () => {
+    mobileMock.mockReturnValue(true)
+    aTraiterMock.mockImplementation(() => servir([
+      ligne('approbations', 1), ligne('relances_retard', 1), ligne('relances_jour', 1),
+      ligne('visites', 1), ligne('taches', 3),
+    ]))
+    renderHome()
+    await screen.findByTestId('bande-a-traiter')
+    expect(bande()).not.toHaveTextContent('tâches pour')
+    fireEvent.click(screen.getByRole('button', { name: 'Voir tout (5)' }))
+    expect(bande()).toHaveTextContent('3tâches pour aujourd’hui')
+  })
+
+  it('rien n’attend : une phrase', async () => {
+    renderHome()
+    expect(await screen.findByText('Rien ne vous attend.')).toBeInTheDocument()
+  })
+
+  it('rien la première seconde d’attente', () => {
+    vi.useFakeTimers()
+    try {
+      aTraiterMock.mockReturnValue(new Promise(() => {}))
+      renderHome()
+      expect(screen.queryByTestId('bande-a-traiter')).toBeNull()
+      act(() => { vi.advanceTimersByTime(1100) })
+      expect(bande()).toHaveTextContent('À traiter : chargement…')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('route absente (404) : « non chargé », « Réessayer » relit, la grille reste', async () => {
+    aTraiterMock.mockImplementationOnce(() => Promise.reject({ response: { status: 404 } }))
+      .mockImplementation(() => servir([ligne('taches', 1)]))
+    renderHome()
+    expect(await screen.findByText('À traiter : non chargé')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').length).toBe(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('tâche pour aujourd’hui')).toBeInTheDocument()
+  })
+
+  it('une famille en panne : elle est nommée, les autres restent', async () => {
+    aTraiterMock.mockImplementation(() => servir([ligne('taches', 1)], ['visites']))
+    renderHome()
+    expect(await screen.findByText('Visites : non chargé')).toBeInTheDocument()
+    expect(bande()).toHaveTextContent('Le reste est à jour')
+    expect(bande()).toHaveTextContent('tâche pour aujourd’hui')
+  })
+
+  it('les visites en panne des deux côtés ne sont dites qu’une fois, un seul « Réessayer »', async () => {
+    moduleConfigs.push({ key: 'visites', nav: { label: 'Visites', items: [{ to: '/visites', roles: ['admin'] }] } })
+    maJourneeMock.mockRejectedValue(new Error('boom'))
+    aTraiterMock.mockImplementation(() => servir([], ['visites']))
+    try {
+      renderHome()
+      await screen.findByText('Visites : non chargé')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1))
+      expect(screen.queryByText('Visites du jour : non chargé')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+      await waitFor(() => expect(maJourneeMock).toHaveBeenCalledTimes(2))
+    } finally {
+      moduleConfigs.pop()
+    }
   })
 })
