@@ -2008,7 +2008,7 @@ serveur ; l'écran manque, L5S-265), 222, 048, 049, 051, 052, 053, 056, 057, 058
   Scénario : un commercial met 3 fiches au Froid depuis la liste, « Fiches passées au Froid » n'en montre aucune.
   **Fini quand** : toute mise au Froid, quel que soit le chemin, paraît dans la liste du contrôle avec sa raison ; un
   test par chemin ; un seul endroit écrit la ligne (service du suivi appelé par les autres).
-- [ ] **L5S-264** (élargit L5S-247, DEMANDE à la session fiche) Après « joint » puis « Annuler », `first_contacted_at`
+- [x] **L5S-264** (élargit L5S-247, DEMANDE à la session fiche) Après « joint » puis « Annuler », `first_contacted_at`
   reste posé (`cadence_touche.py:712-775`) : restent faux `premier_contact.mediane_minutes`, `dans_le_delai`,
   `plus_longue_attente_heures` et `exceptions.premier_contact_hors_delai` (`leads_selectors.py:178-185`). Scénario : une
   fiche jamais appelée, cliquée « joint » par erreur puis annulée, sort de la liste « hors délai ». **Fini quand** : ces
@@ -2033,7 +2033,7 @@ serveur ; l'écran manque, L5S-265), 222, 048, 049, 051, 052, 053, 056, 057, 058
   motifs) et n'y trouve ni « touche » ni « cadence » ; les phrases sont réécrites (« étape », « relance », « suivi ») ;
   aucun nom interne (fichier, fonction, clé d'API) ne change.
 
-- [ ] **L5S-270** (COMPORTEMENT, PR serveur après la fusion du lot L5F-296 de la session fiche ; suite de L5S-263)
+- [x] **L5S-270** (COMPORTEMENT, PR serveur après la fusion du lot L5F-296 de la session fiche ; suite de L5S-263)
   La liste « Fiches passées au Froid » recevra les mises au Froid faites à la main, dont la raison est un CODE de
   `Lead.ParcRaison` (injoignable, pas_maintenant_sans_date, budget, trop_cher, concurrent, achete_ailleurs,
   non_proprietaire, pas_de_toit, technique, faux_numero, doublon, test, archive_odoo, liste_froide_sans_reponse).
@@ -2078,12 +2078,12 @@ reste de son texte → L5S-276), 065, 066, 067, 068, 069, 246, 249. Restent ouve
 L5S-259 (→ 272, 273). Écart de méthode : le commit 876b850e8d mêle déplacement et changement de règle ; le corps de la
 PR inverse 066 et 067 et annonce « 26/27 requêtes » alors que les tests disent 20/21 (plafond 24).
 
-- [ ] **L5S-274** (COMPORTEMENT, reste de L5S-062) Fiche à deux étapes ouvertes avec une réponse du client notée :
+- [x] **L5S-274** (COMPORTEMENT, reste de L5S-062) Fiche à deux étapes ouvertes avec une réponse du client notée :
   traiter l'une fait sortir l'autre de « Le client nous attend » (`file_suivi.py::annoter_reponses`). Le test actuel
   est aveugle (une étape par fiche, `.update()` en base). **Fini quand** : un test par les routes, avec deux étapes
   ouvertes sur la même fiche, prouve que la seconde reste classée tant que la réponse n'est pas traitée pour elle
   (ou la règle voulue est écrite et tenue) ; correction si le test est rouge.
-- [ ] **L5S-275** (test, reste de L5S-248) Le test de l'étape « joint » puis annulée ne vérifie que le GROUPE, avec
+- [x] **L5S-275** (test, reste de L5S-248) Le test de l'étape « joint » puis annulée ne vérifie que le GROUPE, avec
   une seule étape ; le RANG exigé par la tâche n'est pas prouvé. **Fini quand** : le test compare le rang de la ligne
   avant le geste et après l'annulation, parmi au moins trois étapes.
 - [ ] **L5S-276** (COMPORTEMENT, reste de L5S-064) « Rendre l'heure de rappel annoncée au client » n'a aucun code.
@@ -2151,7 +2151,7 @@ Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (grou
 - [ ] **L5S-289** (COMPORTEMENT, serveur, D-SUIVI-19) « Annuler » un geste de suivi : seuls son auteur et son responsable le
   peuvent ; un collègue de la même équipe reçoit un refus qui dit pourquoi. Remplace l'état figé par L5S-268.
   Fini quand : un test nommé joue auteur (accepté), responsable (accepté), collègue de l'équipe (refusé), autre société (introuvable).
-- [ ] **L5S-290** (COMPORTEMENT, serveur, D-SUIVI-21) Un rappel manuel en retard compte dans le retard par fiche, comme une
+- [x] **L5S-290** (COMPORTEMENT, serveur, D-SUIVI-21) Un rappel manuel en retard compte dans le retard par fiche, comme une
   étape en retard. Fini quand : un test nommé du contrôle du suivi rougit si le rappel manuel est ignoré.
 
 ## 31/12 : défauts trouvés par la relecture après fusion de la PR 1810 (relecteur neuf, opus)

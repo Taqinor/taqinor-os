@@ -272,3 +272,14 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Des 502 fréquents au chargement (mémoire du serveur d'essai). Écart du relecteur : deux navigateurs pendant 13 secondes.
 - Fiches de test modifiées : 1269, 1270, 1271 (étape faite, classées Froid ; 1269 confiée à un autre compte de test).
 - D1, D2, N3, N4, N5 renvoyés à la session cloud écran (sur `suivi/groupe6-ecran`). ERP d'essai rendu à « fiche ».
+
+### 01/01/2027, 09:01 UTC : PR 1818 FUSIONNÉE (serveur groupe 3b), non déployée
+
+- PR #1818, branche `suivi/groupe3b-pr` (tête `aafd996a77` = `120d8f97fa` relue + fusion de main + mémoire D-SUIVI-18 à 22), commit de fusion `4f1bf4691a`. Une seule poussée. CI : un rouge hors périmètre au premier passage (`apps.sav.tests_asav24_signalement_idempotent::test_rejeu_meme_reference`, 201 au lieu de 200, 1 échec sur 7 420 du lot 0, tombé à 08:25:00 UTC pile), lot relancé sans poussée : vert. Ligne `counts` du schéma résolue à la main (5557 / 8443 / 4350), validée par `backend-openapi`.
+- Relecture des gels et des fichiers partagés par un vérificateur neuf de « fiche » : rien à redire (son rapport : `C:/dev/taqinor-pile-revue/preuves-crm-fiche/relecture-pr1818-gels.md`).
+- COCHÉES (test lu par le relecteur opus + suite verte en CI) : L5S-264, 270, 274, 275, 290.
+- PAS cochée : L5S-289 (un rôle sur mesure sans marqueur de portée encadre encore tout le monde ; correctif `9a58ea3012` local dans la session cloud serveur). EN PARTIE : 267, 273, 286, 292, 293. Retirées du lot : 266, 072.
+- Auto-fix non allumé : l'application ne rattache plus la PR à la session (dossier de session vidé par un nettoyage) ; CI suivie à la main.
+- Aiguilleur « Accélérer les L5 » hors ligne : coordination directe avec « fiche » (sa PR du lot 2 s'ouvre après cette fusion).
+- Test fragile à signaler à son propriétaire (SAV) : `sav/public_views.py:401` découpe le temps en tranches de 300 s (hypothèse de « fiche », non rejouée).
+- Coût mesuré de la session d'orchestration (`cout_session.py`) : 31 $ au tarif API (orchestrateur 17 $, 5 agents opus 15 $) ; les sessions cloud ne sont pas comptées.
