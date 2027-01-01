@@ -38,12 +38,14 @@ from django.utils import timezone
 from core.champs_plateforme import RechercheFTSMixin, index_fts, index_fts_attente
 from core.models import TenantModel
 
+from .champs_decisions import (
+    ChampsEquipementDecisions, ChampsReclamationDecisions, ChampsReglagesSav, ChampsTicketDecisions)
 from .dateutils import add_months, legale_seule_au
 
 
 # ── FG81 — Réglages SLA par société ──────────────────────────────────────────
 
-class SavSlaSettings(models.Model):
+class SavSlaSettings(ChampsReglagesSav, models.Model):
     """Délais SLA par société pour les tickets SAV (FG81).
 
     `sla_response_days` — délai de première réponse en jours calendaires
@@ -356,7 +358,7 @@ class CategorieEquipement(models.Model):
         return self.nom
 
 
-class Equipement(RechercheFTSMixin, models.Model):
+class Equipement(ChampsEquipementDecisions, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         EN_SERVICE = 'en_service', 'En service'
         REMPLACE = 'remplace', 'Remplacé'
@@ -665,7 +667,7 @@ class EquipeMaintenance(models.Model):
 
 # ── Modèle Ticket ─────────────────────────────────────────────────────────────
 
-class Ticket(RechercheFTSMixin, models.Model):
+class Ticket(ChampsTicketDecisions, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         NOUVEAU = 'nouveau', 'Nouveau'
         PLANIFIE = 'planifie', 'Planifié'
@@ -1451,7 +1453,7 @@ class TicketFollower(models.Model):
 
 # ── FG83 — Réclamation garantie fournisseur (RMA) ─────────────────────────────
 
-class WarrantyClaim(models.Model):
+class WarrantyClaim(ChampsReclamationDecisions, models.Model):
     """Réclamation garantie fournisseur (flux RMA) pour un équipement défaillant
     sous garantie (FG83).
 

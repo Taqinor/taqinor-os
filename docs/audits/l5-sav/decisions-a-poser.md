@@ -9,7 +9,7 @@ la date d'ouverture du ticket).
 **Une image par question : `maquettes/Choix.html`** (les options dessinées côte à côte). D17 à D20 viennent de la recherche
 contre-vérifiée (`recherche/SYNTHESE-RECHERCHE.md`).
 
-Rien ne se construit sur une de ces questions avant la réponse. Ce qui se construit sans elles est dans `ETAT.md`.
+**Les 22 questions ont une réponse : voir « Réponses » plus bas.**
 
 | N° | Question | (1) Recommandé | (2) | (3) | Coût si on se trompe | Exigence |
 |---|---|---|---|---|---|---|
@@ -35,6 +35,24 @@ Rien ne se construit sur une de ces questions avant la réponse. Ce qui se const
 | D20 | Ajouter des champs à la base du module SAV pour D1, D3, D4, D5, D17 et D19 selon vos réponses ? | Oui, en une seule fois, champs facultatifs, rien de modifié ni supprimé | Lot par lot | Non : on garde les écrans d'aujourd'hui | Sans accord, ces lots ne se construisent pas (règle maison : un changement de base se demande) | XS-F3, F9, F10, F22, F23 |
 | D21 | Un ticket « Nouveau » réglé au téléphone : le résoudre d'un seul geste ? | Oui : « Réglé à distance » est proposé dès « Nouveau » ; l'historique garde le passage « En cours » puis « Résolu » | Aussi pour une réparation sur site | Non, comme aujourd'hui : il faut d'abord le passer « En cours » | Vu sur le vrai écran le 01/01/2027 : le bouton n'apparaît pas sur un ticket neuf. Trop permis = des tickets fermés sans travail | XS-F24 |
 | D22 | Un technicien qui a le ticket, mais pas le chantier, voit-il les appareils de ce chantier ? | Oui, pour les chantiers des tickets qui lui sont affectés, en lecture | Non : seulement l'appareil déjà lié au ticket (ce que fait la branche) | — | Vu sur le vrai écran le 01/01/2027 : sa liste d'appareils est vide, il ne peut pas lier le bon onduleur. C'est un droit d'accès, donc votre décision | XS-F4, suite de D-ACSV-2 |
+
+## Réponses (01/01/2027)
+**Répondu par Reda via le poste, 01/01/2027.** La session du poste lui a montré les maquettes (Tickets, SuiviClient,
+ClotureTel, Equipement, D2, D17) et a transmis ses réponses ; elles n'ont pas été tapées dans la session cloud.
+
+| N° | Réponse |
+|---|---|
+| D1 | (1) Brouillon WhatsApp envoyé d'un clic. **Le texte n'est pas encore validé : réglage vide, rien n'est proposé tant qu'il est vide** |
+| D2 | (1) Étapes, date, raison d'une attente, notre téléphone ; lien éteint 90 jours après la clôture ; page du QR : type d'appareil seulement ; rien de promis sur la garantie |
+| D3 | (1) Calculée ; un responsable lève « à confirmer », avec un motif |
+| D4 | (1) Réglage vide, rempli avec les papiers du distributeur ; rien de prérempli depuis le web |
+| D5 | (1) Motif et date de retour ; le délai court toujours, sauf quand on attend le client |
+| D16 | (1) Seulement les demandes d'un client (bureau, QR, e-mail, WhatsApp) |
+| D17 | (1) Deux dates ; inconnue = « à confirmer » ; avertissement si celle du fabricant finit avant la nôtre |
+| D18 | (1) Brouillon WhatsApp proposé, un texte par cas, décochable, jamais la nuit |
+| D20 | (1) Une seule migration, champs facultatifs, rien de modifié ni supprimé |
+| D22 | (1) Oui, en lecture, pour les chantiers des tickets qui lui sont affectés |
+| D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D19, D21 | (1) pour les douze, « Yes, all twelve ». La question lui disait que D19 touche la loi 31-08, art. 73, à confirmer par un professionnel ; l'ERP ne dit rien de la loi |
 
 ## Ce que le fondateur seul peut fournir
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).
