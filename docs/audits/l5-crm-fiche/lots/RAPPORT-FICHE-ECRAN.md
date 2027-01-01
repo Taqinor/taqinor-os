@@ -4,7 +4,28 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (01/01/2027, 21:25 UTC) — je ne peux pas t'écrire directement, lis ici
+## Message à l'orchestrateur (01/01/2027, 23:55 UTC) — PRÊTE POUR ESSAI 3 sur le commit qui porte ce texte
+
+**Contrôles joués en local sur l'ensemble (main + liste + moteur e0b78ed555 + serveur e814b21b6e + les cinq lanes de
+l'essai 2)**, PR fermée donc sans CI :
+- `npm run lint` : 0 ; `node --test "src/**/*.test.mjs"` : 4642 passés, 0 échec ; `npm run check-hex` : 0 ;
+  `VITE_E2E=1 npm run build` : 0.
+- `npx vitest run` (tout le frontend) : 1275 fichiers, 20 354 passés, 1 échec (attente d'un test croisée entre deux
+  lanes, corrigée ensuite, fichier rejoué vert). Suite entière PAS rejouée après les trois derniers commits (tests ciblés
+  verts : 3 fichiers / 50 tests).
+- Playwright (`fiche-forme`, `leads`, `leads-board`, `leads-density`, `mobile`, `devis`) : 75 passés, 2 échecs, 2 sautés.
+  `devis.spec.js` E4 passe rejoué seul. **`leads-board.spec.js:34` (LB33) reste rouge ici** : il crée 20 leads et, depuis
+  L5F-184 (la fiche du lead créé s'ouvre après chaque création), chaque tour prend 12 à 20 s sur cette machine : budget
+  de 180 s dépassé. Cinq créations de suite passent. À juger en CI ; si rouge aussi, le test (fichier de la liste) doit
+  créer ses leads par l'API.
+- `python scripts/ci_guards.py stage-names` : passage complet joué AVANT les deux derniers commits de gardes ; depuis,
+  rejouées une à une et vertes : placement des tests, paramètres de requête, listes lues en entier, formes d'API, lignes
+  recopiées, empreinte CODEMAP, déterminisme. **Restent rouges, hors de mes fichiers** : `check_routes_appelees`
+  (`devis-auto` sans appelant : `checkDevisAuto` retiré de `crmApi.js` par 10f5e3c8ec) et `check_forme_code`
+  (`backend/.../crm/cadence_reponses.py` : +4 lignes nettes, budget 0). **Non jugeables ici** : « Tests runner de gardes »
+  (ADEP21, 2 tests rendent « non jugé »/« vert » au lieu de « rouge ») et QAH11 (`pwsh` introuvable sur cette machine).
+- Suite serveur CRM : NON jouée ici (aucun fichier serveur touché par moi, hors le conflit de
+  `tests_cad54_reattribution.py` résolu en gardant le test de la route : à vérifier par la session serveur).
 
 - **PR ouverte : taqinor/taqinor-os#1830** (branche `l5-crm-fiche/fiche`, tête 2675553775). Elle contient main (PR 1819),
   `fiche-moteur` (ab5fde1534, qui porte le lot 3 de la liste) et `lot-3-serveur` (8f16f030e3). `openapi-schema.yml`,
