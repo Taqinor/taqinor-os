@@ -18,11 +18,13 @@ Règle du lot : aucune migration de données, aucune commande de réparation, au
 | Carte de la page finance à deux options (PDF industriel) | « batterie de 41,5 kWh utiles » | « batterie de 46,1 kWh » |
 | Départ à une batterie, case cochée (PDF, page publique) | « 1 batterie de 4,6 kWh utiles » | « 1 batterie de 5,12 kWh » |
 
-En anglais « usable » disparaît, en arabe « مفيدة ». Seuls des kilowattheures affichés changent : **aucun montant en dirhams**, aucune économie, aucun retour sur investissement (les calculs lisent toujours la capacité utile — vérifié par la critique).
+En anglais « usable » disparaît, en arabe « مفيدة ». Seuls des kilowattheures affichés changent : **aucun montant en dirhams**, aucune économie, aucun retour sur investissement (les calculs lisent toujours la capacité utile — vérifié par la critique, puis par comparaison avec `main`, voir `ETAT.md`).
+
+**À ne pas confondre** : ré-enregistrer un devis envoyé peut, sur `main` comme avec ce lot, recalculer toute son étude quand son empreinte rangée ne correspond plus ; l'économie suit alors le catalogue du jour et peut bouger un peu. Ce lot n'y ajoute ni n'y retire rien.
 
 **Devis envoyé AVANT ce lot et jamais ré-enregistré** : rendu inchangé (« kWh utiles »), testé (`test_quote_engine_amot36_pages_ci.py::CapaciteNominaleClientTests::test_sans_nominal_le_texte_d_hier`).
 
-**Devis envoyé avant ce lot, puis touché** : au premier geste d'écriture qui rafraîchit l'étude, la seule clé `capacite_nominale_kwh` est ajoutée à l'étude rangée (empreinte égale : rien d'autre n'est recalculé ni réécrit — testé : `test_ciq206_flux_ci.py::DepartUneBatterieRemiseTests::test_devis_existant_a_empreinte_egale_recoit_la_cle` ; `updated_at` avance une fois). À partir de là son PDF et sa page publique impriment la nominale. Gestes concernés :
+**Devis envoyé avant ce lot, puis touché** : au premier geste d'écriture qui rafraîchit l'étude, la seule clé `capacite_nominale_kwh` est ajoutée à l'étude rangée (quand l'empreinte est égale : rien d'autre n'est recalculé ni réécrit — testé : `test_ciq206_flux_ci.py::DepartUneBatterieRemiseTests::test_devis_existant_a_empreinte_egale_recoit_la_cle` ; `updated_at` avance une fois). À partir de là son PDF et sa page publique impriment la nominale. Gestes concernés :
 - vendeur : enregistrer les lignes (`replace-lines`), modifier le devis quand une entrée de l'étude change, ajouter / modifier / supprimer une ligne, `etude-params` quand une entrée du moteur ou la case « une batterie » change, forçages, appliquer une taille d'offre, resynchroniser la pose ;
 - client : activer une ligne optionnelle sur la page publique.
 

@@ -7,7 +7,7 @@ Branche `l5-ventes/lot2-defauts` (partie de `origin/main` 6376250d). Rien n'est 
 **Où on en est.** Les 16 tâches sont corrigées, chacune avec son test écrit rouge d'abord ; la critique finale est passée et ses constats sont traités. La PR 1825 a été FERMÉE par le poste (règle du fondateur du 01/01/2027 : une seule PR à la fois pour toute la campagne L5). **La CI n'a donc pas jugé cette tête** : elle ne tourne que sur une PR.
 
 **À faire, dans l'ordre.**
-1. Attendre le merge de la PR 1827 (ventes lot 1), puis fusionner `origin/main` dans cette branche AVANT de rouvrir la PR. Point de contact : `views/devis_edition.py::_remplacer_lignes` (le lot 1 ne force les études que si une entrée a changé ; ADNV33 touche le même fichier, et ADNV32 compte sur le rafraîchissement de l'étude à l'enregistrement des lignes).
+1. FAIT : `origin/main` 778b48f9 (lot 1 mergé) fusionné, 4b00334d. Conflit unique dans `_remplacer_lignes`, les deux lignes gardées. 25 modules ciblés rejoués après la fusion : 845 tests verts (base sans migrations). `test_quote_engine_snapshot.py` : 1 rouge sur 5 (`residentiel_full_p3.png`, 18,40 %), le MÊME au centième sur `origin/main` 778b48f9 dans le même conteneur ; image NON régénérée, l'écart n'est pas celui de nos corrections.
 2. Le poste rouvre la PR 1825 ; corriger les rouges de la CI.
 3. Le poste joue les gestes ci-dessous, PDF compris, avant la fusion : lanes 1 et 2 changent des chiffres vus par un client.
 
@@ -58,6 +58,26 @@ Assistant et API :
 3. À corriger, ADNV1 : « Transport » absent de l'instantané de version → corrigé, 383fdeff.
 4. Livrables manquants → ce fichier et `RENDUS-QUI-CHANGENT.md`.
 5. Fuite préexistante hors du lot : voir la première note ci-dessous.
+
+## Constat du poste : l'économie d'un devis envoyé bouge de 7 MAD au ré-enregistrement (DEV-202611-0087)
+**Réponse : la capacité nominale ne déplace aucun dirham ; `main` donne les mêmes chiffres que le lot.** Un même devis C&I envoyé, à deux options, rangé sans la clé nominale, ré-enregistré par `replace-lines` sur `origin/main` 778b48f9 et sur ce lot, comparé champ par champ (étude rangée, environ 4 250 valeurs ; nombres retenus du rendu PDF, 397) :
+
+| Cas | Économie « avec » avant → après, `main` | Idem, lot 2 |
+|---|---|---|
+| Banque homogène | 98 992,71 → 98 992,71 | identique |
+| Banque mêlée 2 × 16 + 1 × 5 kWh | 68 508,06 → 68 508,06 | identique |
+| Homogène, étude recalculée en entier | 98 992,71 → 98 992,71 | identique |
+| Mêlée, étude recalculée en entier | 68 508,06 → 68 508,06 | identique |
+| Mêlée, fiche batterie changée depuis l'envoi (utile 15,27 → 15,30), étude recalculée | 68 508,06 → **68 538,60** | 68 508,06 → **68 538,60** |
+| Mêlée, fiche changée, étude non recalculée | 68 508,06 → 68 508,06 | identique |
+
+Seul écart entre les deux arbres, partout : `option_avec.batterie.capacite_nominale_kwh`. Test permanent : `test_ciq206_flux_ci.py::DepartUneBatterieRemiseTests::test_la_nominale_ne_bouge_aucun_dirham_banque_melee_comprise`.
+
+**Ce qui fait bouger l'économie** est donc antérieur au lot : quand l'empreinte rangée ne correspond plus, l'enregistrement recalcule l'étude avec le catalogue DU JOUR. L'empreinte ne contient pas la capacité, ni utile ni nominale.
+
+**Non vérifié** : la cause exacte sur DEV-202611-0087 (la copie de revue n'est pas accessible d'ici). Pour conclure sur ce devis : depuis la même copie, le ré-enregistrer avec le code de `main` ; 66 144 attendu. Et comparer `etude_params.etude_ci.empreinte` avant et après : différente, l'étude a été recalculée.
+
+Deux constats optionnels, NON traités : « 3 × PowerBrick SC 16 kWh » (`CarteResultatCi.jsx:195` écrit le nombre total à côté du nom du seul modèle majoritaire ; fichier que le lot ne modifie pas) et « 1 · — × Disjoncteur » en page 2 du PDF (cause non cherchée ; présent avant et après le ré-enregistrement selon le poste).
 
 ## À trancher par le poste ou le fondateur
 - ADNV1, écart au texte de la tâche : un article dont le prix dépend de la taille (paliers, barème au panneau, forfait C&I) ne garde son prix que s'il a été tapé à la main ; sinon il prend celui de la nouvelle taille. Une quantité tapée sur une ligne d'équipement est recalculée.

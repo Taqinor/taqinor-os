@@ -1222,6 +1222,29 @@ class DepartUneBatterieRemiseTests(ciq120.RecomposerBatteriesTests):
         # Rien d'autre n'a changé : empreinte, utile, totaux.
         self.assertEqual(apres, avant)
 
+    def test_la_nominale_ne_bouge_aucun_dirham_banque_melee_comprise(self):
+        """Devis envoyé à banque mêlée (2 × 16 + 1 × 5 kWh) recalculé en entier :
+        fiches muettes ou nominales publiées, l'option « avec » est la même au
+        centime, à la seule ``capacite_nominale_kwh`` près."""
+        from decimal import Decimal
+        devis, reco = self._devis()
+        ligne = devis.lignes.get(produit_id=reco['produit'])
+        ligne.produit, ligne.quantite, ligne.prix_unitaire = self.b16, 2, Decimal('40000')
+        ligne.save()
+        ligne.pk, ligne.produit, ligne.quantite, ligne.prix_unitaire = None, self.b5, 1, Decimal('11666.67')
+        ligne.save()
+        ciq120.Devis.objects.filter(pk=devis.pk).update(statut=ciq120.Devis.Statut.ENVOYE)
+        options = []
+        for publier in (False, True):
+            self._publier_nominaux(publier)
+            with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+                ciq120.etude_ci.rafraichir_etude_ci_devis(ciq120.Devis.objects.get(pk=devis.pk), force=True)
+            options.append(self._etude(devis)['option_avec'])
+        self.assertEqual([o['batterie'].pop('capacite_nominale_kwh') for o in options], [None, 37.26])
+        self.assertEqual(options[0]['batterie']['capacite_utile_kwh'], 35.14)
+        self.assertGreater(options[0]['economie_annuelle_mad'], 0)
+        self.assertEqual(options[0], options[1])
+
     def test_recalcul_force_d_un_envoye_complete_le_depart_repris(self):
         """Le bloc du départ d'un envoyé est REPRIS, jamais recalculé : il
         reçoit la seule clé nominale, ses totaux et son utile restent."""
