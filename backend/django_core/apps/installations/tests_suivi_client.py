@@ -270,7 +270,7 @@ class SuiviClientTests(TestCase):
         Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
         self.assertEqual(self._public().status_code, 200)  # PC5-01 : chantier non réceptionné
         Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
+            statut=Installation.Statut.CLOTURE, date_cloture=date.today() - timedelta(days=5))
         r = self._public()
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
@@ -288,7 +288,45 @@ class SuiviClientTests(TestCase):
     def _tuer_le_lien(self):
         Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
         Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
+            statut=Installation.Statut.CLOTURE, date_cloture=date.today() - timedelta(days=5))
+
+    def _lien_du_bureau(self):
+        return _auth(self.directeur).get(f'/api/django/installations/interventions/{self.interv.pk}/lien-client/')
+
+    def test_pt15_recu_depuis_8_jours_dossier_en_attente_le_lien_s_ouvre_puis_se_ferme_complet(self):
+        il_y_a = date.today() - timedelta(days=8)
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=il_y_a)
+        chantier = Installation.objects.filter(pk=self.inst.pk)
+        for champs, code in (
+                ({'statut': 'receptionne', 'date_reception': il_y_a,
+                  'regime_8221': 'declaration_bt', 'dossier_statut': 'a_deposer'}, 200),
+                ({'dossier_statut': 'depose'}, 200),
+                ({'statut': 'cloture', 'date_cloture': il_y_a}, 200),  # accord encore attendu
+                ({'dossier_statut': 'approuve', 'dossier_date_approbation': date.today()}, 200),  # grâce
+                ({'dossier_date_approbation': il_y_a}, 404)):
+            chantier.update(**champs)
+            self.assertEqual(self._public().status_code, code, champs)
+
+    def test_pt15_lien_mort_le_bureau_en_obtient_un_neuf_qui_s_ouvre_30_jours(self):
+        vivant = self._lien_du_bureau()
+        self.assertEqual(vivant.json()['token'], self.token)  # encore ouvert : le même
+        self._tuer_le_lien()
+        self.assertEqual(self._public().status_code, 404)
+        neuf = self._lien_du_bureau().json()['token']
+        self.assertNotEqual(neuf, self.token)
+        self.assertEqual(self._public(neuf).status_code, 200)
+        self.assertEqual(self._public().status_code, 404)  # l'ancien reste mort
+        self.assertEqual(self._lien_du_bureau().json()['token'], neuf)
+        for jours, code in ((30, 200), (31, 404)):
+            vieux = f'r{date.today() - timedelta(days=jours):%Y%m%d}_{neuf[10:]}'
+            Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=vieux)
+            self.assertEqual(self._public(vieux).status_code, code, jours)
+
+    def test_pt15_chantier_annule_aucun_lien_a_envoyer(self):
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        r = self._lien_du_bureau()
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('annulé', r.json()['detail'])
 
     def test_pt18_lien_mort_un_appui_cree_une_tache_et_previent_le_responsable(self):
         Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=self.chef)
@@ -311,7 +349,7 @@ class SuiviClientTests(TestCase):
         self.assertEqual(Activity.objects.filter(summary__contains='nouveau lien').count(), 1)
         self._demandes().delete()
         Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.PLANIFIE, date_reception=None)
+            statut=Installation.Statut.PLANIFIE, date_cloture=None)
         vivant = self._demander_lien()
         self.assertEqual((vivant.status_code, vivant.json()), (mort.status_code, mort.json()))
         self.assertFalse(self._demandes().exists())
@@ -1581,11 +1619,11 @@ class PhotosClientTests(TestCase):
             Intervention.objects.filter(pk=self.interv.pk).update(
                 lien_client_token=jeton, date_prevue=date.today() - timedelta(days=3))
             statut_avant = Installation.objects.get(pk=self.inst.pk).statut
-            Installation.objects.filter(pk=self.inst.pk).update(  # PC5-01 : réceptionné + grâce écoulée
-                statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=3))
+            Installation.objects.filter(pk=self.inst.pk).update(  # PT-15 : dossier complet + grâce écoulée
+                statut=Installation.Statut.CLOTURE, date_cloture=date.today() - timedelta(days=3))
             r = APIClient().get(url)  # lien expiré
             self.assertEqual((r.status_code, r.json()), (404, neutre))
-            Installation.objects.filter(pk=self.inst.pk).update(statut=statut_avant, date_reception=None)
+            Installation.objects.filter(pk=self.inst.pk).update(statut=statut_avant, date_cloture=None)
             Intervention.objects.filter(pk=self.interv.pk).update(
                 date_prevue=self.jour_pose, annulee=True)
             r = APIClient().get(url)  # intervention annulée
@@ -1700,9 +1738,9 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
 
-    def test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_reception(self):
-        """PC5-01 — pose de 4 jours, lien du jour 1 lu le jour 3 : valide ;
-        chantier réceptionné : un jour de grâce depuis le DERNIER jour utile,
+    def test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_dossier_complet(self):
+        """PC5-01, PT-15 — pose de 4 jours, lien du jour 1 lu le jour 3 : valide ;
+        réceptionné : toujours ; dossier complet : un jour de grâce depuis le DERNIER jour utile,
         puis éteint. La durée de la grâce ne change pas."""
         from datetime import date, timedelta
         from types import SimpleNamespace
@@ -1712,8 +1750,10 @@ class ContratLot3FormeTests(SimpleTestCase):
         from .models import Installation, Intervention
         j1 = date(2026, 12, 20)
         poses = [j1 + timedelta(days=n) for n in range(4)]
-        chantier = SimpleNamespace(statut=Installation.Statut.EN_COURS, date_reception=None)
-        lien = SimpleNamespace(date_prevue=j1, installation=chantier,
+        chantier = SimpleNamespace(
+            statut=Installation.Statut.EN_COURS, date_reception=None, date_cloture=None,
+            regime_8221='non_concerne', dossier_statut='non_concerne', dossier_date_approbation=None)
+        lien = SimpleNamespace(date_prevue=j1, installation=chantier, lien_client_token='jeton',
                                statut='planifiee', Statut=Intervention.Statut)
         expire = Intervention.lien_client_expire.fget
         with mock.patch.object(lien_suivi, '_jours_de_pose', return_value=poses), \
@@ -1724,6 +1764,8 @@ class ContratLot3FormeTests(SimpleTestCase):
             self.assertIs(expire(lien), False)
             chantier.statut = Installation.Statut.RECEPTIONNE
             chantier.date_reception = j1 + timedelta(days=5)
+            self.assertIs(expire(lien), False)                      # dossier pas complet
+            chantier.statut = Installation.Statut.CLOTURE
             aujourd_hui.return_value = chantier.date_reception + timedelta(days=1)
             self.assertIs(expire(lien), False)                      # dans la grâce
             aujourd_hui.return_value = chantier.date_reception + timedelta(days=2)

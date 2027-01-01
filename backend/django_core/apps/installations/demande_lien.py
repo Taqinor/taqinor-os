@@ -18,8 +18,8 @@ from .models import Installation, Intervention
 logger = logging.getLogger(__name__)
 
 RESUME_TACHE = 'Le client demande un nouveau lien de suivi'
-NOTE_TACHE = ("Le lien de suivi qu'il a reçu ne s'ouvre plus. Renvoyez-lui un lien à jour "
-              'au numéro noté dans le dossier, ou appelez-le.')
+NOTE_TACHE = ("Le lien de suivi qu'il a reçu ne s'ouvre plus. « Générer le lien de suivi », sur "
+              "l'intervention, en donne un neuf : envoyez-le au numéro noté dans le dossier.")
 
 
 def demander_nouveau_lien(token):

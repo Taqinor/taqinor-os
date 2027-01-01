@@ -854,6 +854,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response(
                 {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
                 status=status.HTTP_409_CONFLICT)
+        if interv.installation.annule:  # la page du client ne s'ouvrirait pas
+            return Response({'detail': 'Ce chantier est annulé : aucun lien de suivi à envoyer.'},
+                            status=status.HTTP_409_CONFLICT)
         # Un lien fait pour être envoyé au client : opposé au contact, aucun.
         from ..whatsapp_client import DETAILS_REFUS, refuser_envoi
         refus = refuser_envoi(interv.installation, request.user, 'Lien de suivi du technicien')
