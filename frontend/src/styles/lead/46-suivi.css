@@ -467,6 +467,14 @@ span.cs-action__forme::before { content: none; }
   background: linear-gradient(to bottom, transparent, var(--surface));
   pointer-events: none;
 }
+/* L5S-179 — « Clavier ? » au pied de la file, et son aide. Pas au téléphone : il n'a pas de clavier. */
+.cs-file__pied > p { margin: 0; }
+.cs-file__clavier { margin-left: auto; min-height: 32px; padding: 0 8px; background: none; color: var(--texte-2); font-weight: 400; }
+:is(.cs-file__pied, .cs-clavier) kbd { padding: 2px 8px; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--texte-2); font: 600 var(--t-12)/16px var(--police); }
+.cs-clavier { background: var(--surface); color: var(--texte-1); }
+.cs-clavier__touches li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 0; font-size: var(--t-14); }
+.cs-clavier__case { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--t-14); }
+@media (max-width: 767px) { .cs-file__clavier { display: none; } }
 .cs-colonne { position: relative; display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
 .cs-colonne[hidden] { display: none; }
 /* L5S-158 — la fiche à côté : la file se resserre, et la fiche se lit en une colonne, comme au téléphone. */
@@ -967,7 +975,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
    filtre et le panneau « Prochaine action », et l'or reste l'action suivante. « Plein soleil » garde le clair. */
 /* Chaque bloc qui pose lui-même `.crm-jetons` (filtres, « Prochaine action », liste du rail en portail) reprend
    les mêmes correspondances : sans cela, il retombe sur les valeurs claires. */
-:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour, .cs-panneau) {
+:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour, .cs-panneau, .cs-clavier) {
   --fond: var(--background);
   --surface: var(--card);
   --surface-2: var(--muted);

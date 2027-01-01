@@ -267,6 +267,13 @@ export default function LigneSuivi(props) {
     setRefus(''); setHors(null)
     setTimeout(() => racine.current?.querySelector(`[data-code="${hors}"]`)?.focus(), 0)
   }
+  // L5S-179 — Échap, au clavier de la file : le panneau ouvert sur la ligne se replie, rien n'est écrit.
+  useEffect(() => {
+    const li = racine.current
+    if (!hors || !li) return undefined
+    li.addEventListener('suivi:replier', fermerHors)
+    return () => li.removeEventListener('suivi:replier', fermerHors)
+  })
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
     // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
@@ -384,6 +391,8 @@ export default function LigneSuivi(props) {
                   {...(lien ? { href: lien } : { type: 'button', disabled: busyId === etape.id })} key={code} data-code={code}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
+                  // L5S-179 — ce bouton enregistre d'un clic : le clavier de la file ne le presse jamais.
+                  data-direct={!offre[code].panneau && offre[code].directe ? 'oui' : undefined}
                   title={offre[code].directe && !offre[code].panneau ? offre[code].suite || undefined : undefined}
                   aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
                   onClick={(e) => (lien ? enregistrerAppel(etape.id) : faire(code, e.detail === 0))}

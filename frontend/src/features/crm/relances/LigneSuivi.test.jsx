@@ -842,3 +842,146 @@ describe('L5S-157/178 — appeler, puis revenir', () => {
   })
 })
 
+
+/* L5S-179 — la file au clavier (maquette, « Au clavier »). Chaque touche déplace, ouvre ou replie ; aucune
+   n'enregistre, ne ferme une étape ni n'arrête un suivi. */
+describe('L5S-179 — parcourir la file sans souris', () => {
+  const TROIS = [...DEUX, { ...ETAPE, id: 3, lead: 12, lead_nom: 'Client Trois' }]
+  const ecrits = ['onFait', 'onSauter', 'onReporter', 'onOuvrirMessage']
+  const monterFile = (lignes = TROIS) => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    return render(
+      <MemoryRouter>
+        <DispositionSuivi
+          lignes={lignes} onOuvrirMessage={vi.fn()}
+          file={<ul>{lignes.map((e) => <LigneSuivi key={e.id} etape={e} {...gestes} />)}</ul>}
+        />
+      </MemoryRouter>,
+    )
+  }
+  const touche = (key, cible = document.activeElement ?? document.body, plus = {}) => fireEvent.keyDown(cible, { key, ...plus })
+  const marquee = () => marquees().map((l) => l.dataset.ligne).join()
+  beforeEach(() => { ecrits.forEach((g) => gestes[g].mockReset()) })
+  afterEach(() => { cleanup(); window.matchMedia = matchMediaDorigine })
+
+  it('flèches ou J et K : la file entière se parcourt, la marque et le clavier suivent, et s’arrêtent aux bords', () => {
+    monterFile()
+    expect(marquee()).toBe('1')
+    touche('j', document.body)
+    expect(phrase(2)).toHaveFocus()
+    expect(marquee()).toBe('2')
+    touche('ArrowDown')
+    expect(phrase(3)).toHaveFocus()
+    touche('j')
+    expect(phrase(3)).toHaveFocus()
+    touche('k')
+    touche('ArrowUp')
+    expect(phrase(1)).toHaveFocus()
+    touche('k')
+    expect(phrase(1)).toHaveFocus()
+    expect(marquee()).toBe('1')
+  })
+
+  it('Entrée ouvre la ligne marquée puis la replie ; Échap replie la ligne ouverte', () => {
+    monterFile()
+    touche('Enter', document.body)
+    expect(phrase(1)).toHaveAttribute('aria-expanded', 'true')
+    expect(phrase(1)).toHaveFocus()
+    // Sur le bouton même, Entrée garde son sens : le clavier de la file ne s'en mêle pas.
+    expect(touche('Enter', phrase(1))).toBe(true)
+    touche('Escape')
+    expect(phrase(1)).toHaveAttribute('aria-expanded', 'false')
+    expect(phrase(1)).toHaveFocus()
+  })
+
+  it('P passe à la suivante sans rien écrire, et le dit une seule fois', () => {
+    monterFile()
+    touche('p', document.body)
+    expect(marquee()).toBe('2')
+    expect(phrase(2)).toHaveFocus()
+    expect(screen.getByTestId('avis-file')).toHaveTextContent('rien n’est noté, l’étape reste à faire')
+    ecrits.forEach((g) => expect(gestes[g]).not.toHaveBeenCalled())
+  })
+
+  it('A, I et R ouvrent leur panneau ; Échap le replie et rend le clavier au bouton', async () => {
+    monterFile()
+    touche('i', document.body)
+    const panneau = screen.getByTestId('panneau-repondu')
+    expect(panneau.contains(document.activeElement)).toBe(true)
+    touche('Escape', within(panneau).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByTestId('panneau-repondu')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.querySelector('[data-ligne="1"] [data-code="repondu"]')).toHaveFocus())
+    touche('r')
+    await waitFor(() => expect(document.activeElement.matches('[data-ligne="1"] :is(input, textarea, select)')).toBe(true))
+    cleanup()
+    monterFile()
+    touche('a', document.body)
+    await waitFor(() => expect(phrase(1)).toHaveAttribute('aria-expanded', 'true'))
+    ecrits.forEach((g) => expect(gestes[g]).not.toHaveBeenCalled())
+  })
+
+  it('aucune touche n’enregistre : un bouton qui note d’un clic ne répond à aucune lettre', () => {
+    monterFile()
+    const directs = [...document.querySelectorAll('[data-ligne="1"] [data-direct]')]
+    expect(directs.map((b) => b.dataset.code)).toContain('pasjoint')
+    for (const key of 'abcdefghijklmnopqrstuvwxyz0123456789 '.split('').concat(['Enter', 'Escape', 'Delete', 'Backspace', 'ArrowDown', 'ArrowUp', '?'])) {
+      touche(key, document.body)
+      if (key === '?') fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    }
+    ecrits.forEach((g) => expect(gestes[g]).not.toHaveBeenCalled())
+    expect(screen.queryByText('Arrêter le suivi')).not.toBeInTheDocument()
+  })
+
+  it('dans un champ de saisie, aucune lettre n’agit ; avec Ctrl, Alt ou après « g », non plus', async () => {
+    monterFile()
+    touche('r', document.body)
+    await waitFor(() => expect(document.activeElement.matches('[data-ligne="1"] :is(input, textarea, select)')).toBe(true))
+    const champ = document.activeElement
+    champ.focus()
+    for (const key of ['j', 'k', 'p', 'a', 'i', 'r', 'ArrowDown', 'Escape', '?']) touche(key, champ)
+    expect(champ).toHaveFocus()
+    expect(marquee()).toBe('1')
+    expect(screen.queryByRole('dialog', { name: 'Au clavier' })).not.toBeInTheDocument()
+    cleanup()
+    monterFile()
+    touche('j', document.body, { ctrlKey: true })
+    touche('j', document.body, { altKey: true })
+    touche('g', document.body)
+    touche('j', document.body)
+    expect(marquee()).toBe('1')
+  })
+
+  it('« ? » ouvre l’aide ; éteints, les raccourcis se taisent, et le choix est gardé', () => {
+    const vue = monterFile()
+    touche('?', document.body)
+    const aide = screen.getByRole('dialog', { name: 'Au clavier' })
+    expect(within(aide).getAllByRole('listitem')).toHaveLength(9)
+    expect(aide).toHaveTextContent('Aucune touche ne ferme une étape, n’archive une fiche ni n’arrête un suivi.')
+    // Sous l'aide, la file ne bouge pas.
+    touche('j', aide)
+    expect(marquee()).toBe('1')
+    fireEvent.click(within(aide).getByRole('checkbox', { name: 'Raccourcis allumés' }))
+    vue.unmount()
+    monterFile()
+    touche('j', document.body)
+    touche('p', document.body)
+    expect(marquee()).toBe('1')
+    // « ? » et le bouton « Clavier » restent : on peut les rallumer.
+    fireEvent.click(screen.getByRole('button', { name: /^Clavier/ }))
+    const case_ = screen.getByRole('checkbox', { name: 'Raccourcis allumés' })
+    expect(case_).not.toBeChecked()
+    fireEvent.click(case_)
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    cleanup()
+    monterFile()
+    touche('j', document.body)
+    expect(marquee()).toBe('2')
+  })
+
+  it('le cadre du clavier : 2 px partout dans la feuille du suivi, jamais retiré sans remplaçant', () => {
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const cadres = [...css.matchAll(/outline:\s*([^;}]+)/g)].map((m) => m[1].trim())
+    expect(cadres.length).toBeGreaterThan(5)
+    expect(cadres.filter((c) => !/^2px solid var\(--[\w-]+\)$/.test(c))).toEqual([])
+  })
+})
