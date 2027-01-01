@@ -327,7 +327,11 @@ const plat = (el) => el.textContent.replace(/\s/g, ' ')
 
 describe('Lot 7 — la liste des devis', () => {
   beforeEach(() => { fetchDevis.mockClear(); ventesApi.rangerBrouillons.mockReset() })
-  afterEach(() => { vi.restoreAllMocks() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    uxviewsApi.listSavedViews.mockResolvedValue({ data: { results: [] } })
+    localStorage.clear()
+  })
 
   describe('En-tête — le total de la vue affichée', () => {
     it('« 27 devis, 3 013 200 MAD TTC au total » : le total servi, pas la somme des lignes de la page', () => {
@@ -423,6 +427,32 @@ describe('Lot 7 — la liste des devis', () => {
       afficher({ url: '/ventes/devis?page=9&onglet=a_envoyer' })
       await waitFor(() => expect(demande().page).toBe(1))
       expect(adresse()).toBe('?onglet=a_envoyer')
+    })
+
+    it('une vue enregistrée décrit toute la vue : le client filtré avant elle ne reste pas', async () => {
+      const user = userEvent.setup()
+      uxviewsApi.listSavedViews.mockResolvedValue({ data: { results: [
+        { id: 5, nom: 'Mes envoyés', owner: 9, configuration: { statutFilter: 'envoye' } }] } })
+      afficher({ url: '/ventes/devis?client=3&equipe=7&onglet=a_envoyer' })
+      ouvrirFiltres()
+      await user.click(screen.getByTestId('uxviews-open-btn'))
+      await user.click(await screen.findByRole('button', { name: /Mes envoyés/ }))
+      expect(adresse()).toBe('?statut=envoye')
+      expect(demande()).not.toHaveProperty('client')
+    })
+
+    it('ouvrir « Filtres » ne rejoue pas la vue par défaut ; au chargement, un lien filtré l’emporte', async () => {
+      const defaut = { id: 6, nom: 'Défaut', owner: 9, est_defaut_role: true, role_nom: 'Directeur',
+        configuration: { statutFilter: 'accepte' } }
+      uxviewsApi.listSavedViews.mockResolvedValue({ data: { results: [defaut] } })
+      const { unmount } = afficher({ url: '/ventes/devis?client=3' })
+      ouvrirFiltres()
+      await waitFor(() => expect(uxviewsApi.listSavedViews).toHaveBeenCalled())
+      await act(async () => {})
+      expect(adresse()).toBe('?client=3')
+      unmount()
+      afficher()
+      await waitFor(() => expect(adresse()).toBe('?statut=accepte'))
     })
 
     it('« Enregistrer cette vue » garde l’onglet, le tri et la recherche', async () => {

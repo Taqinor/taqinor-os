@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: a116d62fecca039ccc2b6ac0dd58e2240ea7fd4a3502472cf423217231fc38cd
+Structure fingerprint: 94804f51601c652a55e331a558bca0e22ad1c1562edc9eae52c2e56a68478647
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -468,6 +468,8 @@ commercial section above). Both JWT-protected, both no-op without their key.
 ### ventes — Liste des devis par onglets (L5 Ventes, lot 7, 01/2027)
 
 - Prédicats uniques (onglets, vieux brouillon, brouillon rangé, corrigé non relu, à facturer) : `apps/ventes/selectors_onglets_devis.py`, lus par les lignes, les nombres et les drapeaux. Routes `GET ventes/devis/onglets/` et `POST ventes/devis/ranger-brouillons/` (`views/devis_onglets.py`, écriture `domain/rangement_brouillons.py`, champ `Devis.range_le` dans `models_preuves.BrouillonRangeable`) ; paramètres de la liste `onglet`, `brouillons`, `client`, `corriges_non_relus`, `tri` (absents = la liste d'avant). Contrats `contract_samples/devis_onglets.json` et `devis_ranger_brouillons.json`. Écran : `frontend/src/pages/ventes/DevisList.jsx` et `devisList/` (`useListeUrlEtat.js` : filtres dans l’adresse ; `ouEnEst.js` : phrase « Où ça en est » ; `DevisOnglets.jsx`, `DevisBarre.jsx`, `CellulesListe.jsx`, `BarresSelection.jsx`).
+
+- Lot 8, le devis ouvert à côté de la liste : `devisList/PanneauDevis.jsx` et `PanneauxDevis.jsx` (pleine page au téléphone), état `?devis=` dans `useDevisOuvert.js`, sections `useSectionsDevis.js` ; une action par état `actionPrincipale.js`, menu `actionsDevis.js` rendu par `MenuDevis.jsx`, vie de la vente `venteEnEtapes.js`. Serveur, détail seulement (`serializers_apercu.py`) : `composition_panneaux`, `suite_prevue` (file du CRM, dans la portée de l'utilisateur), `ligne_de_liste` (ville et alertes de la rangée, posées à plat par `ventesSlice.js`) ; `factures_liees[].statut_affiche` = le statut que montre la liste des factures.
 
 ### installations — Chantiers L5, coque et fiche (12/2026)
 

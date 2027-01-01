@@ -5,6 +5,8 @@ from django.utils import timezone
 from drf_spectacular.utils import inline_serializer, extend_schema_field
 from rest_framework import serializers
 
+from .serializers_onglets import ChampsOngletsMixin
+
 
 def composition_panneaux(devis):
     """``{groupes: [{nombre, watt}], kwc}`` lu sur les LIGNES, ``None`` sans panneau.
@@ -36,9 +38,31 @@ def suite_prevue(devis, user):
     return {'canal': canal, 'date': jour.isoformat()}
 
 
+def statut_affiche_facture(facture, complet=True):
+    """Le statut que la LISTE DES FACTURES affiche (``factureHelpers.isOverdue``) : une facture émise dont
+    l'échéance est passée se dit « En retard ». Même règle de retard que la facture elle-même ;
+    en page (``complet=False``), l'échéance seule : le reste coûterait une requête par facture."""
+    from apps.facturation.models import Facture
+    from apps.facturation.serializers import FactureSerializer
+    retard = facture.statut == Facture.Statut.EMISE and (
+        (facture.date_echeance is not None and facture.date_echeance < timezone.localdate())
+        or (complet and FactureSerializer().get_is_overdue(facture)))
+    statut = Facture.Statut.EN_RETARD if retard else Facture.Statut(facture.statut)
+    return {'statut_affiche': statut.value, 'statut_affiche_display': statut.label}
+
+
 class ChampsApercuMixin(serializers.Serializer):
     composition_panneaux = serializers.SerializerMethodField()
     suite_prevue = serializers.SerializerMethodField()
+    ligne_de_liste = serializers.SerializerMethodField()
+
+    @extend_schema_field(ChampsOngletsMixin(allow_null=True))
+    def get_ligne_de_liste(self, obj):
+        """Ce que la rangée de la liste dit de plus (ville, à facturer, corrigé…) : après un geste, l'écran
+        remplace la rangée par ce détail et ne perd aucune alerte."""
+        if self.parent is not None or not obj.pk:
+            return None
+        return ChampsOngletsMixin(obj, context=self.context).data
 
     @extend_schema_field(inline_serializer('CompositionPanneaux', {
         'groupes': inline_serializer('GroupePanneaux', {

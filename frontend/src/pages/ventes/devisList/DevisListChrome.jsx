@@ -4,6 +4,7 @@
 // « Filtres » : tout ce que la maquette ne dessine pas et qui existait déjà — statut, versions remplacées, brouillons
 // rangés, tri au téléphone, Liste / Board, vues enregistrées, impression, totaux par statut (T6), batterie (T16),
 // devis qui expirent bientôt (T15).
+import { useRef } from 'react'
 import { AlertTriangle, Download, FileText, Plus, Printer } from 'lucide-react'
 import {
   Button, Segmented, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner,
@@ -140,13 +141,19 @@ function Synthese({ summary, chargement, enAttente, echec, relire }) {
 }
 
 export default function DevisFiltres({
-  id, url, compteurs, summary, syntheseChargement, syntheseEchec, totauxEnAttente, batteryInsight, expiringSoon,
+  id, ouvert = true, url, compteurs, summary, syntheseChargement, syntheseEchec, totauxEnAttente, batteryInsight, expiringSoon,
   supersededCount, saveCurrentDevisView, relire,
 }) {
   const { brouillons, showSuperseded, statutFilter, tri, viewMode, ecrire } = url
   const ranges = compteurs?.brouillons_ranges ?? 0
+  // La vue par défaut s'applique seule au chargement ; un lien ou une adresse qui porte déjà un filtre l'emporte.
+  const geste = useRef(false)
+  const appliquerVue = (configuration) => {
+    if (geste.current || !url.filtree) url.appliquerVue(configuration)
+  }
   return (
-    <section id={id} className="devis-filtres" aria-label="Filtres et affichage">
+    <section id={id} hidden={!ouvert} className="devis-filtres" aria-label="Filtres et affichage"
+      onClickCapture={() => { geste.current = true }}>
       <div className="devis-filtres-ligne">
         <Segmented options={STATUT_DEVIS_FILTRES} value={statutFilter} onChange={url.changerStatut} size="sm"
           aria-label="Statut du devis" />
@@ -179,7 +186,7 @@ export default function DevisFiltres({
         <Button type="button" variant="link" size="sm" onClick={saveCurrentDevisView}>
           ⭐ Enregistrer cette vue
         </Button>
-        <ViewsManagerPopover ecran={DL_ECRAN} onApply={url.appliquerVue} />
+        <ViewsManagerPopover ecran={DL_ECRAN} onApply={appliquerVue} />
         {/* VX80 — impression navigateur (feuille print.css), distincte du PDF du devis. */}
         <Button type="button" size="sm" variant="outline" onClick={() => window.print()}>
           <Printer /> Imprimer

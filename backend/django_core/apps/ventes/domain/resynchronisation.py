@@ -1398,9 +1398,8 @@ def reconcilier(devis, intention):
         appliquer(verrou, proprietaire=CALEPINAGE, **_modifiees)
         # `update_fields` EXCLUT `statut` : le statut ne peut pas partir d'ici,
         # même par accident (règle #4).
-        verrou.save(update_fields=[
-            'roof_layout', 'layout_hash', 'etude_params'])
-        verrou_devis.toucher(verrou)  # lot 7 : un vieux brouillon redessiné revient dans la liste
+        # Lot 7 : « touché », un vieux brouillon redessiné revient dans la liste.
+        verrou_devis.enregistrer_et_toucher(verrou, ['roof_layout', 'layout_hash', 'etude_params'])
 
         logger.info(
             'PV18: devis %s resynchronisé sur son calepinage (%d panneaux, '

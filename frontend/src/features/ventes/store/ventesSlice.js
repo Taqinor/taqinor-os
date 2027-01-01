@@ -42,6 +42,7 @@ const DEVIS_PAGE_CONCURRENCY = 5
 // Lot 7 — les filtres de la vue, sans ce qui ne change aucun nombre (page, tri).
 const SANS_EFFET_SUR_LES_NOMBRES = new Set(['page', 'page_size', 'tri', 'avec_exemple'])
 function filtresDeLaVue(requete) {
+  // parametres-requete: onglet, statut_effectif, q, client, auteurs, actifs, brouillons, corriges_non_relus
   return Object.fromEntries(Object.entries(requete ?? {}).filter(([cle]) => !SANS_EFFET_SUR_LES_NOMBRES.has(cle)))
 }
 
@@ -379,6 +380,10 @@ export const removeLigneFacture = createAsyncThunk('ventes/removeLigneFacture', 
   }
 })
 
+// Lot 8 — le détail d'un devis porte `ligne_de_liste` (ville, à facturer, corrigé…) : posé à plat, la rangée
+// remplacée après un geste garde sa ville et ses alertes, à jour.
+const enRangee = ({ ligne_de_liste: rangee, ...d }) => ({ ...d, ...rangee })
+
 const ventesSlice = createSlice({
   name: 'ventes',
   initialState: {
@@ -419,14 +424,14 @@ const ventesSlice = createSlice({
       const d = action.payload
       if (!d || d.id == null) return
       const i = state.devis.findIndex((x) => x.id === d.id)
-      if (i !== -1) state.devis[i] = d
+      if (i !== -1) state.devis[i] = enRangee(d)
     },
     // T4-X4-005 — lien profond `?devis=<id>` vers un devis hors de la page
     // affichée : il est lu (`GET devis/<id>/`) et posé EN TÊTE de la page.
     devisInsere(state, action) {
       const d = action.payload
       if (!d || d.id == null || state.devis.some((x) => x.id === d.id)) return
-      state.devis.unshift(d)
+      state.devis.unshift(enRangee(d))
     },
     clearError(state) { state.error = null },
     syntheseDemandee(state) { state.devisSyntheseChargement = true; state.devisSyntheseEchec = false },

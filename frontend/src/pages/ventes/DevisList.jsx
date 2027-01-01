@@ -53,7 +53,7 @@ import { DL_ECRAN, NOMBRE_COLONNES } from './devisList/devisListConstants.js'
 // SPL204 — flux PDF et son dialogue (move only).
 import { useDevisPdf } from './devisList/useDevisPdf.js'
 import DevisPdfDialog from './devisList/DevisPdfDialog.jsx'
-import { corpsRefus, frenchError, useDevisListSynthese } from './devisList/devisListHelpers.js'
+import { corpsRefus, frenchError, montantSigne, useDevisListSynthese } from './devisList/devisListHelpers.js'
 // SPL205 — parcours d'envoi et ses dialogues (move only).
 import { useDevisEnvoi } from './devisList/useDevisEnvoi.js'
 import EnvoiDialogs from './devisList/EnvoiDialogs.jsx'
@@ -109,9 +109,10 @@ const DEVIS_DT_COLUMNS = [
 ]
 
 // WIR21 — ce qu'une vue enregistrée retient : le statut et la recherche comme hier, plus ce qui a été choisi.
-function configurationVue({ statutFilter, query, onglet, tri, brouillons, corriges, showSuperseded }) {
+function configurationVue({ statutFilter, query, onglet, tri, brouillons, corriges, showSuperseded, client, equipeId }) {
   return {
     statutFilter, query,
+    ...(client && { client }), ...(equipeId && { equipe: equipeId }),
     ...(onglet !== 'tous' && { onglet }), ...(tri && { tri }), ...(brouillons && { brouillons }),
     ...(corriges && { corriges }), ...(showSuperseded && { remplacees: true }),
   }
@@ -508,16 +509,14 @@ export default function DevisList({ ficheId = null } = {}) {
     // (chantier, contrat, PDF scellé… souvent > 20 s) se fait PENDANT la fête.
     setAcceptTarget(null)
     acceptErreurs.clearAll()
-    annoncerAffaireSignee({
-      reference: d.reference,
-      montantTtc: parseFloat(d.total_affiche ?? d.total_ttc) || 0,
-      kwc: null,
-    })
+    const montantTtc = montantSigne(d, acceptOption)
+    if (montantTtc !== null) annoncerAffaireSignee({ reference: d.reference, montantTtc, kwc: null })
     setAcceptBusy(true)
     let accepte = false
     try {
       await ventesApi.accepterDevis(d.id, { ...corps, ...overrides })
       accepte = true
+      if (montantTtc === null) toast.success(`Affaire signée — ${d.reference}.`)
       setAcceptBlocage(null)
     } catch (err) {
       const data = err?.response?.data
@@ -791,14 +790,13 @@ export default function DevisList({ ficheId = null } = {}) {
           <DevisBarre compacte={aCote === 'a-cote'} nombres={nombresOnglets} url={urlEtat} compteurs={devisOnglets} filtresOuverts={filtresOuverts} idFiltres="devis-filtres"
             setFiltresOuverts={setFiltresOuverts} equipeId={equipeId}
             nomClient={devisOnglets?.client?.nom ?? devis.find(d => d.client === clientFiltre)?.client_nom} />
-          {filtresOuverts && (
-            <DevisFiltres id="devis-filtres" url={urlEtat} compteurs={devisOnglets} summary={summary} relire={relire}
-              syntheseChargement={!!devisSyntheseChargement && !devisSynthese}
-              syntheseEchec={!!devisSyntheseEchec && !devisSynthese}
-              totauxEnAttente={devisSynthese?.totaux_a_jour === false ? (devisSynthese?.totaux_en_attente ?? 0) : 0}
-              batteryInsight={batteryInsight} expiringSoon={expiringSoon} supersededCount={supersededCount}
-              saveCurrentDevisView={saveCurrentDevisView} />
-          )}
+          {/* Toujours monté : ouvrir « Filtres » ne doit pas rejouer la vue enregistrée par-dessus la vue en cours. */}
+          <DevisFiltres id="devis-filtres" ouvert={filtresOuverts} url={urlEtat} compteurs={devisOnglets} summary={summary} relire={relire}
+            syntheseChargement={!!devisSyntheseChargement && !devisSynthese}
+            syntheseEchec={!!devisSyntheseEchec && !devisSynthese}
+            totauxEnAttente={devisSynthese?.totaux_a_jour === false ? (devisSynthese?.totaux_en_attente ?? 0) : 0}
+            batteryInsight={batteryInsight} expiringSoon={expiringSoon} supersededCount={supersededCount}
+            saveCurrentDevisView={saveCurrentDevisView} />
           {brouillons
             ? <BarreBrouillons vue={brouillons} ids={filteredDevis.map(d => d.id)} selection={selectedIds}
               setSelection={setSelectedIds} relire={relire} />

@@ -132,6 +132,36 @@ describe('ADEV15 — « Passer outre » à l\'acceptation', () => {
   })
 })
 
+// Rejeu du lot 1 — un devis à deux options accepté « Sans batterie » fêtait le total AVEC batterie.
+describe('Le montant fêté est celui de l\'option acceptée', () => {
+  const accepter = async (extra, option) => {
+    const user = userEvent.setup()
+    ventesApi.accepterDevis.mockResolvedValueOnce({ data: { statut: 'accepte' } })
+    renderListeVentes(DevisList, {
+      devis: [{ ...DEVIS[0], nb_options: 2, total_ttc: 103700, total_affiche: 65900, ...extra }],
+      auth: { role: 'admin', role_nom: 'admin', permissions: ['ventes_valider'] },
+    })
+    await choisir(screen.getByText('DEV-A15').closest('tr'), 'Le client a dit oui')
+    await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
+    await user.click(screen.getByRole('radio', { name: new RegExp(option) }))
+    await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
+    await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
+  }
+  const comparaison_options = { nb_options: 2, sans: { ttc: 37800 }, avec: { ttc: 65900 } }
+
+  it.each([['Sans batterie', 37800], ['Avec batterie', 65900]])('« %s » fête %i MAD', async (option, montant) => {
+    await accepter({ comparaison_options }, option)
+    expect(annoncerAffaireSignee).toHaveBeenCalledWith(expect.objectContaining({ montantTtc: montant }))
+  })
+
+  it('totaux par option absents : aucun montant annoncé, jamais celui de l\'autre option', async () => {
+    const dit = vi.spyOn(toast, 'success')
+    await accepter({ comparaison_options: null }, 'Sans batterie')
+    expect(annoncerAffaireSignee).not.toHaveBeenCalled()
+    await waitFor(() => expect(dit).toHaveBeenCalledWith('Affaire signée — DEV-A15.'))
+  })
+})
+
 // AERR5 — tout refus 400 rouvre la modale du MÊME devis, saisie conservée, et
 // l'erreur s'affiche sous le champ nommé par `champ` (ou sous la date).
 describe('AERR5 — refus 400 : modale rouverte, erreur sous le champ', () => {

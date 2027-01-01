@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, within, cleanup } from '@testing-library/react'
+import { screen, cleanup } from '@testing-library/react'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 /* PV76 — entrée « Étude bancable » de la liste des devis.
@@ -16,7 +16,7 @@ vi.mock('../../api/uxviewsApi', async () => (await import('../../test/mocksVente
 vi.mock('../../api/crmApi', async (importOriginal) =>
   (await import('../../test/mocksVentesEcrans.js')).crmApiMotifsPerteVide(await importOriginal()))
 
-import { renderList, ouvrirMenu } from './devisList.testHelpers.jsx'
+import { renderList, choisir, entreeDuMenu } from './devisList.testHelpers.jsx'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -35,9 +35,7 @@ const devisAvecEtude = {
 describe('PV76 — « Étude bancable » (liste des devis)', () => {
   it('sans simulation : le panneau invite à lancer, jamais de carte de chiffres', async () => {
     renderList([devisSansEtude])
-    const user = await ouvrirMenu(devisSansEtude.reference)
-    const entree = await screen.findByRole('menuitem', { name: 'Étude bancable' })
-    await user.click(entree)
+    await choisir(devisSansEtude.reference, 'Étude bancable')
 
     expect(await screen.findByText(`Étude bancable — ${devisSansEtude.reference}`))
       .toBeInTheDocument()
@@ -47,9 +45,7 @@ describe('PV76 — « Étude bancable » (liste des devis)', () => {
 
   it('avec simulation : le panneau rend la carte lecture seule DU BON devis', async () => {
     renderList([devisSansEtude, devisAvecEtude])
-    const user = await ouvrirMenu(devisAvecEtude.reference)
-    const entree = await screen.findByRole('menuitem', { name: 'Étude bancable' })
-    await user.click(entree)
+    await choisir(devisAvecEtude.reference, 'Étude bancable')
 
     expect(await screen.findByText(`Étude bancable — ${devisAvecEtude.reference}`))
       .toBeInTheDocument()
@@ -57,9 +53,6 @@ describe('PV76 — « Étude bancable » (liste des devis)', () => {
       .toBeInTheDocument()
 
     // Le menu bascule vers « Masquer » une fois le panneau ouvert.
-    await user.click(within(screen.getByText(devisAvecEtude.reference).closest('tr'))
-      .getByRole('button', { name: /Plus d'actions/ }))
-    expect(await screen.findByRole('menuitem', { name: "Masquer l'étude bancable" }))
-      .toBeInTheDocument()
+    expect(await entreeDuMenu(screen.getByRole('complementary', { name: /^Devis/ }), "Masquer l'étude bancable")).toBeInTheDocument()
   })
 })

@@ -40,6 +40,8 @@ function lireUrl(sp) {
     page: entier(sp.get('page')) ?? 1,
     viewMode: sp.get('vue') === 'board' ? 'board' : 'liste',
     qServeur: (sp.get('q') ?? '').trim(),
+    // Un filtre ou un devis désigné par l'adresse.
+    filtree: [...PARAMS_FILTRES, ...PARAMS_D_UN_DEVIS].some((c) => sp.has(c)),
   }
 }
 
@@ -125,8 +127,10 @@ export function useListeUrlEtat(searchParams, setSearchParams) {
     setQuery(c.query ?? '')
     setQEcrit((c.query ?? '').trim())
     ecrire({
+      ...Object.fromEntries(PARAMS_FILTRES.map((p) => [p, null])),
       statut: statut === 'tous' ? null : statut, q: (c.query ?? '').trim(), onglet: c.onglet, tri: c.tri,
       brouillons: c.brouillons, corriges: c.corriges, remplacees: c.remplacees,
+      client: c.client, equipe: c.equipe,
     })
   }, [ecrire])
 

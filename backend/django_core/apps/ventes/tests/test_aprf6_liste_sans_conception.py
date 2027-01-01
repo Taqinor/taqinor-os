@@ -216,6 +216,16 @@ class ListeLegereT4X4005Tests(TestCase):
         self.assertIsNone(complete['composition_panneaux'])
         self.assertIsNone(complete['suite_prevue'])
 
+    def test_lot8_le_detail_porte_la_meme_rangee_que_la_liste(self):
+        from apps.ventes.serializers_onglets import ChampsOngletsMixin
+        (d,) = self._creer(1, lead=self._lead_relance(ville='Agadir'))
+        ligne = self._page().json()['results'][0]
+        rangee = self.api.get('%s%s/' % (URL, d.pk)).json()['ligne_de_liste']
+        self.assertEqual(rangee['ville'], 'Agadir')
+        self.assertEqual(set(rangee), set(ChampsOngletsMixin().fields))
+        self.assertEqual(rangee, {cle: ligne[cle] for cle in rangee})
+        self.assertNotIn('ligne_de_liste', ligne)
+
     def test_lot8_sans_donnee_rien_n_est_invente(self):
         (d,) = self._creer(1)
         d.lignes.all().delete()

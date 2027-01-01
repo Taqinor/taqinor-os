@@ -160,3 +160,13 @@ export function engagementSummary(engagement) {
     return `${duree} sur ${label}`
   }).join(' · ')
 }
+
+// Le montant fêté est celui de l'option ACCEPTÉE, servi par le serveur (`comparaison_options`, la source de
+// `SigneDialog`). Inconnu → null : aucun montant plutôt que celui de l'autre option.
+export function montantSigne(d, option) {
+  const servi = d.nb_options === 2
+    ? d.comparaison_options?.[option === 'sans_batterie' ? 'sans' : 'avec']?.ttc
+    : (d.total_affiche ?? d.total_ttc)
+  const montant = parseFloat(servi)
+  return Number.isFinite(montant) ? montant : null
+}

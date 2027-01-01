@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5561, operations: 8447, components: 4358}
+counts: {paths: 5561, operations: 8447, components: 4362}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -10892,6 +10892,7 @@ components:
 - ChampSignature
 - ChampSignatureRequest
 - ChampSignatureTypeChampEnum
+- ChampsOngletsMixin
 - ChangePasswordReponse
 - ChangePasswordRequeteRequest
 - ChangelogEntry
@@ -10986,6 +10987,7 @@ components:
 - ComponentSerial
 - ComponentStatusLog
 - ComponentStatusPublic
+- CompositionPanneaux
 - ComptageLigne
 - ComptageLigneRequest
 - ComptePortailClient
@@ -11849,6 +11851,7 @@ components:
 - GraviteInfoWarningCritiqueEnum
 - GraviteMineureMajeureCritiqueEnum
 - GroupeClientEnum
+- GroupePanneaux
 - GuardrailConfig
 - GuardrailConfigRequest
 - HandoverPack
@@ -13952,6 +13955,7 @@ components:
 - SubventionDossierStatutEnum
 - SuggererCreneauRequeteRequest
 - SuiteAbimeEnum
+- SuitePrevue
 - SupprimerLigneConsommationRequeteRequest
 - SupprimerMemoRequeteRequest
 - SupprimerPhotoRequeteRequest

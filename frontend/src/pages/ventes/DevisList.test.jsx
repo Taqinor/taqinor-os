@@ -308,6 +308,9 @@ describe('DevisList — U5 : factures + bon de commande générés', () => {
         date_creation: '2026-07-01', total_ttc: 50000, nb_options: 1, version: 1,
         factures_liees: [
           { id: 11, reference: 'FAC-2026-07-0011', statut: 'emise', statut_display: 'Émise', type_facture: 'acompte' },
+          { id: 12, reference: 'FAC-2026-07-0012', statut: 'emise', statut_display: 'Émise', statut_affiche: 'en_retard', statut_affiche_display: 'En retard' },
+          { id: 13, reference: 'FAC-2026-07-0013', statut: 'brouillon', statut_display: 'Brouillon' },
+          { id: 14, reference: 'FAC-2026-07-0014', statut: 'payee', statut_display: 'Payée' },
         ],
         bon_commande_etat: { exists: true, id: 5, reference: 'BC-2026-07-0005', statut: 'confirme', statut_display: 'Confirmé', mismatch: false },
       }],
@@ -316,6 +319,13 @@ describe('DevisList — U5 : factures + bon de commande générés', () => {
     // La facture liée apparaît avec sa référence et son libellé de statut.
     expect(within(row).getByText(/FAC-2026-07-0011/)).toBeVisible()
     expect(within(row).getByText(/Émise/)).toBeVisible()
+    // Mêmes couleurs et même statut que la liste des factures : « Émise » n'est plus verte, l'échue est « En retard ».
+    const ton = (ref) => within(row).getByText(new RegExp(ref)).querySelector('span[aria-hidden]').className
+    expect(within(row).getByText('FAC-2026-07-0012 · En retard')).toBeVisible()
+    expect(ton('FAC-2026-07-0011')).toMatch(/bg-info/)
+    expect(ton('FAC-2026-07-0012')).toMatch(/bg-destructive/)
+    expect(ton('FAC-2026-07-0013')).toMatch(/bg-muted-foreground/)
+    expect(ton('FAC-2026-07-0014')).toMatch(/bg-success/)
     // Le bon de commande lié apparaît aussi.
     expect(within(row).getByText('BC-2026-07-0005')).toBeVisible()
   })

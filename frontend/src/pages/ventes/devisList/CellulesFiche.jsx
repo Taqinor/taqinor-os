@@ -1,7 +1,7 @@
 // Les cellules d'un devis dans sa FICHE (`/ventes/devis/:id`) : référence, client, dates, total, statut. Sorties de
 // DevisRow.jsx sans changement. Les morceaux exportés servent aussi la liste (`CellulesListe.jsx`), qui les range
 // dans « Détails » pour garder toutes ses lignes à la même hauteur.
-import { AlertTriangle, Eye, FileStack, FileText } from 'lucide-react'
+import { AlertTriangle, Eye, FileStack } from 'lucide-react'
 import { Badge, Popover, PopoverTrigger, PopoverContent, StatusPill } from '../../../ui/index.js'
 import DocumentStageTrack from '../../../ui/DocumentStageTrack'
 import { DOC_STATUT_TRACK } from '../../../features/ventes/documentChain.js'
@@ -56,11 +56,14 @@ export function DocumentsLies({ d, navigate }) {
               key={f.id}
               type="button"
               onClick={() => navigate(`/ventes/factures?q=${encodeURIComponent(f.reference)}`)}
-              title={`Facture ${f.reference} — ${f.statut_display}`}
-              className="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-xs font-medium text-success hover:bg-success/20"
+              title={`Facture ${f.reference} — ${f.statut_affiche_display ?? f.statut_display}`}
+              className="rounded-full"
             >
-              <FileText className="size-3" aria-hidden="true" />
-              {f.reference} · {f.statut_display}
+              {/* Même couleur et même statut que la liste des factures (« En retard » compris). */}
+              <StatusPill
+                status={f.statut_affiche ?? f.statut}
+                label={`${f.reference} · ${f.statut_affiche_display ?? f.statut_display}`}
+              />
             </button>
           ))}
         </div>

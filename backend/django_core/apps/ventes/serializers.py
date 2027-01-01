@@ -22,7 +22,7 @@ from .models import (
     ParametresGammes,  # PVMRQ
     PlanCommission,  # WIR281/XSAL6
 )
-from .serializers_apercu import ChampsApercuMixin
+from .serializers_apercu import ChampsApercuMixin, statut_affiche_facture
 from .serializers_onglets import ChampsOngletsMixin
 from .serializers_offres_tailles import (  # noqa: F401 — déplacés, réexportés
     OffreTailleConfigSerializer, OffreTailleEcritureSerializer,
@@ -897,6 +897,7 @@ class DevisSerializer(ChampsApercuMixin, SameCompanyFKSerializerMixin, TiersPaye
                 'statut': f.statut,
                 'statut_display': f.get_statut_display(),
                 'type_facture': f.type_facture,
+                **statut_affiche_facture(f, complet=self.parent is None),
             }
             for f in sorted(obj.factures.all(), key=lambda f: f.reference)
         ]
@@ -1210,6 +1211,7 @@ class DevisListeSerializer(ChampsOngletsMixin, DevisSerializer):
     alerte_ville_production = None  # Lot 69 : idem
     composition_panneaux = None  # Lot 8 : le devis ouvert seulement
     suite_prevue = None
+    ligne_de_liste = None
     etude_resume = serializers.SerializerMethodField()
     a_plan_toiture = serializers.SerializerMethodField()
     detail_partiel = serializers.SerializerMethodField()

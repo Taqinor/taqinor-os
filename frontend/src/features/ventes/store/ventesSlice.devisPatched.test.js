@@ -30,4 +30,12 @@ describe('APRF8 — devisPatched', () => {
     s.dispatch(devisPatched(null))
     expect(s.getState().ventes.devis).toEqual([{ id: 1, statut: 'brouillon' }])
   })
+
+  it('lot 8 — la rangée remplacée par le détail garde sa ville et ses alertes, à jour', () => {
+    const s = store([{ id: 7, statut: 'envoye', ville: 'Agadir', a_facturer: false, corrige_non_relu: true }])
+    s.dispatch(devisPatched({ id: 7, statut: 'accepte',
+      ligne_de_liste: { ville: 'Agadir', a_facturer: true, corrige_non_relu: false } }))
+    expect(s.getState().ventes.devis[0])
+      .toEqual({ id: 7, statut: 'accepte', ville: 'Agadir', a_facturer: true, corrige_non_relu: false })
+  })
 })
