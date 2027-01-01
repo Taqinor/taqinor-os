@@ -8,6 +8,27 @@ La session écran l'a corrigé au commit `8780f24d08`, présent ici ; rien à po
 
 **Une migration : `0169_libelles_raisons_de_parcage.py`.** Elle ne change que des libellés (`choices`), aucune requête en base, aucune valeur stockée.
 
+## Suite de l'essai à l'écran n° 2
+
+Mesures sur une base locale de 2 059 leads et 1 031 devis, dont un tiers au poids de la production (1,2 Mo de dessin et d'étude par devis), serveur à
+trois processus. Rien n'a été mesuré sur l'ERP d'essai.
+
+| Point | Constat | Après |
+|---|---|---|
+| 1, ouverture de la fiche | pas de N+1 : douze lectures, dont onze ramenaient les devis entiers (dessin du toit, étude) sans les lire. Onze d'entre elles, l'une après l'autre : 2,0 s ; `client-match` seul : 14,2 s, mais avec 1 030 devis sur un même client, un cas grossi qui n'existe pas en vrai ; `GET leads/<id>/` 359 ms, 22 requêtes | les onze : 0,49 s ; `client-match` 20 ms ; `GET leads/<id>/` 66 ms, 22 requêtes |
+| 2, compteurs | `leads/compteurs/` n'est pas la route lente : 7 requêtes, 16 ms, et moins de 0,1 s pendant que la liste se charge. Ce qui occupait le serveur : les 42 pages de la liste, 688 ms la première | une page : 159 ms ; la liste entière : 6,8 s puis 3,4 s. La cause des 27 à 40 s n'est **pas reproduite** : relever la durée de `compteurs/` dans le journal du serveur d'essai |
+| 3, puissance ancienne | `GET ventes/conception/<lead>/` disait déjà `perimee: true` (« Recalcul en cours »), mais pas la fiche | `GET leads/<id>/` porte `conception.calcul_en_cours: true` tant que le calcul est en file ou en cours ; clé absente au repos. Le délai du calcul n'a pas changé |
+| 4, 12,78 kWc | le chiffre faux vient de l'**écran** : `signeOptions.js:53` additionne les panneaux de toutes les lignes et multiplie par 0,71. Le serveur ne rendait pas la puissance par option | `comparaison_options.sans.kwc` et `.avec.kwc`, ceux du document : l'écran doit les lire, pour la fenêtre « Signé » et pour le CO₂ |
+| 5, questionnaire | aucun GET n'écrit. Le lien naît du `POST questionnaire-lien/` que l'écran envoie à l'ouverture du **dialogue**, pas de la fiche | à l'écran : n'envoyer ce POST qu'au clic |
+
+Tests : `tests_perf_n1_leads.py::TestLecturesDeLaFicheLegeres` (quatre), `test_yopsb13_devis_query_budget.py` (puissance par option).
+Les lectures restent possibles partout : les gros blocs sont différés, pas retirés.
+
+**PEM26, sortie `crm/leads/` instable** : corrigé, `pk` départage deux activités du même jour dans `_next_activity_map` et `get_next_activity`. Le test demandé passait
+déjà sans la correction (PostgreSQL lisait par l'index) ; il force la lecture de la table et devient rouge sur chacune des deux lectures. Les autres lectures
+d'activités du CRM comptent ou ne prennent que la date. Un départage manque aussi dans des étapes de relance (`cadence_reponses.py:211`,
+`cadence_plan.py:1050`, `cadence_initialisation.py:390` et `485`) : fichiers du suivi, non touchés.
+
 ## Question pour le fondateur (L5F-267), rien n'est changé en attendant
 
 « Quand un client accepte une visite au téléphone, faut-il ajouter au score de sa fiche les 3 points "client joint au téléphone" ? »
@@ -157,6 +178,8 @@ Après la relecture :
 | `services_split_ast.json` | `_ensure_meta_form_note` | 198 |
 | `ast__serializers.py.json` | `LeadSerializer` | 248 |
 | `ast__selectors.py.json`, `facade__selectors.json` | `__all__` et 18 noms en moins | 072 |
+| `ast__views.py.json` | `LeadViewSet._next_activity_map`, `LeadViewSet.get_queryset` | PEM26 ; essai n° 2, point 1 |
+| `ast__serializers.py.json` | `LeadSerializer` | PEM26 |
 
 ## Lignes cochées qui portent une exception de la garde « forme du code »
 
@@ -181,6 +204,9 @@ Texte à recopier tel quel :
   15 sont ceux déjà relevés sur `main` sur ce poste (pièces jointes, PDF, OCR : pas de stockage de fichiers). 3 tests de concurrence des chantiers manquent de
   mémoire Postgres quand la suite tourne en parallèle : verts rejoués seuls (10 sur 10). Le dernier, `tests_ntadm42_licence_statut`, est rouge aussi sur `main`.
   `apps.visites`, au commit `657adc579a` : 122 rouges, les mêmes 122 sur `main` d9ad2c2444 (photos, pas de stockage).
+- **Suite après l'essai n° 2**, au commit `e7f920d3a1` : `apps.crm`, `apps.reporting` et les tests `ventes`, calepinage, chantiers et agent qui lisent
+  les fonctions touchées, 10 417 tests, 11 rouges. 6 sont dans la liste connue de ce poste ; 4 (`test_acal_roof_image_proxy`) demandent le stockage de
+  fichiers et 1 (`test_acal_liste_forme`, tri par titre) dépend du classement de la base locale : les 5 sont rouges aussi sur `main`. La suite `ventes` entière n'a pas été jouée ici : la CI la joue.
 - **L5F-277, 20 passages** : `test_historique_departage_le_meme_instant_par_l_identifiant` et `ScissionGoldenEcrituresTests.test_roles`, 20 fois de suite : 20 OK.
 - **Gardes** au même commit, quatre rouges : les libellés du Froid et leur test (L5F-301, attendent l'écran) ; le lanceur de gardes
   (`test_feuille_neuve_jugee_par_les_tests_de_logique_pure`, rouge aussi sur `main`) ; les scripts de nuit (PowerShell absent ici). « Route sans appelant » et

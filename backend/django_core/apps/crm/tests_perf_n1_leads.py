@@ -570,8 +570,8 @@ class TestLeadListeBudgetAbsoluRequetes(TestCase):
 
 class TestLecturesDeLaFicheLegeres(TestCase):
     """Ouvrir une fiche ne ramène ni le dessin du toit ni les pièces techniques
-    des devis, et n'écrit rien. Mesuré sur des devis au poids de la production :
-    11,4 s avant, 0,26 s après, pour toutes les lectures de la fiche."""
+    des devis, et n'écrit rien. Mesuré avec trois devis de 1,2 Mo : 2,0 s
+    avant, 0,49 s après, pour les lectures de la fiche, hors client-match."""
 
     ANNEXES = ('historique', 'jalons-devis', 'points-contact', 'duplicates',
                'client-match', 'visites', 'references-proches')
