@@ -48,7 +48,6 @@ propre clé désormais, doctrine « un EventType = un fait métier ») + le lien
     ``/chantiers?id=<pk>``.
 """
 import re
-import unittest
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -631,7 +630,6 @@ def _liens_emis():
     return emis
 
 
-@unittest.skipUnless(FRONT.exists(), 'le front n\'est pas monté ici')
 class LiensVersUnEcranTests(SimpleTestCase):
     """NT-08 / NT-09 — aucun lien ne mène à « Page introuvable »."""
 
