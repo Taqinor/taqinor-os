@@ -798,6 +798,11 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
             'comptes': comptes}
 
 
+#: Ce que la réponse d'un geste ajoute à la touche (``relance_etape_v2``).
+CLES_DU_GESTE = frozenset(
+    {'prochaine_touche', 'file', 'etape_fermee', 'etapes_retirees'})
+
+
 def _etapes_ouvertes(company, lead_id):
     """``{id: libellé}`` des étapes à faire de la fiche, file ou non."""
     return {e.pk: _nom_de_l_etape(e) for e in RelanceEtape.objects.filter(

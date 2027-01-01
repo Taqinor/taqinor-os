@@ -25,6 +25,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
+from apps.crm.geste_touche import CLES_DU_GESTE
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_plan import calculer_echeances_cadence
 from apps.parametres.models import CompanyProfile
@@ -199,7 +200,7 @@ class ContratPartageTests(_Base):
         resp = self._plus_tard()
         self.assertEqual(resp.status_code, 200, resp.data)
         attendu = set(_contrat('relance_etape_v2')['exemple']['results'][0])
-        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, attendu)
+        self.assertEqual(set(resp.data) - CLES_DU_GESTE, attendu)
         # La prochaine touche annoncée EST la même, à la date convenue.
         self.assertEqual(resp.data['prochaine_touche']['due_date'],
                          DATE_CONVENUE)
