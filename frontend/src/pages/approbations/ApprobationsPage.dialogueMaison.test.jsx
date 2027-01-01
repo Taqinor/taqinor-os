@@ -36,9 +36,15 @@ vi.mock('../../api/automationApi', () => ({
   },
 }))
 
-vi.mock('../../api/axios', () => ({
-  default: { get: vi.fn(() => Promise.resolve({ data: { results: [] } })) },
-}))
+// Un vrai client (ses intercepteurs servent à l'envoi différé), sa lecture simulée.
+vi.mock('../../api/axios', async () => {
+  const { default: axios } = await vi.importActual('axios')
+  return {
+    default: Object.assign(axios.create(), {
+      get: vi.fn(() => Promise.resolve({ data: { results: [] } })),
+    }),
+  }
+})
 
 import reportingApi from '../../api/reportingApi'
 import ApprobationsPage from './ApprobationsPage'

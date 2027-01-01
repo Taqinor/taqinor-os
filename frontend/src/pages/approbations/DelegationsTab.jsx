@@ -146,10 +146,8 @@ export default function DelegationsTab() {
           {new Date(d.date_debut).toLocaleDateString('fr-FR')} → {new Date(d.date_fin).toLocaleDateString('fr-FR')}
         </span>
       </span>
-      {/* Même règle que le serveur : le délégant, l'administrateur, et un
-          responsable qui n'est pas lui-même le suppléant. */}
-      {(palier === 'admin' || d.delegant === currentUserId
-        || (palier === 'responsable' && d.suppleant !== currentUserId)) && (
+      {/* Même règle que le serveur : le délégant ou l'administrateur. */}
+      {(palier === 'admin' || d.delegant === currentUserId) && (
         <Button
           size="sm" variant="ghost"
           onClick={() => revoke(d)}

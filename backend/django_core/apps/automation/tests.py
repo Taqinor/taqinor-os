@@ -1216,7 +1216,7 @@ class ApprovalDelegationTests(TestCase):
 
     def test_creation_sans_delegant_pose_l_appelant(self):
         """AERR153 — « Déléguer » n'envoie pas `delegant` : 201, délégant =
-        l'appelant (employé comme responsable) ; un responsable qui en envoie
+        l'appelant (employé comme administrateur) ; un administrateur qui en envoie
         un garde ce délégant, un employé reste ramené à lui-même."""
         now = timezone.now()
         corps = {

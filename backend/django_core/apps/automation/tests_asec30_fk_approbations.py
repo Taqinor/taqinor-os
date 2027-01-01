@@ -289,22 +289,20 @@ class AutomationFkTests(TestCase):
                 'date_fin': self.fin.isoformat()}, format='json')
 
         for delegant, suppleant in (
-                (self.admin_a, resp), (self.admin_a, autre), (autre, resp)):
+                (self.admin_a, resp), (self.admin_a, autre), (autre, resp),
+                # un complice, nommé à la place d'un autre responsable
+                (autre, self.collegue_a)):
             r = creer(delegant, suppleant)
             self.assertEqual(r.status_code, 403, r.data)
-        # Pour lui-même, et pour son équipe : permis.
+        # Pour lui-même : permis.
         self.assertEqual(creer(resp, autre).status_code, 201)
-        r = creer(autre, self.collegue_a)
-        self.assertEqual(r.status_code, 201, r.data)
-        ligne = f"{url}{r.data['id']}/"
-        self.assertEqual(api.patch(
-            ligne, {'suppleant': resp.pk}, format='json').status_code, 403)
         # La suppléance de l'administrateur ne se détourne ni ne se prolonge.
         sienne = f'{url}{self.delegation.pk}/'
         for corps in ({'suppleant': resp.pk}, {'date_fin': (
                 self.fin + timedelta(days=90)).isoformat()}):
             self.assertEqual(
                 api.patch(sienne, corps, format='json').status_code, 403)
+        self.assertEqual(api.delete(sienne).status_code, 403)
 
     def test_seul_le_delegant_ou_un_admin_modifie_la_delegation(self):
         """L5 accueil S3 — le suppléant lit la délégation reçue sans la
@@ -330,7 +328,9 @@ class AutomationFkTests(TestCase):
         responsable = User.objects.create_user(
             username='asec30_resp_a', password='x',
             role_legacy='responsable', company=self.a)
-        for autorise in (self.collegue_a, self.admin_a, responsable):
+        self.assertEqual(_api(responsable).patch(
+            url, corps, format='json').status_code, 403)
+        for autorise in (self.collegue_a, self.admin_a):
             resp = _api(autorise).patch(url, corps, format='json')
             self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(_api(self.collegue_a).delete(url).status_code, 204)

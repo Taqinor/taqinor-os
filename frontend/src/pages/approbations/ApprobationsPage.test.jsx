@@ -94,13 +94,15 @@ vi.mock('../../api/automationApi', () => ({
   },
 }))
 
-vi.mock('../../api/axios', () => ({
-  default: {
-    get: vi.fn(() => Promise.resolve({
-      data: { results: [{ id: 1, username: 'reda' }, { id: 2, username: 'meryem' }] },
-    })),
-  },
-}))
+// Un vrai client (ses intercepteurs servent à l'envoi différé), sa lecture simulée.
+vi.mock('../../api/axios', async () => {
+  const { default: axios } = await vi.importActual('axios')
+  return {
+    default: Object.assign(axios.create(), {
+      get: vi.fn(() => Promise.resolve({ data: { results: [{ id: 1, username: 'reda' }, { id: 2, username: 'meryem' }] } })),
+    }),
+  }
+})
 
 import api from '../../api/axios'
 import reportingApi from '../../api/reportingApi'
@@ -391,8 +393,8 @@ describe('ApprobationsPage — L5 L2-1 qui peut révoquer une délégation', () 
     expect(await ouvrir(1, 'normal')).toBeInTheDocument()
   })
 
-  it('un responsable tiers peut la révoquer', async () => {
-    expect(await ouvrir(9, 'responsable')).toBeInTheDocument()
+  it('un responsable tiers ne le peut pas', async () => {
+    expect(await ouvrir(9, 'responsable')).toBeNull()
   })
 
   it('un compte tiers de palier limité ne le peut pas', async () => {
@@ -825,6 +827,19 @@ describe('ApprobationsPage — L5 H8 délai d’annulation', () => {
     approuver('demande_libre-4')
     await passer(0)
     expect(parti()).toEqual([['demande_libre', 4, 'approuver', '']])
+  })
+
+  it.each(['/auth/logout/', '/auth/switch-company/'])('%s : l’approbation en attente part avant', async (url) => {
+    const ordre = []
+    reportingApi.approuverEnQuittant.mockImplementation(async () => { ordre.push('approbation') })
+    await ouvrir([{ source: 'ged', id: 3, libelle: 'Plan' }])
+    approuver('ged-3')
+    await act(async () => {
+      await api.post(url, {}, {
+        adapter: async (config) => { ordre.push(url); return { status: 200, data: {}, headers: {}, config } },
+      })
+    })
+    expect(ordre).toEqual(['approbation', url])
   })
 
   it('ma propre demande en passe-outre : rien ne part sans motif, puis il part avec l’accord', async () => {

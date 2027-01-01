@@ -699,37 +699,27 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(req).data)
 
 
-class _DelegantOuAdmin(BasePermission):
-    """Le suppléant ne fait que lire la délégation reçue. La changent ou la
-    suppriment : le délégant, un admin de la société, et un responsable (qui
-    peut en créer pour un tiers) tant qu'il n'en est pas lui-même le
-    suppléant."""
+def _peut_deleguer_pour(user, delegant_id):
+    """L5 (H5) — une suppléance donne le pouvoir du délégant : la posent, la
+    changent et la retirent lui-même ou un administrateur. Un responsable qui
+    la posait pour un tiers faisait approuver sa propre demande par un
+    complice."""
+    return (delegant_id == user.pk
+            or getattr(user, 'menu_tier', None) == 'admin')
 
-    message = 'Seul le délégant ou un responsable peut la modifier.'
+
+class _DelegantOuAdmin(BasePermission):
+    """Le suppléant et les autres ne font que lire une délégation."""
+
+    message = 'Seul le délégant ou un administrateur peut la modifier.'
 
     def has_object_permission(self, request, view, obj):
-        user = request.user
-        palier = getattr(user, 'menu_tier', None)
-        if obj.delegant_id == user.pk or palier == 'admin':
-            return True
-        return palier == 'responsable' and obj.suppleant_id != user.pk
-
-
-def _exiger_droit_de_deleguer(user, delegant, suppleant):
-    """L5 (H5) — une suppléance donne le pouvoir du délégant : poser ou changer
-    celle d'un TIERS appartient à un admin. Un responsable le fait pour son
-    équipe, jamais à son propre profit ni pour un compte administrateur."""
-    if delegant.pk == user.pk or getattr(user, 'menu_tier', None) == 'admin':
-        return
-    if suppleant.pk == user.pk or getattr(delegant, 'is_admin_role', False):
-        raise PermissionDenied(
-            'Seule cette personne ou un administrateur peut choisir son '
-            'suppléant.')
+        return _peut_deleguer_pour(request.user, obj.delegant_id)
 
 
 class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     """Délégations d'approbation (XKB3). Un employé gère ses propres
-    délégations (délégant = lui-même) ; un admin/responsable peut en créer
+    délégations (délégant = lui-même) ; un administrateur peut en créer
     pour un tiers."""
     queryset = ApprovalDelegation.objects.select_related(
         'delegant', 'suppleant').all()
@@ -755,21 +745,16 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         # Un palier limité ne peut déléguer que POUR LUI-MÊME (jamais au nom
-        # d'un tiers) ; l'admin/responsable peut poser `delegant` librement.
+        # d'un tiers) ; seul un administrateur pose `delegant` librement.
         if getattr(user, 'menu_tier', None) not in ('admin', 'responsable'):
             serializer.save(company=user.company, delegant=user)
         else:
             delegant = serializer.validated_data.get('delegant') or user  # AERR153
-            _exiger_droit_de_deleguer(
-                user, delegant, serializer.validated_data['suppleant'])
+            if not _peut_deleguer_pour(user, delegant.pk):
+                raise PermissionDenied(
+                    'Seule cette personne ou un administrateur peut choisir '
+                    'son suppléant.')
             serializer.save(company=user.company, delegant=delegant)
-
-    def perform_update(self, serializer):
-        ligne = serializer.instance
-        _exiger_droit_de_deleguer(
-            self.request.user, ligne.delegant,
-            serializer.validated_data.get('suppleant') or ligne.suppleant)
-        serializer.save()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
