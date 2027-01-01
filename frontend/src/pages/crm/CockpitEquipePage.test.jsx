@@ -81,9 +81,14 @@ const PERSONNES = [
   { id: 102, nom: 'Commercial B', est_responsable: false },
   { id: 103, nom: 'Commerciale C', est_responsable: false },
 ]
+// L'exemple du contrat sert la journée de chacun (`jour`) et les comptes à vider (`comptes_a_vider`) : ces deux
+// clés ont leurs propres essais plus bas. Ici, la réponse d'un serveur qui ne les sert pas (l'écran lit alors le
+// contrôle du suivi) ; un essai qui les veut les pose lui-même.
+const { jour: _jour, ...MEMBRE_SANS_JOURNEE } = CONTRAT.membres[1]
+const { comptes_a_vider: _comptes, ...CONTRAT_SANS_COMPTES } = CONTRAT
 const equipeDe = (n) => ({
-  ...CONTRAT,
-  membres: PERSONNES.slice(0, n).map((p, i) => ({ ...CONTRAT.membres[1], ...p, fonction: i === 0 ? 'Fonction test' : '' })),
+  ...CONTRAT_SANS_COMPTES,
+  membres: PERSONNES.slice(0, n).map((p, i) => ({ ...MEMBRE_SANS_JOURNEE, ...p, fonction: i === 0 ? 'Fonction test' : '' })),
 })
 const monterEquipe = async (donnees) => {
   getCockpitEquipe.mockResolvedValue({ data: donnees })
@@ -300,7 +305,8 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     const donnees = equipeDe(1)
     donnees.membres[0].suivi = {
       ...donnees.membres[0].suivi, premier_contact_5min_pct: 84.2, premier_contact_mesures: mesures ?? 7,
-      ...(mesures ? { premier_contact_sous_objectif: 16 } : {}),
+      // Sans le compte servi (serveur d'avant L5S-164), seul le pourcentage se lit.
+      premier_contact_sous_objectif: mesures ? 16 : undefined,
     }
     await monterEquipe(donnees)
     const ligne = within(screen.getByRole('region', { name: 'Discipline de suivi' })).getAllByRole('row')[1]
