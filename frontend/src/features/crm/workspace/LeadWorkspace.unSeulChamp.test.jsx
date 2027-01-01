@@ -4,6 +4,7 @@ import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import crmApi from '../../../api/crmApi'
 import api from '../../../api/axios'
+import { QUOTE_SENT_STAGE } from '../stages'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
@@ -59,5 +60,32 @@ describe('L5F-216 — un seul responsable, un seul champ de relance', () => {
     ouvrir([])
     fireEvent.keyDown(document, { key: 'd' })
     expect(document.activeElement.closest('#lf-owner, .lw-bandeau')).not.toBeNull()
+  })
+})
+
+describe('L5F-216 — les gestes visent la fiche ouverte', () => {
+  it('étape ouverte : « Relance non planifiée » mène à l’étape du panneau', async () => {
+    crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { results: [ETAPE] } })
+    const lead = { ...LEAD_A, stage: QUOTE_SENT_STAGE, relance_date: null }
+    crmApi.getLead.mockResolvedValue({ data: lead })
+    renderLeadWorkspace({ lead }, 42, { permissions: ['crm_modifier'] })
+    await waitFor(() => expect(document.querySelector('[data-geste="reporter"]')).not.toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Compléter : Relance non planifiée' }))
+    await waitFor(() => expect(document.activeElement.closest('.lw-action')).not.toBeNull())
+  })
+
+  it('« d » ne prend pas le responsable d’une carte placée avant la fiche', () => {
+    // Le picker est simulé par le harnais : on pose son bouton dans la fiche, et un leurre avant elle.
+    ouvrir([])
+    const leurre = document.createElement('button')
+    leurre.className = 'ap-trigger'
+    const vrai = leurre.cloneNode()
+    document.querySelector('[role="dialog"]').prepend(leurre)
+    document.getElementById('lf-owner').appendChild(vrai)
+    fireEvent.keyDown(document, { key: 'd' })
+    const actif = document.activeElement
+    leurre.remove()
+    vrai.remove()
+    expect(actif).toBe(vrai)
   })
 })

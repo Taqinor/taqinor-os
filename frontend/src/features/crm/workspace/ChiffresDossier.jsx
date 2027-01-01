@@ -21,6 +21,8 @@ import { getField } from './draftCore'
 import { formatKwc, formatNumber } from '../../../lib/format'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 import { devisRetenu } from '../stages'
+import { libelleFacture } from './fieldLabels'
+import { devisActifs } from './groupesFiche'
 
 const positif = (v) => (Number(v) > 0 ? Number(v) : null)
 
@@ -40,15 +42,16 @@ function puissanceDe({ statut, donnees }) {
   return { kwc, panneaux: positif(table?.nb_panneaux?.valeur), quelle }
 }
 
-// Le devis retenu (même choix que le rail) et combien partagent son statut.
+// Combien de devis actifs (le même nombre que le groupe « Devis et conception »), et le statut du devis retenu :
+// seul quand tous le partagent, « dont n … » sinon.
 function devisDe(server) {
-  const vivants = (server?.devis ?? []).filter((d) => d?.is_active !== false)
-  const statut = (devisRetenu(server) ?? vivants[0])?.statut
+  const actifs = devisActifs(server)
+  const statut = (devisRetenu(server) ?? actifs[0])?.statut
   if (!statut) return null
-  const n = vivants.filter((d) => d.statut === statut).length
+  const n = actifs.filter((d) => d.statut === statut).length
   const mot = libelleStatutDevis(statut).toLowerCase()
-  if (statut === 'brouillon') return { n, texte: 'en brouillon' }
-  return { n, texte: n > 1 ? `${mot}s` : mot }
+  const texte = statut === 'brouillon' ? 'en brouillon' : (n > 1 ? `${mot}s` : mot)
+  return { n: actifs.length, texte: n === actifs.length ? texte : `dont ${n} ${texte}` }
 }
 
 export default function ChiffresDossier({
@@ -70,7 +73,7 @@ export default function ChiffresDossier({
   return (
     <div className="lw-chiffres" data-testid="chiffres-dossier">
       <div className="lw-chiffre" data-testid="chiffre-facture">
-        <span className="lw-chiffre-nom">{"Facture d'hiver"}</span>
+        <span className="lw-chiffre-nom">{libelleFacture(getField(state, 'ete_differente'))}</span>
         {facture === null ? (
           <button type="button" className="lw-chiffre-ajouter" onClick={() => onAjouterFacture?.()}>
             <span className="lw-chiffre-plus" aria-hidden="true">+</span> Ajouter

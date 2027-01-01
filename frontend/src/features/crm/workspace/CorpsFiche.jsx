@@ -19,6 +19,7 @@ import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
 import lireConception from './lectureConception'
 import { getField } from './draftCore'
+import { devisActifs } from './groupesFiche'
 
 const COMPTES = ['nombre d’activités', 'nombre de pièces']
 const TOUS = ['contact', 'toit', 'origine', 'documents', 'devis', 'visite', 'type']
@@ -162,7 +163,7 @@ export default function CorpsFiche({
   const setComposer = useCallback((patch) => dispatch({ type: 'SET_COMPOSER', patch }), [dispatch])
   const resetComposer = useCallback(() => dispatch({ type: 'RESET_COMPOSER' }), [dispatch])
 
-  const nbDevis = (server.devis ?? []).length
+  const nbDevis = devisActifs(server).length
   const lecture = lireConception(server)
   const devisAuto = etatDevisAuto(server)
 

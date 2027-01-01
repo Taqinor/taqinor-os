@@ -69,7 +69,7 @@ const fieldLabels = {
 
   // ── Profil énergétique (energie) ──────────────────────────────────────
   facture_hiver: { libelleCourt: 'facture d’hiver', label: 'Facture mensuelle (MAD/mois)', section: 'energie', inputId: 'lf-facture-hiver' },
-  facture_ete: { libelleCourt: 'facture d’été', label: 'Facture Été (MAD/mois)', section: 'energie', inputId: 'lf-facture-ete' },
+  facture_ete: { libelleCourt: 'facture d’été', label: 'Facture d’été (MAD/mois)', section: 'energie', inputId: 'lf-facture-ete' },
   // CAD158 — la période de la facture (jamais stockée : le montant est
   // ramené au mois) ; clé = celle du refus serveur, contrat
   // `lead_facture_periodicite`.
@@ -390,5 +390,13 @@ export const libelleSection = (id) => LIBELLES_SECTIONS[id] ?? LIBELLES_SECTIONS
 // définition, lue aussi par le bandeau du devis automatique pour dire où
 // demander les deux options.
 export const CHOIX_BATTERIE_SOUHAITEE = { sans: 'Sans batterie', avec: 'Avec batterie', les_deux: 'Les deux options' }
+
+// L5F-198 — la facture du lead a UN nom dans toute la fiche : la case « été différent » le choisit.
+export const libelleFacture = (eteDifferente) => (eteDifferente ? 'Facture d’hiver' : 'Facture mensuelle')
+
+export function libelleChamp(champ, eteDifferente) {
+  if (champ === 'facture_hiver') return `${libelleFacture(eteDifferente)} (MAD/mois)`
+  return fieldLabels[champ]?.label ?? champ
+}
 
 export default fieldLabels

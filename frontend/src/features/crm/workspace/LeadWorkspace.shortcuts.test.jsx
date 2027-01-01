@@ -58,12 +58,10 @@ describe('LW23 — raccourcis propres (d/n)', () => {
     renderEdit()
     // Simule le hook DOM que l'IdentityRail (LW14-18, autre lane) posera —
     // cette lane ne dépend QUE de la classe stable, jamais de son contenu.
-    // Posé DANS le contenu du Dialog (le focus-trap Radix refuse de sortir
-    // du contenu de la boîte de dialogue — un nœud posé hors de celle-ci ne
-    // pourrait de toute façon jamais recevoir le focus réel).
+    // Posé dans le responsable de la fiche (L5F-216) : « d » ne cherche que là.
     const trigger = document.createElement('button')
     trigger.className = 'ap-trigger'
-    document.querySelector('[role="dialog"]').appendChild(trigger)
+    document.getElementById('lf-owner').appendChild(trigger)
     fireEvent.keyDown(document, { key: 'd' })
     expect(document.activeElement).toBe(trigger)
     trigger.remove()
@@ -179,7 +177,7 @@ describe('L5F-232 — réglage « Raccourcis clavier »', () => {
     )
     const trigger = document.createElement('button')
     trigger.className = 'ap-trigger'
-    document.querySelector('[role="dialog"]').appendChild(trigger)
+    document.getElementById('lf-owner').appendChild(trigger)
     window.addEventListener('lw:open-note-composer', onNote)
     for (const key of ['j', 'k', 'd', 'n']) fireEvent.keyDown(document, { key })
     window.removeEventListener('lw:open-note-composer', onNote)

@@ -28,7 +28,7 @@ afterEach(cleanup)
 describe('ChiffresDossier — sources', () => {
   it('facture : le champ facture_hiver de la fiche, brouillon compris (comme la section Énergie)', () => {
     render(<ChiffresDossier state={etat({ facture_hiver: '900.00' }, { facture_hiver: '1150.00' })} />)
-    expect(norm(chiffre('facture').textContent)).toBe(norm(`Facture d'hiver${formatNumber(1150, { maxDecimals: 2 })} MAD / mois`))
+    expect(norm(chiffre('facture').textContent)).toBe(norm(`Facture mensuelle${formatNumber(1150, { maxDecimals: 2 })} MAD / mois`))
   })
 
   it('puissance et panneaux : la conception du lead (magasin partagé), option retenue', () => {
@@ -55,7 +55,7 @@ describe('ChiffresDossier — sources', () => {
     ] }
     render(<ChiffresDossier state={etat(server)} />)
     expect(devisRetenu(server).id).toBe(2)
-    expect(norm(chiffre('devis').textContent)).toBe('Devis1 en brouillon')
+    expect(norm(chiffre('devis').textContent)).toBe('Devis2 dont 1 en brouillon')
     cleanup()
     render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })} />)
     expect(norm(chiffre('devis').textContent)).toBe(`Devis2 ${libelleStatutDevis('envoye').toLowerCase()}s`)

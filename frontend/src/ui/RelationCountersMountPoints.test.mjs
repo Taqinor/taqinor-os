@@ -37,7 +37,8 @@ for (const [name, src] of [
 }
 
 test('CorpsFiche : compte des devis dérivé de state.server.devis déjà chargé — ZÉRO appel réseau, jamais prix_achat', () => {
-  assert.match(CORPSFICHE_SRC, /const nbDevis = \(server\.devis \?\? \[\]\)\.length/)
+  // L5F-229 — le compte passe par la fonction partagée, qui ne lit que la fiche chargée.
+  assert.match(CORPSFICHE_SRC, /const nbDevis = devisActifs\(server\)\.length/)
   assert.doesNotMatch(CORPSFICHE_SRC, /\.prix_achat\b|\bprix_achat:/)
 })
 

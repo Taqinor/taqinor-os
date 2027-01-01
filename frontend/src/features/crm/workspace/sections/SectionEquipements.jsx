@@ -1,6 +1,7 @@
 import { FormField } from '../../../../ui'
 import { getField } from '../draftCore'
 import { jumpToField } from '../jumpToField'
+import { libelleChamp } from '../fieldLabels'
 import { NON_COMPTE_PLAQUE } from '../../relances/appelGuidance'
 import { enumOptions } from './enumOptions'
 import ChampDecimal from '../ChampDecimal'
@@ -318,7 +319,8 @@ export default function SectionEquipements({ state, setField, errors = {}, sansB
             className="lw-todo-chip"
             onClick={() => jumpToField({ section: q.section, field: q.field })}
           >
-            {q.label}
+            {q.field === 'lf-facture-hiver' && q.label.startsWith('Facture')
+              ? libelleChamp('facture_hiver', getField(state, 'ete_differente')) : q.label}
           </button>
         ))}
       </div>

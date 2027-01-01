@@ -11,6 +11,7 @@ import {
   CHOIX_OCCUPATION_JOUR, CHOIX_RACCORDEMENT, LIBELLES_ENERGIE,
   compteEnergie, estRempli, texteValeur, valeurBloc,
 } from './reglesEnergie'
+import { libelleFacture } from './fieldLabels'
 import { enumOptions } from './sections/enumOptions'
 import TriStateSelect from './sections/TriStateSelect'
 import { onTriStateChange } from './sections/triState'
@@ -166,7 +167,7 @@ export default function BlocEnergie({ state, setField, errors = {}, lectureSeule
               onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOuvert(null) }}
             >
               <label htmlFor={renvoi ? undefined : id}>
-                {LIBELLES_ENERGIE[champ]}
+                {champ === 'facture_hiver' ? libelleFacture(getField(state, 'ete_differente')) : LIBELLES_ENERGIE[champ]}
                 {champ === 'raccordement' && !pro && requisAuto.has(champ) && <span className="req-auto"> *</span>}
               </label>
               {renvoi ? (
