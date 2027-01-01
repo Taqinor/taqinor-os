@@ -514,6 +514,33 @@ def lecteur_paliers_actifs(company_id, actives=None):
     return est_actif
 
 
+def ordres_des_cadences(company_id):
+    """L5S-220 — ``{cadence: ordres actifs}`` de TOUTES les cadences de la
+    société en UNE requête, quelle que soit la variété des lignes servies."""
+    from apps.parametres.models_relance import (
+        CADENCES_DEFAUT, CadenceRelanceEtape)
+
+    par_cadence = {str(cadence): [] for cadence in CADENCES_DEFAUT}
+    for cadence, ordre, actif in CadenceRelanceEtape.objects.filter(
+            company_id=company_id).values_list('cadence', 'ordre', 'actif'):
+        par_cadence.setdefault(cadence, []).append((ordre, actif))
+    return {cadence: _ordres_actifs(cadence, lignes)
+            for cadence, lignes in par_cadence.items()}
+
+
+def _ordres_actifs(cadence, lignes):
+    """Les ordres actifs de ``lignes`` (``(ordre, actif)``), le gabarit par
+    défaut rejoué à blanc quand aucun ne l'est."""
+    from apps.parametres.models_relance import CADENCES_DEFAUT
+
+    actifs = {ordre for ordre, actif in lignes if actif}
+    if not actifs:
+        existants = {ordre for ordre, _actif in lignes}
+        defauts = CADENCES_DEFAUT.get(cadence, [])
+        actifs = {entree['ordre'] for entree in defauts} - existants
+    return frozenset(actifs)
+
+
 def ordres_de_la_cadence(company_id, cadence):
     """Les ``ordre`` des barreaux ACTIFS de ``cadence`` pour la société — ceux
     que ``CadenceRelanceEtape.cadence_pour`` rendrait, SANS rien écrire.
@@ -522,18 +549,11 @@ def ordres_de_la_cadence(company_id, cadence):
     actif (``get_or_create`` par ordre : seuls les ordres ABSENTS naissent,
     jamais un barreau désactivé ne revient) ; on rejoue ce calcul à blanc
     pour qu'une lecture ne fasse jamais une écriture."""
-    from apps.parametres.models_relance import (
-        CADENCES_DEFAUT, CadenceRelanceEtape)
+    from apps.parametres.models_relance import CadenceRelanceEtape
 
-    lignes = list(CadenceRelanceEtape.objects.filter(
+    return _ordres_actifs(cadence, list(CadenceRelanceEtape.objects.filter(
         company_id=company_id, cadence=cadence,
-    ).values_list('ordre', 'actif'))
-    actifs = {ordre for ordre, actif in lignes if actif}
-    if not actifs:
-        existants = {ordre for ordre, _actif in lignes}
-        defauts = CADENCES_DEFAUT.get(cadence, [])
-        actifs = {entree['ordre'] for entree in defauts} - existants
-    return frozenset(actifs)
+    ).values_list('ordre', 'actif')))
 
 
 def est_derniere_touche(etape, ordres):
