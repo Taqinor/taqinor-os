@@ -1056,7 +1056,7 @@ describe('L5F-311 — sous « la plus urgente d’abord », la première page po
 
     await attendreLead('Vieux')
     expect(crmApi.getLeads).toHaveBeenCalledWith(
-      { ordering: 'urgence', page: 1, page_size: expect.any(Number) }, expect.anything())
+      { ordering: 'urgence', page: 1, page_size: expect.any(Number) })
     expect(screen.queryByRole('link', { name: 'Recent' })).toBeNull()
     expect(affiches()).toEqual(['Vieux', 'Moyen'])
 

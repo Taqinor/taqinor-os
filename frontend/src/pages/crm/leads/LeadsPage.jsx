@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { X, Plus, } from 'lucide-react'
 import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
-import { fetchLeads, leadStagePatched, leadPatchedFromServer,
+import { fetchLeads, avancerLesRetards, leadStagePatched, leadPatchedFromServer,
   relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
@@ -186,13 +186,16 @@ export default function LeadsPage() {
   // VX55 — annule la requête en vol au démontage / changement de filtre : sans
   // ça, une réponse tardive (3G qui cale) peut écraser l'état d'un AUTRE écran
   // après navigation. `thunk.abort()` coupe le signal jusqu'à axios.
-  // L5F-311 — lu à la demande seulement : changer de tri ne relit pas la liste.
+  useEffect(() => {
+    const thunk = dispatch(fetchLeads(archivedParam(filters.archived)))
+    return () => thunk?.abort?.()
+  }, [dispatch, filters.archived])
+  // L5F-311 — après la lecture ci-dessus : la page des retards, si c'est le tri.
+  // Le tri est lu à la demande seulement : en changer ne relit rien.
   const urgenteDabord = useRef(false)
   useEffect(() => { urgenteDabord.current = filters.tri === 'urgence' }, [filters.tri])
   useEffect(() => {
-    const liste = archivedParam(filters.archived)
-    const thunk = dispatch(fetchLeads(urgenteDabord.current ? { ...liste, ordering: 'urgence' } : liste))
-    return () => thunk?.abort?.()
+    if (urgenteDabord.current) dispatch(avancerLesRetards(archivedParam(filters.archived)))
   }, [dispatch, filters.archived])
 
   // Lien profond `?lead=<id>` : la fiche demandée par l'adresse.
