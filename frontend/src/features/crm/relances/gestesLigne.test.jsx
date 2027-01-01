@@ -11,6 +11,7 @@ import { RAISONS_CLASSER } from './libellesSuivi'
 import { RAISONS_FROID } from '../raisonsFroid'
 import { COLD_STAGE, SIGNED_STAGE } from '../stages'
 import LigneSuivi from './LigneSuivi'
+import { AnnulerArreterControl } from './AnnulerArreter'
 import { PARCOURS, gestes as gestesDeLaTable, typeEtape } from './parcours'
 import { LEXIQUE } from './lexique'
 
@@ -286,6 +287,38 @@ describe('LigneSuivi — L5S-139 les libellés et le survol', () => {
     const simple = [...document.querySelectorAll('.cs-ligne__gestes > button')][1]
     expect(simple).toHaveTextContent(/^Sans réponse$/)
     expect(simple).not.toHaveAttribute('aria-label')
+  })
+
+  it.each([['jamais ouvert', null, true], ['ouvert depuis l’ERP', new Date().toISOString(), false]])(
+    'L5S-139 « Sans réponse », message %s : le bouton ouvre « Fait », et c’est « Confirmer » qui note — la table le dit', async (_nom, ouvertLe, caseExigee) => {
+      monter({ ...etapeDeType('suivi_message', 'whatsapp'), message_ouvert_le: ouvertLe })
+      fireEvent.click(screen.getByRole('button', { name: 'Sans réponse' }))
+      const confirmer = await screen.findByRole('button', { name: 'Confirmer' })
+      if (caseExigee) {
+        const case_ = await screen.findByRole('checkbox', { name: /Vous n’avez pas ouvert de message/ })
+        expect(confirmer).toBeDisabled()
+        fireEvent.click(case_)
+      }
+      await waitFor(() => expect(confirmer).toBeEnabled())
+      expect(gestes.onFait).not.toHaveBeenCalled()
+      fireEvent.click(confirmer)
+      await waitFor(() => expect(gestes.onFait).toHaveBeenCalledTimes(1))
+      const { effet } = PARCOURS.gestes.find((g) => g.id === 'sans_reponse')
+      expect(effet).toMatch(/rien n’est noté avant « Confirmer »/)
+      expect(effet).toMatch(/pas été ouvert depuis l’ERP, une case à cocher/)
+      expect(effet).not.toMatch(/en un geste|Actif seulement/)
+    })
+
+  it('L5S-139 « Arrêter » est dans la table, avec le mot du bouton et son motif obligatoire', async () => {
+    const onArreter = vi.fn().mockResolvedValue(true)
+    const { label, effet } = PARCOURS.gestes.find((g) => g.id === 'arreter')
+    render(<ul><AnnulerArreterControl etape={{ id: 1, lead: 30, statut: 'a_faire' }} onArreter={onArreter} /></ul>)
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+    fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client parti' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onArreter).toHaveBeenCalledWith(30, 'Client parti'))
+    expect(effet).toMatch(/motif, obligatoire/)
   })
 
   it('L5S-139 le lexique et la table disent le même mot : « Confier », jamais « Déléguer », pour le geste d’une fiche', () => {
