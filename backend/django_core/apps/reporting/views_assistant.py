@@ -9,7 +9,7 @@ chacun avec son libellé et sa définition (jamais un « CA » nu) :
   date de signature (la population et le montant du classement commercial) ;
 * FACTURÉ HT — ``metriques_ca.ca_facture_ht_periode`` : l'adaptateur de la
   métrique ``ca_ht``, net d'avoirs, à la date d'émission ;
-* ENCAISSÉ TTC — ``metriques_ca.encaissements_q2c`` : argent reçu, à la date
+* ENCAISSÉ TTC — ``chiffres_periode.Lecture.encaisse`` : argent reçu, à la date
   du paiement (F5 / D1), comme le tableau de bord. La clé ``montant_ht`` porte
   ici un montant TTC : la carte de l'assistant la lit, ``base`` dit la base.
 
@@ -32,8 +32,9 @@ from rest_framework.response import Response
 from authentication.permissions import IsResponsableOrAdmin
 
 from .gardes_lecture import lecture_source
+from .chiffres_periode import Lecture
 from .metriques_ca import (
-    ca_facture_ht_periode, ca_signe_ht, encaissements_q2c,
+    ca_facture_ht_periode, ca_signe_ht, encaissements,
 )
 from .services import portee_du_role
 
@@ -161,7 +162,11 @@ def ca_trois_chiffres(request):
     du, au = lire_periode(request)
     signe = ca_signe_ht(societe, request.user, period=(du, au))
     facture = ca_facture_ht_periode(societe, du, au, user=request.user)
-    argent = encaissements_q2c(societe, du, au, user=request.user)
+    argent = encaissements(societe, du, au, user=request.user).montant
+    # Une facture émise dans la période figure-t-elle encore à la balance âgée ?
+    reste_du = any(
+        du <= li.source.date_emission <= au
+        for li in Lecture(request.user).a_encaisser().lignes)
     restreint = portee_du_role(request.user) is not None
     return Response({
         'du': du.isoformat(),
@@ -180,12 +185,12 @@ def ca_trois_chiffres(request):
                             "date d'émission dans la période ; HT net "
                             "d'avoirs, hors brouillons et annulées.")},
             {'cle': 'encaisse_ttc', 'libelle': 'Encaissé TTC', 'base': 'TTC',
-             'montant_ht': montant(argent['encaisse']),
+             'montant_ht': montant(argent),
              'definition': ("Argent reçu dans la période, à la date du "
                             "paiement, toutes taxes comprises ; paiements "
                             "rejetés exclus.")},
         ],
         'note': NOTE + (NOTE_PORTEE if restreint else ''),
-        'a_faire': 'voir_impayes' if argent['encours'] > 0 else 'rien',
+        'a_faire': 'voir_impayes' if reste_du else 'rien',
         'lien': LIEN,
     })

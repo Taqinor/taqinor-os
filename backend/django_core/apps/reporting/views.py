@@ -15,7 +15,7 @@ from .export_fichier import (
 from .gardes_lecture import lecture_source  # ADRG70
 from apps.roles.permissions import DroitDeLaGrille  # ADRG73
 from core.analytics_db import analytics_queryset
-from .metriques_ca import encaissements_q2c
+from .metriques_ca import encaissements
 from .services import borner_portee, lit_la_valeur_du_stock, portee_du_role  # ALEC22 / ALEC55 — portée du rôle
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -330,7 +330,7 @@ def _periode_encaisse(request):
 
 def _encaisse(user, du, au):
     """Argent reçu de ``[du, au]`` (TTC, date du paiement), portée du rôle."""
-    return encaissements_q2c(user.company, du, au, user=user)['encaisse']
+    return encaissements(user.company, du, au, user=user).montant
 
 
 def _factures_de_la_balance(user):
@@ -363,12 +363,13 @@ def _ca_mensuel(company, user):
     mois : ``[{'mois': 'Jan 2025', 'ca': 12345.67}, ...]``."""
     mois_labels = ('Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû',
                    'Sep', 'Oct', 'Nov', 'Déc')
-    fin = date.today()
-    result = []
-    for _ in range(12):
-        debut = fin.replace(day=1)
-        recu = encaissements_q2c(company, debut, fin, user=user)['encaisse']
-        result.append({'mois': f'{mois_labels[debut.month - 1]} {debut.year}',
-                       'ca': float(recu)})
-        fin = debut - timedelta(days=1)
-    return result[::-1]
+    aujourdhui = date.today()
+    rang = aujourdhui.year * 12 + aujourdhui.month - 1
+    mois = [(r // 12, r % 12 + 1) for r in range(rang - 11, rang + 1)]
+    # UNE lecture de toute la fenêtre, puis les lignes au mois du paiement.
+    recu = dict.fromkeys(mois, Decimal('0'))
+    for ligne in encaissements(company, date(*mois[0], 1), aujourdhui,
+                               user=user).lignes:
+        recu[(ligne.date.year, ligne.date.month)] += ligne.montant
+    return [{'mois': f'{mois_labels[m - 1]} {annee}',
+             'ca': float(recu[(annee, m)])} for annee, m in mois]

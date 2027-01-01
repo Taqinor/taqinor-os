@@ -24,7 +24,7 @@ utilise déjà :
 * FACTURÉ HT (``ca_ht``) — HT net d'avoirs des factures émises, payées ou en
   retard, à la date d'ÉMISSION ;
 * ENCAISSÉ TTC (``encaisse_ttc``, F5 / D1) — argent reçu, à la date du
-  PAIEMENT : ``ventes.selectors_facturation.kpis_q2c_periode``. Le mot
+  PAIEMENT : ``chiffres_periode.Lecture.encaisse``. Le mot
   « encaissé » de Reporting ne désigne que ce chiffre. L'ancien
   ``encaisse_ht`` (part HT, à la date d'émission des factures) reste enregistré
   pour la métrique semée par ``apps/semantic`` ; Reporting ne l'affiche plus ;
@@ -38,6 +38,7 @@ la société (alertes, système).
 """
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 #: AANA55 — population du CA facturé / encaissé / en attente : brouillons et
 #: annulées exclues (une seule liste, lue par le tableau de bord).
@@ -192,13 +193,16 @@ def encaisse_ht(company, user=None, *, period=None, filters=None):
         company, period, {'statut__in': list(STATUTS_CA)}, user))
 
 
-def encaissements_q2c(company, debut, fin, *, user=None):
-    """``kpis_q2c_periode`` de ``[debut, fin]`` borné à la portée du rôle de
-    ``user`` : ``encaisse`` (TTC, date du paiement) et ``encours``."""
-    from apps.reporting.services import portee_du_role
-    from apps.ventes.selectors_facturation import kpis_q2c_periode
-    createurs = None if user is None else portee_du_role(user)
-    return kpis_q2c_periode(company, debut, fin, createurs=createurs)
+def encaissements(company, debut, fin, *, user=None):
+    """L'encaissé de ``[debut, fin]`` (``chiffres_periode.Lecture.encaisse`` :
+    TTC, date du paiement, ses lignes et leur somme), borné à la portée du rôle
+    de ``user`` ; sans ``user`` : la société entière."""
+    from apps.reporting.chiffres_periode import Lecture
+    if user is not None:
+        return Lecture(user).encaisse(debut, fin)
+    lecture = Lecture(SimpleNamespace(company=company))
+    lecture.visibles = None
+    return lecture.encaisse(debut, fin)
 
 
 def encaisse_ttc(company, user=None, *, period=None, filters=None):
@@ -206,8 +210,8 @@ def encaisse_ttc(company, user=None, *, period=None, filters=None):
     rejetés exclus, escompte compris ; sans borne = tout l'historique."""
     _sans_filtre('encaissé TTC', filters)
     debut, fin = _bornes(period)
-    return encaissements_q2c(company, debut or date.min, fin or date.max,
-                             user=user)['encaisse']
+    return encaissements(company, debut or date.min, fin or date.max,
+                         user=user).montant
 
 
 def ca_signe_ht(company, user=None, *, period=None, filters=None):
