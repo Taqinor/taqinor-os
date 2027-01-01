@@ -70,13 +70,18 @@ def _remplacant(company, remplacant_id, absent):
     return compte
 
 
-def _plans_touches(company, personne, debut, fin):
+def _plans_touches(demandeur, personne, debut, fin):
     """Les plans ``(première étape touchée, [étapes touchées], raison)`` des
-    fiches de ``personne`` : ``raison`` = pourquoi le plan ne se déplace pas,
+    fiches de ``personne`` que ``demandeur`` peut ouvrir : ``raison`` = pourquoi le plan ne se déplace pas,
     ``''`` sinon. UNE requête."""
+    from .portee_selectors import leads_visibles
+
+    company = demandeur.company
     ouvertes = (RelanceEtape.objects
                 .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
                         lead__owner=personne, lead__is_archived=False,
+                        lead_id__in=leads_visibles(
+                            demandeur, company).values('pk'),
                         lead__exemple=False)
                 .select_related('lead')
                 .order_by('lead_id', 'due_date', 'due_at', 'ordre', 'pk'))
@@ -106,14 +111,14 @@ def _ligne(etape, raison):
             'rappel_promis': est_un_rappel_promis(etape), 'raison': raison}
 
 
-def ce_qui_tombe(company, personne, debut, fin):
+def ce_qui_tombe(demandeur, personne, debut, fin):
     """L5S-082 — l'aperçu (contrat ``absences.json``). Rien n'est écrit."""
-    touches = _plans_touches(company, personne, debut, fin)
+    touches = _plans_touches(demandeur, personne, debut, fin)
     etapes = [(e, raison) for _p, dedans, raison in touches for e in dedans]
     return {
         'utilisateur': personne.pk,
         'date_debut': debut.isoformat(), 'date_fin': fin.isoformat(),
-        'retour_le': _retour(company, fin).isoformat(),
+        'retour_le': _retour(demandeur.company, fin).isoformat(),
         'rappels_promis': sum(est_un_rappel_promis(e) for e, _r in etapes),
         'autres_etapes': sum(not est_un_rappel_promis(e) for e, _r in etapes),
         'etapes_deplacables': sum(not raison for _e, raison in etapes),
@@ -198,10 +203,10 @@ def declarer(user, personne, debut, fin, *, motif, remplacant_id=None,
         motif=motif, remplacant=remplacant)
     if reporter_au_retour:
         for lead in {p.lead_id: p.lead for p, _d, _r in _plans_touches(
-                company, personne, debut, fin)}.values():
+                user, personne, debut, fin)}.values():
             _verrouiller_lead(lead)
     # Relus APRÈS les verrous : une étape faite entre-temps ne bouge pas.
-    touches = _plans_touches(company, personne, debut, fin)
+    touches = _plans_touches(user, personne, debut, fin)
     a_traiter = [_ligne(e, raison) for _p, dedans, raison in touches if raison
                  for e in dedans]
     reportees = 0

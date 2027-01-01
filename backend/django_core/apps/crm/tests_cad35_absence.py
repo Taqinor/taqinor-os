@@ -43,6 +43,10 @@ from apps.crm.models import (
     Lead, LeadActivity, PeriodeAbsence, RelanceEtape)
 from apps.crm.selectors import _a_lheure_ou_excusee
 from apps.crm.tests_cockpit_controle import GEL
+from apps.entites.models import Entite
+from apps.roles.models import Role
+from apps.roles.permissions_registre import (
+    COMMERCIAL_RESP_PERMISSIONS, SCOPE_SUBTREE)
 from apps.crm.tests_cockpit_controle import _Base as _BaseControle
 from apps.crm.tests_cockpit_controle import _jour as _jour_gele
 from apps.parametres.models import CompanyProfile
@@ -345,6 +349,65 @@ class ApercuTests(_BaseAbsence):
                 resp = self._apercu(**{champ: valeur})
                 self.assertEqual(resp.status_code, 400, resp.data)
                 self.assertEqual(list(resp.data['erreurs']), [champ])
+
+
+class EntitesTests(_BaseAbsence):
+    """Un encadrant borné à des entités ne voit ni ne déplace les étapes des
+    fiches qu'il ne peut pas ouvrir."""
+
+    def setUp(self):
+        super().setUp()
+        ouverte, fermee = (
+            Entite.objects.create(company=self.company, nom=nom, code=nom)
+            for nom in ('Nord', 'Sud'))
+        role = Role.objects.create(
+            company=self.company, nom='Chef Nord', permissions=list(
+                COMMERCIAL_RESP_PERMISSIONS) + [SCOPE_SUBTREE])
+        role.entites_visibles.set([ouverte])
+        borne = self._utilisateur('chef-nord', role=role)
+        type(self.acteur).objects.filter(pk=self.acteur.pk).update(
+            supervisor=borne)
+        self.borne_api = self._client(borne)
+        self.visible, self.cachee = (
+            self._lead(entite=entite) for entite in (ouverte, fermee))
+        for lead in (self.visible, self.cachee):
+            self._etape(lead, _jour_gele(6))
+
+    def test_l_apercu_ne_compte_que_les_fiches_ouvrables(self):
+        self.assertEqual(
+            self._apercu(self.borne_api).data['autres_etapes'], 1)
+        self.assertEqual(self._apercu().data['autres_etapes'], 2)
+
+    def test_le_report_ne_bouge_que_les_fiches_ouvrables(self):
+        resp = self._declarer(self.borne_api, reporter_au_retour=True)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['etapes_reportees'], 1)
+        self.assertEqual(self._dates(self.visible), [RETOUR])
+        self.assertEqual(self._dates(self.cachee), [_jour_gele(6)])
+
+
+class DroitModifierTests(_BaseAbsence):
+    """ADRG79 — sans « Modifier », les écritures neuves du suivi répondent 403."""
+
+    def test_sans_le_code_modifier(self):
+        lead = self._lead()
+        etape = self._etape(lead, _jour_gele(6))
+        racine = '/api/django/crm/'
+        for codes, attendu in ((['crm_voir', 'crm_creer'], True),
+                               (['crm_voir', 'crm_creer', 'crm_modifier'], False)):
+            role = Role.objects.create(
+                company=self.company, nom=f'R{len(codes)}', permissions=codes)
+            api = self._client(self._utilisateur(f'r{len(codes)}', role=role))
+            for methode, chemin in (
+                    ('post', 'relance-etapes/absences/'),
+                    ('delete', 'relance-etapes/absences/999999999/'),
+                    ('post', f'relance-etapes/{etape.pk}/annuler-report/'),
+                    ('post', f'leads/{lead.pk}/relance/poser-suite/')):
+                with self.subTest(codes=codes, chemin=chemin):
+                    resp = getattr(api, methode)(
+                        racine + chemin, {}, format='json')
+                    self.assertEqual(resp.status_code == 403, attendu,
+                                     resp.status_code)
 
 
 class DeclarerTests(_BaseAbsence):

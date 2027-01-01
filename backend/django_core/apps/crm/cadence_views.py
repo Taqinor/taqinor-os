@@ -36,7 +36,7 @@ from .geste_touche import (
     FicheRendueApresLeGeste, _parse_rappel, appliquer_report, controler_echeance, controler_fait,
     controler_note_report,
     controler_reponse, etapes_closes_par_le_geste, executer_fait, executer_reponse,
-    refus_deja_traitee, refus_mode_report, refuser_report_hors_horaires,
+    refus_deja_traitee, refus_mode_report, horaire_du_report,
 )
 # ``assistant_touches`` lit ce nom ici : il y reste visible après son déplacement.
 from .geste_touche import _refus_date_passee  # noqa: F401
@@ -288,6 +288,10 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
                            'absences_apercu') or (
                 self.action == 'absences' and self.request.method == 'GET'):
             return [DroitDeLaGrille('crm_voir')()]
+        # ADRG79 — une écriture neuve exige « Modifier », jamais le seul
+        # palier (même garde que sur son @action).
+        if self.action in ('annuler_report', 'absences', 'absence_retirer'):
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
@@ -1059,7 +1063,7 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
         note, refus = controler_note_report(request.data)
         if refus:
             return self._refus(refus)
-        refuser_report_hors_horaires(etape, quand, champ, request.data)
+        quand = horaire_du_report(etape, quand, champ, request.data)
         # CAD178 — compteur BEST-EFFORT du geste « Reporter », par famille
         # d'appareil (les deux modes, decaler ET veille, comptent). ACRM22 —
         # dans son propre point de sauvegarde.
@@ -1081,7 +1085,9 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
     @extend_schema(request=sd.corps('CrmAnnulerReportRequest',
                                     jeton=serializers.CharField(max_length=annulation_report.JETON_MAX)),
                    responses=RelanceEtapeSerializer)
-    @action(detail=True, methods=['post'], url_path='annuler-report')
+    @action(detail=True, methods=['post'], url_path='annuler-report',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
     @_geste_atomique
     def annuler_report(self, request, pk=None):
         """Annule le report qu'on vient de faire : ``jeton`` = la clé
