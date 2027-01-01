@@ -21,9 +21,17 @@ from core.events import (
     devis_acceptation_annulee, devis_accepted, facture_annulee,
     intervention_completed,
 )
+from .attente import terminer_si_ticket_fini
 from .models import Ticket
 
 logger = logging.getLogger(__name__)
+
+
+@receiver(post_save, sender=Ticket, dispatch_uid="sav_fin_d_attente")
+def _fin_d_attente(sender, instance, raw=False, **kwargs):
+    """D5 — résoudre, clôturer ou annuler (toutes portes) clôt l'attente."""
+    if not raw:
+        terminer_si_ticket_fini(instance)
 
 
 @receiver(post_save, sender=Ticket, dispatch_uid="sav_log_creation_on_ticket_created")

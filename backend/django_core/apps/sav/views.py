@@ -42,7 +42,7 @@ from apps.records.champs_stricts import RegexStricte
 
 from . import (
     actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
-    textes_reserves, vues_file,
+    textes_reserves, vues_file, attente,
 )
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
@@ -2700,21 +2700,16 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                 return Response({'detail': str(exc)}, status=400)
         return Response(TicketWorksheetSerializer(worksheet).data)
 
-    @extend_schema(request=None)
+    @extend_schema(request=attente.MiseEnAttenteRequete)
     @action(detail=True, methods=['post'], url_path='attente-client',
             permission_classes=[HasPermissionOrLegacy('sav_gerer')])
     def attente_client(self, request, pk=None):
-        """XSAV5 — Démarre la pause « en attente client » (idempotent).
+        """XSAV5 / D5 — met le ticket en attente (motif + « à revoir le »).
 
-        Pendant la pause, l'échéance SLA effective (``sla_due_at_effectif``)
-        avance d'autant de jours — l'horloge SLA ignore le temps d'attente."""
+        Seul le motif ``client`` arrête le délai (voir ``attente.py``) ; un
+        corps vide vaut attente client."""
         ticket = self.get_object()
-        if ticket.statut not in Ticket.OPEN_STATUTS or ticket.annule:  # ASAV110
-            raise ConflitEtat("Seul un ticket ouvert non annulé se met en attente client.")
-        if not ticket.en_attente_client:
-            ticket.mettre_en_attente_client()
-            ticket.save(update_fields=['en_attente_client', 'attente_depuis'])
-            activity.log_note(ticket, request.user, 'Mis en attente client')
+        attente.mettre_en_attente(ticket, request.user, request.data)
         return Response(
             TicketSerializer(ticket, context={'request': request}).data)
 
@@ -2722,18 +2717,12 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
     @action(detail=True, methods=['post'], url_path='reprendre',
             permission_classes=[HasPermissionOrLegacy('sav_gerer')])
     def reprendre(self, request, pk=None):
-        """XSAV5 — Clôt la pause « en attente client » (idempotent).
+        """XSAV5 / D5 — met fin à l'attente (idempotent).
 
-        Cumule la durée de la pause dans ``jours_pause`` puis recalcule
-        ``sla_breach`` avec la nouvelle échéance effective."""
+        La durée n'est cumulée dans ``jours_pause`` que pour l'attente
+        client ; ``sla_breach`` est ensuite recalculé."""
         ticket = self.get_object()
-        if ticket.en_attente_client:
-            ticket.reprendre_apres_attente()
-            ticket.save(update_fields=[
-                'en_attente_client', 'attente_depuis', 'jours_pause'])
-            ticket.recompute_sla_breach()
-            ticket.save(update_fields=['sla_breach'])
-            activity.log_note(ticket, request.user, "Reprise après attente client")
+        attente.reprendre(ticket, request.user)
         return Response(
             TicketSerializer(ticket, context={'request': request}).data)
 
