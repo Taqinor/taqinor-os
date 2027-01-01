@@ -475,7 +475,7 @@ export default function TarificationSection() {
       )}
 
       <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        lectureSeule={!peutModifier} desactive={lectureEchouee} />
+        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="tarification" />
 
       {/* VX233 — historique des changements de la TARIFICATION (section
           « tarification » seule) : qui a changé le barème/ROI, quand,

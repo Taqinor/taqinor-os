@@ -6,6 +6,8 @@
    établie : elle n'affiche rien. On n'ajoute une phrase qu'avec son test. */
 
 const ANCIENS = 'seuls les plus anciens peuvent encore suivre vos changements.'
+const GARDE_A_L_ENVOI = 'valent pour les brouillons et les prochains devis. '
+  + `Un devis déjà envoyé garde ceux du jour de son envoi ; ${ANCIENS}`
 
 export const PORTEE_REGLAGES = {
   societe: [
@@ -30,5 +32,35 @@ export const PORTEE_REGLAGES = {
     'Vaut pour les factures en brouillon et les prochaines. Une facture garde '
       + 'la signature du jour de son émission ; seules les plus anciennes '
       + 'peuvent encore suivre vos changements.',
+  ],
+  devis: [
+    // test_portee_echeancier_et_validite
+    `Échéancier et validité : ${GARDE_A_L_ENVOI}`,
+    // test_portee_tva_des_prochaines_lignes
+    'TVA : vaut pour les prochains devis et les prochaines lignes, sauf les '
+      + 'articles qui ont leur propre taux. Un taux déjà inscrit sur un devis '
+      + 'ne change pas.',
+    // test_portee_delais_changent_aussi_le_devis_envoye
+    'Délais de visite et d’installation : le changement se voit aussi sur les '
+      + 'devis déjà envoyés.',
+  ],
+  avance: [
+    // test_portee_tarif_et_productible
+    `Tarif ONEE moyen et productible : ${GARDE_A_L_ENVOI}`,
+    // test_portee_delai_de_suivi_change_aussi_le_devis_envoye (agricole, CI)
+    'Délai d’intervention du suivi : le changement se voit aussi sur les devis '
+      + 'déjà envoyés (agricoles, commerciaux et industriels).',
+  ],
+  tarification: [
+    // test_portee_tarif_et_productible,
+    // test_page_publique_garde_sa_conso_apres_nouveaux_reglages
+    `Barème ONEE résidentiel et redevance compteur : ${GARDE_A_L_ENVOI}`,
+    // test_portee_charges_changent_aussi_le_devis_envoye,
+    // test_portee_aide_fda_change_aussi_le_devis_envoye
+    'Pompage agricole : les charges et la règle de l’aide FDA changent aussi '
+      + 'sur les devis agricoles déjà envoyés.',
+    // test_portee_credit_bail_change_aussi_le_devis_envoye
+    'Crédit-bail nommé au client : le changement se voit aussi sur les devis '
+      + 'déjà envoyés.',
   ],
 }

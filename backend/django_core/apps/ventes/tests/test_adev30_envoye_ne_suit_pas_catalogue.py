@@ -469,3 +469,83 @@ class BaremeGeleEnvoiTests(q220._Base):
         self._verifier_garde_a_l_envoi(
             lambda: self._profil(nom='Après', telephone='0522999999'),
             'entreprise')
+
+    def test_portee_echeancier_et_validite(self):
+        """« Échéancier et validité : […] Un devis déjà envoyé garde ceux du
+        jour de son envoi. » Mutants : retirer ``figer_echeancier``, ou
+        ``poser_validite_devis`` qui ne pose rien ⇒ rouge."""
+        def jalons(acompte):
+            return {'residentiel': {'acompte': acompte, 'solde': 10,
+                                    'materiel': 90 - acompte}}
+        self._profil(payment_terms=jalons(30), quote_validity_days=30)
+        self._verifier_garde_a_l_envoi(
+            lambda: self._profil(payment_terms=jalons(40)), 'payment_terms')
+        self._verifier_garde_a_l_envoi(
+            lambda: self._profil(quote_validity_days=12), 'valid_until')
+
+    def test_portee_tarif_et_productible(self):
+        """« Tarif moyen et productible : […] » (Avancé) et « Barème
+        résidentiel […] » (Tarification). Mutant : retirer
+        ``figer_reglages_rendu`` ⇒ rouge. La redevance est prouvée par
+        ``test_page_publique_garde_sa_conso_apres_nouveaux_reglages``."""
+        from apps.parametres.models_tariff import TariffSettings
+
+        def nouveau_bareme():
+            tarif = TariffSettings.get(company=self.company)
+            tarif.residential_tiers = [
+                {'max_kwh': 100, 'prix_kwh_ttc': '1.50'},
+                {'max_kwh': None, 'prix_kwh_ttc': '2.80'}]
+            tarif.save()
+        for changer, cle in (
+                (lambda: self._profil(onee_tarif_kwh=Decimal('3.5')),
+                 'tarif_kwh'),
+                (lambda: self._profil(productible_kwh_kwc=1100), 'prod_kwh'),
+                (nouveau_bareme, 'eco_s_ann')):
+            with self.subTest(cle=cle):
+                self._verifier_garde_a_l_envoi(changer, cle)
+
+    def test_portee_delais_changent_aussi_le_devis_envoye(self):
+        """« Délais de visite et d'installation : le changement se voit aussi
+        sur les devis déjà envoyés. » Mutant : lire des délais figés ⇒ rouge."""
+        from apps.ventes.models import ShareLink
+        self._profil(delai_visite_technique='2 jours',
+                     delai_installation='10 jours')
+        devis = self._envoyer(self._devis_residentiel())
+        lien = ShareLink.objects.create(company=self.company, devis=devis)
+        self._profil(delai_visite_technique='5 jours',
+                     delai_installation='90 jours')
+        for delais in (self._imprime(devis)['delais'],
+                       self._page(lien)['quote']['delais']):
+            self.assertEqual((delais['visite_technique'],
+                              delais['installation']), ('5 jours', '90 jours'))
+
+    def test_portee_tva_des_prochaines_lignes(self):
+        """« TVA : vaut pour les prochains devis et les prochaines lignes, sauf
+        les articles qui ont leur propre taux. Un taux déjà inscrit sur un
+        devis ne change pas. » Mutant : ``_fallback_taux_tva`` rend 20 ⇒ rouge."""
+        from apps.stock.models import Produit
+        self._profil(tva_standard=Decimal('20'), tva_panneaux=Decimal('10'))
+        envoye = self._envoyer(self._devis_residentiel())
+        brouillon = self._devis_residentiel()
+        avants = [self._imprime(d) for d in (envoye, brouillon)]
+        self._profil(tva_standard=Decimal('14'), tva_panneaux=Decimal('7'))
+        for devis, avant in zip((envoye, brouillon), avants):
+            self.assertEqual(self._ecarts(devis, avant), [])
+        attendus = {('Câble', None): '14.00', ('Panneau 550 W', None): '7.00',
+                    ('Coffret', Decimal('20')): '20.00'}
+        for (nom, propre), attendu in attendus.items():
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku='PORTEE-%s' % nom[:4],
+                prix_vente=Decimal('100'), tva=propre)
+            resp = self.api.post(URL, {
+                'devis': brouillon.pk, 'produit': produit.pk,
+                'designation': nom, 'quantite': '1', 'prix_unitaire': '100'},
+                format='json')
+            self.assertEqual(resp.status_code, 201, resp.content[:300])
+            self.assertEqual(
+                str(brouillon.lignes.get(produit=produit).taux_tva), attendu)
+        resp = self.api.post('/api/django/ventes/devis/',
+                             {'client': brouillon.client_id}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content[:300])
+        self.assertEqual(
+            Devis.objects.get(pk=resp.json()['id']).taux_tva, Decimal('14'))
