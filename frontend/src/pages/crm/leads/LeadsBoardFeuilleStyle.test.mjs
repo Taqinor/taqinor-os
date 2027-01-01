@@ -121,3 +121,115 @@ test('plein écran : calque fixe sur tout le shell, sans redéfinir la hauteur, 
   assert.equal(calque('height'), undefined)
   assert.doesNotMatch(corpsDe(colonnes), HEX)
 })
+
+/* ── L5F-162 — étoile de la vue par défaut, ombres intérieures nommées ───── */
+
+test('étoile de la vue par défaut : hors des leads sa couleur d’avant, sur les leads celle d’aujourd’hui', () => {
+  // La liste des Clients porte la même classe, sans `.crm-jetons`.
+  assert.equal(valeur('.lp-saved-view-star', 'color'), 'var(--warning)')
+  const leads = 'var(--or-texte, var(--warning-text))'
+  assert.equal(valeur('.lp-page.crm-jetons .lp-saved-view-star', 'color'), leads)
+  // Le menu « Autres listes » est porté hors de `.lp-page` (portail).
+  assert.equal(valeur('.lvp-menu .lp-saved-view-star', 'color'), leads)
+})
+
+test('aucune des quatre feuilles de la liste n’écrit une ombre `inset` hors d’un var()', () => {
+  const sansVar = (v) => {
+    let reste = v
+    for (let i = reste.indexOf('var('); i > -1; i = reste.indexOf('var(')) {
+      let fin = i + 4
+      for (let p = 1; p > 0 && fin < reste.length; fin += 1) {
+        if (reste[fin] === '(') p += 1
+        if (reste[fin] === ')') p -= 1
+      }
+      reste = reste.slice(0, i) + reste.slice(fin)
+    }
+    return reste
+  }
+  const fautes = ['23-kanban.css', '24-liste.css', '30-board-lb.css', '20-leadspage.css']
+    .flatMap((nom) => regles(resolveCss(join(dirname(fileURLToPath(import.meta.url)), '../../../styles/lead', nom)))
+      .flatMap((r) => [...r.corps.matchAll(/(?:^|;)\s*box-shadow\s*:\s*([^;]+)/g)]
+        .filter(([, v]) => /\binset\b/.test(sansVar(v)))
+        .map(() => `${nom} : ${r.selecteurs.join(', ')}`)))
+  assert.deepEqual(fautes, [])
+})
+
+test('les ombres nommées gardent la valeur écrite auparavant', () => {
+  const med = { medias: ['min-width: 769px'] }
+  assert.equal(valeur('.lp-page.crm-jetons .kb-col', '--ombre-cible-colonne'), 'inset 0 0 0 2px var(--kb-accent)')
+  assert.equal(valeur('.lp-page.crm-jetons', '--ombre-cible'), 'inset 0 0 0 2px var(--or-trait)')
+  assert.equal(valeur('.lp-page.crm-jetons', '--ombre-entete'), 'inset 0 -1px 0 var(--filet-fort)')
+  assert.equal(valeur('.lp-page.crm-jetons', '--ombre-jour'), 'inset 0 0 0 2px var(--module-accent-azur)')
+  // Hors de la page des leads, les jetons n'existent pas : repli identique.
+  assert.equal(valeur('.kb-over', 'box-shadow'),
+    'var(--ombre-cible-colonne, inset 0 0 0 2px var(--kb-accent)), var(--ombre-menu, var(--shadow-ui-md))')
+  assert.equal(valeur('.lp-page.crm-jetons[data-view] .kb-col.kb-over', 'box-shadow'), 'var(--ombre-cible)')
+  assert.equal(valeur('.lv-wrap .lv-table thead th', 'box-shadow', med),
+    'var(--ombre-entete, inset 0 -1px 0 var(--filet-fort))')
+  assert.equal(valeur('.lp-page[data-view="calendrier"] .cal-cell-today', 'box-shadow'),
+    'var(--ombre-jour, inset 0 0 0 2px var(--module-accent-azur))')
+})
+
+/* L5F-162 — « Fini quand » : tailles, graisses et couleurs par jeton. Restent
+   écrits : le 700 des seuls ronds (règle à `border-radius: 50%`). */
+const FEUILLES_LISTE = ['20-leadspage.css', '23-kanban.css', '24-liste.css', '30-board-lb.css']
+const dossierLead = join(dirname(fileURLToPath(import.meta.url)), '../../../styles/lead')
+
+test('les quatre feuilles de la liste : tailles, graisses et couleurs par jeton', () => {
+  const fautes = []
+  for (const nom of FEUILLES_LISTE) {
+    for (const r of regles(resolveCss(join(dossierLead, nom)))) {
+      const ou = `${nom} : ${r.selecteurs.join(', ')}`
+      const rond = /border-radius\s*:\s*50%/.test(r.corps)
+      for (const [, prop, v] of r.corps.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g)) {
+        const val = v.trim()
+        if (/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(val)) fautes.push(`${ou} — ${prop}: ${val}`)
+        if (prop === 'font-size' && !/^(var\(--t-(12|13|14|16|18|20|24)\b|inherit$|0$)/.test(val)) {
+          fautes.push(`${ou} — ${prop}: ${val}`)
+        }
+        if (prop === 'font-weight' && !(/^(var\(--graisse-|400$|600$|inherit$)/.test(val)
+          || (val === '700' && rond))) fautes.push(`${ou} — ${prop}: ${val}`)
+      }
+    }
+  }
+  assert.deepEqual(fautes, [])
+})
+
+/* L5F-171 — à 1366×768 la liste rend au tableau les marges basses que la
+   maquette n'a pas, sans retirer d'information (en-tête ERP gardé). */
+test('liste au bureau : la carte du tableau descend jusqu’au pied, sans marge perdue', () => {
+  const o = { medias: ['(min-width: 769px)'] }
+  const vue = '.lp-page.crm-jetons[data-view="liste"] > .lp-view-area'
+  assert.equal(valeur(vue, 'margin-top', o), '0')
+  assert.equal(valeur(vue, 'padding-bottom', o), '0')
+  assert.equal(valeur('.lp-page.crm-jetons[data-view="liste"] > .lp-pied', 'margin-top', o), '2px')
+  assert.equal(valeur('.lv-wrap', 'border-radius', o), '0 0 var(--r-carte) var(--r-carte)')
+})
+
+/* L5F-171 — « N fiches masquées : … » reste sur une ligne au pied : repliée,
+   la mention doublait le pied (32 → 56 px) et coûtait une ligne à 1366×768. */
+test('liste au bureau : la mention des fiches masquées ne replie pas le pied', () => {
+  const o = { medias: ['(min-width: 769px)'] }
+  assert.equal(valeur('.lp-pied .lp-masquees', 'flex-wrap', o), 'nowrap')
+  assert.equal(valeur('.lp-pied .lp-masquees', 'min-width', o), '0')
+  assert.equal(valeur('.lp-pied .lp-masquees > span', 'text-overflow', o), 'ellipsis')
+})
+
+/* MB6 — « Lecture des leads en cours » vit dans l'en-tête, hors de la vue : elle
+   ne pousse pas la liste et, au bureau, garde la largeur de la date. */
+test('la mention de lecture en cours ne prend que la place libre de l’en-tête', () => {
+  assert.equal(valeur('.lp-lecture', 'flex'), '1 1 0')
+  assert.equal(valeur('.lp-lecture', 'min-width'), '0')
+  const o = { medias: ['(min-width: 769px)'] }
+  assert.equal(valeur('.lp-bandeau-date > .lp-lecture', 'position', o), 'absolute')
+  assert.equal(valeur('.lp-bandeau-date:has(> .lp-lecture) > :first-child', 'visibility', o), 'hidden')
+})
+
+/* L5F-303 — le pied garde ses 28 px quand des fiches sont masquées : le bouton
+   « Tout montrer » (32 px) le portait à 32, et le chrome de « Par étape » à 319. */
+test('au bureau, « Tout montrer » ne grandit pas le pied', () => {
+  const o = { medias: ['(min-width: 769px)'] }
+  const pied = valeur('.lp-pied', 'min-height', o)
+  assert.equal(pied, '28px')
+  assert.equal(valeur('.lp-pied .lp-masquees button', 'height', o), pied)
+})

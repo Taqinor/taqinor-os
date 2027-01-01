@@ -53,6 +53,8 @@ export default function BulkActionBar({
   const [stage, setStage] = useState(PIPELINE_STAGES[0])
   const [parcRaison, setParcRaison] = useState('')
   const versFroid = stage === COLD_STAGE
+  // L5F-308 — les refus du serveur, affichés sous la raison.
+  const [refusFroid, setRefusFroid] = useState([])
   const { proposables: canaux } = useCanaux()
   const [canalChoisi, setCanal] = useState(null)
   // Tant que rien n'est choisi (ou que le choix n'est plus proposé) : le premier.
@@ -83,6 +85,13 @@ export default function BulkActionBar({
 
   const toggle = (name) => setPanel((p) => (p === name ? null : name))
   const run = (action, params) => { onAction(action, params); setPanel(null) }
+  // Mise au Froid : le panneau ne se ferme que si le serveur n'a rien refusé.
+  const mettreAuFroid = async () => {
+    setRefusFroid([])
+    const refus = await onAction('set_stage', { stage, parc_raison: parcRaison })
+    if (refus?.length) setRefusFroid(refus)
+    else setPanel((p) => (p === 'stage' ? null : p))
+  }
 
   return (
     <div className="bulk-bar" role="region" aria-label="Actions en masse">
@@ -192,7 +201,7 @@ export default function BulkActionBar({
 
       {panel === 'stage' && (
         <div className="bulk-panel">
-          <Select value={stage} onValueChange={setStage}>
+          <Select value={stage} onValueChange={(v) => { setStage(v); setRefusFroid([]) }}>
             <SelectTrigger className="bulk-field"><SelectValue /></SelectTrigger>
             <SelectContent>
               {PIPELINE_STAGES.map((s) => (
@@ -201,8 +210,11 @@ export default function BulkActionBar({
             </SelectContent>
           </Select>
           {versFroid && (
-            <Select value={parcRaison} onValueChange={setParcRaison}>
-              <SelectTrigger className="bulk-field" aria-label="Raison de mise au Froid">
+            <Select value={parcRaison}
+                    onValueChange={(v) => { setParcRaison(v); setRefusFroid([]) }}>
+              <SelectTrigger className="bulk-field" aria-label="Raison de mise au Froid"
+                             aria-invalid={refusFroid.length ? true : undefined}
+                             aria-describedby={refusFroid.length ? 'bulk-refus-froid' : undefined}>
                 <SelectValue placeholder="Raison…" />
               </SelectTrigger>
               <SelectContent>
@@ -212,14 +224,18 @@ export default function BulkActionBar({
               </SelectContent>
             </Select>
           )}
-          <Button type="button" size="sm" disabled={versFroid && !parcRaison}
-                  onClick={() => run('set_stage', versFroid
-                    ? { stage, parc_raison: parcRaison } : { stage })}>
+          <Button type="button" size="sm" disabled={versFroid && (!parcRaison || busy)}
+                  onClick={() => (versFroid ? mettreAuFroid() : run('set_stage', { stage }))}>
             Appliquer
           </Button>
           <span className="bulk-hint">
             Ne recule jamais une étape ; ignore les leads Perdu.
           </span>
+          {versFroid && refusFroid.length > 0 && (
+            <div id="bulk-refus-froid" className="form-error" role="alert">
+              {refusFroid.map((texte) => <p key={texte}>{texte}</p>)}
+            </div>
+          )}
         </div>
       )}
 

@@ -192,16 +192,19 @@
 /* L5F-171 — géométrie de la maquette : lignes de 38 px à la souris et 44 px au
    doigt, filets légers arrêtés avant la case, survol sans rien qui bouge. Au
    téléphone le tableau devient des cartes : ces règles n'y touchent pas. */
+.lp-page.crm-jetons {
+  --ombre-entete: inset 0 -1px 0 var(--filet-fort);
+}
 @media (min-width: 769px) {
   .lv-wrap .lv-table thead th {
     height: 38px;
     padding: 0 10px;
     overflow: hidden;
     border-bottom: 0;
-    box-shadow: inset 0 -1px 0 var(--filet-fort);
+    box-shadow: var(--ombre-entete, inset 0 -1px 0 var(--filet-fort));
     background: var(--surface);
     color: var(--texte-3);
-    font-size: 12px;
+    font-size: var(--t-12, 12px);
     font-weight: 600;
     letter-spacing: normal;
     text-transform: none;
@@ -223,6 +226,11 @@
     text-overflow: clip;
   }
   .lv-table tbody tr.lv-row { transition: background-color 0.12s; }
+  /* L5F-171 — la carte descend jusqu'au pied : à 1366×768 ces marges basses
+     coûtaient une ligne entière. */
+  .lp-page.crm-jetons[data-view="liste"] > .lp-view-area { margin-top: 0; padding-bottom: 0; }
+  .lp-page.crm-jetons[data-view="liste"] > .lp-pied { margin-top: 2px; }
+  .lv-wrap { border-radius: 0 0 var(--r-carte) var(--r-carte); }
 }
 /* La préférence « compacte » garde des lignes plus serrées à la souris. */
 @media (min-width: 769px) and (pointer: fine) {
@@ -241,12 +249,12 @@
 /* L5F-255 — titre de groupe de 30 px et « Voir les N autres ». */
 .lv-wrap .lv-table tbody tr.lv-titre td {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--t-12, 12px);
   line-height: 16px;
 }
 .lv-titre-n { color: var(--texte-3); }
 .lv-titre-autres { color: var(--texte-2); font-weight: 600; }
-.lv-wrap .lv-table tbody tr.lv-suivantes td { font-size: 13px; }
+.lv-wrap .lv-table tbody tr.lv-suivantes td { font-size: var(--t-13, 13px); }
 .lv-suite {
   min-height: 24px;
   padding: 0;
@@ -611,13 +619,36 @@
       44 px. Borné à la vue Liste et à ses barres ; les cases à cocher gardent
       leur dessin (leur zone est déjà agrandie par `::after`). ── */
 @media (pointer: coarse) {
-  .lp-page:has(.lv-view) :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-view-area, .lp-selection)
-    button:not([role="checkbox"], .lv-lead-name) {
+  /* Les barres valent pour toutes les vues ; dans la vue « Par étape », les
+     boutons des cartes gardent leur boîte et portent leur zone (38-carte-lead). */
+  .lp-page :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-selection)
+    button:not([role="checkbox"], .lv-lead-name),
+  .lp-page:has(.lv-view) .lp-view-area button:not([role="checkbox"], .lv-lead-name) {
     min-width: 44px;
     min-height: 44px;
   }
-  .lp-page:has(.lv-view) .lp-masquees button { min-height: 44px; }
-  .lp-page:has(.lv-view) input[type="search"] { min-height: 44px; }
+  .lp-page .lp-masquees button { min-height: 44px; }
+  .lp-page input[type="search"] { min-height: 44px; }
+  .lp-page .fb-select { min-height: 44px; }
+}
+/* La case du tableau : sa boîte reste petite, sa zone fait 44 px. */
+@media (min-width: 769px) and (pointer: coarse) {
+  .lv-wrap .lv-check-col button::after { inset: -15px; }
+  /* La colonne fait 44 px : à 36 (`<col>` de ListView), la cellule rognait la zone. */
+  .lv-wrap .lv-table col:not([data-col]) { width: 44px !important; }
+  .lv-wrap .lv-table thead th.lv-check-col,
+  .lv-wrap .lv-table tbody td.lv-check-col { padding: 0; text-align: center; }
+  /* En-tête collé en haut du défilement : 2 px pour ne pas rogner la zone. */
+  .lv-wrap .lv-table thead th.lv-check-col button { top: 2px; }
+}
+/* Téléphone : comme dans la maquette, tout le texte de la ligne ouvre la fiche
+   (zone du nom) ; l'étape, peinte après, garde la sienne. */
+@media (max-width: 768px) and (pointer: coarse) {
+  .lv-tl-texte,
+  .lv-tl-etape { position: relative; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name { display: flex; align-items: center; gap: 6px; overflow: visible; }
+  .lv-tl .lv-lead-name .lv-nom-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name::after { content: ''; position: absolute; inset: -8px 0; }
 }
 @media (min-width: 769px) and (pointer: coarse) {
   /* Les deux boutons de contact prennent 88 px : la colonne du nom les rend. */
@@ -705,11 +736,27 @@
 }
 
 /* La liste se lit page après page : la phrase qui le dit, au-dessus de la vue. */
+/* « Lecture des leads en cours… » vit dans l'en-tête, à côté du titre : elle ne
+   pousse pas la liste (MB6) et ne recouvre ni bouton ni titre de colonne. */
 .lp-lecture {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: 6px;
+  flex: 1 1 0; /* la place libre, jamais plus */
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--t-13, 0.8rem);
   color: var(--texte-2, var(--muted-foreground));
+  white-space: nowrap;
+}
+.lp-lecture > :first-child { flex: none; }
+.lp-lecture > :last-child { overflow: hidden; text-overflow: ellipsis; }
+/* Au bureau elle prend la place de la date, qui garde sa largeur. */
+@media (min-width: 769px) {
+  .lp-bandeau-date { position: relative; }
+  .lp-bandeau-date:has(> .lp-lecture) > :first-child { visibility: hidden; }
+  .lp-bandeau-date > .lp-lecture { position: absolute; inset: 0 -12px 0 0; }
+}
+@media (min-width: 1340px) {
+  .lp-bandeau-date > .lp-lecture { inset-inline-end: auto; }
 }

@@ -19,7 +19,13 @@ export const RAISONS_FROID = [
   ['liste_froide_sans_reponse', 'Liste froide : deux appels sans réponse'],
 ]
 
+/* L5F-302 — 409 de version (`code: 'conflit_version'`) : la fiche a changé, sans
+   dire par qui (le `detail` du serveur l'attribue à « quelqu'un d'autre »). */
+export const MESSAGE_FICHE_CHANGEE = 'La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.'
+const ficheChangee = (corps) => (corps?.code === 'conflit_version' ? MESSAGE_FICHE_CHANGEE : null)
+export { ficheChangee }
+
 /* Le refus serveur d'un changement d'étape, depuis le CORPS de la réponse : 409
    `{detail}`, `{stage: [...]}` ou `{parc_raison: [...]}` (ACVI9). Vide si aucun. */
-export const refusEtape = (corps) => [corps?.detail, corps?.stage?.[0], corps?.parc_raison?.[0], corps?.error]
+export const refusEtape = (corps) => ficheChangee(corps) ?? [corps?.detail, corps?.stage?.[0], corps?.parc_raison?.[0], corps?.error]
   .find((m) => typeof m === 'string' && m) ?? ''

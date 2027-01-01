@@ -22,8 +22,8 @@ from .actions_crud import READ_ACTIONS, _PorteeEnfantsMixin
 from . import activity
 from . import schema_docs as sd
 from .params_requete import (
-    corps_objet, date_param, entier_param, rejeter_param_repete, texte_param,
-    valider_pagination)
+    ID_MAXI, corps_objet, date_param, entier_borne_param, entier_param,
+    rejeter_param_repete, texte_param, valider_pagination)
 from apps.roles.permissions import DroitDeLaGrille  # ACVI3 : refus nommé
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin, HasPermissionOrLegacy
 import logging
@@ -182,6 +182,7 @@ class LeadIntakeActionsMixin:
                            # MRY19 — lecture ouverte à tout rôle, comme
                            # `sla_breach`.
                            'kpi_premier_contact',
+                           'compteurs',  # L5F-022
                            'points_contact', 'scan_carte'):
             # VTA4 — la lecture des leads exige le code fin ``crm_voir``.
             return [HasPermissionOrLegacy('crm_voir')()]
@@ -610,6 +611,57 @@ class LeadIntakeActionsMixin:
                              tolerant=True)
         from .selectors import kpi_premier_contact as _kpi
         return Response(_kpi(request.user.company, jours=jours))
+
+    # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
+    @extend_schema(
+        parameters=[
+            sd.param_entier_borne('owner', 1, ID_MAXI, 'Responsable (identifiant).'),
+            sd.param_entier_borne('entite', 1, ID_MAXI, 'Entité (identifiant).'),
+            sd.param('canal'), sd.param('type_installation'), sd.param('ville'),
+            sd.param('stage'), sd.param('source'), sd.P_ARCHIVED],
+        responses=inline_serializer('CrmLeadCompteurs', {
+            'total': serializers.IntegerField(),
+            'par_etape': serializers.DictField(child=serializers.IntegerField()),
+            'archives': serializers.IntegerField(),
+            'fiches_masquees': serializers.IntegerField(),
+            'perdus': serializers.IntegerField(),
+            'opposes': serializers.IntegerField(),
+            'sans_responsable': serializers.IntegerField(),
+            'en_retard': serializers.IntegerField(),
+            'aujourdhui': serializers.IntegerField(),
+        }))
+    @action(detail=False, methods=['get'], url_path='compteurs',
+            permission_classes=[IsAnyRole])
+    def compteurs(self, request):
+        """Les nombres de la liste, dans la portée du rôle (contrat
+        ``contract_samples/lead_compteurs.json``)."""
+        from .leads_selectors import compteurs_leads
+        rejeter_param_repete(
+            request, 'owner', 'entite', 'canal', 'type_installation', 'ville',
+            'stage', 'source', 'archived')
+        owner = entier_borne_param(request, 'owner')
+        # ``?entite=`` est appliqué par ``get_queryset`` : borné AVANT.
+        entier_borne_param(request, 'entite')
+        nombres = compteurs_leads(
+            self.get_queryset(), request.user.company, request.user,
+            owner=owner,
+            canal=texte_param(request, 'canal'),
+            type_installation=texte_param(request, 'type_installation'),
+            ville=texte_param(request, 'ville'),
+            archived=texte_param(request, 'archived'))
+        # Enveloppe écrite en clair : ``check_api_shapes`` la compare au
+        # contrat (mêmes clés, même ordre).
+        return Response({
+            'total': nombres['total'],
+            'par_etape': nombres['par_etape'],
+            'archives': nombres['archives'],
+            'fiches_masquees': nombres['fiches_masquees'],
+            'perdus': nombres['perdus'],
+            'opposes': nombres['opposes'],
+            'sans_responsable': nombres['sans_responsable'],
+            'en_retard': nombres['en_retard'],
+            'aujourdhui': nombres['aujourdhui'],
+        })
 
     # ── FG28 — Filtre SLA non contactés ──────────────────────────────────────
     @extend_schema(

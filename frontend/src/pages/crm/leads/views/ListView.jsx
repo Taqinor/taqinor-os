@@ -403,10 +403,10 @@ export default function ListView({
   )
 
   // La place libre va au nom tant qu'aucune colonne ajoutée ne la lui dispute
-  // (« Dernier contact » mis à part : elle tient) et que « Actions » est là.
+  // et que « Actions » est là.
   const avecActions = visibleColumns.some((c) => c.id === 'actions')
   const nomElastique = avecActions
-    && !visibleColumns.some((c) => c.masqueeParDefaut && c.id !== 'dernier_contact')
+    && !visibleColumns.some((c) => c.masqueeParDefaut)
 
   return (
     <div className="lv-view">

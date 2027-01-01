@@ -1,0 +1,255 @@
+{
+ "instant": "2026-12-16T10:00:00+00:00",
+ "leads": [
+  {
+   "nom": "rappel-dans-3-jours",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": "2026-12-19",
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T09:00:00Z"
+  },
+  {
+   "nom": "touche-demain",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-17T09:00:00Z",
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T08:00:00Z"
+  },
+  {
+   "nom": "activite-dans-3-jours",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": {
+    "state": "upcoming",
+    "due_date": "2026-12-19",
+    "summary": "Rappeler"
+   },
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T07:00:00Z"
+  },
+  {
+   "nom": "deux-echeances",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": "2026-12-21",
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-18T15:45:00Z",
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T06:00:00Z"
+  },
+  {
+   "nom": "rien-1",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T05:00:00Z"
+  },
+  {
+   "nom": "egalite-1",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T04:00:00Z"
+  },
+  {
+   "nom": "egalite-2",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T04:00:00Z"
+  },
+  {
+   "nom": "touche-10h",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-16T10:00:00Z",
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T02:00:00Z"
+  },
+  {
+   "nom": "rappel-du-jour",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": "2026-12-16",
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T01:00:00Z"
+  },
+  {
+   "nom": "touche-8h30",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-16T08:30:00Z",
+   "touche_en_retard": false,
+   "date_creation": "2026-11-06T00:00:00Z"
+  },
+  {
+   "nom": "touche-minuit",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-16T00:00:00Z",
+   "touche_en_retard": false,
+   "date_creation": "2026-11-05T23:00:00Z"
+  },
+  {
+   "nom": "touche-echue",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-09T09:00:00Z",
+   "touche_en_retard": true,
+   "date_creation": "2026-11-05T22:00:00Z"
+  },
+  {
+   "nom": "rappel-depasse",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": "2026-12-14",
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-05T21:00:00Z"
+  },
+  {
+   "nom": "activite-echue",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": {
+    "state": "overdue",
+    "due_date": "2026-12-07",
+    "summary": "Rappeler"
+   },
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-05T20:00:00Z"
+  },
+  {
+   "nom": "touche-echue-sans-heure",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": true,
+   "date_creation": "2026-11-05T19:00:00Z"
+  },
+  {
+   "nom": "rappel-de-la-touche",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": "2026-12-13",
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-13T09:00:00Z",
+   "touche_en_retard": true,
+   "date_creation": "2026-11-05T18:00:00Z"
+  },
+  {
+   "nom": "froid",
+   "stage": "COLD",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": "2026-12-12",
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-05T17:00:00Z"
+  },
+  {
+   "nom": "signe",
+   "stage": "SIGNED",
+   "perdu": false,
+   "is_archived": false,
+   "relance_date": null,
+   "next_activity": null,
+   "prochaine_touche_at": "2026-12-10T09:00:00Z",
+   "touche_en_retard": true,
+   "date_creation": "2026-11-05T16:00:00Z"
+  },
+  {
+   "nom": "perdu",
+   "stage": "NEW",
+   "perdu": true,
+   "is_archived": false,
+   "relance_date": "2026-12-15",
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-05T15:00:00Z"
+  },
+  {
+   "nom": "archive",
+   "stage": "NEW",
+   "perdu": false,
+   "is_archived": true,
+   "relance_date": "2026-12-11",
+   "next_activity": null,
+   "prochaine_touche_at": null,
+   "touche_en_retard": false,
+   "date_creation": "2026-11-05T14:00:00Z"
+  }
+ ],
+ "ordre": [
+  "activite-echue",
+  "touche-echue",
+  "rappel-de-la-touche",
+  "rappel-depasse",
+  "touche-echue-sans-heure",
+  "rappel-du-jour",
+  "touche-minuit",
+  "touche-8h30",
+  "touche-10h",
+  "rien-1",
+  "egalite-1",
+  "egalite-2",
+  "touche-demain",
+  "deux-echeances",
+  "rappel-dans-3-jours",
+  "activite-dans-3-jours",
+  "froid",
+  "signe",
+  "perdu",
+  "archive"
+ ]
+}

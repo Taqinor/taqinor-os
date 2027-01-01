@@ -17,6 +17,7 @@ import {
   COLD_STAGE,
 } from '../../../../features/crm/stages'
 import { formatDate, formatNumber } from '../../../../lib/format'
+import { fuseauMaroc, jourCourtMaroc, todayLocalIso } from '../../../../lib/dateLocale'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 import MarqueOppose from '../../../../features/crm/signesListe/MarqueOppose'
 import MarqueRappel from '../../../../features/crm/signesListe/MarqueRappel'
@@ -37,6 +38,7 @@ import { releveEauRequis } from '../../../../features/crm/workspace/missingField
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
+import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import {
   Button, Checkbox, HelpTip, IconButton,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -172,9 +174,22 @@ function StadeEnPlace({
           if (!enArriere && isSortieSigne(lead.stage, v)
               && !(await confirmerRecul(lead, v))) return
           // ACVI9 — le Froid exige une raison : demandée avant le PATCH.
-          const parcRaison = v === COLD_STAGE ? await demanderRaisonFroid(lead) : undefined
-          if (v === COLD_STAGE && !parcRaison) return
-          await onInlineSave(lead, 'stage', v, { confirmeRecul: enArriere, parcRaison })
+          // L5F-308 — et l'écriture part du dialogue : le refus reste sous la raison.
+          if (v === COLD_STAGE) {
+            await demanderRaisonFroid(lead, async (parcRaison) => {
+              try {
+                await onInlineSave(lead, 'stage', v, {
+                  confirmeRecul: enArriere, parcRaison, refusSousChamp: true,
+                })
+              } catch (e) {
+                if (!refusEtape(e)) throw e
+                return refusEtape(e)
+              }
+              return ''
+            })
+            return
+          }
+          await onInlineSave(lead, 'stage', v, { confirmeRecul: enArriere })
             .catch((e) => { if (!isSigneIntercept(e)) throw e })
         }}
       />
@@ -271,13 +286,22 @@ export function CelluleResponsable({ lead, users, moi, onReassign }) {
   )
 }
 
-// Aucune date de dernier contact n'est servie avec la liste : seul « Jamais »
-// se sait (aucune tentative comptée) ; sinon un tiret, jamais une date devinée.
+// L5F-298 — « 18 déc. », l'année ajoutée si ce n'est pas celle en cours (jours du Maroc).
+function jourDeContact(instant) {
+  const jour = jourCourtMaroc(instant)
+  const an = todayLocalIso(new Date(instant), fuseauMaroc(instant)).slice(0, 4)
+  return an === todayLocalIso().slice(0, 4) ? jour : `${jour} ${an}`
+}
+
+// `dernier_contact_le` est servi par la liste : `null` = jamais contacté. Champ absent
+// (fiche relue seule, ancienne réponse) : un tiret, jamais « Jamais » ni une date devinée.
 export function CelluleDernierContact({ lead }) {
-  const jamais = lead.nb_tentatives === 0 && !lead.first_contacted_at
+  const le = lead.dernier_contact_le
   return (
     <td className="m-hide lv-dte" data-label="Dernier contact">
-      {jamais ? 'Jamais' : <span className="lv-muted" title="Date non fournie">—</span>}
+      {le === null && 'Jamais'}
+      {le === undefined && <span className="lv-muted" title="Date non fournie">—</span>}
+      {le && jourDeContact(le)}
     </td>
   )
 }

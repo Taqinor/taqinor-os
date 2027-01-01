@@ -1520,6 +1520,27 @@ class TestLeadVersionDepassee(TestCase):
             'champ': 'ville', 'libelle': libelle_champ_lead('ville'),
             'valeur_actuelle': 'Rabat'}])
 
+    def test_409_nomme_le_champ_envoye_pas_celui_change_par_l_autre(self):
+        """L5F-302 — A change la ville, B envoie un nouveau nom avec l'ancienne
+        version : le 409 nomme le nom (envoyé), pas la ville (changée par A)."""
+        collegue = User.objects.create_user(
+            username='l5f302-collegue', password='x',
+            role_legacy='responsable', company=self.company)
+        premier, second = self._api(), self._api(collegue)
+        v1 = premier.get(self.url).data['lock_version']
+        v2 = second.get(self.url).data['lock_version']
+        r = premier.patch(
+            self.url, {'ville': 'Rabat', 'lock_version': v1}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        r = second.patch(
+            self.url, {'nom': 'Renommé', 'lock_version': v2}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.json()['champs_changes'], [{
+            'champ': 'nom', 'libelle': libelle_champ_lead('nom'),
+            'valeur_actuelle': 'Verrou'}])
+        self.lead.refresh_from_db()
+        self.assertEqual((self.lead.nom, self.lead.ville), ('Verrou', 'Rabat'))
+
     def test_fiche_entiere_renvoyee_sur_version_depassee_409(self):
         """Un client renvoie TOUTE la fiche lue (clés en lecture seule et
         calculées comprises, dont ``avertissements``) avec une version

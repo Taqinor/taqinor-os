@@ -245,7 +245,7 @@
     },
     {
      "facteur": "recency",
-     "label": "Lead récent",
+     "label": "Créé aujourd'hui, jamais contacté",
      "points": 12
     }
    ],

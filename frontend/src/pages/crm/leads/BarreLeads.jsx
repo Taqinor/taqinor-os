@@ -8,7 +8,7 @@ import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-re
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
 import { formatNumber } from '../../../lib/format'
 import {
-  Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+  Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, Spinner,
 } from '../../../ui'
 // LB47 — le menu ⋯ porte le changement de vue sur mobile (une seule ligne
 // de chrome) : même liste VIEWS que le sélecteur desktop, jamais une 2e.
@@ -18,10 +18,11 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
+  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
   rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
+import useCompteursLeads from './useCompteursLeads'
 import { dateDuJourMaroc } from '../../../lib/dateLocale'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
@@ -40,15 +41,29 @@ const VUES_TRIEES = ['liste', 'kanban', 'prevision']
 /** L5F-165 — « N fiches masquées : … », « Tout montrer », et le retour. */
 // Au téléphone (`court`), la mention se réduit au nombre et se pose à côté du
 // premier titre du tableau (`hote`) : sans les raisons, faute de place.
-function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet, court, hote }) {
+function FichesMasquees({
+  view, filters, setFilters, leads, myUsername, complet, court, hote, lienOwner, lienEquipe,
+}) {
   // Les filtres d'avant et ceux de « Tout montrer » : le retour ne s'offre que
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
-  const { tout, raisons, nombre } = useMemo(
-    // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
+  // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
+  const appliques = view === 'prevision' ? { ...filters, vue: '' } : filters
+  const local = useMemo(
     () => fichesMasquees(leads, view === 'prevision' ? { ...filters, vue: '' } : filters, { myUsername, complet }),
     [leads, filters, view, myUsername, complet],
   )
+  // L5F-299 — le nombre servi l'emporte ; sans lui, celui de l'écran.
+  const servi = useCompteursLeads({
+    filters: appliques, actif: VUES_TRIEES.includes(view), leads, myUsername, lienOwner, lienEquipe,
+  })
+  const { tout } = local
+  const { raisons } = servi ?? local
+  // Sans la vue « À traiter » (adresse `?view=…`), le serveur ne sait pas ôter
+  // les fiches à la fois perdues et opposées : la liste lue, l'écran compte les
+  // actives lui-même et le serveur donne les archivées.
+  const nombre = (servi ? servi.nombre : null) ?? local.nombre
+    ?? (servi && local.actives != null ? local.actives + servi.archives : null)
   if (!VUES_TRIEES.includes(view)) return null
   const montre = retour != null && JSON.stringify(retour.tout) === JSON.stringify(filters)
   if (!montre && raisons.length === 0) return null
@@ -58,7 +73,7 @@ function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet,
   const phrase = court ? `${total} ·` : `${total} : ${raisons.join(', ')}`
   const mention = (
     <div className="lp-masquees">
-      <span>{montre ? 'Fiches masquées affichées' : phrase}</span>
+      <span title={montre ? undefined : phrase}>{montre ? 'Fiches masquées affichées' : phrase}</span>
       <Button
         type="button"
         variant="link"
@@ -94,7 +109,7 @@ export function PiedLeads({ view, filters, setFilters, hoteRef, masquees, colonn
 }
 
 export default function BarreLeads({
-  activeViewName, error, choisirFiltres, menuListes, listeComplete, savedViews, applySavedView, saveCurrentView, moveSavedView,
+  activeViewName, error, choisirFiltres, menuListes, listeComplete, lecture, savedViews, applySavedView, saveCurrentView, moveSavedView,
   deleteSavedView, buildShareUrl, verifierVues, erreurVues, filters, setFilters, leads, isMobile,
   voletFiltres, kpiPool, currentUser, menuPlus, setMenuPlus, doublonsCount, setShowExpressModal,
   setShowDoublons, setShowImport, canExport, exportFiltered, boardFullscreen, toggleBoardFullscreen,
@@ -110,6 +125,11 @@ export default function BarreLeads({
     }),
     [kpiPool, filters, currentUser?.username, error, listeComplete],
   )
+  // La liste arrive page après page : tant qu'elle n'est pas entière, l'en-tête
+  // le dit, là où rien ne se touche et sans rien déplacer.
+  const mentionLecture = lecture && (
+    <span className="lp-lecture" role="status"><Spinner /><span>Lecture des leads en cours…</span></span>
+  )
   const choisirVue = (cle) => choisirFiltres((f) => filtresDeVue(f, cle))
   const basculerMesLeads = () => setFilters((f) => ({ ...f, mesLeads: !f.mesLeads }))
   const rangee = (props) => (
@@ -122,10 +142,9 @@ export default function BarreLeads({
     />
   )
 
-  // Au bureau, les vues qui ne tiennent plus passent en tête d'« Autres listes ».
+  // Faute de place, seul le bouton « Archivés » quitte la rangée : les vues,
+  // « Plus tard » et « Mes leads » comprises, y restent (L5F-163).
   const { refBarre, enTrop } = useVuesEnTrop()
-  const sorties = [...VUES_URGENCE, { cle: 'mesLeads', libelle: 'Mes leads' }]
-    .filter((v) => enTrop.has(v.cle))
 
   const liste = listeActive(filters)
   const [menuOuvert, setMenuOuvert] = menuListes
@@ -133,13 +152,8 @@ export default function BarreLeads({
     <LeadViewPicker
       activeName={liste?.libelle ?? (activeViewName === 'Pipeline' ? null : activeViewName)}
       savedViews={savedViews}
-      listes={[...sorties, ...LISTES]
-        .map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
-      onListe={(cle) => {
-        if (cle === 'mesLeads') basculerMesLeads()
-        else if (sorties.some((v) => v.cle === cle)) choisirVue(cle)
-        else choisirFiltres((f) => filtresDeListe(f, cle))
-      }}
+      listes={LISTES.map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
+      onListe={(cle) => choisirFiltres((f) => filtresDeListe(f, cle))}
       open={menuOuvert}
       onOpenChange={(ouvert) => { setMenuOuvert(ouvert); verifierVues(ouvert) }}
       onApply={applySavedView}
@@ -174,9 +188,6 @@ export default function BarreLeads({
           {/* Au téléphone, le même bouton porte les autres vues et listes. */}
           {isMobile && rangee({ cles: ['rien', 'plus'] })}
           {isMobile && autresListes}
-          {isMobile && !error && (
-            <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
-          )}
         </>
       )}
     />
@@ -184,14 +195,13 @@ export default function BarreLeads({
 
   const menuSecondaire = (
     <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
-      {/* Hors du bouton : son nom reste le même, le nombre est lu en description. */}
-      {doublonsCount > 0 && (
-        <span id="lp-doublons-compte" className="sr-only">Groupes de doublons détectés : {doublonsCount}</span>
-      )}
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline" title="Autres actions de la liste" aria-label="Autres actions de la liste"
-          aria-describedby={doublonsCount > 0 ? 'lp-doublons-compte' : undefined}
+          variant="outline" title="Autres actions de la liste"
+          // LB34 / WCAG 2.5.3 — le nombre affiché dans le bouton fait partie de son nom.
+          aria-label={doublonsCount > 0
+            ? `Autres actions de la liste — groupes de doublons détectés : ${doublonsCount}`
+            : 'Autres actions de la liste'}
         >
           <MoreHorizontal />
           {doublonsCount > 0 && (
@@ -265,6 +275,7 @@ export default function BarreLeads({
         <>
           <div className="page-header lp-header lp-controlbar">
             <h1 className="lp-bandeau-titre">Leads</h1>
+            {mentionLecture}
             {barreFiltres}
             <div className="page-header-actions lp-header-actions">{menuSecondaire}</div>
           </div>
@@ -278,7 +289,10 @@ export default function BarreLeads({
               ⋯, création), puis les vues et filtres de la liste. */}
           <div className="lp-bandeau">
             <h1 className="lp-bandeau-titre">Leads</h1>
-            <span className="lp-bandeau-date">{dateDuJour()}</span>
+            <span className="lp-bandeau-date">
+              <span>{dateDuJour()}</span>
+              {mentionLecture}
+            </span>
             <div className="lp-bandeau-recherche" ref={setRechercheHote} />
             <div className="page-header-actions lp-header-actions">
               {menuSecondaire}
@@ -286,7 +300,7 @@ export default function BarreLeads({
             </div>
           </div>
           <div className="lp-controlbar lp-vues" ref={refBarre} hidden={selection}>
-            {rangee({ enTrop })}
+            {rangee({})}
             {autresListes}
             {/* Total du pipeline, discret (masqué sous 1600px). */}
             {!error && (

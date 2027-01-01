@@ -193,6 +193,109 @@ class FraicheurTests(TestCase):
                                          derniere_vue=hier)):
             self.assertEqual(signaux.derniere_interaction(self.lead), hier)
 
+    # ── L5F-300 — la raison servie dit l'âge réel, les points ne bougent pas ──
+    #: (jours écoulés, points, fin de la phrase) : les cinq paliers.
+    PALIERS = (
+        (0, 12, "aujourd'hui"), (1, 12, 'hier'),
+        (2, 10, 'il y a 2 jours'), (7, 10, 'il y a 7 jours'),
+        (8, 7, 'il y a 8 jours'), (9, 7, 'il y a 9 jours'),
+        (30, 7, 'il y a 30 jours'),
+        (31, 3, 'il y a 31 jours'), (90, 3, 'il y a 90 jours'),
+        (91, 1, 'il y a 91 jours'), (120, 1, 'il y a 120 jours'),
+    )
+
+    def _raison_fraicheur(self):
+        with patch.object(signaux, '_engagement_proposition',
+                          return_value=_engagement()):
+            raisons = scoring.score_reasons(self.lead)
+        return next(r for r in raisons if r['facteur'] == 'recency')
+
+    def test_paliers_et_texte_sans_aucun_echange(self):
+        for jours, points, fin in self.PALIERS:
+            with self.subTest(jours=jours):
+                Lead.objects.filter(pk=self.lead.pk).update(
+                    date_creation=MAINTENANT - datetime.timedelta(days=jours))
+                self.lead.refresh_from_db()
+                raison = self._raison_fraicheur()
+                self.assertEqual(raison['points'], points)
+                self.assertEqual(raison['label'],
+                                 f'Créé {fin}, jamais contacté')
+
+    def test_paliers_et_texte_depuis_le_dernier_echange(self):
+        note = LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=None,
+            kind=LeadActivity.Kind.WHATSAPP, body='Le client a répondu.')
+        for jours, points, fin in self.PALIERS:
+            with self.subTest(jours=jours):
+                LeadActivity.objects.filter(pk=note.pk).update(
+                    created_at=MAINTENANT - datetime.timedelta(days=jours))
+                raison = self._raison_fraicheur()
+                self.assertEqual(raison['points'], points)
+                self.assertEqual(raison['label'], f'Dernier échange {fin}')
+
+    def test_fiche_creee_ce_matin_jamais_appelee(self):
+        """La ligne de création du journal n'est pas un échange : une fiche
+        créée ce matin dit « Créé aujourd'hui, jamais contacté »."""
+        Lead.objects.filter(pk=self.lead.pk).update(date_creation=MAINTENANT)
+        self.lead.refresh_from_db()
+        LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=None,
+            kind=LeadActivity.Kind.CREATION, body='Lead créé.')
+        raison = self._raison_fraicheur()
+        self.assertEqual(raison['label'], "Créé aujourd'hui, jamais contacté")
+        self.assertEqual(raison['points'], 12)
+
+    def test_note_ou_modification_ne_sont_pas_un_echange(self):
+        """Fiche de 40 jours, modifiée il y a 2 jours, jamais contactée : les
+        points suivent la dernière activité (10), la phrase ne dit pas
+        « échange »."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            date_creation=MAINTENANT - datetime.timedelta(days=40))
+        self.lead.refresh_from_db()
+        for genre in (LeadActivity.Kind.NOTE, LeadActivity.Kind.MODIFICATION):
+            ligne = LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=None, kind=genre,
+                body='Fiche mise à jour.')
+            LeadActivity.objects.filter(pk=ligne.pk).update(
+                created_at=MAINTENANT - datetime.timedelta(days=2))
+        raison = self._raison_fraicheur()
+        self.assertEqual(
+            raison['label'],
+            'Dernière activité il y a 2 jours, jamais contacté')
+        self.assertEqual(raison['points'], 10)
+
+    def _ligne(self, jours, genre, **champs):
+        ligne = LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=None, kind=genre,
+            body='Ligne.', **champs)
+        LeadActivity.objects.filter(pk=ligne.pk).update(
+            created_at=MAINTENANT - datetime.timedelta(days=jours))
+
+    def test_appel_non_joint_n_est_pas_un_echange(self):
+        """Fiche de 40 jours, un seul appel non joint il y a 3 jours : la
+        colonne « Dernier contact » dit « Jamais », la raison aussi."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            date_creation=MAINTENANT - datetime.timedelta(days=40))
+        self.lead.refresh_from_db()
+        self._ligne(3, LeadActivity.Kind.APPEL, outcome='non_joint')
+        raison = self._raison_fraicheur()
+        self.assertEqual(
+            raison['label'],
+            'Dernière activité il y a 3 jours, jamais contacté')
+        self.assertEqual(raison['points'], 10)
+
+    def test_activite_apres_le_dernier_echange(self):
+        """Joint il y a 20 jours, appel non joint il y a 3 jours : les points
+        suivent les 3 jours, la phrase ne dit plus « échange »."""
+        self._ligne(20, LeadActivity.Kind.APPEL, outcome='joint')
+        self._ligne(3, LeadActivity.Kind.APPEL, outcome='non_joint')
+        raison = self._raison_fraicheur()
+        self.assertEqual(raison['label'], 'Dernière activité il y a 3 jours')
+        self.assertEqual(raison['points'], 10)
+
+    def test_le_mot_recent_n_est_plus_servi(self):
+        self.assertNotIn('récent', self._raison_fraicheur()['label'].lower())
+
 
 class RecalculImmediatTests(TestCase):
     """« Le badge ne ment plus jusqu'au passage nocturne. »"""
