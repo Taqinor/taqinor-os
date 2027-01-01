@@ -402,7 +402,7 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     ['?view=kanban', '/crm/leads?view=kanban', '7'],
     ['un lien avec un filtre connu', '/crm/leads?canal=site_web', '7'],
   ])('%s : le nombre distinct dès la première page, perdus et opposés ensemble', async (_cas, url, nombre) => {
-    premierePage()
+    premierePage([lead(1, 'Alpha', { canal: 'site_web' })])
     repondre(() => compte({ archives: 4, perdus: 2, opposes: 2, perdus_ou_opposes: 3, fiches_masquees: 9 }))
     await servir(url)
     await dit(`${nombre} fiches masquées : Archivées, Perdues, Ne plus contacter`)
