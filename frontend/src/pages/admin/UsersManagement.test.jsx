@@ -589,7 +589,7 @@ describe('UsersManagement — DataTable (J145)', () => {
   it('refus 409 pour traces : motif affiché et bouton Désactiver le compte', async () => {
     // ASUP6 (D-ASUP-2) — le serveur refuse (409) la suppression d'un compte à
     // traces : le motif s'affiche avec un bouton qui désactive le compte.
-    const motif = 'Ce compte a laissé des traces (auteur de 1 paiement) : désactivez-le au lieu de le supprimer.'
+    const motif = 'Cette personne a déjà utilisé le logiciel (auteur de 1 paiement) : désactivez-le.'
     apiMock.delete.mockRejectedValueOnce({ response: { status: 409, data: { detail: motif, code: 'compte_avec_traces' } } })
     const user = userEvent.setup()
     const { container } = renderPage()

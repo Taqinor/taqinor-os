@@ -392,7 +392,7 @@ export default function UsersManagement() {
     const ok = await askConfirm({
       title: 'Supprimer cet utilisateur ?',
       // ASUP6 — un compte à traces n'est jamais supprimé (409) : il se désactive.
-      description: `Le compte ${de(nomDe(u))} sera supprimé s'il n'a laissé aucune trace ; sinon, il vous sera proposé de le désactiver.`,
+      description: `Le compte ${de(nomDe(u))} sera supprimé s'il n'a jamais servi ; sinon, il vous sera proposé de le désactiver.`,
       confirmLabel: 'Supprimer',
       cancelLabel: 'Annuler',
       destructive: true,
@@ -403,7 +403,7 @@ export default function UsersManagement() {
       toast.success('Utilisateur supprimé.')
     } catch (err) {
       if (err?.response?.data?.code === 'compte_avec_traces') {
-        setRefusTraces({ id: u.id, username: nomDe(u), detail: err.response.data?.detail || 'Ce compte a laissé des traces.' })
+        setRefusTraces({ id: u.id, username: nomDe(u), detail: err.response.data?.detail || 'Cette personne a déjà utilisé le logiciel : désactivez son compte.' })
       } else signaler404(err, 'Suppression impossible.')
     }
   }
