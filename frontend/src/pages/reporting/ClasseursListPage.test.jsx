@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
@@ -71,5 +71,25 @@ describe('ClasseursListPage (XPLT22)', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Supprimer' })[0])
     await waitFor(() => expect(reportingApi.deleteClasseur).toHaveBeenCalled())
     expect(screen.queryByText('FICHE CLASSEUR')).toBeNull()
+  })
+
+  it('« Supprimer » et « Partagé en lecture » suivent les droits servis', async () => {
+    reportingApi.listClasseurs.mockResolvedValueOnce({
+      data: [
+        { id: 1, titre: 'Le mien', partage: false, modifiable: true, supprimable: true },
+        { id: 2, titre: 'En édition', partage: false, modifiable: true, supprimable: false },
+        { id: 3, titre: 'En lecture', partage: true, modifiable: false, supprimable: false },
+      ],
+    })
+    renderPage(<ClasseursListPage />)
+    await screen.findAllByText('Le mien')
+
+    const ligne = (titre) => within(screen.getAllByText(titre)
+      .map((n) => n.closest('tr')).find(Boolean))
+    expect(ligne('Le mien').getByRole('button', { name: 'Supprimer' })).toBeTruthy()
+    expect(ligne('En édition').queryByRole('button', { name: 'Supprimer' })).toBeNull()
+    expect(ligne('En lecture').queryByRole('button', { name: 'Supprimer' })).toBeNull()
+    expect(ligne('En lecture').getByText('Partagé en lecture')).toBeTruthy()
+    expect(ligne('En édition').queryByText('Partagé en lecture')).toBeNull()
   })
 })

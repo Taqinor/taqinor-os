@@ -71,4 +71,28 @@ describe('ClasseurPage (XPLT22 — mini-tableur BI)', () => {
       '9', { cellules: { A1: { valeur: 10 }, A2: { formule: '=SOMME(A1:A1)' } } },
     ))
   })
+
+  it('partagé en lecture : ni Enregistrer ni saisie, et une phrase le dit', async () => {
+    reportingApi.getClasseur.mockResolvedValueOnce({
+      data: {
+        id: 9, titre: 'Suivi CA', partage: true, modifiable: false, supprimable: false,
+        cellules: { A1: { valeur: 10 } }, liens: {},
+      },
+    })
+    renderPage()
+    await screen.findByText('Suivi CA')
+
+    expect(screen.getByText('Partagé en lecture')).toBeInTheDocument()
+    expect(screen.queryByTestId('classeur-enregistrer')).toBeNull()
+    expect(screen.getByTestId('classeur-rafraichir')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cellule A1')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Cellule B2')).toHaveAttribute('readonly')
+  })
+
+  it('modifiable : saisie ouverte, aucune mention de lecture', async () => {
+    renderPage()
+    await screen.findByText('Suivi CA')
+    expect(screen.queryByText('Partagé en lecture')).toBeNull()
+    expect(screen.getByLabelText('Cellule A1')).not.toHaveAttribute('readonly')
+  })
 })
