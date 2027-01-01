@@ -4,6 +4,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import TableFiche from './TableFiche'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 
 const GROUPES = [
   { cle: 'contact', nom: 'Contact et adresse', compte: { remplis: 4, total: 9 }, contenu: <input id="lf-nom" aria-label="Nom" /> },
@@ -65,7 +66,7 @@ describe('TableFiche', () => {
 
 describe('L5F-226 — un nom de groupe se lit en entier', () => {
   it('« Devis et conception » passe à la ligne, il n’est pas coupé', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/97-fiche-table.css'), 'utf8')
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/97-fiche-table.css'), 'utf8')
     const regle = css.match(/\.lw-table-nom \{([^}]*)\}/)[1]
     expect(regle).not.toMatch(/ellipsis|nowrap|hidden/)
     expect(regle).toMatch(/white-space: normal/)

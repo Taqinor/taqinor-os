@@ -35,7 +35,7 @@ function Compte({ compte }) {
   return (
     <span className="lw-table-compte">
       <span className="lw-table-court" aria-hidden="true">{compte.remplis} / {compte.total}</span>
-      <span className="lw-table-long">{compte.remplis} sur {compte.total}</span>
+      <span className="lw-table-long">{compte.remplis} rempli{compte.remplis > 1 ? 's' : ''}</span>
     </span>
   )
 }

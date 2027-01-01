@@ -440,6 +440,9 @@ describe('LW35 — SectionsPane (nav de sections) : axe-core, aucune violation c
 // est AMBIGU (le rail de navigation porte les mêmes mots, ce sont aussi des
 // boutons) — on vise la vraie tête d'accordéon.
 const tete = (container, id) => container.querySelector(`[data-nav-id="${id}"] .lw-section-head`)
+// L5F-226 — ouverte, la section n'a plus de repli propre : son en-tête est un titre.
+const ouverte = (container, id) => tete(container, id).tagName === 'H4'
+  && !tete(container, id).nextElementSibling.hidden
 
 function monter(lead, extra = {}) {
   return render(
@@ -516,7 +519,7 @@ describe('ROUND 5 — bandeau « À compléter »', () => {
     expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(puce)
     await waitFor(() => expect(document.activeElement?.id).toBe('lf-ville'))
-    expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
+    expect(ouverte(container, 'contact')).toBe(true)
     unmount()
     // La ville redevient reconnue : le serveur sert « prêt », la fiche ne réclame plus rien.
     monter({ ...LEAD_COMPLET, ville: 'Casablanca',
@@ -530,7 +533,7 @@ describe('ROUND 5 — bandeau « À compléter »', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compléter : Relance non planifiée' }))
     await waitFor(() => expect(document.activeElement?.id).toBe('lf-relance-date'))
     expect(container.querySelector('button[data-groupe="origine"]')).toHaveAttribute('aria-expanded', 'true')
-    expect(tete(container, 'pipeline')).toHaveAttribute('aria-expanded', 'true')
+    expect(ouverte(container, 'pipeline')).toBe(true)
   })
 })
 
@@ -561,9 +564,9 @@ describe('L5F-231 — groupes fermés à l’ouverture, jamais refermés pendant
     )
     const { rerender, container } = render(rendu({ ...LEAD_COMPLET, telephone: '', ville: '' }))
     fireEvent.click(container.querySelector('button[data-groupe="contact"]'))
-    expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
+    expect(ouverte(container, 'contact')).toBe(true)
     rerender(rendu(LEAD_COMPLET))
-    expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
+    expect(ouverte(container, 'contact')).toBe(true)
   })
 
   it('en CRÉATION, aucun repli automatique : tout est à saisir', () => {
@@ -575,7 +578,7 @@ describe('L5F-231 — groupes fermés à l’ouverture, jamais refermés pendant
         refData={{ users: [], tagOptions: [], motifOptions: [] }}
       />,
     )
-    expect(tete(container, 'visite')).toHaveAttribute('aria-expanded', 'true')
+    expect(ouverte(container, 'visite')).toBe(true)
     // Le bandeau non plus n'a rien à faire dans un formulaire vierge.
     expect(screen.queryByLabelText('Informations à compléter')).toBeNull()
   })
