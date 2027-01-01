@@ -3,10 +3,13 @@
 Personnelle : chaque ``n`` est la longueur de la liste que ``lien`` ouvre pour
 CE compte, lue par le sélecteur qui sert déjà cette liste, avec les paramètres
 de l'écran par défaut. Une famille à 0, sans droit ou au module éteint n'est
-pas servie. Lecture seule : la société et le compte viennent de la requête.
+pas servie ; une famille en panne va dans ``non_charge``, les autres
+restent. Lecture seule : la société et le compte viennent de la requête.
 """
 import datetime
+import logging
 
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -17,6 +20,8 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import HasPermissionOrLegacy, IsAnyRole
 from core.dates import aujourd_hui_local
 from core.feature_flags import module_actif
+
+logger = logging.getLogger(__name__)
 
 VISITES_CLOSES = ('terminee', 'validee', 'annulee')
 
@@ -163,9 +168,19 @@ def a_traiter(request):
     lignes, non_charge = [], []
     company = request.user.company
     for cle, module, droit, lecture, lien in (FAMILLES if company else ()):
-        if module and not (module_actif(company, module) and droit(request)):
+        try:
+            # Point de sauvegarde : une source en erreur SQL n'empoisonne pas
+            # la transaction des suivantes.
+            with transaction.atomic():
+                if module and not (
+                        module_actif(company, module) and droit(request)):
+                    continue
+                ligne = lecture(request)
+        except Exception:  # noqa: BLE001 — une panne ne vide pas la bande
+            logger.warning('a-traiter : famille %s non chargée', cle,
+                           exc_info=True)
+            non_charge.append(cle)
             continue
-        ligne = lecture(request)
         if ligne:
             lignes.append({'cle': cle, **ligne, 'lien': lien})
     return Response({'lignes': lignes, 'non_charge': non_charge})

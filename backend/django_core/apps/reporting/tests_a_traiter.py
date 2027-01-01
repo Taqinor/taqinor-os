@@ -1,7 +1,7 @@
 """L5 accueil, bande « À traiter » : ``GET reporting/a-traiter/``.
 
 Chaque famille : ``n`` égale la longueur de la liste que ``lien`` ouvre pour ce
-compte, relue ici par la route de l'écran. ``approbations_droits`` (lane 5A) est
+compte, relue par la route de l'écran. ``approbations_droits`` (lane 5A) est
 SIMULÉ.
 """
 import datetime
@@ -10,6 +10,7 @@ import types
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -257,3 +258,37 @@ class TestDroits(ATraiterBase):
 
     def test_anonyme_refuse(self):
         self.assertIn(APIClient().get(URL).status_code, (401, 403))
+
+
+class TestPanneDUneSource(ATraiterBase):
+    #: Le sélecteur que chaque famille appelle, mis en erreur à son tour.
+    SOURCES = {
+        'approbations': f'{MODULE_5A}.compter_a_decider',
+        'relances_retard': 'apps.crm.selectors.relance_etapes_periode',
+        'relances_jour': 'apps.crm.selectors.relances_du_jour',
+        'visites': 'apps.visites.selectors.ma_journee_du_commercial',
+        'taches': 'apps.taches.selectors.journee.lire_journee',
+    }
+
+    def _casser(self, cle):
+        def en_panne(*args, **kwargs):
+            # Une vraie erreur SQL : la transaction des autres doit survivre.
+            with connection.cursor() as curseur:
+                curseur.execute('SELECT * FROM table_absente_l5b')
+
+        if cle == 'approbations':
+            return mock.patch.object(
+                self.faux_5a, 'compter_a_decider', en_panne)
+        return mock.patch(self.SOURCES[cle], en_panne)
+
+    def test_chaque_source_en_panne_laisse_les_autres(self):
+        self._remplir()
+        toutes = list(self._lignes(self.moi))
+        self.assertEqual(toutes, list(self.SOURCES))
+        for cle in self.SOURCES:
+            with self.subTest(cle), self._casser(cle), \
+                    self.assertLogs('apps.reporting.a_traiter', 'WARNING'):
+                corps = self._lire(self.moi)
+                self.assertEqual(corps['non_charge'], [cle])
+                self.assertEqual([x['cle'] for x in corps['lignes']],
+                                 [c for c in toutes if c != cle])
