@@ -10978,7 +10978,6 @@ components:
 - ClasseurRafraichi
 - ClasseurRequest
 - CleCalepinageEnum
-- CleF1eEnum
 - CleVapid
 - CleaningEvent
 - CleaningEventRequest
@@ -11535,6 +11534,7 @@ components:
 - EmailLog
 - EmailLogStatutEnum
 - EmailTemplate
+- EmailTemplateCleEnum
 - EmailTemplateEffectif
 - EmailTemplateRequest
 - EmailTemplatesBulkLigneRequest
