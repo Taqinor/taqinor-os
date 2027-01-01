@@ -13,20 +13,24 @@ import logging
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.utils import timezone
+
+from core.user_display import nom_affiche
 
 from .models import ApprovalDecision, ApprovalDelegation, ApprovalRequest
 
 logger = logging.getLogger(__name__)
 
 
-def _notify_best_effort(user, event_type, title, body='', company=None):
+def _notify_best_effort(user, event_type, title, body='', company=None,
+                        link=None):
     """Notifie ``user`` best-effort ; n'élève JAMAIS (voir docstring module)."""
     if user is None:
         return
     try:
         from apps.notifications.services import notify
-        notify(user, event_type, title, body=body, company=company)
+        notify(user, event_type, title, body=body, company=company, link=link)
     except Exception:  # pragma: no cover - best-effort
         logger.debug('automation: notification best-effort échouée',
                      exc_info=True)
@@ -40,10 +44,86 @@ def _prevenir_approbateurs(req, titre, corps):
 
     deja = {req.demandeur_id, *req.decisions.values_list('decided_by_id',
                                                          flat=True)}
-    for user in resolve_recipients(req.company, EventType.APPROVAL_REQUESTED):
-        if user.pk not in deja:
-            _notify_best_effort(user, EventType.APPROVAL_REQUESTED, titre,
-                                body=corps, company=req.company)
+    prevenus = [
+        user for user in resolve_recipients(
+            req.company, EventType.APPROVAL_REQUESTED) if user.pk not in deja]
+    for user in prevenus:
+        _notify_best_effort(user, EventType.APPROVAL_REQUESTED, titre,
+                            body=corps, company=req.company)
+    prevenir_suppleants(
+        prevenus, titre, corps, company=req.company,
+        link='/approbations?source=demande_libre',
+        absent_pour=lambda suppleant, absents: delegant_demande(
+            req, suppleant, delegants=absents))
+
+
+def prevenir_suppleants(prevenus, titre, corps, *, company, link,
+                        absent_pour):
+    """L5 (H5) — l'avis « approbation demandée » que ``prevenus`` viennent de
+    recevoir, porté aux suppléants de ceux d'entre eux qui sont absents.
+
+    ``absent_pour(suppleant, absents)`` rend la personne au nom de qui le
+    suppléant peut décider CETTE demande (règle de la source), ou ``None`` : il
+    n'est alors pas prévenu, pas plus que s'il a déjà reçu l'avis lui-même.
+    Best-effort : une panne ne touche ni la demande ni les autres avis."""
+    from apps.notifications.types_evenements import EventType
+
+    from . import selectors
+    recu = {user.pk for user in prevenus}
+    avis = []
+    try:
+        with transaction.atomic():
+            for suppleant, remplaces in selectors.suppleances_en_cours(
+                    company).items():
+                if (suppleant.pk in recu
+                        or not any(d.pk in recu for d in remplaces)):
+                    continue
+                absent = absent_pour(suppleant, remplaces)
+                if absent is not None:
+                    avis.append((suppleant, absent))
+    except Exception:  # noqa: BLE001 — best-effort, journalisé
+        logger.warning('automation: avis aux suppléants non envoyés',
+                       exc_info=True)
+        return
+    for suppleant, absent in avis:
+        _notify_best_effort(
+            suppleant, EventType.APPROVAL_REQUESTED, titre, company=company,
+            link=link, body=f'{corps}\nVous pouvez décider au nom de '
+                            f'{nom_affiche(absent)}.')
+
+
+def prevenir_suppleants_palier(prevenus, titre, corps, *, company, link,
+                               demandeur_id):
+    """:func:`prevenir_suppleants` pour les sources que décide le palier
+    approbateur (automatisations, étapes de circuit)."""
+    from core.workflow import a_palier_approbateur
+
+    prevenir_suppleants(
+        prevenus, titre, corps, company=company, link=link,
+        absent_pour=lambda suppleant, absents: delegant_pour(
+            suppleant, company_id=company.pk, demandeur_id=demandeur_id,
+            peut=a_palier_approbateur, delegants=absents))
+
+
+def prevenir_suppleant_nomme(delegation, *, par):
+    """L5 (H5) — dit au suppléant qui il remplace, et quand. Rien si la période
+    est finie, ou s'il s'est nommé lui-même (un administrateur)."""
+    from apps.notifications.types_evenements import EventType
+
+    suppleant = delegation.suppleant
+    if (suppleant.pk == par.pk or not suppleant.is_active
+            or delegation.date_fin < timezone.now()):
+        return
+    debut, fin = (timezone.localtime(moment).strftime('%d/%m/%Y') for moment
+                  in (delegation.date_debut, delegation.date_fin))
+    nom = nom_affiche(delegation.delegant)
+    _notify_best_effort(
+        suppleant, EventType.APPROVAL_REQUESTED,
+        f'Vous remplacez {nom} pour les approbations',
+        body=(f'Vous remplacez {nom} du {debut} au {fin}. Pendant cette '
+              'période, vous pouvez décider en son nom les demandes qui '
+              "l'attendent."),
+        company=delegation.company, link='/approbations')
 
 
 # ── APAR27 — service UNIQUE d'écriture du journal de configuration ─────────

@@ -175,6 +175,30 @@ def delegants_actifs(suppleant, *, at=None):
                  for ligne in lignes}.values())
 
 
+def suppleances_en_cours(company, *, at=None):
+    """L5 (H5) — ``{suppléant: [comptes qu'il remplace en ce moment]}`` pour la
+    société : :func:`delegants_actifs` lu en une requête pour tout le monde."""
+    from django.db.models import F
+    from django.utils import timezone
+
+    from .models import ApprovalDelegation
+    at = at or timezone.now()
+    lignes = (ApprovalDelegation.objects
+              .filter(company=company, suppleant__company=company,
+                      suppleant__is_active=True, delegant__company=company,
+                      delegant__is_active=True,
+                      date_debut__lte=at, date_fin__gte=at)
+              .exclude(delegant=F('suppleant'))
+              .select_related('delegant__role', 'suppleant__role')
+              .order_by('date_debut', 'id'))
+    remplaces = {}
+    for ligne in lignes:
+        remplaces.setdefault(ligne.suppleant, {})[
+            ligne.delegant_id] = ligne.delegant
+    return {suppleant: list(absents.values())
+            for suppleant, absents in remplaces.items()}
+
+
 def closed_rule_catalogue():
     """XPLT18 — catalogue FERMÉ des déclencheurs/actions/champs-date valides
     pour une ``AutomationRule``, exposé aux AUTRES apps (ex. ``apps.agent``,

@@ -759,19 +759,27 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
         # Un palier limité ne peut déléguer que POUR LUI-MÊME (jamais au nom
         # d'un tiers) ; l'admin/responsable peut poser `delegant` librement.
         if getattr(user, 'menu_tier', None) not in ('admin', 'responsable'):
-            serializer.save(company=user.company, delegant=user)
+            ligne = serializer.save(company=user.company, delegant=user)
         else:
             delegant = serializer.validated_data.get('delegant') or user  # AERR153
             _exiger_droit_de_deleguer(
                 user, delegant, serializer.validated_data['suppleant'])
-            serializer.save(company=user.company, delegant=delegant)
+            ligne = serializer.save(company=user.company, delegant=delegant)
+        services.prevenir_suppleant_nomme(ligne, par=user)
 
     def perform_update(self, serializer):
         ligne = serializer.instance
         _exiger_droit_de_deleguer(
             self.request.user, ligne.delegant,
             serializer.validated_data.get('suppleant') or ligne.suppleant)
-        serializer.save()
+
+        def nomination(d):
+            return d.suppleant_id, d.date_debut, d.date_fin
+
+        avant = nomination(ligne)
+        ligne = serializer.save()
+        if nomination(ligne) != avant:
+            services.prevenir_suppleant_nomme(ligne, par=self.request.user)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
