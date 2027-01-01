@@ -18,6 +18,7 @@ const gedApi = {
   // ── Dossiers arborescents ──
   // `params` : { cabinet, parent } — `parent='null'` pour les racines d'un
   // cabinet. Sans filtre, renvoie tous les dossiers de la société.
+  getDossier: (id) => api.get(`/ged/dossiers/${id}/`),
   getDossiers: (params) => api.get('/ged/dossiers/', { params }),
   getDescendants: (id) => api.get(`/ged/dossiers/${id}/descendants/`),
   // Crée un dossier. `data` : { cabinet, nom, parent? }. `company`/`path`
@@ -34,6 +35,7 @@ const gedApi = {
 
   // ── Documents ──
   // `params` : { folder, coffre, tag } pour filtrer les documents (GED8/GED9).
+  getDocument: (id) => api.get(`/ged/documents/${id}/`),
   getDocuments: (params) => api.get('/ged/documents/', { params }),
   // Téléverse un fichier et crée le document + sa version 1 en UN appel
   // (multipart). `data` : { folder, file, nom?, description? }. Le fichier est

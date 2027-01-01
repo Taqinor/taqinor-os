@@ -10,7 +10,7 @@
 // scopées société côté serveur (jamais lues du corps de requête) ; les
 // permissions (responsable/admin) sont appliquées côté backend — un refus 403 se
 // traduit par un toast d'erreur, comme partout dans l'ERP.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Folder, FolderOpen, ChevronRight, ChevronDown, FileText, Loader2, Inbox,
   RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Lock, Trash2, Link2,
@@ -39,8 +39,10 @@ import ExternalLink from '../../ui/ExternalLink'
 import { useDroitGed } from './droits'
 import { annoncerCorbeille } from './annulerCorbeille'
 import DepotLienDialog from './DepotLienDialog'
+import EtatErreur from './EtatErreur'
 import LierDialog from './LierDialog'
 import LigneDocument, { EnteteDocuments, LISTE_ETROITE } from './LigneDocument'
+import useDocumentCible from './useDocumentCible'
 import PartageDialog from './PartageDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
@@ -76,6 +78,7 @@ export default function GedNavigator() {
   const [loadingTree, setLoadingTree] = useState(true)
   const [loadingDocs, setLoadingDocs] = useState(false)
   const [error, setError] = useState(null)
+  const [docsErreur, setDocsErreur] = useState(null)
 
   // ── État des dialogues d'écriture (U14) ──
   const [cabinetDlg, setCabinetDlg] = useState(false)
@@ -118,7 +121,7 @@ export default function GedNavigator() {
         setError(null)
         return list
       })
-      .catch(() => { setError('Impossible de charger la GED. Réessayez.'); setLoadingTree(false) })
+      .catch((err) => { setError(err); setLoadingTree(false) })
   }
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
@@ -126,12 +129,15 @@ export default function GedNavigator() {
   }, [])
 
   // ── Chargement des dossiers du cabinet courant ──
+  // Une réponse en retard d'une autre armoire ne remplace pas celle affichée.
+  const armoireLue = useRef(null)
   const loadFolders = (cid) => {
     if (!cid) return
+    armoireLue.current = cid
     setLoadingTree(true)
     toutesLesPages(gedApi.getDossiers, { cabinet: cid })
-      .then((list) => { setFolders(list); setError(null) })
-      .catch(() => setError('Impossible de charger les dossiers. Réessayez.'))
+      .then((list) => { if (armoireLue.current === cid) { setFolders(list); setError(null) } })
+      .catch(setError)
       .finally(() => setLoadingTree(false))
   }
   useEffect(() => {
@@ -150,25 +156,30 @@ export default function GedNavigator() {
   }
 
   // ── Chargement des documents du dossier sélectionné ──
-  const reloadDocuments = () => {
-    if (!selected) return
-    setLoadingDocs(true)
-    toutesLesPages(gedApi.getDocuments, { folder: selected.id })
-      .then((list) => setDocuments(list))
-      .catch(() => setDocuments([]))
-      .finally(() => setLoadingDocs(false))
+  // Relit le dossier AFFICHÉ (DT-05 : pas celui d'où un document est parti).
+  const reloadDocuments = () => setSelected((s) => (s ? { ...s } : s))
+  // DT-21 — « Actualiser » et « Réessayer » relisent tout, armoires comprises.
+  const recharger = () => {
+    loadCabinets().then((list) => { if (list?.length && cabinetId != null) loadFolders(cabinetId) })
+    reloadDocuments()
   }
-  // DT-05 — relit le dossier AFFICHÉ au moment du clic sur « Annuler », pas
-  // celui d'où le document est parti.
-  const relireDossier = () => setSelected((s) => (s ? { ...s } : s))
+  useDocumentCible({
+    ouvrirDossier: useCallback((dossier, parents) => {
+      setCabinetId(dossier.cabinet)
+      setExpanded(new Set(parents))
+      setDocuments([])
+      setSelected(dossier)
+    }, []),
+    ouvrirApercu: setPreviewDoc,
+  })
   useEffect(() => {
     if (!selected) return
     let alive = true
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-select loading state (D-ENF22)
     setLoadingDocs(true)
     toutesLesPages(gedApi.getDocuments, { folder: selected.id })
-      .then((list) => { if (alive) setDocuments(list) })
-      .catch(() => { if (alive) setDocuments([]) })
+      .then((list) => { if (alive) { setDocuments(list); setDocsErreur(null) } })
+      .catch((err) => { if (alive) setDocsErreur(err) })
       .finally(() => { if (alive) setLoadingDocs(false) })
     return () => { alive = false }
   }, [selected])
@@ -181,7 +192,7 @@ export default function GedNavigator() {
   })
 
   const selectFolder = (node) => {
-    if (selected?.id !== node.id) { setDocuments([]); setSelectedIds(new Set()) }
+    if (selected?.id !== node.id) { setDocuments([]); setDocsErreur(null); setSelectedIds(new Set()) }
     setSelected(node)
     if (node.hasChildren) toggle(node.id)
   }
@@ -210,7 +221,7 @@ export default function GedNavigator() {
       const erreurs = res?.data?.erreurs || []
       if (erreurs.length) toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
       const mis = [...selectedIds].filter((id) => !erreurs.some((e) => e.document === id))
-      if (mis.length) annoncerCorbeille(mis, `${mis.length} document(s) mis en corbeille.`, relireDossier)
+      if (mis.length) annoncerCorbeille(mis, `${mis.length} document(s) mis en corbeille.`, reloadDocuments)
       setSelectedIds(new Set())
       reloadDocuments()
     } catch (err) {
@@ -270,7 +281,7 @@ export default function GedNavigator() {
   const mettreEnCorbeille = async (d) => {
     try {
       await gedApi.mettreEnCorbeille(d.id)
-      annoncerCorbeille([d.id], `« ${d.nom} » est dans la corbeille.`, relireDossier)
+      annoncerCorbeille([d.id], `« ${d.nom} » est dans la corbeille.`, reloadDocuments)
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Mise en corbeille impossible.') }
   }
@@ -372,7 +383,7 @@ export default function GedNavigator() {
         {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
           <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
         </Button>}
-        <Button variant="secondary" onClick={() => loadFolders(cabinetId)} disabled={!hasCabinet}>
+        <Button variant="secondary" onClick={recharger}>
           <RefreshCw className="size-4" aria-hidden="true" /> Actualiser
         </Button>
           </>
@@ -393,8 +404,7 @@ export default function GedNavigator() {
       </div>
 
       {error ? (
-        <EmptyState title="Erreur" description={error}
-          action={<Button onClick={() => loadFolders(cabinetId)}>Réessayer</Button>} />
+        <EtatErreur erreur={error} onReessayer={recharger} />
       ) : loadingTree ? (
         <div className="flex flex-col gap-2">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
@@ -477,7 +487,7 @@ export default function GedNavigator() {
                   <FolderOpen className="size-4 text-primary" aria-hidden="true" />
                   <span className="text-sm font-medium">{selected.nom}</span>
                   {/* ADOC30 — total réel (toutes les pages chargées). */}
-                  {!loadingDocs && (
+                  {!loadingDocs && !docsErreur && (
                     <span className="text-xs text-muted-foreground">
                       {documents.length} document{documents.length > 1 ? 's' : ''}
                     </span>
@@ -548,6 +558,8 @@ export default function GedNavigator() {
                   <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Chargement des documents…
                   </div>
+                ) : docsErreur ? (
+                  <EtatErreur erreur={docsErreur} onReessayer={reloadDocuments} />
                 ) : documents.length === 0 ? (
                   // U14 — état vide du dossier : CTA pour téléverser le premier document.
                   <EmptyState icon={Inbox}

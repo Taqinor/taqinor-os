@@ -632,6 +632,34 @@ describe('GedNavigator — écriture (U14)', () => {
     await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
   })
 
+  it('DT-20 — documents en panne : « Chargement impossible », jamais « dossier vide » ; un refus se dit', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockRejectedValueOnce({ response: { status: 500 } })
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    expect(await screen.findByText('Chargement impossible')).toBeInTheDocument()
+    expect(screen.queryByText(/aucun document|^0 document/)).toBeNull()
+    gedApi.getDocuments.mockRejectedValue({ response: { status: 403 } })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText("Vous n'avez pas le droit d'ouvrir ces documents")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('DT-21 — « Réessayer » relit aussi les armoires : un clic suffit', async () => {
+    gedApi.getCabinets.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    renderGed()
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Docs')).toBeInTheDocument()
+    gedApi.getCabinets.mockClear()
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 6, nom: 'Neuf', cabinet: 1, parent: null, path: '/6/' }]))
+    await userEvent.click(screen.getByRole('button', { name: 'Actualiser' }))
+    expect(await screen.findByText('Neuf')).toBeInTheDocument()
+    expect(gedApi.getCabinets).toHaveBeenCalledTimes(1)
+  })
+
   it('DT-23 — au téléphone : la date et les gestes sous le nom, aucune colonne hors de l’écran', async () => {
     const large = window.matchMedia
     window.matchMedia = (q) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} })
@@ -648,6 +676,27 @@ describe('GedNavigator — écriture (U14)', () => {
       }
       expect(within(cellule).getByText('01/06/2026')).toBeInTheDocument()
     } finally { window.matchMedia = large }
+  })
+
+  it('DT-24 — /ged?document=<id> ouvre le dossier et l’aperçu ; un document invisible se dit', async () => {
+    const DOC = { id: 8, nom: 'plan.pdf', folder: 6, updated_at: '2026-06-01T10:00:00Z' }
+    const HAUT = { id: 5, nom: 'Chantier', cabinet: 2, parent: null, path: '/5/' }
+    const BAS = { id: 6, nom: 'Plans', cabinet: 2, parent: 5, path: '/5/6/' }
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }, { id: 2, nom: 'Autre' }]))
+    gedApi.getDossiers.mockImplementation(({ cabinet }) => Promise.resolve(ok(cabinet === 2 ? [HAUT, BAS] : [])))
+    gedApi.getDocument.mockResolvedValue({ data: DOC })
+    gedApi.getDossier.mockResolvedValue({ data: BAS })
+    gedApi.getDocuments.mockResolvedValue(ok([DOC]))
+    gedApi.getVersions.mockResolvedValue(ok([{ id: 21, version: 1, mime: 'application/pdf' }]))
+    const vue = renderGed(undefined, '/ged?document=8')
+    expect(within(await screen.findByRole('dialog')).getByRole('heading', { name: 'plan.pdf' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(await screen.findByRole('treeitem', { name: 'Plans' })).toHaveAttribute('aria-selected', 'true')
+    expect(gedApi.getDocuments).toHaveBeenCalledWith(expect.objectContaining({ folder: 6 }))
+    vue.unmount()
+    gedApi.getDocument.mockRejectedValue({ response: { status: 404 } })
+    renderGed(undefined, '/ged?document=99')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("n'existe plus")))
   })
 
   it('DT-14 — ligne : Partager et Télécharger, le reste sous « … » ; lier par le nom', async () => {
