@@ -57,6 +57,17 @@
 .lw-table-chevron { display: none; color: var(--texte-3); }
 .lw-table-contenu { grid-column: 1 / -1; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--filet); }
 .lw-table-contenu[hidden] { display: none; }
+/* Un groupe ouvert prend la ligne : son titre reste au-dessus de SES champs. */
+@media (min-width: 768px) {
+  .lw-table-grille > .lw-table-ligne[aria-expanded="true"] { grid-column: 1 / -1; }
+}
+/* Colonne de droite à hauteur bornée : les pièces gardent leur taille, la colonne défile ;
+   la carte « Énergie » remplit sa place réservée, l'écart avec la table reste le même. */
+@media (min-width: 1024px) {
+  .lw-zone.lw-bas-droite > * { flex-shrink: 0; }
+  .lw-bas-droite > .lw-energie-place { display: flex; flex-direction: column; }
+  .lw-bas-droite > .lw-energie-place > * { flex: 1 0 auto; }
+}
 .lw-table button:focus-visible { outline: 2px solid var(--lien); outline-offset: 2px; }
 @media (hover: hover) { .lw-table-ligne:hover .lw-table-nom { color: var(--lien); } }
 @media (max-width: 1366px) { .lw-table-grille { column-gap: 22px; } }
@@ -145,6 +156,15 @@
   .lw-center .lw-section-body .lw-lu > input,
   .lw-center .lw-section-body .lw-lu__texte { height: var(--cible); min-height: var(--cible); }
   .lw-center .lw-section-body label:has(> input[type="checkbox"]) { min-height: var(--cible); }
+}
+
+/* Aides et liens des groupes ouverts, lisibles à 4,5:1 ; la forme normalisée d'un numéro
+   ne paraît à l'ordinateur que pendant sa saisie (au repos le numéro se lit déjà ainsi). */
+.lw-center .lw-table-contenu .form-hint { color: var(--texte-2); }
+.lw-center .lw-table-contenu .text-primary.underline { color: var(--lien); }
+.lw-center .lw-table-contenu .req-auto { color: var(--or-texte); }
+@media (min-width: 768px) {
+  .lw-center .lw-table-contenu :has(> .lw-lu):not(:focus-within) > .form-hint { display: none; }
 }
 
 /* Responsable vide : le « + Ajouter » gris commun à la fiche. */

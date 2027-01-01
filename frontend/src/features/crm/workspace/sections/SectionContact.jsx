@@ -11,7 +11,9 @@ import { useDoublonsLead } from '../../doublonsLead'
 import { usePasteClean, parsePastedPhone } from '../../../../hooks/usePasteClean'
 import PhoneHint from '../../../../components/PhoneHint'
 import useCardPaste from '../useCardPaste'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
+import ValeurLue from '../ValeurLue'
+import { telLu } from '../lectureValeur'
 
 // LW11 — Contact & site : port 1:1 des champs (recon 01 §2). Présentation pure ;
 // tout l'état de données vit dans le moteur (`state`/`setField`). La détection
@@ -29,6 +31,7 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
     ? 'Coordonnées masquées — votre rôle ne permet pas de voir/modifier les données personnelles.'
     : undefined
   const v = (k) => getField(state, k) ?? ''
+  const numeroLu = (k) => (piiMasked ? 'Masqué' : telLu(v(k)))
   const { leadId, onOpenDuplicate, doublonsEnDirect } = refData
 
   // VX237 — collage d'une carte de visite dans « Nom » : { nom, telephone }
@@ -161,10 +164,12 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
           />
         </FormField>
         <FormField label="Téléphone" htmlFor="lf-telephone" error={errors.telephone}>
-          <Input
-            id="lf-telephone" invalid={!!errors.telephone} value={v('telephone')} disabled={piiMasked} title={piiTitle}
-            onChange={(e) => setField('telephone', e.target.value)} onPaste={onTelephonePaste}
-          />
+          <ValeurLue texte={numeroLu('telephone')}>
+            <Input
+              id="lf-telephone" invalid={!!errors.telephone} value={v('telephone')} disabled={piiMasked} title={piiTitle}
+              onChange={(e) => setField('telephone', e.target.value)} onPaste={onTelephonePaste}
+            />
+          </ValeurLue>
           <PhoneHint value={v('telephone')} testId="lf-tel-hint" />
         </FormField>
       </div>
@@ -172,10 +177,12 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
           WhatsApp ni Email vers le bas. */}
       <div className="form-row" style={{ alignItems: 'flex-start' }}>
         <FormField label="WhatsApp" htmlFor="lf-whatsapp" error={errors.whatsapp}>
-          <Input
-            id="lf-whatsapp" invalid={!!errors.whatsapp} value={v('whatsapp')} disabled={piiMasked} title={piiTitle}
-            onChange={(e) => setField('whatsapp', e.target.value)} onPaste={onWhatsappPaste}
-          />
+          <ValeurLue texte={numeroLu('whatsapp')}>
+            <Input
+              id="lf-whatsapp" invalid={!!errors.whatsapp} value={v('whatsapp')} disabled={piiMasked} title={piiTitle}
+              onChange={(e) => setField('whatsapp', e.target.value)} onPaste={onWhatsappPaste}
+            />
+          </ValeurLue>
         </FormField>
         {/* T4-U1-031 — le bouton de vérification vit DANS le champ Ville (même
             cellule de la ligne) : posé seul dans la grille, il retombait sur le

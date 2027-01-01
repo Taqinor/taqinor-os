@@ -8,7 +8,7 @@ import { NON_COMPTE_TRANCHE_ONEE } from '../../relances/appelGuidance'
 import { ChampSite } from './SectionDivers'
 import { enumOptions } from './enumOptions'
 import SelectEnum from './SelectEnum'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 import useSaisieFacture from '../useSaisieFacture'
 import { CHOIX_RACCORDEMENT } from '../reglesEnergie'
 

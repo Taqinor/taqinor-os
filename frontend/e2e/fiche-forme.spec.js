@@ -424,6 +424,96 @@ test.describe('la fiche en sombre, groupes ouverts', () => {
   })
 })
 
+test.describe('la fiche en clair, groupes ouverts', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('aucun texte sous 4,5:1, la forme d’un numéro seulement à la saisie', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+    await expect(page.locator(`${CORPS} .act-head`)).toBeVisible()
+    const telephone = page.locator(`${CORPS} #lf-telephone`)
+    const forme = page.locator(`${CORPS} [data-testid="lf-tel-hint"]`)
+    await expect(forme).toBeHidden()
+    await expect(page.getByText('cliquez pour choisir').first()).toBeVisible()
+    expect((await releverSombre(page)).faibles).toEqual([])
+    await telephone.fill('0612345678')
+    await expect(forme).toBeVisible()
+    expect((await releverSombre(page)).faibles).toEqual([])
+    await telephone.press('Escape')
+  })
+})
+
+// Maquette : le menu des étapes a un titre et l'étape courante s'y lit en gras, jamais grisée.
+test.describe('le menu des étapes', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('titre, petites barres, courante en gras et pleine', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.locator(`${CORPS} .lw-etapes__changer`).click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toContainText('Changer l\'étape')
+    const courante = menu.getByRole('menuitem', { name: /, en cours$/ })
+    const autre = menu.getByRole('menuitem').last()
+    expect(await styles(courante, ['opacity', 'font-weight'])).toEqual({ opacity: '1', 'font-weight': '600' })
+    expect((await styles(autre, ['font-weight']))['font-weight']).toBe('400')
+    const barre = await boite(courante.locator('.lw-barres u').first())
+    expect([barre.w, barre.h]).toEqual([4, 12])
+  })
+})
+
+// Le bas de la fiche à l'ordinateur : la carte « Énergie » et « Le reste de la fiche ».
+for (const taille of BUREAUX) {
+  test.describe(`le bas à droite à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('chaque libellé d’énergie et sa valeur sur une ligne, sans chevauchement', async ({ page }) => {
+      const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq('Énergie E2E'), telephone: telephoneMobileUnique(), facture_hiver: '1975' },
+      }), 'création du lead')
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-energie__valeur`).first()).toBeVisible()
+      const serres = await page.locator(`${CORPS} .lw-energie__ch`).evaluateAll((lignes) => lignes.flatMap((ligne) => {
+        const nom = ligne.querySelector('label')
+        const valeur = ligne.querySelector('.lw-energie__valeur, .lw-energie__vide')
+        if (!nom || !valeur) return []
+        const n = nom.getBoundingClientRect()
+        const v = valeur.getBoundingClientRect()
+        const memeLigne = v.top < n.bottom && n.top < v.bottom
+        if (!memeLigne) return [`${nom.textContent} à la ligne`]
+        return v.left - n.right < 6 ? [`${nom.textContent} ${Math.round(v.left - n.right)}`] : []
+      }))
+      expect(serres).toEqual([])
+    })
+
+    test('« Énergie » ne passe jamais sous « Le reste de la fiche »', async ({ page }) => {
+      await ouvrirFiche(page)
+      const ecart = () => page.locator(`${CORPS} .lw-bas-droite`).evaluate((colonne) => {
+        const carte = colonne.querySelector('.lw-energie').getBoundingClientRect()
+        const table = colonne.querySelector('.lw-table').getBoundingClientRect()
+        return Math.round(table.top - carte.bottom - parseFloat(getComputedStyle(colonne).rowGap))
+      })
+      expect(await ecart()).toBe(0)
+      // La saisie agrandit la ligne : la table descend avec elle.
+      await page.locator(`${CORPS} .lw-energie__ch`).nth(1).locator('input, select').first().focus()
+      expect(await ecart()).toBe(0)
+    })
+
+    test('« Tout ouvrir » : chaque titre de groupe reste au-dessus de SES champs', async ({ page }) => {
+      await ouvrirFiche(page)
+      await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+      const ecarts = await page.locator(`${CORPS} .lw-table-ligne[aria-expanded="true"]`).evaluateAll(
+        (titres) => titres.map((titre) => {
+          const t = titre.getBoundingClientRect()
+          const c = titre.nextElementSibling.getBoundingClientRect()
+          return [Math.round(c.top - t.bottom), Math.round(c.width - t.width)]
+        }),
+      )
+      expect(ecarts.length).toBeGreaterThan(2)
+      expect(ecarts).toEqual(ecarts.map(() => [0, 0]))
+    })
+  })
+}
+
 // Un doublon se lit après la fiche : le bandeau qu'il pose ne doit déplacer ni la note ni le fil.
 for (const taille of BUREAUX) {
   test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
