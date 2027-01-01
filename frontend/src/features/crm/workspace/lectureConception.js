@@ -1,4 +1,13 @@
 import { formatNumber } from '../../../lib/format'
+import { devisRetenu } from '../stages'
+
+const CLE_OPTION = { sans_batterie: 'sans', avec_batterie: 'avec' }
+
+/** L'option que le client a ACCEPTÉE sur le devis retenu, en clé de la conception (`'sans'`, `'avec'`), sinon null. */
+export const optionAcceptee = (server) => {
+  const devis = devisRetenu(server)
+  return (devis?.statut === 'accepte' && CLE_OPTION[devis.option_acceptee]) || null
+}
 
 // L5F-202 — ce que la fiche dit de la conception 3D d'un lead, lu sur la seule
 // donnée servie (`server.conception`). Pur : les puces, les faits clés et le

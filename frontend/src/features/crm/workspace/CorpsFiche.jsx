@@ -19,7 +19,7 @@ import { LiensContact, ScoreExplique } from './PiecesIdentite'
 import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
-import lireConception from './lectureConception'
+import lireConception, { optionAcceptee } from './lectureConception'
 import { ResumeDevis } from './ChiffresDossier'
 import ApercuFil from './ApercuFil'
 import LigneFiche from './LigneFiche'
@@ -264,6 +264,7 @@ export default function CorpsFiche({
             <CarteConception
               key={leadId} leadId={leadId} creeLe={server.date_creation ?? null}
               calepinage={server.conception?.calepinage ?? null}
+              optionAcceptee={optionAcceptee(server)}
             />
           </div>
         </>

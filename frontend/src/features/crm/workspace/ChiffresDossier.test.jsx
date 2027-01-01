@@ -32,19 +32,25 @@ describe('ChiffresDossier — sources', () => {
   })
 
   it('puissance et panneaux : la conception du lead (magasin partagé), option retenue', () => {
-    render(<ChiffresDossier state={etat()} />)
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: 'avec' })} />)
     expect(useConceptionLead).toHaveBeenCalledWith(7, { creeLe: '2026-11-02T10:00:00+01:00' })
     expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, avec batterie${formatKwc(5.7)}, 10 panneaux`))
   })
 
   it('L5F-229 : le chiffre dit de quelle option il s’agit seulement quand il y en a deux', () => {
     lire({ ...conception, livrabilite: { option: 'sans' } })
-    render(<ChiffresDossier state={etat()} />)
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: 'sans' })} />)
     expect(norm(chiffre('puissance').textContent)).toContain('Puissance, sans batterie')
     cleanup()
     lire({ etat: 'complet', valeurs: { sans: conception.valeurs.sans } })
     render(<ChiffresDossier state={etat()} />)
     expect(norm(chiffre('puissance').textContent)).not.toContain('batterie')
+  })
+
+  it('N2 : l’option ACCEPTÉE du devis retenu commande le chiffre, quoi que dise la conception', () => {
+    const devis = [{ id: 1, statut: 'accepte', retenu: true, option_acceptee: 'sans_batterie' }]
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: 'avec', devis })} />)
+    expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, sans batterie${formatKwc(4.56)}, 8 panneaux`))
   })
 
   it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
@@ -104,7 +110,7 @@ describe('ChiffresDossier — valeurs absentes', () => {
 
   it('la ligne « Devis et conception » du téléphone le dit aussi', () => {
     lire({ ...conception, perimee: true })
-    const { container } = render(<ResumeDevis server={etat().server} />)
+    const { container } = render(<ResumeDevis server={etat({ batterie_souhaitee: 'avec' }).server} />)
     expect(norm(container.textContent)).toBe(norm(`${formatKwc(5.7)} (recalcul en cours)`))
   })
 
