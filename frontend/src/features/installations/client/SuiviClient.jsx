@@ -465,6 +465,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     rang < 3 && datePose ? `Votre pose ${passee ? 'était' : 'est'} prévue ${datePose}.` : null,
     ...(enRoute || surPlace ? [] : lignesDeLEtape(etapes, rang, datePose)),
     ...(rang === 4 ? lignesDePoseEnCours(s.pose, datePose, retour) : []),
+    // PT-13 — la raison est celle du serveur ; sans elle, rien n'est inventé.
+    passee && !enRoute && !surPlace && finPassee ? s.pose.raison_depassee : null,
     passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
     ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
     !surPlace && !passee && !dejaDit ? ligneFenetre(intervention) : null,

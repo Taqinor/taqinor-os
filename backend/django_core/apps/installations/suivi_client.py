@@ -490,6 +490,7 @@ def _equipe_montree(installation, pose, debut):
 
 def suivi_client(installation):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
+    from .alerte_pose_depassee import raison_au_client
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
     from .selectors_recette import pv_reception_signe
@@ -519,6 +520,9 @@ def suivi_client(installation):
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
+            # PT-13 — date dépassée sans pose : une phrase simple, sinon ``None``.
+            'raison_depassee': (raison_au_client(installation, periode, aujourd_hui_local())
+                                if etape_courante < 4 else None),
             'commencee': bool(en_cours.get('debut_pose')),
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
             # PC5-02 — le prochain jour de présence est celui du CHANTIER (le

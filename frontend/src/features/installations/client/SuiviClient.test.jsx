@@ -250,11 +250,13 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
 
   it('passée et pas faite : « était prévue », date à fixer, ni heure, ni équipe, ni confirmation', () => le(24, () => {
     // une confirmation servie par erreur ne ferait pas confirmer une date passée
-    const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER }
+    const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER,
+      raison_depassee: "La pose n'a pas pu commencer à cette date." }
     render(<SuiviClient onRepondre={vi.fn()}
       suivi={{ ...EXEMPLE, pose, prochain_passage: { date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' } }} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose était prévue mercredi 23 décembre')
-    expect(carte()).toHaveTextContent('La nouvelle date est à fixer avec vous.')
+    // PT-13 — la raison du serveur, puis la suite
+    expect(carte()).toHaveTextContent("La pose n'a pas pu commencer à cette date.La nouvelle date est à fixer avec vous.")
     expect(carte()).not.toHaveTextContent(/est prévue|arrive|Arrivée|\d\s?h\b|personnes|s'occupe/)
     expect(within(carte()).queryByRole('button')).toBeNull()
   }))

@@ -384,6 +384,11 @@ app.conf.beat_schedule = {
         'task': 'installations.rappel_rdv_j1',
         'schedule': crontab(hour=7, minute=45),
     },
+    # PT-13 — date de pose dépassée sans pose : une tâche au bureau, chaque matin.
+    'installations-alerter-poses-depassees': {
+        'task': 'installations.alerter_poses_depassees',
+        'schedule': crontab(hour=7, minute=50),
+    },
     # YSERV5 — génération automatique des visites préventives dues (opt-in
     # par société via SavSlaSettings.generation_auto_visites), quotidien.
     'sav-generer-visites-dues-quotidien': {
