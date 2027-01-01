@@ -4,6 +4,7 @@ import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useLeadDraft } from './useLeadDraft'
 import fieldLabels from './fieldLabels'
+import { attendre } from '../../../test/tempsParPas'
 
 // La question de sortie (« Abandonner les modifications ? ») : « Rester » par défaut.
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -272,16 +273,6 @@ const nonEnregistre = (champ, erreur) => `Non enregistré — « ${libelle(champ
 const avecEnveloppe = (champs) => ({
   ...champs, error: { code: 'validation_error', message: 'Données invalides.', fields: champs, request_id: 'x' },
 })
-// Le temps avance par pas : React repose ses minuteurs entre deux `act`, pas au milieu d'un seul (sinon une attente de
-// 60 s d'un bloc ne verrait qu'UN nouvel essai, et « rien ne repart » serait vrai d'office).
-const PAS_MS = 500
-const attendre = async (ms) => {
-  let reste = ms
-  do {
-    const pas = Math.min(PAS_MS, reste); reste -= pas
-    await act(async () => { await vi.advanceTimersByTimeAsync(pas) })
-  } while (reste > 0)
-}
 const ouvrir = (options = {}, fiche = {}) => renderHook(
   () => useLeadDraft({ ...FICHE, ...fiche }, { mode: 'edit', currentUserId: 42, ...options }))
 const taper = (h, champs) => act(() => {

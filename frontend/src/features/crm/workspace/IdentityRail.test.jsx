@@ -140,7 +140,7 @@ describe('LW14 — IdentityRail identité + actions', () => {
       <IdentityRail state={makeState(contrat.exemple)} onAction={onAction} users={[]} />,
     )
     expect(screen.getByTestId('badge-parcage').textContent).toBe('Nurture')
-    expect(screen.getByTestId('badge-parcage').getAttribute('title')).toBe('Injoignable')
+    expect(screen.getByTestId('badge-parcage').getAttribute('title')).toBe('Injoignable après plusieurs essais')
     nurture.unmount()
     render(<IdentityRail state={makeState(contrat.exemple_vide)} onAction={onAction} users={[]} />)
     expect(screen.queryByTestId('badge-parcage')).toBeNull()

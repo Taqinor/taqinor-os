@@ -233,3 +233,26 @@ test('au bureau, « Tout montrer » ne grandit pas le pied', () => {
   assert.equal(pied, '28px')
   assert.equal(valeur('.lp-pied .lp-masquees button', 'height', o), pied)
 })
+
+/* L5F-187 — la légende de la carte n'avait aucune règle : libellés collés,
+   pastilles de largeur nulle. Et une case cochée de la liste n'est pas dorée. */
+test('la légende de la carte a ses espaces et ses pastilles de couleur', () => {
+  assert.equal(valeur('.lp-page .carte-legend', 'display'), 'flex')
+  assert.equal(valeur('.lp-page .carte-legend', 'gap'), '4px 16px')
+  assert.equal(valeur('.lp-page .carte-legend-item', 'gap'), '6px')
+  assert.equal(valeur('.lp-page .carte-legend-dot', 'width'), '10px')
+  assert.equal(valeur('.lp-page .carte-legend-dot', 'height'), '10px')
+})
+
+test('une case cochée de la liste est en bleu nuit, pas en or', () => {
+  assert.equal(valeur('.lp-page [role="checkbox"][data-state]:not([data-state="unchecked"])', 'background'), 'var(--nuit)')
+})
+
+/* L5F-188 — « moins de mouvement » : ni animation ni transition ; et le
+   squelette est immobile (sa boucle durait 1,6 s). */
+test('le squelette ne scintille pas, et « moins de mouvement » coupe tout', () => {
+  assert.equal(valeur('.lp-page .lp-view-skeleton-swap *', 'animation'), 'none !important')
+  const o = { medias: ['(prefers-reduced-motion: reduce)'] }
+  assert.equal(valeur('.lp-page *', 'animation', o), 'none !important')
+  assert.equal(valeur('.lp-page *', 'transition', o), 'none !important')
+})

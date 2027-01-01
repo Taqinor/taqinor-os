@@ -125,3 +125,53 @@ Même forme que `docs/audits/l5-crm-fiche/FILE-ECRAN-FAIT.md`. Le registre des t
 - [x] L5F-204 Les règles par section sortent de `draftCore.js`. Nouveau fichier car : `frontend/src/features/crm/workspace/draftCore.exports.test.mjs` — le gel de la liste des exports doit rester lisible seul et ne bouger que par décision ; mêlé aux 57 tests de comportement de `draftCore.test.mjs`, il serait retouché sans y penser.
 - [x] L5F-297 La note du report de relance part au serveur. Nouveau fichier car : `frontend/src/api/crmApi.reporterRelance.test.js` — le seul test existant de `crmApi` (`crmApi.jalonsDevis.test.mjs`) tourne sous `node --test` sans simulacre d'`axios` ; celui-ci a besoin du simulacre de vitest.
 - [x] L5F-294 Le devis retenu est celui que le serveur marque. Nouveau fichier car : `frontend/src/features/crm/stages.devisRetenu.test.jsx` — la tâche exige le même lead vu en liste, en carte et en fiche ; aucun fichier existant ne monte les trois, et `stages.test.mjs` (`node --test`) ne peut rien afficher.
+
+## 7. Deuxième groupe (01/01/2027) — liste des leads et ajouts de l'orchestrateur
+
+Base : ma branche, fusionnée avec `origin/claude/focused-ramanujan-syzdet` (lot 2). `origin/main` n'y est pas encore fusionnée
+(conflits du lot 2 en cours de résolution ailleurs).
+
+| Tâche | État | Preuve | Reste |
+|---|---|---|---|
+| L5F-144, 145, 146 | déjà tenues (commits `a2041e24d0`, `a8da2f33d1`, `cba0d36c8e`) | `pages/crm/leads/LeadsPage.parcours.test.jsx:82-188` ; `bulk.test.mjs` ; `views/KanbanViewMemoStability.test.jsx:36,76`, `LeadsPage.etats.test.jsx:343` | `ux-bulk-edit-undo.spec.js` (Playwright) non lançable ici |
+| L5F-148, 149 | déjà tenues (`e4765a354c`, `6cee6cb10f`) | `views/ListView.rendu.test.jsx:208-217` ; `tr.lv-row` et `data-lead-id` dans `views/LigneLead.jsx`, `.ie-cell` dans `components/InlineEdit.jsx:73` | specs Playwright non lancées |
+| L5F-152 | déjà tenue (`8f090615df` : `LeadCardSouris.jsx`, `LeadCardDoigt.jsx`) | `views/LeadCard.rendu.test.jsx:345` | — |
+| L5F-153 | déjà tenue (`02e22b08b8`) | `views/KanbanView.test.jsx:181-227` (Froid), `:485`, `:973` (recul), `LeadsPage.gestes.test.jsx:1023` (sortie de Signé) | — |
+| L5F-154 | fait | `features/crm/stages.test.mjs` (`relanceEnRetard`, `toucheEnRetard`), `views/ListView.rendu.test.jsx`, `views/SigneDialogJour.test.jsx` | règle gardée : jamais « en retard » sur un lead perdu ; « aujourd'hui » = jour du Maroc ; le retard d'une touche de cadence est celui que dit le serveur |
+| L5F-155 | fait pour les fichiers de la tâche | `features/crm/stages.test.mjs` (`nomLead`), `views/CarteView.test.jsx` | un seul ordre : « Nom Prénom », repli sur la société. Autres écritures du nom, hors de la tâche : `ArchivedSearchHint.jsx:6`, `CrmInsightsPanel.jsx:200`, `LeadDevisPanel.jsx:176` et `:556`, `DoublonsPanel.jsx:57` et `:123`, `LeadExpressModal.jsx:304` |
+| L5F-156 | fait | `views/KanbanView.test.jsx` (absence de `StageMover`) ; `onArchive` retiré de la carte (jamais donné) | `StageMover` reste cité dans `features/kanban/*` et `lib/mutateWithUndo.adoption.test.mjs`, hors CRM |
+| L5F-157 | fait | `grep -rn checkDevisAuto frontend/src` : rien ; build vert | — |
+| L5F-158 | pas fait | — | exige l'ERP d'essai (trois passages par rôle). Texte périmé : `ecrans-reels.md` n'est plus dans l'arbre (commit `8c55b84963`). Texte proposé : « Fichiers : un rapport sous `docs/audits/l5-crm-fiche/`. Fini quand : tableau avant/après, trois passages par rôle, méthode de `ecrans-reels.md` (commit 8c55b84963). » |
+| L5F-159 | partielle | la première page s'affiche seule, le reste suit par lots : `LeadsPage.serveurLent.test.jsx:452-490` | la mesure « 3 s, 20 requêtes » sur l'ERP d'essai |
+| L5F-160 | fait | `LeadsPage.parcours.test.jsx`, cas « L5F-160 » (doublons, délai de contact, modèles, responsables : aucun avant la première page) | — |
+| L5F-161 | pas fait, cause hors CRM | `hooks/useApprobationsCount.js:44` est appelé sans partage par `Sidebar.jsx:125` et `NotificationBell.jsx:257` (résumé d'attention lu deux fois) ; identité : un seul appel dans le code | part chez le propriétaire de la coque. Texte proposé : « Fichiers : `src/hooks/useApprobationsCount.js`. Fini quand : test : les deux montées ensemble font 1 appel ; relevé réseau sur l'ERP d'essai. » |
+| L5F-182, part liste | fait | `LeadsPage.parcours.test.jsx`, bloc « la saisie courte d'abord » (bureau, téléphone, `?new=1`) | ce qui est déjà tapé n'est pas repris dans le formulaire complet ; l'entrée « Saisie express » du menu ⋯ fait doublon |
+| L5F-184 | fait | même bloc : la fiche du lead créé s'ouvre sans relire la liste ; « Créer un autre » dans le message « Lead créé » (10 s) | — |
+| L5F-185, part liste | fait | même bloc : « Ouvrir » ouvre la fiche trouvée | même règle dans le formulaire complet : `sections/SectionContact.jsx` (demande E-5, inchangée) |
+| L5F-186 | fait au bureau, thème clair | `views/ListViewFeuilleStyle.test.mjs` (2 cas neufs) ; mesure dans la page : 41 textes sous 4,5 → 0 ; contour de recherche 1,0 → 3,19 ; focus sous 3 → 0 | thème sombre et téléphone non mesurés ; coque (hors fichiers) : placeholder de la recherche globale 3,42, focus de la recherche globale 1,03 et de la barre latérale 2,23-2,34. **À montrer à Reda** : contour de la recherche, ligne archivée et carte perdue qui ne pâlissent plus, étoile vide ☆ |
+| L5F-187 | fait | `LeadsBoardFeuilleStyle.test.mjs` ; comptage sur capture : 1 bouton d'action plein (« Nouveau lead », bleu nuit), or plein 1 → 0, couleurs vives 0,31-0,39 % ; légende de la carte : pastilles 10×10, écart 16 | la méthode des 2,44 % de la maquette n'est pas connue : « vive » = saturation et valeur ≥ 0,5 (notre définition) |
+| L5F-188 | fait | `LeadsPage.etats.test.jsx`, `LeadsBoardFeuilleStyle.test.mjs` ; mesure par boîtes : rien avant 1 s, en-tête et 3 premières lignes identiques, durées 120-180 ms, 0 avec « moins de mouvement » | pas de film ; `ListView` n'est plus chargée à part (le morceau principal grossit) ; les autres vues peuvent encore montrer « Chargement de la vue… » |
+| L5F-189 | fait | `views/ListView.rendu.test.jsx`, `views/LeadCard.rendu.test.jsx` ; `views/TexteLibre.jsx` isole les numéros dans un texte arabe | un numéro local reste « 06 12 34 56 78 » (règle de `formatPhoneMA`) ; coupe des noms longs non vérifiée à l'écran |
+| L5F-286 | test d'écran écrit | `features/crm/workspace/missingFields.test.mjs`, cas « ville rattachée à une voisine » | la correction est au serveur (`origin/l5-crm-fiche/lot-3-serveur`, `657adc579a`) |
+
+**Ajouts de l'orchestrateur**
+- Libellés du Froid : `raisonsFroid.js`, `BadgeParcage.jsx`, `IdentityRail.test.jsx:143` portent les mots du serveur du lot 3. `check_raisons_froid.py` sort 0
+  contre `models.py` de `origin/l5-crm-fiche/lot-3-serveur` ; **il sort 1 sur ma branche seule** (son serveur a encore les anciens mots) : vert dès la refusion avec le lot 3.
+- `check_duplicats_litteraux.py` : vert. Les deux suites de champs communes sont dans `workspace/champsLead.js` ; l'aide de temps des trois tests du moteur est dans `test/tempsParPas.js`.
+- `useEnvoiDevis.js` : dans la fiche, la relance J+3 passe par le moteur (`poserRelance` → action `set-field`), donc avec la version lue (`DevisTab.test.jsx`, cas « relance J+3 »). Le panneau de la liste (`LeadDevisPanel.jsx`) écrit encore sans version : il n'a pas de moteur.
+- L5F-284 / `stages.js` : `devisRetenu` ne contient plus aucune règle depuis le premier groupe (`stages.devisRetenu.test.jsx:51`).
+- Essai à l'écran : (a) nom seul refusé et fiche créée ouverte : faits (L5F-182, 184) ; (b) fiche lue deux fois par le lien `?lead=<id>` : corrigé dans `useDeepLinkedLead.js` et `LeadsPage.jsx` (`LeadsPage.parcours.test.jsx`, « lit la fiche UNE fois », rouge avant : 2 lectures) ; (c) ancienne puissance affichée après rechargement sans dire qu'un calcul est en cours : pas dans mes fichiers, non traité.
+- Demandes du suivi : n° 7 (libellés) fait côté écran ; n° 5 et 8 (`CadenceFrise.jsx`) et n° 6 (annuler un passage au Froid) ne sont pas dans mes fichiers.
+
+**Décisions prises seule (groupe 2)**
+1. Sept tests Playwright (`frontend/e2e/helpers.js`, `leads.spec.js`, `doublons.spec.js`, `parcours-budget.spec.js`, `acceptation/alea.spec.js`, `aerr2.spec.js`, `aerr7.spec.js`) cliquent « Formulaire complet » après « Nouveau lead » ; non lancés ici.
+2. Un lead perdu affiche « Perdu » dans la colonne de relance de la liste, jamais « en retard ».
+3. `DevisTab.jsx` (une ligne) et `CallNudgeDesktop.ez2.test.jsx` (deux attentes) touchés hors de ma liste, pour la relance par le moteur et le numéro groupé.
+
+- [x] L5F-154 « Relance en retard » et « aujourd'hui » écrits une fois. Nouveau fichier car : `frontend/src/pages/crm/leads/views/SigneDialogJour.test.jsx` — le seul test existant de `SigneDialog` appartient à une autre session, et ce cas (le jour proposé suit le jour du Maroc) ne va avec aucun test des vues.
+
+**Contrôles du groupe 2 (01/01/2027, arbre refusionné avec le lot 2 à `d27a278db1`)**
+- `npx vitest run` (suite entière) : 1 238 fichiers, 20 057 tests ; 1 rouge à la première passe (`LeadsPage.parcours.test.jsx`, ancienne attente du lien `?lead=` qui supposait la seconde lecture), corrigé, fichier rejoué deux fois : 82 sur 82.
+- `node --test "src/**/*.test.mjs"` : 4 622 tests, 4 621 verts, 0 rouge, 1 sauté. `npm run build` : réussi. `eslint src e2e` : rien.
+- Gardes : noms d'étape, choix déclarés, forme du code, placement des tests, doublons : verts. `check_raisons_froid.py` : rouge sur cette branche seule, vert contre le serveur du lot 3 (voir plus haut).
+- Non lancés ici : les tests Playwright (`frontend/e2e`), aucun rejeu sur l'ERP d'essai.

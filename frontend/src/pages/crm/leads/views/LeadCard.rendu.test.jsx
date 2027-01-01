@@ -1,6 +1,6 @@
 /* Nouveau fichier car : KanbanView.test.jsx (déjà regardé) monte LeadCard pour
    des signaux précis (stagnation, SLA, PII, devis auto, relance) et
-   KanbanView ne câble pas « Archiver » ; aucun fichier de test ne fige le rendu
+   la carte n'a pas de geste « Archiver » (le tableau garde le sien) ; aucun fichier de test ne fige le rendu
    de la carte seule : identité, téléphone, ouverture et menu complet. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
@@ -22,7 +22,7 @@ const fiche = (over = {}) => ({
 })
 const rappels = () => ({
   onOpen: vi.fn(), onPlanifierRelance: vi.fn(), onAutoQuote: vi.fn(),
-  onMarkPerdu: vi.fn(), onArchive: vi.fn(),
+  onMarkPerdu: vi.fn(),
 })
 const monter = (lead, props = {}) => render(<LeadCard lead={lead} users={[]} {...props} />)
 async function ouvrirMenu(user) {
@@ -108,7 +108,7 @@ describe('LeadCard — menu de la carte', () => {
     const user = userEvent.setup()
     monter(fiche(pret), rappels())
     expect(libelles(await ouvrirMenu(user))).toEqual([
-      'Ouvrir', 'Planifier une relance', 'Devis auto', '✗ Marquer perdu', 'Archiver',
+      'Ouvrir', 'Planifier une relance', 'Devis auto', '✗ Marquer perdu',
     ])
   })
 
@@ -116,7 +116,6 @@ describe('LeadCard — menu de la carte', () => {
     ['Ouvrir', 'onOpen'],
     ['Planifier une relance', 'onPlanifierRelance'],
     ['Devis auto', 'onAutoQuote'],
-    ['Archiver', 'onArchive'],
   ])('« %s » appelle son rappel avec la fiche', async (libelle, rappel) => {
     const user = userEvent.setup()
     const r = rappels()
@@ -386,5 +385,13 @@ describe('LeadCard — au doigt : la carte ne se traîne pas, appeler reste à u
     monter(fiche({ pii_masked: true, telephone: null, whatsapp: null }))
     expect(screen.getByLabelText('Coordonnées masquées (permission PII)')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^(Appeler|Ouvrir WhatsApp)/ })).toBeNull()
+  })
+})
+
+describe('LeadCard — numéro dans une note en arabe', () => {
+  it('le numéro est isolé de gauche à droite', () => {
+    monter(fiche({ next_activity: { state: 'today', summary: 'اتصل على 06 12 34 56 78 غدا', due_date: '2026-06-10' } }))
+    const numero = document.querySelector('.kb-quoi-texte bdi[dir="ltr"]')
+    expect(numero?.textContent).toBe('06 12 34 56 78')
   })
 })

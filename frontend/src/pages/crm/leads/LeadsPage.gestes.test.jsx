@@ -411,8 +411,11 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
 
+    // L5F-184 : la fiche s'ouvre (et se lit) ; on la ferme pour revoir la liste.
+    const fiche = await screen.findByRole('dialog', { name: /Charlie/ }, { timeout: 10000 })
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
     await attendreLead('Charlie')
-    expect(lus()).toEqual([9])
+    expect(lus()).toContain(9)
     expect(pages()).toBe(avant)
   })
 

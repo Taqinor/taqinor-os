@@ -4,13 +4,13 @@ import { Badge } from '../../../ui'
    contrat `crm/contract_samples/lead.json`), lu sur la carte kanban et le rail :
    écrit par le seul `parquer_lead` côté serveur, jamais ici. */
 const RAISONS = {
-  injoignable: 'Injoignable',
-  pas_maintenant_sans_date: 'Pas maintenant (sans date)',
+  injoignable: 'Injoignable après plusieurs essais',
+  pas_maintenant_sans_date: 'Projet repoussé',
   plus_tard_date: 'Plus tard (date du client)',
   budget: 'Budget',
-  trop_cher: 'Trop cher',
+  trop_cher: 'Trop cher pour lui',
   concurrent: 'Concurrent',
-  achete_ailleurs: 'Acheté ailleurs',
+  achete_ailleurs: 'Déjà équipé',
   non_proprietaire: 'Non propriétaire',
   pas_de_toit: 'Pas de toit',
   technique: 'Raison technique',

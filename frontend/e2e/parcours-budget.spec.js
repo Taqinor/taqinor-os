@@ -102,6 +102,8 @@ const ficheLead = (page) =>
  */
 async function creerLeadJoignable(page, { nom, facture, telephone = '0612345678', ville = 'Casablanca' }) {
   await boutonNouveauLead(page).click()
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const modal = ficheLead(page)
   await expect(modal.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   await modal.locator('#lf-nom').fill(nom)

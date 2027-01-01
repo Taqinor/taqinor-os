@@ -12,6 +12,8 @@ test('E11: doublons view renders and merging a cluster completes', async ({ page
   // Two identical leads → one duplicate cluster (matched on phone + name).
   for (let i = 0; i < 2; i += 1) {
     await boutonNouveauLead(page).click()
+    // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+    await page.getByRole('button', { name: 'Formulaire complet' }).click()
     const modal = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
     await modal.locator('#lf-nom').fill(name)
     // LW39 (suite) — FormField du workspace ne rend plus `.form-group` : id stable.

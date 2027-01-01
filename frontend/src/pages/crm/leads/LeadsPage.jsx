@@ -25,6 +25,7 @@ import { NombresExacts } from './nombresExacts'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { toastSuccess } from '../../../lib/toast'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 // EZ1 — LA surface unique de planification rapide (le même popover que le
 // journal d'appel, en mode planification).
@@ -36,9 +37,16 @@ import SigneDialog from './SigneDialog'
 import LeadExpressModal from './LeadExpressModal'
 import useFiltresLeads, { useAdresseLeads, useLienLead, useModeDeplacement } from './useFiltresLeads'
 import BarreLeads, { BarreMasse, FichesMasquees, PiedLeads } from './BarreLeads'
+// La liste reste STATIQUE : chargée à la demande, elle glissait un « Chargement de la vue » entre son squelette et ses lignes.
+import ListView from './views/ListView'
+import EnteteTableau from './views/EnteteTableau'
+import useColonnesTableau from './views/useColonnesTableau'
+import { lireListGroup, lireTri } from './views/memoireTableau'
+import { TRIS_PAR_URGENCE } from './views/sectionsUrgence'
 import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
+import { estFicheLue, marquerFicheLue } from './useDeepLinkedLead'
 // VX186 — KanbanView reste STATIQUE (vue par défaut la plus fréquente, zéro
 // flash de chargement au premier rendu). Les 4 autres vues + Prévision sont
 // désormais `lazy` : LeadsPage était le PLUS GROS chunk de route du repo
@@ -47,7 +55,6 @@ import useGestesLead from './useGestesLead'
 import KanbanView from './views/KanbanView'
 import EtatVideVueLeads from './views/EtatVideVueLeads'
 import { useOuvrirNouveauParUrl } from '../../../hooks/useOuvrirNouveauParUrl'
-const ListView = lazy(() => import('./views/ListView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
 const ChartsView = lazy(() => import('./views/ChartsView'))
 const CarteView = lazy(() => import('./views/CarteView'))  // FG37
@@ -65,6 +72,51 @@ const leadsAnnonces = (view, filtered, pourAnalyse) => {
   return pourAnalyse
 }
 
+const ATTENTE_MUETTE = { spinnerDelay: 1000, skeletonDelay: 1000 }
+
+// L5F-188 — le tableau du bureau avant ses lignes : mêmes colonnes, même en-tête, mêmes hauteurs que la liste.
+function SqueletteListe({ tri }) {
+  const { visibleColumns } = useColonnesTableau()
+  const avecActions = visibleColumns.some((c) => c.id === 'actions')
+  const elastique = avecActions && !visibleColumns.some((c) => c.masqueeParDefaut)
+  const groupee = !lireTri().key && lireListGroup() !== 'stage' && TRIS_PAR_URGENCE.includes(tri)
+  return (
+    <div className="lp-skeleton-liste lp-squelette-liste lv-view" aria-hidden="true">
+      <div className="lv-wrap">
+        <table className={`data-table lv-table calm-list${avecActions ? ' lv-avec-actions' : ''}${elastique ? ' lv-nom-elastique' : ''}`}>
+          <colgroup>
+            <col style={{ width: 36 }} />
+            {visibleColumns.map((c) => <col key={c.id} data-col={c.id} style={{ width: c.width }} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              <th className="lv-check-col"><span className="lp-squelette-case" /></th>
+              {visibleColumns.map((c) => (
+                <th key={c.id} className={c.classeEntete}>
+                  <span className="inline-flex items-center gap-1"><span className="lv-th-btn">{c.header}</span></span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groupee && (
+              <tr className="lv-titre">
+                <td colSpan={visibleColumns.length + 1}><span className="lp-squelette-barre" style={{ width: 120 }} /></td>
+              </tr>
+            )}
+            {Array.from({ length: 8 }).map((unused, i) => (
+              <tr key={i}>
+                <td className="lv-check-col"><span className="lp-squelette-case" /></td>
+                {visibleColumns.map((c) => <td key={c.id} className={c.classeEntete}><span className="lp-squelette-barre" /></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function LeadsPage() {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
   useDocumentTitle('Leads')
@@ -73,6 +125,8 @@ export default function LeadsPage() {
   const {
     leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus, leadsParams, fetchLeadsInFlight, leadsCrees,
   } = useSelector(s => s.crm)
+  // L5F-160 — la liste d'abord : les lectures d'appoint attendent la première page (ou son échec).
+  const premierePageVenue = leadsParams != null || Boolean(leadsError)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
   // rôle ci-dessous (normal=ON, manager=OFF, comportement historique inchangé).
@@ -87,22 +141,23 @@ export default function LeadsPage() {
   const [users, setUsers] = useState([])
   const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer)
   useEffect(() => {
-    if (peutAssignables) crmApi.getAssignableUsers().then(r => setUsers(r.data.results ?? r.data)).catch(() => {})
-  }, [peutAssignables])
+    if (premierePageVenue && peutAssignables) crmApi.getAssignableUsers().then(r => setUsers(r.data.results ?? r.data)).catch(() => {})
+  }, [premierePageVenue, peutAssignables])
 
   // ACVI73 — le minuteur « À contacter » du kanban lit le réglage servi.
   const [slaBreach, setSlaBreach] = useState(null)
   useEffect(() => {
-    crmApi.getSlaBreach().then(r => setSlaBreach(r.data)).catch(() => {})
-  }, [])
+    if (premierePageVenue) crmApi.getSlaBreach().then(r => setSlaBreach(r.data)).catch(() => {})
+  }, [premierePageVenue])
 
   // WIR229/FG33 — modèles CRM pour le panneau « WhatsApp en masse » (choix
   // du modèle avant `prepare_whatsapp`, jamais un envoi automatique).
   const [messageTemplates, setMessageTemplates] = useState([])
   useEffect(() => {
+    if (!premierePageVenue) return
     crmApi.getMessageTemplates()
       .then((r) => setMessageTemplates(r.data.results ?? r.data ?? [])).catch(() => {})
-  }, [])
+  }, [premierePageVenue])
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
@@ -168,10 +223,10 @@ export default function LeadsPage() {
       .then(r => setDoublonsCount(Array.isArray(r.data) ? r.data.length : 0))
       .catch(() => setDoublonsCount(0))
   }
-  useEffect(() => { refreshDoublonsCount() }, [])
+  useEffect(() => { if (premierePageVenue) refreshDoublonsCount() }, [premierePageVenue])
   // Import CSV/XLSX (T9).
   const [showImport, setShowImport] = useState(false)
-  // FG35 — Lead express quick capture modal.
+  // FG35 — saisie courte : le premier geste de « Nouveau lead » (L5F-182).
   const [showExpressModal, setShowExpressModal] = useState(false)
 
   const canDelete = useIsAdmin()
@@ -218,7 +273,11 @@ export default function LeadsPage() {
     waQueue, setWaQueue, waSkipped, setWaSkipped,
   } = useActionsMasse({ leads, filtered, annonces: leadsAnnonces(view, filtered, pourAnalyse) })
 
-  const openNew = () => { setEditLead(null); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true) }
+  const openNew = () => setShowExpressModal(true)
+  const ouvrirFormulaireComplet = () => {
+    setShowExpressModal(false)
+    setEditLead(null); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
+  }
   // VX187 — `useCallback` : cette fonction est passée à CHAQUE carte/ligne
   // via `viewProps` (LeadCard, ListView) ; recréée à chaque rendu de
   // LeadsPage, elle cassait React.memo(LeadCard) (nouvelle référence de prop
@@ -277,6 +336,20 @@ export default function LeadsPage() {
 
   useAdresseLeads(filters, view, setSearchParams, adresseLibre, ouverture)
 
+  // L5F-184 — la fiche du lead créé s'ouvre avec la réponse de la création (la liste
+  // n'est pas relue) ; « Créer un autre » la referme et rouvre une saisie vide. La
+  // fiche enregistre son brouillon en se fermant.
+  const ouvrirLeadCree = (cree) => {
+    onOpenLead(cree)
+    toastSuccess('Lead créé', {
+      duration: 10000,
+      action: {
+        label: 'Créer un autre',
+        onClick: () => { setShowForm(false); setEditLead(null); setShowExpressModal(true) },
+      },
+    })
+  }
+
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
   // formulaire de création, jamais un deuxième mécanisme de quick-create
@@ -287,11 +360,12 @@ export default function LeadsPage() {
 
   // Ouvrir un doublon depuis l'avertissement du formulaire : on charge la fiche
   // complète puis on bascule le formulaire dessus (même panneau, autre lead).
-  const onOpenDuplicate = (id) => {
+  const onOpenDuplicate = (id, apres) => {
     crmApi.getLead(id)
       .then(r => {
-        setEditLead(r.data); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
+        setEditLead(marquerFicheLue(r.data)); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
         oublierLienProfond()
+        apres?.()
       })
       .catch(() => {})
   }
@@ -342,17 +416,11 @@ export default function LeadsPage() {
   // Ce que les vues lisent : sous une recherche, sans la vue d'urgence.
   const filtresVus = useMemo(() => filtresAffiches(filters), [filters])
 
-  // LB27 — squelette EN FORME dans le shell (blueprint I9) : au lieu de
-  // blanchir la page ENTIÈRE au premier chargement (VX147's ancien retour
-  // anticipé), le shell (en-tête + FilterBar + KPI) reste visible tout de
-  // suite — seule la zone de vue affiche un squelette qui a la FORME de la
-  // vue active. `useDelayedLoading` (même hook que ClientList/DevisList/
-  // LeadWorkspace) absorbe l'anti-flash : rien avant 300ms, un spinner
-  // discret jusqu'à 500ms, un squelette au-delà — jamais les deux ensemble.
-  // Placé AVANT le retour anticipé error (règle des Hooks, même raison que
-  // `viewProps` ci-dessus).
+  // LB27 — au premier chargement la barre reste ; seule la zone de vue attend.
+  // L5F-188 — rien avant 1 s, puis le squelette, à la forme de la vue.
+  // Placé AVANT le retour anticipé error (règle des Hooks).
   const initialLoading = leadsLoading && leads.length === 0
-  const { showSpinner, showSkeleton } = useDelayedLoading(initialLoading)
+  const { showSkeleton } = useDelayedLoading(initialLoading, ATTENTE_MUETTE)
 
   // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé. Le
   // slice stocke déjà `err.response.data ?? err.message` ; on reconstruit la
@@ -372,10 +440,11 @@ export default function LeadsPage() {
   const fiche = (showForm || deepLead) && (
     <LeadWorkspace
       lead={showForm ? editLead : deepLead}
+      ficheLue={estFicheLue(showForm ? editLead : deepLead)}
       onClose={closeForm}
       onSaved={onSaved}
       onSigneRefuse={rouvrirSigne}
-      onOpenDuplicate={onOpenDuplicate}
+      onOpenDuplicate={(id) => onOpenDuplicate(id)}
       initialDevis={showForm ? formDevisIntent : null}
       focusSection={showForm ? formFocusSection : null}
       // VX224 — session de qualification en rafale : `filtered` est déjà
@@ -456,12 +525,6 @@ export default function LeadsPage() {
           liste, sinon au-dessus de la vue. */}
       {isMobile && !error && masquees}
       <div className="lp-view-area" style={isFiltersStale ? { opacity: 0.6 } : undefined}>
-        {/* LB27 — trois paliers, jamais deux affichés ensemble (blueprint
-            I9) : 0-300ms rien (le contenu réel, encore vide, ne flashe pas
-            à cette échelle) ; 300-500ms un spinner discret ; ≥500ms le
-            squelette EN FORME de la vue active, avec un crossfade FadeSwap
-            (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
-            une fois les leads arrivés. */}
         {!error && (
           <ArchivedSearchHint
             q={filters.q}
@@ -469,24 +532,24 @@ export default function LeadsPage() {
             count={filtered.length}
             recherche={recherche}
             complet={complet}
-            loading={showSpinner || leadsLoading || pasEncoreLu}
+            loading={leadsLoading || pasEncoreLu}
             onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
             onSansFiltres={() => setFilters((prev) => ({
               ...EMPTY_FILTERS, q: prev.q, tri: prev.tri, vue: prev.vue, archived: prev.archived,
             }))}
           />
         )}
-        {showSpinner && (
-          <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
+        {/* Avant 1 s rien ne se voit ; l'attente est seulement annoncée. */}
+        {pasEncoreLu && !showSkeleton && (
+          <div className="sr-only" role="status">Lecture des leads…</div>
         )}
-        {pasEncoreLu && !showSpinner && !showSkeleton && (
-          <div className="lp-view-loading" role="status"><Spinner /> Lecture des leads…</div>
-        )}
-        {!showSpinner && !(pasEncoreLu && !showSkeleton) && (!error ? (
+        {!(pasEncoreLu && !showSkeleton) && (!error ? (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
-          skeleton={<SqueletteVue view={view} />}
+          skeleton={showSkeleton && (view === 'liste' && !isMobile
+            ? <SqueletteListe tri={filters.tri} />
+            : <SqueletteVue view={view} />)}
         >
         {/* Avant la première page, aucune vue n'est montée sous le squelette. */}
         {pasEncoreLu ? null : (<>
@@ -629,11 +692,15 @@ export default function LeadsPage() {
         />
       )}
 
-      {/* FG35 — Lead express quick capture */}
+      {/* FG35 — saisie courte d'un lead */}
       {showExpressModal && (
         <LeadExpressModal
           onClose={() => setShowExpressModal(false)}
           creer={(payload) => dispatch(creerLeadPuisRelire(payload))}
+          onSaved={ouvrirLeadCree}
+          onFormulaireComplet={ouvrirFormulaireComplet}
+          // L5F-185 — la saisie ne se ferme qu'une fois la fiche lue : une lecture ratée ne perd rien.
+          onOuvrirDoublon={(d) => onOpenDuplicate(d.id, () => setShowExpressModal(false))}
         />
       )}
 
