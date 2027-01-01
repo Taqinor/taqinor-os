@@ -8,10 +8,18 @@ seule PR à la fois pour toute la campagne L5). Le poste la rouvre à son tour :
 Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre.
 **Rien n'est fusionné, rien n'est en ligne.**
 
-**AVANT DE FUSIONNER, le poste doit prouver à l'écran** : le lot 3 change un écran (commit « L3-4 ») — après une décision, la
-file se relit sur place, sans effacer la recherche ni revenir en haut. Les lots 1 et 2 ne sont que des corrections.
-**CI** : verte sur `201f416954` (lots 1 et 2, tests serveur compris) ; le lot 3 n'a PAS passé la CI (PR fermée), elle
-tournera à la réouverture. Preuve locale du lot 3 : 247 tests d'écran verts, gardes vertes.
+`main` du 01/01 au soir est fusionné dans la branche, sans conflit.
+
+**AVANT DE FUSIONNER, le poste doit prouver à l'écran** (ordinateur et téléphone) ce que les lots 3 et 4 changent :
+1. Après une décision, la file se relit sur place, sans effacer la recherche ni revenir en haut.
+2. La file s'ouvre triée « en retard d'abord, puis le plus ancien », avec une phrase qui dit à partir de combien de jours.
+3. Chaque ligne dit « attend depuis N jours ouvrés » ou « En retard · … » ; le rouge ne sert plus qu'au retard et à l'urgent.
+4. Au téléphone : la demande est le titre de la carte, le montant à côté, boutons de 48 px. À regarder : carte encore
+   chargée de « — » (Priorité, Relance, Demandeur) ; ligne des demandes libres à trois boutons peut-être serrée.
+5. Accueil : si les visites ne se chargent pas, « non chargé » et « Réessayer » au lieu d'un faux zéro.
+6. Deux comptes sur le même navigateur : chacun garde ses favoris, ses récents et son ordre.
+
+**CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
 
 ### 1. Fait
 | Étape | Fichier | État |
@@ -20,9 +28,9 @@ tournera à la réouverture. Preuve locale du lot 3 : 247 tests d'écran verts, 
 | Tri des tâches ouvertes | `tri.md`, `registre-verdicts.json` | 128 lignes candidates, 126 hors périmètre, **C 1** (ADEV116, plan devis), **D 1** (ATCH11, plan tâches), A B E F G H I J : 0 |
 | Recherche | `recherche/SYNTHESE-RECHERCHE.md` (fait foi), R1 à R18, `CONTRE-VERIFICATION.md` | faite par une autre session et fusionnée ici : 596 points rouverts, 553 confirmés ; 38 exigences (28 retenues, 2 différenciateurs, 2 à poser, 6 rejetées). Critère d'arrêt NON atteint (plafond de deux tours) |
 | Contrat de sortie | `contrat-de-sortie.md` | BROUILLON (K1-K17) ; ferme après H1-H11 et la ligne de base à l'écran |
-| Maquettes | `maquettes/` | vingt vues, voir § 6 |
-| Décisions à poser | `decisions-a-poser.md` | H1 à H11 + référence visuelle + mots d'ambiance, recommandation en premier |
-| Lots 1, 2 et 3 | code, § 2 | sur la branche |
+| Maquettes | `maquettes/` | vingt-six vues, voir § 6 |
+| Décisions à poser | `decisions-a-poser.md` | une seule série : six vraies questions, cinq points à confirmer d'un « oui », maquettes nommées pour chacun |
+| Lots 1 à 4 | code, § 2 | sur la branche |
 
 ### 2. Le code sur la branche
 **Lots 1 et 2.** Serveur : le demandeur affiché d'une réquisition est son auteur ; celui d'une étape de circuit est
@@ -34,7 +42,29 @@ l'onglet Délégations s'ouvre pour un compte sans accès à la liste des compte
 **Lot 3.** L'écran d'arrivée choisi ne mène plus à une page interdite (E8) ; la file se relit sur place (A9, **à prouver à
 l'écran**) ; après un changement de filtre, « Approuver » ne ramène plus la liste de l'ancien filtre ; tests qui protègent
 la grille (E9 : mêmes tuiles, même ordre, trois profils ; E12 : chaque source en panne à son tour).
-Critique adverse du serveur : `critique-serveur-lot1.md` (aucun bloquant). Le lot 3 est front seul, sans critique à part.
+Critique adverse du serveur : `critique-serveur-lot1.md` (aucun bloquant). Les lots 3 et 4 n'ont pas eu de critique à part ;
+l'orchestrateur a relu leurs différences.
+**Lot 4.** Écran : points 2 à 6 ci-dessus. Serveur : la boîte sert `sla_jours` (le seuil de retard de la société) ; tests
+neufs (ordre « urgence », un avis en panne ne bloque pas la décision, pour les quatre sources).
+**Défaut trouvé et corrigé au lot 4 : une étape 2 d'un circuit était visible et décidable avant l'étape 1.** Le moteur crée
+toutes les étapes en attente au démarrage et la boîte les montrait toutes ; approuver l'étape 2 passait. La boîte ne sert et
+ne décide plus que l'étape dont c'est le tour (groupes parallèles gardés). Le moteur lui-même reste à fermer par son
+propriétaire : ASEC98. Production jamais lue : on ne sait pas si c'est arrivé.
+
+| Contrôle joué ici le 01/01 au soir, après le lot 4 | Résultat |
+|---|---|
+| `vitest run` approbations, accueil, lib/apps, reporting | 285 sur 285 |
+| `eslint` sur les mêmes dossiers ; `check_forme_code`, `check_test_placement` | sans erreur |
+| `capturer.cjs` (maquettes) | 26 sur 26 |
+| Tests serveur visés, les neufs compris | 97 sur 97 |
+| Toutes les suites `reporting`, `automation`, `notifications`, `core` | 5 401 jouées, 5 échecs hors de nos fichiers |
+
+Tests serveur joués ici sur Postgres 16 et Python 3.11, base construite depuis les modèles SANS les migrations. Les 5 échecs :
+trois veulent les migrations (`test_parquer_app` ×2, `test_makemigrations_notifications…`), un veut MinIO
+(`test_mandatory_attachment_allows…`), un lit des guillemets réécrits par un formateur de code (`test_startapp_erp`). Aucun
+n'a été rejoué sur `main` : la CI tranchera.
+Ordre des étapes, prouvé par exécution : ancien code, étape 2 approuvée (200) pendant que l'étape 1 attendait ; nouveau code,
+refus (404) et rien ne change. Remettre l'ancien code fait échouer les deux tests neufs.
 
 ### 3. Attend le poste
 1. Rouvrir la PR 1822 à son tour, lire la CI du lot 3, prouver la file à l'écran (ordinateur, téléphone, WebKit).
@@ -45,6 +75,9 @@ Critique adverse du serveur : `critique-serveur-lot1.md` (aucun bloquant). Le lo
 5. Montrer les maquettes et poser H1 à H11 en un lot (§ 4) ; captures des écrans de référence, puis jugement par paires (K8).
 6. Fixer k et le budget du contrat (§ 2 du contrat) : le quota n'est pas lisible d'ici. Pas d'outil « Auto-fix » ici.
 Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par le poste.
+
+7. Production, lecture seule : des circuits à plusieurs étapes existent-ils, et une étape a-t-elle été décidée avant la
+   précédente ? (défaut du § 2)
 
 ### 4. Attend le fondateur
 - H1 à H11 (`decisions-a-poser.md`). La plus lourde : **H1** — une bande « À traiter » en tête de l'accueil revient sur
@@ -63,21 +96,20 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
 - « en retard » sur la pastille des visites : jugé sur la date servie, pas sur l'horloge du navigateur.
 
 ### 6. Maquettes
-Vingt vues dans `maquettes/` (HTML, captures, mesures par `capturer.cjs` : 20 sur 20 conformes). Données fictives. Jugées
-deux fois par des agents qui ne les ont pas dessinées (`VERDICT-EXIGENCES.md`, puis `VERDICT-TOUR-2.md`) : 17 exigences tenues,
-8 en partie, 0 non tenue. Les défauts C1 à C9 et le contraste du second verdict sont corrigés DEPUIS, relus seulement par
-l'orchestrateur. À dire en les montrant :
-- H7 n'a aucune maquette (question écrite) ; H5, H9 et H11 ne sont montrées qu'en partie ;
-- la confirmation « Approuver et envoyer » est une proposition : aujourd'hui, approuver une remise débloque l'envoi sans
-  envoyer, et la remise n'est pas encore une source de la boîte ;
-- la fiche de remise n'a ni motif, ni pièce, ni alerte ; l'état d'attente de l'accueil n'est pas dessiné.
+Vingt-six vues dans `maquettes/`, données fictives. Les vingt premières ont été jugées deux fois par des agents qui ne les
+ont pas dessinées (`VERDICT-EXIGENCES.md`, `VERDICT-TOUR-2.md` : 17 exigences tenues, 8 en partie, 0 non tenue) ; défauts
+corrigés DEPUIS, relus seulement par l'orchestrateur. Les six du tour 3 (H1 option 2, H5, H7, H9, H10, H11) n'ont été
+regardées que par leur auteur et l'orchestrateur. Chaque question a maintenant au moins une vue.
+Non vérifié dans le code : l'historique « un rappel vous a été envoyé » de la fiche ; qu'un technicien n'a pas « Mes relances ».
 
 ### 7. Reste à construire
-Sans décision : préférences d'accueil (favoris, récents, ordre) partagées entre comptes d'un même navigateur (demande
-`components/layout/PinnedApps.jsx` et `AppLauncher.jsx`, clés codées en dur) ; écran d'arrivée après un CHANGEMENT DE
-SOCIÉTÉ, encore non filtré (`landing.js::landingApresBasculeSociete` : les apps de la nouvelle société ne sont pas encore
-connues) ; libellé périmé « contrats » (`components/ApprobationsAttentionCard.jsx`) ; E4 (ordre et mot « en retard »), E6
-(vide contre non chargé sur l'accueil), A10, B2, B3, B6 : visibles, à prouver à l'écran ; A19 (un envoi en échec ne
-bloque pas la décision) : test serveur à écrire.
-Après décision : E1, E5 (H1) ; E2 (H2) ; E7 (H3) ; A2, A11 (H4) ; A6 (H5) ; A1, A17 (H6) ; A4, A12, A18 (H8) ; A3 (H10) ;
-A5 pour les automatisations (H11, une migration). A13 (un seul rappel par jour) : tâche du propriétaire des notifications.
+**Chez d'autres propriétaires (tâches écrites, non construites)** : ASEC98 (ordre des étapes dans le moteur), ASEC99 (le
+demandeur d'un circuit n'apprend jamais la réponse), ADOC203 (le second approbateur d'un document n'est jamais averti),
+ADEP110 (page interdite après un changement de société ; correctif prêt : `e8-bascule-societe.patch`).
+**Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
+commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
+(`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
+jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
+encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
+**Après décision** : E1, E5 (H1) ; E2 (H2) ; E7 (H3) ; A2, A11 (H4) ; A6 (H5) ; A1, A17 (H6) ; A4, A12, A18 (H8) ; A3 (H10) ;
+A5 pour les automatisations (H11, une migration).
