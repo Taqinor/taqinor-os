@@ -384,6 +384,31 @@ describe('Mot de passe oublié', () => {
     expect(await screen.findByLabelText('Nouveau mot de passe')).toBeInTheDocument()
   })
 
+  // TR-17
+  it('un lien expiré dit pourquoi et se remplace sur place', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'expire', identifiant: 'salma' } })
+    ouvrir('/nouveau-mot-de-passe#vieux')
+    expect(await screen.findByRole('heading', { name: 'Ce lien a expiré' })).toBeInTheDocument()
+    expect(screen.getByText(/Un lien sert pendant 30 minutes/)).toBeInTheDocument()
+    api.post.mockRejectedValueOnce({ message: 'Network Error' })
+    appuyer('Renvoyer un lien')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Le serveur ne répond pas.'))
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Renvoyer un lien')
+    expect(await screen.findByRole('heading', { name: 'Regardez vos courriels' })).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual(['/auth/mot-de-passe-oublie/', { identifiant: 'salma' }])
+  })
+
+  it('un lien qui expire pendant la saisie le dit aussi', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    ouvrir('/nouveau-mot-de-passe#lent')
+    await screen.findByText('salma')
+    api.post.mockRejectedValueOnce({ response: { status: 404, data: { code: 'lien_expire', detail: 'Ce lien a expiré.' } } })
+    taper('Nouveau mot de passe', 'Toiture-solaire-2027')
+    appuyer('Enregistrer')
+    expect(await screen.findByRole('button', { name: 'Renvoyer un lien' })).toBeInTheDocument()
+  })
+
   it.each([['utilise', 'Ce lien a déjà servi'], ['inconnu', 'Ce lien ne marche pas']])(
     'un lien %s dit pourquoi', async (etat, titre) => {
       api.post.mockResolvedValueOnce({ data: { etat, identifiant: '' } })

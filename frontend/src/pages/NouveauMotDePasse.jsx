@@ -4,6 +4,7 @@ import motDePasseOublieApi from '../api/motDePasseOublieApi'
 import {
   BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
 } from '../features/auth/EcranSansSession'
+import LienEnvoye from '../features/auth/LienEnvoye'
 import { useMarqueDuDomaine } from '../features/auth/marqueDuDomaine'
 import { refusDeDemande } from '../features/auth/refusConnexion'
 
@@ -27,6 +28,7 @@ export default function NouveauMotDePasse() {
   const [nouveau, setNouveau] = useState('')
   const [erreur, setErreur] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [demande, setDemande] = useState(null)
   const champ = useRef(null)
 
   useEffect(() => {
@@ -65,6 +67,26 @@ export default function NouveauMotDePasse() {
     }
   }
 
+  // TR-17 — un lien fermé se remplace ici même, sans rien retaper.
+  const renvoyer = async () => {
+    if (occupe) return
+    setErreur(null)
+    setOccupe(true)
+    try {
+      const { data } = await motDePasseOublieApi.demander(lien.identifiant)
+      setDemande({ ...data, identifiant: lien.identifiant })
+    } catch (err) {
+      setErreur(refusDeDemande(err))
+    }
+    setOccupe(false)
+  }
+
+  if (demande) {
+    return (
+      <LienEnvoye demande={demande} marque={marque}
+                  onRevenir={() => navigate('/login', { state: { identifiant: demande.identifiant } })} />
+    )
+  }
   if (panne) {
     return (
       <EcranSansSession>
@@ -93,10 +115,19 @@ export default function NouveauMotDePasse() {
         <MarqueDeLEcran marque={marque} />
         <h1>{titre}</h1>
         <p className="cnx-texte">{suite}</p>
-        <BoutonPrincipal type="button" marque={marque}
-                         onClick={() => navigate('/mot-de-passe-oublie', { state: { identifiant: lien.identifiant } })}>
-          Demander un autre lien
-        </BoutonPrincipal>
+        {lien.identifiant ? (
+          <>
+            <p className="cnx-texte">Compte : <strong>{lien.identifiant}</strong></p>
+            <MessageSousLeChamp id="lien-erreur" message={erreur} courte />
+            <BoutonPrincipal type="button" marque={marque} occupe={occupe} onClick={renvoyer}>
+              {occupe ? 'Envoi en cours…' : 'Renvoyer un lien'}
+            </BoutonPrincipal>
+          </>
+        ) : (
+          <BoutonPrincipal type="button" marque={marque} onClick={() => navigate('/mot-de-passe-oublie')}>
+            Demander un lien
+          </BoutonPrincipal>
+        )}
         <Link className="cnx-lien" to="/login">Revenir à la connexion</Link>
       </EcranSansSession>
     )
