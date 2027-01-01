@@ -1,0 +1,68 @@
+diff --git a/frontend/src/lib/apps/landing.js b/frontend/src/lib/apps/landing.js
+index d5c2f4690c..f31ff0ed0c 100644
+--- a/frontend/src/lib/apps/landing.js
++++ b/frontend/src/lib/apps/landing.js
+@@ -20,7 +20,9 @@
+ import { moduleConfigs } from '../../router/moduleRoutes'
+ import { buildInstalledApps } from './useInstalledApps'
+ import { adopterCompte } from './appPrefs'
+-import { resolveLandingPath, getLastModuleSegment } from '../../pages/preferences/prefs'
++import {
++  resolveLandingPath, getLastModuleSegment, getLandingModule, LANDING_LAST_MODULE,
++} from '../../pages/preferences/prefs'
+ 
+ /**
+  * resolveLandingFromAuth — chemin d'atterrissage pour l'état d'auth donné
+@@ -48,15 +50,15 @@ export function resolveLandingFromAuth(auth) {
+ 
+ /**
+  * ODY34 — landingApresBasculeSociete : où atterrir APRÈS un changement de
+- * société active. On ne peut pas encore connaître les apps de la nouvelle
+- * société (ses `modules_desactives` n'arriveront qu'au prochain `/auth/me/`),
+- * donc pas d'exception mono-app ici ; et le « dernier module visité » (VX11)
+- * est DÉLIBÉRÉMENT ignoré — il appartient à la société qu'on vient de quitter.
+- * Reste : la préférence d'atterrissage VX46 si elle est renseignée, sinon le
+- * Menu d'accueil.
++ * société active. Les apps de la nouvelle société ne sont pas encore connues :
++ * E8 — un module préféré passe donc par la garde `/`, qui décide APRÈS le
++ * rechargement, avec le compte relu ; un module interdit ou désactivé là-bas y
++ * est introuvable. Le « dernier module visité » (VX11) appartient à la société
++ * qu'on quitte : il n'est jamais suivi (Menu d'accueil).
+  */
+ export function landingApresBasculeSociete() {
+-  return resolveLandingPath(moduleConfigs, '')
++  const pref = getLandingModule()
++  return pref && pref !== LANDING_LAST_MODULE ? '/' : '/apps'
+ }
+ 
+ /**
+diff --git a/frontend/src/lib/apps/useInstalledApps.test.jsx b/frontend/src/lib/apps/useInstalledApps.test.jsx
+index 8df09dc0cb..d75cf09096 100644
+--- a/frontend/src/lib/apps/useInstalledApps.test.jsx
++++ b/frontend/src/lib/apps/useInstalledApps.test.jsx
+@@ -41,7 +41,7 @@ import useInstalledApps, {
+   buildInstalledApps, allowedAppKeys, appVisibilityPermission,
+   isAppVisibilityPermission,
+ } from './useInstalledApps'
+-import { resolveLandingFromAuth } from './landing'
++import { resolveLandingFromAuth, landingApresBasculeSociete } from './landing'
+ import { moduleConfigs } from '../../router/moduleRoutes'
+ import { LANDING_LAST_MODULE, setLandingModule } from '../../pages/preferences/prefs'
+ 
+@@ -308,6 +308,16 @@ describe('resolveLandingFromAuth (E8) — jamais une page interdite', () => {
+     expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/apps')
+   })
+ 
++  it('bascule de société : un module préféré passe par la garde `/`, jamais en direct', () => {
++    setLandingModule('stock')
++    expect(landingApresBasculeSociete()).toBe('/')
++    setLandingModule(LANDING_LAST_MODULE)
++    localStorage.setItem('taqinor.lastModule', 'stock')
++    expect(landingApresBasculeSociete()).toBe('/apps')
++    setLandingModule('')
++    expect(landingApresBasculeSociete()).toBe('/apps')
++  })
++
+   it('poste partagé : le « dernier module » d’un compte n’est pas suivi par le suivant', () => {
+     setLandingModule(LANDING_LAST_MODULE)
+     const amal = { role: 'normal', user: { username: 'amal' } }

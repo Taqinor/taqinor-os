@@ -223,7 +223,8 @@ function useMaJournee(aAppVisites) {
         setVisites((res?.data?.visites ?? []).map((v) => ({ ...v, jourServi: jour })))
         setEtat('lue')
       })
-      .catch(() => { if (actif) setEtat('panne') })
+      // 403 = ce compte n’a pas ce droit : réessayer n’y changerait rien.
+      .catch((e) => { if (actif) setEtat(e?.response?.status === 403 ? 'lue' : 'panne') })
       .finally(() => clearTimeout(lenteur))
     return () => { actif = false; clearTimeout(lenteur) }
   }, [aAppVisites, essai])

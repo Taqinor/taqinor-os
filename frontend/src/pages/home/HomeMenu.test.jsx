@@ -741,6 +741,14 @@ describe('E12 — une source en panne ne vide jamais l’accueil', () => {
     { id: 9, lead_nom: 'Alami', statut: 'en_cours', arrivee_le: 'x' },
   ] } }
 
+  it('E6 — compte sans droit de lecture (403) : pas une panne, rien n’est dit', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockRejectedValueOnce({ response: { status: 403 } })
+    renderHome()
+    await grilleIntacte(maJourneeMock)
+    expect(screen.queryByText(nonCharge)).toBeNull()
+  })
+
   it('E6 — lecture en panne : c’est dit, « Réessayer » relit, la grille reste', async () => {
     moduleConfigs.push(visitesApp)
     maJourneeMock.mockImplementationOnce(panne).mockResolvedValue(visiteDuJour)
