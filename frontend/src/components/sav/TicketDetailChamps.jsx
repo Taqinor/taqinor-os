@@ -27,9 +27,58 @@ import {
 import { AvisMontantReserve, ChampTypeTicket, OptionsEquipement, ScannerQrPleinEcran } from '../../pages/sav/SavCommun'
 import { GarantieIndicator } from './TicketBadges'
 
+/**
+ * XS-F4 — le chantier du ticket, borné aux chantiers de son client. Sans liste
+ * (droit absent, lecture refusée), la valeur reste en lecture seule.
+ */
+function ChampChantier({ current, fields, set, chantiers }) {
+  const actuel = current.installation
+  const options = !chantiers || !actuel || chantiers.some((c) => c.id === actuel)
+    ? chantiers
+    : [{ id: actuel, reference: current.installation_reference }, ...chantiers]
+  const choisir = (v) => {
+    const choisi = v === '__none' ? '' : Number(v)
+    set('installation', choisi)
+    // L'équipement appartient à un chantier : il ne suit pas un changement.
+    set('equipement', String(choisi) === String(actuel ?? '') ? (current.equipement ?? '') : '')
+  }
+  return (
+    <FormField label="Chantier">
+      <div className="flex items-center gap-2">
+        {options?.length ? (
+          <Select value={fields.installation ? String(fields.installation) : '__none'} onValueChange={choisir}>
+            <SelectTrigger className="flex-1" aria-label="Chantier"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none">— Aucun chantier —</SelectItem>
+              {options.map((c) => (
+                <SelectItem key={c.id} value={String(c.id)}>
+                  {[c.reference, c.site_ville].filter(Boolean).join(' — ')}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : <Input value={current.installation_reference ?? '—'} readOnly />}
+        {actuel && (
+          // VX216(b) — deep-link réel vers CE chantier (même patron `?id=`
+          // que VX79/InstallationsPage.jsx).
+          <Button asChild variant="ghost" size="sm" title="Ouvrir ce chantier">
+            <Link to={`/chantiers?id=${actuel}`}><ExternalLink /></Link>
+          </Button>
+        )}
+      </div>
+      {!fields.installation && (
+        <p className="text-xs text-muted-foreground">
+          Sans chantier, aucune intervention ne peut être planifiée.
+          {options && !options.length && ' Ce client n’a pas encore de chantier.'}
+        </p>
+      )}
+    </FormField>
+  )
+}
+
 /** Infos du ticket. */
 export function SectionTicket({
-  current, fields, set, resolvingIntervention, enregistree,
+  current, fields, set, chantiers, resolvingIntervention, enregistree,
 }) {
   return (
     <FormSection title="Ticket">
@@ -42,19 +91,7 @@ export function SectionTicket({
           )}
         </div>
       </FormField>
-      <FormField label="Chantier">
-        <div className="flex items-center gap-2">
-          <Input value={current.installation_reference ?? '—'} readOnly />
-          {current.installation && (
-            // VX216(b) — L312 pointait vers la page générique des
-            // chantiers ; deep-link réel vers CE chantier (même patron
-            // `?id=` que VX79/InstallationsPage.jsx).
-            <Button asChild variant="ghost" size="sm" title="Ouvrir ce chantier">
-              <Link to={`/chantiers?id=${current.installation}`}><ExternalLink /></Link>
-            </Button>
-          )}
-        </div>
-      </FormField>
+      <ChampChantier current={current} fields={fields} set={set} chantiers={chantiers} />
       {/* VX216(b) — YSERV2 avance automatiquement un ticket vers RESOLU
           quand son intervention liée se termine, mais jusqu'ici le
           ticket ne montrait jamais QUELLE intervention l'a résolu.

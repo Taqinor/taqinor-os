@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { Provider } from 'react-redux'
+import { MemoryRouter } from 'react-router-dom'
 
 /* VX31 — boîte de réception SAV : sur grand viewport (≥1280px), `TicketDetail`
    rend un panneau latéral PERSISTANT (aside) à côté de la liste au lieu du
@@ -21,10 +22,16 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailT
 
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailTestKit')).axiosVideMock())
 
-vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailTestKit')).installationsApiVideMock())
+vi.mock('../../api/installationsApi', async () => {
+  const kit = await import('./__tests__/ticketDetailTestKit')
+  // XS-F4 — la liste des chantiers (le serveur n'a pas de filtre par client).
+  return { default: { ...kit.installationsApiVideMock().default, getInstallations: vi.fn(() => Promise.resolve({ data: [] })) } }
+})
 
 import api from '../../api/axios'
 import savApi from '../../api/savApi'
+import installationsApi from '../../api/installationsApi'
+import userEvent from '@testing-library/user-event'
 import { TicketDetail } from '../../components/sav/TicketDetail'
 import { makeTicketStore } from './__tests__/ticketDetailTestKit'
 import { mockMatchMedia } from '../../test/matchMedia'
@@ -281,5 +288,77 @@ describe('TicketDetail — XS-F5 date de tournée dans l\'en-tête', () => {
     const date = await ouvrir(planifie, { role: 'normal', permissions: ['sav_voir'] })
     expect(date).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Demain' })).not.toBeInTheDocument()
+  })
+})
+
+describe('TicketDetail — XS-F4 chantier et équipement bornés au client', () => {
+  const chantiers = [
+    { id: 12, reference: 'CH-1', site_ville: 'Rabat', client: 5 },
+    { id: 13, reference: 'CH-AUTRE', client: 6 },
+    { id: 14, reference: 'CH-2', client: 5 },
+  ]
+  const sansChantier = { ...baseTicket, statut: 'nouveau', client: 5, client_nom: 'Alaoui' }
+  const rendre = (ticket, auth) => {
+    mockMatchMedia(true)
+    return render(
+      <Provider store={makeTicketStore(auth)}>
+        <MemoryRouter>
+          <TicketDetail ticket={ticket} onClose={() => {}} onSaved={() => {}} />
+        </MemoryRouter>
+      </Provider>,
+    )
+  }
+  const servirChantiers = () => installationsApi.getInstallations.mockImplementation(
+    () => Promise.resolve({ data: chantiers }))
+
+  it('sans chantier : dit pourquoi il en faut un, puis le choisir et « Planifier » passe', async () => {
+    const user = userEvent.setup()
+    servirChantiers()
+    savApi.planifierTicket = vi.fn(() => Promise.resolve({
+      data: { ...sansChantier, statut: 'planifie', installation: 12 },
+    }))
+    rendre(sansChantier)
+    expect(screen.getByText(/aucune intervention ne peut être planifiée/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('combobox', { name: 'Chantier' }))
+    expect(screen.queryByRole('option', { name: /CH-AUTRE/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: 'CH-1 — Rabat' }))
+    await waitFor(() => expect(savApi.getEquipements).toHaveBeenCalledWith(
+      expect.objectContaining({ installation: 12 })))
+    await user.click(screen.getByRole('combobox', { name: 'Statut' }))
+    await user.click(await screen.findByRole('option', { name: 'Planifié' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(savApi.planifierTicket).toHaveBeenCalledWith(1))
+    expect(savApi.updateTicket).toHaveBeenCalledWith(1, { installation: 12 })
+    expect(savApi.updateTicket.mock.invocationCallOrder[0])
+      .toBeLessThan(savApi.planifierTicket.mock.invocationCallOrder[0])
+  }, 60000)
+
+  it("changer de chantier retire l'équipement de l'ancien", async () => {
+    const user = userEvent.setup()
+    servirChantiers()
+    rendre({ ...sansChantier, installation: 12, installation_reference: 'CH-1', equipement: 7 })
+    await user.click(await screen.findByRole('combobox', { name: 'Chantier' }))
+    await user.click(screen.getByRole('option', { name: 'CH-2' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalledWith(
+      1, { installation: 14, equipement: null }))
+  }, 60000)
+
+  it('sans le droit de lire les chantiers : valeur en lecture seule, aucun appel', () => {
+    rendre({ ...sansChantier, installation: 12, installation_reference: 'CH-1' },
+      { role: 'normal', permissions: ['sav_voir', 'sav_gerer'] })
+    expect(screen.getByDisplayValue('CH-1')).toHaveAttribute('readonly')
+    expect(screen.queryByRole('combobox', { name: 'Chantier' })).not.toBeInTheDocument()
+    expect(installationsApi.getInstallations).not.toHaveBeenCalled()
+  })
+
+  it('liste des chantiers refusée : la fiche reste en lecture seule, sans erreur', async () => {
+    installationsApi.getInstallations.mockImplementation(
+      () => Promise.reject({ response: { status: 403, data: { detail: 'Interdit.' } } }))
+    rendre({ ...sansChantier, installation: 12, installation_reference: 'CH-1' })
+    await waitFor(() => expect(installationsApi.getInstallations).toHaveBeenCalled())
+    expect(screen.getByDisplayValue('CH-1')).toHaveAttribute('readonly')
+    expect(screen.queryByRole('combobox', { name: 'Chantier' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

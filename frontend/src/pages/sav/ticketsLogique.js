@@ -11,7 +11,7 @@ import { TICKET_OPEN_STATUSES } from '../../features/sav/ticketStatuses.js'
 const FIELD_LABELS_FR = {
   statut: 'Statut', type: 'Type', priorite: 'Priorité',
   description: 'Description', sous_garantie: 'Sous garantie',
-  equipement: 'Équipement', technicien_responsable: 'Technicien responsable',
+  equipement: 'Équipement', installation: 'Chantier', technicien_responsable: 'Technicien responsable',
   date_resolution: 'Date de résolution', cout: 'Coût', date_tournee: 'Date de tournée',
   detail: 'Erreur', non_field_errors: 'Erreur', body: 'Note', motif: 'Motif',
   produit: 'Produit', quantite: 'Quantité',
@@ -154,6 +154,7 @@ export const champsDeLaFiche = (ticket) => ({
   priorite: ticket.priorite ?? 'normale',
   description: ticket.description ?? '',
   sous_garantie: ticket.sous_garantie ?? 'a_determiner',
+  installation: ticket.installation ?? '', // XS-F4
   equipement: ticket.equipement ?? '',
   technicien_responsable: ticket.technicien_responsable ?? '',
   // XS-F5 — même champ que le calendrier des tickets.

@@ -42,6 +42,7 @@ import {
   ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, dateAPoser, frError, messageRefusFiche,
 } from '../../pages/sav/ticketsLogique'
 import useChampsFiche from '../../pages/sav/useChampsFiche'
+import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
 import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation, DialogueCloture } from './TicketDetailActions'
@@ -120,7 +121,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     [fields, initialFields],
   )
 
-  const [equipements, setEquipements] = useState([])
+  const [equipements, relireEquipements] = useEquipementsDuChantier(fields.installation) // XS-F4
+  const chantiers = useChantiersDuClient(current.client, peutLireChantiers && peutGerer)
   // NTMOB15 — scan QR/code-barres natif de l'équipement concerné.
   const [equipScannerOpen, setEquipScannerOpen] = useState(false)
   const [users, setUsers] = useState([])
@@ -197,10 +199,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       // ASAV10 — l'appareil neuf entré au parc est affiché et le parc rechargé.
       const neuf = rr?.data?.equipement_neuf ?? null
       setEquipementNeuf(neuf)
-      if (neuf && current.installation) {
-        lireToutesLesPages((params) => savApi.getEquipements({ installation: current.installation, ...params }))
-          .then(setEquipements).catch(() => {})
-      }
+      if (neuf) relireEquipements()
       toast.success('Pièce retirée.')
       // WIR232 — 400 : le formulaire ne se vide QUE sur succès.
       setRetirerForm({
@@ -246,11 +245,6 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     // préexistants dans d'autres tests qui rendent TicketDetail).
     if (peutGerer) savApi.getPiecesCompatibles?.(id)
       ?.then((r) => setPiecesCompatibles(r.data?.results ?? [])).catch?.(() => {})
-    // Équipements du chantier concerné (pour lier l'équipement précis).
-    if (current.installation) {
-      lireToutesLesPages((params) => savApi.getEquipements({ installation: current.installation, ...params }))
-        .then(setEquipements).catch(() => {})
-    }
     // Liste des techniciens — best effort (réservé admin) ; sinon dropdown vide.
     if (peutListerUsers) lireToutesLesPages((params) => api.get('/users/', { params })).then(setUsers).catch(() => {})
     // ASAV54 — référentiels cause / remède (tolère les mocks partiels).
@@ -643,7 +637,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
         {/* ── Infos ── */}
         <SectionTicket
-          current={current} fields={fields} set={set}
+          current={current} fields={fields} set={set} chantiers={chantiers}
           resolvingIntervention={resolvingIntervention} enregistree={enregistree}
         />
 
