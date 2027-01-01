@@ -5,7 +5,7 @@
 // rafraîchit l'utilisateur Redux et on ferme le modal — SANS rechargement de la
 // page, donc l'état des composants (formulaire à moitié rempli) est intact.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useStore } from 'react-redux'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '../ui/Dialog'
@@ -14,6 +14,7 @@ import { Input } from '../ui/Input'
 import { Label } from '../ui/Label'
 import api from '../api/axios'
 import { setCredentials, fetchMe, logout } from '../features/auth/store/authSlice'
+import { refusDeConnexion } from '../features/auth/refusConnexion'
 import {
   SESSION_EXPIRED_EVENT, subscribeToSessionLogout, emitAuthLogout, prendreEcritureRefusee, emitSessionRestored,
 } from './session-bridge'
@@ -25,9 +26,13 @@ export function SessionProvider({ children }) {
   const [open, setOpen] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  // TR-22 — un compte à double vérification se reconnecte aussi sur place.
+  const [codeDemande, setCodeDemande] = useState(false)
+  const [otp, setOtp] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const dispatch = useDispatch()
+  const store = useStore()
   // Évite d'empiler plusieurs modals si plusieurs requêtes échouent en même temps.
   const openRef = useRef(false)
 
@@ -37,11 +42,14 @@ export function SessionProvider({ children }) {
       openRef.current = true
       setError(null)
       setPassword('')
+      setCodeDemande(false)
+      setOtp('')
+      setUsername(store.getState().auth?.user?.username || '')
       setOpen(true)
     }
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
-  }, [])
+  }, [store])
 
   // VX162 — logout déclenché dans UN AUTRE onglet (poste partagé) : on se
   // déconnecte LOCALEMENT (reducer synchrone, aucun appel réseau) puis on
@@ -70,7 +78,9 @@ export function SessionProvider({ children }) {
     try {
       // Réinstalle les cookies httpOnly — aucun token visible côté front. On NE
       // recharge PAS la page : l'état des écrans ouverts est conservé.
-      const res = await api.post('/token/', { username, password })
+      const res = await api.post('/token/', {
+        username, password, ...(codeDemande ? { otp: otp.trim() } : {}),
+      }, { suppressErrorToast: true })
       dispatch(setCredentials({
         user: { username },
         role: res.data?.role || 'normal',
@@ -87,17 +97,15 @@ export function SessionProvider({ children }) {
         toastInfo("L'enregistrement interrompu n'est pas parti — cliquez à nouveau sur Enregistrer.")
       }
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      if (detail) setError(detail)
-      else if (err?.message === 'Network Error') {
-        setError('Impossible de contacter le serveur. Vérifiez votre connexion.')
-      } else {
-        setError('Identifiants incorrects. Réessayez.')
+      if (err?.response?.data?.otp_required) {
+        setCodeDemande(true)
+        setOtp('')
       }
+      setError(refusDeConnexion(err, { codeEnvoye: codeDemande && !!otp.trim() }))
     } finally {
       setBusy(false)
     }
-  }, [username, password, dispatch, dismiss])
+  }, [username, password, codeDemande, otp, dispatch, dismiss])
 
   // Fermeture forcée vers le login si l'utilisateur abandonne la reconnexion.
   // VX62 — un rechargement dur (`window.location.href`) détruit tout formulaire
@@ -152,8 +160,26 @@ export function SessionProvider({ children }) {
                 autoFocus
               />
             </div>
+            {codeDemande && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="reauth-code">Code de double authentification</Label>
+                <Input
+                  id="reauth-code"
+                  type="text"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  autoFocus
+                />
+              </div>
+            )}
             {error && (
-              <p className="text-sm text-destructive" role="alert">{error}</p>
+              <div role="alert" className="text-sm">
+                <p className="font-medium text-destructive">{error.titre}</p>
+                {error.suite && <p className="text-muted-foreground">{error.suite}</p>}
+              </div>
             )}
             <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="ghost" onClick={goToLogin} disabled={busy}>
