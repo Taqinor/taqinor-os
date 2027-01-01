@@ -17,7 +17,8 @@ texte, et l'option est explicite :
   options (une ligne par option si le devis porte déjà des lignes d'option,
   sinon une ligne commune, la convention de ce devis) ; ``sans`` / ``avec`` :
   cette option seulement (une ligne commune est d'abord SÉPARÉE en deux
-  lignes d'option, l'autre option garde la sienne intacte) ;
+  lignes d'option, l'autre option garde la sienne intacte) ; une batterie (ou
+  une pièce de l'option batterie) ne va jamais que dans « avec » (ADNV31) ;
 * devis à UNE option — la ligne est commune (``variante=''``), comme toutes
   les autres ; une option demandée est dite dans ``alertes``.
 
@@ -422,6 +423,8 @@ def appliquer_operation(devis, operation, corps, *, utilisateur=None):
             f'« {entrees["produit"].nom} » est un accessoire de l’onduleur Huawei : il ne '
             'compte que dans l’option à onduleur Huawei. Ajoutez-le (geste « ajouter ») '
             'au lieu de remplacer une ligne.', field='produit', code='accessoire_huawei')
+    if deux and operation in (AJOUTER, REMPLACER):
+        _batterie_dans_avec_seulement(devis, entrees, alertes)
     options_avant = options_du_devis(devis)
     avant = {li['ligne_id']: li for li in lignes_ttc(devis, avec_ids=True)}
     avant_geste = debut_de_geste_devis(devis, utilisateur)
@@ -467,6 +470,35 @@ def _exclure_options_hors_huawei(devis, entrees, deux, alertes):
             f'« {nom} » n’est pas ajouté à l’option '
             f'{_LIBELLES_OPTION[variante]} : son onduleur n’est pas Huawei '
             '(il n’y serait ni compté ni imprimé).')})
+
+
+def _batterie_dans_avec_seulement(devis, entrees, alertes):
+    """ADNV31 — un produit que la règle des paniers sort de l'option « sans »
+    (batterie, sa pièce, onduleur hybride) n'y entre pas : ajouté sans option
+    nommée, il va dans « avec » et l'alerte le dit ; demandé pour « sans », ou
+    remplaçant une ligne « sans » (jumelle comprise), 409."""
+    from ..utils.options import panier_de_ligne, texte_classement
+    from .lignes import _role_a_la_creation
+
+    produit, variante = entrees['produit'], entrees['variante']
+    role = _role_a_la_creation({'produit': produit, 'designation': produit.nom}, devis)
+    if panier_de_ligne('', role, texte_classement(produit.nom, produit.nom))[0]:
+        return
+    exclues = set(entrees.get('exclues') or ())
+    if 'ligne_id' in entrees:
+        refuse = any((option or ligne.variante) == SANS for ligne, option in
+                     lignes_visees(devis, entrees['ligne_id'], variante, True))
+    else:
+        refuse = variante == SANS or AVEC in exclues
+    if refuse:
+        raise LignesRefusees(
+            f'« {produit.nom} » ne va que dans l’option avec batterie : rien n’est '
+            'changé. Refaites le geste avec variante=avec.',
+            field='variante', code='produit_hors_option')
+    if 'ligne_id' not in entrees and variante != AVEC:
+        entrees['exclues'] = exclues | {SANS}
+        alertes.append({'code': 'option_batterie', 'message': (
+            f'« {produit.nom} » est ajouté à l’option avec batterie seulement.')})
 
 
 def _entrees(devis, operation, corps):
