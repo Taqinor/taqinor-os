@@ -250,3 +250,5 @@ Base : `origin/main` à `0bf8ae9939` fusionné, puis `origin/claude/focused-rama
 - `npm run build` : réussi. `eslint src e2e` : rien.
 - Gardes : forme du code, placement des tests, doublons, choix déclarés, noms d'étape : verts. `check_raisons_froid.py` : rouge sur cette branche seule (le serveur du lot 3 porte les nouveaux libellés).
 - Non lancés : les tests Playwright, aucun rejeu sur l'ERP d'essai.
+
+**Après refusion de la liste à `f4f9ec12e2` (lot 3 serveur compris)** : aucun conflit. Dossiers CRM, `api` et `hooks` : 200 fichiers, 3 831 tests verts ; `node --test` : 4 627 verts, 0 rouge ; build réussi ; lint : rien ; gardes vertes, **`check_raisons_froid.py` comprise** (mêmes codes, mêmes libellés). Suite entière non relancée sur cet arbre.
