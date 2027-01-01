@@ -19,11 +19,6 @@ const { apiGet, reporting } = vi.hoisted(() => {
   }
 })
 
-const toastErreur = vi.hoisted(() => vi.fn())
-vi.mock('../ui/confirm', async (importOriginal) => {
-  const reel = await importOriginal()
-  return { ...reel, toast: { ...reel.toast, error: toastErreur } }
-})
 vi.mock('../api/axios', () => ({ default: { get: apiGet } }))
 vi.mock('../api/reportingApi', () => ({ default: reporting }))
 vi.mock('../api/crmApi', () => ({
@@ -49,6 +44,12 @@ function monter(auth) {
 }
 
 const CARTES_ADMIN = ['Coût de revient par chantier', 'Commissions commerciales', 'Rentabilité par segment']
+
+async function exporter(bouton, choix = /À lire/) {
+  const user = userEvent.setup()
+  await user.click(bouton)
+  await user.click(await screen.findByRole('menuitem', { name: choix }))
+}
 
 async function ouvrir(onglet) {
   await userEvent.setup().click(screen.getByRole('tab', { name: onglet }))
@@ -177,8 +178,8 @@ describe('Rapports — un export raté le dit (S4)', () => {
         : Promise.reject(new Error('500'))))
     monter({ ...DIRECTEUR, permissions: ['stock_voir', 'stock_export'] })
     await ouvrir('Stock')
-    await userEvent.setup().click(await screen.findByRole('button', { name: /Exporter Excel/ }))
-    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
+    await exporter(await screen.findByRole('button', { name: /Exporter Excel/ }))
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument()
   })
 
   it('carte insight : message exact', async () => {
@@ -187,9 +188,9 @@ describe('Rapports — un export raté le dit (S4)', () => {
     monter(DIRECTEUR)
     await ouvrir('Insights')
     const boutons = await screen.findAllByRole('button', { name: /Exporter Excel/ })
-    await userEvent.setup().click(boutons[0])
-    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
-    expect(reporting.insightXlsx).toHaveBeenCalled()
+    await exporter(boutons[0], /Données/)
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument()
+    expect(reporting.insightXlsx).toHaveBeenCalledWith('recurring-revenue', undefined, 'donnees')
   })
 })
 

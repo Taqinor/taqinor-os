@@ -5,17 +5,17 @@
 // avec planification email et épinglage tableau de bord.
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
+import { BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
 import api from '../api/axios'
 import reportingApi from '../api/reportingApi'
 import fetchAllPages from '../utils/fetchAllPages'
 import crmApi from '../api/crmApi'
-import { downloadXlsx } from '../api/importApi'
+import { downloadXlsx, filenameFromResponse } from '../api/importApi'
 import { downloadBlobInGesture } from '../utils/downloadBlob'
 import { formatNumber } from '../lib/format'
 import {
   Button, Card, CardHeader, CardTitle, CardDescription, CardContent,
-  Tabs, TabsList, TabsTrigger, TabsContent, Skeleton, EmptyState, Input, Spinner,
+  Tabs, TabsList, TabsTrigger, TabsContent, Skeleton, EmptyState, Input,
   Badge,
 } from '../ui'
 // VX28/VX148 — un seul langage de graphique (kit ui/charts), un seul
@@ -26,7 +26,7 @@ import { BarArrondie, ChartEmpty } from '../ui/charts'
 import { PageHeader } from '../ui/PageHeader'
 import { Table as SharedTable } from './reporting/Table'
 import { StateBlock } from '../components/StateBlock'
-import { toast } from '../ui/confirm'
+import BoutonExport from '../features/reporting/socle/BoutonExport'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes } from '../hooks/useHasPermission'
 import useDroitMetier from '../features/sav/useDroitMetier'
 import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
@@ -104,9 +104,6 @@ function Table({ headers, rows, footer }) {
 // formatées) — base du pied « Total » L882.
 const sumBy = (arr, key) => (arr || []).reduce((s, o) => s + Number(o[key] || 0), 0)
 
-// L5 D1 (S4) — un export raté le dit.
-const EXPORT_RATE = "L'export n'a pas pu être fait. Réessayez."
-
 // FG101 — Lien de forage (drill-down) : affiche la valeur + un lien vers la
 // liste filtrée.  Peut être utilisé comme cellule de tableau (Row[0]).
 function DrillLink({ to, children }) {
@@ -129,20 +126,15 @@ function Subhead({ children }) {
 // Carte de rapport T13/T14/T15 (export Excel via le chemin /reports/<kind>/).
 // `params` (période) est transmis à l'export pour qu'il honore le filtre.
 function ReportCard({ title, kind, params, exportable = true, children }) {
-  const onExport = () => api
+  const onExport = (sortie) => api
     .get(`/reporting/reports/${kind}/`,
-      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob', suppressErrorToast: true })
-    .then(r => downloadXlsx(r.data, `rapport-${kind}.xlsx`))
-    .catch(() => { toast.error(EXPORT_RATE) })
+      { params: { ...(params || {}), export: 'xlsx', sortie }, responseType: 'blob', suppressErrorToast: true })
+    .then(r => downloadXlsx(r.data, filenameFromResponse(r, `rapport-${kind}.xlsx`)))
   return (
     <Card>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <CardTitle>{title}</CardTitle>
-        {exportable && (
-          <Button variant="outline" size="sm" onClick={onExport}>
-            <Download /> Exporter Excel
-          </Button>
-        )}
+        {exportable && <BoutonExport onExporter={onExport} />}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -151,10 +143,9 @@ function ReportCard({ title, kind, params, exportable = true, children }) {
 
 // Carte « insight » avec un bouton d'export personnalisé (chemin différent des
 // rapports T13/T14/T15). onExport optionnel : pas de bouton si absent.
-// VX172 — `busy` : pending visible pendant l'export.
 // VX189(c) — `className` passthrough (ex. `cv-auto` — content-visibility sur
 // une carte liste/texte sous le pli, jamais sur une carte à graphique).
-function InsightCard({ title, note, onExport, busy, className, children }) {
+function InsightCard({ title, note, onExport, className, children }) {
   return (
     <Card className={className}>
       <CardHeader className="flex-row items-start justify-between gap-3">
@@ -162,11 +153,7 @@ function InsightCard({ title, note, onExport, busy, className, children }) {
           <CardTitle>{title}</CardTitle>
           {note && <CardDescription>{note}</CardDescription>}
         </div>
-        {onExport && (
-          <Button variant="outline" size="sm" onClick={onExport} disabled={!!busy}>
-            {busy ? <Spinner /> : <Download />} Exporter Excel
-          </Button>
-        )}
+        {onExport && <BoutonExport onExporter={onExport} />}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -564,17 +551,13 @@ export function Component() {
     resetAuditCard(); setAuditUser(''); setAuditType(''); setAuditSince('')
   }
 
-  // VX172 — geste ouvert AVANT le premier `await` + pending visible par carte
-  // (clé = slug) sur les boutons « Exporter Excel » des Insights.
-  const [insightExportBusy, setInsightExportBusy] = useState({})
-  const exportInsight = (slug, params) => () => {
+  // VX172 — geste ouvert AVANT le premier `await` (iOS).
+  const exportInsight = (slug, params) => (sortie) => {
     const pending = downloadBlobInGesture()
-    setInsightExportBusy((b) => ({ ...b, [slug]: true }))
-    reportingApi.insightXlsx(slug, params)
-      .then(r => pending.deliver(r.data, `${slug}.xlsx`))
-      // Ferme l'onglet vide ouvert dans le geste (iOS) avant de dire l'échec.
-      .catch(() => { pending.win?.close(); toast.error(EXPORT_RATE) })
-      .finally(() => setInsightExportBusy((b) => ({ ...b, [slug]: false })))
+    return reportingApi.insightXlsx(slug, params, sortie)
+      .then(r => pending.deliver(r.data, filenameFromResponse(r, `${slug}.xlsx`)))
+      // Ferme l'onglet vide ouvert dans le geste avant de dire l'échec.
+      .catch((e) => { pending.win?.close(); throw e })
   }
 
   const periodParams = {}
@@ -855,8 +838,7 @@ export function Component() {
         <TabsContent value="insights">
           <div className="space-y-6">
             {peutRecurrent && <InsightCard title="Revenu récurrent (contrats de maintenance)"
-                         onExport={exportInsight('recurring-revenue')}
-                         busy={insightExportBusy['recurring-revenue']}>
+                         onExport={exportInsight('recurring-revenue')}>
               {status.recurring === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('recurring')} />
               ) : recurring ? (
@@ -876,8 +858,7 @@ export function Component() {
             </InsightCard>}
 
             {peutJournal && <InsightCard title="Journal d'activité (qui a fait quoi)"
-                         onExport={exportInsight('audit-log', auditParams)}
-                         busy={insightExportBusy['audit-log']}>
+                         onExport={exportInsight('audit-log', auditParams)}>
               {/* L9 — filtres user / type / depuis pilotant l'endpoint et l'export. */}
               <div className="mb-3 flex flex-wrap items-end gap-2">
                 <Input value={auditUser} onChange={onAuditUser}
@@ -912,8 +893,7 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Coût de revient par chantier"
                          note="(interne — visible owner/responsable)"
-                         onExport={jobCosting ? exportInsight('job-costing') : undefined}
-                         busy={insightExportBusy['job-costing']}>
+                         onExport={jobCosting ? exportInsight('job-costing') : undefined}>
               {status.jobCosting === 'error' ? (
                 <p className="text-sm text-muted-foreground">Réservé admin / responsable.</p>
               ) : jobCosting ? (
@@ -937,8 +917,7 @@ export function Component() {
             </InsightCard>}
 
             {peutAnalytics && <InsightCard title="Analytics (délais & kWc installés)"
-                         onExport={exportInsight('analytics')}
-                         busy={insightExportBusy['analytics']}>
+                         onExport={exportInsight('analytics')}>
               {status.analytics === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('analytics')} />
               ) : analytics ? (
@@ -968,8 +947,7 @@ export function Component() {
             {estAdmin && <InsightCard title="Commissions commerciales"
                          note="(interne — visible admin ; configuré dans Paramètres)"
                          onExport={commissions?.enabled
-                           ? exportInsight('commissions') : undefined}
-                         busy={insightExportBusy.commissions}>
+                           ? exportInsight('commissions') : undefined}>
               {status.commissions === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
               )}
@@ -1002,8 +980,7 @@ export function Component() {
             {estAdmin && <InsightCard title="Rentabilité par segment"
                          note="(interne — visible admin)"
                          onExport={profitability?.rows?.length
-                           ? exportInsight('profitability') : undefined}
-                         busy={insightExportBusy.profitability}>
+                           ? exportInsight('profitability') : undefined}>
               {status.profitability === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
               )}

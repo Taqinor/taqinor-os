@@ -6,6 +6,10 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 
 beforeAll(polyfillResizeObserver)
+const exporter = async (choix = /À lire/) => {
+  await userEvent.click(await screen.findByRole('button', { name: /Exporter/ }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: choix }))
+}
 afterEach(cleanup)
 
 const AVEC_EXPORT = { role: 'responsable', role_nom: 'Comptable', permissions: ['ventes_voir', 'reporting_export'] }
@@ -64,7 +68,7 @@ describe('BalanceAgeePage — un export raté le dit (S4)', () => {
   it('affiche le message exact', async () => {
     reportingApi.balanceAgeeXlsx.mockRejectedValue(new Error('500'))
     monter()
-    await userEvent.click(await screen.findByRole('button', { name: /Exporter/ }))
+    await exporter()
     expect(await screen.findByText("L'export n'a pas pu être fait. Réessayez.")).toBeInTheDocument()
   })
 })
@@ -103,8 +107,8 @@ describe('BalanceAgeePage — export : droit, tranche et nom du serveur (S12, F9
       headers: { 'content-disposition': 'attachment; filename="balance-agee-2027-01-01-0-30.xlsx"' },
     })
     monter(AVEC_EXPORT, '/?bucket=0_30')
-    await userEvent.click(await screen.findByRole('button', { name: /Exporter/ }))
-    expect(reportingApi.balanceAgeeXlsx).toHaveBeenCalledWith('0_30')
+    await exporter()
+    expect(reportingApi.balanceAgeeXlsx).toHaveBeenCalledWith('0_30', 'lire')
     await vi.waitFor(() => expect(downloadXlsx)
       .toHaveBeenCalledWith(data, 'balance-agee-2027-01-01-0-30.xlsx'))
   })

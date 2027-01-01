@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, Send, CheckCircle2, Download } from 'lucide-react'
+import { FileText, Send, CheckCircle2 } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import reportingApi from '../../api/reportingApi'
 import { downloadXlsx, filenameFromResponse } from '../../api/importApi'
@@ -13,6 +13,7 @@ import { toast } from '../../ui/confirm'
 import { Table } from './Table'
 import { StateBlock } from '../../components/StateBlock'
 import SqueletteLignesCarte from '../../ui/SqueletteLignesCarte'
+import BoutonExport from '../../features/reporting/socle/BoutonExport'
 
 const dh = (v) => formatMAD(v, { decimals: 2 })
 
@@ -60,8 +61,6 @@ export default function BalanceAgeePage() {
   const palierResponsable = useIsAdminOrResponsable()
   const sansRoleFin = !useSelector((s) => s.auth.role_nom)
   const peutExporter = aCodeExport || (sansRoleFin && palierResponsable)
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
 
   const load = () => ventesApi.getBalanceAgee()
     .then(r => { setRows(r.data); setLoadError(false) })
@@ -77,18 +76,10 @@ export default function BalanceAgeePage() {
     } catch { toast.error('Relevé indisponible.') }
   }
 
-  // Export .xlsx (une ligne par client, buckets + total) — borné société.
-  const exporter = async () => {
-    setExportError('')
-    setExporting(true)
-    try {
-      const res = await reportingApi.balanceAgeeXlsx(segment)
-      downloadXlsx(res.data, filenameFromResponse(res, 'balance-agee.xlsx'))
-    } catch {
-      setExportError("L'export n'a pas pu être fait. Réessayez.")
-    } finally {
-      setExporting(false)
-    }
+  // Export .xlsx borné société ; en « données » : une ligne par facture.
+  const exporter = async (sortie) => {
+    const res = await reportingApi.balanceAgeeXlsx(segment, sortie)
+    downloadXlsx(res.data, filenameFromResponse(res, 'balance-agee.xlsx'))
   }
 
   const filtered = useMemo(() => {
@@ -109,22 +100,12 @@ export default function BalanceAgeePage() {
           {!loading && rows.length > 0 && (
             <Segmented size="sm" value={segment} onChange={setSegment} options={SEGMENTS} />
           )}
-          {/* Titre sur l'enveloppe : un bouton grisé ne reçoit pas le survol. */}
           {!loading && rows.length > 0 && (
-            <span title={peutExporter ? undefined : "Droit d'export du reporting requis"}>
-              <Button variant="outline" size="sm" onClick={exporter} disabled={exporting || !peutExporter}>
-                <Download /> {exporting ? 'Export…' : 'Exporter'}
-              </Button>
-            </span>
+            <BoutonExport label="Exporter" onExporter={exporter} disabled={!peutExporter}
+              raison="Droit d'export du reporting requis" />
           )}
         </div>
       </div>
-
-      {exportError && (
-        <div className="mb-3 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {exportError}
-        </div>
-      )}
 
       {loading ? (
         <SqueletteLignesCarte />
