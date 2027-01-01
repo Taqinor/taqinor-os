@@ -103,3 +103,14 @@ describe('Société : les réglages de démonstration se changent dans Démo & O
       .not.toBeInTheDocument()
   })
 })
+
+describe('Interface en arabe : coordonnées et identifiants de gauche à droite', () => {
+  afterEach(cleanup)
+
+  it('les champs e-mail, téléphone, RIB et ICE sont marqués dir="ltr"', () => {
+    const { container } = renderSection()
+    for (const id of ['pe-email', 'pe-telephone', 'pe-rib', 'pe-ice']) {
+      expect(container.querySelector(`#${id}`)).toHaveAttribute('dir', 'ltr')
+    }
+  })
+})

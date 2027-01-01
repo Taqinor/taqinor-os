@@ -13,6 +13,7 @@ import { SectionTitle, Field, ChargementErreur } from './peComponents'
 import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
+import { garderLeSens } from './sensLecture'
 
 // Placeholders disponibles au rendu (render_template, apps/crm/views.py) :
 // {prenom}/{ville}/{lien} toujours substituables ; {lien_rdv} (XSAL17) exige
@@ -152,8 +153,8 @@ export default function MessageTemplatesCrmSection() {
               <p className="mt-1.5 text-xs text-destructive" role="alert">{apercu[t.id].erreur}</p>
             )}
             {apercu[t.id]?.texte != null && (
-              <p className="mt-1.5 rounded-md bg-muted p-2 text-xs" data-testid={`mtc-apercu-${t.id}`}>
-                {apercu[t.id].texte}
+              <p dir="auto" className="mt-1.5 rounded-md bg-muted p-2 text-xs" data-testid={`mtc-apercu-${t.id}`}>
+                {garderLeSens(apercu[t.id].texte)}
               </p>
             )}
           </div>

@@ -119,7 +119,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             <h3 className="font-display text-[1.05rem] font-extrabold tracking-tight" style={{ color: accent }}>
               {form.nom || 'Nom de votre entreprise'}
             </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p dir="ltr" className="mt-0.5 text-xs text-muted-foreground">
               {[form.adresse, form.email, form.telephone].filter(Boolean).join(' · ') || 'Adresse · Email · Téléphone'}
             </p>
           </div>
@@ -167,7 +167,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
               <div className="pe-grid-2">
                 <Field label="Email" htmlFor="pe-email">
                   <Input
-                    id="pe-email" name="email" type="email" value={form.email} onChange={setEmail}
+                    id="pe-email" dir="ltr" name="email" type="email" value={form.email} onChange={setEmail}
                     invalid={!!fieldErrors.email}
                     aria-describedby={fieldErrors.email ? 'pe-email-error' : undefined}
                     placeholder="contact@entreprise.ma"
@@ -180,7 +180,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 </Field>
                 <Field label="Téléphone" htmlFor="pe-telephone">
                   <Input
-                    id="pe-telephone" name="telephone" value={form.telephone} onChange={setTelephone}
+                    id="pe-telephone" dir="ltr" name="telephone" value={form.telephone} onChange={setTelephone}
                     invalid={!!fieldErrors.telephone}
                     aria-describedby={fieldErrors.telephone ? 'pe-telephone-error' : undefined}
                     placeholder="+212 6 XX XX XX XX"
@@ -201,7 +201,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
               <SectionTitle label="Informations légales" icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>}/>
               <div className="pe-grid-2">
                 <Field label="RIB / IBAN" htmlFor="pe-rib">
-                  <Input id="pe-rib" name="rib" value={form.rib} onChange={onField} {...errProps('rib')} placeholder="RIB 24 chiffres / IBAN"/>
+                  <Input id="pe-rib" dir="ltr" name="rib" value={form.rib} onChange={onField} {...errProps('rib')} placeholder="RIB 24 chiffres / IBAN"/>
                   {fieldErr('rib')}
                 </Field>
                 <Field label="Banque" htmlFor="pe-banque">
@@ -290,7 +290,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
               )}
               <div className="pe-grid-2">
                 <Field label="ICE" required htmlFor="pe-ice">
-                  <Input id="pe-ice" name="ice" value={form.ice} onChange={onField} {...errProps('ice')} placeholder="000000000000000"/>
+                  <Input id="pe-ice" dir="ltr" name="ice" value={form.ice} onChange={onField} {...errProps('ice')} placeholder="000000000000000"/>
                   {fieldErr('ice')}
                   {idHint('ice', form.ice) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('ice', form.ice)}</p>

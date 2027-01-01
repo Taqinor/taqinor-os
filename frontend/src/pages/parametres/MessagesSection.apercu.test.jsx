@@ -39,3 +39,22 @@ describe('TP-13 — aperçu des messages', () => {
     expect(screen.getByText(/n’est pas reconnu/).textContent).toContain('{xyz}, {ville}')
   })
 })
+
+describe('Aperçu en arabe : numéros lisibles de gauche à droite', () => {
+  afterEach(cleanup)
+
+  it('pose la marque invisible devant le numéro et le RIB, comme à l’envoi', () => {
+    const [rendu] = apercus([message('devis_unique', {
+      corps_darija: 'اتصلوا بنا على +212 661 23 45 67 أو 011 780 123 {lien}',
+      placeholders: ['{lien}'],
+    })])
+    expect(rendu).toContain('\u200e+212 661 23 45 67')
+    expect(rendu).toContain('\u200e011 780 123')
+    expect(screen.getByText('Aperçu (exemple)').nextElementSibling).toHaveAttribute('dir', 'auto')
+  })
+
+  it('laisse un aperçu en français tel quel', () => {
+    const [rendu] = apercus([message('devis_unique', { corps_fr: 'Tél. +212 661 23 45 67' })])
+    expect(rendu).toBe('Tél. +212 661 23 45 67')
+  })
+})

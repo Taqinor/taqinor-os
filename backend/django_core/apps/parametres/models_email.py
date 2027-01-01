@@ -24,6 +24,8 @@ import logging
 
 from django.db import models
 
+from .sens_lecture import garder_le_sens
+
 logger = logging.getLogger(__name__)
 
 
@@ -304,8 +306,8 @@ class EmailTemplate(models.Model):
             context['entreprise'] = nom or _ENTREPRISE_FALLBACKS.get(
                 cle, _ENTREPRISE_FALLBACK_DEFAULT)
         return {
-            'sujet': _safe_format(tpl['sujet'], context),
-            'corps': _safe_format(tpl['corps'], context),
+            'sujet': garder_le_sens(_safe_format(tpl['sujet'], context)),
+            'corps': garder_le_sens(_safe_format(tpl['corps'], context)),
         }
 
 
