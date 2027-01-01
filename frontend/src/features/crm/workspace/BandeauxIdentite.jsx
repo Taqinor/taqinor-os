@@ -3,6 +3,7 @@ import { Button, Dialog, DialogContent, DialogTitle } from '../../../ui'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import crmApi from '../../../api/crmApi'
+import { numeroCherchable } from './numeroCherchable'
 import { getField } from './draftCore'
 import { SEGMENTS_PRO } from './reglesSections'
 import CinClientLie from './CinClientLie'
@@ -55,7 +56,7 @@ export default function BandeauxIdentite({
   // bandeau les cherche lui-même (saisie vide = aucun appel).
   const recus = doublonsEnDirect !== undefined
   const propres = useDuplicateCheck(
-    recus ? '' : getField(state, 'telephone'), recus ? '' : getField(state, 'email'),
+    recus ? '' : numeroCherchable(getField(state, 'telephone')), recus ? '' : getField(state, 'email'),
     { exclude: leadId ?? undefined },
   )
   const liveDups = doublonsEnDirect ?? propres

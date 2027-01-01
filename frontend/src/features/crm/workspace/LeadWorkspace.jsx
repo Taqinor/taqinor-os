@@ -39,6 +39,7 @@ import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import CorpsFiche from './CorpsFiche'
 import BandeauChampsFaux from './BandeauChampsFaux'
+import { numeroCherchable } from './numeroCherchable'
 import BandeauConflit from './BandeauConflit'
 import BandeauFiche from './BandeauFiche'
 import NoteFeuille from './NoteFeuille'
@@ -157,7 +158,7 @@ export default function LeadWorkspace({
   // (rail, section contact, barre-pouce).
   const contact = contactDuLead(state)
   const doublonsEnDirect = useDuplicateCheck(
-    getField(state, 'telephone'), getField(state, 'email'),
+    numeroCherchable(getField(state, 'telephone')), getField(state, 'email'),
     { exclude: state.leadId ?? undefined },
   )
   // Primitives STABLES hoistées : le compilateur React (lint v7) refuse de

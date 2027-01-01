@@ -30,7 +30,7 @@ describe('L5F-185 — le doublon dans le formulaire complet', () => {
   it('huit chiffres : cherché ; le nom reste écrit et le lien dit « Ouvrir »', async () => {
     const onOpenDuplicate = vi.fn()
     monter({ id: 1, nom: 'Test', telephone: '06 12 34 56' }, { onOpenDuplicate })
-    const lien = await screen.findByRole('button', { name: 'Ouvrir Yasmine El Exemple' }, { timeout: 3000 })
+    const lien = await screen.findByRole('button', { name: 'Ouvrir El Exemple Yasmine' }, { timeout: 3000 })
     expect(crmApi.checkDuplicates).toHaveBeenCalledWith({ telephone: '06 12 34 56', exclude: 1 })
     expect(lien).toHaveTextContent(/^Ouvrir$/)
     expect(screen.getByRole('status')).toHaveTextContent('El Exemple Yasmine')

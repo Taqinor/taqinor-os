@@ -161,3 +161,13 @@
     min-height: var(--cible);
   }
 }
+
+/* L5F-185 — « Ouvrir » le doublon reste une cible tenable. */
+.lw-dup-warning .lw-dup-link {
+  min-height: 24px;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-dup-warning .lw-dup-link {
+    min-height: var(--cible);
+  }
+}
