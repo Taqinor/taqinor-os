@@ -817,7 +817,7 @@
 - frontend/src/features/auth/motDePasseOublieApi.js :: demander -> /api/django/auth/mot-de-passe-oublie
     accepte:inconnu, detail:inconnu, renvoyer_dans_s:inconnu
 - frontend/src/features/auth/motDePasseOublieApi.js :: etat -> /api/django/auth/mot-de-passe-oublie/lien
-    etat:inconnu, identifiant:inconnu
+    etat:inconnu, identifiant:inconnu, invitation:inconnu
 - frontend/src/features/entites/entitesApi.js :: groupe -> /api/django/entites/entites/groupe
     disponible:booleen, effectif_note:texte, entites:inconnu, total:objet
 - frontend/src/features/entites/entitesApi.js :: historique -> /api/django/entites/entites/<>/historique

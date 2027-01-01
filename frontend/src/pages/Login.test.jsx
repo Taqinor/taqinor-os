@@ -384,6 +384,20 @@ describe('Mot de passe oublié', () => {
     expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
   })
 
+  // TR-23, TR-24
+  it('une invitation se dit telle, ouverte comme expirée', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma', invitation: true } })
+    ouvrir('/nouveau-mot-de-passe#recu')
+    expect(await screen.findByRole('heading', { name: 'Bienvenue' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Mot de passe')).toBeInTheDocument()
+    expect(screen.queryByText(/autres appareils/)).toBeNull()
+    cleanup()
+    api.post.mockResolvedValueOnce({ data: { etat: 'expire', identifiant: 'salma', invitation: true } })
+    ouvrir('/nouveau-mot-de-passe#vieux')
+    expect(await screen.findByRole('heading', { name: 'Cette invitation ne sert plus' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Renvoyer un lien' })).toBeNull()
+  })
+
   it('une coupure n’est pas un mauvais lien', async () => {
     api.post.mockRejectedValueOnce({ message: 'Network Error' })
     ouvrir('/nouveau-mot-de-passe#jeton-recu')

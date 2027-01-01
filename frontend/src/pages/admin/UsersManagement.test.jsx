@@ -45,6 +45,7 @@ if (typeof window.HTMLElement !== 'undefined' && !window.HTMLElement.prototype.s
 
 import { MemoryRouter } from 'react-router-dom'
 import UsersManagement from './UsersManagement'
+import { phraseDuRole } from './droitsParDomaine'
 import { trierDesactivation } from './roleReserveDirecteur'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
@@ -1033,5 +1034,96 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     }
     expect(lu()).toBe(true)
     expect(rendus[1]).toBe(rendus[0])
+  })
+})
+
+describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
+  const INVITEE = {
+    ...USERS[1], id: 30, username: 'salma.b', email: 'salma.b@x.ma', is_active: true,
+    invitation: { envoyee_le: '2027-01-02T10:00:00Z', expire_le: '2027-01-09T10:00:00Z', expiree: false },
+  }
+  const LECTURE = { id: 7, nom: 'Lecture seule', permissions: ['crm_voir'] }
+  const VENDEUR = { id: 8, nom: 'Vendeur', permissions: ['crm_voir', 'crm_creer', 'stock_voir'] }
+  let succes
+  beforeEach(() => {
+    succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    rolesApiMock.getRoles.mockResolvedValue({ data: [VENDEUR, LECTURE] })
+  })
+  afterEach(() => succes.mockRestore())
+  const ouvrir = async () => {
+    const user = userEvent.setup()
+    const vue = renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: 'Inviter une personne' }))
+    return { user, ...vue, fenetre: await screen.findByRole('dialog') }
+  }
+
+  it('deux champs, aucun mot de passe, le rôle le plus limité avec sa phrase', async () => {
+    apiMock.post.mockResolvedValue({ data: { compte: INVITEE, courriel_parti: true } })
+    const { user, fenetre } = await ouvrir()
+    expect(fenetre.querySelectorAll('input:not([type=hidden])')).toHaveLength(1)
+    expect(within(fenetre).getByRole('combobox')).toHaveTextContent('Lecture seule')
+    expect(within(fenetre).getByText('Lit seulement : CRM.')).toBeInTheDocument()
+    await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'salma.b@x.ma')
+    expect(within(fenetre).queryByText(/lue par plusieurs personnes/)).toBeNull()
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await screen.findByText('Invitation envoyée')).toBeInTheDocument()
+    expect(apiMock.post.mock.calls[0].slice(0, 2)).toEqual(
+      ['/users/inviter/', { email: 'salma.b@x.ma', role: 7 }])
+    // Aucun lien n'est créé tant qu'on ne le demande pas.
+    expect(apiMock.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('la phrase dit ce que le rôle fait et ce qu’il lit, même hors des cartes de l’éditeur', () => {
+    expect(phraseDuRole({ permissions: ['visites_voir', 'visites_creer', 'prix_vente_voir', 'kb_voir', 'stock_voir'] }))
+      .toBe("Travaille dans : Visites. Lit seulement : Stock et Base d'aide.")
+    expect(phraseDuRole({ permissions: [] })).toBe("N'ouvre aucune application pour le moment.")
+  })
+
+  it('une adresse commune avertit sans rien empêcher ; un refus se lit sous le champ', async () => {
+    apiMock.post.mockRejectedValue({ response: { status: 409, data: { email: ['Un compte existe déjà pour cette adresse : nour.'] } } })
+    const { user, fenetre } = await ouvrir()
+    await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'Contact@x.ma')
+    expect(within(fenetre).getByRole('status')).toHaveTextContent(/lue par plusieurs personnes/)
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await within(fenetre).findByText(/existe déjà pour cette adresse : nour/)).toBeInTheDocument()
+    expect(within(fenetre).getByLabelText(/Adresse e-mail/)).toHaveValue('Contact@x.ma')
+  })
+
+  it('courriel non parti : le lien à copier est donné tout de suite', async () => {
+    apiMock.post.mockImplementation((url) => Promise.resolve({
+      data: url.endsWith('/lien/')
+        ? { lien: 'https://erp.exemple.ma/nouveau-mot-de-passe#abc', expire_le: '2027-01-09T10:00:00Z' }
+        : { compte: INVITEE, courriel_parti: false },
+    }))
+    const { user, fenetre } = await ouvrir()
+    await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'salma.b@x.ma')
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await screen.findByText("Le courriel n'est pas parti")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText("Lien d'invitation")).toHaveValue(
+      'https://erp.exemple.ma/nouveau-mot-de-passe#abc'))
+    await user.click(screen.getByRole('button', { name: 'Copier le lien' }))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Lien copié.'))
+    expect(await navigator.clipboard.readText()).toContain('#abc')
+  })
+
+  it('la ligne dit les dates ; renvoyer et annuler, après question', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], INVITEE] })
+    apiMock.post.mockResolvedValue({ data: { compte: INVITEE, courriel_parti: true } })
+    apiMock.delete.mockResolvedValue({})
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('salma.b')
+    const ligne = within([...container.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes('salma.b')))
+    expect(ligne.getByText('Invité le 2 janvier 2027, pas encore venu. Le lien expire le 9 janvier 2027.')).toBeInTheDocument()
+    expect(ligne.queryByText('Actif')).toBeNull()
+    await user.click(ligne.getByRole('button', { name: "Renvoyer l'invitation" }))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith("Invitation renvoyée à salma.b@x.ma. L'ancien lien ne sert plus."))
+    await user.click(ligne.getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(await screen.findByRole('menuitem', { name: "Annuler l'invitation" }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(apiMock.delete).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: "Annuler l'invitation" }))
+    await waitFor(() => expect(apiMock.delete).toHaveBeenCalledWith('/users/30/invitation/'))
   })
 })

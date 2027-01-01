@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle } from 'lucide-react'
+import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, Send } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -28,6 +28,8 @@ import { useModuleActif } from '../../hooks/useModuleActif'
 import { lireReferents, lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
 import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
+import { formatDate } from '../../lib/format'
+import InviterPersonne, { FenetreLien } from './InviterPersonne'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
   motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
@@ -72,6 +74,11 @@ const direReactives = (faits) => {
   direEtat(faits.length === 1 ? `Le compte ${de(nomDe(faits[0]))} est réactivé.` : `${faits.length} comptes sont réactivés.`)
 }
 
+// TR-24 — où en est une invitation, en une phrase.
+const phraseInvitation = ({ envoyee_le: envoyee, expire_le: expire, expiree }) => (expiree
+  ? `Invitation expirée le ${formatDate(expire, { long: true })}.`
+  : `Invité le ${formatDate(envoyee, { long: true })}, pas encore venu. Le lien expire le ${formatDate(expire, { long: true })}.`)
+
 // PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
 // ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
 const sansRegistre = () => Promise.resolve(null)
@@ -115,6 +122,8 @@ export default function UsersManagement() {
   // de création). null tant que non chargé / indisponible (silencieux).
   const [licenceStatut, setLicenceStatut] = useState(null)
   const [formOuvert, setShowForm] = useState(false)
+  const [inviter, setInviter] = useState(false)
+  const [lienDe, setLienDe] = useState(null) // TR-25 — compte dont on copie le lien
   // « Nouvel employé » (écrans « Prise en main ») : le formulaire seul, ouvert, rôle demandé d'abord.
   const [params] = useSearchParams()
   const priseActive = useModuleActif('prise_en_main')
@@ -444,6 +453,35 @@ export default function UsersManagement() {
     direReactives(faits)
   }
 
+  // TR-24 — renvoyer remplace l'ancien lien ; annuler retire le compte jamais ouvert.
+  const renvoyerInvitation = async (u) => {
+    try {
+      const { data } = await api.post(`/users/${u.id}/invitation/`)
+      setUsers(list => list.map(x => (x.id === u.id ? { ...x, invitation: data.compte.invitation } : x)))
+      if (data.courriel_parti) toast.success(`Invitation renvoyée à ${u.email}. L'ancien lien ne sert plus.`)
+      else setLienDe(u)
+    } catch (err) {
+      signaler404(err, 'Cette invitation n\'existe plus.')
+    }
+  }
+  const annulerInvitation = async (u) => {
+    const ok = await askConfirm({
+      title: `Annuler l'invitation ${de(u.email)} ?`,
+      description: 'Son lien ne sert plus et son compte, jamais ouvert, est retiré.',
+      confirmLabel: 'Annuler l\'invitation',
+      cancelLabel: 'Garder l\'invitation',
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      await api.delete(`/users/${u.id}/invitation/`)
+      toast.success('Invitation annulée.')
+      await load()
+    } catch (err) {
+      signaler404(err, 'Cette invitation n\'existe plus.')
+    }
+  }
+
   // ── Colonnes du DataTable (cellule avatar, pastilles de rôle/statut) ──
   const columns = useMemo(() => [
     {
@@ -460,6 +498,7 @@ export default function UsersManagement() {
             <span className="flex flex-col">
               <span className="font-medium text-foreground">{nomDe(u)}</span>
               {nomDe(u) !== u.username && <span className="text-xs text-muted-foreground">{u.username}</span>}
+              {u.invitation && <span className="whitespace-normal text-xs text-muted-foreground">{phraseInvitation(u.invitation)}</span>}
             </span>
             {u.is_protected && (
               <Badge tone="warning">Propriétaire protégé</Badge>
@@ -496,8 +535,10 @@ export default function UsersManagement() {
       header: 'Actif',
       width: 120,
       searchable: false,
-      accessor: (u) => (u.is_active ? 'Actif' : 'Inactif'),
-      cell: (_value, u) => (u.is_active
+      accessor: (u) => (!u.is_active ? 'Inactif' : u.invitation ? 'Invité' : 'Actif'),
+      cell: (_value, u) => (u.is_active && u.invitation
+        ? <StatusPill label="Invité" tone={u.invitation.expiree ? 'danger' : 'warning'} />
+        : u.is_active
         ? <StatusPill label="Actif" tone="success" />
         : <StatusPill label="Inactif" tone="neutral" />),
     },
@@ -517,6 +558,15 @@ export default function UsersManagement() {
     const deleteLocked = u.is_protected || isLastAdmin || !!garde
     const actions = [
       { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(u) },
+    ]
+    if (u.invitation && u.is_active && !garde) return [
+      { id: 'renvoyer', label: 'Renvoyer l\'invitation', icon: Send, onClick: () => renvoyerInvitation(u) },
+      { id: 'lien', label: 'Copier le lien', icon: Link2, onClick: () => setLienDe(u) },
+      ...actions,
+      {
+        id: 'annuler', label: 'Annuler l\'invitation', icon: Trash2, destructive: true, separatorBefore: true,
+        onClick: () => annulerInvitation(u),
+      },
     ]
     if (!u.is_active || (!soi && !garde)) actions.push(
       u.is_active
@@ -617,9 +667,14 @@ export default function UsersManagement() {
               Annuler
             </Button>
           ) : (
-            <Button onClick={() => setShowForm(true)}>
-              + Nouvel utilisateur
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setShowForm(true)}>
+                + Nouvel utilisateur
+              </Button>
+              <Button onClick={() => setInviter(true)}>
+                <UserPlus /> Inviter une personne
+              </Button>
+            </div>
           )}
         </div>}
 
@@ -634,6 +689,12 @@ export default function UsersManagement() {
             </span>
           </p>
         )}
+
+        {inviter && (
+          <InviterPersonne roles={roles} postes={postes} estDirecteur={estDirecteur}
+            onFermer={() => setInviter(false)} onInvitee={load} />
+        )}
+        {lienDe && <FenetreLien compte={lienDe} onFermer={() => setLienDe(null)} />}
 
         {/* ── Formulaire de création ── */}
         {showForm && (

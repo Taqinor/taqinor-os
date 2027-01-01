@@ -7,7 +7,7 @@ lecture reste ouverte ; un non-administrateur ne retire pas ``roles_gerer``
 d'un rôle administrateur personnalisé.
 """
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.roles.models import Role
@@ -145,3 +145,197 @@ class AdminVentesSansUsersGererTests(TestCase):
         mig = importlib.import_module(
             'apps.roles.migrations.0008_asec10_users_gerer_alignement')
         self.assertNotIn('Admin Ventes', mig.ROLES)
+
+
+@override_settings(ANYMAIL={'SENDINBLUE_API_KEY': 'cle-de-test'},
+                   PUBLIC_BASE_URL='https://erp.exemple.ma')
+class InvitationTests(TestCase):
+    """TR-23 à TR-25 — une adresse et un rôle, puis un lien ; jamais un mot de
+    passe choisi par un autre."""
+
+    URL = '/api/django/users/'
+    OUBLI = '/api/django/auth/mot-de-passe-oublie/'
+    NOUVEAU = 'Toiture-solaire-2027'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.company = Company.objects.create(nom='TR23', slug='tr23-co')
+
+        def role(nom, codes):
+            return Role.objects.create(company=self.company, nom=nom, permissions=list(codes))
+        self.vendeur = role('Vendeur', ['crm_voir'])
+        self.chef = role('Chef', ['users_voir', 'users_gerer', 'crm_voir'])
+        self.large = role('Large', ['crm_voir', 'compta_valider'])
+        self.r_dir = role('Directeur', DIRECTEUR_PERMISSIONS)
+        self.directeur = self._api('tr23_dir', self.r_dir)
+        self.gerant = self._api('tr23_chef', self.chef)
+        self.public = APIClient()
+
+    def _api(self, nom, role, company=None):
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username=nom, password='x', company=company or self.company, role=role,
+            role_legacy='responsable'))
+        return api
+
+    def _inviter(self, api=None, email='salma.b@x.ma', role=None, **plus):
+        return (api or self.gerant).post(f'{self.URL}inviter/', {
+            'email': email, 'role': (role or self.vendeur).pk, **plus}, format='json')
+
+    def _invitee(self):
+        return User.objects.get(pk=self._inviter().data['compte']['id'])
+
+    def _jeton(self, rang=-1):
+        import re
+        from django.core import mail
+        return re.search(r'/nouveau-mot-de-passe#(\S+)', mail.outbox[rang].body).group(1)
+
+    def _lien(self, cible, api=None):
+        return (api or self.gerant).post(f'{self.URL}{cible.pk}/invitation/lien/')
+
+    def _etat(self, jeton):
+        return self.public.post(f'{self.OUBLI}lien/', {'jeton': jeton}, format='json').data['etat']
+
+    def _choisir(self, jeton):
+        return self.public.post(f'{self.OUBLI}choisir/', {
+            'jeton': jeton, 'mot_de_passe': self.NOUVEAU}, format='json')
+
+    def _connexion(self, nom):
+        return self.public.post('/api/django/token/', {
+            'username': nom, 'password': self.NOUVEAU}, format='json').status_code
+
+    def test_inviter_puis_choisir_son_mot_de_passe(self):
+        resp = self._inviter()
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertTrue(resp.data['courriel_parti'])
+        compte = resp.data['compte']
+        self.assertEqual((compte['username'], compte['role']), ('salma.b', self.vendeur.pk))
+        self.assertFalse(compte['invitation']['expiree'])
+        cible = User.objects.get(pk=compte['id'])
+        self.assertEqual(cible.company_id, self.company.pk)
+        self.assertFalse(cible.has_usable_password())
+        self.assertNotIn(self._jeton(), str(resp.data))
+        etat = self.public.post(
+            f'{self.OUBLI}lien/', {'jeton': self._jeton()}, format='json').data
+        self.assertEqual(etat, {'etat': 'valide', 'identifiant': 'salma.b', 'invitation': True})
+        self.assertEqual(self._choisir(self._jeton()).status_code, 200)
+        self.assertEqual(self._connexion('salma.b'), 200)
+        self.assertEqual(self._etat(self._jeton()), 'utilise')
+        self.assertIsNone(self.gerant.get(f'{self.URL}{cible.pk}/').data['invitation'])
+
+    def test_le_lien_dure_sept_jours(self):
+        from datetime import timedelta
+        from unittest import mock
+        from django.utils import timezone
+        self._inviter()
+        for jours, etat in ((6, 'valide'), (8, 'expire')):
+            with self.subTest(jours=jours), mock.patch(
+                    'authentication.lien_mot_de_passe.timezone.now',
+                    return_value=timezone.now() + timedelta(days=jours)):
+                self.assertEqual(self._etat(self._jeton()), etat)
+
+    def test_sans_envoi_regle_le_compte_attend_et_le_lien_se_copie(self):
+        from unittest import mock
+        from django.core import mail
+        with mock.patch('authentication.lien_mot_de_passe.courriel_possible', return_value=False):
+            resp = self._inviter()
+        self.assertEqual((resp.status_code, resp.data['courriel_parti']), (201, False))
+        self.assertEqual(mail.outbox, [])
+        cible = User.objects.get(pk=resp.data['compte']['id'])
+        lien = self._lien(cible).data['lien']
+        self.assertEqual(self._choisir(lien.split('#')[1]).status_code, 200)
+        self.assertEqual(self._choisir(lien.split('#')[1]).status_code, 404)
+
+    def test_renvoyer_remplace_l_ancien_lien_copier_le_garde(self):
+        cible = self._invitee()
+        copie = self._lien(cible).data['lien'].split('#')[1]
+        self.assertEqual((self._etat(self._jeton()), self._etat(copie)), ('valide', 'valide'))
+        resp = self.gerant.post(f'{self.URL}{cible.pk}/invitation/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(
+            [self._etat(j) for j in (self._jeton(0), copie, self._jeton())],
+            ['expire', 'expire', 'valide'])
+        # Le premier lien utilisé ferme les autres.
+        autre = self._lien(cible).data['lien'].split('#')[1]
+        self.assertEqual(self._choisir(self._jeton()).status_code, 200)
+        self.assertEqual(self._etat(autre), 'expire')
+
+    def test_le_lien_ne_suit_ni_un_autre_role_ni_une_autre_adresse(self):
+        """Le gérant qui a copié un lien n'obtient pas le rôle plus fort donné
+        ensuite par un Directeur ; l'ancienne adresse n'ouvre plus rien."""
+        for champ, valeur in (('role', self.r_dir.pk), ('email', 'autre@x.ma')):
+            with self.subTest(champ=champ):
+                User.objects.filter(username__startswith='salma').delete()
+                cible = self._invitee()
+                jeton = self._lien(cible).data['lien'].split('#')[1]
+                resp = self.directeur.patch(
+                    f'{self.URL}{cible.pk}/', {champ: valeur}, format='json')
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual(self._choisir(jeton).status_code, 404)
+
+    def test_desactiver_ferme_l_invitation_pour_de_bon(self):
+        cible = self._invitee()
+        for actif in (False, True):
+            self.gerant.patch(f'{self.URL}{cible.pk}/', {'is_active': actif}, format='json')
+        self.assertEqual(self._etat(self._jeton()), 'expire')
+
+    def test_annuler_retire_le_compte_jamais_ouvert(self):
+        cible = self._invitee()
+        url = f'{self.URL}{cible.pk}/invitation/'
+        self.assertEqual(self.gerant.delete(url).status_code, 204)
+        self.assertFalse(User.objects.filter(pk=cible.pk).exists())
+        self.assertEqual(self._etat(self._jeton()), 'inconnu')
+        # Une personne déjà entrée n'est plus une invitation.
+        cible = self._invitee()
+        self._choisir(self._jeton())
+        for appel in (self.gerant.delete, self.gerant.post):
+            resp = appel(f'{self.URL}{cible.pk}/invitation/')
+            self.assertEqual((resp.status_code, resp.data['code']), (409, 'invitation_absente'))
+        self.assertTrue(User.objects.filter(pk=cible.pk).exists())
+
+    def test_gardes_de_droit_de_rang_et_de_societe(self):
+        sans = self._api('tr23_sans', self.vendeur)
+        self.assertEqual(self._inviter(sans).status_code, 403)
+        self.assertEqual(self._inviter(role=self.large).data['code'], 'role_plus_large')
+        self.assertIn(self._inviter(role=self.r_dir).status_code, (400, 403))
+        self.assertEqual(User.objects.filter(email='salma.b@x.ma').count(), 0)
+        # Un Directeur invite un Directeur ; un gérant ne touche pas à ce lien.
+        resp = self._inviter(self.directeur, role=self.r_dir)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        associe = User.objects.get(pk=resp.data['compte']['id'])
+        self.assertEqual(self._lien(associe).status_code, 403)
+        self.assertEqual(self.gerant.delete(
+            f'{self.URL}{associe.pk}/invitation/').status_code, 403)
+        self.assertEqual(self._choisir(self._jeton()).status_code, 200)
+        # Une autre société ne voit rien.
+        autre = Company.objects.create(nom='TR23 B', slug='tr23-b')
+        r_autre = Role.objects.create(
+            company=autre, nom='Directeur', permissions=list(DIRECTEUR_PERMISSIONS))
+        cible = User.objects.get(pk=self._inviter(email='nour@x.ma').data['compte']['id'])
+        dehors = self._api('tr23_dehors', r_autre, autre)
+        self.assertEqual(self._lien(cible, dehors).status_code, 404)
+        self.assertEqual(self._inviter(dehors, email='z@x.ma').status_code, 400)
+
+    def test_corps_refuse(self):
+        self._inviter()
+        resp = self._inviter(email='SALMA.B@x.ma')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('salma.b', str(resp.data))
+        self.assertEqual(self._inviter(email='pas-une-adresse').status_code, 400)
+        self.assertEqual(self.gerant.post(
+            f'{self.URL}inviter/', {'email': 'a@x.ma'}, format='json').status_code, 400)
+        # Même début d'adresse ailleurs : un autre identifiant, rien n'est écrasé.
+        self.assertEqual(
+            self._inviter(email='salma.b@y.ma').data['compte']['username'], 'salma.b2')
+
+    def test_le_journal_garde_les_gestes_jamais_le_jeton(self):
+        from apps.parametres.models import SettingsAuditLog
+        cible = self._invitee()
+        copie = self._lien(cible).data['lien'].split('#')[1]
+        self._choisir(copie)
+        lignes = SettingsAuditLog.objects.filter(field='user:salma.b:invitation')
+        self.assertEqual(
+            set(lignes.values_list('field_label', flat=True)),
+            {'Personne invitée', "Lien d'invitation copié", 'Invitation acceptée'})
+        self.assertNotIn(copie, str(list(lignes.values())))

@@ -23,6 +23,7 @@ from .views import (
     SwitchCompanyView,
 )
 from .views_console_create import TenantConsoleCreateView
+from .views_invitations import InvitationViewSet
 from .views_mot_de_passe_oublie import (
     ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
 )
@@ -116,5 +117,12 @@ urlpatterns = [
     # d'authentification reste minimale), et cette app de FONDATION ne doit pas
     # importer une app satellite. La composition inter-apps est le rôle de
     # l'urlconf racine.
+    # TR-23 à TR-25 — inviter une personne ; renvoyer, copier, annuler.
+    path('users/inviter/', InvitationViewSet.as_view({'post': 'inviter'}),
+         name='users-inviter'),
+    path('users/<int:pk>/invitation/', InvitationViewSet.as_view(
+        {'post': 'renvoyer', 'delete': 'annuler'}), name='users-invitation'),
+    path('users/<int:pk>/invitation/lien/', InvitationViewSet.as_view(
+        {'post': 'copier_lien'}), name='users-invitation-lien'),
     path('', include(router.urls)),
 ]

@@ -791,7 +791,13 @@ class LienMotDePasse(models.Model):
     Seule l'EMPREINTE du jeton est gardée : lire cette table n'ouvre aucun
     compte. Un lien sert une seule fois (``utilise_le``) et expire
     (``expire_le``). Une seule construction pour tout lien à usage unique
-    d'un compte (oubli, lien envoyé par un gérant, invitation)."""
+    d'un compte (oubli, lien envoyé par un gérant, invitation).
+
+    ``adresse`` et ``role`` sont ceux du compte quand le lien est créé : il ne
+    sert plus si l'adresse change, ni, pour une invitation (qu'un gérant peut
+    copier), si un autre rôle est donné entre-temps."""
+
+    OUBLI, INVITATION = 'oubli', 'invitation'
 
     company = models.ForeignKey(
         Company,
@@ -804,6 +810,17 @@ class LienMotDePasse(models.Model):
         'authentication.CustomUser',
         on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
         related_name='liens_mot_de_passe',
+    )
+    nature = models.CharField(
+        max_length=12, default=OUBLI,
+        choices=[(OUBLI, 'Mot de passe oublié'), (INVITATION, 'Invitation')])
+    adresse = models.CharField(max_length=254, blank=True, default='')
+    role = models.ForeignKey(
+        'roles.Role',
+        on_delete=models.SET_NULL,
+        related_name='+',
+        null=True,
+        blank=True,
     )
     token_hash = models.CharField(max_length=64, unique=True)
     cree_le = models.DateTimeField(auto_now_add=True)

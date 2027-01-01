@@ -1,7 +1,7 @@
 import logging
 
 from django.db import transaction
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -341,6 +341,17 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         source='fonction.departement_id', read_only=True, allow_null=True)
     departement_nom = serializers.CharField(
         source='fonction.departement.nom', read_only=True, allow_null=True)
+    # TR-24 — invitation pas encore acceptée (dates d'envoi et d'expiration).
+    invitation = serializers.SerializerMethodField()
+
+    @extend_schema_field(inline_serializer('InvitationEnAttente', {
+        'envoyee_le': serializers.DateTimeField(),
+        'expire_le': serializers.DateTimeField(),
+        'expiree': serializers.BooleanField(),
+    }, allow_null=True))
+    def get_invitation(self, obj):
+        from .invitations import invitation_en_attente
+        return invitation_en_attente(obj)
 
     class Meta:
         model = CustomUser
@@ -372,7 +383,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             # False → aucun compte forcé tant qu'un admin ne l'active pas.
             # ``password_changed_at`` est calculé côté serveur (lecture seule).
             'must_change_password', 'password_changed_at',
-            'password', 'date_joined', 'last_login',
+            'password', 'date_joined', 'last_login', 'invitation',
             'company_id', 'company_nom',
             'company_est_demo', 'company_mode_presentation_actif',
             'company_essai_expire', 'company_date_creation',
@@ -639,6 +650,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                                  "dédiée, jamais par une modification."],
                 })
             return attrs
+        self._exiger_mot_de_passe(attrs)
+        return attrs
+
+    def _exiger_mot_de_passe(self, attrs):
         password = attrs.get('password')
         if not password:
             raise serializers.ValidationError(
@@ -659,10 +674,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             # en conflit -> 409, comme ``RegisterSerializer`` (CI #1001 fuzz).
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat({'password': errors})
-        return attrs
 
     def create(self, validated_data):
-        password = validated_data.pop('password')
+        # Une invitation n'a pas de mot de passe : ``None`` n'en accepte aucun.
+        password = validated_data.pop('password', None)
         user = CustomUser(**validated_data)
         # role_legacy suit le palier du Role assigné (sinon il resterait au
         # défaut 'normal' et l'admin/responsable hériterait du menu limité).
@@ -703,8 +718,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             if actif_avant and not instance.is_active:
                 # TR-02 (D-PP-5) — désactiver ferme les séances dans le même
                 # geste : elles ne se rouvrent pas à la réactivation (TR-03).
+                from .lien_mot_de_passe import fermer_liens
                 from .selectors import revoke_user_sessions
                 revoke_user_sessions(instance)
+                fermer_liens(instance)
         return instance
 
 
@@ -752,11 +769,13 @@ class MeSerializer(UserSerializer):
     accompagne = serializers.SerializerMethodField()
     cockpit_equipe_visible = serializers.SerializerMethodField()
     attribution_leads_visible = serializers.SerializerMethodField()
+    invitation = None  # une personne connectée n'attend plus d'invitation
 
     class Meta(UserSerializer.Meta):
         _calculees = ('mobile_home_route_suggeree', 'accompagne',
                       'cockpit_equipe_visible', 'attribution_leads_visible')
-        fields = UserSerializer.Meta.fields + _calculees
+        fields = tuple(f for f in UserSerializer.Meta.fields
+                       if f != 'invitation') + _calculees
         read_only_fields = UserSerializer.Meta.read_only_fields + _calculees
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
