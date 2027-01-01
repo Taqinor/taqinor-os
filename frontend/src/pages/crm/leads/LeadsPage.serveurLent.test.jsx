@@ -342,7 +342,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
-    await attendreCarte('Neuf')
+    await waitFor(() => expect(document.querySelector('[data-lead-id="6"]')).not.toBeNull())
     await portes.page2.ouvrir()
     // La sixième fiche est celle qu'on vient de créer : elle est montée au-delà du plafond.
     await attendreCarte('Fiche 1')

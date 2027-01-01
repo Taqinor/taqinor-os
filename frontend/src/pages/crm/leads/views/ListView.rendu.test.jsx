@@ -114,7 +114,9 @@ describe('ListView — colonnes', () => {
     const [ligne] = lignes()
     expect(cellule(ligne, 'Nom')).toHaveTextContent('Bravo')
     expect(cellule(ligne, 'Étape')).toHaveTextContent(STAGE_LABELS[PIPELINE_STAGES[2]])
-    expect(cellule(ligne, 'Téléphone')).toHaveTextContent('0600000002')
+    // L5F-189 : lisible par paires, et jamais inversé dans un texte arabe.
+    expect(cellule(ligne, 'Téléphone')).toHaveTextContent('06 00 00 00 02')
+    expect(cellule(ligne, 'Téléphone').querySelector('bdi')).toHaveAttribute('dir', 'ltr')
     expect(cellule(ligne, 'Ville')).toHaveTextContent('Cèdreville')
     expect(cellule(ligne, 'Canal')).toHaveTextContent(CANAL_LABELS[CANAL])
   })

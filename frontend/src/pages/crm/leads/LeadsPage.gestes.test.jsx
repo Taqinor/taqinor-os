@@ -409,8 +409,11 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
 
-    await attendreLead('Charlie')
-    expect(lus()).toEqual([9])
+    // L5F-184 — sa fiche s'ouvre par-dessus la liste (rangée derrière elle).
+    expect(await screen.findByRole('dialog', { name: /Charlie/ })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.lead-row[data-lead-id="9"], tr[data-lead-id="9"]')).not.toBeNull())
+    // Lui d'abord ; la fiche pré-charge ensuite, au repos, son voisin de file.
+    expect(lus()[0]).toBe(9)
     expect(pages()).toBe(avant)
   })
 
@@ -616,7 +619,7 @@ describe('LeadsPage — WhatsApp en masse', () => {
       ],
     })
 
-    const lien = within(file()).getByRole('link', { name: 'Alpha (+212600000001)' })
+    const lien = within(file()).getByRole('link', { name: 'Alpha (+212 6 00 00 00 01)' })
     expect(lien).toHaveAttribute('href', 'https://wa.me/212600000001?text=a')
     expect(lien).toHaveAttribute('target', '_blank')
     expect([...screen.getByTestId('lp-wa-skipped').children].map((li) => li.textContent)).toEqual([
@@ -789,13 +792,16 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     })
   }
 
+  // L5F-253 : le même message que la liste et la fiche.
+  const passee = (de, vers) => `Passée de ${STAGE_LABELS[de]} à ${STAGE_LABELS[vers]}`
+
   it('dépôt en avant : PATCH nu, puis « Annuler » rend l\'étape antérieure avec `undo`', async () => {
     ecrire()
     await deposer(ETAPE_1, ETAPE_2)
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2 }]]))
     expect(carteDans(ETAPE_2)).not.toBeNull()
 
-    await annulerDe('Étape modifiée.')
+    await annulerDe(passee(ETAPE_1, ETAPE_2))
     await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }]))
     expect(carteDans(ETAPE_1)).not.toBeNull()
   })
@@ -831,7 +837,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2 }]]))
     expect(carteDans(ETAPE_2)).not.toBeNull()
 
-    await annulerDe('Étape modifiée.')
+    await annulerDe(passee(ETAPE_1, ETAPE_2))
     await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }]))
     expect(carteDans(ETAPE_1)).not.toBeNull()
   })
@@ -842,7 +848,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2, confirme_recul: true }]]))
 
-    await annulerDe('Étape modifiée.')
+    await annulerDe(passee(ETAPE_3, ETAPE_2))
     await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_3, undo: true }]))
     expect(carteDans(ETAPE_3)).not.toBeNull()
   })
@@ -881,7 +887,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
   ])('« Annuler » après %s : le lead est relu et la carte suit le serveur', async (_, geste) => {
     ecrire()
     await geste()
-    await annulerPuisRelire('Étape modifiée.', crmApi.updateLead)
+    await annulerPuisRelire(passee(ETAPE_1, ETAPE_2), crmApi.updateLead)
     expect(carteDans(ETAPE_1)).toHaveTextContent(RELU)
   })
 

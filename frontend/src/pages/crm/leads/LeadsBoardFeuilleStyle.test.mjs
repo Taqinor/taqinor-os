@@ -233,3 +233,18 @@ test('au bureau, « Tout montrer » ne grandit pas le pied', () => {
   assert.equal(pied, '28px')
   assert.equal(valeur('.lp-pied .lp-masquees button', 'height', o), pied)
 })
+
+test('L5F-186 — la recherche a un contour qui se voit (jeton --contour-champ, 3 pour 1)', () => {
+  assert.match(valeur('.lp-page .lp-bandeau-recherche input', 'border', { medias: ['(min-width: 769px)'] }), /var\(--contour-champ\)/)
+})
+
+test('L5F-187 — la légende de la carte a ses espaces et ses pastilles de couleur', () => {
+  assert.match(valeur('.carte-legend', 'gap'), /px/)
+  assert.equal(valeur('.carte-legend-dot', 'width'), '10px')
+  assert.equal(valeur('.carte-legend-dot', 'border-radius'), '50%')
+})
+
+test('L5F-188 — le squelette du kanban a les quatre colonnes et les deux bandes étroites', () => {
+  assert.equal(valeur('.lp-skeleton-col', 'flex'), '1 1 0')
+  assert.equal(valeur('.lp-skeleton-bande', 'flex'), '0 0 44px')
+})

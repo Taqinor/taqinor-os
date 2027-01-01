@@ -1,12 +1,12 @@
 import {
-  useEffect, useMemo, useState, useCallback, lazy, Suspense,
+  useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense,
 } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { X, Plus, } from 'lucide-react'
-import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
+import { useIsAdmin } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
-import { fetchLeads, leadsUrgenceDAbord, leadStagePatched, leadPatchedFromServer,
+import { fetchLeads, leadsUrgenceDAbord, leadPatchedFromServer,
   relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
@@ -14,8 +14,7 @@ import {
   Button, IconButton, Spinner, FloatingActionButton, FadeSwap,
 } from '../../../ui'
 // LB27 — squelette EN FORME dans le shell (blueprint I9), même hook que
-// ClientList/DevisList/LeadWorkspace : rien avant 300ms (anti-flash), un
-// spinner discret jusqu'à 500ms, puis un squelette au-delà.
+// ClientList/DevisList/LeadWorkspace, réglé à 1 s (L5F-188).
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import ArchivedSearchHint from './ArchivedSearchHint'
 import {
@@ -26,14 +25,9 @@ import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
-// EZ1 — LA surface unique de planification rapide (le même popover que le
-// journal d'appel, en mode planification).
-import CallLogPopover from '../../../features/crm/CallLogPopover'
-import ExcelImport from '../../../components/ExcelImport'
 import useRetourCouche from './useRetourCouche'
-import DoublonsPanel from './DoublonsPanel'
-import SigneDialog from './SigneDialog'
-import LeadExpressModal from './LeadExpressModal'
+import ModalesLeads from './ModalesLeads'
+import useLecturesAnnexes from './useLecturesAnnexes'
 import useFiltresLeads, { useAdresseLeads, useLienLead, useModeDeplacement } from './useFiltresLeads'
 import BarreLeads, { BarreMasse, FichesMasquees, PiedLeads } from './BarreLeads'
 import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
@@ -69,6 +63,7 @@ export default function LeadsPage() {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
   useDocumentTitle('Leads')
   const dispatch = useDispatch()
+  const store = useStore()
   const [searchParams, setSearchParams] = useSearchParams()
   const {
     leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus, leadsParams, fetchLeadsInFlight, leadsCrees,
@@ -82,27 +77,9 @@ export default function LeadsPage() {
   // mobile = [titre|🔍|Filtres|⋯] et le reste (KPI, chips, vues, sélecteur)
   // déménage dans le panneau Filtres et le menu ⋯. Hook CANONIQUE.
   const isMobile = useIsMobile()
-  // Employés assignables (avatar + nom) pour les sélecteurs de responsable des
-  // cartes kanban et de la liste. Ouvert à la Commerciale (endpoint dédié).
-  const [users, setUsers] = useState([])
-  const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer)
-  useEffect(() => {
-    if (peutAssignables) crmApi.getAssignableUsers().then(r => setUsers(r.data.results ?? r.data)).catch(() => {})
-  }, [peutAssignables])
-
-  // ACVI73 — le minuteur « À contacter » du kanban lit le réglage servi.
-  const [slaBreach, setSlaBreach] = useState(null)
-  useEffect(() => {
-    crmApi.getSlaBreach().then(r => setSlaBreach(r.data)).catch(() => {})
-  }, [])
-
-  // WIR229/FG33 — modèles CRM pour le panneau « WhatsApp en masse » (choix
-  // du modèle avant `prepare_whatsapp`, jamais un envoi automatique).
-  const [messageTemplates, setMessageTemplates] = useState([])
-  useEffect(() => {
-    crmApi.getMessageTemplates()
-      .then((r) => setMessageTemplates(r.data.results ?? r.data ?? [])).catch(() => {})
-  }, [])
+  // Une première réponse (ou son échec) : les lectures annexes peuvent partir.
+  const { users, slaBreach, messageTemplates, doublonsCount, refreshDoublonsCount } = useLecturesAnnexes(
+    leads.length > 0 || leadsParams != null || Boolean(leadsError))
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
@@ -161,14 +138,6 @@ export default function LeadsPage() {
   const [formFocusSection, setFormFocusSection] = useState(null)
   // Atelier doublons (modal).
   const [showDoublons, setShowDoublons] = useState(false)
-  // Nombre de groupes de doublons détectés (badge sur le bouton « Doublons »).
-  const [doublonsCount, setDoublonsCount] = useState(0)
-  const refreshDoublonsCount = () => {
-    crmApi.getDoublons()
-      .then(r => setDoublonsCount(Array.isArray(r.data) ? r.data.length : 0))
-      .catch(() => setDoublonsCount(0))
-  }
-  useEffect(() => { refreshDoublonsCount() }, [])
   // Import CSV/XLSX (T9).
   const [showImport, setShowImport] = useState(false)
   // FG35 — Lead express quick capture modal.
@@ -228,7 +197,22 @@ export default function LeadsPage() {
   const onOpenLead = useCallback((lead) => {
     setEditLead(lead); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
   }, [])
+  // L5F-184 — le lead qu'on vient de créer : sa fiche s'ouvre à la fermeture du formulaire.
+  const vientDeCreer = useRef(null)
+  const ouvrirLeCree = () => {
+    const cree = vientDeCreer.current
+    vientDeCreer.current = null
+    if (cree) onOpenLead(cree)
+    return Boolean(cree)
+  }
+  const creerExpress = async (payload) => {
+    const reponse = await dispatch(creerLeadPuisRelire(payload))
+    vientDeCreer.current = reponse?.data ?? null
+    return reponse
+  }
+  const fermerExpress = () => { setShowExpressModal(false); ouvrirLeCree() }
   const closeForm = () => {
+    if (ouvrirLeCree()) return
     setShowForm(false)
     setEditLead(null)
     setFormDevisIntent(null)
@@ -238,8 +222,15 @@ export default function LeadsPage() {
   // AERR100 — l'autosauvegarde passe la réponse du PATCH : sa seule ligne
   // change aussitôt, puis le lead MODIFIÉ (nommé par l'appel : la fiche ouverte
   // peut déjà en montrer un autre) est relu seul, écriture réussie ou refusée.
-  // Sans lead (création, fusion), la liste est relue.
+  // Sans lead (fusion), la liste est relue. Création : le magasin porte déjà le lead, lui seul est relu ;
+  // « Créer un autre » garde le formulaire ouvert, la note est donc oubliée aussitôt.
   const onSaved = (res, leadId = res?.id) => {
+    if (leadId == null && !editLead) {
+      const { leads: lus, leadsCrees: crees } = store.getState().crm
+      vientDeCreer.current = lus.find((l) => l.id === crees.at(-1)) ?? null
+      queueMicrotask(() => { vientDeCreer.current = null })
+      return vientDeCreer.current ? relire(vientDeCreer.current.id) : refetch()
+    }
     if (res?.id != null) dispatch(leadPatchedFromServer(res))
     return leadId != null ? relire(leadId) : refetch()
   }
@@ -347,12 +338,12 @@ export default function LeadsPage() {
   // anticipé), le shell (en-tête + FilterBar + KPI) reste visible tout de
   // suite — seule la zone de vue affiche un squelette qui a la FORME de la
   // vue active. `useDelayedLoading` (même hook que ClientList/DevisList/
-  // LeadWorkspace) absorbe l'anti-flash : rien avant 300ms, un spinner
-  // discret jusqu'à 500ms, un squelette au-delà — jamais les deux ensemble.
+  // LeadWorkspace) absorbe l'anti-flash. L5F-188 — le squelette ne vient qu'après
+  // 1 s ; avant, la seule phrase « Lecture des leads… » (L5F-312), sans changer de mot.
   // Placé AVANT le retour anticipé error (règle des Hooks, même raison que
   // `viewProps` ci-dessus).
   const initialLoading = leadsLoading && leads.length === 0
-  const { showSpinner, showSkeleton } = useDelayedLoading(initialLoading)
+  const { showSkeleton } = useDelayedLoading(initialLoading, { spinnerDelay: 1000, skeletonDelay: 1000 })
 
   // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé. Le
   // slice stocke déjà `err.response.data ?? err.message` ; on reconstruit la
@@ -469,20 +460,17 @@ export default function LeadsPage() {
             count={filtered.length}
             recherche={recherche}
             complet={complet}
-            loading={showSpinner || leadsLoading || pasEncoreLu}
+            loading={leadsLoading || pasEncoreLu}
             onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
             onSansFiltres={() => setFilters((prev) => ({
               ...EMPTY_FILTERS, q: prev.q, tri: prev.tri, vue: prev.vue, archived: prev.archived,
             }))}
           />
         )}
-        {showSpinner && (
-          <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
-        )}
-        {pasEncoreLu && !showSpinner && !showSkeleton && (
+        {pasEncoreLu && !showSkeleton && (
           <div className="lp-view-loading" role="status"><Spinner /> Lecture des leads…</div>
         )}
-        {!showSpinner && !(pasEncoreLu && !showSkeleton) && (!error ? (
+        {!(pasEncoreLu && !showSkeleton) && (!error ? (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
@@ -572,70 +560,15 @@ export default function LeadsPage() {
 
       {fiche}
 
-      {/* EZ1 — LA surface unique de planification rapide. Le MÊME popover que
-          le journal d'appel, en mode planification : date libre + objet
-          optionnel, et la relance déjà posée affichée avec le choix
-          « Remplacer / Garder » (fin de l'écrasement silencieux). Ancré au
-          centre de l'écran : il est ouvert depuis une carte ou une ligne, pas
-          depuis un déclencheur fixe. */}
-      {relanceLead && (
-        <CallLogPopover
-          key={relanceLead.id}
-          leadId={relanceLead.id}
-          mode="planification"
-          relanceActuelle={relanceLead.relance_date ?? null}
-          open={relanceOuverte}
-          onOpenChange={(o) => setRelanceOuverte(o)}
-          onLogged={() => { setRelanceLead(null); setRelanceOuverte(false); relire(relanceLead.id) }}
-          onPartiel={() => relire(relanceLead.id)}
-          trigger={<span className="lp-relance-anchor" aria-hidden="true" />}
-        />
-      )}
-
-      {showDoublons && (
-        <DoublonsPanel
-          onClose={fermerDoublons}
-          // Les devis de l'absorbé passent au lead gardé : plusieurs lignes changent.
-          onAnyMerge={() => { refetch(); refreshDoublonsCount() }}
-        />
-      )}
-
-      {showImport && (
-        <ExcelImport
-          target="leads"
-          onClose={() => setShowImport(false)}
-          onDone={refetch}
-        />
-      )}
-
-      {dialogueSaisie}
-      {signeLead && (
-        <SigneDialog
-          lead={signeLead}
-          saisieInitiale={signeSaisie}
-          onClose={() => { setSigneLead(null); setSigneSaisie(null); relire(signeLead.id) }}
-          onConfirmed={() => {
-            // La carte passe en « Signé » tout de suite (fête dès le clic) ;
-            // le serveur confirme pendant la fête, puis on resynchronise.
-            dispatch(leadStagePatched({ id: signeLead.id, stage: CONVERSION_STAGE }))
-            setSigneLead(null)
-          }}
-          onAccepted={() => { setSigneSaisie(null); relire(signeLead.id) }}
-          onFailed={(echec) => {
-            if (echec) dispatch(leadStagePatched({ id: signeLead.id, stage: signeLead.stage }))
-            relire(signeLead.id)
-            rouvrirSigne(signeLead, echec)
-          }}
-        />
-      )}
-
-      {/* FG35 — Lead express quick capture */}
-      {showExpressModal && (
-        <LeadExpressModal
-          onClose={() => setShowExpressModal(false)}
-          creer={(payload) => dispatch(creerLeadPuisRelire(payload))}
-        />
-      )}
+      <ModalesLeads
+        relanceLead={relanceLead} setRelanceLead={setRelanceLead} relanceOuverte={relanceOuverte}
+        setRelanceOuverte={setRelanceOuverte} relire={relire} refetch={refetch}
+        showDoublons={showDoublons} fermerDoublons={fermerDoublons} refreshDoublonsCount={refreshDoublonsCount}
+        showImport={showImport} setShowImport={setShowImport} dialogueSaisie={dialogueSaisie}
+        signeLead={signeLead} setSigneLead={setSigneLead} signeSaisie={signeSaisie} setSigneSaisie={setSigneSaisie}
+        rouvrirSigne={rouvrirSigne} showExpressModal={showExpressModal} fermerExpress={fermerExpress}
+        creerExpress={creerExpress}
+      />
 
       {/* VX42 — FAB mobile : le pouce vit dans le tiers bas de l'écran ; le
           bouton « + Nouveau lead » du header n'y est pas toujours atteignable
