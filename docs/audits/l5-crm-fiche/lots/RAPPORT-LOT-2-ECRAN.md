@@ -1,7 +1,7 @@
 # Rapport du lot 2, écran
 
 État au 01/01/2027. Branche de travail : `claude/focused-ramanujan-syzdet`, partie de `main` 3586b18780, qui contient `main` 4f1bf4691a
-(PR 1818 fusionnée) et `l5-crm-fiche/lot-2-serveur` deed100342. Rien de visible ne change dans la fiche au repos.
+(PR 1818 fusionnée) et `l5-crm-fiche/lot-2-serveur` 3bb1d77803. Rien de visible ne change dans la fiche au repos.
 
 ## Les neuf points
 

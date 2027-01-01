@@ -658,7 +658,7 @@ _CLES_ID = {'id', 'pk'}
 #: Clé parente d'un objet imbriqué -> famille de son `id`.
 _FAMILLE_PAR_PARENT = {
     'touche': 'etape', 'etape_courante': 'etape', 'prochaine_touche': 'etape',
-    'derniere_touche': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
+    'derniere_touche': 'etape', 'ligne': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
     'commerciaux': 'user', 'par_commercial': 'user'}
 
 
