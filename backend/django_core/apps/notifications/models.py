@@ -126,6 +126,8 @@ class Notification(models.Model):
     # NT-43 — ce que chaque canal a fait : ``{'push': {'etat', 'motif', 'le'}}``
     # (``envois.py``). Vide = rien n'a encore été tenté.
     envois = models.JSONField(null=True, blank=True)
+    # NT-41 — 1 : rappelée à la personne ; 2 : montée d'un niveau.
+    rappels = models.PositiveSmallIntegerField(default=0, db_default=0)
 
     class Meta:
         verbose_name = 'Notification'

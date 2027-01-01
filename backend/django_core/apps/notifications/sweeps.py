@@ -635,6 +635,17 @@ def _sweep_approval_reminders(company):
         return 0
 
 
+def _sweep_a_faire_sans_suite(company):
+    """NT-41 — rappel puis montée d'un « à faire » laissé sans suite."""
+    try:
+        from .rappels import relancer
+        return relancer(company)
+    except Exception:  # pragma: no cover
+        logger.warning('sweeps: a_faire_sans_suite société %s échouée',
+                       getattr(company, 'pk', None), exc_info=True)
+        return 0
+
+
 def _sweep_workflow_step_reminders(company):
     """NTWFL5 — relance à mi-SLA des étapes BPM (core.WorkflowStepInstance),
     distinct de YEVNT9 ci-dessus (seuils en jours depuis la création)."""
@@ -947,6 +958,7 @@ def sweep_daily():
             total += _sweep_facture_overdue(company)
             total += _sweep_annonce_reminders(company)
             total += _sweep_approval_reminders(company)
+            total += _sweep_a_faire_sans_suite(company)
             total += _sweep_workflow_step_reminders(company)
             total += _sweep_da_soumise_stale(company)
             total += _sweep_sav_activite_due(company)

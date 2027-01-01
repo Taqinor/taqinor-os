@@ -20,6 +20,7 @@ from apps.crm.services import notify_devis_opened
 from apps.notifications import gestes, regroupement, resume_directeur
 from apps.notifications.models import (
     Notification, NotificationPreference)
+from apps.notifications.rappels import relancer
 from apps.notifications.selectors import _CASABLANCA
 from apps.notifications.services import (
     livrer_notifications_differees, notify)
@@ -27,6 +28,7 @@ from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from apps.ventes.models import Devis
 from authentication.models import Company
+from testkit.time import frozen
 
 User = get_user_model()
 CLOCHE = '/api/django/notifications/notifications/'
@@ -842,6 +844,62 @@ class RetouchesTests(SocleRoles):
         self.assertEqual(
             sorted(Notification.objects.values_list('title', flat=True)),
             ['Nouveau lead assigné', 'Salma vous a assigné une activité'])
+
+
+class SansSuiteTests(SocleRoles):
+    """NT-41 — rappel, puis le niveau au-dessus ; un acte arrête la suite."""
+    LUNDI = datetime.datetime(
+        2026, 9, 28, 10, tzinfo=_CASABLANCA)
+
+    def setUp(self):
+        super().setUp()
+        self.commercial.supervisor = self.responsable
+        self.commercial.save()
+        with frozen(self.LUNDI):
+            self.lead = Lead.objects.create(
+                company=self.company, nom='Essai', owner=self.commercial)
+
+    def le(self, jours):
+        """Le balayage du ``jours``-ième jour après lundi, rejoué deux fois."""
+        instant = self.LUNDI + datetime.timedelta(days=jours)
+        with frozen(instant), mock.patch(
+                'apps.notifications.services._dispatch_webpush') as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            faits = relancer(self.company, instant)
+            self.assertEqual(relancer(self.company, instant), 0)
+        return faits, [appel.args[0] for appel in push.call_args_list]
+
+    def appeler(self):
+        LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=self.commercial,
+            kind=LeadActivity.Kind.APPEL, body='x')
+
+    def test_rappel_puis_superieur_puis_plus_rien_apres_l_appel(self):
+        Notification.objects.update(read=True)  # lire n'est pas agir
+        self.assertEqual(self.le(1), (0, []))
+        self.assertEqual(self.le(2), (1, [self.commercial]))
+        sienne = self.recues(self.commercial).get()
+        self.assertEqual((sienne.rappels, sienne.read), (1, False))
+        self.assertEqual(self.le(4), (0, []))
+        self.assertEqual(self.le(8)[0], 1)  # quatre jours ouvrés plus tard
+        montee = self.recues(self.responsable).get()
+        self.assertEqual(
+            montee.phrase, 'Sans suite chez nt-commercial, déjà rappelé.')
+        self.appeler()
+        self.assertFalse(Notification.objects.filter(
+            terminee_le__isnull=True).exists())
+        self.assertEqual(self.le(30), (0, []))
+
+    def test_un_appel_note_avant_le_rappel_arrete_tout(self):
+        self.appeler()
+        self.assertEqual(self.le(8), (0, []))
+
+    def test_ce_qui_a_deja_son_rappel_n_en_recoit_pas_un_second(self):
+        with frozen(self.LUNDI + datetime.timedelta(hours=1)):
+            notify(self.commercial, EventType.PREMIER_CONTACT_DEPASSE, 'T',
+                   link=f'/crm/leads?lead={self.lead.pk}',
+                   company=self.company)
+        self.assertEqual(self.le(8), (0, []))
 
 
 class RegroupementTests(SocleRoles):

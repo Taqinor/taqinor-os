@@ -59,13 +59,13 @@ class NotificationSerializer(serializers.ModelSerializer):
             'read', 'read_at', 'created_at',
             'severity', 'category', 'is_action', 'reason', 'reason_label',
             'objet', 'phrase', 'auteur_nom', 'auteur_compte',
-            'occurrences', 'retenue_le',
+            'occurrences', 'retenue_le', 'rappels',
         ]
         read_only_fields = [
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read_at', 'created_at', 'severity', 'category', 'is_action',
             'reason', 'reason_label', 'objet', 'phrase', 'auteur_nom', 'auteur_compte',
-            'occurrences', 'retenue_le',
+            'occurrences', 'retenue_le', 'rappels',
         ]
 
     @extend_schema_field(OpenApiTypes.STR)
