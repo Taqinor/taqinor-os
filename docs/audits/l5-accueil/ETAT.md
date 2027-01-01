@@ -10,6 +10,14 @@ Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d
 
 `main` du 01/01 au soir est fusionné dans la branche, sans conflit.
 
+**LE PLUS URGENT, à fusionner seul si le poste le veut** : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, un seul commit posé
+directement sur `main` (`f719622de6`), deux fichiers serveur : une étape 2 ne se décide plus avant l'étape 1. Rien ne change à
+l'écran hors de ce défaut. Joué sur `main` seul : 75 tests sur 75. Pas passé en CI.
+
+**H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
+Le lot 5 les construit : `BRIEF-LOT5.md` (contrat figé, quatre lanes 5A à 5D). H11 est fait (migration additive
+`automation/0023`). **Les lanes 5A à 5D sont EN COURS, rien d'elles n'est encore sur la branche.**
+
 **AVANT DE FUSIONNER, le poste doit prouver à l'écran** (ordinateur et téléphone) ce que les lots 3 et 4 changent :
 1. Après une décision, la file se relit sur place, sans effacer la recherche ni revenir en haut.
 2. La file s'ouvre triée « en retard d'abord, puis le plus ancien », avec une phrase qui dit à partir de combien de jours.
@@ -72,7 +80,7 @@ refus (404) et rien ne change. Remettre l'ancien code fait échouer les deux tes
 3. Production, lecture seule : approbations par semaine et par source, délai de décision, part au téléphone et en lot,
    demandes bloquées par une absence, avis envoyés par personne et par jour, premier écran ouvert après connexion.
 4. Goldens K10 sur `6376250dd` avant toute refonte.
-5. Montrer les maquettes et poser H1 à H11 en un lot (§ 4) ; captures des écrans de référence, puis jugement par paires (K8).
+5. Captures des écrans de référence, puis jugement par paires (K8).
 6. Fixer k et le budget du contrat (§ 2 du contrat) : le quota n'est pas lisible d'ici. Pas d'outil « Auto-fix » ici.
 Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par le poste.
 
@@ -80,8 +88,7 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
    précédente ? (défaut du § 2)
 
 ### 4. Attend le fondateur
-- H1 à H11 (`decisions-a-poser.md`). La plus lourde : **H1** — une bande « À traiter » en tête de l'accueil revient sur
-  D-ASUP-7 (17/11/2026 : retirer les compteurs plutôt qu'une tuile « à faire »). Rien de ce qui en dépend n'est construit.
+- Plus aucune question de fond. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
 - Le déploiement, après fusion.
 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)

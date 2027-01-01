@@ -58,7 +58,7 @@ Formule de `L4.md` « Cost and stop ». Le quota n'est pas lisible depuis le clo
 Budget de départ : 40 $ par écran, orchestrateur compris. Disjoncteur : 3 tentatives par constat.
 
 ## 3. Décisions de produit
-Le lot posé au fondateur : `decisions-a-poser.md` (H1 à H11), à poser avec les maquettes.
+Le lot posé au fondateur : `decisions-a-poser.md` (H1 à H11), répondu le 01/01/2027.
 
 ## 4. Journal du contrat (ajout seulement)
 - 01/01/2027, soir — recherche lue et contre-vérifiée intégrée : références proposées, K7b porté à 48 px visés, K15 à K17 ajoutés.
