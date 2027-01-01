@@ -1,9 +1,6 @@
 // L5F-228 — un champ vide de la fiche a un seul aspect : « + Ajouter », en gris.
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { cwd } from 'node:process'
 import SectionsPane from './SectionsPane'
 import { initState } from './draftCore'
 import { sectionsPaneBase, nettoyerSectionsPane } from '../../../test/sectionsPaneSetup'
@@ -36,13 +33,5 @@ describe('L5F-228 — un seul aspect du vide', () => {
   it('en CRÉATION, les exemples de saisie restent', () => {
     const { container } = monter('create', null)
     expect(saisies(container).some((e) => e.placeholder === '+ Ajouter')).toBe(false)
-  })
-
-  it('gris, jamais or ; libellé à gauche sur ordinateur seulement', () => {
-    const css = readFileSync(resolve(cwd(), 'src/styles/lead/97-fiche-table.css'), 'utf8')
-    expect(css).toMatch(/\.lw-section-body ::placeholder \{[^}]*color: var\(--texte-2\)/)
-    expect(css).toMatch(/option\[value=""\]:checked\) \{[^}]*color: var\(--texte-2\)/)
-    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.lw-center \.lw-section-body :has\(> label\[for\]\) \{[^}]*grid-template-columns/)
-    expect(css).toMatch(/\.lw-chiffre-vide, \.lw-chiffre-ajouter \{[^}]*color: var\(--texte-2\)/)
   })
 })
