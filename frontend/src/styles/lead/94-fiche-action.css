@@ -17,3 +17,39 @@
   position: absolute; top: -80px; right: -80px; width: 160px; height: 160px;
   color: var(--or); pointer-events: none;
 }
+
+/* L5F-259 — deux rangées : Appeler · WhatsApp · Message préparé, puis Fait · Reporter ·
+   Sauter · Script d'appel en contour. La grille du composant partagé est aplanie
+   (`display: contents`) et un blanc de pleine largeur sépare les rangées. */
+.lw-action .cs-action__bas { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.lw-action .cs-action__bas::after { content: ''; order: 1; flex-basis: 100%; }
+.lw-action .cs-action__refus { flex-basis: 100%; }
+.lw-action .cs-action__principal { flex: 1 1 60px; width: auto; }
+.lw-action .cs-action__suite { display: contents; }
+.lw-action .cs-action__suite > .cs-action__geste { flex: 1 1 auto; }
+.lw-action .cs-action__geste [data-geste] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.lw-action [data-geste="whatsapp"] svg { color: var(--wa-nuit); }
+.lw-action .cs-action__suite > .cs-action__geste { order: 2; }
+.lw-action .cs-action__suite > .cs-action__geste:has(> [data-geste="whatsapp"]),
+.lw-action:not(.lw-action--compact) .cs-action__suite > .cs-action__geste:has(> [data-geste="message"]) {
+  order: 0;
+}
+.lw-action:not(.lw-action--compact) .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]),
+  :has(> [data-geste="sauter"]), :has(> [data-geste="script"])
+), .lw-action--compact .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="script"]), :has(> [data-geste="message"])
+) {
+  background: transparent; font-weight: var(--graisse-normale, 400);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nuit-texte) 40%, transparent);
+}
+.lw-action:not(.lw-action--compact) .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]),
+  :has(> [data-geste="sauter"]), :has(> [data-geste="script"])
+)::before,
+.lw-action--compact .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="script"]), :has(> [data-geste="message"])
+)::before { content: none; }
+.lw-action--compact .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]), :has(> [data-geste="sauter"])
+) { order: 0; }

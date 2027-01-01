@@ -2,7 +2,9 @@
 // et ses étapes servies entrent, les mots du panneau sortent. Aucun calcul de
 // retard ici : le nombre de jours est `jours_ouvres_retard`, servi.
 import { getField, leadOppose } from './draftCore'
-import { heureCasa, jourTitre } from '../relances/datesSuivi'
+import { aujourdhuiCasa, heureCasa, jourTitre } from '../relances/datesSuivi'
+import { heureTraite } from '../relances/brouillonTouche'
+import { estTache, typeEtape } from '../relances/parcours'
 
 const instant = (etape) => (etape.due_at ? new Date(etape.due_at).getTime() : Infinity)
 const plusProche = (etapes) => [...etapes].sort((a, b) => instant(a) - instant(b))[0] ?? null
@@ -44,4 +46,15 @@ export function proprietesDuLead(state) {
     nePlusContacter: leadOppose(state),
     exemple: Boolean(state.server?.exemple),
   }
+}
+
+/* Les mêmes verrous que la ligne de suivi (`RelanceEtapeRow`, CAD44) : sur une
+   étape à venir, « Fait » et « Sauter » attendent l'échéance, sauf une tâche ou,
+   pour « Fait », un message déjà ouvert. */
+export function verrousEtape(etape) {
+  const enAvance = Boolean(etape?.due_date) && etape.due_date > aujourdhuiCasa()
+  const tache = Boolean(etape) && estTache(typeEtape(etape))
+  const messageOuvert = ['whatsapp', 'email'].includes(etape?.canal)
+    && Boolean(heureTraite(etape.message_ouvert_le))
+  return { enAvance, fait: enAvance && !tache && !messageOuvert, sauter: tache || enAvance }
 }

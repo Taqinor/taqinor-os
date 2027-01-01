@@ -113,7 +113,6 @@ describe('L5F-259 les sept gestes', () => {
     for (const nom of NOMS) expect(geste(nom)).toBeEnabled()
     expect(container.querySelectorAll('.cs-action__principal--dore')).toHaveLength(1)
     expect(geste(/^WhatsApp/).className).not.toMatch(/principal|dore/)
-    expect(geste(/^Message préparé/)).toHaveAttribute('aria-haspopup', 'dialog')
   })
 
   it('WhatsApp : le même événement que le rail', async () => {

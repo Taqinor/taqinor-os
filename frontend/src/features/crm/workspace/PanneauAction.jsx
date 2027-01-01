@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Phone } from 'lucide-react'
+import { MessageCircle, Phone } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
+import { normalizePhoneE164 } from '../../../lib/format'
+import { Dialog, DialogContent, DialogTitle } from '../../../ui'
 import ProchaineAction from '../relances/ProchaineAction'
-import { etapePrincipale, retardAction } from './prochaineActionFiche'
+import RelanceEtapeRow from '../relances/RelanceEtapeRow'
+import ToucheMessageDialog from '../relances/ToucheMessageDialog'
+import { effacerBrouillon, ecrireBrouillon, lireBrouillon } from '../relances/brouillonTouche'
+import { traiterGesteTouche } from '../relances/refusGeste'
+import MessagePrepare from './MessagePrepare'
+import { etapePrincipale, retardAction, verrousEtape } from './prochaineActionFiche'
 
 // L5F-258 — le panneau « Prochaine action » de la fiche. Il pose le composant du
 // suivi (`relances/ProchaineAction`) et lui passe les gestes de la fiche. La mise
@@ -33,6 +40,61 @@ function useEtapes(leadId, jeton) {
   }
 }
 
+/* Fait, Reporter, Sauter et Script d'appel : la LIGNE DE SUIVI elle-même, dans
+   une fenêtre. Mêmes panneaux, mêmes envois, mêmes refus : aucun second chemin.
+   `bouton` est le bouton de la ligne à presser au montage (technique de
+   `LigneSuivi`) ; `brouillon` est la saisie « Fait » mise de côté le temps de
+   ce clic, pour qu'elle ne rouvre pas « Fait » à la place du geste demandé. */
+function FenetreGeste({ ouverte, onFermer, onTraite, onEcrit, onLeadEcrit, onOuvrirMessage }) {
+  const [noeud, setNoeud] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+  const { etape, geste, bouton, brouillon } = ouverte
+
+  useEffect(() => {
+    if (!noeud) return undefined
+    let garde = brouillon
+    const rendre = () => {
+      if (garde && !lireBrouillon(etape.id)) ecrireBrouillon(etape.id, garde)
+      garde = null
+    }
+    const minuterie = setTimeout(() => {
+      if (bouton) {
+        [...noeud.querySelectorAll('button')]
+          .find((b) => b.textContent.trim().startsWith(bouton))?.click()
+      }
+      rendre()
+    }, 0)
+    return () => { clearTimeout(minuterie); rendre() }
+  }, [noeud, etape.id, bouton, brouillon])
+
+  // La ligne referme son panneau après la réponse : la fenêtre se ferme juste après.
+  const traiter = (id, action, payload) => traiterGesteTouche({
+    action, id, payload, setBusyId, surSucces: () => setTimeout(() => onTraite(action), 0),
+  })
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
+      <DialogContent className="crm-jetons lw-action-fenetre" aria-describedby={undefined}>
+        <DialogTitle>{geste}{etape.lead_nom && <> — <bdi>{etape.lead_nom}</bdi></>}</DialogTitle>
+        <ul ref={setNoeud}>
+          <RelanceEtapeRow
+            etape={etape} busyId={busyId} compact
+            enAvance={verrousEtape(etape).enAvance}
+            panneauAppelInitial={geste === 'Script d’appel'}
+            onFait={(id, payload) => traiter(id, 'fait', payload)}
+            onSauter={(id, note) => traiter(id, 'sauter', note)}
+            onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)}
+            onOuvrirMessage={onOuvrirMessage}
+            onVisiteChanged={onEcrit}
+            onPieceRecue={onEcrit}
+            onLeadEcrit={onLeadEcrit}
+          />
+        </ul>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // Le dessin des anneaux de lumière de la maquette : décoration seule.
 function Anneaux() {
   return (
@@ -51,12 +113,18 @@ function Anneaux() {
  * @param {boolean} [nePlusContacter]
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
  * @param {boolean} [compact]  téléphone : « Appeler » et « WhatsApp » sont dans la barre du pouce.
+ * @param {string} [ville] @param {boolean} [exemple]  pour « Message préparé ».
+ * @param {(action?: string) => void} [onChanged]  après un geste enregistré : le parent relit la fiche.
  */
 export default function PanneauAction({
   leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false,
-  reloadToken = 0, compact = false,
+  reloadToken = 0, compact = false, ville = '', exemple = false, onChanged,
 }) {
-  const { chargement, etapes, erreur, reessayer } = useEtapes(leadId, reloadToken)
+  const [relecture, setRelecture] = useState(0)
+  const [ouverte, setOuverte] = useState(null)
+  const [messageEtape, setMessageEtape] = useState(null)
+  const [prepare, setPrepare] = useState(false)
+  const { chargement, etapes, erreur, reessayer } = useEtapes(leadId, `${reloadToken}/${relecture}`)
   if (!leadId) return null
 
   const etape = etapePrincipale(etapes)
@@ -83,12 +151,58 @@ export default function PanneauAction({
   if (etape?.rappel_convenu_le) raison = 'Promis au client'
   if (!appelable && !interdit) raison = 'Aucun numéro sur cette fiche'
 
+  const relire = (action) => {
+    setRelecture((n) => n + 1)
+    onChanged?.(action)
+  }
+  const terminer = (action) => { setOuverte(null); relire(action) }
+
+  const ouvrirAppel = () => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))
   const appeler = !compact && appelable && {
     code: 'appeler',
     libelle: 'Appeler',
     icone: <Phone size={18} strokeWidth={1.8} aria-hidden="true" focusable="false" />,
-    onClick: () => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } })),
+    onClick: ouvrirAppel,
   }
+
+  const waPhone = normalizePhoneE164(whatsapp || telephone)
+  // Une étape WhatsApp ouvre SON message (comme la ligne de suivi) ; sinon, le chemin du rail.
+  const ecrire = () => {
+    if (etape?.canal === 'whatsapp') setMessageEtape(etape)
+    else window.dispatchEvent(new Event('lw:open-whatsapp'))
+  }
+  // La saisie « Fait » est écartée AVANT le montage de la ligne, qui la lit une seule fois.
+  const ouvrirGeste = (geste, bouton) => {
+    const brouillon = bouton && bouton !== 'Fait' ? lireBrouillon(etape.id) : null
+    if (brouillon) effacerBrouillon(etape.id)
+    setOuverte({ etape, geste, bouton, brouillon })
+  }
+
+  // `data-geste` sert à la mise en rangées de la feuille 94.
+  const geste = (code, texte, plus) => ({
+    code,
+    libelle: (
+      <span data-geste={code}>
+        {code === 'whatsapp' && <MessageCircle size={16} strokeWidth={1.8} aria-hidden="true" focusable="false" />}
+        {texte}
+      </span>
+    ),
+    ...plus,
+  })
+  const verrous = verrousEtape(etape)
+  const contact = !interdit && appelable
+  const whatsApp = contact && geste('whatsapp', 'WhatsApp', { onClick: ecrire, inactif: !waPhone })
+  const message = contact && geste('message', 'Message préparé', { onClick: () => setPrepare(true), inactif: !waPhone })
+  const script = !interdit && geste('script', 'Script d’appel', {
+    onClick: etape ? () => ouvrirGeste('Script d’appel', null) : ouvrirAppel,
+  })
+  const suivi = etape ? [
+    geste('fait', 'Fait', { onClick: () => ouvrirGeste('Fait', 'Fait'), inactif: verrous.fait }),
+    geste('reporter', 'Reporter', { onClick: () => ouvrirGeste('Reporter', 'Reporter') }),
+    geste('sauter', 'Sauter', { onClick: () => ouvrirGeste('Sauter', 'Sauter'), inactif: verrous.sauter }),
+  ] : []
+  const gestes = (compact ? [...suivi, script, message] : [whatsApp, message, ...suivi, script])
+    .filter(Boolean)
 
   return (
     <div className={`lw-action${compact ? ' lw-action--compact' : ''}`}>
@@ -97,6 +211,7 @@ export default function PanneauAction({
         raison={raison}
         retard={retard}
         gestePrincipal={appeler || null}
+        gestesSecondaires={gestes}
         nePlusContacter={interdit}
         chargement={chargement}
         refus={erreur ? (
@@ -107,6 +222,29 @@ export default function PanneauAction({
         ) : null}
       />
       <Anneaux />
+      {ouverte && (
+        <FenetreGeste
+          ouverte={ouverte}
+          onFermer={() => setOuverte(null)}
+          onTraite={terminer}
+          onEcrit={() => terminer()}
+          onLeadEcrit={() => relire()}
+          onOuvrirMessage={setMessageEtape}
+        />
+      )}
+      {messageEtape && (
+        <ToucheMessageDialog
+          etape={messageEtape} open
+          onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
+          onSent={() => { setMessageEtape(null); relire() }}
+        />
+      )}
+      {prepare && (
+        <MessagePrepare
+          open onOpenChange={setPrepare}
+          leadId={leadId} prenom={prenom} ville={ville} waPhone={waPhone} exemple={exemple}
+        />
+      )}
     </div>
   )
 }
