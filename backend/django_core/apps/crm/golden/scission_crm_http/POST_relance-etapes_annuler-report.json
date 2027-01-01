@@ -207,7 +207,7 @@
       "est_tache": false,
       "exemple": false,
       "groupe": "aujourd_hui",
-      "id": "objet:ligne?#1",
+      "id": "etape#1",
       "jours_ouvres_retard": 0,
       "jours_retard": 0,
       "lead": "lead#1",
