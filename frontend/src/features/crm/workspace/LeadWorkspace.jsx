@@ -445,9 +445,10 @@ export default function LeadWorkspace({
         savedConfirmTimer.current = setTimeout(() => setSavedConfirm(false), 2000)
         setTimeout(() => document.getElementById('lf-nom')?.focus(), 0)
       } else {
-        // L5F-184 — le formulaire se ferme PUIS la page reçoit le lead créé : ce qu'elle ouvre reste ouvert.
+        // L5F-184 — le formulaire se ferme PUIS la page reçoit le lead créé (3e argument) : ce qu'elle ouvre reste
+        // ouvert ; sans identifiant en 1er ni 2e argument, la liste est relue comme avant.
         onClose?.()
-        onSaved?.(cree, cree?.id, { cree: true })
+        onSaved?.(undefined, undefined, { cree })
       }
     } catch (err) {
       setFromResponse(err)

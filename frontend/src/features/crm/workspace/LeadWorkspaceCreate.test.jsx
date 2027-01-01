@@ -136,7 +136,7 @@ describe('LW12 — LeadWorkspace création', () => {
     typeInto('#lf-nom', 'Karim')
     typeInto('#lf-telephone', '0600000000')
     submitCreateForm()
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ id: 1 }, 1, { cree: true }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(undefined, undefined, { cree: { id: 1 } }))
     expect(ordre).toEqual(['fermer', 'ouvrir'])
   })
 
