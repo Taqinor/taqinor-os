@@ -107,5 +107,14 @@ Aucune n'a été comparée à une référence capturée (aucune page ouverte) ni
 - Les 16 décisions de `decisions-a-poser.md`.
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
 
-### Dernier état
-- CI de la PR 1823 : EN COURS au moment de cette écriture (voir la PR). Si elle est verte, la PR part en file de merge.
+### Dernier état (01/01/2027, 16:30 UTC)
+- **La PR 1823 a été FERMÉE sans merge à 16:26 UTC par le compte du fondateur**, avec ce commentaire : « Fermée pour
+  l'instant, sans rien perdre : règle du fondateur, une seule PR à la fois pour toute la campagne L5 (poste et
+  sessions cloud). La branche reste ; la PR sera rouverte à son tour, après le merge de la PR 1827. »
+  La session cloud ne la rouvre pas et n'en ouvre pas d'autre.
+- **Rien du lot 1 n'est donc fusionné.** Les dix corrections sont sur la branche `l5-sav/campagne` (tête poussée).
+- La CI n'a JAMAIS rendu de verdict complet sur ce lot : chaque run a été remplacé par le suivant, ou arrêté par la
+  fermeture, avant que les tests serveur ne finissent (file d'attente des machines chargée ce jour-là). Seul rouge
+  réel vu : une garde de test (`TicketSla.apx30.test.mjs`) sur un mot dans un commentaire, corrigée et rejouée ici
+  (14 sur 14). Les tests Django du lot (7 fichiers touchés) restent à juger par la CI à la réouverture.
+- À la réouverture : laisser la CI juger, corriger à la racine, puis `gh pr merge --auto --merge`.
