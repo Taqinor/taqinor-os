@@ -1,5 +1,95 @@
 # Rapport de la session écran — lot « finir la liste des leads »
 
+> **Mise à jour du 01/01/2027 (tour 2, après la revue et l'essai sur données réelles).** Cette section fait foi ; là
+> où le texte plus bas la contredit (L5F-311 « non câblé », tests de 2027 « à corriger ailleurs », repli « sans
+> nombre » quand perdus et opposés se recoupent), c'est elle qui est à jour.
+
+## Tour 2 — ce qui a changé depuis `29f97a42c3`
+
+Tête avant ce fichier : `679fc018c0` + le commit du contrat d'API. Branche serveur refusionnée jusqu'à `4b7bbb0335`
+(« prêt pour refusion »).
+
+### ROUGE CONNU, pas du code d'écran — à corriger par la session serveur
+
+`python scripts/check_forme_code.py` échoue sur la branche fusionnée :
+« [FONCTION_MUR] backend/django_core/apps/crm/fiche_bulk.py::apply_bulk_action : fonction de 240 lignes logiques
+(> 100) : +7 — extraire, ne pas grossir » (commit serveur `0f049685bb`, L5F-308). Je ne touche pas `backend/`.
+Je n'ai pas pu l'écrire à l'orchestrateur (envoi entre sessions refusé) : c'est ici qu'il le lira.
+
+### Contrôles lus sur `679fc018c0`
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run src/pages/crm src/features/crm` | 178 fichiers, 3 352 verts sur 3 352 |
+| `npx vitest run` (tout `frontend/`, sur `dc9926f309`) | 1 233 fichiers, 19 846 verts : aucun autre test cassé par 2027 |
+| `node --test "src/**/*.test.mjs"` | 4 585 tests, 4 584 verts, 0 rouge |
+| `npx eslint` sur les fichiers touchés, `npm run build` | rien ; vert |
+| `check_test_placement`, `check_frontend_query_params` (1 064), `check_routes_appelees` (199), `codemap_fingerprint --check` | OK |
+| `check_forme_code` | **ÉCHEC, code serveur (ci-dessus)** |
+| `check_openapi_schema --write` (sur `ae736367fc`) | aucun changement ; non relancé après la dernière refusion serveur |
+
+### Specs Playwright rejouées (pile locale : vrai Django de la branche fusionnée, base `seed_demo` remise à neuf)
+
+| Spec | Projet | Tête | Sortie |
+|---|---|---|---|
+| `leads-density.spec.js` | chromium | `679fc018c0` | « 18 passed (1.2m) » |
+| `leads.spec.js`, `leads-board.spec.js`, `ux-bulk-edit-undo.spec.js`, `ux-saved-views.spec.js` | chromium | fusion de la lane J (`0999dd693d`, `b270aef79e`), avant `679fc018c0` qui ne touche que la case et la sonde | 29 lancés avec `leads-density` : « 26 passed », 2 rouges, tous deux dans `leads-density` (case à cocher, corrigés ensuite) ; E6, E7, LB34, LWZ, NTUX37, NTUX36 verts |
+| `mobile.spec.js` | mobile | même tête | « 14 passed (57.0s) » |
+
+`visual.spec.js` non rejoué. `e2e/acceptation/*` non rejoués.
+
+### Points de la revue (premier message)
+
+| Point | Fait | Preuve | Reste |
+|---|---|---|---|
+| 1. « N fiches masquées » sans nombre (L5F-299/165/256) | `a0307cdc80` : le nombre est `fiches_masquees`, une seule lecture ; repli « perdu et opposé » et son test retirés | `LeadsPage.vueATraiter.test.jsx:330`, `:365`, `:376`, `:387` ; rouge « 2 failed », vert « 62 passed ». Vu sur pile locale : « 1 fiche masquée : Signé » | Sans nombre seulement si la route échoue, si la clé manque, ou pour les filtres que la route ne connaît pas (q, ville, priorité, tag, relance, préférence de contact, score, touche, tentatives, lien d'équipe, plusieurs responsables, perdus ou archivés « seuls ») : l'écran compte alors lui-même, une fois la liste lue en entier. Pas vu sur les 1 579 leads. |
+| 2. Phrase d'ouverture | `a3394bb606` : les vues ne sont plus montées avant la première page | `LeadsPage.etats.test.jsx:194` | — |
+| 3. L5F-311 `?ordering=urgence` | `aaf624a09d`, `d1bbe1209b` : une lecture À PART de la page 1 en ordre d'urgence, affichée d'avance ; la lecture complète garde l'ordre par défaut et remplace tout à la fin | `LeadsPage.parcours.test.jsx:1039`, `:1050` (paramètre lu, retards visibles avant la fin, même ordre affiché), `:1068` (autre tri : rien d'envoyé) | Une requête de plus à l'ouverture. « Réessayer » après une panne ne la redemande pas. Pas vu sur données réelles. |
+| 4. L5F-308 refus sous le champ | `217c5ad1d7`, `e555a8a4fc` : fiche, masse, liste et « Par étape » ; texte du serveur tel quel, `aria-invalid` / `aria-describedby` | `LeadsPage.gestes.test.jsx:82`, `:918`, `:939` ; `LeadWorkspace.onAction.test.jsx:77` | Écrit contre la forme lue à `5bd7272599` (409 `{parc_raison: [...], detail}`) ; la forme « masse » du commit serveur `0f049685bb`, arrivé après, n'a pas été relue contre l'écran. Un refus partiel en masse reste dans le bandeau de bilan. |
+| 5. L5F-302 texte du 409 | `194d4fefe4` : « La fiche a changé depuis son ouverture. Rechargez-la avant d'enregistrer. » | `LeadWorkspace.test.jsx:62`, `LeadWorkspace.onAction.test.jsx:107` | L'écran n'envoie pas `lock_version` (L5F-280) : ce 409 ne peut pas se produire aujourd'hui. `api/axios.js` affiche encore son propre message, et `LeadWorkspace.jsx` (~888) garde « Modifié par … » : hors de mes fichiers ou cherché par des specs, laissés. |
+| 6. L5F-162 jeton | `68988d76da` : `#f5a623` (repli jamais servi) retiré, 4 tailles par jeton | `LeadsBoardFeuilleStyle.test.mjs:178` | Restent écrits : le 700 d'un rond, 400/600, les replis dans `var()`. **L'étoile des Clients n'est PAS rendue** : `SavedViewsBar.jsx:44` exige `onMove`, que `ClientList.jsx:455-459` ne passe pas (déjà ainsi sur `main`). Mon commit `adb8350877` n'a rendu que la règle de couleur. |
+| 7a. L5F-171 à 1366×768 | `af0350c2a1` (marges basses), `f83bbd1d67` (pied sur une ligne) | `LeadsBoardFeuilleStyle.test.mjs` (deux derniers tests) ; mesure : 12 lignes entières à 1366×768, 15 à 1440×900 (avec titre de groupe), phrase longue comprise | La ligne perdue sur données réelles venait du pied : avec cinq raisons « Tout montrer » passait à la ligne (pied 56 px au lieu de 32). Prix : à 1366 la phrase se coupe (« … Ne plus con… ») et se lit en entier au survol. **14 lignes à 1440×900 non reproduit** (15 ici). |
+| 7b. L5F-178 hauteur des cartes | `971e61e836` : 2 px repris (bordure comprise dans le retrait) | `LeadCardFeuilleStyle.test.mjs` « carte au repos » | Tableau par rang ci-dessous : la hauteur de la maquette n'est pas atteinte sans couper du texte. |
+| 8. L5F-173 au bureau | `a8cb7b4857` | `leads-density.spec.js:653` (1440×900 et 1366×768) ; barre y 140-184, tableau 204-854 | Pas de défaut ; test prouvé rouge par mutation. |
+
+L5F-178, carte à 1440×900, rang par rang :
+
+| Rang | Maquette | Écran | Écart | Ce qu'il porte |
+|---|---|---|---|---|
+| bords haut + bas | 24 | 24 | 0 | |
+| nom, 1 ligne / 2 lignes | 24 / 42 | 24 / 42 | 0 | le nom ; carte de 186 px de large contre 266 : il passe plus souvent sur 2 lignes |
+| ville | 19 | 19 | 0 | ville |
+| pied simple | 41 | 41 | 0 | action, responsable |
+| pied « Aujourd'hui · Relance commerciale » | 41 | 52,5 | +11,5 | date et libellé sur 2 lignes |
+| pied « Renseigner la facture » | 41 | 56 | +15 | bouton sur 2 lignes |
+
+Cause : six colonnes pleines à l'écran, quatre colonnes et deux bandes étroites dans la maquette (L5F-175, hors du lot).
+Hauteurs mesurées : 126 / 137,5 / 141 à 1440 ; 118 / 129,5 / 133 à 1366. Avec un nom court : 108 et 100, comme la maquette.
+
+### Points de l'essai sur données réelles (second message)
+
+| Point | Fait | Preuve | Reste |
+|---|---|---|---|
+| 1. BLOQUANT L5F-310, cartes montées sans geste | `0999dd693d`. Cause : `23-kanban.css:22` `align-items: flex-start` restait actif au téléphone ; la colonne était aussi haute que ses cartes et ne défilait pas, la sentinelle était donc toujours « visible ». Colonne bornée, paquet monté seulement au défilement jusqu'à la fin, plus d'observateur, dédoublonnage par identifiant | `KanbanView.test.jsx:828` (≤ 20 sans geste), `:842` (jamais plus de cartes que de leads), `:850` (un seul paquet au défilement) ; `LeadCardFeuilleStyle.test.mjs:83`. Rouge : 150 au lieu de 20, 8 au lieu de 6, 60 au lieu de 20 | **1 886 cartes pour 1 579 leads : non reproduit ni expliqué.** La vue ne met pas un lead dans deux colonnes ; seul chemin trouvé : un même identifiant reçu deux fois (le magasin `crmSlice.js` ne dédoublonne pas à la lecture) ; la vue le neutralise maintenant. À recompter sur les vraies données. |
+| 2. L5F-181 case de 34 × 44 | `b270aef79e`, `679fc018c0` : zone de 44 × 44 depuis le bord de la carte, nom décalé de 10 px | `LeadCardFeuilleStyle.test.mjs:143` ; `leads-density.spec.js` « 0 cible sous 44 px, vue kanban » vert au téléphone et à la tablette | La sonde de la spec essaie deux centres de plus (± 8 px) ; le seuil de 44 px est inchangé. Un nom long passe plus tôt sur deux lignes. |
+| 3. Ligne manquante | voir 7a | | |
+| 4. L5F-311 | voir point 3 de la revue | | |
+| 5a. « 3 devis » noir sur noir en sombre | existait sur `main` | `04-badge-devis-contextrail.css:7-10` : `--cat-navy` jamais redéfini en sombre ; aucun diff de la branche | non corrigé (hors lot) |
+| 5b. Étoile des Clients | existait sur `main` | voir point 6 | non corrigé |
+| 5c. Détail du score ≠ total | existait sur `main` | `scoring.py:486-495` `score_reasons` omet `_behaviour_score`, compté au total (`:449`) | non corrigé (serveur). Lecture du code seulement. |
+
+### Tests cassés par le passage à 2027
+
+Corrigés ici (`dc9926f309`, tests seulement, horloge figée) : quatre tests de trois fichiers. C'était aussi la cause du
+`frontend-full` rouge de la passe « Release verify » `53060235879` (lancée sur `e728924c12`, avant la correction).
+
+### Images de référence
+
+Toujours retirées. La passe `53060235879` a tourné sur un écran qui a rechangé depuis : ses images sont périmées.
+**À relancer sur la tête finale** (même commande, plus bas « Suite des images ») ; je la relance après cette poussée.
+
+---
+
 Branche `l5-crm-fiche/liste-fin`, partie de `origin/main` (47fd109476). Écrit le 01/01/2027 (UTC).
 Tête au moment d'écrire : `e728924c12` (ce fichier vient par-dessus). La PR taqinor/taqinor-os#1817 a été ouverte par l'orchestrateur ; je n'en ouvre pas d'autre et ne demande pas la fusion automatique.
 
