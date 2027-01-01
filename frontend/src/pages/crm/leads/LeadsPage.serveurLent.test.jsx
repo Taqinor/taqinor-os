@@ -344,10 +344,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     // L5F-182 : un nom et un moyen de contact.
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'neuf@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
-    // L5F-184 : la fiche créée s'ouvre ; on la ferme pour revoir le tableau.
-    const fiche = await screen.findByRole('dialog', { name: /Neuf/ }, { timeout: 10000 })
-    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
-    await attendreCarte('Neuf')
+    await waitFor(() => expect(document.querySelector('[data-lead-id="6"]')).not.toBeNull())
     await portes.page2.ouvrir()
     // La sixième fiche est celle qu'on vient de créer : elle est montée au-delà du plafond.
     await attendreCarte('Fiche 1')

@@ -161,8 +161,6 @@ test('E7: move a lead between stages, including into Signé', async ({ page }) =
 test('VX71: lead form validation error state has no serious/critical a11y violation', async ({ page }) => {
   await gotoLeads(page)
   await boutonNouveauLead(page).click()
-  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
-  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const modal = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
   await expect(modal.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
 

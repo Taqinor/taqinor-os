@@ -147,3 +147,17 @@ describe('ClientList — identité CRM : ligne de contrôle, pastille d’accent
     }
   })
 })
+
+describe('ClientList — « Devis » et « Depuis » ne passent pas sous la colonne figée', () => {
+  it('à la souris, les actions rapides ne réservent plus de place ; e-mail et adresse bornés', () => {
+    const { container } = renderList({ clients: [{
+      ...entrepriseSansIce, email: 'adresse.tres.longue@exemple.invalid', adresse: 'Rue de test 12' }] })
+    const cadre = container.querySelector('[data-row-quick-actions]')
+      .closest('[class*="data-row-quick-actions"]')
+    expect(cadre).not.toBeNull()
+    expect(cadre.className).toContain('[@media(hover:hover)]:[&_[data-row-quick-actions]]:absolute')
+    const email = container.querySelector('a[href^="mailto:"]')
+    expect(email).toHaveClass('truncate')
+    expect(email).toHaveAttribute('title', 'adresse.tres.longue@exemple.invalid')
+  })
+})

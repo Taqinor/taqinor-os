@@ -13,7 +13,6 @@ import { catalogueCiBloque } from '../../../../features/crm/workspace/devisTabLo
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
   NEW_STAGE,
-  nomLead,
   TYPE_INSTALLATION_LABELS,
   isPerdu,
 } from '../../../../features/crm/stages'
@@ -23,6 +22,7 @@ import { useCallEndedNudge } from '../../../../features/crm/CallLogPopover'
 // Hook média CANONIQUE (le même que le kanban).
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import { ancienneteEtape, minutesDepuis } from './carteLead'
+import { nomLead } from '../nomLeadModale'
 import LeadCardSouris from './LeadCardSouris'
 import LeadCardDoigt from './LeadCardDoigt'
 
@@ -60,7 +60,7 @@ function LeadCard({
   moi,
 }) {
   const perdu = isPerdu(lead)
-  const nomComplet = nomLead(lead) || '—'
+  const nomComplet = nomLead(lead) || lead.societe || '—'
   // L2 : seulement ce que le lead porte. La puissance est celle que le client
   // souhaite (`taille_souhaitee_kwc`) ; absente, elle n'est pas écrite.
   const kwc = Number(lead.taille_souhaitee_kwc)

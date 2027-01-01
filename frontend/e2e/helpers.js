@@ -182,8 +182,6 @@ const leadModal = (page) => page.locator('[role="dialog"]').filter({ has: page.l
 export async function createLead(page, { nom, facture, ville = 'Casablanca' } = {}) {
   const name = nom || uniq('Lead E2E')
   await boutonNouveauLead(page).click()
-  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
-  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const modal = leadModal(page)
   await expect(modal.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   // Nom = the required Contact field. Target its stable id (#lf-nom) rather
@@ -205,7 +203,9 @@ export async function createLead(page, { nom, facture, ville = 'Casablanca' } = 
     await modal.locator('#lf-ville').fill(ville)
   }
   await modal.getByRole('button', { name: 'Créer le lead' }).click()
-  await expect(leadModal(page)).toHaveCount(0)
+  // L5F-184 — la fiche du lead créé s'ouvre ; on la ferme pour revenir à la liste.
+  await expect(leadModal(page).locator('.modal-title')).toContainText(name)
+  await closeLeadModal(page)
   return name
 }
 

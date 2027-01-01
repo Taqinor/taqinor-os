@@ -222,14 +222,14 @@ describe('SigneDialog — « affaire signée » dès le clic', () => {
   })
 })
 
-// LW5 — la date civile est LOCALE : à 23h30 UTC, un fuseau UTC+1 est déjà le lendemain.
-describe('SigneDialog — date d\'acceptation en jour civil local', () => {
+// L5F-154 — « aujourd'hui » est le jour du Maroc, même sur un poste réglé ailleurs.
+describe('SigneDialog — date d\'acceptation au jour du Maroc', () => {
   const fuseau = process.env.TZ
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.TZ = 'Etc/GMT-1'
+    process.env.TZ = 'Pacific/Kiritimati' // UTC+14 : déjà le lendemain
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-07-18T23:30:00.000Z'))
+    vi.setSystemTime(new Date('2026-12-28T20:00:00.000Z'))
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -238,20 +238,20 @@ describe('SigneDialog — date d\'acceptation en jour civil local', () => {
     else process.env.TZ = fuseau
   })
 
-  it('le champ date vaut le jour LOCAL et ce jour n\'est pas « dans le futur »', async () => {
+  it('le champ date vaut le jour du Maroc et ce jour n\'est pas « dans le futur »', async () => {
     const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await ouvrirAvec(devis('residentiel'))
-    expect(screen.getByLabelText("Date d'acceptation")).toHaveValue('2026-07-19')
+    expect(screen.getByLabelText("Date d'acceptation")).toHaveValue('2026-12-28')
     confirmer()
     await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
-    expect(ventesApi.accepterDevis.mock.calls[0][1].date).toBe('2026-07-19')
+    expect(ventesApi.accepterDevis.mock.calls[0][1].date).toBe('2026-12-28')
     expect(demande).not.toHaveBeenCalled()
   })
 
-  it('le lendemain local demande confirmation ; « non » n\'enregistre rien', async () => {
+  it('le lendemain au Maroc demande confirmation ; « non » n\'enregistre rien', async () => {
     const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await ouvrirAvec(devis('residentiel'))
-    fireEvent.change(screen.getByLabelText("Date d'acceptation"), { target: { value: '2026-07-20' } })
+    fireEvent.change(screen.getByLabelText("Date d'acceptation"), { target: { value: '2026-12-29' } })
     confirmer()
     await waitFor(() => expect(demande).toHaveBeenCalledTimes(1))
     expect(ventesApi.accepterDevis).not.toHaveBeenCalled()

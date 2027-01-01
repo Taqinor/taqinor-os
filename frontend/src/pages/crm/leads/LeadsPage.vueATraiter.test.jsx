@@ -81,6 +81,16 @@ describe('« À traiter » est un point de départ, jamais une cage (filtres)', 
     expect(screen.getAllByRole('button', { name: /Archivés/ }).length).toBeGreaterThan(1)
   })
 
+  it('L5F-163 : sous « Archivés », « À traiter » garde son nombre', async () => {
+    await ouvrir()
+    const puce = () => screen.getByRole('button', { name: /^À traiter/ })
+    await waitFor(() => expect(puce()).toHaveAccessibleName(/^À traiter \d+$/))
+    const nom = puce().textContent
+    await userEvent.click(screen.getByRole('button', { name: 'Voir les leads archivés' }))
+    await montre('Archibald')
+    expect(puce().textContent).toBe(nom)
+  })
+
   it('« Perdus seuls » montre les leads perdus', async () => {
     await ouvrir()
     await ouvrirFiltres()

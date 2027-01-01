@@ -11,6 +11,7 @@ import { useConfirmDialog } from '../../../../ui/confirm'
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import { CONVERSION_STAGE } from '../../../../features/crm/stages'
 import annulerEtape from '../../../../features/crm/signesListe/annulerEtape'
+// AERR113 — les confirmations nomment le lead.
 import { nomLeadModale } from '../nomLeadModale'
 
 /* EZ14 — champs éditables en place qui gagnent l'undo, et leur genre au

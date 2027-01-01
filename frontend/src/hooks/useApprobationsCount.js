@@ -21,6 +21,18 @@ import notificationsApi from '../api/notificationsApi'
 
 const POLL_MS = 30 * 1000
 
+// L5F-161 — la cloche et le menu sont montés ensemble : ils partagent la lecture en
+// cours au lieu d'en envoyer une chacun. Rien n'est gardé après la réponse.
+let enCours = null
+let montes = 0
+const lireUneFois = () => {
+  if (!enCours) {
+    const lecture = notificationsApi.attentionSummary().finally(() => { if (enCours === lecture) enCours = null })
+    enCours = lecture
+  }
+  return enCours
+}
+
 /**
  * @returns {{ total: number, loading: boolean, error: boolean }}
  *   `total` = nombre d'approbations en attente tous rôles/sources confondus
@@ -36,12 +48,13 @@ export function useApprobationsCount() {
 
   useEffect(() => {
     aliveRef.current = true
+    montes += 1
 
     const load = () => {
       // Ne sonde pas un onglet masqué (économie réseau) ; le prochain sondage
       // visible ou le retour au premier plan rattrapera l'état réel.
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      notificationsApi.attentionSummary()
+      lireUneFois()
         .then((r) => {
           if (!aliveRef.current) return
           setTotal(r.data?.approbations ?? 0)
@@ -65,6 +78,8 @@ export function useApprobationsCount() {
 
     return () => {
       aliveRef.current = false
+      montes -= 1
+      if (montes === 0) enCours = null // une lecture bloquée ne suit pas l'écran suivant
       clearInterval(iv)
       document.removeEventListener('visibilitychange', onVisible)
     }

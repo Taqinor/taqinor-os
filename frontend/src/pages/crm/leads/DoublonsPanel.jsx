@@ -8,6 +8,7 @@ import { CheckCircle2, GitMerge, Users } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { STAGE_LABELS } from '../../../features/crm/stages'
+import { nomLead } from './nomLeadModale'
 import {
   Button, Spinner, Checkbox, RadioGroup, RadioGroupItem, Badge, EmptyState,
 } from '../../../ui'
@@ -53,8 +54,8 @@ function ClusterCard({ cluster, onMerged, onEchec }) {
     const survName = cluster.members.find(m => m.id === survivor)
     const ok = await confirm({
       title: 'Fusionner ces doublons ?',
-      description: `Fusionner ${others.length} doublon(s) dans « ${survName?.nom} `
-        + `${survName?.prenom || ''} » ? Les autres fiches seront ARCHIVÉES `
+      description: `Fusionner ${others.length} doublon(s) dans « `
+        + `${nomLead(survName)} » ? Les autres fiches seront ARCHIVÉES `
         + `(jamais supprimées) et tout (devis, activités, historique) sera `
         + `rattaché au survivant.`,
       confirmLabel: 'Fusionner',
@@ -120,7 +121,7 @@ function ClusterCard({ cluster, onMerged, onEchec }) {
                     + "qu'un lead actif est présent"
                   : undefined}
               />
-              <strong>{m.nom} {m.prenom || ''}</strong>
+              <strong>{nomLead(m)}</strong>
               {m.id === survivor && <Badge tone="primary" className="dbl-keep-tag">à garder</Badge>}
               {m.is_archived && <Badge tone="warning" className="dbl-arch-tag">archivé</Badge>}
             </div>

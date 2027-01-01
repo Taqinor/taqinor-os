@@ -25,13 +25,13 @@ import { formatMAD } from '../../../lib/format'
 import { STATUT_DEVIS_LABELS } from '../../../features/ventes/devisStatuts'
 import { conflitDevis } from '../../../features/ventes/reviserDevis'
 import { optionsDetail } from './signeOptions.js'
+import { todayLocalIso } from '../../../lib/dateLocale'
+import { nomLeadModale } from './nomLeadModale'
 // CIQ324 — identité d'entreprise facultative à l'acceptation d'un C&I.
 import IdentiteEntrepriseFields from '../../../features/ventes/quote/IdentiteEntrepriseFields'
 import {
   estDevisCi, corpsAcceptation, raisonSocialeConnue, ENTREPRISE_VIDE,
 } from '../../../features/ventes/quote/acceptationEntreprise'
-import { todayLocalIso } from '../../../lib/dateLocale'
-import { nomLeadModale } from './nomLeadModale'
 
 // Rendu PDF.js (canvas) chargé à la demande — même composant inblocable que le
 // panneau devis de la fiche lead. Réutilisé tel quel, jamais dupliqué.

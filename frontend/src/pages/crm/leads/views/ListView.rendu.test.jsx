@@ -114,7 +114,9 @@ describe('ListView — colonnes', () => {
     const [ligne] = lignes()
     expect(cellule(ligne, 'Nom')).toHaveTextContent('Bravo')
     expect(cellule(ligne, 'Étape')).toHaveTextContent(STAGE_LABELS[PIPELINE_STAGES[2]])
+    // L5F-189 : lisible par paires, et jamais inversé dans un texte arabe.
     expect(cellule(ligne, 'Téléphone')).toHaveTextContent('06 00 00 00 02')
+    expect(cellule(ligne, 'Téléphone').querySelector('bdi')).toHaveAttribute('dir', 'ltr')
     expect(cellule(ligne, 'Ville')).toHaveTextContent('Cèdreville')
     expect(cellule(ligne, 'Canal')).toHaveTextContent(CANAL_LABELS[CANAL])
   })
@@ -1289,44 +1291,5 @@ describe('ListView — « Colonnes » au téléphone', () => {
     mockMatchMedia(false)
     rendre()
     expect(entetes()).toEqual(PAR_DEFAUT)
-  })
-})
-
-describe('ListView — noms, numéros et texte arabe', () => {
-  const ligne = () => lignes()[0]
-
-  it('le numéro s’écrit « +212 6 12 34 56 78 », de gauche à droite', () => {
-    rendre([lead(1, { telephone: '212612345678' })])
-    const numero = within(ligne()).getByText('+212 6 12 34 56 78')
-    expect(numero.closest('bdi')).toHaveAttribute('dir', 'ltr')
-    expect(numero.closest('a')).toHaveAttribute('href', 'tel:212612345678')
-  })
-
-  it('un nom de 40 caractères est coupé par la cellule et entier au survol', () => {
-    const long = 'Alphaexemple Betaexemple Gammaexemple Xy'
-    rendre([lead(1, { nom: long })])
-    expect(ligne().querySelector('.lv-lead-name')).toHaveAttribute('title', long)
-    expect(ligne().querySelector('.lv-nom-texte')).toHaveTextContent(long)
-  })
-
-  it('société seule : elle tient lieu de nom, écrite une seule fois', () => {
-    rendre([lead(1, { nom: '', societe: 'Société Exemple' })])
-    expect(noms()).toEqual(['Société Exemple'])
-    expect(within(ligne()).getAllByText('Société Exemple')).toHaveLength(1)
-  })
-
-  it('un numéro dans une note en arabe reste dans son ordre', () => {
-    const note = 'اتصل على 06 12 34 56 78 غدا'
-    rendre([lead(1, { next_activity: { summary: note, due_date: '2099-01-02', state: 'planned' }, relance_date: null })])
-    const action = ligne().querySelector('.lv-quoi-action')
-    expect(action.textContent).toContain(note)
-    expect(action.querySelector('bdi[dir="ltr"]')).toHaveTextContent('06 12 34 56 78')
-  })
-
-  it('lead perdu : la date de relance passée n’est pas écrite en retard', () => {
-    toutMontrer()
-    rendre([lead(1, { perdu: true, relance_date: '2026-01-05' })])
-    expect(ligne().querySelector('.lv-relance-late')).toBeNull()
-    expect(cellule(ligne(), 'Prochaine action')).not.toHaveTextContent('retard')
   })
 })

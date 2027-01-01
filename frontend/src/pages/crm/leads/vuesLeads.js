@@ -189,6 +189,22 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   return comptes
 }
 
+/**
+ * « Chaque vue garde son nombre quand une autre est active » : ouvrir « Archivés »
+ * relit une autre liste, qui ne permet plus de compter « À traiter ». Le dernier
+ * nombre EXACT reste alors, tant que ni les autres filtres ni les leads n'ont
+ * bougé (`gestes` = numéro de la dernière écriture, `complet` = rien n'est en panne).
+ * `memoire` = `{ cle, comptes }` du rendu d'avant ; rend la suivante.
+ */
+export function garderComptes(memoire, comptes, filters, { gestes, myUsername } = {}) {
+  const base = { ...filtresDeVue(filters, 'a_traiter'), tri: '' }
+  const cle = JSON.stringify([gestes, myUsername, base])
+  const avant = memoire?.cle === cle ? memoire.comptes : {}
+  const suivants = { ...avant, ...comptes }
+  const change = memoire?.cle !== cle || Object.keys(suivants).some((k) => suivants[k] !== avant[k])
+  return change ? { cle, comptes: suivants } : memoire
+}
+
 const RAISONS = ['En cours', 'Froid', 'Archivées', 'Signé', 'Perdues', 'Ne plus contacter']
 const raison = (lead) => {
   if (lead.is_archived) return 'Archivées'

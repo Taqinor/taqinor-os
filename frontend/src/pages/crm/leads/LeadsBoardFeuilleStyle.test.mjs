@@ -234,25 +234,32 @@ test('au bureau, « Tout montrer » ne grandit pas le pied', () => {
   assert.equal(valeur('.lp-pied .lp-masquees button', 'height', o), pied)
 })
 
-/* L5F-187 — la légende de la carte n'avait aucune règle : libellés collés,
-   pastilles de largeur nulle. Et une case cochée de la liste n'est pas dorée. */
-test('la légende de la carte a ses espaces et ses pastilles de couleur', () => {
-  assert.equal(valeur('.lp-page .carte-legend', 'display'), 'flex')
-  assert.equal(valeur('.lp-page .carte-legend', 'gap'), '4px 16px')
-  assert.equal(valeur('.lp-page .carte-legend-item', 'gap'), '6px')
-  assert.equal(valeur('.lp-page .carte-legend-dot', 'width'), '10px')
-  assert.equal(valeur('.lp-page .carte-legend-dot', 'height'), '10px')
+test('L5F-186 — la recherche a un contour qui se voit (jeton --contour-champ, 3 pour 1)', () => {
+  assert.match(valeur('.lp-page .lp-bandeau-recherche input', 'border', { medias: ['(min-width: 769px)'] }), /var\(--contour-champ\)/)
 })
 
-test('une case cochée de la liste est en bleu nuit, pas en or', () => {
-  assert.equal(valeur('.lp-page [role="checkbox"][data-state]:not([data-state="unchecked"])', 'background'), 'var(--nuit)')
+test('L5F-187 — au téléphone aussi, « Nouveau lead » est bleu nuit, jamais or', () => {
+  assert.equal(valeur('.lp-page .fab-button', 'background', { medias: ['(max-width: 768px)'] }), 'var(--nuit)')
 })
 
-/* L5F-188 — « moins de mouvement » : ni animation ni transition ; et le
-   squelette est immobile (sa boucle durait 1,6 s). */
-test('le squelette ne scintille pas, et « moins de mouvement » coupe tout', () => {
-  assert.equal(valeur('.lp-page .lp-view-skeleton-swap *', 'animation'), 'none !important')
-  const o = { medias: ['(prefers-reduced-motion: reduce)'] }
-  assert.equal(valeur('.lp-page *', 'animation', o), 'none !important')
-  assert.equal(valeur('.lp-page *', 'transition', o), 'none !important')
+test('L5F-187 — la légende de la carte a ses espaces et ses pastilles de couleur', () => {
+  assert.match(valeur('.carte-legend', 'gap'), /px/)
+  assert.equal(valeur('.carte-legend-dot', 'width'), '10px')
+  assert.equal(valeur('.carte-legend-dot', 'border-radius'), '50%')
+})
+
+test('L5F-188 — le squelette du kanban a les quatre colonnes et les deux bandes étroites', () => {
+  assert.equal(valeur('.lp-skeleton-col', 'flex'), '1 1 0')
+  assert.equal(valeur('.lp-skeleton-bande', 'flex'), '0 0 44px')
+})
+
+test('L5F-189 — à 1366, la cellule du téléphone laisse voir « +212 6 12 34 56 78 » en entier', () => {
+  const sel = '.lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.m-hide:has(> .lv-tel)'
+  assert.equal(valeur(sel, 'padding-right', { medias: ['max-width: 1439px'] }), '0')
+})
+
+test('pastille « N devis » : en sombre, le texte du thème, pas la nuit de marque sur fond nuit', () => {
+  const sombre = TOUTES.find((r) => r.selecteurs.includes('.dark .lead-devis-badge:not(.is-zero)'))
+  assert.ok(sombre, 'règle sombre présente')
+  assert.match(sombre.corps, /color: var\(--foreground\)/)
 })

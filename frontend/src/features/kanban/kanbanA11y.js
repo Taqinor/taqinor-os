@@ -8,9 +8,7 @@
 //
 // Le clavier a DEUX chemins : saisir/déplacer/déposer une carte ici même
 // (KeyboardSensor), ou changer l'étape depuis la fenêtre du lead (pilule).
-// (Le <select> par carte — StageMover — a été SUPPRIMÉ sur ordre fondateur
-// 2026-08-02 ; ces instructions sont désormais le seul mode d'emploi.)
-// avec ces annonces.
+// (Plus de <select> d'étape par carte : ordre fondateur 2026-08-02.)
 
 // Instructions lues au focus d'un élément déplaçable (fr).
 export const kanbanScreenReaderInstructions = {

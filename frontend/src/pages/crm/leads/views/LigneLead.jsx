@@ -15,7 +15,6 @@ import {
   tagList,
   tagColor,
   COLD_STAGE,
-  relanceEnRetard,
 } from '../../../../features/crm/stages'
 import { formatDate, formatNumber, formatPhoneMA } from '../../../../lib/format'
 import { fuseauMaroc, jourCourtMaroc, todayLocalIso } from '../../../../lib/dateLocale'
@@ -26,7 +25,7 @@ import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondP
 import TraitsEtape from '../../../../features/crm/signesListe/TraitsEtape'
 import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
 import DateQuoi from './DateQuoi'
-import TexteLibre from './TexteLibre'
+import { dateRelanceEnRetard } from './groupesUrgence'
 import { prochaineActionListe } from './prochaineActionListe'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import InlineEdit from '../../../../components/InlineEdit'
@@ -122,7 +121,7 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
         </NomLead>
         <MarqueOppose lead={lead} />
         <MarqueRappel lead={lead} perdu={perdu} />
-        {lead.societe && lead.societe !== fullName(lead) ? (
+        {lead.societe ? (
           <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
         ) : null}
         {/* VX243(a) — confiance au niveau du DOSSIER : QUI a archivé et QUAND
@@ -338,7 +337,7 @@ export function CelluleRelance({ lead, onInlineSave }) {
         type="date"
         disabled={!onInlineSave}
         display={lead.relance_date ? (
-          <span className={relanceEnRetard(lead) ? 'lv-relance-late' : undefined}>
+          <span className={dateRelanceEnRetard(lead) ? 'lv-relance-late' : undefined}>
             {formatDate(lead.relance_date)}
           </span>
         ) : null}
@@ -358,9 +357,7 @@ function Quoi({ lead }) {
     <span className={`lv-quoi${rappel ? ' lv-quoi-rappel' : ''}`} title={lead.next_activity?.summary || undefined}>
       {jours && <PastilleRetard jours={jours} />}
       {!rappel && quand}
-      {action && (
-        <span className="lv-quoi-action">{!jours && !rappel && '· '}<TexteLibre texte={action} /></span>
-      )}
+      {action && <span className="lv-quoi-action">{jours || rappel ? action : `· ${action}`}</span>}
       {rappel && quand}
     </span>
   )
@@ -574,7 +571,7 @@ export function CelluleActions(ligne) {
 // suit la colonne « Actions » choisie.
 function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
   const { lead, perdu, onOpenLead, armCallNudgeFor } = ligne
-  const nom = fullName(lead)
+  const nom = fullName(lead) || lead.societe
   const contacts = (
     <LiensContact lead={lead} armCallNudgeFor={armCallNudgeFor} taille="size-5" iconeAppel={Phone} />
   )

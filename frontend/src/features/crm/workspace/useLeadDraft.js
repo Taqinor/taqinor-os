@@ -12,7 +12,7 @@ import {
 } from './draftCore'
 import { refusEtape, MESSAGE_FICHE_CHANGEE } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
-import { toastWithUndo } from '../../../lib/toast'
+import annulerEtape from '../signesListe/annulerEtape'
 import { getPrefetched, clearPrefetched } from './leadPrefetch'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
@@ -531,9 +531,9 @@ export function useLeadDraft(lead, {
       // AERR119 (D-AERR-2) — avancée (touches 1-4 / menu) : « Annuler » comme le kanban
       // (marqueur `undo`, LB39), Froid compris (L5F-274) ; recul confirmé, sortie de Signé : sans.
       if (confirmeRecul || !prev || prev === CONVERSION_STAGE) return
-      const nom = [st.server?.prenom, st.server?.nom].filter(Boolean).join(' ')
-      toastWithUndo({
-        message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
+      const nom = [st.server?.nom, st.server?.prenom].filter(Boolean).join(' ') // L5F-155 : nom puis prénom, comme la liste
+      annulerEtape({
+        de: prev, vers: newStage, description: nom || undefined,
         onUndo: async () => {
           try {
             const defait = await ecrireEtape(st.leadId, { stage: prev, undo: true }, newStage)
