@@ -167,6 +167,10 @@ api.interceptors.response.use(
       // s'ouvrir par-dessus une vitrine (son overlay bloque tous les clics).
       noterEcritureRefusee(originalRequest.method)
       emitSessionExpired()
+      // Les écrans qui montrent le détail servi disent quoi faire, pas « Informations d'authentification… ».
+      if (error.response.data?.error?.code === 'not_authenticated') {
+        error.response.data.detail = "Vous n'êtes plus connecté. Reconnectez-vous, puis recommencez."
+      }
       return Promise.reject(error)
     }
 

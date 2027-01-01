@@ -40,6 +40,8 @@ vi.mock('../lib/toast', async (importOriginal) => ({
 const { default: api } = await import('../api/axios')
 const { toastInfo } = await import('../lib/toast')
 const { brancherSourceDeSession } = await import('./session-bridge')
+const { useDirtyGuard } = await import('../ui/useDirtyGuard')
+const { ConfirmProvider } = await import('./ConfirmProvider')
 const { SessionProvider } = await import('./SessionProvider')
 const { refreshSession, reprendreApresPanne } = await import('../api/refreshCoordinator')
 const { _resetJournalPourTests } = await import('../lib/journalProblemes')
@@ -170,6 +172,42 @@ describe('R105-11 — aller à la page de connexion', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('ce que l’écran promet de la saisie en cours', () => {
+  function Formulaire() {
+    useDirtyGuard(true)
+    return <input aria-label="Nom du lead" defaultValue="tapé" />
+  }
+
+  it('gardée ici, perdue par la page de connexion : les deux sont dits avant de choisir', async () => {
+    store.dispatch(setCredentials({ user: { username: 'reda' } }))
+    brancherSourceDeSession(() => store.getState().auth.isAuthenticated)
+    render(
+      <Provider store={store}>
+        <ConfirmProvider><SessionProvider><Formulaire /></SessionProvider></ConfirmProvider>
+      </Provider>,
+    )
+    await declencher401()
+    expect(await screen.findByText(/ce que vous avez tapé est gardé.*page de connexion, il serait perdu/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Aller à la page de connexion' }))
+    expect(await screen.findByText(/n'est pas enregistré et sera perdu/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Rester' }))
+    await waitFor(() => expect(screen.queryByText(/sera perdu/)).toBeNull())
+    expect(screen.getByText(TITRE_MODALE)).toBeTruthy()
+    expect(screen.getByLabelText('Nom du lead')).toHaveValue('tapé')
+  })
+
+  it('un 401 sans session dit quoi faire, jamais « Informations d’authentification »', async () => {
+    api.defaults.adapter = async (config) => {
+      throw Object.assign(new Error('401'), { config, response: {
+        status: 401, headers: {}, config,
+        data: { detail: "Informations d'authentification non fournies.", error: { code: 'not_authenticated' } },
+      } })
+    }
+    const err = await api.get('/crm/leads/').catch((e) => e)
+    expect(err.response.data.detail).toBe("Vous n'êtes plus connecté. Reconnectez-vous, puis recommencez.")
   })
 })
 

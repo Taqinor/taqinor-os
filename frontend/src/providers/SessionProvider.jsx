@@ -111,7 +111,9 @@ export function SessionProvider({ children }) {
   // VX62 — un rechargement dur (`window.location.href`) détruit tout formulaire
   // en cours : si un formulaire modifié est monté, on confirme d'abord.
   const goToLogin = useCallback(() => {
-    confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => {
+    confirmLeaveIfDirty(isAnyFormDirty(),
+      "Ce que vous avez tapé n'est pas enregistré et sera perdu. Pour le garder, restez et reconnectez-vous ici.",
+    ).then((ok) => {
       if (!ok) return
       dismiss()
       // R105-11 — même `?next=` que les loaders du routeur (VX65) : Login y revient.
@@ -133,7 +135,8 @@ export function SessionProvider({ children }) {
           <DialogHeader>
             <DialogTitle>Session expirée</DialogTitle>
             <DialogDescription>
-              Votre session a expiré. Reconnectez-vous pour continuer — votre travail en cours est conservé.
+              Reconnectez-vous ici : ce que vous avez tapé est gardé.
+              {open && isAnyFormDirty() && ' En passant par la page de connexion, il serait perdu.'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
