@@ -84,6 +84,16 @@ export function releveEauRequis(devisAuto) {
   }
 }
 
+/* L5F-227 — LA liste de ce qui manque pour finir le devis : celle que montre
+   l'onglet Devis (manquants servis, puis motifs du relevé du point d'eau).
+   Devis prêt et aucun relevé requis : liste vide. */
+export function manquantsDevis(state) {
+  const devisAuto = state?.server?.devis_auto
+  const visite = releveEauRequis(devisAuto)
+  if (!devisAuto || (devisAuto.pret && !visite)) return []
+  return [...(devisAuto.manquants_detail ?? []), ...(visite?.champs ?? [])]
+}
+
 /**
  * chipsAComplete — ce que le bandeau doit montrer, ou RIEN.
  *
@@ -101,8 +111,7 @@ export function chipsAComplete(state) {
   // (1) Ce qui bloque le devis automatique — libellés FR tels que le serveur
   // les écrit, pour que l'écran et l'API disent exactement la même chose ;
   // cible résolue par le NOM DU CHAMP servi (QJR601).
-  const devisAuto = state?.server?.devis_auto
-  for (const { champ, label } of [...(devisAuto?.manquants_detail ?? []), ...(releveEauRequis(devisAuto)?.champs ?? [])]) {
+  for (const { champ, label } of manquantsDevis(state)) {
     const cible = missingFieldTarget(missingChampPourLead(champ, state), getField(state, 'type_installation'))
     chips.push({
       id: `devis:${champ}`,
