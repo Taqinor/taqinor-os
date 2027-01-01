@@ -978,12 +978,12 @@ export default function ParametresEntreprise() {
         type="search" value={search} onChange={e => setSearch(e.target.value)}
         placeholder="Rechercher un réglage (ex. « TVA », « ICE », « relance »)…"
         aria-label="Rechercher un réglage"
-        className="pl-9 pr-9"
+        className="pl-9 pr-9 max-md:h-11"
       />
       {search && (
         <button type="button" onClick={() => setSearch('')}
                 aria-label="Effacer la recherche"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground max-md:right-0 max-md:flex max-md:size-11 max-md:items-center max-md:justify-center">
           <X className="size-4" aria-hidden="true" />
         </button>
       )}
@@ -993,7 +993,7 @@ export default function ParametresEntreprise() {
             <p className="px-3 py-2.5 text-xs text-muted-foreground">Aucun réglage correspondant.</p>
           ) : (
             searchResults.slice(0, 8).map(({ tab: rt, hits }) => (
-              <button key={rt} type="button" onClick={() => jumpToTab(rt)}
+              <button key={rt} type="button" onClick={() => jumpToTab(rt)} data-resultat-reglage
                       className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
                 <span className="text-sm font-medium text-foreground">{tabLabel(rt)}</span>
                 <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>
