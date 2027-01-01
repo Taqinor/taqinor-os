@@ -269,6 +269,24 @@ class CorbeilleApiTests(CorbeilleBase):
         self.assertEqual(
             len(rows(auth(self.directeur).get(self.BASE, {'restaures': '1'}))), 1)
 
+    def test_piece_jointe_rendue_a_sa_fiche_par_la_corbeille(self):
+        """DT-08 (critique C1) — « Restaurer » depuis la corbeille remet la pièce
+        d'un lead et d'un client sur sa fiche, pas seulement l'entrée fermée."""
+        from apps.crm.models import Client
+        from apps.records.corbeille_pieces import retirer
+        from apps.records.models import Attachment
+        for fiche in (self.lead, Client.objects.create(company=self.co_a, nom='Fassi')):
+            piece = Attachment.objects.create(
+                company=self.co_a, content_type=ContentType.objects.get_for_model(type(fiche)),
+                object_id=fiche.pk, file_key='attachments/cin.pdf', filename='cin.pdf')
+            self.assertTrue(retirer(piece, self.directeur))
+            element = ElementSupprime.objects.get(object_id=piece.pk, content_type__model='attachment')
+            resp = auth(self.directeur).post(f'{self.BASE}{element.pk}/restaurer/')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertTrue(Attachment.objects.filter(pk=piece.pk).exists())
+            element.refresh_from_db()
+            self.assertIsNotNone(element.restaure_le)
+
     def test_restaurer_refuse_a_un_commercial(self):
         archiver(self.lead)
         element = ElementSupprime.objects.get()
