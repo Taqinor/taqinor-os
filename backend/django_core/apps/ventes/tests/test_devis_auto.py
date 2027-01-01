@@ -572,6 +572,39 @@ class CompositionImposeeTest(TestCase):
         self.assertEqual(marqueur['produits']['onduleur'], self.hybride.pk)
         self.assertEqual(marqueur['par'], self.user.pk)
 
+    def test_catalogue_batterie_dit_le_nombre_que_la_composition_pose(self):
+        """ADNV3 — une banque de 2 modules : la recherche catalogue dit le
+        nombre et le prix TTC de la banque, celui que la composition pose."""
+        Produit.objects.filter(pk=self.batterie.pk).update(
+            nom='Batterie Dyness 5.12 kWh', prix_vente=Decimal('12000'),
+            tva=Decimal('20.00'))
+        url = '/api/django/ventes/assistant/catalogue/'
+        for kwh, nombre, total in ((10, 2, '28800.00'), (5, 1, '14400.00')):
+            with self.subTest(kwh=kwh):
+                resp = self.api.get(url, {'genre': 'batterie', 'kwh': kwh})
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual(resp.data['statut'], 'unique')
+                self.assertEqual(
+                    [li['prix_ttc'] for li in resp.data['lignes']], ['14400.00'])
+                self.assertEqual(
+                    (resp.data.get('nombre'), resp.data.get('prix_ttc_total')),
+                    (nombre, total))
+        compo = self._post(self._lead(), batterie_kwh=10)
+        self.assertEqual(compo.status_code, 201, compo.data)
+        self.assertEqual(
+            [li['quantite'] for li in compo.data['composition']
+             if li['designation'] == 'Batterie Dyness 5.12 kWh'], [2])
+        self.mk('Batterie Dyness BX 5.12 kWh', '14500')
+        for statut, params in (('ambigu', {'kwh': 5}), ('aucun', {'kwh': 7}),
+                               ('', {})):
+            with self.subTest(statut=statut or 'sans taille'):
+                resp = self.api.get(url, {'genre': 'batterie', **params})
+                self.assertEqual(resp.data['statut'], statut)
+                self.assertIn('nombre', resp.data)
+                self.assertIn('prix_ttc_total', resp.data)
+                self.assertIsNone(resp.data['nombre'])
+                self.assertIsNone(resp.data['prix_ttc_total'])
+
     def test_la_contradiction_kwh_bloque_toujours(self):
         lead = self._lead(facture_hiver=Decimal('1800'),
                           conso_mensuelle_kwh=Decimal('40'))
