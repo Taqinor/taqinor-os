@@ -27,7 +27,8 @@ VISITES_CLOSES = ('terminee', 'validee', 'annulee')
 
 
 def _famille(n, en_retard, precision):
-    """La ligne d'une famille, ``None`` quand rien n'attend."""
+    """La ligne d'une famille, ``None`` quand rien n'attend. ``en_retard`` :
+    combien des ``n`` sont en retard (l'écran écrit « dont 2 en retard »)."""
     if not n:
         return None
     return {'n': n, 'en_retard': en_retard, 'precision': precision}
@@ -61,7 +62,7 @@ def _relances_retard(request):
         return None
     premiere = etapes.first()
     nom = _nom(premiere.lead.prenom, premiere.lead.nom)
-    return _famille(n, True, (
+    return _famille(n, n, (
         f'La plus ancienne : {nom}, prévue le {premiere.due_date:%d/%m}.'
         if nom else None))
 
@@ -79,7 +80,7 @@ def _relances_jour(request):
         return None
     premier = leads.values('prenom', 'nom').first()
     nom = _nom(premier['prenom'], premier['nom'])
-    return _famille(n, False, f'Dont : {nom}.' if nom else None)
+    return _famille(n, 0, f'Dont {nom}.' if nom else None)
 
 
 def _visites(request):
@@ -96,7 +97,7 @@ def _visites(request):
         return None
     # Le sélecteur range les retards d'abord, le plus ancien en tête.
     premiere = ouvertes[0]
-    en_retard = premiere['date_prevue'] < journee['date']
+    en_retard = sum(v['date_prevue'] < journee['date'] for v in ouvertes)
     nom = premiere['lead_nom']
     precision = None
     if nom and en_retard:
@@ -119,7 +120,7 @@ def _taches(request):
     cles = gardes_ouverts(journee)
     if not cles:
         return None
-    en_retard = any(
+    en_retard = sum(
         (echeance := journee.items[cle].echeance) is not None
         and echeance < jour for cle in cles)
     titre = getattr(journee.objets[cles[0]], 'titre', None)
@@ -150,7 +151,7 @@ FAMILLES = (
 _LIGNE = inline_serializer('ReportingATraiterLigne', {
     'cle': drf_serializers.ChoiceField(choices=[f[0] for f in FAMILLES]),
     'n': drf_serializers.IntegerField(),
-    'en_retard': drf_serializers.BooleanField(allow_null=True),
+    'en_retard': drf_serializers.IntegerField(allow_null=True),
     'precision': drf_serializers.CharField(allow_null=True),
     'lien': drf_serializers.CharField(),
 }, many=True)

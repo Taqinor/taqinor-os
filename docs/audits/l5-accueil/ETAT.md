@@ -16,8 +16,8 @@ l'écran hors de ce défaut. Joué sur `main` seul : 75 tests sur 75. Pas passé
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
 Le lot 5 les construit : `BRIEF-LOT5.md` (contrat figé, quatre lanes 5A à 5D). H11 est fait (migration additive
-`automation/0023`). **5D (écran de l'accueil) est sur la branche ; 5A, 5B (serveur)
-et 5C (écran de la boîte) sont EN COURS. Tant que 5B manque, l'accueil dit « À traiter : non chargé » : ne pas fusionner avant.**
+`automation/0023`). **5B, 5C et 5D sont sur la branche ; 5A (droits de la boîte,
+serveur) est EN COURS : sans elle, les onglets, la fiche et la ligne « à approuver » restent vides. Ne pas fusionner avant.**
 
 **AVANT DE FUSIONNER, le poste doit prouver à l'écran** (ordinateur et téléphone) ce que les lots 3 et 4 changent :
 1. Après une décision, la file se relit sur place, sans effacer la recherche ni revenir en haut.
@@ -31,7 +31,10 @@ et 5C (écran de la boîte) sont EN COURS. Tant que 5B manque, l'accueil dit « 
    bande arrive après la grille et la pousse vers le bas (risque de toucher la mauvaise tuile) ; au téléphone, tient-elle
    avec la carte de prise en main au-dessus ; contraste. « Masquer » rend l'ancienne disposition, mais garde les nouveaux
    chiffres (H2) et la tuile (H9) : pas identique au pixel. Aucune date de fin n'est fixée pour l'ancien accueil.
-8. Specs `adrg8` et `adrg13` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
+8. Chaque ligne de la bande ouvre une liste de la même longueur (liens déduits du code) : relances en retard, relances du jour,
+   visites (`/visites` montre aussi les visites closes du jour), tâches, approbations.
+9. Boîte (5C, jamais vue) : quatre onglets, fiche, « Approuvé · Annuler » 8 s, envoi à la fermeture, dialogue du Directeur.
+10. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 
 **CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
 

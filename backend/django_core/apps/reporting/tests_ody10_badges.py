@@ -310,7 +310,7 @@ class TestEgaliteAvecLaListe(ATraiterBase):
             self.assertEqual(ligne['n'], attendu)
             self.assertEqual(
                 ligne['n'], len(self._liste_suivi_en_retard(user)))
-            self.assertIs(ligne['en_retard'], True)
+            self.assertEqual(ligne['en_retard'], ligne['n'])
             self.assertEqual(ligne['lien'], '/crm/relances?statut=en_retard')
         quand = self.jour - datetime.timedelta(days=12)
         self.assertEqual(
@@ -329,11 +329,11 @@ class TestEgaliteAvecLaListe(ATraiterBase):
             ligne = self._lignes(user)['relances_jour']
             self.assertEqual(ligne['n'], attendu)
             self.assertEqual(ligne['n'], len(self._liste_leads_du_jour(user)))
-            self.assertIs(ligne['en_retard'], False)
+            self.assertEqual(ligne['en_retard'], 0)
             self.assertEqual(ligne['lien'], '/crm/leads?relance=aujourdhui')
         self.assertEqual(
             self._lignes(self.moi)['relances_jour']['precision'],
-            'Dont : Tazi.')
+            'Dont Tazi.')
 
     def test_visites(self):
         self._visite(self.moi, heure_debut=datetime.time(15, 0))
@@ -350,7 +350,7 @@ class TestEgaliteAvecLaListe(ATraiterBase):
             if v['statut'] not in ('terminee', 'validee', 'annulee')]
         self.assertEqual(ligne['n'], 2)
         self.assertEqual(ligne['n'], len(ouvertes))
-        self.assertIs(ligne['en_retard'], True)
+        self.assertEqual(ligne['en_retard'], 1)
         self.assertEqual(ligne['lien'], '/visites')
         quand = self.jour - datetime.timedelta(days=4)
         self.assertEqual(
@@ -363,7 +363,7 @@ class TestEgaliteAvecLaListe(ATraiterBase):
     def test_visite_a_venir_dans_la_journee(self):
         visite = self._visite(self.moi, heure_debut=datetime.time(15, 0))
         ligne = self._lignes(self.moi)['visites']
-        self.assertIs(ligne['en_retard'], False)
+        self.assertEqual(ligne['en_retard'], 0)
         self.assertEqual(ligne['precision'],
                          f'La prochaine : 15:00, {visite.lead.nom}.')
 
@@ -378,7 +378,7 @@ class TestEgaliteAvecLaListe(ATraiterBase):
         self.assertEqual(pastille.status_code, 200, pastille.content)
         self.assertEqual(ligne['n'], 1)
         self.assertEqual(ligne['n'], pastille.json()['n'])
-        self.assertIs(ligne['en_retard'], False)
+        self.assertEqual(ligne['en_retard'], 0)
         self.assertEqual(ligne['lien'], '/taches/aujourdhui')
         self.assertEqual(ligne['precision'],
                          'La prochaine : Commander les câbles.')
