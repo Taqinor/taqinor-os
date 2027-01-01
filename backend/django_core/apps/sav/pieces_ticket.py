@@ -1,5 +1,8 @@
 """Pièces d'un ticket SAV — LA liste commune à la facture et au devis de
 réparation (ACSV53). Module à part : ``services.py`` est un fichier mur."""
+from . import activity
+
+MAIN_OEUVRE = "Main-d'œuvre"
 
 
 def pieces_facturables(ticket):
@@ -26,4 +29,28 @@ def lignes_devis_reparation(ticket):
             'quantite': piece.quantite,
             'prix_unitaire': prix,
         })
-    return lignes
+    return lignes + [ligne_main_oeuvre(ticket)]
+
+
+def ligne_main_oeuvre(ticket):
+    """XS-F12 — la main-d'œuvre du devis : le temps relevé, SANS prix (l'envoi
+    d'un brouillon portant une ligne à 0 est refusé par les ventes). Temps
+    inconnu : aucune durée écrite, jamais « 0 h »."""
+    heures = ticket.heures_main_oeuvre
+    duree = ''
+    if heures:
+        texte = f'{heures:.2f}'.rstrip('0').rstrip('.').replace('.', ',')
+        duree = f' — temps relevé : {texte} h'
+    return {'produit_id': None,
+            'designation': f'{MAIN_OEUVRE}{duree} — à chiffrer',
+            'quantite': 1, 'prix_unitaire': 0}
+
+
+def noter_devis_cree(ticket, devis, user):
+    """Historique du ticket à la création du devis de réparation. Les ventes
+    écartent une ligne sans article : la main-d'œuvre absente est réclamée."""
+    note = f'Devis de réparation {devis.reference} créé (brouillon)'
+    if not any(li.designation.startswith(MAIN_OEUVRE)
+               for li in devis.lignes.all()):
+        note += f" — à ajouter à la main : {ligne_main_oeuvre(ticket)['designation']}"
+    activity.log_note(ticket, user, note)

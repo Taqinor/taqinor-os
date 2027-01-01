@@ -25,6 +25,7 @@ from apps.stock.models import Produit
 from apps.installations.models import (
     ConsommationLigne, Installation, Intervention, MaterielConsommation)
 from apps.sav.models import Ticket, PieceConsommee
+from apps.sav.pieces_ticket import lignes_devis_reparation
 from apps.ventes.models import Devis
 
 User = get_user_model()
@@ -220,3 +221,44 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(resp.status_code, 201, resp.content)
         # La réponse de l'action ne contient que devis_id/reference.
         self.assertNotIn('prix_achat', str(resp.data))
+
+
+class MainOeuvreAChiffrerTest(TestCase):
+    """XS-F12 — le devis de réparation annonce la main-d'œuvre, sans prix."""
+
+    setUp = XSAV3CreerDevisTest.setUp
+
+    def _main_oeuvre(self, heures):
+        self.ticket.heures_main_oeuvre = heures
+        return [li for li in lignes_devis_reparation(self.ticket)
+                if li['designation'].startswith("Main-d'œuvre")]
+
+    def test_temps_releve_sans_prix(self):
+        [ligne] = self._main_oeuvre(Decimal('2.00'))
+        self.assertEqual(ligne['designation'],
+                         "Main-d'œuvre — temps relevé : 2 h — à chiffrer")
+        self.assertEqual(ligne['prix_unitaire'], 0)
+        [ligne] = self._main_oeuvre(Decimal('1.50'))
+        self.assertIn('1,5 h', ligne['designation'])
+
+    def test_temps_inconnu_sans_duree(self):
+        for heures in (None, Decimal('0')):
+            [ligne] = self._main_oeuvre(heures)
+            self.assertEqual(ligne['designation'], "Main-d'œuvre — à chiffrer")
+
+    def test_ligne_absente_du_devis_signalee_au_chatter(self):
+        """Les ventes écartent encore une ligne sans article : jamais en
+        silence, l'historique du ticket la réclame."""
+        self.ticket.heures_main_oeuvre = Decimal('2')
+        self.ticket.save(update_fields=['heures_main_oeuvre'])
+        resp = self.api.post(
+            f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
+            {}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        devis = Devis.objects.get(pk=resp.data['devis_id'])
+        posee = any(li.designation.startswith("Main-d'œuvre")
+                    for li in devis.lignes.all())
+        notes = ' '.join(self.ticket.activites.values_list('body', flat=True))
+        self.assertTrue(
+            posee or "à ajouter à la main : Main-d'œuvre — temps relevé : 2 h"
+            in notes, notes)

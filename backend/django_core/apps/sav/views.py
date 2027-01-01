@@ -67,7 +67,8 @@ from .query_params import (
     actifs_en_liste, archives_incluses, choix_param, date_param, entier_param,
 )
 from .pdf import fiche_synthese_ticket_pdf, rapport_intervention_pdf
-from .pieces_ticket import lignes_devis_reparation, pieces_facturables
+from .pieces_ticket import (
+    lignes_devis_reparation, noter_devis_cree, pieces_facturables)
 from .selectors_historique import HistoriqueLigneSerializer, historique_equipement
 from .serializers import (
     DowntimeEntreeSerializer, EquipementSerializer, TicketSerializer, TicketActivitySerializer,
@@ -2912,9 +2913,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
             ticket.devis_id_ext = devis.id
             ticket.save(update_fields=['devis_id_ext'])
-            activity.log_note(
-                ticket, request.user,
-                f'Devis de réparation {devis.reference} créé (brouillon)')
+            noter_devis_cree(ticket, devis, request.user)
         return Response(
             {'devis_id': devis.id, 'devis_reference': devis.reference},
             status=status.HTTP_201_CREATED)
