@@ -674,3 +674,11 @@
 .home-menu-bande-action { min-height: 44px; min-width: 10rem; }
 .home-menu--tactile .home-menu-bande-action { width: 100%; }
 .home-menu-bande-tout { width: 100%; min-height: 44px; color: var(--portal-fg); }
+
+/* L5 H2 — le chiffre d'une tuile, en mots, sous son nom. */
+.home-menu-tile-compte {
+  font-size: 0.8125rem;
+  line-height: 1rem;
+  color: var(--portal-fg-soft);
+  white-space: nowrap;
+}

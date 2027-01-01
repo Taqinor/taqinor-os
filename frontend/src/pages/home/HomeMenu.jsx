@@ -52,7 +52,7 @@ import { prefetchRoute } from '../../router/prefetchMap'
 import { EmptyState } from '../../ui/EmptyState'
 import { Button } from '../../ui/Button'
 import { useIsAdmin } from '../../hooks/useHasPermission'
-import useAppBadges, { useATraiter } from '../../lib/apps/useAppBadges'
+import { badgesDepuisLignes, useATraiter } from '../../lib/apps/useAppBadges'
 import BandeATraiter from './BandeATraiter'
 import CarteAccueil from '../../features/onboarding/priseEnMain/CarteAccueil'
 // ODY6 — LE MÊME écran sert d'accueil mobile : sous 768 px la grille passe en
@@ -141,17 +141,11 @@ function CelluleApp({
             size="lg"
             style={{ '--app-icon-size': 'var(--home-tile-size, 64px)' }}
           />
-          {/* ODY10 — badge vivant : rendu APRÈS la grille (la réponse fédérée
-              arrive plus tard), jamais un « 0 », et absent pour une app dont
-              le module est désactivé (le serveur ne l'émet même pas). */}
-          {badge && (
-            <span className="home-menu-tile-badge" title={badge.label}>
-              <span aria-hidden="true">{badge.valeur}</span>
-              <span className="sr-only">{`${badge.valeur} — ${badge.label}`}</span>
-            </span>
-          )}
         </span>
         <span className="home-menu-tile-label">{app.label}</span>
+        {/* L5 H2 — ce qui attend la personne dans cette app, avec son mot ;
+            rien n'attend → aucun chiffre. */}
+        {badge && <span className="home-menu-tile-compte">{badge}</span>}
       </button>
       <button
         type="button"
@@ -203,10 +197,9 @@ function CelluleApp({
 /* AVIS62 — « Ma journée » du technicien, lue UNE fois (aucun appel sans l'app
    Visites ; un échec de lecture ne casse jamais le menu). E6 : « aucune visite »
    et « lecture en panne » sont deux états distincts ; `relire` réessaie, et rien
-   ne s'affiche la première seconde d'attente. AVIS330 : la même
+   ne s'affiche la première seconde d'attente. AVIS330 : cette
    lecture sert la carte « Reprendre la visite » (arrivée pointée, non terminée,
-   même règle que `MaJourneePage`) ET le badge de la tuile Visites. */
-const STATUTS_CLOS = ['terminee', 'validee', 'annulee']
+   même règle que `MaJourneePage`). */
 function useMaJournee(aAppVisites) {
   const [visites, setVisites] = useState([])
   // 'attente' → 'lente' (1 s) → 'lue' | 'panne' → 'relance' (nouvel essai).
@@ -285,29 +278,10 @@ export default function HomeMenu() {
   // ODY32 — l'app d'où l'on ressort : c'est SA tuile qui doit récupérer le
   // focus, pour que sortir et revenir ne perde jamais la place du clavier.
   const [derniereApp] = useState(readLastApp)
-  // ODY10 — badges vivants : UN appel agrégé (endpoint fédéré ARC40), cache
-  // court, JAMAIS bloquant — `{}` au premier rendu, la grille est peinte
-  // d'abord et les compteurs arrivent ensuite.
-  const badgesFederes = useAppBadges()
-  // L5 H1 — ce qui attend la personne.
+  // L5 H1/H2 — ce qui attend la personne : la bande ET le chiffre des tuiles,
+  // d'un seul appel JAMAIS bloquant (la grille est peinte d'abord).
   const aTraiter = useATraiter()
-  // AVIS330 — la tuile Visites compte SES visites non terminées du jour (le
-  // compte fédéré est celui de la société) ; journée vide → badge fédéré.
-  const visitesComptees = maJournee.filter((v) => !STATUTS_CLOS.includes(v.statut))
-  const nbVisitesDuJour = visitesComptees.length
-  // La journée servie contient aussi les retards : le libellé le dit quand il y en a.
-  const avecRetard = visitesComptees.some(
-    (v) => v.jourServi && v.date_prevue && v.date_prevue < v.jourServi)
-  const badges = useMemo(() => (nbVisitesDuJour > 0
-    ? {
-      ...badgesFederes,
-      visites: {
-        valeur: nbVisitesDuJour,
-        label: avecRetard ? 'Mes visites du jour et en retard' : 'Mes visites du jour',
-        unite: '',
-      },
-    }
-    : badgesFederes), [badgesFederes, nbVisitesDuJour, avecRetard])
+  const badges = useMemo(() => badgesDepuisLignes(aTraiter.lignes), [aTraiter.lignes])
   const [query, setQuery] = useState('')
   const [pinned, setPinned] = useState(readPinned)
   const [recent] = useState(readRecent)

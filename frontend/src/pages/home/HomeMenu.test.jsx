@@ -100,8 +100,7 @@ import {
   PINNED_KEY, RECENT_KEY, ORDER_KEY, applyOrder, resumeKey, resumeTarget, LAST_APP_KEY,
 } from '../../lib/apps/appPrefs'
 import { APP_RESUME_KEY, APP_RESUME_ALWAYS, APP_RESUME_NEVER } from '../preferences/prefs'
-import { _resetBadgeCache, _resetATraiterCache } from '../../lib/apps/useAppBadges'
-import { reinitialiserBadgeTaches } from '../../features/taches/useBadgeTaches'
+import { _resetATraiterCache } from '../../lib/apps/useAppBadges'
 import contratPriseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
 // L5 — réponse « rien n’attend », la forme EXACTE du contrat de `a-traiter`.
@@ -192,32 +191,26 @@ describe('ODY2 — HomeMenu (rendu)', () => {
     navigateMock.mockClear()
     prefetchMock.mockClear()
     badgesMock.mockClear()
-    _resetBadgeCache()
   })
 
-  it('ODY10 — UN seul appel agrégé pour les badges, et la grille est peinte avant', () => {
-    renderHome()
-    // La grille est là AVANT toute réponse de badges (aucun await ici).
+  it('L5 H2 — un seul appel `a-traiter`, jamais `kpi-federes`, et la grille est peinte avant', async () => {
+    renderHome({ permissions: ['taches_voir'] })
+    // La grille est là AVANT toute réponse (aucun await ci-dessus).
     expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0)
-    expect(badgesMock).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(aTraiterMock).toHaveBeenCalledTimes(1))
+    expect(badgesMock).not.toHaveBeenCalled()
+    expect(lireBadgeMock).not.toHaveBeenCalled()
   })
 
-  it('ODY10 — un badge reçu s’affiche sur la tuile de SON app', async () => {
-    badgesMock.mockImplementationOnce(() => Promise.resolve({
-      data: { badges: [{ app: 'crm', valeur: 7, label: 'Relances en retard' }] },
-    }))
+  it('L5 H2 — le chiffre d’une tuile est dit avec son mot, sur SON app', async () => {
+    aTraiterMock.mockImplementation(() => servir([
+      ligne('relances_retard', 7), ligne('relances_jour', 4),
+    ]))
     renderHome()
-    await waitFor(() => expect(within(celluleDe('CRM')).getByTitle('Relances en retard'))
-      .toHaveTextContent('7'))
-    // Les autres apps restent sans badge.
-    expect(within(celluleDe('Ventes')).queryByTitle('Relances en retard')).toBeNull()
-  })
-
-  it('ODY10 — une erreur réseau laisse simplement la grille sans compteurs', async () => {
-    badgesMock.mockImplementationOnce(() => Promise.reject(new Error('offline')))
-    renderHome()
-    await waitFor(() => expect(badgesMock).toHaveBeenCalled())
-    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0)
+    await waitFor(() => expect(celluleDe('CRM')).toHaveTextContent('7 en retard'))
+    // Rien d’autre : ni les relances du jour, ni un chiffre sur une autre app.
+    expect(celluleDe('CRM')).not.toHaveTextContent('4')
+    expect(ouvreur(celluleDe('Ventes')).textContent).toBe('Ventes')
   })
 
   it('ODY12 — le survol d’une tuile précharge le chunk de son cockpit', () => {
@@ -399,7 +392,6 @@ describe('ODY29 — reprise par app', () => {
     window.sessionStorage.clear()
     navigateMock.mockClear()
     badgesMock.mockClear()
-    _resetBadgeCache()
   })
 
   describe('le store de reprise (fonction pure)', () => {
@@ -494,7 +486,6 @@ describe('Poste partagé — favoris, récents et ordre propres à chaque compte
   beforeEach(() => {
     window.localStorage.clear()
     window.sessionStorage.clear()
-    _resetBadgeCache()
   })
 
   it('le compte suivant ne voit rien du précédent, qui retrouve tout en revenant', () => {
@@ -555,7 +546,6 @@ describe('ODY32 — retour de focus sur la tuile d’origine', () => {
     window.sessionStorage.clear()
     navigateMock.mockClear()
     badgesMock.mockClear()
-    _resetBadgeCache()
   })
 
   it('ressortir d’une app rend le focus à SA tuile, pas au champ', () => {
@@ -625,50 +615,15 @@ describe('AVIS62 — HomeMenu : reprendre la visite commencée', () => {
 
   // AVIS330 — le badge de la tuile Visites compte SES visites du jour ; la
   // pastille « Reprendre » ne coexiste pas avec la carte de reprise.
-  it('AVIS330 — badge « 3 » = ses visites non terminées, pas les 35 de la société', async () => {
+  it('L5 H2 — la tuile Visites reprend le chiffre de `a-traiter`, pas le compte de la journée', async () => {
     moduleConfigs.push(visitesApp)
-    _resetBadgeCache()
-    badgesMock.mockImplementationOnce(() => Promise.resolve({
-      data: { badges: [{ app: 'visites', valeur: 35, label: 'Visites à venir' }] },
-    }))
+    aTraiterMock.mockImplementation(() => servir([ligne('visites', 1)]))
     maJourneeMock.mockResolvedValue({ data: { visites: [
-      { id: 1, statut: 'brouillon' }, { id: 2, statut: 'en_cours' },
-      { id: 3, statut: 'brouillon' }, { id: 4, statut: 'terminee' },
+      { id: 1, statut: 'brouillon' }, { id: 2, statut: 'en_cours' }, { id: 3, statut: 'brouillon' },
     ] } })
     renderHome()
-    expect(await screen.findByText('3 — Mes visites du jour')).toBeInTheDocument()
-    expect(screen.queryByText(/35/)).toBeNull()
-  })
-
-  it('L5 H3 — le libellé du badge dit qu’il compte aussi les visites en retard', async () => {
-    moduleConfigs.push(visitesApp)
-    maJourneeMock.mockResolvedValue({ data: { date: '2026-12-05', visites: [
-      { id: 1, statut: 'brouillon', date_prevue: '2026-11-29' },
-      { id: 2, statut: 'brouillon', date_prevue: '2026-12-05' },
-    ] } })
-    renderHome()
-    expect(await screen.findByText('2 — Mes visites du jour et en retard')).toBeInTheDocument()
-  })
-
-  it('L5 H3 — sans visite en retard comptée, le libellé reste « du jour »', async () => {
-    moduleConfigs.push(visitesApp)
-    maJourneeMock.mockResolvedValue({ data: { date: '2026-12-05', visites: [
-      { id: 1, statut: 'terminee', date_prevue: '2026-11-29' },
-      { id: 2, statut: 'brouillon', date_prevue: '2026-12-05' },
-    ] } })
-    renderHome()
-    expect(await screen.findByText('1 — Mes visites du jour')).toBeInTheDocument()
-  })
-
-  it('AVIS330 — journée vide : le badge fédéré reste', async () => {
-    moduleConfigs.push(visitesApp)
-    _resetBadgeCache()
-    badgesMock.mockImplementationOnce(() => Promise.resolve({
-      data: { badges: [{ app: 'visites', valeur: 35, label: 'Visites à venir' }] },
-    }))
-    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
-    renderHome()
-    expect(await screen.findByText('35 — Visites à venir')).toBeInTheDocument()
+    await waitFor(() => expect(ouvreur(celluleDe('Visites'))).toHaveTextContent('1 visite'))
+    expect(ouvreur(celluleDe('Visites'))).not.toHaveTextContent('3')
   })
 
   it('AVIS330 — carte de reprise affichée : aucune pastille « Reprendre » sur la tuile Visites', async () => {
@@ -721,8 +676,6 @@ describe('E12 — une source en panne ne vide jamais l’accueil', () => {
 
   beforeEach(() => {
     window.localStorage.clear()
-    _resetBadgeCache()
-    reinitialiserBadgeTaches()
     navigateMock.mockReset()
     badgesMock.mockClear()
     maJourneeMock.mockReset()
@@ -800,23 +753,10 @@ describe('E12 — une source en panne ne vide jamais l’accueil', () => {
     }
   })
 
-  it('pastilles fédérées en erreur', async () => {
-    badgesMock.mockImplementationOnce(panne)
+  it('chiffres des tuiles en erreur', async () => {
+    aTraiterMock.mockImplementation(panne)
     renderHome()
-    await grilleIntacte(badgesMock)
-  })
-
-  it('pastille Tâches en erreur', async () => {
-    lireBadgeMock.mockImplementation(panne)
-    renderHome({ permissions: ['taches_voir'] })
-    await grilleIntacte(lireBadgeMock)
-  })
-
-  it('pastille Tâches : la seconde lecture (Aujourd’hui) en erreur', async () => {
-    lireBadgeMock.mockResolvedValue({ data: { n: 2 } })
-    lireAujourdhuiMock.mockImplementation(panne)
-    renderHome({ permissions: ['taches_voir'] })
-    await grilleIntacte(lireAujourdhuiMock)
+    await grilleIntacte(aTraiterMock)
   })
 
   it('journée des visites en erreur', async () => {
