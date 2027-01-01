@@ -1,36 +1,36 @@
-# Portail client, lots 1 et 4 : rapport (01/01/2027)
+# Portail client, lots 1, 3 (PT-15) et 4 : rapport (01/01/2027)
 
-Branche : `claude/exciting-rubin-yvd6un` (et non `l5-pp/portail-lot1` : la session n'a le droit de pousser que celle-ci), sur `origin/main` 0bf8ae9939. Aucune PR.
+Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` 0bf8ae9939. Aucune PR, rien en ligne. Aucune migration, aucune dépendance.
 
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
-| PT-18, lien de **suivi** | fait | 27d07f89fb | 3 tests `test_pt18_*` (`installations/tests_suivi_client.py`), 2 tests « PT-18 » (`InterventionPublicPages.test.jsx`) |
-| PT-18, lien de **paiement** | non fait | | `/payer` et sa vue appartiennent à Ventes/Facturation, hors du lot |
-| PT-20, **bureau** | fait | a227a41223 | 2 tests « PT-20 » (`ComptesPortailAdmin.test.jsx`), rouges sans la correction |
-| PT-20, **côté client** | sauté | | « Mon équipe » est dans le portail à onglets (D-PP-1) |
-| PT-21 | fait | ae0a094075 | test « PT-21 » (même fichier), rouge sans la correction |
-| PT-22 | sauté | | « Mes contrats » est dans le portail à onglets (D-PP-1) |
-| PT-01 à PT-04 | sautées | | elles ne portent que sur le portail à onglets, que D-PP-1 laisse « en l'état, sans développement » |
+| PT-15 et lien refait par le bureau | fait | a761489487 | 3 tests `test_pt15_*` (`installations/tests_suivi_client.py`) ; ancienne règle remise : 1 rouge |
+| PT-01 | fait | 515b8cdb54 | `PortalLayout.test.jsx` ; 11 pages mesurées à 360 x 800 |
+| PT-02 | fait | 76cae1d0f6 | même fichier ; 11 pages à 390 px en arabe |
+| PT-03 | fait | f63a61d6b0 | même fichier ; 11 pages à 1440 x 900, FR et AR |
+| PT-04 | fait | 85efad3f5c | même fichier ; avertissements : 5 avant, 0 après, la page le dit une fois |
+| PT-20, bureau puis client | fait | a227a41223, 6045a621c4 | `ComptesPortailAdmin.test.jsx`, `PortailClientEquipe.test.jsx` |
+| PT-21 | fait | ae0a094075 | `ComptesPortailAdmin.test.jsx` |
+| PT-22 | fait | eda04e00e3 | `PortailClientContrats.test.jsx` |
+| PT-18, lien de **suivi** | fait | 27d07f89fb | 3 tests `test_pt18_*`, 2 tests « PT-18 » (`InterventionPublicPages.test.jsx`) |
+| PT-18, lien de **paiement** | non fait | | `/payer` reste à Ventes/Facturation |
 
-## Ce qui change
-- Lien de suivi mort ou inconnu : page neutre, bouton « Demander un nouveau lien », puis « Demande envoyée ». Même réponse dans tous les cas. Lien reconnu : une tâche et une notification au responsable du chantier (à défaut son créateur, à défaut le commercial du lead) et une ligne au fil ; un second appui n'ajoute rien.
-- Route neuve : `POST /api/django/public/installations/intervention/<jeton>/nouveau-lien/`, 5 appuis par minute au plus. Code dans `installations/demande_lien.py`. Aucune migration, aucune dépendance.
-- Écarts avec la maquette : pas de bouton « العربية » (PT-41) ; l'état « Demande envoyée », non dessiné, est le mien.
+## Choix faits, à connaître
+- **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
+- **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.
+- Inchangé : une intervention autre qu'une pose et sans date perd son lien quand elle est terminée ; le bureau peut le refaire.
+- **Portail à onglets** : au téléphone la barre d'onglets défile et montre l'onglet ouvert ; au doigt 48 px, action principale 56 px. Même coquille, donc aussi les portails fournisseur et partenaire (non mesurés).
+- PT-22 : seule la résiliation est confirmée, pas le renouvellement.
 
 ## Sortie réelle
-- `manage.py test apps.installations.tests_suivi_client` : Ran 87 tests, OK. Mutant « lien encore servi » : 1 rouge.
-- Gardes des routes publiques et droits (6 modules) : Ran 136 tests, OK.
-- `vitest` (pages/installations, installations/client, portail) : 72 fichiers, 1232 tests verts. `node --test` : 4587 tests, 0 échec. `eslint`, `flake8` : rien.
-- `check_forme_code.py --base origin/main` : OK. `check_openapi_schema.py`, `check_api_shapes.py` : OK.
-- Page regardée au navigateur, serveur simulé : 360, 390 et 1440 px, aucun débordement.
+- Django, 7 modules du lien de suivi : Ran 240 tests, OK. `vitest` portail et routeur : 233 verts. `node --test` : 4587, 0 échec.
+- `check_forme_code.py`, `check_openapi_schema.py`, `check_api_shapes.py`, `lint-imports`, `eslint`, `flake8` : OK.
+- Mesures au navigateur, serveur simulé avec les exemples de contrat : 44 pages, aucun élément hors écran.
 
 ## Non vérifié
-- Base de test créée depuis les modèles, sans rejouer les migrations. ERP complet, tests de bout en bout et toute la suite Django non lancés ; une phrase de `e2e/acceptation/chantiers.spec.js` a suivi le nouveau texte, sans être rejouée.
-- `scripts/ci_guards.py stage-names` : 2 tests de `TestControleBranche` rouges ici, rouges aussi sur `origin/main` dans ce conteneur.
+- Ni l'ERP complet, ni les tests de bout en bout, ni toute la suite Django. Base de test créée sans rejouer les migrations.
+- `ci_guards.py stage-names` (premier envoi) : 2 tests `TestControleBranche` rouges ici, rouges aussi sur `origin/main`.
 
-## Vu hors du lot
-- **Le bureau ne peut pas rallumer un lien mort.** « Générer le lien de suivi » rend le même jeton, et le lien s'éteint un jour après la réception. La demande arrive, mais il n'y a pas de lien neuf à renvoyer sans nouvelle date de passage.
-
-## Questions pour le fondateur
-1. Combien de temps le lien de suivi doit-il rester ouvert après la réception (un jour aujourd'hui) ?
-2. D-PP-1 interdit-elle aussi les petites réparations du portail à onglets (PT-01 à 04, confirmations PT-20 et PT-22) ?
+## Vu hors du lot, non touché
+- Portail à onglets : titre, texte et première carte se touchent (l'espacement de la coquille n'atteint pas le contenu des pages).
+- En arabe, 7 onglets sur 11 et le contenu restent en français (PP-E0-18).
