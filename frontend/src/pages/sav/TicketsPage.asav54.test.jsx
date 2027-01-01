@@ -15,6 +15,8 @@ const serveur = vi.hoisted(() => ({
     2: { id: 2, reference: 'SAV-2', statut: 'nouveau', equipement: 977, cause: null, remede: null },
     3: { id: 3, reference: 'SAV-3', statut: 'nouveau', equipement: 977, cause: null, remede: null },
     4: { id: 4, reference: 'SAV-4', statut: 'resolu', equipement: 978, cause: null, remede: null },
+    5: { id: 5, reference: 'SAV-5', statut: 'en_cours', type: 'correctif', priorite: 'normale', equipement: 979, cause: null, remede: null },
+    6: { id: 6, reference: 'SAV-6', statut: 'resolu', type: 'correctif', priorite: 'normale', equipement: 980, cause: null, remede: null },
   },
   journal: [],
 }))
@@ -35,7 +37,7 @@ vi.mock('../../features/sav/store/ticketsSlice', async (io) => (await import('./
 }))
 vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailMocks.js')).savApiMock({
   getTicket: vi.fn((id) => Promise.resolve({ data: serveur.tickets[id] })),
-  getCausesDefaillance: vi.fn(() => Promise.resolve({ data: [{ id: 11, nom: 'Surchauffe' }] })),
+  getCausesDefaillance: vi.fn(() => Promise.resolve({ data: [{ id: 11, nom: 'Surchauffe' }, { id: 12, nom: 'Câblage' }] })),
   getRemedesDefaillance: vi.fn(() => Promise.resolve({ data: [{ id: 21, nom: 'Remplacement ventilateur' }] })),
   resoudreTicket: vi.fn((id) => {
     serveur.journal.push(`POST resoudre ${id}`)
@@ -125,4 +127,50 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     await waitFor(() => expect(serveur.tickets[4].statut).toBe('cloture'))
     expect(serveur.tickets[4].cause).toBeNull()
   }, 60000)
+
+  it('XS-S6 — les autres saisies partent à l\'ouverture de l\'assistant, et sa cause n\'est pas écrasée', async () => {
+    const user = userEvent.setup()
+    rendre(5)
+    await screen.findByText('Ticket SAV — SAV-5', { exact: false })
+    const choisir = async (courant, option) => {
+      await user.click(screen.getAllByRole('combobox').find((c) => c.textContent === courant))
+      await user.click(await screen.findByRole('option', { name: option }))
+    }
+    await choisir('Normale', 'Urgente')
+    await user.click(screen.getByRole('combobox', { name: 'Cause (fiche)' }))
+    await user.click(await screen.findByRole('option', { name: 'Câblage' }))
+    await choisir('En cours', 'Résolu')
+    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    expect(await screen.findByText(/étape 1 sur 2/)).toBeInTheDocument()
+    expect(serveur.tickets[5].priorite).toBe('urgente')
+    // L'assistant part de la cause choisie à la fiche.
+    await waitFor(() => expect(screen.getByLabelText(/Cause de la panne/).value).toBe('12'))
+    fireEvent.change(screen.getByLabelText(/Cause de la panne/), { target: { value: '11' } })
+    fireEvent.change(screen.getByLabelText(/Remède appliqué/), { target: { value: '21' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Résoudre le ticket' }))
+    await waitFor(() => expect(screen.queryByText(/étape 2 sur 2/)).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    await waitFor(() => expect(serveur.journal.filter((l) => l === 'PATCH 5')).toHaveLength(2))
+    expect(serveur.tickets[5].cause).toBe(11)
+  }, 120000)
+
+  it('XS-S6 — « Clôturer sans facture » envoie aussi les saisies faites après le refus', async () => {
+    const user = userEvent.setup()
+    rendre(6)
+    await screen.findByText('Ticket SAV — SAV-6', { exact: false })
+    const choisir = async (courant, option) => {
+      await user.click(screen.getAllByRole('combobox').find((c) => c.textContent === courant))
+      await user.click(await screen.findByRole('option', { name: option }))
+    }
+    await choisir('Résolu', 'Clôturé')
+    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    await user.click(await screen.findByRole('button', { name: 'Clôture rapide' }))
+    const bloc = await screen.findByTestId('cloture-sans-facture')
+    await choisir('Normale', 'Urgente')
+    fireEvent.change(screen.getByLabelText('Motif de la clôture sans facture'), { target: { value: 'Geste commercial' } })
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Clôturer sans facture' }))
+    await waitFor(() => expect(serveur.tickets[6].statut).toBe('cloture'))
+    expect(serveur.tickets[6].priorite).toBe('urgente')
+  }, 120000)
 })

@@ -190,6 +190,10 @@ export function chargeFicheTicket(fields, current) {
   return data
 }
 
+/** ASAV54 — passage à Résolu / Clôturé sans cause ET remède : l'assistant s'impose. */
+export const assistantRequis = (fields, current) => fields.statut !== current.statut
+  && ['resolu', 'cloture'].includes(fields.statut) && !(fields.cause && fields.remede)
+
 // Relecture B1 — un refus APRÈS l'enregistrement des champs (la transition de
 // statut) dit ce qui est enregistré et ce qui ne l'est pas.
 export const messageRefusFiche = (champsEnregistres, raison) => (champsEnregistres

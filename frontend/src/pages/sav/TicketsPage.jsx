@@ -92,7 +92,7 @@ import {
   toast,
 } from '../../ui'
 import {
-  annulerEditionStatut, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
+  annulerEditionStatut, assistantRequis, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
   parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
@@ -503,29 +503,29 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     cloture: savApi.cloturerTicket,
   }
 
+  // Envoie les champs CHANGÉS (`chargeFicheTicket`) et reprend le ticket servi.
+  const envoyerChamps = async (data = chargeFicheTicket(fields, current)) => {
+    const servi = await dispatch(updateTicket({ id, data })).unwrap()
+    setCurrent(servi)
+    remettreReserves(servi)
+    setEnregistree(servi)
+  }
+
   const save = async () => {
-    // ASAV54 — passage à Résolu / Clôturé sans cause + remède : l'assistant
-    // s'ouvre (transition d'abord, champs ensuite — ordre d'ASAV42).
-    if (fields.statut !== current.statut
-        && ['resolu', 'cloture'].includes(fields.statut)
-        && !(fields.cause && fields.remede)) {
-      setClotureCible(fields.statut)
-      return
-    }
+    // XS-S6 — l'assistant n'envoie que cause/remède : les autres saisies partent avant.
+    const assistant = assistantRequis(fields, current)
+    if (assistant && !Object.keys(chargeFicheTicket(fields, current)).length) { setClotureCible(fields.statut); return }
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
     setEnregistree(null)
     let champsEnregistres = false
     try {
-      // Relecture B1 — les champs CHANGÉS d'abord (`chargeFicheTicket`), l'action de
-      // statut ensuite : un refus des champs ne change PAS le statut. ASAV14 —
-      // date_resolution posée par le serveur.
-      const servi = await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap()
-      setCurrent(servi)
+      // Relecture B1 — champs d'abord, action de statut ensuite : un refus des champs
+      // ne change PAS le statut. ASAV14 — date_resolution posée par le serveur.
+      await envoyerChamps()
       champsEnregistres = true
-      remettreReserves(servi)
-      setEnregistree(servi)
+      if (assistant) { setClotureCible(fields.statut); return }
       const action = fields.statut && fields.statut !== current.statut ? STATUT_ACTION[fields.statut] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -555,6 +555,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setSaving(true)
     setSaveError(null)
     try {
+      const data = chargeFicheTicket(fields, current) // XS-S6 — même règle que `save`.
+      if (Object.keys(data).length) await envoyerChamps(data)
       await savApi.cloturerTicket(id, { sans_facture: true, motif: motifForce })
       const r = await savApi.getTicket(id)
       setCurrent(r.data)
