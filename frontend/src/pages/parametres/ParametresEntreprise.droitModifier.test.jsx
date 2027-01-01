@@ -78,6 +78,17 @@ describe("CCAT101 — ?onglet=<clé> ouvre l'onglet demandé", () => {
   })
 })
 
+describe('Sécurité du compte — changer son mot de passe part vraiment', () => {
+  beforeEach(() => definirProfil(PROFIL))
+  afterEach(cleanup)
+
+  it('son formulaire n’est dans aucun autre (Chrome rechargerait la page sans rien envoyer)', async () => {
+    rendreParametresEntreprise({ role: 'admin', permissions: [] }, '/parametres?onglet=securite_compte')
+    const champ = await screen.findByLabelText('Mot de passe actuel')
+    expect(champ.form.parentElement.closest('form')).toBeNull()
+  })
+})
+
 describe("Étapes chantier — « Ajouter » n'écrit que l'étape", () => {
   const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier', 'passe_outre_directeur'] }
   beforeEach(() => {
