@@ -919,16 +919,10 @@
     metrique ∈ {ca_signe, nb_contacts, nb_devis, nb_leads, nb_rdv}
 - frontend/src/api/crmApi.js :: createPointContact -> /api/django/crm/points-contact  [PointContactSerializer]
     champs: canal, canal_libelle, company, cout, date_contact, date_modification, detail, id, lead, lead_nom, ordre, saisi_le, saisi_par, saisi_par_nom, source
-    canal ∈ {autre, google_ads, meta_ads, reference, site_web, telephone, walk_in, whatsapp_ctwa}
 - frontend/src/api/crmApi.js :: createSavedView -> /api/django/crm/vues-enregistrees  [SavedViewSerializer]
     champs: created_at, id, name, page, payload, rank, user
 - frontend/src/api/crmApi.js :: createSiteProfile -> /api/django/crm/site-profiles  [SiteProfileSerializer]
     champs: client, company, conso_mensuelle_kwh, date_creation, date_modification, ete_differente, facture_ete, facture_hiver, gps_lat, gps_lng, id, inclinaison_deg, ombrage, ombrage_notes, orientation, pompe_actuelle_cv, pompe_debit_m3h, pompe_hmt_m, raccordement, regularisation_8221, surface_toiture_m2, tranche_onee, type_installation, type_toiture
-    ombrage ∈ {aucun, important, partiel}
-    orientation ∈ {autre, est, ouest, sud, sud_est, sud_ouest}
-    raccordement ∈ {aucun, inconnu, monophase, triphase}
-    type_installation ∈ {agricole, commercial, industriel, residentiel}
-    type_toiture ∈ {autre, bac_acier, fibrociment, terrasse_beton, tole_metal, tuiles}
 - frontend/src/api/crmApi.js :: creerExperienceCadence -> /api/django/crm/experiences-cadence  [ExperienceCadenceSerializer]
     champs: changement, date, date_lecture, effet_attendu, id, metrique, resultat
 - frontend/src/api/crmApi.js :: deleteAppointment -> /api/django/crm/appointments/<>  [AppointmentSerializer]
@@ -985,11 +979,6 @@
     champs: actif, equipe, facture_max, facture_min, id, membre, membre_nom, ordre, sources, types_installation, villes
 - frontend/src/api/crmApi.js :: getSiteProfiles -> /api/django/crm/site-profiles  [SiteProfileSerializer]
     champs: client, company, conso_mensuelle_kwh, date_creation, date_modification, ete_differente, facture_ete, facture_hiver, gps_lat, gps_lng, id, inclinaison_deg, ombrage, ombrage_notes, orientation, pompe_actuelle_cv, pompe_debit_m3h, pompe_hmt_m, raccordement, regularisation_8221, surface_toiture_m2, tranche_onee, type_installation, type_toiture
-    ombrage ∈ {aucun, important, partiel}
-    orientation ∈ {autre, est, ouest, sud, sud_est, sud_ouest}
-    raccordement ∈ {aucun, inconnu, monophase, triphase}
-    type_installation ∈ {agricole, commercial, industriel, residentiel}
-    type_toiture ∈ {autre, bac_acier, fibrociment, terrasse_beton, tole_metal, tuiles}
 - frontend/src/api/crmApi.js :: getVisitesExternes -> /api/django/crm/visites-externes  [VisiteExterneSerializer]
     champs: appareil_id, contexte, created_at, duree_s, id, ip, langue, lead, lead_nom, point, point_display, terminee, token_suffixe, user_agent
     point ∈ {booking, proposition, questionnaire, tunnel_lead, visite_site}
@@ -1015,11 +1004,6 @@
     type_client ∈ {entreprise, particulier}
 - frontend/src/api/crmApi.js :: updateSiteProfile -> /api/django/crm/site-profiles/<>  [SiteProfileSerializer]
     champs: client, company, conso_mensuelle_kwh, date_creation, date_modification, ete_differente, facture_ete, facture_hiver, gps_lat, gps_lng, id, inclinaison_deg, ombrage, ombrage_notes, orientation, pompe_actuelle_cv, pompe_debit_m3h, pompe_hmt_m, raccordement, regularisation_8221, surface_toiture_m2, tranche_onee, type_installation, type_toiture
-    ombrage ∈ {aucun, important, partiel}
-    orientation ∈ {autre, est, ouest, sud, sud_est, sud_ouest}
-    raccordement ∈ {aucun, inconnu, monophase, triphase}
-    type_installation ∈ {agricole, commercial, industriel, residentiel}
-    type_toiture ∈ {autre, bac_acier, fibrociment, terrasse_beton, tole_metal, tuiles}
 - frontend/src/api/customFieldsApi.js :: deleteDef -> /api/django/custom-fields/definitions/<>  [CustomFieldDefSerializer]
     champs: actif, code, conditions, formule, ia_prompt, id, libelle, module, obligatoire, options, ordre, relation_module, rollup_config, type, verrouille, visible_liste
     module ∈ {client, devis, document, employe, fournisseur, installation, lead, produit, ticket}
