@@ -12,13 +12,10 @@ import { lireSourcesDevisList } from './devisList/lireSources.mjs'
 const SRC = lireSourcesDevisList()
 
 test('VX222 : un bouton « Relancer » n\'apparaît que sur un devis « envoye »', () => {
-  // SPL203 — épingle sur le commentaire du BOUTON (DevisRow), unique dans les
-  // sources concaténées (le handler porte aussi « VX222 — « Relancer » »).
-  const btn = SRC.slice(SRC.indexOf('VX222 — « Relancer » : pendant devis'),
-    SRC.indexOf('VX222 — « Relancer » : pendant devis') + 700)
-  assert.match(btn, /d\.statut === 'envoye'/)
-  assert.match(btn, /onClick=\{\(\) => handleRelancer\(d\)\}/)
-  assert.match(btn, /Relancer/)
+  // Lot 8 — la table des actions décide QUAND, le bouton partagé dit QUOI.
+  assert.match(SRC, /const attendReponse = \(d\) => d\.statut === 'envoye' && d\.is_active !== false/)
+  assert.match(SRC, /cle: 'relancer', libelle: 'Relancer',\s*quand: \(d, droits\) => attendReponse\(d\) && droits\.peutModifier/)
+  assert.match(SRC, /relancer: \(\) => ctx\.handleRelancer\(d\)/)
 })
 
 test('VX222 : « Relancer » rouvre l\'aperçu WhatsApp EXISTANT en mode relance (lecture seule)', () => {

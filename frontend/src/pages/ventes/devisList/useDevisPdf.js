@@ -89,6 +89,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
   // second job (un seul dispatch(genererPdfDevis) par appel de genererUnPdf).
   const [pdfSlowPoll, setPdfSlowPoll] = useState({}) // id → true
   const [pdfSuivi, setPdfSuivi] = useState({}) // id → true tant que la demande est suivie
+  const [pdfEchec, setPdfEchec] = useState({}) // id → true : la dernière génération a échoué, la rangée le dit
   // WIR217 — les minuteries de sondage PDF, et le drapeau d'annulation. Sans
   // eux, quitter l'écran pendant une génération laissait la boucle vivante :
   // elle continuait d'appeler l'API et de poser du state sur un composant
@@ -256,6 +257,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
     setPdfGenerating(prev => ({ ...prev, [d.id]: true }))
     const finGeneration = () => setPdfSuivi(prev => ({ ...prev, [d.id]: false }))
     setPdfSlowPoll(prev => ({ ...prev, [d.id]: false }))
+    setPdfEchec(prev => ({ ...prev, [d.id]: false }))
     try {
       // QJR624 (D-QJR5-10) — l'« acompte personnalisé » n'est plus une option
       // de rendu : il est ÉCRIT dans l'échéancier du devis AVANT le rendu
@@ -334,6 +336,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
             // ACTIONNABLE (le message du serveur nomme la cause).
             setPdfSlowPoll(prev => ({ ...prev, [d.id]: false }))
             finGeneration()
+            setPdfEchec(prev => ({ ...prev, [d.id]: true }))
             toast.error(
               `${d.reference} : la génération du PDF a échoué${res.data.erreur ? ` — ${res.data.erreur}` : '.'}`,
               { action: { label: 'Réessayer', onClick: () => genererUnPdf(d, { autoOpen }) } },
@@ -540,6 +543,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
     pdfGenerating,
     pdfSlowPoll,
     pdfSuivi,
+    pdfEchec,
     pdfDownloading,
     previewDevis,
     setPreviewDevis,

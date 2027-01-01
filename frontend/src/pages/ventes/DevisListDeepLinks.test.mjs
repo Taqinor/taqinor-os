@@ -20,16 +20,14 @@ test('QX12 : statutFilter se pré-règle depuis ?statut= au montage', () => {
   assert.match(block, /return s && \(s === 'tous' \|\| STATUT_DISPLAY\[s\]\) \? s : 'tous'/)
 })
 
-test('QX12 : highlightId se lit depuis ?devis= au montage', () => {
-  const block = SRC.slice(
-    SRC.indexOf('const [highlightId, setHighlightId] = useState('),
-    SRC.indexOf('const [highlightId, setHighlightId] = useState(') + 400)
-  assert.match(block, /searchParams\.get\('devis'\)/)
-  assert.match(block, /Number\(v\)/)
+test('QX12 : highlightId se lit dans ?devis= à CHAQUE rendu (lot 8 : le devis ouvert vit dans l\'adresse)', () => {
+  assert.match(SRC, /const highlightId = entier\(searchParams\.get\('devis'\)\)/)
+  // Un identifiant illisible ne désigne aucun devis.
+  assert.match(SRC, /const entier = \(v\) => \(\/\^\\d\+\$\/\.test\(v \?\? ''\) && Number\(v\) > 0 \? Number\(v\) : null\)/)
 })
 
 test('QX12 : un effet fait défiler jusqu\'à la ligne ciblée une fois les devis chargés', () => {
-  assert.match(SRC, /useEffect\(\(\) => \{\s*if \(!highlightId \|\| loading\) return/)
+  assert.match(SRC, /if \(!highlightId \|\| loading \|\| defile\.current === highlightId\) return/)
   assert.match(SRC, /getElementById\(`devis-row-\$\{highlightId\}`\)/)
   assert.match(SRC, /scrollIntoView/)
 })

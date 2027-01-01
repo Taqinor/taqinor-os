@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen, cleanup, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { configureStore } from '@reduxjs/toolkit'
 
 /* CHT21(a) — `handleChantier` naviguait vers la liste nue `/chantiers`,
@@ -36,7 +35,7 @@ import installationsApi from '../../api/installationsApi'
 // ARC49 — le tableau DevisList passe par le moteur `ui/datatable` (useDensity),
 // qui EXIGE un <ThemeProvider> (présent en prod via <Layout>).
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
-import { renderListAvecStore } from './devisList.testHelpers.jsx'
+import { choisir, renderListAvecStore } from './devisList.testHelpers.jsx'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 function makeStore(devis, permissions = []) {
@@ -59,10 +58,8 @@ describe('DevisList — CHT21(a) deep-link chantier', () => {
       client_nom: 'Amine', date_creation: '2026-07-01', total_ttc: '100000',
       version: 1, chantier: { id: 55, reference: 'CH-0055', statut: 'signe' },
     }]
-    const user = userEvent.setup()
     renderList(devis)
-    await user.click(screen.getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Voir le chantier CH-0055/ }))
+    await choisir('DEV-0007', /Voir le chantier CH-0055/)
     expect(navigateMock).toHaveBeenCalledWith('/chantiers?id=55')
   })
 
@@ -72,10 +69,8 @@ describe('DevisList — CHT21(a) deep-link chantier', () => {
       client_nom: 'Amine', date_creation: '2026-07-01', total_ttc: '100000',
       version: 1, chantier: null,
     }]
-    const user = userEvent.setup()
     renderList(devis)
-    await user.click(screen.getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Créer le chantier/ }))
+    await choisir('DEV-0007', /Créer le chantier/)
     await waitFor(() => expect(installationsApi.createFromDevis).toHaveBeenCalledWith(7))
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/chantiers?id=99'))
   })

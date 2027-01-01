@@ -708,8 +708,8 @@ test('CALX386: atelier → simulation → électrique → documents → devis �
     const ligne = page.locator(`#devis-row-${devisId}`)
     await expect(ligne).toBeVisible({ timeout: 15_000 })
     await ligne.getByRole('button', { name: /Plus d.actions/ }).click()
-    await page.getByRole('menuitem', { name: 'Éditer' }).click()
-    // QJR540 — « Éditer » ouvre l'Édition complète (`?edit=`), qui monte le bloc.
+    await page.getByRole('menuitem', { name: 'Modifier' }).click()
+    // QJR540 — « Modifier » ouvre l'Édition complète (`?edit=`), qui monte le bloc.
     await expect(page).toHaveURL(new RegExp(`edit=${devisId}`), { timeout: 15_000 })
     // Silencieux quand le devis n'a pas (encore) de calepinage résolu côté
     // serveur (`BlocCalepinageDevis.jsx` : « jamais un bloc vide ») — mais

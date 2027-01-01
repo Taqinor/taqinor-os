@@ -13,9 +13,13 @@ const COLONNES = {
     ['client', 'Client', 'devis-col-client', ''], [null, 'Référence', 'devis-col-ref'],
     ['modification', 'Dernière modification', 'devis-col-modif', ''], ['total', 'Total TTC', 'devis-col-total ta-right', '-'],
   ],
+  compacte: [
+    ['client', 'Client', 'devis-col-client', ''], [null, 'État', 'devis-col-etat'],
+    ['total', 'Total TTC', 'devis-col-total ta-right', '-'],
+  ],
 }
 // L'ordre servi sans choix : les derniers créés d'abord, ou les brouillons touchés il y a le plus longtemps.
-const PAR_DEFAUT = { liste: '-date_creation', brouillons: 'modification' }
+const PAR_DEFAUT = { liste: '-date_creation', brouillons: 'modification', compacte: '-date_creation' }
 
 function EnteteTri({ cle, libelle, classe, premierSens, courant, trier }) {
   const actif = courant === cle || courant === `-${cle}`
@@ -54,12 +58,12 @@ export default function EntetesTableau({ disposition, tri, trier, toutCoche, bas
   const courant = tri || PAR_DEFAUT[disposition]
   return (
     <>
-      {caseTout}
+      {disposition !== 'compacte' && caseTout}
       {COLONNES[disposition].map(([cle, libelle, classe, premierSens]) => (cle
         ? <EnteteTri key={libelle} {...{ cle, libelle, classe, premierSens, courant, trier }} />
         : <th key={libelle} className={classe}>{libelle}</th>
       ))}
-      <th className="devis-col-actions"><span className="sr-only">Actions</span></th>
+      {disposition !== 'compacte' && <th className="devis-col-actions"><span className="sr-only">Actions</span></th>}
     </>
   )
 }

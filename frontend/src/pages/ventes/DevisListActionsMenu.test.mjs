@@ -6,6 +6,7 @@
 //   node --test src/pages/ventes/DevisListActionsMenu.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { lireSourcesDevisList } from './devisList/lireSources.mjs'
 
 // SPL203 — DevisList.jsx + devisList/*.{js,jsx} (le code suit ses déplacements).
@@ -16,16 +17,13 @@ test('QX27 : menu de ligne ui/MenuActionsLigne, entrées DropdownMenu de ../../u
   assert.match(SRC, /DropdownMenuItem, DropdownMenuLabel,/)
 })
 
-test('QX27 : les actions secondaires sont dans le menu « ⋯ », plus des boutons directs', () => {
-  // VX20 a réaligné le menu de ligne sur `align="end"` et y a replié davantage
-  // d'actions : on découpe TOUT le contenu du menu (jusqu'à sa fermeture).
-  const start = SRC.indexOf('<MenuActionsLigne declencheur=')
-  assert.ok(start > 0, 'menu de la ligne devis introuvable')
-  const block = SRC.slice(start, SRC.indexOf('</MenuActionsLigne>', start))
-  assert.match(block, /Réviser \(nouvelle version\)/)
-  assert.match(block, /Approuver la remise/)
-  assert.match(block, /Contacter mon supérieur/)
-  assert.match(block, /Envoyer par email/)
+// Lot 8 (V-E-10) — le menu est DÉCRIT une fois dans actionsDevis.js : on lit cette description.
+const MENU = fs.readFileSync(new URL('./devisList/actionsDevis.js', import.meta.url), 'utf8')
+
+test('QX27 : les actions secondaires sont dans le menu « ••• », plus des boutons directs', () => {
+  for (const libelle of ['Réviser (nouvelle version)', 'Approuver la remise', 'Contacter mon supérieur', 'Envoyer par email']) {
+    assert.ok(MENU.includes(`libelle: '${libelle}'`), `« ${libelle} » absent du menu`)
+  }
 })
 
 test('QX27 : les anciens boutons directs « Réviser »/« Approuver remise »/« Email » ont disparu', () => {
@@ -34,13 +32,9 @@ test('QX27 : les anciens boutons directs « Réviser »/« Approuver remise »/�
   assert.doesNotMatch(SRC, />\s*Email\s*<\/Button>/)
 })
 
-test('QX27 : les actions qui font avancer le funnel restent des boutons directs (jamais dans le menu)', () => {
-  // Envoyer / Accepter / Refuser / BC / Chantier / Générer facture / PDF /
-  // Variante / Copier le lien / Supprimer conservent leur bouton visible.
-  for (const label of ['Envoyer', 'Accepter', 'Refuser', 'BC', 'Générer facture', 'Variante', 'Copier le lien', 'Supprimer']) {
-    assert.match(SRC, new RegExp(label))
-  }
-  // Ils ne sont pas rendus comme DropdownMenuItem.
-  const menuBlock = SRC.slice(SRC.indexOf('<DropdownMenuContent align="start">'), SRC.indexOf('</DropdownMenu>'))
-  assert.doesNotMatch(menuBlock, /Accepter|Refuser|Générer facture/)
+test('QX27/V-E-10 : le geste qui fait avancer la vente reste un bouton direct, un seul par état', () => {
+  const table = fs.readFileSync(new URL('./devisList/actionPrincipale.js', import.meta.url), 'utf8')
+  for (const cle of ['envoyer', 'relancer', 'facturer', 'pdf']) assert.match(table, new RegExp(`cle: '${cle}'`))
+  // La rangée et le panneau lisent cette table, jamais un statut à eux.
+  assert.match(SRC, /actionPrincipale\(d,/)
 })

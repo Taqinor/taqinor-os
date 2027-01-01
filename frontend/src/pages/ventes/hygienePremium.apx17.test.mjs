@@ -65,7 +65,8 @@ test('la cellule Statut est PLAFONNÉE : pastille + piste, le reste en Popover',
     assert.ok(!cell.includes(gone), `« ${gone} » empile encore la cellule`)
   }
   // ... et vivent dans la liste de détails, aucun signal perdu.
-  assert.match(src, /const statutDetails = \[/)
+  assert.match(src, /export function detailsStatut\(/)
+  assert.match(src, /statutDetails: fiche \? detailsStatut\(d, superieurStatus\)/)
   for (const kept of ['Proposition signée', 'Devis accepté mais BC annulé',
     'Avis demandé — en attente', 'Option :']) {
     assert.ok(src.includes(kept), `signal « ${kept} » perdu`)

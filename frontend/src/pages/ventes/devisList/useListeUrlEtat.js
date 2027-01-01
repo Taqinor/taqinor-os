@@ -49,7 +49,7 @@ export function useListeUrlEtat(searchParams, setSearchParams) {
   // Deux écritures dans le même geste partent du même état : la seconde voit la première.
   const courante = useRef(searchParams)
   useEffect(() => { courante.current = searchParams }, [searchParams])
-  const ecrire = useCallback((modifs) => {
+  const ecrire = useCallback((modifs, { etape = false } = {}) => {
     const suite = new URLSearchParams(courante.current)
     const cles = Object.keys(modifs)
     if (cles.some((c) => PARAMS_FILTRES.includes(c))) PARAMS_D_UN_DEVIS.forEach((c) => suite.delete(c))
@@ -61,7 +61,7 @@ export function useListeUrlEtat(searchParams, setSearchParams) {
     }
     if (suite.toString() === courante.current.toString()) return
     courante.current = suite
-    setSearchParams(suite, { replace: true })
+    setSearchParams(suite, { replace: !etape })
   }, [setSearchParams])
 
   // ── Filtre statut + recherche (référence / client) ──

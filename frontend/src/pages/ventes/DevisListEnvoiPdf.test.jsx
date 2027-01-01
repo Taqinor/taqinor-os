@@ -36,7 +36,7 @@ vi.mock('../../api/crmApi', async (importOriginal) =>
 vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/devisListMocks.js')).uxviewsApiMock())
 
-import { ouvrirDetails, ouvrirFiltres, renderList, renderListAvecStore } from './devisList.testHelpers.jsx'
+import { choisir, ouvrirDetails, ouvrirFiltres, renderList, renderListAvecStore } from './devisList.testHelpers.jsx'
 import { configureStore } from '@reduxjs/toolkit'
 import ventesApi from '../../api/ventesApi'
 import { toast } from '../../ui'
@@ -207,12 +207,12 @@ describe('M6 — « Générer les PDF » agit sur toute la sélection, sur deux 
 describe('T4-X1-012 — la validité, dans les détails du statut, est la date du PDF', () => {
   it('brouillon sans date saisie : la date servie (date_expiration) s’affiche', () => {
     renderList([brouillon({ date_expiration: '2026-12-25' })])
-    expect(within(ouvrirDetails('DEV-X1-012')).getByText('Valable jusqu’au 25/12/2026')).toBeInTheDocument()
+    expect(within(ouvrirDetails('DEV-X1-012')).getByText('Valable jusqu’au').parentElement).toHaveTextContent('Valable jusqu’au25/12/2026')
   })
 
   it('date saisie par le vendeur : c’est elle que le serveur sert, et la liste l’affiche', () => {
     renderList([brouillon({ date_validite: '2026-12-31', date_expiration: '2026-12-31' })])
-    expect(within(ouvrirDetails('DEV-X1-012')).getByText('Valable jusqu’au 31/12/2026')).toBeInTheDocument()
+    expect(within(ouvrirDetails('DEV-X1-012')).getByText('Valable jusqu’au').parentElement).toHaveTextContent('Valable jusqu’au31/12/2026')
   })
 })
 
@@ -320,10 +320,10 @@ describe('A3-04 — le devis d’exemple s’envoie à blanc', () => {
   })
 
   // PEM (bande « Voir son PDF ») — le serveur refuse `generer-pdf` sur un exemple (409) : « PDF » l'AFFICHE par /proposal.
-  it('« PDF » ouvre l’aperçu /proposal, sans dialogue de format ni génération', async () => {
+  it('« Voir le PDF » ouvre l’aperçu /proposal, sans dialogue de format ni génération', async () => {
     ventesApi.getProposalPdf = vi.fn(() => Promise.resolve({ data: new Blob(['%PDF-1.4']) }))
     renderList([brouillon({ reference: 'EXEMPLE-61' })])
-    await userEvent.click(screen.getByRole('button', { name: /^PDF$/ }))
+    await choisir('EXEMPLE-61', 'Voir le PDF')
     // L'aperçu est chargé à la demande : sous charge il dépasse la seconde par défaut.
     expect(await screen.findByRole('dialog', { name: /Aperçu — Devis EXEMPLE-61/ }, { timeout: 5000 })).toBeInTheDocument()
     await waitFor(() => expect(ventesApi.getProposalPdf).toHaveBeenCalledWith(61, expect.anything(), expect.anything()))
@@ -340,9 +340,7 @@ describe('« Envoyer par email » — l’adresse du client', () => {
   const ouvrir = async (extra) => {
     const user = userEvent.setup()
     renderList([brouillon({ id: 63, reference: 'DEV-MAIL-1', ...extra })])
-    const ligne = screen.getByText('DEV-MAIL-1').closest('tr')
-    await user.click(within(ligne).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Envoyer par email/ }))
+    await choisir('DEV-MAIL-1', 'Envoyer par email')
     const boite = within(await screen.findByRole('dialog'))
     return { user, boite, envoyer: boite.getByRole('button', { name: /^Envoyer$/ }),
       champ: boite.getByLabelText('Adresse email du destinataire') }
@@ -371,9 +369,8 @@ describe('Badge de signature — client ou saisie par l’équipe', () => {
   })
 
   const details = async (extra) => {
-    const user = userEvent.setup()
     renderList([extra])
-    await user.click(screen.getByRole('button', { name: /Détails du statut/ }))
+    ouvrirDetails(extra.reference)
   }
 
   it('signé par le client : « Proposition signée »', async () => {

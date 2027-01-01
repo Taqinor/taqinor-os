@@ -190,6 +190,54 @@ class ListeLegereT4X4005Tests(TestCase):
                    'echeancier', 'mode_installation', 'is_active'):
             self.assertIn(lu, ligne)
 
+    def _lead_relance(self, **extra):
+        """Un lead et deux touches ouvertes : la plus proche est l'appel."""
+        from datetime import date
+
+        from apps.crm.models import Lead, RelanceEtape
+        lead = Lead.objects.create(company=self.company, nom='Benali', owner=self.admin, **extra)
+        RelanceEtape.objects.filter(lead=lead).delete()
+        for ordre, (canal, jour) in enumerate((('whatsapp', 9), ('appel', 5))):
+            RelanceEtape.objects.create(company=self.company, lead=lead, cadence='test', ordre=ordre,
+                                        canal=canal, due_date=date(2027, 3, jour))
+        return lead
+
+    def test_lot8_le_detail_dit_les_panneaux_et_la_suite_prevue(self):
+        (d,) = self._creer(1, lead=self._lead_relance())
+        detail = self.api.get('%s%s/' % (URL, d.pk)).json()
+        self.assertEqual(detail['composition_panneaux'],
+                         {'groupes': [{'nombre': 24, 'watt': 580}], 'kwc': 13.92})
+        self.assertEqual(detail['suite_prevue'], {'canal': 'appel', 'date': '2027-03-05'})
+        # La liste ne les calcule jamais ; sa forme complète les dit « non lus ».
+        ligne = self._page().json()['results'][0]
+        self.assertNotIn('composition_panneaux', ligne)
+        self.assertNotIn('suite_prevue', ligne)
+        complete = self._page(forme='complete').json()['results'][0]
+        self.assertIsNone(complete['composition_panneaux'])
+        self.assertIsNone(complete['suite_prevue'])
+
+    def test_lot8_sans_donnee_rien_n_est_invente(self):
+        (d,) = self._creer(1)
+        d.lignes.all().delete()
+        detail = self.api.get('%s%s/' % (URL, d.pk)).json()
+        self.assertIsNone(detail['composition_panneaux'])
+        self.assertIsNone(detail['suite_prevue'])
+
+    def test_lot8_la_suite_respecte_societe_droit_et_portee(self):
+        from apps.roles.models import Role
+        from apps.ventes.serializers_apercu import suite_prevue
+        (d,) = self._creer(1, lead=self._lead_relance())
+        self.assertIsNotNone(suite_prevue(d, self.admin))
+
+        def utilisateur(nom, permissions, company=self.company):
+            role = Role.objects.create(company=company, nom=nom, permissions=permissions)
+            return User.objects.create_user(username='lot8_' + nom, password='x', company=company, role=role)
+        ailleurs = Company.objects.create(nom='Lot 8 ailleurs')
+        self.assertIsNone(suite_prevue(d, utilisateur('ailleurs', ['ventes_voir', 'crm_voir'], ailleurs)))
+        self.assertIsNone(suite_prevue(d, utilisateur('sans_crm', ['ventes_voir'])))
+        # Le lead appartient à l'administrateur : hors de la portée « le mien seulement ».
+        self.assertIsNone(suite_prevue(d, utilisateur('le_mien', ['ventes_voir', 'crm_voir', 'records_scope_soi'])))
+
     def test_detail_et_forme_complete_gardent_tout(self):
         (d,) = self._creer(1)
         detail = self.api.get('%s%s/' % (URL, d.pk)).json()
