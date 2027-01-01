@@ -44,6 +44,7 @@ from .cadence_filet import (
     _poser_etape_visite,
     _visite_a_venir,
     assurer_prochaine_etape_apres_succes,
+    mettre_en_pause_le_suivi,
 )
 from .cadence_plan import (
     CADENCE_DEUXIEME_AFFAIRE,
@@ -77,7 +78,7 @@ from .cadence_reperes import (
     _CANAL_VERS_KIND,
     _lead_porte_tag,
     annuler_etapes_moteur_ouvertes,
-    prefixe_activite_touche,
+    est_etape_de_visite, prefixe_activite_touche,
 )
 from .leads_consentement import (
     BASE_LEGALE_NON_COLLECTEE, CONSENT_SOURCE_PROPRIETAIRE,
@@ -1083,10 +1084,7 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     s'arrêtent, un dossier au Froid en sort, et la traiter reprend le suivi
     pendant ou pose l'étape devis.
 
-    Avant, la réponse la plus fréquente sur une proposition n'avait pas de
-    bouton : « Intéressé » était faux (il n'a pas dit oui), « Refuse la
-    proposition » aussi (il négocie), et la négociation ne laissait aucune
-    trace. Version minimale, SANS nouvelle énumération :
+    SANS nouvelle énumération :
 
       1. la touche est close avec l'issue « à rappeler » et la note typée
          « Question de prix » — sans barreau suivant (``suite=False``) ;
@@ -1094,8 +1092,8 @@ def repondre_question_prix(etape, user, *, note='', body=''):
          « Question de prix — préparer l'appel du fondateur » est posée pour
          le prochain jour ouvré, et AUCUNE touche du suivi de proposition ne
          reste ouverte tant qu'elle n'est pas traitée. La traiter rouvre le
-         suivi au barreau SUIVANT (CAD1, jamais un redémarrage) ; annuler la
-         touche (RLC1) la rouvre elle-même.
+         suivi à sa place (CAD1, jamais un redémarrage) ; annuler la touche
+         (RLC1) la rouvre elle-même.
 
     Garde-fou : RIEN n'est envoyé — ni ``annonce_appel_reda`` ni
     ``offre_reda`` : l'offre du fondateur ne part jamais avant sa décision
@@ -1105,11 +1103,13 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     etape = marquer_etape_relance(
         etape, user, RelanceEtape.Statut.FAIT, note=_note_reponse(spec, note),
         outcome=spec['outcome'], body=body, suite=False)
-    en_suivi = etape.cadence == 'apres_devis'
-    if not en_suivi:
-        arreter_cadence(
-            lead, user=user, cadences=[*CADENCES_PRISE_DE_CONTACT, 'reveil'],
-            motif='question de prix')
+    # TOUT le suivi ouvert de la fiche : l'historique l'affirme plus bas.
+    en_suivi = bool(mettre_en_pause_le_suivi(lead, user)) or (
+        etape.cadence == 'apres_devis' and not est_etape_de_visite(etape))
+    arreter_cadence(
+        lead, user=user, cadences=[*CADENCES_PRISE_DE_CONTACT, 'reveil'],
+        motif='question de prix')
+    if etape.cadence != 'apres_devis':
         lead.refresh_from_db(fields=['stage'])
         avancer_stage_lead_vers(lead, user, stages.CONTACTED)
     quoi = 'Suivi de proposition' if en_suivi else 'Relances'

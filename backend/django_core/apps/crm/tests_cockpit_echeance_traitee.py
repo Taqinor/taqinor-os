@@ -405,6 +405,26 @@ class ReperesDesPourcentagesTests(_BaseControle):
         attendu = {'cas': 20, 'precedent': None, 'assez_de_cas': True}
         self.assertEqual(self._reperes(), (attendu, attendu))
 
+    def test_le_repere_de_chaque_type_d_etape(self):
+        """Dix-neuf appels et vingt messages : chaque type a SON dénominateur
+        et SA période d'avant, calée sur les mêmes jours ouvrés."""
+        lead = self._lead()
+        self._suivi(lead)
+        message = {'canal': RelanceEtape.Canal.WHATSAPP}
+        for _ in range(19):
+            self._fait(lead, _jour(-2))
+        for _ in range(20):
+            self._fait(lead, _jour(-2), **message)
+        self._fait(lead, _jour(-15))
+        self._fait(lead, _jour(-16), le=_jour(-14))
+        lignes = {ligne['type_etape']: (ligne['a_temps_pct'], ligne['repere'])
+                  for ligne in self._controle()['par_type']}
+        self.assertEqual(lignes, {
+            'contact_appel': (100.0, {
+                'cas': 19, 'precedent': 50.0, 'assez_de_cas': False}),
+            'contact_message': (100.0, {
+                'cas': 20, 'precedent': None, 'assez_de_cas': True})})
+
     def test_la_periode_d_avant_de_chacun(self):
         """Le verdict lit la portée ; chaque ligne, les dossiers de sa personne
         — même avec ``owner``, qui ne filtre pas le tableau."""

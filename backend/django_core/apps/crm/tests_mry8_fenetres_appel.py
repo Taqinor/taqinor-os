@@ -569,13 +569,13 @@ class PlanCompletParJourTests(TestCase):
             company=self.company, nom='Essai suivi 001',
             telephone='+212600000001')
 
-    def _appels(self, cadence, depart):
+    def _appels(self, cadence, depart, **options):
         from apps.crm.cadence_echeances import calculer_echeances_cadence
 
         return [(f'{cadence}, départ {depart:%a %d}, étape {gabarit.ordre}',
                  echeance.astimezone(CASA))
                 for gabarit, echeance in calculer_echeances_cadence(
-                    self.lead, cadence, depart)
+                    self.lead, cadence, depart, **options)
                 if gabarit.canal == 'appel']
 
     def test_quatorze_plans_aucun_appel_hors_des_heures(self):
@@ -589,6 +589,30 @@ class PlanCompletParJourTests(TestCase):
                 if not any(debut <= quand.time() < fin
                            for debut, fin in HEURES_DECIDEES)]
         self.assertEqual((len(hors), hors), (0, []))
+
+    def test_aucun_appel_hors_des_heures_quelle_que_soit_l_arrivee(self):
+        """Une arrivée toutes les demi-heures, sept jours sur sept (672
+        plans). Seule exception voulue : le PREMIER appel d'une demande
+        arrivée entre 14 h et 16 h part tout de suite."""
+        hors, immediats = [], 0
+        for demi_heure in range(7 * 48):
+            depart = _dt(2026, 9, 7, 0, 0) + datetime.timedelta(
+                minutes=30 * demi_heure)
+            for cadence in ('contact', 'apres_devis'):
+                for rang, (nom, quand) in enumerate(
+                        self._appels(cadence, depart)):
+                    if any(debut <= quand.time() < fin
+                           for debut, fin in HEURES_DECIDEES):
+                        continue
+                    if (cadence == 'contact' and rang == 0
+                            and datetime.timedelta(0) <= quand - depart
+                            <= datetime.timedelta(minutes=5)
+                            and 14 <= quand.hour < 16):
+                        immediats += 1
+                        continue
+                    hors.append(f'{depart:%a %H:%M} {nom} : {quand:%a %H:%M}')
+        self.assertEqual((len(hors), hors[:20]), (0, []))
+        self.assertGreater(immediats, 0)
 
     def test_le_deuxieme_appel_saute_le_creux_de_l_apres_midi(self):
         """L5S-087 — départ entre 11 h 30 et 13 h 30 : le 2e appel, 2 h 30 après
@@ -628,6 +652,25 @@ class PlanCompletParJourTests(TestCase):
             suite = self.lead.relance_etapes.get(statut='a_faire')
         self.assertEqual(
             (suite.canal, suite.due_at), ('appel', _dt(2026, 9, 7, 16, 0)))
+
+    def test_le_premier_appel_d_un_reveil_saute_le_creux(self):
+        """Un réveil ou un suivi ne répond pas à une demande qui attend."""
+        for cadence in ('reveil', 'apres_devis'):
+            for jour in range(7, 14):
+                with self.subTest(cadence=cadence, jour=jour):
+                    appels = self._appels(
+                        cadence, _dt(2026, 9, jour, 14, 20),
+                        reveil_justifie=True)
+                    self.assertTrue(appels)
+                    self.assertEqual([
+                        f'{nom} : {quand:%a %d/%m %H:%M}'
+                        for nom, quand in appels
+                        if not any(debut <= quand.time() < fin
+                                   for debut, fin in HEURES_DECIDEES)], [])
+
+        [(_nom, premier), *_reste] = self._appels(
+            'reveil', _dt(2026, 9, 7, 14, 20), reveil_justifie=True)
+        self.assertEqual(premier, _dt(2026, 10, 7, 16, 0))
 
     def test_le_premier_appel_et_le_ramadan_ne_bougent_pas(self):
         from apps.crm.cadence_echeances import (

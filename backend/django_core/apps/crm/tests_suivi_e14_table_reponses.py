@@ -825,6 +825,73 @@ class QuatreReponsesPartoutTests(_Effets):
                     if nom in ('question de prix', 'ne veut plus'):
                         self.assertFalse(encore)
 
+    def _fiche_a_plusieurs_etapes(self, spec):
+        """L'étape répondue, et un suivi de proposition ouvert dans deux jours."""
+        lead, etape = self._touche(dict(
+            spec, lead={'stage': stages.QUOTE_SENT}, autres=[
+                {'cadence': 'apres_devis', 'ordre': 2, 'jours': -1,
+                 'statut': RelanceEtape.Statut.FAIT},
+                {'cadence': 'apres_devis', 'ordre': 7, 'jours': 2}]))
+        # Posées la veille : l'horloge gelée les ferait croire nées du geste.
+        lead.relance_etapes.update(
+            created_at=GEL - datetime.timedelta(days=1))
+        return lead, etape, lead.relance_etapes.get(
+            cadence='apres_devis', ordre=7)
+
+    def _poster(self, etape, corps, action='fait'):
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/{action}/',
+            corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp
+
+    def test_la_question_de_prix_met_en_pause_le_suivi_ouvert_a_cote(self):
+        """L'historique dit « Aucun message de relance ne part » : vrai depuis
+        n'importe quelle étape, puis le suivi reprend À SA PLACE."""
+        for type_id, spec in _TYPES_OU_LE_CLIENT_REPOND.items():
+            if type_id in ('suivi_appel', 'suivi_message', 'infos_devis',
+                           'pieces_recues'):
+                continue
+            with self.subTest(type=type_id):
+                lead, etape, suivi = self._fiche_a_plusieurs_etapes(spec)
+                prevu = suivi.due_at
+                resp = self._poster(etape, {'reponse': 'question_prix'})
+                self.assertIn('apres_devis', {
+                    a['cle'] for a in resp.data['relances_arretees']})
+                [question] = lead.relance_etapes.filter(statut=_A_FAIRE)
+                self.assertEqual(st.type_etape(question), 'question_prix')
+                self.assertTrue(lead.activites.filter(
+                    body__startswith='Suivi de proposition en pause').exists())
+                self._poster(question, {})
+                [reprise] = lead.relance_etapes.filter(statut=_A_FAIRE)
+                self.assertEqual((reprise.pk, reprise.due_at),
+                                 (suivi.pk, prevu))
+
+    def test_annuler_la_question_de_prix_rend_le_suivi(self):
+        lead, etape, suivi = self._fiche_a_plusieurs_etapes(
+            _TYPES_OU_LE_CLIENT_REPOND['confirmation'])
+        self._poster(etape, {'reponse': 'question_prix'})
+        self._poster(etape, {}, 'annuler')
+        self.assertEqual(
+            set(lead.relance_etapes.filter(statut=_A_FAIRE)
+                .values_list('pk', flat=True)), {etape.pk, suivi.pk})
+
+    def test_une_pause_plus_longue_que_la_date_prevue_ne_reprend_pas_en_retard(
+            self):
+        lead, etape, suivi = self._fiche_a_plusieurs_etapes(
+            _TYPES_OU_LE_CLIENT_REPOND['rappel_convenu'])
+        self._poster(etape, {'reponse': 'question_prix'})
+        question = lead.relance_etapes.get(statut=_A_FAIRE)
+        RelanceEtape.objects.filter(pk=suivi.pk).update(
+            due_at=GEL - datetime.timedelta(days=1),
+            due_date=(GEL - datetime.timedelta(days=1)).date())
+        self._poster(question, {})
+        reprise = lead.relance_etapes.get(statut=_A_FAIRE)
+        self.assertEqual(reprise.pk, suivi.pk)
+        self.assertGreaterEqual(reprise.due_at, GEL)
+        lead.refresh_from_db()
+        self.assertEqual(lead.relance_date, reprise.due_date)
+
 
 # ── L5S-088 — le passage d'étape causé par un geste ───────────────────────
 
