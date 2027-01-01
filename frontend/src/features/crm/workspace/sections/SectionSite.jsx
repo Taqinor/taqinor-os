@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormField, Input } from '../../../../ui'
 import crmApi from '../../../../api/crmApi'
 import { getField } from '../draftCore'
+import NonCharge from '../NonCharge'
 import TraceToitClient from './TraceToitClient'
 // STKCAT10 — LE MÊME sélecteur de structures que le générateur de devis
 // (décision fondateur 16/09/2026) : la fiche lead épingle un PRODUIT du
@@ -41,14 +42,20 @@ function moisFr(valeur) {
 // chiffre n'est calculé ici. Liste vide = on le dit, on ne cite jamais un toit.
 function ReferencesProches({ leadId }) {
   const [refs, setRefs] = useState(null)
+  const [rate, setRate] = useState(false)
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     let vivant = true
     Promise.resolve()
       .then(() => crmApi.getLeadReferencesProches(leadId))
-      .then((r) => { if (vivant) setRefs(r?.data?.references ?? []) })
-      .catch(() => { if (vivant) setRefs([]) })
+      .then((r) => { if (vivant) { setRefs(r?.data?.references ?? []); setRate(false) } })
+      .catch(() => { if (vivant) setRate(true) })
     return () => { vivant = false }
-  }, [leadId])
+  }, [leadId, essai])
+  // L5F-228 — une lecture ratée n'est pas « aucune réalisation ».
+  if (rate) {
+    return <NonCharge quoi="références de pompage proches" onReessayer={() => setEssai((n) => n + 1)} />
+  }
   if (refs === null) return null
   return (
     <div data-testid="references-proches" className="mb-3">

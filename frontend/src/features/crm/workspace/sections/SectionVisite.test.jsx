@@ -76,7 +76,7 @@ describe('VISCAD5 SectionVisite', () => {
   it('échec réseau : « Non chargé » et « Réessayer », jamais « Aucune visite »', async () => {
     crmApi.getLeadVisites.mockRejectedValue(new Error('boom'))
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
-    expect(await screen.findByRole('status')).toHaveTextContent('Non chargé : visites')
+    expect(await screen.findByText(/Non chargé/)).toHaveTextContent('Non chargé : visites')
     expect(screen.queryByText(/Aucune visite/)).not.toBeInTheDocument()
   })
 

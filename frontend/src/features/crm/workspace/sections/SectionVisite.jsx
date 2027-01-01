@@ -16,6 +16,7 @@ import {
 import { formatDate } from '../../../../lib/format'
 import { getField, leadOppose } from '../draftCore'
 import crmApi from '../../../../api/crmApi'
+import NonCharge from '../NonCharge'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
 import PhraseExemple from '../../../onboarding/priseEnMain/PhraseExemple'
@@ -120,7 +121,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           {loading ? (
             <Spinner className="size-3.5" />
           ) : erreur ? (
-            <p className="text-xs text-muted-foreground">Visites indisponibles pour le moment.</p>
+            <NonCharge quoi="visites" onReessayer={charger} />
           ) : visites.length === 0 ? (
             <p className="text-xs text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
           ) : (

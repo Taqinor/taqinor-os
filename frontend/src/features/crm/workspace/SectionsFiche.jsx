@@ -4,6 +4,7 @@ import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, s
 import BlocEnergie from './BlocEnergie'
 import TableFiche from './TableFiche'
 import useGroupesOuverts from './useGroupesOuverts'
+import useAspectVide from './useAspectVide'
 import registreSections from './registreSections'
 import { compterGroupe, groupeDuChamp, groupesDuType } from './groupesFiche'
 import { chipsAComplete } from './missingFields'
@@ -62,6 +63,8 @@ export default function SectionsFiche({
   const registre = registreSections(state)
   const valeurs = { ...state.server, ...state.draft }
   const fautifs = new Set(Object.keys(errors).filter((c) => errors[c]).map((c) => groupeDuChamp(c, type)))
+
+  useAspectVide(scrollRef)
 
   const jumpTo = useCallback((section, field = null) => {
     if (scrollRef.current) jumpToField({ section, field, root: scrollRef.current })

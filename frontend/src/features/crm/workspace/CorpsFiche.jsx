@@ -190,7 +190,8 @@ export default function CorpsFiche({
       ),
     },
     documents: {
-      compte: { nombre: nbPieces },
+      // L5F-228 — un nombre non lu se dit, il ne vaut pas « 0 ».
+      compte: nonComptes.includes('nombre de pièces') ? { texte: 'Non chargé' } : { nombre: nbPieces },
       apres: vus.has('documents') && <AttachmentsPanel model="crm.lead" id={leadId} onChange={loadCounts} />,
     },
     devis: {
