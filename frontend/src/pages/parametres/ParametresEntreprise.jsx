@@ -176,6 +176,16 @@ export default function ParametresEntreprise() {
   const tabGroups = groupTabs(allTabs)
   const tabLabel = (key) => (allTabs.find(t => t.key === key)?.label ?? key)
   const jumpToTab = (key) => { setTab(key); setSearch('') }
+  // TP-12 — ouvre « Devis & Factures » puis place le curseur sur le taux standard.
+  const viserTva = useRef(false)
+  const ouvrirTvaDefaut = () => { viserTva.current = true; setTab('devis') }
+  useEffect(() => {
+    if (tab !== 'devis' || !viserTva.current) return
+    viserTva.current = false
+    const champ = document.getElementById('pe-tva-standard')
+    champ?.scrollIntoView?.({ block: 'center' })
+    champ?.focus()
+  }, [tab])
   // Onglets déjà visités (état dérivé pendant le rendu — patron React).
   const [vues, setVues] = useState({})
   if (!vues[tab]) setVues((v) => ({ ...v, [tab]: true }))
@@ -1174,7 +1184,7 @@ export default function ParametresEntreprise() {
           {/* ODX5 — catalogue de modules (admin-gated, autonome). */}
           {tab === 'applications' && <ApplicationsSection />}
           {/* WIR66 — référentiels société : TVA / conditions / unités. */}
-          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection /></SectionGardee>
+          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection onOuvrirTvaDefaut={ouvrirTvaDefaut} /></SectionGardee>
           {/* Catalogue des installations réelles (preuve de la touche J4). */}
           <SectionGardee actif={tab === 'realisations'} vue={vues.realisations}><RealisationsSection /></SectionGardee>
           {/* PACT117 — modèles brandés PDF/email/WhatsApp + aperçu serveur. */}

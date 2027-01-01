@@ -233,7 +233,7 @@ function UnitesList() {
   )
 }
 
-export default function ReferentielsSection() {
+export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
   return (
     <div className="space-y-6">
       <Card>
@@ -241,9 +241,14 @@ export default function ReferentielsSection() {
           <SectionTitle icon={REF_ICON} label="Taux de TVA" />
           <p className="text-sm text-muted-foreground">
             Taux de TVA applicables de la société. Le taux par défaut des
-            nouveaux documents se règle dans Société (« TVA standard ») ; il ne
+            nouveaux documents se règle dans Devis &amp; Factures ; il ne
             réécrit jamais un document déjà émis.
           </p>
+          {/* TP-12 — mène au champ réel (D-APAR-1 : un seul endroit le règle). */}
+          <Button type="button" variant="link" size="sm" className="h-auto p-0"
+                  onClick={onOuvrirTvaDefaut}>
+            Régler le « Taux standard (%) »
+          </Button>
           <TauxTvaList />
         </CardContent>
       </Card>
