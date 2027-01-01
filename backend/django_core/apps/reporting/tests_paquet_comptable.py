@@ -1,0 +1,221 @@
+"""L5 Reporting (F7, D15) — le paquet du mois pour le comptable : aperçu, ZIP,
+rapprochements, droits. HTTP réel et données en base ; seul le stockage des
+PDF est simulé."""
+import io
+import zipfile
+from datetime import date
+from decimal import Decimal
+from unittest import mock
+
+from botocore.exceptions import ClientError
+from openpyxl import load_workbook
+
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+from apps.ventes.models import (
+    Avoir, Facture, LigneAvoir, LigneFacture, Paiement, RetenueSubie,
+)
+
+from .tests_regard_matin import BaseChiffres, contrat
+
+URL = '/api/django/reporting/paquet-comptable/'
+DECEMBRE = {'mois': '2026-12'}
+
+
+def _absent(cle):
+    raise ClientError({'Error': {'Code': 'NoSuchKey'}}, 'GetObject')
+
+
+class PaquetBase(BaseChiffres):
+    def setUp(self):
+        jour = mock.patch('apps.reporting.paquet_comptable.aujourd_hui_local',
+                          return_value=date(2027, 1, 10))
+        stockage = mock.patch(
+            'apps.reporting.paquet_comptable.download_pdf',
+            side_effect=lambda cle: _absent(cle) if 'perdu' in cle else b'%PDF ' + cle.encode())
+        self.telecharge = stockage.start()
+        jour.start()
+        self.addCleanup(mock.patch.stopall)
+
+    def pdf(self, facture, cle=None):
+        Facture.objects.filter(pk=facture.pk).update(fichier_pdf=cle or f'factures/{facture.pk}.pdf')
+
+    def avoir(self, facture, ht, jour):
+        avoir = Avoir.objects.create(
+            company=self.co, reference=self.ref('AV'), facture=facture, client=self.cli)
+        LigneAvoir.objects.create(avoir=avoir, designation='Avoir', quantite=Decimal('1'),
+                                  prix_unitaire=Decimal(ht))
+        Avoir.objects.filter(pk=avoir.pk).update(date_emission=jour)
+        return avoir
+
+    def apercu(self, user=None, attendu=200, **params):
+        return self.lire(user or self.direction, attendu=attendu, url=URL, **(params or DECEMBRE))
+
+    def piece(self, corps, cle):
+        return next(p for p in corps['pieces'] if p['cle'] == cle)
+
+    def archive(self, user=None, attendu=200, **params):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user or self.direction)}')
+        reponse = api.get(URL + 'fichier/', params or DECEMBRE)
+        self.assertEqual(reponse.status_code, attendu, getattr(reponse, 'data', None))
+        if attendu != 200:
+            return reponse
+        self.assertTrue(reponse.streaming)
+        self.assertIn('paquet-comptable_2026-12.zip', reponse['Content-Disposition'])
+        return zipfile.ZipFile(io.BytesIO(b''.join(reponse.streaming_content)))
+
+    @staticmethod
+    def feuille(archive, nom, titre=None):
+        classeur = load_workbook(io.BytesIO(archive.read(nom)))
+        ws = classeur[titre] if titre else classeur.active
+        return [list(ligne) for ligne in ws.iter_rows(values_only=True)]
+
+
+class PaquetTests(PaquetBase):
+    def mois_rempli(self):
+        multi = self.facture('1000', emise=date(2026, 12, 3))
+        LigneFacture.objects.create(
+            facture=multi, produit=self.produit, designation='Panneaux',
+            quantite=Decimal('1'), prix_unitaire=Decimal('500'), taux_tva=Decimal('10'))
+        simple = self.facture('2000', emise=date(2026, 12, 5))
+        self.facture('999', emise=date(2026, 12, 6), statut='brouillon')
+        self.pdf(multi)
+        self.avoir(simple, '100', date(2026, 12, 8))
+        recu = self.paiement(multi, '700', date(2026, 12, 9), escompte_montant=Decimal('10'))
+        self.paiement(multi, '50', date(2026, 12, 10), statut=Paiement.Statut.REJETE)
+        self.paiement(None, '150', date(2026, 12, 31))
+        RetenueSubie.objects.create(
+            company=self.co, facture=multi, paiement=recu, taux=Decimal('75'),
+            base=Decimal('250'), montant=Decimal('187.50'))
+        return Facture.objects.get(pk=multi.pk), Facture.objects.get(pk=simple.pk)
+
+    def test_apercu_pieces_totaux_et_rapprochements(self):
+        multi, simple = self.mois_rempli()
+        corps = self.apercu()
+        self.assertEqual((corps['mois'], corps['du'], corps['au'], corps['clos'], corps['vide']),
+                         ('2026-12', '2026-12-01', '2026-12-31', True, False))
+        journal = self.piece(corps, 'journal')
+        ttc = multi.total_ttc + simple.total_ttc - Decimal('120')
+        self.assertEqual((journal['lignes'], journal['ttc']), (4, f'{ttc:.2f}'))
+        self.assertEqual(Decimal(journal['ht']) + Decimal(journal['tva']), ttc)
+        self.assertIn('2 factures et 1 avoir', journal['controle']['phrase'])
+        tva = self.piece(corps, 'resume_tva')
+        self.assertEqual((tva['lignes'], tva['ttc']), (2, journal['ttc']))
+        encaisse = self.piece(corps, 'encaissements')
+        self.assertEqual((encaisse['lignes'], encaisse['ttc']), (2, '860.00'))
+        tableau = self.lire(self.direction, url='/api/django/ventes/dashboard/',
+                            start='2026-12-01', end='2026-12-31')
+        self.assertEqual(tableau['factures']['montant_encaisse'], encaisse['ttc'])
+        self.assertEqual([(r['cle'], r['conforme'], r['ecart']) for r in corps['rapprochements']],
+                         [('journal_tva', True, '0.00'), ('encaissements', True, '0.00')])
+        self.assertIn('à confirmer', corps['regime_tva'])
+        self.assertEqual([f['reference'] for f in corps['factures_sans_pdf']], [simple.reference])
+        self.assertFalse(self.piece(corps, 'factures_pdf')['controle']['conforme'])
+        self.assertEqual(set(corps), set(contrat('paquet_comptable.json')['exemple']))
+        self.assertEqual(set(journal), set(contrat('paquet_comptable.json')['exemple']['pieces'][0]))
+
+    def test_archive_fichiers_et_rien_n_est_ecrit(self):
+        multi, simple = self.mois_rempli()
+        self.pdf(simple, 'factures/perdu.pdf')
+        avant = list(Facture.objects.values_list('pk', 'fichier_pdf', 'pdf_render_meta'))
+        with mock.patch('apps.ventes.utils.pdf.generate_facture_pdf') as rendu:
+            archive = self.archive()
+        rendu.assert_not_called()
+        self.assertEqual(avant, list(Facture.objects.values_list('pk', 'fichier_pdf', 'pdf_render_meta')))
+        jour = self.jour_production()
+        self.assertEqual(sorted(archive.namelist()), sorted([
+            'LISEZ-MOI.txt', 'journal-ventes_2026-12.xlsx', 'encaissements_2026-12.xlsx',
+            'resume-tva_2026-12.xlsx', f'balance-agee_au-{jour}.xlsx',
+            f'factures/{multi.reference}.pdf']))
+        lignes = self.feuille(archive, 'encaissements_2026-12.xlsx')
+        tete = next(i for i, li in enumerate(lignes) if li[0] == 'Date')
+        self.assertIn('hors montant encaissé', lignes[tete][7])
+        premier, avance, total = lignes[tete + 1:]
+        self.assertEqual(premier[1:8], ['Ferme', 'sans ICE', 'Virement', multi.reference, 710, 10, 187.5])
+        self.assertEqual(avance[4:6], ['avance', 150])
+        self.assertEqual((total[0], total[5]), ('Total', 860))
+        texte = archive.read('LISEZ-MOI.txt').decode('utf-8')
+        self.assertIn('Régime de TVA (débits ou encaissements) : à confirmer avec votre comptable', texte)
+        self.assertIn(simple.reference, texte)
+        self.assertIn('Matin Co', texte)
+        balance = self.feuille(archive, f'balance-agee_au-{jour}.xlsx')
+        self.assertIn('jour de production', balance[0][0])
+        tva = self.feuille(archive, 'resume-tva_2026-12.xlsx')
+        self.assertEqual(tva[-1][0], 'TOTAL')
+
+    def jour_production(self):
+        from django.utils import timezone
+        return timezone.now().date().isoformat()
+
+    def test_ecart_dit_avec_son_montant(self):
+        self.mois_rempli()
+        from apps.reporting.chiffres_periode import Lecture
+        vrai = Lecture.encaisse
+
+        def decale(lecture, du, au):
+            chiffre = vrai(lecture, du, au)
+            chiffre.montant += Decimal('12000')
+            return chiffre
+        with mock.patch.object(Lecture, 'encaisse', decale):
+            rapprochement = self.apercu()['rapprochements'][1]
+        self.assertEqual((rapprochement['conforme'], rapprochement['ecart']), (False, '-12000.00'))
+        self.assertIn('Ne pas envoyer', rapprochement['phrase'])
+
+    def test_texte_client_ne_devient_pas_une_formule(self):
+        self.cli.nom = '=HYPERLINK("x")'
+        self.cli.save(update_fields=['nom'])
+        facture = self.facture(emise=date(2026, 12, 3))
+        self.paiement(facture, '10', date(2026, 12, 4))
+        archive = self.archive()
+        for nom in archive.namelist():
+            if not nom.endswith('.xlsx'):
+                continue
+            for ws in load_workbook(io.BytesIO(archive.read(nom))):
+                for cellule in (c for ligne in ws.iter_rows() for c in ligne):
+                    self.assertNotEqual(cellule.data_type, 'f', (nom, cellule.value))
+
+    def test_avoir_seul(self):
+        ancienne = self.facture(emise=date(2026, 11, 3))
+        self.avoir(ancienne, '100', date(2026, 12, 8))
+        corps = self.apercu()
+        self.assertFalse(corps['vide'])
+        self.assertEqual(self.piece(corps, 'journal')['ttc'], '-120.00')
+        self.assertEqual(self.piece(corps, 'factures_pdf')['lignes'], 0)
+        self.assertTrue(all(r['conforme'] for r in corps['rapprochements']))
+
+    def test_mois_vide_pas_de_zip(self):
+        self.assertTrue(self.apercu()['vide'])
+        refus = self.archive(attendu=409)
+        self.assertIn('Rien ce mois', str(refus.data))
+
+    def test_mois_defaut_en_cours_futur_illisible(self):
+        self.assertEqual(self.lire(self.direction, url=URL)['mois'], '2026-12')
+        self.assertFalse(self.apercu(mois='2027-01')['clos'])
+        for mois in ('2027-02', '2026-13', 'decembre', '1900-01'):
+            with self.subTest(mois=mois):
+                self.assertIn('mois', self.apercu(attendu=400, mois=mois))
+                self.archive(attendu=400, mois=mois)
+
+    def test_autre_societe_roles_et_portee(self):
+        facture = self.facture(emise=date(2026, 12, 3))
+        self.paiement(facture, '100', date(2026, 12, 4))
+        self.assertTrue(self.apercu(self.etranger)['vide'])
+        self.archive(self.etranger, attendu=409)
+        viewer = self.compte('p_vue', 'Viewer', dict(CANONICAL_SYSTEM_ROLES).get(
+            'Viewer', ['ventes_voir', 'reporting_voir']))
+        for user in (self.commercial, viewer, self.rh):
+            with self.subTest(user=user.username):
+                self.apercu(user, attendu=403)
+                self.archive(user, attendu=403)
+        directeur = dict(CANONICAL_SYSTEM_ROLES)['Directeur']
+        for manquant in ('ventes_export', 'reporting_export'):
+            sans = self.compte(f'p_{manquant}', f'Sans {manquant}',
+                               [p for p in directeur if p != manquant])
+            with self.subTest(manquant=manquant):
+                self.assertIn(manquant, str(self.apercu(sans, attendu=403)))
+                self.archive(sans, attendu=403)
+        with mock.patch('apps.reporting.paquet_comptable.portee_du_role', return_value=[1]):
+            self.assertIn('société entière', str(self.apercu(attendu=403)))
+            self.archive(attendu=403)

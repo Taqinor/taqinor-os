@@ -9,6 +9,12 @@ const reportingApi = {
   regardMatinDetail: (params) => api.get('/reporting/regard-du-matin/detail/', { params }),
   mesChiffres: (params) => api.get('/reporting/mes-chiffres/', { params }),
   mesChiffresDetail: (params) => api.get('/reporting/mes-chiffres/detail/', { params }),
+  // L5 F7 — paquet du mois pour le comptable : aperçu, puis le ZIP.
+  paquetComptable: (params) =>
+    api.get('/reporting/paquet-comptable/', { params, suppressErrorToast: true }),
+  paquetComptableFichier: (params) =>
+    api.get('/reporting/paquet-comptable/fichier/',
+      { params, responseType: 'blob', suppressErrorToast: true }),
   // Recherche transverse : ?q=<terme> → résultats groupés par type.
   search: (q) => api.get('/reporting/search/', { params: { q } }),
   // Cloche de notifications (activités en retard, garanties, impayés).
