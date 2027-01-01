@@ -41,11 +41,11 @@ def periode_de_cadence(cadence, jour):
 def champ_mois(definition):
     """Champ « mois » du jeu d'un rapport croisé : le seul, ou le seul que la
     définition cite. ``None`` : rien de filtrable sans ambiguïté."""
-    from core.data_explorer import get_dataset
+    from core.data_explorer import DatasetInconnu, get_dataset
 
     try:
         jeu = get_dataset(definition.dataset)
-    except Exception:  # jeu disparu : le rendu le dira
+    except DatasetInconnu:  # jeu disparu : le rendu le dira
         return None
     champs = [c for c, meta in (jeu.get('field_meta') or {}).items()
               if meta.get('type') == 'temps' and c.startswith('mois')]

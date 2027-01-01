@@ -71,8 +71,8 @@ const reportingApi = {
   apercuEnvoi: (params) => api.get('/reporting/saved-reports/apercu/', { params }),
   listDestinataires: () => api.get('/reporting/saved-reports/destinataires/'),
   listAnciensEnvois: () => api.get('/reporting/saved-reports/anciens/'),
-  listCiblesTableaux: (params) => api.get('/core/dashboards/', { params }),
-  listCiblesRequetes: (params) => api.get('/core/saved-queries/', { params }),
+  listCiblesTableaux: () => api.get('/core/dashboards/'),
+  listCiblesRequetes: () => api.get('/core/saved-queries/'),
   // AANA45 / D-AANA-036-BRANCHER — historique de diffusion des rapports
   // programmés (lecture seule ; ?saved_report=, ?statut=) et KPI achats →
   // paiement (?debut=&fin=, contrats kpi_p2p.json / rapports_programmes.json, envois_rapports.json).
@@ -177,7 +177,7 @@ const reportingApi = {
   // builder) : CRUD + rejeu. `executer` renvoie `{rows}` — et `{rows, pivot}`
   // quand la définition porte un `pivot_spec` (croisement fait par le serveur,
   // `core.pivot.build_pivot`, jamais recalculé à l'écran).
-  listRapportDefinitions: () => api.get('/reporting/rapport-definitions/'),
+  listRapportDefinitions: (params) => api.get('/reporting/rapport-definitions/', { params }),
   createRapportDefinition: (data) =>
     api.post('/reporting/rapport-definitions/', data),
   updateRapportDefinition: (id, data) =>

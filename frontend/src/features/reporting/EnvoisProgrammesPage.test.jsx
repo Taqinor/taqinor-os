@@ -62,8 +62,8 @@ const preparerMocks = () => {
   })
   reportingApi.listDestinataires.mockResolvedValue({ data: COLLEGUES })
   reportingApi.listAnciensEnvois.mockResolvedValue({ data: [] })
-  reportingApi.listCiblesTableaux.mockResolvedValue(page([{ id: 31, titre: 'Direction hebdo' }]))
-  reportingApi.listCiblesRequetes.mockResolvedValue(page([]))
+  reportingApi.listCiblesTableaux.mockResolvedValue({ data: [{ id: 31, titre: 'Direction hebdo' }] })
+  reportingApi.listCiblesRequetes.mockResolvedValue({ data: [] })
   reportingApi.listRapportDefinitions.mockResolvedValue(page([{ id: 5, titre: 'Devis par ville' }]))
 }
 

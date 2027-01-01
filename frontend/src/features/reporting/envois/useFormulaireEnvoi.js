@@ -7,10 +7,13 @@ import { adressesDe } from './formatsEnvoi'
 /* D16 — état du panneau « Programmer un envoi » : listes par NOM, réglages,
    aperçu du premier envoi (calculé par le serveur, jamais ici). */
 
+// Tableaux de bord et requêtes : servis à plat par le serveur, sans page.
+const listeAPlat = (appel) => appel.then((r) => r.data ?? [])
+
 const SOURCES = {
-  dashboard: ['Tableaux de bord', () => lireToutesLesPages((p) => reportingApi.listCiblesTableaux(p))],
-  query: ['Requêtes sauvegardées', () => lireToutesLesPages((p) => reportingApi.listCiblesRequetes(p))],
-  rapport: ['Rapports croisés', () => lireToutesLesPages(() => reportingApi.listRapportDefinitions())],
+  dashboard: ['Tableaux de bord', () => listeAPlat(reportingApi.listCiblesTableaux())],
+  query: ['Requêtes sauvegardées', () => listeAPlat(reportingApi.listCiblesRequetes())],
+  rapport: ['Rapports croisés', () => lireToutesLesPages((p) => reportingApi.listRapportDefinitions(p))],
 }
 
 export function useListesCibles() {

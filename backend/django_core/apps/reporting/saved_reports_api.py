@@ -309,7 +309,7 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
         'SavedReportEnvoiImmediat', {
             'envois': EnvoiRapportSerializer(many=True)}))
     @action(detail=True, methods=['post'], url_path='envoyer-maintenant',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsResponsableOrAdmin, HasPermissionOrLegacy('reporting_export')])
     def envoyer_maintenant(self, request, pk=None):
         """D16 — envoie tout de suite, avec les mêmes droits que la cadence et
         sans la décaler. Réservé au propriétaire ou à un administrateur."""

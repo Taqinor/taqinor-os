@@ -56,7 +56,7 @@ function Historique({ rapport, version }) {
       .then((r) => {
         if (!vivant) return
         const lignes = Array.isArray(r.data) ? r.data : (r.data?.results ?? [])
-        setEtat({ lignes: lignes.slice(0, TAILLE_HISTORIQUE), total: r.data?.count ?? lignes.length })
+        setEtat({ lignes: lignes.slice(0, TAILLE_HISTORIQUE), total: r.data?.count ?? lignes.length, suite: Boolean(r.data?.next) })
       })
       .catch(() => { if (vivant) setEtat({ erreur: true }) })
     return () => { vivant = false }
@@ -85,7 +85,7 @@ function Historique({ rapport, version }) {
           {e.erreur && <span className="text-muted-foreground">{e.erreur}</span>}
         </li>
       ))}
-      {etat.total > etat.lignes.length && (
+      {etat.suite && (
         <li className="text-xs text-muted-foreground" data-testid="envois-suite">
           {`Les ${etat.lignes.length} envois les plus récents sur ${etat.total}.`}
         </li>
