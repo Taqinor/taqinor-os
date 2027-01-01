@@ -42,6 +42,8 @@ User = get_user_model()
 GEL = datetime.datetime(2026, 9, 23, 10, 0, tzinfo=horaires.CASABLANCA)
 A_FAIRE = RelanceEtape.Statut.A_FAIRE
 CHAMPS = {'due_at', 'due_date', 'canal', 'libelle', 'cle'}
+#: Ce que les gestes du suivi ajoutent : le retard de la fiche.
+CHAMPS_DU_GESTE = CHAMPS | {'jours_ouvres_retard'}
 
 PIECE_RECUE = json.loads(
     (Path(__file__).resolve().parent / 'contract_samples'
@@ -85,7 +87,7 @@ class FormePubliqueTests(SimpleTestCase):
 
     def test_le_contrat_piece_recue_porte_la_meme_forme(self):
         self.assertEqual(set(PIECE_RECUE['exemple']['prochaine_touche']),
-                         CHAMPS)
+                         CHAMPS_DU_GESTE)
 
 
 class _Base(TestCase):
@@ -132,7 +134,7 @@ class ReponsesNommentLEtapeTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         devis = self.lead.relance_etapes.get(cle=CLE_DEVIS, statut=A_FAIRE)
         prochaine = resp.data['prochaine_touche']
-        self.assertEqual(set(prochaine), CHAMPS)
+        self.assertEqual(set(prochaine), CHAMPS_DU_GESTE)
         self.assertEqual(prochaine['cle'], CLE_DEVIS)
         self.assertEqual(prochaine['libelle'], devis.libelle)
 
@@ -160,7 +162,7 @@ class ReponsesNommentLEtapeTests(_Base):
             {'type_piece': 'facture'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['prochaine_touche']['cle'], CLE_DEVIS)
-        self.assertEqual(set(resp.data['prochaine_touche']), CHAMPS)
+        self.assertEqual(set(resp.data['prochaine_touche']), CHAMPS_DU_GESTE)
 
 
 class LaPlusProcheToucheTests(_Base):
@@ -215,6 +217,56 @@ class LaPlusProcheToucheTests(_Base):
             cle='rappel_convenu', statut=A_FAIRE,
             due_date=datetime.date(2026, 9, 28)).exists())
         self._assert_la_plus_proche(resp)
+
+
+class RetardDeLaProchaineToucheTests(_Base):
+    """``prochaine_touche.jours_ouvres_retard`` : le retard de la fiche, servi
+    par « Fait », « Reporter » et « Pièce reçue »."""
+
+    GESTES = (
+        ('fait', {'outcome': 'non_joint'}),
+        ('reporter', {'rappel_le': '2026-09-28', 'rappel_heure': '11:00'}),
+        ('piece-recue', {'type_piece': 'adresse'}),
+    )
+
+    def _geste(self, action, corps):
+        appel = self._touche(cadence='contact', ordre=2,
+                             canal=RelanceEtape.Canal.APPEL,
+                             libelle="Appel d'ouverture", cadence_depart=GEL)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{appel.pk}/{action}/', corps,
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(set(resp.data['prochaine_touche']), CHAMPS_DU_GESTE)
+        return resp.data
+
+    def test_une_vieille_etape_restee_ouverte_dit_son_retard(self):
+        """La prochaine étape est la plus ancienne ouverte, même échue."""
+        for action, corps in self.GESTES:
+            with self.subTest(action=action):
+                self.lead.relance_etapes.all().delete()
+                # Lundi 14/09 : sept jours ouvrés avant le mercredi 23/09.
+                lundi = GEL - datetime.timedelta(days=9)
+                self._touche(cadence='apres_devis', ordre=2, libelle='Ancienne',
+                             canal=RelanceEtape.Canal.APPEL, due_at=lundi,
+                             due_date=lundi.date(), cadence_depart=lundi)
+                data = self._geste(action, corps)
+                prochaine = data['prochaine_touche']
+                if prochaine['libelle'] == 'Ancienne':
+                    self.assertEqual(prochaine['jours_ouvres_retard'], 7)
+                else:  # « Pièce reçue » arrête le suivi : plus rien d'échu.
+                    self.assertEqual(action, 'piece-recue')
+                    self.assertEqual(prochaine['jours_ouvres_retard'], 0)
+                self.assertEqual(prochaine['jours_ouvres_retard'],
+                                 data['jours_ouvres_retard'])
+
+    def test_rien_d_echu_zero(self):
+        for action, corps in self.GESTES:
+            with self.subTest(action=action):
+                self.lead.relance_etapes.all().delete()
+                data = self._geste(action, corps)
+                self.assertEqual(
+                    data['prochaine_touche']['jours_ouvres_retard'], 0)
 
 
 class LaFicheToucheeEstRendueTests(_Base):

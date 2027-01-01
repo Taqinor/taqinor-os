@@ -1242,5 +1242,20 @@
         }
       ]
     }
+  },
+  "ajout_prochaine_touche_retard": {
+    "pourquoi": "La prochaine étape est la plus ancienne encore ouverte de la fiche : elle peut être déjà échue, et ne s'annonce alors pas comme un rendez-vous à venir.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|piece-recue>/",
+    "regle": "`prochaine_touche.jours_ouvres_retard` : le retard de la FICHE en jours ouvrés (même nombre que `jours_ouvres_retard` de la touche rendue) ; 0 quand rien n'est dépassé. `prochaine_touche` est null quand plus rien n'est ouvert. `reporter` la sert aussi.",
+    "exemple": {
+      "prochaine_touche": {
+        "due_at": "2026-09-14T09:00:00+00:00",
+        "due_date": "2026-09-14",
+        "canal": "appel",
+        "libelle": "Appel de suivi",
+        "cle": "",
+        "jours_ouvres_retard": 7
+      }
+    }
   }
 }

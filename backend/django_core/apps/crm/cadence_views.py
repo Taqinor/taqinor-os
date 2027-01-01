@@ -205,7 +205,7 @@ def _message_ouvert_sur_touche(etape):
     ).exists()
 
 
-def _prochaine_touche_publique(etape):
+def _prochaine_touche_publique(etape, *, retard=None):
     """SUIVI E9 (30/09/2026) — la forme PUBLIQUE de l'étape qu'un « Fait »
     annonce (``prochaine_touche`` des réponses de ``fait``, du report d'une
     étape de filet et de ``piece-recue``), ou ``None``.
@@ -215,7 +215,10 @@ def _prochaine_touche_publique(etape):
     NOMME désormais l'étape (ADDITIF) : ``libelle`` (celui de l'étape, tel que
     la société l'a réglé) et ``cle`` (``cadence_config.cle_de`` : la clé
     moteur, retrouvée aussi pour une étape posée avant la clé ; ``''`` pour un
-    barreau du protocole). Fonction PURE, aucune requête."""
+    barreau du protocole). Fonction PURE, aucune requête.
+
+    ``retard`` — les gestes du suivi ajoutent ``jours_ouvres_retard``, le
+    retard de la FICHE (L5S-262) déjà calculé pour la touche rendue."""
     if etape is None:
         return None
     from .cadence_config import cle_de
@@ -226,6 +229,7 @@ def _prochaine_touche_publique(etape):
         'canal': etape.canal,
         'libelle': etape.libelle or '',
         'cle': cle_de(etape),
+        **({} if retard is None else {'jours_ouvres_retard': retard}),
     }
 
 
@@ -661,7 +665,8 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
 
         data = self.get_serializer(etape).data
         data['prochaine_touche'] = _prochaine_touche_publique(
-            _prochaine_touche_a_faire(etape.lead))
+            _prochaine_touche_a_faire(etape.lead),
+            retard=data['jours_ouvres_retard'])
         # L5S-054 — ce que le geste a clos, et ce qu'un arrêt a retiré.
         data.update(etapes_closes_par_le_geste(
             etape, getattr(self, '_ouvertes_avant', {})))
@@ -1056,7 +1061,12 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             etape.company, 'reporter', request.META.get('HTTP_USER_AGENT', ''))
         etape = appliquer_report(
             etape, request.user, quand, mode, champ, note=note)
-        return Response(self.get_serializer(etape).data)
+        from .cadence_plan import _prochaine_touche_a_faire
+        data = self.get_serializer(etape).data
+        data['prochaine_touche'] = _prochaine_touche_publique(
+            _prochaine_touche_a_faire(etape.lead),
+            retard=data['jours_ouvres_retard'])
+        return Response(data)
 
 
 def __getattr__(nom):
