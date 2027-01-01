@@ -1,7 +1,7 @@
 """Textes libres du SAV écrits ou lus hors sérialiseur (``core.texte_libre``) :
 notes de checklist, feuille de maintenance, historique, recherche."""
 from core.texte_libre import (
-    ecrire, lecteur, masque, noter_ignore, sans_montant,
+    MENTION, ecrire, lecteur, masque, noter_ignore, sans_montant,
 )
 
 TYPES_STRUCTURES = ('nombre', 'mesure', 'case')
@@ -52,7 +52,11 @@ def _texte_libre(definition, valeur):
 
 
 def valeur_lue(feuille, cle, valeur, user=None):
-    """Une valeur de feuille telle que ``user`` la lit."""
+    """Une valeur de feuille telle que ``user`` la lit ; les textes d'un point
+    (``valeur`` objet) ont chacun leur auteur."""
+    if isinstance(valeur, dict):
+        return {k: sans_montant(v, user, feuille, f'valeurs:{cle}.{k}')
+                for k, v in valeur.items()}
     return sans_montant(valeur, user, feuille, f'valeurs:{cle}')
 
 
@@ -60,6 +64,30 @@ def valeurs_lues(feuille, valeurs, user=None):
     if not isinstance(valeurs, dict):
         return valeurs
     return {cle: valeur_lue(feuille, cle, v, user) for cle, v in valeurs.items()}
+
+
+def _fusionner_point(feuille, cle, libelle, ancien, nouveau, request, user):
+    """Même règle, texte par texte d'un point (mesure, note) : réservé ou
+    renvoyé masqué = l'original reste ; écrit = tracé sous SA clé, pour ne pas
+    devenir l'auteur du montant d'un autre texte du même point."""
+    ancien = ancien if isinstance(ancien, dict) else {}
+    point = dict(nouveau)
+    for sous in ('mesure', 'note'):
+        avant, apres = ancien.get(sous), point.get(sous)
+        if avant == apres:
+            continue
+        renvoye = isinstance(apres, str) and MENTION in apres
+        if renvoye or valeur_lue(feuille, f'{cle}.{sous}', avant, user) != avant:
+            point.pop(sous, None)
+            if avant is not None:
+                point[sous] = avant
+            noter_ignore(f'valeurs.{cle}', feuille, request, user)
+        elif isinstance(avant, str) or isinstance(apres, str):
+            _tracer(feuille.ticket, request.user, f'feuille:{cle}.{sous}',
+                    f'Feuille — {libelle} ({sous})',
+                    None if avant is None else str(avant),
+                    '' if apres is None else str(apres))
+    return point
 
 
 def ecrire_valeurs(feuille, nouvelles, request):
@@ -78,7 +106,11 @@ def ecrire_valeurs(feuille, nouvelles, request):
         if cle in avant and nouveau == ancien:
             continue
         definition = types.get(cle) or {}
-        if valeur_lue(feuille, cle, ancien, user) != ancien:
+        if isinstance(nouveau, dict):
+            valeurs[cle] = _fusionner_point(
+                feuille, cle, definition.get('libelle') or cle, ancien, nouveau,
+                request, user)
+        elif valeur_lue(feuille, cle, ancien, user) != ancien:
             valeurs[cle] = ancien
             noter_ignore(f'valeurs.{cle}', feuille, request, user)
         elif _texte_libre(definition, nouveau) or _texte_libre(definition, ancien):

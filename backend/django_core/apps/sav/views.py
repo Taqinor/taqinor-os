@@ -42,7 +42,7 @@ from apps.records.champs_stricts import RegexStricte
 
 from . import (
     actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
-    textes_reserves, vues_file,
+    points_entretien, textes_reserves, vues_file,
 )
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
@@ -2691,8 +2691,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         worksheet = getattr(ticket, 'worksheet', None)
         if worksheet is None:
             return Response({'detail': 'Aucune feuille sur ce ticket.'}, status=404)
-        if 'valeurs' in request.data:
-            textes_reserves.ecrire_valeurs(worksheet, request.data['valeurs'] or {}, request)
+        points_entretien.ecrire(worksheet, request)
         if request.data.get('complete'):
             try:
                 worksheet.marquer_complete(request.user)

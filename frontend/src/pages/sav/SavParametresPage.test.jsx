@@ -205,4 +205,37 @@ describe('SavParametresPage', () => {
         null, expect.objectContaining({ nom: 'Visite préventive', champs: [], actif: true })))
     })
   })
+
+  describe('D6 — points à vérifier', () => {
+    const modele = (n) => ({ id: 4, nom: 'Entretien', actif: true, type_ticket_applicable: 'tous',
+      champs: Array.from({ length: n }, (_, i) => ({ cle: `p${i}`, libelle: `Point ${i}`, type: 'point' })) })
+    const ouvrir = async (n) => {
+      savApi.getWorksheetModeles.mockResolvedValue({ data: [modele(n)] })
+      const user = userEvent.setup()
+      render(<SavParametresPage />)
+      await user.click(screen.getByRole('tab', { name: 'Feuilles de maintenance' }))
+      await screen.findByTestId('ws-modele-4')
+      return user
+    }
+    const AVIS = 'Une longue liste se coche sans regarder.'
+
+    it('propose le type « Point à vérifier »', async () => {
+      const user = await ouvrir(0)
+      const types = screen.getByTestId('ws-modele-4').querySelector('[role="combobox"]')
+      types.focus()
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('option', { name: 'Point à vérifier' })).toBeInTheDocument()
+    })
+
+    it('ne dit rien à 10 points', async () => {
+      await ouvrir(10)
+      expect(screen.queryByText(AVIS)).toBeNull()
+    })
+
+    it('avertit au-delà de 10 points sans bloquer l\'ajout', async () => {
+      await ouvrir(11)
+      expect(screen.getByText(AVIS)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Champ/ })).toBeEnabled()
+    })
+  })
 })
