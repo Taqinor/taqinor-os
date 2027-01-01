@@ -1,29 +1,19 @@
 import { describe, it, expect } from 'vitest'
+import config from './module.config.jsx'
 
-/* WIR283 — `/reporting/dashboards` (DashboardConfigPage) existait comme ROUTE
-   sans aucune entrée de menu : c'était la dernière ligne `sans-nav` de la base
-   `scripts/ecrans_atteignables_allow.txt` pour ce module. L'entrée est ajoutée
-   JUSTE AVANT « Dashboards TV » (l'écran qui CRÉE les dashboards précède ceux
-   qui les consomment) et avec les MÊMES rôles. */
-describe('reporting — module.config (WIR283 config des dashboards)', () => {
-  it('déclare /reporting/dashboards en route ET en entrée de nav, mêmes rôles', async () => {
-    const { default: config } = await import('./module.config.jsx')
-
+/* WIR283, puis D11 (fondateur, 01/01/2027) — l'écran de configuration des
+   tableaux de bord n'a d'effet sur aucun chiffre : il sort du menu. Sa route
+   reste ouverte aux mêmes rôles (un signet ne tombe pas sur une erreur). */
+describe('reporting — configuration des tableaux de bord hors du menu', () => {
+  it('garde la route et ses rôles, sans entrée de menu', () => {
     const route = config.routes.find((r) => r.path === '/reporting/dashboards')
-    expect(route).toBeTruthy()
-    expect(route.roles).toEqual(['responsable', 'admin'])
-
-    const navItem = config.nav.items.find((i) => i.to === '/reporting/dashboards')
-    expect(navItem).toBeTruthy()
-    expect(navItem.roles).toEqual(['responsable', 'admin'])
-    expect(navItem.label).toBeTruthy()
+    expect(route?.roles).toEqual(['responsable', 'admin'])
+    expect(config.nav.items.some((i) => i.to === '/reporting/dashboards')).toBe(false)
   })
 
-  it('se place AVANT « Dashboards TV » et avant le partage de dashboards', async () => {
-    const { default: config } = await import('./module.config.jsx')
-    const idx = (to) => config.nav.items.findIndex((i) => i.to === to)
-    expect(idx('/reporting/dashboards')).toBeGreaterThanOrEqual(0)
-    expect(idx('/reporting/dashboards')).toBeLessThan(idx('/dashboards-tv'))
-    expect(idx('/reporting/dashboards')).toBeLessThan(idx('/reporting/dashboards/partage'))
+  it('laisse « Dashboards TV » et le partage dans le menu', () => {
+    const menu = config.nav.items.map((i) => i.to)
+    expect(menu).toContain('/dashboards-tv')
+    expect(menu).toContain('/reporting/dashboards/partage')
   })
 })

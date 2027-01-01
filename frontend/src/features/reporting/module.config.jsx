@@ -1,7 +1,7 @@
 import { createElement, lazy } from 'react'
 import {
-  Banknote, BarChart3, FileText, HardHat, Inbox, LayoutDashboard, Mail, Scale, ScrollText,
-  Share2, Sheet, Table2, Timer, TrendingUp, Tv, UserCheck, Users, Wrench,
+  Banknote, BarChart3, FileText, HardHat, Inbox, Mail, Scale, ScrollText,
+  Share2, Sheet, Sunrise, Table2, Target, Timer, TrendingUp, Tv, UserCheck, Users, Wrench,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 
@@ -43,6 +43,9 @@ import { appGlyph } from '../../lib/apps/appGlyph'
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
+// L5 lot 7 — écrans neufs, à côté des anciens (D13).
+const RegardMatinPage = lazy(() => import('../../pages/reporting/RegardMatinPage'))
+const MesChiffresPage = lazy(() => import('../../pages/reporting/MesChiffresPage'))
 const Reporting = lazy(() => import('../../pages/Reporting').then((m) => ({ default: m.Component })))
 const Rapports = lazy(() => import('../../pages/Rapports').then((m) => ({ default: m.Component })))
 const BalanceAgeePage = lazy(() => import('../../pages/reporting/BalanceAgeePage'))
@@ -78,6 +81,7 @@ const PilotageChantiersPage = lazy(() => import('../../pages/reporting/PilotageC
 const QuoteToCashPage = lazy(() => import('../../pages/reporting/QuoteToCashPage'))
 
 const RESPONSABLE_ADMIN = ['responsable', 'admin']
+const TOUS_PALIERS = ['normal', 'responsable', 'admin']
 
 const config = {
   key: 'reporting',
@@ -91,6 +95,9 @@ const config = {
     icon: appGlyph(BarChart3),
     accent: 'warning',
     items: [
+      // D7/D8/D9 — les deux écrans du quotidien, ouverts aux trois paliers (bornés côté serveur).
+      { to: '/reporting/matin', label: 'Regard du matin', k: 'nav.regard_matin', icon: navIcon(Sunrise), roles: ['normal','responsable','admin'] },
+      { to: '/reporting/mes-chiffres', label: 'Mes chiffres', k: 'nav.mes_chiffres', icon: navIcon(Target), roles: ['normal','responsable','admin'] },
       { to: '/reporting',            label: 'Reporting',        k: 'nav.reporting',  icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
       { to: '/rapports',             label: 'Rapports',         k: 'nav.rapports',   icon: navIcon(FileText),    roles: ['responsable','admin'] },
       { to: '/reporting/balance-agee', label: 'Balance âgée',   k: 'nav.balance_agee', icon: navIcon(Scale),  roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
@@ -114,11 +121,6 @@ const config = {
       // CHT27 — cockpit KPI chantier (cycle time, taux de reprise post-MES,
       // chantiers en retard, tranches à facturer en attente).
       { to: '/reporting/pilotage-chantiers', label: 'Pilotage chantiers', k: 'nav.pilotage_chantiers', icon: navIcon(HardHat), roles: ['responsable','admin'] },
-      // WIR283 — `/reporting/dashboards` (DashboardConfigPage) existait comme
-      // ROUTE sans aucune entrée de menu : c'est l'écran QUI CRÉE les dashboards
-      // que le kiosque TV et le partage ci-dessous consomment, donc il vient
-      // AVANT eux. Mêmes rôles que les deux entrées voisines.
-      { to: '/reporting/dashboards', label: 'Tableaux de bord', k: 'nav.dashboards', icon: navIcon(LayoutDashboard), roles: ['responsable','admin'] },
       // XPLT10 — kiosque TV plein écran des dashboards partagés.
       { to: '/dashboards-tv',        label: 'Dashboards TV',    k: 'nav.dashboards_tv', icon: navIcon(Tv), roles: ['responsable','admin'] },
       // XPLT10 — gestion des liens de partage (créer/révoquer).
@@ -137,6 +139,8 @@ const config = {
   // Titres absents de `components/layout/routes.meta.js` (les autres y restent
   // déclarés, non dupliqués).
   titles: [
+    ['/reporting/matin', 'Regard du matin'],
+    ['/reporting/mes-chiffres', 'Mes chiffres'],
     ['/reporting/commercial', 'Tableau commercial'],
     ['/reporting/cohortes', 'Cohortes'],
     ['/reporting/dashboards', 'Tableaux de bord'],
@@ -146,6 +150,8 @@ const config = {
     ['/reporting/envois-programmes', 'Envois programmés'],
   ],
   routes: [
+    { path: '/reporting/matin', component: RegardMatinPage, roles: TOUS_PALIERS },
+    { path: '/reporting/mes-chiffres', component: MesChiffresPage, roles: TOUS_PALIERS },
     { path: '/reporting', component: Reporting, roles: RESPONSABLE_ADMIN },
     { path: '/rapports', component: Rapports },
     // AARG72 — droit de lecture des factures (LectureFactures côté serveur).
@@ -153,7 +159,7 @@ const config = {
     { path: '/reporting/commercial', component: CommercialDashboard, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/quote-to-cash', component: QuoteToCashPage, roles: RESPONSABLE_ADMIN, perm: 'ventes_voir', permRepliPalier: true },
     { path: '/reporting/cohortes', component: CohortsPage, roles: RESPONSABLE_ADMIN },
-    { path: '/reporting/dashboards', component: DashboardConfigPage, roles: RESPONSABLE_ADMIN },
+    { path: '/reporting/dashboards', component: DashboardConfigPage, roles: RESPONSABLE_ADMIN }, // contextuelle: retirée du menu par le fondateur (D11, 01/01/2027), ses réglages ne changent aucun chiffre
     { path: '/reporting/dashboards/partage', component: DashboardSharePage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/rapport-builder', component: RapportBuilderPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/envois-programmes', component: EnvoisProgrammesPage, roles: RESPONSABLE_ADMIN },
