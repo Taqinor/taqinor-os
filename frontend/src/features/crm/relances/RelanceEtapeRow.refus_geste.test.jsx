@@ -110,6 +110,14 @@ describe('SUIVI-REFUS — « Reporter » refusé par le serveur', () => {
     expect(screen.queryByTestId('erreur-report-date')).not.toBeInTheDocument()
   })
 
+  it('E1 un refus porté par la seule échéance (erreurs.due_at) se lit SOUS « Reporter au »', async () => {
+    monter({ onReporter: vi.fn(() => Promise.reject(refus(409, { erreurs: { due_at: 'Le dimanche est fermé.' } }))) })
+    ouvrirReporter()
+    confirmer()
+    expect(await screen.findByTestId('erreur-report-date')).toHaveTextContent('« Reporter au » : Le dimanche est fermé.')
+    expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
+  })
+
   it('403 : le message de rôle est en clair sous le geste', async () => {
     monter({ onReporter: vi.fn(() => Promise.reject(refus(403, { detail: 'Interdit.' }))) })
     ouvrirReporter()
