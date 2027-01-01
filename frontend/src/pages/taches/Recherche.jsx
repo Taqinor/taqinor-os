@@ -5,10 +5,11 @@ import { Check, ChevronDown, CircleX, Search } from 'lucide-react'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import { estEnLigne, useEnLigne } from '../../features/taches/lib/enLigne'
+import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { frenchError } from '../../lib/frenchError'
 import {
   annulerGeste, classerErreur, creerVue, listerToutesLesEtiquettes, listerTousLesProjets, listerVues, rouvrirTache,
-  terminerTache, listerTaches, rechercher, listerToutesLesTaches } from '../../api/tachesApi'
+  listerTaches, rechercher, listerToutesLesTaches } from '../../api/tachesApi'
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { parcourir, useClavierListe } from '../../features/taches/lib/clavierListe'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
@@ -391,9 +392,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const majLigne = (id, suite) => setResultat((r) => ({ ...r, taches: r.taches.map((t) => (t.id === id ? { ...t, ...suite } : t)) }))
 
   const terminer = async (item, suivant) => {
-    const { data } = await (suivant ? terminerTache(item.id, {}) : rouvrirTache(item.id))
+    const { data } = await (suivant ? cocherTache(item) : rouvrirTache(item.id))
     majLigne(item.id, { statut: data?.tache?.statut ?? (suivant ? 'fait' : 'a_faire') })
-    if (suivant) {
+    if (suivant && !data?.enFile) {
       proposerAnnuler({
         message: 'Faite',
         onAnnuler: data?.geste_id ? async () => {

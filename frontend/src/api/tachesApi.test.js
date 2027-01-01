@@ -496,4 +496,14 @@ describe('TCH42 — listes paginées lues en entier', () => {
     expect(lignes.map((l) => l.id)).toEqual([1, 2, 3])
     expect(api.get.mock.calls.every(([chemin, { params }]) => chemin === url && params.vue === 'boite')).toBe(true)
   })
+
+  it('TT-58 — une coche muette et un ajout muet transmettent `suppressErrorToast` ; sans option, rien ne change', async () => {
+    const silence = { suppressErrorToast: true }
+    await client.terminerTache(41, {}, silence)
+    expect(api.post).toHaveBeenLastCalledWith('/taches/taches/41/terminer/', {}, silence)
+    await client.saisieRapide({ lignes: [] }, { cle: 'k1', ...silence })
+    expect(api.post).toHaveBeenLastCalledWith('/taches/saisie-rapide/', { lignes: [] }, { headers: { 'Idempotency-Key': 'k1' }, ...silence })
+    await client.terminerTache(41)
+    expect(api.post).toHaveBeenLastCalledWith('/taches/taches/41/terminer/', {})
+  })
 })

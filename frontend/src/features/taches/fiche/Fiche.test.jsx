@@ -11,6 +11,9 @@ import {
 } from '../lib/fiche'
 import { reinitialiserGestes } from '../lib/gestes'
 import Fiche from './Fiche'
+import * as toast from '../../../lib/toast'
+import { memoryStore } from '../../../lib/offlineOutbox'
+import { creerFile, definirCompteFile, rejouerFile, remplacerFile } from '../horsligne/captureQueue'
 
 const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), planifierTache: vi.fn(), terminerTache: vi.fn(), rouvrirTache: vi.fn(),
@@ -661,5 +664,49 @@ describe('TT-44 — « Reporter » mène au jour travaillé servi, le même que 
     monter({ aujourdhui: VENDREDI })
     await screen.findByRole('textbox', { name: 'Ajouter un point' })
     expect(screen.queryByRole('button', { name: /^Reporter à/ })).not.toBeInTheDocument()
+  })
+})
+
+const coupure = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+
+describe('TT-58 — cocher quand le réseau manque, depuis la fiche', () => {
+  let file
+  beforeEach(() => {
+    file = creerFile({ store: memoryStore() })
+    remplacerFile(file)
+    definirCompteFile(42, 7)
+  })
+  afterEach(() => { remplacerFile(null); definirCompteFile(null) })
+
+  const cocher = async () => {
+    const user = userEvent.setup()
+    monter()
+    await screen.findByRole('textbox', { name: 'Titre' })
+    await user.click(screen.getByRole('button', { name: 'Fait' }))
+  }
+
+  it('la coche part dans la file, la tâche est montrée faite, un seul message ; rejeu : une seule requête', async () => {
+    api.terminerTache.mockRejectedValueOnce(coupure())
+    await cocher()
+    await waitFor(async () => expect(await file.pending()).toHaveLength(1))
+    expect(await screen.findByRole('button', { name: 'Rouvrir' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
+    expect(api.terminerTache.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+
+    api.terminerTache.mockClear()
+    await rejouerFile(file)
+    await rejouerFile(file)
+    expect(api.terminerTache).toHaveBeenCalledTimes(1)
+    expect(await file.pending()).toHaveLength(0)
+  })
+
+  it('un refus du serveur garde son message et rien n\'est mis en file', async () => {
+    const toasts = vi.spyOn(toast, 'toastError')
+    api.terminerTache.mockRejectedValueOnce(erreurHttp({ detail: 'Refusé par le serveur.' }, 403))
+    await cocher()
+    await waitFor(() => expect(toasts).toHaveBeenCalledWith('Refusé par le serveur.'))
+    expect(await file.pending()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Fait' })).toBeInTheDocument()
+    toasts.mockRestore()
   })
 })

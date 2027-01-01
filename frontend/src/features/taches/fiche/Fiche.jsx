@@ -7,9 +7,10 @@ import {
 import { frenchError } from '../../../lib/frenchError'
 import {
   ajouterPoint, annulerGeste, classerErreur, creerProjet, lireTache, listerTousLesProjets, marquerEssentiel,
-  modifierPoint, modifierReglages, modifierTache, planifierTache, repeterRappel, retirerPoint, rouvrirTache, terminerTache,
+  modifierPoint, modifierReglages, modifierTache, planifierTache, repeterRappel, retirerPoint, rouvrirTache,
   trancherTache,
 } from '../../../api/tachesApi'
+import { cocherTache } from '../horsligne/captureQueue'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../ui/DropdownMenu'
@@ -404,7 +405,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         erreur(champ, '')
         setConflit(null)
         // R2-040 — l'écran sous la fiche (Aujourd'hui, Agenda, Projet…) se relit : la ligne suit ce qu'on vient de faire
-        signalerEcrite(ecrite)
+        if (!data?.enFile) signalerEcrite(ecrite) // TT-58 : rien à relire sans réseau
         if (relire) { await charger(); return { data, geste: data?.geste_id ?? null } }
         return { data, geste: appliquer(data) }
       } catch (err) {
@@ -459,8 +460,8 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     if (r) annulable(`Reportée à ${jourNomme(jour, aujourdhui)}`, r.geste)
   }
   const terminer = async () => {
-    const r = await ecrire(() => terminerTache(id, {}), 'general')
-    if (!r) return
+    const r = await ecrire(() => cocherTache({ ...tache, id }), 'general')
+    if (!r || r.data?.enFile) return
     const suivante = r.data?.suivante?.jour_prevu
     annulable(suivante ? `Faite · prochaine ${jourCourt(suivante, aujourdhui)}` : 'Faite', r.geste)
   }

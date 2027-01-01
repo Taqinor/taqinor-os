@@ -129,9 +129,8 @@ export const ENTETE_CARTE_ASSISTANT = 'X-Taqinor-Carte-Assistant'
  *  global (voir `appeler`). */
 const sousLeChamp = (options) => (options?.erreurSousLeChamp ? { erreurSousLeChamp: true } : undefined)
 
-/** R3-025 — `{ suppressErrorToast: true }` d'un appelant qui DIT déjà l'échec d'une lecture à l'écran (Aujourd'hui :
- *  le bandeau « Pas à jour · Réessayer », la liste gardée) : le toast global de l'ERP ne le redit pas. Une lecture
- *  seulement ; une écriture garde le pont (ou `erreurSousLeChamp` pour un refus au champ). */
+/** R3-025 — `{ suppressErrorToast: true }` d'un appelant qui DIT lui-même l'échec : le toast global de l'ERP ne le
+ *  redit pas. Lectures (bandeau « Pas à jour ») et, TT-58, les écritures gardées hors ligne (coche, ajout). */
 const silencieux = (options) => (options?.suppressErrorToast ? { suppressErrorToast: true } : {})
 
 const avecCle = (options = {}) => {
@@ -139,7 +138,7 @@ const avecCle = (options = {}) => {
   const headers = {}
   if (cle !== null) headers['Idempotency-Key'] = cle || nouvelleCle()
   if (carteAssistant) headers[ENTETE_CARTE_ASSISTANT] = '1'
-  const config = { ...(Object.keys(headers).length > 0 ? { headers } : {}), ...sousLeChamp(options) }
+  const config = { ...(Object.keys(headers).length > 0 ? { headers } : {}), ...sousLeChamp(options), ...silencieux(options) }
   return Object.keys(config).length > 0 ? config : undefined
 }
 
@@ -226,7 +225,8 @@ export const supprimerTache = (id) => api.delete(`/taches/taches/${id}/`)
 export const planifierTache = (id, corps, options) =>
   api.post(`/taches/taches/${id}/planifier/`, avecProprietaire(corps, options), avecCle(options))
 export const terminerTache = (id, corps, options) =>
-  api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options))
+  api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options),
+    ...(options?.suppressErrorToast ? [silencieux(options)] : []))
 export const rouvrirTache = (id) => api.post(`/taches/taches/${id}/rouvrir/`, {})
 export const trancherTache = (id, corps) => api.post(`/taches/taches/${id}/trancher/`, corps)
 export const sauterTache = (id) => api.post(`/taches/taches/${id}/sauter/`, {})

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Star } from 'lucide-react'
-import { annulerGeste, lireAujourdhui, rouvrirTache, terminerTache } from '../../../api/tachesApi'
+import { annulerGeste, lireAujourdhui, rouvrirTache } from '../../../api/tachesApi'
+import { cocherTache } from '../horsligne/captureQueue'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { ROUTE } from '../../../lib/search/entityRoutes'
 import { proposerAnnuler } from '../lib/gestes'
@@ -113,8 +114,9 @@ function CarteActive() {
   }
 
   const terminer = async (tache, suivant) => {
-    const { data } = suivant ? await terminerTache(tache.id) : await rouvrirTache(tache.id)
+    const { data } = suivant ? await cocherTache(tache) : await rouvrirTache(tache.id)
     poserEtat(tache.id, suivant)
+    if (data?.enFile) return
     await reconcilier(data?.progression)
     if (!suivant) return
     proposerAnnuler({
