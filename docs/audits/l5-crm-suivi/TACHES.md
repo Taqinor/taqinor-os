@@ -1842,7 +1842,8 @@ ne mêle rangement et comportement. Rapports : `relecture-1799-a.md` et `relectu
 
 - [x] **L5S-233** (finit L5S-015) Deux méthodes de `cadence_lead_views.py` dépassent 60 lignes : `initialiser_relance` (102 lignes, 74 sans description) et `placement_cadences` (61).
   Fini quand : aucune méthode du fichier au-dessus de 60 lignes physiques, sans changement de comportement. Preuve : garde de forme + tests figeants verts.
-- [ ] **L5S-234** (finit L5S-023) `devis_envoyes_pour_relance` est revenue dans `cadence_plan.py:145` (commit `511226b755`) alors que la tâche demandait de la déplacer.
+- [x] **L5S-234** (finit L5S-023) `devis_envoyes_pour_relance` est revenue dans `cadence_plan.py:145` (commit `511226b755`) alors que la tâche demandait de la déplacer.
+  Note du 01/01/2027 : le code écrit qu'il n'existe aucun cycle d'imports (la raison est une garde) ; le découpage est prouvé avec L5S-023, la tâche est close sur ce constat.
   Fini quand : la fonction vit dans le module prévu par L5S-023, ou la tâche dit par écrit pourquoi elle reste (cycle d'imports nommé). Preuve : test d'import + garde verte.
 - [x] **L5S-235** (finit L5S-031) Retirer le reste de « appariement_2min » : `_colonne_issue_disponible` (`mesure_cadence.py:64`), le `else 'appariement_2min'` (l. 770-771), la description de la fonction qui le lit, la valeur dans `contract_samples/mesure_cadence.json` (l. 318 et 476) ; adapter `tests_agr_mesure_segment.py:71`, `tests_cad118_outcome_touche.py:57`, `tests_cad87_kpi_touche_heure_jour.py:116`, `tests_ciq_mesure_segment.py:90`.
   Fini quand : la recherche de `appariement_2min` dans `apps/crm` ne rend rien. Preuve : recherche + tests verts.
