@@ -354,3 +354,36 @@ class CitationNoteLeadTests(SoclePassations):
         noms = {ligne['username'] for ligne in rep.data}
         self.assertIn('nt-collegue', noms)
         self.assertNotIn('nt-sanscrm', noms)
+
+
+class SonPropreGesteTests(SoclePassations):
+    """NT-04 — personne n'est prévenu de son propre geste."""
+
+    def creer_lead(self, owner):
+        rep = self.api(self.auteur).post(
+            '/api/django/crm/leads/',
+            {'nom': 'Lead geste', 'owner': owner.pk}, format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+
+    def test_s_assigner_un_lead_n_envoie_rien_a_soi(self):
+        self.creer_lead(self.auteur)
+        self.assertFalse(
+            self.recues(self.auteur, EventType.LEAD_ASSIGNED).exists())
+
+    def test_l_assigner_a_un_autre_le_previent(self):
+        self.creer_lead(self.collegue)
+        self.assertEqual(
+            self.recues(self.collegue, EventType.LEAD_ASSIGNED).count(), 1)
+
+    def test_hors_requete_rien_ne_change(self):
+        Lead.objects.create(
+            company=self.company, nom='Tâche planifiée', owner=self.auteur)
+        self.assertEqual(
+            self.recues(self.auteur, EventType.LEAD_ASSIGNED).count(), 1)
+
+    def test_auteur_explicite_et_types_adresses_a_l_auteur(self):
+        from apps.notifications.services import notify
+        self.assertIsNone(notify(
+            self.auteur, EventType.LEAD_ASSIGNED, 'T', auteur=self.auteur))
+        self.assertIsNotNone(notify(
+            self.auteur, EventType.SECURITY_ALERT, 'T', auteur=self.auteur))

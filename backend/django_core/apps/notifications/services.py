@@ -24,6 +24,7 @@ from .models import (
     NotificationPreference,
     NotificationRoutingRule,
 )
+from .destinataires import AUTEUR_COURANT, est_son_propre_geste
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -625,7 +626,7 @@ def destinataire_actif(user, *, lead=None):
 
 def notify(user, event_type, title, body='', link=None, company=None,
            skip_email=False, reason='', respect_quiet_hours=True,
-           approval_action=None, badge=None):
+           approval_action=None, badge=None, auteur=AUTEUR_COURANT):
     """Émet une notification pour `user` en respectant ses préférences.
 
     - Crée la ligne in-app si le canal in-app est activé (défaut : oui).
@@ -663,11 +664,16 @@ def notify(user, event_type, title, body='', link=None, company=None,
     sauté, et un événement « critique » attend lui aussi l'ouverture. Passer
     `False` garde l'envoi immédiat à toute heure (réservé aux alertes de
     sécurité) — voir `_report_hors_fenetre`.
+
+    `auteur` (NT-04) : celui qui a fait le geste ; par défaut, le compte de la
+    requête en cours. Il n'est pas prévenu de ce qu'il vient de faire.
     """
     if user is None or not getattr(user, 'pk', None):
         return None
     if event_type not in EventType.values:
         logger.warning('notify(): type d\'événement inconnu %r', event_type)
+        return None
+    if est_son_propre_geste(user, event_type, auteur):
         return None
 
     company = company if company is not None else getattr(user, 'company', None)

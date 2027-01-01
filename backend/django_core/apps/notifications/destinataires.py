@@ -1,0 +1,43 @@
+"""Qui reçoit une notification, et qui n'en reçoit pas (NT-04 et suivantes).
+
+NT-04 : personne n'est prévenu de son propre geste. L'auteur est le compte de
+la requête en cours (``core.audit_registry.current_user``) ; hors requête
+(tâche planifiée, page publique du client) il n'y en a pas, rien ne change.
+"""
+from .types_evenements import EventType
+
+#: NT-04 — valeur par défaut de ``notify(auteur=…)`` : l'auteur est lu dans la
+#: requête. Un appelant qui rejoue un envoi plus tard donne l'auteur d'alors.
+AUTEUR_COURANT = object()
+
+#: NT-04 — ce qui s'adresse à l'auteur LUI-MÊME. Soit la réponse à sa demande
+#: (son export est prêt, son rappel sonne), soit un état qu'il ne connaît pas
+#: et que son geste n'a fait que révéler (stock bas, sécurité de son compte).
+POUR_L_AUTEUR_AUSSI = frozenset({
+    EventType.SECURITY_ALERT, EventType.SECURITY_CHANGE,
+    EventType.DIGEST, EventType.SNOOZE_REVEIL,
+    EventType.EXPORT_REVERSIBILITE_PRET, EventType.TRAVAIL_DE_FOND_ECHOUE,
+    EventType.USAGE_QUOTA_SEUIL_FRANCHI, EventType.COHERENCE_VIOLATION,
+    EventType.IDEA_RECEIVED,
+    EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_BILAN_SOIR,
+    EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
+    EventType.STOCK_LOW, EventType.STOCK_EXPIRATION_SOON, EventType.BCF_LATE,
+    EventType.VISITEUR_APPAREIL_PARTAGE,
+    EventType.VISITEUR_CONCURRENT_SUSPECTE,
+    EventType.MONITORING_SOUS_PERFORMANCE,
+})
+
+
+def _pk_auteur(auteur):
+    if auteur is AUTEUR_COURANT:
+        from core.audit_registry import current_user
+        auteur = current_user()
+    return getattr(auteur, 'pk', auteur)
+
+
+def est_son_propre_geste(user, event_type, auteur=AUTEUR_COURANT):
+    """NT-04 — vrai si ``user`` est l'auteur du geste annoncé. ``auteur`` : un
+    compte, sa clé, ``None`` (aucun auteur) ou ``AUTEUR_COURANT``."""
+    if event_type in POUR_L_AUTEUR_AUSSI:
+        return False
+    return user.pk == _pk_auteur(auteur)
