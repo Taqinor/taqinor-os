@@ -308,3 +308,28 @@ describe('resolveLandingFromAuth (E8) — jamais une page interdite', () => {
     expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/apps')
   })
 })
+
+describe('La grille des VRAIS moduleConfigs (E9) — mêmes tuiles, même ordre', () => {
+  // Listes écrites en clair : les changer est une décision, jamais un effet de bord.
+  const ATTENDU = {
+    admin: [
+      'stock', 'sav', 'crm', 'visites', 'ventes', 'installations', 'calepinage', 'portail',
+      'adsengine', 'ia', 'tiers', 'reporting', 'admin', 'ged', 'parametres', 'entites',
+      'adminops', 'core', 'prise_en_main',
+    ],
+    responsable: [
+      'stock', 'sav', 'crm', 'visites', 'ventes', 'installations', 'calepinage', 'portail',
+      'adsengine', 'ia', 'tiers', 'reporting', 'admin', 'ged', 'parametres', 'core',
+      'prise_en_main',
+    ],
+    normal: [
+      'stock', 'sav', 'crm', 'ventes', 'installations', 'ia', 'tiers', 'reporting', 'admin', 'ged',
+    ],
+  }
+
+  it.each(Object.keys(ATTENDU))('profil %s', async (role) => {
+    const reel = await vi.importActual('../../router/moduleRoutes')
+    const apps = buildInstalledApps(reel.moduleConfigs, { role, permissions: [] })
+    expect(apps.map((a) => a.key)).toEqual(ATTENDU[role])
+  }, 30000)
+})
