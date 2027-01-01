@@ -99,6 +99,15 @@ class ReporterTests(_Base):
         self.assertEqual(resp.status_code, 409)
         self.assertIn('due_at', resp.data['erreurs'])
 
+    def test_une_date_illisible_se_lit_sous_son_champ(self):
+        """L5S-219 — même forme que les autres refus du suivi."""
+        for champ, valeur in (('rappel_le', 'jeudi'), ('due_at', 'jeudi')):
+            with self.subTest(champ=champ):
+                resp = self._reporter(**{champ: valeur})
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(list(resp.data), ['erreurs'])
+                self.assertEqual(list(resp.data['erreurs']), [champ])
+
     def test_la_mise_en_veille_refuse_aussi_le_passe(self):
         resp = self._reporter(rappel_le=HIER, mode='veille')
         self.assertEqual(resp.status_code, 409)

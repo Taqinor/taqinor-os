@@ -32,9 +32,12 @@ from .cadence_plan import (
     _a_un_historique_client,
     _recaler_file,
     _sous_verrou_du_lead,
+    arreter_cadence,
     deplacer_echeance_etape,
     initialiser_plan_relance,
     materialiser_touche_suivante,
+    reporter_prochaine_touche,
+    rouvrir_touches_arretees,
 )
 from .cadence_messages import SEGMENTS_PRO
 from .cadence_reperes import (
@@ -300,6 +303,55 @@ def assurer_prochaine_etape_apres_succes(lead, user,
     return etape
 
 
+#: L5S-077 — ce que portent en note les étapes du suivi mises en pause : c'est
+#: à elle que la reprise les reconnaît.
+MOTIF_SUIVI_EN_PAUSE = 'question de prix, suivi de proposition en pause'
+
+
+def mettre_en_pause_le_suivi(lead, user):
+    """L5S-077 — ferme TOUTES les étapes ouvertes du suivi de proposition, quelle
+    que soit l'étape où le client a répondu (visite et filet compris). Les
+    gestes de visite restent : ce ne sont pas des relances. Renvoie leur
+    nombre ; ``_rouvrir_le_suivi_en_pause`` les rend."""
+    return arreter_cadence(
+        lead, user=user, motif=MOTIF_SUIVI_EN_PAUSE,
+        cadences=[VISITE_CADENCE], garder=q_visite())
+
+
+def _rouvrir_le_suivi_en_pause(lead, user, devis):
+    """La reprise après ``mettre_en_pause_le_suivi`` : les mêmes étapes, à leur
+    place dans le plan. Une date passée entre-temps glisse au prochain créneau,
+    le reste du plan avec elle. ``None`` si rien n'est en pause pour ce devis ou
+    si le suivi a avancé depuis."""
+    from django.db.models import Q
+
+    from . import cadence_temps
+    from .cadence_echeances import apres_le_creux
+
+    barreaux = lead.relance_etapes.filter(
+        cadence=VISITE_CADENCE, devis=devis).exclude(q_visite())
+    pause = barreaux.filter(
+        statut=RelanceEtape.Statut.ANNULEE, traite_par__isnull=True,
+        note=MOTIF_SUIVI_EN_PAUSE).order_by('-traite_le').first()
+    if pause is None or barreaux.filter(
+            Q(created_at__gt=pause.traite_le)
+            | Q(traite_par__isnull=False, traite_le__gt=pause.traite_le)
+    ).exists():
+        return None
+    rouvertes = rouvrir_touches_arretees(
+        lead, user, motif=MOTIF_SUIVI_EN_PAUSE, depuis=pause.traite_le)
+    if not rouvertes:
+        return None
+    premiere = min(rouvertes, key=lambda e: (e.due_date, e.ordre))
+    quand = premiere.due_at and cadence_temps.echeance_jamais_echue(
+        premiere.due_at, company=lead.company, canal=premiere.canal)
+    if quand and quand != premiere.due_at:
+        reporter_prochaine_touche(
+            lead, user, apres_le_creux(quand, lead.company, premiere.canal),
+            etape=premiere, journaliser=False, compter_report=False)
+    return premiere
+
+
 def _reprendre_suivi_de_proposition(lead, user, *, avec_plan_devis,
                                     brouillon_compris, demarrer_plan):
     """La PREMIÈRE suite du filet (extraite telle quelle de
@@ -316,6 +368,10 @@ def _reprendre_suivi_de_proposition(lead, user, *, avec_plan_devis,
     devis = (dernier_devis_relancable_du_lead(
                  lead, brouillon_compris=brouillon_compris)
              if avec_plan_devis else None)
+    if avec_plan_devis:
+        en_pause = _rouvrir_le_suivi_en_pause(lead, user, devis)
+        if en_pause is not None:
+            return en_pause
     if devis is not None:
         # CAD1 — le filet ne REJOUE jamais un plan dont des barreaux sont
         # déjà CONSOMMÉS pour le MÊME devis. Il le POURSUIT : la suite d'une

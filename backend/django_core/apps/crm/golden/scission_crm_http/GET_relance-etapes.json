@@ -74,6 +74,10 @@
      "plus_tard": [
       "veille_meme_touche"
      ],
+     "question_prix": [
+      "contact_arretee",
+      "question_prix_etape"
+     ],
      "rappel": [
       "touche_suivante_a_la_date"
      ],
@@ -167,6 +171,10 @@
      ],
      "plus_tard": [
       "veille_meme_touche"
+     ],
+     "question_prix": [
+      "contact_arretee",
+      "question_prix_etape"
      ],
      "rappel": [
       "touche_suivante_a_la_date"
@@ -262,6 +270,10 @@
      "plus_tard": [
       "veille_meme_touche"
      ],
+     "question_prix": [
+      "contact_arretee",
+      "question_prix_etape"
+     ],
      "rappel": [
       "touche_suivante_a_la_date"
      ],
@@ -356,6 +368,10 @@
      "plus_tard": [
       "veille_meme_touche"
      ],
+     "question_prix": [
+      "contact_arretee",
+      "question_prix_etape"
+     ],
      "rappel": [
       "touche_suivante_a_la_date"
      ],
@@ -449,6 +465,10 @@
      ],
      "plus_tard": [
       "veille_meme_touche"
+     ],
+     "question_prix": [
+      "contact_arretee",
+      "question_prix_etape"
      ],
      "rappel": [
       "touche_suivante_a_la_date"

@@ -34,6 +34,14 @@ def ordre_prochaine_touche():
     return (F('due_at').asc(nulls_last=True), 'due_date', 'ordre', 'pk')
 
 
+def cle_prochaine_touche(etape):
+    """L5S-217 — ``ordre_prochaine_touche`` pour des étapes déjà lues : la clé
+    de tri Python, même règle (sans heure en dernier, puis jour, ordre, pk)."""
+    return (etape.due_at is None, etape.due_at and etape.due_at.timestamp() or 0,
+            etape.due_date is None, etape.due_date and etape.due_date.toordinal()
+            or 0, etape.ordre, etape.pk)
+
+
 def _lead_premier_argument(lead, *args, **kwargs):
     return lead
 
