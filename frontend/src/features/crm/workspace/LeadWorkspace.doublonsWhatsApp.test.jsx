@@ -55,10 +55,10 @@ afterEach(() => {
   ouvrir.mockRestore()
 })
 
-const monter = () => render(
+const monter = (lead = LEAD) => render(
   <Provider store={configureStore({ reducer: { crm: crmReducer, auth: (e = { user: { id: 42 }, role: 'admin' }) => e } })}>
     <MemoryRouter>
-      <LeadWorkspace lead={LEAD} onClose={vi.fn()} onSaved={vi.fn()} />
+      <LeadWorkspace lead={lead} onClose={vi.fn()} onSaved={vi.fn()} />
     </MemoryRouter>
   </Provider>,
 )
@@ -80,6 +80,14 @@ describe('L5F-212 — doublons et WhatsApp de la fiche', () => {
     await attendreDoublons()
     await new Promise((fin) => setTimeout(fin, 600)) // au-delà du délai de saisie (400 ms)
     expect(crmApi.checkDuplicates).toHaveBeenCalledTimes(1)
+  })
+
+  it('E-5 — sous huit chiffres, la fiche ne cherche aucun doublon sur le numéro', async () => {
+    const court = { ...LEAD, telephone: '0612' }
+    crmApi.getLead.mockImplementation(() => Promise.resolve({ data: court }))
+    monter(court)
+    await new Promise((fin) => setTimeout(fin, 900)) // au-delà du délai de saisie (400 ms)
+    expect(crmApi.checkDuplicates).not.toHaveBeenCalled()
   })
 
   it('les deux boutons WhatsApp ouvrent le même numéro', async () => {
