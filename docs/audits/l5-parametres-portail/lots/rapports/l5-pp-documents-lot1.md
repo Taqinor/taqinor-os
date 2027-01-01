@@ -33,7 +33,5 @@ Colonne « Client » et date de dernière ouverture (le serveur n'a qu'un compte
 - Hors chantier, lead et client, supprimer une pièce jointe reste définitif (devis, produit, SAV…).
 - « Commercial responsable » et « Technicien responsable » sont au palier « responsable » : DT-09 ne les bloque pas.
 
-## Questions
-1. DT-07 : le Directeur peut passer outre, avec trace (règle « le directeur peut tout »). À garder aussi pour une facture ?
-2. DT-09 : « Chantiers » et « Portail client » doivent-elles être fermées de la même façon ?
-3. DT-07 : justificatifs de dépense et notes de frais sont protégés comme les factures. Est-ce voulu ?
+## Questions : répondues le 01/01/2027
+DT-07 : gardé comme construit, factures, justificatifs et notes de frais compris. DT-09 : « Chantiers » et « Portail client » fermées aussi. Suite : `l5-pp-documents-l3-l5.md`.
