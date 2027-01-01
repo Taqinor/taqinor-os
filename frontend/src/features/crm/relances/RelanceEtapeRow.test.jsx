@@ -279,6 +279,43 @@ describe('CAD44 RelanceEtapeRow — agir en avance', () => {
       ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00' }))
   })
 
+  it('L5S-265 : « Reporter » a un champ de note, envoyé avec la date, puis relu sur la ligne', async () => {
+    const onReporter = vi.fn(() => Promise.resolve({}))
+    const { rerender } = render(
+      <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={onReporter}
+        onOuvrirMessage={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: '  Rentre de voyage le 2  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Décaler ce rappel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
+      ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00', note: 'Rentre de voyage le 2' }))
+    // Le serveur rend la note sur l'étape : la frise de la fiche la montre (la file la montre sous la
+    // ligne dépliée, `LigneDepliee`).
+    rerender(
+      <RelanceEtapeRow etape={{ ...ETAPE_APPEL, note: 'Rentre de voyage le 2' }} onFait={noop} onSauter={noop}
+        onReporter={onReporter} onOuvrirMessage={noop} showStatut />,
+    )
+    expect(screen.getByText('Rentre de voyage le 2')).toBeInTheDocument()
+  })
+
+  it('L5S-265 : sans note écrite, aucune clé `note` n’est envoyée', async () => {
+    const onReporter = vi.fn(() => Promise.resolve({}))
+    render(
+      <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={onReporter}
+        onOuvrirMessage={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Décaler ce rappel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
+      ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00' }))
+  })
+
   it('le coaching « Proposer la visite » reste proposé sur une touche après-devis à venir', () => {
     render(
       <RelanceEtapeRow etape={{ ...ETAPE_APRES_DEVIS, message_ouvert_le: null }}

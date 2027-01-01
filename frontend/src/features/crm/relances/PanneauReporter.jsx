@@ -11,6 +11,7 @@ import { joursEntre } from './brouillonTouche'
 import { aujourdhuiCasa } from './datesSuivi'
 import { suiteDuSaut } from './suite'
 import { GLISSEMENT_DU_PLAN, VEILLE_PROPOSEE_APRES_JOURS } from './envoiFait'
+import { LONGUEUR_NOTE } from './suiviApi'
 
 // Le choix entre décaler et mettre en veille, avec ce qui les sépare dit en clair.
 function GenreReport({ modeReport, reportMode, setReportMode, veilleProposee }) {
@@ -78,6 +79,8 @@ export default function PanneauReporter({
   reportDate, setReportDate, reportHeure, setReportHeure,
   erreurRappel, setErreurRappel, erreurOutcome, onAnnuler, onConfirmer,
 }) {
+  // L5S-265 — la note du report : envoyée avec la date, le serveur la rend sur la ligne (`note`).
+  const [noteReport, setNoteReport] = useState('')
   return (
     <div className="mt-2 flex flex-col gap-1.5">
       <GenreReport modeReport={modeReport} reportMode={reportMode} setReportMode={setReportMode} veilleProposee={veilleProposee} />
@@ -97,6 +100,13 @@ export default function PanneauReporter({
                  value={reportHeure}
                  onChange={(e) => { setReportHeure(e.target.value); setErreurRappel('') }} />
         </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs" htmlFor={`report-note-${etape.id}`}>Note</Label>
+        <Textarea
+          id={`report-note-${etape.id}`} rows={1} maxLength={LONGUEUR_NOTE} value={noteReport} dir="auto"
+          placeholder="Facultatif : revient sur la ligne ce jour-là" onChange={(e) => setNoteReport(e.target.value)}
+        />
       </div>
       {/* CAD46 — décaler une touche décale TOUT le plan (les touches
           suivantes et l'ancre `cadence_depart`, du même écart : garde
@@ -130,7 +140,7 @@ export default function PanneauReporter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <BoutonDore size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy || !reportDate || reportPasse} onClick={() => onConfirmer(noteReport)}>
           Confirmer
         </BoutonDore>
       </div>

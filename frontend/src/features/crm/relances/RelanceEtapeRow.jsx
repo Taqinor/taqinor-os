@@ -542,8 +542,8 @@ export default function RelanceEtapeRow({
   const modeReport = reportMode || (veilleProposee ? 'veille' : 'decaler')
 
   // Les envois de « Reporter », « Sauter » et « Pièce reçue » : `envoiFait.js`.
-  const envoyerReporter = () => confirmerReporter({
-    annoncer: !dansLigne,
+  const envoyerReporter = (noteReport) => confirmerReporter({
+    annoncer: !dansLigne, note: noteReport,
     etape, reportDate, reportHeure: reportHeure || (dansLigne ? '' : '09:00'), reportPasse, modeReport,
     onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
   })
