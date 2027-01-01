@@ -17,6 +17,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.crm.models import Client
+from apps.ventes import activity
 from apps.ventes.models import Devis, DevisActivity, Facture
 from apps.ventes.scheduled import devis_a_facturer_reminder
 from apps.ventes.selectors import devis_a_facturer
@@ -81,6 +82,32 @@ class TestDevisAFacturer(TestCase):
         devis_a_facturer_reminder(jours=7)
         second_count = devis_a_facturer_reminder(jours=7)
         self.assertEqual(second_count, 0)
+
+    def test_une_seule_note_sur_deux_jours_differents(self):
+        devis = self._devis('DEV-ZFAC12-0008', TODAY - timedelta(days=10))
+        devis_a_facturer_reminder(jours=7)
+        # La note d'hier : même acceptation, autre jour calendaire.
+        hier = timezone.now() - timedelta(days=1)
+        DevisActivity.objects.filter(devis=devis, field='a_facturer').update(
+            created_at=hier, new_value=hier.date().isoformat())
+        self.assertEqual(devis_a_facturer_reminder(jours=7), 0)
+        self.assertEqual(DevisActivity.objects.filter(
+            devis=devis, field='a_facturer').count(), 1)
+
+    def test_reacceptation_pose_une_nouvelle_note(self):
+        devis = self._devis('DEV-ZFAC12-0009', TODAY - timedelta(days=10))
+        activity.log_devis_acceptance(
+            devis, None, 'Client', devis.date_acceptation)
+        devis_a_facturer_reminder(jours=7)
+        self.assertEqual(devis_a_facturer_reminder(jours=7), 0)
+        # Annulée puis ré-acceptée, à la même date (antidatée) : le nouveau
+        # geste d'acceptation ouvre droit à UNE nouvelle note.
+        activity.log_devis_acceptance(
+            devis, None, 'Client', devis.date_acceptation)
+        self.assertEqual(devis_a_facturer_reminder(jours=7), 1)
+        self.assertEqual(devis_a_facturer_reminder(jours=7), 0)
+        self.assertEqual(DevisActivity.objects.filter(
+            devis=devis, field='a_facturer').count(), 2)
 
     def test_scoping_by_company(self):
         other_company = make_company(slug='zfac12-other', nom='Other Co')

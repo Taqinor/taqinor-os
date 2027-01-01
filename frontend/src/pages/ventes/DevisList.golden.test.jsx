@@ -58,6 +58,7 @@ function jeuDeDevis() {
   return [
     {
       id: 101, reference: 'DEV-G-BROUILLON', client_nom: 'ACME', statut: 'brouillon',
+      client_email: 'acme@exemple.ma',
       date_creation: '2026-08-01', total_ttc: 42000, nb_options: 1, version: 1,
       is_active: true, fichier_pdf: '/media/devis/g1.pdf', roof_layout: ROOF,
     },

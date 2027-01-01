@@ -567,6 +567,7 @@ export default function RelancesPage() {
     },
     {
       key: 'du',
+      label: 'Dû', // l'en-tête est un bouton de tri : nom de colonne au téléphone
       align: 'right',
       header: (
         <button type="button"
