@@ -4,6 +4,22 @@ Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans 
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
 « E4 » = `…/useLeadDraft.erreur400.test.jsx`, « EN » = `…/useLeadDraft.enregistrement.test.jsx`, « DC » = `…/draftCore.test.mjs`.
 
+## Où j'en suis (01/01/2027, quatrième poussée)
+
+| Sujet | État | Preuve ou reste |
+|---|---|---|
+| L5F-157 | **suspendue, à finir avec le serveur** | `checkDevisAuto` rétabli dans `frontend/src/api/crmApi.js` : sans lui la garde `check_routes_appelees` est rouge (`/api/django/crm/leads/<>/devis-auto` sans appelant). Aucun écran ne l'appelle : la fiche lit `lead.devis_auto`. **Demande à la session serveur (S-3, décision D-ACRM-6)** : retirer ou parquer la route `leads/<id>/devis-auto` ; dans le même commit, retirer `checkDevisAuto` de `crmApi.js`. Le texte de la tâche (« sans toucher à la route du serveur ») ne peut pas être tenu avec la garde : à corriger en « retirer la fonction ET la route ». |
+| L5F-185 | faite, partout | `pages/crm/leads/LeadExpressModal.test.jsx:191`, `pages/crm/leads/LeadsPage.parcours.test.jsx` (« L5F-185 : saisie express, numéro déjà connu »), `features/crm/workspace/sections/SectionsRender.test.jsx:55` |
+| L5F-177 / 253, part fiche | 253 faite ; 177 n'a pas de part fiche | `features/crm/workspace/useLeadDraft.changeStage.test.jsx:118` : même fonction que la liste (`signesListe/annulerEtape.js`), 10 s. L5F-177 (nom en lien, « ⋯ ») ne touche que la carte de la liste. Non contrôlé à l'écran au téléphone. |
+| L5F-268 | lecture faite, branchement non fait | `features/crm/lienSuivi.js` + `lienSuivi.test.mjs` ; reste au suivi (`relances/FicheACote.jsx` passe l'étape) et à l'écran (`LeadWorkspace` l'affiche) : voir §8 |
+| L5F-269 | pas faite | aucune réponse du serveur ne porte l'ordre de la file : pas de flèches (§8) |
+| Libellés du Froid | faits | `features/crm/workspace/IdentityRail.test.jsx:143` ; `check_raisons_froid.py` vert sur l'arbre réuni |
+| L5S-252 | déjà tenue par L5F-291 | `lib/apps/ActiveAppContext.test.jsx:102` à `:104` |
+| L5S-260 | faite | `features/crm/relances/PlanifierVisiteModal.test.jsx:226` |
+
+Ma branche est maintenant la tête de la liste (`f1fef96ecc`, qui contenait déjà mon `e0b78ed555`) plus ce commit. `origin/main` (`778b48f9a1`) n'y est PAS fusionné : deux conflits hors de mes fichiers (`backend/django_core/apps/crm/tests_cad54_reattribution.py`, `docs/CODEMAP.md`), laissés à leurs propriétaires.
+Gardes rouges sur cet arbre réuni, hors de mes fichiers : `check_forme_code` (`backend/django_core/apps/crm/cadence_reponses.py`, +4 lignes) ; `check_test_placement` (cinq tests neufs sans « Nouveau fichier car » : `workspace/LeadWorkspace.catalogueCi`, `.nomVide`, `.opposition`, `.questionnaire`, `pages/crm/leads/views/EtatVideVueLeads`).
+
 ## 0. Tâches tenues pour finies (état au 01/01/2027, troisième groupe)
 
 Chemins sous `frontend/src/`. W = `features/crm/workspace`, P = `pages/crm/leads`. Une tâche absente de cette liste n'est pas tenue pour finie : voir §8.
@@ -16,7 +32,6 @@ Chemins sous `frontend/src/`. W = `features/crm/workspace`, P = `pages/crm/leads
 | L5F-139 | `W/useLeadDraft.erreur400.test.jsx:464` | — |
 | L5F-140 | `W/useLeadDraft.erreur400.test.jsx:543` ; `W/draftCore.test.mjs:497`, `:503` | — |
 | L5F-141 | `W/useLeadDraft.erreur400.test.jsx:631` | événement `online` réel non joué dans un navigateur |
-| L5F-157 | aucun test : `checkDevisAuto` n'a plus aucune occurrence sous `frontend/src` (recherche du 01/01) | — |
 | L5F-183 | `P/LeadExpressModal.test.jsx:160` ; `W/useLeadDraft.enregistrement.test.jsx:511` ; `W/draftCore.test.mjs:174` | — |
 | L5F-185 | saisie courte `P/LeadExpressModal.test.jsx:191` ; « Ouvrir » depuis la liste `P/LeadsPage.parcours.test.jsx:799` ; formulaire complet `W/sections/SectionsRender.test.jsx:55` | — |
 | L5F-204 | `W/draftCore.exports.test.mjs:50` | les composants importent encore depuis `draftCore.js` (demande E-4) |
