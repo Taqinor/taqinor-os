@@ -79,13 +79,10 @@ etape('PF7.3-ATST27', ['ATST27'], async ({ page, context, suivi, testInfo }) => 
   await expect.poll(() => vus.length, { timeout: 15_000, message: 'dialogue beforeunload à la fermeture' }).toBeGreaterThan(0)
   await expect.poll(() => onglet.isClosed(), { timeout: 15_000 }).toBe(true)
 
-  // Then (2) : rouvrir ⇒ le brouillon est proposé, et le reprendre rend la ligne tapée.
+  // Then (2) : rouvrir ⇒ la ligne tapée est remise en place toute seule, et le bandeau le dit (V-E-12).
   await page.goto('/ventes/devis/nouveau')
   await expect(page.locator('#gen-form')).toBeVisible({ timeout: 60_000 })
-  const bandeau = page.getByTestId('draft-restore-banner')
-  await expect(bandeau, 'bandeau « Un brouillon non enregistré … a été retrouvé »').toBeVisible({ timeout: 30_000 })
-  await expect(bandeau).toContainText('brouillon non enregistré')
-  await bandeau.getByRole('button', { name: 'Reprendre le brouillon' }).click()
+  await expect(page.getByTestId('draft-repris-banner'), 'bandeau « … remise en place »').toBeVisible({ timeout: 30_000 })
   await expect(page.locator(`${LIGNES} td[data-label="Désignation"] input`).last()).toHaveValue(designation, { timeout: 15_000 })
   // Nettoyage : le contexte Playwright est jetable (storageState relu, jamais réécrit) ; la clé est retirée quand même.
   await page.evaluate((k) => window.localStorage.removeItem(k), CLE)

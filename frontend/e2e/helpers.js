@@ -905,7 +905,7 @@ export async function retablirPrixPartages(request, partages) {
     { data: { prix_vente: '0' } }).catch(() => null)))
 }
 
-/** CAD177 — « Créer le devis » (bouton du formulaire) puis l'issue : la réponse
+/** CAD177 — « Créer le devis » (le seul bouton, V-E-11) puis l'issue : la réponse
  *  attendue (`attente`, un `page.waitForResponse` posé AVANT le clic), ou le
  *  refus affiché sous le formulaire (`erreur-enregistrement`), dont le TEXTE fait
  *  échouer le test — jamais plus un délai muet de 15 s quand `validate()` bloque

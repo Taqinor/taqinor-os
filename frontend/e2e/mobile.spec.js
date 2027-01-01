@@ -383,8 +383,8 @@ test('MB6: key flows have no horizontal overflow and no content hidden behind th
   await expect(page.getByRole('heading', { name: 'Devis' })).toBeVisible()
   await assertNoHorizontalOverflow(page, '/ventes/devis')
 
-  // 3) Devis generator — the sticky footer action bar (`.gen-actions-sticky`)
-  //    is the exact element MB3 pinned at --z-sticky; it must stay reachable
+  // 3) Devis generator — the bottom strip (`.gen-barre-droite`, V-E-11: total
+  //    + the screen's only save button); it must stay reachable
   //    above the bottom tab-bar, not swallowed by it.
   await page.goto('/ventes/devis/nouveau')
   await expect(page.getByRole('heading', { name: 'Générateur de Devis Solaire' })).toBeVisible()

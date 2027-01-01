@@ -121,9 +121,6 @@ test('NTI18N47: interface en arabe, client arabe, devis multilingue généré', 
   await page.locator('[role="searchbox"]').last().fill(nomClient)
   await page.getByRole('option', { name: nomClient }).first().click()
 
-  // CAD177 — DEUX boutons « Créer le devis » existent en desktop depuis le
-  // rail récapitulatif VX16 (be7caa72, `form="gen-form"`, lg+) : on vise
-  // celui du formulaire lui-même, présent à toutes les largeurs.
   // CAD177 — la composition par défaut porte des panneaux/onduleurs à 0 : sans
   // lead il n'y a AUCUN auto-dimensionnement, et la garde QX20 (« un devis
   // solaire doit contenir ≥ 1 panneau ET ≥ 1 onduleur ») bloque l'envoi AVANT

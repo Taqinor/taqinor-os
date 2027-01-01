@@ -76,8 +76,10 @@ export default function BarreActionsDevis({
       const h = barre.getBoundingClientRect().height || identiteRef.current?.getBoundingClientRect().height || 0
       if (h > 0) racine.style.setProperty('--gen-barre-h', `${Math.ceil(h)}px`)
       if (defileur) {
-        const padding = parseFloat(window.getComputedStyle(defileur).paddingTop) || 0
-        racine.style.setProperty('--gen-colle-decalage', `${-padding}px`)
+        const { paddingTop, paddingBottom } = window.getComputedStyle(defileur)
+        racine.style.setProperty('--gen-colle-decalage', `${-(parseFloat(paddingTop) || 0)}px`)
+        // V-E-11 — même compensation en bas, pour la bande du téléphone.
+        racine.style.setProperty('--gen-colle-bas', `${-(parseFloat(paddingBottom) || 0)}px`)
       }
     }
     mesurer()

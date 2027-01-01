@@ -121,6 +121,11 @@
   .gen-barre-actions { padding: 0.4rem 0.6rem; gap: 0.35rem 0.75rem; }
   .gen-barre-annuler { display: none; }
 }
+/* V-E-15 — le champ qui reçoit le focus au clavier s'arrête AU-DESSOUS de la barre
+   collée (et au-dessus de la bande du bas), jamais caché dessous. */
+#gen-form :is(input, select, textarea, button) {
+  scroll-margin-block: calc(var(--header-h, 0px) + var(--gen-barre-h, 4rem) + 4rem) 9rem;
+}
 /* V-E-11 — TÉLÉPHONE : un seul bouton dans le DOM, mais total + bouton quittent
    le haut pour une bande collée EN BAS, sous le pouce. La barre perd sa boîte
    (`display: contents`) : ses deux moitiés deviennent enfants de la racine, mise
@@ -144,15 +149,14 @@
   .gen-barre-droite {
     order: 99;
     position: sticky;
-    bottom: 0;
+    bottom: var(--gen-colle-bas, 0px); /* padding bas du défileur, mesuré */
     /* Au-dessus de la barre d'onglets du téléphone (MB6, même palier que l'ancien pied). */
     z-index: var(--z-sticky-raised);
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
     gap: 0.5rem;
-    margin-left: 0;
-    margin-top: 0.75rem;
+    margin: 0.75rem 0 var(--gen-colle-bas, 0px); /* en fin de page aussi, posée sur la barre d'onglets */
     padding: 0.6rem 0.75rem max(0.6rem, env(safe-area-inset-bottom));
     background: var(--card);
     border-top: 1px solid var(--border);
@@ -229,6 +233,10 @@
     top: var(--gen-colle-top, 0px);
     z-index: calc(var(--z-base) + 2);
   }
+  /* « déborde » (tablette, petit portable) : le conteneur défile de côté, l'en-tête
+     collerait à LUI — descendu de la hauteur de la barre, il barrait les premières
+     lignes. Il reste à sa place, en tête du tableau. */
+  .lines-table-wrap.bdc-wrap:not([data-deborde="false"]) .lines-thead-collant th { top: 0; }
   /* Le conteneur ne rogne plus ses coins arrondis : les cellules d'angle les
      portent elles-mêmes (fond de l'en-tête, survol de la dernière ligne). */
   .lines-table-wrap.bdc-wrap[data-deborde="false"] .lines-table thead th:first-child { border-top-left-radius: 9px; }

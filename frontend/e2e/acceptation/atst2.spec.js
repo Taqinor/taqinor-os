@@ -80,6 +80,7 @@ etape('PF7.4-ATST56', ['ATST56'], async ({ page, context, suivi, testInfo }) => 
   await page.waitForLoadState('networkidle', { timeout: 90_000 }).catch(() => undefined)
   await page.clock.runFor(2_500)
   await expect(page.getByTestId('draft-restore-banner'), 'rouvert : aucun « Reprendre le brouillon » proposé').toHaveCount(0)
+  await expect(page.getByTestId('draft-repris-banner'), 'rouvert : rien n\'est remis en place').toHaveCount(0)
   expect(await page.evaluate((k) => window.localStorage.getItem(k), CLE), 'rouvert : la clé est toujours absente').toBeNull()
 
   // (2) Contrôle : modifier une ligne PAR DÉFAUT arme la garde et écrit le brouillon.
@@ -102,7 +103,7 @@ etape('PF7.4-ATST56', ['ATST56'], async ({ page, context, suivi, testInfo }) => 
   await expect.poll(() => vus2.length, { timeout: 15_000, message: 'beforeunload demandé après la modification d\'une ligne par défaut' }).toBeGreaterThan(0)
   await expect.poll(() => touche.isClosed(), { timeout: 15_000 }).toBe(true)
   await page.goto('/ventes/devis/nouveau')
-  await expect(page.getByTestId('draft-restore-banner'), 'rouvert : le brouillon de la ligne modifiée est proposé').toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('draft-repris-banner'), 'rouvert : la ligne modifiée est remise en place').toBeVisible({ timeout: 30_000 })
   await page.evaluate((k) => window.localStorage.removeItem(k), CLE)
 })
 

@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 
 export function useRepriseBrouillon({
   repriseAuto, reprendreSeul, reprise, editId, autoRanRef, applyLead, overridesReg, dispatchSizing,
-  setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
+  setRecommendedChoice, confirm, clear, onRepartir, abandonRef, dirty, cancel,
 }) {
   useEffect(() => {
     if (!repriseAuto) return
@@ -40,7 +40,25 @@ export function useRepriseBrouillon({
     return () => { abandonRef.current = null }
   })
 
-  return async () => {
+  // EDC6 (suite) — « Annuler » (barre en tête, pied) sur un écran MODIFIÉ : on le dit avant d'abandonner, comme Échap
+  // et le voile du panneau (EDC6). Sans modification : sortie directe. `cancel()` reste le chemin brut (refus du
+  // chargeur, écran vierge).
+  const annuler = async () => {
+    if (dirty) {
+      const ok = await confirm({
+        title: 'Abandonner les modifications ?',
+        description: "Les modifications de ce devis n'ont pas été enregistrées : "
+          + 'elles seront perdues si vous quittez.',
+        confirmLabel: 'Abandonner',
+        cancelLabel: 'Rester',
+      })
+      if (!ok) return
+      clear() // V-E-12 — « seront perdues » est vrai : la saisie ne revient pas toute seule ensuite
+    }
+    cancel()
+  }
+
+  const repartirDeZero = async () => {
     const ok = await confirm({
       title: 'Repartir de zéro ?',
       description: editId
@@ -53,4 +71,6 @@ export function useRepriseBrouillon({
     clear()
     onRepartir()
   }
+
+  return { repartirDeZero, annuler }
 }

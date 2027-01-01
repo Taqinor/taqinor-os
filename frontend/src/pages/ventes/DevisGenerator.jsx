@@ -775,25 +775,6 @@ function EcranDevis({
   // (sorties protégées EDC6, « Voir le PDF » EDC11) : appelée à chaque
   // changement de `dirty`, jamais une valeur déduite côté panneau.
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
-  // EDC6 (suite, orchestrateur 09/10/2026) — « Annuler » (barre en tête, pied,
-  // rail) sur un écran MODIFIÉ : on le dit avant d'abandonner, comme Échap et
-  // le voile du panneau (EDC6). Sans modification : sortie directe, comme
-  // avant. `cancel()` reste le chemin brut (refus du chargeur, écran vierge).
-  const annuler = async () => {
-    if (dirty) {
-      const ok = await confirm({
-        title: 'Abandonner les modifications ?',
-        description: "Les modifications de ce devis n'ont pas été enregistrées : "
-          + 'elles seront perdues si vous quittez.',
-        confirmLabel: 'Abandonner',
-        cancelLabel: 'Rester',
-      })
-      if (!ok) return
-      clear() // V-E-12 — « seront perdues » est vrai : la saisie ne revient pas toute seule ensuite
-    }
-    cancel()
-  }
-
   useEffect(() => {
     Promise.resolve().then(lireProduits).catch(() => {}).finally(() => setRefsLoading(false))
   }, [lireProduits])
@@ -1179,8 +1160,8 @@ function EcranDevis({
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
     pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur, repriseAuto,
   })
-  const repartirDeZero = useRepriseBrouillon({
-    repriseAuto, reprendreSeul, reprise, editId, autoRanRef: autoRan, applyLead, overridesReg, dispatchSizing, setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
+  const { repartirDeZero, annuler } = useRepriseBrouillon({
+    dirty, cancel, repriseAuto, reprendreSeul, reprise, editId, autoRanRef: autoRan, applyLead, overridesReg, dispatchSizing, setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
   })
 
   // SPL45 — chargeur `?edit=` (déplacé tel quel dans le hook, même position : l'ordre des effets est inchangé).
