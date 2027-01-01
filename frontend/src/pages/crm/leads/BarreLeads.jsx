@@ -3,6 +3,7 @@
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
 import { useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { createPortal } from 'react-dom'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
@@ -18,7 +19,7 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
+  LISTES, compterVues, fichesMasquees, garderComptes, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
   rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
@@ -119,12 +120,17 @@ export default function BarreLeads({
   // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
   const [rechercheHote, setRechercheHote] = useState(null)
 
-  const comptes = useMemo(
+  const exacts = useMemo(
     () => compterVues(kpiPool, filters, {
       myUsername: currentUser?.username, complet: !error && listeComplete,
     }),
     [kpiPool, filters, currentUser?.username, error, listeComplete],
   )
+  const gestes = useSelector((s) => s.crm?.leadsGestes)
+  const [memoire, setMemoire] = useState(null)
+  const gardes = garderComptes(memoire, exacts, filters, { gestes, myUsername: currentUser?.username })
+  if (gardes !== memoire) setMemoire(gardes)
+  const comptes = error ? exacts : gardes.comptes
   // La liste arrive page après page : tant qu'elle n'est pas entière, l'en-tête
   // le dit, là où rien ne se touche et sans rien déplacer.
   const mentionLecture = lecture && (

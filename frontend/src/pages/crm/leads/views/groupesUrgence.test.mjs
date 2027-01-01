@@ -21,7 +21,7 @@ const { toucheEnRetard } = await import('./carteLead.js')
 const { sectionsUrgence } = await import('./sectionsUrgence.js')
 // L5F-163 à 165 — les vues de la liste et leurs nombres lisent les mêmes groupes.
 const {
-  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtrerLeads, filtresDeListe, filtresDeVue,
+  LISTES, VUES_URGENCE, compterVues, fichesMasquees, garderComptes, filtrerLeads, filtresDeListe, filtresDeVue,
   vuesEnTrop,
 } = await import('../vuesLeads.js')
 const { COLD_STAGE, EMPTY_FILTERS, PIPELINE_STAGES, SIGNED_STAGE, NEW_STAGE } = await import('../../../../features/crm/stages.js')
@@ -71,6 +71,12 @@ test('Froid, Signé, perdu et archivé sont hors de « À traiter », même en r
     assert.equal(estATraiter(l), false)
     assert.equal(groupeUrgence(l), null)
   }
+})
+
+test('perdu : le verdict de retard reste vrai, ce sont les groupes qui l’écartent', () => {
+  const l = lead({ touche_en_retard: true, perdu: true })
+  assert.equal(toucheEnRetard(l), true)
+  assert.equal(groupeUrgence(l), null)
 })
 
 test('date de relance : passée, du jour, à venir, absente', () => {
@@ -314,3 +320,16 @@ for (const [nom, champs, attendu] of RAPPELS) {
     assert.equal(compterVues([lead({ id: 1, ...champs })], EMPTY_FILTERS, { complet: true }).retard, attendu === 'retard' ? 1 : 0)
   })
 }
+
+// L5F-163 — « chaque vue porte son nombre exact et le garde quand une autre est active ».
+test('« Archivés » ouvert : les autres vues gardent leur nombre ; un geste ou un autre filtre les oublie', () => {
+  const o = { ...options, gestes: 3 }
+  const avant = garderComptes(null, compterVues(leads, EMPTY_FILTERS, options), EMPTY_FILTERS, o)
+  const f = filtresDeListe(EMPTY_FILTERS, 'archives')
+  const apres = garderComptes(avant, compterVues([], f, options), f, o)
+  for (const { cle } of VUES_URGENCE) assert.equal(apres.comptes[cle], avant.comptes[cle], cle)
+  assert.equal(apres.comptes.archives, 0) // et la liste ouverte a le sien
+  assert.equal(garderComptes(apres, {}, f, o), apres) // rien de neuf : même objet
+  assert.deepEqual(garderComptes(apres, {}, f, { ...o, gestes: 4 }).comptes, {})
+  assert.deepEqual(garderComptes(apres, {}, { ...f, canal: 'telephone' }, o).comptes, {})
+})
