@@ -1,5 +1,12 @@
 # L5 accueil + approbations — synthèse de la recherche (01/01/2027)
 
+> **REMPLACÉE pour les exigences.** La table qui fait foi est `recherche/SYNTHESE-RECHERCHE.md` § 5 (38 exigences,
+> tours 1 bis et 2 bis lus en réseau ouvert, 596 points contre-vérifiés). Ce fichier reste pour l'historique du tour 2
+> sur github.com (R9 à R13) ; son § 4 ne se lit plus seul. Ce que la suite a changé ici : E1 et E5 passent de
+> « retenue » à « à poser » (D-ASUP-7) ; A4 est séparée en A4, A12 et A18 ; l'argument « aucune voix ne réclame le lot »
+> (A8) est FAUX (13 auteurs), la décision de ne pas l'étendre ne tient plus que par notre volume, à mesurer ;
+> E8 à E13, A11 à A19 et B2 à B6 sont nouvelles.
+
 À lire avec sa limite : **la recherche n'est pas finie.** Depuis la session cloud, seules les pages hébergées sur
 `github.com` (et `www.microsoft.com`) se lisent. Le tour 1 (8 lanes) n'a donc rendu que des pistes ; le tour 2
 (5 lanes) a lu des sources réelles mais d'un seul type d'hébergement. Le critère d'arrêt de L5.md § 3 bis (deux
