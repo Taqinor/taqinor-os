@@ -17,7 +17,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.records.models import Attachment
 from apps.sav.models import Equipement, Ticket
-from apps.stock.models import Produit
+from apps.stock.models import Categorie, Produit
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
 GIF = b'GIF89a' + b'\x00' * 32
@@ -117,10 +117,24 @@ class LienPublicVerifierTests(TestCase):
     def test_lien_bon(self):
         r = self._get(self.token)
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.json(), 
+        self.assertEqual(r.json(),
                          {'valide': True, 'societe': self.equip.company.nom})
         self.assertIn('noindex', r['X-Robots-Tag'])
         self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_type_d_appareil_seul(self):
+        """D2 — le type d'appareil quand le catalogue le dit, rien sinon."""
+        categorie = Categorie.objects.create(
+            company=self.equip.company, nom='Onduleurs réseau',
+            type_equipement='onduleur')
+        Produit.objects.filter(pk=self.equip.produit_id).update(
+            categorie=categorie)
+        self.assertEqual(self._get(self.token).json(), {
+            'valide': True, 'societe': self.equip.company.nom,
+            'type_appareil': 'Onduleur'})
+        Categorie.objects.filter(pk=categorie.pk).update(
+            type_equipement='service')
+        self.assertNotIn('type_appareil', self._get(self.token).json())
 
     def test_lien_mort(self):
         r = self._get('inconnu')

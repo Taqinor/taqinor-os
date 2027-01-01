@@ -32,6 +32,7 @@ export default function EquipementSignalerPage() {
   const [panne, setPanne] = useState(false)
   const [retire, setRetire] = useState(null)
   const [societe, setSociete] = useState(null)
+  const [typeAppareil, setTypeAppareil] = useState(null)
 
   // XS-F18 — le lien se vérifie à l'ouverture. Seul un 404 retire le
   // formulaire : une vérification en panne n'empêche jamais de signaler.
@@ -42,6 +43,7 @@ export default function EquipementSignalerPage() {
       .then((res) => {
         if (!alive) return
         setSociete(res?.data?.societe || null)
+        setTypeAppareil(res?.data?.type_appareil || null)
         setVerification('finie')
       })
       .catch((err) => {
@@ -131,6 +133,7 @@ export default function EquipementSignalerPage() {
 
       {saisie && (
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+          {typeAppareil && <p className="font-semibold">Appareil : {typeAppareil}</p>}
           <p className="text-muted-foreground">
             Décrivez le problème rencontré avec cet équipement — notre équipe
             après-vente sera notifiée.
