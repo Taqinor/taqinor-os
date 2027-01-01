@@ -264,6 +264,35 @@ class FraicheurTests(TestCase):
             'Dernière activité il y a 2 jours, jamais contacté')
         self.assertEqual(raison['points'], 10)
 
+    def _ligne(self, jours, genre, **champs):
+        ligne = LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=None, kind=genre,
+            body='Ligne.', **champs)
+        LeadActivity.objects.filter(pk=ligne.pk).update(
+            created_at=MAINTENANT - datetime.timedelta(days=jours))
+
+    def test_appel_non_joint_n_est_pas_un_echange(self):
+        """Fiche de 40 jours, un seul appel non joint il y a 3 jours : la
+        colonne « Dernier contact » dit « Jamais », la raison aussi."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            date_creation=MAINTENANT - datetime.timedelta(days=40))
+        self.lead.refresh_from_db()
+        self._ligne(3, LeadActivity.Kind.APPEL, outcome='non_joint')
+        raison = self._raison_fraicheur()
+        self.assertEqual(
+            raison['label'],
+            'Dernière activité il y a 3 jours, jamais contacté')
+        self.assertEqual(raison['points'], 10)
+
+    def test_activite_apres_le_dernier_echange(self):
+        """Joint il y a 20 jours, appel non joint il y a 3 jours : les points
+        suivent les 3 jours, la phrase ne dit plus « échange »."""
+        self._ligne(20, LeadActivity.Kind.APPEL, outcome='joint')
+        self._ligne(3, LeadActivity.Kind.APPEL, outcome='non_joint')
+        raison = self._raison_fraicheur()
+        self.assertEqual(raison['label'], 'Dernière activité il y a 3 jours')
+        self.assertEqual(raison['points'], 10)
+
     def test_le_mot_recent_n_est_plus_servi(self):
         self.assertNotIn('récent', self._raison_fraicheur()['label'].lower())
 

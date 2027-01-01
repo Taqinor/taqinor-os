@@ -8,7 +8,12 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
 - **Compteurs** : `GET /api/django/crm/leads/compteurs/` (et `/api/v1/…`), droit `crm_voir`, non paginée.
   Paramètres facultatifs : `owner`, `entite` (entiers de 1 à 2^63-1), `canal`, `type_installation`, `ville`, `stage`,
   `source`, `archived` (`all`, `only`, sinon actifs). Réponse : `total`, `par_etape`, `archives`, `perdus`, `opposes`,
-  `sans_responsable`, `en_retard`, `aujourdhui`. Contrat : `contract_samples/lead_compteurs.json`.
+  `fiches_masquees`, `sans_responsable`, `en_retard`, `aujourdhui`. Contrat : `contract_samples/lead_compteurs.json`.
+  **`fiches_masquees`** = le « N » de « N fiches masquées » de la vue par défaut (« À traiter », perdus masqués) :
+  les fiches, sous les filtres de la demande, qui sont archivées, Froid, Signé, perdues ou « ne plus contacter » —
+  chacune comptée UNE fois, quel que soit `archived`. L'écran l'affiche tel quel, sans additionner ni soustraire
+  (plus besoin des deux lectures `stage=`). Hors de la vue par défaut (perdus affichés, `vue` vide), ce nombre
+  n'est PAS le bon : garder le calcul de l'écran.
   `en_retard` / `aujourdhui` comptent les RAPPELS (`relance_date`), pas les groupes de l'écran : ne pas les afficher
   comme nombres des groupes « En retard » / « Aujourd'hui ».
 - **Dernier contact** : champ `dernier_contact_le` sur chaque ligne de la liste (et de `relances/`, `sla-breach/`) :
@@ -32,11 +37,11 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
 
 ### L5F-299 — 3c6e6d6bdd
 
-- Route revenue, nombres servis : `tests_yopsb13_lead_query_budget.py:184`, `:194` (portée du rôle), `:200` (droit).
-- Bornes dans le schéma et refus propre : `:313` (hors bornes → 400 nommant le champ), `:321` (répété → 400),
-  `:330` (`page` sans effet : la route n'est pas paginée, le schéma ne lui publie ni `page` ni `page_size`).
+- Route revenue, nombres servis : `tests_yopsb13_lead_query_budget.py:187`, `:216` (portée du rôle), `:222` (droit).
+- Bornes dans le schéma et refus propre : `:335` (hors bornes → 400 nommant le champ), `:343` (répété → 400),
+  `:352` (`page` sans effet : la route n'est pas paginée, le schéma ne lui publie ni `page` ni `page_size`).
   `docs/openapi-schema.yml` régénéré.
-- Budget : `:223` (même nombre de requêtes à 5 et 60 leads). `core.tests.test_action_permissions` rejoué vert.
+- Budget : `:245` (même nombre de requêtes à 5 et 60 leads). `core.tests.test_action_permissions` rejoué vert.
 - Rouge avant : 41 échecs avec les fichiers produit de `main`.
 - « N fiches masquées affiche un nombre servi » et le test d'écran : à la session écran.
 
@@ -54,20 +59,20 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
 
 - Date pour un lead contacté, `null` sinon : `tests_mry20_tentatives.py:184`, `:181` ; note, ligne système, appel
   non joint : `:190` ; visite réalisée / annulée : `:197`, `:205`.
-- Sans requête par ligne : `:228`. Budget de la page 1 inchangé : `tests_yopsb13_lead_query_budget.py:89`
+- Sans requête par ligne : `:240`. Budget de la page 1 inchangé : `tests_yopsb13_lead_query_budget.py:89`
   (plafond 15, non modifié).
 - Rouge avant : 8 erreurs sur 8. Colonne et « Jamais » : à la session écran.
 
 ### L5F-311 — 4c80bda776
 
-- La première page contient les plus urgentes : `tests_yopsb13_lead_query_budget.py:542`.
-- Même ordre que l'écran : `:504` (deux instants : un mercredi, un lundi après week-end) compare l'ordre servi à une
-  transcription Python de `groupesUrgence.js` / `sectionsUrgence.js` ; `:518` fige le jeu partagé.
+- La première page contient les plus urgentes : `tests_yopsb13_lead_query_budget.py:564`.
+- Même ordre que l'écran : `:526` (deux instants : un mercredi, un lundi après week-end) compare l'ordre servi à une
+  transcription Python de `groupesUrgence.js` / `sectionsUrgence.js` ; `:540` fige le jeu partagé.
   Le VRAI `sectionsUrgence`, lancé à la main avec node sur ce jeu, rend le même ordre (non rejoué en CI : l'image
   serveur n'a pas node). Pour le tenir en CI côté écran : un test `.test.mjs` qui lit
   `golden/liste_urgence.json`, fige l'horloge à `instant`, et attend `sectionsUrgence(leads)` = `ordre`.
-- Budget : `:568` (même nombre à 20 et 45 leads, au plus 3 de plus que la liste par défaut : le seuil de retard).
-- Autres tris inchangés : `:556`. Rouge avant : 4 échecs.
+- Budget : `:590` (même nombre à 20 et 45 leads, au plus 3 de plus que la liste par défaut : le seuil de retard).
+- Autres tris inchangés : `:578`. Rouge avant : 4 échecs.
 - L'ordre de l'écran ne dépend d'aucune donnée absente du serveur. À égalité complète, il dépend de l'ordre d'arrivée.
 - Non fait : « la seule vue demandée » ; la durée d'ouverture avant / après (production interdite à cette session).
 
@@ -87,8 +92,7 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
 
 - Fichier : `fiche_funnel.py` (`refus_lead_jamais_contacte`, ligne 695) — fichier de la fiche, pas un bloc `cadence_*`.
 - Message clair, rattaché au champ `parc_raison`, avec les deux issues essayées : `tests_mry22_motif_obligatoire.py:60`.
-- Non fait : le lot en masse affiche encore « aucun parcage à 0 touche » dans ses fiches sautées ; ce texte est lu tel
-  quel par `tests_suivi_e19_parquer_au_froid.py` (fichier du suivi).
+- Le lot en masse : corrigé ensuite, voir « Corrections après le vérificateur ».
 
 ## Correctifs après la CI de la PR 1817 (tête 29f97a42c3)
 
@@ -106,11 +110,39 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
   retard de `docs/api-contracts.md` n'a pas été cherchée plus loin.
   La ligne de `docs/CODEMAP.md` pour ce lot (route des compteurs, tri, clé, garde) est écrite ici.
 - **`check_frontend_query_params`** (`useCompteursLeads.js:90`, à la session écran) : les huit paramètres de
-  `leads/compteurs` sont déclarés sur la vue (`tests_yopsb13_lead_query_budget.py:313` le tient).
+  `leads/compteurs` sont déclarés sur la vue (`tests_yopsb13_lead_query_budget.py:335` le tient).
 - **`backend-tests`** : lots 0, 1, 2, 4, 5, 6, 7 verts sur 29f97a42c3 ; le 3 encore en cours à l'écriture. Les 122
   échecs et 14 erreurs des visites vus ici étaient donc, pour les lots finis, ce poste (MinIO absent).
 - **`frontend-vitest` (1) et (2)** : `RelanceEtapeRow.cockpit_controle.test.jsx`, deux tests de date
   (« 23:30 UTC = le lendemain ») — fichier non touché par ce lot ; à la session écran ou à l'orchestrateur.
+
+## Corrections après le vérificateur (PR 1817, tête ae736367fc)
+
+- **L5F-299 — « N fiches masquées » sans nombre** : la route sert `fiches_masquees` (règle ci-dessus, dans
+  `leads_selectors.compteurs_leads`). Même requête d'agrégats : aucune requête de plus
+  (`tests_yopsb13_lead_query_budget.py:245`, budget rejoué vert). Une fiche perdue ET opposée compte une fois :
+  `:197`. Contrat et schéma mis à jour. Rouge avant : 3 tests.
+- **L5F-308 — refus en masse** (`POST crm/leads/bulk/`, `set_stage` vers Froid) : chaque fiche sautée porte la
+  phrase d'une fiche seule dans `reason` et la clé ADDITIVE `champ: "parc_raison"` ; la réponse porte la clé
+  ADDITIVE `erreurs: {"parc_raison": ["2 fiches n'ont encore jamais été contactées : elles ne peuvent pas passer
+  au Froid pour cette raison. Notez d'abord un premier contact (appel, WhatsApp ou e-mail), ou choisissez une
+  raison qui ne demande pas de contact : Faux numéro, Doublon ou Fiche de test."]}` (« 1 fiche n'a… » au
+  singulier ; clé absente sans refus de ce genre). Test : `tests_mry22_motif_obligatoire.py:98`, rouge avant.
+  Le refus « injoignable exige N appels tracés » garde son texte et reçoit aussi `champ`. Le texte de
+  l'exception du moteur (« aucun parcage à 0 touche ») ne bouge pas : il n'est plus servi par cette route, et
+  `tests_suivi_e19_parquer_au_froid` le lit encore. `docs/api-contracts.md` régénéré (une ligne : `erreurs`).
+- **L5F-300 — le mot « échange »** : un appel non joint n'est plus un échange (même règle que
+  `dernier_contact_le`), et « Dernier échange … » n'est servi que si le dernier échange réel a bien l'âge annoncé.
+  Sinon : « Dernière activité il y a N jours » (un échange plus ancien existe) ou « …, jamais contacté » (aucun).
+  Points inchangés. Tests : `tests_cad133_score_comportement.py:274` (appel non joint seul) et `:287` (joint il y
+  a 20 jours, non joint il y a 3 jours). Rouge avant pour les deux. Aucune requête de plus : même agrégat, même
+  annotation, filtre changé ; les budgets de la liste et du PATCH rejoués verts. Aucune capture du gel ne change.
+  Reste vrai : la proposition consultée, le questionnaire répondu et la préférence de contact posée comptent
+  comme un échange pour cette phrase, pas pour la colonne « Dernier contact » (journal et visites seulement).
+- **Demande du suivi** (851e27ba0e) : `lignes_retirees` et `apres` reconnues comme des étapes par le gel.
+- Rejoué sur cette tête : 89 modules de tests du CRM qui touchent score, lot, compteurs ou mise au Froid, le gel,
+  `apps.crm.tests`, `core.tests.test_action_permissions` — 2 046 tests verts (base sans migrations, Python 3.11).
+  `flake8`, `lint-imports`, `check_api_shapes`, `check_openapi_schema`, `codemap_fingerprint --check` : verts.
 
 ## Diff exact de `apps/visites/selectors_delais.py`
 

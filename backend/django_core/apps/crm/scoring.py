@@ -236,19 +236,23 @@ def _jours_depuis(instant):
 
 
 def _age_fraicheur(lead):
-    """``(jours écoulés, a_un_echange)`` : l'âge que ``_recency_score`` note,
-    depuis la dernière interaction, sinon depuis la création (``None`` sans
-    aucune date), et si le dossier a eu un échange réel avec le client."""
+    """``(jours écoulés, jours depuis le dernier échange)`` : l'âge que
+    ``_recency_score`` note, depuis la dernière interaction, sinon depuis la
+    création (``None`` sans aucune date), et l'âge du dernier échange réel
+    avec le client (``None`` : jamais contacté)."""
     from .signaux import fraicheur_du_dossier
     derniere, echange = fraicheur_du_dossier(lead)
-    return _jours_depuis(derniere or lead.date_creation), echange
+    return _jours_depuis(derniere or lead.date_creation), _jours_depuis(echange)
 
 
 def _libelle_fraicheur(lead, fraicheur=None) -> str:
     """L5F-300 — la raison de fraîcheur dit l'âge RÉEL du dossier (elle disait
     « Lead récent » même à quatre mois) : « Dernier échange il y a 9 jours ».
-    Sans aucun échange réel avec le client (``signaux.a_un_echange`` : la
-    ligne de création, une note ou une modification n'en sont pas un) :
+    Le mot « échange » n'est servi que si le dernier échange réel a bien cet
+    âge (un appel non joint n'en est pas un, comme dans la colonne « Dernier
+    contact ») ; plus ancien : « Dernière activité il y a 9 jours ». Sans
+    aucun échange réel (la ligne de création, une note ou une modification
+    n'en sont pas un) :
     « Créé il y a 9 jours, jamais contacté », ou « Dernière activité il y a 2
     jours, jamais contacté » quand la fiche a bougé depuis sa création. Les
     points ne changent pas."""
@@ -261,8 +265,12 @@ def _libelle_fraicheur(lead, fraicheur=None) -> str:
         quand = 'hier'
     else:
         quand = f'il y a {age_days} jours'
-    if echange:
+    if echange == age_days:
         return f'Dernier échange {quand}'
+    if echange is not None:
+        # Le dernier échange est plus ancien : la fiche a bougé depuis sans
+        # le client (note, modification, appel non joint).
+        return f'Dernière activité {quand}'
     if age_days == _jours_depuis(lead.date_creation):
         return f'Créé {quand}, jamais contacté'
     return f'Dernière activité {quand}, jamais contacté'

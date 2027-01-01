@@ -27,6 +27,8 @@ from .fiche_funnel import (
     appliquer_stage_lead,
     desaccepter_devis_du_lead,
     parquer_lead,
+    refus_lead_jamais_contacte,
+    refus_mise_au_froid,
 )
 from .cadence_reponses import reattribuer_lead
 from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
@@ -398,6 +400,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     leads = list(
         base.filter(company=company, id__in=lead_ids).order_by('id'))
     updated, unchanged, skipped = 0, 0, []
+    jamais_contactes = 0
 
     def skip(lead, reason):
         skipped.append({'id': lead.id, 'nom': str(lead), 'reason': reason})
@@ -542,7 +545,12 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     continue
                 except ParcRefuse as exc:
                     lead.refresh_from_db()
-                    skip(lead, str(exc))
+                    # L5F-308 — la phrase d'une fiche seule, et le champ en
+                    # cause : l'écran l'affiche sous la raison.
+                    clair = refus_mise_au_froid(lead, parc_raison)
+                    skip(lead, clair or str(exc))
+                    skipped[-1]['champ'] = 'parc_raison'
+                    jamais_contactes += clair == refus_lead_jamais_contacte()
                     continue
                 # QJ9 — entrée manuelle en masse dans SIGNED : pas de CAPI ici
                 # (pas de devis accepté associé ni d'attribution UTM disponible).
@@ -711,10 +719,15 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     if op == 'prepare_whatsapp':
         return _file_whatsapp_en_masse(company, user, leads, params, skip, skipped)
 
-    return {
+    resultat = {
         'ok': True,
         'updated': updated,
         'unchanged': unchanged,
         'skipped': skipped,
         'total': len(leads),
     }
+    if jamais_contactes:
+        # L5F-308 — clé d'erreur PAR CHAMP, avec le nombre de fiches refusées.
+        resultat['erreurs'] = {
+            'parc_raison': [refus_lead_jamais_contacte(jamais_contactes)]}
+    return resultat

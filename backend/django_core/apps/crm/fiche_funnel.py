@@ -692,21 +692,30 @@ def _refus_parcage(lead, raison, exiger_touche, sans_touche=None):
             f'({trouves} trouvé{"s" if trouves > 1 else ""})')
 
 
-def refus_lead_jamais_contacte():
+def refus_lead_jamais_contacte(nombre=None):
     """L5F-308 — le refus d'une mise au Froid sans aucun contact noté, écrit
     pour la personne qui fait le geste : ce qui manque et quoi faire. Les
     raisons qui ne demandent pas de contact sont nommées par leur libellé
-    (``Lead.ParcRaison``), jamais recopiées ici."""
+    (``Lead.ParcRaison``), jamais recopiées ici. ``nombre`` : la phrase d'un
+    LOT, qui dit combien de fiches sont refusées."""
     libelles = dict(Lead.ParcRaison.choices)
     sans_contact = [libelles[code] for code in Lead.ParcRaison.values
                     if code in RAISONS_SANS_TOUCHE]
     choix = ' ou '.join(filter(None, [
         ', '.join(sans_contact[:-1]), sans_contact[-1]]))
+    if nombre is None:
+        debut = ("Ce lead n'a encore jamais été contacté : il ne peut pas "
+                 "passer")
+    elif nombre == 1:
+        debut = ("1 fiche n'a encore jamais été contactée : elle ne peut pas "
+                 "passer")
+    else:
+        debut = (f"{nombre} fiches n'ont encore jamais été contactées : elles "
+                 "ne peuvent pas passer")
     return (
-        "Ce lead n'a encore jamais été contacté : il ne peut pas passer au "
-        "Froid pour cette raison. Notez d'abord un premier contact (appel, "
-        "WhatsApp ou e-mail), ou choisissez une raison qui ne demande pas de "
-        f"contact : {choix}.")
+        f"{debut} au Froid pour cette raison. Notez d'abord un premier "
+        "contact (appel, WhatsApp ou e-mail), ou choisissez une raison qui ne "
+        f"demande pas de contact : {choix}.")
 
 
 def refus_mise_au_froid(lead, raison):
