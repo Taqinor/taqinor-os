@@ -222,14 +222,15 @@ def lire_faits(etapes, company, maintenant, *, en_retard=None,
     jour = aujourd_hui_local(maintenant)
     if en_retard is None:
         en_retard = [e.pk for e in etapes_en_retard(etapes, company, jour)]
+    calendrier = calendrier or _Calendrier(company, maintenant)
+    calendrier.en_retard = frozenset(en_retard)
     return Faits(
         aujourd_hui=jour,
         reponses=frozenset(
             e.pk for e in etapes if e.reponse_le and not e.reponse_suivie),
         devis_rouverts=_devis_rouverts(etapes, lectures),
-        arrivees=_arrivees(
-            etapes, calendrier or _Calendrier(company, maintenant)),
-        en_retard=frozenset(en_retard))
+        arrivees=_arrivees(etapes, calendrier),
+        en_retard=calendrier.en_retard)
 
 
 #: Les groupes triés « le plus ancien d'abord ».
@@ -283,6 +284,8 @@ class _Calendrier:
         ouvres = jours_ouvres_entre(company, self.debut, self.fin)
         self._fermetures = cadence_absence.couverture(
             company, self.debut, self.fin, utilisateurs=())
+        #: Les étapes jugées en retard, posées par ``lire_faits``.
+        self.en_retard = frozenset()
         self._cache = {
             ('ouvre', company.pk, self.debut + datetime.timedelta(days=rang)):
             self.debut + datetime.timedelta(days=rang) in ouvres
@@ -410,14 +413,15 @@ def completer(file, rangee, request, owner):
             company, request.user, scope='all', owner=owner),
             company, timezone.now())
     file.update(bloc_des_groupes(*rangee))
-    file['rappels_manuels'] = rappels_manuels(
-        company, request.user, owner, rangee[0])
+    file.update(bloc_des_retards(company, request.user, owner, *rangee))
 
 
-def rappels_manuels(company, user, owner, rangees):
-    """D-SUIVI-24 — les fiches à rappeler « maintenant » dont le seul retard
-    est un rappel posé à la main : sans étape, donc hors des lignes et de
-    ``count`` ; une fiche qui a déjà une ligne dans la file n'y revient pas."""
+def bloc_des_retards(company, user, owner, rangees, calendrier):
+    """``rappels_manuels`` (D-SUIVI-24) — les fiches à rappeler « maintenant »
+    dont le seul retard est un rappel posé à la main : sans étape, donc hors
+    des lignes et de ``count`` ; une fiche qui a déjà une ligne dans la file
+    n'y revient pas. ``en_retard`` — LE nombre du contrôle du suivi, et ce qui
+    le compose : les étapes, quel que soit leur groupe, et les rappels."""
     from .portee_selectors import leads_visibles
     from .serializers import nom_affichable_lead, nom_affichable_responsable
 
@@ -425,15 +429,19 @@ def rappels_manuels(company, user, owner, rangees):
     if owner:
         leads = leads.filter(owner_id=owner)
     deja = {etape.lead_id for _groupe, etape in rangees}
-    return [{
+    rappels = rappels_manuels_en_retard(leads, company, aujourd_hui_local())
+    etapes = len(calendrier.en_retard)
+    return {'en_retard': {
+        'total': etapes + len(rappels), 'etapes': etapes,
+        'rappels_manuels': len(rappels),
+    }, 'rappels_manuels': [{
         'lead': lead.pk, 'lead_nom': nom_affichable_lead(lead),
         'lead_stage': lead.stage,
         'owner_nom': nom_affichable_responsable(lead.owner),
         'libelle': LIBELLE_RAPPEL_MANUEL,
         'relance_date': lead.relance_date.isoformat(),
         'jours_ouvres_retard': retard,
-    } for lead, retard in rappels_manuels_en_retard(
-        leads, company, aujourd_hui_local()) if lead.pk not in deja]
+    } for lead, retard in rappels if lead.pk not in deja]}
 
 
 # ── L5S-070 — la phrase de la ligne ─────────────────────────────────────────

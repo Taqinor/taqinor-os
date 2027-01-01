@@ -1130,10 +1130,11 @@ class ExceptionsTests(_Base):
                 {'perdu': True, 'motif_perte': 'Prix'},
                 {'ne_plus_contacter': True}, {'stage': stages.SIGNED},
                 {'stage': stages.COLD, 'parc_raison': 'plus_tard_date'},
+                {'stage': stages.COLD},     # aucune raison écrite
                 {'is_archived': True})]
         clos = self._lead()
         self._fait(clos, _jour(-3))
-        attendues = [clos, self._lead(), self._lead(stage=stages.COLD),
+        attendues = [clos, self._lead(),
                      self._lead(**importe)]     # suivi hors liste froide
         return attendues, ecartees
 
@@ -1141,20 +1142,14 @@ class ExceptionsTests(_Base):
         # Noms de tables écrits en clair (requête sans texte assemblé) ; la
         # ligne suivante rougit si un modèle change de table.
         self.assertEqual(
-            (Lead._meta.db_table, RelanceEtape._meta.db_table,
-             LeadActivity._meta.db_table),
-            ('crm_lead', 'crm_relanceetape', 'crm_leadactivity'))
+            (Lead._meta.db_table, RelanceEtape._meta.db_table),
+            ('crm_lead', 'crm_relanceetape'))
         with connection.cursor() as curseur:
             curseur.execute(
                 """SELECT l.id FROM crm_lead l
                 WHERE l.company_id = %(societe)s AND NOT l.is_archived
                   AND NOT l.perdu AND NOT l.ne_plus_contacter
-                  AND l.stage <> %(signe)s
-                  AND NOT (l.stage = %(froid)s AND (
-                    COALESCE(l.parc_raison, '') <> '' OR EXISTS (
-                      SELECT 1 FROM crm_leadactivity a WHERE a.lead_id = l.id
-                        AND a.field = 'mise_au_froid'
-                        AND COALESCE(a.new_value, '') <> '')))
+                  AND l.stage NOT IN (%(signe)s, %(froid)s)
                   AND NOT (COALESCE(l.parc_etat, '') = 'standby'
                     AND COALESCE(l.parc_raison, '') <> '')
                   AND NOT (l.source = %(odoo)s AND (

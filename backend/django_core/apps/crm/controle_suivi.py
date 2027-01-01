@@ -56,7 +56,7 @@ celui du vendredi 18 h, le lundi 18 h. Les absences personnelles n'y
 retirent rien. Seule la médiane de VITESSE reste en minutes OUVRÉES.
 
 Transparence (décision fondateur CKP3) : aucune garde de rôle — seule la
-portée de visibilité (``scope_queryset`` via le lead) borne la lecture, et
+portée de visibilité (``portee_leads`` via le lead) borne la lecture, et
 ``owner`` restreint à un responsable. Multi-société : tout est borné par
 ``company``.
 """
@@ -595,6 +595,14 @@ def _liste(lignes, owner):
     retenues = [ligne for proprietaire, ligne in lignes
                 if owner is None or proprietaire == owner]
     return {'total': len(retenues), 'lignes': retenues[:LIGNES_MAX]}
+
+
+def _liste_en_retard(lignes, owner):
+    """``_liste`` et ``rappels_manuels`` : combien, parmi ``total``, sont des
+    rappels posés à la main (D-SUIVI-24), sans étape à compter dans la file."""
+    return {**_liste(lignes, owner), 'rappels_manuels': sum(
+        ligne['etape'] is None for proprietaire, ligne in lignes
+        if owner is None or proprietaire == owner)}
 
 
 def _liste_reports(lignes, owner):
@@ -1232,7 +1240,8 @@ def controle_vide(raison):
         'jours': [], 'par_commercial': [], 'sans_responsable': None,
         'jours_ouvres': [],
         'exceptions': {
-            'en_retard': {'total': 0, 'lignes': []},
+            'en_retard': {
+                'total': 0, 'rappels_manuels': 0, 'lignes': []},
             'taches_en_attente': {'total': 0, 'lignes': []},
             'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
             'sans_prochaine_etape': {
@@ -1283,9 +1292,10 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     from django.utils import timezone
 
     from apps.notifications.calendar_utils import jours_ouvres_entre
-    from authentication.scoping import scope_queryset
     from core.dates import aujourd_hui_local
     from core.scoping import portee_memorisee
+
+    from .portee_selectors import portee_leads
 
     from . import cadence_absence, controle_listes, horaires
     from .file_suivi import jours_ouvres_de
@@ -1304,11 +1314,12 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
 
     # L5S-271 — la hiérarchie n'est lue qu'une fois : aucune requête de plus.
     with portee_memorisee():
-        portee = scope_queryset(
+        # La portée de la file (ACRM28) : propriétaire ET périmètre d'entités.
+        portee = portee_leads(
             filtrer_par_segment(
                 Lead.objects.filter(company=company, is_archived=False),
                 segment),
-            user, ['owner'])
+            user)
         portee_servie = _portee_servie(user)
     portee_ids = portee.values('id')
     proprietaire = dict(portee.values_list('id', 'owner_id'))
@@ -1399,7 +1410,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                 'standby_echus': echus, 'mises_au_froid': froids})
 
         exceptions = {
-            'en_retard': _liste(en_retard, owner),
+            'en_retard': _liste_en_retard(en_retard, owner),
             'taches_en_attente': _liste(taches, owner),
             # Toutes les étapes reportées sont listées ; `plusieurs_fois` dit
             # combien l'ont été `REPORTS_MIN` fois ou plus (sur TOUTE la liste

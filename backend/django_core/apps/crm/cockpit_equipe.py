@@ -26,6 +26,7 @@ ne comptent pas dans son premier contact, ses leads non contactés ni ses
 leads ouverts.
 """
 import calendar
+from collections import Counter
 from collections.abc import Mapping
 import datetime
 from decimal import Decimal
@@ -249,25 +250,32 @@ def _premier_contact(company, membre_ids, debut, fin, responsable_id=None):
     return out
 
 
-def _relances_en_retard(company, membre_ids):
-    """{owner_id: étapes ouvertes et rappels manuels (D-SUIVI-24) en retard} —
+def _rappels_manuels(company, membre_ids):
+    """{owner_id: rappels posés à la main en retard} (D-SUIVI-24) : comptés
+    dans ``relances_en_retard``, jamais dans ``jour.restantes``."""
+    from .controle_suivi import rappels_manuels_en_retard
+    from .models import Lead
+    fiches = Lead.objects.filter(company=company, owner_id__in=membre_ids)
+    return Counter(lead.owner_id for lead, _jours in rappels_manuels_en_retard(
+        fiches, company, aujourd_hui_local()))
+
+
+def _relances_en_retard(company, membre_ids, rappels=None):
+    """{owner_id: étapes ouvertes et ``rappels`` manuels en retard} —
     ALEA32 (jours COMPTÉS, absences du responsable comprises)."""
-    from .controle_suivi import (
-        etapes_en_retard, rappels_manuels_en_retard, seuil_retard)
-    from .models import Lead, RelanceEtape
+    from .controle_suivi import etapes_en_retard, seuil_retard
+    from .models import RelanceEtape
     today = aujourd_hui_local()
     etapes = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.A_FAIRE,
         lead__is_archived=False, lead__exemple=False,
         lead__owner_id__in=membre_ids,
         due_date__lt=seuil_retard(company, today))
-    out = {}
-    for etape in etapes_en_retard(etapes, company, today):
-        out[etape.lead.owner_id] = out.get(etape.lead.owner_id, 0) + 1
-    fiches = Lead.objects.filter(company=company, owner_id__in=membre_ids)
-    for lead, _jours in rappels_manuels_en_retard(fiches, company, today):
-        out[lead.owner_id] = out.get(lead.owner_id, 0) + 1
-    return out
+    if rappels is None:
+        rappels = _rappels_manuels(company, membre_ids)
+    return Counter(rappels) + Counter(
+        etape.lead.owner_id
+        for etape in etapes_en_retard(etapes, company, today))
 
 
 def _leads_ouverts(company, membre_ids, responsable_id=None):
@@ -312,12 +320,13 @@ def _attentes(equipe):
     return [a for a in attentes if not dispatch._deja_decide(a)]
 
 
-def _suivi(mesures, sous, retard, jamais, attente):
+def _suivi(mesures, sous, retard, rappels, jamais, attente):
     return {'premier_contact_5min_pct': (round(100.0 * sous / mesures, 1)
                                          if mesures else None),
             'premier_contact_mesures': mesures,
             'premier_contact_sous_objectif': sous,
             'relances_en_retard': retard,
+            'rappels_manuels_en_retard': rappels,
             'leads_non_contactes': jamais,
             'leads_en_attente': attente}
 
@@ -439,7 +448,8 @@ def cockpit(user, request):
     debut, fin = _fenetre(periode)
     existants = _objectifs_existants(company, ids, periode)
     contact = _premier_contact(company, ids, debut, fin, resp_id)
-    retard = _relances_en_retard(company, ids)
+    rappels = _rappels_manuels(company, ids)
+    retard = _relances_en_retard(company, ids, rappels)
     ouverts = _leads_ouverts(company, ids, resp_id)
     devis = _devis_ouverts(company, ids)
     attentes = _attentes(equipe)
@@ -455,7 +465,8 @@ def cockpit(user, request):
             'fonction': (m.poste or '').strip() or None,
             'est_responsable': m.pk == resp_id,
             'objectifs': _objectifs_membre(company, m, periode, existants),
-            'suivi': _suivi(mesures, sous, retard.get(m.pk, 0), jamais,
+            'suivi': _suivi(mesures, sous, retard.get(m.pk, 0),
+                            rappels.get(m.pk, 0), jamais,
                             sum(1 for a in attentes if a.proposee_id == m.pk)),
             'pipeline': {'leads_ouverts': n_ouverts, 'devis_ouverts': n_devis,
                          'valeur_devis_ouverts': float(valeur)},
@@ -475,6 +486,7 @@ def cockpit(user, request):
         'equipe_totaux': {
             'objectifs': objectifs,
             'suivi': _suivi(mesures, sous, sum(retard.values()),
+                            sum(rappels.values()),
                             sum(v[1] for v in ouverts.values()), len(attentes)),
             'pipeline': pipeline,
             'jour': {cle: sum(jour[cle] for jour in journees.values())

@@ -1189,9 +1189,10 @@
   "ajout_rappels_manuels": {
     "pourquoi": "D-SUIVI-24 — une fiche dont le seul retard est un rappel posé à la main n'a pas d'étape, donc pas de ligne : la file « maintenant » la sert à part.",
     "requete": "GET /api/django/crm/relance-etapes/?scope=all",
-    "regle": "`file.rappels_manuels` : toutes les fiches concernées (liste vide sinon), la plus ancienne date d'abord, même portée et même `owner` que la file. Elles ne sont ni dans `results`, ni dans `count`, ni dans `maintenant`. Aucun geste d'étape ne s'y applique : la ligne ouvre la fiche. Une fiche qui a déjà une ligne dans la file n'y revient pas.",
+    "regle": "`file.rappels_manuels` : toutes les fiches concernées (liste vide sinon), la plus ancienne date d'abord, même portée et même `owner` que la file. Elles ne sont ni dans `results`, ni dans `count`, ni dans `maintenant`. Aucun geste d'étape ne s'y applique : la ligne ouvre la fiche. Une fiche qui a déjà une ligne dans la file n'y revient pas. `file.en_retard` : LE nombre de retards, égal à `exceptions.en_retard.total` du contrôle du suivi (même portée, même `owner`) ; `etapes` = les étapes en retard de la file, quel que soit leur groupe (celles de « Le client nous attend » comprises : le groupe « En retard » en compte donc parfois moins) ; `rappels_manuels` = tous les rappels posés à la main en retard, y compris ceux dont la fiche a déjà une ligne.",
     "exemple": {
       "file": {
+        "en_retard": {"total": 6, "etapes": 5, "rappels_manuels": 1},
         "rappels_manuels": [
           {"lead": 1517, "lead_nom": "Essai suivi 001", "lead_stage": "CONTACTED", "owner_nom": "commerciale", "libelle": "Rappel prévu à la main", "relance_date": "2026-09-28", "jours_ouvres_retard": 2}
         ]
