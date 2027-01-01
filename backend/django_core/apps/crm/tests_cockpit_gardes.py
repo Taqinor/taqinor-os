@@ -55,7 +55,7 @@ from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     CANONICAL_SYSTEM_ROLES, COMMERCIAL_PERMISSIONS,
-    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS, SCOPE_SUBTREE)
 from apps.crm.controle_listes import LISTES as LISTES_DU_CONTROLE
 from apps.crm.tests_cockpit_controle import URL as URL_CONTROLE
 from apps.crm.tests_cockpit_controle import _Base as _BaseControle
@@ -472,7 +472,7 @@ TABLE = (
     ('relances', 'get', 'leads/relances/',
      {},
      (200, 2), (200, 1), (403, None), (200, 0)),
-    # constat : agrégats de TOUTE la société, portée « ses dossiers » ignorée.
+    # Bornés aux fiches du demandeur : ``test_les_agregats_suivent_la_portee``.
     ('kpi_cadences', 'get', 'leads/kpi-cadences/',
      {},
      (200, None), (200, None), (403, None), (200, None)),
@@ -664,6 +664,72 @@ class TableRolesRoutesTests(_Base):
                         (reponse.status_code, lignes), attendu,
                         getattr(reponse, 'data', None))
         self.assertEqual(mail.outbox, [])
+
+    def test_les_agregats_suivent_la_portee(self):
+        """L5S-216 — un Commercial ne compte que ses fiches, un responsable
+        d'équipe celles de son équipe, la direction toutes ; l'autre société,
+        aucune."""
+        from apps.crm import mesure_cadence
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+
+        directeur, commercial = (
+            self.comptes[r] for r in ('directeur', 'commercial'))
+        chef = User.objects.create_user(
+            username=f'essai-chef-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom="Chef d'équipe essai",
+                permissions=[*COMMERCIAL_RESP_PERMISSIONS, SCOPE_SUBTREE]))
+        User.objects.filter(pk=commercial.pk).update(supervisor=chef)
+        client = Client.objects.create(
+            company=self.company, nom='Essai suivi client',
+            email='essai@example.com')
+        for rang, qui in enumerate((commercial, directeur, chef), start=10):
+            lead = self._fiche(self.company, qui, rang, stage=stages.SIGNED)
+            self._touche(lead, heures=-2, statut=RelanceEtape.Statut.FAIT,
+                         traite_le=GEL - datetime.timedelta(hours=1),
+                         traite_par=qui, outcome='joint')
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, user=qui, field='stage',
+                kind=LeadActivity.Kind.MODIFICATION,
+                new_value=stages.STAGE_LABELS[stages.SIGNED])
+            Devis.objects.create(
+                company=self.company, reference=f'DEV-ESSAI-{self.n}-{rang}',
+                client=client, lead=lead, statut='envoye', taux_tva=20,
+                date_envoi=GEL)
+        mesure_cadence.enregistrer_geste_appareil(
+            self.company, 'fait', 'iPhone Mobile')
+        self.comptes['chef'] = chef
+        # (rôle, fiches, dossiers du seul responsable signés/devis, appareils)
+        for role, fiches, signees, appareils in (
+                ('commercial', 4, 1, 0), ('chef', 5, 2, 0),
+                ('directeur', 7, 3, 1), ('autre_societe', 0, 0, 0)):
+            with self.subTest(role=role):
+                kpi = self._appeler(role, 'get', 'leads/kpi-cadences/', {}).data
+                self.assertEqual(
+                    (kpi['leads_crees'], kpi['signatures'],
+                     kpi['devis_envoyes']), (fiches, signees, signees))
+                mesure = self._appeler(
+                    role, 'get', 'leads/mesure-cadence/', {}).data
+                self.assertEqual(
+                    mesure['part_contact_et_langue']['nb_leads'], fiches)
+                self.assertEqual(
+                    sum(c['joints'] for c in mesure['taux_joint_par_creneau']),
+                    signees)
+                self.assertEqual(
+                    sum(c['signatures'] for c in
+                        mesure['signatures_par_touches_consommees']), signees)
+                self.assertEqual(
+                    sum(s['nb_leads'] for s in mesure['par_segment']), fiches)
+                # La courbe compte les fiches qui ont une touche close.
+                closes = sum(
+                    bloc['leads'] for segments in
+                    mesure['courbe_premier_joint'].values()
+                    for bloc in segments.values())
+                self.assertEqual(closes, signees + (role in (
+                    'commercial', 'chef', 'directeur')))
+                self.assertEqual(
+                    len(mesure['gestes_par_appareil']), appareils)
 
     def _controle(self, role, requete=''):
         return self._appeler(
