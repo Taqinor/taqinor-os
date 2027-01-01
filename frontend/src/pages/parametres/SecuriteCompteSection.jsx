@@ -120,7 +120,8 @@ export function DoubleAuthentification({ sobre = false, children }) {
   // Désactivation : code TOTP ou mot de passe.
   const [disableCode, setDisableCode] = useState('')
   const [disablePwd, setDisablePwd] = useState('')
-  const [copied, setCopied] = useState(false)
+  // Ce qui vient d'être copié : 'codes' | 'cle' | null.
+  const [copied, setCopied] = useState(null)
 
   const loadStatus = () => {
     setLoading(true)
@@ -184,17 +185,17 @@ export function DoubleAuthentification({ sobre = false, children }) {
   // best-effort car on ne peut pas vérifier que l'utilisateur n'a rien copié
   // d'autre entre-temps — micro-avertissement affiché pour que ce ne soit
   // jamais une surprise).
-  const copyRecovery = () => {
-    if (!recovery) return
+  const copier = async (texte, quoi) => {
     try {
-      navigator.clipboard?.writeText(recovery.join('\n'))
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      await navigator.clipboard.writeText(texte)
+      setCopied(quoi)
+      setTimeout(() => setCopied(null), 2000)
       setTimeout(() => {
-        try { navigator.clipboard?.writeText('') } catch (e) { console.warn('Effacement du presse-papiers impossible', e) } // best-effort cosmétique
+        // best-effort cosmétique
+        navigator.clipboard.writeText('').catch((e) => console.warn('Effacement du presse-papiers impossible', e))
       }, 60000)
     } catch {
-      toast.error('Copie impossible — copiez les codes manuellement.')
+      toast.error('Copie impossible. Sélectionnez le texte et copiez-le à la main.')
     }
   }
 
@@ -258,12 +259,12 @@ export function DoubleAuthentification({ sobre = false, children }) {
               ))}
             </div>
             <Button type="button" variant="outline" size="sm" className="mt-2"
-                    onClick={copyRecovery}>
-              {copied
+                    onClick={() => copier(recovery.join('\n'), 'codes')}>
+              {copied === 'codes'
                 ? <><CheckCircle2 className="size-4" /> Copié</>
                 : <><Copy className="size-4" /> Copier</>}
             </Button>
-            {copied && (
+            {copied === 'codes' && (
               <p className="mt-1.5 text-[10.5px] text-amber-700">
                 Le presse-papiers sera vidé automatiquement dans ~60 s.
               </p>
@@ -305,6 +306,15 @@ export function DoubleAuthentification({ sobre = false, children }) {
               <div className="text-[11.5px]">
                 <div className="mb-1 text-muted-foreground">Clé manuelle :</div>
                 <code className="break-all rounded bg-muted px-2 py-1 font-mono text-sm">{setup.secret}</code>
+                {/* C9 — sur téléphone, on ne scanne pas son propre écran. */}
+                <div className="mt-2">
+                  <Button type="button" variant="outline" size="sm"
+                          onClick={() => copier(setup.secret, 'cle')}>
+                    {copied === 'cle'
+                      ? <><CheckCircle2 className="size-4" /> Clé copiée</>
+                      : <><Copy className="size-4" /> Copier la clé</>}
+                  </Button>
+                </div>
               </div>
             </div>
             <p className="mb-2 text-[11.5px] text-muted-foreground">

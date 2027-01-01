@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -35,5 +35,18 @@ describe('SecuriteCompteSection', () => {
     expect(await screen.findByRole('link', { name: 'Mes appareils' })).toHaveAttribute('href', '/mes-appareils')
     expect(apiMock.get).not.toHaveBeenCalledWith('/auth/sessions/')
     expect(screen.queryByRole('button', { name: /Révoquer/ })).toBeNull()
+  })
+
+  it('C9 — la clé de la double authentification se copie d’un geste', async () => {
+    servir()
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    apiMock.post.mockResolvedValue({ data: { secret: 'CLESECRETE', qr_svg: '' } })
+    afficher()
+    fireEvent.click(await screen.findByRole('button', { name: 'Activer la double authentification' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Copier la clé' }))
+    expect(await screen.findByRole('button', { name: 'Clé copiée' })).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith('CLESECRETE')
+    vi.unstubAllGlobals()
   })
 })
