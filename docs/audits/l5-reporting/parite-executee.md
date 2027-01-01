@@ -3,7 +3,7 @@
 Jeu unique `apps/reporting/tests_parite_ventes.py::JeuParite`, date gelée au 15/01/2027, base locale `lot6`. Valeurs lues
 par le compte direction, en MAD ; « com. » = commerciale bornée à ses chiffres. Aucun code produit, rien corrigé.
 Lignes égales : tests `tests_parite_ventes.py` et `tests_parite_ventes_devis.py` (verts). Lignes divergentes : script de
-mesure hors dépôt. Colonne D… = `decisions-a-poser.md` ; V… / R… = constats d'I4 (V8, V9 sont nouveaux).
+mesure hors dépôt. Colonne D… = `decisions-a-poser.md` ; V1 à V7 / R… = constats d'I4 (numérotation d'I4, pas celle de `SYNTHESE.md` § 8) ; V11, V12 sont nouveaux.
 
 | n° | Reporting (mesuré) | Ventes (mesuré) | égal ? | décision / constat |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ mesure hors dépôt. Colonne D… = `decisions-a-poser.md` ; V… / R… = const
 | 32 | signé HT : 10 000 et 3 000 | aucun par commercial | sans équivalent | D3, D22 |
 | 33 | attribution TTC : 12 000 et 3 600 | classement HT : 10 000 et 3 000 | non (interne à Reporting) | D3, D22, R5 |
 | 34 | classement kWc 5,50 (installés) | kWc signés 0 ; 13,2 avec calepinages | non | D6, R11 |
-| 35 | tuiles du hub | `kpi_ventes` | oui (test) | V8 |
+| 35 | tuiles du hub | `kpi_ventes` | oui (test) | V11 |
 | 36 | calepinage signés 1 | en vigueur 1 | égal sur le jeu ; V2 acceptée : 2 contre 1 | R11 |
 | 37 | jeu de données : 4 devis (com. 2) | en jeu 3 (com. 1) | non | V7 |
 | 38 | par statut « En retard » 1 | en retard 4 | non : statut enregistré | R10 |
@@ -58,9 +58,9 @@ mesure hors dépôt. Colonne D… = `decisions-a-poser.md` ; V… / R… = const
 
 ## Nouveaux constats pour la session Ventes (fichiers non touchés)
 
-- **V8** `ventes/reports.py::kpi_ventes` : taux de conversion des devis conçus à **200 %** quand V1 signée et un autre
+- **V11** `ventes/reports.py::kpi_ventes` : taux de conversion des devis conçus à **200 %** quand V1 signée et un autre
   devis signé ont un calepinage mais pas la V2 : les « conçus » (en jeu, 1) excluent la V1 que les « signés » (2) gardent.
-- **V9** `ventes/bi_datasets.py::factures_queryset` : itéré en instances, il lève `AttributeError` (annotation `total_ht`
+- **V12** `ventes/bi_datasets.py::factures_queryset` : itéré en instances, il lève `AttributeError` (annotation `total_ht`
   contre la propriété `Facture.total_ht`). La requête de rapport (`run_query`) fonctionne ; aucun autre appelant vérifié.
 
 ## Goldens K11 (`tests_parite_ventes_devis.py::GoldenReportingTests`)

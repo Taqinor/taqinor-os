@@ -356,6 +356,8 @@ Argent et droits d'abord. Lus dans le code, non mesurés.
 | V8 | brouillons, annulées et versions remplacées dans les totaux par défaut | totaux de rapports croisés gonflés | `V/bi_datasets.py` | I4 n° 19, 37 |
 | V9 | aucun export des encaissements | recopie ligne à ligne chaque mois ; bloque RPT-F7 | `V/exports.py`, `P/ventes/PaiementsPage.jsx` | I3 3b |
 | V10 | le journal comptable propose le mois en cours, pas le mois clos ; le grand-livre existe au serveur mais pas à l'écran | un champ à corriger chaque mois | `useFactureCompta.js`, `V/journal_view.py::export_comptable` | I3 3a |
+| V11 | le taux de conversion des devis conçus peut dépasser 100 % (mesuré : 200 %) | tuile fausse au menu d'accueil | `V/reports.py::kpi_ventes` | `parite-executee.md` |
+| V12 | le jeu de données des factures plante s'il est lu objet par objet (annotation `total_ht`) | aucun effet à l'écran trouvé ; piège pour un futur export | `V/bi_datasets.py::factures_queryset` | `parite-executee.md` |
 
 À transmettre aussi, hors Ventes et hors Reporting :
 - **Import / export** : l'Excel des factures n'a aucun montant et ignore les filtres (`apps/dataimport/exports_view.py::_factures_rows`).
