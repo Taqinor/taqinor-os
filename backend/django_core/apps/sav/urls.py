@@ -27,6 +27,7 @@ from .views_assistant import (
     parc_client, ticket_fiche, ticket_resoudre, ticket_transition,
     tickets_a_traiter,
 )
+from .views_couverture import couverture_de_l_equipement, couverture_du_ticket
 from .maintenance import ContratMaintenanceViewSet
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
@@ -247,6 +248,11 @@ urlpatterns = [
     # headless: geste servi à l'assistant (relais FastAPI), aucun écran ERP
     path('assistant/tickets/<int:pk>/resoudre/', ticket_resoudre,
          name='sav-assistant-ticket-resoudre'),
+    # D3 — « Garantie : qui paie ? ».
+    path('tickets/<int:pk>/couverture/', couverture_du_ticket,
+         name='sav-ticket-couverture'),
+    path('equipements/<int:pk>/couverture/', couverture_de_l_equipement,
+         name='sav-equipement-couverture'),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),

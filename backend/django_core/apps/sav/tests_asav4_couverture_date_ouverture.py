@@ -154,3 +154,87 @@ class CouvertureDateOuvertureTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         ticket = Ticket.objects.get(pk=r.data['id'])
         self.assertEqual((ticket.sla_due_at - ticket.date_ouverture).days, 7)
+
+
+class TroisLignesTests(TestCase):
+    """D3 / XS-F9 — « Garantie : qui paie ? » : trois lignes, puis la décision
+    d'un responsable."""
+
+    setUp = CouvertureDateOuvertureTests.setUp
+    _equipement = CouvertureDateOuvertureTests._equipement
+    _ticket = CouvertureDateOuvertureTests._ticket
+    _api = CouvertureDateOuvertureTests._api
+
+    def _url(self, objet):
+        dossier = 'tickets' if isinstance(objet, Ticket) else 'equipements'
+        return f'/api/django/sav/{dossier}/{objet.pk}/couverture/'
+
+    def _lire(self, objet):
+        r = self._api().get(self._url(objet))
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.data
+
+    def _lignes(self, objet):
+        return {li['ligne']: li for li in self._lire(objet)['lignes']}
+
+    def _verdicts(self, objet):
+        return [li['verdict'] for li in self._lire(objet)['lignes']]
+
+    def _contrat(self, **champs):
+        return ContratMaintenance.objects.create(
+            company=self.company, client=self.client_obj,
+            installation=self.inst, actif=True,
+            date_debut=self.today - timedelta(days=200), **champs)
+
+    def test_pose_sans_decision_jamais_payant(self):
+        ticket = self._ticket('SAV-D3-1', jours=0,
+                              equipement=self._equipement(mois_pose=30))
+        data = self._lire(ticket)
+        self.assertEqual([li['ligne'] for li in data['lignes']],
+                         ['materiel', 'main_oeuvre', 'deplacement'])
+        self.assertEqual([li['verdict'] for li in data['lignes']],
+                         ['payant', 'a_confirmer', 'a_confirmer'])
+        self.assertIs(data['peut_decider'], True)
+
+    def test_materiel_juge_a_l_ouverture(self):
+        eq = self._equipement(mois_pose=14)
+        ligne = self._lignes(
+            self._ticket('SAV-D3-2', jours=120, equipement=eq))['materiel']
+        self.assertEqual(ligne['verdict'], 'couvert')
+        self.assertEqual(ligne['fin'], eq.date_fin_garantie_effective)
+        self.assertEqual(ligne['source'], 'Garantie légale')
+
+    def test_sans_equipement_la_case_cochee_ne_suffit_pas(self):
+        ticket = self._ticket('SAV-D3-3', jours=0)
+        ticket.sous_garantie = Ticket.SousGarantie.OUI
+        ticket.save(update_fields=['sous_garantie'])
+        self.assertEqual(self._verdicts(ticket), ['a_confirmer'] * 3)
+
+    def test_contrat_couvre_seulement_ce_qu_il_ecrit(self):
+        eq = self._equipement(mois_pose=30)
+        contrat = self._contrat()
+        ticket = self._ticket('SAV-D3-4', jours=0, equipement=eq)
+        self.assertEqual(self._verdicts(ticket), ['a_confirmer'] * 3)
+        contrat.deplacements_inclus_an = 2
+        contrat.pieces_couvertes_pct = 100
+        contrat.save()
+        self.assertEqual(self._verdicts(ticket),
+                         ['couvert', 'a_confirmer', 'couvert'])
+        contrat.deplacements_inclus_an = 0
+        contrat.pieces_couvertes_pct = 0
+        contrat.save()
+        self.assertEqual(self._verdicts(ticket),
+                         ['payant', 'a_confirmer', 'a_confirmer'])
+
+    def test_fiche_equipement_ticket_ouvert_ou_aujourdhui(self):
+        eq = self._equipement(mois_pose=14)
+        data = self._lire(eq)
+        self.assertIsNone(data['ticket'])
+        self.assertEqual(data['date_reference'], self.today)
+        self.assertEqual(data['lignes'][0]['verdict'], 'payant')
+        ticket = self._ticket('SAV-D3-7', jours=120, equipement=eq)
+        data = self._lire(eq)
+        self.assertEqual(data['ticket'],
+                         {'id': ticket.pk, 'reference': 'SAV-D3-7'})
+        self.assertEqual(data['date_reference'], ticket.date_ouverture)
+        self.assertEqual(data['lignes'][0]['verdict'], 'couvert')

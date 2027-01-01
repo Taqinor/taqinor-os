@@ -1,0 +1,181 @@
+"""D3 / XS-F9 — « Garantie : qui paie ? » : matériel, main-d'œuvre, déplacement.
+
+Chaque ligne : ``{ligne, verdict, fin, source, decide_par, decide_le, motif}``,
+jugée à ``Ticket.date_reference_couverture`` (aujourd'hui sans ticket).
+``trois_lignes`` est PURE ; ``couverture_ticket`` et ``couverture_equipement``
+lui rassemblent les faits.
+
+Règles : le matériel se calcule de la fin de garantie de l'équipement ; la
+main-d'œuvre et le déplacement restent « à confirmer » tant que personne n'a
+décidé et ne sont JAMAIS « payant » d'office (ASAV91) ; un contrat de
+maintenance ne rend « couvert » que ce qu'il écrit ; en cas de doute, « à
+confirmer ».
+"""
+from datetime import date
+
+from django.utils import timezone
+
+from authentication.scoping import scope_queryset
+
+from .droits_contrat import droits_restants
+from .models import Ticket
+
+LIGNES = ('materiel', 'main_oeuvre', 'deplacement')
+LIBELLES = {'materiel': 'Matériel', 'main_oeuvre': "Main-d'œuvre",
+            'deplacement': 'Déplacement'}
+COUVERT, PAYANT, A_CONFIRMER = 'couvert', 'payant', 'a_confirmer'
+
+_RIEN_ECRIT = "Rien d'écrit au dossier"
+
+
+def _ligne(verdict, source, fin=None, **decision):
+    return {'verdict': verdict, 'fin': fin, 'source': source,
+            'decide_par': None, 'decide_le': None, 'motif': '', **decision}
+
+
+def _materiel(date_reference, equipement, contrat):
+    if equipement is None:
+        return _ligne(A_CONFIRMER, 'Aucun équipement désigné')
+    fin = equipement.date_fin_garantie_effective
+    if not fin:
+        return _ligne(A_CONFIRMER,
+                      "Garantie de l'équipement sans date au dossier")
+    source = ('Garantie légale' if fin == equipement.date_fin_garantie_legale
+              else "Garantie de l'équipement")
+    if date_reference < fin:
+        return _ligne(COUVERT, source, fin)
+    if contrat is None or contrat['pieces_pct'] == 0:
+        return _ligne(PAYANT, source, fin)
+    # Garantie finie mais contrat en cours : seul « 100 % » écrit couvre.
+    if contrat['pieces_pct'] == 100:
+        return _ligne(COUVERT, 'Contrat de maintenance, pièces à 100 %',
+                      contrat['fin'])
+    return _ligne(A_CONFIRMER,
+                  'Contrat de maintenance : part des pièces à confirmer')
+
+
+def _travail(cle, contrat, chantier):
+    """Main-d'œuvre ou déplacement : le contrat s'il l'écrit, sinon rien."""
+    if contrat is not None:
+        couvert, source = contrat[cle]
+        if couvert:
+            return _ligne(COUVERT, source, contrat['fin'])
+        return _ligne(A_CONFIRMER, source)
+    if cle == 'main_oeuvre' and chantier:
+        return _ligne(A_CONFIRMER, 'Garantie de pose')
+    return _ligne(A_CONFIRMER, _RIEN_ECRIT)
+
+
+def derniere_decision(journal, cle):
+    """La dernière entrée du journal pour cette ligne, ou ``None``."""
+    for entree in reversed(journal or []):
+        if entree.get('ligne') == cle:
+            return entree
+    return None
+
+
+def _decidee(entree, origine, date_reference):
+    fin = date.fromisoformat(entree['fin']) if entree.get('fin') else None
+    if entree['verdict'] == COUVERT and fin and fin < date_reference:
+        return _ligne(A_CONFIRMER, f'{origine}, couverture terminée', fin)
+    le = entree.get('le')
+    return _ligne(
+        entree['verdict'], origine, fin,
+        decide_par=entree.get('par_nom') or None,
+        decide_le=date.fromisoformat(le[:10]) if le else None,
+        motif=entree.get('motif', ''))
+
+
+def trois_lignes(date_reference, *, equipement=None, contrat=None,
+                 chantier=False, journal_ticket=(), journal_equipement=()):
+    """PURE. La dernière décision du ticket l'emporte sur celle de
+    l'équipement ; sans décision, le calcul."""
+    calcul = {
+        'materiel': _materiel(date_reference, equipement, contrat),
+        'main_oeuvre': _travail('main_oeuvre', contrat, chantier),
+        'deplacement': _travail('deplacement', contrat, chantier),
+    }
+    journaux = ((journal_ticket, 'Décision sur ce ticket'),
+                (journal_equipement, "Décision sur l'équipement"))
+    lignes = []
+    for cle in LIGNES:
+        retenue = calcul[cle]
+        for journal, origine in journaux:
+            entree = derniere_decision(journal, cle)
+            if entree is not None:
+                retenue = _decidee(entree, origine, date_reference)
+                break
+        lignes.append({'ligne': cle, **retenue})
+    return lignes
+
+
+def _droits_du_contrat(ticket, contrat):
+    """(main-d'œuvre, déplacement) : ``(couvert, source)`` d'après les quotas
+    ÉCRITS. Un quota vide ne prouve rien ici : « à confirmer »."""
+    preventif = ticket.type == Ticket.Type.PREVENTIF
+    cle = 'visites_restantes' if preventif else 'deplacements_restants'
+    restant = droits_restants(
+        contrat, ticket.date_reference_couverture.year, ticket=ticket)[cle]
+    if restant is None:
+        doute = (False, 'Contrat de maintenance : nombre inclus non précisé')
+    elif restant <= 0:
+        doute = (False, "Contrat de maintenance : quota de l'année épuisé")
+    else:
+        doute = None
+    if preventif:
+        visite = doute or (True, 'Visite comprise au contrat de maintenance')
+        return visite, visite
+    main_oeuvre = (False, "Contrat de maintenance : main-d'œuvre non précisée")
+    return main_oeuvre, doute or (True,
+                                  'Déplacement compris au contrat de maintenance')
+
+
+def _faits_contrat(ticket):
+    """Ce que le contrat qui couvre le ticket écrit, ou ``None``."""
+    reference = ticket.date_reference_couverture
+    contrat = ticket._contrat_couvrant(reference)
+    if contrat is None or not contrat.couvre_equipement(ticket.equipement):
+        return None
+    fin = contrat.date_expiration()
+    if fin is not None and reference > fin:
+        fin = contrat.date_fin_grace()
+    main_oeuvre, deplacement = _droits_du_contrat(ticket, contrat)
+    return {'pieces_pct': contrat.pieces_couvertes_pct, 'fin': fin,
+            'main_oeuvre': main_oeuvre, 'deplacement': deplacement}
+
+
+def couverture_ticket(ticket):
+    equipement = ticket.equipement
+    return {
+        'date_reference': ticket.date_reference_couverture,
+        'ticket': {'id': ticket.pk, 'reference': ticket.reference},
+        'lignes': trois_lignes(
+            ticket.date_reference_couverture, equipement=equipement,
+            contrat=_faits_contrat(ticket),
+            chantier=ticket.installation_id is not None,
+            journal_ticket=ticket.couverture_decisions,
+            journal_equipement=getattr(
+                equipement, 'couverture_decisions', None)),
+    }
+
+
+def couverture_equipement(equipement, user):
+    """La fiche de l'appareil est jugée comme son dernier ticket ouvert visible
+    par ``user`` ; sans ticket, à aujourd'hui."""
+    ticket = scope_queryset(
+        Ticket.objects.filter(
+            company=equipement.company, equipement=equipement, annule=False,
+            statut__in=Ticket.OPEN_STATUTS),
+        user, ['technicien_responsable', 'created_by'],
+    ).order_by('-date_creation', '-pk').first()
+    if ticket is not None:
+        return couverture_ticket(ticket)
+    aujourdhui = timezone.localdate()
+    return {
+        'date_reference': aujourdhui,
+        'ticket': None,
+        'lignes': trois_lignes(
+            aujourdhui, equipement=equipement,
+            chantier=equipement.installation_id is not None,
+            journal_equipement=equipement.couverture_decisions),
+    }
