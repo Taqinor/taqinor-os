@@ -29,11 +29,11 @@ export function VuesTickets({ vue, compteurs, onChange }) {
   )
 }
 
-// L306/L314 — comptes par statut (ordre funnel). Sous 1440 px ils cèdent la
-// place : la liste « Statut » fait la même chose.
+// L306/L314 — comptes par statut (ordre funnel). Entre 1024 et
+// 1440 px ils passent sous les vues ; plus étroit, la liste « Statut » les remplace.
 export function ComptesStatut({ comptes, actif, onChoisir }) {
   return (
-    <div role="group" aria-label="Comptes par statut" className="ml-auto flex flex-wrap gap-1.5 max-[1439px]:hidden">
+    <div role="group" aria-label="Comptes par statut" className="flex flex-wrap gap-1.5 max-lg:hidden min-[1440px]:ml-auto">
       {comptes.map((c) => (
         <button key={c.key} type="button" aria-pressed={actif === c.key} onClick={() => onChoisir(c.key)}
                 className={cn('focus-ring flex min-h-7 items-center gap-1 rounded-full border px-2 text-xs',
