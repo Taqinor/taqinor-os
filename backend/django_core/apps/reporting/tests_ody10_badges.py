@@ -7,8 +7,6 @@ pour une charge utile légère, et un cloisonnement société ABSOLU : la socié
 ne voit jamais les compteurs de B.
 """
 import datetime
-import sys
-import types
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -21,9 +19,13 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from core.dates import aujourd_hui_local
-from core.models import ModuleToggle
+from core.models import ModuleToggle, WorkflowStepInstance
 
+from apps.automation.models import ApprovalRequest, ApprovalRequestType
 from apps.crm.models import Lead, RelanceEtape
+from apps.ged.models import Document
+from apps.installations.models_demande_achat import (
+    DemandeAchat, DemandeAchatLigne)
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
 from apps.taches.models.taches import Tache
@@ -31,6 +33,7 @@ from apps.visites.models import VisiteTerrain
 from apps.reporting.reports import (
     _badges_depuis_tuiles, _cle_app_depuis_provider, _valeur_de_badge,
 )
+from apps.reporting.tests_approbations import VuesBase
 
 User = get_user_model()
 
@@ -194,11 +197,11 @@ class BadgeEndpointTests(TestCase):
 
 # ── L5 accueil — la bande « À traiter » : ``GET reporting/a-traiter/`` ──────
 # Chaque famille : ``n`` égale la longueur de la liste que ``lien`` ouvre pour
-# ce compte, relue par la route de l'écran. ``approbations_droits`` (lane 5A)
-# est SIMULÉ.
+# ce compte, relue par la route de l'écran. La file d'approbations est simulée
+# ici, et lue pour de vrai par ``TestBandeApprobations``.
 
 URL_A_TRAITER = '/api/django/reporting/a-traiter/'
-MODULE_5A = 'apps.reporting.approbations_droits'
+RESUME_APPROBATIONS = 'apps.reporting.approbations.resume_a_decider'
 DROITS = ['crm_voir', 'visites_voir', 'taches_voir']
 
 
@@ -212,9 +215,8 @@ class ATraiterBase(TestCase):
         self.sans_droit = self._compte('l5b_sans', [])
         self.jour = aujourd_hui_local()
         self.a_decider = 0
-        self.faux_5a = types.SimpleNamespace(
-            compter_a_decider=lambda user: self.a_decider)
-        patch = mock.patch.dict(sys.modules, {MODULE_5A: self.faux_5a})
+        patch = mock.patch(RESUME_APPROBATIONS,
+                           lambda user: (self.a_decider, 0, None))
         patch.start()
         self.addCleanup(patch.stop)
         self.n_lead = 0
@@ -387,7 +389,7 @@ class TestEgaliteAvecLaListe(ATraiterBase):
     def test_approbations(self):
         self.a_decider = 3
         self.assertEqual(self._lire(self.moi)['lignes'], [{
-            'cle': 'approbations', 'n': 3, 'en_retard': None,
+            'cle': 'approbations', 'n': 3, 'en_retard': 0,
             'precision': None, 'lien': '/approbations'}])
 
     def test_rien_n_attend(self):
@@ -427,7 +429,7 @@ class TestDroits(ATraiterBase):
 class TestPanneDUneSource(ATraiterBase):
     #: Le sélecteur que chaque famille appelle, mis en erreur à son tour.
     SOURCES = {
-        'approbations': f'{MODULE_5A}.compter_a_decider',
+        'approbations': RESUME_APPROBATIONS,
         'relances_retard': 'apps.crm.selectors.relance_etapes_periode',
         'relances_jour': 'apps.crm.selectors.relances_du_jour',
         'visites': 'apps.visites.selectors.ma_journee_du_commercial',
@@ -440,9 +442,6 @@ class TestPanneDUneSource(ATraiterBase):
             with connection.cursor() as curseur:
                 curseur.execute('SELECT * FROM table_absente_l5b')
 
-        if cle == 'approbations':
-            return mock.patch.object(
-                self.faux_5a, 'compter_a_decider', en_panne)
         return mock.patch(self.SOURCES[cle], en_panne)
 
     def test_chaque_source_en_panne_laisse_les_autres(self):
@@ -489,3 +488,337 @@ class TestRequetesBornees(ATraiterBase):
             'visites': 12, 'taches': 6})
         self.assertEqual(apres, avant)
         self.assertEqual(equipe_apres, equipe_avant)
+
+
+class TestBandeApprobations(VuesBase):
+    """L5 (A3) — la bande dit la même chose que la boîte : combien attendent,
+    combien sont en retard, laquelle est la plus ancienne."""
+
+    def _bande(self, compte):
+        corps = self._api(compte).get(URL_A_TRAITER).json()
+        self.assertEqual(corps['non_charge'], [])
+        return next((ligne for ligne in corps['lignes']
+                     if ligne['cle'] == 'approbations'), None)
+
+    def _vieillir(self, objets, jours):
+        objets.update(
+            date_creation=timezone.now() - datetime.timedelta(days=jours))
+
+    def test_meme_regle_que_la_boite(self):
+        self._demandes(self.tiers, self.comptes['Commercial'])
+        self._vieillir(DemandeAchat.objects.all(), 20)
+        self._vieillir(ApprovalRequest.objects.filter(
+            request_type__nom='L5 admin'), 30)
+        vus = set()
+        for nom, compte in self.comptes.items():
+            with self.subTest(nom):
+                boite = [it for it in self._vue(compte, 'a_decider')
+                         if it['peut_decider']]
+                ligne = self._bande(compte)
+                if not boite:
+                    self.assertIsNone(ligne)
+                    continue
+                self.assertEqual(ligne['n'], len(boite))
+                self.assertEqual(ligne['en_retard'],
+                                 sum(it['en_retard'] for it in boite))
+                ancienne = min(boite, key=lambda it: it['cree_le'])
+                quand = timezone.localtime(ancienne['cree_le'])
+                self.assertEqual(
+                    ligne['precision'],
+                    f"La plus ancienne : {ancienne['libelle']}, "
+                    f'demandée le {quand:%d/%m}.')
+                vus.add(ligne['en_retard'])
+        self.assertTrue({1, 2} <= vus, vus)
+
+    def test_aucune_requete_par_demande(self):
+        directeur = self.comptes['Directeur']
+        self._demandes(self.tiers, None)
+        self._vieillir(DemandeAchat.objects.all(), 30)
+
+        def compter():
+            self._bande(directeur)
+            with CaptureQueriesContext(connection) as requetes:
+                ligne = self._bande(directeur)
+            return len(requetes), ligne['n']
+
+        avant, petit = compter()
+        for _ in range(4):
+            self._demandes(self.tiers, None)
+        apres, grand = compter()
+        self.assertEqual(grand, petit * 5)
+        self.assertEqual(apres, avant)
+
+
+class TestFiche(VuesBase):
+    """L5 (H2) — la fiche : servie si la ligne l'est dans une vue, sinon 404."""
+
+    def _fiche(self, compte, source, pk):
+        return self._api(compte).get(f'{self._url()}{source}/{pk}/')
+
+    def _version(self, folder=None, nom='Plan'):
+        from apps.ged.models import DocumentVersion
+        return DocumentVersion.objects.create(
+            company=self.company, filename='plan.pdf', file_key=f'l5/{nom}',
+            document=Document.objects.create(
+                company=self.company, folder=folder or self.dossier, nom=nom))
+
+    def _demande_ged(self, **champs):
+        from apps.ged.models import APPROBATION_EN_ATTENTE, DemandeApprobation
+        version = self._version()
+        return DemandeApprobation.objects.create(**{
+            'company': self.company, 'demandeur': self.tiers,
+            'document': version.document, 'version': version,
+            'statut': APPROBATION_EN_ATTENTE, **champs})
+
+    def test_visible_seulement_si_la_ligne_l_est(self):
+        from apps.reporting.approbations_droits import objets_en_attente
+        self._demandes(self.tiers, self.resp_user)
+        ailleurs = User.objects.create_user(
+            username='l5_ailleurs', password='x', company=self.other_company,
+            role_legacy='admin')
+        for source in ('automation', 'demande_libre', 'ged', 'installations',
+                       'workflow'):
+            for objet in objets_en_attente(source, self.company):
+                self.assertEqual(
+                    self._fiche(ailleurs, source, objet.pk).status_code, 404)
+                for nom, compte in {**self.comptes,
+                                    'demandeur': self.tiers}.items():
+                    with self.subTest(source=source, compte=nom):
+                        vues = [it for vue in ('a_decider', 'mes_demandes')
+                                for it in self._vue(compte, vue)
+                                if (it['source'], it['id'])
+                                == (source, objet.pk)]
+                        rep = self._fiche(compte, source, objet.pk)
+                        self.assertEqual(
+                            rep.status_code, 200 if vues else 404)
+                        for cle in ('peut_decider', 'motif_blocage',
+                                    'ma_demande', 'montant', 'au_nom_de',
+                                    'libelle', 'demandeur'):
+                            if vues:
+                                self.assertEqual(
+                                    rep.data[cle], vues[0][cle], cle)
+
+    def test_introuvable(self):
+        directeur = self.comptes['Directeur']
+        for source, pk in (('inconnue', 1), ('ged', 999999),
+                           ('workflow', 999999), ('automation', 10 ** 30)):
+            self.assertEqual(
+                self._fiche(directeur, source, pk).status_code, 404)
+        sans_societe = User.objects.create_superuser(
+            username='l5_sans', password='x')
+        self.assertEqual(
+            self._fiche(sans_societe, 'ged', 1).status_code, 404)
+
+    def test_demande_libre_decidee(self):
+        demande = ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.tiers,
+            payload={'montant': '1500', 'date_debut': '2026-12-24',
+                     'tiers': 'Atlas', 'cle_inconnue': 'x'},
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Location',
+                palier_approbateur='responsable'))
+        self._decider_seule(self.resp_user, 'demande_libre', demande.pk,
+                            'refuser', motif='Trop cher')
+        fiche = self._fiche(self.tiers, 'demande_libre', demande.pk).data
+        self.assertEqual(
+            (fiche['etat'], fiche['motif'], fiche['message'],
+             fiche['pieces']), ('refusee', 'Trop cher', None, []))
+        self.assertEqual(float(fiche['montant']), 1500)
+        self.assertEqual(
+            [(c['libelle'], c['valeur']) for c in fiche['champs']],
+            [('Tiers', 'Atlas'), ('Date de début', '24/12/2026')])
+        self.assertEqual(
+            [h['texte'] for h in fiche['historique']],
+            ['Demandée par l5_tiers', 'Refusée par xkb1_resp : Trop cher'])
+        self.assertEqual(self._fiche(
+            self.comptes['Commercial'], 'demande_libre', demande.pk
+        ).status_code, 404)
+
+    def test_piece_jointe_par_la_route_gardee(self):
+        """Une demande libre : sa pièce ne s'ouvre que pour qui la route la
+        sert ; les autres savent qu'elle existe."""
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        self._demandes(self.tiers, None)
+        demande = ApprovalRequest.objects.get(
+            request_type__palier_approbateur='responsable')
+        piece = Attachment.objects.create(
+            company=self.company, object_id=demande.pk, filename='plan.pdf',
+            content_type=ContentType.objects.get_for_model(ApprovalRequest),
+            file_key='l5/plan', mime='application/pdf')
+        url = f'/api/django/records/attachments/{piece.pk}/download/'
+        for compte, ouvre in ((self.comptes['Directeur'], True),
+                              (self.resp_user, False), (self.tiers, False)):
+            with self.subTest(compte=compte.username):
+                with mock.patch('apps.records.views.fetch_attachment',
+                                return_value=(b'%PDF', None)):
+                    self.assertEqual(
+                        self._api(compte).get(url).status_code == 200, ouvre)
+                fiche = self._fiche(
+                    compte, 'demande_libre', demande.pk).data
+                self.assertEqual(
+                    fiche['pieces'],
+                    [{'nom': 'plan.pdf', 'url': url}] if ouvre else [])
+                self.assertEqual(bool(fiche['alertes']), not ouvre)
+
+    def test_montant_d_achat_cache(self):
+        da = DemandeAchat.objects.create(
+            company=self.company, objet='Câbles', reference='L5-DA',
+            created_by=self.comptes['Technicien'],
+            note='Devis à 4 200 DH, à voir avec Karim',
+            date_besoin=datetime.date(2020, 1, 6),
+            statut=DemandeAchat.Statut.SOUMISE)
+        DemandeAchatLigne.objects.create(
+            demande=da, designation='Câble 6 mm²', quantite=3,
+            prix_estime=777)
+        cachee = self._fiche(
+            self.comptes['Technicien'], 'installations', da.pk).data
+        self.assertIsNone(cachee['montant'])
+        for prix in ('777', '2331', '2 331', '4 200'):
+            self.assertNotIn(prix, str(cachee))
+        self.assertIn('à voir avec Karim', cachee['message'])
+        self.assertIn('3 × Câble 6 mm²', str(cachee['champs']))
+        self.assertEqual(
+            cachee['alertes'],
+            ['La date de besoin (06/01/2020) est dépassée.'])
+        vue = self._fiche(
+            self.comptes['Directeur'], 'installations', da.pk).data
+        self.assertEqual(vue['montant'], 2331)
+        self.assertIn('4 200 DH', vue['message'])
+
+    def test_document_par_la_route_gardee(self):
+        """Le lien est servi seulement si la route de la GED l'ouvre."""
+        demande = self._demande_ged(commentaire='À signer')
+        for nom, compte in self.comptes.items():
+            rep = self._fiche(compte, 'ged', demande.pk)
+            if rep.status_code == 404:
+                continue
+            with self.subTest(compte=nom):
+                with mock.patch('apps.ged.views._lire_version',
+                                return_value=(b'%PDF', None)):
+                    route = self._api(compte).get(
+                        f'/api/django/ged/versions/{demande.version_id}'
+                        '/apercu/')
+                self.assertEqual(
+                    rep.data['pieces'],
+                    [{'nom': 'plan.pdf', 'url':
+                      f'/api/django/ged/versions/{demande.version_id}'
+                      '/apercu/'}] if route.status_code == 200 else [])
+                self.assertEqual(rep.data['message'], 'À signer')
+        self.assertTrue(self._fiche(
+            self.comptes['Directeur'], 'ged', demande.pk).data['pieces'])
+
+    def test_au_nom_de_et_circuit(self):
+        absent, suppleant = self.resp_user, self.comptes['Commercial']
+        self._deleguer(absent, suppleant)
+        self._demandes(self.tiers, None)
+        etape = WorkflowStepInstance.objects.get()
+        fiche = self._fiche(suppleant, 'workflow', etape.pk).data
+        self.assertEqual(fiche['au_nom_de']['id'], absent.pk)
+        self.assertEqual(
+            (fiche['peut_decider'], fiche['message'], fiche['pieces'],
+             fiche['lien']), (True, None, [], None))
+        self.assertIn({'libelle': 'Circuit', 'valeur': 'L5'}, fiche['champs'])
+
+
+class TestComplement(VuesBase):
+    """L5 (H2) — renvoyer une demande libre à son demandeur avec une
+    question : par qui peut la décider, avec un motif."""
+
+    def setUp(self):
+        super().setUp()
+        self.genre = ApprovalRequestType.objects.create(
+            company=self.company, nom='Location',
+            palier_approbateur='responsable')
+
+    def _demande(self, **champs):
+        return ApprovalRequest.objects.create(**{
+            'company': self.company, 'demandeur': self.tiers,
+            'request_type': self.genre, **champs})
+
+    def _renvoyer(self, compte, pk, **corps):
+        return self._api(compte).post(self._url() + 'complement/', {
+            'id': pk, 'motif': 'Quel chantier ?', **corps}, format='json')
+
+    def _intacte(self, demande):
+        demande.refresh_from_db()
+        self.assertEqual((demande.status, demande.decided_by_id),
+                         ('pending', None))
+
+    def test_le_meme_droit_que_la_decision(self):
+        for nom, compte in self.comptes.items():
+            with self.subTest(compte=nom):
+                demande = self._demande()
+                peut = any(
+                    it['id'] == demande.pk and it['complement_possible']
+                    for it in self._vue(compte, 'a_decider')
+                    if it['source'] == 'demande_libre')
+                rep = self._renvoyer(compte, demande.pk)
+                self.assertEqual(rep.status_code, 200 if peut else 403)
+                if not peut:
+                    self.assertTrue(rep.data['detail'])
+                    self._intacte(demande)
+                    continue
+                fiche = self._api(self.tiers).get(
+                    f'{self._url()}demande_libre/{demande.pk}/').data
+                self.assertEqual(
+                    (fiche['etat'], fiche['motif'], fiche['decide_par']),
+                    ('complement', 'Quel chantier ?', compte.username))
+                # Renvoyée : elle n'attend plus.
+                self.assertEqual(
+                    self._renvoyer(compte, demande.pk).status_code, 404)
+
+    def test_motif_obligatoire_et_borne(self):
+        demande = self._demande()
+        for motif in ('', '   ', None, 'x' * 256):
+            self.assertEqual(self._renvoyer(
+                self.resp_user, demande.pk, motif=motif).status_code, 400)
+        self._intacte(demande)
+
+    def test_ni_la_sienne_ni_celle_d_une_autre_societe(self):
+        directeur = self.comptes['Directeur']
+        for demandeur in (self.resp_user, directeur):
+            sienne = self._demande(demandeur=demandeur)
+            self.assertEqual(
+                self._renvoyer(demandeur, sienne.pk).status_code, 403)
+            self._intacte(sienne)
+            for it in self._vue(demandeur, 'a_decider'):
+                if it['id'] == sienne.pk:
+                    self.assertFalse(it['complement_possible'])
+        ailleurs = self._demande(
+            company=self.other_company,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.other_company, nom='Ailleurs'))
+        self.assertEqual(self._renvoyer(
+            directeur, ailleurs.pk, company=self.other_company.pk
+        ).status_code, 404)
+        self._intacte(ailleurs)
+
+    def test_au_nom_de_l_absent(self):
+        suppleant = self.comptes['Commercial']
+        self._deleguer(self.resp_user, suppleant)
+        demande = self._demande()
+        self.assertEqual(
+            self._renvoyer(suppleant, demande.pk).status_code, 200)
+        demande.refresh_from_db()
+        self.assertEqual(
+            (demande.decided_by_id, demande.decided_on_behalf_of_id),
+            (suppleant.pk, self.resp_user.pk))
+
+    def test_l_ancienne_route_suit_la_meme_regle(self):
+        """Un type réservé aux administrateurs ne se renvoie pas par un
+        responsable, par aucune des deux routes."""
+        demande = self._demande(
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Réservé',
+                palier_approbateur='admin'))
+        for rep in (
+                self._renvoyer(self.resp_user, demande.pk),
+                self._api(self.resp_user).post(
+                    '/api/django/automation/approval-requests/'
+                    f'{demande.pk}/demande-info/', {'motif': 'Quoi ?'},
+                    format='json')):
+            self.assertEqual(rep.status_code, 403)
+            self.assertIn('palier administrateur', str(rep.data['detail']))
+        self._intacte(demande)

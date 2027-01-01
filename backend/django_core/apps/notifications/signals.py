@@ -285,11 +285,16 @@ def workflow_etape_activee_receiver(sender, step, company, **kwargs):
     body = (f'L\'étape « {step.step_def.nom} » attend une décision '
             '(processus BPM).')
     link = '/approbations?source=workflow'
-    for approver in _managers(company, EventType.APPROVAL_REQUESTED):
+    approbateurs = _managers(company, EventType.APPROVAL_REQUESTED)
+    for approver in approbateurs:
         notify(
             approver, EventType.APPROVAL_REQUESTED, title, body=body,
             link=link, company=company, reason=resolve_recipients_reason(
                 company, EventType.APPROVAL_REQUESTED))
+    from apps.automation.services import prevenir_suppleants_palier
+    prevenir_suppleants_palier(
+        approbateurs, title, body, company=company, link=link,
+        demandeur_id=step.instance.demandeur_id)
 
 
 # ── Ticket SAV résolu → SAV_TICKET_RESOLU (ARC37) ───────────────────────────
@@ -408,11 +413,16 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
         if created:
             title = "Approbation demandée"
             body = instance.description or 'Une action attend votre approbation.'
-            for approver in _managers(company, EventType.APPROVAL_REQUESTED):
+            approbateurs = _managers(company, EventType.APPROVAL_REQUESTED)
+            for approver in approbateurs:
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
                     link=link, company=company, reason=resolve_recipients_reason(
                         company, EventType.APPROVAL_REQUESTED))
+            from apps.automation.services import prevenir_suppleants_palier
+            prevenir_suppleants_palier(
+                approbateurs, title, body, company=company, link=link,
+                demandeur_id=instance.requested_by_id)
             return
 
         old = getattr(instance, _OLD_STATUT_ATTR, None)

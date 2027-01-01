@@ -679,6 +679,8 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             services.request_more_info(
                 req, user=request.user,
                 motif=request.data.get('motif', '') or '')
+        except services.DecisionInterdite as exc:
+            return Response({'detail': str(exc)}, status=403)
         except services.ApprovalError as exc:
             return Response({'detail': str(exc)}, status=400)
         return Response(self.get_serializer(req).data)
@@ -742,19 +744,35 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.filter(Q(delegant=user) | Q(suppleant=user))
         return qs
 
+    def _exiger_absent(self, delegant_id):
+        if not _peut_deleguer_pour(self.request.user, delegant_id):
+            raise PermissionDenied(
+                'Seule cette personne ou un administrateur peut choisir '
+                'son suppléant.')
+
     def perform_create(self, serializer):
         user = self.request.user
         # Un palier limité ne peut déléguer que POUR LUI-MÊME (jamais au nom
         # d'un tiers) ; seul un administrateur pose `delegant` librement.
         if getattr(user, 'menu_tier', None) not in ('admin', 'responsable'):
-            serializer.save(company=user.company, delegant=user)
+            ligne = serializer.save(company=user.company, delegant=user)
         else:
             delegant = serializer.validated_data.get('delegant') or user  # AERR153
-            if not _peut_deleguer_pour(user, delegant.pk):
-                raise PermissionDenied(
-                    'Seule cette personne ou un administrateur peut choisir '
-                    'son suppléant.')
-            serializer.save(company=user.company, delegant=delegant)
+            self._exiger_absent(delegant.pk)
+            ligne = serializer.save(company=user.company, delegant=delegant)
+        services.prevenir_suppleant_nomme(ligne, par=user)
+
+    def perform_update(self, serializer):
+        def nomination(d):
+            return d.delegant_id, d.suppleant_id, d.date_debut, d.date_fin
+
+        # La ligne ne se retourne pas vers un autre absent.
+        self._exiger_absent(serializer.validated_data.get(
+            'delegant', serializer.instance.delegant).pk)
+        avant = nomination(serializer.instance)
+        ligne = serializer.save()
+        if nomination(ligne) != avant:
+            services.prevenir_suppleant_nomme(ligne, par=self.request.user)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

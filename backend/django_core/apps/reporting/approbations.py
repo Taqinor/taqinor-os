@@ -29,6 +29,7 @@ EXCLUSIVEMENT via leurs services. Jamais d'import de ``models``/``views``
 d'une autre app (contrat import-linter). ``core`` est fondation, importable
 directement (``core.workflow``)."""
 import datetime
+from bisect import bisect_right
 from decimal import Decimal, InvalidOperation
 from functools import partial
 
@@ -70,8 +71,10 @@ def _ligne_automation(approval):
     # VX218 — état de relance/escalade YEVNT9 (la seule source de cet
     # agrégateur balayée par `sweep_approval_reminders` aujourd'hui ; jamais
     # fabriqué pour les autres sources).
+    # Une demande décidée n'est plus relancée : rien à lire.
     niveau_escalade, derniere_relance_le = (
-        notifications_selectors.escalade_state_pour(approval))
+        notifications_selectors.escalade_state_pour(approval)
+        if approval.status == approval.Status.PENDING else (None, None))
     return {
         'id': approval.id,
         'libelle': approval.description or (
@@ -148,6 +151,11 @@ _LIGNES = {
 }
 
 
+def _cree_le(objet):
+    """Le ``cree_le`` de sa ligne, sans construire la ligne."""
+    return getattr(objet, 'date_creation', None) or objet.created_at
+
+
 def _ligne(source, objet):
     """Une demande telle que la boîte la sert. Ce qu'une source ne possède pas
     (priorité, montant, lien, escalade) reste à ``None``, jamais fabriqué."""
@@ -177,10 +185,25 @@ _SOURCE_LOADERS = {
     source: partial(_lignes_en_attente, source) for source in _LIGNES}
 
 
+def nom_de(compte):
+    """Le nom montré d'un compte, ou ``None``."""
+    return compte and (compte.get_full_name() or compte.username)
+
+
 def _au_nom_de(absent):
     if absent is None:
         return None
-    return {'id': absent.pk, 'nom': absent.get_full_name() or absent.username}
+    return {'id': absent.pk, 'nom': nom_de(absent)}
+
+
+def masquer_achats(lignes, user):
+    """APFS26 (D-ASTK-2) — le montant d'une réquisition est une estimation
+    d'ACHAT : sans ``prix_achat_voir``, il est retiré, dans chaque vue."""
+    if not getattr(user, 'can_view_buy_prices', False):
+        for ligne in lignes:
+            if ligne['source'] == 'installations':
+                ligne['montant'] = None
+    return lignes
 
 
 def _lignes_a_decider(user, sources, voit_tout):
@@ -193,44 +216,41 @@ def _lignes_a_decider(user, sources, voit_tout):
         if not (droit.peut or voit_tout):
             continue
         demandeur = approbations_droits.demandeur_de(source, objet)
+        ma_demande = decideur.est(getattr(demandeur, 'pk', None))
         lignes.append({
             **_ligne(source, objet),
             'peut_decider': droit.peut,
             'motif_blocage': droit.motif,
             # H7 : il peut la décider, mais en écrivant pourquoi.
             'passe_outre': droit.passe_outre,
-            'ma_demande': decideur.est(getattr(demandeur, 'pk', None)),
+            'ma_demande': ma_demande,
             'au_nom_de': _au_nom_de(droit.au_nom_de),
-            # Seule une demande libre peut être renvoyée à son demandeur.
-            'complement_possible': source == 'demande_libre' and droit.peut,
+            # Seule une demande libre se renvoie à son demandeur, et jamais
+            # à soi-même.
+            'complement_possible': (source == 'demande_libre' and droit.peut
+                                    and not ma_demande),
         })
     return lignes
 
 
-def _jours_ouvres_ecoules(depuis, company, *, aujourdhui=None):
-    """ZCTR9 — nombre de jours OUVRÉS écoulés entre ``depuis`` (datetime/date)
-    et aujourd'hui (borne société via ``notifications.calendar_utils``,
-    FG5). ``depuis`` non-borné (None) renvoie 0. Le jour de création
-    lui-même n'est pas compté (symétrique à ``ajouter_jours_ouvres``)."""
-    if depuis is None:
-        return 0
+def _anciennetes(dates, company):
+    """ZCTR9 — pour chaque date de ``dates``, les jours OUVRÉS écoulés jusqu'à
+    aujourd'hui (calendrier de la société, FG5). Le jour de création n'est pas
+    compté (symétrique à ``ajouter_jours_ouvres``) ; 0 sans date. Le calendrier
+    est lu une fois pour toutes les demandes."""
     from apps.notifications import calendar_utils
 
-    d = depuis.date() if hasattr(depuis, 'date') else depuis
-    today = aujourdhui or timezone.localdate()
-    if d >= today:
-        return 0
-    count = 0
-    current = d
-    # Borné par construction : une demande en attente ne vit pas des années ;
-    # garde-fou dur pour éviter toute boucle pathologique.
-    for _ in range(3660):
-        current += datetime.timedelta(days=1)
-        if current > today:
-            break
-        if calendar_utils.is_jour_ouvre(current, company):
-            count += 1
-    return count
+    jours = [d.date() if hasattr(d, 'date') else d for d in dates]
+    today = timezone.localdate()
+    # Borne dure : une demande en attente ne vit pas des années.
+    debut = max(min((d for d in jours if d), default=today),
+                today - datetime.timedelta(days=3660))
+    ouvres = sorted(calendar_utils.jours_ouvres_entre(company, debut, today))
+    return [len(ouvres) - bisect_right(ouvres, d) if d else 0 for d in jours]
+
+
+#: États d'une demande suivie (« Mes demandes », « Décidées »).
+ETAT_EN_ATTENTE = 'en_attente'
 
 
 def _enrichir_urgence(items, company):
@@ -240,11 +260,36 @@ def _enrichir_urgence(items, company):
     from apps.reporting.models import ApprobationSlaConfig
 
     sla_jours = ApprobationSlaConfig.sla_jours_pour(company)
-    for it in items:
-        anciennete = _jours_ouvres_ecoules(it.get('cree_le'), company)
+    anciennetes = _anciennetes([it.get('cree_le') for it in items], company)
+    for it, anciennete in zip(items, anciennetes):
         it['anciennete_jours'] = anciennete
-        it['en_retard'] = anciennete >= sla_jours
+        # Une demande décidée ou renvoyée n'attend plus personne.
+        it['en_retard'] = (it.get('etat', ETAT_EN_ATTENTE) == ETAT_EN_ATTENTE
+                           and anciennete >= sla_jours)
     return items
+
+
+def resume_a_decider(user):
+    """La file « À décider » en trois valeurs, pour l'accueil : combien
+    ``user`` peut en décider, combien sont en retard (la règle de la boîte), et
+    la plus ancienne en une phrase. Aucune requête par demande."""
+    from apps.reporting.models import ApprobationSlaConfig
+
+    a_decider = [
+        (source, objet) for source, objet, droit
+        in approbations_droits.examiner(approbations_droits.Decideur(user))
+        if droit.peut]
+    if not a_decider:
+        return 0, 0, None
+    dates = [_cree_le(objet) for _source, objet in a_decider]
+    sla_jours = ApprobationSlaConfig.sla_jours_pour(user.company)
+    en_retard = sum(anciennete >= sla_jours for anciennete
+                    in _anciennetes(dates, user.company))
+    rang = min(range(len(dates)), key=dates.__getitem__)
+    libelle = _ligne(*a_decider[rang])['libelle']
+    quand = timezone.localtime(dates[rang])
+    return len(a_decider), en_retard, (
+        f'La plus ancienne : {libelle}, demandée le {quand:%d/%m}.')
 
 
 _TRI_URGENCE = 'urgence'
@@ -349,12 +394,44 @@ _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsA
 })
 
 VUE_A_DECIDER = 'a_decider'
+VUE_MES_DEMANDES = 'mes_demandes'
+VUE_DECIDEES = 'decidees'
+VUES = (VUE_A_DECIDER, VUE_MES_DEMANDES, VUE_DECIDEES)
+
+
+def _lignes_de_la_vue(vue, user, sources, voit_tout):
+    """Les demandes de ``vue`` pour ce compte, montants d'achat masqués
+    AVANT tri et score IA."""
+    from . import approbations_vues
+
+    if vue == VUE_MES_DEMANDES:
+        lignes = approbations_vues.lignes_mes_demandes(user, sources)
+    elif vue == VUE_DECIDEES:
+        lignes = approbations_vues.lignes_decidees(user, sources, voit_tout)
+    else:
+        lignes = _lignes_a_decider(user, sources, voit_tout)
+    return masquer_achats(lignes, user)
+
+
+#: Ordre servi sans ``trier`` : (champ, du plus récent au plus ancien).
+_ORDRES = {VUE_MES_DEMANDES: 'cree_le', VUE_DECIDEES: 'decide_le'}
+
+
+def _ordonner(items, vue):
+    """La file suit la source ; une vue de suivi va du plus récent au plus
+    ancien."""
+    items.sort(key=lambda it: (it['source'], it['id']))
+    champ = _ORDRES.get(vue)
+    if champ:
+        items.sort(key=lambda it: it[champ].timestamp() if it[champ] else 0,
+                   reverse=True)
+    return items
 
 
 @extend_schema(
     parameters=[
         OpenApiParameter('vue', OpenApiTypes.STR, required=False,
-                         enum=[VUE_A_DECIDER], default=VUE_A_DECIDER),
+                         enum=list(VUES), default=VUE_A_DECIDER),
         OpenApiParameter('source', OpenApiTypes.STR, required=False),
         OpenApiParameter('categorie', OpenApiTypes.STR, required=False),
         OpenApiParameter('priorite', OpenApiTypes.STR, required=False),
@@ -371,7 +448,9 @@ def approbations_en_attente(request):
     une autre). Le Directeur reçoit tout ce qui attend (``voit_tout``) ; une
     demande qu'il ne peut pas décider porte ``peut_decider: false`` et la
     phrase ``motif_blocage``. Filtres :
-      - ``?vue=a_decider`` — la seule vue servie (défaut).
+      - ``?vue=a_decider`` (défaut), ``mes_demandes`` : ce que ce compte a
+        demandé, dans tous ses états ; ``decidees`` : ce qu'il a décidé, ou
+        qui l'a été en son nom, depuis 60 jours (tout pour le Directeur).
       - ``?source=`` — une seule source (``automation``/
         ``demande_libre``/``ged``/``installations``/``workflow``).
       - ``?categorie=`` — ZCTR9, alias de ``source`` (la seule facette de
@@ -395,7 +474,7 @@ def approbations_en_attente(request):
     from apps.reporting.models import ApprobationSlaConfig
 
     vue = request.query_params.get('vue') or VUE_A_DECIDER
-    if vue != VUE_A_DECIDER:
+    if vue not in VUES:
         return Response({'vue': ['Vue inconnue.']}, status=400)
     voit_tout = passe_outre.est_directeur(request.user)
     company = _co(request.user)
@@ -411,21 +490,14 @@ def approbations_en_attente(request):
     sources = ([source_filter] if source_filter in _SOURCE_LOADERS
                else list(_SOURCE_LOADERS))
 
-    items = _lignes_a_decider(request.user, sources, voit_tout)
-    # APFS26 (D-ASTK-2) — le montant d'une réquisition est une estimation
-    # d'ACHAT : sans ``prix_achat_voir`` il est retiré AVANT tri et score IA.
-    if not getattr(request.user, 'can_view_buy_prices', False):
-        for it in items:
-            if it['source'] == 'installations':
-                it['montant'] = None
-
+    items = _lignes_de_la_vue(vue, request.user, sources, voit_tout)
     items = _enrichir_urgence(items, company)
 
     priorite_filter = request.query_params.get('priorite')
     if priorite_filter:
         items = [it for it in items if it.get('priorite') == priorite_filter]
 
-    items.sort(key=lambda it: (it['source'], it['id']))
+    items = _ordonner(items, vue)
 
     trier = request.query_params.get('trier')
     if trier in _TRIS_VALIDES:

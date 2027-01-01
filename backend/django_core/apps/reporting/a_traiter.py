@@ -39,10 +39,10 @@ def _nom(prenom, nom):
 
 
 def _approbations(request):
-    from .approbations_droits import compter_a_decider
+    from .approbations import resume_a_decider
 
     # Le droit est dans le compte lui-même : 0 pour qui ne décide rien.
-    return _famille(compter_a_decider(request.user), None, None)
+    return _famille(*resume_a_decider(request.user))
 
 
 def _relances_retard(request):
