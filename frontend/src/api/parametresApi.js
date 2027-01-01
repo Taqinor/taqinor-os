@@ -4,6 +4,8 @@ const parametresApi = {
   // `config` facultatif (ex. `suppressErrorToast` pour une lecture d'appoint qui se tait en cas d'échec) ; sans lui,
   // l'appel est exactement celui d'avant (`api.get(url)`).
   getProfile: (config) => (config ? api.get('/parametres/', config) : api.get('/parametres/')),
+  // Les réglages vides qui servent aux documents (« Il reste à régler »).
+  getResteARegler: () => api.get('/parametres/reste-a-regler/'),
   updateProfile: (data) => api.patch('/parametres/update/', data),
   uploadLogo: (formData) => api.post('/parametres/upload-logo/', formData),
   deleteLogo: () => api.delete('/parametres/delete-logo/'),

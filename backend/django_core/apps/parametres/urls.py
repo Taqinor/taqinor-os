@@ -63,6 +63,7 @@ gabarits_router.register(r'gabarits-document', GabaritDocumentCustomViewSet,
 
 urlpatterns = [
     path('', views.get_profile),
+    path('reste-a-regler/', views.get_reste_a_regler),
     path('update/', views.update_profile),
     path('upload-logo/', views.upload_logo),
     path('upload-signature/', views.upload_signature),
