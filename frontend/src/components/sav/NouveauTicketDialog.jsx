@@ -68,7 +68,7 @@ function ChampChoix({ libelle, options, value, onChange }) {
     )
   }
   return (
-    <div role="group" aria-labelledby={id} className="grid gap-1.5">
+    <div role="group" aria-labelledby={id} className="grid content-start gap-1.5">
       <span id={id} className="text-sm font-medium leading-none">{libelle}</span>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
@@ -121,7 +121,7 @@ function TicketsDejaOuverts({ tickets, equipement, onOuvrir }) {
       <p className="text-xs text-muted-foreground">
         Si c’est la même panne, ouvrez le ticket existant.
       </p>
-      <ul className="max-h-40 divide-y divide-border overflow-y-auto">
+      <ul className="max-h-52 divide-y divide-border overflow-y-auto">
         {tries.map((t) => (
           <LigneOuverte key={t.id} ticket={t} memeEquipement={meme(t)} onOuvrir={onOuvrir} />
         ))}
@@ -153,9 +153,11 @@ function ChampsFacultatifs({ saisie, poser }) {
                   onChange={(installation) => poser({ installation, equipement: '' })} />
       <ChampChoix libelle="Équipement" options={enOptions(equipements, libelleEquipement)}
                   value={saisie.equipement} onChange={(equipement) => poser({ equipement })} />
-      <ChampChoix libelle="Technicien" options={enOptions(utilisateurs, (u) => u.username)}
-                  value={saisie.technicien} onChange={(technicien) => poser({ technicien })} />
-      <ChampTypeTicket value={saisie.type} onValueChange={(type) => poser({ type })} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ChampChoix libelle="Technicien" options={enOptions(utilisateurs, (u) => u.username)}
+                    value={saisie.technicien} onChange={(technicien) => poser({ technicien })} />
+        <ChampTypeTicket value={saisie.type} onValueChange={(type) => poser({ type })} />
+      </div>
     </div>
   )
 }
@@ -234,7 +236,7 @@ function Fenetre({ onFermer, onOuvrir }) {
       description="Enregistrez la demande du client."
       onSubmit={envoyer} error={erreur} busy={enCours}
       libelle="Créer et ouvrir le ticket" libelleEnCours="Création…">
-      <div className={`grid min-w-0 gap-4 ${CIBLES}`}>
+      <div className={`grid min-w-0 gap-3 ${CIBLES}`}>
         <div className="grid gap-1.5" onFocus={suivre}>
           <Label htmlFor="nt-client">Client<Obligatoire /></Label>
           <ComboboxClient id="nt-client" value={saisie.client} onChange={choisirClient}
