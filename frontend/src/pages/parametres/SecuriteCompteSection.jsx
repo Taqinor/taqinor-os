@@ -19,6 +19,12 @@ import { lireAppareil } from './lireAppareil'
 // Les trois blocs sont aussi exportés pour la page « Mon compte » (TP-01), qui
 // les affiche en version « sobre » (mots simples, un seul bouton doré).
 
+// Hors du composant : `load` ne dépend ainsi d'aucune prop.
+const ERREURS_SESSIONS = {
+  charger: ['Impossible de charger les sessions.', 'Impossible de charger les appareils.'],
+  revoquer: ['Impossible de révoquer cette session.', 'Impossible de déconnecter cet appareil.'],
+}
+
 // ── Sessions actives (N96) — liste des appareils connectés + révocation ──────
 export function SessionsActives({ sobre = false }) {
   const [loading, setLoading] = useState(true)
@@ -30,7 +36,7 @@ export function SessionsActives({ sobre = false }) {
     setLoading(true)
     api.get('/auth/sessions/')
       .then(r => { setSessions(Array.isArray(r.data) ? r.data : []); setError(null) })
-      .catch(() => setError(sobre ? 'Impossible de charger les appareils.' : 'Impossible de charger les sessions.'))
+      .catch(() => setError('charger'))
       .finally(() => setLoading(false))
   }
 
@@ -45,7 +51,7 @@ export function SessionsActives({ sobre = false }) {
       if (s.is_current) { window.location.reload(); return }
       load()
     } catch {
-      setError(sobre ? 'Impossible de déconnecter cet appareil.' : 'Impossible de révoquer cette session.')
+      setError('revoquer')
     } finally { setRevoking(null) }
   }
 
@@ -67,7 +73,7 @@ export function SessionsActives({ sobre = false }) {
 
         {error && (
           <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            <ShieldAlert className="size-4 shrink-0" /> <span>{error}</span>
+            <ShieldAlert className="size-4 shrink-0" /> <span>{ERREURS_SESSIONS[error][sobre ? 1 : 0]}</span>
           </div>
         )}
 
