@@ -1,0 +1,13 @@
+diff --git a/frontend/e2e/acceptation/asav2.spec.js b/frontend/e2e/acceptation/asav2.spec.js
+index b31237b642..65137d1817 100644
+--- a/frontend/e2e/acceptation/asav2.spec.js
++++ b/frontend/e2e/acceptation/asav2.spec.js
+@@ -100,7 +100,7 @@ def etat():
+     out = {}
+     for nom, t in (('depasse', t1), ('futur', t2)):
+         t.refresh_from_db()
+-        n = Notification.objects.filter(event_type=EventType.SAV_TICKET_BREACHING, link='/sav/tickets/%d' % t.pk).count()
++        n = Notification.objects.filter(event_type=EventType.SAV_TICKET_BREACHING, link='/sav?id=%d' % t.pk).count()
+         out[nom] = {'sla_breach': t.sla_breach, 'notifs': n}
+     return out
+ scan_sla_breaches()
