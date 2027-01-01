@@ -590,6 +590,30 @@ class PlanCompletParJourTests(TestCase):
                            for debut, fin in HEURES_DECIDEES)]
         self.assertEqual((len(hors), hors), (0, []))
 
+    def test_aucun_appel_hors_des_heures_quelle_que_soit_l_arrivee(self):
+        """Une arrivée toutes les demi-heures, sept jours sur sept (672
+        plans). Seule exception voulue : le PREMIER appel d'une demande
+        arrivée entre 14 h et 16 h part tout de suite."""
+        hors, immediats = [], 0
+        for demi_heure in range(7 * 48):
+            depart = _dt(2026, 9, 7, 0, 0) + datetime.timedelta(
+                minutes=30 * demi_heure)
+            for cadence in ('contact', 'apres_devis'):
+                for rang, (nom, quand) in enumerate(
+                        self._appels(cadence, depart)):
+                    if any(debut <= quand.time() < fin
+                           for debut, fin in HEURES_DECIDEES):
+                        continue
+                    if (cadence == 'contact' and rang == 0
+                            and datetime.timedelta(0) <= quand - depart
+                            <= datetime.timedelta(minutes=5)
+                            and 14 <= quand.hour < 16):
+                        immediats += 1
+                        continue
+                    hors.append(f'{depart:%a %H:%M} {nom} : {quand:%a %H:%M}')
+        self.assertEqual((len(hors), hors[:20]), (0, []))
+        self.assertGreater(immediats, 0)
+
     def test_le_deuxieme_appel_saute_le_creux_de_l_apres_midi(self):
         """L5S-087 — départ entre 11 h 30 et 13 h 30 : le 2e appel, 2 h 30 après
         le premier, tombait entre 14 h et 16 h. Il passe à 16 h."""
