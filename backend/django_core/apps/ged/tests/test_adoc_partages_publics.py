@@ -14,7 +14,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.ged import services
+from apps.ged import selectors, services
 from apps.ged.models import (
     Cabinet, Coffre, Document, DocumentVersion, Folder, PartageGed,
 )
@@ -148,6 +148,21 @@ class PartagesPublicsTests(TestCase):
 
         services.revoke_partage(partage)
         self.assertEqual(APIClient().get(url).status_code, 404)
+
+    def test_dt22_un_morceau_du_nom_de_fichier_suffit(self):
+        doc = Document.objects.create(
+            company=self.co, folder=self.doc_public.folder, nom='Pièce du client')
+        DocumentVersion.objects.create(
+            company=self.co, document=doc, version=1, file_key='k/1',
+            filename='2027-01_facture_Benzorgati_2027.pdf')
+        autre = Document.objects.create(
+            company=self.co, folder=self.doc_public.folder, nom='Plan de toiture')
+        for mot in ('Benzorgati', 'fact', 'benzor fact'):
+            with self.subTest(mot=mot):
+                ids = [d.id for d in selectors.search_documents(self.admin, mot)]
+                self.assertEqual(ids, [doc.id])
+        ids = [d.id for d in selectors.search_documents(self.admin, 'toit')]
+        self.assertEqual(ids, [autre.id])
 
     def test_creation_doc_invisible_404_comme_absent(self):
         api = auth(self.resp)
