@@ -16,7 +16,7 @@ import { Button, Textarea, Input } from '../../ui'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { Camera } from 'lucide-react'
 import { CadrePublic, LienInvalide } from '../../components/sav/PagePublique'
-import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../features/sav/pagePublique'
+import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
 
 export default function EquipementSignalerPage() {
   const { token } = useParams()

@@ -1,6 +1,6 @@
 /* Pièces communes aux pages publiques du SAV (/suivi/:token, /e/:token). */
 import { Button } from '../../ui'
-import { BOUTON, CARTE } from '../../features/sav/pagePublique'
+import { BOUTON, CARTE } from './pagePublique'
 
 // Colonne unique, marque discrète (mot seul, lisible en clair comme en sombre).
 export function CadrePublic({ titre, children }) {

@@ -14,7 +14,7 @@ import { formatDateTime } from '../../lib/format'
 import NoIndex from '../../components/NoIndex'
 import { CadrePublic, LienInvalide, Panne } from '../../components/sav/PagePublique'
 import NoteEtoiles from '../../components/sav/NoteEtoiles'
-import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../features/sav/pagePublique'
+import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
