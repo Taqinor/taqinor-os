@@ -95,7 +95,7 @@ Toutes les lignes : page lue.
 | 16 | S | thermondo | Après la visite d'un monteur, connexion toujours impossible (ordinateur et téléphone) | client inv | 3 | 24/10/2025 |
 | 17 | S | Enpal | Portail accessible, mais noms de fichiers peu clairs | client inv | 1 | 19/11/2026 |
 | 18 | F | Enpal | Échéancier de paiement cherché dans le compte, introuvable | client sp | 1 | 13/04/2026 |
-| 19 | S | Enpal | « Gute Übersicht der einzelnen Schritte im Kundenportal. » | client inv | 1 | nov.-déc. 2025 |
+| 19 | S | Enpal | « Gute Übersicht der einzelnen Schritte im Kundenportal. » | client inv | 1 | date non reprise |
 | 20 | F | Effy | « la simplicité des démarches sur l'espace client et du respect des délais » | client sp | 10 | 10/10/2026 |
 | 21 | F | Wren | « it was tracked all the way from order » | client n.é. | 8 | 09/12/2025 |
 | 22 | F | Wren | « I reported it on the portal and it came within 4 days » | client n.é. | 8 | 01/12/2023 |
@@ -124,11 +124,11 @@ Toutes les lignes : page lue.
 
 | rang | thème (besoin derrière) | auteurs distincts | entreprises | langues | niveau | statut |
 |---|---|---|---|---|---|---|
-| 1 | Après paiement, la promesse de rappel ou de date n'est pas tenue ; le client relance | environ 18 | Kitea, inwi, Orange, Danube, IKEA Émirats | anglais, français (1), darija (1, sujet différent) | thème fort | renforce T1-1 et T2-1 ; premières voix sur des entreprises marocaines |
+| 1 | Après paiement, la promesse de rappel ou de date n'est pas tenue ; le client relance | environ 20 | Kitea, inwi, Orange, Danube, IKEA Émirats | anglais, français (1) | thème fort | renforce T1-1 et T2-1 ; premières voix sur des entreprises marocaines |
 | 2 | Écrire au portail et ne jamais recevoir de réponse (ou seulement un robot) | environ 18 | Enpal, thermondo, 1komma5, Effy | allemand, français | thème fort | NOUVEAU |
 | 3 | Le portail sert : voir les étapes, retrouver les documents, suivre la commande, signaler un défaut, commander une pièce | environ 17 (une partie sollicitée ou non étiquetée) | Wren, Enpal, Effy, thermondo | anglais, allemand, français | thème fort | NOUVEAU (T2 : aucun client ne citait d'espace) |
 | 4 | Le portail affiche un état faux, périmé ou contraire aux messages reçus | environ 5 | Freedom Forever, Enpal, Sunrun, Effy | anglais, allemand, français | thème | NOUVEAU (T1 : résumé seulement) |
-| 5 | Ne pas pouvoir entrer dans le portail au moment où il faut une pièce | environ 4 | Enpal, thermondo (plus EDF, déjà compté au T1) | allemand, français | thème | renforce T1-7 (anecdote devenue thème) |
+| 5 | Ne pas pouvoir entrer dans le portail au moment où il faut une pièce | 3 | Enpal, thermondo (plus EDF, déjà compté au T1) | allemand, français | thème | renforce T1-7 (anecdote devenue thème) |
 | 6 | Entré, mais on ne trouve pas ou on ne peut pas faire ce pour quoi on venait (échéancier, coordonnées bancaires, fichiers illisibles) | environ 4 | Enpal, thermondo | allemand | thème | NOUVEAU |
 | 7 | Nouvelles sans date de la prochaine étape | 1 | Freedom Forever | anglais | anecdote | nouveau |
 | 8 | Trop de portails et d'applications, proche âgé perdu | 1 | Wren | anglais | anecdote | nouveau |
@@ -167,7 +167,7 @@ Lecture pour le produit (inférences, aucune source ne les énonce) :
 - **4 thèmes neufs d'au moins trois auteurs** : portail muet (rang 2), portail utile (rang 3), état faux (rang 4),
   introuvable ou infaisable dans le portail (rang 6).
 - **3 anecdotes neuves** : rangs 7, 8, 9.
-- **Renforcés** : silence après paiement (+ environ 18 auteurs), accès au portail (+ environ 4), contre-avis humain (+2 à 3).
+- **Renforcés** : silence après paiement (+ environ 20 auteurs), accès au portail (+ 3), contre-avis humain (+2 à 3).
 - La part de neuf dépasse largement 5 % : l'axe n'est pas saturé, au moins sur F et S. Rien de neuf sur B.
 
 ## Zones minces
