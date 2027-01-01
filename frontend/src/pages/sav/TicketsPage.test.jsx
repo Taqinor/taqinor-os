@@ -652,3 +652,57 @@ describe('TicketsPage — XS-S3 vues en un clic', () => {
     expect(adresse()).toBe('')
   }, 60000)
 })
+
+/* XS-S8 — filtres actifs visibles en étiquettes, gardés dans l'adresse. */
+describe('TicketsPage — XS-S8 filtres actifs', () => {
+  const actifs = () => screen.getByRole('group', { name: 'Filtres actifs' })
+  const saisir = (valeur) => fireEvent.change(
+    screen.getByPlaceholderText(/^Rechercher/), { target: { value: valeur } })
+
+  it('un filtre posé va dans l’adresse et devient une étiquette', () => {
+    rendreListe()
+    expect(screen.queryByRole('group', { name: 'Filtres actifs' })).toBeNull()
+    saisir('SAV-2')
+    expect(adresse()).toBe('?q=SAV-2')
+    expect(actifs()).toHaveTextContent('Recherche : « SAV-2 »')
+    fireEvent.click(screen.getByRole('button', { name: /Urgent & sous garantie/ }))
+    expect(adresse()).toContain('urgent_garantie=1')
+    expect(actifs()).toHaveTextContent('Urgent et sous garantie')
+  }, 60000)
+
+  it('au rechargement l’adresse rend les mêmes filtres, qu’on retire un à un', () => {
+    rendreListe('/sav?statut=en_cours&priorite=normale&ouvert=tous')
+    expect(actifs()).toHaveTextContent('Statut : En cours')
+    expect(actifs()).toHaveTextContent('Priorité : Normale')
+    expect(actifs()).toHaveTextContent('Clôturés et annulés inclus')
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Statut : En cours' }))
+    expect(adresse()).toBe('?priorite=normale&ouvert=tous')
+    expect(actifs()).not.toHaveTextContent('Statut :')
+  }, 60000)
+
+  it('« Tout effacer » garde la vue et la fiche ouverte', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T1, T2] }))
+    rendreListe('/sav?vue=a_risque&id=1&q=SAV&technicien=Karim')
+    fireEvent.click(within(actifs()).getByRole('button', { name: 'Tout effacer' }))
+    expect(adresse()).toBe('?vue=a_risque&id=1')
+    delete savApi.getTickets
+  }, 60000)
+
+  it('liste vide à cause d’un filtre : le dit et propose « Tout effacer »', () => {
+    rendreListe('/sav?q=introuvable')
+    expect(screen.getByText('Aucun ticket ne correspond aux filtres.')).toBeInTheDocument()
+    const boutons = screen.getAllByRole('button', { name: 'Tout effacer' })
+    fireEvent.click(boutons[boutons.length - 1])
+    expect(adresse()).toBe('')
+    expect(visibles('SAV-1')).toBe(true)
+  }, 60000)
+
+  it('ouvrir puis fermer la fiche : les mêmes filtres', async () => {
+    rendreListe('/sav?priorite=normale')
+    fireEvent.keyDown(document.body, { key: 'j' })
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-1/))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(document.querySelector('aside')).toBeNull())
+    expect(adresse()).toBe('?priorite=normale')
+  }, 60000)
+})

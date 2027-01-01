@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import {
   Ticket as TicketIcon, AlertTriangle, RotateCcw,
   Plus, Wrench,
-  Zap, Link2,
+  Link2,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 // APX31 — MÊME garde champ-de-saisie que la file J/K des leads (LW) : une
@@ -26,10 +26,8 @@ import {
   // APX30 — la liste des statuts OUVERTS vient de la source unique
   // (features/sav/ticketStatuses), jamais d'un littéral recopié ici.
   TICKET_OPEN_STATUSES,
-  TICKET_TYPES,
   TICKET_PRIORITES,
   TICKET_PRIORITE_LABELS, prioriteBulkLabel,
-  SOUS_GARANTIE_OPTIONS,
   SOUS_GARANTIE_LABELS,
   filterTickets,
   sortTickets,
@@ -43,8 +41,6 @@ import {
   Button,
   Badge,
   EmptyState,
-  Input,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Segmented,
   confirmLeaveIfDirty, isAnyFormDirty,
   DataTable,
@@ -69,7 +65,9 @@ import {
 } from '../../components/sav/TicketBadges'
 import { TicketDetail } from '../../components/sav/TicketDetail'
 import { VuesTickets } from '../../components/sav/VuesTickets'
-import { lireVue, useVuesTickets } from '../../components/sav/vuesTickets'
+import { useVuesTickets } from '../../components/sav/vuesTickets'
+import { useFiltresTickets } from '../../components/sav/useFiltresTickets'
+import { BarreFiltresTickets } from '../../components/sav/BarreFiltresTickets'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
@@ -120,9 +118,10 @@ export default function TicketsPage() {
   useStatutConfig('sav')
   const dispatch = useDispatch()
   const { items, loading, error, refuse } = useSelector((s) => s.tickets)
-  const [filters, setFilters] = useState(EMPTY_TICKET_FILTERS)
   const [selected, setSelected] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
+  // XS-S3 / XS-S8 — vue et filtres lus dans l'adresse (retour de fiche, rechargement).
+  const { filtres: filters, setFilters, setF, effacer, actifs: hasFilters, vue, choisirVue } = useFiltresTickets(searchParams, setSearchParams)
   const [view, setView] = useState('table') // L295/ZMFG3 — 'table' | 'kanban' | 'calendrier'
   // VX172 — pending visible sur « Exporter Excel » (VX49 pose déjà le toast
   // d'erreur ; ceci ajoute juste l'état chargement manquant).
@@ -169,8 +168,6 @@ export default function TicketsPage() {
     toast.success('Lien du ticket copié.')
   }
 
-  const setF = (k, v) => setFilters((f) => ({ ...f, [k]: v }))
-
   const technicienOptions = useMemo(
     () => [...new Set(items.map((it) => it.technicien_nom).filter(Boolean))].sort(),
     [items])
@@ -185,15 +182,8 @@ export default function TicketsPage() {
     return m
   }, [items])
 
-  // XS-S3 — la vue vient de l'adresse ; ses lignes et ses nombres, du serveur.
-  const vue = lireVue(searchParams)
+  // XS-S3 — les lignes d'une vue et ses nombres viennent du serveur.
   const { lignes, compteurs, enCours: vueEnCours, enErreur: vueEnErreur, relire: relireVue } = useVuesTickets(vue, items)
-  const choisirVue = (v) => setSearchParams((prev) => {
-    const next = new URLSearchParams(prev)
-    if (v) next.set('vue', v)
-    else next.delete('vue')
-    return next
-  }, { replace: true, flushSync: true })
 
   // Une vue fixe son propre périmètre : le filtre « ouverts » par défaut ne la rogne pas.
   const rows = useMemo(
@@ -256,10 +246,6 @@ export default function TicketsPage() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [deplacerSelection, detailTicket, rows, searchParams])
-
-  const hasFilters = filters.q || filters.statut || filters.type || filters.priorite
-    || filters.technicien || filters.sous_garantie || filters.ouvert !== 'ouverts'
-    || filters.annule || filters.urgent_garantie
 
   // ZSAV10 — action groupée atomique (une seule requête serveur), remplace le
   // fan-out de PATCH par ligne (ERR64). `operation` ∈ statut/technicien/
@@ -519,83 +505,14 @@ export default function TicketsPage() {
           />
         )}
 
-        {/* ── Filtres ── */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[220px] flex-1">
-            <Input placeholder="Rechercher (référence, client, chantier, description)…"
-                   value={filters.q} onChange={(e) => setF('q', e.target.value)} />
-          </div>
-          {/* L305 — puce rapide « urgent & sous garantie ». */}
-          <Button variant={filters.urgent_garantie ? 'default' : 'outline'} size="sm"
-                  onClick={() => setF('urgent_garantie', !filters.urgent_garantie)}>
-            <Zap /> Urgent & sous garantie
-          </Button>
-          <Select value={filters.statut || '__all'}
-                  onValueChange={(v) => setF('statut', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[130px]"><SelectValue placeholder="Tous statuts" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous statuts</SelectItem>
-              {TICKET_STATUSES.map((k) => <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.type || '__all'}
-                  onValueChange={(v) => setF('type', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[120px]"><SelectValue placeholder="Tous types" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous types</SelectItem>
-              {TICKET_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.priorite || '__all'}
-                  onValueChange={(v) => setF('priorite', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[130px]"><SelectValue placeholder="Toutes priorités" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Toutes priorités</SelectItem>
-              {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.technicien || '__all'}
-                  onValueChange={(v) => setF('technicien', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[140px]"><SelectValue placeholder="Tous techniciens" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous techniciens</SelectItem>
-              {technicienOptions.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.sous_garantie || '__all'}
-                  onValueChange={(v) => setF('sous_garantie', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[150px]"><SelectValue placeholder="Garantie (tous)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Garantie (tous)</SelectItem>
-              {SOUS_GARANTIE_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>Sous garantie : {o.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={filters.ouvert} onValueChange={(v) => setF('ouvert', v)}>
-            <SelectTrigger className="w-auto min-w-[170px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ouverts">Ouverts seulement</SelectItem>
-              <SelectItem value="tous">Tous (incl. clôturés/annulés)</SelectItem>
-            </SelectContent>
-          </Select>
-          {/* L304 — filtre d'annulation (le backend supporte ?annule=only|sans). */}
-          <Select value={filters.annule || '__all'}
-                  onValueChange={(v) => setF('annule', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[150px]"><SelectValue placeholder="Annulés (tous)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Annulés (tous)</SelectItem>
-              <SelectItem value="only">Annulés seulement</SelectItem>
-              <SelectItem value="sans">Sans annulés</SelectItem>
-            </SelectContent>
-          </Select>
+        <BarreFiltresTickets filtres={filters} setF={setF} effacer={effacer} techniciens={technicienOptions}>
           <div className="flex items-center gap-1.5">
-            <Button type="button" variant="link" size="sm" onClick={saveCurrentTicketView}>
+            <Button type="button" variant="link" size="sm" className="max-sm:min-h-11" onClick={saveCurrentTicketView}>
               ⭐ Enregistrer cette vue
             </Button>
             <ViewsManagerPopover ecran={TP_ECRAN} onApply={applyTicketView} />
           </div>
-        </div>
+        </BarreFiltresTickets>
 
         {/* VX31 — boîte de réception SAV : à partir de 1280px (xl), la liste et
             le panneau de détail vivent CÔTE À CÔTE (pattern inbox Linear/Plain) —
@@ -620,7 +537,7 @@ export default function TicketsPage() {
                 title={hasFilters ? 'Aucun résultat' : 'Aucun ticket ouvert'}
                 description={descriptionListeVide(hasFilters, peutGerer)} // T4-U2-016 — où (avec le droit), qui (sans)
                 action={hasFilters
-                  ? <Button size="sm" variant="outline" onClick={() => setFilters(EMPTY_TICKET_FILTERS)}><RotateCcw /> Réinitialiser</Button>
+                  ? <Button size="sm" variant="outline" onClick={effacer}><RotateCcw /> Tout effacer</Button>
                   : (peutGerer && peutLireChantiersListe ? <Button size="sm" variant="outline" asChild><Link to="/chantiers">Choisir le chantier</Link></Button> : undefined)}
               />
             ) : view === 'kanban' ? (
