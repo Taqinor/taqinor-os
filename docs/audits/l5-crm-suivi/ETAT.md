@@ -202,3 +202,13 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
   publiées ; sorties : 266, 273 (cinq fichiers), 072. À juger par le relecteur : lecture de « son responsable »
   (L5S-289), `schema_docs.py` (partagé) encore modifié, empreinte AST de `views` non recapturée. Rien de coché.
 - ERP d'essai pris par « fiche » (PR 1817) pour une heure à partir de ~23 h 30 UTC le 31/12.
+
+### 01/01/2027 : les deux branches cloud sont poussées (accord de Reda donné dans chaque session)
+
+- Serveur 3b : `origin/claude/youthful-keller-y3mx8z`, tête `120d8f97fa`, 67 commits devant main, 62 fichiers. Aucune PR.
+- Écran groupe 5 : `origin/suivi/groupe5-ecran`, tête `869cad0d26`, 21 commits devant main, 34 fichiers. Aucune PR.
+- Aucun fichier commun aux deux branches (comparaison des deux listes de fichiers).
+- Les deux lignes `_FAMILLE_PAR_CLE` attendues de « fiche » sont dans la tête de sa PR 1817 (`8f7bf9c210`, `tests_scission_golden.py:656`). La PR serveur 3b s'ouvre après la fusion de 1817.
+- En cours : un relecteur opus par branche (lecture seule, worktrees `suivi-relu-serveur` et `suivi-relu-ecran`), et `scripts/controle_branche.py` sur les deux.
+- Sessions cloud relancées : écran sur le thème sombre (L5S-288, branche locale `suivi/groupe5-sombre`) ; serveur sur L5S-237, 276, puis 214 à blanc (branche locale `suivi/serveur-suite`). Rien de poussé sans l'accord de Reda dans la session.
+- Le worktree de la session d'orchestration (`jovial-mcnulty-bdeead`) a été vidé par un nettoyage : les commandes git partent désormais du worktree des notes.
