@@ -23,6 +23,7 @@ from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
+from .supervision_fiche import SupervisionFicheMixin
 from .textes_reserves import valeurs_lues
 from .models import (
     Equipement, Ticket, TicketActivity, PieceConsommee,
@@ -55,7 +56,8 @@ def _suppression_permise(user):
     return True
 
 
-class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
+class EquipementSerializer(SupervisionFicheMixin, SansMontantMixin,
+                           IdInconnu404Mixin,
                            SameCompanyFKSerializerMixin,
                            serializers.ModelSerializer):
     # api-fuzz-full 27/10 (ENF11) — textes de modèle STRICTS (comme le ticket) :
@@ -812,6 +814,14 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     @extend_schema_field(serializers.CharField())
     def get_canal_resolution_propose(self, obj):
         return obj.canal_resolution_propose()
+
+    def validate_technicien_responsable(self, value):
+        """Un compte de portail (client, fournisseur, partenaire) n'est jamais
+        technicien ; un ticket déjà posé ainsi reste modifiable."""
+        avant = getattr(self.instance, 'technicien_responsable_id', None)
+        if value is not None and value.pk != avant and value.portee != value.PORTEE_INTERNE:
+            raise serializers.ValidationError('Technicien inconnu.')
+        return value
 
     def validate_equipement(self, value):
         """ACSV71 — un équipement retiré (remplacé, rebut) n'ouvre plus de

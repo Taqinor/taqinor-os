@@ -5,6 +5,8 @@ const savApi = {
   // ── Équipements ──
   getEquipements: (params, config) => api.get('/sav/equipements/', { params, ...config }),
   getEquipement: (id) => api.get(`/sav/equipements/${id}/`),
+  // XS-F15 — tickets, pièces remplacées et dossiers fabricant de l'appareil.
+  getEquipementHistorique: (id) => api.get(`/sav/equipements/${id}/historique/`),
   createEquipement: (data) => api.post('/sav/equipements/', data),
   updateEquipement: (id, data) => api.patch(`/sav/equipements/${id}/`, data),
   deleteEquipement: (id) => api.delete(`/sav/equipements/${id}/`),

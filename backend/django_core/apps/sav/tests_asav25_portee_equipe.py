@@ -19,8 +19,10 @@ from apps.crm.models import Client
 from apps.roles.models import Role
 from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
 from apps.sav.models import (
-    AlarmeOnduleur, Probleme, ProblemeIncident, Ticket, TicketActivity,
+    AlarmeOnduleur, Equipement, Probleme, ProblemeIncident, Ticket,
+    TicketActivity,
 )
+from apps.stock.models import Produit
 
 User = get_user_model()
 BASE = '/api/django/sav'
@@ -196,3 +198,33 @@ class PorteeEquipeTests(TestCase):
         rows = r.data['results'] if 'results' in r.data else r.data
         self.assertEqual(list(rows), [])
         self.assertEqual(self.api.get(f'{BASE}/equipements/{cache.pk}/').status_code, 404)
+
+    def test_tickets_ouverts_du_client_et_de_l_equipement(self):
+        """XS-F16 — « ses tickets ouverts » : de quoi écrire une ligne, sans
+        les tickets hors portée, résolus ou annulés."""
+        parc = Equipement.objects.create(
+            company=self.company, numero_serie='SN-XSF16',
+            produit=Produit.objects.create(
+                company=self.company, nom='Onduleur XSF16', prix_vente=1000))
+        Ticket.objects.filter(client=self.client_obj).update(
+            equipement=parc, description='Plus de production')
+        ferme = self._ticket('R', self.tech)
+        annule = self._ticket('X', self.tech)
+        Ticket.objects.filter(pk=ferme.pk).update(
+            statut=Ticket.Statut.RESOLU, equipement=parc)
+        Ticket.objects.filter(pk=annule.pk).update(
+            annule=True, equipement=parc)
+        for filtre in (f'client={self.client_obj.pk}',
+                       f'equipement={parc.pk}'):
+            r = self.api.get(f'{BASE}/tickets/?{filtre}')
+            self.assertEqual(r.status_code, 200, r.content)
+            rows = r.data['results'] if isinstance(r.data, dict) else r.data
+            self.assertEqual([row['id'] for row in rows], [self.m.pk], filtre)
+            ligne = rows[0]
+            self.assertEqual(ligne['reference'], 'SAV-ASAV25-M')
+            self.assertEqual(ligne['statut'], Ticket.Statut.NOUVEAU)
+            self.assertTrue(ligne['statut_display'])
+            self.assertTrue(ligne['date_creation'])
+            self.assertEqual(ligne['description'], 'Plus de production')
+            self.assertEqual(ligne['equipement_serie'], 'SN-XSF16')
+            self.assertEqual(ligne['equipement_produit'], 'Onduleur XSF16')

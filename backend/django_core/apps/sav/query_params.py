@@ -167,6 +167,8 @@ CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE = {EXTENSION_CORPS_RESSERRE: {'anyOf': [
     {'properties': {'operation': {'enum': ['statut']}},
      'required': ['statut']},
     {'properties': {'operation': {'enum': ['technicien', 'annuler']}}},
+    {'properties': {'operation': {'enum': ['date_tournee']}},
+     'required': ['date_tournee']},
 ]}}
 
 
