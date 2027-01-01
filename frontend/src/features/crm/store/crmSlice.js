@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { createCancellableThunk, dedupeInFlight, isCancelledError } from '../../../lib/thunkHelpers'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
+import { plusRecentContact } from '../contactReel'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
 // deux PATCH rapides du MÊME enregistrement, résolus dans l'ordre INVERSE
@@ -80,8 +81,13 @@ function avecLesLocaux(state, results) {
 }
 
 // AERR100 — une réponse d'écriture remplace SA ligne, sur place.
-function fusionnerLead(state, lead) {
-  const idx = state.leads.findIndex(l => l.id === lead.id)
+// `dernier_contact_le` n'est servi que par la liste : la ligne garde le sien,
+// avancé au contact plus récent que porte le journal de la fiche relue.
+function fusionnerLead(state, recu) {
+  const idx = state.leads.findIndex(l => l.id === recu.id)
+  const connu = state.leads[idx]?.dernier_contact_le
+  const lead = recu.dernier_contact_le === undefined && connu !== undefined
+    ? { ...recu, dernier_contact_le: plusRecentContact(recu.chatter_recent, connu) } : recu
   if (idx !== -1) state.leads[idx] = lead
   noterPourLeVol(state, lead.id, lead)
 }

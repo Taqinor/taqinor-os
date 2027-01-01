@@ -768,3 +768,33 @@ describe('L5F-311 — la lecture complète sous « la plus urgente d’abord »'
     expect(ids(store.getState().crm.leads)).toEqual([1, 3])
   })
 })
+
+describe('« Dernier contact » d’une ligne relue seule', () => {
+  const relue = async (connu, champs) => {
+    const { default: reducer, leadRelu } = await import('./crmSlice')
+    const avant = { ...reducer(undefined, { type: '@@init' }), leads: [{ id: 1, dernier_contact_le: connu }], leadsParams: '{}' }
+    return reducer(avant, leadRelu({ id: 1, stage: 'X', ...champs })).leads[0].dernier_contact_le
+  }
+  const ligne = (kind, created_at, outcome = '') => ({ kind, created_at, outcome })
+
+  it('la réponse ne le porte pas : la valeur connue reste', async () => {
+    expect(await relue(null, {})).toBeNull()
+    expect(await relue('2026-12-01T10:00:00Z', {})).toBe('2026-12-01T10:00:00Z')
+    expect(await relue(undefined, {})).toBeUndefined()
+  })
+
+  it('un contact réel vient d’être noté : « Jamais » ne reste pas écrit', async () => {
+    const appel = ligne('appel', '2026-12-30T10:00:00Z', 'joint')
+    expect(await relue(null, { chatter_recent: [ligne('note', '2026-12-31T10:00:00Z'), appel] })).toBe(appel.created_at)
+  })
+
+  it('ni une note ni un appel non joint ne comptent', async () => {
+    expect(await relue(null, {
+      chatter_recent: [ligne('note', '2026-12-31T10:00:00Z'), ligne('appel', '2026-12-30T10:00:00Z', 'non_joint')],
+    })).toBeNull()
+  })
+
+  it('la réponse le porte : elle fait foi', async () => {
+    expect(await relue('2026-12-01T10:00:00Z', { dernier_contact_le: null })).toBeNull()
+  })
+})
