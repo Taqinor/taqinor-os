@@ -31,6 +31,7 @@ from core.champs_stricts import (
 )
 from core.conflit_etat import ConflitEtat
 from core.idempotency import IdempotentCreateMixin  # ACNC26
+from core.numbering import est_reference_provisoire
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON, JsonSeulementMixin
@@ -2775,9 +2776,18 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         if doublon is None:
             return Response({'detail': 'Ticket doublon introuvable.'}, status=404)
         if doublon.facture_id_ext:  # ACSV57 — la facture resterait sur le doublon
+            from apps.ventes.selectors import get_facture_scoped
+            facture = get_facture_scoped(
+                principal.company, doublon.facture_id_ext)
+            if facture is None:
+                precision = ''
+            elif est_reference_provisoire(facture.reference):
+                precision = ' (facture en brouillon)'
+            else:
+                precision = f' (facture {facture.reference})'
             raise ConflitEtat(
-                f'Ce doublon est déjà facturé (facture n°{doublon.facture_id_ext}) '
-                ': annulez sa facture avant de fusionner.')
+                f'Ce doublon est déjà facturé{precision} : '
+                'annulez sa facture avant de fusionner.')
 
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Attachment
