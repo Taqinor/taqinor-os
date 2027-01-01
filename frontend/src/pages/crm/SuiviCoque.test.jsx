@@ -135,7 +135,7 @@ function soixanteRelances() {
 describe('le suivi dans sa coque — titres, file et aide', () => {
   it.each([
     ['/crm/cockpit', CrmCockpit, 'Relances'],
-    ['/crm/relances', RelancesSuiviPage, 'Suivi des relances'],
+    ['/crm/cockpit?vue=controle', CrmCockpit, 'Contrôle'],
     ['/crm/cockpit-equipe', CockpitEquipePage, 'Cockpit d’équipe'],
   ])('%s : la tuile active porte le titre du bandeau', (chemin, Page, titre) => {
     monter(Page, chemin)
@@ -256,8 +256,16 @@ describe('le suivi dans sa coque — L5S-211 le bouton Retour', () => {
     ]
     const depart = ecran()
     expect(depart).toEqual(['Relances', '/crm/cockpit'])
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu du CRM' })).getByRole('link', { name: 'Suivi des relances' }))
-    expect(ecran()).toEqual(['Suivi des relances', '/crm/relances'])
+    // L5S-286 — « Suivi des relances » est rangé sous « Plus » ; le contrôle a sa tuile.
+    const menu = () => within(screen.getByRole('navigation', { name: 'Menu du CRM' }))
+    fireEvent.click(menu().getByRole('link', { name: 'Contrôle' }))
+    expect(ecran()).toEqual(['Contrôle', '/crm/cockpit?vue=controle'])
+    expect(screen.getByRole('heading', { level: 1, name: 'Contrôle du suivi' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour du navigateur' }))
+    expect(ecran()).toEqual(depart)
+    fireEvent.click(menu().getByRole('button', { name: 'Plus' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Suivi des relances' }))
+    expect(document.querySelector('.cs-bandeau__titre')).toHaveTextContent('Suivi des relances')
     fireEvent.click(screen.getByRole('button', { name: 'Retour du navigateur' }))
     expect(ecran()).toEqual(depart)
   })

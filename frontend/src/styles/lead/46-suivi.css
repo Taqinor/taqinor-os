@@ -501,6 +501,66 @@ span.cs-action__forme::before { content: none; }
 .cs-controle__chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
+.cs-carte__lien--suite { margin-left: 0; }
+/* L5S-161 — le contrôle en page entière : une tête (retards, puis deux nombres), une grille de deux colonnes. */
+.cs-pile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--marge); min-width: 0; }
+.cs-controle__haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cs-controle__points { margin: 0; font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; }
+.cs-controle__tete, .cs-controle__grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); }
+.cs-nuit { min-width: 0; padding: 20px 24px; border-radius: var(--r-carte); background-color: var(--panneau-nuit); background-image: var(--panneau-lumiere); color: var(--nuit-texte); }
+.cs-nuit p { margin: 0; }
+.cs-nuit__nom { font-size: var(--t-13); color: var(--nuit-detail); }
+.cs-nuit__nombre { font-family: var(--police-titre); font-size: 58px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cs-nuit__barres { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
+.cs-nuit__barres :is(button, div) { display: grid; width: 100%; min-height: var(--cible); align-content: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--t-13); text-align: left; }
+.cs-nuit__barres button { cursor: pointer; }
+.cs-nuit__barres i { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 3px; }
+.cs-nuit__barres i::before { position: absolute; inset: 0; background: var(--nuit-detail); opacity: 0.3; content: ''; }
+.cs-nuit__barres i::after { position: absolute; inset: 0 auto 0 0; width: calc(var(--part) * 100%); background: var(--panneau-alerte, var(--retard-fort-fond)); content: ''; }
+.cs-nuit__tout { min-height: var(--cible); padding: 0; border: 0; background: none; color: var(--nuit-texte); font: inherit; font-size: var(--t-13); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cs-nuit :focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
+.cs-chiffre { display: grid; align-content: start; gap: 4px; padding: 20px 24px; }
+.cs-chiffre p { margin: 0; }
+.cs-chiffre .cs-controle__nombre { display: inline; }
+.cs-liste { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; min-width: 0; }
+.cs-liste > :is(ul, header) { width: 100%; }
+.cs-sorts, .cs-liste ul { margin: 0; padding: 0; list-style: none; }
+.cs-sorts > li, .cs-ctl-ligne { border-top: 1px solid var(--filet); }
+.cs-ctl-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; font-size: var(--t-14); }
+.cs-ctl-ligne > :first-child { flex: 1 1 100%; }
+.cs-ctl-ligne > p { flex: 1 1 220px; margin: 0; }
+.cs-ctl-ligne > div:first-child > a { color: var(--texte-1); font-weight: 600; }
+/* Les gestes à droite de la ligne ; leur panneau prend toute la largeur dessous. */
+.cs-gestes-controle { display: contents; }
+.cs-gestes-controle__rang { display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-gestes-controle > :not(.cs-gestes-controle__rang) { flex: 1 1 100%; min-width: 0; }
+.cs-gestes-controle__panneau { display: grid; gap: 8px; }
+.cs-sorts__bande { display: flex; gap: 3px; height: 10px; }
+.cs-sorts__bande i { min-width: 3px; }
+.cs-sorts__bande i:first-child { border-radius: 5px 0 0 5px; }
+.cs-sorts__bande i:last-child { border-radius: 0 5px 5px 0; }
+[data-sort='faites'] { background: var(--ok); }
+[data-sort='tentees_sans_joindre'] { background: var(--lien); }
+[data-sort='reportees'] { background: var(--or-trait); }
+[data-sort='sautees'] { background: var(--contour-champ); }
+[data-sort='retirees'] { background: var(--a-venir); }
+[data-sort='ouvertes'] { background: var(--regler); }
+.cs-sorts__nom { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.cs-sorts__nom i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.cs-sorts__rang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.cs-sorts__nombre { min-width: var(--cible); padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: none; font: inherit; font-weight: 700; line-height: 36px; font-variant-numeric: tabular-nums; text-align: center; }
+span.cs-sorts__nombre { color: var(--texte-2); }
+button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); cursor: pointer; }
+@media (max-width: 767px) {
+  .cs-sorts__nombre { line-height: var(--cible); }
+  .cs-controle__haut button, .cs-liste button { min-height: var(--cible); }
+}
+@media (min-width: 768px) { .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; } }
+@media (min-width: 1280px) {
+  .cs-controle__tete { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cs-controle__tete > .cs-nuit { grid-column: span 2; }
+  .cs-controle__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
 .cs-equipe { display: grid; gap: 12px; padding: 20px 24px; }
 .cs-equipe__note { margin: 0; color: var(--texte-2); font-size: var(--t-13); }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

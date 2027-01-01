@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Users, UserPlus, Map as MapIcon } from 'lucide-react'
 import { ModuleHero } from '../../ui/module'
 import { Badge, Button } from '../../ui'
@@ -190,7 +190,21 @@ function phrasePanne({ clients, leads }) {
   return null
 }
 
+/* L5S-161 — `?vue=controle` : le contrôle en page entière, dans la même coque et sous le même droit que la file. */
 export default function CrmCockpit({ configCoque } = {}) {
+  const [recherche] = useSearchParams()
+  if (!configCoque || recherche.get('vue') !== 'controle') return <Cockpit configCoque={configCoque} />
+  return (
+    <CoqueSuivi config={configCoque} titre="Contrôle">
+      <div className="page">
+        <h1 className="sr-only">Contrôle du suivi</h1>
+        <ControleSuiviPanel pleine />
+      </div>
+    </CoqueSuivi>
+  )
+}
+
+function Cockpit({ configCoque }) {
   const t = useT()
   const dispatch = useDispatch()
   const navigate = useNavigate()

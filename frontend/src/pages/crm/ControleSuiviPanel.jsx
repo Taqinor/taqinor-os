@@ -31,7 +31,7 @@
 // ici (voir `controleSuiviTexte.js`) ; les noms d'étapes et de réponses sont lus
 // dans la table du parcours (`parcours_suivi.json`).
 import { useContext, useEffect, useId, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { Badge, Button } from '../../ui'
 import { cn } from '../../lib/cn'
@@ -43,6 +43,8 @@ import {
 import {
   Exceptions, DetailParEtape, PremierContactEtResultats, CommentLire, Squelette, SqueletteDetail,
 } from '../../features/crm/relances/controle/DetailControle'
+import PageControle from '../../features/crm/relances/controle/PageControle'
+import { ADRESSE_CONTROLE } from '../../features/crm/relances/libellesSuivi'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
 import SigneEtat from '../../features/crm/relances/SigneEtat'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
@@ -73,8 +75,9 @@ function donneesSegment(donnees) {
 
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
- *  sans changer ni la période ni le commercial choisis. */
-export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume } = {}) {
+ *  sans changer ni la période ni le commercial choisis. `pleine` (L5S-161) : le même
+ *  contrôle en page entière, avec ses listes. */
+export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume, pleine = false } = {}) {
   const navigate = useNavigate()
   const repliee = useContext(PieceRepliee)
   const [jours, setJours] = useState(PERIODE_DEFAUT)
@@ -213,6 +216,17 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
       commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
     />
   )
+  if (pleine) {
+    return (
+      <PageControle
+        donnees={donnees} commerciaux={commerciaux} ownerId={ownerId}
+        filtres={{ jours, owner: ownerId ?? undefined, segment: segment ?? undefined }}
+        version={`${tentative}|${rafraichir}`} rafraichir={`${tentative}|${rafraichir}`}
+        navigate={navigate}
+        selecteurs={selecteurs} etat={<>{etat}{!donnees && selecteurs}</>}
+      />
+    )
+  }
 
   return (
     <div className="cs-controle" data-testid="controle-suivi-panel">
@@ -235,6 +249,9 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         >
           {detailOuvert ? 'Masquer le détail' : 'Voir le détail'}
         </button>
+        <Link to={ADRESSE_CONTROLE} className="cs-carte__lien cs-carte__lien--suite focus-ring">
+          Ouvrir{' '}<span className="sr-only">le contrôle en page entière</span>
+        </Link>
       </div>
       {(commercialActif || segmentServi) && (
         <div className="flex flex-wrap gap-2">

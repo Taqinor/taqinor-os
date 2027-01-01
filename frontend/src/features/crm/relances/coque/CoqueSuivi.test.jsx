@@ -50,7 +50,10 @@ describe('Rail du CRM', () => {
     const attendu = config.nav.items.filter((it) => estAutoriseEntree(it, role, permissions)).map((it) => it.to)
     ouvrirPlus()
     const plus = hrefs(listePlus()).filter((h) => h !== '/apps')
-    const tuiles = hrefs(rail()).filter((h) => !plus.includes(h) && h !== '/apps')
+    // « Contrôle » n'est pas une entrée du menu : c'est une vue du cockpit, sous le même droit que lui.
+    const controle = '/crm/cockpit?vue=controle'
+    expect(hrefs(rail()).includes(controle)).toBe(attendu.includes('/crm/cockpit'))
+    const tuiles = hrefs(rail()).filter((h) => !plus.includes(h) && h !== '/apps' && h !== controle)
     expect([...tuiles, ...plus].sort()).toEqual([...attendu].sort())
     expect(hrefs(listePlus())).toContain('/apps')
   })
@@ -75,8 +78,8 @@ describe('Rail du CRM', () => {
   it('les tuiles, dans l’ordre', () => {
     rendre()
     expect(within(rail()).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['Relances', 'Suivi des relances', 'Cockpit d’équipe', 'Leads'])
-    expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/relances', '/crm/cockpit-equipe', '/crm/leads'])
+      .toEqual(['Relances', 'Contrôle', 'Cockpit d’équipe', 'Leads'])
+    expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/cockpit?vue=controle', '/crm/cockpit-equipe', '/crm/leads'])
   })
 
   it('sans droit de lecture CRM, les tuiles gardées par la route disparaissent', () => {
@@ -95,6 +98,14 @@ describe('Rail du CRM', () => {
     rendre({ chemin: '/crm/leads/12' })
     const courants = within(rail()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
     expect(courants.map((a) => a.textContent)).toEqual(['Leads'])
+  })
+
+  it('L5S-286 : le contrôle en page entière marque sa tuile, pas celle de la file ; la seconde file est sous « Plus »', () => {
+    rendre({ chemin: '/crm/cockpit?vue=controle' })
+    const courants = within(rail()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(courants.map((a) => a.textContent)).toEqual(['Contrôle'])
+    ouvrirPlus()
+    expect(hrefs(listePlus())).toContain('/crm/relances')
   })
 
   it('une page rangée sous « Plus » y est marquée, et Échap referme la liste', () => {

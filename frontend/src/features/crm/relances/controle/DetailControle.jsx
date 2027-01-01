@@ -122,7 +122,20 @@ const LISTES = [
   },
 ]
 
-function LigneException({ liste, ligne, navigate }) {
+// Une liste sans entrée ci-dessus (les six sorts de la période) : l'échéance de l'étape, et c'est tout.
+const LISTE_SIMPLE = { detail: (l) => (l.due_date ? `prévue le ${jjmm(l.due_date)}` : ''), reportee: true }
+const listeDe = (cle) => LISTES.find((l) => l.cle === cle) ?? { cle, ...LISTE_SIMPLE }
+
+/** Le titre d'une liste d'exceptions, seuils servis compris. */
+// eslint-disable-next-line react-refresh/only-export-components -- le titre vit avec la liste qu'il nomme
+export const titreDeListe = (cle, seuils) => listeDe(cle).titre?.(seuils) ?? cle
+
+/** L5S-162 — la même ligne, dans la page entière du contrôle ; `children` : ses gestes. */
+export function LigneDeListe({ cle, ligne, navigate, children }) {
+  return <LigneException liste={listeDe(cle)} ligne={ligne} navigate={navigate}>{children}</LigneException>
+}
+
+function LigneException({ liste, ligne, navigate, children }) {
   const type = ligne.type_etape ? nomType(ligne.type_etape) : ''
   const etiquette = liste.etiquette ? liste.etiquette(ligne) : ''
   const meta = [
@@ -132,7 +145,7 @@ function LigneException({ liste, ligne, navigate }) {
     ligne.owner_nom ? `Responsable : ${ligne.owner_nom}` : '',
   ].filter(Boolean).join(' · ')
   return (
-    <li className="rounded-md border border-border p-2 text-sm" data-testid="controle-exception-ligne">
+    <li className={children !== undefined ? 'cs-ctl-ligne' : 'rounded-md border border-border p-2 text-sm'} data-testid="controle-exception-ligne">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <LienLead leadId={ligne.lead} nom={ligne.lead_nom} navigate={navigate} />
         {ligne.libelle && <span>{ligne.libelle}</span>}
@@ -140,6 +153,7 @@ function LigneException({ liste, ligne, navigate }) {
         {ligne.est_tache && liste.cle !== 'taches_en_attente' && <Badge tone="primary">Tâche</Badge>}
       </div>
       {meta && <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>}
+      {children}
     </li>
   )
 }

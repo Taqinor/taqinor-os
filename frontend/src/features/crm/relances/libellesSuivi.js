@@ -22,3 +22,6 @@ export const RAISONS_CLASSER = [
   ['achete_ailleurs', 'Déjà équipé'],
   ['injoignable', 'Injoignable après plusieurs essais'],
 ]
+
+/* L5S-161 — l'adresse du contrôle en page entière : la route du cockpit, sans entrée de plus au module. */
+export const ADRESSE_CONTROLE = '/crm/cockpit?vue=controle'
