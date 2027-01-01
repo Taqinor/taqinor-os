@@ -4,6 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as coeur from './draftCore.js'
+import * as regles from './reglesSections.js'
 
 // [nom, nature] — 'function' ou 'object' (constantes : listes, tables), 'string' pour une constante texte.
 const EXPORTS = [
@@ -45,6 +46,8 @@ const EXPORTS = [
   ['hasWebQuestionnaireData', 'function'],
   ['initState', 'function'],
   ['isDirty', 'function'],
+  ['isEmpty', 'function'],        // L5F-204 : ajouté, lu par `reglesSections.js`
+  ['isNumericLike', 'function'],  // L5F-204 : ajouté, lu par `reglesSections.js`
   ['isSuggested', 'function'],
   ['leadOppose', 'function'],
   ['plusAncienne', 'function'],
@@ -64,4 +67,11 @@ const EXPORTS = [
 
 test('draftCore — la liste des exports et leur nature ne bougent pas', () => {
   assert.deepEqual(Object.keys(coeur).sort().map((k) => [k, typeof coeur[k]]), EXPORTS)
+})
+
+// L5F-204 — les règles par section vivent dans `reglesSections.js` ; `draftCore.js` sert les MÊMES objets (pas une copie).
+test('reglesSections — chaque règle est servie à l\'identique par draftCore', () => {
+  const noms = Object.keys(regles)
+  assert.ok(noms.length >= 16)
+  for (const nom of noms) assert.equal(coeur[nom], regles[nom], nom)
 })
