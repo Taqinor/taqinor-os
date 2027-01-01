@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5581, operations: 8471, components: 4372}
+counts: {paths: 5585, operations: 8475, components: 4373}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -3846,6 +3846,8 @@ operations:
 - patch /api/django/users/{id}/ -> django_users_partial_update
 - put /api/django/users/{id}/ -> django_users_update
 - post /api/django/users/{id}/avatar/ -> django_users_avatar_create
+- post /api/django/users/{id}/debloquer/ -> django_users_debloquer_create
+- post /api/django/users/{id}/fermer-appareils/ -> django_users_fermer_appareils_create
 - delete /api/django/users/{id}/invitation/ -> django_users_invitation_destroy
 - post /api/django/users/{id}/invitation/ -> django_users_invitation_create
 - post /api/django/users/{id}/invitation/lien/ -> django_users_invitation_lien_create
@@ -8080,6 +8082,8 @@ operations:
 - patch /api/v1/users/{id}/ -> v1_users_partial_update
 - put /api/v1/users/{id}/ -> v1_users_update
 - post /api/v1/users/{id}/avatar/ -> v1_users_avatar_create
+- post /api/v1/users/{id}/debloquer/ -> v1_users_debloquer_create
+- post /api/v1/users/{id}/fermer-appareils/ -> v1_users_fermer_appareils_create
 - delete /api/v1/users/{id}/invitation/ -> v1_users_invitation_destroy
 - post /api/v1/users/{id}/invitation/ -> v1_users_invitation_create
 - post /api/v1/users/{id}/invitation/lien/ -> v1_users_invitation_lien_create
@@ -10488,6 +10492,7 @@ components:
 - AppareilEquipe
 - AppareilEquipeCeNavigateurRequestRequest
 - AppareilEquipeRequest
+- AppareilsFermes
 - AppelCommande
 - AppelCommandeRequest
 - AppliesToEnum
