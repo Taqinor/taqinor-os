@@ -111,9 +111,7 @@ class LeadListeMixin:
         devis_ids = [d.id for lead in leads for d in lead.devis.all()]
         if not devis_ids:
             return {}
-        from apps.ventes.models import Devis
-        rows = Devis.objects.filter(id__in=devis_ids)
-        return installation_summaries_for_devis(rows)
+        return installation_summaries_for_devis(devis_ids)
 
     @staticmethod
     def _share_link_map(leads):

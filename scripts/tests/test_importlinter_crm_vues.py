@@ -70,9 +70,8 @@ class ContratCrmModelesDeVentes(unittest.TestCase):
                 self.assertNotRegex(
                     texte, rf"(?m)^\s*(from|import)\s.*\b{outil}\b", chemin.name)
 
-    def test_exceptions_nommees_jamais_de_joker(self):
-        for exc in self._lignes("ignore_imports"):
-            self.assertNotIn("*", exc)
+    def test_aucune_exception_depuis_l5f_058(self):
+        self.assertEqual(self._lignes("ignore_imports"), [])
 
 
 if __name__ == "__main__":

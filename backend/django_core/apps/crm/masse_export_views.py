@@ -93,8 +93,7 @@ class LeadMasseExportMixin:
         # s'applique enfin. Le filtre société brut d'origine exportait tous
         # les leads de la société, y compris ceux qu'un rôle restreint ne peut
         # même pas ouvrir dans la liste.
-        from django.db.models import Prefetch
-        from apps.ventes.models import Devis
+        from apps.ventes.selectors_listes import prefetch_devis_ordonnes
         leads = (
             self.get_queryset()
             .filter(id__in=ids)
@@ -107,11 +106,7 @@ class LeadMasseExportMixin:
             # quelle que soit la taille de la sélection.
             .prefetch_related(None)
             .select_related('owner')
-            .prefetch_related(Prefetch(
-                'devis',
-                queryset=Devis.objects.order_by(
-                    '-date_creation').prefetch_related('lignes'),
-                to_attr='devis_ordonnes'))
+            .prefetch_related(prefetch_devis_ordonnes())
             .order_by('id'))
         from apps.audit.recorder import record
         from apps.audit.models import AuditLog
