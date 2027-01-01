@@ -332,8 +332,6 @@ describe('La pièce Contrôle en page entière', () => {
     },
   }
 
-  // L'exemple du contrat sert les jours travaillés : sans eux, l'écran les lit de la file.
-
   let servi
   /** `n` lignes d'étape distinctes, à la forme de la liste du contrat. */
   const lignes = (n, debut = 0) => Array.from({ length: n }, (_, i) => ({

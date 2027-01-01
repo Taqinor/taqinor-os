@@ -310,6 +310,14 @@ describe('L5S-173/174 — relue en place', () => {
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
   })
 
+  it('au premier chargement, les lignes grises gardent la place de la phrase d\'ordre et du titre de groupe', async () => {
+    crmApi.getRelanceEtapesDues.mockReturnValue(new Promise(() => {}))
+    render(widget(0))
+    const attente = await screen.findByTestId('file-chargement')
+    expect(attente.querySelectorAll('.cs-attente__groupe')).toHaveLength(1)
+    expect(attente.querySelectorAll('li.cs-ligne')).toHaveLength(4)
+  })
+
   it('file vide, puis relecture en échec : jamais « c\'est fait »', async () => {
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([]))
     const { rerender } = render(widget(0))
@@ -603,6 +611,60 @@ const monterDisposee = (props = {}) => mount({
     />
   ),
   ...props,
+})
+
+describe('L5S-124 un geste se fusionne dans la file, sans la relire', () => {
+  const [UN, ...AUTRES] = CINQ
+  const SUITE = { ...UN, id: 710, libelle: 'Suite Un' }
+  const bloc = (retirees, ajouts, count) => ({
+    lignes_retirees: retirees, lignes_ajoutees: ajouts, comptes: { ...FILE, count, maintenant: count },
+  })
+  const dans = (geste) => () => cliquer(UN, geste)
+  const confirmer = () => choisir('Confirmer')
+  const joint = () => { cliquer(UN, 'Fait'); choisir('Client joint'); confirmer() }
+  const phrases = () => lignesDeLaFile(screen.queryAllByTestId('relance-etape-row'))
+    .map((li) => li.querySelector('.cs-ligne__phrase').textContent)
+  const monter = async () => {
+    // Les relectures différées (1 s) des essais d'avant sont passées.
+    await act(() => new Promise((r) => { setTimeout(r, 1100) }))
+    await ouvrirFile(CINQ)
+    crmApi.getRelanceEtapesDues.mockClear()
+  }
+
+  it.each([
+    ['Fait', 'marquerRelanceEtapeFait', joint, [SUITE], [...AUTRES, SUITE]],
+    ['Sauter', 'marquerRelanceEtapeSautee', () => { dans('Sauter')(); confirmer() }, [], AUTRES],
+    ['Reporter', 'reporterRelanceEtape', () => {
+      dans('Reporter')()
+      fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demainCasa() } })
+      confirmer()
+    }, [], AUTRES],
+  ])('« %s » puis « Annuler » : aucune lecture, la liste et les comptes du serveur', async (_, methode, geste, suites, attendu) => {
+    await monter()
+    crmApi[methode].mockResolvedValue({ data: { ...UN, statut: 'fait', annulation: { possible: true }, annulation_report: 'jeton',
+      file: bloc([UN.id], suites.map((ligne) => ({ apres: 704, ligne })), attendu.length) } })
+    const annulee = { data: { ...UN, file: bloc(suites.map((e) => e.id), [{ apres: null, ligne: UN }], CINQ.length) } }
+    crmApi.annulerRelanceEtape.mockResolvedValue(annulee)
+    const report = vi.spyOn(suiviApi, 'annulerReport').mockResolvedValue(annulee)
+    geste()
+    await waitFor(() => expect(phrases()).toEqual(attendu.map((e) => e.libelle)))
+    expect(scopeRadio(`Maintenant (${attendu.length})`)).toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId('bandeau-geste')).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(phrases()).toEqual(CINQ.map((e) => e.libelle)))
+    expect(scopeRadio(`Maintenant (${CINQ.length})`)).toBeInTheDocument()
+    await act(() => new Promise((r) => { setTimeout(r, 1100) }))
+    expect(crmApi.getRelanceEtapesDues).not.toHaveBeenCalled()
+    report.mockRestore()
+  })
+
+  it('un serveur sans bloc `file` sur le geste : la seule fiche est relue, ses comptes repris', async () => {
+    await monter()
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...UN, statut: 'fait' }, SUITE], { ...FILE, maintenant: 9 }))
+    joint()
+    await waitFor(() => expect(scopeRadio('Maintenant (9)')).toBeInTheDocument(), { timeout: 3000 })
+    expect(crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)).toEqual([{ lead: UN.lead, scope: 'all' }])
+    expect(phrases()).toEqual([...AUTRES, SUITE].map((e) => e.libelle))
+  })
 })
 
 describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
@@ -1387,7 +1449,7 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, libelle: 'Étape changée dans la fiche' }], null))
     fireEvent.click(ecrire)
     await waitFor(() => expect(document.querySelector(`[data-ligne="${APPEL.id}"] .cs-ligne__phrase`)).toHaveTextContent('Étape changée dans la fiche'))
-    expect(crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)).toEqual([{ lead: APPEL.lead, scope: 'lead' }])
+    expect(crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)).toEqual([{ lead: APPEL.lead, scope: 'all' }])
     expect(lien(MESSAGE)).toBeInTheDocument()
     // L'étape n'est plus à faire : la ligne part ; une lecture ratée, elle, ne vide rien.
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, statut: 'fait' }], null))

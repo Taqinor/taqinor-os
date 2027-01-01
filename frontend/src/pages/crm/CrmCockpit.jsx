@@ -99,7 +99,7 @@ function TuileChaine({ cle, titre, data, dateChamp, limite, navigate }) {
       {leads.length === 0 ? (
         <p className="mt-1.5 text-xs text-muted-foreground">Aucune fiche.</p>
       ) : (
-        <ul className="mt-1.5 space-y-1">
+        <ul className="mt-1.5 space-y-2">
           {leads.map((lead) => (
             <LigneChaineDossier
               key={lead.id} lead={lead} dateChamp={dateChamp} navigate={navigate}

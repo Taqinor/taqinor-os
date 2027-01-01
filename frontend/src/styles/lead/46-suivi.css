@@ -635,6 +635,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-attente .cs-attente__geste { width: 220px; height: 40px; }
 .cs-attente__jour { display: flex; align-items: center; height: 20px; }
 .cs-attente__jour i { width: 190px; }
+.cs-attente__groupe { height: 30px; }
+@media (max-width: 767px) { .cs-attente__groupe { height: 70px; align-items: flex-end; padding-bottom: 6px; } }
 @media (prefers-reduced-motion: no-preference) { .cs-attente i, .cs-attente__jour i { animation: cs-pouls 1.6s ease-in-out infinite; } }
 @keyframes cs-pouls { 50% { opacity: 0.5; } }
 @media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 104px; } .cs-attente .cs-attente__geste { width: 90px; } }
@@ -875,7 +877,11 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
      défilement de côté ; la rangée gagnée remonte la première ligne. */
   .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; height: auto; padding: 0; overflow: visible; }
   .cs-suivi-onglets [role='tab'] { min-height: var(--cible); white-space: normal; line-height: 15px; text-align: center; }
+  /* L5S-176 — mesuré à 390 × 844 : la première ligne finit sous 420 px et une ligne fait 140 px au plus. La date
+     se met à côté du compte quand elle y tient, et la phrase d'effet garde ses deux lignes, serrées. */
+  .cs-suivi-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: -2px; }
   .cs-suivi-pile { gap: 8px; }
+  .cs-suivi[data-disposition='etroite'] .cs-ligne__effet { padding-bottom: 2px; }
   .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 0; }
   .cs-coque #suivi-liste { margin-top: 0; }
   .cs-coque .cs-suivi-pile > #suivi-liste > div { padding-top: 0; }

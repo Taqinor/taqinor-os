@@ -48,12 +48,14 @@ export function FiltreSansResultat({ children, reste, onEnlever, ...attributs })
   )
 }
 
-/** `titreDeJour` : la liste se range par jour, son premier titre garde sa place. */
-export function FileEnChargement({ titreDeJour = false }) {
+/** `titreDeJour` : la liste se range par jour, son premier titre garde sa place. `titreDeGroupe` : la file du
+ *  cockpit s'ouvre par la phrase d'ordre et le titre de son premier groupe, qui gardent la leur. */
+export function FileEnChargement({ titreDeJour = false, titreDeGroupe = false }) {
   return (
     <div aria-busy="true" data-testid="file-chargement">
       <p className="sr-only" role="status">La file se charge.</p>
       {titreDeJour && <div className="cs-attente__jour"><i /></div>}
+      {titreDeGroupe && <div className="cs-attente__jour cs-attente__groupe"><i /></div>}
       <ul className="space-y-2" aria-hidden="true">
         {[1, 0.75, 0.5, 0.3].map((opacite, i) => (
           <li key={opacite} className="cs-ligne" style={{ opacity: opacite }}>

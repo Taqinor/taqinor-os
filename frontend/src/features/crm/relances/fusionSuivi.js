@@ -17,6 +17,8 @@
    la période n'est relue qu'au changement d'onglet/responsable (ou sur
    « Réessayer »). */
 
+import { decalerJour } from './datesSuivi'
+
 /** « En retard » = à faire ET `overdue` servi (jours ouvrés, absences :
  *  `controle_suivi.etape_en_retard`, ALEA32) — ACVI72 : aucune seconde
  *  définition à l'écran, pour les cases à cocher comme pour les compteurs. */
@@ -88,4 +90,57 @@ export function fusionnerLignes(donnees, idsRemplaces, servies, bornes) {
   bouger(ajoutees, 1)
   const count = results.filter((e) => !e.exemple).length
   return { ...donnees, count, resume, results }
+}
+
+/* La file du cockpit (« À faire aujourd'hui ») : la même règle, sans relire la file. */
+
+/** L5S-075 — applique le bloc `file` rendu avec un geste : retirer `lignes_retirees`, puis poser chaque ligne
+ *  ajoutée après sa ligne `apres` (null : en tête). C'est la liste `scope=all` relue. `gardee` : la ligne
+ *  traitée qui se replie ; si le serveur ne la rend pas, elle reste à sa place, marquée faite. */
+export function appliquerFicheRendue(etapes, bloc, gardee = null) {
+  const ajouts = bloc.lignes_ajoutees ?? []
+  const rendues = new Set(ajouts.map((a) => a.ligne.id))
+  const retirees = new Set(bloc.lignes_retirees ?? [])
+  const liste = etapes.flatMap((e) => {
+    if (rendues.has(e.id)) return []
+    if (e.id === gardee) return [{ ...e, statut: 'fait', part: true }]
+    return retirees.has(e.id) ? [] : [e]
+  })
+  ajouts.forEach(({ apres, ligne }) => {
+    const rang = apres == null ? 0 : liste.findIndex((e) => e.id === apres) + 1 || liste.length
+    liste.splice(rang, 0, ligne)
+  })
+  return liste
+}
+
+/** Vrai quand la portée `segment` du serveur (`relance_etapes_dues`) montre cette étape à faire le jour `jour`. */
+export function dansSegment(etape, segment, jour) {
+  if (segment === 'all') return etape.due_date <= jour || Boolean(etape.est_tache)
+  if (etape.est_tache) return false
+  if (segment === 'tomorrow') return etape.due_date === decalerJour(jour, 1)
+  return etape.due_date > jour && etape.due_date <= decalerJour(jour, 7)
+}
+
+/** Fusionne la relecture d'une SEULE fiche (`?lead=`) : ses lignes restées à la même échéance sont mises à jour à
+ *  leur place, les disparues s'en vont. Une ligne née ou déplacée se range comme le serveur (`comparerLignes`) ;
+ *  dans une file à groupes, la relecture d'une fiche ne dit pas son groupe : elle va à la fin, sans titre. */
+export function fusionnerFiche(etapes, lead, servies, segment, jour) {
+  const aFaire = new Map(servies.filter((e) => e.lead === lead && e.statut === 'a_faire').map((e) => [e.id, e]))
+  const placees = new Set()
+  const liste = etapes.flatMap((e) => {
+    if (e.lead !== lead) return [e]
+    const lue = aFaire.get(e.id)
+    // La ligne traitée qui se replie reste tant que le serveur ne la redonne pas à faire.
+    if (!lue) return e.part ? [e] : []
+    if (e.part || lue.due_date !== e.due_date || lue.due_at !== e.due_at) return []
+    placees.add(e.id)
+    return [{ ...e, ...lue }]
+  })
+  const groupee = etapes.some((e) => e.groupe)
+  aFaire.forEach((lue) => {
+    if (placees.has(lue.id) || !dansSegment(lue, segment, jour)) return
+    const rang = groupee ? -1 : liste.findIndex((e) => comparerLignes(lue, e) < 0)
+    liste.splice(rang < 0 ? liste.length : rang, 0, lue)
+  })
+  return liste
 }
