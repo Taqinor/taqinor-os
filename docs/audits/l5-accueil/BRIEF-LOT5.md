@@ -103,3 +103,17 @@ décider se lit TOUJOURS par `approbations_droits` ; un montant d'achat reste ca
 5. **H5, l'avis** : le suppléant est prévenu quand on le nomme (qui, du … au …), et reçoit pendant la période les avis « approbation demandée » que le délégant
    reçoit, avec « au nom de … », jamais en double s'il les reçoit déjà, jamais pour une demande qu'il ne peut pas décider. Un avis en panne ne bloque rien.
 6. Bande : `approbations` sert `en_retard` (nombre, même règle que la boîte) et `precision` (« La plus ancienne : … »), sans requête par ligne.
+
+## Lane 5F — suites de la critique adverse et de la vue à l'écran, serveur (après 5E)
+1. **H7 partout** : `automation/approvals/{id}/approve|reject/` et `automation/approval-requests/{id}/approve|reject/` appliquent au Directeur, sur sa propre
+   demande, la même garde que la boîte (409 marqué, puis en-tête et motif écrit, ligne au journal) : une seule fonction partagée, pas une copie. Un autre
+   administrateur garde son comportement. La décision en lot de `core` est chez son propriétaire (ASEC100).
+2. **H11** : le refus (ou l'accord) fait par `automation/approvals/{id}/…` garde le motif reçu dans `decision_note`.
+3. **Complément** : `request_more_info` et sa route directe exigent le droit de décider (`droit_sur` ou la règle du service), 403 sinon, demande inchangée.
+4. **Droit affiché = décision** : une étape de circuit dont le formulaire requis est incomplet sert `peut_decider: false` et la raison.
+5. **Nombre = lignes** : pour le Directeur, le nombre de la bande et du badge est celui des demandes qu'il PEUT décider ; l'onglet « À décider » affiche ce même
+   nombre : la réponse gagne `a_decider` (nombre), `total` reste la longueur de la liste.
+6. **Noms** : `demandeur`, `delegant_nom`, `suppleant_nom`, `decide_par`, `attend` rendent le nom complet, l'identifiant seulement s'il est vide.
+7. **Ce que dit la demande** : une ligne `demande_libre` sert `detail`, les textes écrits par le demandeur hors montant, joints par « · », 120 caractères au plus,
+   `null` s'il n'y en a pas (l'écran l'affiche déjà sous le titre).
+8. **Requêtes** : horaires et jours fériés lus une fois par appel, pas par jour ni par ligne (mesuré : 70 lignes de 60 jours = 3 629 requêtes).
