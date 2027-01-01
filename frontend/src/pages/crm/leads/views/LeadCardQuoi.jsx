@@ -8,6 +8,7 @@ import { nbsp } from '../../../../lib/format'
 import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 import { formatDepuis, prochaineAction } from './carteLead'
 import DateQuoi from './DateQuoi'
+import TexteLibre from './TexteLibre'
 import { prochaineActionListe } from './prochaineActionListe'
 
 // VX223 — « focus au prochain ouvert » : la fiche consomme cette clé une fois.
@@ -60,7 +61,9 @@ export default function LeadCardQuoi({
       <span className={`kb-quoi kb-quoi-${etat}${touche}`} title={nbsp(texte)}>
         {jours && <PastilleRetard jours={jours} />}
         {!rappel && quand}
-        {action && <span className="kb-quoi-texte">{jours || rappel ? action : `· ${action}`}</span>}
+        {action && (
+          <span className="kb-quoi-texte">{!jours && !rappel && '· '}<TexteLibre texte={action} /></span>
+        )}
         {rappel && quand}
       </span>
     )

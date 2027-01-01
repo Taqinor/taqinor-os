@@ -22,7 +22,7 @@ const libelleDeplacement = (etape, courante) => {
 export default function LeadCardTete({
   lead, nomComplet, busy, perdu, selected, onToggleSelect,
   onOpen, onPlanifierRelance, onDeplacer, onAutoQuote, devisAutoOk,
-  onMarkPerdu, onArchive, perduOpen, setPerduOpen, relanceChoisieRef,
+  onMarkPerdu, perduOpen, setPerduOpen, relanceChoisieRef,
 }) {
   return (
         <div className="kb-card-head">
@@ -132,9 +132,6 @@ export default function LeadCardTete({
                   >
                     ✗ Marquer perdu
                   </DropdownMenuItem>
-                )}
-                {onArchive && (
-                  <DropdownMenuItem onSelect={() => onArchive(lead)}>Archiver</DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>

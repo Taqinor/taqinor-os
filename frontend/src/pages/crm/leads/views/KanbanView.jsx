@@ -43,8 +43,8 @@ const HORS_URGENCE = [SIGNED_STAGE, COLD_STAGE]
 const DROP_ANIMATION = { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
 const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 
-/* ORDRE FONDATEUR 2026-08-02 — le sélecteur d'étape par carte (StageMover,
-   J140/L151/LB3/LB4) est SUPPRIMÉ, pas caché : « ne la cache pas, supprime-la
+/* ORDRE FONDATEUR 2026-08-02 — le sélecteur d'étape par carte est SUPPRIMÉ,
+   pas caché : « ne la cache pas, supprime-la
    complètement ». Les deux chemins restants pour changer d'étape : le
    glisser-déposer (souris/clavier via KeyboardSensor, garde LB4 + recul
    confirmé round 4) et la pilule d'étape de la fenêtre du lead. Le contrat
@@ -321,8 +321,7 @@ export default function KanbanView({
      Sur pointeur GROSSIER on ne monte donc le sensor QUE si le « mode
      déplacement » est actif (entrée « Réorganiser par glisser » du menu ⋯
      mobile, LeadsPage). Le desktop (souris, MouseSensor) est STRICTEMENT
-     inchangé, et le StageMover sous chaque carte reste le chemin sans-drag —
-     réordonner reste possible au doigt sans jamais activer le mode. */
+     inchangé. Au doigt sans le mode, l'étape se change dans la fenêtre du lead. */
   const pointerCoarse = useIsMobile('(pointer: coarse)')
   const touchDragMonte = !pointerCoarse || dragMode
   /* GESTES PURS — MouseSensor, PAS PointerSensor : les pointer events unifient
@@ -414,9 +413,7 @@ export default function KanbanView({
   const cartesAuRepos = fenetreBasse ? CARTES_AU_REPOS_FENETRE_BASSE : CARTES_AU_REPOS
 
   /* EZ14 — adoption n°7 : sur le board, la RÉASSIGNATION gagne l'undo.
-     (L'adoption n°8 — l'étape au clavier via StageMover — est morte avec le
-     StageMover, ordre fondateur 2026-08-02 ; l'étape se change par drag ou
-     dans la fenêtre du lead.) Un board se démonte au moindre changement de
+     (L'étape se change par drag ou dans la fenêtre du lead.) Un board se démonte au moindre changement de
      vue : `mutateWithUndo` applique tout de suite, jamais rien en attente. */
   const reassignAvecUndo = useCallback(async (lead, nouvelId) => {
     if (!onReassign) return

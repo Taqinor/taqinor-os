@@ -13,10 +13,11 @@
 import { useContext, useMemo } from 'react'
 import { Map } from 'lucide-react'
 import MapView, { escapeHtml } from '../../../../components/MapView'
-import { STAGE_COLORS, STAGE_LABELS } from '../../../../features/crm/stages'
+import { STAGE_COLORS, STAGE_LABELS, nomLead } from '../../../../features/crm/stages'
 import { EmptyState } from '../../../../ui'
 import { NombresExacts } from '../nombresExacts'
 import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
+import { formatPhoneMA } from '../../../../lib/format'
 
 // LB29 — Couleur de l'épingle selon l'étape (repli neutre tokenisé — recon-05
 // hex hunt : STAGE_COLORS renvoie déjà des `var(--stage-*)`, seul CE repli
@@ -31,7 +32,7 @@ function pinColor(stage) {
 // DOM), donc une variable CSS custom property y cascade normalement.
 function buildPopupHtml(lead) {
   const stage = escapeHtml(STAGE_LABELS[lead.stage] ?? lead.stage ?? '—')
-  const tel = lead.telephone ? `<br><span style="color:var(--muted-foreground)">${escapeHtml(lead.telephone)}</span>` : ''
+  const tel = lead.telephone ? `<br><span dir="ltr" style="color:var(--muted-foreground)">${escapeHtml(formatPhoneMA(lead.telephone))}</span>` : ''
   return `<br><em style="font-size:0.85em;color:var(--muted-foreground)">${stage}</em>${tel}`
 }
 
@@ -60,7 +61,7 @@ export default function CarteView({ leads = [], onOpenLead }) {
         id: lead.id,
         lat,
         lng,
-        label: [lead.nom, lead.prenom].filter(Boolean).join(' ') || `Lead #${lead.id}`,
+        label: nomLead(lead) || `Lead #${lead.id}`,
         color: pinColor(lead.stage),
         popupHtml: buildPopupHtml(lead),
         _lead: lead,
@@ -152,9 +153,10 @@ export default function CarteView({ leads = [], onOpenLead }) {
                 <button
                   type="button"
                   className="carte-no-gps-btn"
+                  title={nomLead(lead) || `Lead #${lead.id}`}
                   onClick={() => onOpenLead?.(lead)}
                 >
-                  {[lead.nom, lead.prenom].filter(Boolean).join(' ') || `Lead #${lead.id}`}
+                  <span className="truncate min-w-0">{nomLead(lead) || `Lead #${lead.id}`}</span>
                   {lead.stage && (
                     <span
                       className="carte-no-gps-stage"

@@ -1,3 +1,4 @@
+import { CHAMPS_EAU_ET_POMPE, CHAMPS_PRO } from './champsLead.js'
 // LW9 — Moteur d'état PUR du Lead Workspace (blueprint D2).
 //
 // « La perte de données devient structurellement impossible. » Ce module ne
@@ -53,17 +54,7 @@ export const TRACKED_KEYS = [
   // serveur : lecture seule). `pompe_cv` (alias déprécié, AGR401) n'est plus
   // écrit : la pompe ACTUELLE est `pompe_actuelle_cv`.
   'pompe_actuelle_cv', 'pompe_hmt_m', 'pompe_debit_m3h',
-  'source_eau', 'niveau_statique_m', 'niveau_statique_source',
-  'profondeur_forage_m', 'debit_forage_m3h', 'debit_forage_source',
-  'besoin_eau_m3j', 'besoin_eau_source', 'culture', 'surface_irriguee_ha',
-  'irrigation_methode', 'region_agricole', 'pompe_actuelle_type',
-  'pompe_actuelle_debit_m3h', 'butane_bouteilles_jour',
-  'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois', 'depense_electricite_pompe_mad_mois', 'depense_electricite_pompe_part_fixe_mad_mois',
-  'mois_irrigation', 'jours_irrigation_semaine', 'mode_pompe', 'pompe_actuelle_kw',
-  'pompe_actuelle_tension_v', 'pompe_actuelle_phases', 'distance_forage_champ_m', 'electricite_sur_place',
-  'autorisation_prelevement', 'autorisation_numero', 'autorisation_debit_l_s',
-  'autorisation_volume_m3_an', 'compteur_eau', 'projet_pompage',
-  'deja_beneficiaire_fda', 'pompe_hmt_source',
+  ...CHAMPS_EAU_ET_POMPE,
   // Toiture & site
   'type_toiture', 'surface_toiture_m2', 'orientation', 'inclinaison_deg',
   'ombrage', 'ombrage_notes', 'nb_etages', 'structure_pref', 'structure_produit',
@@ -97,18 +88,7 @@ export const TRACKED_KEYS = [
   'dossier_subvention', 'dossier_subvention_le',
   // CIQ418 — les colonnes pro du contrat `lead_pro.json` (CIQ1) saisies par la
   // section « Professionnel » (les colonnes réutilisées sont déjà plus haut).
-  'tension_raccordement', 'tension_source', 'compteur_puissance_kva',
-  // Fondateur 24/11/2026 — estimation de la consommation par la puissance maximale.
-  'puissance_max_appelee_kva', 'charge_moyenne_pct',
-  'contrat_electricite', 'option_tarifaire_bt',
-  'puissance_souscrite_source', 'categorie_commerciale', 'reponses_categorie',
-  'secteur_industriel', 'export_ue_declare', 'regime_equipes', 'jours_ouverture',
-  'heure_debut', 'heure_fin', 'fermeture_mois', 'equipements_hors_horaires',
-  'type_surface', 'surface_source',
-  'groupe_electrogene', 'groupe_kva', 'groupe_litres_mois', 'groupe_depense_mad_mois',
-  'pv_existant_kwc', 'cos_phi', 'cos_phi_source', 'releve_conso', 'tva_recuperable',
-  'ice', 'rc', 'if_fiscal', 'adresse_siege', 'fonction_contact',
-  'contact_secondaire_fonction', 'contact_secondaire_email', 'facture_tranche_declaree',
+  ...CHAMPS_PRO,
 ]
 
 // ── canonEq — égalité CANONIQUE (le cœur du « fini le phantom dirty ») ───────

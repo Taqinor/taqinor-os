@@ -11,6 +11,7 @@ import { toast } from '../../../ui'
 import { PIPELINE_STAGES } from '../stages'
 import { MESSAGE_FICHE_CHANGEE } from '../raisonsFroid'
 import { useLeadDraft } from './useLeadDraft'
+import { attendre } from '../../../test/tempsParPas'
 
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
 vi.mock('../../../api/crmApi', () => ({ default: { updateLead: vi.fn(), getLead: vi.fn() } }))
@@ -72,16 +73,6 @@ const recevoir = async (id, corps) => {
   return { data: { ...enBase } }
 }
 
-// Le temps avance par pas : React repose ses minuteurs entre deux `act`, pas au milieu d'un seul (sinon une attente de
-// 60 s d'un bloc ne verrait qu'UN nouvel essai, et « rien ne repart » serait vrai d'office).
-const PAS_MS = 500
-const attendre = async (ms) => {
-  let reste = ms
-  do {
-    const pas = Math.min(PAS_MS, reste); reste -= pas
-    await act(async () => { await vi.advanceTimersByTimeAsync(pas) })
-  } while (reste > 0)
-}
 const ouvrir = (lead = { ...FICHE, ...HISTORIQUE }, options = {}) => renderHook(
   () => useLeadDraft(lead, { mode: 'edit', currentUserId: 42, ...options }))
 const taper = (h, champ, valeur) => act(() => { h.result.current.setField(champ, valeur) })

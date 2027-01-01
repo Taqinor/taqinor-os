@@ -647,6 +647,8 @@ etapeCR('PF12.9b-AERR108-creation', ['AERR108'], async ({ page, suivi, testInfo 
   const p = await ecran(page, suivi, testInfo, nom)
   const lectures = compteur(p, 'GET', (ch) => ch === `${API}/crm/leads/${a}/`)
   await p.goto('/crm/leads?new=1')
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await p.getByRole('button', { name: 'Formulaire complet' }).click()
   const fiche = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Nouveau lead' }) })
   await expect(fiche).toBeVisible({ timeout: 60_000 })
   await fiche.locator('#lf-nom').fill(`AERR108C nouveau ${m}`)

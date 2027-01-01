@@ -11,6 +11,7 @@ import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { NEW_STAGE } from '../stages'
 import { useLeadDraft } from './useLeadDraft'
+import { attendre } from '../../../test/tempsParPas'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -30,16 +31,6 @@ const LEAD = { id: 1, nom: 'Ali', ville: 'Fès', montant_estime: 30, stage: NEW_
 const LEAD_B = { id: 2, nom: 'Karim', ville: 'Rabat', stage: NEW_STAGE, is_archived: false, date_modification: 'a' }
 const LIGNES = { 1: LEAD, 2: LEAD_B }
 
-// Le temps avance par pas : React repose ses minuteurs entre deux `act`, pas au milieu d'un seul (sinon une attente de
-// 60 s d'un bloc ne verrait qu'UN nouvel essai, et « rien ne repart » serait vrai d'office).
-const PAS_MS = 500
-const attendre = async (ms) => {
-  let reste = ms
-  do {
-    const pas = Math.min(PAS_MS, reste); reste -= pas
-    await act(async () => { await vi.advanceTimersByTimeAsync(pas) })
-  } while (reste > 0)
-}
 const ouvrir = (lead = LEAD, options = {}) => renderHook(
   ({ fiche }) => useLeadDraft(fiche, { mode: fiche ? 'edit' : 'create', currentUserId: 42, ...options }),
   { initialProps: { fiche: lead } },

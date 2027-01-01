@@ -28,6 +28,19 @@ test('rien ne manque → AUCUNE chip (donc aucun bandeau rendu)', () => {
   // rend le bandeau QUE si ce tableau n'est pas vide.
 })
 
+// L5F-286 — « ville » après un rattachement à une ville voisine. La cause est au serveur (`devis_auto.py` ne lisait que
+// `ville`) ; l'écran, lui, ne décide rien : il montre « ville » tant que le serveur la sert manquante, et plus dès qu'il
+// ne la sert plus, même si la ville tapée reste inconnue. Ce test prouve que la correction du serveur suffit à l'écran.
+test('ville rattachée à une voisine : la puce « ville » suit le serveur, l\'écran n\'en ajoute ni n\'en garde aucune', () => {
+  const fiche = (manquants) => etat({
+    stage: PIPELINE_STAGES[0], ville: 'Douar Exemple', ville_reference: 'Casablanca',
+    devis_auto: { pret: manquants.length === 0, manquants: manquants.map(([, l]) => l), manquants_detail: detail(...manquants) },
+  })
+  assert.deepEqual(chipsAComplete(fiche([['ville', 'ville']])).map((c) => c.label), ['ville'])
+  assert.deepEqual(chipsAComplete(fiche([])), [])
+  assert.deepEqual(chipsAComplete(fiche([['facture_hiver', 'facture hiver']])).map((c) => c.label), ['facture hiver'])
+})
+
 test('les manquants du devis deviennent des chips cliquables, libellés serveur intacts', () => {
   const s = etat({
     stage: PIPELINE_STAGES[0],

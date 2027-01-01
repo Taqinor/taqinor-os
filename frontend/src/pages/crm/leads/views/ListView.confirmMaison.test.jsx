@@ -91,7 +91,7 @@ describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
     rendre()
     await user.click(await screen.findByRole('button', { name: 'Archiver' }))
     let dialogue = await screen.findByRole('alertdialog')
-    expect(dialogue).toHaveTextContent('Archiver « Aziz Benali » ?')
+    expect(dialogue).toHaveTextContent('Archiver « Benali Aziz » ?')
     await user.click([...dialogue.querySelectorAll('button')]
       .find((b) => b.textContent.trim() === 'Annuler'))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
@@ -112,7 +112,7 @@ describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
     const user = userEvent.setup()
     rendre()
     await supprimerDepuisLeMenu(user)
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Aziz Benali')
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Benali Aziz')
   })
 })
 

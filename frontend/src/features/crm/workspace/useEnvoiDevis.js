@@ -88,17 +88,20 @@ function useCatalogueSubstitutions(editTaillesOuvert) {
 }
 
 /** ALEA55 — « Proposer une relance J+3 » : case décochée par défaut (jamais un
- *  effet caché) ; cochée, APRÈS un envoi réussi `relance_date` du lead = J+3 par
- *  l'API existante (`updateLead`). Une relance déjà planifiée n'est JAMAIS
- *  écrasée, et la relance n'est posée qu'une fois. */
-function useRelanceJ3({ leadId, relanceActuelle }) {
+ *  effet caché) ; cochée, APRÈS un envoi réussi `relance_date` du lead = J+3. Une
+ *  relance déjà planifiée n'est JAMAIS écrasée, et la relance n'est posée qu'une fois.
+ *  L5F-280 — dans la fiche, `poserRelance(date)` la confie au moteur d'enregistrement,
+ *  qui l'envoie avec la version lue ; sans fiche ouverte (panneau de la liste), elle
+ *  part par `updateLead`. */
+function useRelanceJ3({ leadId, relanceActuelle, poserRelance }) {
   const [cochee, setCochee] = useState(false)
   const [posee, setPosee] = useState(null)
   const proposable = !!leadId && !relanceActuelle && !posee
   const appliquer = async () => {
     if (!cochee || !proposable) return
     const date = dateRelanceJ3()
-    await crmApi.updateLead(leadId, { relance_date: date })
+    if (poserRelance) await poserRelance(date)
+    else await crmApi.updateLead(leadId, { relance_date: date })
     setPosee(date)
   }
   return { cochee, setCochee, posee, actuelle: relanceActuelle, proposable, date: dateRelanceJ3(), appliquer }
@@ -116,11 +119,11 @@ function useMarqueSociete() {
  *  aperçu interne) et leur état. `onRefresh` recharge la fiche après un ENVOI
  *  (le devis passe « envoyé », le funnel avance — QJ-FUNNEL). */
 export function useEnvoiDevis({
-  leadPhone, leadEmail, leadNom, onRefresh, leadId = null, relanceActuelle = null,
+  leadPhone, leadEmail, leadNom, onRefresh, leadId = null, relanceActuelle = null, poserRelance = null,
   agricole = false, oppose = false,
 }) {
   const reglages = useReglagesLien()
-  const relance = useRelanceJ3({ leadId, relanceActuelle })
+  const relance = useRelanceJ3({ leadId, relanceActuelle, poserRelance })
   const marqueSociete = useMarqueSociete()
   const [linkBusy, setLinkBusy] = useState(null)
   const [copiedId, setCopiedId] = useState(null)

@@ -1,6 +1,7 @@
 // L5F-204 — Les règles PAR SECTION de la fiche du lead, sorties de `draftCore.js` (qui garde les clés suivies, les
 // sélecteurs, la charge envoyée et le réducteur). Module PUR (zéro React, zéro navigateur), testable en `node --test`.
 import { getField, isEmpty, isNumericLike } from './draftCore.js'
+import { CHAMPS_EAU_ET_POMPE, CHAMPS_PRO } from './champsLead.js'
 
 const has = (obj, k) => obj != null && Object.prototype.hasOwnProperty.call(obj, k)
 
@@ -65,17 +66,7 @@ export const SECTION_FIELDS = {
   // (le contrat `lead_pompage.json` le liste) : UNE section par champ.
   pompage: ['pompe_actuelle_cv', 'pompe_hmt_m', 'pompe_debit_m3h',
     'pompage_heures_jour', 'pompe_alim_actuelle', 'carburant_litres_mois',
-    'source_eau', 'niveau_statique_m', 'niveau_statique_source',
-    'profondeur_forage_m', 'debit_forage_m3h', 'debit_forage_source',
-    'besoin_eau_m3j', 'besoin_eau_source', 'culture', 'surface_irriguee_ha',
-    'irrigation_methode', 'region_agricole', 'pompe_actuelle_type',
-    'pompe_actuelle_debit_m3h', 'butane_bouteilles_jour',
-    'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois', 'depense_electricite_pompe_mad_mois', 'depense_electricite_pompe_part_fixe_mad_mois',
-    'mois_irrigation', 'jours_irrigation_semaine', 'mode_pompe', 'pompe_actuelle_kw',
-    'pompe_actuelle_tension_v', 'pompe_actuelle_phases', 'distance_forage_champ_m', 'electricite_sur_place',
-    'autorisation_prelevement', 'autorisation_numero', 'autorisation_debit_l_s',
-    'autorisation_volume_m3_an', 'compteur_eau', 'projet_pompage',
-    'deja_beneficiaire_fda', 'pompe_hmt_source', 'decideur'],
+    ...CHAMPS_EAU_ET_POMPE, 'decideur'],
   // CAD149/CAD174 — `type_bien` REMPLACE l'idée d'un type de toit posable (`roof_type` n'existe plus côté fiche, QJR657)
   // posable (chemin fermé par la décision du 18/08/2026, voir
   // WEB_QUESTIONNAIRE_STRUCTURED_FIELDS plus bas) : le type de BIEN (villa/
@@ -94,16 +85,7 @@ export const SECTION_FIELDS = {
     'dossier_subvention', 'dossier_subvention_le'],
   // CIQ418 — « Professionnel » (lead commercial / industriel), contrat
   // `lead_pro.json`.
-  pro: ['tension_raccordement', 'tension_source', 'compteur_puissance_kva',
-    'puissance_max_appelee_kva', 'charge_moyenne_pct',
-    'contrat_electricite', 'option_tarifaire_bt', 'puissance_souscrite_source', 'categorie_commerciale', 'reponses_categorie',
-    'secteur_industriel', 'export_ue_declare', 'regime_equipes', 'jours_ouverture',
-    'heure_debut', 'heure_fin', 'fermeture_mois', 'equipements_hors_horaires',
-    'type_surface', 'surface_source',
-    'groupe_electrogene', 'groupe_kva', 'groupe_litres_mois', 'groupe_depense_mad_mois',
-    'pv_existant_kwc', 'cos_phi', 'cos_phi_source', 'releve_conso', 'tva_recuperable',
-    'ice', 'rc', 'if_fiscal', 'adresse_siege', 'fonction_contact',
-    'contact_secondaire_fonction', 'contact_secondaire_email', 'facture_tranche_declaree'],
+  pro: CHAMPS_PRO,
 }
 
 // La section de TRAVAIL : on n'y touche jamais automatiquement. C'est là qu'on

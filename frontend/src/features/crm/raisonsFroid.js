@@ -3,12 +3,12 @@
 // exige une date et ne range pas au Froid : hors liste). UNE liste pour le lot et
 // pour les gestes unitaires (kanban, liste, fiche).
 export const RAISONS_FROID = [
-  ['injoignable', 'Injoignable'],
-  ['pas_maintenant_sans_date', 'Pas maintenant (sans date)'],
+  ['injoignable', 'Injoignable après plusieurs essais'],
+  ['pas_maintenant_sans_date', 'Projet repoussé'],
   ['budget', 'Budget'],
-  ['trop_cher', 'Trop cher'],
+  ['trop_cher', 'Trop cher pour lui'],
   ['concurrent', 'Concurrent'],
-  ['achete_ailleurs', 'Acheté ailleurs'],
+  ['achete_ailleurs', 'Déjà équipé'],
   ['non_proprietaire', 'Non propriétaire'],
   ['pas_de_toit', 'Pas de toit'],
   ['technique', 'Raison technique'],

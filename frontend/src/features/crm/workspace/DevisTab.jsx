@@ -230,6 +230,8 @@ export default function DevisTab({
     onRefresh: () => onAction?.('refresh'),
     leadId: state.leadId,
     relanceActuelle: state.server?.relance_date ?? null,
+    // L5F-280 — la relance J+3 passe par le moteur de la fiche : elle part avec la version lue.
+    poserRelance: (date) => onAction?.('set-field', { key: 'relance_date', value: date }),
     agricole: state.server?.type_installation === 'agricole',
   })
   // Quel devis a sa boîte d'envoi ouverte (id | null).
