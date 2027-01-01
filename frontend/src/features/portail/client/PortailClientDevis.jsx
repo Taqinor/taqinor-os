@@ -6,6 +6,7 @@ import {
   DialogHeader, DialogTitle, EmptyState, Input, Label, Spinner, toast,
 } from '../../../ui'
 import { formatMAD, formatDate } from '../../../lib/format'
+import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
    NTPRT10 — « Mes devis » (portail client authentifié).
@@ -61,6 +62,7 @@ function PrixDuDevis({ devis }) {
 export default function PortailClientDevis() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
+  useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
   const [aSigner, setASigner] = useState(null)
   const [nom, setNom] = useState('')
@@ -176,7 +178,8 @@ export default function PortailClientDevis() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((d) => (
-            <Card key={d.id} className="flex flex-col gap-3 p-4">
+            <Card key={d.id} id={`devis-${d.id}`} tabIndex={-1}
+                  className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{d.reference}</p>

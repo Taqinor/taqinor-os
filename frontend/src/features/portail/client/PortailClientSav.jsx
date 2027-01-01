@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Input, Spinner, Textarea,
 } from '../../../ui'
 import { formatDate, formatDateTime } from '../../../lib/format'
+import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
    ADOC136 (D-ADOC-1) — « Mes demandes SAV » du portail client.
@@ -35,6 +36,7 @@ export default function PortailClientSav() {
   const [rows, setRows] = useState([])
   const [chantiers, setChantiers] = useState([])
   const [loading, setLoading] = useState(true)
+  useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
   const [sujet, setSujet] = useState('')
   const [description, setDescription] = useState('')
@@ -170,7 +172,8 @@ export default function PortailClientSav() {
           {rows.map((d) => {
             const fil = fils[d.id]
             return (
-              <Card key={d.id} className="flex flex-col gap-2 p-4">
+              <Card key={d.id} id={`ticket-${d.id}`} tabIndex={-1}
+                  className={`${CARTE_TROUVEE} flex flex-col gap-2 p-4`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{d.sujet}</p>

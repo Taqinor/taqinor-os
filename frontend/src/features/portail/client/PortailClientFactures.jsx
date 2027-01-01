@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Spinner, toast,
 } from '../../../ui'
 import { formatMAD, formatDate } from '../../../lib/format'
+import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
    NTPRT11 — « Mes commandes & factures » (portail client authentifié).
@@ -58,6 +59,7 @@ export default function PortailClientFactures() {
   const [rows, setRows] = useState([])
   const [enLigneActif, setEnLigneActif] = useState(false)
   const [loading, setLoading] = useState(true)
+  useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
   const [paiement, setPaiement] = useState(null)
   const [envoi, setEnvoi] = useState(null)
@@ -135,7 +137,8 @@ export default function PortailClientFactures() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((f) => (
-            <Card key={f.id} className="flex flex-col gap-3 p-4">
+            <Card key={f.id} id={`facture-${f.id}`} tabIndex={-1}
+                  className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{f.reference}</p>
