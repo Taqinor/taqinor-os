@@ -815,6 +815,14 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     def get_canal_resolution_propose(self, obj):
         return obj.canal_resolution_propose()
 
+    def validate_technicien_responsable(self, value):
+        """Un compte de portail (client, fournisseur, partenaire) n'est jamais
+        technicien ; un ticket déjà posé ainsi reste modifiable."""
+        avant = getattr(self.instance, 'technicien_responsable_id', None)
+        if value is not None and value.pk != avant and value.portee != value.PORTEE_INTERNE:
+            raise serializers.ValidationError('Technicien inconnu.')
+        return value
+
     def validate_equipement(self, value):
         """ACSV71 — un équipement retiré (remplacé, rebut) n'ouvre plus de
         NOUVEAU ticket ; un ticket existant garde le sien."""

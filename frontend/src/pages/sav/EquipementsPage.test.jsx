@@ -8,13 +8,18 @@ import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import EquipementsPage, { GarantiePill, EquipementDetail } from './EquipementsPage.jsx'
 import { resolveScanTarget } from '../../features/sav/equipement'
 import { GARANTIE_ETATS, garantieLabel } from '../../features/sav/equipement'
+import savApi from '../../api/savApi'
 
 // ADRG66 — doublures réseau de l'écran des équipements (les briques pures
 // testées plus bas n'appellent aucune API).
 vi.mock('../../features/sav/store/equipementsSlice', () => ({
   fetchEquipements: () => ({ type: 'equipements/fetch/noop' }),
 }))
-vi.mock('../../api/savApi', () => ({ default: { getTickets: vi.fn(() => Promise.resolve({ data: [] })) } }))
+vi.mock('../../api/savApi', () => ({ default: {
+  getTickets: vi.fn(() => Promise.resolve({ data: [] })),
+  getEquipement: vi.fn(() => Promise.resolve({ data: {} })),
+  getEquipementHistorique: vi.fn(() => Promise.resolve({ data: [] })),
+} }))
 vi.mock('../../api/installationsApi', () => ({ default: { getInstallations: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('../../api/stockApi', () => ({ default: { getProduits: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('../../api/importApi', () => ({ default: {} }))
@@ -186,5 +191,93 @@ describe('EquipementDetail — AERR182 « Fermer » demande avant de perdre la s
     const boite = await screen.findByRole('alertdialog')
     fireEvent.click(within(boite).getByRole('button', { name: 'Quitter' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('EquipementDetail — XS-F15 « Ce qui a déjà été fait » et XS-F26 supervision', () => {
+  const equipement = { id: 9, numero_serie: 'SN-4471', statut: 'en_service', nb_tickets_ouverts: 0 }
+  const monter = () => render(
+    <Provider store={configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })}>
+      <MemoryRouter><ThemeProvider>
+        <EquipementDetail equipement={equipement} onClose={() => {}} onSaved={() => {}} />
+      </ThemeProvider></MemoryRouter>
+    </Provider>)
+  const ligne = (type, n, extra = {}) => ({ type, date: `2026-0${9 - n}-10`, titre: `Titre ${n}`,
+    reference: `REF-${n}`, statut: `Statut ${n}`, cible_id: 100 + n, ...extra })
+  const historique = (data) => savApi.getEquipementHistorique.mockResolvedValueOnce({ data })
+  const fiche = (supervision) => savApi.getEquipement.mockResolvedValueOnce({ data: { id: 9, supervision } })
+
+  it('liste dans l’ordre du serveur, mot du type, liens tickets/pièces, dossier en texte', async () => {
+    historique([ligne('ticket', 1), ligne('piece_remplacee', 2), ligne('remplacement', 3),
+      ligne('dossier_fabricant', 4)])
+    monter()
+    const liste = await screen.findByRole('list', { name: 'Ce qui a déjà été fait' })
+    expect(savApi.getEquipementHistorique).toHaveBeenCalledWith(9)
+    const items = within(liste).getAllByRole('listitem')
+    expect(items.map((li) => li.textContent.match(/Titre \d/)[0]))
+      .toEqual(['Titre 1', 'Titre 2', 'Titre 3', 'Titre 4'])
+    ;['Ticket', 'Pièce', 'Remplacement', 'Retour fabricant'].forEach((mot, i) => {
+      expect(within(items[i]).getByText(mot, { exact: false })).toBeInTheDocument()
+    })
+    expect(within(liste).getAllByRole('link').map((a) => a.getAttribute('href')))
+      .toEqual(['/sav?id=101', '/sav?id=102', '/sav?id=103'])
+    expect(screen.queryByRole('button', { name: /Voir tout/ })).toBeNull()
+  })
+
+  it('cinq lignes puis « Voir tout »', async () => {
+    historique([1, 2, 3, 4, 5, 6, 7].map((n) => ligne('ticket', n)))
+    monter()
+    const liste = await screen.findByRole('list', { name: 'Ce qui a déjà été fait' })
+    expect(within(liste).getAllByRole('listitem')).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir tout (7)' }))
+    expect(within(liste).getAllByRole('listitem')).toHaveLength(7)
+  })
+
+  it('chargement, puis vide', async () => {
+    let repondre
+    savApi.getEquipementHistorique.mockReturnValueOnce(new Promise((r) => { repondre = r }))
+    monter()
+    expect(screen.getByText('Chargement de l’historique…')).toBeInTheDocument()
+    expect(screen.queryByText('Rien n’a encore été fait sur cet appareil.')).toBeNull()
+    repondre({ data: [] })
+    expect(await screen.findByText('Rien n’a encore été fait sur cet appareil.')).toBeInTheDocument()
+  })
+
+  it('panne distincte du vide, « Réessayer » relit', async () => {
+    savApi.getEquipementHistorique.mockRejectedValueOnce(new Error('coupure'))
+    historique([ligne('ticket', 1)])
+    fiche({ etat: 'eteinte', fournisseur: 'solis', derniere_synchro: null })
+    monter()
+    expect(await screen.findByText('L’historique n’a pas pu être lu.')).toBeInTheDocument()
+    expect(screen.queryByText('Rien n’a encore été fait sur cet appareil.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Titre 1')).toBeInTheDocument()
+  })
+
+  const HEURE = 3600 * 1000
+  it.each([
+    [{ etat: 'reliee', fournisseur: 'fusionsolar', derniere_synchro: new Date(Date.now() - HEURE).toISOString() },
+      /^Reliée à Huawei FusionSolar, dernière synchronisation le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}\.$/],
+    [{ etat: 'reliee', fournisseur: 'solaredge', derniere_synchro: new Date(Date.now() - 49 * HEURE).toISOString() },
+      /^Reliée à SolarEdge, dernière synchronisation le .+, il y a plus de 48 heures\.$/],
+    [{ etat: 'reliee', fournisseur: 'autre', derniere_synchro: null },
+      /^Reliée à autre, aucune synchronisation enregistrée\.$/],
+    [{ etat: 'eteinte', fournisseur: 'solis', derniere_synchro: null }, /^Suivi éteint\.$/],
+    [{ etat: 'a_verifier', fournisseur: null, derniere_synchro: null },
+      /^À vérifier : aucune supervision enregistrée pour ce chantier\.$/],
+  ])('supervision %o', async (supervision, texte) => {
+    fiche(supervision)
+    monter()
+    expect(await screen.findByText(texte)).toBeInTheDocument()
+    expect(savApi.getEquipement).toHaveBeenCalledWith(9)
+  })
+
+  it('supervision illisible : dit, avec « Réessayer »', async () => {
+    savApi.getEquipement.mockRejectedValueOnce(new Error('coupure'))
+    fiche({ etat: 'a_verifier', fournisseur: null, derniere_synchro: null })
+    monter()
+    expect(await screen.findByText('La supervision n’a pas pu être lue.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(/^À vérifier/)).toBeInTheDocument()
   })
 })

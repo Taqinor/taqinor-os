@@ -138,7 +138,8 @@ def planifier_tournee(company, ticket_ids, date_tournee, technicien_id=None,
     if technicien_id is not None:
         User = get_user_model()
         technicien = User.objects.filter(
-            id=technicien_id, company=company).first()
+            id=technicien_id, company=company,
+            portee=User.PORTEE_INTERNE).first()
         if technicien is None:
             # ENF11 (nocturne 41958593088, UVE3n5) : un id BIEN FORMÉ qui ne
             # désigne aucun technicien de la société (absent ou voisin, même

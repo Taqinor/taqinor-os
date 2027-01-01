@@ -137,6 +137,26 @@ class ZSAV10ActionsGroupeesTest(TestCase):
         other_ticket.refresh_from_db()
         self.assertNotEqual(other_ticket.priorite, Ticket.Priorite.HAUTE)
 
+    def test_compte_de_portail_jamais_technicien(self):
+        """Un compte de portail (le client) est refusé, en lot et à la fiche ;
+        un ticket déjà posé ainsi reste modifiable."""
+        portail = User.objects.create_user(
+            username='zsav10_portail', password='x', role_legacy='normal',
+            company=self.company, portee=User.PORTEE_PORTAIL_CLIENT)
+        t1 = self._ticket()
+        r = self._post([t1.id], 'technicien', technicien=portail.id)
+        self.assertEqual(r.status_code, 404, r.data)
+        url = f'/api/django/sav/tickets/{t1.id}/'
+        corps = {'technicien_responsable': portail.id}
+        r = self.api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn('technicien_responsable', r.data)
+        t1.refresh_from_db()
+        self.assertIsNone(t1.technicien_responsable_id)
+        Ticket.objects.filter(pk=t1.pk).update(technicien_responsable=portail)
+        r = self.api.patch(url, {**corps, 'description': 'Suite'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
     def test_valeur_null_et_technicien_inconnu(self):
         # CI #997 api-fuzz : `priorite: null` (énumération publiée) acceptée,
         # technicien inconnu en 400 alors que la requête est conforme.
