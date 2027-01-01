@@ -10,7 +10,7 @@ vi.mock('../../../api/ventesApi', () => ({
 }))
 
 import ventesApi from '../../../api/ventesApi'
-import ventesReducer, { fetchBonsCommande, fetchDevis } from './ventesSlice'
+import ventesReducer, { fetchBonsCommande, fetchDevis, rafraichirDevis } from './ventesSlice'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 const bc = (i) => ({ id: i, reference: `BC-${i}` })
@@ -159,5 +159,65 @@ describe('T4-X4-005 — fetchDevis(requete) : une page et sa synthèse', () => {
     await s.dispatch(fetchDevis({ ...requete, onglet: 'jamais_ouverts' }))
     await vi.waitFor(() => expect(s.getState().ventes.devisOnglets).toBeNull())
     expect(s.getState().ventes.devis).toHaveLength(2)
+  })
+
+  // Réponses tardives : seule celle de la requête COURANTE est posée, les autres ne remplacent rien.
+  describe('une réponse qui n’est plus attendue ne remplace rien', () => {
+    const autre = { ...requete, onglet: 'a_envoyer' }
+    const lignes = (ids, count) => ({ data: { count, next: null, results: ids.map((id) => ({ id })) } })
+    const promesses = () => {
+      const faites = []
+      ventesApi.getDevisOnglets.mockReset().mockResolvedValue({ data: onglets(1) })
+      ventesApi.getDevisSynthese.mockReset().mockResolvedValue({ data: exempleContrat('ventes', 'devis_synthese') })
+      ventesApi.getDevis.mockReset().mockImplementation(() => new Promise((oui, non) => faites.push({ oui, non })))
+      return faites
+    }
+    const partie = (faites, n) => vi.waitFor(() => expect(faites).toHaveLength(n))
+
+    it('page d’une vue quittée, puis son échec : ni lignes, ni compte, ni erreur', async () => {
+      const faites = promesses()
+      const s = store()
+      const lente = s.dispatch(fetchDevis(requete))
+      const ratee = s.dispatch(fetchDevis({ ...requete, page: 3 }))
+      const courante = s.dispatch(fetchDevis(autre))
+      await partie(faites, 3)
+      faites[2].oui(lignes([7], 1)); await courante
+      faites[0].oui(lignes([1, 2], 60)); await lente
+      faites[1].non({ message: 'timeout' }); await ratee
+      const v = s.getState().ventes
+      expect(v.devis.map((d) => d.id)).toEqual([7])
+      expect([v.devisCount, v.devisRequete, v.error, v.loading]).toEqual([1, autre, null, false])
+    })
+
+    it('« toutes les pages » du tableau de bord : posées quand il les attend, pas sur la page de la liste', async () => {
+      const faites = promesses()
+      const s = store()
+      const page1 = s.dispatch(fetchDevis(requete))
+      const tout = s.dispatch(fetchDevis())
+      await partie(faites, 2)
+      faites[1].oui(lignes([1, 2, 3], 3)); await tout
+      faites[0].oui(lignes([9], 60)); await page1
+      expect(s.getState().ventes.devis.map((d) => d.id)).toEqual([1, 2, 3])
+      expect(s.getState().ventes.devisRequete).toBeNull()
+      const tard = s.dispatch(fetchDevis())
+      const liste = s.dispatch(fetchDevis(autre))
+      await partie(faites, 4)
+      faites[3].oui(lignes([7], 1)); await liste
+      faites[2].oui(lignes([1, 2, 3], 3)); await tard
+      expect(s.getState().ventes.devis.map((d) => d.id)).toEqual([7])
+    })
+
+    it('un geste pendant un changement de vue relit les nombres de la vue DEMANDÉE', async () => {
+      const faites = promesses()
+      ventesApi.getDevisById = vi.fn(() => Promise.resolve({ data: { id: 1 } }))
+      const s = store()
+      const une = s.dispatch(fetchDevis(requete))
+      await partie(faites, 1)
+      faites[0].oui(lignes([1], 1)); await une
+      s.dispatch(fetchDevis(autre))
+      ventesApi.getDevisOnglets.mockClear()
+      await s.dispatch(rafraichirDevis(1))
+      expect(ventesApi.getDevisOnglets.mock.lastCall[0]).toEqual({ actifs: 1, onglet: 'a_envoyer' })
+    })
   })
 })
