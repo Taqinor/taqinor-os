@@ -12,6 +12,7 @@ Run :
     docker compose exec django_core python manage.py test apps.sav.tests_ntsrv12 -v 2
 """
 from datetime import date, timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -25,6 +26,9 @@ from apps.sav.views import scan_sla_pre_alerts_and_escalations
 User = get_user_model()
 
 
+# D12 — paliers parqués : ces tests allument l'interrupteur pour garder ce
+# qu'ils protègent le jour où on les rallume.
+@mock.patch('apps.sav.tasks.PALIERS_ESCALADE_ACTIFS', True)
 class NTSRV12PaliersEscaladeTest(TestCase):
     def setUp(self):
         self.company, _ = Company.objects.get_or_create(
@@ -167,3 +171,25 @@ class NTSRV12PaliersEscaladeTest(TestCase):
             scan_sla_pre_alerts_and_escalations()['escalations'], 1)
         self.assertTrue(
             Notification.objects.filter(recipient=self.directeur).exists())
+
+
+class D12PaliersParquesTest(TestCase):
+    """D12 — aucun écran ne règle les paliers : le balayage ne les lit plus,
+    une société qui en a garde l'escalade XSAV6."""
+
+    setUp = NTSRV12PaliersEscaladeTest.setUp
+    _paliers = NTSRV12PaliersEscaladeTest._paliers
+    _decaler_echeance = NTSRV12PaliersEscaladeTest._decaler_echeance
+
+    def test_paliers_ignores_escalade_xsav6(self):
+        self._paliers()
+        reglage = SavSlaSettings.get(self.company)
+        reglage.escalade_activee = True
+        reglage.save(update_fields=['escalade_activee'])
+        self._decaler_echeance(2)
+        scan_sla_pre_alerts_and_escalations()
+        self.ticket.refresh_from_db()
+        self.assertTrue(self.ticket.sla_escalade_notifiee)
+        self.assertIn(self.ticket.sla_escalade_paliers_notifies, (None, []))
+        self.assertEqual(
+            EscaladeSlaNiveau.objects.filter(company=self.company).count(), 2)
