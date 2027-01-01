@@ -10,6 +10,8 @@ import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import api from '../../api/axios'
 import crmApi from '../../api/crmApi'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
+import { mockMatchMedia } from '../../test/matchMedia'
+import configCrm from '../../features/crm/module.config'
 import CrmCockpit from './CrmCockpit'
 
 /* ODY15 — rendu smoke du cockpit CRM (ModuleHero + actions rapides + KPI).
@@ -99,7 +101,7 @@ function mount(opts) {
     <Provider store={store}>
       <MemoryRouter initialEntries={['/crm/cockpit']}>
         <ThemeProvider>
-          <CrmCockpit />
+          <CrmCockpit configCoque={opts?.coque} />
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -144,6 +146,28 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
 // (RelancesDuJourWidget, KpiRelancesPanel…) gardent leur comportement réel
 // des tests smoke ci-dessus : leurs lectures reçoivent les réponses vides du haut
 // du fichier.
+describe('CrmCockpit — L5S-181 l’or va à l’action suivante, à rien d’autre', () => {
+  it('file et cartes montrées : « Appeler » est le seul bouton doré de l’écran', async () => {
+    const avant = window.matchMedia
+    mockMatchMedia((q) => q === '(min-width: 1280px)')
+    vi.spyOn(crmApi, 'getRelanceEtapesDues').mockResolvedValue(reponseContrat('crm', 'relance_etape_v2'))
+    vi.spyOn(crmApi, 'getListeFroide').mockResolvedValue({
+      data: { ...exempleContrat('crm', 'liste_froide'), peut_prendre: true, prise_max: 30, prise_proposee: 10, raison: '' },
+    })
+    try {
+      mount({ coque: configCrm })
+      await screen.findByRole('button', { name: 'Prendre 10 fiches' })
+      expect(screen.getByRole('button', { name: 'Appliquer' })).toBeInTheDocument()
+      await waitFor(() => expect(document.querySelector('.cs-action__principal--dore')).toBeInTheDocument())
+      const dores = [...document.querySelectorAll('button, a')]
+        .filter((b) => /(^|\s)bg-primary(\s|$)/.test(b.className) || b.matches('.cs-action__principal--dore'))
+      expect(dores.map((b) => b.textContent.trim())).toEqual(['Appeler'])
+    } finally {
+      window.matchMedia = avant
+    }
+  })
+})
+
 describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
@@ -184,7 +208,7 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue({ data: vide })
     mount()
     await screen.findByTestId('chaine-commerciale-panel')
-    expect(screen.getAllByText('Aucun dossier.')).toHaveLength(3)
+    expect(screen.getAllByText('Aucune fiche.')).toHaveLength(3)
   })
 
   it('erreur réseau : la chaîne le dit, le reste du cockpit tient', async () => {

@@ -205,6 +205,22 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
     expect(gestes.onSauter).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['sans réponse', { code: 'ECONNABORTED' }, 'Peut-être enregistré'],
+    ['erreur 500', { response: { status: 500, data: {} } }, 'Peut-être enregistré'],
+    ['refus 400 muet', { response: { status: 400, data: {} } }, 'Rien n’a été modifié'],
+  ])('N6 « Noter », %s : « Rien n’a été modifié » n’est dit que si le serveur a refusé', async (_cas, erreur, phrase) => {
+    vi.spyOn(crmApi, 'noterLead').mockRejectedValue(erreur)
+    monter()
+    ouvrirGeste('Noter')
+    fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: 'Rappeler' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la note' }))
+    const dit = await screen.findByRole('alert')
+    expect(dit).toHaveTextContent(phrase)
+    if (!phrase.startsWith('Rien')) expect(dit).not.toHaveTextContent('Rien n’a été modifié')
+    expect(screen.getByLabelText('Note pour la fiche')).toHaveValue('Rappeler')
+  })
+
   it('« Confier » demande à qui, puis passe la fiche ; un refus se lit sous le champ et rien ne se ferme', async () => {
     vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: [{ id: 12, nom: 'Collègue Un' }, { id: 13, nom: 'Collègue Deux' }] })
     const patch = vi.spyOn(crmApi, 'updateLead')

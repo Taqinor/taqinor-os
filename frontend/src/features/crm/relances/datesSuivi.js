@@ -7,6 +7,13 @@ import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
     le fuseau par `fuseauMaroc`, ce que les écrans du suivi ne faisaient pas. */
 export const aujourdhuiCasa = () => todayLocalIso(new Date())
 
+/** Le jour et l'heure où le SERVEUR a posé une étape reportée (`due_at` de sa réponse) : il replace une date
+ *  choisie hors des heures ouvertes. `null` si la réponse n'en porte pas. */
+export function dateRendue(etape) {
+  if (!etape?.due_at || Number.isNaN(Date.parse(etape.due_at))) return null
+  return { rappel_le: todayLocalIso(new Date(etape.due_at)), rappel_heure: heureCasa(etape.due_at) }
+}
+
 /** Millisecondes jusqu'au prochain minuit de Casablanca. */
 function msAvantMinuit(maintenant) {
   const t = maintenant.getTime()

@@ -7,6 +7,7 @@ import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
 import ProchaineAction from './ProchaineAction'
 import { familleCanal } from './parcours'
+import { motRetard } from './libellesSuivi'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 
 /* L5S-134 — la disposition du suivi (maquette). Large, dès 1280 px : la file à gauche ; à droite
@@ -31,7 +32,7 @@ const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message:
 function retardDeLigne(etape) {
   if (!etape.overdue) return null
   const jours = etape.jours_ouvres_retard
-  return Number.isInteger(jours) && jours >= 1 ? { jours } : { signe: 'regler', texte: 'En retard' }
+  return Number.isInteger(jours) && jours >= 1 ? { jours } : { signe: 'regler', texte: motRetard(etape) }
 }
 
 function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore, gestesLigne = null) {

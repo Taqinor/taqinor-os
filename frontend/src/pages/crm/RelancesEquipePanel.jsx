@@ -12,7 +12,7 @@ import {
 } from '../../ui/charts'
 import { formatPercent } from '../../lib/format'
 import { cn } from '../../lib/cn'
-import { partOuCompte } from './controleSuiviTexte'
+import { assezDeCas, partOuCompte } from './controleSuiviTexte'
 import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
 import { usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
@@ -317,7 +317,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner, rafrai
               <Tuile
                 testId="equipe-tuile-a-temps" label="À temps"
                 valeur={partOuCompte(verdict?.a_temps, verdict?.du, verdict?.a_temps_pct)}
-                hint={`période précédente : ${pct(verdict?.precedent_a_temps_pct)}`}
+                hint={assezDeCas(verdict?.du) ? `période précédente : ${pct(verdict?.precedent_a_temps_pct)}` : undefined}
               />
               <Tuile
                 testId="equipe-tuile-reportees" label="Reportées"

@@ -1,3 +1,4 @@
+import { enregistrerAppel } from './appelPasse'
 import { useEffect, useRef, useState } from 'react'
 import { toastInfo } from '../../../lib/toast'
 import { aujourdhuiCasa } from './datesSuivi'
@@ -264,9 +265,7 @@ export default function RelanceEtapeRow({
   const appeler = () => {
     if (!etape.lead_telephone) return
     if (panel === 'fait' && saisie !== 'null') ecrireBrouillon(etape.id, JSON.parse(saisie))
-    if (typeof crmApi.appelerRelanceEtape === 'function') {
-      crmApi.appelerRelanceEtape(etape.id).catch(() => {})
-    }
+    enregistrerAppel(etape.id)
     window.location.href = `tel:${etape.lead_telephone}`
   }
 

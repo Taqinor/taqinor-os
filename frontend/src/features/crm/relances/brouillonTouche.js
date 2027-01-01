@@ -11,6 +11,15 @@ export function reponsePerdue(err) {
   return err?.code === 'ECONNABORTED' || [502, 504].includes(err?.response?.status)
 }
 
+/** Un envoi raté que le serveur n'a pas expliqué. « Rien n'a été modifié » ne se dit que s'il a REFUSÉ (4xx) :
+ *  sans réponse, ou en erreur 5xx, l'écriture a pu se faire (une note écrite était dite perdue). */
+export function phraseSansRefus(err) {
+  const statut = err?.response?.status
+  return statut >= 400 && statut < 500
+    ? 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+    : 'Peut-être enregistré : le serveur n’a pas confirmé. Relisez la fiche avant de recommencer.'
+}
+
 /** SUIVI-BLOCAGE — le message d'un refus qui n'est PAS une erreur de champ :
  *  le rôle (403), une touche déjà traitée, un serveur ou un réseau en panne.
  *  Toujours en clair, sous les réponses — jamais un toast générique. */
@@ -42,12 +51,14 @@ export function messageProchaineTouche(prochaine) {
     timeZone: fuseauMaroc(t), ...(autreAnnee(jourServi) && { year: 'numeric' }),
   }).format(t)
   // Une échéance d'un jour passé n'est jamais « programmée » : elle est en retard (même règle que le
-  // serveur : la veille au plus tard). Jours du CALENDRIER, dits « il y a » : le retard en jours ouvrés
-  // n'est pas servi ici, et ne se calcule pas à l'écran.
+  // serveur : la veille au plus tard). Le retard en jours ouvrés est celui de la fiche, s'il est servi
+  // (`jours_ouvres_retard`) ; sinon des jours du CALENDRIER, dits « il y a » : il ne se calcule pas ici.
+  const ouvres = prochaine.jours_ouvres_retard
   const jours = joursEntre(jourServi, todayLocalIso())
-  if (jours > 0) {
+  if (ouvres > 0 || (ouvres === undefined && jours > 0)) {
     const nom = (prochaine.cle && prochaine.libelle) || (CANAL_LABELS[prochaine.canal] ?? prochaine.canal)
-    return `Étape suivante déjà en retard${nom ? ` : « ${nom} »` : ''}, prévue le ${quand} (il y a ${jours} ${jours > 1 ? 'jours' : 'jour'}).`
+    const age = ouvres > 0 ? `${ouvres} ${ouvres > 1 ? 'jours ouvrés' : 'jour ouvré'} de retard` : `il y a ${jours} ${jours > 1 ? 'jours' : 'jour'}`
+    return `Étape suivante déjà en retard${nom ? ` : « ${nom} »` : ''}, prévue le ${quand} (${age}).`
   }
   // SUIVI-BLOCAGE (30/09/2026) — une ÉTAPE posée par le moteur (« Préparer et
   // envoyer le devis », « Planifier la visite »…) porte le canal « appel »
@@ -61,7 +72,7 @@ export function messageProchaineTouche(prochaine) {
         ? ' Vous pouvez la traiter dès maintenant.' : '')
   }
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
-  if (t < Date.now()) return `Étape suivante${canal ? ` : « ${canal} »` : ''}, à faire dès maintenant.`
+  if (t <= Date.now()) return `Étape suivante${canal ? ` : « ${canal} »` : ''}, à faire dès maintenant.`
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
     : `Prochaine étape programmée le ${quand}.`

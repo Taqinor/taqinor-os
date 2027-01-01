@@ -83,7 +83,7 @@ export function lignesLecture(seuils) {
     lignes.push({
       cle: 'niveaux',
       terme: null,
-      texte: `« ${MOTS_NIVEAU.alerte} » : un retard de ${joursOuvres(alerte)} ou plus, un dossier sans `
+      texte: `« ${MOTS_NIVEAU.alerte} » : un retard de ${joursOuvres(alerte)} ou plus, une fiche sans `
         + `prochaine étape ou un premier contact hors délai. « ${MOTS_NIVEAU.attention} » : un retard, `
         + `une tâche en attente depuis ${joursOuvres(attente)}, ou une étape reportée ${nombre(reports)} fois.`,
     })
@@ -218,11 +218,11 @@ export function phraseExceptions(exceptions, niveau) {
 
   const sans = total('sans_prochaine_etape')
   if (sans > 0) {
-    parts.push(`${nombre(sans)} ${pl(sans, 'dossier sans prochaine étape', 'dossiers sans prochaine étape')}`)
+    parts.push(`${nombre(sans)} ${pl(sans, 'fiche sans prochaine étape', 'fiches sans prochaine étape')}`)
   }
 
   const standby = total('standby_echus')
-  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby échu', 'standby échus')}`)
+  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby en retard', 'standby en retard')}`)
 
   const premier = total('premier_contact_hors_delai')
   if (premier > 0) {

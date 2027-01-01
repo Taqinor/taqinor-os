@@ -302,7 +302,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
-| `opacity-50` | `'opacity-50'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `border-dashed` | `'border-dashed'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `ring-2` | `'ring-2 ` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `is-invalid` | `is-invalid` | `features/crm/relances/PanneauFait.jsx` | 5 | `relances/RelanceEtapeRow.test.jsx` |
 | `overflow-x-auto` | `"overflow-x-auto"` | `features/crm/relances/MesureCadence.jsx` | 2 | `pages/RelancesSuiviPage.test.jsx` |
@@ -312,6 +312,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
+| `taqinor.relance.appel` | `taqinor.relance.appel` | `features/crm/relances/appelPasse.js` | 1 | `relances/LigneSuivi.test.jsx` |
 | `taqinor.relance.brouillon.<id> (session)` | `` `taqinor.relance.brouillon.${id}` `` | `features/crm/relances/brouillonTouche.js` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `crm.cockpit.controle.detail (local)` | `'crm.cockpit.controle.detail'` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `crm.priseEnMainFermee.<compte> (session)` | `` `crm.priseEnMainFermee.${compte}` `` | `pages/crm/RelancesSuiviPage.jsx` | 1 | aucun test (clé de stockage du code) |

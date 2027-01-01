@@ -15,7 +15,10 @@ import ArretCadenceChamps from './ArretCadenceChamps'
 // `donnees.results`, aucun suivi local séparé n'est nécessaire ici. Rendu en
 // `<li>` SIBLING de `RelanceEtapeRow` (jamais à l'intérieur — composant
 // possédé par une autre lane) via un `Fragment` keyé.
+// N8 — la règle est celle du serveur (`annulation`), la même que « Fait aujourd'hui » du cockpit ; les 24 h ne
+// jugent que si elle n'est pas servie.
 function estAnnulable(etape) {
+  if (etape.annulation) return etape.statut !== 'a_faire' && Boolean(etape.annulation.possible)
   if (!etape.traite_le) return false
   if (etape.statut !== 'fait' && etape.statut !== 'sautee') return false
   return Date.now() - new Date(etape.traite_le).getTime() < 24 * 3600 * 1000
@@ -28,7 +31,8 @@ export function AnnulerArreterControl({ etape, onAnnuler, onArreter, enLigne = f
   const [busy, setBusy] = useState(false)
   const annulable = estAnnulable(etape)
   const arretable = etape.statut === 'a_faire'
-  if (!annulable && !arretable) return null
+  const motifServi = enLigne && !annulable && !arretable ? etape.annulation?.motif : ''
+  if (!annulable && !arretable && !motifServi) return null
 
   const annuler = async () => {
     setBusy(true)
@@ -57,6 +61,7 @@ export function AnnulerArreterControl({ etape, onAnnuler, onArreter, enLigne = f
       className={enLigne ? 'cs-ligne__fait' : 'cs-ligne-suite flex flex-wrap items-center gap-1.5 pb-1 pl-1'}
       data-testid="cad50-controls"
     >
+      {motifServi && <span className="cs-faite__motif">{motifServi}</span>}
       {annulable && (
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={annuler}>
           Annuler

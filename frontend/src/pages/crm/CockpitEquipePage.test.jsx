@@ -241,6 +241,65 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(screen.getByText('9 étapes prévues')).toBeInTheDocument()
   })
 
+  it('L5S-168 la journée servie : les colonnes de la maquette, leur total, et qui n’a rien fait depuis des jours', async () => {
+    servir(controle())
+    suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
+    compte.auth = { role: 'responsable', permissions: [] }
+    const donnees = equipeDe(3)
+    const JOURS = [[5, 7, 19, 0], [2, 1, 3, 9], [0, 4, 0, null]]
+    donnees.membres = donnees.membres.map((m, i) => {
+      const [faites, restantes, jointes, sans] = JOURS[i]
+      return { ...m, jour: { faites_aujourdhui: faites, restantes, jointes_30_jours: jointes, jours_sans_activite: sans } }
+    })
+    await monterEquipe(donnees)
+    await waitFor(() => expect(cellules('equipe-jour-102')[2]).toBe('10'))
+    const table = screen.getByRole('table', { name: 'Le travail du jour, par personne' })
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent))
+      .toEqual(['Personne', 'Faites', 'Restantes', 'En retard', 'Fiches suivies', 'Jointes, 30 jours'])
+    const fiches = CONTRAT.membres[1].pipeline.leads_ouverts
+    expect(cellules('equipe-jour-101')).toEqual(['5', '7', '0', String(fiches), '19'])
+    const total = cellules('equipe-jour-total')
+    expect([total[0], total[1], total[4]]).toEqual(['7', '12', '22'])
+    expect(screen.getByText('12 étapes restantes')).toBeInTheDocument()
+    expect(screen.getByTestId('equipe-jour-101')).not.toHaveTextContent('activité')
+    expect(screen.getByTestId('equipe-jour-102')).toHaveTextContent('sans activité depuis 9 jours')
+    expect(screen.getByTestId('equipe-jour-103')).toHaveTextContent('aucune activité')
+  })
+
+  it('L5S-171 les comptes servis par le serveur : fermé ou sans connexion, avec leurs nombres, sans aucune lecture de plus', async () => {
+    const user = userEvent.setup()
+    servir(controle())
+    suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
+    compte.auth = { role: 'responsable', permissions: [] }
+    await monterEquipe({ ...equipeDe(1), comptes_a_vider: [
+      { id: 109, nom: 'Compte fermé', actif: false, fiches: 3, etapes_dues: 2 },
+      { id: 110, nom: 'Compte dormant', actif: true, fiches: 1, etapes_dues: 0 },
+    ] })
+    const ferme = await screen.findByTestId('equipe-compte-ferme-109')
+    expect(ferme).toHaveTextContent('Le compte de Compte fermé est fermé')
+    expect(ferme).toHaveTextContent('3 fiches attendent une autre personne, avec 2 étapes à faire.')
+    const dormant = screen.getByTestId('equipe-compte-ferme-110')
+    expect(dormant).toHaveTextContent('Le compte de Compte dormant n’a pas servi depuis 30 jours')
+    expect(dormant).toHaveTextContent('1 fiche attend une autre personne.')
+    expect(suivi.apercuDelegation).not.toHaveBeenCalled()
+    await user.click(within(dormant).getByRole('button', { name: 'Confier ses fiches' }))
+    expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les fiches de Compte dormant ?')
+  })
+
+  it.each([[19, '16 sur 19'], [20, '84 %'], [undefined, '84 %']])('L5S-164 premier contact sur %s cas : « %s »', async (mesures, dit) => {
+    servir(controle())
+    suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
+    compte.auth = { role: 'responsable', permissions: [] }
+    const donnees = equipeDe(1)
+    donnees.membres[0].suivi = {
+      ...donnees.membres[0].suivi, premier_contact_5min_pct: 84.2, premier_contact_mesures: mesures ?? 7,
+      ...(mesures ? { premier_contact_sous_objectif: 16 } : {}),
+    }
+    await monterEquipe(donnees)
+    const ligne = within(screen.getByRole('region', { name: 'Discipline de suivi' })).getAllByRole('row')[1]
+    expect(ligne.cells[1]).toHaveTextContent(dit)
+  })
+
   it('L5S-168 ce que le serveur n’a pas servi s’écrit « – », jamais zéro, et la panne est dite', async () => {
     suivi.getControleSuivi.mockRejectedValue(new Error('panne'))
     await monterEquipe(equipeDe(1))
@@ -302,7 +361,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(carte).toHaveTextContent('Le compte de Compte fermé est fermé')
     expect(carte).toHaveTextContent(`${apercu.dossiers} fiches attendent une autre personne, avec ${apercu.etapes_en_retard} étapes en retard.`)
     await user.click(within(carte).getByRole('button', { name: 'Confier ses fiches' }))
-    expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les dossiers de Compte fermé ?')
+    expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les fiches de Compte fermé ?')
   })
 
   it('L5S-171 un compte fermé sans fiche ne se montre pas ; un compte actif jamais', async () => {

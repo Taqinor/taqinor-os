@@ -110,6 +110,14 @@ describe('SUIVI-REFUS — « Reporter » refusé par le serveur', () => {
     expect(screen.queryByTestId('erreur-report-date')).not.toBeInTheDocument()
   })
 
+  it('E1 un refus porté par la seule échéance (erreurs.due_at) se lit SOUS « Reporter au »', async () => {
+    monter({ onReporter: vi.fn(() => Promise.reject(refus(409, { erreurs: { due_at: 'Le dimanche est fermé.' } }))) })
+    ouvrirReporter()
+    confirmer()
+    expect(await screen.findByTestId('erreur-report-date')).toHaveTextContent('« Reporter au » : Le dimanche est fermé.')
+    expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
+  })
+
   it('403 : le message de rôle est en clair sous le geste', async () => {
     monter({ onReporter: vi.fn(() => Promise.reject(refus(403, { detail: 'Interdit.' }))) })
     ouvrirReporter()
@@ -409,7 +417,7 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     ['motif_perte', {
       etape: DECISION,
       saisie: async () => {
-        cliquer('Classer le dossier')
+        cliquer('Classer la fiche')
         await screen.findByRole('option', { name: 'Prix' })
         saisir(champ('Motif de perte (obligatoire)'), 'Prix')
       },
@@ -514,7 +522,7 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
 
   it.each([
     ['vers', 'Collègue', () => champ('Collègue')],
-    ['de', 'Dossiers à confier', () => champ('Collègue')],
+    ['de', 'Fiches à confier', () => champ('Collègue')],
     ['prevenir_clients', 'Étape de passation', () => screen.getByRole('checkbox')],
   ])('« Déléguer » refusé sur %s', async (cle, libelle, controle) => {
     await deleguer({ [cle]: [REFUS], detail: REFUS })

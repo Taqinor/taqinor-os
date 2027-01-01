@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
+import { oublierAppel } from './appelPasse'
+import { dateRendue } from './datesSuivi'
 import { lignesEntieres } from './suiviApi'
-import { direGeste, messageApres } from './direGeste'
+import { direGeste, direRetirees, messageApres } from './direGeste'
 
 /* Les gestes de la ligne qui écrivent, communs au cockpit et au suivi : l'envoi, puis le journal de la
    séance que montre « Dernier geste » (L5S-146). Rien n'est annulé ici sans le serveur : il dit si un geste
@@ -29,7 +31,7 @@ function useRepli() {
 }
 
 /** La phrase d'une annulation refusée : celle du serveur d'abord. */
-function phraseDuRefus(err) {
+export function phraseDuRefus(err) {
   const nomme = Object.values(erreursDuRefus(err) ?? {}).flat()[0]
   return typeof nomme === 'string' && nomme ? nomme : messageRefus(err)
 }
@@ -50,12 +52,13 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   const reussir = (id, action, payload, res, verifie = false) => {
     const etape = trouver(id)
     effacerBrouillon(id)
+    oublierAppel(id)
     direEchec(id, null)
     if (etape) {
       const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null
       setJournal((j) => [...j.filter((g) => g.id !== id), {
-        id, etape, action, texte: direGeste(etape, action, payload),
-        suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : messageProchaineTouche(res?.data?.prochaine_touche),
+        id, etape, action, texte: direGeste(etape, action, action === 'reporter' ? { ...payload, ...dateRendue(res?.data) } : payload),
+        suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : [messageProchaineTouche(res?.data?.prochaine_touche), direRetirees(res?.data?.etapes_retirees)].filter(Boolean).join(' ') || null,
         annulable: CLOTURES.includes(action) && annulation?.possible !== false,
         message: messageApres(etape, action, payload), refus: '',
       }])

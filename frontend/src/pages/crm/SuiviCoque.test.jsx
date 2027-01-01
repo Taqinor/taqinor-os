@@ -133,6 +133,21 @@ function soixanteRelances() {
   return { data: { ...data, results } }
 }
 
+describe('L5S-184 — le titre de l’onglet du navigateur', () => {
+  it.each([['bureau', false], ['téléphone', true]])('%s : trois écrans, trois titres justes, rendus en partant', (_, telephone) => {
+    mockMatchMedia(telephone)
+    document.title = 'Clients'
+    const lus = ECRANS.map(([chemin, Page]) => {
+      const vue = monter(Page, chemin)
+      const titre = document.title
+      vue.unmount()
+      expect(document.title).toBe('Clients')
+      return titre
+    })
+    expect(lus).toEqual(['Relances', 'Suivi des relances', 'Équipe'])
+  })
+})
+
 describe('L5S-173/174 — la file sans ligne', () => {
   const ECRANS_FILE = [
     ['/crm/cockpit', CrmCockpit, 'getRelanceEtapesDues'],

@@ -8,15 +8,19 @@ import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
 import { envoyerDirect, reponseDirecte } from './envoiFait'
+import RetourAppel from './RetourAppel'
+import { enregistrerAppel, useRetourAppel } from './appelPasse'
+import { telHref } from '../../../lib/contactLinks'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { erreursDuRefus, estRefusNomme, nommerErreurs } from './refusGeste'
 import { suiteAnnoncee } from './suite'
-import { DUREE_REPLI, MarqueSuivi, SansDore } from './marqueSuivi'
+import { DUREE_REPLI, MarqueSuivi, ChoixSobres, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
 import PanneauReponse from './PanneauReponse'
 import PanneauPasOuvert from './PanneauPasOuvert'
-import { CANAL_LABELS } from './libellesSuivi'
+import { CANAL_LABELS, motRetard } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import {
@@ -43,7 +47,7 @@ function Quand({ etape }) {
       <span className="cs-ligne__quand">
         {Number.isInteger(etape.jours_ouvres_retard) && etape.jours_ouvres_retard >= 1
           ? <PastilleRetard jours={etape.jours_ouvres_retard} />
-          : <SigneEtat etat="regler">En retard</SigneEtat>}
+          : <SigneEtat etat="regler">{motRetard(etape)}</SigneEtat>}
       </span>
     )
   }
@@ -162,6 +166,8 @@ export default function LigneSuivi(props) {
   // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [panneau, setHors] = useState(null)
   const [refus, setRefus] = useState('')
+  const telephone = useEstTelephone()
+  const [retour, fermerRetour] = useRetourAppel(etape.id)
   const racine = useRef(null)
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
@@ -277,6 +283,19 @@ export default function LigneSuivi(props) {
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
+  // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel ; le script reste sous la ligne ouverte. La fiche
+  // d'exemple garde son panneau : on ne compose pas pour s'exercer.
+  const lienAppel = telephone && !etape.exemple && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
+    ? telHref(etape.lead_telephone) : null
+  // L5S-157 — les issues du retour d'appel. Une note déjà dictée suit dans le panneau « Fait » (son brouillon).
+  const autreIssue = (note) => {
+    fermerRetour()
+    ecrireBrouillon(etape.id, { ...lireBrouillon(etape.id), parAppel: true, ...(note && { note }) })
+    ouvrirPanneau(['Fait'])
+  }
+  const reponsesAppel = actif && retour && etape.canal === 'appel' && !estTache(type) ? reponsesDeLEtape(type, etape) : []
+  const issuesRapides = reponsesAppel.filter((r) => r.outcome === 'non_joint' && !r.junk && !r.confirmation && reponseDirecte(etape, r))
+
   // La disposition sait qu'un panneau de la ligne est ouvert (« Noter », « Confier » et « Classer »
   // compris) : elle éteint son doré. Elle demande aussi son appel à la ligne.
   const occupee = ouvert || Boolean(hors && actif)
@@ -315,21 +334,23 @@ export default function LigneSuivi(props) {
             {!ouvert && ligne.map((code, i) => {
               if (!code) return <span key={i} />
               const Icone = ICONES[code]
+              const lien = code === 'appeler' ? lienAppel : null
+              const Geste = lien ? 'a' : 'button'
               return (
-                <button
-                  type="button" key={code} data-code={code} disabled={busyId === etape.id}
+                <Geste
+                  {...(lien ? { href: lien } : { type: 'button', disabled: busyId === etape.id })} key={code} data-code={code}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
                   title={offre[code].directe && !offre[code].panneau ? offre[code].suite || undefined : undefined}
                   aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
-                  onClick={(e) => faire(code, e.detail === 0)}
+                  onClick={(e) => (lien ? enregistrerAppel(etape.id) : faire(code, e.detail === 0))}
                 >
                   {Icone && <Icone className="size-4" aria-hidden="true" />}
                   {/* L5S-176 — au téléphone, « Il a répondu » s'écrit « Répondu » ; le nom lu reste entier. */}
                   {offre[code].libelle.startsWith('Il a ')
                     ? <span><span className="cs-geste__long">Il a</span>{' '}<span className="cs-geste__mot">{offre[code].libelle.slice(5)}</span></span>
                     : <span>{offre[code].libelle}</span>}
-                </button>
+                </Geste>
               )
             })}
             <MenuPlus
@@ -354,7 +375,7 @@ export default function LigneSuivi(props) {
       )}
       {refus && actif && !hors && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
       {hors && actif && (
-        <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
+        <ChoixSobres.Provider value><SansDore.Provider value={ouvert || !tientDore || carteDoree}>
           {hors === 'reporter' ? (
             <ReporterLigne
               etape={etape} libelle={offre[hors].libelle} joursOuvres={props.joursOuvres} occupe={busyId === etape.id}
@@ -379,7 +400,13 @@ export default function LigneSuivi(props) {
               onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
             />
           )}
-        </SansDore.Provider>
+        </SansDore.Provider></ChoixSobres.Provider>
+      )}
+      {actif && retour && (
+        <RetourAppel
+          etape={etape} rapides={issuesRapides} onAutre={autreIssue} occupe={busyId === etape.id} onFerme={fermerRetour}
+          onEnvoyer={(reponse, note) => { fermerRetour(); envoyer(reponse, { note }) }}
+        />
       )}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (

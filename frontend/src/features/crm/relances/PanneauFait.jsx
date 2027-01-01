@@ -67,7 +67,7 @@ export default function PanneauFait({
           >
             Marquer le devis{etape.devis_reference ? ` ${etape.devis_reference}` : ''} accepté
           </a>
-          {' '}: le dossier passe en Signé et les relances s’arrêtent.
+          {' '}: la fiche passe en Signé et les relances s’arrêtent.
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">{questionsTouche.aide}</p>

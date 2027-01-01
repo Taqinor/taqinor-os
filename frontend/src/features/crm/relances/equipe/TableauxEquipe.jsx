@@ -10,6 +10,7 @@ import {
 } from '../../../../ui'
 import { apiErrorMessage } from '../../../../lib/apiError'
 import { formatMAD, formatNumber } from '../../../../lib/format'
+import { assezDeCas } from '../../../../pages/crm/controleSuiviTexte'
 import Piece from '../coque/Piece'
 import useBordsDefilement from '../useBordsDefilement'
 
@@ -176,8 +177,13 @@ function NomMembre({ m }) {
   )
 }
 
-const pctPremier = (s) => (s.premier_contact_5min_pct === null || s.premier_contact_5min_pct === undefined
-  ? '—' : `${formatNumber(s.premier_contact_5min_pct, { decimals: 0 })} %`)
+// L5S-164 — sous 20 premiers contacts mesurés, le compte seul (« 4 sur 7 »), dès que le serveur le sert.
+function premierContact(s) {
+  const { premier_contact_5min_pct: part, premier_contact_mesures: mesures, premier_contact_sous_objectif: sous } = s
+  if (part === null || part === undefined) return { valeur: '—', cas: mesures }
+  if (sous !== undefined && !assezDeCas(mesures)) return { valeur: `${sous} sur ${mesures}`, cas: 0 }
+  return { valeur: `${formatNumber(part, { decimals: 0 })} %`, cas: mesures }
+}
 
 export default function TableauxEquipe({ donnees, onEnregistre }) {
   const [cible, setCible] = useState(null)
@@ -234,8 +240,8 @@ export default function TableauxEquipe({ donnees, onEnregistre }) {
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
                 <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>
-                  {pctPremier(l.s)}
-                  {l.s.premier_contact_mesures > 0 && (
+                  {premierContact(l.s).valeur}
+                  {premierContact(l.s).cas > 0 && (
                     <span className="ml-1 text-xs font-normal text-muted-foreground">({l.s.premier_contact_mesures} mesurés)</span>
                   )}
                 </td>

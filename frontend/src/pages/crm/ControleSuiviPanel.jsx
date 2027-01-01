@@ -6,7 +6,7 @@
 // commerciale traite sa journée dans « À faire aujourd'hui », le responsable lit ici, en
 // quelques secondes, ce qui a été fait, tardé ou oublié. Même bloc pour tous les
 // rôles : seule la portée serveur (`scope_queryset` via le lead) borne la lecture ;
-// une seule ligne d'aide (sous « Dossiers sans prochaine étape ») est réservée au
+// une seule ligne d'aide (sous « Fiches sans prochaine étape ») est réservée au
 // responsable / à l'admin, car la carte qu'elle vise ne s'affiche que pour eux.
 //
 // L5S-160 — la PIÈCE de la colonne : le titre, le verdict en une ligne, les grands
@@ -295,7 +295,7 @@ export default function ControleSuiviPanel({
       {detailOuvert && (
         <div id={idDetail} className="flex flex-col gap-4" data-testid="controle-detail-corps">
           <p className="text-sm text-muted-foreground">
-            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les dossiers que votre compte peut voir.
+            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les fiches que votre compte peut voir.
           </p>
           {donnees && (
             <div

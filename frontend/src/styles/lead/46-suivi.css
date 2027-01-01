@@ -213,7 +213,7 @@ button.cs-jauge { cursor: pointer; }
   white-space: nowrap;
   cursor: pointer;
 }
-@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } }
+@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } .cs-filtre:hover .cs-filtre__compte { color: var(--texte-2); } }
 .cs-filtre:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-filtre__compte { color: var(--texte-3); }
 .cs-filtre[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
@@ -436,6 +436,8 @@ span.cs-action__forme::before { content: none; }
 .cs-suivi[data-disposition='large'] .cs-dernier { position: absolute; bottom: 16px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); }
 .cs-suivi[data-disposition='large'] .cs-file:has(.cs-dernier) .cs-file__cadre { padding-bottom: 96px; scroll-padding-bottom: 96px; }
 .cs-suivi[data-disposition='etroite'] .cs-file__bandeau:has(.cs-dernier) { position: sticky; bottom: 16px; margin: 0 8px 16px; }
+/* Un panneau ouvert sous une ligne a ses boutons en bas : le bandeau reprend sa place sous la file, sans les couvrir. */
+.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-ligne__hors, .cs-ligne[data-ouverte]) .cs-file__bandeau:has(.cs-dernier) { position: relative; bottom: auto; }
 .cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-dernier) li.cs-ligne { scroll-margin-bottom: 140px; }
 @media (max-width: 767px) {
   .cs-dernier { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
@@ -504,6 +506,8 @@ span.cs-action__forme::before { content: none; }
 .cs-controle__chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
+/* L5S-181 — l'or va à l'action suivante, à rien d'autre : un lien du suivi est bleu. */
+.cs-coque a.text-primary-text { color: var(--lien); }
 .cs-carte__lien--suite { margin-left: 0; }
 /* L5S-161 — le contrôle en page entière : une tête (retards, puis deux nombres), une grille de deux colonnes. */
 .cs-pile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--marge); min-width: 0; }
@@ -548,8 +552,9 @@ span.cs-action__forme::before { content: none; }
 [data-sort='sautees'] { background: var(--contour-champ); }
 [data-sort='retirees'] { background: var(--a-venir); }
 [data-sort='ouvertes'] { background: var(--regler); }
-.cs-sorts__nom { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.cs-sorts__nom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-weight: 600; }
 .cs-sorts__nom i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.cs-sorts__nom small { color: var(--texte-2); font-size: var(--t-12); font-weight: 400; }
 .cs-sorts__rang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .cs-sorts__nombre { min-width: var(--cible); padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: none; font: inherit; font-weight: 700; line-height: 36px; font-variant-numeric: tabular-nums; text-align: center; }
 span.cs-sorts__nombre { color: var(--texte-2); }
@@ -743,7 +748,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-reponse__alerte { color: var(--retard-texte); font-weight: 600; }
 .cs-reponse:disabled { opacity: 0.6; }
 @media (hover: hover) { .cs-reponse:not(:disabled):hover { background: var(--surface-3); } }
-.cs-reponse:focus-visible { outline: 2px solid var(--nuit); outline-offset: 2px; }
+.cs-reponse:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
 .cs-ligne__hors { display: grid; gap: 8px; padding: 8px 0 12px; max-width: 520px; }
 .cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
@@ -831,6 +836,13 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; padding-inline: 6px; justify-content: center; white-space: nowrap; }
   .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
 }
+/* L5S-157 — la feuille du retour d'appel : tout tient sur un écran, sans défiler. */
+.cs-retour { display: flex; flex-direction: column; gap: 12px; padding: 24px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); color: var(--texte-1); }
+.cs-retour__titre { font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; }
+.cs-retour__qui { margin: 0; font-size: var(--t-14); color: var(--texte-2); }
+.cs-retour__issues { display: grid; gap: 8px; }
+.cs-retour__note { display: grid; gap: 4px; }
+.cs-retour button { min-height: var(--cible); }
 /* L5S-177 — au téléphone, toute cible fait 44 px, à 8 px au moins de sa voisine : ligne, panneaux, bandeau,
    contrôle, équipe, et la feuille « Plus » qui monte du bas. */
 @media (max-width: 767px) {
@@ -880,7 +892,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
    filtre et le panneau « Prochaine action », et l'or reste l'action suivante. « Plein soleil » garde le clair. */
 /* Chaque bloc qui pose lui-même `.crm-jetons` (filtres, « Prochaine action », liste du rail en portail) reprend
    les mêmes correspondances : sans cela, il retombe sur les valeurs claires. */
-:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille) {
+:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour, .cs-panneau) {
   --fond: var(--background);
   --surface: var(--card);
   --surface-2: var(--muted);

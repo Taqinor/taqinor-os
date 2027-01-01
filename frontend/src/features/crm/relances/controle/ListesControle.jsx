@@ -186,7 +186,7 @@ export function Frise({
                   'focus-ring flex w-full flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center transition-colors',
                   estOuvert ? 'border-primary bg-muted' : 'border-border bg-card hover:bg-muted',
                   j.aujourdhui && 'ring-2 ring-primary/60',
-                  j.ouvre === false && 'opacity-50',
+                  j.ouvre === false && 'border-dashed',
                 )}
               >
                 <span aria-hidden="true" className="text-[10px] font-medium uppercase leading-none text-muted-foreground">

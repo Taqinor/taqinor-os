@@ -5,10 +5,11 @@ import crmApi from '../../../../api/crmApi'
 import { Button } from '../../../../ui'
 import RondPersonne from '../../signes/RondPersonne'
 import { aujourdhuiCasa, creneauxDuWeekend } from '../datesSuivi'
+import { phraseSansRefus } from '../brouillonTouche'
 
 function phraseRefus(err) {
   const message = [err?.response?.data?.detail].flat()[0]
-  return typeof message === 'string' && message ? message : 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+  return typeof message === 'string' && message ? message : phraseSansRefus(err)
 }
 
 export default function PermanenceWeekend({ equipeId, membres }) {

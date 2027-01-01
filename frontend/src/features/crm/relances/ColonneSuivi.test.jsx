@@ -11,11 +11,13 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import crmApi from '../../../api/crmApi'
 import { usePointsControle } from './controle/pointsControle'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
+import { toastSuccess } from '../../../lib/toast'
+import { aujourdhuiCasa, decalerJour } from './datesSuivi'
 
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getControleSuivi: vi.fn(), getRelanceEtapesSuivi: vi.fn(), recontacterLead: vi.fn(),
-    initialiserRelance: vi.fn(), updateLead: vi.fn(), reporterRelanceEtape: vi.fn(),
+    initialiserRelance: vi.fn(), updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getLead: vi.fn(), getRelanceEtapesDues: vi.fn(),
   },
 }))
 vi.mock('../../../hooks/useHasPermission', async (original) => ({ ...(await original()), useIsAdminOrResponsable: () => true }))
@@ -337,6 +339,8 @@ describe('La pièce Contrôle en page entière', () => {
 
   beforeEach(() => {
     servi = DONNEES
+    crmApi.getLead.mockResolvedValue({ data: { devis: [] } })
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [] } })
     crmApi.getControleSuivi.mockImplementation(({ liste, page, owner }) => {
       if (!liste) return Promise.resolve({ data: servi })
       const total = liste === 'en_retard' ? (owner ? 1 : 2) : servi.verdict.comptes[liste]
@@ -513,6 +517,103 @@ describe('La pièce Contrôle en page entière', () => {
       expect(crmApi.updateLead).toHaveBeenCalledWith(71, { stage: 'COLD', parc_raison: 'trop_cher' })
     })
 
+    it('L5S-164 chaque nombre porte sa période d’avant, quand le serveur la sert', async () => {
+      const comptes = { total: 46, faites: 27, tentees_sans_joindre: 9, reportees: 3, sautees: 2, retirees: 4, ouvertes: 1 }
+      servi = { ...DONNEES, periode_precedente: { du: '2026-09-03', au: '2026-09-16', comptes, mises_au_froid: 5 } }
+      await monterPage()
+      expect(screen.getByTestId('controle-sorts')).toHaveTextContent('Période d’avant : 46 étapes.')
+      for (const cle of Object.keys(comptes).filter((c) => c !== 'total')) {
+        expect(screen.getByTestId(`controle-sort-${cle}`)).toHaveTextContent(`période d’avant : ${comptes[cle]}`)
+      }
+      expect(screen.getByTestId('controle-carte-froid')).toHaveTextContent('Les 7 jours d’avant : 5.')
+    })
+
+    it('sans période d’avant servie : rien d’inventé', async () => {
+      await monterPage()
+      expect(screen.getByTestId('controle-page')).not.toHaveTextContent(/période d’avant|jours d’avant/i)
+    })
+
+    it('D2 les jours servis par le contrôle suffisent : aucune lecture de plus ; une étape reportée dit sa date de départ', async () => {
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      const taches = DONNEES.exceptions.taches_en_attente
+      servi = {
+        ...DONNEES, jours_ouvres: [{ date: decalerJour(aujourdhuiCasa(), 1), appel: plage, message: plage }],
+        exceptions: { ...DONNEES.exceptions, taches_en_attente: { ...taches, lignes: [{ ...taches.lignes[0], nb_reports: 2, prevu_au_depart: '2026-09-27' }] } },
+      }
+      await monterPage()
+      const zone = screen.getByTestId('controle-bloc-taches_en_attente')
+      expect(zone).toHaveTextContent('prévue au départ le 27/09')
+      fireEvent.click(bouton(zone, 'Reporter'))
+      expect(within(zone).getByRole('group', { name: 'Jour' })).toBeInTheDocument()
+      expect(crmApi.getRelanceEtapesDues).not.toHaveBeenCalled()
+    })
+
+    it('B1 « Classer » est fermé par défaut : ni sans étape servie, ni sur une fiche signée ou froide', async () => {
+      const { stage: _stage, ...sansEtape } = SANS
+      const fiches = [
+        { ...sansEtape, lead: 81, lead_nom: 'Muette' },
+        { ...sansEtape, lead: 82, lead_nom: 'Signée', lead_stage: 'SIGNED' },
+        { ...sansEtape, lead: 83, lead_nom: 'Froide', lead_stage: 'COLD' },
+        { ...sansEtape, lead: 84, lead_nom: 'Inconnue', lead_stage: 'AUTRE' },
+        { ...sansEtape, lead: 85, lead_nom: 'Chiffrée', lead_stage: 'QUOTE_SENT' },
+      ]
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches } } }
+      await monterPage()
+      const avec = within(screen.getByTestId('controle-sans-suite')).getAllByRole('group')
+        .filter((g) => within(g).queryByRole('button', { name: 'Classer' })).map((g) => g.getAttribute('aria-label'))
+      expect(avec).toEqual(['Gestes : Chiffrée'])
+      // Une étape en retard sans `lead_stage` : « Reporter » et « Confier » restent, « Classer » non.
+      const taches = screen.getByTestId('controle-bloc-taches_en_attente')
+      expect(within(taches).getAllByRole('button', { name: 'Confier' }).length).toBeGreaterThan(0)
+      expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
+    })
+
+    it.each([
+      [[], 'aucun devis envoyé'],
+      [[{ statut: 'brouillon' }, { statut: 'envoye', is_active: false }], 'aucun devis envoyé'],
+      [[{ statut: 'envoye' }, { statut: 'envoye' }], '2 devis envoyés, choisissez lequel sur la fiche'],
+      [null, 'n’ont pas pu être lus'],
+      [[{ statut: 'envoye' }, { statut: 'refuse' }], null],
+    ])('D1 « Après devis » n’est offert qu’avec exactement un devis envoyé (%j)', async (devis, raison) => {
+      if (devis) crmApi.getLead.mockResolvedValue({ data: { devis } })
+      else crmApi.getLead.mockRejectedValue(new Error('panne'))
+      await monterPage()
+      const zone = screen.getByTestId('controle-sans-suite')
+      fireEvent.click(bouton(zone, 'Poser une suite'))
+      if (raison) {
+        expect(await within(zone).findByText(new RegExp(raison))).toBeInTheDocument()
+        expect(within(zone).queryByRole('button', { name: 'Après devis' })).toBeNull()
+      } else expect(await within(zone).findByRole('button', { name: 'Après devis' })).toBeInTheDocument()
+      expect(crmApi.getLead.mock.calls[0][0]).toBe(71)
+    })
+
+    it('D2 « Reporter » : les jours travaillés servis, et la date rendue par le serveur', async () => {
+      const jour = decalerJour(aujourdhuiCasa(), 1)
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [], file: { jours_ouvres: [{ date: jour, appel: plage, message: plage }] } } })
+      crmApi.reporterRelanceEtape.mockResolvedValue({ data: { due_at: '2099-01-06T09:30:00Z' } })
+      await monterPage()
+      const zone = screen.getByTestId('controle-bloc-taches_en_attente')
+      fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
+      const jours = await within(zone).findByRole('group', { name: 'Jour' })
+      expect(zone).toHaveTextContent('Toucher un jour enregistre tout de suite')
+      fireEvent.click(within(jours).getAllByRole('button')[0])
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+      const dit = toastSuccess.mock.calls[0][0]
+      expect(dit).toMatch(/6 janvier.*(09:30|9 h 30).*replacée/)
+      expect(crmApi.reporterRelanceEtape.mock.calls[0][1].rappel_le).toBe(jour)
+    })
+
+    it('D2 sans jours servis : une date et une heure, et l’aide ne parle pas de boutons absents', async () => {
+      crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('panne'))
+      await monterPage()
+      const zone = screen.getByTestId('controle-bloc-taches_en_attente')
+      fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
+      await within(zone).findByLabelText('Reporter au')
+      expect(zone).toHaveTextContent('la date retenue s’affiche après')
+      expect(zone).not.toHaveTextContent('Toucher un jour')
+    })
+
     it('« Poser une suite » : un suivi déjà fait ne pose rien, l’écran le dit et garde la fiche', async () => {
       crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 1, statut: 'fait' }] })
       await monterPage()
@@ -542,7 +643,7 @@ describe('La pièce Contrôle en page entière', () => {
       await monterPage()
       const reporter = async (zone) => {
         fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
-        fireEvent.change(within(zone).getByLabelText('Reporter au'), { target: { value: '2099-01-05' } })
+        fireEvent.change(await within(zone).findByLabelText('Reporter au'), { target: { value: '2099-01-05' } })
         fireEvent.click(bouton(zone, 'Reporter à cette date'))
         await waitFor(() => expect(within(zone).queryByTestId('reporter-rapide')).toBeNull())
       }

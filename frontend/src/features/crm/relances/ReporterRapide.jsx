@@ -122,7 +122,9 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
       <div className="cs-report__pied">
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Fermer</Button>
         <p className="text-xs text-muted-foreground">
-          Toucher un jour enregistre tout de suite, à l’heure écrite dessus. Jours travaillés et heures ouvertes seulement.
+          {jours.length
+            ? 'Toucher un jour enregistre tout de suite, à l’heure écrite dessus. Jours travaillés et heures ouvertes seulement.'
+            : 'Choisissez un jour travaillé et une heure ouverte ; la date retenue s’affiche après.'}
         </p>
       </div>
     </div>

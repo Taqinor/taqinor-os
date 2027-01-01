@@ -269,6 +269,17 @@ describe('« À faire aujourd\'hui » — état vide utile', () => {
   })
 })
 
+describe('L5S-157 — l\'appel a son issue', () => {
+  it('un geste enregistré sur l\'étape : la question du retour ne reviendra pas', async () => {
+    window.localStorage.setItem('taqinor.relance.appel', String(APPEL.id))
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL]))
+    mount()
+    const question = await screen.findByRole('dialog', { name: 'Alors, cet appel ?' })
+    fireEvent.click(within(question).getAllByRole('button')[0])
+    await waitFor(() => expect(window.localStorage.getItem('taqinor.relance.appel')).toBeNull())
+  })
+})
+
 describe('L5S-173/174 — relue en place', () => {
   const widget = (rafraichir) => <MemoryRouter><RelancesDuJourWidget rafraichir={rafraichir} /></MemoryRouter>
 
@@ -311,7 +322,7 @@ describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » 
     mount()
     await attendreListe()
     expect(await screen.findByTestId('cad99-cadences-echues')).toBeInTheDocument()
-    expect(screen.getByText('1 suivi échu à clore')).toBeInTheDocument()
+    expect(screen.getByText('1 suivi en retard à clore')).toBeInTheDocument()
   })
 })
 
@@ -475,6 +486,15 @@ describe('la ligne dans la file — « Sauter » et « Reporter » : corps exact
     fireEvent.change(screen.getByPlaceholderText(/pourquoi sauter/), { target: { value: 'Déjà vu' } })
     choisir('Confirmer')
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(APPEL.id, 'Déjà vu'))
+  })
+
+  it('D2 « Dernier geste » dit la date rendue par le serveur, pas celle envoyée', async () => {
+    await ouvrirFile()
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...APPEL, due_at: '2099-01-06T09:30:00Z' } })
+    cliquer(APPEL, 'Reporter')
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demainCasa() } })
+    choisir('Confirmer')
+    expect((await screen.findAllByText(/reportée au mardi 6 janvier 2099, 09:30/)).length).toBeGreaterThan(0)
   })
 
   it.each([
@@ -847,9 +867,24 @@ describe('L5S-146 « Dernier geste »', () => {
     expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
   })
 
+  it('L5S-054 les autres étapes retirées par le geste sont nommées, et le retard de la suite est en jours ouvrés', async () => {
+    serveurVivant(CINQ)
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {
+      ...CINQ[0], statut: 'fait', annulation: { possible: true },
+      etape_fermee: { id: CINQ[0].id, libelle: CINQ[0].libelle },
+      etapes_retirees: [{ id: 419, libelle: '2e appel' }, { id: 420, libelle: 'Dernier message' }],
+      prochaine_touche: { due_at: '2026-09-01T09:00:00Z', canal: 'appel', libelle: 'Appel de suivi', cle: '', jours_ouvres_retard: 7 },
+    } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('2 autres étapes retirées : « 2e appel », « Dernier message ».'))
+    expect(bandeau()).toHaveTextContent('(7 jours ouvrés de retard)')
+  })
+
   it('un report est dit avec sa date, sans « Annuler » : le serveur ne sait pas le défaire', async () => {
     serveurVivant(CINQ)
-    crmApi.reporterRelanceEtape.mockResolvedValue({ data: CINQ[0] })
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z' } })
     monterDisposee()
     await attendreListe()
     fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))

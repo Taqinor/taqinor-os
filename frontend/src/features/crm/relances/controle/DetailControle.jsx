@@ -74,7 +74,7 @@ const LISTES = [
   },
   {
     cle: 'sans_prochaine_etape',
-    titre: () => 'Dossiers sans prochaine étape',
+    titre: () => 'Fiches sans prochaine étape',
     tone: 'danger',
     // Ligne du contrat (`exemple_alerte`) : `stage` est une clé de STAGES.py,
     // dite avec le libellé FR des constantes du frontend (`features/crm/stages`,
@@ -95,10 +95,10 @@ const LISTES = [
     // CADV88 (D-CADV-4) — une veille (Standby) dont la date est dépassée : le retard
     // est servi en JOURS OUVRÉS (`depuis_jours_ouvres`), jamais recalculé ici.
     cle: 'standby_echus',
-    titre: () => 'Standby échus',
+    titre: () => 'Standby en retard',
     tone: 'warning',
     detail: (l) => (l.depuis_jours_ouvres == null ? ''
-      : `échu depuis ${joursOuvres(l.depuis_jours_ouvres)}`),
+      : `en retard de ${joursOuvres(l.depuis_jours_ouvres)}`),
   },
   {
     cle: 'premier_contact_hors_delai',
@@ -141,7 +141,8 @@ function LigneException({ liste, ligne, navigate, children }) {
   const meta = [
     type && type !== ligne.libelle ? type : '',
     liste.detail(ligne),
-    liste.reportee && ligne.nb_reports >= 1 ? phraseReportee(ligne.nb_reports) : '',
+    liste.reportee && ligne.nb_reports >= 1
+      ? `${phraseReportee(ligne.nb_reports)}${ligne.prevu_au_depart ? `, prévue au départ le ${jjmm(ligne.prevu_au_depart)}` : ''}` : '',
     ligne.owner_nom ? `Responsable : ${ligne.owner_nom}` : '',
   ].filter(Boolean).join(' · ')
   return (
