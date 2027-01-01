@@ -6,7 +6,7 @@ vi.mock('../../../api/crmApi', () => ({
   default: {
     getMessageTemplates: vi.fn(),
     renderMessageTemplate: vi.fn(),
-    logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
+    journaliserDiscussionOuverte: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastError: vi.fn() }))
@@ -62,14 +62,13 @@ describe('L5F-235 Message préparé', () => {
     fireEvent.change(zone, { target: { value: 'Relu et corrigé' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir WhatsApp' }))
     expect(ouvrirFenetre.mock.calls[0][0]).toBe('https://wa.me/212600000001?text=Relu%20et%20corrig%C3%A9')
-    await waitFor(() => expect(crmApi.logInteraction).toHaveBeenCalledWith(7, {
-      kind: 'whatsapp', body: 'Discussion ouverte — modèle « Après la visite »',
-    }))
+    await waitFor(() => expect(crmApi.journaliserDiscussionOuverte).toHaveBeenCalledWith(7, 3))
+    expect(crmApi.journaliserDiscussionOuverte).toHaveBeenCalledTimes(1)
     expect(fermer).toHaveBeenCalledWith(false)
   })
 
   it('journal en échec : dit à l’écran', async () => {
-    crmApi.logInteraction.mockRejectedValueOnce(new Error('403'))
+    crmApi.journaliserDiscussionOuverte.mockRejectedValueOnce(new Error('403'))
     rendre()
     await choisir('Devis envoyé')
     fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' }))
@@ -89,7 +88,7 @@ describe('L5F-235 Message préparé', () => {
     await choisir('Devis envoyé')
     fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' }))
     expect(signalerWhatsAppExemple).toHaveBeenCalledWith(7)
-    expect(crmApi.logInteraction).not.toHaveBeenCalled()
+    expect(crmApi.journaliserDiscussionOuverte).not.toHaveBeenCalled()
   })
 
   it('aucun modèle, puis lecture en échec avec « Réessayer »', async () => {

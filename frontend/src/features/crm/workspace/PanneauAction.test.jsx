@@ -11,6 +11,7 @@ vi.mock('../../../api/crmApi', async () => (await import('../../../test/cadenceF
   getMessageTemplates: vi.fn(),
   renderMessageTemplate: vi.fn(),
   logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
+  journaliserDiscussionOuverte: vi.fn(() => Promise.resolve({ data: {} })),
   getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
 }))
 vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastError: vi.fn() }))
@@ -215,7 +216,7 @@ describe('L5F-259 les sept gestes', () => {
 })
 
 describe('L5F-258 la feuille de la fiche', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/94-fiche-action.css'), 'utf8')
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/103-fiche-action.css'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
 
   it('aucune couleur ni ombre écrite sur place ; bouton or de 52 px', () => {

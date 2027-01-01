@@ -8,6 +8,9 @@ import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMai
 // L5F-235 — « Message préparé, relu avant l'ouverture » : les modèles des
 // Paramètres, tels quels. Les variables sont remplacées par le serveur
 // (`render`) ; le texte reste modifiable, rien ne part sans « Ouvrir WhatsApp ».
+// L5F-069 — l'ouverture écrit « Discussion ouverte » au journal par la route
+// `discussion-ouverte` (ouverte à tout commercial qui modifie la fiche) ; un
+// échec du journal ne retient jamais l'ouverture de WhatsApp.
 
 const LANGUES = { fr: 'français', darija: 'darija' }
 
@@ -60,9 +63,7 @@ export default function MessagePrepare({
     if (exemple) signalerWhatsAppExemple(leadId)
     else {
       Promise.resolve()
-        .then(() => crmApi.logInteraction(leadId, {
-          kind: 'whatsapp', body: `Discussion ouverte — modèle « ${choix.modele.nom} »`,
-        }))
+        .then(() => crmApi.journaliserDiscussionOuverte(leadId, choix.modele.id))
         .catch(() => toastError('WhatsApp ouvert, mais pas noté au journal.'))
     }
     onOpenChange(false)
