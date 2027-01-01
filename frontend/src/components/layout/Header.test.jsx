@@ -569,3 +569,31 @@ describe('Header — menu du compte', () => {
     expect(navigateMock).toHaveBeenCalledWith('/mon-compte')
   })
 })
+
+describe('Header — entrées refusées du menu du compte (TP-03)', () => {
+  const ouvrir = async (auth) => {
+    const user = userEvent.setup()
+    render(
+      <Provider store={configureStore({ reducer: {
+        auth: (s = { user: { username: 'reda' }, permissions: [], ...auth }) => s,
+      } })}>
+        <MemoryRouter><Header onMenu={() => {}} /></MemoryRouter>
+      </Provider>,
+    )
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
+    await screen.findByRole('menuitem', { name: 'Mon compte' })
+  }
+  const entree = (nom) => screen.queryByRole('menuitem', { name: nom })
+
+  it.each(['Commercial', 'Technicien'])('%s ne voit ni Paramètres ni Utilisateurs', async (nom) => {
+    await ouvrir({ role: 'normal', role_nom: nom })
+    expect(entree('Paramètres')).toBeNull()
+    expect(entree('Utilisateurs')).toBeNull()
+  })
+
+  it.each(['responsable', 'admin'])('le palier %s garde les deux entrées', async (role) => {
+    await ouvrir({ role })
+    expect(entree('Paramètres')).not.toBeNull()
+    expect(entree('Utilisateurs')).not.toBeNull()
+  })
+})
