@@ -6,7 +6,7 @@
 // l'envoi reste un NO-OP qui préserve le comportement actuel (aucun email réel
 // n'est envoyé). Aucun secret n'est affiché ici.
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, AlertCircle, Mail, Inbox, Check, RotateCcw } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
@@ -14,7 +14,9 @@ import { Card, CardContent, Spinner, Textarea, Input, Button } from '../../ui'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
-import useBrouillonGarde from './useBrouillonGarde'
+import useDirtyGuard from '../../ui/useDirtyGuard'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
 import { useResultatEnregistrement } from './enregistrement'
 import { EtatEnregistrement } from './SectionEnregistrement'
 import EmailApercu from './EmailApercu'
@@ -32,6 +34,10 @@ const differeDeLOrigine = (t) => t.personnalise
   || t.sujet !== t.sujet_defaut || t.corps !== t.corps_defaut
   || LANGUES_TRADUITES.some(({ code }) => t[`sujet_${code}`] || t[`corps_${code}`])
 
+// TP-58 — les textes qu'un utilisateur saisit dans un modèle.
+const CHAMPS_SAISIS = ['sujet', 'corps', ...LANGUES_TRADUITES.flatMap(
+  ({ code }) => [`sujet_${code}`, `corps_${code}`])]
+
 export default function EmailSection() {
   const peutModifier = useCanModifierParametres() // TP-42
   const { confirm } = useConfirmDialog()
@@ -43,24 +49,47 @@ export default function EmailSection() {
   // n'est touché ici ; `apps.ventes.email_service` résout ce modèle au moment
   // de l'envoi réel (fallback sur le défaut usine si rien n'est personnalisé).
   const [templates, setTemplates] = useState([])
+  const [lus, setLus] = useState([]) // dernière version lue ou enregistrée
+  const [cleSaisie, setCleSaisie] = useState(null)
   const [cleRetour, setCleRetour] = useState(null)
   const { resultat, reussir, echouer, effacer } = useResultatEnregistrement(templates)
-  const recaler = useBrouillonGarde(templates)
+  const [echecs, suivre] = useEchecsLecture()
+
+  const modifies = templates.filter(t => {
+    const lu = lus.find(x => x.cle === t.cle)
+    return lu && CHAMPS_SAISIS.some(c => (t[c] ?? '') !== (lu[c] ?? ''))
+  })
+  // Un seul bouton doré : le modèle en cours de saisie, sinon le premier modifié.
+  const cleDoree = (modifies.find(t => t.cle === cleSaisie) ?? modifies[0])?.cle
+  useDirtyGuard(modifies.length > 0)
+
+  const lireConfig = useCallback(() => suivre('config', ventesApi.getEmailConfig()
+    .then(res => setConfig(res.data))), [suivre])
+  const lireModeles = useCallback(() => suivre('modeles', parametresApi.getEmailTemplates()
+    .then(res => {
+      const liste = res.data.results ?? res.data
+      setLus(liste)
+      setTemplates(liste)
+    })), [suivre])
 
   useEffect(() => {
-    let alive = true
-    ventesApi.getEmailConfig()
-      .then(res => { if (alive) setConfig(res.data) })
-      .catch(() => { if (alive) setConfig({ configured: false, from_email: '', inbound_configured: false }) })
-      .finally(() => { if (alive) setLoading(false) })
-    parametresApi.getEmailTemplates()
-      .then(res => { if (alive) { setTemplates(res.data.results ?? res.data); recaler() } })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [recaler])
+    lireConfig().finally(() => setLoading(false))
+    lireModeles()
+  }, [lireConfig, lireModeles])
 
-  const setTemplateField = (cle, field, value) =>
+  const setTemplateField = (cle, field, value) => {
+    setCleSaisie(cle)
     setTemplates(ts => ts.map(t => (t.cle === cle ? { ...t, [field]: value } : t)))
+  }
+
+  // Le serveur renvoie tous les modèles : seule la ligne écrite est reprise,
+  // la saisie non enregistrée des autres reste à l'écran.
+  const reprendre = (cle, data) => {
+    const ligne = (data.results ?? data).find(x => x.cle === cle)
+    const remplacer = liste => liste.map(x => (x.cle === cle ? ligne ?? x : x))
+    setLus(remplacer)
+    setTemplates(remplacer)
+  }
 
   const saveTemplate = async (t) => {
     setCleRetour(t.cle)
@@ -73,8 +102,7 @@ export default function EmailSection() {
           sujet_ar: t.sujet_ar ?? '', corps_ar: t.corps_ar ?? '',
         },
       ])
-      setTemplates(res.data.results ?? res.data)
-      recaler()
+      reprendre(t.cle, res.data)
       reussir()
     } catch (e) {
       echouer(e)
@@ -94,8 +122,7 @@ export default function EmailSection() {
       const res = await parametresApi.saveEmailTemplates([
         { cle: t.cle, reset: true },
       ])
-      setTemplates(res.data.results ?? res.data)
-      recaler()
+      reprendre(t.cle, res.data)
     } catch (e) {
       toast.error(frenchError(e, "Le texte d'origine n'a pas pu être remis."))
     }
@@ -123,6 +150,8 @@ export default function EmailSection() {
             email. Tant qu'aucune clé n'est configurée, l'envoi reste inactif :
             aucun email réel n'est expédié (le comportement actuel est préservé).
           </p>
+          <EchecLecture erreur={echecs.config} onRetry={lireConfig} />
+          {!echecs.config && (<>
           <div className="flex items-center gap-2 text-sm">
             {sortant ? (
               <><CheckCircle2 className="size-4 text-emerald-600" />
@@ -135,6 +164,7 @@ export default function EmailSection() {
           <div className="mt-2 text-[11.5px] text-muted-foreground">
             Adresse expéditrice : <code>{config?.from_email || '—'}</code>
           </div>
+          </>)}
           <p className="mt-3 text-[11px] text-muted-foreground">
             Activation (administrateur serveur) : définir
             {' '}<code>EMAIL_BACKEND</code>,{' '}<code>BREVO_API_KEY</code> et
@@ -152,6 +182,9 @@ export default function EmailSection() {
             (devis/facture) lorsqu'une référence est reconnue. Inactive tant
             qu'aucune boîte de réception n'est configurée.
           </p>
+          {echecs.config ? (
+            <p className="text-xs text-muted-foreground">État non lu.</p>
+          ) : (
           <div className="flex items-center gap-2 text-sm">
             {entrant ? (
               <><CheckCircle2 className="size-4 text-emerald-600" />
@@ -161,6 +194,7 @@ export default function EmailSection() {
                 <span>Capture entrante inactive (NO-OP).</span></>
             )}
           </div>
+          )}
         </CardContent>
       </Card>
 
@@ -228,7 +262,8 @@ export default function EmailSection() {
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 {peutModifier && (<>
                   <Button type="button" size="sm"
-                          variant={cleRetour === t.cle && resultat?.ok ? 'success' : 'default'}
+                          variant={cleRetour === t.cle && resultat?.ok
+                            ? 'success' : cleDoree === t.cle ? 'default' : 'outline'}
                           onClick={() => saveTemplate(t)}>
                     {cleRetour === t.cle && resultat?.ok ? (
                       <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
@@ -246,7 +281,8 @@ export default function EmailSection() {
               <EmailApercu modele={t} />
             </div>
           ))}
-          {templates.length === 0 && (
+          <EchecLecture erreur={echecs.modeles} onRetry={lireModeles} />
+          {!echecs.modeles && templates.length === 0 && (
             <p className="text-xs text-muted-foreground">Chargement…</p>
           )}
         </CardContent>
