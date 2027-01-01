@@ -121,6 +121,8 @@ class Notification(models.Model):
     # ``created_at`` prend la dernière heure, ``premiere_le`` garde la première.
     occurrences = models.PositiveIntegerField(default=1, db_default=1)
     premiere_le = models.DateTimeField(null=True, blank=True)
+    # NT-39 — envoyée pendant les heures calmes de la personne, à cet instant.
+    retenue_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Notification'
@@ -143,6 +145,26 @@ class Notification(models.Model):
 
     def __str__(self):
         return f'{self.get_event_type_display()} → {self.recipient_id}'
+
+
+class HeuresNotification(models.Model):
+    """NT-40 — les heures où une personne veut être prévenue ; sans ligne,
+    celles de sa société. Lecture et écriture : ``heures.py``."""
+    company = models.ForeignKey(
+        'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
+        related_name='+')
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: composition (utilisateur)
+        related_name='heures_notification')
+    debut = models.TimeField()
+    fin = models.TimeField()
+
+    class Meta:
+        verbose_name = 'Heures de notification'
+        verbose_name_plural = 'Heures de notification'
+
+    def __str__(self):
+        return f'{self.user_id} : {self.debut:%H:%M}-{self.fin:%H:%M}'
 
 
 class NotificationPreference(models.Model):

@@ -179,6 +179,7 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
       objet: 'كريم بناني, Fès', phrase: 'Yassine vous confie ce prospect.',
       auteur_nom: 'Yassine Alami', category: 'ventes',
       created_at: new Date(Date.now() - 28 * 60000).toISOString(),
+      retenue_le: '2026-12-30T22:10:00',
     }])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
@@ -189,6 +190,7 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('Yassine vous confie ce prospect.')).toBeInTheDocument()
     expect(screen.getByText('YA')).toBeInTheDocument()
     expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
+    expect(screen.getByText(/^Reçu pendant vos heures calmes, /)).toBeInTheDocument()
     expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
   })
 

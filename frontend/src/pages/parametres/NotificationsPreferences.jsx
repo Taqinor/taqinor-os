@@ -4,6 +4,7 @@ import PageHeader from '../../components/layout/PageHeader'
 import { Button, Card, CardContent, EmptyState, Input, Spinner, toast } from '../../ui'
 import notificationsApi from '../../api/notificationsApi'
 import Canaux from '../../features/notifications/reglages/Canaux'
+import Heures from '../../features/notifications/reglages/Heures'
 import Famille from '../../features/notifications/reglages/Famille'
 import {
   chercher, parFamille, pourAnnuler,
@@ -52,7 +53,10 @@ export default function NotificationsPreferences() {
       .then((r) => {
         if (numero !== dernier.current) return
         setTypes(r.data)
-        setEnregistre({ texte, retour: annulable ? retour : null })
+        setEnregistre({
+          texte,
+          annuler: annulable ? () => regler(retour, 'réglage d’avant remis', false) : null,
+        })
       })
       .catch((err) => {
         console.warn('NotificationsPreferences.regler : échec', err)
@@ -81,9 +85,9 @@ export default function NotificationsPreferences() {
           <>
             <Check className="size-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1 py-2 font-medium">Enregistré : {enregistre.texte}</span>
-            {enregistre.retour && (
+            {enregistre.annuler && (
               <Button variant="ghost" className="min-h-11"
-                      onClick={() => regler(enregistre.retour, 'réglage d’avant remis', false)}>
+                      onClick={enregistre.annuler}>
                 Annuler
               </Button>
             )}
@@ -92,6 +96,7 @@ export default function NotificationsPreferences() {
       </div>
       <Canaux canaux={canaux} setCanaux={setCanaux}
               emailActif={emailActif} basculerEmail={basculerEmail} />
+      <Heures noter={(texte, annuler) => setEnregistre({ texte, annuler })} />
       <Card>
         <CardContent className="pt-4 sm:pt-6">
           {loading ? (

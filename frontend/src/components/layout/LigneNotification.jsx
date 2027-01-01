@@ -2,7 +2,7 @@
 // Le dossier et la phrase viennent du serveur (`gabarit.py`) ; une notification
 // plus ancienne n'en a pas : on montre alors son titre et son texte.
 import {
-  Banknote, Bell, Check, EyeOff, FileText, HardHat, MessageSquare, Package,
+  Banknote, Bell, Check, EyeOff, FileText, HardHat, MessageSquare, MoonStar, Package,
   ShieldCheck, UserRound, Wrench,
 } from 'lucide-react'
 // Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
@@ -46,6 +46,12 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
             )}
           </span>
           {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
+          {n.retenue_le && (
+            <span className="nb-ligne-calme">
+              <MoonStar size={13} aria-hidden="true" />
+              Reçu pendant vos heures calmes, {quandCourt(n.retenue_le)}
+            </span>
+          )}
         </span>
       </button>
       {children}

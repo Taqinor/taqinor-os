@@ -73,6 +73,8 @@ def regrouper(ligne, maintenant=None):
         if not retouche:
             deja.occurrences += 1
             deja.premiere_le = premiere
+        if deja.programmee_pour is None:
+            deja.retenue_le = None
         deja.created_at = maintenant
         deja.read, deja.read_at = False, None
         deja.save()

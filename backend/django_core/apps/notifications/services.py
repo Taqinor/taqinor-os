@@ -536,7 +536,7 @@ def notify_many(recipients, event_type, title, body='', link=None, company=None,
     return created
 
 
-def _report_hors_fenetre(event_type, company, respect_quiet_hours):
+def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None):
     """N1 — l'instant où une notification émise MAINTENANT doit être livrée,
     ou ``None`` si elle part tout de suite.
 
@@ -570,9 +570,8 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours):
     if event_type in (immediates or ()):
         return None
     try:
-        from . import selectors as notifications_selectors
-        fenetre = notifications_selectors.fenetre_notifications(
-            company, timezone.now())
+        from .heures import fenetre_de  # NT-40
+        fenetre = fenetre_de(user, company, timezone.now())
     except Exception:  # pragma: no cover - défensif
         logger.warning("report hors fenetre : échec ignoré, comportement dégradé", exc_info=True)
         return None
@@ -712,7 +711,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
     from .resume_directeur import va_au_resume
     au_resume = va_au_resume(user, event_type, company, reason)
     programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
-        event_type, company, respect_quiet_hours)
+        event_type, company, respect_quiet_hours, user)
     ligne_cloche = dict(
         company=company, recipient=user, event_type=event_type,
         title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
@@ -742,7 +741,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
             with transaction.atomic():
                 ligne = Notification.objects.create(
                     **ligne_cloche, programmee_pour=programmee_pour,
-                    sans_email=bool(skip_email), au_resume=au_resume)
+                    sans_email=bool(skip_email), au_resume=au_resume,
+                    retenue_le=None if au_resume else timezone.now())
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification différée échouée : %s', exc)
             return None
