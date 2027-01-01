@@ -22,7 +22,6 @@ import { notifyBulkUpdateWithUndo } from '../../ui/datatable/notifyBulkUpdateWit
 import {
   EMPTY_TICKET_FILTERS,
   TICKET_STATUSES,
-  TICKET_STATUS_COLORS,
   // APX30 — la liste des statuts OUVERTS vient de la source unique
   // (features/sav/ticketStatuses), jamais d'un littéral recopié ici.
   TICKET_OPEN_STATUSES,
@@ -57,6 +56,7 @@ import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import {
+  StatutIcone,
   StatutPill,
   PrioriteBadge,
   TicketSlaBadge,
@@ -75,18 +75,14 @@ import { AffecterDaterDialog } from '../../components/sav/AffecterDaterDialog'
 const TP_ECRAN = 'sav.tickets'
 
 // L295 — colonne Kanban (un statut) : cartes ticket cliquables, couleur de
-// statut (TICKET_STATUS_COLORS) en bandeau de tête. Ordre funnel garanti par
+// statut (mot + icône) en bandeau de tête. Ordre funnel garanti par
 // l'appelant (TICKET_STATUSES). Couleur jamais le seul signal — le libellé reste.
 export function KanbanColumn({ statut, tickets, onSelect }) {
   return (
     <div className="flex w-64 shrink-0 flex-col gap-2">
-      <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm font-semibold"
-           style={{ background: `${TICKET_STATUS_COLORS[statut]}1a`, color: TICKET_STATUS_COLORS[statut] }}>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full" style={{ background: TICKET_STATUS_COLORS[statut] }} />
-          {statusLabel(statut)}
-        </span>
-        <span className="rounded-full bg-card px-1.5 text-xs text-muted-foreground">{tickets.length}</span>
+      <div className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5">
+        <StatutPill statut={statut} />
+        <span className="text-xs text-muted-foreground">{tickets.length}</span>
       </div>
       <div className="flex flex-col gap-2">
         {tickets.length === 0 && <p className="px-1 text-xs text-muted-foreground">—</p>}
@@ -95,7 +91,7 @@ export function KanbanColumn({ statut, tickets, onSelect }) {
                   className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 text-left text-sm hover:border-primary/40">
             <span className="flex items-center gap-1.5 font-medium">
               {t.reference}
-              {t.annule && <Badge tone="danger">Annulé</Badge>}
+              {t.annule && <Badge tone="neutral">Annulé</Badge>}
             </span>
             <span className="text-xs text-muted-foreground">{t.client_nom ?? '—'}</span>
             <span className="flex flex-wrap items-center gap-1">
@@ -355,7 +351,7 @@ export default function TicketsPage() {
       cell: (_v, row) => (
         <span className="flex items-center gap-1.5 font-medium">
           {row.reference}
-          {row.annule && <Badge tone="danger">Annulé</Badge>}
+          {row.annule && <Badge tone="neutral">Annulé</Badge>}
         </span>
       ),
       accessor: (r) => r.reference,
@@ -377,7 +373,7 @@ export default function TicketsPage() {
       // (négatif = retard), donc un tri croissant remonte les dépassements en
       // premier et laisse les tickets sans SLA en fin de liste.
       id: 'sla',
-      header: 'SLA',
+      header: 'Délai',
       width: 200,
       searchable: false,
       sortable: true,
@@ -420,7 +416,7 @@ export default function TicketsPage() {
 
   return refuse && !peutLire ? <TicketsReserves /> : ( // P49-03 — un refus de droit n'est pas une panne
     <TooltipProvider delayDuration={200}>
-      <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1">
+      <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1 tabular-nums">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight">Tickets SAV</h1>
@@ -430,10 +426,11 @@ export default function TicketsPage() {
           </div>
           {/* MB5 — segmenté + bouton export : deux lignes sous 375px au lieu de déborder horizontalement. */}
           <div className="flex flex-wrap items-center gap-2">
-            {peutGerer && <Button size="sm" onClick={() => openQuickCreate('ticket')}><Plus /> Nouveau ticket</Button>}{/* T4-V2-025 */}
+            {peutGerer && <Button size="sm" className="max-sm:min-h-11" onClick={() => openQuickCreate('ticket')}><Plus /> Nouveau ticket</Button>}{/* T4-V2-025 */}
             {/* L295 — bascule Table / Kanban. */}
             <Segmented
               size="sm"
+              className="max-sm:[&_button]:min-h-11"
               value={view}
               onChange={setView}
               options={[
@@ -444,7 +441,7 @@ export default function TicketsPage() {
             />
             {/* VX79 — « Copier le lien » du ticket ouvert : URL INTERNE partageable (/sav?id=<pk>), pour un collègue. */}
             {detailTicket && (
-              <Button variant="ghost" size="sm"
+              <Button variant="ghost" size="sm" className="max-sm:min-h-11"
                       onClick={() => copierLien(detailTicket)}
                       title="Copier le lien interne de ce ticket (à envoyer à un collègue)">
                 <Link2 /> Copier le lien
@@ -458,13 +455,13 @@ export default function TicketsPage() {
 
         {/* L306/L314 — rangée de comptes par statut (ordre funnel). */}
         {!loading && !error && (
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Comptes par statut" className="flex flex-wrap gap-2">
             {counts.map((c) => (
-              <button key={c.key} type="button"
+              <button key={c.key} type="button" aria-pressed={filters.statut === c.key}
                       onClick={() => setFilters((f) => filtresPourStatut(f, c.key))}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                      className={`flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors max-sm:min-h-11 ${
                         filters.statut === c.key ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}>
-                <span className="size-2 rounded-full" style={{ background: TICKET_STATUS_COLORS[c.key] }} />
+                <StatutIcone statut={c.key} />
                 {c.label}
                 <span className="font-semibold">{c.count}</span>
               </button>

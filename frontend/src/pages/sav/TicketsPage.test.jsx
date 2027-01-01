@@ -42,44 +42,45 @@ import {
    présentation (ton de statut, badge SLA, colonne Kanban) qui encodent cette
    refonte — la couleur n'est jamais le seul signal : le LIBELLÉ reste toujours. */
 
-// Le point coloré du StatusPill encode le ton (bg-success/bg-warning/…) : on
-// l'utilise pour vérifier le mapping statut → ton sans dépendre du thème.
-const DOT_CLASS = {
-  neutral: 'bg-muted-foreground', info: 'bg-info', success: 'bg-success',
-  warning: 'bg-warning', danger: 'bg-destructive',
+// XS-B3 — un état se lit par le mot, l'icône ET la couleur (jetons partagés).
+const CLASSE_TON = {
+  nouveau: 'bg-muted', planifie: 'text-info', en_cours: 'text-warning-text',
+  resolu: 'text-success-text', cloture: 'bg-muted',
 }
 
 describe('StatutPill (J144 — statut ticket → ton + libellé FR)', () => {
-  it('chaque statut canonique rend un libellé FR et un point coloré défini', () => {
+  it('XS-B3 — chaque statut : mot FR, icône et ton (clôturé en gris)', () => {
+    const icones = new Set()
     for (const k of TICKET_STATUSES) {
       const { container, unmount } = render(<StatutPill statut={k} />)
       // Libellé FR visible (jamais la clé brute).
       expect(screen.getByText(TICKET_STATUS_LABELS[k])).toBeInTheDocument()
-      // Un point coloré d'un ton CONNU est rendu (la couleur n'est jamais seule).
-      const hasKnownDot = Object.values(DOT_CLASS)
-        .some((cls) => container.querySelector(`.${cls}`))
-      expect(hasKnownDot).toBe(true)
+      expect(container.firstChild.className).toContain(CLASSE_TON[k])
+      expect(container.firstChild.className).not.toMatch(/destructive/)
+      icones.add(container.querySelector('svg')?.getAttribute('class'))
       unmount()
     }
-  })
-
-  it('affiche le libellé FR du statut (jamais la clé brute)', () => {
-    render(<StatutPill statut="en_cours" />)
-    expect(screen.getByText(TICKET_STATUS_LABELS.en_cours)).toBeInTheDocument()
-  })
-
-  it('résolu → point coloré succès', () => {
-    const { container } = render(<StatutPill statut="resolu" />)
-    expect(container.querySelector(`.${DOT_CLASS.success}`)).toBeTruthy()
+    expect(icones.size).toBe(TICKET_STATUSES.length)
   })
 
   it('statut inconnu → ton neutre (jamais une erreur)', () => {
     const { container } = render(<StatutPill statut="zzz" />)
-    expect(container.querySelector(`.${DOT_CLASS.neutral}`)).toBeTruthy()
+    expect(container.firstChild.className).toContain('bg-muted')
   })
 })
 
 describe('PrioriteBadge (J144)', () => {
+  it('XS-B3 — la priorité se lit par un signe propre, jamais en rouge', () => {
+    const signes = new Set()
+    for (const k of Object.keys(TICKET_PRIORITE_LABELS)) {
+      const { container, unmount } = render(<PrioriteBadge value={k} />)
+      expect(container.firstChild.className).not.toMatch(/destructive/)
+      signes.add(container.querySelector('svg')?.getAttribute('class'))
+      unmount()
+    }
+    expect(signes.size).toBe(Object.keys(TICKET_PRIORITE_LABELS).length)
+  })
+
   it('affiche le libellé FR de la priorité', () => {
     render(<PrioriteBadge value="urgente" />)
     expect(screen.getByText(TICKET_PRIORITE_LABELS.urgente)).toBeInTheDocument()
@@ -776,5 +777,30 @@ describe('TicketsPage — XS-S8 filtres actifs', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await waitFor(() => expect(document.querySelector('aside')).toBeNull())
     expect(adresse()).toBe('?priorite=normale')
+  }, 60000)
+})
+
+describe('TicketsPage — XS-B1/B3 lisibilité de la liste', () => {
+  it('un ticket annulé est marqué en gris, jamais en rouge', () => {
+    render(<KanbanColumn statut="nouveau" onSelect={() => {}}
+      tickets={[{ id: 3, reference: 'SAV-3', statut: 'nouveau', priorite: 'urgente', annule: true }]} />)
+    expect(screen.getByText('Annulé').className).not.toMatch(/destructive/)
+  })
+
+  it('en-tête de colonne Kanban : icône et jetons, aucune couleur posée à la main', () => {
+    const { container } = render(<KanbanColumn statut="en_cours" tickets={[]} onSelect={() => {}} />)
+    expect(container.querySelector('[style]')).toBeNull()
+    expect(container.querySelector('svg')).not.toBeNull()
+  })
+
+  it('comptes par statut avec icône ; chiffres de même largeur ; « Délai » en français', async () => {
+    rendreListe()
+    expect(await screen.findByRole('columnheader', { name: /Délai/ })).toBeInTheDocument()
+    const groupe = screen.getByRole('group', { name: 'Comptes par statut' })
+    for (const puce of within(groupe).getAllByRole('button')) {
+      expect(puce.querySelector('svg')).not.toBeNull()
+    }
+    expect(groupe.querySelector('[style]')).toBeNull()
+    expect(document.querySelector('.ui-root').className).toMatch(/tabular-nums/)
   }, 60000)
 })
