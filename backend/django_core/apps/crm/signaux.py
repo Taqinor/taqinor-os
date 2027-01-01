@@ -40,6 +40,13 @@ def _issues_joint():
     return ISSUES_CLIENT_JOINT
 
 
+def _issues_joint_du_score():
+    """Ce que le SCORE compte comme « client joint » : les mêmes issues SANS la
+    visite acceptée. La compter avancerait l'attribution automatique
+    (``leads_score.maybe_assign_mql``) : le fondateur n'en a pas décidé."""
+    return tuple(i for i in _issues_joint() if i != 'visite_acceptee')
+
+
 #: Marqueur « ce lead ne porte PAS l'annotation » — distinct d'une annotation
 #: présente qui vaut ``None`` (le fait existe, il est simplement vide).
 _ABSENT = object()
@@ -103,11 +110,10 @@ def _questionnaire_repondu_le(lead):
         return None
 
 
-def _derniere_activite_le(lead, *, issues=None):
+def _derniere_activite_le(lead, *, issues=None,
+                          annotation='sig_derniere_activite'):
     """Instant de la dernière ligne de chatter, éventuellement filtrée."""
-    depuis_annotation = _annotation(
-        lead,
-        'sig_derniere_activite_jointe' if issues else 'sig_derniere_activite')
+    depuis_annotation = _annotation(lead, annotation)
     if depuis_annotation is not _ABSENT:
         return depuis_annotation
     try:
@@ -133,12 +139,12 @@ def _q_contact():
 
 def _activites_le(lead):
     """L5F-300 — ``(dernière ligne du journal, dernier contact, dernier appel
-    joint)`` : le dernier contact est un appel, un WhatsApp ou un e-mail ; la
+    joint, le même sans la visite acceptée)`` : le dernier contact est un appel, un WhatsApp ou un e-mail ; la
     ligne de création, une note ou une modification n'en sont pas un. Les
-    trois annotations quand elles sont là, sinon UNE requête pour les trois."""
+    annotations quand elles sont là, sinon UNE requête pour toutes."""
     annotes = tuple(_annotation(lead, nom) for nom in (
         'sig_derniere_activite', 'sig_dernier_contact',
-        'sig_derniere_activite_jointe'))
+        'sig_derniere_activite_jointe', 'sig_derniere_activite_jointe_score'))
     if _ABSENT not in annotes:
         return annotes
     try:
@@ -148,11 +154,14 @@ def _activites_le(lead):
         lu = LeadActivity.objects.filter(lead=lead).aggregate(
             derniere=Max('created_at'),
             contact=Max('created_at', filter=_q_contact()),
-            jointe=Max('created_at', filter=Q(outcome__in=_issues_joint())))
-        return lu.get('derniere'), lu.get('contact'), lu.get('jointe')
+            jointe=Max('created_at', filter=Q(outcome__in=_issues_joint())),
+            score=Max('created_at',
+                      filter=Q(outcome__in=_issues_joint_du_score())))
+        return (lu.get('derniere'), lu.get('contact'), lu.get('jointe'),
+                lu.get('score'))
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("activites le : échec ignoré, comportement dégradé", exc_info=True)
-        return None, None, None
+        return None, None, None, None
 
 
 def lire_le_dossier(lead):
@@ -176,7 +185,7 @@ def fraicheur_du_dossier(lead, lu=None):
     lu = lu or lire_le_dossier(lead)
     if lu is None:
         return None, None
-    derniere, contact, _jointe = lu['activites']
+    derniere, contact, _jointe, _score = lu['activites']
     echanges = [
         contact,
         lu['engagement'].get('derniere_vue'),
@@ -193,7 +202,8 @@ def signaux_comportement(lead, lu=None):
     """Les signaux de comportement d'un lead, tous déjà en base.
 
     Renvoie ``{proposition_ouverte, proposition_rouverte, lue_en_detail,
-    questionnaire_repondu, rappel_demande, client_joint}`` — des booléens,
+    questionnaire_repondu, rappel_demande, client_joint, client_joint_score}``
+    (le dernier : la règle que lit le score, L5F-267) — des booléens,
     jamais des scores : la pondération vit dans ``scoring``, à un seul
     endroit.
     """
@@ -202,12 +212,19 @@ def signaux_comportement(lead, lu=None):
             'proposition_ouverte': False, 'proposition_rouverte': False,
             'lue_en_detail': False, 'questionnaire_repondu': False,
             'rappel_demande': False, 'client_joint': False,
+            'client_joint_score': False,
         }
     engagement = lu['engagement'] if lu else _engagement_proposition(lead)
     questionnaire = (lu['questionnaire'] if lu
                      else _questionnaire_repondu_le(lead))
     jointe = (lu['activites'][2] if lu
-              else _derniere_activite_le(lead, issues=_issues_joint()))
+              else _derniere_activite_le(
+                  lead, issues=_issues_joint(),
+                  annotation='sig_derniere_activite_jointe'))
+    jointe_score = (lu['activites'][3] if lu
+                    else _derniere_activite_le(
+                        lead, issues=_issues_joint_du_score(),
+                        annotation='sig_derniere_activite_jointe_score'))
     return {
         'proposition_ouverte': bool(engagement.get('ouverte')),
         # « Rouverte » = revenue DESSUS, pas juste ouverte une fois.
@@ -217,6 +234,7 @@ def signaux_comportement(lead, lu=None):
         'rappel_demande': getattr(
             lead, 'contact_preference_set_at', None) is not None,
         'client_joint': jointe is not None,
+        'client_joint_score': jointe_score is not None,
     }
 
 
@@ -280,6 +298,12 @@ def annotations_signaux():
             activites.annotate(
                 valeur=Max('created_at',
                            filter=Q(outcome__in=_issues_joint()))
+            ).values('valeur')[:1],
+            output_field=DateTimeField()),
+        'sig_derniere_activite_jointe_score': Subquery(
+            activites.annotate(
+                valeur=Max('created_at',
+                           filter=Q(outcome__in=_issues_joint_du_score()))
             ).values('valeur')[:1],
             output_field=DateTimeField()),
         'sig_dernier_contact': Subquery(

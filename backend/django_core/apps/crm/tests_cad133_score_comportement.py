@@ -122,6 +122,11 @@ class SignauxTests(TestCase):
                     {le.pk for le in lus
                      if signaux.signaux_comportement(le)['client_joint']},
                     attendus)
+            # Le score, lui, ne change pas : la visite acceptée n'y vaut rien.
+            for lus in (leads, leads.annotate(**signaux.annotations_signaux())):
+                self.assertEqual(
+                    {le.nom for le in lus if scoring._behaviour_score(le)},
+                    {'Issue joint', 'Issue interesse'})
         controle = _cohorte_hebdo(
             self.company, leads, None, MAINTENANT.date())
         self.assertEqual(sum(s['joints_14j'] for s in controle), 3)
