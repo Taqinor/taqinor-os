@@ -2,7 +2,7 @@
 
 Sert à compter ce qu'un tour apporte de NEUF. Un thème = une idée qui changerait l'écran ou une règle d'envoi. Une lane
 compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'un thème listé n'est PAS un thème neuf.
-État après le tour 6 (01/01/2027) : 93 thèmes (58 après le tour 3, 17 ajoutés au tour 4, 8 au tour 5, 10 au tour 6).
+État final après le tour 7 (01/01/2027) : 106 thèmes (59 après le tour 3, 17 ajoutés au tour 4, 8 au tour 5, 10 au tour 6, 12 au tour 7).
 
 ## Fonctions (F)
 - F1 Le destinataire dépend de son lien avec l'objet (assigné, mentionné, abonné, rôle) ; abonnement implicite par geste.
@@ -40,6 +40,11 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - F33 Ne pas notifier quelqu'un de son propre geste (cas à part : l'automatisation qu'il a lancée).
 - F34 Notification dans la langue du destinataire, avec repli.
 - F35 Le droit de voir l'objet borne les destinataires, résumés compris (mince).
+- F36 Chaque message d'un canal payant a un prix (WhatsApp au Maroc) : il entre dans le choix du canal et de la fréquence.
+- F37 Profils de règles appliqués à des groupes d'objets (catégorie de chantier, client prioritaire).
+- F38 Un nouveau lecteur (lien transféré) est un signal distinct d'une réouverture.
+- F39 Alerter sur une absence : plus de données, devis envoyé jamais ouvert, intérêt qui retombe.
+- F40 Chaque type d'alerte porte sa marche à suivre.
 
 ## Facilité et beauté (S, B)
 - S1 Moins et regroupé (lots, environ trois par jour) aide ; zéro notification n'aide pas (anxiété, peur de rater).
@@ -79,6 +84,13 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - S35 SMS : les caractères accentués ramènent un message à 70 caractères.
 - S36 « Voir plus » avec retour au même endroit.
 - S37 SMS au Maroc : expéditeur à préenregistrer (une seule source fournisseur).
+- S38 Avatar de l'auteur avec un petit badge du type d'événement.
+- S39 Deux densités au choix dans la même liste (aérée, une ligne).
+- S40 Calme visuel : fond neutre, filets et icônes atténués, couleur réservée au signal.
+- S41 Disposition habituelle et peu complexe plutôt qu'originale.
+- S42 Contraste 4,5:1 tenu aussi pour le texte secondaire et les rangées lues ; pas de graisses fines.
+- S43 Échelle de tailles fixe et courte (14 / 13 / 12), chiffres tabulaires.
+- S44 Réglages enregistrés dès le geste, sans bouton « Enregistrer ».
 
 ## Voix (V)
 - V1 Le bruit fait rater ou ne plus lire l'important.
