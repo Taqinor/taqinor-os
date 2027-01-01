@@ -156,7 +156,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
         </nav>
       </header>
       <main id="contenu" tabIndex={-1}
-            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14">
+            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14 pointer-coarse:[&_:is(a,button).bg-primary]:min-w-28">
         {children}
       </main>
     </div>

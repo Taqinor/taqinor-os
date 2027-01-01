@@ -62,4 +62,13 @@ describe('Coquille du portail', () => {
     await waitFor(() => expect(defiler).toHaveBeenCalled())
     expect(defiler.mock.contexts[0].textContent).toBe('Mes données')
   })
+
+  it('PT-02 : en arabe, même largeur tenue, sens de droite à gauche, contenu rendu', async () => {
+    api.langue.mockResolvedValue({ data: { langue: 'ar' } })
+    const { container } = renderCoquille()
+    await waitFor(() => expect(container.firstChild.getAttribute('dir')).toBe('rtl'))
+    expect(classes(container.firstChild)).toEqual(expect.arrayContaining(['w-full', 'min-w-0']))
+    expect(screen.getByRole('heading', { name: 'Contenu' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'لوحة التحكم' })).toBeTruthy()
+  })
 })
