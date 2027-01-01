@@ -157,7 +157,9 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
   // L5F-308 — toute la mise au Froid refusée : les motifs du serveur (sinon `null`).
   const refusFroid = (params, data) => (
     params.parc_raison && data?.skipped?.length && !data.updated && !data.unchanged
-      ? [...new Set(data.skipped.map((s) => s.reason))] : null)
+      // Le serveur donne sa phrase par champ (`erreurs.parc_raison`) ; sinon celles des fiches.
+      ? (data.erreurs?.parc_raison?.length ? data.erreurs.parc_raison
+        : [...new Set(data.skipped.map((s) => s.reason))]) : null)
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]

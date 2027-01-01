@@ -86,6 +86,12 @@ describe('LeadsPage — barre d\'actions en masse', () => {
     ['toutes les fiches écartées (200)', () => crmApi.bulkLeads.mockResolvedValue({
       data: { updated: 0, unchanged: 0, skipped: [{ id: 1, nom: 'Alpha', reason: REFUS_MASSE }] },
     })],
+    ['toutes les fiches écartées, phrase par champ servie (200)', () => crmApi.bulkLeads.mockResolvedValue({
+      data: {
+        updated: 0, unchanged: 0, erreurs: { parc_raison: [REFUS_MASSE] },
+        skipped: [{ id: 1, nom: 'Alpha', reason: 'autre texte, par fiche', champ: 'parc_raison' }],
+      },
+    })],
   ])('mise au Froid en masse, %s : le texte du serveur sous la raison, sans bandeau', async (_, refuser) => {
     refuser()
     await ouvrirListeEtCocher('Alpha')
