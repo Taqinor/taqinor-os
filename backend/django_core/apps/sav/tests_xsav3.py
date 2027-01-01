@@ -22,7 +22,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.stock.models import Produit
-from apps.installations.models import Installation
+from apps.installations.models import (
+    ConsommationLigne, Installation, Intervention, MaterielConsommation)
 from apps.sav.models import Ticket, PieceConsommee
 from apps.ventes.models import Devis
 
@@ -120,6 +121,38 @@ class XSAV3CreerDevisTest(TestCase):
         # Prix de VENTE catalogue — jamais prix_achat.
         self.assertEqual(ligne.prix_unitaire, self.produit.prix_vente)
         self.assertNotEqual(ligne.prix_unitaire, self.produit.prix_achat)
+
+    def test_devis_reprend_les_pieces_de_la_facture(self):
+        """ACSV53 — pièces du ticket ET de la fiche d'intervention ; une pièce
+        sans prix de vente reste visible à 0, « (prix à compléter) »."""
+        cable = Produit.objects.create(
+            company=self.company, nom='Câble', sku='CAB-XSAV3',
+            prix_achat=Decimal('7'), prix_vente=Decimal('0'))
+        PieceConsommee.objects.create(
+            company=self.company, ticket=self.ticket, produit=self.produit,
+            quantite=Decimal('1'), created_by=self.user)
+        intervention = Intervention.objects.create(
+            company=self.company, installation=self.inst, ticket=self.ticket,
+            type_intervention='depannage', created_by=self.user)
+        conso = MaterielConsommation.objects.create(
+            company=self.company, intervention=intervention, valide=True)
+        ConsommationLigne.objects.create(
+            company=self.company, consommation=conso, produit=cable,
+            designation=cable.nom, quantite_utilisee=Decimal('3'),
+            stock_applique=True)
+        self.ticket.heures_main_oeuvre = Decimal('2')
+        self.ticket.save(update_fields=['heures_main_oeuvre'])
+        resp = self.api.post(
+            f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
+            {}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        devis = Devis.objects.get(pk=resp.data['devis_id'])
+        lignes = [(li.produit_id, li.designation, li.quantite, li.prix_unitaire)
+                  for li in devis.lignes.order_by('pk')]
+        self.assertEqual(lignes, [
+            (self.produit.id, 'Onduleur Y', Decimal('1'), Decimal('900')),
+            (cable.id, 'Câble (prix à compléter)', Decimal('3'), Decimal('0')),
+        ])
 
     def test_ticket_sous_garantie_bloque_creation(self):
         equip = None

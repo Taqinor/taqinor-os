@@ -64,6 +64,7 @@ from .query_params import (
     actifs_en_liste, archives_incluses, choix_param, date_param, entier_param,
 )
 from .pdf import fiche_synthese_ticket_pdf, rapport_intervention_pdf
+from .pieces_ticket import lignes_devis_reparation, pieces_facturables
 from .serializers import (
     DowntimeEntreeSerializer, EquipementSerializer, TicketSerializer, TicketActivitySerializer,
     PieceConsommeeSerializer, PieceRetireeSerializer, PretEquipementSerializer,
@@ -2357,12 +2358,9 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                             status=decision['http'])
         couverture = decision['couverture']
         sous_garantie = decision['couvert']
-        from apps.installations.selectors import consommations_appliquees_du_ticket
-        pieces = list(ticket.pieces.select_related('produit')) + (  # ACSV53 — F11 appliquée
-            consommations_appliquees_du_ticket(ticket.company, ticket.id))
         facture = generer_facture_ticket_sav(
-            ticket=ticket, sous_garantie=sous_garantie, pieces=pieces,
-            user=request.user)
+            ticket=ticket, sous_garantie=sous_garantie,
+            pieces=pieces_facturables(ticket), user=request.user)
         activity.log_note(
             ticket, request.user,
             f'Facture {facture.reference} générée depuis le ticket '
@@ -2890,17 +2888,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
         lignes = request.data.get('lignes')
         if lignes is None:
-            # Pré-remplissage depuis les pièces consommées du ticket,
-            # valorisées au prix de VENTE catalogue (jamais prix_achat).
-            lignes = []
-            for piece in ticket.pieces.select_related('produit'):
-                produit = piece.produit
-                lignes.append({
-                    'produit_id': produit.id,
-                    'designation': produit.nom,
-                    'quantite': piece.quantite,
-                    'prix_unitaire': produit.prix_vente,
-                })
+            lignes = lignes_devis_reparation(ticket)  # ACSV53 — comme la facture
         else:
             erreurs = self._produits_lignes_hors_societe(ticket.company, lignes)
             if erreurs:
