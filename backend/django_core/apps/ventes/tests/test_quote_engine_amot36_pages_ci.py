@@ -417,14 +417,16 @@ class CapaciteNominaleClientTests(SimpleTestCase):
         from apps.ventes.quote_engine.ci.mentions import (
             depart_une_batterie_option_avec, valeur_option_avec)
         from apps.ventes.quote_engine.industriel import finance_deux
+        from apps.ventes.quote_engine.montants import format_langue
         from apps.ventes.tests.test_qjr120_hypotheses_industriel import _data
         for lg, cap, une in (("fr", "46,1", "5,12"), ("en", "46.1", "5.12"),
                              ("ar", "46,1", "5,12")):
             data = _avec_nominal(_option_avec_chiffree(_data()))
             data["langue_sortie"] = lg
             d = i_renderer._augment(data)
-            carte = finance_deux._titre_option(
-                d, {"cle": "avec"}, lambda cle, defaut="", **_k: defaut)[1]
+            with format_langue(data):  # le contexte posé par le rendu réel (séparateur)
+                carte = finance_deux._titre_option(
+                    d, {"cle": "avec"}, lambda cle, defaut="", **_k: defaut)[1]
             textes = {
                 "option": (valeur_option_avec(data)["textes"][lg], cap),
                 "carte": (_texte_client(carte), cap),
