@@ -224,6 +224,9 @@ export default function LeadWorkspace({
   // intervalle calme et à l'arrivée d'une notification de CE lead (useHistoriqueLead) ; `refreshHistorique` reste le geste
   // des actions de l'utilisateur (note, appel, épingle).
   const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
+  // L5F-216 — le lead qui a une étape de suivi ouverte (dit par le panneau).
+  const [etapeOuverte, setEtapeOuverte] = useState(null)
+  const noterEtape = useCallback((id, ouverte) => setEtapeOuverte(ouverte ? id : null), [])
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -586,7 +589,7 @@ export default function LeadWorkspace({
             {isMobile && bandeauExemple}
             <IdentityRail
               state={state} onAction={onAction} contact={contact} doublonsEnDirect={doublonsEnDirect}
-              historique={historique} compact={isMobile}
+              historique={historique} compact={isMobile} onEtape={noterEtape}
               reloadToken={relanceVersion} onRelanceChanged={apresGesteRelance}
               onFusion={() => { if (variant !== 'page') onSaved?.() }}
             />
@@ -607,8 +610,8 @@ export default function LeadWorkspace({
                   historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
                   // F4 — voir la déclaration de relanceVersion plus haut.
                   relanceVersion, onRelanceChanged: apresGesteRelance,
-                  // Fiche d'exemple : sa date de relance est déjà sous la prochaine action.
-                  sansRelance: !!state.server?.exemple,
+                  // Une seule fois : sous la prochaine action (fiche d'exemple) ou par « Reporter ».
+                  sansRelance: !!state.server?.exemple || etapeOuverte === leadId,
                 },
               }}
             />

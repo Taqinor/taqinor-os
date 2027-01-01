@@ -15,6 +15,7 @@ import RondCanal from './RondCanal'
 import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
 import { formatDate } from '../../../lib/format'
+import { jourTitre } from '../relances/datesSuivi'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
 
@@ -77,6 +78,11 @@ function PieceJointe({ a }) {
 }
 
 // Titre et détail d'une entrée. `note` : le titre est le texte d'une note (bulle).
+// L5F-216 — le journal sert des dates « 2026-12-28 » : la fiche les écrit en clair.
+const datesEnClair = (valeur) => (typeof valeur === 'string'
+  ? valeur.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (jour) => jourTitre(jour))
+  : valeur)
+
 function lireEntree(a) {
   const resultat = OUTCOME_LABELS[a.outcome]
   const avec = (mot) => (a.body ? <>{mot} : {dansLaLigne(a.body)}</> : mot)
@@ -97,7 +103,7 @@ function lireEntree(a) {
     case 'email': return { titre: avec('E-mail'), detail: [resultat] }
     case 'creation': return { titre: a.body || 'Lead créé' }
     case 'modification':
-      return { titre: <>{a.field_label}&nbsp;: {a.old_value} → <strong>{a.new_value}</strong></> }
+      return { titre: <>{a.field_label}&nbsp;: {datesEnClair(a.old_value)} → <strong>{datesEnClair(a.new_value)}</strong></> }
     default:
       if (LIBELLES_DEVIS[a.kind]) return { titre: LIBELLES_DEVIS[a.kind], detail: [a.body] }
       return { titre: a.body || 'Autre événement' }
@@ -295,7 +301,7 @@ export default function TimelineTab({
   const [pcForm, setPcForm] = useState({ canal: 'site_web', source: '', detail: '' })
   const [pcSaving, setPcSaving] = useState(false)
 
-  const ajouterPointContact = useCallback((event) => {
+  const ajouterPointContact = (event) => {
     event.preventDefault()
     if (!leadId) return
     setPcSaving(true)
@@ -311,7 +317,7 @@ export default function TimelineTab({
       .catch((err) => toastError(errorMessageFrom(
         err, "Le point de contact n'a pas pu être enregistré — réessayez.")))
       .finally(() => setPcSaving(false))
-  }, [leadId, pcForm])
+  }
 
   // ── Épingler / désépingler (backend LW28) ────────────────────────────────
   const togglePin = useCallback((item) => {
