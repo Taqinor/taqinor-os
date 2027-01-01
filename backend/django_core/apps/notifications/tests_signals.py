@@ -566,6 +566,10 @@ class DestinatairesLiesTests(SocleRoles):
             {magasinier, self.directeur})
         self.assertNotIn(magasinier, resolve_recipients(
             self.company, EventType.DEVIS_EXPIRED))
+        # Sans Directeur, le magasin est toujours prévenu.
+        User.objects.filter(pk=self.directeur.pk).update(is_active=False)
+        self.assertIn(magasinier, resolve_recipients(
+            self.company, EventType.STOCK_LOW))
 
 
 class ResumeDuDirecteurTests(SocleRoles):
