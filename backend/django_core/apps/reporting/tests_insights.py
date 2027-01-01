@@ -487,6 +487,12 @@ class TestAnalytics(InsightsBase):
             date_reception=date.today(),
             puissance_installee_kwc=Decimal('7.5'))
 
+        # D5 — un chantier annulé n'est pas installé.
+        Installation.objects.create(
+            company=self.company, reference='CH-ANN', client=client,
+            annule=True, date_signature=date.today(),
+            puissance_installee_kwc=Decimal('9'))
+
         # Donnée d'une autre société (chantier avec kWc) — ne doit pas compter.
         other_client = Client.objects.create(company=self.other, nom='CX')
         Installation.objects.create(

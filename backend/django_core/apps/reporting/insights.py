@@ -663,8 +663,8 @@ def analytics(request):
 
     # ── signature → mise en service : chantiers réceptionnés/clôturés issus
     #    d'un devis accepté (date d'acceptation → date de réception/clôture) ──
-    chantiers = (borner_portee(Installation.objects.filter(**co), request.user, 'chantiers')
-                 .select_related('devis'))
+    chantiers = (borner_portee(Installation.objects.filter(annule=False, **co),  # D5
+                               request.user, 'chantiers').select_related('devis'))
     sign_to_commission_days = []
     kwc_par_mois = defaultdict(Decimal)
     for ch in chantiers:

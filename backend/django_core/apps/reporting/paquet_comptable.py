@@ -229,23 +229,29 @@ def _piece_tva(lignes, mois):
                  tva=_montant(total[2]))
 
 
-def _retenues(paiement, facture):
-    if facture is None:
-        return ZERO
-    return sum((r.montant for r in facture.retenues_subies.all()
+def _factures_du_paiement(paiement):
+    """Sa facture, ou celles sur lesquelles l'avance a été répartie."""
+    if paiement.facture_id:
+        return [paiement.facture]
+    return list({a.facture_id: a.facture for a in paiement.affectations.all()}.values())
+
+
+def _retenues(paiement, factures):
+    return sum((r.montant for f in factures for r in f.retenues_subies.all()
                 if not r.annulee and r.paiement_id == paiement.pk), ZERO)
 
 
 def _ligne_paiement(ligne):
     paiement = ligne.source
-    facture = paiement.facture if paiement.facture_id else None
-    acheteur = (acheteur_de_la_facture(facture) if facture else paiement.client)
+    factures = _factures_du_paiement(paiement)
+    acheteur = (acheteur_de_la_facture(paiement.facture)
+                if paiement.facture_id else paiement.client)
     return [
         ligne.date, ligne.client,
         (getattr(acheteur, 'ice', '') or '').strip() or 'sans ICE',
         paiement.get_mode_display(),
-        facture.reference if facture else 'avance', ligne.montant,
-        paiement.escompte_montant or ZERO, _retenues(paiement, facture),
+        ', '.join(f.reference for f in factures) or 'avance', ligne.montant,
+        paiement.escompte_montant or ZERO, _retenues(paiement, factures),
     ]
 
 
@@ -266,8 +272,8 @@ def _encaissements(chiffre, mois, periode, retenues_a_part=''):
     from openpyxl import load_workbook
 
     prefetch_related_objects(
-        [li.source.facture for li in chiffre.lignes if li.source.facture_id],
-        'retenues_subies')
+        [li.source for li in chiffre.lignes],
+        'facture__retenues_subies', 'affectations__facture__retenues_subies')
     lignes = [_ligne_paiement(li) for li in chiffre.lignes]
     total = ['Total', '', '', '', ''] + [
         sum((li[i] for li in lignes), ZERO) for i in (5, 6, 7)]
