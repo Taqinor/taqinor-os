@@ -20,6 +20,7 @@ import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
 import lireConception from './lectureConception'
+import { ResumeDevis } from './ChiffresDossier'
 import ApercuFil from './ApercuFil'
 import LigneFiche from './LigneFiche'
 import { compterFiltre } from './timelineFiltres'
@@ -236,7 +237,7 @@ export default function CorpsFiche({
       // L5F-240 — au téléphone, les chiffres du dossier (Devis auto, Calepinage) vivent dans ce groupe.
       avant: telephone && <div ref={placeChiffres} className="lw-fiche-chiffres" />,
       // `.lead-devis-badge` + « N devis » : contrat du spec e2e devis.spec.js E4.
-      compte: { texte: nbDevis ? `${nbDevis} devis` : 'Aucun', classe: `lead-devis-badge${nbDevis ? '' : ' is-zero'}` },
+      compte: { texte: telephone ? <ResumeDevis server={server} /> : nbDevis ? `${nbDevis} devis` : 'Aucun', classe: `lead-devis-badge${nbDevis ? '' : ' is-zero'}` },
       apres: vus.has('devis') && (
         <>
           <DevisTab
