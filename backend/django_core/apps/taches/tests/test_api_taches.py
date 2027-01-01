@@ -5,6 +5,7 @@ Base requise (`TestCase`) : joué par la CI. Chaque test relit les lignes STOCK�
 comparées aux `exemple` de `contract_samples/` (clés ET ordre).
 """
 import datetime
+from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
@@ -302,6 +303,13 @@ class FicheTests(BaseApi):
         corps = reponse.json()
         self.assertEqual(list(corps), list(exemple('tache')))
         self.assertEqual(corps['sous_taches'], {'faites': 0, 'total': 1})
+
+    def test_un_vendredi_la_fiche_sert_lundi_comme_prochain_jour_travaille(self):
+        vendredi = datetime.date(2026, 11, 20)
+        tache = fabriques.tache(self.u1, jour_prevu=vendredi)
+        with mock.patch('apps.taches.services.rythme.aujourdhui', return_value=vendredi):
+            corps = self._get(f'taches/{tache.pk}/').json()
+        self.assertEqual(corps.get('prochain_jour_ouvre'), '2026-11-23')
 
     def test_la_tache_d_un_collegue_ou_d_une_autre_societe_repond_comme_inconnue(self):
         for autre in (fabriques.tache(self.u2), fabriques.tache(self.ext)):

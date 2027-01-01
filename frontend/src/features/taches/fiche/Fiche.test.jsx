@@ -621,3 +621,45 @@ describe('Couture r2 — un nom de projet refusé se dit SOUS le champ Projet, s
     expect(await screen.findByText('Ce nom est trop long.')).toBeInTheDocument()
   })
 })
+
+describe('TT-44 — « Reporter » mène au jour travaillé servi, le même que les autres voies', () => {
+  const VENDREDI = '2026-11-20'
+  const duVendredi = { ...tache, jour_prevu: VENDREDI, echeance: null, prochain_jour_ouvre: '2026-11-23' }
+  const reportee = {
+    ...ecrite,
+    tache: { ...(ecrite.tache ?? ecrite), jour_prevu: '2026-11-23', lock_version: 5 },
+    avertissements: [{ code: 'jour_non_travaille', message: 'Demain n\'est pas un jour travaillé.' }],
+    geste_id: 91,
+  }
+
+  it('un vendredi, le pied et la tuile du sélecteur disent lundi, et c\'est lundi qui part', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: duVendredi })
+    api.planifierTache.mockResolvedValue({ data: reportee })
+    monter({ aujourdhui: VENDREDI })
+    const pied = await screen.findByRole('button', { name: 'Reporter à lun. 23' })
+    await user.click(screen.getByRole('button', { name: /Quand je la fais/ }))
+    expect(screen.getByRole('radio', { name: /Reporter à lun\. 23/ })).toBeInTheDocument()
+    await user.click(pied)
+    await waitFor(() => expect(api.planifierTache).toHaveBeenCalledWith(20, expect.objectContaining({ jour_prevu: '2026-11-23' })))
+  })
+
+  it('après « Annuler » le report, la phrase du jour non travaillé n\'est plus là', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: duVendredi })
+    api.planifierTache.mockResolvedValue({ data: reportee })
+    monter({ aujourdhui: VENDREDI })
+    await user.click(await screen.findByRole('button', { name: 'Reporter à lun. 23' }))
+    expect(await screen.findByText('Demain n\'est pas un jour travaillé.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByText('Demain n\'est pas un jour travaillé.')).not.toBeInTheDocument())
+  })
+
+  it('sans le jour servi (lecture ancienne), aucun « Reporter » inventé', async () => {
+    const { prochain_jour_ouvre: _absent, ...ancienne } = duVendredi
+    api.lireTache.mockResolvedValue({ data: ancienne })
+    monter({ aujourdhui: VENDREDI })
+    await screen.findByRole('textbox', { name: 'Ajouter un point' })
+    expect(screen.queryByRole('button', { name: /^Reporter à/ })).not.toBeInTheDocument()
+  })
+})
