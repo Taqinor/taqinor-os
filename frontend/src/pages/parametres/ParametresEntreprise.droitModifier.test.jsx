@@ -130,6 +130,20 @@ describe("TP-19 — l'adresse suit la section choisie", () => {
   })
 })
 
+describe('TP-22 — sous-titre sur les PDF', () => {
+  beforeEach(() => definirProfil(PROFIL))
+  afterEach(cleanup)
+
+  it.each([
+    ['societe', 1], ['devis', 1], ['documents', 1],
+    ['securite_compte', 0], ['equipe', 0], ['leads', 0],
+  ])('section « %s » : %i sous-titre', async (cle, nombre) => {
+    rendreParametresEntreprise({ role: 'admin', permissions: [] }, `/parametres?onglet=${cle}`)
+    await screen.findByRole('navigation', { name: 'Sections des paramètres' })
+    expect(screen.queryAllByText(/en-tête de vos devis et factures PDF/)).toHaveLength(nombre)
+  })
+})
+
 describe("Étapes chantier — « Ajouter » n'écrit que l'étape", () => {
   const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier', 'passe_outre_directeur'] }
   beforeEach(() => {

@@ -87,6 +87,9 @@ const TABS_ECRITURE_PARAMETRES = [
   'demo_onboarding',
 ]
 
+// TP-22 — sections dont les réglages paraissent sur les devis et factures PDF.
+const ONGLETS_DOCUMENTS = ['societe', 'devis', 'documents']
+
 // ── Conteneur de la page Paramètres (D1) ───────────────────────────────────────
 // Toute la logique (état du formulaire, chargements, handlers) vit ici, dans un
 // seul <form> qui couvre tous les onglets — donc « Enregistrer » sauve TOUT,
@@ -1030,9 +1033,11 @@ export default function ParametresEntreprise() {
           <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
             Paramètres de l'entreprise
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
-          </p>
+          {ONGLETS_DOCUMENTS.includes(tab) && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
+            </p>
+          )}
         </div>
 
         {/* ── VX35 — sidebar verticale groupée + colonne de contenu ── */}
