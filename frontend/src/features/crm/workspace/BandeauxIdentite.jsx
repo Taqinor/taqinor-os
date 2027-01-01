@@ -3,7 +3,7 @@ import { Button, Dialog, DialogContent, DialogTitle } from '../../../ui'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import crmApi from '../../../api/crmApi'
-import { getField } from './draftCore'
+import { getField, SEGMENTS_PRO } from './draftCore'
 import CinClientLie from './CinClientLie'
 
 // AGR417 — libellés des segments (`crm.Lead.TypeInstallation`) dans les
@@ -103,7 +103,6 @@ export default function BandeauxIdentite({
   // CIQ419 — un devis commercial/industriel sur un lead d'un autre type :
   // DEUX boutons (Commercial, Industriel), celui du mode du devis en premier.
   // Les autres segments gardent le bouton unique d'AGR417.
-  const SEGMENTS_PRO = ['commercial', 'industriel']
   const choixIncoherence = !incoherence?.mode_devis ? []
     : SEGMENTS_PRO.includes(incoherence.mode_devis)
       ? [incoherence.mode_devis, ...SEGMENTS_PRO.filter((s) => s !== incoherence.mode_devis)]

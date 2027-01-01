@@ -32,7 +32,7 @@ import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { sectionDuChamp } from './missingFields'
 import { jumpToField } from './jumpToField'
-import fieldLabels, { LIBELLES_SECTIONS } from './fieldLabels'
+import fieldLabels, { LIBELLES_SECTIONS, libelleSection } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
@@ -61,20 +61,13 @@ import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 // défaut OFF. Une session de qualification en rafale = 20-40 leads/j.
 const CREER_UN_AUTRE_KEY = 'taqinor.leadForm.creerUnAutre'
 
-// LW26 — registre MINIMAL « Aller à la section … » de la palette ⌘K : miroir
-// des id/label STABLES du registre de SectionsPane.jsx (id/label seulement —
-// SectionsPane possède la STRUCTURE, cf. « Do NOT touch » de cette lane ;
+// LW26 — registre MINIMAL « Aller à la section … » de la palette ⌘K : les
+// repères STABLES du registre de SectionsPane.jsx (qui possède la STRUCTURE ;
 // les sections CONDITIONNELLES — pompage/origine web — n'y figurent pas,
 // simplification assumée). `[data-nav-id]`/`.lw-section-head` sont des hooks
 // DOM stables (même patron que `.ap-trigger` pour l'AssigneePicker).
-const SECTION_JUMP_TARGETS = [
-  { id: 'contact', label: 'Aller à : Contact' },
-  { id: 'pipeline', label: 'Aller à : Suivi commercial' },
-  { id: 'energie', label: 'Aller à : Profil énergétique' },
-  { id: 'toiture', label: 'Aller à : Toiture & site' },
-  { id: 'visite', label: 'Aller à : Visite technique' },
-  { id: 'divers', label: 'Aller à : Compléments' },
-]
+const SECTION_JUMP_TARGETS = ['contact', 'pipeline', 'energie', 'toiture', 'visite', 'divers']
+  .map((id) => ({ id, label: `Aller à : ${libelleSection(id)}` }))
 
 function goToSection(id) {
   const el = document.querySelector(`.lw-center [data-nav-id="${id}"]`)
