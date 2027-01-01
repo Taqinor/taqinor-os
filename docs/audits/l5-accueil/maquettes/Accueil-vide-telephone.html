@@ -41,9 +41,9 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 600; color: #fff; }
 .nom { margin-top: 8px; font-size: 13px; line-height: 16px; font-weight: 600; color: #d6dbe9;
   white-space: nowrap; }
 .compte { margin-top: 4px; font-size: 13px; line-height: 16px; color: #adb5cd; white-space: nowrap; }
-.compte.retard { color: #ff8a7a; }
 .pied { position: absolute; left: 0; right: 0; bottom: 0; background: #070b1d; text-align: center;
   font-size: 13px; line-height: 16px; color: #8d96b4; }
+
 
 body { width: 390px; height: 844px; }
 .page { padding: 16px 16px 0; }
@@ -63,13 +63,14 @@ body { width: 390px; height: 844px; }
 .laiton { width: 100%; height: 48px; }
 .champ { margin-top: 12px; }
 .champ input { height: 48px; }
-.grille { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 12px; margin-top: 16px; }
+.apps { margin-top: 16px; }
+.grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; row-gap: 12px; margin-top: 8px; }
 .carre { width: 84px; height: 84px; }
 .pied { padding: 8px 0; border-top: 1px solid #101a3c; }
 .vide { display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 32px 24px 24px; }
+  padding: 24px; }
 .vide .rond { color: #b9c8f0; display: flex; }
-.vide h2 { margin-top: 16px; font-size: 22px; line-height: 28px; }
+.vide h2 { margin-top: 12px; font-size: 22px; line-height: 28px; }
 .vide p { margin-top: 8px; color: #adb5cd; }
 .vide .laiton { margin-top: 24px; }
 </style>
@@ -83,26 +84,37 @@ body { width: 390px; height: 844px; }
   <section class="bande vide" aria-labelledby="rien">
     <span class="rond"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.500l2.8 2.8L16.5 9.500"/></svg></span>
     <h2 id="rien">Rien ne vous attend.</h2>
-    <p>Aucune relance, visite ou tâche<br>pour aujourd’hui.</p>
+    <p>Aucune relance ni visite<br>pour aujourd’hui.</p>
     <button type="button" class="laiton">Ouvrir le calendrier</button>
   </section>
   <div class="champ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><input type="search" aria-label="Rechercher une application" placeholder="Rechercher une application"></div>
-  <nav aria-label="Applications">
+  <section class="apps favoris" aria-labelledby="sec-favoris">
+    <h2 id="sec-favoris">Favoris</h2>
     <ul class="grille">
-      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.25l8 4.5"/></svg></span><span class="nom">STOCK</span></a></li>
-      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.5-8.5"/><path d="M19.5 11.5a4 4 0 0 0 .3-4.3l-2.6 2.6-2.6-.4-.4-2.6 2.6-2.6a4 4 0 0 0-5 5"/></svg></span><span class="nom">SAV</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.1-5.5 6.5-5.5s6 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .8 3.2 2.5 3.5 5.2"/></svg><span class="favori" role="img" aria-label="Favori"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.4-4-3.800 5.4-.7z" fill="currentColor"/></svg></span></span><span class="nom">CRM</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.7-7-11a7 7 0 0 1 14 0c0 5.300-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span class="favori" role="img" aria-label="Favori"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.4-4-3.800 5.4-.7z" fill="currentColor"/></svg></span></span><span class="nom">VISITES</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg><span class="favori" role="img" aria-label="Favori"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.4-4-3.800 5.4-.7z" fill="currentColor"/></svg></span></span><span class="nom">VENTES</span></a></li>
-      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M5 18v-3a7 7 0 0 1 14 0v3"/><path d="M10 8.3V5h4v3.300M10 8.500V12M14 8.500V12"/></svg></span><span class="nom">CHANTIERS</span></a></li>
+    </ul>
+  </section>
+  <section class="apps recents" aria-labelledby="sec-recents">
+    <h2 id="sec-recents">Récents</h2>
+    <ul class="grille">
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5h12l3 12H3z"/><path d="M4.500 11h15M10 5L8.500 17M14 5l1.500 12M12 17v3M9 20h6"/></svg></span><span class="nom">CALEPINAGE</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="nom">DOCUMENTS</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M5 18v-3a7 7 0 0 1 14 0v3"/><path d="M10 8.3V5h4v3.300M10 8.500V12M14 8.500V12"/></svg></span><span class="nom">CHANTIERS</span></a></li>
+    </ul>
+  </section>
+  <section class="apps toutes" aria-labelledby="sec-toutes">
+    <h2 id="sec-toutes">Applications</h2>
+    <ul class="grille">
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.25l8 4.5"/></svg></span><span class="nom">STOCK</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.5-8.5"/><path d="M19.5 11.5a4 4 0 0 0 .3-4.3l-2.6 2.6-2.6-.4-.4-2.6 2.6-2.6a4 4 0 0 0-5 5"/></svg></span><span class="nom">SAV</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800z"/><path d="M18.500 16v5M16 18.500h5"/></svg></span><span class="nom">IA</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.800 16c.4-1.6 1.6-2.4 3.2-2.4s2.8.8 3.2 2.4M15 10h3M15 14h3"/></svg></span><span class="nom">TIERS</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 16v-4M12.500 16V8M17 16v-6"/></svg></span><span class="nom">ANALYSE</span></a></li>
       <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4" width="7" height="9" rx="2"/><rect x="13.500" y="4" width="7" height="5" rx="2"/><rect x="13.500" y="12" width="7" height="8" rx="2"/><rect x="3.500" y="16" width="7" height="4" rx="2"/></svg></span><span class="nom">TABLEAU DE BORD</span></a></li>
-      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="nom">DOCUMENTS</span></a></li>
     </ul>
-  </nav>
+  </section>
 </main>
 <footer class="pied">Proposition — attend H1</footer>
 </body>
