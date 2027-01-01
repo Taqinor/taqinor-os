@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Mail } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import motDePasseOublieApi from '../../api/motDePasseOublieApi'
 import { BoutonPrincipal, EcranSansSession } from './EcranSansSession'
+import { dureeEnMots, refusDeDemande } from './refusConnexion'
 
 export function RetourConnexion() {
   return (
@@ -17,9 +19,45 @@ const ETAPES = [
   ['Connectez-vous', 'Avec votre code si la double vérification est active.'],
 ]
 
+/** TR-16 — « Renvoyer le lien » : trop tôt, rien ne part et l'écran dit sur
+    place combien attendre. La limite suit l'identifiant tapé, jamais le compte. */
+function Renvoyer({ identifiant, premiere }) {
+  const [reponse, setReponse] = useState(premiere.accepte ? null : premiere)
+  const [refus, setRefus] = useState(null)
+  const occupe = useRef(false)
+
+  const renvoyer = async () => {
+    if (occupe.current) return
+    occupe.current = true
+    setRefus(null)
+    try {
+      setReponse((await motDePasseOublieApi.demander(identifiant)).data)
+    } catch (err) {
+      setRefus(refusDeDemande(err))
+    } finally {
+      occupe.current = false
+    }
+  }
+
+  let message = null
+  if (refus) message = `${refus.titre} ${refus.suite || ''}`
+  else if (reponse?.accepte) message = 'Un autre lien vient de partir, si le compte existe.'
+  else if (reponse) {
+    message = 'Un lien a déjà été demandé. Vous pourrez en demander un autre '
+      + `dans ${dureeEnMots(reponse.renvoyer_dans_s)}.`
+  }
+  return (
+    <>
+      <button type="button" className="cnx-second" onClick={renvoyer}>Renvoyer le lien</button>
+      <p role="status">{message}</p>
+    </>
+  )
+}
+
 /** TR-15 — maquette Roles-TelOublie : l'écran qui suit toute demande de lien,
     identique que le compte existe ou non. */
-export default function LienEnvoye({ identifiant, marque, onRevenir, children }) {
+export default function LienEnvoye({ demande, marque, onRevenir }) {
+  const { identifiant } = demande
   const titre = useRef(null)
   useEffect(() => { titre.current?.focus() }, [])
   return (
@@ -30,7 +68,7 @@ export default function LienEnvoye({ identifiant, marque, onRevenir, children })
           Regardez dans les indésirables. Sinon, demandez à la personne qui gère {marque.nom} dans
           votre entreprise&nbsp;: elle peut vous donner un nouveau mot de passe.
         </p>
-        {children}
+        <Renvoyer identifiant={identifiant} premiere={demande} />
       </section>
     )}>
       <RetourConnexion />

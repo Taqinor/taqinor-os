@@ -307,7 +307,7 @@ describe('Mot de passe oublié', () => {
   )
   function Adresse() {
     const { pathname, hash } = useLocation()
-    return <output data-testid="adresse">{pathname + hash}</output>
+    return <p data-testid="adresse">{pathname + hash}</p>
   }
   const taper = (etiquette, value) => fireEvent.change(screen.getByLabelText(etiquette), { target: { value } })
   const appuyer = (name) => fireEvent.click(screen.getByRole('button', { name }))
@@ -325,6 +325,37 @@ describe('Mot de passe oublié', () => {
     appuyer('Revenir à la connexion')
     expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
     expect(screen.getByLabelText('Mot de passe')).toHaveFocus()
+  })
+
+  // TR-16 — la limite est dite sur place, et ne dépend pas du compte.
+  it('« Renvoyer le lien » trop tôt dit combien attendre', async () => {
+    ouvrir('/mot-de-passe-oublie')
+    taper('Identifiant', 'salma')
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Envoyer le lien')
+    await screen.findByRole('heading', { name: 'Regardez vos courriels' })
+    const zone = screen.getByRole('status')
+    expect(zone).toBeEmptyDOMElement()
+    for (const [data, phrase] of [
+      [{ accepte: false, renvoyer_dans_s: 42 }, 'dans 42 secondes'],
+      [{ accepte: false, renvoyer_dans_s: 2710 }, 'dans 46 minutes'],
+      [{ accepte: true, renvoyer_dans_s: 60 }, 'Un autre lien vient de partir, si le compte existe.'],
+    ]) {
+      api.post.mockResolvedValueOnce({ data })
+      appuyer('Renvoyer le lien')
+      await waitFor(() => expect(zone).toHaveTextContent(phrase))
+    }
+    api.post.mockRejectedValueOnce({ response: { status: 429, data: {} } })
+    appuyer('Renvoyer le lien')
+    await waitFor(() => expect(zone).toHaveTextContent('Trop de demandes depuis votre connexion internet.'))
+  })
+
+  it('une première demande trop proche d’une autre le dit tout de suite', async () => {
+    ouvrir('/mot-de-passe-oublie')
+    taper('Identifiant', 'salma')
+    api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
+    appuyer('Envoyer le lien')
+    expect(await screen.findByText(/dans 30 secondes/)).toBeInTheDocument()
   })
 
   it('le lien ouvre le choix, puis ramène à la connexion', async () => {

@@ -34,7 +34,7 @@ export default function MotDePasseOublie() {
 
   if (demande) {
     return (
-      <LienEnvoye identifiant={demande.identifiant} marque={marque}
+      <LienEnvoye demande={demande} marque={marque}
                   onRevenir={() => navigate('/login', { state: { identifiant: demande.identifiant } })} />
     )
   }

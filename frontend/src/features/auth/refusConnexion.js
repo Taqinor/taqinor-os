@@ -51,3 +51,9 @@ export function refusDeDemande(err) {
   const detail = reponse.data?.detail
   return { titre: typeof detail === 'string' ? detail : 'L’envoi n’a pas marché. Recommencez dans une minute.' }
 }
+
+/** TR-16 — une attente dite simplement (« 42 secondes », « 12 minutes »). */
+export function dureeEnMots(secondes) {
+  if (secondes < 90) return `${secondes} seconde${secondes > 1 ? 's' : ''}`
+  return `${Math.ceil(secondes / 60)} minutes`
+}
