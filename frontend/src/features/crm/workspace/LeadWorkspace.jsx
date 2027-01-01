@@ -17,7 +17,7 @@ import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
-import { normalizePhoneE164 } from '../../../lib/format'
+import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { regleChangementEtape } from './regleEtape'
 import { validerCreation } from './validationCreation'
@@ -31,9 +31,11 @@ import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { sectionDuChamp } from './missingFields'
+import { contactDuLead } from './contactLead'
 import { jumpToField } from './jumpToField'
-import fieldLabels, { LIBELLES_SECTIONS } from './fieldLabels'
+import fieldLabels, { LIBELLES_SECTIONS, libelleSection } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
+import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import ContextRail from './ContextRail'
@@ -61,20 +63,13 @@ import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 // défaut OFF. Une session de qualification en rafale = 20-40 leads/j.
 const CREER_UN_AUTRE_KEY = 'taqinor.leadForm.creerUnAutre'
 
-// LW26 — registre MINIMAL « Aller à la section … » de la palette ⌘K : miroir
-// des id/label STABLES du registre de SectionsPane.jsx (id/label seulement —
-// SectionsPane possède la STRUCTURE, cf. « Do NOT touch » de cette lane ;
+// LW26 — registre MINIMAL « Aller à la section … » de la palette ⌘K : les
+// repères STABLES du registre de SectionsPane.jsx (qui possède la STRUCTURE ;
 // les sections CONDITIONNELLES — pompage/origine web — n'y figurent pas,
 // simplification assumée). `[data-nav-id]`/`.lw-section-head` sont des hooks
 // DOM stables (même patron que `.ap-trigger` pour l'AssigneePicker).
-const SECTION_JUMP_TARGETS = [
-  { id: 'contact', label: 'Aller à : Contact' },
-  { id: 'pipeline', label: 'Aller à : Suivi commercial' },
-  { id: 'energie', label: 'Aller à : Profil énergétique' },
-  { id: 'toiture', label: 'Aller à : Toiture & site' },
-  { id: 'visite', label: 'Aller à : Visite technique' },
-  { id: 'divers', label: 'Aller à : Compléments' },
-]
+const SECTION_JUMP_TARGETS = ['contact', 'pipeline', 'energie', 'toiture', 'visite', 'divers']
+  .map((id) => ({ id, label: `Aller à : ${libelleSection(id)}` }))
 
 function goToSection(id) {
   const el = document.querySelector(`.lw-center [data-nav-id="${id}"]`)
@@ -205,6 +200,13 @@ export default function LeadWorkspace({
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
+  // L5F-212 — numéros et doublons en direct : une fois pour toute la fiche
+  // (rail, section contact, barre-pouce).
+  const contact = contactDuLead(state)
+  const doublonsEnDirect = useDuplicateCheck(
+    getField(state, 'telephone'), getField(state, 'email'),
+    { exclude: state.leadId ?? undefined },
+  )
   // RÈGLE FONDATEUR 08/09/2026 — quel champ nommer sur le chip d'erreur (SaveChip) :
   // la PREMIÈRE clé de `errors` qui a une entrée dans fieldLabels.js (celles sans
   // entrée — `submit`, motif_perte posé par la validation CLIENT de création,
@@ -299,7 +301,7 @@ export default function LeadWorkspace({
     devisPanel, setDevisPanel, panelDevisId, setPanelDevisId, devisKwc, setDevisKwc,
     panelPdf, setPanelPdf, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
     signeOpen, setSigneOpen, planOpen, setPlanOpen, convertOpen, setConvertOpen,
-    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie,
+    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie, relanceMenu,
   } = useActionsFiche({
     draft, state, mode, leadId, leadArchived, leadNom, variant, initialDevis,
     refreshHistorique, changeStageConfirme, onClose, onSaved,
@@ -505,16 +507,8 @@ export default function LeadWorkspace({
     ? `Lead — ${getField(state, 'nom') || ''} ${getField(state, 'prenom') || ''}`.trim()
     : 'Nouveau lead'
 
-  // LW34 — barre-pouce mobile (Appeler · WhatsApp · Note) : même résolution
-  // téléphone que IdentityRail.jsx (callPhone/waPhone — mêmes deux lignes),
-  // dupliquée ici à dessein : deux dérivations de présentation indépendantes
-  // du même state, pas une logique métier partagée (aucune mutation).
-  const telephoneWs = (getField(state, 'telephone') || '').trim()
-  const whatsappWs = (getField(state, 'whatsapp') || '').trim()
-  const callPhone = telephoneWs || whatsappWs
-  const waPhone = normalizePhoneE164(whatsappWs || telephoneWs)
-  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
-    : (!waPhone ? 'Numéro de téléphone invalide' : null)
+  // LW34 — barre-pouce mobile (Appeler · WhatsApp · Note), mêmes numéros que le rail.
+  const { callPhone, waPhone, raisonNumero } = contact
 
   const bandeauExemple = leadExemple && (
     <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(undefined, leadId); onClose?.() }} />
@@ -627,7 +621,7 @@ export default function LeadWorkspace({
             onSubmit={handleCreateSubmit}
             refData={{
               users, tagOptions, motifOptions,
-              leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested,
+              leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested, doublonsEnDirect,
             }}
           />
         </div>
@@ -666,6 +660,7 @@ export default function LeadWorkspace({
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
             <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
+              contact={contact} doublonsEnDirect={doublonsEnDirect}
               onFusion={() => { if (variant !== 'page') onSaved?.() }} />
             <SectionsPane
               state={state}
@@ -677,7 +672,7 @@ export default function LeadWorkspace({
               onSubmit={handleCreateSubmit}
               refData={{
                 users, tagOptions, motifOptions,
-                leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested,
+                leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested, doublonsEnDirect,
                 // QJ-ARBRE (09/09/2026) — l'arbre « Historique en un coup
                 // d'œil » (SectionPipeline, colonne droite du Suivi
                 // commercial) lit le MÊME historique que TimelineTab —
@@ -838,6 +833,7 @@ export default function LeadWorkspace({
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
+      <DialogueQuestionsRelance relance={relanceMenu} />
       {noteEnFeuille && (
         <NoteFeuille
           key={leadId}

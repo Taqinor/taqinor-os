@@ -375,6 +375,17 @@ export const LIBELLES_SECTIONS = {
   visite: 'Visite technique',
 }
 
+// L5F-211 — les sections qu'un refus d'enregistrement ne nomme pas (la puce
+// d'échec n'écrit « Section … » que pour la table ci-dessus).
+const LIBELLES_SECTIONS_SANS_REFUS = {
+  origine: 'Origine web',
+  questionnaire: 'Réponses du questionnaire web',
+  divers: 'Compléments',
+}
+
+// L5F-211 — le libellé d'une section, déclaré UNE fois pour la fiche.
+export const libelleSection = (id) => LIBELLES_SECTIONS[id] ?? LIBELLES_SECTIONS_SANS_REFUS[id]
+
 // Relecture m2 — les choix du champ « Batterie » de la fiche (SectionSite) : UNE
 // définition, lue aussi par le bandeau du devis automatique pour dire où
 // demander les deux options.

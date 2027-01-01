@@ -1,11 +1,12 @@
 // L5F-206 — bloc de cadence du Suivi commercial, sorti de SectionPipeline.jsx.
 // Le compteur de rechargement de la frise reste tenu par SectionPipeline.
-import { useId, useState } from 'react'
-import { Button, FormField, Input } from '../../../../ui'
+import { useState } from 'react'
+import { Button, Input } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import crmApi from '../../../../api/crmApi'
-import { toast, toastPromise } from '../../../../ui/confirm'
-import { getApiError } from '../../../../lib/apiError'
+import { toastPromise } from '../../../../ui/confirm'
+import useRelanceCadence from '../useRelanceCadence'
+import QuestionsRelance from '../QuestionsRelance'
 import CadenceFrise from './CadenceFrise'
 // QJ-ARBRE — l'historique condensé du client, colonne droite du Suivi
 // commercial (données déjà chargées par le shell — aucun appel réseau ici).
@@ -24,91 +25,16 @@ import { CADENCE_CHOICES } from './choixPipeline'
 // la frise juste en dessous (CadenceFrise) sans dupliquer sa logique réseau.
 function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
   const [cadence, setCadence] = useState('contact')
-  const [busy, setBusy] = useState(false)
   const [arretOpen, setArretOpen] = useState(false)
   const [motif, setMotif] = useState('')
-  // CAD51 — relancer une cadence PLUS prioritaire ARRÊTE celle en cours : le
-  // serveur refuse (409) tant que ce n'est pas confirmé, et renvoie ce qui
-  // serait perdu (`remplacement` : cadence(s) arrêtée(s), touches ouvertes).
-  // L'écran le dit, demande un motif (comme « Arrêter la cadence ») et ne
-  // relance qu'après. CAD55 — « Après devis » cite le devis envoyé du lead :
-  // plusieurs → « lequel ? » en une ligne (`devis_a_choisir`, le plus récent
-  // proposé) ; aucun → l'avertissement AVANT le lancement (`sans_devis`).
-  // Toutes les questions arrivent dans UN 409 et repartent ensemble.
-  // Contrat : apps/crm/contract_samples/lead_relance_initialiser.json.
-  const [questions, setQuestions] = useState(null)
-  const [motifRemplacement, setMotifRemplacement] = useState('')
-  const [devisChoisi, setDevisChoisi] = useState('')
-  const [erreurs, setErreurs] = useState({})
-  // Champs de la CONFIRMATION de relance, pas des champs du lead : ids
-  // générés (hors `fieldLabels`, qui ne cartographie que les colonnes du
-  // lead) — leurs erreurs 400 s'affichent directement sous eux.
-  const idMotif = useId()
-  const idDevis = useId()
+  // L5F-213 — appel, refus et question partagés avec le menu « ⋯ » de la fiche.
+  const relance = useRelanceCadence({ leadId, cadence, onRelancee: onChanged })
+  const { busy, setBusy, questions, erreurs, relancer, fermerQuestions } = relance
 
   if (leadId == null) return null
 
-  const fermerQuestions = () => {
-    setQuestions(null)
-    setMotifRemplacement('')
-    setDevisChoisi('')
-    setErreurs({})
-  }
-
-  const relancer = async (reponses = {}) => {
-    setBusy(true)
-    setErreurs({})
-    try {
-      await crmApi.initialiserRelance(leadId, { cadence, ...reponses }, { suppressErrorToast: true })
-      toast.success('Cadence relancée.')
-      fermerQuestions()
-      onChanged?.()
-    } catch (err) {
-      const data = err?.response?.data
-      const aDesQuestions = !!(data && (data.remplacement || data.devis_a_choisir || data.sans_devis))
-      if (err?.response?.status === 409 && aDesQuestions) {
-        // Les textes qui NOMMENT ce qui se passera viennent du serveur.
-        setQuestions({
-          remplacement: data.remplacement ?? null,
-          messageRemplacement: data.erreurs?.confirmer_remplacement?.[0] ?? '',
-          devisAChoisir: data.devis_a_choisir ?? null,
-          sansDevis: !!data.sans_devis,
-          messageDevis: data.erreurs?.devis?.[0] ?? '',
-        })
-        if (data.devis_a_choisir) setDevisChoisi(String(data.devis_a_choisir.propose))
-      } else if (data?.erreurs) {
-        // 400 qui nomme le champ (motif, devis, cadence) : affiché dessous.
-        setErreurs(data.erreurs)
-      } else {
-        toast.error(getApiError(err, 'Relance de la cadence impossible.').message)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const confirmer = () => {
-    const reponses = {}
-    if (questions.remplacement) {
-      reponses.confirmer_remplacement = true
-      reponses.motif = motifRemplacement.trim()
-    }
-    if (questions.devisAChoisir) reponses.devis = Number(devisChoisi)
-    if (questions.sansDevis) reponses.sans_devis_confirme = true
-    relancer(reponses)
-  }
-
   const erreurCadence = erreurs.cadence?.[0]
-  const erreurMotif = erreurs.motif?.[0]
   const erreurDevis = erreurs.devis?.[0]
-  const libelleConfirmer = !questions ? ''
-    : questions.remplacement
-      ? `Arrêter ${questions.remplacement.cadences_arretees_libelles.map((l) => `« ${l} »`).join(', ')} et relancer`
-      : questions.sansDevis ? 'Lancer sans devis' : 'Relancer avec ce devis'
-  const confirmationIncomplete = !!questions && (
-    (!!questions.remplacement && !motifRemplacement.trim())
-    || (!!questions.devisAChoisir && !devisChoisi))
-  const dateFr = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
 
   const arreter = async () => {
     const m = motif.trim()
@@ -168,68 +94,7 @@ function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
       {erreurDevis && !questions?.devisAChoisir && (
         <p role="alert" className="text-xs text-destructive">{erreurDevis}</p>
       )}
-      {questions && (
-        <div
-          className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/10 p-2"
-          data-testid="lf-relance-confirmation" role="alertdialog"
-          aria-label="Confirmer avant de relancer la cadence"
-        >
-          {questions.remplacement && (
-            <div className="flex flex-col gap-1.5" data-testid="cad51-confirmer-remplacement">
-              <p className="text-xs">{questions.messageRemplacement}</p>
-              <FormField
-                label="Motif d’arrêt de la cadence en cours" required
-                htmlFor={idMotif} error={erreurMotif} errorKind="required"
-              >
-                <Input
-                  id={idMotif} invalid={!!erreurMotif}
-                  value={motifRemplacement}
-                  onChange={(e) => setMotifRemplacement(e.target.value)}
-                  data-testid="lf-remplacement-motif"
-                />
-              </FormField>
-            </div>
-          )}
-          {questions.devisAChoisir && (
-            <div className="flex flex-col gap-1.5" data-testid="cad55-choix-devis">
-              <p className="text-xs">{questions.messageDevis}</p>
-              <FormField label="Devis cité par le suivi" htmlFor={idDevis} error={erreurDevis}>
-                <select
-                  id={idDevis}
-                  className={erreurDevis ? 'form-select is-invalid' : 'form-select'}
-                  aria-invalid={erreurDevis ? true : undefined}
-                  value={devisChoisi} onChange={(e) => setDevisChoisi(e.target.value)}
-                >
-                  {questions.devisAChoisir.choix.map((d) => (
-                    <option key={d.id} value={String(d.id)}>
-                      {d.reference}{d.date_envoi ? ` — envoyé le ${dateFr(d.date_envoi)}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-            </div>
-          )}
-          {questions.sansDevis && (
-            <p className="text-xs" data-testid="cad55-sans-devis" role="status">
-              {questions.messageDevis}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button" size="sm" variant="outline" disabled={busy}
-              onClick={fermerQuestions}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="button" size="sm" disabled={busy || confirmationIncomplete}
-              data-testid="lf-relance-confirmer" onClick={confirmer}
-            >
-              {libelleConfirmer}
-            </Button>
-          </div>
-        </div>
-      )}
+      <QuestionsRelance relance={relance} />
       {arretOpen && (
         <div className="flex flex-wrap items-center gap-1.5">
           <Input

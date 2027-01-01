@@ -54,6 +54,24 @@ describe('LW26 — actions contextuelles ⌘K + Récents', () => {
     window.removeEventListener('taqinor:lead-workspace-actions', onEvt)
   })
 
+  // L5F-211 — fige les repères « Aller à … » (ordre, identifiants, libellés).
+  it('les actions « Aller à … » gardent leurs repères et leurs libellés', () => {
+    let captured = null
+    const onEvt = (e) => { captured = e.detail.actions }
+    window.addEventListener('taqinor:lead-workspace-actions', onEvt)
+    renderEdit()
+    window.removeEventListener('taqinor:lead-workspace-actions', onEvt)
+    const reperes = captured.filter((a) => a.id.startsWith('lw-goto-')).map((a) => [a.id, a.label])
+    expect(reperes).toEqual([
+      ['lw-goto-contact', 'Aller à : Contact'],
+      ['lw-goto-pipeline', 'Aller à : Suivi commercial'],
+      ['lw-goto-energie', 'Aller à : Profil énergétique'],
+      ['lw-goto-toiture', 'Aller à : Toiture & site'],
+      ['lw-goto-visite', 'Aller à : Visite technique'],
+      ['lw-goto-divers', 'Aller à : Compléments'],
+    ])
+  })
+
   it('pousse le lead dans les Récents à l’ouverture, AVEC le vrai nom (jamais vide)', () => {
     renderEdit()
     const recent = readRecentEntities()

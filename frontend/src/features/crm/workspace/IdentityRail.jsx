@@ -5,7 +5,6 @@ import {
   Popover, PopoverTrigger, PopoverContent,
 } from '../../../ui'
 import { initials } from '../../../ui/Avatar'
-import { normalizePhoneE164 } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
 import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
@@ -13,6 +12,7 @@ import useDroitMetier from '../../sav/useDroitMetier' // code fin, sinon palier 
 import ScoreBadge from '../ScoreBadge'
 import StageControl from './StageControl'
 import { getField, leadOppose } from './draftCore'
+import { contactDuLead } from './contactLead'
 import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
@@ -47,7 +47,10 @@ import FenetreAppel from './FenetreAppel'
 //   'set-field' { key, value } → setField(key, value)  (responsable, relance)
 //   'change-stage' key         → draft.changeStage(key) (StageControl)
 
-export default function IdentityRail({ state, onAction, onFusion, users = [], archiveBusy = false }) {
+export default function IdentityRail({
+  state, onAction, onFusion, users = [], archiveBusy = false,
+  contact, doublonsEnDirect,
+}) {
   const server = state.server || {}
 
   // ── Identité ───────────────────────────────────────────────────────────────
@@ -67,19 +70,12 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
   const scoreReasons = Array.isArray(server.score_reasons) ? server.score_reasons : []
 
   // ── Contact (liens directs — jamais de mutation du lead) ────────────────────
-  const telephone = (getField(state, 'telephone') || '').trim()
-  const whatsapp = (getField(state, 'whatsapp') || '').trim()
+  // L5F-212 — numéros reçus de la fiche (calculés ici quand le rail est monté seul).
+  const { callPhone, waPhone, raisonNumero } = contact ?? contactDuLead(state)
   const email = (getField(state, 'email') || '').trim()
   const gpsLat = getField(state, 'gps_lat')
   const gpsLng = getField(state, 'gps_lng')
   const hasGps = gpsLat != null && gpsLat !== '' && gpsLng != null && gpsLng !== ''
-  const callPhone = telephone || whatsapp
-  // LW7 — bouton WhatsApp armé UNIQUEMENT sur un numéro normalisable (sinon
-  // null). 25/08/2026 — E.164 générale : un numéro étranger arme aussi.
-  const waPhone = normalizePhoneE164(whatsapp || telephone)
-  // La raison d'un bouton grisé, écrite à côté (« invalide » seulement quand un numéro existe).
-  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
-    : (!waPhone ? 'Numéro de téléphone invalide' : null)
   const oppose = leadOppose(state)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
@@ -121,7 +117,7 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
     <aside className="lw-zone lw-rail-identity" data-testid="lw-identity-rail">
       <BandeauxIdentite
         state={state} leadId={leadId} exemple={exemple} peutModifier={peutModifier}
-        onAction={onAction} onFusion={onFusion}
+        onAction={onAction} onFusion={onFusion} doublonsEnDirect={doublonsEnDirect}
       />
 
       {/* Identité */}
