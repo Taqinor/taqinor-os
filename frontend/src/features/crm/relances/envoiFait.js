@@ -117,7 +117,7 @@ export function reponseDirecte(etape, reponse) {
 
 export function confirmerReporter({
   etape, reportDate, reportHeure, reportPasse, modeReport,
-  onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel, annoncer = true,
+  onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel, annoncer = true, note = '',
 }) {
   if (!reportDate || reportPasse) return
   // F1 — forme SÛRE ancrée Casablanca CÔTÉ SERVEUR (`_parse_rappel`) :
@@ -129,6 +129,9 @@ export function confirmerReporter({
   const payload = { rappel_le: reportDate, ...(reportHeure && { rappel_heure: reportHeure }) }
   const enVeille = modeReport === 'veille'
   if (enVeille) payload.mode = 'veille'
+  // L5S-265 — la note du report, seulement si elle est écrite (jamais une note vide envoyée).
+  const noteEcrite = typeof note === 'string' ? note.trim() : ''
+  if (noteEcrite) payload.note = noteEcrite
   // SUIVI-REFUS (incident du double clic sur « Reporter », SUIVI E8) : le
   // serveur répond 400 `erreurs.etape` (touche déjà traitée) — le parent
   // relance l'erreur, le panneau RESTE ouvert et le message exact s'affiche

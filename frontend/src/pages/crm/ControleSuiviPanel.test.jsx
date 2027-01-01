@@ -53,7 +53,6 @@ vi.mock('../../hooks/useHasPermission', () => ({
 
 import crmApi from '../../api/crmApi'
 import ControleSuiviPanel from './ControleSuiviPanel'
-import { repereDuType } from './controleSuiviTexte'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
@@ -101,16 +100,31 @@ describe('ControleSuiviPanel — en-tête et chargement', () => {
     expect(screen.getByRole('heading', { name: /Contrôle du suivi/ })).toBeInTheDocument()
   })
 
+  // L5S-271 — la phrase suit la clé `portee` servie : un rôle, une portée, une phrase.
   it.each([
-    ['une portée réduite', verdictAvec({ du: 3 })],
-    ['une portée large', verdictAvec({ du: 393 })],
-  ])('l’en-tête ne promet pas les mêmes chiffres à tous : %s', async (_portee, verdict) => {
-    crmApi.getControleSuivi.mockResolvedValue(variante({ verdict }))
+    ['Commercial', 'mes_dossiers', 'Les chiffres portent sur vos fiches seulement.'],
+    ['Commercial qui dirige une équipe', 'mon_equipe', 'Les chiffres portent sur vos fiches et sur celles de votre équipe.'],
+    ['Directeur ou Commercial responsable', 'toute_la_societe', 'Les chiffres portent sur toute la société.'],
+  ])('l’en-tête dit la portée servie — %s', async (_role, portee, phrase) => {
+    crmApi.getControleSuivi.mockResolvedValue(variante({ portee }))
     monter()
     await attendreVerdict()
-    expect(screen.getByTestId('controle-suivi-panel'))
-      .toHaveTextContent('Les chiffres portent sur les fiches que votre compte peut voir.')
+    expect(screen.getByTestId('controle-portee')).toHaveTextContent(phrase)
+    expect(screen.getByTestId('controle-portee').textContent).toBe(phrase)
     expect(screen.queryByText(/Mêmes chiffres pour tous les rôles/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['clé absente', undefined],
+    ['clé nulle', null],
+    ['clé inconnue', 'autre_chose'],
+  ])('portée non servie (%s) : la phrase neutre, aucune portée promise', async (_cas, portee) => {
+    const { portee: _omise, ...sans } = CONTROLE
+    crmApi.getControleSuivi.mockResolvedValue({ data: portee === undefined ? sans : { ...sans, portee } })
+    monter()
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-portee').textContent)
+      .toBe('Les chiffres portent sur les fiches que votre compte peut voir.')
   })
 
   it('`rafraichir` (la file voisine vient d’écrire) relit le serveur, même période, même commercial', async () => {
@@ -643,6 +657,8 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('en_retard')).getByTestId('controle-exception-ligne')
+    // L'exemple du contrat sert aussi le jour prévu au départ (`prevu_au_depart`) : la ligne le dit.
+    expect(ligneRetard.prevu_au_depart).toBe('2026-09-29')
     expect(ligne).toHaveTextContent('en retard de 1 jour ouvré · reportée 1 fois, prévue au départ le 29/09 · Responsable : commerciale')
   })
 
@@ -1047,16 +1063,39 @@ describe('ControleSuiviPanel — détail par étape', () => {
       .toEqual(['5', '3', '1', '0', '1', '1'])
   })
 
-  it('L5S-164 chaque type dit son repère : le compte sous vingt cas, sinon la part et celle de la période d’avant', async () => {
+  it('L5S-164 chaque type porte son repère servi : un compte sous le seuil, un pourcentage et la période d’avant au-dessus', async () => {
+    const [premier, second, ...reste] = CONTROLE.par_type
+    crmApi.getControleSuivi.mockResolvedValue(variante({
+      par_type: [
+        { ...premier, du: 19, a_temps: 16, a_temps_pct: 84.2, repere: { cas: 19, precedent: 80, assez_de_cas: false } },
+        { ...second, du: 20, a_temps: 15, a_temps_pct: 75, repere: { cas: 20, precedent: 80, assez_de_cas: true } },
+        ...reste.map((l) => ({ ...l, repere: undefined })),
+      ],
+    }))
     monter()
     await attendreVerdict()
     fireEvent.click(screen.getByRole('button', { name: 'Détail par étape' }))
-    expect(screen.getByTestId('controle-type-contact_appel')).toHaveTextContent('12 sur 14 à temps')
-    expect(screen.getByTestId('controle-type-contact_appel')).not.toHaveTextContent('période d’avant')
-    const type = { du: 40, a_temps: 30, a_temps_pct: 75, repere: { cas: 40, precedent: 62.5, assez_de_cas: true } }
-    expect(repereDuType(type).replace(/\s/g, ' ')).toBe('75,0 % à temps, 62,5 % sur la période d’avant')
-    expect(repereDuType({ ...type, repere: { ...type.repere, precedent: null } }).replace(/\s/g, ' ')).toBe('75,0 % à temps')
-    expect(repereDuType({ ...type, repere: undefined })).toBeNull()
+    expect(screen.getByTestId(`controle-repere-${premier.type_etape}`).textContent).toBe('16 sur 19 à temps')
+    expect(screen.getByTestId(`controle-repere-${second.type_etape}`).textContent).toBe('75 % à temps, période d’avant : 80 %')
+    // Un type sans repère servi n'en invente pas.
+    for (const l of reste) expect(screen.queryByTestId(`controle-repere-${l.type_etape}`)).not.toBeInTheDocument()
+  })
+
+  it('D-SUIVI-24 « En retard » dit sa part de rappels posés à la main, seulement quand le serveur la sert', async () => {
+    const enRetard = CONTROLE.exceptions.en_retard
+    crmApi.getControleSuivi.mockResolvedValue(variante({
+      exceptions: { ...CONTROLE.exceptions, en_retard: { ...enRetard, total: 878, rappels_manuels: 116 } },
+    }))
+    const { unmount } = monter()
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-manuels-en_retard').textContent).toBe('dont 116 rappels posés à la main')
+    unmount()
+    crmApi.getControleSuivi.mockResolvedValue(variante({
+      exceptions: { ...CONTROLE.exceptions, en_retard: { ...enRetard, rappels_manuels: 0 } },
+    }))
+    monter()
+    await attendreVerdict()
+    expect(screen.queryByTestId('controle-manuels-en_retard')).not.toBeInTheDocument()
   })
 
   it('les colonnes portent les six mesures du contrat, dans l\'ordre', async () => {

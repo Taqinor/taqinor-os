@@ -1187,6 +1187,22 @@ describe('L5S-135 la file en groupes, dans l’ordre servi', () => {
     expect(within(zone).getByRole('link', { name: /Essai suivi 001/ })).toHaveAttribute('href', '/crm/leads?lead=1517')
     expect(zone).toHaveTextContent('En retard, rappel prévu')
     expect(nomsDeLaFile()).toHaveLength(5)
+    // `file.en_retard` non servi : aucun total de retards écrit.
+    expect(screen.queryByTestId('file-retards-manuels')).toBeNull()
+  })
+
+  it('D-SUIVI-24 la file dit LE nombre de retards et sa part de rappels posés à la main, quand le serveur les sert', async () => {
+    servir(rangees, { en_retard: { total: 878, etapes: 762, rappels_manuels: 116 } })
+    monterDisposee()
+    await attendreListe()
+    expect(screen.getByTestId('file-retards-manuels').textContent).toBe('878 retards en tout, dont 116 rappels posés à la main.')
+  })
+
+  it('D-SUIVI-24 aucun rappel posé à la main en retard : la file n’ajoute rien', async () => {
+    servir(rangees, { en_retard: { total: 5, etapes: 5, rappels_manuels: 0 } })
+    monterDisposee()
+    await attendreListe()
+    expect(screen.queryByTestId('file-retards-manuels')).toBeNull()
   })
 })
 

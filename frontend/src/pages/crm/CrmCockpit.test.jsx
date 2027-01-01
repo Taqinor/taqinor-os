@@ -15,28 +15,12 @@ import configCrm from '../../features/crm/module.config'
 import CrmCockpit from './CrmCockpit'
 
 /* ODY15 — rendu smoke du cockpit CRM (ModuleHero + actions rapides + KPI).
-   Aucun appel réseau réel : `fetchClients`/`fetchLeads` sont mockés en no-op
-   (même patron que ClientList.test.jsx) et `CrmInsightsPanel` (VX219/WR9, son
+   Aucun appel réseau réel : `api.get` est espionné (réponses des contrats) et
+   `CrmInsightsPanel` (VX219/WR9, son
    propre appel réseau) est mocké en stub — ce test vérifie SEULEMENT que le
    cockpit assemble correctement ModuleHero + actions + KPI + le panneau
    d'insights, pas le comportement interne du panneau (déjà couvert
    ailleurs). */
-
-// L5S-224 — par défaut les deux lectures ne font rien ; un test en retarde ou
-// en fait échouer une avec `lectures.<nom>.mockImplementationOnce`.
-const lectures = vi.hoisted(() => ({
-  clients: vi.fn(() => ({ type: 'crm/fetchClients/noop' })),
-  leads: vi.fn(() => ({ type: 'crm/fetchLeads/noop' })),
-}))
-
-vi.mock('../../features/crm/store/crmSlice', async (importOriginal) => {
-  const actual = await importOriginal()
-  return {
-    ...actual,
-    fetchClients: () => lectures.clients(),
-    fetchLeads: () => lectures.leads(),
-  }
-})
 
 vi.mock('./leads/CrmInsightsPanel', () => ({
   default: () => <div data-testid="crm-insights-stub" />,
@@ -64,7 +48,14 @@ const REPONSES_VIDES = [
   ['/leads/kpi-cadences/', 'kpi_cadences'],
   ['/leads/kpi-premier-contact/', 'kpi_premier_contact'],
   ['/leads/liste-froide/', 'liste_froide'],
+  ['/leads/compteurs/', 'lead_compteurs'],
 ]
+const ROUTE_COMPTEURS = '/leads/compteurs/'
+/** Sert `reponse()` sur la route des compteurs, le contrat vide ailleurs. */
+function servirCompteurs(reponse) {
+  const defaut = api.get.getMockImplementation()
+  api.get.mockImplementation((url, ...reste) => (url.includes(ROUTE_COMPTEURS) ? reponse() : defaut(url, ...reste)))
+}
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation((url) => {
     const contrat = REPONSES_VIDES.find(([route]) => url.includes(route))
@@ -117,19 +108,21 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
     expect(screen.getByRole('button', { name: /Carte/ })).toBeInTheDocument()
   })
 
-  it('affiche les compteurs KPI dérivés des clients/leads chargés', async () => {
-    mount({
-      clients: [{ id: 1 }, { id: 2 }],
-      leads: [
-        { id: 1, is_archived: false, perdu: false },
-        { id: 2, is_archived: true, perdu: false },
-      ],
-    })
+  it('L5S-223 : « Leads actifs » vient des nombres servis, « Clients » dit « donnée absente », aucune liste lue', async () => {
+    const servis = exempleContrat('crm', 'lead_compteurs')
+    servirCompteurs(() => Promise.resolve({ data: servis }))
+    // Des listes déjà en mémoire ne sont pas recomptées.
+    mount({ clients: [{ id: 1 }, { id: 2 }], leads: [{ id: 1, is_archived: false, perdu: false }] })
     const stats = screen.getByTestId('crm-cockpit-stats')
-    expect(stats).toHaveTextContent('Clients')
-    await waitFor(() => expect(stats).toHaveTextContent('2'))
-    expect(stats).toHaveTextContent('Leads actifs')
-    expect(stats).toHaveTextContent('1')
+    const tuile = (nom) => within(stats).getByRole('button', { name: new RegExp(`^${nom}`) })
+    await waitFor(() => expect(tuile('Leads actifs')).toHaveTextContent(String(servis.total - servis.perdus)))
+    expect(tuile('Clients')).toHaveTextContent('donnée absente')
+    expect(tuile('Clients')).not.toHaveTextContent(/\d/)
+    expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
+    const lues = api.get.mock.calls.map(([url]) => url)
+    expect(lues.filter((u) => u.includes(ROUTE_COMPTEURS))).toHaveLength(1)
+    expect(lues.filter((u) => /\/(leads|clients)\/(\?|$)/.test(u))).toEqual([])
+    expect(api.get.mock.calls.filter(([, config]) => config?.params?.page !== undefined)).toEqual([])
   })
 
   it('rend le panneau d’insights CRM existant (VX219/WR9), aucune deuxième implémentation', () => {
@@ -549,36 +542,43 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
 })
 
 describe('CrmCockpit — L5S-224 (un compteur attend au lieu d’afficher zéro)', () => {
-  const lecture = (promesse) => () => () => ({ unwrap: () => promesse })
   const tuile = (nom) => within(screen.getByTestId('crm-cockpit-stats'))
     .getByRole('button', { name: new RegExp(`^${nom}`) })
+  const servis = (total, perdus) => ({ data: { ...exempleContrat('crm', 'lead_compteurs'), total, perdus } })
 
   it('réponse retardée : ni zéro ni total partiel, puis le nombre', async () => {
     let finir
-    lectures.leads.mockImplementationOnce(lecture(new Promise((ok) => { finir = ok })))
-    lectures.clients.mockImplementationOnce(lecture(new Promise(() => {})))
-    // La tranche ne porte encore qu'une partie des leads.
+    servirCompteurs(() => new Promise((ok) => { finir = () => ok(servis(7, 2)) }))
+    // La tranche porte déjà des leads : ils ne sont pas comptés.
     mount({ leads: [{ id: 1, is_archived: false, perdu: false }] })
-    for (const nom of ['Clients', 'Leads actifs']) {
-      expect(tuile(nom)).toHaveTextContent('chargement en cours')
-      expect(tuile(nom)).not.toHaveTextContent(/\d/)
-    }
+    expect(tuile('Leads actifs')).toHaveTextContent('chargement en cours')
+    expect(tuile('Leads actifs')).not.toHaveTextContent(/\d/)
+    await waitFor(() => expect(finir).toBeTypeOf('function'))
     finir()
-    await waitFor(() => expect(tuile('Leads actifs')).toHaveTextContent('1'))
-    expect(tuile('Clients')).toHaveTextContent('chargement en cours')
+    await waitFor(() => expect(tuile('Leads actifs')).toHaveTextContent('5'))
     expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
   })
 
   it('réponse en échec : un message le dit, jamais un nombre, et « Réessayer » relit', async () => {
-    lectures.clients.mockImplementationOnce(lecture(Promise.reject(new Error('panne de test'))))
-    mount({ clients: [] })
+    let panne = true
+    servirCompteurs(() => (panne ? Promise.reject(new Error('panne de test')) : Promise.resolve(servis(3, 0))))
+    mount()
     const bloc = await screen.findByTestId('cockpit-compteurs-panne')
-    expect(bloc).toHaveTextContent('Le nombre de clients n’a pas pu être chargé.')
-    expect(tuile('Clients')).toHaveTextContent('indisponible')
-    expect(tuile('Clients')).not.toHaveTextContent(/\d/)
+    expect(bloc).toHaveTextContent('Le nombre de leads actifs n’a pas pu être chargé.')
+    expect(tuile('Leads actifs')).toHaveTextContent('indisponible')
+    expect(tuile('Leads actifs')).not.toHaveTextContent(/\d/)
+    panne = false
     fireEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(tuile('Clients')).toHaveTextContent('0'))
+    await waitFor(() => expect(tuile('Leads actifs')).toHaveTextContent('3'))
     expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
+  })
+
+  it('réponse sans les deux entiers attendus : « indisponible », jamais un nombre inventé', async () => {
+    servirCompteurs(() => Promise.resolve({ data: { total: 12 } }))
+    mount()
+    await screen.findByTestId('cockpit-compteurs-panne')
+    expect(tuile('Leads actifs')).toHaveTextContent('indisponible')
+    expect(tuile('Leads actifs')).not.toHaveTextContent(/\d/)
   })
 })
 

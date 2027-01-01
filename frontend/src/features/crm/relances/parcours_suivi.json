@@ -35,11 +35,11 @@
     "occupe": { "label": "Occupé", "outcome": "non_joint", "note": "Occupé", "groupe": "pas_joint" },
     "numero_invalide": {
       "label": "Numéro invalide", "outcome": "non_joint", "note": "Numéro invalide", "junk": "Numéro invalide", "groupe": "pas_joint",
-      "precision": "La touche est close « non joint » avec la note « Numéro invalide ». Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic."
+      "precision": "L’étape est close « non joint » avec la note « Numéro invalide ». Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic."
     },
     "bloque": {
       "label": "A bloqué / signalé", "outcome": "non_joint", "note": "A bloqué / signalé", "junk": "Jamais répondu", "groupe": "pas_joint",
-      "precision": "La touche est close « non joint » avec la note « A bloqué / signalé ». Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic."
+      "precision": "L’étape est close « non joint » avec la note « A bloqué / signalé ». Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic."
     },
     "rappel": { "label": "À rappeler le…", "outcome": "rappel", "date": true, "groupe": "plus_tard" },
     "plus_tard": {

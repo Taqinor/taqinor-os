@@ -8,7 +8,7 @@ import { Badge, Skeleton } from '../../../../ui'
 import { useIsAdminOrResponsable } from '../../../../hooks/useHasPermission'
 import { STAGE_LABELS } from '../../stages'
 import {
-  decimal, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
+  decimal, dontRappelsManuels, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
   noteJoursOuvres, phrasePremierContact, phraseReportee, phraseResultats, pl, repereDuType, seuil,
 } from '../../../../pages/crm/controleSuiviTexte'
 import TableauDefilant from '../../../../ui/TableauDefilant'
@@ -177,6 +177,11 @@ function BlocException({
             : <ChevronRight className="size-4 shrink-0" aria-hidden="true" />}
           <span>{liste.titre(seuils)}</span>
           <Badge tone={liste.tone} data-testid={`controle-total-${liste.cle}`}>{nombre(bloc.total)}</Badge>
+          {dontRappelsManuels(bloc.rappels_manuels) && (
+            <span className="text-xs font-normal text-muted-foreground" data-testid={`controle-manuels-${liste.cle}`}>
+              {dontRappelsManuels(bloc.rappels_manuels)}
+            </span>
+          )}
         </button>
       </h4>
       {ouvert && (
@@ -291,7 +296,11 @@ export function DetailParEtape({ parType }) {
                     <th scope="row" colSpan={6} className="px-1 pb-0.5 pt-2 text-left font-normal sm:px-2">
                       <span className="font-medium">{nom}</span>
                       {ligne.est_tache && <Badge tone="primary" className="ml-1.5">Tâche</Badge>}
-                      {repereDuType(ligne) && <span className="block text-muted-foreground">{repereDuType(ligne)}</span>}
+                      {repereDuType(ligne) && (
+                        <span className="ml-1.5 tabular-nums text-muted-foreground" data-testid={`controle-repere-${ligne.type_etape}`}>
+                          {repereDuType(ligne)}
+                        </span>
+                      )}
                     </th>
                   </tr>
                   <tr>

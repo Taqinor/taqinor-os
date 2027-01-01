@@ -4,7 +4,7 @@
 // étapes prévues et faites du contrôle. Un nombre que le serveur n'a pas servi s'écrit « – », jamais zéro.
 import { Link } from 'react-router-dom'
 import RondPersonne from '../../signes/RondPersonne'
-import { dontRappels, nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
+import { dontRappelsManuels, nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
 import { Tableau } from './TableauxEquipe'
 
 const somme = (rangs, cle) => (rangs.every((r) => typeof r[cle] === 'number') ? rangs.reduce((n, r) => n + r[cle], 0) : null)
@@ -19,7 +19,6 @@ function rangDe(membre, controle) {
     id: membre.id, nom: membre.nom, responsable: membre.est_responsable,
     jour: lu('aujourdhui'), faites: lu('touches_faites'),
     retards: servi?.en_retard_actuel ?? membre.suivi.relances_en_retard,
-    rappels: membre.suivi.rappels_manuels_en_retard,
     fiches: membre.pipeline.leads_ouverts,
     faitesJour: membre.jour?.faites_aujourdhui, restantes: membre.jour?.restantes,
     jointes: membre.jour?.jointes_30_jours, inactif: membre.jour?.jours_sans_activite,
@@ -33,6 +32,13 @@ const colonnesDuControle = (controle) => [
   ['faites', `Étapes faites${controle ? `, ${nombre(controle.periode_jours)} jours` : ''}`],
 ]
 
+/** Le pied du tableau : ce que compte « En retard ». `manuels` = le total servi, ou `null` s'il ne l'est pas. */
+function phraseRetards(manuels) {
+  if (manuels === null) return 'Les retards sont ceux du contrôle du suivi.'
+  if (manuels === 0) return 'Les retards sont ceux du contrôle du suivi : aucun rappel posé à la main n’est en retard.'
+  return `Les retards sont ceux du contrôle du suivi, ${dontRappelsManuels(manuels)} : ceux-là n’ont pas de ligne d’étape dans la file.`
+}
+
 const Nombre = ({ n }) => (n === null ? <span title="pas mesuré">–</span> : nombre(n))
 
 export default function EquipeDuJour({ membres, controle, perime, ouvert, onOuvrir }) {
@@ -40,7 +46,10 @@ export default function EquipeDuJour({ membres, controle, perime, ouvert, onOuvr
   const journee = membres.length > 0 && membres.every((m) => m.jour)
   const colonnes = journee ? COLONNES : colonnesDuControle(controle)
   const reste = somme(rangs, journee ? 'restantes' : 'jour')
-  const rappels = dontRappels(somme(rangs, 'rappels'))
+  // D-SUIVI-24 — les rappels posés à la main comptent dans « En retard » sans avoir d'étape : la phrase du pied
+  // dit combien (servi par personne), au lieu de promettre le même nombre que la file.
+  const manuels = membres.length > 0 && membres.every((m) => Number.isInteger(m.suivi?.rappels_manuels_en_retard))
+    ? membres.reduce((n, m) => n + m.suivi.rappels_manuels_en_retard, 0) : null
   return (
     <>
       <header className="cs-carte__tete">
@@ -93,7 +102,7 @@ export default function EquipeDuJour({ membres, controle, perime, ouvert, onOuvr
         </tfoot>
       </Tableau>
       <p className="cs-controle__nom" role={perime ? 'status' : undefined}>
-        {perime ? 'Pas à jour : le contrôle du suivi n’a pas répondu.' : `Les retards sont ceux du contrôle du suivi${rappels && `, ${rappels}`}.`}
+        {perime ? 'Pas à jour : le contrôle du suivi n’a pas répondu.' : phraseRetards(manuels)}
       </p>
     </>
   )

@@ -6,7 +6,7 @@ import {
   jjmm, jourCourt, jourLong, joursOuvres, libelleJour, libelleReponse, lignesLecture, momentTraitement,
   nomType, partOuCompte,
   noteJoursOuvres, numeroJour, phraseAnnulees, phraseExceptions, phrasePeriode, phrasePremierContact,
-  phraseReportee, phraseResultats, pl, seuil,
+  phraseReportee, phraseResultats, pl, seuil, dontRappelsManuels, repereDuType,
 } from './controleSuiviTexte'
 
 /* COCKPIT-CONTRÔLE — les phrases du bloc « Contrôle du suivi », en fonctions
@@ -264,6 +264,33 @@ describe('libelleJour (nom accessible d\'une case)', () => {
       .toBe('mardi 29 septembre (jour non ouvré) : rien de dû')
     expect(libelleJour(jour({ aujourdhui: true, du: 2, ouvert: 2 })))
       .toBe('mardi 29 septembre (aujourd\'hui) : 2 dues, 2 encore ouvertes')
+  })
+})
+
+describe('rappels posés à la main et repère par type (clés servies)', () => {
+  it('« dont N rappels posés à la main », accordé ; rien si le nombre est nul, absent ou non entier', () => {
+    expect(dontRappelsManuels(1)).toBe('dont 1 rappel posé à la main')
+    expect(dontRappelsManuels(116)).toBe('dont 116 rappels posés à la main')
+    for (const n of [0, null, undefined, '3', 2.5, -1]) expect(dontRappelsManuels(n)).toBe('')
+  })
+
+  it('L5S-164 sous le seuil du serveur : un compte, jamais un pourcentage', () => {
+    const ligne = { du: 14, a_temps: 12, a_temps_pct: 85.7, repere: { cas: 14, precedent: 80.0, assez_de_cas: false } }
+    expect(repereDuType(ligne)).toBe('12 sur 14 à temps')
+    expect(repereDuType(ligne)).not.toMatch(/%/)
+  })
+
+  it('L5S-164 assez de cas : le pourcentage, puis la période d’avant quand elle est servie', () => {
+    const ligne = { du: 40, a_temps: 30, a_temps_pct: 75, repere: { cas: 40, precedent: 80, assez_de_cas: true } }
+    expect(repereDuType(ligne)).toBe('75 % à temps, période d’avant : 80 %')
+    expect(repereDuType({ ...ligne, repere: { ...ligne.repere, precedent: null } })).toBe('75 % à temps')
+    // Pourcentage non servi : le compte, jamais un pourcentage calculé ici.
+    expect(repereDuType({ ...ligne, a_temps_pct: null })).toBe('30 sur 40 à temps')
+  })
+
+  it('L5S-164 sans repère servi : rien', () => {
+    expect(repereDuType({ du: 40, a_temps: 30, a_temps_pct: 75 })).toBeNull()
+    expect(repereDuType(undefined)).toBeNull()
   })
 })
 

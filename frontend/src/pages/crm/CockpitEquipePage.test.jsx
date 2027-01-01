@@ -81,9 +81,14 @@ const PERSONNES = [
   { id: 102, nom: 'Commercial B', est_responsable: false },
   { id: 103, nom: 'Commerciale C', est_responsable: false },
 ]
+// L'exemple du contrat sert la journée de chacun (`jour`) et les comptes à vider (`comptes_a_vider`) : ces deux
+// clés ont leurs propres essais plus bas. Ici, la réponse d'un serveur qui ne les sert pas (l'écran lit alors le
+// contrôle du suivi) ; un essai qui les veut les pose lui-même.
+const { jour: _jour, ...MEMBRE_SANS_JOURNEE } = CONTRAT.membres[1]
+const { comptes_a_vider: _comptes, ...CONTRAT_SANS_COMPTES } = CONTRAT
 const equipeDe = (n) => ({
-  ...CONTRAT,
-  membres: PERSONNES.slice(0, n).map((p, i) => ({ ...CONTRAT.membres[1], ...p, fonction: i === 0 ? 'Fonction test' : '' })),
+  ...CONTRAT_SANS_COMPTES,
+  membres: PERSONNES.slice(0, n).map((p, i) => ({ ...MEMBRE_SANS_JOURNEE, ...p, fonction: i === 0 ? 'Fonction test' : '' })),
 })
 // Un serveur d'avant L5S-080 et L5S-168 : ni journée par personne, ni comptes à vider. L'écran compose alors.
 const ancienneEquipeDe = (n) => {
@@ -254,6 +259,21 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(screen.getByText('9 étapes prévues')).toBeInTheDocument()
   })
 
+  it.each([
+    [[0, 2, 1], 'Les retards sont ceux du contrôle du suivi, dont 3 rappels posés à la main : ceux-là n’ont pas de ligne d’étape dans la file.'],
+    [[0, 0, 0], 'Les retards sont ceux du contrôle du suivi : aucun rappel posé à la main n’est en retard.'],
+    [[0, undefined, 1], 'Les retards sont ceux du contrôle du suivi.'],
+  ])('D-SUIVI-24 le pied du tableau dit la part de rappels posés à la main (%j), jamais « comme dans la file »', async (parts, phrase) => {
+    servir(controle())
+    suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
+    compte.auth = { role: 'responsable', permissions: [] }
+    const donnees = equipeDe(3)
+    donnees.membres = donnees.membres.map((m, i) => ({ ...m, suivi: { ...m.suivi, rappels_manuels_en_retard: parts[i] } }))
+    await monterEquipe(donnees)
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+    expect(screen.queryByText(/comme dans la file/)).not.toBeInTheDocument()
+  })
+
   it('L5S-168 la journée servie : les colonnes de la maquette, leur total, et qui n’a rien fait depuis des jours', async () => {
     servir(controle())
     suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
@@ -277,13 +297,6 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(screen.getByTestId('equipe-jour-101')).not.toHaveTextContent('activité')
     expect(screen.getByTestId('equipe-jour-102')).toHaveTextContent('sans activité depuis 9 jours')
     expect(screen.getByTestId('equipe-jour-103')).toHaveTextContent('aucune activité')
-  })
-
-  it.each([[[0, 0, 0], ''], [[1, 0, 0], ', dont 1 rappel posé à la main'], [[1, 0, 2], ', dont 3 rappels posés à la main']])('D-SUIVI-24 %j : la phrase dit les rappels posés à la main', async (comptes, dit) => {
-    const equipe = equipeDe(3)
-    equipe.membres = equipe.membres.map((m, i) => ({ ...m, suivi: { ...m.suivi, rappels_manuels_en_retard: comptes[i] } }))
-    await monter(controle(), equipe)
-    expect(screen.getByText(`Les retards sont ceux du contrôle du suivi${dit}.`)).toBeInTheDocument()
   })
 
   it('L5S-171 les comptes servis par le serveur : fermé ou sans connexion, avec leurs nombres, sans aucune lecture de plus', async () => {
@@ -313,6 +326,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     const donnees = equipeDe(1)
     donnees.membres[0].suivi = {
       ...donnees.membres[0].suivi, premier_contact_5min_pct: 84.2, premier_contact_mesures: mesures ?? 7,
+      // Sans le compte servi (serveur d'avant L5S-164), seul le pourcentage se lit.
       premier_contact_sous_objectif: mesures ? 16 : undefined,
     }
     await monterEquipe(donnees)

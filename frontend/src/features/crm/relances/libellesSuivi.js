@@ -11,6 +11,14 @@ export const nomPersonne = (u) => formatPersonName(u?.first_name, u?.last_name) 
 /** L5S-292 — en retard sans un jour ouvré écoulé (week-end, férié) : le jour prévu le dit, jamais un compte inventé. */
 export const motRetard = (etape) => (etape.due_date ? `En retard, prévue ${jourCourt(etape.due_date)}` : 'En retard')
 
+/** L5S-228 — LA mention de retard d'une ligne : depuis combien de jours ouvrés, quand le serveur le sert
+ *  (`jours_ouvres_retard`, entier d'au moins 1) ; sinon « En retard » seul, jamais un compte fait à l'écran. */
+export function mentionRetard(etape) {
+  const jours = etape?.jours_ouvres_retard
+  if (!(Number.isInteger(jours) && jours >= 1)) return 'En retard'
+  return `En retard de ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}`
+}
+
 /** « Classer » met la fiche au Froid ; sur une fiche signée, le serveur dés-accepterait son devis et annulerait
  *  le chantier. Fermé par défaut : sans étape servie (`lead_stage`, ou `stage` dans « Sans suite »), jamais. */
 export function peutClasser(ligne) {

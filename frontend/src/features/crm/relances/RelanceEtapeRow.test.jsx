@@ -279,6 +279,43 @@ describe('CAD44 RelanceEtapeRow — agir en avance', () => {
       ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00' }))
   })
 
+  it('L5S-265 : « Reporter » a un champ de note, envoyé avec la date, puis relu sur la ligne', async () => {
+    const onReporter = vi.fn(() => Promise.resolve({}))
+    const { rerender } = render(
+      <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={onReporter}
+        onOuvrirMessage={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: '  Rentre de voyage le 2  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Décaler ce rappel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
+      ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00', note: 'Rentre de voyage le 2' }))
+    // Le serveur rend la note sur l'étape : la frise de la fiche la montre (la file la montre sous la
+    // ligne dépliée, `LigneDepliee`).
+    rerender(
+      <RelanceEtapeRow etape={{ ...ETAPE_APPEL, note: 'Rentre de voyage le 2' }} onFait={noop} onSauter={noop}
+        onReporter={onReporter} onOuvrirMessage={noop} showStatut />,
+    )
+    expect(screen.getByText('Rentre de voyage le 2')).toBeInTheDocument()
+  })
+
+  it('L5S-265 : sans note écrite, aucune clé `note` n’est envoyée', async () => {
+    const onReporter = vi.fn(() => Promise.resolve({}))
+    render(
+      <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={onReporter}
+        onOuvrirMessage={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Décaler ce rappel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
+      ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00' }))
+  })
+
   it('le coaching « Proposer la visite » reste proposé sur une touche après-devis à venir', () => {
     render(
       <RelanceEtapeRow etape={{ ...ETAPE_APRES_DEVIS, message_ouvert_le: null }}
@@ -1558,6 +1595,25 @@ describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture 
 describe('L5S-228 RelanceEtapeRow — le retard sans badge de statut (file du jour)', () => {
   it('dit « En retard » une seule fois, sans « maintenant »', () => {
     render(<RelanceEtapeRow etape={{ ...ETAPE_APPEL, overdue: true, due_at: '2020-01-06T09:00:00Z' }}
+      onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    expect(screen.getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
+  })
+
+  it.each([
+    [1, 'En retard de 1 jour ouvré'],
+    [4, 'En retard de 4 jours ouvrés'],
+  ])('dit depuis combien de jours ouvrés quand le serveur le sert (%i), une seule fois', (jours, mention) => {
+    const etape = { ...ETAPE_APPEL, overdue: true, due_at: '2020-01-06T09:00:00Z', jours_ouvres_retard: jours }
+    for (const showStatut of [false, true]) {
+      cleanup()
+      render(<RelanceEtapeRow etape={etape} showStatut={showStatut}
+        onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+      expect(screen.getAllByText(/En retard/).map((n) => n.textContent)).toEqual([mention])
+    }
+  })
+
+  it.each([0, null, undefined, 2.5, '3'])('nombre non servi ou non entier (%s) : « En retard » seul, rien de calculé', (jours) => {
+    render(<RelanceEtapeRow etape={{ ...ETAPE_APPEL, overdue: true, due_at: '2020-01-06T09:00:00Z', jours_ouvres_retard: jours }}
       onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
     expect(screen.getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
   })

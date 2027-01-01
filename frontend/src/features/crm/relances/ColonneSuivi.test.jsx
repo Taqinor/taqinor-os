@@ -18,7 +18,7 @@ import { aujourdhuiCasa, decalerJour } from './datesSuivi'
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getControleSuivi: vi.fn(), getRelanceEtapesSuivi: vi.fn(), recontacterLead: vi.fn(),
-    updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(),
+    updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(), getAssignableUsers: vi.fn(),
   },
 }))
 vi.mock('../../../hooks/useHasPermission', async (original) => ({ ...(await original()), useIsAdminOrResponsable: () => true }))
@@ -332,6 +332,8 @@ describe('La pièce Contrôle en page entière', () => {
     },
   }
 
+  // L'exemple du contrat sert les jours travaillés : sans eux, l'écran les lit de la file.
+
   let servi
   /** `n` lignes d'étape distinctes, à la forme de la liste du contrat. */
   const lignes = (n, debut = 0) => Array.from({ length: n }, (_, i) => ({
@@ -418,19 +420,24 @@ describe('La pièce Contrôle en page entière', () => {
   })
 
   describe('Contrôle en page entière : les nombres', () => {
+    it('D-SUIVI-24 le bloc des retards dit sa part de rappels posés à la main, quand le serveur la sert', async () => {
+      const enRetard = DONNEES.exceptions.en_retard
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, en_retard: { ...enRetard, rappels_manuels: 116 } } }
+      await monterPage()
+      expect(screen.getByTestId('controle-nuit-manuels').textContent)
+        .toBe('dont 116 rappels posés à la main, sans ligne d’étape dans la file')
+    })
+
+    it('D-SUIVI-24 part nulle ou non servie : aucune phrase', async () => {
+      await monterPage()
+      expect(screen.queryByTestId('controle-nuit-manuels')).toBeNull()
+    })
+
     it('« points à voir » = retards + fiches sans suite, les deux nombres de la page', async () => {
       await monterPage()
       expect(screen.getByRole('heading', { name: '3 points à voir' })).toBeInTheDocument()
       expect(screen.getByTestId('controle-nuit')).toHaveTextContent('2')
       expect(screen.getByTestId('controle-carte-sans-suite')).toHaveTextContent('1 fiche')
-    })
-
-    it.each([[0, null], [1, 'dont 1 rappel posé à la main']])('D-SUIVI-24 %i rappel posé à la main parmi les retards', async (n, dit) => {
-      const { en_retard } = DONNEES.exceptions
-      crmApi.getControleSuivi.mockResolvedValue({ data: { ...DONNEES, exceptions: { ...DONNEES.exceptions, en_retard: { ...en_retard, rappels_manuels: n } } } })
-      await monterPage()
-      if (dit) expect(screen.getByTestId('controle-nuit')).toHaveTextContent(dit)
-      else expect(screen.getByTestId('controle-nuit')).not.toHaveTextContent('à la main')
     })
 
     it('une barre par personne, dans l’ordre servi, longue de son nombre sur le plus grand ; zéro ne s’ouvre pas', async () => {
@@ -441,6 +448,22 @@ describe('La pièce Contrôle en page entière', () => {
       expect(part(7)).toBe('1')
       expect(part(3)).toBe('0')
       expect(within(screen.getByTestId('controle-barre-3')).queryByRole('button')).toBeNull()
+    })
+
+    it('L5S-161 neuf retards : neuf fois 1 ; trois : un tiers ; zéro : piste vide, sans bouton', async () => {
+      const gens = [{ id: 7, nom: 'Une' }, { id: 3, nom: 'Deux' }, { id: 5, nom: 'Trois' }]
+      const nombres = { 7: 9, 3: 3, 5: 0 }
+      servi = {
+        ...DONNEES, commerciaux: gens,
+        par_commercial: gens.map((g) => ({ ...DONNEES.par_commercial[0], id: g.id, nom: g.nom, en_retard_actuel: nombres[g.id] })),
+      }
+      await monterPage()
+      const part = (id) => Number(screen.getByTestId(`controle-barre-${id}`).querySelector('i').style.getPropertyValue('--part'))
+      expect(part(7)).toBe(1)
+      expect(part(3)).toBeCloseTo(3 / 9, 10)
+      expect(part(5)).toBe(0)
+      expect(within(screen.getByTestId('controle-barre-7')).getByRole('button')).toBeInTheDocument()
+      expect(within(screen.getByTestId('controle-barre-5')).queryByRole('button')).toBeNull()
     })
 
     it('une barre ouvre les retards de cette personne seulement', async () => {
@@ -525,6 +548,34 @@ describe('La pièce Contrôle en page entière', () => {
       expect(crmApi.updateLead).toHaveBeenCalledWith(71, { stage: 'COLD', parc_raison: 'trop_cher' })
     })
 
+    it('L5S-165 « Confier » depuis « Sans suite » : rien ne part sans personne choisie, puis la fiche passe au collègue', async () => {
+      crmApi.getAssignableUsers.mockResolvedValue({ data: [{ id: 12, nom: 'Collègue Un' }, { id: 13, nom: 'Collègue Deux' }] })
+      crmApi.updateLead
+        .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Seul le responsable réaffecte une fiche.' } } })
+        .mockResolvedValueOnce({ data: {} })
+      await monterPage()
+      const zone = screen.getByTestId('controle-sans-suite')
+      fireEvent.click(bouton(zone, 'Confier'))
+      const envoyer = within(zone).getByRole('button', { name: 'Confier la fiche' })
+      // Personne choisie : le geste reste fermé, rien n'est envoyé.
+      expect(envoyer).toBeDisabled()
+      await within(zone).findByRole('option', { name: 'Collègue Deux' })
+      const champ = within(zone).getByLabelText('À qui confier cette fiche ?')
+      fireEvent.change(champ, { target: { value: '13' } })
+      fireEvent.click(envoyer)
+      // Le refus du serveur se lit sous son champ, et la fiche reste.
+      const refus = await within(zone).findByRole('alert')
+      expect(refus).toHaveTextContent('Seul le responsable réaffecte une fiche.')
+      expect(champ).toHaveAttribute('aria-describedby', refus.id)
+      expect(within(zone).getByText('Compte A')).toBeInTheDocument()
+      fireEvent.change(champ, { target: { value: '13' } })
+      fireEvent.click(within(zone).getByRole('button', { name: 'Confier la fiche' }))
+      await waitFor(() => expect(crmApi.updateLead).toHaveBeenLastCalledWith(71, { owner: 13 }))
+      // Confiée, elle n'a toujours pas de suite : elle reste dans « Sans suite », le panneau se referme.
+      await waitFor(() => expect(within(zone).queryByTestId('panneau-confier')).toBeNull())
+      expect(within(zone).getByText('Compte A')).toBeInTheDocument()
+    })
+
     it('L5S-164 chaque nombre porte sa période d’avant, quand le serveur la sert', async () => {
       const comptes = { total: 46, faites: 27, tentees_sans_joindre: 9, reportees: 3, sautees: 2, retirees: 4, ouvertes: 1 }
       servi = { ...DONNEES, periode_precedente: { du: '2026-09-03', au: '2026-09-16', comptes, mises_au_froid: 5 } }
@@ -558,7 +609,7 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('B1 « Classer » est fermé par défaut : ni sans étape servie, ni sur une fiche signée ou froide', async () => {
-      const { stage: _stage, lead_stage: _servie, ...sansEtape } = SANS
+      const { stage: _stage, lead_stage: _etapeFiche, ...sansEtape } = SANS
       const fiches = [
         { ...sansEtape, lead: 81, lead_nom: 'Muette' },
         { ...sansEtape, lead: 82, lead_nom: 'Signée', lead_stage: 'SIGNED' },
@@ -566,19 +617,24 @@ describe('La pièce Contrôle en page entière', () => {
         { ...sansEtape, lead: 84, lead_nom: 'Inconnue', lead_stage: 'AUTRE' },
         { ...sansEtape, lead: 85, lead_nom: 'Chiffrée', lead_stage: 'QUOTE_SENT' },
       ]
-      const { lead_stage: _etape, ...tacheMuette } = DONNEES.exceptions.taches_en_attente.lignes[0]
-      servi = { ...DONNEES, exceptions: {
-        ...DONNEES.exceptions, sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches },
-        taches_en_attente: { ...DONNEES.exceptions.taches_en_attente, lignes: [tacheMuette] },
-      } }
+      const taches = DONNEES.exceptions.taches_en_attente
+      const sansEtapeDeFiche = taches.lignes.map((l) => ({ ...l, lead_stage: undefined }))
+      servi = {
+        ...DONNEES,
+        exceptions: {
+          ...DONNEES.exceptions,
+          sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches },
+          taches_en_attente: { ...taches, lignes: sansEtapeDeFiche },
+        },
+      }
       await monterPage()
       const avec = within(screen.getByTestId('controle-sans-suite')).getAllByRole('group')
         .filter((g) => within(g).queryByRole('button', { name: 'Classer' })).map((g) => g.getAttribute('aria-label'))
       expect(avec).toEqual(['Gestes : Chiffrée'])
       // Une étape en retard sans `lead_stage` : « Reporter » et « Confier » restent, « Classer » non.
-      const taches = screen.getByTestId('controle-bloc-taches_en_attente')
-      expect(within(taches).getAllByRole('button', { name: 'Confier' }).length).toBeGreaterThan(0)
-      expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
+      const blocTaches = screen.getByTestId('controle-bloc-taches_en_attente')
+      expect(within(blocTaches).getAllByRole('button', { name: 'Confier' }).length).toBeGreaterThan(0)
+      expect(within(blocTaches).queryByRole('button', { name: 'Classer' })).toBeNull()
     })
 
     it('« Classer » revient sur une étape en retard dès que son étape de fiche est servie, sauf signée', async () => {

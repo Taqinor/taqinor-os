@@ -9,6 +9,7 @@ import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
 import { libelleFaiteParPlanification } from './visiteGuidance'
 import { heureTraite } from './brouillonTouche'
+import { mentionRetard } from './libellesSuivi'
 
 // MRY31 — badge de statut de l'écran de suivi (tous statuts confondus,
 // jamais juste les étapes à faire du widget/de la frise).
@@ -44,7 +45,7 @@ export function StatutBadge({ etape }) {
       </Badge>
     )
   }
-  if (etape.overdue) return <Badge tone="danger">En retard</Badge>
+  if (etape.overdue) return <Badge tone="danger">{mentionRetard(etape)}</Badge>
   return <Badge tone="outline">À faire</Badge>
 }
 
