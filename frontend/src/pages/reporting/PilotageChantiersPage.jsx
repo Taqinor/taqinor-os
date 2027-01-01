@@ -36,7 +36,7 @@ const indiceKwc = (k) => {
   if (!k) return undefined
   return k.nb_puissance_inconnue > 0
     ? `${k.nb_puissance_inconnue} devis sur ${k.nb_devis} sans puissance connue, non comptés`
-    : `${k.nb_devis} devis signés`
+    : `${k.nb_devis} devis signé${k.nb_devis > 1 ? 's' : ''}`
 }
 
 const indiceDelai = (d) => {

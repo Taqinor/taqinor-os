@@ -40,7 +40,7 @@ const ecrire = (regle, c) => (regle.parNombre ? formatNumber(c.nombre) : mad(c.m
 function unite(regle, c, quand, ouvrir) {
   const money = regle.parNombre && c.montant != null ? `${mad(c.montant)} ` : ''
   const debut = [`${money}${c.base || ''}`.trim(), quand].filter(Boolean).join(', ')
-  if (!c.en_retard) return debut
+  if (!c.en_retard?.nombre) return debut
   return (
     <>
       {`${debut}, `}

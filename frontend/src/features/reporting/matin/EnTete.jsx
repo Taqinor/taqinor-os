@@ -29,14 +29,14 @@ export default function EnTete({ titre, reglages, donnees, ancien, complement, c
           {donnees?.periode && (
             <>
               <strong className="text-foreground">{majuscule(intervalle(donnees.periode, { annee: true }))}</strong>
-              {donnees.comparaison && `, comparé ${intervalle(donnees.comparaison, { annee: true })}`}
+              {donnees.comparaison && `, comparé ${intervalle(donnees.comparaison, { annee: true }).replace(/^le /, 'au ')}`}
               {complement ? `. ${complement}` : ''}
             </>
           )}
         </p>
         <p className="flex gap-4 text-xs text-muted-foreground">
           <span>{aJour(donnees?.calcule_le)}</span>
-          {ancien && <Link to={ancien} className="text-foreground underline underline-offset-4">Ancien écran</Link>}
+          {ancien && <Link to={ancien} className="inline-flex min-h-6 items-center text-foreground underline underline-offset-4">Ancien écran</Link>}
         </p>
       </div>
     </PageHeader>

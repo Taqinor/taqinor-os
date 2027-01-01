@@ -60,7 +60,7 @@ describe('Reporting — unités, bases et en-têtes', () => {
 
   it('« Encaissé » dit TTC et sa période, et mène aux paiements', () => {
     monter()
-    expect(screen.getByText('TTC, du 1er au 1er janvier')).toBeInTheDocument()
+    expect(screen.getByText('TTC, le 1er janvier')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Voir les paiements' }))
       .toHaveAttribute('href', '/ventes/paiements')
     expect(screen.getByRole('link', { name: 'Voir la balance âgée' }))

@@ -78,7 +78,8 @@ function Contenu({ donnees, comparer, liens, onOuvrir, onMoisDernier }) {
         <div className="min-w-0 space-y-3 lg:col-span-5">
           {courbe && <CourbeEncaisse donnees={donnees} comparer={comparer} />}
           {donnees.tranches && aEncaisser && (
-            <Tranches tranches={donnees.tranches} total={aEncaisser.montant} aujourdhui={aujourdhui} liens={liens} />
+            <Tranches tranches={donnees.tranches} total={aEncaisser.montant} aujourdhui={aujourdhui} liens={liens}
+              onOuvrir={onOuvrir} />
           )}
         </div>
       </div>
