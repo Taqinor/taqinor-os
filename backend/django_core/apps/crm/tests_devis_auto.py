@@ -416,6 +416,15 @@ class TestChampsManquants(TestCase):
         self.assertEqual(visite_point_eau_avant_devis(lead),
                          {'requise': False, 'motifs': [], 'motifs_detail': []})
 
+    def test_l5f286_la_ville_de_rattachement_situe_le_lead(self):
+        """Une ville inconnue rattachée à une ville voisine ne reste plus dans
+        « À compléter » ; un rattachement inconnu, si."""
+        for reference, attendu in (
+                ('', ['ville']), ('Marrakech', []), ('Douar Essai', ['ville'])):
+            lead = self._lead(facture_hiver=650, ville='Douar Inconnu Test',
+                              ville_reference=reference)
+            self.assertEqual(champs_manquants(lead), attendu, reference)
+
     def test_type_none_defaults_to_residentiel(self):
         self.assertEqual(champs_manquants(self._lead()), ['facture hiver'])
         self.assertEqual(champs_manquants(self._lead(type_installation='')),
