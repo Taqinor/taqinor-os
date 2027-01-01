@@ -319,5 +319,56 @@ for (const [width, height] of TAILLES) {
       await expect(page.getByTestId('draft-repris-banner')).toBeVisible()
       await expect(qte(page, 38)).toHaveValue('12.5')
     })
+
+    test('V-E-12 — devis créé, étude refusée, page rechargée : un seul devis', async ({ page }) => {
+      const recus = []
+      let etudeRefusee = true
+      await simulerApi(page)
+      await page.route('**/ventes/devis/**', (route) => {
+        const requete = route.request()
+        const url = new URL(requete.url()).pathname
+        if (requete.method() === 'POST' && url.endsWith('/devis/atomic/')) {
+          recus.push('création')
+          return route.fulfill({ status: 201, json: DEVIS })
+        }
+        if (url.endsWith('/devis/42/etude-params/')) {
+          recus.push('étude')
+          return etudeRefusee ? route.fulfill({ status: 400, json: { detail: 'Étude refusée.' } })
+            : route.fulfill({ json: { updated_at: DEVIS.updated_at } })
+        }
+        if (url.endsWith('/devis/42/replace-lines/')) { recus.push('modification'); return route.fulfill({ json: DEVIS }) }
+        return route.fallback()
+      })
+      // Une saisie de création gardée sur l'appareil : client, factures, 39 lignes.
+      await page.addInitScript((data) => {
+        if (sessionStorage.getItem('semee')) return
+        sessionStorage.setItem('semee', '1')
+        localStorage.setItem('taqinor:draft:devis:new', JSON.stringify({ savedAt: new Date().toISOString(), auteur: 1, data }))
+      }, {
+        clientId: '9', fHiver: '1500', fEte: '1500', provenanceMois: Array(12).fill('tapee'), monthly: Array(12).fill(1500),
+        lines: DEVIS.lignes.map((l, i) => ({
+          _key: i + 1, produit: l.produit, designation: l.designation, quantite: l.quantite,
+          prix_unit_ttc: '1320', taux_tva: l.taux_tva,
+        })),
+      })
+      const barre = page.getByTestId('gen-barre-actions')
+      await page.goto('/ventes/devis/nouveau')
+      await expect(qte(page, 38)).toHaveValue('8')
+      await barre.getByRole('button', { name: 'Créer le devis' }).click()
+      await expect(page.getByTestId('reserve-enregistrement')).toBeVisible()
+      await qte(page, 38).fill('12.5')
+
+      await page.reload()
+      await expect(page.getByTestId('draft-repris-banner')).toContainText('DEV-202610-0042 est déjà créé')
+      await expect(qte(page, 38)).toHaveValue('12.5')
+      await expect(page.getByRole('button', { name: 'Créer le devis' })).toHaveCount(0)
+      etudeRefusee = false
+      await barre.getByRole('button', { name: 'Enregistrer les modifications' }).click()
+      await expect.poll(() => recus).toEqual(['création', 'étude', 'modification', 'étude'])
+      // Tout est enregistré : « Nouveau devis » redevient vierge.
+      await page.goto('/ventes/devis/nouveau')
+      await expect(page.getByRole('button', { name: 'Créer le devis' })).toBeVisible()
+      await expect(page.getByTestId('draft-repris-banner')).toHaveCount(0)
+    })
   })
 }

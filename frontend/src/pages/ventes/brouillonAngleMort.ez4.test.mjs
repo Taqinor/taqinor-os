@@ -46,7 +46,7 @@ test('la continuité est VISIBLE : « Brouillon enregistré à HH:MM »', () => 
   assert.match(gen, /Brouillon enregistré à/)
   // L'horodatage vient du hook (ajout purement additif : les consommateurs
   // existants continuent d'ignorer ce champ de retour).
-  assert.match(hook, /return \{ restored, restore, discard, clear, savedAt \}/)
+  assert.match(hook, /return \{ restored, restore, discard, clear, savedAt, garder \}/)
   assert.match(hook, /setSavedAt\(stamp\)/)
   // Purger le brouillon (succès de soumission) efface aussi l'indicateur.
   assert.match(hook, /setSavedAt\(null\)/)
