@@ -30,3 +30,16 @@ heure que le brief des lanes, aucun fichier de tour.
 ## État
 - Lu avant l'essai : `brief-recherche.md` et `.claude/skills/go-deep/L5.md` § 3 bis en entier, `usage-prod.md` (parties Portail, Documents, Paramètres). `inventaire-documents.md` reste à lire à la reprise.
 - Tours faits : 0. Pages lues : 0. Recherches web : 0.
+
+## Mise à jour, 01/01/2027 vers 15:10 UTC — le réseau de « Default » a été ouvert, la session reste bloquée
+- Relu à 15:07 UTC : l'environnement « Default » est passé en réseau sans restriction (changement fait ailleurs, pas par
+  cette session : sa propre demande a été répondue « déjà réglé ainsi »).
+- Sur CETTE machine, seule la moitié du réseau a suivi : une requête en ligne de commande par le proxy répond (200 sur les
+  deux pages d'essai), mais le lecteur de pages des agents échoue toujours (`getaddrinfo ENOTFOUND` sur `www.odoo.com`,
+  `docs.paperless-ngx.com`, `www.nngroup.com`, réessayé trois fois sur quatre minutes ; il lit bien `meta.wikimedia.org`,
+  déjà autorisé avant). La résolution de noms de la machine garde les anciennes règles jusqu'à ce que la machine soit remplacée.
+- Lire les pages par des commandes `curl` serait une moisson par script, interdite par le brief : non fait.
+- Donc : une session NEUVE démarrée maintenant (dans « Default » ouvert, ou dans « Research open web ») devrait pouvoir
+  lire les pages. Cette session-ci pourra aussi reprendre à l'étape 3 si sa machine est remplacée (reprise après une
+  longue inactivité) : refaire alors l'essai des deux pages avant tout.
+- Lu depuis : `inventaire-documents.md` en entier. Toujours 0 tour, 0 page de recherche lue.
