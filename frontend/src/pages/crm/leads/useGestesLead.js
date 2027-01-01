@@ -103,7 +103,8 @@ export default function useGestesLead({ relire }) {
         // Décision fondateur 08/10/2026 — un refus serveur de changement
         // d'étape (409 « Impossible de sortir ce lead de Signé : … ») est
         // montré tel quel ; InlineEdit revient seul à la valeur réelle.
-        if (field === 'stage' && refusEtape(err)) {
+        // L5F-308 — `refusSousChamp` : le dialogue du Froid le montre lui-même.
+        if (field === 'stage' && refusEtape(err) && !opts.refusSousChamp) {
           toastError(refusEtape(err))
         }
         throw err
@@ -145,7 +146,9 @@ export default function useGestesLead({ relire }) {
   // kanban peut désormais aller EN ARRIÈRE, à condition que KanbanView ait
   // obtenu un oui explicite avant d'appeler (la garde n'a pas disparu, elle
   // est devenue une question). Sans le marqueur, le serveur 400 toujours.
-  const changeStage = useCallback(async (lead, newStage, { confirmeRecul = false, parcRaison } = {}) => {
+  const changeStage = useCallback(async (lead, newStage, {
+    confirmeRecul = false, parcRaison, refusSousChamp = false,
+  } = {}) => {
     if (!lead || lead.stage === newStage) return
     // A2 — déplacer un lead dans « Signé » exige de choisir le devis accepté
     // et l'option : on ouvre le dialogue au lieu de déplacer l'étape.
@@ -214,6 +217,8 @@ export default function useGestesLead({ relire }) {
       dispatch(leadStagePatched({ id: lead.id, stage: servie }))
       relire(lead.id)
       if (servie === newStage) return
+      // L5F-308 — refus d'un passage au Froid : rendu au dialogue, sans bandeau.
+      if (refusSousChamp && refusEtape(err)) return refusEtape(err)
       // Décision fondateur 08/10/2026 — quitter « Signé » est REFUSÉ (409)
       // quand le devis accepté a une suite réelle (facture émise, chantier
       // avancé…) : le texte serveur nomme la cause, on l'affiche tel quel

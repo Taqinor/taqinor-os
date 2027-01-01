@@ -49,12 +49,14 @@ export function useDeplacementKanban(onChangeStage) {
     if (!enArriere && isSortieSigne(lead.stage, cible)
         && !(await confirmerRecul(lead, cible))) return
     // ACVI9 — le Froid exige une raison côté serveur : on la demande avant le PATCH.
-    let parcRaison
+    // L5F-308 — l'écriture part du dialogue, qui garde le refus sous la raison.
     if (cible === COLD_STAGE) {
-      parcRaison = await demanderRaisonFroid(lead)
-      if (!parcRaison) return
+      const choisie = await demanderRaisonFroid(lead, (parcRaison) => onChangeStage(
+        lead, cible, { confirmeRecul: enArriere, parcRaison, refusSousChamp: true }))
+      if (!choisie) return
+    } else {
+      onChangeStage(lead, cible, { confirmeRecul: enArriere })
     }
-    onChangeStage(lead, cible, { confirmeRecul: enArriere, parcRaison })
     // LB12 — la carte déposée se RE-PARENTE dans sa nouvelle colonne (React
     // démonte/remonte l'instance — un `key={lead.id}` qui change de tableau
     // parent n'est jamais un simple déplacement DOM) : sans ça, le focus

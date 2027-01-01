@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux'
 import { ecrireLeads, leadsRetires, updateLead } from '../../../features/crm/store/crmSlice'
 import { COLD_STAGE, STAGE_LABELS, isSortieSigne } from '../../../features/crm/stages'
 import annulerEtape from '../../../features/crm/signesListe/annulerEtape'
+import { refusEtape } from '../../../features/crm/raisonsFroid'
 import { useConfirmDialog } from '../../../ui/confirm'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
@@ -153,6 +154,10 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
       },
     })
   }
+  // L5F-308 — toute la mise au Froid refusée : les motifs du serveur (sinon `null`).
+  const refusFroid = (params, data) => (
+    params.parc_raison && data?.skipped?.length && !data.updated && !data.unchanged
+      ? [...new Set(data.skipped.map((s) => s.reason))] : null)
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]
@@ -183,6 +188,8 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         setWaSkipped(data?.skipped ?? [])
         return
       }
+      const motifs = refusFroid(params, data)
+      if (motifs) return motifs
       const bilan = await bilanLot(action, data)
       setBulkMsg(bulkResultMessage(bilan))
       if (action === 'set_stage') {
@@ -202,6 +209,8 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         })
       }
     } catch (err) {
+      const refus = params.parc_raison ? refusEtape(err?.response?.data) : ''
+      if (refus) return [refus]
       setBulkMsg(err?.response?.data?.detail
         ?? "L'action en masse a échoué — réessayez.")
     } finally {

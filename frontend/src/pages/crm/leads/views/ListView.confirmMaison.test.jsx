@@ -203,6 +203,9 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.change(screen.getByLabelText('Raison de mise au Froid'), { target: { value: 'budget' } })
     fireEvent.click(bouton)
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledTimes(1))
+    // L5F-308 — le refus reste sous la raison ; le dialogue quitté, la cellule n'a pas bougé.
+    expect(await screen.findByText('Refusé.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /Nouveau/ })).toBeInTheDocument())
     expect(toastWithUndo).not.toHaveBeenCalled()
   })
