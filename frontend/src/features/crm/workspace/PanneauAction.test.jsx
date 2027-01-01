@@ -1,0 +1,225 @@
+// L5F-258/259 — le panneau « Prochaine action » de la fiche : il pose le
+// composant du suivi et branche les gestes de la fiche.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import process from 'node:process'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { cleanup, render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+
+vi.mock('../../../api/crmApi', async () => (await import('../../../test/cadenceFriseMocks')).crmApiFrise({
+  getMessageTemplates: vi.fn(),
+  renderMessageTemplate: vi.fn(),
+  logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
+  getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
+}))
+vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastError: vi.fn() }))
+
+import crmApi from '../../../api/crmApi'
+import PanneauAction from './PanneauAction'
+
+const MODELE = exempleContrat('crm', 'relance_etape_v2').results[0]
+const etape = (plus = {}) => ({
+  ...MODELE, id: 11, lead: 7, lead_nom: 'Yasmine El Exemple', lead_telephone: '0600000001',
+  lead_whatsapp: '0600000001', statut: 'a_faire', canal: 'appel', overdue: true, jours_ouvres_retard: 2,
+  due_date: '2026-12-28', due_at: '2026-12-28T18:30:00Z', rappel_convenu_le: null, ...plus,
+})
+const servir = (...etapes) => crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { results: etapes } })
+const rendre = (props = {}) => render(
+  <PanneauAction leadId={7} prenom="Yasmine" nom="El Exemple" telephone="0600000001" {...props} />,
+)
+const titre = () => screen.findByRole('heading', { level: 2, name: /Rappeler Yasmine/ })
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-30T10:00:00Z')); servir(etape()) })
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
+
+describe('L5F-258 le panneau', () => {
+  it('« Rappeler <prénom> » (dans un bdi), puis le retard servi et la date en clair', async () => {
+    const { container } = rendre()
+    const h = await titre()
+    expect(h.querySelector('bdi')).toHaveTextContent('Yasmine')
+    expect(container.querySelector('.cs-action__retard')).toHaveTextContent(
+      'En retard de 2 jours ouvrés · prévu lundi 28 décembre à 18:30')
+    expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledWith(7)
+  })
+
+  it('un seul élément or plein : « Appeler », qui ouvre la fenêtre d’appel de la fiche', async () => {
+    const ecoute = vi.fn()
+    window.addEventListener('lw:open-appel', ecoute)
+    const { container } = rendre()
+    await titre()
+    const dores = container.querySelectorAll('.cs-action__principal--dore')
+    expect(dores).toHaveLength(1)
+    expect(dores[0]).toHaveTextContent('Appeler')
+    fireEvent.click(dores[0])
+    expect(ecoute.mock.calls[0][0].detail).toEqual({ leadId: 7 })
+    window.removeEventListener('lw:open-appel', ecoute)
+  })
+
+  it('rien de prévu : son dessin, « Appeler » reste offert', async () => {
+    servir()
+    const { container } = rendre()
+    expect(await screen.findByRole('heading', { name: 'Rien de prévu' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Appeler/ })).toBeInTheDocument()
+    expect(container.querySelector('.cs-action__retard')).toBeNull()
+  })
+
+  it('« ne plus contacter » : son dessin, aucun geste de contact', async () => {
+    servir()
+    rendre({ nePlusContacter: true })
+    expect(await screen.findByText('Ne plus contacter')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Appeler/ })).toBeNull()
+  })
+
+  it('sans numéro : aucun bouton mort, la raison est écrite', async () => {
+    rendre({ telephone: '' })
+    await titre()
+    expect(screen.queryByRole('button', { name: /^Appeler/ })).toBeNull()
+    expect(screen.getByText('Aucun numéro sur cette fiche')).toBeInTheDocument()
+  })
+
+  it('lecture en échec : le panneau le dit et propose de réessayer', async () => {
+    crmApi.getRelanceEtapesLead.mockRejectedValueOnce(new Error('boom'))
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await titre()
+  })
+
+  it('relit quand reloadToken change ; rien sans lead', async () => {
+    const { rerender } = rendre({ reloadToken: 0 })
+    await titre()
+    rerender(<PanneauAction leadId={7} prenom="Yasmine" telephone="0600000001" reloadToken={1} />)
+    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
+    cleanup()
+    const { container } = render(<PanneauAction leadId={null} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+const geste = (nom) => screen.getByRole('button', { name: nom })
+const NOMS = [/^Appeler/, /^WhatsApp/, /^Message préparé/, /^Fait/, /^Reporter/, /^Sauter/, /^Script d’appel/]
+
+describe('L5F-259 les sept gestes', () => {
+  const ouvrir = async (nom, props) => {
+    rendre(props)
+    await titre()
+    fireEvent.click(geste(nom))
+    return screen.findByRole('dialog')
+  }
+
+  it('sept boutons, un seul or plein, WhatsApp sans vert plein', async () => {
+    const { container } = rendre()
+    await titre()
+    for (const nom of NOMS) expect(geste(nom)).toBeEnabled()
+    expect(container.querySelectorAll('.cs-action__principal--dore')).toHaveLength(1)
+    expect(geste(/^WhatsApp/).className).not.toMatch(/principal|dore/)
+  })
+
+  it('WhatsApp : le même événement que le rail', async () => {
+    const ecoute = vi.fn()
+    window.addEventListener('lw:open-whatsapp', ecoute)
+    rendre()
+    await titre()
+    fireEvent.click(geste(/^WhatsApp/))
+    expect(ecoute).toHaveBeenCalledTimes(1)
+    window.removeEventListener('lw:open-whatsapp', ecoute)
+  })
+
+  it('étape WhatsApp : WhatsApp ouvre le message de l’étape, comme la ligne de suivi', async () => {
+    servir(etape({ canal: 'whatsapp', libelle: 'Message J+2' }))
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: { message: 'Bonjour', wa_url: 'https://wa.me/1' } })
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: /^WhatsApp/ }))
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalled())
+  })
+
+  it('Fait : le panneau de réponses de la ligne, en 1 clic', async () => {
+    const d = await ouvrir(/^Fait/)
+    await waitFor(() => expect(within(d).getByRole('button', { name: 'Confirmer' })).toBeInTheDocument())
+  })
+
+  it('Reporter : le panneau de report, puis l’appel d’API existant et onChanged', async () => {
+    const onChanged = vi.fn()
+    const d = await ouvrir(/^Reporter/, { onChanged })
+    const date = await within(d).findByLabelText('Reporter au')
+    fireEvent.change(date, { target: { value: '2027-01-08' } })
+    fireEvent.click(within(d).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalled())
+    expect(crmApi.reporterRelanceEtape.mock.calls[0][0]).toBe(11)
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('reporter'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
+  })
+
+  it('Sauter : confirmation de la ligne, puis l’appel d’API existant', async () => {
+    const onChanged = vi.fn()
+    const d = await ouvrir(/^Sauter/, { onChanged })
+    await within(d).findByTestId('suite-sauter')
+    fireEvent.click(within(d).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalled())
+    expect(crmApi.marquerRelanceEtapeSautee.mock.calls[0][0]).toBe(11)
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('sauter'))
+  })
+
+  it('Script d’appel : le panneau d’appel guidé de l’étape', async () => {
+    const d = await ouvrir(/^Script d’appel/)
+    expect(await within(d).findByRole('button', { name: /Composer le numéro/ })).toBeInTheDocument()
+  })
+
+  it('Message préparé : la liste des modèles existants', async () => {
+    crmApi.getMessageTemplates.mockResolvedValue({ data: [{ id: 3, nom: 'Relance devis', corps: 'Bonjour', langue: 'fr' }] })
+    const d = await ouvrir(/^Message préparé/)
+    expect(await within(d).findByRole('button', { name: 'Relance devis' })).toBeInTheDocument()
+  })
+
+  it('étape à venir : Fait et Sauter grisés, comme sur la ligne', async () => {
+    servir(etape({ due_date: '2027-01-05', due_at: '2027-01-05T10:00:00Z', overdue: false }))
+    rendre()
+    await titre()
+    expect(geste(/^Fait/)).toBeDisabled()
+    expect(geste(/^Sauter/)).toBeDisabled()
+    expect(geste(/^Reporter/)).toBeEnabled()
+  })
+
+  it('« ne plus contacter » : ni WhatsApp, ni Message préparé, ni script', async () => {
+    servir(etape({ lead_ne_plus_contacter: true }))
+    rendre({ nePlusContacter: true })
+    await titre()
+    for (const nom of [/^Appeler/, /^WhatsApp/, /^Message préparé/, /^Script/]) {
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    }
+    expect(geste(/^Reporter/)).toBeEnabled()
+  })
+
+  it('rien de prévu : Appeler, WhatsApp, Message préparé et le script', async () => {
+    servir()
+    const ecoute = vi.fn()
+    window.addEventListener('lw:open-appel', ecoute)
+    rendre()
+    await screen.findByRole('heading', { name: 'Rien de prévu' })
+    expect(screen.queryByRole('button', { name: /^Fait/ })).toBeNull()
+    fireEvent.click(geste(/^Script d’appel/))
+    expect(ecoute).toHaveBeenCalledTimes(1)
+    window.removeEventListener('lw:open-appel', ecoute)
+  })
+
+  it('compact : Appeler et WhatsApp sont à la barre du pouce', async () => {
+    const { container } = rendre({ compact: true })
+    await titre()
+    expect(screen.queryByRole('button', { name: /^Appeler/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^WhatsApp/ })).toBeNull()
+    for (const nom of NOMS.slice(2)) expect(geste(nom)).toBeEnabled()
+    expect(container.querySelector('.lw-action--compact')).not.toBeNull()
+  })
+})
+
+describe('L5F-258 la feuille de la fiche', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/94-fiche-action.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+
+  it('aucune couleur ni ombre écrite sur place ; bouton or de 52 px', () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b/)
+    for (const [, ombre] of css.matchAll(/box-shadow:([^;}]+)/g)) expect(ombre).toMatch(/var\(--/)
+    expect(css).toMatch(/\.cs-action__principal[^{]*\{[^}]*min-height:\s*52px/)
+  })
+})
