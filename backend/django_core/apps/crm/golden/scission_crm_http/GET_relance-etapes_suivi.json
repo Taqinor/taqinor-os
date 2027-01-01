@@ -4,6 +4,144 @@
   "count": 5,
   "date_debut": "2026-09-28",
   "date_fin": "2026-10-04",
+  "jours_ouvres": [
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-09-30",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-01",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": {
+      "debut": "11:30",
+      "fin": "15:00"
+     }
+    },
+    "date": "2026-10-02",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-05",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-06",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-07",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-08",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": {
+      "debut": "11:30",
+      "fin": "15:00"
+     }
+    },
+    "date": "2026-10-09",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-12",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-13",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   }
+  ],
   "results": [
    {
     "annulation": {

@@ -275,9 +275,10 @@ class RequetesDeLaFileTests(TestCase):
         return tuple(comptes)
 
     def test_constat_la_file_scope_all(self):
-        """Constat (L5S-004) : 20 requêtes à 2 étapes, 21 à 40."""
+        """Constat (L5S-004) : 20 requêtes à 2 étapes, 21 à 40 ; une de
+        plus depuis D-SUIVI-24 (les rappels posés à la main)."""
         self.assertEqual(
-            self._a_deux_tailles(URL, {'scope': 'all'}), (20, 21))
+            self._a_deux_tailles(URL, {'scope': 'all'}), (21, 22))
 
     def test_constat_le_suivi(self):
         """Constat (L5S-004) : 22 requêtes à 2 étapes, 23 à 40."""
@@ -285,7 +286,7 @@ class RequetesDeLaFileTests(TestCase):
         self.assertEqual(
             self._a_deux_tailles(
                 f'{URL}suivi/', {'date_debut': jour, 'date_fin': jour}),
-            (22, 23))
+            (26, 27))
 
 
 class JeuDEssaiFileTests(TestCase):

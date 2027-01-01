@@ -1066,6 +1066,20 @@ def _prochaine_touche_a_faire(lead):
             .first())
 
 
+def prochaine_touche_annoncee(lead):
+    """D-SUIVI-27 — l'étape qu'annonce la réponse d'un geste : la prochaine À
+    VENIR (aujourd'hui compris), jamais une vieille étape en retard quand une
+    suite existe. S'il ne reste que du retard, la plus ancienne : la fiche
+    n'est pas « sans suite »."""
+    from core.dates import aujourd_hui_local
+
+    from .controle_suivi import premiere_a_venir
+
+    return premiere_a_venir(
+        lead.relance_etapes.filter(statut=RelanceEtape.Statut.A_FAIRE)
+        .order_by(*ordre_prochaine_touche()), aujourd_hui_local())
+
+
 def _recaler_file(lead, user):
     """Remet ``Lead.relance_date`` (et le rappel Calendrier) sur la prochaine
     touche ouverte — le geste de fin de toutes les écritures de relance."""

@@ -24,9 +24,10 @@ from .models import LeadActivity, RelanceEtape
 from .serializers_cadence import RelanceEtapeSerializer
 # ``urls.py`` importe la classe d'ici : elle reste visible après son déplacement.
 from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
-from . import file_suivi
+from . import annulation_report, file_suivi
+from .absences_views import AbsencesActionsMixin
 from . import schema_docs as sd
-from .cadence_selectors import STATUTS_SUIVI
+from .cadence_selectors import SCOPE_FAITES, STATUTS_SUIVI
 from .controle_listes import LISTES, MESSAGE_PAGE
 from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import fermee, lead_ouvert
@@ -34,12 +35,12 @@ from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
     FicheRendueApresLeGeste, _parse_rappel, appliquer_report, controler_echeance, controler_fait,
     controler_note_report,
-    controler_reponse, executer_fait, executer_reponse, refus_deja_traitee,
-    refus_mode_report,
+    controler_reponse, etapes_closes_par_le_geste, executer_fait, executer_reponse,
+    refus_deja_traitee, refus_mode_report, horaire_du_report,
 )
 # ``assistant_touches`` lit ce nom ici : il y reste visible après son déplacement.
 from .geste_touche import _refus_date_passee  # noqa: F401
-from .params_requete import CorpsTexteMixin, entier_param
+from .params_requete import CorpsTexteMixin, entier_param, texte_verifie
 from .cadence_reponses import CLES_MESSAGE_REPONSE, REPONSES_TOUCHE, TYPES_PIECE_RECUE
 from core.champs_stricts import ChaineStricte, entier_ou_400
 from core.conflit_etat import ConflitEtat
@@ -205,7 +206,7 @@ def _message_ouvert_sur_touche(etape):
     ).exists()
 
 
-def _prochaine_touche_publique(etape):
+def _prochaine_touche_publique(etape, *, retard=None):
     """SUIVI E9 (30/09/2026) — la forme PUBLIQUE de l'étape qu'un « Fait »
     annonce (``prochaine_touche`` des réponses de ``fait``, du report d'une
     étape de filet et de ``piece-recue``), ou ``None``.
@@ -215,7 +216,10 @@ def _prochaine_touche_publique(etape):
     NOMME désormais l'étape (ADDITIF) : ``libelle`` (celui de l'étape, tel que
     la société l'a réglé) et ``cle`` (``cadence_config.cle_de`` : la clé
     moteur, retrouvée aussi pour une étape posée avant la clé ; ``''`` pour un
-    barreau du protocole). Fonction PURE, aucune requête."""
+    barreau du protocole). Fonction PURE, aucune requête.
+
+    ``retard`` — les gestes du suivi ajoutent ``jours_ouvres_retard``, le
+    retard de la FICHE (L5S-262) déjà calculé pour la touche rendue."""
     if etape is None:
         return None
     from .cadence_config import cle_de
@@ -226,15 +230,16 @@ def _prochaine_touche_publique(etape):
         'canal': etape.canal,
         'libelle': etape.libelle or '',
         'cle': cle_de(etape),
+        **({} if retard is None else {'jours_ouvres_retard': retard}),
     }
 
 
 # ── RELANCE FOUNDATION — file « Relances du jour » + actions Fait/Sauter ────
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
-                                                   sd.P_SCOPE, *file_suivi.PARAMETRES], responses=sd.OBJ))
-class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin,
-                          mixins.ListModelMixin, viewsets.GenericViewSet):
+                                                   *file_suivi.PARAMETRES], responses=sd.OBJ))
+class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, ExempleDansLeSuivi,
+                          CorpsTexteMixin, TenantMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
     édition brute exposée : les étapes sont matérialisées UNIQUEMENT par
     ``LeadViewSet.initialiser_relance`` (jamais un POST/PUT client direct) —
@@ -279,8 +284,14 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             return [IsAnyRole()]
         # ACVI3 (D-ACVI-2 = portée) — les lectures exigent `crm_voir`.
         if self.action in ('list', 'message', 'suivi', 'journal',
-                           'cadences_echues', 'chaine_commerciale'):
+                           'cadences_echues', 'chaine_commerciale',
+                           'absences_apercu') or (
+                self.action == 'absences' and self.request.method == 'GET'):
             return [DroitDeLaGrille('crm_voir')()]
+        # ADRG79 — une écriture neuve exige « Modifier », jamais le seul
+        # palier (même garde que sur son @action).
+        if self.action in ('annuler_report', 'absences', 'absence_retirer'):
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
@@ -327,9 +338,12 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
-        complete, rangee = request.query_params.get('scope') == 'all', None
-        if complete and lead_id is None:
-            payload, rangee = file_suivi.lire_la_file(
+        scope = request.query_params.get('scope')
+        complete, rangee = scope == 'all', None
+        if lead_id is None and (complete or scope == SCOPE_FAITES):
+            lire = (file_suivi.lire_la_file if complete
+                    else file_suivi.lire_les_faites)
+            payload, rangee = lire(
                 qs, self.get_serializer, request, exemples)
         else:
             lignes = self.get_serializer(
@@ -440,6 +454,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             'date_debut': date_debut.isoformat(),
             'date_fin': date_fin.isoformat(),
             'resume': resume,
+            'jours_ouvres': file_suivi.jours_ouvres_de(request.user.company),
             'results': self.avec_exemple(lignes, **filtres),
         })
 
@@ -543,10 +558,13 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
                        'verdict': serializers.DictField(),
                        'jours': serializers.ListField(child=serializers.DictField()),
                        'par_commercial': serializers.ListField(child=serializers.DictField()),
+                       'sans_responsable': serializers.DictField(allow_null=True),
+                       'jours_ouvres': serializers.ListField(child=serializers.DictField()),
                        'exceptions': serializers.DictField(),
                        'par_type': serializers.ListField(child=serializers.DictField()),
                        'premier_contact': serializers.DictField(),
                        'resultats': serializers.DictField(),
+                       'periode_precedente': serializers.DictField(allow_null=True),
                        'raison': serializers.CharField(allow_null=True),
                        'portee': serializers.CharField(allow_null=True),
                    }))
@@ -649,16 +667,20 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         acceptée » sur un appel de prise de contact pose « Planifier la visite
         technique convenue » (cadence du suivi), « joint » pose l'étape devis
         (cadence générique). Lue par cadence, la réponse annonçait « rien »
-        alors qu'une étape du jour attendait. C'est désormais la MÊME lecture
-        que ``Lead.relance_date`` (``services._prochaine_touche_a_faire``).
+        alors qu'une étape du jour attendait. Toutes cadences confondues,
+        la prochaine À VENIR (D-SUIVI-27, ``prochaine_touche_annoncee``).
 
         SUIVI E9 — elle NOMME l'étape (``libelle``, ``cle``) :
         ``_prochaine_touche_publique``."""
-        from .cadence_plan import _prochaine_touche_a_faire
+        from .cadence_plan import prochaine_touche_annoncee
 
         data = self.get_serializer(etape).data
         data['prochaine_touche'] = _prochaine_touche_publique(
-            _prochaine_touche_a_faire(etape.lead))
+            prochaine_touche_annoncee(etape.lead),
+            retard=data['jours_ouvres_retard'])
+        # L5S-054 — ce que le geste a clos, et ce qu'un arrêt a retiré.
+        data.update(etapes_closes_par_le_geste(
+            etape, getattr(self, '_ouvertes_avant', {})))
         return Response(data)
 
     @_geste_atomique
@@ -1041,6 +1063,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         note, refus = controler_note_report(request.data)
         if refus:
             return self._refus(refus)
+        quand = horaire_du_report(etape, quand, champ, request.data)
         # CAD178 — compteur BEST-EFFORT du geste « Reporter », par famille
         # d'appareil (les deux modes, decaler ET veille, comptent). ACRM22 —
         # dans son propre point de sauvegarde.
@@ -1048,8 +1071,35 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         _best_effort(
             'mesure CAD178 reporter', enregistrer_geste_appareil,
             etape.company, 'reporter', request.META.get('HTTP_USER_AGENT', ''))
+        avant = annulation_report.Photo(etape)
         etape = appliquer_report(
             etape, request.user, quand, mode, champ, note=note)
+        from .cadence_plan import prochaine_touche_annoncee
+        data = self.get_serializer(etape).data
+        data['prochaine_touche'] = _prochaine_touche_publique(
+            prochaine_touche_annoncee(etape.lead),
+            retard=data['jours_ouvres_retard'])
+        data['annulation_report'] = avant.jeton(request.user)
+        return Response(data)
+
+    @extend_schema(request=sd.corps('CrmAnnulerReportRequest',
+                                    jeton=serializers.CharField(max_length=annulation_report.JETON_MAX)),
+                   responses=RelanceEtapeSerializer)
+    @action(detail=True, methods=['post'], url_path='annuler-report',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
+    @_geste_atomique
+    def annuler_report(self, request, pk=None):
+        """Annule le report qu'on vient de faire : ``jeton`` = la clé
+        ``annulation_report`` rendue par ``reporter``. L'étape, sa suite et la
+        date de relance reviennent où elles étaient ; 409 si la fiche a bougé
+        depuis, passé 24 h, ou si le geste est celui d'un autre (403)."""
+        etape = self.get_object()
+        jeton = texte_verifie(request, 'jeton')
+        if not jeton:
+            return Response({'erreurs': {'jeton': 'Jeton obligatoire.'}},
+                            status=status.HTTP_400_BAD_REQUEST)
+        etape = annulation_report.annuler(etape, request.user, jeton)
         return Response(self.get_serializer(etape).data)
 
 
