@@ -470,6 +470,68 @@ describe('ODY29 — reprise par app', () => {
   })
 })
 
+// ── Poste partagé — les listes suivent le compte, pas le navigateur ─────────
+describe('Poste partagé — favoris, récents et ordre propres à chaque compte', () => {
+  const amal = { user: { id: 7, username: 'amal' } }
+  const brahim = { user: { id: 8, username: 'brahim' } }
+  const titres = () => screen.queryAllByRole('heading', { level: 3 }).map((n) => n.textContent)
+  const ordreAffiche = () => screen.getAllByRole('listitem').map((n) => n.getAttribute('data-app'))
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    _resetBadgeCache()
+  })
+
+  it('le compte suivant ne voit rien du précédent, qui retrouve tout en revenant', () => {
+    renderHome(amal).unmount()
+    window.localStorage.setItem(PINNED_KEY, '["rh"]')
+    window.localStorage.setItem(RECENT_KEY, '["ventes"]')
+    window.localStorage.setItem(ORDER_KEY, '["rh","ventes","crm"]')
+    window.sessionStorage.setItem(LAST_APP_KEY, 'ventes')
+
+    const vueBrahim = renderHome(brahim)
+    expect(titres()).not.toContain('Favoris')
+    expect(titres()).not.toContain('Récents')
+    expect(ordreAffiche()).toEqual(['crm', 'ventes', 'rh'])
+    expect(window.sessionStorage.getItem(LAST_APP_KEY)).toBeNull()
+    vueBrahim.unmount()
+
+    renderHome(amal)
+    expect(titres()).toEqual(['Favoris', 'Récents', 'Toutes les applications'])
+    expect(ordreAffiche()).toEqual(['rh', 'ventes', 'crm'])
+  })
+
+  it('première fois sans propriétaire : le compte présent garde les listes', () => {
+    window.localStorage.setItem(PINNED_KEY, '["rh"]')
+    renderHome(amal)
+    expect(titres()).toContain('Favoris')
+  })
+
+  it('les surfaces déjà montées (barre latérale, lanceur) sont prévenues', async () => {
+    renderHome(amal).unmount()
+    const prevenu = vi.fn()
+    window.addEventListener('taqinor:pinned-changed', prevenu)
+    window.addEventListener('taqinor:apps-order-changed', prevenu)
+    renderHome(brahim)
+    await waitFor(() => expect(prevenu).toHaveBeenCalledTimes(2))
+    window.removeEventListener('taqinor:pinned-changed', prevenu)
+    window.removeEventListener('taqinor:apps-order-changed', prevenu)
+  })
+
+  it('même compte : aucune écriture', () => {
+    window.localStorage.setItem(PINNED_KEY, '["rh"]')
+    renderHome(amal).unmount()
+    const ecrire = vi.spyOn(Storage.prototype, 'setItem')
+    const retirer = vi.spyOn(Storage.prototype, 'removeItem')
+    renderHome(amal)
+    expect(ecrire).not.toHaveBeenCalled()
+    expect(retirer).not.toHaveBeenCalled()
+    ecrire.mockRestore()
+    retirer.mockRestore()
+  })
+})
+
 // ── ODY32 — le focus fait l'aller-retour ────────────────────────────────────
 describe('ODY32 — retour de focus sur la tuile d’origine', () => {
   const champ = () => screen.getByRole('searchbox', { name: /Rechercher une application/ })
@@ -673,6 +735,48 @@ describe('E12 — une source en panne ne vide jamais l’accueil', () => {
     fireEvent.click(ouvreur(celluleDe('CRM')))
     expect(navigateMock).toHaveBeenCalledWith('/crm')
   }
+
+  const nonCharge = 'Visites du jour : non chargé'
+  const visiteDuJour = { data: { date: '2026-12-05', visites: [
+    { id: 9, lead_nom: 'Alami', statut: 'en_cours', arrivee_le: 'x' },
+  ] } }
+
+  it('E6 — lecture en panne : c’est dit, « Réessayer » relit, la grille reste', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockImplementationOnce(panne).mockResolvedValue(visiteDuJour)
+    renderHome()
+    expect(await screen.findByText(nonCharge)).toBeInTheDocument()
+    expect(tuiles().join('|')).toContain('CRM')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('button', { name: /Reprendre la visite — Alami/ })).toBeInTheDocument()
+    expect(screen.queryByText(nonCharge)).toBeNull()
+    expect(maJourneeMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('E6 — aucune visite : ni panne ni attente annoncées', async () => {
+    moduleConfigs.push(visitesApp)
+    renderHome()
+    await waitFor(() => expect(maJourneeMock).toHaveBeenCalled())
+    await act(() => new Promise((r) => { setTimeout(r, 1100) }))
+    expect(screen.queryByText(/Visites du jour :/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('E6 — lecture lente : rien la première seconde, puis « chargement… »', async () => {
+    vi.useFakeTimers()
+    try {
+      moduleConfigs.push(visitesApp)
+      maJourneeMock.mockReturnValue(new Promise(() => {}))
+      renderHome()
+      await act(() => vi.advanceTimersByTimeAsync(999))
+      expect(screen.queryByText(/Visites du jour :/)).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByText('Visites du jour : chargement…')).toBeInTheDocument()
+      expect(screen.queryByText(nonCharge)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('pastilles fédérées en erreur', async () => {
     badgesMock.mockImplementationOnce(panne)

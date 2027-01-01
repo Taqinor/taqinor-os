@@ -19,6 +19,7 @@
 // l'appelant, avant même de demander un atterrissage.
 import { moduleConfigs } from '../../router/moduleRoutes'
 import { buildInstalledApps } from './useInstalledApps'
+import { adopterCompte } from './appPrefs'
 import { resolveLandingPath, getLastModuleSegment } from '../../pages/preferences/prefs'
 
 /**
@@ -26,10 +27,12 @@ import { resolveLandingPath, getLastModuleSegment } from '../../pages/preference
  * (`store.getState().auth`). Lu à l'INSTANT de la décision (jamais une valeur
  * capturée au rendu précédent), donc juste après un `setCredentials`.
  *
- * @param {{role?:string, permissions?:string[], modulesDesactives?:string[]}} auth
+ * @param {{user?:object, role?:string, permissions?:string[], modulesDesactives?:string[]}} auth
  * @returns {string} chemin interne
  */
 export function resolveLandingFromAuth(auth) {
+  // Poste partagé : les listes du compte présent AVANT de lire son « dernier module ».
+  adopterCompte(auth?.user)
   const apps = buildInstalledApps(moduleConfigs, {
     disabledModules: auth?.modulesDesactives || [],
     role: auth?.role || 'normal',
