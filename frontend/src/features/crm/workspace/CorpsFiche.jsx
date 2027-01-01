@@ -293,11 +293,11 @@ export default function CorpsFiche({
             onOuvrirFil={() => { flushSync(() => ouvrir('fil')); montrer('[data-groupe="fil"]') }}
           />
           <LigneFiche
-            cle="energie" nom="Énergie" Icone={Zap} compte={resumeEnergie(state)}
+            cle="energie" nom="Énergie" icone={Zap} compte={resumeEnergie(state)}
             ouverte={energieOuverte} onBascule={() => basculer('energie')}
           />
           <LigneFiche
-            cle="fil" nom="Le fil" Icone={MessageCircle} compte={resumeDuFil(historique, historiqueNonLu)}
+            cle="fil" nom="Le fil" icone={MessageCircle} compte={resumeDuFil(historique, historiqueNonLu)}
             ouverte={filOuvert} onBascule={() => basculer('fil')}
           />
         </>

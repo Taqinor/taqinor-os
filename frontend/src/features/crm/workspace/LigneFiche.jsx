@@ -1,7 +1,8 @@
 import { ChevronRight } from 'lucide-react'
 
 // L5F-240 — une ligne de la carte « La fiche » qui n'est pas un groupe de champs : Énergie, Le fil.
-export default function LigneFiche({ cle, nom, Icone, compte, ouverte, onBascule }) {
+export default function LigneFiche({ cle, nom, icone, compte, ouverte, onBascule }) {
+  const Icone = icone
   return (
     <button
       type="button" className={`lw-fiche-ligne lw-fiche-ligne--${cle}`} data-groupe={cle}

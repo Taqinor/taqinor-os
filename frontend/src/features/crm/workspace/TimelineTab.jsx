@@ -3,7 +3,6 @@ import {
 } from 'react'
 import { ChevronDown, ChevronRight, Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
 import { Button } from '../../../ui'
-import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import NoteComposer from './NoteComposer'
 import {
