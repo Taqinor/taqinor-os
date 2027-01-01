@@ -77,4 +77,15 @@ describe('Coquille du portail', () => {
     expect(classes(screen.getByRole('navigation').querySelector('ul')))
       .toEqual(expect.arrayContaining(['md:flex-wrap', 'md:min-w-0']))
   })
+
+  it('PT-04 : mot de passe à changer — le seul formulaire, aucune lecture vouée au refus', async () => {
+    renderCoquille({ chemin: '/portail/client/mot-de-passe', user: { must_change_password: true } })
+    expect(screen.getByRole('heading', { name: 'Contenu' })).toBeTruthy()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.queryByRole('search')).toBeNull()
+    expect(screen.getAllByRole('button')).toHaveLength(1) // « Se déconnecter »
+    await Promise.resolve()
+    expect(api.theme).not.toHaveBeenCalled()
+    expect(api.langue).not.toHaveBeenCalled()
+  })
 })

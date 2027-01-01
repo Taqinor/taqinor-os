@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { logoutUser } from '../auth/store/authSlice'
@@ -42,6 +42,10 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const ongletsRef = useRef(null)
+  // PT-04 — tant que le mot de passe temporaire n'est pas changé, le serveur
+  // refuse tout le portail : ni onglet, ni langue, ni lecture vouée au refus
+  // (chacune affichait le même avertissement). La page du mot de passe le dit.
+  const doitChanger = useSelector((s) => !!s.auth.user?.must_change_password)
   const [marque, setMarque] = useState(getCurrentTenantTheme)
   const [langue, setLangue] = useState(LANGUE_PAR_DEFAUT)
 
@@ -53,16 +57,18 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   // société côté serveur : un compte portail y lit SA marque, jamais celle
   // d'un autre tenant.
   useEffect(() => {
+    if (doitChanger) return undefined
     let annule = false
     coreApi.theme.getCourant()
       .then((res) => { if (!annule) setTenantTheme(res.data) })
       .catch(() => { if (!annule) resetTenantTheme() })
     return () => { annule = true }
-  }, [])
+  }, [doitChanger])
 
   // NTPRT34 — langue choisie par CE compte portail (serveur). Un échec de
   // lecture garde le français : jamais d'erreur visible pour un libellé.
   useEffect(() => {
+    if (doitChanger) return undefined
     let annule = false
     portailApi.preference.get()
       .then((r) => {
@@ -72,7 +78,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
       })
       .catch(() => {})
     return () => { annule = true }
-  }, [])
+  }, [doitChanger])
 
   // PT-01 — au téléphone la barre d'onglets défile : l'onglet ouvert y est
   // toujours visible. PT-03 — dès 768 px elle passe à la ligne : aucun onglet coupé.
@@ -112,48 +118,52 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
             {marque.nomAffichage || libelle({ label: titre, labelAr: titreAr }, langue)}
           </span>
           <span className="ms-auto" />
-          <div className="flex items-center gap-1"
-               role="group" aria-label={chrome(langue, 'langue')}>
-            {LANGUES.map((code) => (
-              <Button
-                key={code}
-                variant={code === langue ? 'secondary' : 'ghost'}
-                size="sm"
-                className="pointer-coarse:min-h-12 pointer-coarse:min-w-12"
-                aria-pressed={code === langue}
-                onClick={() => changerLangue(code)}
-              >
-                {code.toUpperCase()}
-              </Button>
-            ))}
-          </div>
+          {!doitChanger && (
+            <div className="flex items-center gap-1"
+                 role="group" aria-label={chrome(langue, 'langue')}>
+              {LANGUES.map((code) => (
+                <Button
+                  key={code}
+                  variant={code === langue ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="pointer-coarse:min-h-12 pointer-coarse:min-w-12"
+                  aria-pressed={code === langue}
+                  onClick={() => changerLangue(code)}
+                >
+                  {code.toUpperCase()}
+                </Button>
+              ))}
+            </div>
+          )}
           <Button variant="ghost" size="sm" className="pointer-coarse:min-h-12"
                   onClick={handleLogout}>
             <LogOut className="size-4" aria-hidden="true" />
             {chrome(langue, 'deconnexion')}
           </Button>
         </div>
-        <nav aria-label={chrome(langue, 'navigation')}
-             className="scroll-x-touch mx-auto max-w-5xl overflow-x-auto px-4">
-          <ul ref={ongletsRef} className="flex min-w-max items-center gap-1 pb-2 md:min-w-0 md:flex-wrap">
-            {(items || []).map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) => [
-                    'inline-flex items-center rounded-md px-3 py-1.5 text-sm pointer-coarse:min-h-12',
-                    isActive
-                      ? 'bg-muted font-medium text-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  ].join(' ')}
-                >
-                  {libelle(item, langue)}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {!doitChanger && (
+          <nav aria-label={chrome(langue, 'navigation')}
+               className="scroll-x-touch mx-auto max-w-5xl overflow-x-auto px-4">
+            <ul ref={ongletsRef} className="flex min-w-max items-center gap-1 pb-2 md:min-w-0 md:flex-wrap">
+              {(items || []).map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) => [
+                      'inline-flex items-center rounded-md px-3 py-1.5 text-sm pointer-coarse:min-h-12',
+                      isActive
+                        ? 'bg-muted font-medium text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    ].join(' ')}
+                  >
+                    {libelle(item, langue)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </header>
       <main id="contenu" tabIndex={-1}
             className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14 pointer-coarse:[&_:is(a,button).bg-primary]:min-w-28">
