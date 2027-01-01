@@ -37,6 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
+    refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -553,20 +554,12 @@ def _rafraichir(refresh_raw):
         uid = token.get('user_id')
         u = CustomUser.objects.select_related('company').filter(
             pk=uid).first() if uid else None
-        if u is not None and not u.is_active:
-            # TR-02 — vaut aussi pour un jeton sans ligne ``UserSession``, que
-            # la révocation des séances ne peut pas atteindre.
+        # TR-02 puis SCA18 : les deux refus sont décidés par
+        # ``services.refus_de_rafraichir`` (compte désactivé 401, société
+        # suspendue 403).
+        if (refus := refus_de_rafraichir(u)) is not None:
             return None, None, Response(
-                {'detail': 'Ce compte est désactivé.'},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
-        if (u is not None and not u.is_superuser
-                and u.company is not None
-                and not u.company.est_operationnel):
-            return None, None, Response(
-                {'detail': 'Ce compte société est suspendu.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+                {'detail': refus[0]}, status=refus[1])
     except Exception:
         pass
     # NTSEC10 — politique de session : refuser le refresh au-delà de la

@@ -524,6 +524,7 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
     from django.db import transaction
 
     from authentication.models import CustomUser
+    from authentication.selectors import revoke_user_sessions
 
     from .models import ComptePortailClient, InvitationPortail
 
@@ -552,7 +553,12 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
                     statut=InvitationPortail.Statut.REVOQUEE,
                     utilisateur_cree__isnull=False,
                 ).values('utilisateur_cree'))
+        a_fermer = [] if actif else list(utilisateurs.filter(is_active=True))
         nb = utilisateurs.update(is_active=actif)
+        # TR-02 — fermer un accès ferme aussi les séances ouvertes : sans
+        # cela, une séance d'avant la fermeture se rouvrirait à la réouverture.
+        for utilisateur in a_fermer:
+            revoke_user_sessions(utilisateur)
     return compte, nb
 
 

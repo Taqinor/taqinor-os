@@ -303,3 +303,24 @@ def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     except Exception:
         logger.exception('ASEC3 : journal de réinitialisation non écrit')
     return []
+
+
+def refus_de_rafraichir(user):
+    """Dit si le rafraîchissement du jeton de ``user`` est refusé.
+
+    Renvoie ``None`` (autorisé) ou ``(message, code HTTP)``. Deux refus, dans
+    l'ordre :
+
+    - TR-02 — compte désactivé → 401. Vaut aussi pour un jeton sans ligne
+      ``UserSession``, que la révocation des séances ne peut pas atteindre.
+    - SCA18 — société suspendue ou en fermeture → 403 (le superuser du
+      support reste exempté).
+    """
+    if user is None:
+        return None
+    if not user.is_active:
+        return 'Ce compte est désactivé.', 401
+    if (not user.is_superuser and user.company is not None
+            and not user.company.est_operationnel):
+        return 'Ce compte société est suspendu.', 403
+    return None
