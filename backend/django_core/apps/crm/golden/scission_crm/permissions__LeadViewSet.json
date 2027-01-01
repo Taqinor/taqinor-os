@@ -184,16 +184,6 @@
   ]
  },
  {
-  "action": "discussion_ouverte",
-  "methode": "POST",
-  "permissions": [
-   {
-    "attrs": {},
-    "classe": "HasPermissionOrLegacy_crm_modifier"
-   }
-  ]
- },
- {
   "action": "doublons",
   "methode": "GET",
   "permissions": [

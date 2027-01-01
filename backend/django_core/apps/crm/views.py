@@ -153,8 +153,7 @@ _DROITS_PAR_ACTION = {
     ], _droits_de_lecture),
     'resume_associe': _droits_resume_associe,
     'locataire': _droits_locataire,
-    **dict.fromkeys(('epingler', 'desepingler', 'whatsapp_ouvert',
-                     'discussion_ouverte'),
+    **dict.fromkeys(('epingler', 'desepingler', 'whatsapp_ouvert'),
                     _droits_de_modification),
     **dict.fromkeys(WRITE_ACTIONS + [
         'noter', 'archiver', 'restaurer',

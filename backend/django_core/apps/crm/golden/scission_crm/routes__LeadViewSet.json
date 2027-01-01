@@ -133,22 +133,6 @@
  },
  {
   "actions_map": {
-   "post": "discussion_ouverte"
-  },
-  "motif": "^leads/(?P<pk>[^/.]+)/discussion-ouverte/$",
-  "nom": "lead-discussion-ouverte",
-  "vue": "LeadViewSet"
- },
- {
-  "actions_map": {
-   "post": "discussion_ouverte"
-  },
-  "motif": "^leads/(?P<pk>[^/.]+)/discussion-ouverte\\.(?P<format>[a-z0-9]+)/?$",
-  "nom": "lead-discussion-ouverte",
-  "vue": "LeadViewSet"
- },
- {
-  "actions_map": {
    "get": "duplicates"
   },
   "motif": "^leads/(?P<pk>[^/.]+)/duplicates/$",
