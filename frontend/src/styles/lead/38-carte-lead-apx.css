@@ -10,10 +10,11 @@
    Les jetons viennent de `.crm-jetons` ; la valeur de repli sert hors de lui.
    =========================================================================== */
 
+/* L5F-178 — 11 px + la bordure de 1 px = les 12 px de la maquette. */
 .kb-card--lead {
   display: flex;
   flex-direction: column;
-  padding: 12px;
+  padding: 11px;
   border-radius: 12px;
   /* La carte est un item flex de la colonne : elle doit pouvoir retrecir. */
   min-width: 0;
@@ -24,7 +25,7 @@
   .lp-page[data-view] .kb-card--lead:hover { transform: none; }
 }
 @media (max-height: 800px) {
-  .kb-card--lead { padding: 10px 12px; }
+  .kb-card--lead { padding: 9px 11px; }
 }
 
 /* ---- L1 ---- */

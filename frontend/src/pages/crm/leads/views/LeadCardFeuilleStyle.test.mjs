@@ -132,3 +132,12 @@ test('survol possible : les actions sont invisibles au repos, et reviennent au s
 test('au pointeur grossier, la case et le menu gardent leur zone tactile élargie', () => {
   assert.match(CSS, /\.kb-check-hit::before,\s*\.kb-card-menu-btn::before/)
 })
+
+/* L5F-178 — la maquette fait 12 px de bord à contenu (10 en haut et en bas aux
+   écrans bas). La carte a une bordure transparente de 1 px : le padding la
+   déduit, sinon chaque carte fait 2 px de trop. */
+test('carte au repos : bordure de 1 px comprise, le retrait est celui de la maquette', () => {
+  assert.match(regle('.kb-card--lead {', CSS.indexOf('APX2 — LA CARTE LEAD AU REPOS')), /padding: 11px;/)
+  const bas = CSS.indexOf('@media (max-height: 800px)', CSS.indexOf('APX2 — LA CARTE LEAD AU REPOS'))
+  assert.match(regle('.kb-card--lead {', bas), /padding: 9px 11px;/)
+})
