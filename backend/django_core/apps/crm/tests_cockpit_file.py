@@ -1654,3 +1654,151 @@ class EtapeDeLaFicheServieTests(_Base):
         self.assertTrue(lignes)
         for ligne in lignes:
             self.assertIn(ligne['lead_stage'], stages.STAGES)
+
+
+# ── L5S-084 / L5S-085 — la liste froide, vue puis prise dans le même ordre ───
+
+CONTRAT_FROIDE = json.loads(
+    (Path(__file__).parent / 'contract_samples' / 'liste_froide.json')
+    .read_text(encoding='utf-8'))
+
+
+class ListeFroideMontreeTests(_Base):
+    """La liste derrière la carte : lire ne prend rien, prendre suit l'ordre
+    montré, même quand une autre personne prend en même temps."""
+
+    LISTE = '/api/django/crm/leads/liste-froide/'
+
+    def setUp(self):
+        super().setUp()
+        self.collegue = User.objects.create_user(
+            username=f'cockpit-file-col-{self.n}', password='x',
+            role_legacy='responsable', company=self.company)
+
+    def _fiche_froide(self, jours, **champs):
+        """Un reste d'import sans responsable : le vivier commun à deux
+        personnes, le plus récent d'abord."""
+        valeurs = {'source': Lead.Source.ODOO_IMPORT_TEST, 'owner': None,
+                   'stage': stages.CONTACTED, **champs}
+        lead = Lead.objects.create(
+            company=self.company, nom=f'Essai froid {jours}',
+            telephone=f'+2126614{next(self._tel):05d}', ville='Casablanca',
+            conso_mensuelle_kwh=450, **valeurs)
+        Lead.objects.filter(pk=lead.pk).update(
+            date_creation=GEL - datetime.timedelta(days=jours))
+        return lead
+
+    def _activite(self, lead, jours, **champs):
+        # En lot : sans le signal qui poserait la suite d'un « joint ».
+        ligne, = LeadActivity.objects.bulk_create([LeadActivity(
+            company=self.company, lead=lead, **champs)])
+        LeadActivity.objects.filter(pk=ligne.pk).update(
+            created_at=GEL - datetime.timedelta(days=jours))
+
+    def _lire(self):
+        reponse = self.api.get(self.LISTE)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_la_liste_egale_les_comptes_et_lire_ne_prend_rien(self):
+        fiches = [self._fiche_froide(j) for j in (1, 2, 3)]
+        avant = self._lire()
+        self.assertEqual([d['lead'] for d in avant['dossiers']],
+                         [f.pk for f in fiches])
+        self.assertEqual(len(avant['dossiers']), sum(avant[cle] for cle in (
+            'restes_odoo', 'dossiers_chiffres', 'demandes_sans_reponse')))
+        self.assertEqual(self._lire(), avant)
+        self.assertFalse(RelanceEtape.objects.exists())
+        self.assertFalse(Lead.objects.filter(
+            pk__in=[f.pk for f in fiches], owner__isnull=False).exists())
+
+    def test_trente_lignes_au_plus_en_un_nombre_fixe_de_requetes(self):
+        self._fiche_froide(1)
+        with CaptureQueriesContext(connection) as une:
+            self._lire()
+        for jours in range(2, 33):
+            self._fiche_froide(jours)
+        with CaptureQueriesContext(connection) as toutes:
+            data = self._lire()
+        self.assertEqual((data['restes_odoo'], len(data['dossiers'])), (32, 30))
+        self.assertLessEqual(len(toutes), len(une))
+
+    def test_chaque_ligne_dit_les_appels_et_le_dernier_signe(self):
+        appel, note = LeadActivity.Kind.APPEL, LeadActivity.Kind.NOTE
+        muette = self._fiche_froide(1)
+        jointe = self._fiche_froide(2)
+        self._activite(jointe, 9, kind=appel, user=self.acteur, outcome='joint')
+        self._activite(jointe, 4, kind=appel, user=self.acteur,
+                       outcome='non_joint')
+        # Une ligne du système n'est ni un appel passé ni un signe du client.
+        self._activite(muette, 3, kind=appel, outcome='joint')
+        self._activite(muette, 2, kind=note, user=self.acteur, body='Note.')
+        lignes = {d['lead']: d for d in self._lire()['dossiers']}
+        self.assertEqual(
+            (lignes[muette.pk]['deja_appele'], lignes[muette.pk]['appels_passes'],
+             lignes[muette.pk]['dernier_signe']), (False, 0, None))
+        self.assertEqual(
+            (lignes[jointe.pk]['deja_appele'], lignes[jointe.pk]['appels_passes'],
+             lignes[jointe.pk]['dernier_signe']),
+            (True, 2, {'code': 'joint', 'texte': 'a été joint le 21/09/2026',
+                       'le': '2026-09-21'}))
+
+    def test_la_demande_du_client_est_un_signe_pas_l_import(self):
+        lead = self._fiche_froide(
+            10, source=Lead.Source.META_LEAD_ADS, owner=self.acteur,
+            stage=stages.COLD, facture_hiver=2500)
+        ligne = self._lire()['dossiers'][0]
+        self.assertEqual((ligne['lead'], ligne['groupe']), (lead.pk, 'B'))
+        self.assertEqual(ligne['dernier_signe'], {
+            'code': 'demande', 'texte': 'a fait sa demande le 20/09/2026',
+            'le': '2026-09-20'})
+
+    def test_la_forme_est_celle_du_contrat(self):
+        self.assertEqual(self._lire(), CONTRAT_FROIDE['exemple_vide'])
+        lead = self._fiche_froide(1)
+        self._activite(lead, 1, kind=LeadActivity.Kind.APPEL, user=self.acteur,
+                       outcome='joint')
+        servi, exemple = self._lire(), CONTRAT_FROIDE['exemple']
+        self.assertEqual(set(servi), set(CONTRAT_FROIDE['exemple_apercu']))
+        ligne, modele = servi['dossiers'][0], exemple['dossiers'][0]
+        self.assertEqual(set(ligne), set(modele))
+        self.assertEqual(set(ligne['dernier_signe']),
+                         set(modele['dernier_signe']))
+
+    def test_une_prise_prend_les_premiers_de_la_liste_montree(self):
+        for jours in (1, 2, 3, 4):
+            self._fiche_froide(jours)
+        montres = [d['lead'] for d in self._lire()['dossiers']]
+        reponse = self.api.post(self.LISTE, {'nombre': 3}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual([p['lead'] for p in reponse.data['places']],
+                         montres[:3])
+        self.assertEqual([d['lead'] for d in reponse.data['dossiers']],
+                         montres[3:])
+
+    def test_deux_prises_en_meme_temps_aucun_doublon_et_l_ordre_tenu(self):
+        """La collègue prend deux fiches APRÈS que la mienne a lu la liste et
+        AVANT qu'elle n'écrive : les suivantes prennent leur place."""
+        from unittest import mock
+
+        from apps.crm import liste_froide as lf
+
+        fiches = [self._fiche_froide(j).pk for j in range(1, 7)]
+        vraie, prises = lf.vivier, []
+
+        def lue_puis_devancee(company, user):
+            lue = vraie(company, user)
+            if user == self.acteur and not prises:
+                prises.append(None)
+                prises[:] = [p['lead'] for p in lf.prendre_dossiers(
+                    company, self.collegue, 2)['places']]
+            return lue
+
+        with mock.patch.object(lf, 'vivier', lue_puis_devancee):
+            miennes = [p['lead'] for p in lf.prendre_dossiers(
+                self.company, self.acteur, 3)['places']]
+        self.assertEqual(prises, fiches[:2])
+        self.assertEqual(miennes, fiches[2:5])
+        self.assertEqual(
+            sorted(RelanceEtape.objects.values_list('lead_id', flat=True)),
+            sorted(fiches[:5]))

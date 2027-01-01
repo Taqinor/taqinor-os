@@ -1461,6 +1461,8 @@ class ListeFroideTests(TestCase):
             self.assertNotIn(lead.pk, pris, lead.nom)
         res = self.api.get(LISTE_FROIDE_URL)
         self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual([ligne['lead'] for ligne in res.data.pop('dossiers')],
+                         [pk for pk, _groupe in ordre])
         self.assertEqual(res.data, {
             'restes_odoo': 0,
             'dossiers_chiffres': 1, 'demandes_sans_reponse': 3, 'appels_ouverts': 0,
