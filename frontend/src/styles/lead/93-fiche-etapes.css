@@ -1,2 +1,190 @@
 /* L5 CRM fiche — les cinq barres d'étape et les chiffres du dossier. Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
    Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+.lw-etapes {
+  container-type: inline-size;
+  font-family: var(--police);
+}
+
+/* Titre : nom de l'étape, rang et ancienneté, « Changer l'étape ». */
+.lw-etapes__tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.lw-etapes__tete .lw-etapes__nom {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: var(--t-24);
+  font-weight: var(--graisse-forte);
+  line-height: 36px;
+  color: var(--texte-1);
+}
+.lw-etapes__rang {
+  font-size: var(--t-14);
+  font-weight: var(--graisse-normale);
+  color: var(--texte-2);
+}
+.lw-etapes .lw-stage-since {
+  font-size: inherit;
+}
+.lw-etapes .lw-stage-since--ok {
+  color: var(--texte-2);
+}
+.lw-etapes .lw-stage-since--warning {
+  color: var(--surveiller-texte);
+  background: var(--surveiller-fond);
+}
+.lw-etapes .lw-stage-since--danger {
+  color: var(--retard-texte);
+  background: var(--retard-fond);
+}
+.lw-etapes .lw-etapes__changer {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--r-bouton);
+  background: var(--surface-2);
+  color: var(--texte-1);
+  font-size: var(--t-13);
+  font-weight: var(--graisse-forte);
+}
+
+/* Les barres : cinq étapes du parcours, puis Froid à part. */
+.lw-etapes__barres {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 130px;
+  gap: 8px;
+  margin-top: 14px;
+}
+.lw-etapes__pas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-13);
+  line-height: 18px;
+  text-align: left;
+  color: var(--texte-3);
+  cursor: pointer;
+}
+.lw-etapes__pas::before {
+  content: '';
+  display: block;
+  align-self: stretch;
+  height: 7px;
+  margin-bottom: 8px;
+  border-radius: var(--r-puce);
+  background: var(--a-venir);
+}
+.lw-etapes__pas:disabled {
+  cursor: default;
+}
+.lw-etapes__pas small {
+  font-size: var(--t-12);
+  font-weight: var(--graisse-normale);
+  line-height: 16px;
+  color: var(--texte-3);
+}
+.lw-etapes__pas--fait,
+.lw-etapes__pas--ici {
+  color: var(--texte-1);
+  font-weight: var(--graisse-forte);
+}
+.lw-etapes__pas--fait::before {
+  background: var(--ok);
+}
+.lw-etapes__pas--ici::before {
+  background: var(--nuit);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nuit) 14%, transparent);
+}
+.lw-etapes__pas--froid::before {
+  height: 0;
+  margin: 2px 0 11px;
+  border-top: 2px dashed var(--contour-champ);
+  border-radius: 0;
+  background: none;
+}
+.lw-etapes__pas--froid.lw-etapes__pas--ici::before {
+  border-top-color: var(--nuit);
+  box-shadow: none;
+}
+/* Colonne étroite (rail) : deux rangées de trois, les noms restent lisibles. */
+@container (max-width: 519px) {
+  .lw-etapes__barres {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Téléphone : cinq traits et une ligne qui ouvre la feuille du bas. */
+.lw-etapes__traits {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin: 10px 4px 4px;
+}
+.lw-etapes__trait {
+  height: 6px;
+  border-radius: var(--r-puce);
+  background: var(--a-venir);
+}
+.lw-etapes__trait--fait {
+  background: var(--ok);
+}
+.lw-etapes__trait--ici {
+  background: var(--nuit);
+}
+.lw-etapes .lw-etapes__ligne {
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--cible);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--texte-1);
+}
+.lw-etapes__ligne .lw-etapes__nom {
+  font-family: var(--police-titre);
+  font-size: var(--t-18);
+  font-weight: var(--graisse-forte);
+}
+.lw-etapes__ligne .lw-etapes__rang {
+  font-size: var(--t-13);
+}
+/* Feuille et menu sortent de la fiche (portail) : couleurs du composant partagé. */
+.lw-etapes-feuille__choix {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lw-etapes-feuille__choix:disabled {
+  cursor: default;
+}
+.lw-etapes__encours {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+@media (hover: hover) {
+  .lw-etapes .lw-etapes__changer:hover {
+    background: color-mix(in srgb, var(--texte-1) 10%, var(--surface-2));
+  }
+}

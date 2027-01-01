@@ -823,3 +823,22 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     })
   })
 })
+
+// L5F-231 — le vrai contrôle sur le vrai moteur : deux gestes depuis une barre, puis le message « Annuler ».
+describe('L5F-231 — changer depuis une barre', () => {
+  function Parcours() {
+    const draft = useLeadDraft(LEAD_A, { mode: 'edit', currentUserId: 42 })
+    return <StageControl state={draft.state} onChangeStage={draft.changeStage} onSigne={() => {}} />
+  }
+
+  it('ouvrir n’écrit rien ; choisir écrit l’étape et propose « Annuler »', async () => {
+    const cible = PIPELINE_STAGES[2]
+    const vue = render(<Parcours />)
+    fireEvent.keyDown(vue.container.querySelector(`.lw-etapes__pas[data-etape="${cible}"]`), { key: 'Enter' })
+    const item = await vue.findByRole('menuitem', { name: STAGE_LABELS[cible] })
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    await act(async () => { fireEvent.click(item) })
+    expect(crmApi.updateLead).toHaveBeenCalledWith(1, { stage: cible })
+    expect(undoToast.fn).toHaveBeenCalledTimes(1)
+  })
+})
