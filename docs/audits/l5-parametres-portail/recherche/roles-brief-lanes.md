@@ -50,3 +50,18 @@ aucun commit, aucune commande git. Sections, dans cet ordre :
 - `## Compte` — recherches faites (nombre), pages lues (nombre), pages refusées (nombre).
 
 Votre réponse finale à l'orchestrateur : 15 lignes au plus (chemin du fichier, les comptes, 5 thèmes principaux, zones minces).
+
+## Tours 2 et suivants (ajout)
+Avant de chercher, lisez dans les fichiers `roles-T<n>-*.md` des tours précédents de VOTRE axe les sections
+`## Sources ouvertes`, `## Ce qui revient le plus` et `## Zones minces` : vous ne rouvrez AUCUNE page déjà ouverte, vous
+cherchez ailleurs (autres produits, autres forums, autres langues, autres mots). Ajoutez à votre fichier, avant `## Compte`,
+une section `## Thèmes neufs` : la liste de TOUS les thèmes de votre fichier, chacun marqué « déjà vu (tour n) » ou « NEUF »,
+puis le compte « x thèmes, dont y neufs ». Un thème déjà vu que vous confirmez par de nouveaux auteurs reste « déjà vu »
+(dites combien d'auteurs de plus) ; un thème que vous contredisez est signalé « CONTREDIT ».
+
+## Regarder une capture d'écran (ajout, tour 3)
+Pour juger la beauté, une lane peut REGARDER une image liée par une page qu'elle a ouverte (capture d'un écran dans une
+page d'aide ou une étude de cas) : `curl -sS -L -m 40 -o /tmp/claude-0/s/661930099060/scratchpad/pages/<nom>.png "<URL de l'image>"`
+(une image à la fois, même règle de refus), puis l'outil `Read` sur ce fichier. Un point de donnée tiré d'une image dit
+« capture vue » et donne l'URL de l'image ET celle de la page. Décrivez ce que vous voyez (disposition, hiérarchie, densité,
+nombre de tailles de texte, couleurs d'accent), jamais ce que vous supposez.
