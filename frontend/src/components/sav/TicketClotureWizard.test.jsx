@@ -108,7 +108,7 @@ describe('TicketClotureWizard (NTSRV30)', () => {
 
   it('n\'appelle pas l\'enquête quand la case est décochée', async () => {
     await allerEtapeFinale()
-    fireEvent.click(screen.getByLabelText(/Envoyer l'enquête de satisfaction/))
+    fireEvent.click(screen.getByLabelText("Préparer le lien d'enquête à envoyer au client"))
     fireEvent.click(screen.getByRole('button', { name: 'Clôturer le ticket' }))
     await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalled())
     expect(savApi.lienClientTicket).not.toHaveBeenCalled()
