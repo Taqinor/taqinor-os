@@ -26,6 +26,7 @@ from .approbations import (
     approbations_en_attente, decider_approbation, decider_en_masse,
     decider_approbation_via_push,
 )
+from .approbations_fiche import fiche_approbation
 from .kpi_alertes import KpiAlerteViewSet
 from .a_traiter import a_traiter
 from .classeur import ClasseurViewSet
@@ -143,6 +144,8 @@ urlpatterns = [
     path('approbations-en-attente/decider-push/',
          decider_approbation_via_push,
          name='reporting-approbations-decider-push'),
+    path('approbations-en-attente/<str:source>/<int:pk>/', fiche_approbation,
+         name='reporting-approbations-fiche'),
     # YSERV13 — contrôle d'intégrité inter-documents (états orphelins).
     path('insights/integrite/', integrite_insight, name='insights-integrite'),
     # ZSAV7 — pivot tickets SAV (dataset core.data_explorer sav_tickets).

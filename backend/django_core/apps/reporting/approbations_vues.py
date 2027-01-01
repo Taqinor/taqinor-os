@@ -203,19 +203,20 @@ class Suivi:
         return objet.decided_by, objet.decided_at, objet.decision_note, absent
 
     def _decidable(self, source, objet):
-        """``(peut_decider, motif_blocage, attend)`` d'une demande qui
-        attend."""
+        """``(peut_decider, motif_blocage, attend, au nom de)`` d'une
+        demande qui attend."""
         if self._sous_plan(source, objet):
-            return False, MOTIF_PLAN_ACHAT, []
+            return False, MOTIF_PLAN_ACHAT, [], None
         droit = droit_sur(source, objet, self.decideur)
-        return droit.peut, droit.motif, self.attendus.noms(source, objet)
+        return (droit.peut, droit.motif, self.attendus.noms(source, objet),
+                droit.au_nom_de)
 
     def ligne(self, source, objet):
         etat = etat_de(source, objet)
         par, le, motif, absent = self._decision(source, objet, etat)
-        peut, blocage, attend = (
+        peut, blocage, attend, remplace = (
             self._decidable(source, objet)
-            if etat == ETAT_EN_ATTENTE else (False, None, []))
+            if etat == ETAT_EN_ATTENTE else (False, None, [], None))
         demandeur = demandeur_de(source, objet)
         ma_demande = self.decideur.est(getattr(demandeur, 'pk', None))
         return {
@@ -224,7 +225,7 @@ class Suivi:
             'decide_par': approbations.nom_de(par),
             'decide_le': le,
             'motif': motif or None,
-            'au_nom_de': approbations._au_nom_de(absent),
+            'au_nom_de': approbations._au_nom_de(absent or remplace),
             'peut_decider': peut, 'motif_blocage': blocage,
             'ma_demande': ma_demande, 'attend': attend,
             # On ne se demande pas un complément à soi-même.

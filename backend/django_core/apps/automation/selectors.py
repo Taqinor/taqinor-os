@@ -130,6 +130,29 @@ def demandes_libres_demandees(user):
     return _demandes_libres_suivies(user.company_id).filter(demandeur=user)
 
 
+def champs_de_la_demande(req):
+    """``(clé, libellé, valeur)`` de ce que le demandeur a rempli, dans
+    l'ordre du formulaire ; une clé hors du formulaire n'est pas servie."""
+    from .models import ApprovalFieldKey
+
+    payload = req.payload if isinstance(req.payload, dict) else {}
+    return [(cle, str(ApprovalFieldKey(cle).label), payload[cle])
+            for cle in ApprovalFieldKey.values
+            if payload.get(cle) not in (None, '', [], {})]
+
+
+def pieces_de_la_demande(req):
+    """Les pièces jointes d'une demande libre, dans la société de celle-ci."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+
+    return Attachment.objects.filter(
+        company_id=req.company_id, object_id=req.pk,
+        content_type=ContentType.objects.get_for_model(type(req)),
+    ).order_by('pk')
+
+
 def delegants_actifs(suppleant, *, at=None):
     """L5 (H5) — les comptes que ``suppleant`` remplace EN CE MOMENT (suppléance
     d'absence XKB3), le rôle chargé. Bornés à sa société, des deux côtés de la
