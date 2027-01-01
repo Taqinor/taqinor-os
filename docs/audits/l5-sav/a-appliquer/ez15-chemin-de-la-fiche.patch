@@ -1,0 +1,11 @@
+--- a/frontend/src/ui/DictationSurfaces.ez15.test.mjs
++++ b/frontend/src/ui/DictationSurfaces.ez15.test.mjs
+@@ -29,7 +29,7 @@
+ 
+ const COMPOSANT = lire('ui/DictationButton.jsx')
+ const CHATTER = lire('features/crm/workspace/NoteComposer.jsx')
+-const TICKETS = lire('pages/sav/TicketsPage.jsx')
++const TICKETS = lire('components/sav/TicketDetailChamps.jsx')
+ const PERDU = lire('pages/crm/leads/PerduPopover.jsx')
+ 
+ /** Tous les .jsx du front (hors tests). */

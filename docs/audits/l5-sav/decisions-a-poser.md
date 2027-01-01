@@ -6,6 +6,9 @@ repart après un remplacement), ASAV91 (garantie de pose « à confirmer », jam
 facturation récurrente des contrats), ASAV93, ASAV94 (le délai repart à la réouverture), ASAV95 (couverture jugée à
 la date d'ouverture du ticket).
 
+**Une image par question : `maquettes/Choix.html`** (les options dessinées côte à côte). D17 à D20 viennent de la recherche
+contre-vérifiée (`recherche/SYNTHESE-RECHERCHE.md`).
+
 Rien ne se construit sur une de ces questions avant la réponse. Ce qui se construit sans elles est dans `ETAT.md`.
 
 | N° | Question | (1) Recommandé | (2) | (3) | Coût si on se trompe | Exigence |
@@ -26,6 +29,10 @@ Rien ne se construit sur une de ces questions avant la réponse. Ce qui se const
 | D14 | AGRM41 : afficher un engagement SAV (délais, zones) | Mesurer trois mois, puis décider | Afficher tout de suite | Ne rien afficher | Promettre trop court se paie ensuite | tri H |
 | D15 | ACSV50 : une panne après la POSE compte-t-elle comme « récidive de réparation » (gratuite) ? | Non : une réserve de pose se traite à part | Oui, comme aujourd'hui | — | Un vrai payant devient gratuit, ou l'inverse | tri H |
 | D16 | Affectation automatique d'un technicien : pour quels tickets ? | Seulement les demandes d'un client (saisie au bureau, QR, e-mail, WhatsApp) | Tous les tickets, y compris ceux nés d'une alarme ou d'une visite de contrat | Garder : saisie au bureau seulement | Option 2 : des visites planifiées reçoivent un technicien au hasard. Un correctif de l'option 2 existe sur la branche `l5-sav/a-prouver`, non fusionné | XS-F17, V1 n° 9 |
+| D17 | Une seule date de fin de garantie par appareil, ou deux ? | Deux : « envers le client » et « par le fabricant ». Inconnue = « à confirmer » ; avertissement si celle du fabricant finit avant la nôtre | Une seule, comme aujourd'hui | — | Une garantie fabricant peut partir avant la pose (Huawei : 180e jour après l'expédition) : on promet au client un échange que nous payons | XS-F23 |
+| D18 | Prévenir le client quand son rendez-vous SAV est posé, déplacé ou annulé ? | Un brouillon WhatsApp proposé, un texte par cas, décochable, jamais la nuit | Envoi automatique | Rien, comme aujourd'hui | Rendez-vous manqué sans prévenir : reproche d'au moins 7 auteurs d'avis. Un envoi automatique part aussi quand on se trompe de date | XS-F25 |
+| D19 | Quand nous emportons l'appareil du client, lui donner un reçu ? | Oui : reçu daté à la prise et au retour, nombre de jours compté sur la fiche | Une note libre, comme aujourd'hui | — | Sans reçu, pas de preuve de qui détient l'appareil. Une loi marocaine en parle (loi 31-08, art. 73) : à confirmer par un professionnel, l'ERP n'en dira rien | XS-F22 |
+| D20 | Ajouter des champs à la base du module SAV pour D1, D3, D4, D5, D17 et D19 selon vos réponses ? | Oui, en une seule fois, champs facultatifs, rien de modifié ni supprimé | Lot par lot | Non : on garde les écrans d'aujourd'hui | Sans accord, ces lots ne se construisent pas (règle maison : un changement de base se demande) | XS-F3, F9, F10, F22, F23 |
 
 ## Ce que le fondateur seul peut fournir
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).
