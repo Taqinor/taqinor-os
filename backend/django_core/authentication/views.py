@@ -1306,10 +1306,14 @@ class UserViewSet(viewsets.ModelViewSet):
 
         Authentifié par le cookie ; la clé est bornée au préfixe ``avatars/``
         (``is_avatar_key``) pour ne jamais relayer un objet arbitraire du
-        bucket. Servi en ligne (inline) pour s'afficher dans un ``<img>``."""
+        bucket. TR-09 — et à la photo d'un compte que l'appelant peut lire
+        (``get_queryset`` : sa société) : celle d'une autre société répond 404,
+        comme une photo absente. Servi en ligne (inline) pour s'afficher dans
+        un ``<img>``."""
         from .avatars import avatar_mime_for_key, fetch_avatar, is_avatar_key
         key = request.query_params.get('key', '')
-        if not is_avatar_key(key):
+        if not is_avatar_key(key) \
+                or not self.get_queryset().filter(avatar_key=key).exists():
             return Response({'detail': 'Photo introuvable.'},
                             status=status.HTTP_404_NOT_FOUND)
         data = fetch_avatar(key)
