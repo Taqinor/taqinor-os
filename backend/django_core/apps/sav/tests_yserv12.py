@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from apps.roles.models import Role
 from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
 from apps.sav.models import Ticket
@@ -123,3 +124,96 @@ class YSERV12CanalResolutionTest(TestCase):
         result = taux_resolution_a_distance(self.company)
         self.assertEqual(result['global']['resolus'], 0)
         self.assertIsNone(result['global']['taux_pct'])
+
+
+class D21RegleADistanceTest(TestCase):
+    """D21 / XS-F24 — « Réglé à distance » dès « Nouveau » : un seul geste."""
+
+    setUp = YSERV12CanalResolutionTest.setUp
+    _ticket = YSERV12CanalResolutionTest._ticket
+
+    def _url(self, ticket):
+        return f'/api/django/sav/tickets/{ticket.pk}/regler-a-distance/'
+
+    def _sans_droit(self, slug='sav-yserv12', nom='d21_lecteur'):
+        role = Role.objects.create(
+            company=self.company, nom=f'{nom}-role', permissions=['sav_voir'])
+        return User.objects.create_user(
+            username=nom, password='x', company=self.company, role=role)
+
+    def test_depuis_nouveau_deux_etapes_au_chatter_sans_intervention(self):
+        for statut, libelle in ((Ticket.Statut.NOUVEAU, 'Nouveau'),
+                                (Ticket.Statut.PLANIFIE, 'Planifié')):
+            ticket = self._ticket(f'SAV-D21-{statut}', statut=statut)
+            resp = auth(self.admin).post(self._url(ticket), {}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            ticket.refresh_from_db()
+            self.assertEqual(ticket.statut, Ticket.Statut.RESOLU)
+            self.assertEqual(ticket.canal_resolution, 'a_distance')
+            self.assertIsNotNone(ticket.date_resolution)
+            lignes = list(ticket.activites.filter(field='statut')
+                          .order_by('pk'))
+            self.assertEqual(
+                [(a.old_value, a.new_value) for a in lignes],
+                [(libelle, 'En cours'), ('En cours', 'Résolu')])
+            self.assertEqual({a.user_id for a in lignes}, {self.admin.pk})
+            self.assertTrue(all(a.created_at for a in lignes))
+            self.assertEqual(ticket.interventions.count(), 0)
+
+    def test_second_envoi_ne_resout_pas_deux_fois(self):
+        ticket = self._ticket('SAV-D21-2', statut=Ticket.Statut.NOUVEAU)
+        api = auth(self.admin)
+        api.post(self._url(ticket), {}, format='json')
+        resp = api.post(self._url(ticket), {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(ticket.activites.filter(field='statut').count(), 2)
+
+    def test_reparation_sur_site_toujours_refusee_depuis_nouveau(self):
+        ticket = self._ticket('SAV-D21-3', statut=Ticket.Statut.NOUVEAU)
+        resp = auth(self.admin).post(
+            f'/api/django/sav/tickets/{ticket.pk}/resoudre/',
+            {'canal_resolution': 'sur_site'}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.statut, Ticket.Statut.NOUVEAU)
+
+    def test_ticket_annule_ou_deja_resolu_sur_site_refuse(self):
+        annule = self._ticket('SAV-D21-4', statut=Ticket.Statut.NOUVEAU)
+        annule.annule = True
+        annule.save(update_fields=['annule'])
+        sur_site = self._ticket('SAV-D21-5', statut=Ticket.Statut.RESOLU)
+        for ticket in (annule, sur_site):
+            avant = ticket.statut
+            resp = auth(self.admin).post(self._url(ticket), {}, format='json')
+            self.assertEqual(resp.status_code, 409, resp.data)
+            ticket.refresh_from_db()
+            self.assertEqual(ticket.statut, avant)
+
+    def test_droits_et_autre_societe(self):
+        ticket = self._ticket('SAV-D21-6', statut=Ticket.Statut.NOUVEAU)
+        resp = auth(self._sans_droit()).post(
+            self._url(ticket), {}, format='json')
+        self.assertEqual(resp.status_code, 403)
+        autre = make_company('sav-d21-autre', 'Autre D21')
+        etranger = User.objects.create_user(
+            username='d21_etranger', password='x', role_legacy='admin',
+            company=autre)
+        resp = auth(etranger).post(self._url(ticket), {}, format='json')
+        self.assertEqual(resp.status_code, 404)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.statut, Ticket.Statut.NOUVEAU)
+
+    def test_compte_a_part_dans_la_portee(self):
+        api = auth(self.admin)
+        url = '/api/django/sav/tickets/regles-a-distance/'
+        self.assertEqual(api.get(url).data, {'regles_a_distance': 0})
+        ticket = self._ticket('SAV-D21-7', statut=Ticket.Statut.NOUVEAU)
+        api.post(self._url(ticket), {}, format='json')
+        self._ticket('SAV-D21-8', statut=Ticket.Statut.RESOLU)
+        self.assertEqual(api.get(url).data, {'regles_a_distance': 1})
+        autre = make_company('sav-d21-autre', 'Autre D21')
+        etranger = User.objects.create_user(
+            username='d21_etranger2', password='x', role_legacy='admin',
+            company=autre)
+        self.assertEqual(
+            auth(etranger).get(url).data, {'regles_a_distance': 0})

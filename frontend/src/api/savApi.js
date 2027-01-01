@@ -73,6 +73,9 @@ const savApi = {
   // directement, les transitions passent par ces actions dédiées.
   planifierTicket: (id) => api.post(`/sav/tickets/${id}/planifier/`),
   demarrerTicket: (id) => api.post(`/sav/tickets/${id}/demarrer/`),
+  // D21 — « Réglé à distance » : « En cours » puis « Résolu » en un seul geste.
+  reglerADistanceTicket: (id) => api.post(`/sav/tickets/${id}/regler-a-distance/`),
+  getReglesADistance: () => api.get('/sav/tickets/regles-a-distance/'),
   resoudreTicket: (id, canalResolution) =>
     api.post(`/sav/tickets/${id}/resoudre/`,
       canalResolution ? { canal_resolution: canalResolution } : {}),

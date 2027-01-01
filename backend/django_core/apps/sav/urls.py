@@ -28,6 +28,7 @@ from .views_assistant import (
     tickets_a_traiter,
 )
 from .maintenance import ContratMaintenanceViewSet
+from .reglage_distance import regler_a_distance, regles_a_distance
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
 router = DefaultRouter()
@@ -247,6 +248,10 @@ urlpatterns = [
     # headless: geste servi à l'assistant (relais FastAPI), aucun écran ERP
     path('assistant/tickets/<int:pk>/resoudre/', ticket_resoudre,
          name='sav-assistant-ticket-resoudre'),
+    path('tickets/regles-a-distance/', regles_a_distance,
+         name='sav-regles-a-distance'),
+    path('tickets/<int:pk>/regler-a-distance/', regler_a_distance,
+         name='sav-regler-a-distance'),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),

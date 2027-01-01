@@ -49,6 +49,11 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailM
     serveur.tickets[id] = { ...serveur.tickets[id], statut: 'resolu' }
     return Promise.resolve({ data: serveur.tickets[id] })
   }),
+  reglerADistanceTicket: vi.fn((id) => {
+    serveur.journal.push(`POST regler-a-distance ${id}`)
+    serveur.tickets[id] = { ...serveur.tickets[id], statut: 'resolu', canal_resolution: 'a_distance' }
+    return Promise.resolve({ data: serveur.tickets[id] })
+  }),
   updateTicket: vi.fn((id, data) => {
     serveur.journal.push(`PATCH-wizard ${id}`)
     serveur.tickets[id] = { ...serveur.tickets[id], ...data }
@@ -235,10 +240,25 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     expect(serveur.tickets[10].statut).toBe('resolu')
   }, 120000)
 
-  it('XS-F24 — pas de « Réglé à distance » quand la résolution n\'est pas permise, et « Résoudre » propose « Sur site »', async () => {
+  it('D21 — « Réglé à distance » dès « Nouveau » : un seul geste au serveur', async () => {
+    // Les appels des tests précédents ne comptent pas.
+    savApi.resoudreTicket.mockClear()
     const user = userEvent.setup()
     rendre(11)
     await screen.findByText('Ticket SAV — SAV-11', { exact: false })
+    await user.click(screen.getByRole('button', { name: 'Réglé à distance' }))
+    const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
+    await user.click(within(assistant).getByRole('button', { name: 'Clôture rapide' }))
+    await waitFor(() => expect(serveur.tickets[11].statut).toBe('resolu'))
+    expect(savApi.reglerADistanceTicket).toHaveBeenCalledTimes(1)
+    expect(savApi.resoudreTicket).not.toHaveBeenCalled()
+    expect(serveur.journal).toContain('POST regler-a-distance 11')
+  }, 120000)
+
+  it('XS-F24 — pas de « Réglé à distance » quand la résolution n\'est pas permise, et « Résoudre » propose « Sur site »', async () => {
+    const user = userEvent.setup()
+    rendre(9)
+    await screen.findByText('Ticket SAV — SAV-9', { exact: false })
     expect(screen.queryByRole('button', { name: 'Réglé à distance' })).not.toBeInTheDocument()
     cleanup()
     serveur.tickets[7] = { ...serveur.tickets[7], statut: 'en_cours' }

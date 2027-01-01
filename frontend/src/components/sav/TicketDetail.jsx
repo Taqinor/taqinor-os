@@ -307,6 +307,10 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
   const cibleDirecte = !peutGerer || current.annule ? null
     : ['resolu', 'cloture'].find((k) => k !== current.statut && current.statuts_suivants?.includes(k)) ?? null
 
+  // D21 — « Réglé à distance » aussi depuis « Nouveau » et « Planifié ».
+  const reglableADistance = cibleDirecte === 'resolu'
+    || (peutGerer && !current.annule && ['nouveau', 'planifie'].includes(current.statut))
+
   // WIR117/XSAV25 — options du picker de pièces : compatibles d'abord (groupe
   // dédié), puis le reste du catalogue (dédupliqué des compatibles).
   const { piecesCompatiblesOpts, piecesAutresOpts } = useMemo(() => {
@@ -650,7 +654,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       <EnTeteDecision
         isDesktopSplit={isDesktopSplit} datePosee={current.date_tournee} fields={fields} set={set} statutsProposes={statutsProposes}
         technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
-        saving={saving} save={() => save()} cibleDirecte={cibleDirecte} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
+        saving={saving} save={() => save()} cibleDirecte={cibleDirecte} reglableADistance={reglableADistance} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
         peutTaguer={peutTaguer} motifSansFacture={motifSansFacture}
         setMotifSansFacture={setMotifSansFacture} cloturerSansFacture={cloturerSansFacture}
       />
