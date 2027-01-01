@@ -146,6 +146,10 @@ function ficheDuRefus(data) {
   return fiche
 }
 
+// Les champs que le refus nomme comme changés depuis la version envoyée.
+const champsNommes = (data) => (Array.isArray(data?.champs_changes) ? data.champs_changes : [])
+  .map((c) => c?.champ).filter((c) => typeof c === 'string')
+
 // `conflitsMontres` : l'écran affiche lui-même `conflits` (bandeau « fiche modifiée ailleurs ») ; sans cette option, le
 // moteur annonce chaque nouveau conflit par un message, pour qu'il ne soit jamais muet.
 export function useLeadDraft(lead, {
@@ -336,7 +340,7 @@ export function useLeadDraft(lead, {
         // L5F-280 — refus de VERSION : rien n'est écrit. La fiche actuelle est posée, chaque champ tapé est trié ; ce
         // qui n'est pas disputé repart aussitôt avec la nouvelle version (trois fois au plus), le reste est montré.
         if (estRefusVersion(err)) {
-          agir(id, { type: 'CONFLIT_VERSION', actuel: ficheDuRefus(err.response.data) })
+          agir(id, { type: 'CONFLIT_VERSION', actuel: ficheDuRefus(err.response.data), nommes: champsNommes(err.response.data) })
           onSavedRef.current?.(undefined, id)  // la fiche a changé ailleurs : le parent relit CE lead
           const apres = etatDe(id) ?? {}
           if (!clesAEnvoyer(apres, { force: forcer }).length) return !dirtyKeys(apres).length
@@ -500,7 +504,7 @@ export function useLeadDraft(lead, {
       } catch (err) {
         if (!estRefusVersion(err)) throw err
         const actuel = ficheDuRefus(err.response.data)
-        agir(id, { type: 'CONFLIT_VERSION', actuel })
+        agir(id, { type: 'CONFLIT_VERSION', actuel, nommes: champsNommes(err.response.data) })
         if (actuel.stage !== attendue) {
           agir(id, { type: 'CONFLIT_ETAPE', actuelle: actuel.stage, voulue: corps.stage })
           err.conflitEtape = true

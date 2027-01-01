@@ -23,7 +23,7 @@ import {
   CHAMPS_ENSEMBLE,
   groupeDe,
   champsMisEnCause,
-  clesAEnvoyer,
+  clesAEnvoyer, conflitsAMontrer,
   REPRISES_MS,
   delaiAvantEnvoi,
   etatEnregistrement,
@@ -535,6 +535,21 @@ test('L5F-280 — SET_STALE et CLEAR_STALE ne sont plus des actions : l\'état n
   const s = editState()
   assert.equal(reducer(s, { type: 'SET_STALE', stale: { theirs: 'Meriem' } }), s)
   assert.equal(reducer(s, { type: 'CLEAR_STALE' }), s)
+})
+
+// Une fiche lue sans le champ (ligne de liste partielle) : aucune valeur de départ n'est connue. Le refus du serveur
+// tranche s'il NOMME le champ comme changé ; sinon la saisie repart.
+test('L5F-280 — sans valeur de départ connue, un champ que le refus nomme est un conflit ; non nommé, il repart', () => {
+  const tape = reducer(editState(), { type: 'SET_FIELD', key: 'champ_absent_de_la_ligne', value: 'Rabat' })
+  assert.equal(Object.hasOwn(tape.base || {}, 'champ_absent_de_la_ligne'), false)
+  const refus = { id: 7, champ_absent_de_la_ligne: 'Fès', lock_version: 4 }
+  const nomme = reducer(tape, { type: 'CONFLIT_VERSION', actuel: refus, nommes: ['champ_absent_de_la_ligne'] })
+  assert.deepEqual(conflitsAMontrer(nomme).map((c) => [c.champ, c.valeurServeur, c.valeurSaisie]),
+    [['champ_absent_de_la_ligne', 'Fès', 'Rabat']])
+  assert.deepEqual(clesAEnvoyer(nomme), [])
+  const tu = reducer(tape, { type: 'CONFLIT_VERSION', actuel: refus })
+  assert.deepEqual(conflitsAMontrer(tu), [])
+  assert.deepEqual(clesAEnvoyer(tu), ['champ_absent_de_la_ligne'])
 })
 
 // L5F-183 — le canal d'une fiche neuve : vide (null au serveur) ou le dernier choisi, jamais « Visite » d'office.

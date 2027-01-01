@@ -277,7 +277,7 @@ describe('LeadCard — la troisième ligne ne dit qu’une chose, par ordre de p
 })
 
 describe('LeadCard — où en est le devis', () => {
-  const devis = (statut, over = {}) => ({ id: 1, statut, is_active: true, total_ttc: '1000', ...over })
+  const devis = (statut, over = {}) => ({ id: 1, statut, is_active: true, total_ttc: '1000', retenu: true, ...over })
   const pictos = () => carte().querySelectorAll('.kb-card-devis')
 
   it.each([
@@ -316,7 +316,7 @@ describe('LeadCard — où en est le devis', () => {
   })
 
   it('le devis de la fiche : le plus récent, sauté s’il est refusé ou remplacé', () => {
-    monter(fiche({ devis: [devis('refuse'), devis('brouillon', { is_active: false }), devis('envoye')] }))
+    monter(fiche({ devis: [devis('refuse', { retenu: false }), devis('brouillon', { is_active: false, retenu: false }), devis('envoye')] }))
     expect(pictos()[0].getAttribute('title')).toBe('Devis envoyé')
   })
 })

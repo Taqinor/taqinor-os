@@ -297,7 +297,7 @@ export function delaiAvantEnvoi({ panne }, delaiFrappe, maintenant) {
 //   actuel ∈ envoye            → c'est NOTRE écriture, réponse perdue : la dernière frappe repart
 //   saisie = base              → valeur remise à l'origine : celle du serveur est prise
 //   sinon                      → CONFLIT : non envoyé, montré, la saisie gardée
-// `base[champ]` = valeur du serveur à la PREMIÈRE frappe ; sans base connue (ancienne copie de session) le champ repart
+// `base[champ]` = ce que la fiche lue portait à la PREMIÈRE frappe ; sans base connue (brouillon de session ancien) le champ repart
 // comme avant. Un groupe (`CHAMPS_ENSEMBLE`) est trié EN BLOC : un conflit sur l'un retient tout le groupe.
 // `res` = ce que le serveur vient de rendre : un champ qu'il ne porte pas n'est pas jugé.
 export function versionDe(fiche) {
@@ -312,18 +312,22 @@ export function plusAncienne(server, res) {
   return tenue != null && recue != null && recue < tenue
 }
 
-function verdictChamp(state, res, k) {
+// `nommes` : champs que le refus du serveur dit changés depuis la version envoyée ; sans base connue, c'est lui qui tranche.
+function verdictChamp(state, res, k, nommes) {
   const actuel = res[k]
   const saisie = state.draft[k]
   if (canonEq(actuel, saisie)) return 'enregistre'
-  if (!has(state.base, k)) return 'garder'
+  if (!has(state.base, k)) {
+    if (!nommes.includes(k)) return 'garder'
+    return (state.envoye?.[k] || []).some((v) => canonEq(v, actuel)) ? 'notre' : 'conflit'
+  }
   if (canonEq(actuel, state.base[k])) return 'garder'
   if ((state.envoye?.[k] || []).some((v) => canonEq(v, actuel))) return 'notre'
   if (canonEq(saisie, state.base[k])) return 'prendre'
   return 'conflit'
 }
 
-export function trierSaisie(state, res) {
+export function trierSaisie(state, res, nommes = []) {
   if (!res || typeof res !== 'object' || state.mode !== 'edit') return state
   const draft = { ...state.draft }
   const base = { ...(state.base || {}) }
@@ -334,7 +338,7 @@ export function trierSaisie(state, res) {
     if (vus.has(k)) continue
     const groupe = groupeDe(k).filter((m) => has(state.draft, m) && !has(state.inflight, m) && has(res, m))
     groupe.forEach((m) => vus.add(m))
-    const verdicts = Object.fromEntries(groupe.map((m) => [m, verdictChamp(state, res, m)]))
+    const verdicts = Object.fromEntries(groupe.map((m) => [m, verdictChamp(state, res, m, nommes)]))
     const enConflit = groupe.some((m) => verdicts[m] === 'conflit')
     for (const m of groupe) {
       const v = verdicts[m]
@@ -356,11 +360,11 @@ export function trierSaisie(state, res) {
 
 // Pose une fiche rendue par le serveur (lecture, écriture d'étape, `actuel` d'un refus de version) : jamais une plus
 // ancienne que celle détenue ; la saisie est gardée et triée.
-export function poserServeur(state, res) {
+export function poserServeur(state, res, nommes = []) {
   if (!res) return state
   if (res.id != null && state.leadId != null && res.id !== state.leadId) return state
   if (plusAncienne(state.server, res)) return state
-  return trierSaisie({ ...state, server: fusionnerServeur(state.server, res) }, res)
+  return trierSaisie({ ...state, server: fusionnerServeur(state.server, res) }, res, nommes)
 }
 
 // Les conflits à MONTRER, un par champ disputé : sa valeur au serveur, la saisie gardée, et les champs retenus avec lui.
@@ -759,7 +763,7 @@ export function reducer(state, action) {
     case 'CONFLIT_VERSION': {
       const inflight = state.inflight || {}
       const retour = { ...state, draft: { ...inflight, ...state.draft }, inflight: null, saveState: 'idle', saveError: null }
-      return apaiser({ ...poserServeur(retour, action.actuel), panne: null })
+      return apaiser({ ...poserServeur(retour, action.actuel, action.nommes || []), panne: null })
     }
 
     // L'étape demandée ici alors qu'elle a changé ailleurs : jamais forcée, montrée.
