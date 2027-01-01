@@ -17,6 +17,7 @@ from .exemple_views import ExempleDuLead, _leads_avec_jointures
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _RepliIsAdminMixin
 from .archivage_views import LeadArchivageMixin
 from .chatter_views import LeadChatterMixin
+from . import fiche_ecritures
 from .fiche_ecritures import (
     effets_apres_modification, journaliser_modification, lire_heure_du_rappel,
     preparer_champs_ecrits, reporter_touche_du_patch)
@@ -365,7 +366,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         # alimente la puce de fraîcheur. Pattern archived_by. CRX25 : posé
         # AVANT l'écriture et inclus dans update_fields, au lieu d'un second
         # save() (une écriture de moins, et jamais un lead sauvé deux fois).
-        instance.updated_by = self.request.user
+        # L5F-067 : posé par ``enregistrer_geste``, la porte commune.
 
         # CRX25 — l'écriture est BORNÉE aux champs réellement touchés. Avant,
         # DRF faisait un ``instance.save()`` COMPLET : deux PATCH concurrents
@@ -398,7 +399,12 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                     raise SortieSigneRefusee(exc.message) from exc
             with _save_borne_aux_champs(
                     instance, self._champs_ecrivables(ecrits)):
-                super().perform_update(serializer)
+                ecrire = super().perform_update
+                fiche_ecritures.enregistrer_geste(
+                    instance, self.request.user,
+                    [c for c in serializer.champs_a_marquer(vd)
+                     if c in fiche_ecritures.GESTES],
+                    ecrire=lambda: ecrire(serializer))
 
             new_lead = serializer.instance
             journaliser_modification(

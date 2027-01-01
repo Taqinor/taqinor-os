@@ -474,6 +474,32 @@ def lire_heure_du_rappel(data, validated_data, parse_rappel):
     return brut_heure, quand_rappel
 
 
+#: L5F-067 — les champs d'un geste commercial, écrits par ``enregistrer_geste``.
+GESTES = ('stage', 'owner', 'priorite', 'canal', 'tags', 'perdu',
+          'motif_perte', 'relance_date')
+
+
+def enregistrer_geste(lead, user, champs, *, ecrire=None):
+    """L5F-067 — LA porte d'écriture d'un geste humain sur un lead (étape,
+    responsable, priorité, canal, étiquettes, perdu et son motif, relance),
+    que la fiche, l'action en masse ou l'assistant le demande.
+
+    Signe l'écriture comme la fiche : auteur, date de modification, ``champs``
+    marqués « saisis à la main » (AMET23). Puis enregistre les seules colonnes
+    touchées, ou laisse ``ecrire`` le faire (le PATCH a son sérialiseur)."""
+    from apps.records.provenance import marquer_saisie_humaine
+
+    champs = list(champs)
+    lead.updated_by = user
+    if champs:
+        marquer_saisie_humaine(lead, champs)
+    if ecrire is not None:
+        ecrire()
+        return
+    lead.save(update_fields=[
+        *champs, 'updated_by', 'saisies_humaines', 'date_modification'])
+
+
 def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
     """Ajuste les valeurs validées et rend les colonnes à écrire."""
     vd = serializer.validated_data
@@ -495,6 +521,9 @@ def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
                 and normalize_phone(vd['telephone'])
                 != normalize_phone(old.telephone)):
             vd['whatsapp'] = vd['telephone']
+    # L5F-071 — rouvrir un lead perdu retire son motif, comme l'action en masse.
+    if old.perdu and vd.get('perdu') is False and old.motif_perte:
+        vd.setdefault('motif_perte', None)
     ecrits = set(vd.keys()) | serializer.colonnes_du_marqueur(vd)
     if user.company_id:
         ecrits.add('company')  # forcée côté serveur (TenantMixin)
