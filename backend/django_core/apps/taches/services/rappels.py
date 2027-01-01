@@ -224,3 +224,18 @@ def annuler_rappels(tache, collecte=None):
     if collecte is not None:
         collecte.extend(ops)
     return ops
+
+
+def reposer_rappels(taches, deleted_at, fenetre, collecte=None):
+    """Restauration : les rappels annulés AVEC la suppression (`deleted_at` ± `fenetre`) et encore à
+    venir repassent `en_attente` ; un moment passé reste `annule`."""
+    maintenant = timezone.now()
+    annules = Rappel.objects.select_for_update().filter(
+        tache__in=taches, statut=StatutRappel.ANNULE,
+        updated_at__range=(deleted_at - fenetre, deleted_at + fenetre))
+    for rappel in annules:
+        if timezone.make_aware(datetime.datetime.combine(rappel.jour, rappel.heure)) > maintenant:
+            rappel.statut = StatutRappel.EN_ATTENTE
+            rappel.save(update_fields=['statut', 'updated_at'])
+            if collecte is not None:
+                collecte.append(op_champ('rappel', rappel, 'statut', StatutRappel.ANNULE))

@@ -1006,7 +1006,32 @@ class AttendreEtRecuTests(BaseApi):
         self.assertEqual(self._post(f'taches/{autre.pk}/recu/').status_code, 404)
 
 
+def _rappel(tache, jour, heure='09:00'):
+    return Rappel.objects.create(company=tache.company, proprietaire=tache.proprietaire, tache=tache,
+                                 jour=jour, heure=datetime.time.fromisoformat(heure))
+
+
+def _statuts(*rappels):
+    return [Rappel.objects.get(pk=rappel.pk).statut for rappel in rappels]
+
+
 class RestaurerTests(BaseApi):
+    def test_restaurer_repose_les_rappels_a_venir(self):
+        tache = fabriques.tache(self.u1)
+        enfant = fabriques.tache(self.u1, parent=tache)
+        demain, sous_tache = _rappel(tache, _j(1)), _rappel(enfant, _j(2), '08:00')
+        passes = _rappel(tache, _j(-1)), _rappel(tache, _j(0), '00:00')
+        retire = _rappel(tache, _j(3))
+        Rappel.objects.filter(pk=retire.pk).update(statut=StatutRappel.ANNULE,
+                                                   updated_at=timezone.now() - datetime.timedelta(hours=1))
+        self._api().delete(f'{URL}taches/{tache.pk}/')
+        geste = self._post(f'taches/{tache.pk}/restaurer/').json()['geste_id']
+        attente, annule = StatutRappel.EN_ATTENTE, StatutRappel.ANNULE
+        self.assertEqual(_statuts(demain, sous_tache), [attente, attente])
+        self.assertEqual(_statuts(*passes, retire), [annule, annule, annule])
+        annuler_geste(self.u1, geste)
+        self.assertEqual(_statuts(demain, sous_tache), [annule, annule])
+
     def test_restaurer_une_tache_supprimee_avec_ses_sous_taches(self):
         parent = fabriques.tache(self.u1)
         enfant = fabriques.tache(self.u1, parent=parent)

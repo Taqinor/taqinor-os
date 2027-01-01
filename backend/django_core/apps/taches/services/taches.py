@@ -48,7 +48,7 @@ from apps.taches.services.planification import (
     MESSAGE_CONFLIT, planifier, etat_minimal, avertissements_du_jour,
 )
 from apps.taches.services.rappels import est_hors_fenetre
-from apps.taches.services.rappels import annuler_rappels, recalculer_ancres
+from apps.taches.services.rappels import annuler_rappels, recalculer_ancres, reposer_rappels
 from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
 OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
@@ -773,10 +773,11 @@ def restaurer_tache(user, pk):
         if sans_projet:
             Tache.all_objects.filter(pk__in=[t.pk for t in groupe]).update(projet=None, section=None, triee_le=None)
         detacher_d_un_parent_supprime(morte)
-        ops = []
+        ops, supprimee_le = [], morte.deleted_at
         for t in groupe:
             t.restore()
             ops.append(op_creation('tache', t))
+        reposer_rappels(groupe, supprimee_le, FENETRE_SUPPRESSION_GROUPEE, collecte=ops)
         message = 'Restaurée dans À trier' if sans_projet else 'Restaurée'
         geste = enregistrer_geste(user, 'restauration', message, ops)
     return ResultatEcriture(tache_du_compte(user, pk), geste)
