@@ -18,6 +18,7 @@ et le Directeur d'une AUTRE société. Une route ajoutée sans ligne rougit.
 Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 """
 import datetime
+import io
 import itertools
 import json
 import pathlib
@@ -26,7 +27,9 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.db import transaction
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import InternalError, transaction
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -34,7 +37,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import horaires, stages, cadence_touche
+from apps.crm import delegation, horaires, stages, cadence_touche
 from apps.crm import cadence_reperes, urls as crm_urls
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
@@ -45,6 +48,7 @@ from apps.crm.cadence_views import (
     MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_TACHE_NON_SAUTABLE,
     LeadCadenceActionsMixin, RelanceEtapeViewSet)
 from apps.crm.views import LeadViewSet
+from apps.notifications.models import Notification
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
@@ -904,3 +908,110 @@ class BornesPublieesDesParametresTests(_Base):
         self.assertEqual(fautes, [])
         self.assertEqual(sans_borne, self.SANS_BORNE)
         self.assertGreater(sondes, 60)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# L5S-214 — la liste à blanc avant de confier les fiches de plusieurs comptes
+# ═══════════════════════════════════════════════════════════════════════════
+class ListeABlancDelegationTests(_Base):
+
+    def setUp(self):
+        super().setUp()
+        self.a, self.b, self.c = (self._compte(nom) for nom in 'abc')
+        suivi = self._lead(owner=self.b, nom='NomSecret')
+        self._etape(suivi, heures=-24 * 10)
+        promis = self._etape(suivi, ordre=3, heures=24)
+        promis.rappel_convenu_le = promis.due_date
+        promis.save(update_fields=['rappel_convenu_le'])
+        # Reportée depuis : la date convenue n'est plus celle de l'étape.
+        self._etape(suivi, ordre=4, heures=72,
+                    rappel_convenu_le=promis.due_date)
+        froid = self._lead(owner=self.b, stage=stages.COLD)
+        signee = self._lead(owner=self.b, stage=stages.SIGNED)
+        self._etape(signee)
+        self._lead(owner=self.b, stage=stages.SIGNED)
+        opposee = self._lead(owner=self.b, ne_plus_contacter=True)
+        self._etape(opposee)
+        self.chez_c = self._lead(owner=self.c)
+        self._lead(owner=self.a)
+        self.ids_b = [suivi.pk, froid.pk, signee.pk]
+
+    def _compte(self, nom):
+        return User.objects.create_user(
+            username=f'blanc-{nom}-{self.n}', password='x',
+            role_legacy='responsable', company=self.company)
+
+    def _lister(self, *comptes, vers=None, options=()):
+        sortie = io.StringIO()
+        call_command(
+            'liste_a_blanc_delegation', f'--company={self.company.pk}',
+            f'--par={self.acteur.pk}', f'--vers={(vers or self.a).pk}',
+            *(f'--de={c.pk}' for c in comptes), *options, stdout=sortie)
+        return sortie.getvalue()
+
+    def _etat(self):
+        return (
+            list(Lead.all_objects.order_by('pk').values()),
+            list(RelanceEtape.objects.order_by('pk').values()),
+            LeadActivity.objects.count(), Notification.objects.count())
+
+    def test_la_liste_compte_sans_nom_et_sans_rien_ecrire(self):
+        avant = self._etat()
+        texte = self._lister(self.b, self.c, options=['--ids'])
+        self.assertEqual(self._etat(), avant)
+        self.assertEqual(texte.splitlines(), [
+            f'Compte {self.b.pk}',
+            '  fiches à confier : 3', '  étapes ouvertes : 4',
+            '  dont en retard : 1', '  dont rappels promis : 1',
+            '  fiches signées parmi elles : 1',
+            '  fiches qui resteraient : 2',
+            '  étapes ouvertes qui resteraient : 1',
+            '  identifiants : ' + ','.join(map(str, self.ids_b)),
+            f'Compte {self.c.pk}',
+            '  fiches à confier : 1', '  étapes ouvertes : 0',
+            '  dont en retard : 0', '  dont rappels promis : 0',
+            '  fiches signées parmi elles : 0',
+            '  fiches qui resteraient : 0',
+            '  étapes ouvertes qui resteraient : 0',
+            f'  identifiants : {self.chez_c.pk}',
+            'Total',
+            '  fiches à confier : 4', '  étapes ouvertes : 4',
+            '  dont en retard : 1', '  dont rappels promis : 1',
+            '  fiches signées parmi elles : 1',
+            '  fiches qui resteraient : 2',
+            '  étapes ouvertes qui resteraient : 1',
+            'Liste à blanc : rien n’a été écrit.'])
+
+    def test_le_geste_reel_confie_exactement_la_liste(self):
+        liste = delegation.liste_a_blanc(self.acteur, self.b)
+        resultat = delegation.deleguer_dossiers(self.acteur, self.b, self.a)
+        self.assertEqual(resultat['confies'], liste['dossiers'])
+        self.assertEqual(
+            set(Lead.objects.filter(owner=self.a, pk__in=self.ids_b)
+                .values_list('pk', flat=True)), set(liste['lead_ids']))
+        self.assertEqual(Lead.objects.filter(owner=self.b).count(),
+                         liste['fiches_restantes'])
+
+    def test_toute_ecriture_est_refusee_par_la_base(self):
+        def ecrire(_user, _de):
+            Lead.objects.filter(pk=self.chez_c.pk).update(nom='Écrit')
+
+        with mock.patch('apps.crm.management.commands.liste_a_blanc_delegation'
+                        '.liste_a_blanc', ecrire):
+            with self.assertRaisesMessage(InternalError, 'read-only'):
+                self._lister(self.b)
+        self.chez_c.refresh_from_db()
+        self.assertNotEqual(self.chez_c.nom, 'Écrit')
+
+    def test_une_autre_societe_et_la_meme_personne_sont_refusees(self):
+        ailleurs = User.objects.create_user(
+            username=f'blanc-ailleurs-{self.n}', password='x',
+            role_legacy='responsable', company=Company.objects.create(
+                nom=f'Ailleurs {self.n}', slug=f'blanc-ailleurs-{self.n}'))
+        for de, vers, motif in (
+                (ailleurs, self.a, 'introuvable dans cette société'),
+                (self.b, ailleurs, 'introuvable dans cette société'),
+                (self.a, self.a, 'appartiennent déjà à cette personne')):
+            with self.subTest(de=de.username, vers=vers.username):
+                with self.assertRaisesMessage(CommandError, motif):
+                    self._lister(de, vers=vers)

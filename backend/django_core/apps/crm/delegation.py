@@ -133,6 +133,35 @@ def apercu_delegation(user, de):
     }
 
 
+def liste_a_blanc(user, de):
+    """L5S-214 — ce que « Confier » ferait des dossiers de ``de`` : l'aperçu de
+    la boîte, les rappels promis et les fiches signées qui partiraient, ce qui
+    resterait chez ``de``, et les identifiants des fiches (la liste d'avant,
+    pour pouvoir revenir). Des nombres et des identifiants, aucun nom ;
+    lectures seules."""
+    from .file_suivi import est_un_rappel_promis
+    from .models import RelanceEtape
+    from .portee_selectors import leads_visibles
+
+    partants = leads_a_deleguer(user, de)
+    ids = list(partants.order_by('pk').values_list('pk', flat=True))
+    ouvertes = RelanceEtape.objects.filter(
+        company=user.company, statut=RelanceEtape.Statut.A_FAIRE)
+    convenues = ouvertes.filter(
+        lead_id__in=ids, rappel_convenu_le__isnull=False)
+    restants = leads_visibles(user, user.company).filter(
+        owner=de).exclude(pk__in=ids)
+    return {
+        **apercu_delegation(user, de),
+        'rappels_promis': sum(map(est_un_rappel_promis, convenues)),
+        'fiches_signees': partants.filter(stage=stages.SIGNED).count(),
+        'fiches_restantes': restants.count(),
+        'etapes_ouvertes_restantes': ouvertes.filter(
+            lead_id__in=restants.values('pk')).count(),
+        'lead_ids': ids,
+    }
+
+
 def deleguer_dossiers(user, de, vers, *, prevenir_clients=False):
     """Confie à ``vers`` les leads de ``de`` : une transaction, ``reattribuer_lead``
     par dossier, la ligne d'Historique « en masse » de la réattribution en lot.
