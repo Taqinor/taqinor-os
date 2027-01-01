@@ -169,3 +169,9 @@ Base : ma branche, fusionnée avec `origin/claude/focused-ramanujan-syzdet` (lot
 3. `DevisTab.jsx` (une ligne) et `CallNudgeDesktop.ez2.test.jsx` (deux attentes) touchés hors de ma liste, pour la relance par le moteur et le numéro groupé.
 
 - [x] L5F-154 « Relance en retard » et « aujourd'hui » écrits une fois. Nouveau fichier car : `frontend/src/pages/crm/leads/views/SigneDialogJour.test.jsx` — le seul test existant de `SigneDialog` appartient à une autre session, et ce cas (le jour proposé suit le jour du Maroc) ne va avec aucun test des vues.
+
+**Contrôles du groupe 2 (01/01/2027, arbre refusionné avec le lot 2 à `d27a278db1`)**
+- `npx vitest run` (suite entière) : 1 238 fichiers, 20 057 tests ; 1 rouge à la première passe (`LeadsPage.parcours.test.jsx`, ancienne attente du lien `?lead=` qui supposait la seconde lecture), corrigé, fichier rejoué deux fois : 82 sur 82.
+- `node --test "src/**/*.test.mjs"` : 4 622 tests, 4 621 verts, 0 rouge, 1 sauté. `npm run build` : réussi. `eslint src e2e` : rien.
+- Gardes : noms d'étape, choix déclarés, forme du code, placement des tests, doublons : verts. `check_raisons_froid.py` : rouge sur cette branche seule, vert contre le serveur du lot 3 (voir plus haut).
+- Non lancés ici : les tests Playwright (`frontend/e2e`), aucun rejeu sur l'ERP d'essai.

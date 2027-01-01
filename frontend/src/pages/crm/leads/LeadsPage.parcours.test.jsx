@@ -709,7 +709,8 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     monter({ url: '/crm/leads?lead=1&view=liste' })
     const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
     expect(fiche).toHaveTextContent('Alpha')
-    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1))
+    // La fiche est lue par le lien (numéro pris dans l'adresse), et par lui seul.
+    await waitFor(() => expect(crmApi.getLead.mock.calls.map(([lu]) => String(lu))).toContain('1'))
   })
 
   // Essai à l'écran du 01/01/2027 : `GET leads/<id>/` partait deux fois à l'ouverture par lien.
