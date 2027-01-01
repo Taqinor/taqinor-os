@@ -1035,3 +1035,41 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     expect(choix('Score froid')).toBeChecked()
   })
 })
+
+describe('L5F-311 — sous « la plus urgente d’abord », la première page porte les retards', () => {
+  const recent = lead(7, 'Recent', { date_creation: '2026-03-03T10:00:00Z' })
+  const moyen = lead(8, 'Moyen', { date_creation: '2026-02-02T10:00:00Z', relance_date: '2020-01-01' })
+  const vieux = lead(9, 'Vieux', { date_creation: '2026-01-01T10:00:00Z', relance_date: '2019-01-01' })
+  const NOMS = ['Recent', 'Moyen', 'Vieux']
+  const page = (results) => ({ data: { ...LISTE, count: results.length, results, next: null } })
+  const affiches = () => screen.getAllByRole('link').map((l) => l.textContent).filter((t) => NOMS.includes(t))
+
+  it.each([
+    ['du plus gros retard au plus petit', [vieux, moyen]],
+    ['dans l’autre ordre', [moyen, vieux]],
+  ])('retards servis %s : lus avant la liste complète, affichés dans le même ordre', async (_cas, tete) => {
+    let livrer
+    crmApi.getLeads.mockImplementation((p) => (p?.ordering
+      ? Promise.resolve(page(tete))
+      : new Promise((oui) => { livrer = () => oui(page([recent, moyen, vieux])) })))
+    monter({ url: '/crm/leads?view=liste&tri=urgence' })
+
+    await attendreLead('Vieux')
+    expect(crmApi.getLeads).toHaveBeenCalledWith(
+      { ordering: 'urgence', page: 1, page_size: expect.any(Number) }, expect.anything())
+    expect(screen.queryByRole('link', { name: 'Recent' })).toBeNull()
+    expect(affiches()).toEqual(['Vieux', 'Moyen'])
+
+    await act(async () => { livrer() })
+    await attendreLead('Recent')
+    expect(affiches()).toEqual(['Vieux', 'Moyen', 'Recent'])
+  })
+
+  it('un autre tri ne demande pas l’ordre d’urgence', async () => {
+    crmApi.getLeads.mockResolvedValue(page([recent, moyen, vieux]))
+    monter({ url: '/crm/leads?view=liste&tri=recent' })
+    await attendreLead('Recent')
+    expect(crmApi.getLeads.mock.calls.filter(([p]) => p?.ordering)).toEqual([])
+    expect(affiches()).toEqual(['Recent', 'Moyen', 'Vieux'])
+  })
+})

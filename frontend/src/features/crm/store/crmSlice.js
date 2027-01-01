@@ -170,16 +170,40 @@ export const deleteClient = createAsyncThunk('crm/deleteClient', async (id, { re
 export const LEADS_PAGE_SIZE = 50
 export const leadsChunkReceived = createAction('crm/leadsChunkReceived')
 
+// L5F-311 — `ordering` dans les paramètres : la 1re page de cet ordre est
+// demandée EN PLUS et affichée d'avance. La liste entière reste lue dans l'ordre
+// du serveur par défaut (un geste en cours de lecture ne la décale pas) : c'est
+// elle qui reste, donc l'ordre final ne change pas.
+function avancerLaTete(ordering, liste, thunkAPI) {
+  let perimee = false
+  if (ordering && thunkAPI.getState()?.crm?.leadsParams !== JSON.stringify(liste)) {
+    // parametres-requete: archived, ordering, page, page_size
+    crmApi.getLeads(
+      { ...liste, ordering, page: 1, page_size: LEADS_PAGE_SIZE },
+      { signal: thunkAPI.signal },
+    ).then((r) => {
+      const results = r.data?.results
+      if (!perimee && results) {
+        thunkAPI.dispatch(leadsChunkReceived({ requestId: thunkAPI.requestId, results, first: true }))
+      }
+    }).catch(() => {}) // une avance seulement : les pannes sont dites par la lecture entière
+  }
+  return () => { perimee = true }
+}
+
 export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thunkAPI) =>
   // Une lecture partie avant le dernier geste ne se partage pas : elle peut l'ignorer.
-  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}`, () =>
+  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}`, () => {
+    const { ordering, ...liste } = params ?? {}
+    const finDeLaTete = avancerLaTete(ordering, liste, thunkAPI)
     // Le kanban doit voir TOUS les leads : on suit la pagination DRF
     // jusqu'au bout au lieu de s'arrêter à la première page (VX54).
     // VX55 — `signal` transmis à chaque page : `thunk.abort()` annule les
     // requêtes en vol (démontage LeadsPage / changement de filtre serveur).
-    fetchAllPages(
+    return fetchAllPages(
+      // parametres-requete: archived, page, page_size
       (page) => crmApi.getLeads(
-        { ...(params ?? {}), page, page_size: LEADS_PAGE_SIZE },
+        { ...liste, page, page_size: LEADS_PAGE_SIZE },
         { signal: thunkAPI.signal },
       ).then((r) => r.data),
       {
@@ -190,7 +214,8 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
           }),
         ),
       },
-    ),
+    ).finally(finDeLaTete)
+  },
   thunkAPI.signal).catch((err) => {
     if (isCancelledError(err)) throw err
     // L5F-107 — le code HTTP suit le rejet : l'écran écrit sa phrase avec, sans montrer le corps servi.
@@ -372,7 +397,9 @@ const crmSlice = createSlice({
         state.leadsError = null
         state.leadsErrorStatus = null
         state.fetchLeadsRequestId = action.meta.requestId
-        state.fetchLeadsParams = JSON.stringify(action.meta.arg ?? {})
+        // `ordering` ne change pas QUELS leads sont lus : hors des paramètres retenus.
+        const { ordering: _avance, ...liste } = action.meta.arg ?? {}
+        state.fetchLeadsParams = JSON.stringify(liste)
         state.fetchLeadsInFlight = true
         state.leadsEditedDuringFetch = {}
         state.leadsHorloge += 1

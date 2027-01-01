@@ -1,5 +1,5 @@
 import {
-  useEffect, useMemo, useState, useCallback, lazy, Suspense,
+  useEffect, useMemo, useState, useCallback, useRef, lazy, Suspense,
 } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
@@ -186,8 +186,12 @@ export default function LeadsPage() {
   // VX55 — annule la requête en vol au démontage / changement de filtre : sans
   // ça, une réponse tardive (3G qui cale) peut écraser l'état d'un AUTRE écran
   // après navigation. `thunk.abort()` coupe le signal jusqu'à axios.
+  // L5F-311 — lu à la demande seulement : changer de tri ne relit pas la liste.
+  const urgenteDabord = useRef(false)
+  useEffect(() => { urgenteDabord.current = filters.tri === 'urgence' }, [filters.tri])
   useEffect(() => {
-    const thunk = dispatch(fetchLeads(archivedParam(filters.archived)))
+    const liste = archivedParam(filters.archived)
+    const thunk = dispatch(fetchLeads(urgenteDabord.current ? { ...liste, ordering: 'urgence' } : liste))
     return () => thunk?.abort?.()
   }, [dispatch, filters.archived])
 
