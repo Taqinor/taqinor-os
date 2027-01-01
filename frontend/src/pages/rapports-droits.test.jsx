@@ -24,10 +24,8 @@ vi.mock('../api/reportingApi', () => ({ default: reporting }))
 vi.mock('../api/crmApi', () => ({
   default: { getAttributionLeads: vi.fn(() => Promise.reject(new Error('hors test'))) },
 }))
-vi.mock('../utils/fetchAllPages', () => ({ default: vi.fn(() => Promise.resolve([])) }))
 
 import crmApi from '../api/crmApi'
-import fetchAllPages from '../utils/fetchAllPages'
 import { Component as Rapports } from './Rapports'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -174,26 +172,19 @@ describe('Rapports — cartes selon le droit de leur route', () => {
   const servirStock = () => apiGet.mockImplementation((url) => (url === '/reporting/reports/stock/'
     ? Promise.resolve({ data: STOCK_VIDE }) : Promise.reject(new Error('hors test'))))
 
-  it('sans stock_export (Commercial responsable) : carte Stock sans export, option Stock grisée', async () => {
+  it('sans stock_export (Commercial responsable) : carte Stock sans export', async () => {
     servirStock()
     monter({ role: 'responsable', role_nom: 'Commercial responsable', permissions: ['stock_voir', 'reporting_export'] })
     await ouvrir('Stock')
     await screen.findByText('Valorisation (vente) :', { exact: false })
     expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
-    await ouvrir('Mes rapports')
-    await userEvent.setup().click(await screen.findByRole('button', { name: /Nouveau rapport/ }))
-    const option = screen.getByRole('option', { name: "Stock (droit d'export du stock requis)" })
-    expect(option).toBeDisabled()
   })
 
-  it('avec stock_export (Directeur) : export de la carte Stock et option Stock présents', async () => {
+  it('avec stock_export (Directeur) : export de la carte Stock présent', async () => {
     servirStock()
     monter({ role: 'admin', role_nom: 'Directeur', permissions: ['stock_voir', 'stock_export'] })
     await ouvrir('Stock')
     expect(await screen.findByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
-    await ouvrir('Mes rapports')
-    await userEvent.setup().click(await screen.findByRole('button', { name: /Nouveau rapport/ }))
-    expect(screen.getByRole('option', { name: 'Stock' })).toBeEnabled()
   })
 
   it('Technicien responsable (installation_voir) : Service demandé, carte rendue', async () => {
@@ -231,15 +222,11 @@ describe('Rapports — un export raté le dit (S4)', () => {
   })
 })
 
-describe('Rapports — « Mes rapports » sans code brut (S8)', () => {
-  it('type et cadence en français', async () => {
-    fetchAllPages.mockResolvedValueOnce([
-      { id: 1, name: 'Synthèse', target_kind: 'dashboard', schedule: 'monthly' },
-    ])
+describe('Rapports — « Mes rapports » est un lien (D12)', () => {
+  it('mène aux rapports enregistrés, à leur seule adresse', () => {
     monter({ role: 'admin', role_nom: 'Directeur', permissions: [] })
-    await ouvrir('Mes rapports')
-    expect(await screen.findByText(/Envoi : Mensuel/)).toBeInTheDocument()
-    expect(screen.getByText(/Tableau de bord/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mes rapports' }))
+      .toHaveAttribute('href', '/reporting/rapport-builder?onglet=enregistres')
   })
 })
 
@@ -289,16 +276,6 @@ describe('Rapports — la période sur Insights (S2)', () => {
 })
 
 describe('Rapports — lecture ratée et statuts de chantier (S3)', () => {
-  it('« Mes rapports » : erreur et Réessayer, jamais une liste vide', async () => {
-    fetchAllPages.mockRejectedValueOnce(new Error('500'))
-    monter({ role: 'admin', role_nom: 'Directeur', permissions: [] })
-    await ouvrir('Mes rapports')
-    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
-    expect(screen.queryByText('Aucun rapport sauvegardé')).toBeNull()
-    await userEvent.setup().click(reessayer)
-    expect(await screen.findByText('Aucun rapport sauvegardé')).toBeInTheDocument()
-  })
-
   it('statuts de chantier en français', async () => {
     apiGet.mockImplementation((url) => (url === '/reporting/reports/service/'
       ? Promise.resolve({ data: {

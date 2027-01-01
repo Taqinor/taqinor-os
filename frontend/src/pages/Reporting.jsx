@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { Link } from 'react-router-dom'
 import {
   RefreshCw, Wallet, Clock, Users, Package, BarChart3, AlertTriangle, Download,
 } from 'lucide-react'
@@ -599,35 +600,16 @@ export function Component() {
       {/* ── AANA45 — Achats → paiement (KPI P2P, lecture seule, valeurs servies). ── */}
       <KpiP2pCard />
 
-      {/* ── Créances clients ── */}
+      {/* ── Créances clients : une ligne, la liste vit dans la balance âgée (D12). ── */}
       {creances.length > 0 && (
-        <Card className="mb-4">
-          <CardHeader>
-            <CardTitle>Créances clients (factures impayées)</CardTitle>
-            <CardDescription>
-              Reste dû TTC à ce jour, mêmes factures que la balance âgée : les 10 plus gros débiteurs au maximum.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table
-              aria-label="Créances clients"
-              columns={[
-                { key: 'client', header: 'Client', cellClassName: 'font-medium', cell: (c) => c.client },
-                { key: 'nb_factures', header: 'Nb factures', align: 'right', cellClassName: 'text-muted-foreground', cell: (c) => formatNumber(c.nb_factures) },
-                { key: 'montant_total', header: 'Reste dû TTC', align: 'right', cellClassName: 'font-semibold text-destructive', cell: (c) => mad(c.montant_total) },
-                {
-                  key: 'jours_retard_max',
-                  header: 'Retard max',
-                  align: 'right',
-                  cell: (c) => (c.jours_retard_max > 0
-                    ? <StatusPill tone="danger" dot={false} label={`${c.jours_retard_max} j`} />
-                    : <span className="text-muted-foreground">—</span>),
-                },
-              ]}
-              rows={creances}
-            />
-          </CardContent>
-        </Card>
+        <p className="mb-4 text-sm">
+          {`Créances clients : ${mad(kpis.ca_attente)} TTC à recevoir`}
+          {kpis.ca_attente_echu != null && `, dont ${mad(kpis.ca_attente_echu)} en retard`}
+          {'. '}
+          <Link to="/reporting/balance-agee" className="inline-flex min-h-6 items-center text-primary underline">
+            Détail par client
+          </Link>
+        </p>
       )}
     </div>
   )

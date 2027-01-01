@@ -56,7 +56,7 @@ const DashboardConfigPage = lazy(() => import('../../pages/reporting/DashboardCo
 // XPLT10 — partage de dashboard (liens publics tokenisés, créer/révoquer).
 const DashboardSharePage = lazy(() => import('../../pages/reporting/DashboardSharePage'))
 // PACT146 — générateur de rapports croisés (définitions NTEXT10 rejouables).
-const RapportBuilderPage = lazy(() => import('./RapportBuilderPage'))
+const MesRapportsPage = lazy(() => import('./MesRapportsPage'))
 // AANA45 / D-AANA-036-BRANCHER — rapports envoyés automatiquement + historique
 // de diffusion (`reporting/saved-reports/` + `reporting/envois-rapports/`).
 const EnvoisProgrammesPage = lazy(() => import('./EnvoisProgrammesPage'))
@@ -127,8 +127,8 @@ const config = {
       { to: '/dashboards-tv',        label: 'Dashboards TV',    k: 'nav.dashboards_tv', icon: navIcon(Tv), roles: ['responsable','admin'] },
       // XPLT10 — gestion des liens de partage (créer/révoquer).
       { to: '/reporting/dashboards/partage', label: 'Partage de dashboards', k: 'nav.dashboards_partage', icon: navIcon(Share2), roles: ['responsable','admin'] },
-      // PACT146 — générateur de rapports croisés (définitions rejouables).
-      { to: '/reporting/rapport-builder', label: 'Rapports croisés', k: 'nav.rapport_builder', icon: navIcon(Table2), roles: ['responsable','admin'] },
+      // PACT146 / D12 — « Mes rapports » : rapports croisés ET enregistrés.
+      { to: '/reporting/rapport-builder', label: 'Mes rapports', k: 'nav.rapport_builder', icon: navIcon(Table2), roles: ['responsable','admin'] },
       // AANA45 — rapports envoyés automatiquement par email/WhatsApp + historique.
       { to: '/reporting/envois-programmes', label: 'Envois programmés', k: 'nav.envois_programmes', icon: navIcon(Mail), roles: ['responsable','admin'] },
       // ODY23 — Journal d'activité rejoint l'app Rapports (route inchangée,
@@ -148,7 +148,7 @@ const config = {
     ['/reporting/cohortes', 'Cohortes'],
     ['/reporting/dashboards', 'Tableaux de bord'],
     ['/journal', "Journal d'activité"],
-    ['/reporting/rapport-builder', 'Générateur de rapports croisés'],
+    ['/reporting/rapport-builder', 'Mes rapports'],
     ['/reporting/pilotage-chantiers', 'Pilotage chantiers'],
     ['/reporting/envois-programmes', 'Envois programmés'],
   ],
@@ -165,7 +165,7 @@ const config = {
     { path: '/reporting/cohortes', component: CohortsPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/dashboards', component: DashboardConfigPage, roles: RESPONSABLE_ADMIN }, // contextuelle: retirée du menu par le fondateur (D11, 01/01/2027), ses réglages ne changent aucun chiffre
     { path: '/reporting/dashboards/partage', component: DashboardSharePage, roles: RESPONSABLE_ADMIN },
-    { path: '/reporting/rapport-builder', component: RapportBuilderPage, roles: RESPONSABLE_ADMIN },
+    { path: '/reporting/rapport-builder', component: MesRapportsPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/envois-programmes', component: EnvoisProgrammesPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/archive/client/:id', component: ArchiveClientPage },
     { path: '/reporting/archive/chantier/:id', component: ArchiveChantierPage },

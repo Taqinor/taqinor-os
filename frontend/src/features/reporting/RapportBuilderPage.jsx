@@ -84,7 +84,7 @@ function cellule(valeur) {
   return String(valeur)
 }
 
-export default function RapportBuilderPage() {
+export default function RapportBuilderPage({ sansEntete = false }) {
   const [definitions, setDefinitions] = useState([])
   const [datasets, setDatasets] = useState([])
   const [form, setForm] = useState(FORM_VIDE)
@@ -265,7 +265,7 @@ export default function RapportBuilderPage() {
   const colonnesPlates = rows.length ? Object.keys(rows[0]) : []
   const datasetResultat = datasets.find((d) => d.name === resultat?.definition.dataset)
 
-  const entete = (
+  const entete = sansEntete ? null : (
     <PageHeader
       title="Générateur de rapports croisés"
       subtitle="Une définition est rejouée à la demande sur les données du jour. Le croisement est calculé par le serveur ; sans axe de lignes, le résultat reste à plat."

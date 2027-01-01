@@ -133,6 +133,8 @@ def dashboard(request):
     ca_paye = _encaisse(request.user, du_p, au_p)
     factures_dues = _factures_de_la_balance(request.user)
     ca_attente = sum((f.montant_du for f in factures_dues), Decimal('0'))
+    # D12 / D4 — la part en retard dès le premier jour, sur les mêmes factures.
+    ca_echu = sum((f.montant_du for f in factures_dues if f.jours_retard > 0), Decimal('0'))
 
     nb_clients = Client.objects.filter(**co).count()
 
@@ -290,6 +292,7 @@ def dashboard(request):
             'ca_paye_du': du_p.isoformat(),
             'ca_paye_au': au_p.isoformat(),
             'ca_attente': float(ca_attente),
+            'ca_attente_echu': float(ca_echu),
             'ca_attente_base': 'TTC',
             'nb_clients': nb_clients,
             'valeur_stock': valeur_stock,
