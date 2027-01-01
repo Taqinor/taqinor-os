@@ -10,19 +10,26 @@ et en beauté. Avant toute maquette, il faut savoir ce que chaque rôle voit et 
 proposer une refonte : tu constates, avec preuve, sur l'écran réel.
 
 ## L'instrument
-- Adresse : `http://127.0.0.1:5260` (ERP d'essai, copie anonymisée, société `taqinor-anon`). Aucun autre hôte. Jamais la
-  production. Aucune commande `docker` ni `ssh`. S'il ne répond plus : dis-le et arrête-toi.
-- Il sert un code d'une autre campagne (main du 01/01/2027 plus 97 commits du suivi commercial) et d'autres lecteurs s'en
-  servent en même temps : ne modifie que ce que ta mission demande, et jamais un réglage de la société qui changerait
-  l'écran des autres (pas de changement de thème de société, de rôles système, de mots de passe, de comptes).
-- Comptes : fichier `C:/dev/taqinor-pile-revue/comptes.txt` (nom, mot de passe, rôle). Ne recopie JAMAIS un mot de passe
-  dans un fichier, un rapport ou un message : tes scripts le lisent dans ce fichier.
-  Rôles à jouer : `anon_admin` (directeur), `anon_resp` (responsable), `anon_commercial`, `anon_tech`.
-- Playwright : `C:/dev/taqinor-pile-revue/outils-ecran/node_modules/playwright` (Chromium installé). Écris tes scripts
-  `node` dans ton dossier de travail, un script par parcours, qui fait tous ses gestes, enregistre toutes ses captures et
-  écrit dans un JSON les mesures du DOM (nombre d'éléments de menu, d'onglets, tailles de texte distinctes, hauteur des
-  cibles) et les erreurs de console et de réseau (4xx, 5xx). Regarde ensuite les captures du parcours ensemble.
+- Adresse : `http://127.0.0.1:5261` (pile de revue locale de ce poste, laissée par la campagne Chantiers, close ; serveur
+  `127.0.0.1:8051`). Aucun autre hôte : jamais la production, jamais `127.0.0.1:5260` (l'ERP d'essai du serveur sert une
+  autre campagne et nos comptes n'y ouvrent pas). Aucune commande `docker` ni `ssh`. S'il ne répond plus : dis-le et
+  arrête-toi.
+- Code servi : `main` du 28/12/2026 (`eea6e7283`) ; pour ces modules, `main` d'aujourd'hui ne diffère que d'un fichier
+  de calcul. Données : semis de démonstration (`seed_demo` et chantiers semés), PAS la copie anonymisée de la production :
+  un écran vide peut venir du semis ; dis-le au lieu d'en faire un constat.
+- Connexion : `import { ouvrir } from 'file:///C:/dev/taqinor-pile-chl5/connexion.mjs'` puis
+  `const { browser, context, page } = await ouvrir('rev_directeur', { width: 1440, height: 900 })`. Le mot de passe est
+  lu par ce module : n'ouvre JAMAIS `comptes.txt`, ne recopie aucun mot de passe. Playwright est celui de
+  `C:/dev/taqinor-pile-chl5/nm2/node_modules` (déjà chargé par `connexion.mjs`).
+  Comptes : `rev_directeur`, `rev_responsable`, `rev_commercial`, `rev_technicien` (et `rev_adminventes`, `demo_admin`).
+  Si un compte est refusé : UN seul nouvel essai, puis arrête-toi et dis-le (pas de rafale d'essais).
+- Ne modifie que ce que ta mission demande, jamais un rôle, un mot de passe, un compte ni un réglage de société.
+- Un script `node` par parcours, qui fait tous ses gestes, enregistre toutes ses captures et écrit dans un JSON les
+  mesures du DOM (nombre d'éléments de menu, d'onglets, tailles de texte distinctes, hauteur des cibles) et les erreurs
+  de console et de réseau (4xx, 5xx). Regarde ensuite les captures du parcours ensemble.
 - Deux vues : bureau 1440×900, téléphone 390×844 (tactile, échelle 2).
+- Un premier passage du 01/01 a échoué à la connexion ; ton dossier peut contenir ses restes (scripts, constats des pages
+  publiques) : réutilise ce qui sert, remplace le reste.
 
 ## Ce que tu produis (un seul dossier : celui que ton prompt nomme)
 1. `constats.md` : ce que chaque rôle voit (entrées de menu, écrans ouverts ou refusés), puis les constats prouvés, du
