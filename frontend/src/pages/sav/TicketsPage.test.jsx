@@ -518,8 +518,8 @@ describe('TicketsPage — liste vide, qui peut ouvrir un ticket (T4-U2-016)', ()
   }, 60000)
 })
 
-/* XS-S1 — la fenêtre « Nouveau ticket » : tout se remplit en une fois,
-   le ticket créé s'ouvre. */
+/* XS-S1 / XS-F16 — la fenêtre « Nouveau ticket » : tout se remplit en une fois,
+   les tickets déjà ouverts du client s'affichent, le ticket créé s'ouvre. */
 describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
   const OUVERT = {
     id: 31, reference: 'SAV-31', statut: 'en_cours', client: 7, equipement: 5,
@@ -580,6 +580,22 @@ describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
     await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-99/))
   }, 60000)
 
+  it('XS-F16 — client choisi : son ticket ouvert en une ligne avec un lien, rien de bloqué', async () => {
+    const { user, f } = await ouvrir()
+    await choisirClient(user, f, 'Client Sept')
+    const deja = await f.findByRole('region', { name: /Déjà ouvert/ })
+    expect(within(deja).getAllByRole('listitem')).toHaveLength(1)
+    expect(deja).toHaveTextContent('29/12/2026')
+    expect(deja).toHaveTextContent('En cours')
+    expect(deja).toHaveTextContent('Onduleur éteint, code F24')
+    const lien = within(deja).getByRole('link', { name: /SAV-31/ })
+    expect(lien).toHaveAttribute('href', '/sav?id=31')
+    expect(f.getByRole('button', { name: 'Créer et ouvrir le ticket' })).toBeEnabled()
+    await user.click(lien)
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-31/))
+    expect(savApi.createTicket).not.toHaveBeenCalled()
+  }, 60000)
+
   it('changer de client vide le chantier et l’équipement', async () => {
     const { user, f } = await ouvrir()
     await choisirClient(user, f, 'Client Sept')
@@ -596,6 +612,7 @@ describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
   it('sans droit de lire chantiers et utilisateurs : champs absents, aucune lecture', async () => {
     const { user, f } = await ouvrir(['sav_voir', 'sav_gerer', 'sav_reassign'], 'normal')
     await choisirClient(user, f, 'Client Sept')
+    await f.findByRole('region', { name: /Déjà ouvert/ })
     expect(f.queryByRole('group', { name: /Chantier/ })).toBeNull()
     expect(f.queryByRole('group', { name: /Technicien/ })).toBeNull()
     expect(installationsApi.getInstallations).not.toHaveBeenCalled()

@@ -11,6 +11,8 @@ import {
 } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { ChampTypeTicket } from '../../pages/sav/SavCommun'
+import { formatDateFR } from '../../pages/sav/ticketsLogique'
+import { StatutPill } from './TicketBadges'
 import { upsertTicket } from '../../features/sav/store/ticketsSlice'
 import { TICKET_PRIORITES } from '../../features/sav/ticketStatuses'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -18,8 +20,9 @@ import { useCanListUsers } from '../../hooks/useHasPermission'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { frErrRapide } from '../../lib/frErr'
 
-/* XS-S1 — « Nouveau ticket » depuis /sav : deux champs obligatoires,
-   le reste facultatif dans la même fenêtre, et le ticket créé s'ouvre. */
+/* XS-S1 / XS-F16 — « Nouveau ticket » depuis /sav : deux champs obligatoires,
+   le reste facultatif dans la même fenêtre, les tickets déjà ouverts du client
+   sous les yeux avant d'enregistrer, et le ticket créé s'ouvre. */
 
 const VIDE = []
 // Au-delà, des boutons ne tiennent plus : on passe à une liste déroulante.
@@ -27,6 +30,7 @@ const MAX_BOUTONS = 6
 // Cibles de 44 px sur téléphone, pied de dialogue compris (frères suivants).
 const CIBLES = '[&_button]:min-h-11 sm:[&_button]:min-h-0 [&~*_button]:min-h-11 sm:[&~*_button]:min-h-0'
 
+const lireTickets = (client) => (p) => savApi.getTickets({ client, ...p })
 const lireChantiers = () => (p) => installationsApi.getInstallations({ annule: 'sans', ...p })
 const lireEquipements = (installation) => (p) => savApi.getEquipements({ installation, ...p })
 const lireUtilisateurs = () => (p) => api.get('/users/', { params: p })
@@ -78,6 +82,51 @@ function ChampChoix({ libelle, options, value, onChange }) {
         ))}
       </div>
     </div>
+  )
+}
+
+function LigneOuverte({ ticket, memeEquipement, onOuvrir }) {
+  const ouvrir = (e) => {
+    // Ctrl / Cmd + clic : nouvel onglet, la saisie en cours reste ici.
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    onOuvrir(ticket)
+  }
+  return (
+    <li className="grid gap-0.5 py-1.5">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <a href={`/sav?id=${ticket.id}`} onClick={ouvrir}
+           className="inline-flex min-h-11 items-center font-medium text-primary-text underline underline-offset-4 sm:min-h-0">
+          Ouvrir {ticket.reference}
+        </a>
+        <span className="text-muted-foreground">{formatDateFR(ticket.date_ouverture)}</span>
+        <StatutPill statut={ticket.statut} />
+        {memeEquipement && <span className="text-xs font-semibold">Même équipement</span>}
+      </div>
+      {ticket.description && (
+        <p className="line-clamp-2 break-words text-xs text-muted-foreground">{ticket.description}</p>
+      )}
+    </li>
+  )
+}
+
+function TicketsDejaOuverts({ tickets, equipement, onOuvrir }) {
+  const id = useId()
+  if (tickets.length === 0) return null
+  const meme = (t) => Boolean(equipement) && String(t.equipement) === equipement
+  const tries = [...tickets].sort((a, b) => meme(b) - meme(a))
+  return (
+    <section aria-labelledby={id} className="rounded-md border border-border bg-muted px-3 py-2">
+      <h3 id={id} className="text-sm font-semibold">Déjà ouvert pour ce client : {tickets.length}</h3>
+      <p className="text-xs text-muted-foreground">
+        Si c’est la même panne, ouvrez le ticket existant.
+      </p>
+      <ul className="max-h-40 divide-y divide-border overflow-y-auto">
+        {tries.map((t) => (
+          <LigneOuverte key={t.id} ticket={t} memeEquipement={meme(t)} onOuvrir={onOuvrir} />
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -165,6 +214,7 @@ const MessageChamp = ({ children }) => (
 
 function Fenetre({ onFermer, onOuvrir }) {
   const { saisie, poser, erreurs, erreur, enCours, envoyer } = useSaisieTicket(onOuvrir)
+  const tickets = useLecture(saisie.client, lireTickets)
   // Client choisi : la liste rend le focus à son bouton, on passe aussitôt à la
   // description — la suite se tape sans clic de plus.
   const aDecrire = useRef(false)
@@ -191,6 +241,7 @@ function Fenetre({ onFermer, onOuvrir }) {
                           invalid={!!erreurs.client} />
           <MessageChamp>{erreurs.client}</MessageChamp>
         </div>
+        <TicketsDejaOuverts tickets={tickets} equipement={saisie.equipement} onOuvrir={onOuvrir} />
         <div className="grid gap-1.5">
           <Label htmlFor="nt-description">Description de la demande<Obligatoire /></Label>
           <Textarea id="nt-description" rows={3} value={saisie.description}
