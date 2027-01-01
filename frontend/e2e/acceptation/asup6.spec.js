@@ -233,6 +233,8 @@ etape('PF10.1-ASUP6', ['ASUP6'], async ({ page, suivi, testInfo }) => {
   await expect(alerte).toContainText('auteur de 1 paiement')
   const patch = p.waitForRequest((r) => r.method() === 'PATCH' && new RegExp(`/users/${idTech}/$`).test(r.url()), T)
   await alerte.getByRole('button', { name: 'Désactiver le compte' }).click()
+  // TR-04 — désactiver se confirme toujours.
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Désactiver', exact: true }).click()
   expect((await patch).postDataJSON(), 'PATCH users/<id>/ {is_active: false}').toEqual({ is_active: false })
   await expect(ligne(tech), 'la ligne passe « Inactif »').toContainText('Inactif', { timeout: 30_000 })
   await expect(p.getByRole('alert').filter({ hasText: 'Désactiver le compte' }), 'bandeau refermé').toHaveCount(0)
