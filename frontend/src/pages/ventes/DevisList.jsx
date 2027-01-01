@@ -10,7 +10,6 @@ import {
   fetchDevis,
   rafraichirDevis,
   convertirDevisEnBC,
-  devisInsere,
 } from '../../features/ventes/store/ventesSlice'
 import ventesApi, { acceptationDejaFaite } from '../../api/ventesApi'
 import installationsApi from '../../api/installationsApi'
@@ -67,6 +66,11 @@ import { useListeUrlEtat } from './devisList/useListeUrlEtat.js'
 import DevisFiltres, { DevisPageHeader } from './devisList/DevisListChrome.jsx'
 import DevisOnglets from './devisList/DevisOnglets.jsx'
 import DevisBarre from './devisList/DevisBarre.jsx'
+import PanneauDevis from './devisList/PanneauDevis.jsx'
+import { useDevisOuvert } from './devisList/useDevisOuvert.js'
+import { useSectionsDevis } from './devisList/useSectionsDevis.js'
+import { useVariantesDevis } from './devisList/useVariantesDevis.js'
+import { useIsMobile } from '../../ui/ResponsiveDialog'
 import EntetesTableau from './devisList/EntetesTableau.jsx'
 import { BarreBrouillons, BarreLotPdf } from './devisList/BarresSelection.jsx'
 import {
@@ -189,186 +193,7 @@ export default function DevisList({ ficheId = null } = {}) {
   const { showSpinner, showSkeleton } = useDelayedLoading(loading)
 
   const [convertingId, setConvertingId] = useState(null)
-  // VNT79 — sous-ligne « Vente » ouverte par la puce de résumé (une à la fois).
-  const [panneauVenteOpenId, setPanneauVenteOpenId] = useState(null)
   const [statutActionId, setStatutActionId] = useState(null) // envoi/refus en cours
-  // Panneau « historique des versions » : id du devis dont la chaîne est ouverte.
-  // QG10 — deep-link ?variantes=<id> ouvre directement la comparaison au montage.
-  const [versionsOpenId, setVersionsOpenId] = useState(() => {
-    const v = searchParams.get('variantes')
-    return v ? Number(v) : null
-  })
-
-  /* ── WIR225 — Le panneau de comparaison est alimenté par le SERVEUR ───────
-     `GET /ventes/devis/<id>/variantes/` (QJ15) renvoie le groupe COMPLET de
-     variantes (même `version_parent`, actives) — il n'avait aucun appelant.
-     Le panneau se contentait de `versionChain`, une chaîne reconstruite
-     LOCALEMENT à partir des devis DÉJÀ CHARGÉS dans la liste : une variante
-     hors page (pagination, filtre de statut, recherche) en disparaissait
-     purement et simplement, et la promesse de comparaison n'était pas tenue.
-     On interroge donc le serveur, seul à connaître le groupe entier. */
-  const [variantesEtat, setVariantesEtat] = useState({
-    id: null, rows: [], loading: false, error: false,
-  })
-  const variantesRef = useRef(null)
-
-  const chargerVariantes = (id) => {
-    variantesRef.current = id
-    if (id == null) {
-      setVariantesEtat({ id: null, rows: [], loading: false, error: false })
-      return
-    }
-    setVariantesEtat({ id, rows: [], loading: true, error: false })
-    ventesApi.getVariantes(id)
-      .then((r) => {
-        if (variantesRef.current !== id) return
-        const rows = Array.isArray(r.data) ? r.data : (r.data?.results ?? [])
-        setVariantesEtat({ id, rows, loading: false, error: false })
-      })
-      .catch(() => {
-        if (variantesRef.current !== id) return
-        setVariantesEtat({ id, rows: [], loading: false, error: true })
-      })
-  }
-
-  // Bascule du panneau : un seul chemin, partagé par le bouton de ligne, le
-  // deep-link `?variantes=` et les deux créations (variantes / gamme).
-  const basculerVersions = (id) => {
-    const cible = versionsOpenId === id ? null : id
-    setVersionsOpenId(cible)
-    chargerVariantes(cible)
-  }
-
-  // Deep-link `?variantes=<id>` : charger le groupe au MONTAGE (l'état initial
-  // ci-dessus pose déjà l'id ; il ne déclenche aucun chargement à lui seul).
-  useEffect(() => {
-    if (versionsOpenId == null) return undefined
-    // Déféré d'un tick : un `setState` SYNCHRONE dans un effet déclenche des
-    // rendus en cascade (react-hooks/set-state-in-effect). Le timer est
-    // annulé au démontage — aucun chargement orphelin.
-    const tick = setTimeout(() => chargerVariantes(versionsOpenId), 0)
-    return () => clearTimeout(tick)
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement du lien profond ?variantes= au montage uniquement (D-ENF22)
-  }, [])
-
-  // ── QG10 — Modale « Variantes » : confirmer / éditer le pourcentage avant
-  //    de créer les 3 variantes (−p / standard / +p) puis router vers la
-  //    comparaison côte-à-côte (panneau versions de la liste). ──
-  const [varianteTarget, setVarianteTarget] = useState(null) // devis source
-  const [variantePct, setVariantePct] = useState('20')       // % éditable
-  const [varianteBusy, setVarianteBusy] = useState(false)
-  const [varianteLoadingCfg, setVarianteLoadingCfg] = useState(false)
-
-  // ── GAMMES (fondateur 2026-08-18) — Modale « Créer une variante de gamme » :
-  //    crée le devis FRÈRE d'une seconde gamme (mécanique de variantes QJ15).
-  //    Les libellés sont LIBRES ; « Essentielle » / « Premium » ne sont que des
-  //    défauts proposés, jamais une marque imposée. ──
-  const [gammeTarget, setGammeTarget] = useState(null)
-  const [gammeNom, setGammeNom] = useState('Premium')
-  const [gammeNomSource, setGammeNomSource] = useState('Essentielle')
-  const [gammeRecommandee, setGammeRecommandee] = useState(false)
-  const [gammeBusy, setGammeBusy] = useState(false)
-
-  // ── QG11/QG12 — Panneau « Voir le design 3D » : id du devis dont le plan de
-  //    toiture (roof_layout) est ouvert en lecture seule dans le détail.
-  //    Deep-link ?design3d=<id> l'ouvre directement au montage. ──
-  const [roofOpenId, setRoofOpenId] = useState(() => {
-    const r = searchParams.get('design3d')
-    return r ? Number(r) : null
-  })
-
-  // VX97 — Panneau « Historique » (journal des changements DevisActivity : qui a
-  // fait quoi / ancien→nouveau) — distinct de la chaîne de VERSIONS ci-dessus.
-  // `prix_achat` n'apparaît jamais (le journal ne le porte pas).
-  //
-  // WIR274 — le commentaire annonçait une migration vers `ChatterTimeline`
-  // « quand il atterrira » : il a atterri (VX23, `components/ChatterTimeline`),
-  // et cette note était donc périmée. La migration n'est PAS faite ici, et
-  // volontairement : ce composant attend la forme `crm.LeadActivity` (avec
-  // `kind`), que `DevisActivity` ne porte pas — le brancher tel quel rendrait
-  // TOUTE entrée comme une note manuelle. Le rendu ci-dessous distingue déjà
-  // note et changement de champ. Ce qui manquait vraiment, c'est le
-  // COMPOSEUR : `noterDevis` n'était appelé que par l'auto-note de relance
-  // WhatsApp (VX222) — personne ne pouvait écrire une note à la main.
-  const [histoOpenId, setHistoOpenId] = useState(null)
-  const [histoCache, setHistoCache] = useState({})   // id → entrées
-  const [histoLoadingId, setHistoLoadingId] = useState(null)
-
-  // Recharge le fil DEPUIS LE SERVEUR (jamais un ajout optimiste local : la
-  // note doit être vue telle que le serveur l'a enregistrée, horodatage et
-  // auteur compris).
-  const rechargerHistorique = (id) => {
-    setHistoLoadingId(id)
-    return ventesApi.historiqueDevis(id)
-      .then(res => setHistoCache(c => ({ ...c, [id]: res.data || [] })))
-      .catch(() => setHistoCache(c => ({ ...c, [id]: c[id] ?? [] })))
-      .finally(() => setHistoLoadingId(l => (l === id ? null : l)))
-  }
-
-  const toggleHistorique = (id) => {
-    if (histoOpenId === id) { setHistoOpenId(null); return }
-    setHistoOpenId(id)
-    if (histoCache[id] === undefined) rechargerHistorique(id)
-  }
-
-  // WIR274 — composeur de note manuelle. Réservé au palier responsable/admin,
-  // comme la garde serveur de l'action `noter`.
-  const peutNoter = ['admin', 'responsable'].includes(role)
-  const [noteBrouillon, setNoteBrouillon] = useState({}) // id → texte
-  const [noteBusyId, setNoteBusyId] = useState(null)
-  const ecrireNote = (id, texte) =>
-    setNoteBrouillon(b => ({ ...b, [id]: texte }))
-  const publierNote = async (id) => {
-    const texte = (noteBrouillon[id] || '').trim()
-    if (!texte) return
-    setNoteBusyId(id)
-    try {
-      await ventesApi.noterDevis(id, texte)
-      setNoteBrouillon(b => ({ ...b, [id]: '' }))
-      await rechargerHistorique(id)
-    } catch (err) {
-      toast.error(frenchError(err, "La note n'a pas pu être ajoutée."))
-    } finally {
-      setNoteBusyId(null)
-    }
-  }
-
-  // ANALYT1 — panneau « Lecture par le client » : id → {sections, friction}
-  // (voir DevisSuiviPartagePanel). N'est chargé QUE pour un rôle responsable/
-  // admin (canSeeLectureClient) — un rôle sans ce droit n'émet même pas
-  // l'appel (qui recevrait de toute façon 403 côté serveur). Même patron
-  // repliable que l'historique.
-  const [suiviOpenId, setSuiviOpenId] = useState(null)
-  const [lectureClientCache, setLectureClientCache] = useState({})
-  const toggleSuiviPartage = (id) => {
-    if (suiviOpenId === id) { setSuiviOpenId(null); return }
-    setSuiviOpenId(id)
-    if (canSeeLectureClient && lectureClientCache[id] === undefined) {
-      ventesApi.getLectureClientDevis(id)
-        .then(res => setLectureClientCache(c => ({ ...c, [id]: res.data || null })))
-        .catch(() => setLectureClientCache(c => ({ ...c, [id]: null })))
-    }
-  }
-
-  // PV43 — Panneau « Conception électrique » : id du devis dont l'étude
-  // électrique (chaînes/conformité/schéma/surcharges) est ouverte. Le
-  // composant `<ConceptionElectrique>` gère lui-même son chargement/cache —
-  // ce state ne fait QUE basculer sa visibilité (même patron que roofOpenId).
-  const [conceptionOpenId, setConceptionOpenId] = useState(null)
-
-  // PV76 — Carte « Étude bancable » : id du devis dont la carte
-  // P50/P90/PR/cascade/payback/VAN/TRI est ouverte. `<EtudeBancable>` lit
-  // `d.etude_params.simulation` directement (déjà porté par la ligne, comme
-  // `roof_layout`) — aucun cache séparé nécessaire ici.
-  const [etudeOpenId, setEtudeOpenId] = useState(null)
-
-  // QX12 — deep-link ?devis=<pk> ouvre/surligne ce devis précis au montage
-  // (notifications « Devis accepté »/« Devis expiré » qui pointaient vers une
-  // route inexistante /devis/{pk} — le producteur redirige maintenant ici).
-  const [highlightId, setHighlightId] = useState(() => {
-    const v = searchParams.get('devis')
-    return v ? Number(v) : null
-  })
   // VNT80 — un refus qui NOMME un autre devis (`version_remplacee.successeur`,
   // `vente_active_existante.vente_active`) s'affiche sous la ligne refusée avec
   // « Ouvrir <réf> » ⇒ `?devis=<id>` (même surlignage/défilement que QX12).
@@ -383,8 +208,7 @@ export default function DevisList({ ficheId = null } = {}) {
     setConflitLigne(null)
     // En mode fiche, la page ne garde que SON devis : `?devis=` n'y montrerait rien. On ouvre la fiche de l'autre.
     if (fiche) { navigate(`/ventes/devis/${id}`); return }
-    setHighlightId(id)
-    ecrire({ devis: id })
+    montrer(id)
   }
   // VX236 — `?equipe=<id>` (lien depuis MesEquipesCard) : filtre additif sur
   // les membres de l'équipe (commercial créateur du devis).
@@ -423,6 +247,46 @@ export default function DevisList({ ficheId = null } = {}) {
   // Une page déjà servie : jamais le squelette pleine page (le champ de
   // recherche resterait démonté pendant la frappe).
   const pageDejaServie = devisCount != null
+
+  // Statut effectif : un devis dont la validité est dépassée s'affiche « Expiré »
+  // sans changer son statut stocké (logique T7, partagée filtre/résumé/tableau).
+  const effStatutOf = (d) => (d.is_expired ? 'expire' : d.statut)
+
+  // T5 — Liste filtrée (statut effectif) + recherche (référence / client).
+  // U7 — les révisions remplacées (is_active === false) sont masquées tant que
+  // le bouton « voir les versions remplacées » n'est pas activé.
+  const filteredDevis = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (fiche) return devis.filter(d => d.id === ficheId)
+    return devis.filter(d => {
+      // P95-04 — la recherche montre aussi le devis accepté en cours de révision (servi tant qu'il est la vente en vigueur).
+      if (!showSuperseded && d.is_active === false && !(q && d.statut === 'accepte')) return false
+      if (statutFilter !== 'tous' && effStatutOf(d) !== statutFilter) return false
+      if (equipeId && equipeMembreIds && !equipeMembreIds.has(d.created_by)) return false
+      // Le temps de la lecture, jamais les lignes de la vue d'avant dans celle des brouillons.
+      if (brouillons === 'vieux' ? !d.vieux_brouillon : brouillons && !d.range_le) return false
+      if (!q) return true
+      const ref = String(d.reference ?? '').toLowerCase()
+      const client = String(d.client_nom ?? '').toLowerCase()
+      return ref.includes(q) || client.includes(q)
+    })
+  }, [devis, statutFilter, query, showSuperseded, equipeId, equipeMembreIds, fiche, ficheId, brouillons])
+
+  // Lot 8 (V-B-07) — le devis ouvert à côté de la liste (`?devis=`), et ce qui s'ouvre dedans.
+  const ouverture = useDevisOuvert({
+    fiche, searchParams, ecrire, devis, visibles: filteredDevis, loading, pageDejaServie,
+    page, nbPages, taillePage, total: devisCount,
+  })
+  const { highlightId, introuvableId, montrer, lireDetail } = ouverture
+  const { sections, toutFermer } = useSectionsDevis({
+    fiche, searchParams, montrer, devis, lireDetail, role, canSeeLectureClient,
+  })
+  const fermerPanneau = () => { toutFermer(); ouverture.fermer() }
+  const large = !useIsMobile('(max-width: 1023px)')
+  const aCote = ouverture.ouvert ? (large ? 'a-cote' : 'pleine-page') : null
+  const variantes = useVariantesDevis({
+    accesVariantePct, relire, ecrire, fiche, ouvrirVersions: sections.ouvrirVersions,
+  })
   // WIR21 — vues sauvegardées côté serveur (remplace le localStorage FG11 :
   // vues EQUIPE désormais visibles par l'équipe, cf. ViewsManagerPopover).
   // En mode fiche, ni le sélecteur de vues ni « enregistrer la vue » n'existent : `null` (garde `!ecran` du crochet)
@@ -497,117 +361,6 @@ export default function DevisList({ ficheId = null } = {}) {
     acceptErreurs.clearAll()
   }
 
-  // QG10 — ouvre la modale Variantes : pré-remplit le pourcentage depuis la
-  // config société (CompanyProfile.variante_pct via GET variante-config), avec
-  // repli à 20 % si la lecture échoue. La saisie exige `parametres_modifier`
-  // (sinon champ en lecture seule).
-  // ACNC13 — une clé d'idempotence par ouverture de dialogue (variante, gamme),
-  // gardée entre deux clics (renvoi après coupure réseau), remise à zéro au succès.
-  // L92K-4 — variantes : UNE clé par devis et par pourcentage, gardée même si la fenêtre est fermée puis rouverte après
-  // une réponse perdue : le serveur rejoue les mêmes variantes, jamais un second jeu.
-  const clesVarianteRef = useRef(new Map())
-  const varianteEnVolRef = useRef(false)
-  const cleGammeRef = useRef(null)
-  const nouvelleCle = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
-  const openVarianteModal = async (d) => {
-    setVarianteTarget(d)
-    setVariantePct('20')
-    setVarianteBusy(false)
-    setVarianteLoadingCfg(true)
-    try {
-      const res = await ventesApi.getVarianteConfig()
-      const pct = res?.data?.variante_pct
-      if (pct != null) {
-        // Chaîne décimale (« 17.50 ») gardée telle quelle, jamais arrondie (AERR148).
-        const n = parseFloat(pct)
-        if (Number.isFinite(n)) setVariantePct(String(n))
-      }
-    } catch (err) {
-      // Repli : 20 % par défaut déjà posé.
-      console.warn('DevisList.openVarianteModal : config de variante indisponible', err)
-    } finally {
-      setVarianteLoadingCfg(false)
-    }
-  }
-  // Tant qu'un envoi court, la fenêtre ne se ferme pas (Échap, clic dehors) : rouverte, elle permettait un second envoi.
-  const closeVarianteModal = () => { if (!varianteEnVolRef.current) { setVarianteTarget(null); setVarianteBusy(false) } }
-
-  // QG10 — crée les 3 variantes avec le pourcentage confirmé, puis navigue vers
-  // la comparaison côte-à-côte : la liste avec le panneau « versions » du devis
-  // source déplié (les variantes partagent son version_parent → elles y
-  // apparaissent groupées). On passe le % en override de requête ; le backend
-  // reste seul juge des rôles (403 si écriture non autorisée — ici on n'écrit
-  // pas la config, on override juste la génération, ouverte aux responsables).
-  const submitVariante = async () => {
-    const d = varianteTarget
-    if (!d || varianteEnVolRef.current) return
-    varianteEnVolRef.current = true
-    setVarianteBusy(true)
-    try {
-      const pct = parseFloat(variantePct)
-      const payload = (accesVariantePct === 'visible' && Number.isFinite(pct) && pct > 0 && pct < 100)
-        ? { variante_pct: pct } : {}
-      const demande = `${d.id}|${payload.variante_pct ?? ''}`
-      if (!clesVarianteRef.current.has(demande)) clesVarianteRef.current.set(demande, nouvelleCle())
-      await ventesApi.dupliquerVariante(d.id, { ...payload, idempotency_key: clesVarianteRef.current.get(demande) })
-      clesVarianteRef.current.delete(demande)
-      varianteEnVolRef.current = false
-      relire()
-      toast.success(`Variantes créées pour ${d.reference}.`)
-      closeVarianteModal()
-      // Route vers la comparaison : panneau versions du devis source ouvert.
-      setVersionsOpenId(d.id)
-      chargerVariantes(d.id)
-      ecrire({ variantes: d.id })
-    } catch (err) {
-      toast.error(frenchError(err, 'Création variantes impossible.'))
-    } finally {
-      varianteEnVolRef.current = false
-      setVarianteBusy(false)
-    }
-  }
-
-  // GAMMES — ouvre la modale « Créer une variante de gamme ». Les deux libellés
-  // sont pré-remplis avec les défauts proposés et restent librement éditables.
-  const openGammeModal = (d) => {
-    cleGammeRef.current = nouvelleCle()
-    setGammeTarget(d)
-    setGammeNom('Premium')
-    setGammeNomSource(d?.etude_resume?.gamme_nom || d?.etude_params?.gamme?.nom || 'Essentielle')
-    setGammeRecommandee(false)
-    setGammeBusy(false)
-  }
-  const closeGammeModal = () => { setGammeTarget(null); setGammeBusy(false) }
-
-  // GAMMES — crée le devis frère de la seconde gamme puis ouvre la comparaison
-  // côte-à-côte (les deux gammes partagent version_parent → panneau versions).
-  const submitGamme = async () => {
-    const d = gammeTarget
-    if (!d) return
-    const nom = (gammeNom || '').trim()
-    if (!nom) { toast.error('Donnez un nom à la gamme.'); return }
-    setGammeBusy(true)
-    try {
-      await ventesApi.dupliquerVarianteGamme(d.id, {
-        nom,
-        nom_source: (gammeNomSource || '').trim() || undefined,
-        recommandee: gammeRecommandee,
-        idempotency_key: cleGammeRef.current,
-      })
-      cleGammeRef.current = null
-      relire()
-      toast.success(`Gamme « ${nom} » créée pour ${d.reference}.`)
-      closeGammeModal()
-      setVersionsOpenId(d.id)
-      chargerVariantes(d.id)
-      ecrire({ variantes: d.id })
-    } catch (err) {
-      toast.error(frenchError(err, 'Création de la gamme impossible.'))
-    } finally {
-      setGammeBusy(false)
-    }
-  }
-
   // VX55 — annule la requête en vol au démontage : sans ça, une réponse tardive
   // (3G qui cale) peut écraser l'état d'un AUTRE écran après navigation.
   // T4-X4-005 — et à chaque changement de page / filtre (une page à la fois).
@@ -622,10 +375,8 @@ export default function DevisList({ ficheId = null } = {}) {
      LÉGÈRE de la liste (`detail_partiel`) : `GET devis/<id>/`, qui remplace la
      ligne dans la page. Une ligne déjà complète part telle quelle. */
   const avecDetail = async (d) => {
-    if (d?.detail_partiel !== true) return d
-    const res = await dispatch(rafraichirDevis(d.id))
-    const complet = res?.payload
-    if (complet && complet.id === d.id) return complet
+    const complet = await lireDetail(d)
+    if (complet) return complet
     toast.error(`Le devis ${d.reference} n’a pas pu être lu — réessayez.`)
     return null
   }
@@ -633,52 +384,6 @@ export default function DevisList({ ficheId = null } = {}) {
     const complet = await avecDetail(d)
     if (complet) pdf.openPdfModal(complet)
   }
-  // Plan de toiture / étude bancable ouverts (clic ou lien profond
-  // `?design3d=`) sur une ligne légère : relecture du devis complet.
-  const detailDemandeRef = useRef(new Set())
-  useEffect(() => {
-    for (const id of [roofOpenId, etudeOpenId]) {
-      const ligne = id != null ? devis.find(x => x.id === id) : null
-      if (ligne?.detail_partiel === true && !detailDemandeRef.current.has(id)) {
-        detailDemandeRef.current.add(id)
-        // Un échec referme le panneau et le dit (jamais une relance en boucle).
-        dispatch(rafraichirDevis(id)).then((r) => {
-          detailDemandeRef.current.delete(id)
-          if (r?.payload) return
-          if (roofOpenId === id) setRoofOpenId(null)
-          if (etudeOpenId === id) setEtudeOpenId(null)
-          toast.error('Ce devis n’a pas pu être lu — rouvrez le panneau pour réessayer.')
-        })
-      }
-    }
-  }, [roofOpenId, etudeOpenId, devis, dispatch])
-
-  // T4-X4-005 — lien profond `?devis=<id>` vers un devis absent de la page
-  // servie : il est lu et posé en tête ; seul un devis que le serveur ne rend
-  // pas est dit « introuvable ».
-  const [introuvableId, setIntrouvableId] = useState(null)
-  const rechercheLienRef = useRef(null)
-  useEffect(() => {
-    if (!highlightId || loading || !pageDejaServie) return
-    if (devis.some(d => d.id === highlightId) || rechercheLienRef.current === highlightId) return
-    rechercheLienRef.current = highlightId
-    ventesApi.getDevisById(highlightId)
-      .then((r) => {
-        if (r?.data?.id === highlightId) dispatch(devisInsere(r.data))
-        else setIntrouvableId(highlightId)
-      })
-      .catch(() => setIntrouvableId(highlightId))
-  }, [highlightId, loading, pageDejaServie, devis, dispatch])
-
-  // QX12 — une fois les devis chargés, fait défiler jusqu'à la ligne ciblée par
-  // ?devis=<pk> et efface le paramètre après un court délai (la surbrillance
-  // CSS reste tant que highlightId est posé ; on ne la clignote pas plus).
-  useEffect(() => {
-    if (!highlightId || loading) return
-    const row = document.getElementById(`devis-row-${highlightId}`)
-    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [highlightId, loading, devis])
-
   // Création ET édition passent par la page générateur solaire (QJR540 :
   // l'ancien modal d'édition est supprimé, ses blocs vivent dans l'Édition
   // complète).
@@ -719,7 +424,10 @@ export default function DevisList({ ficheId = null } = {}) {
       toast.success(`Devis ${d.reference} supprimé.`)
       // Fiche : le devis n'existe plus, retour à la liste (pas de relecture d'un devis supprimé).
       if (fiche) navigate('/ventes/devis', { replace: true })
-      else relire()
+      else {
+        if (highlightId === d.id) fermerPanneau()
+        relire()
+      }
     } catch (err) {
       // AERR22 — le pont axios toaste déjà le refus (sauf 404) : un seul toast.
       if (err?.response?.status === 404) toast.error(frenchError(err, 'Suppression impossible.'))
@@ -913,30 +621,6 @@ export default function DevisList({ ficheId = null } = {}) {
 
   const [facturerTarget, setFacturerTarget] = useState(null)
 
-  // Statut effectif : un devis dont la validité est dépassée s'affiche « Expiré »
-  // sans changer son statut stocké (logique T7, partagée filtre/résumé/tableau).
-  const effStatutOf = (d) => (d.is_expired ? 'expire' : d.statut)
-
-  // T5 — Liste filtrée (statut effectif) + recherche (référence / client).
-  // U7 — les révisions remplacées (is_active === false) sont masquées tant que
-  // le bouton « voir les versions remplacées » n'est pas activé.
-  const filteredDevis = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (fiche) return devis.filter(d => d.id === ficheId)
-    return devis.filter(d => {
-      // P95-04 — la recherche montre aussi le devis accepté en cours de révision (servi tant qu'il est la vente en vigueur).
-      if (!showSuperseded && d.is_active === false && !(q && d.statut === 'accepte')) return false
-      if (statutFilter !== 'tous' && effStatutOf(d) !== statutFilter) return false
-      if (equipeId && equipeMembreIds && !equipeMembreIds.has(d.created_by)) return false
-      // Le temps de la lecture, jamais les lignes de la vue d'avant dans celle des brouillons.
-      if (brouillons === 'vieux' ? !d.vieux_brouillon : brouillons && !d.range_le) return false
-      if (!q) return true
-      const ref = String(d.reference ?? '').toLowerCase()
-      const client = String(d.client_nom ?? '').toLowerCase()
-      return ref.includes(q) || client.includes(q)
-    })
-  }, [devis, statutFilter, query, showSuperseded, equipeId, equipeMembreIds, fiche, ficheId, brouillons])
-
   // VX79 — lien profond ?devis=<pk> pointant vers un devis introuvable parmi
   // ceux chargés (une fois le chargement terminé) : signalé par un EmptyState
   // inline, jamais une page blanche. Un devis masqué (révision remplacée) reste
@@ -976,6 +660,9 @@ export default function DevisList({ ficheId = null } = {}) {
   const supersededCount = devisSynthese?.remplaces ?? supersededCountPage
   const nombreTotal = devisSynthese?.total ?? devisCount ?? devis.length
 
+  // Changer de page soi-même referme le devis ouvert : il n'est plus dans ce que l'on regarde.
+  const allerPage = (n) => { toutFermer(); ecrire({ page: n, devis: null, variantes: null, design3d: null }) }
+
   const toggleSelected = (id) => setSelectedIds(prev =>
     prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   const allFilteredSelected = filteredDevis.length > 0
@@ -990,7 +677,7 @@ export default function DevisList({ ficheId = null } = {}) {
   // Regroupe l'état + les handlers que la ligne utilisait déjà depuis la clôture ;
   // aucune valeur n'est transformée. L'état des variantes est chargé sur
   // `versionsOpenId` (seule la ligne ouverte le rend), donc le partager est sûr.
-  const disposition = fiche ? 'fiche' : brouillons ? 'brouillons' : 'liste'
+  const disposition = fiche ? 'fiche' : aCote === 'a-cote' ? 'compacte' : brouillons ? 'brouillons' : 'liste'
   const rowCtx = {
     disposition,
     // ACAL345 — état + handlers des flux PDF (SPL204) et d'envoi (SPL205),
@@ -999,20 +686,12 @@ export default function DevisList({ ficheId = null } = {}) {
     // T4-X4-005 — le dialogue PDF lit les lignes : relecture d'une ligne légère.
     openPdfModal: ouvrirPdf,
     repere, selectedIds, toggleSelected, effStatutOf, navigate, dispatch,
-    versionsOpenId, setVersionsOpenId, roofOpenId, setRoofOpenId,
-    // WIR225 - comparaison des variantes servie par le serveur.
-    variantesEtat, basculerVersions,
-    histoOpenId, toggleHistorique, histoCache, histoLoadingId,
-    // WIR274 - composeur de note manuelle sur le panneau Historique.
-    peutNoter, noteBrouillon, ecrireNote, publierNote, noteBusyId,
-    suiviOpenId, toggleSuiviPartage, lectureClientCache, canSeeLectureClient,
-    conceptionOpenId, setConceptionOpenId, etudeOpenId, setEtudeOpenId,
+    ...sections,
     role, canDelete, estDirecteur, canValiderVente, canSeePublicite, highlightId,
     peutCreer, peutModifier, peutPdf,
     deletingId, statutActionId, convertingId, chantierBusy, setFacturerTarget,
-    panneauVenteOpenId, setPanneauVenteOpenId,
     conflitLigne, setConflitLigne, ouvrirDevis,
-    openEdit, openVarianteModal, openGammeModal, handleDelete,
+    openEdit, openVarianteModal: variantes.openVarianteModal, openGammeModal: variantes.openGammeModal, handleDelete,
     openAcceptModal, openRefusModal, handleConvertBC,
     handleChantier, handleRevoquerLienPublic, confirm,
   }
@@ -1092,7 +771,7 @@ export default function DevisList({ ficheId = null } = {}) {
         : 'Aucun devis ne correspond à ces filtres.'
 
   return (
-    <div className={fiche ? 'mt-4' : 'page'} ref={pageRef}>
+    <div className={fiche ? 'mt-4' : aCote ? `page devis-page devis-page-${aCote}` : 'page'} ref={pageRef}>
       {!fiche && pageHeader}
       {!fiche && error && (
         <div className="mt-3 flex flex-wrap items-center gap-2" role="status" data-testid="devis-pas-a-jour">
@@ -1105,9 +784,11 @@ export default function DevisList({ ficheId = null } = {}) {
 
       {!fiche && (
         <>
-          <DevisOnglets actif={brouillons ? '' : onglet} nombres={nombresOnglets}
-            choisir={(cle) => ecrire({ onglet: cle === 'tous' ? null : cle, brouillons: null })} />
-          <DevisBarre url={urlEtat} compteurs={devisOnglets} filtresOuverts={filtresOuverts} idFiltres="devis-filtres"
+          {aCote !== 'a-cote' && (
+            <DevisOnglets actif={brouillons ? '' : onglet} nombres={nombresOnglets}
+              choisir={(cle) => ecrire({ onglet: cle === 'tous' ? null : cle, brouillons: null })} />
+          )}
+          <DevisBarre compacte={aCote === 'a-cote'} nombres={nombresOnglets} url={urlEtat} compteurs={devisOnglets} filtresOuverts={filtresOuverts} idFiltres="devis-filtres"
             setFiltresOuverts={setFiltresOuverts} equipeId={equipeId}
             nomClient={devisOnglets?.client?.nom ?? devis.find(d => d.client === clientFiltre)?.client_nom} />
           {filtresOuverts && (
@@ -1154,7 +835,7 @@ export default function DevisList({ ficheId = null } = {}) {
 
       <DialogueAcceptation
         acceptTarget={acceptTarget} setAcceptTarget={setAcceptTarget} acceptBlocage={acceptBlocage}
-        acceptBusy={acceptBusy} acceptErreurs={acceptErreurs} peutNoter={peutNoter} submitAccept={submitAccept}
+        acceptBusy={acceptBusy} acceptErreurs={acceptErreurs} peutNoter={sections.peutNoter} submitAccept={submitAccept}
         acceptNom={acceptNom} setAcceptNom={setAcceptNom} acceptDate={acceptDate} setAcceptDate={setAcceptDate}
         acceptOption={acceptOption} setAcceptOption={setAcceptOption} optionRecommandee={optionRecommandee}
         acceptEntreprise={acceptEntreprise} setAcceptEntreprise={setAcceptEntreprise}
@@ -1182,16 +863,8 @@ export default function DevisList({ ficheId = null } = {}) {
       {/* SPL205 — dialogues d'envoi (email + WhatsApp), JSX déplacé. */}
       <EnvoiDialogs {...envoi} />
 
-      <DialogueVariantes
-        varianteTarget={varianteTarget} closeVarianteModal={closeVarianteModal} submitVariante={submitVariante}
-        varianteBusy={varianteBusy} varianteLoadingCfg={varianteLoadingCfg} accesVariantePct={accesVariantePct}
-        variantePct={variantePct} setVariantePct={setVariantePct} canEditVariantePct={canEditVariantePct}
-      />
-      <DialogueGamme
-        gammeTarget={gammeTarget} closeGammeModal={closeGammeModal} submitGamme={submitGamme} gammeBusy={gammeBusy}
-        gammeNomSource={gammeNomSource} setGammeNomSource={setGammeNomSource} gammeNom={gammeNom}
-        setGammeNom={setGammeNom} gammeRecommandee={gammeRecommandee} setGammeRecommandee={setGammeRecommandee}
-      />
+      <DialogueVariantes {...variantes} accesVariantePct={accesVariantePct} canEditVariantePct={canEditVariantePct} />
+      <DialogueGamme {...variantes} />
 
       {/* VX79 — lien profond ?devis=<pk> ciblant un devis introuvable :
           EmptyState inline (jamais une page blanche). */}
@@ -1276,16 +949,18 @@ export default function DevisList({ ficheId = null } = {}) {
           </span>
           <div className="flex gap-2">
             <Button type="button" size="sm" variant="outline" className="min-h-11"
-              disabled={page <= 1 || loading} onClick={() => ecrire({ page: page - 1 })}>
+              disabled={page <= 1 || loading} onClick={() => allerPage(page - 1)}>
               Page précédente
             </Button>
             <Button type="button" size="sm" variant="outline" className="min-h-11"
-              disabled={page >= nbPages || loading} onClick={() => ecrire({ page: page + 1 })}>
+              disabled={page >= nbPages || loading} onClick={() => allerPage(page + 1)}>
               Page suivante
             </Button>
           </div>
         </nav>
       )}
+
+      {aCote && <PanneauDevis ouverture={{ ...ouverture, fermer: fermerPanneau }} ctx={rowCtx} pleinePage={!large} />}
     </div>
   )
 }
