@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, mockMatchMedia } from '../../../test/leadWorkspaceMocks'
 import { cleanup, act } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { cwd } from 'node:process'
 import crmApi from '../../../api/crmApi'
 
 /* LW25 — squelette d'ouverture, EN FORME de la vraie grille (rail identité /
@@ -77,5 +79,23 @@ describe('LW25 — squelette d’ouverture en forme de grille', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('L5F-245 — squelette de la forme finale', () => {
+  it('le squelette reprend les quatre zones de la fiche : étape, action, fil, table', () => {
+    crmApi.getLead.mockImplementation(() => new Promise(() => {}))
+    renderEdit({ id: 1 })
+    const squelette = document.querySelector('.lw-skeleton-swap > div:first-child')
+    for (const zone of ['.lw-haut > .lw-haut-gauche', '.lw-haut > .lw-haut-droite', '.lw-bas > .lw-bas-gauche', '.lw-bas > .lw-bas-droite']) {
+      expect(squelette.querySelector(zone), zone).not.toBeNull()
+    }
+    // Deux pièces à droite en bas : l'énergie, puis la table.
+    expect(squelette.querySelectorAll('.lw-bas-droite > *')).toHaveLength(2)
+  })
+
+  it('une fois la fiche affichée, le squelette caché ne bouge plus', () => {
+    const css = readFileSync(`${cwd()}/src/styles/lead/29-workspace-lw.css`, 'utf8')
+    expect(css).toMatch(/\.lw-skeleton-swap > \[aria-hidden='true'\] \.skeleton-shimmer[^{]*\{[^}]*animation: none/)
   })
 })
