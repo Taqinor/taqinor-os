@@ -147,6 +147,7 @@
   "is_deleted": false,
   "jours_irrigation_semaine": null,
   "jours_ouverture": null,
+  "jours_ouvres_retard": 0,
   "langue_preferee": null,
   "lien_maps": "",
   "lock_version": 1,

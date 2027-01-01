@@ -111,7 +111,9 @@ def _lead_win_weight(lead):
 
 
 def _lead_value(lead):
-    """Valeur pipeline d'un lead = total TTC de son devis le plus récent.
+    """Valeur pipeline d'un lead = total TTC de son devis RETENU (L5F-293 :
+    l'accepté, sinon le plus récent ni refusé ni remplacé —
+    ``crm.devis_retenu``, la règle de la fiche et de l'export) ; 0 sans lui.
 
     APRF14 (C-APRF-004) — calculée UNE fois par lead : quand ses devis sont
     préchargés (``leads_avec_devis_totaux``), la valeur est mémoïsée sur
@@ -124,18 +126,29 @@ def _lead_value(lead):
     memo = 'devis' in prefetch
     if memo and hasattr(lead, '_aprf14_valeur'):
         return lead._aprf14_valeur
-    devis = max(lead.devis.all(), key=lambda d: d.id, default=None)
-    if devis is None:
-        valeur = Decimal('0')
-    else:
-        try:
-            valeur = Decimal(str(devis.total_ttc or 0))
-        except Exception:
-            logger.warning("lead value : échec ignoré, comportement dégradé", exc_info=True)
-            valeur = Decimal('0')
+    from apps.crm.devis_retenu import devis_retenu_du_lead
+    valeur = _montant_du_devis(devis_retenu_du_lead(lead))
     if memo:
         lead._aprf14_valeur = valeur
     return valeur
+
+
+def _montant_du_devis(devis):
+    """Le total TTC de ``devis`` ; 0 sans devis ou s'il ne se calcule pas."""
+    if devis is None:
+        return Decimal('0')
+    try:
+        return Decimal(str(devis.total_ttc or 0))
+    except Exception:
+        logger.warning("lead value : échec ignoré, comportement dégradé", exc_info=True)
+        return Decimal('0')
+
+
+def _valeur_perdue(lead):
+    """Ce qu'un lead PERDU représentait : son dernier devis, même refusé (un
+    devis refusé n'est jamais « retenu », la perte vaudrait toujours 0)."""
+    return _montant_du_devis(
+        max(lead.devis.all(), key=lambda d: d.id, default=None))
 
 
 def leads_avec_devis_totaux(qs):
@@ -331,7 +344,7 @@ def pipeline(request):
         motif = le.motif_perte or 'Non précisé'
         m = perte_par_motif.setdefault(motif, {'count': 0, 'valeur': Decimal('0')})
         m['count'] += 1
-        m['valeur'] += _lead_value(le)
+        m['valeur'] += _valeur_perdue(le)
 
     return Response({
         'par_etape': par_etape,

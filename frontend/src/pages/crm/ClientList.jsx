@@ -45,7 +45,9 @@ const TYPE_FILTERS = [
 
 const ACTIONS_PAR_DESSUS = '[@media(hover:hover)]:[&_[data-row-quick-actions]]:absolute '
   + '[@media(hover:hover)]:[&_[data-row-quick-actions]]:end-full '
-  + '[@media(hover:hover)]:[&_[data-row-quick-actions]]:bg-card'
+  + '[@media(hover:hover)]:[&_[data-row-quick-actions]]:bg-card '
+  // Sous 1440 px, les marges des cellules cèdent : « Depuis » reste entier à 1366.
+  + '[@media(max-width:1439px)]:[&_td]:px-2 [@media(max-width:1439px)]:[&_th]:px-2'
 
 export default function ClientList() {
   const dispatch = useDispatch()

@@ -1043,6 +1043,18 @@ describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste �
     expect(region(SIGNED_STAGE).querySelector('article')).toBeNull()
   })
 
+  it('une bande ouverte au bord droit défile jusqu’à se montrer en entier', () => {
+    const avant = Element.prototype.scrollIntoView
+    const montrees = []
+    Element.prototype.scrollIntoView = function montrer(o) { montrees.push([this.className, o.inline]) }
+    try {
+      monterVue()
+      expect(montrees).toEqual([])
+      fireEvent.click(screen.getByRole('button', { name: `${STAGE_LABELS[SIGNED_STAGE]} 1, hors de cette liste, ouvrir` }))
+      expect(montrees).toEqual([['kb-col', 'nearest']])
+    } finally { Element.prototype.scrollIntoView = avant }
+  })
+
   it('liste entière (sans vue d’urgence) : six colonnes, aucune bande', () => {
     monterVue(EMPTY_FILTERS)
     expect(screen.queryByRole('button', { name: /hors de cette liste/ })).toBeNull()

@@ -80,7 +80,7 @@ def _emit_stage_changed(lead, old_stage, new_stage, user=None):
             getattr(lead, 'pk', '?'), exc_info=True)
 
 
-def appliquer_stage_lead(lead, nouveau_stage, *, user=None):
+def appliquer_stage_lead(lead, nouveau_stage, *, user=None, geste=False):
     """CRX20 — Point de passage CANONIQUE de toute écriture de ``Lead.stage``.
 
     Écrit l'étape (``save(update_fields=['stage'])``) PUIS émet
@@ -96,6 +96,9 @@ def appliquer_stage_lead(lead, nouveau_stage, *, user=None):
     ``nouveau_stage`` doit être une clé canonique de STAGES.py — jamais un
     littéral inventé. No-op si l'étape ne change pas.
 
+    ``geste`` : c'est une personne qui change l'étape (L5F-067), l'écriture
+    est signée par ``fiche_ecritures.enregistrer_geste``.
+
     Renvoie ``True`` si l'étape a effectivement changé, ``False`` sinon.
     Point d'entrée PUBLIC : ``apps.ventes`` l'appelle pour l'expiration des
     devis (jamais un import des models crm depuis ventes).
@@ -104,7 +107,11 @@ def appliquer_stage_lead(lead, nouveau_stage, *, user=None):
     if ancien_stage == nouveau_stage:
         return False
     lead.stage = nouveau_stage
-    lead.save(update_fields=['stage'])
+    if geste:
+        from .fiche_ecritures import enregistrer_geste
+        enregistrer_geste(lead, user, ['stage'])
+    else:
+        lead.save(update_fields=['stage'])
     _emit_stage_changed(lead, ancien_stage, nouveau_stage, user=user)
     return True
 
@@ -723,6 +730,14 @@ def refus_lead_jamais_contacte(nombre=None):
         f"{debut} au Froid pour cette raison. Notez d'abord un premier "
         "contact (appel, WhatsApp ou e-mail), ou choisissez une raison qui ne "
         f"demande pas de contact : {choix}.")
+
+
+#: Demande 1 du suivi (01/01/2027) — la mise au Froid d'une fiche signée
+#: dés-accepterait son devis et annulerait son chantier sans le dire. Refusée
+#: depuis la fiche ; le lot et l'API publique gardent la règle du 08/10/2026.
+REFUS_FROID_FICHE_SIGNEE = (
+    "Cette fiche est signée : elle ne passe pas au Froid. Revenez d'abord sur "
+    "la signature en choisissant une autre étape.")
 
 
 def refus_mise_au_froid(lead, raison):

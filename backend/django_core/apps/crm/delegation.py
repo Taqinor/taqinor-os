@@ -96,19 +96,54 @@ def _a_acces_au_crm(cible):
     return peut_lire_module(cible, 'crm')
 
 
-def leads_a_deleguer(user, de):
+#: L5S-096 — le nombre de fiches cochées qu'un geste peut confier.
+FICHES_MAX = 200
+
+
+def resoudre_fiches(user, de, corps):
+    """L5S-096 — les fiches cochées (``lead_ids``) à confier, ``None`` si le
+    corps n'en porte pas (tous les dossiers de ``de``, le geste d'origine).
+
+    Une fiche hors du périmètre de ``leads_a_deleguer`` (autre société, hors
+    portée, à quelqu'un d'autre, signée, perdue…) refuse tout le geste."""
+    brut = corps.get('lead_ids')
+    if brut is None:
+        return None
+    if (not isinstance(brut, list) or not brut or any(
+            isinstance(i, bool) or not isinstance(i, int) for i in brut)):
+        raise DelegationRefusee(
+            'lead_ids', 'Choisissez au moins une fiche à confier.')
+    ids = set(brut)
+    if len(ids) > FICHES_MAX:
+        raise DelegationRefusee(
+            'lead_ids', f'{FICHES_MAX} fiches au plus à la fois '
+                        f'({len(ids)} choisies).')
+    # Comparés en Python : un entier géant déborderait la colonne en base.
+    confiables = set(leads_a_deleguer(user, de).values_list('pk', flat=True))
+    absentes = len(ids - confiables)
+    if absentes:
+        raise DelegationRefusee(
+            'lead_ids', f'{absentes} fiche(s) choisie(s) ne font pas partie '
+                        'des dossiers à confier de cette personne : rien n’a '
+                        'été confié.', statut=404)
+    return sorted(ids)
+
+
+def leads_a_deleguer(user, de, lead_ids=None):
     """Les leads de ``de`` (société de ``user``, portée de ``user``) qui
     peuvent encore produire une tâche ; jamais une fiche signée, même avec une
     étape ouverte (D-SUIVI-25). UNE définition : l'aperçu et l'écriture la
-    lisent toutes les deux."""
+    lisent toutes les deux. ``lead_ids`` : seulement ces fiches
+    (``resoudre_fiches``)."""
     from .portee_selectors import leads_visibles
 
-    return leads_visibles(user, user.company).filter(
+    leads = leads_visibles(user, user.company).filter(
         owner=de, perdu=False, is_archived=False, ne_plus_contacter=False,
     ).exclude(stage=stages.SIGNED)
+    return leads if lead_ids is None else leads.filter(pk__in=lead_ids)
 
 
-def apercu_delegation(user, de):
+def apercu_delegation(user, de, lead_ids=None):
     """Les trois chiffres de la boîte de dialogue : dossiers, touches ouvertes
     (``a_faire``), dont en retard (la règle de la pastille, L5S-042)."""
     from core.dates import aujourd_hui_local
@@ -116,7 +151,7 @@ def apercu_delegation(user, de):
     from .controle_suivi import compter_en_retard, seuil_retard
     from .models import RelanceEtape
 
-    leads = leads_a_deleguer(user, de)
+    leads = leads_a_deleguer(user, de, lead_ids)
     today = aujourd_hui_local()
     ouvertes = RelanceEtape.objects.filter(
         company=user.company, statut=RelanceEtape.Statut.A_FAIRE,
@@ -158,16 +193,19 @@ def liste_a_blanc(user, de):
     }
 
 
-def deleguer_dossiers(user, de, vers, *, prevenir_clients=False):
-    """Confie à ``vers`` les leads de ``de`` : une transaction, ``reattribuer_lead``
+def deleguer_dossiers(user, de, vers, *, prevenir_clients=False,
+                      lead_ids=None):
+    """Confie à ``vers`` les leads de ``de`` (ou les seules fiches
+    ``lead_ids``, L5S-096) : une transaction, ``reattribuer_lead``
     par dossier, la ligne d'Historique « en masse » de la réattribution en lot.
 
     Renvoie l'aperçu pris AVANT l'écriture (ce que l'écran a annoncé) plus le
     nombre de dossiers confiés et de touches de passation posées."""
-    chiffres = apercu_delegation(user, de)
+    chiffres = apercu_delegation(user, de, lead_ids)
     confies = passations = 0
     with transaction.atomic():
-        for lead in leads_a_deleguer(user, de).select_related('owner'):
+        for lead in leads_a_deleguer(
+                user, de, lead_ids).select_related('owner'):
             ancien = lead.owner
             etape = reattribuer_lead(
                 lead, user, vers, prevenir_client=prevenir_clients)

@@ -170,13 +170,6 @@ class LeadIntakeActionsMixin:
         super().initial(request, *args, **kwargs)
 
     def get_permissions(self):
-        if self.action == 'deleguer':
-            # 17/11/2026 — confier ses dossiers : ``crm_reassign`` (ADRG20).
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_reassign')()]
-        if self.action == 'liste_froide':
-            # 17/11/2026 — prendre ses appels de la liste froide : le droit
-            # d'écriture des leads (``crm_modifier``), GET compris.
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         if self.action in ('duplicates', 'check_duplicates', 'doublons',
                            'roi_sources', 'sla_breach',
                            # MRY19 — lecture ouverte à tout rôle, comme
@@ -598,6 +591,8 @@ class LeadIntakeActionsMixin:
         'nb_nuit_rappeles_avant_930': serializers.IntegerField(
             allow_null=True),
         'nb_nuit': serializers.IntegerField(),
+        # L5F-076 — dit à l'écran d'écrire « toute l'équipe » ou « vos leads ».
+        'portee': serializers.ChoiceField(choices=['equipe', 'vos_leads']),
     }))
     @action(detail=False, methods=['get'], url_path='kpi-premier-contact',
             permission_classes=[IsAnyRole])
@@ -610,7 +605,8 @@ class LeadIntakeActionsMixin:
         jours = entier_param(request, 'jours', 30, mini=1, maxi=365,
                              tolerant=True)
         from .selectors import kpi_premier_contact as _kpi
-        return Response(_kpi(request.user.company, jours=jours))
+        return Response(_kpi(
+            request.user.company, jours=jours, user=request.user))
 
     # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
     @extend_schema(
@@ -722,76 +718,3 @@ class LeadIntakeActionsMixin:
             'count': qs.count(),
             'results': self._serialiser_leads_en_lot(qs),
         })
-
-    @extend_schema(
-        request=sd.corps(
-            'CrmDeleguerRequest',
-            vers=serializers.IntegerField(),
-            de=serializers.IntegerField(required=False, allow_null=True),
-            prevenir_clients=serializers.BooleanField(required=False)),
-        parameters=[
-            sd.param_entier_ou_vide('vers', 'Collègue qui reçoit (aperçu GET).'),
-            sd.param_entier_ou_vide('de', "Propriétaire actuel ; défaut : l'appelant.")],
-        responses=sd.OBJ)
-    @action(detail=False, methods=['get', 'post'], url_path='deleguer',
-            permission_classes=[IsResponsableOrAdmin,
-                                DroitDeLaGrille('crm_reassign')])
-    def deleguer(self, request):
-        """17/11/2026 — « Déléguer mes dossiers » : les leads encore à travailler
-        d'un responsable passent à un collègue (voir ``delegation.py``).
-
-        GET ``?vers=&de=`` = l'aperçu (dossiers, touches ouvertes, en retard) ;
-        POST ``{vers, de?, prevenir_clients?}`` = l'écriture. Société et acteur
-        viennent du serveur ; droit ``crm_reassign`` (get_permissions)."""
-        from .delegation import (
-            DelegationRefusee, apercu_delegation, deleguer_dossiers,
-            resoudre_delegation)
-        ecriture = request.method == 'POST'
-        corps = corps_objet(request) if ecriture else request.query_params
-        try:
-            de, vers = resoudre_delegation(
-                request.user, corps, exiger_vers=ecriture)
-            nom = (vers.first_name or vers.username) if vers else ''
-            if not ecriture:
-                return Response({
-                    'de': de.pk, 'vers': vers.pk if vers else None,
-                    'vers_nom': nom,
-                    **apercu_delegation(request.user, de)})
-            prevenir = corps.get('prevenir_clients', False)
-            if not isinstance(prevenir, bool):
-                raise DelegationRefusee(
-                    'prevenir_clients', 'Vrai ou faux attendu.')
-            resultat = deleguer_dossiers(
-                request.user, de, vers, prevenir_clients=prevenir)
-        except DelegationRefusee as refus:
-            return Response({refus.champ: [refus.message],
-                             'detail': refus.message}, status=refus.statut)
-        return Response({'de': de.pk, 'vers': vers.pk, 'vers_nom': nom,
-                         **resultat})
-
-    @extend_schema(
-        request=sd.corps(
-            'CrmListeFroideRequest',
-            nombre=serializers.IntegerField(required=False, min_value=1, max_value=5)),
-        responses=sd.OBJ)
-    @action(detail=False, methods=['get', 'post'], url_path='liste-froide',
-            permission_classes=[IsResponsableOrAdmin,
-                                DroitDeLaGrille('crm_modifier')])
-    def liste_froide(self, request):
-        """17/11/2026 — la liste froide de l'APPELANT (``liste_froide.py``,
-        contrat ``liste_froide.json``) : GET = ce que la carte du cockpit
-        montre ; POST ``{nombre: 1..5}`` = prendre ces dossiers (un appel posé
-        au prochain créneau sur chacun). Seuls ses propres leads ; société et
-        acteur viennent du serveur ; droit ``crm_modifier`` (get_permissions)."""
-        from .liste_froide import PRISE_PROPOSEE, PriseRefusee, etat_liste_froide, prendre_dossiers
-        company = request.user.company
-        if request.method != 'POST':
-            return Response(etat_liste_froide(company, request.user))
-        corps = corps_objet(request)
-        try:
-            resultat = prendre_dossiers(
-                company, request.user, corps.get('nombre', PRISE_PROPOSEE))
-        except PriseRefusee as refus:
-            return Response({refus.champ: [refus.message],
-                             'detail': refus.message}, status=refus.statut)
-        return Response(resultat)

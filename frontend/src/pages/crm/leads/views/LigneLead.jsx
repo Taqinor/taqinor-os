@@ -251,7 +251,7 @@ export function CelluleTelephone({ lead, armCallNudgeFor }) {
 
 // Cellule de texte simple : la colonne fournit `texte` (colonnesLeads.js).
 export function CelluleTexte({ texte, ...ligne }) {
-  return <td className="m-hide">{texte(ligne)}</td>
+  return <td className="m-hide lv-texte">{texte(ligne)}</td>
 }
 
 export function CelluleFacture({ lead, onInlineSave }) {

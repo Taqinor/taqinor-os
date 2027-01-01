@@ -35,6 +35,8 @@ from apps.crm.cadence_reperes import PASSATION_LIBELLE
 from apps.crm.cadence_reponses import PASSATION_TEMPLATE_CLE, reattribuer_lead
 from apps.crm.leads_socle import lead_notification_recipients
 from apps.crm.cadence_selectors import relance_etapes_dues
+from apps.crm.delegation import (
+    DelegationRefusee, deleguer_dossiers, resoudre_fiches)
 from apps.crm.fiche_bulk import apply_bulk_action
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
@@ -298,6 +300,12 @@ class DelegationDesDossiersTests(_Base):
         for cle in ('dossiers', 'etapes_ouvertes', 'etapes_en_retard'):
             self.assertEqual(res.data[cle], apercu.data[cle], cle)
         self.assertEqual(res.data['confies'], 2)
+        # L5F-031 — déléguer ne pose ni ne retire aucune étape : deux avant,
+        # deux après (les deux du lead suivi), le Froid n'en gagne pas.
+        self.assertEqual(
+            list(RelanceEtape.objects.order_by('pk').values_list(
+                'lead_id', 'statut')),
+            [(suivi.pk, RelanceEtape.Statut.A_FAIRE)] * 2)
         for lead in (suivi, froid):
             lead.refresh_from_db()
             self.assertEqual(lead.owner_id, self.nouveau.pk)
@@ -306,6 +314,73 @@ class DelegationDesDossiersTests(_Base):
             self.assertEqual(lead_bd.owner_id, self.moi.pk, lead.nom)
         autre.refresh_from_db()
         self.assertEqual(autre.owner_id, self.ancien.pk)
+
+    def test_seules_les_fiches_cochees_changent_de_main(self):
+        """L5S-096 — 3 fiches cochées sur 10, avec toutes leurs étapes."""
+        fiches = [self._mien(f'Fiche {i}') for i in range(10)]
+        for fiche in fiches:
+            self._touche(fiche, jours=-3)
+            self._touche(fiche, jours=2, libelle='Plus tard', ordre=3)
+        cochees = [f.pk for f in fiches[:3]]
+        ids = resoudre_fiches(self.moi, self.moi, {'lead_ids': cochees})
+        resultat = deleguer_dossiers(
+            self.moi, self.moi, self.nouveau, lead_ids=ids)
+        self.assertEqual(
+            (resultat['dossiers'], resultat['etapes_ouvertes'],
+             resultat['confies'], resultat['passations_posees']),
+            (3, 6, 3, 0))
+        self.assertEqual(
+            set(Lead.objects.filter(owner=self.nouveau).values_list(
+                'pk', flat=True)), set(cochees))
+        self.assertEqual(Lead.objects.filter(
+            owner=self.moi, pk__in=[f.pk for f in fiches]).count(), 7)
+        # Ni étape retirée ni étape de passation (donc aucun message).
+        self.assertEqual(RelanceEtape.objects.filter(
+            lead__in=fiches, statut=RelanceEtape.Statut.A_FAIRE).count(), 20)
+
+    def test_la_route_ne_confie_que_les_fiches_cochees(self):
+        """L5S-096 par ``leads/deleguer/`` : avant, ``lead_ids`` était ignoré et
+        les dix dossiers partaient."""
+        fiches = [self._mien(f'Fiche {i}') for i in range(10)]
+        for fiche in fiches:
+            self._touche(fiche, jours=-3)
+        cochees = [f.pk for f in fiches[:3]]
+        apercu = self.api.get(self.URL, {
+            'vers': self.nouveau.pk, 'lead_ids': ','.join(map(str, cochees))})
+        self.assertEqual(
+            (apercu.status_code, apercu.data['dossiers'],
+             apercu.data['etapes_en_retard']), (200, 3, 3), apercu.content)
+        corps = {'vers': self.nouveau.pk, 'lead_ids': cochees}
+        res = self.api.post(self.URL, corps, format='json')
+        self.assertEqual((res.status_code, res.data['confies']), (200, 3))
+        self.assertEqual(set(Lead.objects.filter(
+            owner=self.nouveau).values_list('pk', flat=True)), set(cochees))
+        # Rejoué : ces fiches ne sont plus à moi, rien d'autre ne part.
+        res = self.api.post(self.URL, corps, format='json')
+        self.assertEqual(res.status_code, 404, res.content)
+        self.assertIn('lead_ids', res.data)
+        for brut in ('', 'x', '1,,2', '²'):
+            r = self.api.get(self.URL, {'vers': self.nouveau.pk, 'lead_ids': brut})
+            self.assertEqual((r.status_code, 'lead_ids' in r.data),
+                             (400, True), brut)
+        self.assertEqual(Lead.objects.filter(owner=self.moi).count(), 7)
+
+    def test_une_fiche_hors_portee_refuse_tout_le_geste(self):
+        suivi, _froid, restent, autre = self._jeu()
+        for intruse in (restent[3].pk, autre.pk, 10 ** 30):
+            with self.subTest(intruse=intruse), self.assertRaises(
+                    DelegationRefusee) as refus:
+                resoudre_fiches(self.moi, self.moi,
+                                {'lead_ids': [suivi.pk, intruse]})
+            self.assertEqual((refus.exception.champ, refus.exception.statut),
+                             ('lead_ids', 404))
+        for brut in ([], 'x', [True], ['1'], list(range(201))):
+            with self.subTest(brut=str(brut)[:20]), self.assertRaises(
+                    DelegationRefusee) as refus:
+                resoudre_fiches(self.moi, self.moi, {'lead_ids': brut})
+            self.assertEqual((refus.exception.champ, refus.exception.statut),
+                             ('lead_ids', 400))
+        self.assertIsNone(resoudre_fiches(self.moi, self.moi, {}))
 
     def test_les_touches_deviennent_visibles_pour_la_cible(self):
         suivi, _froid, _restent, _autre = self._jeu()

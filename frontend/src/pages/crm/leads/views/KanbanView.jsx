@@ -183,6 +183,13 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   // « N en retard » : la règle de la vue « En retard », comptée sur la colonne.
   const enRetard = !exact || HORS_URGENCE.includes(col.key)
     ? null : col.leads.filter((l) => groupeUrgence(l) === 'retard').length
+  // L5F-175 — une bande qu'on ouvre, au bord droit, se montre en entier.
+  const colonneRef = useRef(null)
+  const poser = useCallback((noeud) => { colonneRef.current = noeud; setNodeRef(noeud) }, [setNodeRef])
+  const ouverte = Boolean(bande) && !collapsed
+  useEffect(() => {
+    if (ouverte) colonneRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [ouverte])
   if (collapsed && bande) {
     // Le nom accessible commence par le texte écrit sur le bouton (libellé, puis nombre s'il est montré).
     const libelle = `${col.label}${exact ? ` ${col.count}` : ''}, hors de cette liste, ouvrir`
@@ -210,7 +217,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   }
   return (
     <section
-      ref={setNodeRef}
+      ref={poser}
       aria-label={nom}
       className={sectionClassName}
       style={{ '--kb-accent': col.color }}
