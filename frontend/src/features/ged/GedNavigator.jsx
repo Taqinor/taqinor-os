@@ -16,7 +16,7 @@ import {
   RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Eye, Lock, LockOpen,
   Trash2, Info, Link2, EyeOff, X, Download, History, RotateCcw, Tag as TagIcon,
   FileUp, MoreVertical, ScanText, ShieldAlert, ShieldOff, Workflow, AppWindow,
-  MessageCircleQuestion,
+  MessageCircleQuestion, Share2,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { toutesLesPages, toastSiMuet } from './listesGed'
@@ -41,6 +41,7 @@ import ExternalLink from '../../ui/ExternalLink'
 import { useDroitGed } from './droits'
 import { annoncerCorbeille } from './annulerCorbeille'
 import DepotLienDialog from './DepotLienDialog'
+import PartageDialog from './PartageDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -87,6 +88,7 @@ export default function GedNavigator() {
 
   // DT-03 — fenêtre « lien de dépôt » du dossier sélectionné.
   const [depotDlg, setDepotDlg] = useState(false)
+  const [partageDoc, setPartageDoc] = useState(null)
   // XGED14 — multi-sélection de documents pour les opérations en lot.
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -610,6 +612,11 @@ export default function GedNavigator() {
                         <td data-label="Mis à jour">{formatDate(d.updated_at)}</td>
                         <td data-label="Actions" className="text-right">
                           <div className="flex items-center justify-end gap-0.5">
+                            {peutGerer && <Button size="sm" variant="ghost"
+                              aria-label={`Partager ${d.nom}`}
+                              onClick={() => setPartageDoc(d)}>
+                              <Share2 className="size-4" aria-hidden="true" /> Partager
+                            </Button>}
                             <Button size="sm" variant="ghost"
                               aria-label={`Aperçu de ${d.nom}`}
                               onClick={() => setPreviewDoc(d)}>
@@ -719,6 +726,7 @@ export default function GedNavigator() {
           onDone={() => { setImportMasseDlg(false); reloadDocuments() }}
         />
       )}
+      {partageDoc && <PartageDialog document={partageDoc} onClose={() => setPartageDoc(null)} />}
       {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
       {docQaOpen && <DocQaDialog onClose={() => setDocQaOpen(false)} />}

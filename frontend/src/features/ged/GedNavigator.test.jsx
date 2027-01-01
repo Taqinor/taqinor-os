@@ -22,6 +22,9 @@ vi.mock('../../api/gedApi', () => ({
     searchDocuments: vi.fn(() => Promise.resolve({ data: [] })),
     semanticSearch: vi.fn(() => Promise.resolve({ data: [] })),
     // ZGED7/8/13 — favoris/récents/vues (rendus par GedSearch, monté ici).
+    getPartages: vi.fn(() => Promise.resolve({ data: [] })),
+    createPartage: vi.fn(() => Promise.resolve({ data: { id: 4, public_url: '/ged/partage/jeton-4' } })),
+    revoquerPartage: vi.fn(() => Promise.resolve({ data: {} })),
     createDepotPublic: vi.fn(() => Promise.resolve({ data: { id: 3, token: 'dep-9' } })),
     getMesFavoris: vi.fn(() => Promise.resolve({ data: { dossiers: [], documents: [] } })),
     getMesRecents: vi.fn(() => Promise.resolve({ data: { consultes: [], deposes: [] } })),
@@ -587,6 +590,31 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(envoye.folder).toBe(5)
     expect(new Date(envoye.expires_at).toDateString()).toBe(prevu.toDateString())
     expect(ecrire).toHaveBeenCalledWith(adresse)
+  })
+
+  it('DT-12 — « Partager » sur le document : deux gestes, adresse entière, copiée ; un ancien lien se coupe', async () => {
+    const ecrire = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: ecrire }, configurable: true })
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cabinet A' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', parent: null }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'contrat.pdf', version_count: 1 }]))
+    gedApi.getPartages.mockResolvedValue(ok([{
+      id: 2, created_at: '2027-01-02T10:00:00Z', created_by_nom: 'Salma', telechargements: 2,
+      expires_at: '2099-02-01T12:00:00Z', is_accessible: true,
+    }]))
+    renderGed()
+    await userEvent.click(await screen.findByRole('button', { name: /Contrats/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Partager contrat.pdf' }))
+    const fenetre = await screen.findByRole('dialog')
+    expect(await within(fenetre).findByText('Ouvert 2 fois · se termine le 01/02/2099')).toBeInTheDocument()
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
+    const adresse = `${window.location.origin}/ged/partage/jeton-4`
+    expect(await within(fenetre).findByText(adresse)).toBeInTheDocument()
+    expect(ecrire).toHaveBeenCalledWith(adresse)
+    expect(gedApi.createPartage.mock.calls[0][0]).toMatchObject({ document: 8, password: undefined })
+    await userEvent.click(within(fenetre).getByRole('button', { name: /^Couper le lien/ }))
+    await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(2))
+    await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
   })
 
   it('XGED14 — sélection + mise en corbeille par lot', async () => {
