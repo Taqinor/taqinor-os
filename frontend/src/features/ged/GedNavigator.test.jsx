@@ -34,6 +34,7 @@ vi.mock('../../api/gedApi', () => ({
     checkOutDocument: vi.fn(() => Promise.resolve({ data: {} })),
     checkInDocument: vi.fn(() => Promise.resolve({ data: {} })),
     mettreEnCorbeille: vi.fn(() => Promise.resolve({ data: {} })),
+    restaurerCorbeille: vi.fn(() => Promise.resolve({ data: {} })),
     // XGED14 — opérations en lot.
     operationsLot: vi.fn(() => Promise.resolve({ data: { resultats: [], erreurs: [] } })),
     // WIR204 — ZIP de lot (wrapper dédié) + restauration de version.
@@ -577,6 +578,37 @@ describe('GedNavigator — écriture (U14)', () => {
     await waitFor(() => expect(gedApi.operationsLot).toHaveBeenCalledWith({
       documents: [8, 9], operation: 'corbeille',
     }))
+  })
+
+  it('DT-05 — mise à la corbeille : « Annuler » remet le document dans le dossier', async () => {
+    const DOC = { id: 8, nom: 'a.pdf', updated_at: '2026-06-01T10:00:00Z' }
+    const B = { id: 9, nom: 'b.pdf', updated_at: '2026-06-02T10:00:00Z' }
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([DOC, B]))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    const corbeille = await screen.findByRole('button', { name: 'Mettre a.pdf en corbeille' })
+    gedApi.getDocuments.mockResolvedValue(ok([B]))
+    await userEvent.click(corbeille)
+    await waitFor(() => expect(screen.queryByText('a.pdf')).toBeNull())
+    const [message, options] = toast.success.mock.calls.at(-1)
+    expect(message).toContain('a.pdf')
+    expect(options.action.label).toBe('Annuler')
+    gedApi.getDocuments.mockResolvedValue(ok([DOC, B]))
+    await options.action.onClick()
+    expect(gedApi.restaurerCorbeille).toHaveBeenCalledWith(8)
+    expect(await screen.findByText('a.pdf')).toBeInTheDocument()
+
+    // Par lot : seuls les documents vraiment partis sont proposés au retour.
+    gedApi.restaurerCorbeille.mockClear()
+    gedApi.operationsLot.mockResolvedValueOnce(ok({ resultats: [{ document: 9 }], erreurs: [{ document: 8 }] }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Sélectionner a\.pdf/i }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Sélectionner b\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /Mettre en corbeille/i }))
+    await waitFor(() => expect(toast.success.mock.calls.at(-1)[0]).toContain('1 document(s)'))
+    await toast.success.mock.calls.at(-1)[1].action.onClick()
+    expect(gedApi.restaurerCorbeille.mock.calls).toEqual([[9]])
   })
 
   it('renomme le dossier sélectionné', async () => {

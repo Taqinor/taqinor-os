@@ -39,6 +39,7 @@ import { DataTable } from '../../ui/datatable'
 import MenuActionsLigne from '../../ui/MenuActionsLigne'
 import ExternalLink from '../../ui/ExternalLink'
 import { useDroitGed } from './droits'
+import { annoncerCorbeille } from './annulerCorbeille'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -167,6 +168,9 @@ export default function GedNavigator() {
       .catch(() => setDocuments([]))
       .finally(() => setLoadingDocs(false))
   }
+  // DT-05 — relit le dossier AFFICHÉ au moment du clic sur « Annuler », pas
+  // celui d'où le document est parti.
+  const relireDossier = () => setSelected((s) => (s ? { ...s } : s))
   useEffect(() => {
     if (!selected) return
     let alive = true
@@ -214,11 +218,9 @@ export default function GedNavigator() {
         documents: [...selectedIds], operation: 'corbeille',
       })
       const erreurs = res?.data?.erreurs || []
-      if (erreurs.length) {
-        toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
-      } else {
-        toast.success(`${selectedIds.size} document(s) mis en corbeille.`)
-      }
+      if (erreurs.length) toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
+      const mis = [...selectedIds].filter((id) => !erreurs.some((e) => e.document === id))
+      if (mis.length) annoncerCorbeille(mis, `${mis.length} document(s) mis en corbeille.`, relireDossier)
       setSelectedIds(new Set())
       reloadDocuments()
     } catch (err) {
@@ -278,7 +280,7 @@ export default function GedNavigator() {
   const mettreEnCorbeille = async (d) => {
     try {
       await gedApi.mettreEnCorbeille(d.id)
-      toast.success('Document mis en corbeille.')
+      annoncerCorbeille([d.id], `« ${d.nom} » est dans la corbeille.`, relireDossier)
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Mise en corbeille impossible.') }
   }
