@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5559, operations: 8445, components: 4352}
+counts: {paths: 5559, operations: 8445, components: 4351}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -11120,7 +11120,6 @@ components:
 - CrmLogInteractionRequestKindEnum
 - CrmLogInteractionRequestOutcomeEnum
 - CrmLogInteractionRequestRequest
-- CrmLogInteractionRequestStageEnum
 - CrmMessageRenderRequestRequest
 - CrmMessageVisiteOuvert
 - CrmMessageVisiteOuvertRequestRequest
@@ -13812,7 +13811,7 @@ components:
 - SousTraitant
 - SousTraitantListe
 - SousTraitantRequest
-- Stage096Enum
+- StageEnum
 - StageModele
 - StageModeleRequest
 - StatutActeEnum

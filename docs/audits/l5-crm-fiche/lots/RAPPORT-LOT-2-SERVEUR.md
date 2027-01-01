@@ -2,35 +2,39 @@
 
 État au 01/01/2027. Parti de `main` 3586b18780. Aucune PR, aucune migration, rien écrit dans `frontend/`.
 
-## À trancher
+## L5F-068 : livrée, après accord de l'orchestrateur
 
-1. **L5F-068 : arrêté, rien de poussé. C'est la condition 3 du suivi qui bloque.** Elle demande deux choses qui se
-   contredisent : « effets strictement identiques à aujourd'hui » et « l'interaction ne ferme aucune étape de relance par
-   elle-même ». Aujourd'hui, `log-interaction` en ferme déjà. Essai sur le code actuel, lead Contacté avec deux étapes ouvertes :
+La condition 3 a été tranchée ainsi : 068 n'ajoute aucune fermeture d'étape ; les effets d'aujourd'hui restent tels quels.
 
-   | Résultat envoyé (appel, e-mail ou WhatsApp) | Plan après l'envoi |
-   |---|---|
-   | aucun, `non_joint`, `rappel` sans date | inchangé |
-   | `joint`, `interesse` | les deux étapes annulées, une étape « Appeler le client… » posée |
-   | `refuse` | les deux étapes annulées, « Décider la suite » posée |
-   | `visite_acceptee` | les deux étapes annulées, étape `planifier` posée |
+`POST leads/<id>/log-interaction/` accepte en plus, facultatifs : `stage`, `parc_raison`, `relance_date`. Tout est dans une seule
+transaction : un refus n'écrit rien, pas même l'échange.
 
-   Cela vient des récepteurs de `receivers.py` et du moteur du suivi ; je n'y touche pas. Question au suivi : la condition
-   veut-elle dire « 068 n'ajoute aucune fermeture », les effets d'aujourd'hui restant tels quels ?
-   Si oui, le code est écrit et essayé en local : `stage` passe par le `LeadSerializer` et le `perform_update` de la fiche,
-   `relance_date` est refusée en 400 quand une étape est ouverte, tout est dans une seule transaction. Ses tests des
-   conditions 1 et 2 sont verts, ceux de la 3 aussi avec un résultat `non_joint`. À savoir avant de dire oui :
-   - sans plan ouvert, `joint` pose lui-même une étape ; une `relance_date` du même envoi déplace alors cette étape neuve,
-     comme le fait la fiche ;
-   - vers le Froid il faut un champ de plus, `parc_raison` (même nom que sur la fiche), refusé en 400 s'il manque ; la fiche,
-     elle, répond 409 ;
-   - Perdu n'est pas une étape : il n'est pas accepté dans cet envoi.
+| Condition du suivi | Ce qui est fait | Tests (`tests_mry10_journal_rappel.py`, `InteractionEtapeEtRelanceTests`) |
+|---|---|---|
+| 1. Même chemin que la fiche | `LeadSerializer` puis `perform_update`. Froid sans raison valable : 400 sous `parc_raison` (la fiche répond 409). Recul, fiche perdue, sortie de « Signé » bloquée : 409, comme la fiche. « Perdu » : 400 qui renvoie au geste « Perdu » de la fiche | `test_etape_par_le_chemin_de_la_fiche_plan_et_historique`, `test_froid_*`, `test_perdu_n_est_pas_une_etape`, `test_recul_et_lead_perdu_refuses_comme_la_fiche`, `test_fiche_signee_garde_ses_protections` |
+| 2. Relance | Une étape ouverte : 400 sous `relance_date`, vers « Reporter », même pour vider la date. Sans étape ouverte : libre | `test_relance_refusee_quand_une_etape_est_ouverte`, `test_relance_libre_sans_suivi_actif` |
+| 3. Rien ne change sans ces champs | Le tableau ci-dessous est figé par un test. Il est vert aussi sur l'ancien code de la vue | `test_effets_du_resultat_inchanges_et_068_n_en_ajoute_aucun`, `test_sans_les_deux_champs_aucun_effet_nouveau` |
 
-2. **L5F-069 : la route est faite, il lui faut un appel de l'écran.** La garde « aucune route servie sans appelant » est rouge
-   tant que `frontend/src` n'appelle pas `POST leads/<id>/discussion-ouverte/`. Elle est donc poussée À PART, après le commit
-   « prêt pour refusion ». À reprendre avec l'écran qui l'appelle.
+Effets actuels de `log-interaction`, mesurés avant 068 sur un lead Contacté avec deux étapes ouvertes. Ils viennent des
+récepteurs de `receivers.py` et du moteur du suivi, que je n'ai pas touchés :
 
-3. **L5F-071 reste ouverte**, comme convenu. Écarts trouvés par le test, plus bas.
+| Résultat envoyé | Appel | E-mail ou WhatsApp |
+|---|---|---|
+| aucun, `non_joint`, `rappel` sans date | plan inchangé | plan inchangé |
+| `joint`, `interesse` | deux étapes annulées, `infos_devis` posée | deux étapes annulées, `appel_apres_reponse` posée |
+| `refuse` | deux étapes annulées, `decider_suite` posée | pareil |
+| `visite_acceptee` | deux étapes annulées, `planifier` posée | pareil |
+
+À savoir :
+- Sans plan ouvert, `joint` pose lui-même une étape ; une `relance_date` du même envoi la déplace alors, comme la fiche.
+- Seule différence sans les deux champs : un corps qui contient `perdu: true` était ignoré en silence, il est maintenant refusé.
+  Aucun appelant de `frontend/src` ne l'envoie.
+
+## Reste ouvert
+
+- **L5F-069 : il lui faut l'appel de l'écran.** La garde « aucune route servie sans appelant » est rouge tant que `frontend/src`
+  n'appelle pas `POST leads/<id>/discussion-ouverte/` avec `{modele: <id>}`. La session écran l'ajoute dans sa refusion.
+- **L5F-071 reste ouverte**, comme convenu. Écarts trouvés par le test, plus bas.
 
 ## Empreintes bougées, avec l'accord de l'orchestrateur
 
@@ -45,7 +49,8 @@ Une par une, jamais par `UPDATE_GOLDEN`. Aucune capture HTTP n'a changé.
 | L5F-058 | `ast__views.py.json` | `_chantier_map`, `export_xlsx` |
 | L5F-070 | `ast__views.py.json` | `epingler`, `desepingler` |
 | L5F-073 | `ast__views.py.json` | `bulk` (description seule) |
-| L5F-069 (à part) | `routes__LeadViewSet.json`, `permissions__LeadViewSet.json`, `_URL_A_PLAT` | lignes de `discussion_ouverte` ajoutées, 358 routes deviennent 360 ; aucune ligne existante ne bouge |
+| L5F-068 | `ast__views.py.json` | `log_interaction` |
+| L5F-069 | `routes__LeadViewSet.json`, `permissions__LeadViewSet.json`, `_URL_A_PLAT` | lignes de `discussion_ouverte` ajoutées, 358 routes deviennent 360 ; aucune ligne existante ne bouge |
 
 ## L5F-295 : chaque transition, avant et après
 
@@ -77,6 +82,7 @@ Aucun rappel n'est créé. Une seconde note d'annulation est écrite, pour la V1
 | L5F-034 | Les quatre sérialiseurs rangés dans `serializers_referentiels.py` et `serializers_journal.py`. Déplacement pur. | schéma et contrat identiques |
 | L5F-046 | La liste lit la prochaine étape par le sélecteur du suivi ; la copie locale est supprimée. Seule différence : à date égale, l'ordre est départagé par l'identifiant. | `tests_cockpit_file`, budgets de requêtes |
 | L5F-058 | Les vues du lead ne lisent plus `Devis` en direct ; le contrat d'import n'a plus d'exception. | `test_importlinter_crm_vues` ; 23 contrats tenus |
+| L5F-069 | Un message préparé qui ouvre WhatsApp écrit une ligne « Discussion ouverte », avec le nom du modèle. Refusé pour un lead « ne plus contacter », perdu ou archivé. | `tests_cad111_message_visite_trace.py`, `DiscussionOuverteTests` |
 | L5F-070 | `epingler` et `desepingler` partagent leur corps. Le premier contact avait déjà une seule pose ; un test l'impose. | `test_chatter_pin`, `tests_mry19_premier_contact` |
 | L5F-073 | La description de l'action en masse cite `fiche_bulk.apply_bulk_action`. Les deux ordres de repli de la consommation sont écrits dans un test. | `tests_ciq405_entrees_ci` |
 | Test de L5F-071 | « Perdu » puis « rouvert », par la fiche et en masse, comparés champ par champ. | `tests_bulk` |
@@ -136,4 +142,5 @@ Précisions :
 - Schéma, contrat et empreinte de la carte régénérés par leurs scripts ; `lint-imports` : 23 contrats tenus, aucun rompu.
 - Gardes `stage-names` : deux rouges propres à cette machine (`test_nightly_qa_scripts` : PowerShell absent ;
   `test_ci_guards` : tests Node de la feuille de style « non jugés » ici). Aucun fichier de ces gardes n'est touché.
-  Au commit de L5F-069, deux de plus : la garde des routes sans appelant et son propre test.
+  Deux de plus tant que l'écran n'appelle pas L5F-069 : la garde des routes sans appelant et son propre test.
+- Après la fusion de `main` (6376250dd2) et L5F-068 : 389 tests des modules touchés, verts.

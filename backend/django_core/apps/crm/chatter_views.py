@@ -168,7 +168,7 @@ class LeadChatterMixin:
                                     rappel_le=DateRappelPubliee(required=False, allow_blank=True),
                                     rappel_heure=serializers.RegexField(MOTIF_HEURE_RAPPEL, required=False,
                                                                         allow_blank=True),
-                                    stage=serializers.ChoiceField(choices=stages.STAGES, required=False),
+                                    stage=serializers.ChoiceField(choices=stages.STAGE_CHOICES, required=False),
                                     parc_raison=serializers.CharField(required=False),
                                     relance_date=serializers.DateField(required=False, allow_null=True)),
                    responses={201: LeadActivitySerializer})
