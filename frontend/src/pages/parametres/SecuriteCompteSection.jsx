@@ -16,17 +16,11 @@ import { toast } from '../../ui/confirm'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
 import { lireAppareil } from './lireAppareil'
 
-// Les trois blocs sont aussi exportés pour la page « Mon compte » (TP-01), qui
+// Mot de passe et double vérification servent aussi à « Mon compte » (TP-01), qui
 // les affiche en version « sobre » (mots simples, un seul bouton doré).
 
-// Hors du composant : `load` ne dépend ainsi d'aucune prop.
-const ERREURS_SESSIONS = {
-  charger: ['Impossible de charger les sessions.', 'Impossible de charger les appareils.'],
-  revoquer: ['Impossible de révoquer cette session.', 'Impossible de déconnecter cet appareil.'],
-}
-
 // ── Sessions actives (N96) — liste des appareils connectés + révocation ──────
-export function SessionsActives({ sobre = false }) {
+function SessionsActives() {
   const [loading, setLoading] = useState(true)
   const [sessions, setSessions] = useState([])
   const [error, setError] = useState(null)
@@ -36,7 +30,7 @@ export function SessionsActives({ sobre = false }) {
     setLoading(true)
     api.get('/auth/sessions/')
       .then(r => { setSessions(Array.isArray(r.data) ? r.data : []); setError(null) })
-      .catch(() => setError('charger'))
+      .catch(() => setError('Impossible de charger les sessions.'))
       .finally(() => setLoading(false))
   }
 
@@ -51,7 +45,7 @@ export function SessionsActives({ sobre = false }) {
       if (s.is_current) { window.location.reload(); return }
       load()
     } catch {
-      setError('revoquer')
+      setError('Impossible de révoquer cette session.')
     } finally { setRevoking(null) }
   }
 
@@ -60,20 +54,18 @@ export function SessionsActives({ sobre = false }) {
   return (
     <CarteSection>
         <SectionTitle
-          label={sobre ? 'Mes appareils connectés' : 'Sessions actives'}
+          label="Sessions actives"
           icon={<><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>}
         />
-        {!sobre && (
-          <p className="mb-4 text-[11.5px] text-muted-foreground">
-            Les appareils actuellement connectés à votre compte. Révoquez une
-            session si vous ne la reconnaissez pas : l'appareil concerné sera
-            déconnecté.
-          </p>
-        )}
+        <p className="mb-4 text-[11.5px] text-muted-foreground">
+          Les appareils actuellement connectés à votre compte. Révoquez une
+          session si vous ne la reconnaissez pas : l'appareil concerné sera
+          déconnecté.
+        </p>
 
         {error && (
           <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            <ShieldAlert className="size-4 shrink-0" /> <span>{ERREURS_SESSIONS[error][sobre ? 1 : 0]}</span>
+            <ShieldAlert className="size-4 shrink-0" /> <span>{error}</span>
           </div>
         )}
 
@@ -82,7 +74,7 @@ export function SessionsActives({ sobre = false }) {
             <Spinner /> <span className="text-xs text-muted-foreground">Chargement…</span>
           </div>
         ) : sessions.length === 0 ? (
-          <p className="text-[12px] text-muted-foreground">{sobre ? 'Aucun appareil connecté.' : 'Aucune session active.'}</p>
+          <p className="text-[12px] text-muted-foreground">Aucune session active.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {sessions.map(s => (
@@ -95,28 +87,23 @@ export function SessionsActives({ sobre = false }) {
                       <span className="break-words text-[12.5px] font-medium">
                         {lireAppareil(s.user_agent)}
                       </span>
-                      {s.is_current && !sobre && (
+                      {s.is_current && (
                         <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                           cet appareil
                         </span>
                       )}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      {!sobre && <>{s.ip_address || 'IP inconnue'} · vu le {fmt(s.last_seen_at)}</>}
-                      {sobre && (s.is_current ? 'Cet appareil, maintenant' : fmt(s.last_seen_at))}
+                      {s.ip_address || 'IP inconnue'} · vu le {fmt(s.last_seen_at)}
                     </div>
                   </div>
                 </div>
-                {sobre && s.is_current ? (
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
-                ) : (
-                  <Button type="button" variant="outline" size="sm"
-                          onClick={() => revoke(s)}
-                          loading={revoking === s.id}
-                          disabled={revoking === s.id}>
-                    <LogOut className="size-4" /> {sobre ? 'Déconnecter' : 'Révoquer'}
-                  </Button>
-                )}
+                <Button type="button" variant="outline" size="sm"
+                        onClick={() => revoke(s)}
+                        loading={revoking === s.id}
+                        disabled={revoking === s.id}>
+                  <LogOut className="size-4" /> Révoquer
+                </Button>
               </li>
             ))}
           </ul>
@@ -126,7 +113,7 @@ export function SessionsActives({ sobre = false }) {
 }
 
 // ── Changement de mot de passe (N96) — sert aussi à la rotation forcée ───────
-export function MotDePasse({ sobre = false, onChange }) {
+export function MotDePasse({ sobre = false }) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -148,7 +135,6 @@ export function MotDePasse({ sobre = false, onChange }) {
         new_password: next,
       })
       setCurrent(''); setNext(''); setConfirm(''); setDone(true)
-      onChange?.()
     } catch (err) {
       setError(err?.response?.data?.detail || 'Impossible de changer le mot de passe.')
     } finally { setBusy(false) }
