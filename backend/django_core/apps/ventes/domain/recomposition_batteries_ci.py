@@ -35,6 +35,13 @@ MESSAGE_NB = ('Nombre de batteries attendu : un nombre entier, au moins 1 (au pl
               'banque calculée pour ce client).')
 MESSAGE_MAXI = ('Au plus %d batterie(s) : c’est la banque calculée pour ce client '
                 '(panneaux et onduleur dimensionnés pour elle).')
+MESSAGE_LIGNE_A_LA_MAIN = (
+    'La ligne « %s » (quantité %s) a été posée à la main dans l’option avec batterie : le calcul '
+    'ajouterait la sienne et le client paierait les deux. Rien n’est changé. Pour recalculer, '
+    'supprimez cette ligne ou remettez l’article calculé, puis recommencez ; pour garder votre '
+    'article, changez les quantités directement sur les lignes du devis.')
+#: Les équipements dont l'option « avec » ne porte qu'UN jeu : une ligne de plus serait comptée deux fois.
+EQUIPEMENTS = ('panneau', 'onduleur', 'batterie')
 
 
 class RecompositionBatteriesError(Exception):
@@ -140,13 +147,53 @@ def _prix_de_la_taille(produit):
                 or produit.role_ci in dict(PRESTATIONS_CI))
 
 
+def _famille(role):
+    """La famille d'un rôle : ``onduleur_hybride`` et ``onduleur_string_tri`` sont le même besoin."""
+    return next((f for f in (*EQUIPEMENTS, 'structure') if (role or '').startswith(f)), role or None)
+
+
+def _famille_de_la_ligne(ligne):
+    """Le besoin que couvre une ligne du devis : rôle C&I du produit, sinon ce que la maison lit d'elle."""
+    from apps.stock.selectors import role_ci_pour
+
+    from .revision_lignes import classe_de_la_ligne
+    return _famille(role_ci_pour(ligne.produit)[0] or classe_de_la_ligne(ligne))
+
+
+def _tiennent_lieu(a_la_main, composees, avec):
+    """Critique ADNV1 — jamais un équipement compté deux fois. Parmi les lignes de l'option « avec »
+    posées à la main, celles (ids) qui TIENNENT LIEU de la ligne de l'étude : même article, sans ligne
+    du calcul à côté (un prix tapé au générateur la dit « à la main »). Un AUTRE article pour un besoin
+    que l'étude chiffre, ou un équipement de plus, ne se recalcule pas sans décider à la place du
+    vendeur : refus nommé. Le reste (« Transport », afficheur…) s'ajoute au calcul."""
+    familles_etude = {li['produit']: _famille(li.get('role'))
+                      for li in (avec.get('composition') or {}).get('lignes') or [] if li.get('produit')}
+    pris = {li.produit_id for li in composees}
+    familles_posees = {_famille_de_la_ligne(li) for li in composees}
+    tiennent = set()
+    for ligne in a_la_main:
+        if ligne.produit_id in familles_etude and ligne.produit_id not in pris:
+            pris.add(ligne.produit_id)
+            familles_posees.add(familles_etude[ligne.produit_id])
+            tiennent.add(ligne.pk)
+    for ligne in a_la_main:
+        famille = _famille_de_la_ligne(ligne)
+        if ligne.pk not in tiennent and famille in set(familles_etude.values()) and (
+                famille in EQUIPEMENTS or famille not in familles_posees):
+            raise RecompositionBatteriesError(MESSAGE_LIGNE_A_LA_MAIN % (
+                ligne.designation, format(ligne.quantite.normalize(), 'f')), 'lignes')
+    return tiennent
+
+
 def _composition(devis, avec, lignes):
     """ADNV1 (D-ADNV-1) — ``(composition, lignes sans article)`` : l'option
     « avec » de l'étude fusionnée aux lignes « sans » DU DEVIS.
 
     Gardées telles quelles : lignes sans article (sections, notes, texte
-    libre ; l'écrivain les refuse, :func:`_ecrire` les recrée), optionnelles,
-    ajoutées à la main (``ligne_composee`` faux). Un article déjà dans l'option
+    libre ; rendues à part, ``lignes_sans_article``), optionnelles,
+    ajoutées à la main (``ligne_composee`` faux), sauf celles qui tiennent lieu
+    d'une ligne de l'étude (:func:`_tiennent_lieu`, qui refuse le double
+    compte). Un article déjà dans l'option
     « avec » garde le prix de sa première ligne (remise et TVA comprises), sauf
     un prix de taille non tapé (:func:`_prix_de_la_taille`). Une ligne commune
     absente de toute l'étude reste commune."""
@@ -162,15 +209,26 @@ def _composition(devis, avec, lignes):
 
     gardees, sans, prix = [], [], {}
     deux = (devis.etude_params or {}).get('scenario') == SCENARIO_LES_DEUX
-    for ligne in devis.lignes.select_related('produit', 'lot').order_by('ordre', 'id'):
-        if not ligne.produit_id or ligne.optionnelle or ligne.ligne_composee is False:
-            gardees.append(ligne)
+    lues = []
+    for ligne in devis.lignes.select_related(
+            'lot', 'produit__fiche_technique', 'produit__categorie').order_by('ordre', 'id'):
+        if not ligne.produit_id or ligne.optionnelle:
+            lues.append((ligne, False, False))
             continue
         dans_sans, dans_avec = panier_de_ligne(ligne.variante, ligne.role_devis, texte_classement(
             ligne.designation, ligne.produit.nom))
-        if deux and dans_sans:
+        lues.append((ligne, deux and dans_sans, dans_avec or not deux))
+    tiennent = _tiennent_lieu(
+        [li for li, _sans, dans_avec in lues if dans_avec and li.ligne_composee is False],
+        [li for li, _sans, dans_avec in lues if dans_avec and li.ligne_composee is not False], avec)
+    for ligne, dans_sans, dans_avec in lues:
+        if not ligne.produit_id or ligne.optionnelle or (
+                ligne.ligne_composee is False and ligne.pk not in tiennent):
+            gardees.append(ligne)
+            continue
+        if dans_sans:
             sans.append(ligne)
-        if dans_avec or not deux:
+        if dans_avec:
             prix.setdefault(ligne.produit_id, ligne)
 
     def reprise(ligne):
@@ -228,7 +286,6 @@ def _ecrire(devis, avec, nombre, maxi, lignes, user, *, garder=True):
 
     from .etude_ci_batterie import CLE_BANQUE_RECOMMANDEE
     from .etude_schema import ECRAN, MOTEUR_CI, ecrire
-    from .lignes import creer_ligne, noter_ligne_ajoutee
     from .modifiabilite import rebaser_echeancier, ttc_du_devis
     from .pipeline import MODE_ECRIRE, ORIGINE_AUTO, IntentionDevis, appliquer
     composition, sans_article = (_composition(devis, avec, lignes) if garder
@@ -243,9 +300,7 @@ def _ecrire(devis, avec, nombre, maxi, lignes, user, *, garder=True):
         appliquer(devis, IntentionDevis(
             origine=ORIGINE_AUTO, mode=MODE_ECRIRE, company=devis.company, user=user,
             lead=devis.lead, mode_installation=devis.mode_installation.lower(),
-            composition=composition))
-        for champs in sans_article:
-            noter_ligne_ajoutee(creer_ligne(devis, **champs))
+            composition=composition, lignes_sans_article=tuple(sans_article)))
         try:
             rebaser_echeancier(devis, ttc_avant=ttc_avant)
         except EcheancierIncoherent as exc:
