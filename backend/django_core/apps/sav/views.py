@@ -3088,17 +3088,18 @@ class WarrantyClaimViewSet(EcritureSansMentionMixin, IdempotentCreateMixin,
     def _poser_dates_statut(claim):
         """ASAV37 — le serveur pose ``date_envoi_fournisseur`` (envoi) et
         ``date_resolution`` (résolu / refusé) à la transition, si vides
-        (date locale Maroc). Éditer un autre champ ne les touche jamais."""
+        (date locale Maroc). Quitter résolu / refusé vide ``date_resolution``.
+        Éditer un autre champ ne les touche pas."""
         champs = []
         aujourdhui = timezone.localdate()
         if (claim.statut == WarrantyClaim.Statut.ENVOYE
                 and not claim.date_envoi_fournisseur):
             claim.date_envoi_fournisseur = aujourdhui
             champs.append('date_envoi_fournisseur')
-        if (claim.statut in (WarrantyClaim.Statut.RESOLU,
-                             WarrantyClaim.Statut.REFUSE)
-                and not claim.date_resolution):
-            claim.date_resolution = aujourdhui
+        clos = claim.statut in (WarrantyClaim.Statut.RESOLU,
+                                WarrantyClaim.Statut.REFUSE)
+        if clos != bool(claim.date_resolution):
+            claim.date_resolution = aujourdhui if clos else None
             champs.append('date_resolution')
         if champs:
             claim.save(update_fields=champs)
