@@ -7,6 +7,7 @@ from django.db.models import (
     BooleanField as ModelBooleanField, CharField as ModelCharField,
     DecimalField as ModelDecimalField, TextField as ModelTextField,
 )
+from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.fields import SkipField
@@ -119,6 +120,23 @@ class _DateSiAnnotee(serializers.DateTimeField):
         if not hasattr(instance, self.source):
             raise SkipField
         return super().get_attribute(instance)
+
+
+class _CleDeListeFacultative(OpenApiSerializerExtension):
+    """Schéma seul : ``dernier_contact_le`` n'est servie que par la liste,
+    le contrat ne l'exige donc nulle part (api-fuzz, PR 1817)."""
+    target_class = 'apps.crm.serializers_lead.LeadSerializer'
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(
+            self.target, direction, bypass_extensions=True)
+        requis = [cle for cle in schema.get('required', [])
+                  if cle != 'dernier_contact_le']
+        if requis:
+            schema['required'] = requis
+        else:
+            schema.pop('required', None)
+        return schema
 
 
 class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,

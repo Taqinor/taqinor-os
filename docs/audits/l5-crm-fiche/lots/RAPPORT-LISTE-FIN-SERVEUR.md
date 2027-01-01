@@ -1,7 +1,6 @@
 # Rapport final de la session serveur — lot « finir la liste des leads »
 
-Branche `l5-crm-fiche/liste-fin-serveur`, partie de `origin/main` (47fd109476). Tête du code : **f94e9f797b** (le commit
-de ce rapport vient après, sans code). Aucune PR ouverte par cette session, aucune migration, rien dans `frontend/`.
+Branche `l5-crm-fiche/liste-fin-serveur`, partie de `origin/main` (47fd109476). Tête du code : le commit qui porte ce rapport (correctif de la CI de la PR 1817 compris). Aucune PR ouverte par cette session, aucune migration, rien dans `frontend/`.
 Chemins des tests : sous `backend/django_core/apps/crm/`.
 
 ## Noms servis (pour la session écran)
@@ -90,6 +89,28 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
 - Message clair, rattaché au champ `parc_raison`, avec les deux issues essayées : `tests_mry22_motif_obligatoire.py:60`.
 - Non fait : le lot en masse affiche encore « aucun parcage à 0 touche » dans ses fiches sautées ; ce texte est lu tel
   quel par `tests_suivi_e19_parquer_au_froid.py` (fichier du suivi).
+
+## Correctifs après la CI de la PR 1817 (tête 29f97a42c3)
+
+- **`api-fuzz-pr (0)`, six constats « dernier_contact_le is a required property »** : le schéma exigeait la clé sur la
+  fiche, la création, l'archivage, alors qu'elle n'est servie que par la liste. Corrigé côté schéma seulement
+  (`serializers_lead.py`, `_CleDeListeFacultative`) : la clé reste décrite, elle n'est plus exigée. Ce qui est servi
+  ne change pas : la fiche seule ne porte toujours pas la clé — **l'écran ne doit pas y lire « jamais »**.
+  Test : `tests_mry20_tentatives.py:228` (`test_le_schema_n_exige_la_cle_nulle_part`), rouge avant, vert après.
+  `check_openapi_schema.py --write` rejoué : l'instantané ne bouge pas (il ne liste pas les clés exigées).
+  Non rejoué ici : le fuzz lui-même (pas de Docker sur ce poste).
+- **`check_api_shapes` et `codemap_fingerprint --check`** : VERTS sur cette branche, rouges seulement sur la branche
+  fusionnée (`l5-crm-fiche/liste-fin`). Ils se régénèrent donc là-bas, après la refusion :
+  `python scripts/check_api_shapes.py --write` puis `python scripts/codemap_fingerprint.py --write`. Seul fichier ajouté
+  hors rapport entre les deux branches : `frontend/src/pages/crm/leads/useCompteursLeads.js`. La cause exacte du
+  retard de `docs/api-contracts.md` n'a pas été cherchée plus loin.
+  La ligne de `docs/CODEMAP.md` pour ce lot (route des compteurs, tri, clé, garde) est écrite ici.
+- **`check_frontend_query_params`** (`useCompteursLeads.js:90`, à la session écran) : les huit paramètres de
+  `leads/compteurs` sont déclarés sur la vue (`tests_yopsb13_lead_query_budget.py:313` le tient).
+- **`backend-tests`** : lots 0, 1, 2, 4, 5, 6, 7 verts sur 29f97a42c3 ; le 3 encore en cours à l'écriture. Les 122
+  échecs et 14 erreurs des visites vus ici étaient donc, pour les lots finis, ce poste (MinIO absent).
+- **`frontend-vitest` (1) et (2)** : `RelanceEtapeRow.cockpit_controle.test.jsx`, deux tests de date
+  (« 23:30 UTC = le lendemain ») — fichier non touché par ce lot ; à la session écran ou à l'orchestrateur.
 
 ## Diff exact de `apps/visites/selectors_delais.py`
 
