@@ -427,6 +427,8 @@ def _lien(edition, lien):
     """Pose ou retire le lien ERP (cible ∈ `CibleLiable` ET visible : sinon 400 sur `lien`)."""
     tache = edition.tache
     avant = _lien_courant(tache)
+    if avant and tache.lien_etat == LienEtat.EFFACE:
+        avant['etat'] = LienEtat.EFFACE.value  # « Annuler » le repose effacé
     if lien is None:
         tache.content_type, tache.object_id = None, None
         tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = '', '', None
@@ -437,7 +439,7 @@ def _lien(edition, lien):
         tache.object_id = lien['id']
         tache.lien_etat, tache.lien_verifie_le = LienEtat.OK, timezone.now()
         tache.lien_libelle = libelle_de_cible(edition.user, lien['cible'], lien['id']) or ''
-    if _lien_courant(tache) != avant:
+    if _lien_courant(tache) != (avant and {'cible': avant['cible'], 'id': avant['id']}):
         edition.avant['lien'] = avant
         edition.ecrire |= {'content_type', 'object_id', 'lien_etat', 'lien_libelle', 'lien_verifie_le'}
 
