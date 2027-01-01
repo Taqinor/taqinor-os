@@ -717,9 +717,10 @@ def notify(user, event_type, title, body='', link=None, company=None,
             objet, phrase, auteur_a_ecrire(auteur),
             dossier or cle_d_approbation(approval_action), link))
 
-    from .regroupement import regrouper
+    from .regroupement import attendre, regrouper
     repetee = regrouper(ligne_cloche) if prefs.get('in_app') else None
     if repetee is not None:  # NT-24 — ni nouvelle ligne, ni second push
+        attendre(repetee)
         return repetee
 
     if programmee_pour is not None:
@@ -757,6 +758,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
                 user, company, event_type, channel='in_app', ok=True,
                 instance=created)
 
+    if attendre(created):  # NT-28
+        return created
     # Diffusions hors-app : best-effort, chacune isolée. APAR18 — DIFFÉRÉES
     # au commit de la transaction de l'émetteur : une notification émise dans
     # une transaction ensuite ANNULÉE (devis repassé en brouillon, paiement

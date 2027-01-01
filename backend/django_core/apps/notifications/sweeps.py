@@ -895,6 +895,13 @@ def livrer_differees(now=None):
     return total
 
 
+@shared_task(name='notifications.envoyer_apres_retouches')
+def envoyer_apres_retouches(pk, touchee):
+    """NT-28 — l'envoi d'une ligne, une minute après sa dernière retouche."""
+    from .regroupement import envoyer
+    return envoyer(pk, touchee)
+
+
 @shared_task(name='notifications.sweep_hot_leads')
 def sweep_hot_leads(now=None):
     """QX31be / CAD132 — balayage rapide (toutes les 15 min) : escalade les

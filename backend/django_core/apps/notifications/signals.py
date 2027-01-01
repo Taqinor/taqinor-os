@@ -41,7 +41,7 @@ from core.events import abonne_best_effort
 from core.numbering import est_reference_exemple
 
 from . import traitees
-from .gabarit import confie, objet_de
+from .gabarit import OBJET_MAX, confie, objet_de
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
 
@@ -69,6 +69,13 @@ def lead_pre_save(sender, instance, **kwargs):
     setattr(instance, _OLD_OWNER_ATTR, old)
 
 
+def textes_du_lead(lead):
+    """Ce qui nomme le prospect dans sa ligne « Nouveau lead assigné »."""
+    ville = getattr(lead, 'ville', '') or ''
+    return {'body': (lead.nom or '') + (f' — {ville}' if ville else ''),
+            'objet': objet_de(lead)[:OBJET_MAX]}
+
+
 def lead_post_save(sender, instance, created, **kwargs):
     old_owner = getattr(instance, _OLD_OWNER_ATTR, None)
     new_owner = instance.owner_id
@@ -82,18 +89,16 @@ def lead_post_save(sender, instance, created, **kwargs):
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
     try:
-        ville = getattr(instance, 'ville', '') or ''
         notify(
             user=instance.owner,
             event_type=EventType.LEAD_ASSIGNED,
             title='Nouveau lead assigné',
-            body=(instance.nom or '') + (f' — {ville}' if ville else ''),
             # WIR176 — `/leads/<pk>` n'existe pas côté front ; LeadsPage
             # consomme `?lead=<pk>` (même format que `_lead_id_from_link`
             # dans sweeps.py, à préserver).
             link=f'/crm/leads?lead={instance.pk}',
             reason='assigne_a_vous',  # VX212(a)
-            objet=objet_de(instance), phrase=confie('ce prospect', current_user()),
+            **textes_du_lead(instance), phrase=confie('ce prospect', current_user()),
         )
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception('notify LEAD_ASSIGNED failed (lead %s)', instance.pk)

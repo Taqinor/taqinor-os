@@ -3,10 +3,16 @@
 Le client ouvre cinq fois son devis en une heure : une ligne qui compte
 « ×5 » avec la dernière heure, et un seul push. Une ligne encore retenue par la
 nuit absorbe toutes les répétitions de la nuit.
+
+NT-28 — ce qui se retouche n'envoie qu'une fois, à la fin : la ligne est tout
+de suite dans la cloche, l'envoi hors de l'application attend une minute sans
+nouvelle retouche, puis relit le dossier. Une ligne classée ou lue entre-temps
+n'envoie rien.
 """
 from __future__ import annotations
 
 import datetime
+import logging
 
 from django.db import transaction
 from django.utils import timezone
@@ -14,15 +20,25 @@ from django.utils import timezone
 from .models import Notification
 from .types_evenements import EventType
 
+logger = logging.getLogger(__name__)
+
 FENETRE = datetime.timedelta(hours=1)
 #: Les types dont chaque émission répète la précédente du même dossier.
 REPETITIFS = frozenset({EventType.DEVIS_OPENED})
+#: Les types qu'une correction dans la minute remplace.
+RETOUCHES = frozenset({
+    EventType.LEAD_ASSIGNED, EventType.SAV_TICKET_OPENED,
+    EventType.SAV_TICKET_ASSIGNE,
+})
+ATTENTE = datetime.timedelta(minutes=1)
 
 
 def regrouper(ligne, maintenant=None):
     """Met à jour la ligne déjà reçue dont ``ligne`` (les colonnes d'une
     notification à écrire) est la répétition, et la rend ; sinon ``None``."""
-    if ligne['event_type'] not in REPETITIFS or not ligne['dossier']:
+    retouche = ligne['event_type'] in RETOUCHES
+    if not ligne['dossier'] or not (
+            retouche or ligne['event_type'] in REPETITIFS):
         return None
     maintenant = maintenant or timezone.now()
     with transaction.atomic():
@@ -33,15 +49,75 @@ def regrouper(ligne, maintenant=None):
         if deja is None:
             return None
         premiere = deja.premiere_le or deja.created_at
-        if (deja.programmee_pour is None
-                and maintenant - premiere > FENETRE):
+        depuis, fenetre = (deja.created_at, ATTENTE) if retouche \
+            else (premiere, FENETRE)
+        if deja.programmee_pour is None and maintenant - depuis > fenetre:
             return None
         for champ in ('title', 'body', 'link', 'objet', 'phrase'):
             setattr(deja, champ, ligne[champ])
         deja.auteur_id = ligne['auteur_id']
-        deja.occurrences += 1
-        deja.premiere_le = premiere
+        if not retouche:
+            deja.occurrences += 1
+            deja.premiere_le = premiere
         deja.created_at = maintenant
         deja.read, deja.read_at = False, None
         deja.save()
         return deja
+
+
+def attendre(ligne):
+    """True si l'envoi hors de l'application de ``ligne`` est pris en charge
+    ici : il partira une minute après la dernière retouche."""
+    if ligne is None or ligne.event_type not in RETOUCHES:
+        return False
+    if ligne.programmee_pour is None:
+        pk, touchee = ligne.pk, ligne.created_at.isoformat()
+        transaction.on_commit(lambda: _planifier(pk, touchee))
+    return True
+
+
+def _planifier(pk, touchee):
+    from .sweeps import envoyer_apres_retouches
+    try:
+        envoyer_apres_retouches.apply_async(
+            (pk, touchee), countdown=ATTENTE.total_seconds(), retry=False)
+    except Exception:  # noqa: BLE001 — sans file d'attente, l'envoi part (D-ENF22-BLE001)
+        logger.warning('NT-28 : attente impossible, envoi immédiat (%s)', pk,
+                       exc_info=True)
+        envoyer(pk, touchee)
+
+
+def _relire(ligne):
+    """Le dossier a pu changer pendant l'attente ; False s'il a disparu."""
+    if ligne.event_type != EventType.LEAD_ASSIGNED:
+        return True
+    from apps.crm.models import Lead
+
+    from .signals import textes_du_lead
+    cle = ligne.dossier.partition(':')[2]
+    lead = Lead.objects.filter(company=ligne.company_id, pk=cle).first() \
+        if cle.isdigit() else None
+    if lead is None:
+        return False
+    for champ, valeur in textes_du_lead(lead).items():
+        setattr(ligne, champ, valeur)
+    ligne.save(update_fields=['body', 'objet'])
+    return True
+
+
+def envoyer(pk, touchee):
+    """L'envoi attendu de la ligne ``pk``, sauf si elle a été retouchée depuis
+    ``touchee``, lue ou classée. Rend True s'il est parti."""
+    from .services import _diffuser_hors_app, resolve_prefs
+    ligne = Notification.objects.select_related('recipient', 'company').filter(
+        pk=pk, read=False, terminee_le__isnull=True,
+        programmee_pour__isnull=True).first()
+    if ligne is None or ligne.created_at.isoformat() != touchee:
+        return False
+    if not ligne.recipient.is_active or not _relire(ligne):
+        return False
+    _diffuser_hors_app(
+        ligne.recipient, ligne.company, ligne.event_type, ligne.title,
+        ligne.body, ligne.link or None,
+        resolve_prefs(ligne.recipient, ligne.event_type), instance=ligne)
+    return True

@@ -7,9 +7,39 @@ from django.utils import timezone
 from apps.crm.models import Lead
 from apps.crm.services import notify_devis_opened
 
+from . import regroupement
 from .models import Notification, NotificationPreference
 from .tests_signals import SocleRoles
 from .types_evenements import EventType
+
+
+class RetouchesTests(SocleRoles):
+    def test_trois_retouches_en_une_minute_un_envoi_a_jour(self):
+        autre = self.compte('nt-autre-commercial')
+        attendus = []
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, mock.patch(
+                    'apps.notifications.sweeps.envoyer_apres_retouches'
+                    '.apply_async') as plus_tard, \
+                self.captureOnCommitCallbacks(execute=True):
+            lead = Lead.objects.create(
+                company=self.company, nom='Essai', owner=self.commercial)
+            lead.owner = autre
+            lead.save()
+            lead.owner = self.commercial
+            lead.save()
+            lead.nom = 'Nom corrigé'
+            lead.save()
+        push.assert_not_called()
+        attendus = [appel.args[0] for appel in plus_tard.call_args_list]
+        self.assertEqual(len(attendus), 3)
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as push:
+            partis = [regroupement.envoyer(*envoi) for envoi in attendus]
+        self.assertEqual(partis, [False, False, True])
+        self.assertEqual(push.call_args.args[0], self.commercial)
+        self.assertEqual(
+            push.call_args.kwargs['notification'].body, 'Nom corrigé')
 
 
 class RegroupementTests(SocleRoles):
