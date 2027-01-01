@@ -1,7 +1,7 @@
 // Les fenêtres que la page des leads ouvre par-dessus ses vues : planification, doublons,
 // import, acceptation d'un devis, saisie express.
 import { useDispatch } from 'react-redux'
-import { leadStagePatched } from '../../../features/crm/store/crmSlice'
+import { creerLeadPuisRelire, leadStagePatched } from '../../../features/crm/store/crmSlice'
 import { CONVERSION_STAGE } from '../../../features/crm/stages'
 import CallLogPopover from '../../../features/crm/CallLogPopover'
 import ExcelImport from '../../../components/ExcelImport'
@@ -13,7 +13,7 @@ export default function ModalesLeads({
   relanceLead, setRelanceLead, relanceOuverte, setRelanceOuverte, relire, refetch,
   showDoublons, fermerDoublons, refreshDoublonsCount, showImport, setShowImport, dialogueSaisie,
   signeLead, setSigneLead, signeSaisie, setSigneSaisie, rouvrirSigne,
-  showExpressModal, fermerExpress, creerExpress, ouvrirDoublonExpress,
+  showExpressModal, setShowExpressModal, ouvrirLeadCree, ouvrirFormulaireComplet, onOpenDuplicate,
 }) {
   const dispatch = useDispatch()
   return (
@@ -75,13 +75,15 @@ export default function ModalesLeads({
         />
       )}
 
-      {/* FG35 — Lead express quick capture */}
+      {/* FG35 — saisie courte d'un lead */}
       {showExpressModal && (
         <LeadExpressModal
-          onClose={fermerExpress}
-          creer={creerExpress}
-          // L5F-185 — numéro déjà connu : « Ouvrir » ouvre la fiche trouvée ; la saisie ne se ferme qu'une fois la fiche lue.
-          onOuvrirDoublon={ouvrirDoublonExpress}
+          onClose={() => setShowExpressModal(false)}
+          creer={(payload) => dispatch(creerLeadPuisRelire(payload))}
+          onSaved={ouvrirLeadCree}
+          onFormulaireComplet={ouvrirFormulaireComplet}
+          // L5F-185 — la saisie ne se ferme qu'une fois la fiche lue : une lecture ratée ne perd rien.
+          onOuvrirDoublon={(d) => onOpenDuplicate(d.id, () => setShowExpressModal(false))}
         />
       )}
     </>

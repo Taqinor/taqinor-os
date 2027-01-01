@@ -490,4 +490,12 @@ describe('ForecastView — liste lue en partie', () => {
     expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
   })
+
+  it('L5F-127 : un mois sans carte ne propose pas d\'y déposer un lead avant la fin de la lecture', () => {
+    const { rerender } = render(partielle(<ForecastView leads={lot(1)} />))
+    expect(document.body.textContent).not.toContain('Déposer un lead ici')
+    expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
+    rerender(<ForecastView leads={lot(1)} />)
+    expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+  })
 })

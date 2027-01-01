@@ -2,10 +2,10 @@
 // rien, plus), sa date en clair et l'action. Les règles de retard et d'échéance
 // sont celles des groupes d'urgence : rien n'est recompté ici.
 import {
-  CONTACTED_STAGE, FOLLOW_UP_STAGE, NEW_STAGE, QUOTE_SENT_STAGE,
+  CONTACTED_STAGE, FOLLOW_UP_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, isPerdu, relanceEnRetard,
 } from '../../../../features/crm/stages'
 import { todayLocalIso } from '../../../../lib/dateLocale'
-import { GROUPES_URGENCE, echeances, estEnRetard, rappelDepasse } from './groupesUrgence'
+import { GROUPES_URGENCE, echeances, estEnRetard } from './groupesUrgence'
 
 const VERBES = {
   [NEW_STAGE]: 'Premier appel',
@@ -35,6 +35,8 @@ const jourEnClair = (jour, semaine = true) => {
 /** `{ etat, date, action, jours }` ; `jours` : le nombre servi, sinon null ;
     `rappel` (seulement s'il y en a un) : la date du rappel manuel dépassé. */
 export function prochaineActionListe(lead) {
+  // Un lead perdu n'a rien à faire et n'est jamais en retard.
+  if (isPerdu(lead)) return { etat: 'rien', date: 'Perdu', action: null, jours: null }
   const [echeance] = echeances(lead)
   const jour = echeance?.slice(0, 10)
   const heure = echeance?.slice(11)
@@ -46,7 +48,7 @@ export function prochaineActionListe(lead) {
   if (estEnRetard(lead)) {
     const jours = lead.jours_ouvres_retard
     // Un rappel manuel dépassé s'écrit avec sa date, nombre servi ou non.
-    const rappel = rappelDepasse(lead)
+    const rappel = relanceEnRetard(lead, { rappelSeul: true })
     const enClair = rappel && jourEnClair(rappel, false)
     const date = enClair ? `En retard · ${enClair}` : 'En retard'
     return {

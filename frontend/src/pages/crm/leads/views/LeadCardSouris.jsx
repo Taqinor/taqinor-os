@@ -2,10 +2,12 @@
 // (révélé au survol ou au focus).
 import { Zap } from 'lucide-react'
 import { raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import useRegleReglages from '../../../../features/crm/workspace/useRegleReglages'
 import LeadCardArticle from './LeadCardArticle'
 
 export default function LeadCardSouris(vue) {
   const { lead, onAutoQuote, devisAutoOk, devisReady, roofReady, releveEau } = vue
+  const regle = useRegleReglages()
   return (
     <LeadCardArticle
       {...vue}
@@ -21,7 +23,7 @@ export default function LeadCardSouris(vue) {
               disabled={!devisAutoOk}
               title={devisAutoOk
                 ? (roofReady ? 'Devis auto — repère toit disponible' : 'Devis auto')
-                : (devisReady ? raisonCatalogueCi(lead.devis_auto)
+                : (devisReady ? raisonCatalogueCi(lead.devis_auto, regle)
                   : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'))}
               aria-label="Devis auto"
               onPointerDown={(e) => e.stopPropagation()}

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import api from '../../../api/axios'
-import PlaybookChecklistPanel from '../../../pages/crm/leads/PlaybookChecklistPanel'
+import PlaybookChecklistPanel from './PlaybookChecklistPanel'
 
 vi.mock('../../../api/axios', () => ({
   default: { get: vi.fn(), post: vi.fn() },

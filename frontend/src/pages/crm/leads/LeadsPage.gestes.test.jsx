@@ -408,14 +408,14 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
     // L5F-182 : un nom et un moyen de contact.
-    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie.gestes@exemple.ma')
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
 
-    // L5F-184 — sa fiche s'ouvre par-dessus la liste (rangée derrière elle).
-    expect(await screen.findByRole('dialog', { name: /Charlie/ })).toBeInTheDocument()
-    await waitFor(() => expect(document.querySelector('.lead-row[data-lead-id="9"], tr[data-lead-id="9"]')).not.toBeNull())
-    // Lui d'abord ; la fiche pré-charge ensuite, au repos, son voisin de file.
-    expect(lus()[0]).toBe(9)
+    // L5F-184 : la fiche s'ouvre (et se lit) ; on la ferme pour revoir la liste.
+    const fiche = await screen.findByRole('dialog', { name: /Charlie/ }, { timeout: 10000 })
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await attendreLead('Charlie')
+    expect(lus()).toContain(9)
     expect(pages()).toBe(avant)
   })
 

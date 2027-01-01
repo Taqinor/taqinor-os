@@ -178,7 +178,7 @@ class LeadCadenceActionsMixin:
             return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         return super().get_permissions()
 
-    @extend_schema(request=sd.corps('CrmAppliquerPlanRequest', plan_id=serializers.IntegerField()),
+    @extend_schema(request=sd.corps('CrmAppliquerPlanRequest', plan_id=serializers.IntegerField(min_value=1)),
                    responses=sd.liste('CrmPlanActivites'))
     @action(detail=True, methods=['post'], url_path='appliquer-plan',
             permission_classes=[IsResponsableOrAdmin])

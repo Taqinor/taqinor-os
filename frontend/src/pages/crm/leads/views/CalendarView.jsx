@@ -8,15 +8,13 @@ import { AlertTriangle } from 'lucide-react'
 import {
   STAGE_LABELS,
   STAGE_COLORS,
-  isPerdu,
+  isPerdu, nomLead, relanceEnRetard,
 } from '../../../../features/crm/stages'
 import { Segmented } from '../../../../ui'
 import MonthGrid, { localKey } from '../../../../components/MonthGrid'
 import CelluleCalendrier from '../../../../ui/CelluleCalendrier'
 import { NombresExacts } from '../nombresExacts'
 import AvisListeIncomplete from './AvisListeIncomplete'
-import { dateRelanceEnRetard } from './groupesUrgence'
-import { nomLead } from '../nomLeadModale'
 
 const MAX_CHIPS_PER_DAY = 3
 const MAX_UNDATED_CHIPS = 20
@@ -46,8 +44,6 @@ function ownerColor(name) {
   return OWNER_PALETTE[h % OWNER_PALETTE.length]
 }
 
-const leadName = (lead) => nomLead(lead) || '(Sans nom)'
-
 // Couleur de la pastille selon la dimension choisie (étape ou responsable) ;
 // un lead perdu reste rouge quelle que soit la dimension.
 function chipColor(lead, colorBy) {
@@ -59,7 +55,7 @@ function chipColor(lead, colorBy) {
 function LeadChip({ lead, onOpenLead, colorBy, kind = 'relance' }) {
   const perdu = isPerdu(lead)
   const dot = chipColor(lead, colorBy)
-  const name = leadName(lead)
+  const name = nomLead(lead) || '(Sans nom)'
   const stageLabel = STAGE_LABELS[lead.stage] ?? lead.stage ?? ''
   const ownerLabel = lead.owner_nom || 'Non assigné'
   const dim = colorBy === 'owner' ? ownerLabel : stageLabel
@@ -69,7 +65,7 @@ function LeadChip({ lead, onOpenLead, colorBy, kind = 'relance' }) {
   // porte déjà son propre signal (pastille rouge) — pas de double marquage.
   // Ne concerne QUE la relance (kind='visite' reste hors périmètre de cette
   // tâche, le double-affichage relance+visite étant conservé tel quel).
-  const enRetard = !perdu && kind === 'relance' && dateRelanceEnRetard(lead)
+  const enRetard = kind === 'relance' && !!relanceEnRetard(lead)
   const titre = perdu
     ? `${name} — Perdu (${dim})`
     : `${name} — ${kind === 'visite' ? 'Visite' : 'Relance'}${enRetard ? ' en retard' : ''} · ${dim}`

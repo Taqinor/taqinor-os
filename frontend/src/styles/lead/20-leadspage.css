@@ -168,9 +168,7 @@
   }
   .lp-page .lp-bandeau-recherche input {
     height: 40px;
-    border: 1px solid var(--texte-3); /* L5F-186 : 3 pour 1 au moins sur --surface-3 (--contour-champ : 2,9) */
     border-radius: var(--r-bouton);
-    background: var(--surface-3);
     font-size: var(--t-14);
   }
   .lp-page .lp-bandeau .lp-header-actions { flex-wrap: nowrap; }
@@ -425,22 +423,45 @@
   .lp-page .lp-controlbar .fb-search input { height: 44px; font-size: var(--t-16); }
 }
 
-/* L5F-187 — légende de la vue Carte : une pastille de la couleur de l'étape, puis son nom. */
-.carte-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 10px; font-size: var(--t-13); }
-.carte-legend-item { display: inline-flex; align-items: center; gap: 6px; }
-.carte-legend-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-
 /* Téléphone, hors du titre de groupe : la mention a la taille de son lien. */
 @media (max-width: 768px) {
   .lp-page > .lp-masquees { display: flex; align-items: center; gap: 4px; color: var(--texte-2); font-size: var(--t-13); }
   /* L5F-188 — par étape, elle vient sous les colonnes : arrivée après elles, elle les poussait de 44 px. */
   .lp-page[data-view="kanban"] > .lp-masquees { order: 1; }
 }
-/* L5F-186 — au clavier, le contrôle actif se voit partout (3 pour 1 au moins).
-   L'or n'en donnait que 1,92 ; et les boutons dont l'ombre est réécrite plus
-   haut perdaient leur halo `.focus-ring`. */
-.lp-page.crm-jetons :is(a, button, [role="button"], [tabindex]):not(.focus-ring):focus-visible,
-.lp-page.crm-jetons :is(.lp-bandeau, .lp-vues, .lp-pied) button.focus-ring:focus-visible {
-  outline: 2px solid var(--ring);
+
+/* ── L5F-186 : tout se lit (texte 4,5 pour 1 ; contour et focus 3 pour 1). ── */
+.lp-page .fb-search input {
+  border: 1px solid var(--contour-champ);
+  background: var(--surface);
 }
-.lp-page.crm-jetons :is(.lp-bandeau, .lp-vues, .lp-pied) button.focus-ring:focus-visible { outline-offset: 2px; }
+/* Passe devant les ombres posées plus haut, qui effaçaient le repère de focus. */
+.lp-page :is(a, button, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--lien);
+  outline-offset: 2px;
+}
+/* « Suivi par » sans le droit de réattribuer : inactif, mais toujours lisible. */
+.lp-page .ap-trigger:disabled { opacity: 1; }
+
+/* ── L5F-187 : un seul bouton plein, aucun or ; la légende de la carte se lit. ── */
+/* Une case cochée de la liste est en bleu nuit, jamais en or. */
+.lp-page [role="checkbox"][data-state]:not([data-state="unchecked"]) {
+  border-color: var(--nuit);
+  background: var(--nuit);
+  color: var(--surface);
+}
+.lp-page .carte-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-bouton);
+  background: var(--surface);
+  font-size: var(--t-12);
+}
+.lp-page .carte-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.lp-page .carte-legend-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+/* En bloc : « 3 / 8 » garde ses seules espaces de texte. */
+.lp-page .carte-legend-total { display: block; margin-left: auto; }

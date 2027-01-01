@@ -21,7 +21,7 @@ import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
 import PhraseExemple from '../../../onboarding/priseEnMain/PhraseExemple'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
-import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
+import AppointmentBooker from '../AppointmentBooker'
 import ValeurLue from '../ValeurLue'
 import { dateLue } from '../lectureValeur'
 

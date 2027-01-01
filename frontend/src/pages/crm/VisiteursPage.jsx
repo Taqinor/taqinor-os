@@ -11,7 +11,7 @@ import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPer
 import { frenchError } from '../../lib/frenchError'
 import { formatDateTime } from '../../lib/format'
 import { TableauNu } from '../../ui/TableauDefilant'
-import { nomLead } from './leads/nomLeadModale'
+import { nomLead } from '../../features/crm/stages'
 
 /* ============================================================================
    VIS1 (fondateur 14/09/2026) — écran « Visiteurs & alertes » (`/crm/

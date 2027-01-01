@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
-import SalleVenteAnalyticsBadge from '../../../pages/crm/leads/SalleVenteAnalyticsBadge'
+import SalleVenteAnalyticsBadge from './SalleVenteAnalyticsBadge'
 
 vi.mock('../../../api/crmApi', () => ({
   default: { getLeadSalleVenteAnalytics: vi.fn() },

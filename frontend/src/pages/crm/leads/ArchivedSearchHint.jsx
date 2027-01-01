@@ -1,6 +1,8 @@
+import { useContext } from 'react'
 import { Button } from '../../../ui'
 import { STAGE_LABELS } from '../../../features/crm/stages'
-import { nomLead } from './nomLeadModale'
+import { nomLead } from '../../../features/crm/stages'
+import { RechercheEnCours } from './nombresExacts'
 
 const NOMMES = 3
 const direLead = (l) => [
@@ -21,6 +23,7 @@ const direLead = (l) => [
 export default function ArchivedSearchHint({
   q, archived, count, recherche, complet = true, loading, onWiden, onSansFiltres,
 }) {
+  const enCours = useContext(RechercheEnCours)
   const texte = String(q || '').trim()
   if (loading || !texte) return null
   const { suspendus = [], hors = [], ecartes = 0 } = recherche ?? {}
@@ -51,7 +54,8 @@ export default function ArchivedSearchHint({
       )}
       {aElargir && (
         <p className="w-full">
-          {rien && (complet
+          {rien && enCours && 'Recherche…'}
+          {rien && !enCours && (complet
             ? `Aucun lead actif ne correspond à « ${texte} ».`
             : `Rien trouvé pour « ${texte} » parmi les leads déjà lus.`)}
           {!rien && 'Les leads archivés ne sont pas cherchés.'}{' '}

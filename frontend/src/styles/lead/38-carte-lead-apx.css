@@ -103,6 +103,10 @@
   bottom: 0;
   width: 10px;
 }
+/* Au doigt, pas de bulle à survoler : le liseré rend sa bande à la case (44 px). */
+@media (hover: none) {
+  .kb-card--lead .kb-card-stagne { pointer-events: none; }
+}
 
 /* ---- L2 ---- */
 .kb-card--lead .kb-card-value {

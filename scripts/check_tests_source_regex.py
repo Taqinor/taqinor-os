@@ -168,16 +168,7 @@ CRM_SCAN_ROOTS: tuple[Path, ...] = (
     ROOT / "frontend" / "src" / "features" / "crm",
 )
 
-_CRM_RAISON_GELEE = (
-    "CRX41 (2026-09-02) - cliquet du STOCK CRM existant : composant React "
-    "sous pages/crm ou features/crm non importable pur sous node --test "
-    "(wiring Redux/API/Router reel) - verifie son cablage par lecture de "
-    "SOURCE ; reecriture en montage DOM = CRXB7 (GATED), jamais ici."
-)
-
-CRM_ALLOWLIST: dict[str, str] = {
-    "frontend/src/pages/crm/leads/VX95ForgivenessKanbanArchive.test.mjs": _CRM_RAISON_GELEE,
-}
+CRM_ALLOWLIST: dict[str, str] = {}
 
 
 def uses_pattern(path: Path) -> bool:

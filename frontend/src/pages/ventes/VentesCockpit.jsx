@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { Plus, ShoppingCart, CalendarClock } from 'lucide-react'
+import { Plus, ShoppingCart, CalendarClock, AlertTriangle } from 'lucide-react'
 import { ModuleHero } from '../../ui/module'
 import { Button } from '../../ui'
 import { fetchDevis, fetchFactures } from '../../features/ventes/store/ventesSlice'
@@ -68,6 +68,9 @@ export default function VentesCockpit() {
           <>
             <Button onClick={() => navigate('/ventes/devis/nouveau')}>
               <Plus /> Nouveau devis
+            </Button>
+            <Button variant="outline" onClick={() => navigate('/ventes/devis/action-requise')}>
+              <AlertTriangle /> Action requise
             </Button>
             <Button variant="outline" onClick={() => navigate('/ventes/bons-commande')}>
               <ShoppingCart /> Bons de commande
