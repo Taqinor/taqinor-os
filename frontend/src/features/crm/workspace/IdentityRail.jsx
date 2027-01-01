@@ -7,6 +7,8 @@ import PanneauAction from './PanneauAction'
 import { getField, leadOppose } from './draftCore'
 import { contactDuLead, refusWhatsApp } from './contactLead'
 import etatDevisAuto from './etatDevisAuto'
+import useRegleReglages from './useRegleReglages'
+import LiensReglagesCi from './LiensReglagesCi'
 import useOuvrirCalepinage from './useOuvrirCalepinage'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
@@ -47,7 +49,7 @@ export default function IdentityRail({
   const oppose = leadOppose(state)
   const pompage = getField(state, 'type_installation') === 'agricole' // ACAL1269
   const peutModifier = useDroitMetier('crm_modifier') // ADRG20
-  const devisAuto = etatDevisAuto(server)
+  const devisAuto = etatDevisAuto(server, useRegleReglages())
   const { conceptionCalepinage } = lireConception(server)
   const calepinage = useOuvrirCalepinage({ leadId, pompage, existe: !!conceptionCalepinage })
 
@@ -64,6 +66,7 @@ export default function IdentityRail({
 
   // L5F-240 — au téléphone, la même pièce est posée dans le groupe « Devis et conception ».
   const chiffres = (
+    <>
     <ChiffresDossier
       state={state}
       onAjouterFacture={() => jumpToField({ section: 'energie', field: 'lf-facture-hiver' })}
@@ -73,6 +76,8 @@ export default function IdentityRail({
       calepinageNom={nomCalepinage}
       devisAutoRefus={devisAuto.pret ? null : devisAuto.raison}
     />
+    {devisAuto.reglage && <p className="lw-chiffres-refus">Régler dans <LiensReglagesCi />.</p>}
+    </>
   )
 
   return (
