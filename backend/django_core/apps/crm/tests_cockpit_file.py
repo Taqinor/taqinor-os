@@ -1596,7 +1596,7 @@ class FaitesAujourdhuiTests(_Base):
     def test_le_schema_publie_la_valeur(self):
         from apps.crm.file_suivi import PARAMETRES
         scope = next(p for p in PARAMETRES if p.name == 'scope')
-        self.assertIn('faites', scope.description)
+        self.assertIn('week, faites (', scope.description)
 
     def test_un_geste_annule_quitte_la_liste(self):
         etape = self._etape(_a(0, 9))

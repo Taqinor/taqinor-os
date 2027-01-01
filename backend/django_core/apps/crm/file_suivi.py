@@ -841,7 +841,7 @@ def lire_la_file(qs, serialiser, request, exemples):
 
 
 def lire_les_faites(qs, serialiser, request, exemples):
-    """L5S-286 — la liste ``scope=faites`` : ``canal``, ``limite`` et
+    """L5S-286 — ``(réponse, None)`` de ``scope=faites`` : ``canal``, ``limite`` et
     ``curseur`` y agissent comme sur la file, ``count`` reste celui de la
     liste ENTIÈRE ; seules les lignes de la page sont sérialisées."""
     limite, apres, canal = _coupe_demandee(request, _cle_de_faite_possible)
@@ -855,7 +855,7 @@ def lire_les_faites(qs, serialiser, request, exemples):
         reponse['curseur_suivant'] = (
             _encoder(_cle_de_faite(page[-1])) if len(voulues) > limite
             else None)
-    return reponse
+    return reponse, None
 
 
 # ── L5S-076 — ce qui est arrivé depuis la dernière lecture ─────────────────

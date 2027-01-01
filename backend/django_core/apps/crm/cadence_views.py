@@ -329,11 +329,10 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         exemples, qs = self.touches_listees(lead_id, owner)
         scope = request.query_params.get('scope')
         complete, rangee = scope == 'all', None
-        if complete and lead_id is None:
-            payload, rangee = file_suivi.lire_la_file(
-                qs, self.get_serializer, request, exemples)
-        elif scope == SCOPE_FAITES and lead_id is None:
-            payload = file_suivi.lire_les_faites(
+        if lead_id is None and (complete or scope == SCOPE_FAITES):
+            lire = (file_suivi.lire_la_file if complete
+                    else file_suivi.lire_les_faites)
+            payload, rangee = lire(
                 qs, self.get_serializer, request, exemples)
         else:
             lignes = self.get_serializer(
