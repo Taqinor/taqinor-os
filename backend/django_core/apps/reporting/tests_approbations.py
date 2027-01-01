@@ -758,3 +758,32 @@ class TestDemandeurReel(ApprobationsBase):
     def test_etape_workflow_sans_initiateur_sert_none(self):
         self._etape('wf_systeme', None)
         self.assertEqual(self._demandeurs('workflow'), [None])
+
+
+class TestSlaJoursServi(ApprobationsBase):
+    """L5 accueil (lot 4) — la réponse nomme le seuil qui fait « En retard »."""
+
+    def test_defaut_sans_reglage(self):
+        resp = self.api.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.data['sla_jours'], ApprobationSlaConfig.DEFAULT_SLA_JOURS)
+
+    def test_reglage_de_la_societe_pas_celui_d_une_autre(self):
+        ApprobationSlaConfig.objects.create(
+            company=self.other_company, sla_jours=9)
+        ApprobationSlaConfig.objects.create(company=self.company, sla_jours=5)
+        resp = self.api.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['sla_jours'], 5)
+
+    def test_compte_sans_societe(self):
+        sans = User.objects.create_user(
+            username='xkb1_sans_co', password='x', company=None)
+        api = APIClient()
+        api.force_authenticate(sans)
+        resp = api.get(self._url())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {
+            'items': [], 'total': 0,
+            'sla_jours': ApprobationSlaConfig.DEFAULT_SLA_JOURS})
