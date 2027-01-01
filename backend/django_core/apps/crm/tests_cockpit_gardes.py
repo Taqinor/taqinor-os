@@ -44,6 +44,7 @@ from apps.crm.cadence_config import (
     CLE_DECIDER_SUITE, CLE_DEVIS, CLE_DEVIS_MODIFIE, CLE_PLANIFIER)
 from apps.crm.models import (
     EquipeCommerciale, Lead, LeadActivity, RelanceEtape)
+from apps.crm.models_cadence import PeriodeAbsence
 from apps.crm.cadence_views import (
     MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_TACHE_NON_SAUTABLE,
     LeadCadenceActionsMixin, RelanceEtapeViewSet)
@@ -449,6 +450,23 @@ TABLE = (
     ('reporter', 'post', 'relance-etapes/{etape}/reporter/',
      {'rappel_le': '2026-10-01'},
      (200, None), (200, None), (403, None), (404, None)),
+    # Un faux jeton : 409 pour qui a le droit du geste.
+    ('annuler_report', 'post', 'relance-etapes/{etape}/annuler-report/',
+     {'jeton': 'faux'},
+     (409, None), (409, None), (403, None), (404, None)),
+    ('absences', 'get', 'relance-etapes/absences/', {},
+     (200, None), (200, None), (403, None), (200, None)),
+    # 409 : ce compte n'est pas de la société.
+    ('absences', 'post', 'relance-etapes/absences/',
+     {'utilisateur': 999999999, 'date_debut': '2026-10-01',
+      'date_fin': '2026-10-02'},
+     (409, None), (409, None), (403, None), (409, None)),
+    ('absences_apercu', 'get',
+     'relance-etapes/absences/apercu/?utilisateur={commercial}&'
+     'date_debut=2026-09-30&date_fin=2026-10-02', {},
+     (200, None), (200, None), (403, None), (409, None)),
+    ('absence_retirer', 'delete', 'relance-etapes/absences/999999999/', {},
+     (404, None), (404, None), (403, None), (404, None)),
     ('relances', 'get', 'leads/relances/',
      {},
      (200, 2), (200, 1), (403, None), (200, 0)),
@@ -618,7 +636,7 @@ class TableRolesRoutesTests(_Base):
             if methode == 'get':
                 reponse = api.get(url)
             else:
-                reponse = api.post(url, {
+                reponse = getattr(api, methode)(url, {
                     cle: self.ids['commercial'] if v == '{commercial}' else v
                     for cle, v in corps.items()}, format='json')
             transaction.set_rollback(True)
@@ -824,6 +842,10 @@ class DeuxSocietesTests(_Base):
         self._touche(self._fiche_jumelle(societe, qui),
                      statut=RelanceEtape.Statut.FAIT, traite_le=GEL,
                      traite_par=qui, outcome='joint')
+        # Loin de toute mesure : seule la liste des absences la lit.
+        PeriodeAbsence.objects.create(
+            company=societe['company'], utilisateur=qui,
+            date_debut='2027-03-01', date_fin='2027-03-05')
         self._fiche_jumelle(societe, None, stage=stages.NEW,
                             source=Lead.Source.ODOO_IMPORT_TEST)
         return {'lead': due.pk, 'etape': etape.pk, 'whatsapp': whatsapp.pk}

@@ -588,14 +588,18 @@ class Demandeur:
             encadres.update(equipe.membres.values_list('pk', flat=True))
         return encadres
 
+    def encadre(self, pk):
+        """``pk`` est-il le compte de quelqu'un qu'il encadre ?"""
+        encadres = self._encadres
+        return encadres is None or pk in encadres
+
     def peut_annuler(self, etape):
         """L'auteur du geste ou son responsable. Un geste sans auteur (clos
         par le moteur) revient au responsable de la fiche."""
         auteur = etape.traite_par_id or etape.lead.owner_id
         if auteur is not None and auteur == self.user.pk:
             return True
-        encadres = self._encadres
-        return encadres is None or auteur in encadres
+        return self.encadre(auteur)
 
 
 class _EffetsCloture:

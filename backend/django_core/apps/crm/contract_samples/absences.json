@@ -1,0 +1,94 @@
+{
+  "endpoint": "GET|POST /api/django/crm/relance-etapes/absences/ ; GET …/absences/apercu/ ; DELETE …/absences/<id>/",
+  "forme_serveur": "partielle",
+  "pourquoi": "L5S-082, L5S-083, L5S-172 — déclarer une absence depuis l'écran Équipe : voir ce qui tombe pendant les dates, enregistrer, et reporter au retour ce qui peut l'être.",
+  "apercu_parametres": "utilisateur=7&date_debut=2026-10-05&date_fin=2026-10-09 (tous obligatoires)",
+  "exemple_apercu": {
+    "utilisateur": 7,
+    "date_debut": "2026-10-05",
+    "date_fin": "2026-10-09",
+    "retour_le": "2026-10-12",
+    "rappels_promis": 1,
+    "autres_etapes": 12,
+    "etapes_deplacables": 12,
+    "a_traiter": [
+      {
+        "etape": 512,
+        "lead": 1517,
+        "nom": "Prospect Essai",
+        "libelle": "Rappeler le client",
+        "canal": "appel",
+        "due_date": "2026-10-06",
+        "rappel_promis": true,
+        "raison": "rappel_promis"
+      }
+    ]
+  },
+  "corps": {
+    "utilisateur": 7,
+    "date_debut": "2026-10-05",
+    "date_fin": "2026-10-09",
+    "motif": "conge",
+    "remplacant": 8,
+    "reporter_au_retour": true
+  },
+  "exemple_declaree": {
+    "absence": {
+      "id": 12,
+      "utilisateur": 7,
+      "utilisateur_nom": "Compte B",
+      "date_debut": "2026-10-05",
+      "date_fin": "2026-10-09",
+      "motif": "conge",
+      "motif_libelle": "Congé",
+      "remplacant": 8,
+      "remplacant_nom": "Compte A"
+    },
+    "etapes_reportees": 12,
+    "a_traiter": [
+      {
+        "etape": 512,
+        "lead": 1517,
+        "nom": "Prospect Essai",
+        "libelle": "Rappeler le client",
+        "canal": "appel",
+        "due_date": "2026-10-06",
+        "rappel_promis": true,
+        "raison": "rappel_promis"
+      }
+    ]
+  },
+  "exemple": {
+    "absences": [
+      {
+        "id": 12,
+        "utilisateur": 7,
+        "utilisateur_nom": "Compte B",
+        "date_debut": "2026-10-05",
+        "date_fin": "2026-10-09",
+        "motif": "conge",
+        "motif_libelle": "Congé",
+        "remplacant": 8,
+        "remplacant_nom": "Compte A"
+      }
+    ]
+  },
+  "exemple_vide": {
+    "absences": []
+  },
+  "exemple_refus": {
+    "erreurs": {
+      "date_fin": "« Dernier jour » : il précède le premier jour — choisissez une date plus tardive."
+    }
+  },
+  "notes": {
+    "qui": "Chacun ses propres dates ; celles d'un autre : la Direction, son supérieur, le responsable de son équipe ou un « Commercial responsable ». Sinon 409 sur `utilisateur`. Lire exige `crm_voir` ; déclarer et retirer, le droit des gestes du suivi.",
+    "exemple": "`GET` : les absences en cours ou à venir, la plus proche d'abord. `utilisateur` null = une fermeture de toute la société (lue seulement).",
+    "exemple_apercu": "Rien n'est écrit. `rappels_promis` et `autres_etapes` : les étapes ouvertes des fiches de la personne datées dans la période, comptées à part. `a_traiter` : celles que « Reporter au retour » ne bouge pas, `raison` = `rappel_promis` (leur plan porte un rappel promis au client) ou `visite`. `retour_le` : le premier jour ouvré après l'absence.",
+    "corps": "`motif` (`conge` par défaut, `arret`, `formation`, `autre`), `remplacant` et `reporter_au_retour` (faux par défaut) sont facultatifs. Réponse 201.",
+    "remplacant": "Son nom est gardé sur l'absence. Les fiches et leurs rappels promis ne changent pas de responsable et n'entrent pas dans la file du remplaçant.",
+    "report": "Un report par plan : la suite garde ses écarts. Aucun report n'est compté sur les étapes (`nb_reports`), aucune date n'est notée comme promise.",
+    "retrait": "`DELETE` : 204 ; les étapes déjà reportées restent où elles sont. 409 si l'absence est finie, 404 hors portée.",
+    "refus": "400 `{erreurs: {champ: …}}` : champ manquant ou mal écrit. 409 `{erreurs: {champ: phrase}}` : `date_fin` (avant le début, plus d'un an), `date_debut` (absence déjà déclarée sur ces dates), `utilisateur`, `remplacant`."
+  }
+}

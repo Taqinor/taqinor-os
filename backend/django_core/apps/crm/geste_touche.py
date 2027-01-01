@@ -783,7 +783,8 @@ def appliquer_report(etape, user, quand, mode, champ, note=''):
 
 #: Les actions dont la réponse porte le bloc ``file``.
 GESTES_QUI_RENDENT_LA_FICHE = frozenset(
-    {'fait', 'sauter', 'reporter', 'annuler', 'piece_recue'})
+    {'fait', 'sauter', 'reporter', 'annuler', 'annuler_report',
+     'piece_recue'})
 
 
 def _dues(request, **options):
