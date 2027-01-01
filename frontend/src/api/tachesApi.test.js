@@ -239,6 +239,22 @@ describe('TCH42 — conventions', () => {
     expect(api.get).toHaveBeenLastCalledWith('/taches/aujourdhui/', { params: { tout: 1 } })
   })
 
+  it('TT-59 — pastille, « vu », agenda, rythme et réglages : chaque écran dit sa panne, jamais le toast commun', async () => {
+    const silence = { suppressErrorToast: true }
+    await client.lireBadge()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/badge/', silence)
+    await client.lireAgenda({ du: '2026-11-16', au: '2026-11-22' })
+    expect(api.get).toHaveBeenLastCalledWith('/taches/agenda/', { params: { du: '2026-11-16', au: '2026-11-22' }, ...silence })
+    await client.listerAgendasExternes()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/agendas-externes/', silence)
+    await client.lireRythme()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/rythme/', silence)
+    await client.lireReglages()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/reglages/', silence)
+    await client.marquerVu({ ecran: 'aujourdhui' })
+    expect(api.post).toHaveBeenLastCalledWith('/taches/vu/', { ecran: 'aujourdhui' }, silence)
+  })
+
   it('TT-59 — les lectures d\'À trier, Projets et Recherche transmettent `suppressErrorToast`, pages comprises', async () => {
     const silence = { suppressErrorToast: true }
     const lectures = [
@@ -246,6 +262,7 @@ describe('TCH42 — conventions', () => {
       [() => client.rechercher({ q: 'a' }, silence), '/taches/recherche/'],
       [() => client.listerProjets({ statut: 'actif' }, silence), '/taches/projets/'],
       [() => client.listerSuggestions(silence), '/taches/suggestions/'],
+      [() => client.lireVueProjet(7, { vue: 'liste' }, silence), '/taches/projets/7/vue/'],
     ]
     for (const [lire, chemin] of lectures) {
       await lire()

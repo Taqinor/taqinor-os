@@ -133,6 +133,9 @@ const sousLeChamp = (options) => (options?.erreurSousLeChamp ? { erreurSousLeCha
  *  redit pas. Lectures (bandeau « Pas à jour ») et, TT-58, les écritures gardées hors ligne (coche, ajout). */
 const silencieux = (options) => (options?.suppressErrorToast ? { suppressErrorToast: true } : {})
 
+/** TT-59 — lectures dont TOUS les écrans disent la panne (« Pas à jour »), ou de fond (pastille, « vu ») : toujours muettes. */
+const MUET = { suppressErrorToast: true }
+
 const avecCle = (options = {}) => {
   const { cle, carteAssistant } = options ?? {}
   const headers = {}
@@ -193,8 +196,8 @@ export const estAutreCompte = (err) => classerErreur(err).code === 'autre_compte
 
 export const lireAujourdhui = (params, options) => api.get('/taches/aujourdhui/', { params, ...silencieux(options) })
 export const lireAilleurs = () => api.get('/taches/aujourdhui/ailleurs/')
-export const lireBadge = () => api.get('/taches/badge/')
-export const marquerVu = (corps) => api.post('/taches/vu/', corps ?? {})
+export const lireBadge = () => api.get('/taches/badge/', MUET)
+export const marquerVu = (corps) => api.post('/taches/vu/', corps ?? {}, MUET)
 export const proposerJournee = (params) => api.get('/taches/journee/proposition/', { params })
 export const lirePriorites = (params) => api.get('/taches/journee/priorites/', { params })
 export const lirePoint = () => api.get('/taches/journee/point/')
@@ -207,7 +210,7 @@ export const alleger = (corps, options) => api.post('/taches/journee/alleger/', 
 // sans toast ; sans l'option, le pont dit le `detail` du serveur.
 export const lireCloture = (params, options) => api.get('/taches/journee/cloture/', { params, ...sousLeChamp(options) })
 export const cloturerJournee = (corps, options) => api.post('/taches/journee/cloturer/', corps, avecCle(options))
-export const lireAgenda = (params) => api.get('/taches/agenda/', { params })
+export const lireAgenda = (params) => api.get('/taches/agenda/', { params, ...MUET })
 export const rechercher = (params, options) => api.get('/taches/recherche/', { params, ...silencieux(options) })
 
 // ── 3.2 Saisie, À trier, tâches ───────────────────────────────────────────────
@@ -280,7 +283,7 @@ export const modifierProjet = (id, corps, options) =>
 export const supprimerProjet = (id) => api.delete(`/taches/projets/${id}/`)
 export const reordonnerProjet = (id, corps) => api.post(`/taches/projets/${id}/reordonner/`, corps)
 export const trierProjetsParPriorite = () => api.post('/taches/projets/trier-par-priorite/', {})
-export const lireVueProjet = (id, params) => api.get(`/taches/projets/${id}/vue/`, { params })
+export const lireVueProjet = (id, params, options) => api.get(`/taches/projets/${id}/vue/`, { params, ...silencieux(options) })
 export const apercuPlanification = (id, corps) => api.post(`/taches/projets/${id}/planification/apercu/`, corps)
 export const planifierProjet = (id, corps, options) =>
   api.post(`/taches/projets/${id}/planification/`, corps, avecCle(options))
@@ -313,12 +316,12 @@ export const deciderRevue = (projetId, corps, options) =>
 
 // ── 3.4 Rythme, réglages, iPhone, données ─────────────────────────────────────
 
-export const lireRythme = () => api.get('/taches/rythme/')
+export const lireRythme = () => api.get('/taches/rythme/', MUET)
 export const poserMode = (corps) => api.post('/taches/rythme/', corps)
 export const repondreProposition = (id, corps) => api.post(`/taches/rythme/propositions/${id}/repondre/`, corps)
 export const poserPreference = (corps) => api.post('/taches/preferences/', corps)
 export const retirerPreference = (cle) => api.delete(`/taches/preferences/${encodeURIComponent(cle)}/`)
-export const lireReglages = () => api.get('/taches/reglages/')
+export const lireReglages = () => api.get('/taches/reglages/', MUET)
 export const modifierReglages = (corps) => api.patch('/taches/reglages/', corps)
 export const lireReglagesSociete = () => api.get('/taches/reglages-societe/')
 export const modifierReglagesSociete = (corps) => api.patch('/taches/reglages-societe/', corps)
@@ -331,7 +334,7 @@ export const lireFlux = (jeton) => api.get(`/taches/flux/${jeton}.ics`, { respon
 export const lireEnteteCoach = () => api.get('/taches/coach/entete/')
 export const exporterMesDonnees = () => api.get('/taches/mes-donnees/')
 export const toutEffacer = (corps) => api.post('/taches/tout-effacer/', corps)
-export const listerAgendasExternes = () => api.get('/taches/agendas-externes/')
+export const listerAgendasExternes = () => api.get('/taches/agendas-externes/', MUET)
 export const ajouterAgendaExterne = (corps, options) => api.post('/taches/agendas-externes/', corps, avecCle(options))
 export const modifierAgendaExterne = (id, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)

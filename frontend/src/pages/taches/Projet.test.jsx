@@ -72,7 +72,7 @@ describe('TCH89 — Un projet : en-tête', () => {
     expect(screen.getByRole('button', { name: 'Priorité haute, changer' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '12 sur 20' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ventes')
-    expect(api.lireVueProjet).toHaveBeenCalledWith('3', { vue: 'liste' })
+    expect(api.lireVueProjet).toHaveBeenCalledWith('3', { vue: 'liste' }, { suppressErrorToast: true })
   })
 
   describe('R4-43 — le même en-tête dans les trois vues (deux lignes)', () => {

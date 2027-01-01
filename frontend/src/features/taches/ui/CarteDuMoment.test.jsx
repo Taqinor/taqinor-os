@@ -330,7 +330,7 @@ describe('TCH77 — la réponse part à repondre/ depuis l\'écran', () => {
     api.post.mockResolvedValue({ data: contrat('vu') })
     render(<MemoryRouter><Aujourdhui /></MemoryRouter>)
     await screen.findByText('Devis Settat')
-    expect(api.post).toHaveBeenCalledWith('/taches/vu/', { ecran: 'aujourdhui' })
+    expect(api.post).toHaveBeenCalledWith('/taches/vu/', { ecran: 'aujourdhui' }, { suppressErrorToast: true })
   })
 })
 

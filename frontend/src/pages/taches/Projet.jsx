@@ -310,7 +310,7 @@ export default function Projet() {
   const dejaLu = useRef(false)
   const charger = useCallback(async () => {
     try {
-      const { data } = await lireVueProjet(id, { vue: 'liste' })
+      const { data } = await lireVueProjet(id, { vue: 'liste' }, { suppressErrorToast: true })
       setVue(data)
       setErreur('')
       setIntrouvable(false)

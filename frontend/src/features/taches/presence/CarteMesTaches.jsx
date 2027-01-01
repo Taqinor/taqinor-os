@@ -90,7 +90,7 @@ function CarteActive() {
 
   useEffect(() => {
     let vivant = true
-    lireAujourdhui()
+    lireAujourdhui(undefined, { suppressErrorToast: true })
       .then(({ data }) => { if (vivant) setDonnees(data) })
       .catch(() => { /* jamais de carte vidée ni de faux chiffre : sans lecture, la carte reste absente */ })
     return () => { vivant = false }
@@ -104,7 +104,7 @@ function CarteActive() {
   const reconcilier = async (progression) => {
     if (progression && typeof progression.faites === 'number') { setDonnees((d) => (d ? { ...d, progression } : d)); return true }
     try {
-      const { data } = await lireAujourdhui()
+      const { data } = await lireAujourdhui(undefined, { suppressErrorToast: true })
       setDonnees(data)
       setEtats(new Map())
       return true
