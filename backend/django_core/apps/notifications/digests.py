@@ -25,6 +25,7 @@ from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
 from .types_evenements import EventType
+from .droits import a_le_droit
 from .resume_directeur import destinataires_en_attente
 from .services import notify
 
@@ -120,6 +121,16 @@ _SECTIONS = [
     ('SAV ouverts', _count_sav_ouverts),
 ]
 
+# NT-07 — le droit de lecture qui ouvre chaque section.
+_DROIT_SECTION = {
+    'Chantiers à planifier': 'installation_voir',
+    'Devis en attente d’acceptation': 'ventes_voir',
+    'Paiements en retard': 'ventes_voir',
+    'Maintenances dues': 'sav_voir',
+    'SAV ouverts': 'sav_voir',
+}
+
+
 def build_summary(company):
     """Construit le résumé d'une société : liste de (libellé, compte).
 
@@ -142,9 +153,13 @@ def _resume_personnel(user, company, summary, periode, quotidien):
     """Corps du récapitulatif de ``user`` et les lignes masquées qu'il annonce
     (D-PP-7 : le quotidien du Directeur reprend ce qui n'a pas sonné)."""
     from .resume_directeur import en_attente, lignes_du_resume
+    lignes = [(label, compte) for label, compte in summary
+              if a_le_droit(user, _DROIT_SECTION[label])]
     attente = en_attente(user, company)
     pks = list(attente.values_list('pk', flat=True)) if quotidien else []
-    corps = format_body(summary, periode)
+    if not lignes and not pks:
+        return '', []
+    corps = format_body(lignes, periode)
     if pks:
         corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
             lignes_du_resume(attente.filter(pk__in=pks)))
@@ -156,7 +171,7 @@ def _envoyer(user, company, title, summary, periode, quotidien):
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
     from .resume_directeur import a_un_resume, ranger
     body, pks = _resume_personnel(user, company, summary, periode, quotidien)
-    if notify(
+    if not body or notify(
             user, EventType.DIGEST, title, body=body, link='/',
             company=company,
             respect_quiet_hours=not a_un_resume(user)) is None:

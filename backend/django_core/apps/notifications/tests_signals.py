@@ -571,3 +571,57 @@ class ResumeDuDirecteurTests(SocleRoles):
         self.assertEqual(
             set(self.cloche(self.directeur)),
             {EventType.STOCK_LOW, EventType.DEVIS_OPENED})
+
+
+class DroitDeVoirTests(SocleRoles):
+    """NT-07 — rien sur un objet que la personne n'a pas le droit de voir."""
+
+    def test_sans_le_droit_ventes_aucun_envoi_de_facture(self):
+        from apps.notifications.services import notify
+        magasin = self.compte_role('nt-magasin', ['stock_voir'])
+        self.assertIsNone(notify(magasin, EventType.FACTURE_OVERDUE, 'F'))
+        self.assertIsNotNone(notify(magasin, EventType.STOCK_LOW, 'S'))
+        self.assertIsNotNone(
+            notify(self.commercial, EventType.FACTURE_OVERDUE, 'F'))
+
+    def test_le_recapitulatif_ne_montre_que_les_sections_permises(self):
+        from unittest import mock
+
+        from apps.notifications import digests
+        from apps.notifications.models import NotificationRoutingRule
+        magasin = self.compte_role('nt-magasin', ['stock_voir'])
+        sav = self.compte_role('nt-sav', ['sav_voir'], 'Essai SAV')
+        for user in (magasin, sav):
+            NotificationRoutingRule.objects.create(
+                company=self.company, event_type=EventType.DIGEST,
+                target_user=user, enabled=True)
+        with mock.patch.object(digests, 'is_jour_ouvre', return_value=True):
+            digests.weekly_digest()
+        corps = self.recues(sav, EventType.DIGEST).get().body
+        self.assertIn('SAV ouverts', corps)
+        self.assertNotIn('Paiements', corps)
+        self.assertFalse(self.recues(magasin).exists())
+
+    def test_le_compte_d_approbations_est_le_sien(self):
+        from apps.automation.models import (
+            ActionType, AutomationApproval, AutomationRule, TriggerType)
+        regle = AutomationRule.objects.create(
+            company=self.company, nom='R', requires_approval=True,
+            trigger_type=TriggerType.DEVIS_ACCEPTED,
+            action_type=ActionType.SEND_EMAIL)
+        AutomationApproval.objects.create(
+            company=self.company, rule=regle, requested_by=self.responsable)
+
+        def compte(user):
+            return self.api(user).get(
+                '/api/django/notifications/attention-summary/'
+            ).data['approbations']
+        self.assertEqual(
+            [compte(u) for u in (
+                self.directeur, self.responsable, self.commercial)],
+            [1, 0, 0])
+
+    def test_chaque_source_d_approbation_a_sa_regle(self):
+        from apps.notifications.droits import A_DECIDER
+        from apps.reporting.approbations import _SOURCE_LOADERS
+        self.assertEqual(set(A_DECIDER), set(_SOURCE_LOADERS))

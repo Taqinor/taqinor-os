@@ -681,6 +681,9 @@ def notify(user, event_type, title, body='', link=None, company=None,
     from .module_gating import event_module_disabled
     if event_module_disabled(event_type, company):
         return None
+    from .droits import peut_voir
+    if not peut_voir(user, event_type):  # NT-07
+        return None
 
     prefs = resolve_prefs(user, event_type)
     if not getattr(user, 'is_active', True):
