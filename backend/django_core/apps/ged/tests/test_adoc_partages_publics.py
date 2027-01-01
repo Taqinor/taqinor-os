@@ -119,6 +119,36 @@ class PartagesPublicsTests(TestCase):
         self.assertEqual(echu.status_code, 410)
         self.assertIn('expiré', echu.data['detail'])
 
+    def test_dt16_la_page_dit_qui_envoie_quoi_sans_user_le_lien(self):
+        self.admin.first_name, self.admin.last_name = 'Salma', 'Idrissi'
+        self.admin.save(update_fields=['first_name', 'last_name'])
+        partage = services.create_partage(
+            document=self.doc_public, company=self.co, created_by=self.admin,
+            quota_max=1)
+        url = f'{BASE}public/{partage.token}/infos/'
+        lu = APIClient().get(url)
+        self.assertEqual(lu.status_code, 200, lu.content)
+        self.assertEqual(lu.data['societe'], 'ADOC6')
+        self.assertEqual(lu.data['document_nom'], self.doc_public.nom)
+        self.assertEqual(lu.data['envoye_par'], 'Salma Idrissi')
+        self.assertEqual(lu.data['expires_at'], partage.expires_at)
+        self.assertFalse(lu.data['mot_de_passe_requis'])
+        self.assertNotIn('prix', lu.content.decode())
+        self.assertIn('noindex', lu['X-Robots-Tag'])
+        partage.refresh_from_db()
+        self.assertEqual(partage.telechargements, 0)
+
+        # Gardé par un mot de passe : son nom ne sort pas avant.
+        garde = services.create_partage(
+            document=self.doc_public, company=self.co, created_by=self.admin,
+            password='s3cret')
+        lu = APIClient().get(f'{BASE}public/{garde.token}/infos/')
+        self.assertTrue(lu.data['mot_de_passe_requis'])
+        self.assertNotIn(self.doc_public.nom, lu.content.decode())
+
+        services.revoke_partage(partage)
+        self.assertEqual(APIClient().get(url).status_code, 404)
+
     def test_creation_doc_invisible_404_comme_absent(self):
         api = auth(self.resp)
         self.assertEqual(
