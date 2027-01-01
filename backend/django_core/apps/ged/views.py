@@ -73,6 +73,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
+from .reponses import reponse_fichier
 from .serializers import (
     AclGedSerializer,
     AnnotationDocumentSerializer, ArchivageLegalSerializer, CabinetSerializer,
@@ -2423,11 +2424,7 @@ class DocumentVersionViewSet(CorpsObjetMixin, ParsersParActionMixin, TenantMixin
                         else ACCES_TELECHARGEMENT),
             adresse_ip=_ip_client(request))
 
-        resp = HttpResponse(data, content_type=mime)
-        resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        resp['Content-Security-Policy'] = 'sandbox'  # ADOC8
-        return resp
+        return reponse_fichier(data, mime, disposition, safe_name, cadre=True)
 
 
 @extend_schema_view(
@@ -4807,11 +4804,7 @@ def public_partage(request, token):
         partage.document, utilisateur=None, type_acces=ACCES_PUBLIC,
         adresse_ip=_ip_client(request))
 
-    resp = HttpResponse(data, content_type=mime)
-    resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
-    resp['X-Content-Type-Options'] = 'nosniff'
-    resp['Content-Security-Policy'] = 'sandbox'  # ADOC8
-    return _ged_noindex(resp)
+    return _ged_noindex(reponse_fichier(data, mime, disposition, safe_name))
 
 
 # ── XGED7 — Endpoint PUBLIC (sans login) de DÉPÔT par jeton ──────────────────
@@ -5372,10 +5365,8 @@ def _servir_document_a_signer(request, demande):
     safe_name = nom_fichier_sur(
         version.filename or demande.document.nom or 'document')
     disposition = 'inline' if mime in _INLINE_MIMES else 'attachment'
-    resp = HttpResponse(data, content_type=mime)
-    resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
-    resp['X-Content-Type-Options'] = 'nosniff'
-    return _ged_noindex(resp)
+    return _ged_noindex(reponse_fichier(
+        data, mime, disposition, safe_name, cadre=True, sandbox=False))
 
 
 def _demande_lisible_par_jeton(demande):
