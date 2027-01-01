@@ -16,10 +16,13 @@ const PRESENTATION = {
  * @param {string} de      étape quittée (clé de `stages.js`)
  * @param {string} vers    étape d'arrivée
  * @param {Function} onUndo l'écriture inverse : le changement, lui, est déjà fait
+ * @param {string} [message]     remplace « Passée de X à Y » (déplacement en masse)
+ * @param {string} [description] précision sous le message
  */
-export default function annulerEtape({ de, vers, onUndo }) {
+export default function annulerEtape({ de, vers, onUndo, message, description }) {
   return toastWithUndo({
-    message: `Passée de ${STAGE_LABELS[de] ?? de} à ${STAGE_LABELS[vers] ?? vers}`,
+    message: message ?? `Passée de ${STAGE_LABELS[de] ?? de} à ${STAGE_LABELS[vers] ?? vers}`,
+    description,
     duration: DUREE_ANNULER_MS,
     presentation: PRESENTATION,
     onUndo,

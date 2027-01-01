@@ -80,6 +80,13 @@ test('pager mobile : la colonne défile verticalement et ne devient jamais un sc
   assert.doesNotMatch(colonne, /overflow-x:\s*hidden/)
 })
 
+test('L5F-310 — pager mobile : la colonne est bornée par le tableau, c’est elle qui défile', () => {
+  // `align-items: flex-start` du bureau laissait la colonne aussi haute que ses
+  // cartes : aucun défilement vertical, et toute fin de colonne « visible ».
+  const tableau = regle('.kb-board {', CSS.lastIndexOf('@media', CSS.indexOf('scroll-snap-type: x mandatory')))
+  assert.match(tableau, /align-items:\s*stretch/)
+})
+
 test('les lignes 2 et 3 ne débordent pas de la carte', () => {
   for (const rangee of ['value', 'foot']) {
     assert.match(regle(`.kb-card--lead .kb-card-${rangee} {`), /min-width:\s*0/)
@@ -131,4 +138,24 @@ test('survol possible : les actions sont invisibles au repos, et reviennent au s
 
 test('au pointeur grossier, la case et le menu gardent leur zone tactile élargie', () => {
   assert.match(CSS, /\.kb-check-hit::before,\s*\.kb-card-menu-btn::before/)
+})
+
+test('L5F-181 — au doigt, les 44 × 44 de la case tiennent DANS la carte, sans couvrir le nom', () => {
+  // Centrée sur la case, la zone dépassait de 10 px le bord gauche de la carte :
+  // il n'en restait que 34 de large. Elle part du bord, le nom commence après.
+  assert.match(regle('.kb-card--lead .kb-check-hit::before {'), /left:\s*-2px;[\s\S]*transform:\s*translate\(0, -50%\)/)
+  const case24 = Number(regle('.kb-card--lead .kb-check-hit {').match(/width:\s*(\d+)px/)[1])
+  const tete = CSS.lastIndexOf('.kb-card--lead .kb-card-head {')
+  const ecart = Number(regle('.kb-card--lead .kb-card-head {', tete).match(/gap:\s*(\d+)px/)[1])
+  const retrait = Number(regle('.kb-card--lead .kb-check-hit + .kb-card-name {').match(/margin-left:\s*(\d+)px/)[1])
+  assert.ok(case24 + ecart + retrait >= 44, `le nom commence à ${case24 + ecart + retrait} px`)
+})
+
+/* L5F-178 — la maquette fait 12 px de bord à contenu (10 en haut et en bas aux
+   écrans bas). La carte a une bordure transparente de 1 px : le padding la
+   déduit, sinon chaque carte fait 2 px de trop. */
+test('carte au repos : bordure de 1 px comprise, le retrait est celui de la maquette', () => {
+  assert.match(regle('.kb-card--lead {', CSS.indexOf('APX2 — LA CARTE LEAD AU REPOS')), /padding: 11px;/)
+  const bas = CSS.indexOf('@media (max-height: 800px)', CSS.indexOf('APX2 — LA CARTE LEAD AU REPOS'))
+  assert.match(regle('.kb-card--lead {', bas), /padding: 9px 11px;/)
 })

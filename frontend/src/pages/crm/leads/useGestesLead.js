@@ -5,6 +5,7 @@ import { updateLead, leadStagePatched } from '../../../features/crm/store/crmSli
 import crmApi from '../../../api/crmApi'
 import { CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
 import { refusEtape } from '../../../features/crm/raisonsFroid'
+import annulerEtape from '../../../features/crm/signesListe/annulerEtape'
 import { toastWithUndo, toastError, toastSuccess } from '../../../lib/toast'
 import { SIGNE_INTERCEPT } from './signeIntercept'
 
@@ -102,7 +103,8 @@ export default function useGestesLead({ relire }) {
         // Décision fondateur 08/10/2026 — un refus serveur de changement
         // d'étape (409 « Impossible de sortir ce lead de Signé : … ») est
         // montré tel quel ; InlineEdit revient seul à la valeur réelle.
-        if (field === 'stage' && refusEtape(err)) {
+        // L5F-308 — `refusSousChamp` : le dialogue du Froid le montre lui-même.
+        if (field === 'stage' && refusEtape(err) && !opts.refusSousChamp) {
           toastError(refusEtape(err))
         }
         throw err
@@ -144,7 +146,9 @@ export default function useGestesLead({ relire }) {
   // kanban peut désormais aller EN ARRIÈRE, à condition que KanbanView ait
   // obtenu un oui explicite avant d'appeler (la garde n'a pas disparu, elle
   // est devenue une question). Sans le marqueur, le serveur 400 toujours.
-  const changeStage = useCallback(async (lead, newStage, { confirmeRecul = false, parcRaison } = {}) => {
+  const changeStage = useCallback(async (lead, newStage, {
+    confirmeRecul = false, parcRaison, refusSousChamp = false,
+  } = {}) => {
     if (!lead || lead.stage === newStage) return
     // A2 — déplacer un lead dans « Signé » exige de choisir le devis accepté
     // et l'option : on ouvre le dialogue au lieu de déplacer l'étape.
@@ -160,19 +164,14 @@ export default function useGestesLead({ relire }) {
       if (confirmeRecul) data.confirme_recul = true
       if (parcRaison) data.parc_raison = parcRaison
       await dispatch(updateLead({ id: lead.id, data })).unwrap()
-      // ACVI9 — le parcage écrit état, raison et chatter : un « Annuler » ne
-      // re-PATCHerait que l'étape et laisserait un lead parqué hors du Froid.
-      if (parcRaison) {
-        toastSuccess('Lead rangé au Froid.')
-        return
-      }
       // Décision fondateur 08/10/2026 — sortir de « Signé » a DÉS-ACCEPTÉ le
       // devis côté serveur : un « Annuler » qui re-PATCHerait l'étape Signé
       // laisserait un lead signé sans devis accepté. Pas d'undo ici : on
       // revient en « Signé » par le SigneDialog (ré-acceptation, célébrée).
       if (prev === CONVERSION_STAGE) {
         const ref = devisAccepteReference(lead)
-        toastSuccess(ref
+        if (parcRaison) toastSuccess('Lead rangé au Froid.')
+        else toastSuccess(ref
           ? `Étape modifiée — le devis ${ref} est repassé en « Envoyé ».`
           : 'Étape modifiée.')
         return
@@ -190,20 +189,21 @@ export default function useGestesLead({ relire }) {
       // `undo` n'AUTORISE rien à lui seul — le serveur revérifie dans le
       // chatter que c'est bien le mouvement inverse exact du dernier
       // changement d'étape de ce lead, dans une fenêtre courte.
-      toastWithUndo({
-        message: 'Étape modifiée.',
-        onUndo: async () => {
-          dispatch(leadStagePatched({ id: lead.id, stage: prev }))
-          try {
-            await dispatch(updateLead({
-              id: lead.id, data: { stage: prev, undo: true },
-            })).unwrap()
-          } catch {
-            dispatch(leadStagePatched({ id: lead.id, stage: newStage }))
-            relire(lead.id)
-            toastError("Annulation impossible — vérifiez votre connexion.")
-          }
-        },
+      // L5F-274 — après un passage au Froid, `undo` rend aussi la raison d'avant.
+      const proposer = parcRaison
+        ? (onUndo) => annulerEtape({ de: prev, vers: newStage, onUndo })
+        : (onUndo) => toastWithUndo({ message: 'Étape modifiée.', onUndo })
+      proposer(async () => {
+        dispatch(leadStagePatched({ id: lead.id, stage: prev }))
+        try {
+          await dispatch(updateLead({
+            id: lead.id, data: { stage: prev, undo: true },
+          })).unwrap()
+        } catch {
+          dispatch(leadStagePatched({ id: lead.id, stage: newStage }))
+          relire(lead.id)
+          toastError("Annulation impossible — vérifiez votre connexion.")
+        }
       })
     } catch (err) {
       // ACNC53 — un rejet SANS corps (délai, réseau) ne prouve pas que le serveur
@@ -217,6 +217,8 @@ export default function useGestesLead({ relire }) {
       dispatch(leadStagePatched({ id: lead.id, stage: servie }))
       relire(lead.id)
       if (servie === newStage) return
+      // L5F-308 — refus d'un passage au Froid : rendu au dialogue, sans bandeau.
+      if (refusSousChamp && refusEtape(err)) return refusEtape(err)
       // Décision fondateur 08/10/2026 — quitter « Signé » est REFUSÉ (409)
       // quand le devis accepté a une suite réelle (facture émise, chantier
       // avancé…) : le texte serveur nomme la cause, on l'affiche tel quel

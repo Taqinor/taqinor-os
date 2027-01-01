@@ -111,7 +111,7 @@ def reprendre_cadence_apres_reouverture(lead, user, *, origine=''):
             company=lead.company, lead=lead,
             kind=LeadActivity.Kind.NOTE,
             body=('Dossier rouvert' + (f' ({origine})' if origine else '')
-                  + ' — cadence de reprise posée.'))
+                  + ' — suivi de reprise posé.'))
     return etapes
 
 
@@ -211,7 +211,7 @@ def marquer_etape_relance(etape, user, statut, note='', outcome='',
     # est un RANG dans la cadence et non plus un délai en jours (la touche 2
     # de la prise de contact tombe à J0 + 3 minutes, pas à J+2).
     corps = (f'{prefixe_activite_touche(etape)} '
-             f'({canal_affiche}, cadence '
+             f'({canal_affiche}, suivi '
              f'{etape.cadence}) marquée {verbe}.')
     # CAD44 — une touche faite AVANT son échéance le dit dans le journal (sa
     # date réelle est `traite_le`) ; ce n'est pas une faute d'adhérence.
@@ -533,13 +533,66 @@ def _defaire_avance_funnel(lead, user, mouvements, *, debut, fin, cloture):
         field='stage', field_label='Étape',
         old_value=stages.STAGE_LABELS.get(ancien, ancien),
         new_value=stages.STAGE_LABELS.get(cible, cible),
-        body='annulation de touche — avance automatique défaite')
+        body='annulation d’un geste — avance automatique défaite')
     return ancien, cible
 
 
 _PHRASE_RIEN_A_ANNULER = (
-    "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien "
+    "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien "
     'à annuler.')
+
+
+class AnnulationToucheInterdite(AnnulationToucheRefusee):
+    """L5S-289 — refus de PERSONNE : le geste n'est ni celui du demandeur ni
+    celui de quelqu'un qu'il encadre. La route répond 403, même corps."""
+
+
+#: L5S-289 — le champ que désigne le refus de personne.
+CHAMP_AUTEUR = 'traite_par'
+_PHRASE_PAS_SON_GESTE = (
+    "Ce geste a été fait par quelqu'un d'autre : seuls son auteur et son "
+    "responsable peuvent l'annuler.")
+
+
+class Demandeur:
+    """L5S-289 (D-SUIVI-19) — qui demande « Annuler », et qui il encadre.
+
+    Le responsable de l'auteur d'un geste : la Direction (rôle administrateur),
+    un rôle dont la portée est toute la société (« Commercial responsable »),
+    un supérieur dans la hiérarchie des comptes (``supervisor``) ou le
+    responsable d'une équipe commerciale active dont l'auteur est membre
+    (``cockpit_equipe.equipes_pilotees``). Un compte SANS rôle fin voit toute
+    la société par héritage : cela n'en fait le responsable de personne. Lu en base une seule fois, et
+    seulement si un geste d'un autre que le demandeur est à juger."""
+
+    def __init__(self, user):
+        self.user = user
+
+    @cached_property
+    def _encadres(self):
+        """Les comptes encadrés ; ``None`` = toute la société."""
+        from core.scoping import record_scope_for, subtree_user_ids
+
+        from .cockpit_equipe import equipes_pilotees
+
+        user = self.user
+        if getattr(user, 'is_admin_role', False):
+            return None
+        if user.role_id and record_scope_for(user) == 'all':
+            return None
+        encadres = subtree_user_ids(user) - {user.pk}
+        for equipe in equipes_pilotees(user):
+            encadres.update(equipe.membres.values_list('pk', flat=True))
+        return encadres
+
+    def peut_annuler(self, etape):
+        """L'auteur du geste ou son responsable. Un geste sans auteur (clos
+        par le moteur) revient au responsable de la fiche."""
+        auteur = etape.traite_par_id or etape.lead.owner_id
+        if auteur is not None and auteur == self.user.pk:
+            return True
+        encadres = self._encadres
+        return encadres is None or auteur in encadres
 
 
 class _EffetsCloture:
@@ -595,14 +648,14 @@ def _motif_de_la_touche(etape):
         return 'statut', _PHRASE_RIEN_A_ANNULER
     if etape.traite_le is None:
         return 'traite_le', (
-            "Cette touche ne porte pas d'horodatage de traitement : son "
+            "Cette étape ne porte pas d'horodatage de traitement : son "
             "annulation ne peut pas être bornée aux "
             f'{ANNULATION_TOUCHE_HEURES} h.')
     if (timezone.now() - etape.traite_le
             > datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)):
         return 'traite_le', (
-            f'Passé {ANNULATION_TOUCHE_HEURES} h, une touche traitée ne '
-            "s'annule plus. Relancez la cadence depuis la fiche.")
+            f'Passé {ANNULATION_TOUCHE_HEURES} h, une étape traitée ne '
+            "s'annule plus. Relancez le suivi depuis la fiche.")
     return None
 
 
@@ -610,12 +663,12 @@ def _motif_du_lead(lead):
     """Les refus qui tiennent à l'état de la fiche."""
     if lead.is_archived:
         return 'lead', (
-            'Ce lead est archivé : restaurez-le avant d\'annuler une touche '
-            'de son plan.')
+            'Ce lead est archivé : restaurez-le avant d\'annuler une étape '
+            'de son suivi.')
     if lead.perdu:
         return 'lead', (
             'Ce lead est marqué perdu : rouvrez-le avant d\'annuler une '
-            'touche de son plan.')
+            'étape de son suivi.')
     if lead.ne_plus_contacter:
         # CAD5 — rouvrir des touches sur un client qui a demandé qu'on ne le
         # contacte plus violerait la garde dure (loi 09-08 art. 9 al. 2).
@@ -623,10 +676,10 @@ def _motif_du_lead(lead):
         # retour arrière de touche.
         return 'lead', (
             'Ce lead est marqué « Ne plus contacter » : décochez la case sur '
-            'la fiche avant d\'annuler une touche de son plan.')
+            'la fiche avant d\'annuler une étape de son suivi.')
     if lead.stage == stages.SIGNED:
         return 'lead', (
-            'Ce lead est signé : les touches de son plan ne se rouvrent plus.')
+            'Ce lead est signé : les étapes de son suivi ne se rouvrent plus.')
     return None
 
 
@@ -638,17 +691,17 @@ def _motif_des_effets(lead, effets):
     if (effets.reveil_ne()
             or any(_stage_depuis_libelle(m.new_value) == stages.COLD for m in mouvements)):
         return 'statut', (
-            'Cette touche a clôturé la cadence : le dossier est parti au '
-            'froid. Utilisez « Relancer la cadence » sur la '
-            'fiche plutôt que cette annulation.')
+            'Cette étape a clôturé le suivi : le dossier est parti au '
+            'froid. Relancez le suivi depuis la fiche plutôt que cette '
+            'annulation.')
     if effets.nee_traitee():
         return 'statut', (
-            "L'étape programmée par cette touche a déjà été traitée : "
-            "annuler celle-ci n'est plus possible.")
+            "L'étape programmée par ce geste a déjà été traitée : "
+            "annuler celui-ci n'est plus possible.")
     if any(_stage_depuis_libelle(m.new_value) == stages.QUOTE_SENT
            for m in mouvements):
         return 'statut', (
-            "Cette touche a acté l'envoi du devis (le lead est passé « "
+            "Cette étape a acté l'envoi du devis (le lead est passé « "
             f'{stages.STAGE_LABELS[stages.QUOTE_SENT]} ») : cet effet ne se '
             'défait pas ici.')
     if mouvements:
@@ -656,17 +709,20 @@ def _motif_des_effets(lead, effets):
         if arrivee is not None and lead.stage != arrivee:
             return 'lead', (
                 "L'étape du lead a changé depuis : l'avance produite par "
-                'cette touche ne peut plus être défaite.')
+                'cette étape ne peut plus être défaite.')
     return None
 
 
-def motif_non_annulable(etape, effets=None):
+def motif_non_annulable(etape, effets=None, demandeur=None):
     """RLC1 — ``(champ, phrase)`` qui interdit d'annuler cette touche, ``None``
     si elle s'annule. LA liste des refus : le geste la lève, la ligne servie
-    l'annonce. ``effets`` : ``_EffetsCloture`` (relu en base par défaut)."""
+    l'annonce. ``effets`` : ``_EffetsCloture`` (relu en base par défaut).
+    ``demandeur`` (``Demandeur``, L5S-289) : sans lui, seul l'ÉTAT est jugé."""
     motif = _motif_de_la_touche(etape)
     if motif:
         return motif
+    if demandeur is not None and not demandeur.peut_annuler(etape):
+        return CHAMP_AUTEUR, _PHRASE_PAS_SON_GESTE
     effets = effets or _EffetsCloture(etape)
     lead = effets.lead()
     return _motif_du_lead(lead) or _motif_des_effets(lead, effets)
@@ -688,10 +744,15 @@ def annuler_touche_relance(etape, user):
         (``assurer_prochaine_etape_apres_succes`` / visite) — est supprimée ;
       * l'avance d'étape du funnel (NEW → Contacté, et le cran suivant s'il a
         été franchi dans le même geste) est défaite quand aucune AUTRE réponse
-        du client ne l'a confirmée.
+        du client ne l'a confirmée ;
+      * le premier contact (``first_contacted_at``) que ce geste avait posé
+        est retiré quand aucun autre contact ne le porte (L5S-264).
 
     Refus motivé (``AnnulationToucheRefusee``, champ + message exact) quand un
     effet n'est plus défaisable — voir le bloc de doctrine au-dessus.
+
+    L5S-289 (D-SUIVI-19) — seuls l'auteur du geste et son responsable
+    l'annulent : tout autre compte reçoit ``AnnulationToucheInterdite``.
 
     Journalise UNE note système (``user`` NULL — annuler est un geste tracé,
     pas une prise de contact ; le nom de l'auteur vit dans le texte) qui dit
@@ -701,9 +762,11 @@ def annuler_touche_relance(etape, user):
     from .cadence_filet import q_chaine_retiree
 
     effets = _EffetsCloture(etape)
-    motif = motif_non_annulable(etape, effets)
+    motif = motif_non_annulable(etape, effets, Demandeur(user))
     if motif:
-        raise AnnulationToucheRefusee(*motif)
+        refus = (AnnulationToucheInterdite if motif[0] == CHAMP_AUTEUR
+                 else AnnulationToucheRefusee)
+        raise refus(*motif)
     lead = etape.lead
     debut, fin = effets.debut, effets.fin
     nees, mouvements = effets.nees, effets.mouvements
@@ -753,17 +816,19 @@ def annuler_touche_relance(etape, user):
         _recaler_file(lead, user)
         # JAMAIS un prénom en dur : l'auteur vient de la variable `user`.
         qui = nom_affiche(user) or 'système'
+        # « touche « libellé » » : un REPÈRE relu sur l'historique stocké
+        # (``leads_premier_contact._lignes_deja_annulees``), pas un texte libre.
         morceaux = [
             f'Annulation par {qui} : touche « {libelle} » '
-            f'({etape.get_canal_display()}, cadence {etape.cadence}) remise '
+            f'({etape.get_canal_display()}, suivi {etape.cadence}) remise '
             f'à faire au {etape.due_date:%d/%m/%Y}.']
         if restaurees:
             morceaux.append(
-                f'{restaurees} touche(s) remise(s) à faire '
-                "(arrêt de cadence défait).")
+                f'{restaurees} étape(s) remise(s) à faire '
+                "(arrêt du suivi défait).")
         if supprimees:
             morceaux.append(
-                'Étape(s) programmée(s) par cette touche retirée(s) : '
+                'Étape(s) programmée(s) par ce geste retirée(s) : '
                 + ', '.join(f'« {s} »' for s in supprimees) + '.')
         if mouvement_defait:
             ancien, cible = mouvement_defait
@@ -772,6 +837,13 @@ def annuler_touche_relance(etape, user):
                 f'{stages.STAGE_LABELS.get(ancien, ancien)} » à « '
                 f'{stages.STAGE_LABELS.get(cible, cible)} ».')
         activity.log_note(lead, None, ' '.join(morceaux))
+        # L5S-264 — le premier contact que CE geste avait posé repart avec
+        # lui (service de la fiche : il ne vide rien si un autre contact
+        # signé existe). Après la note : elle marque la ligne comme annulée.
+        from .leads_premier_contact import retirer_premier_contact_annule
+        retirer_premier_contact_annule(
+            lead, traite_le=debut,
+            cloture_pk=cloture.pk if cloture is not None else None)
     return etape
 
 

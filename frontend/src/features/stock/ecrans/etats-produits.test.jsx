@@ -69,7 +69,7 @@ beforeEach(() => {
   lectures.aujourdhui.mockReset().mockResolvedValue(JOUR)
   stockApi.getCategories.mockResolvedValue({ data: [] })
 })
-afterEach(() => { cleanup(); document.body.innerHTML = '' })
+afterEach(() => { cleanup(); document.body.innerHTML = ''; vi.useRealTimers() })
 
 describe('Produits', () => {
   it('un lieu choisi : la colonne le nomme, montre ce qu’il contient et le total dessous', async () => {
@@ -171,6 +171,9 @@ describe('Gestes de la fiche', () => {
   const lecture = (donnees) => ({ donnees, erreur: null, chargement: false, relire: vi.fn() })
 
   it('« Libérer » demande avec la phrase du plan, et « Garder » renonce', async () => {
+    // Horloge figée à la date que les données supposent : l'écran écrit l'année
+    // (ou le mois) dès que la date n'est plus dans l'année (le mois) en cours.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T10:00:00Z') })
     monter(<Promis produit={onduleur} lecture={lecture({ total: 1, lignes: [{ ...ligne, quantite: 1, date_pose: '2026-12-29' }] })} peutLiberer apresEcriture={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: `Libérer ${ligne.nom}` }))
     const boite = await screen.findByRole('alertdialog')

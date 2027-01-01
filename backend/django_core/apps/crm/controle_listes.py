@@ -2,6 +2,7 @@
 ``controle_suivi.py`` (qui ne grossit plus). Lecture seule : aucune écriture.
 """
 import datetime
+import re
 
 from .cadence_reperes import CHAMP_MISE_AU_FROID
 from .models import LeadActivity, RelanceEtape
@@ -10,6 +11,27 @@ from . import horaires, stages
 #: Fenêtre de la liste des mises au Froid, aujourd'hui compris (jours
 #: calendaires Africa/Casablanca).
 MISES_AU_FROID_JOURS = 7
+
+
+#: L5S-270 — la phrase servie pour une raison que personne ne sait dire.
+RAISON_FROID_AUTRE = 'autre raison'
+#: Une clé (``Lead.ParcRaison`` ou autre code) : ni espace ni majuscule.
+_CLE_BRUTE = re.compile(r'[a-z0-9_]*')
+
+
+def raison_froid_servie(valeur):
+    """L5S-270 — la phrase française d'une mise au Froid, jamais la clé brute.
+    Un code de ``Lead.ParcRaison`` (geste d'une personne) rend son libellé, lu
+    chez la fiche par ``selectors.libelle_raison_froid`` ; la phrase écrite
+    par le moteur reste telle quelle ; un code inconnu ou une raison vide
+    rend ``RAISON_FROID_AUTRE``."""
+    from .selectors import libelle_raison_froid
+
+    valeur = (valeur or '').strip()
+    libelle = libelle_raison_froid(valeur)
+    if libelle:
+        return libelle
+    return RAISON_FROID_AUTRE if _CLE_BRUTE.fullmatch(valeur) else valeur
 
 
 def mises_au_froid(company, portee_ids, today):
@@ -35,7 +57,7 @@ def mises_au_froid(company, portee_ids, today):
         'lead_nom': nom_affichable_lead(note.lead),
         'owner_nom': nom_affichable_responsable(note.lead.owner),
         'date': note.created_at.astimezone(horaires.CASABLANCA).date().isoformat(),
-        'raison': note.new_value,
+        'raison': raison_froid_servie(note.new_value),
     }) for note in dernieres.values()]
 
 

@@ -299,6 +299,30 @@
    "nom": "annulation",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "phrase",
+   "read_only": true,
+   "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "jours_retard",
+   "read_only": true,
+   "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "jours_ouvres_retard",
+   "read_only": true,
+   "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "lead_stage",
+   "read_only": true,
+   "required": false
   }
  ]
 }

@@ -8,7 +8,7 @@ import {
   toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
 } from './draftCore'
-import { refusEtape } from '../raisonsFroid'
+import { refusEtape, ficheChangee } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
 import { toastWithUndo } from '../../../lib/toast'
 import { getPrefetched, clearPrefetched } from './leadPrefetch'
@@ -282,8 +282,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // qu'un 400 : même message nommé, même signature « refusée » (sinon
       // l'autosauvegarde réémettrait en boucle le même corps).
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
-      const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
-      const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
+      // L5F-302 — 409 de version : ni champ fautif, ni texte qui attribue le changement.
+      const versionPassee = ficheChangee(err?.response?.data)
+      const champErreur = refuse400 && !versionPassee ? messageChampErreur(err.response.data) : null
+      const message = versionPassee ?? champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
       agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
       onSavedRef.current?.(undefined, id)  // refusée ou sans réponse : le parent relit CE lead
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
@@ -292,7 +294,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       if (refuse400) refusesRef.current = keys
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
-      if (refuse400 && err.response.data) {
+      if (refuse400 && !versionPassee && err.response.data) {
         onFieldErrorsRef.current?.(err.response.data)
       }
       return false
@@ -405,7 +407,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     if (res) setOpenedAt(res.id, res.date_modification)
     return res
   }), [agir, mettreEnFile, patcher])
-  const changeStage = useCallback(async (newStage, { confirmeRecul = false, parcRaison } = {}) => {
+  const changeStage = useCallback(async (newStage, {
+    confirmeRecul = false, parcRaison, refusSousChamp = false,
+  } = {}) => {
     const st = stateRef.current
     const prev = getField(st, 'stage')
     if (st.mode !== 'edit' || prev === newStage) return
@@ -418,8 +422,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // Le lead MODIFIÉ voyage avec l'appel : la fiche ouverte a pu changer entre-temps (« lead suivant »).
       onSavedRef.current?.(res, st.leadId)
       // AERR119 (D-AERR-2) — avancée (touches 1-4 / menu) : « Annuler » comme le kanban
-      // (marqueur `undo`, LB39) ; recul confirmé, Froid avec raison, sortie de Signé : sans.
-      if (confirmeRecul || parcRaison || !prev || prev === CONVERSION_STAGE) return
+      // (marqueur `undo`, LB39), Froid compris (L5F-274) ; recul confirmé, sortie de Signé : sans.
+      if (confirmeRecul || !prev || prev === CONVERSION_STAGE) return
       const nom = [st.server?.prenom, st.server?.nom].filter(Boolean).join(' ')
       toastWithUndo({
         message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
@@ -440,8 +444,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // Toute autre panne (réseau/serveur/400 sans detail) reste visible —
       // plus de clic muet en offline — via un toast générique distinct.
       const detail = refusEtape(err?.response?.data)
-      toast.error(detail || "Échec du changement d'étape — réessayez.")
       onSavedRef.current?.(undefined, st.leadId)
+      // L5F-308 — refus d'un passage au Froid : rendu au dialogue, sans toast.
+      if (refusSousChamp && detail) return detail
+      toast.error(detail || "Échec du changement d'étape — réessayez.")
     }
   }, [flush, ecrireEtape])
 

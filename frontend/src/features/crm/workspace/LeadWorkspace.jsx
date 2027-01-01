@@ -408,8 +408,10 @@ export default function LeadWorkspace({
     }
     // ACVI9 — le Froid exige une raison : demandée avant le PATCH, annulée rien ne part.
     if (cible === COLD_STAGE) {
-      const parcRaison = await demanderRaisonFroid(fiche)
-      return parcRaison ? changeStage(cible, { parcRaison }) : undefined
+      // L5F-308 — l'écriture part du dialogue, qui garde le refus sous la raison.
+      await demanderRaisonFroid(fiche,
+        (parcRaison) => changeStage(cible, { parcRaison, refusSousChamp: true }))
+      return undefined
     }
     if (!isStageMoveBackward(stageCourant, cible)) return changeStage(cible)
     const ok = await confirmerRecul(fiche, cible)

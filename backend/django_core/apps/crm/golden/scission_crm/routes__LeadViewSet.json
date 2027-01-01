@@ -578,6 +578,22 @@
  },
  {
   "actions_map": {
+   "get": "compteurs"
+  },
+  "motif": "^leads/compteurs/$",
+  "nom": "lead-compteurs",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
+   "get": "compteurs"
+  },
+  "motif": "^leads/compteurs\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "lead-compteurs",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
    "get": "deleguer",
    "post": "deleguer"
   },

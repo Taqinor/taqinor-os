@@ -191,8 +191,8 @@
 
   /* La rangée des vues : des puces, puis « Liste | Par étape | Autres vues ». */
   .lp-page .lp-controlbar.lp-vues {
-    /* Faute de place, les dernières vues passent dans « Autres listes »
-       (useVuesEnTrop) ; le retour à la ligne ne sert que de dernier recours. */
+    /* Faute de place, « Archivés » quitte la rangée (useVuesEnTrop) ; les vues
+       restent, le retour à la ligne ne sert que de dernier recours. */
     position: relative;
     flex-wrap: wrap;
     gap: 6px;
@@ -249,6 +249,13 @@
     align-items: center;
     gap: 4px;
   }
+  /* L5F-171 — au pied, la mention tient sur UNE ligne : repliée, elle
+     doublait le pied et coûtait une ligne de la liste à 1366×768. */
+  .lp-pied .lp-masquees { flex-wrap: nowrap; min-width: 0; }
+  .lp-pied .lp-masquees > span { overflow: hidden; text-overflow: ellipsis; }
+  /* L5F-303 — « Tout montrer » tient dans les 28 px du pied : à 32, le tableau
+     perdait 4 px dès qu'une fiche était masquée. */
+  .lp-pied .lp-masquees button { height: 28px; }
   .lp-pied {
     display: flex;
     align-items: center;
@@ -382,6 +389,23 @@
   .lp-page .lp-vues .lp-quick-chips > button,
   .lp-page .lp-vues .fb-bar > button { padding: 0 10px; }
   .vs-group button { padding: 0 9px; gap: 6px; }
+}
+
+/* L5F-163 — les six vues sur une ligne à 1440 × 900 et 1366 × 768, menu latéral
+   de l'ERP ouvert (il prend plus de place que le rail de la maquette). */
+@media (min-width: 769px) and (max-width: 1500px) {
+  .lp-page .lp-controlbar.lp-vues { gap: 4px; }
+  .lp-page .lp-vues .lp-quick-chips { gap: 4px; padding: 2px 0; }
+  .lp-page .lp-vues .lvp-trigger,
+  .lp-page .lp-vues .lp-quick-chips > button,
+  .lp-page .lp-vues .fb-bar > button { padding: 0 7px; gap: 4px; }
+  .lp-page .lp-vues .vs-group button { padding: 0 7px; gap: 4px; }
+}
+@media (min-width: 769px) and (max-width: 1400px) {
+  .lp-page .lp-vues .lvp-trigger,
+  .lp-page .lp-vues .lp-quick-chips > button,
+  .lp-page .lp-vues .fb-bar > button,
+  .lp-page .lp-vues .vs-group button { padding: 0 6px; font-size: var(--t-12); }
 }
 
 /* ── L5F-180 : au téléphone, « Leads » et le menu sur la première ligne, le

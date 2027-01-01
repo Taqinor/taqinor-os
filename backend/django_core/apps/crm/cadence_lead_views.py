@@ -36,7 +36,7 @@ def _refus_de_demarrage(lead, cadence):
     # un plan qu'on démarre sur un lead.
     if cadence not in CADENCES_LANCABLES:
         return Response(
-            {'cadence': 'Cadence inconnue. Choisir parmi : '
+            {'cadence': 'Suivi inconnu. Choisir parmi : '
                         + ', '.join(CADENCES_LANCABLES) + '.'},
             status=status.HTTP_400_BAD_REQUEST)
     if lead.ne_plus_contacter:
@@ -262,7 +262,7 @@ class LeadCadenceActionsMixin:
         cadences = request.data.get('cadences') or None
         if cadences is not None and not isinstance(cadences, list):
             return Response(
-                {'cadences': 'Liste de cadences attendue.'},
+                {'cadences': 'Liste de suivis attendue.'},
                 status=status.HTTP_400_BAD_REQUEST)
         if cadences and not all(isinstance(c, str) and '\x00' not in c
                                 for c in cadences):

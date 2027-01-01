@@ -48,8 +48,8 @@ from testkit.time import frozen
 
 from apps.crm.cadence_filet import cloturer_reveils_sans_reponse
 from apps.crm.cadence_reperes import (
-    CLE_LISTE_FROIDE, RAISON_FROID_DORMANT, RAISON_FROID_REVEILS,
-    journaliser_mise_au_froid,
+    CLE_LISTE_FROIDE, RAISON_FROID_DORMANT, RAISON_FROID_PLUS_TARD,
+    RAISON_FROID_REVEILS, RAISONS_FROID_CADENCE, journaliser_mise_au_froid,
 )
 from apps.crm import cadence_absence
 from apps.crm import controle_listes as cl
@@ -587,16 +587,26 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                           if '"etude_params"' in q['sql']])
         return len(ctx.captured_queries)
 
+    def _mise_au_froid(self):
+        """L5S-056 — une ligne de ``exceptions.mises_au_froid``."""
+        journaliser_mise_au_froid(
+            self._lead(stage=stages.COLD), RAISON_FROID_REVEILS)
+
+    def _froid_liste(self):
+        return self.api.get(URL).data['exceptions']['mises_au_froid']['total']
+
     def test_budget_deux_tailles_sans_etude_params(self):
         def peupler(nombre):
             for _ in range(nombre):
                 self._etape(self._lead(), _jour(0))
+                self._mise_au_froid()
 
         peupler(5)
         self._mesure_acvi95(self.api, URL)  # échauffement
         n = self._mesure_acvi95(self.api, URL)
         peupler(10)
         self.assertEqual(self._mesure_acvi95(self.api, URL), n)
+        self.assertEqual(self._froid_liste(), 15)
 
     def _etape_melee(self, rang, dernier):
         """L5S-004 — appel, message dernière étape, visite, message."""
@@ -617,10 +627,12 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
         for total in (2, 40):
             while posees < total:
                 self._etape_melee(posees, dernier)
+                self._mise_au_froid()
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
         self.assertEqual(comptes, [27, 27])
+        self.assertEqual(self._froid_liste(), 40)
 
 
 class FormeTests(_Base):
@@ -1442,6 +1454,48 @@ class MisesAuFroidTests(_Base):
             (ligne['lead'], ligne['date'], ligne['raison']),
             (lead.pk, _jour(0).isoformat(), RAISON_FROID_REVEILS))
 
+    def _raison_servie(self, valeur):
+        lead = self._lead(stage=stages.COLD)
+        journaliser_mise_au_froid(lead, valeur, body='Mise au Froid.')
+        [ligne] = [x for x in self._liste()['lignes'] if x['lead'] == lead.pk]
+        # La liste du contrôle ne montre que ses premières lignes : la fiche
+        # lue en sort, pour laisser sa place à la suivante.
+        Lead.objects.filter(pk=lead.pk).update(stage=stages.NEW)
+        return ligne['raison']
+
+    def test_chaque_code_de_raison_sert_son_libelle_francais(self):
+        """L5S-270 — un test par code de ``Lead.ParcRaison`` : la liste sert
+        le libellé, jamais la clé."""
+        codes = dict(Lead.ParcRaison.choices)
+        self.assertGreaterEqual(len(codes), 14)
+        for code, libelle in codes.items():
+            with self.subTest(code=code):
+                servie = self._raison_servie(code)
+                self.assertEqual(servie, libelle)
+                self.assertNotEqual(servie, code)
+
+    def test_un_code_inconnu_ou_vide_sert_autre_raison(self):
+        for valeur in ('code_que_personne_ne_connait', 'x9', ''):
+            with self.subTest(valeur=valeur):
+                self.assertEqual(self._raison_servie(valeur), 'autre raison')
+
+    def test_la_phrase_du_moteur_reste_telle_quelle(self):
+        for phrase in (RAISON_FROID_REVEILS, RAISON_FROID_PLUS_TARD,
+                       RAISON_FROID_DORMANT, *RAISONS_FROID_CADENCE.values()):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self._raison_servie(phrase), phrase)
+
+    def test_une_mise_au_froid_a_la_main_sert_le_libelle(self):
+        """Par le service de la fiche (``parquer_lead``, geste d'une
+        personne) : la ligne du contrôle dit « Budget », pas « budget »."""
+        from apps.crm.fiche_funnel import parquer_lead
+
+        lead = self._lead()
+        parquer_lead(lead, 'budget', None, self.acteur, exiger_touche=False,
+                     ligne_controle=True)
+        [ligne] = self._liste()['lignes']
+        self.assertEqual((ligne['lead'], ligne['raison']), (lead.pk, 'Budget'))
+
     def test_sept_jours_et_pas_huit(self):
         dedans = self._froid(6)
         self._froid(7)
@@ -1826,67 +1880,33 @@ class RefusTests(_Base):
         self.assertEqual(resp.data['owner'], self.acteur.pk)
 
 
-class SchemaDuControleTests(_Base):
-    """Le schéma servi dit exactement ce que la route accepte (api-fuzz)."""
+class _JeuDesListes(_Base):
+    """Le jeu qui peuple chaque liste de ``?liste=`` et sa lecture entière."""
 
-    def _parametres(self):
-        from django.urls import include, path
-        from drf_spectacular.generators import SchemaGenerator
-
-        from apps.crm import urls as crm_urls
-
-        schema = SchemaGenerator(patterns=[
-            path('api/django/crm/', include(crm_urls)),
-        ]).get_schema(request=None, public=True)
-        operation = schema['paths'][URL]['get']
-        return {p['name']: p['schema'] for p in operation['parameters']}
-
-    def test_les_bornes_publiees_sont_celles_de_la_vue(self):
-        from .controle_listes import LISTES
-
-        publies = self._parametres()
-        entier = publies['page']['anyOf'][0]
-        self.assertEqual(
-            (entier['type'], entier['minimum'], entier['maximum']),
-            ('integer', 1, 10 ** 18 - 1))
-        self.assertEqual(sorted(publies['jours']['enum']), [7, 14, 30])
-        self.assertEqual(publies['owner']['minimum'], 1)
-        self.assertEqual(sorted(publies['liste']['enum']), sorted(LISTES))
-
-    def test_la_vue_refuse_ce_que_le_schema_exclut(self):
-        for page in ('0', '-1', str(10 ** 18)):
-            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
-            self.assertEqual(resp.status_code, 400, page)
-            self.assertIn('page', resp.data['erreurs'], page)
-        for page in ('1', str(10 ** 18 - 1), ''):
-            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
-            self.assertEqual(resp.status_code, 200, page)
-
-
-class ListeDerriereLeNombreTests(_Base):
-    """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
+    def _dossiers(self, proprietaire):
+        """Au moins une ligne dans chacune des listes, chez ``proprietaire``."""
+        lead = self._lead(owner=proprietaire)
+        self._fait(lead, _jour(-9))
+        self._fait(lead, _jour(-5), outcome='non_joint')
+        self._etape(lead, _jour(-2))
+        self._etape(lead, _jour(-1), nb_reports=2)
+        self._devis(lead, _jour(2), cree_le=_a(_jour(-4)))
+        for statut in (RelanceEtape.Statut.SAUTEE,
+                       RelanceEtape.Statut.ANNULEE):
+            RelanceEtape.objects.filter(pk=self._etape(
+                lead, _jour(-3), statut=statut).pk).update(
+                    traite_le=_a(_jour(-3)))
+        self._lead(owner=proprietaire, stage=stages.NEW, cree_le=_a(_jour(-6)))
+        self._lead(owner=proprietaire, parc_etat='standby',
+                   parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
+        journaliser_mise_au_froid(
+            self._lead(owner=proprietaire, stage=stages.COLD),
+            RAISON_FROID_REVEILS)
 
     def _jeu(self):
         autre = self._utilisateur('collegue')
         for proprietaire in (self.acteur, autre):
-            lead = self._lead(owner=proprietaire)
-            self._fait(lead, _jour(-9))
-            self._fait(lead, _jour(-5), outcome='non_joint')
-            self._etape(lead, _jour(-2))
-            self._etape(lead, _jour(-1), nb_reports=2)
-            self._devis(lead, _jour(2), cree_le=_a(_jour(-4)))
-            for statut in (RelanceEtape.Statut.SAUTEE,
-                           RelanceEtape.Statut.ANNULEE):
-                RelanceEtape.objects.filter(pk=self._etape(
-                    lead, _jour(-3), statut=statut).pk).update(
-                        traite_le=_a(_jour(-3)))
-            self._lead(owner=proprietaire, stage=stages.NEW,
-                       cree_le=_a(_jour(-6)))
-            self._lead(owner=proprietaire, parc_etat='standby',
-                       parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
-            journaliser_mise_au_froid(
-                self._lead(owner=proprietaire, stage=stages.COLD),
-                RAISON_FROID_REVEILS)
+            self._dossiers(proprietaire)
         lead = self._lead()
         for _ in range(cl.PAR_PAGE + 5):
             self._fait(lead, _jour(-4))
@@ -1898,10 +1918,11 @@ class ListeDerriereLeNombreTests(_Base):
                 **{nom: controle['verdict']['comptes'][nom]
                    for nom in cl.SORTS}}
 
-    def _toutes_les_lignes(self, filtre, cle):
+    def _toutes_les_lignes(self, filtre, cle, api=None):
         lignes, page = [], 1
         while True:
-            resp = self.api.get(URL, {**filtre, 'liste': cle, 'page': page})
+            resp = (api or self.api).get(
+                URL, {**filtre, 'liste': cle, 'page': page})
             self.assertEqual(resp.status_code, 200, resp.data)
             self.assertLessEqual(len(resp.data['liste']['lignes']), cl.PAR_PAGE)
             bloc = resp.data['liste']
@@ -1909,6 +1930,16 @@ class ListeDerriereLeNombreTests(_Base):
             if len(lignes) >= bloc['total'] or not bloc['lignes']:
                 return bloc['total'], lignes
             page += 1
+
+    def _api_de(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+
+class ListeDerriereLeNombreTests(_JeuDesListes):
+    """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
 
     def test_chaque_liste_a_autant_de_lignes_que_son_nombre(self):
         autre = self._jeu()

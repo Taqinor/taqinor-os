@@ -41,6 +41,10 @@ ISSUES_JOINT = ('joint', 'interesse')
 _ABSENT = object()
 
 
+#: L5F-300 — les genres du journal qui sont un contact avec le client.
+_GENRES_CONTACT = ('appel', 'whatsapp', 'email')
+
+
 def _annotation(lead, nom):
     """Valeur d'une annotation de :func:`annotations_signaux`, ou ``_ABSENT``.
 
@@ -113,6 +117,58 @@ def _derniere_activite_le(lead, *, issues=None):
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("derniere activite le : échec ignoré, comportement dégradé", exc_info=True)
         return None
+
+
+def _q_contact():
+    """Un contact RÉEL du journal : appel, WhatsApp ou e-mail, sauf l'appel
+    « non joint » — la règle de ``selectors.activites_de_contact``, que lit
+    la colonne « Dernier contact » de la liste."""
+    from django.db.models import Q
+    return Q(kind__in=_GENRES_CONTACT) & ~Q(kind='appel', outcome='non_joint')
+
+
+def _activites_le(lead):
+    """L5F-300 — ``(dernière ligne du journal, dernier contact)`` : le dernier
+    contact est un appel, un WhatsApp ou un e-mail ; la ligne de création, une
+    note ou une modification n'en sont pas un. Les deux annotations quand
+    elles sont là, sinon UNE requête pour les deux."""
+    derniere = _annotation(lead, 'sig_derniere_activite')
+    contact = _annotation(lead, 'sig_dernier_contact')
+    if derniere is not _ABSENT and contact is not _ABSENT:
+        return derniere, contact
+    try:
+        from django.db.models import Max
+
+        from .models import LeadActivity
+        lu = LeadActivity.objects.filter(lead=lead).aggregate(
+            derniere=Max('created_at'),
+            contact=Max('created_at', filter=_q_contact()))
+        return lu.get('derniere'), lu.get('contact')
+    except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+        logger.warning("activites le : échec ignoré, comportement dégradé", exc_info=True)
+        return None, None
+
+
+def fraicheur_du_dossier(lead):
+    """L5F-300 — ``(dernière interaction, dernier échange)`` en une passe :
+    le même instant que :func:`derniere_interaction`, et l'instant du dernier
+    échange RÉEL avec le client (contact du journal, proposition consultée,
+    questionnaire répondu, préférence de contact posée) — ``None`` quand le
+    dossier n'en a jamais eu. Une note, une modification ou un appel non
+    joint font bouger le premier, jamais le second."""
+    if lead is None or getattr(lead, 'pk', None) is None:
+        return None, None
+    derniere, contact = _activites_le(lead)
+    echanges = [
+        contact,
+        _engagement_proposition(lead).get('derniere_vue'),
+        _questionnaire_repondu_le(lead),
+        getattr(lead, 'contact_preference_set_at', None),
+    ]
+    reels = [i for i in echanges if i is not None]
+    instants = [i for i in [derniere, *reels] if i is not None]
+    return (max(instants) if instants else None,
+            max(reels) if reels else None)
 
 
 def signaux_comportement(lead):
@@ -203,6 +259,11 @@ def annotations_signaux():
             activites.annotate(
                 valeur=Max('created_at',
                            filter=Q(outcome__in=ISSUES_JOINT))
+            ).values('valeur')[:1],
+            output_field=DateTimeField()),
+        'sig_dernier_contact': Subquery(
+            activites.annotate(
+                valeur=Max('created_at', filter=_q_contact())
             ).values('valeur')[:1],
             output_field=DateTimeField()),
         'sig_questionnaire_repondu_le': Subquery(

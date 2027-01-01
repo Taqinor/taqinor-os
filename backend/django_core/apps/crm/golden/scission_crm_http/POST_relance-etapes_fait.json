@@ -3,7 +3,7 @@
  "corps": {
   "annulation": {
    "jusqu_a": null,
-   "motif": "L'étape programmée par cette touche a déjà été traitée : annuler celle-ci n'est plus possible.",
+   "motif": "L'étape programmée par ce geste a déjà été traitée : annuler celui-ci n'est plus possible.",
    "possible": false
   },
   "appel_decision": false,
@@ -19,7 +19,179 @@
   "due_initial_at": "2026-09-30T12:00:00Z",
   "est_tache": false,
   "exemple": false,
+  "file": {
+   "comptes": {
+    "canaux": {
+     "appel": 3,
+     "email": 0,
+     "message": 0,
+     "tache": 0
+    },
+    "count": 3,
+    "demain": 1,
+    "faites_aujourdhui": 1,
+    "groupes": [
+     {
+      "cle": "aujourd_hui",
+      "compte": 3,
+      "titre": "Aujourd'hui"
+     }
+    ],
+    "jours_ouvres": [
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-09-30",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-01",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": {
+        "debut": "11:30",
+        "fin": "15:00"
+       }
+      },
+      "date": "2026-10-02",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-05",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-06",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-07",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-08",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": {
+        "debut": "11:30",
+        "fin": "15:00"
+       }
+      },
+      "date": "2026-10-09",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-12",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-13",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     }
+    ],
+    "maintenant": 3,
+    "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
+    "prochain_rappel_promis_a": null,
+    "restantes": 3,
+    "semaine": 1,
+    "suite_demain": 1,
+    "traitees_aujourdhui": 1
+   },
+   "lignes_ajoutees": [],
+   "lignes_retirees": [
+    "etape#2",
+    "etape#3"
+   ]
+  },
   "id": "etape#2",
+  "jours_ouvres_retard": 0,
+  "jours_retard": 0,
   "lead": "lead#2",
   "lead_contact_preference": "",
   "lead_devis_envoye": false,
@@ -34,6 +206,7 @@
   "lead_priorite": "normale",
   "lead_score": null,
   "lead_segment": "",
+  "lead_stage": "CONTACTED",
   "lead_telephone": "+212661000002",
   "lead_visite_prevue_ou_faite": false,
   "lead_whatsapp": "",
@@ -43,6 +216,10 @@
   "note": "",
   "ordre": 2,
   "overdue": false,
+  "phrase": {
+   "code": "ordinaire",
+   "texte": "Premier contact à établir : appelez le client."
+  },
   "posee_le": "2026-09-30T10:00:00Z",
   "prochaine_touche": {
    "canal": "appel",

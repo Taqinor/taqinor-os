@@ -35,7 +35,9 @@ class LeadMasseExportMixin:
         'archive'|'unarchive'|'delete', + paramètres de l'action}. La société et
         l'acteur viennent du serveur ; la règle métier (funnel, garde-fous,
         Historique « en masse ») vit dans services.apply_bulk_action."""
-        from .fiche_bulk import BULK_ACTIONS, BULK_ADMIN_ONLY, ReferenceInconnue, apply_bulk_action
+        from .fiche_bulk import (
+            BULK_ACTIONS, BULK_ADMIN_ONLY, ReferenceInconnue, apply_bulk_action,
+            habiller_refus_du_froid)
         op = corps_objet(request).get('action')
         ids = request.data.get('ids') or []
         # ENF11 (api-fuzz) — `action: {}` (non hachable) levait TypeError (500).
@@ -60,6 +62,11 @@ class LeadMasseExportMixin:
             return Response({'detail': str(exc)},
                             status=status.HTTP_404_NOT_FOUND if isinstance(
                                 exc, ReferenceInconnue) else status.HTTP_400_BAD_REQUEST)
+        # L5F-308 — clé ``erreurs`` par champ, seulement s'il y en a.
+        erreurs = habiller_refus_du_froid(
+            request.user.company, request.data, result)
+        if erreurs:
+            result['erreurs'] = erreurs
         return Response(result)
 
     @extend_schema(request=sd.corps('CrmLeadsExportRequest', ids=sd.ids_requis()), responses=sd.EXPORT_XLSX)

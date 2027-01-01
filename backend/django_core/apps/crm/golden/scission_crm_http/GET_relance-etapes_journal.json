@@ -5,7 +5,7 @@
    "cadence_active": "contact",
    "dernier_echange": null,
    "devis_en_cours": null,
-   "phrase": "Étape Contacté · cadence « contact » active · prochaine touche « Appel de suite » le 30/09 à 12:00.",
+   "phrase": "Étape Contacté · suivi « contact » actif · prochaine étape « Appel de suite » le 30/09 à 12:00.",
    "prochaine_touche": {
     "cadence": "contact",
     "canal": "appel",

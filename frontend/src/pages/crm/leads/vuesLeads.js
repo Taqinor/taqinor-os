@@ -215,6 +215,8 @@ export function fichesMasquees(leads, filters, { myUsername, complet } = {}) {
     tout,
     raisons: RAISONS.filter((r) => presentes.has(r)),
     nombre: complet && filters.archived === 'tous' ? masques.length : null,
+    // Les masquées hors archivées : exactes dès que la liste des actifs est lue.
+    actives: complet ? masques.filter((l) => !l.is_archived).length : null,
   }
 }
 

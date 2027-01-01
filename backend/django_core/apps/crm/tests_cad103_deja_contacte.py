@@ -104,7 +104,7 @@ class LeRefusPROPOSELaSuiteTests(_Base):
         lead = self._lead(stage=stages.CONTACTED)
         demarrer_cadence_contact(lead, user=self.acteur)
         corps = self._notes(lead)[0].body
-        self.assertIn('touche 3', corps)
+        self.assertIn('étape 3', corps)
         self.assertIn('rappel du jour même', corps)
 
     def test_elle_nomme_lecran_qui_sait_le_faire(self):

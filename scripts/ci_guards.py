@@ -223,6 +223,13 @@ GARDES = {
         ('Check pipeline stage names against STAGES.py',
          'python scripts/check_stages.py',
          '.'),
+        # L5F-301 — lit frontend/ : ici (job non gate), pas dans backend-lint-fast.
+        ('Check libelles des raisons de mise au Froid serveur = ecran (L5F-301)',
+         'python scripts/check_raisons_froid.py',
+         '.'),
+        ('Tests de la garde des raisons de mise au Froid (L5F-301)',
+         'python -m unittest scripts.tests.test_check_raisons_froid -v',
+         '.'),
         ('Check module registry <-> frontend consistency (ODX21)',
          'python scripts/check_modules.py',
          '.'),
