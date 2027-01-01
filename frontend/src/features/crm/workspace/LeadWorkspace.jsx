@@ -431,10 +431,10 @@ export default function LeadWorkspace({
     if (Object.keys(ve).length) { setErrors(ve); return }
     setSaving(true)
     try {
-      await dispatch(createLead(draft.createPayload())).unwrap()
+      const cree = await dispatch(createLead(draft.createPayload())).unwrap()
       rememberVille(field('ville')) // VX93 — mémorise la ville pour le prochain lead
-      onSaved?.()
       if (creerUnAutre) {
+        onSaved?.()
         // Reset COMPLET vers les défauts VX93 frais (owner=moi, ville mémorisée,
         // canal walk_in) — customData INCLUS (parité LW4, purgé par LOAD_LEAD) —
         // puis refocus #lf-nom, au lieu de fermer.
@@ -445,7 +445,9 @@ export default function LeadWorkspace({
         savedConfirmTimer.current = setTimeout(() => setSavedConfirm(false), 2000)
         setTimeout(() => document.getElementById('lf-nom')?.focus(), 0)
       } else {
+        // L5F-184 — le formulaire se ferme PUIS la page reçoit le lead créé : ce qu'elle ouvre reste ouvert.
         onClose?.()
+        onSaved?.(cree, cree?.id, { cree: true })
       }
     } catch (err) {
       setFromResponse(err)

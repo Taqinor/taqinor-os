@@ -68,6 +68,7 @@ describe('L5F-201 — validation à la création', () => {
   it('perdu sans motif : le motif est exigé, rien n’est créé', async () => {
     renderLeadWorkspace()
     saisir('#lf-nom', 'Essai')
+    saisir('#lf-telephone', '0600000000')
     fireEvent.click(screen.getByRole('checkbox', { name: /Perdu/ }))
     soumettre()
     expect(await screen.findByText('Indiquez le motif de perte')).toBeInTheDocument()

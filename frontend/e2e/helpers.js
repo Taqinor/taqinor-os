@@ -188,6 +188,8 @@ export async function createLead(page, { nom, facture, ville = 'Casablanca' } = 
   // than a CSS class: VX89/VX224 migrated it to the ui-core <Input> (no
   // legacy `form-control` class), but the id is a preserved contract.
   await modal.locator('#lf-nom').fill(name)
+  // L5F-182 — un nom seul est refusé : numéro d'essai distinct à chaque lead (pas de doublon).
+  await modal.locator('#lf-telephone').fill(`06${String(Date.now()).slice(-8)}`)
   if (facture != null) {
     await modal.getByPlaceholder('ex: 650').fill(String(facture))
   }
