@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import {
+  render, screen, cleanup, within, fireEvent, waitFor, act,
+} from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
@@ -263,5 +265,26 @@ describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
     expect(regle).toContain('text-align: start')
     expect(regle).toContain('unicode-bidi: plaintext')
     expect(regle).toContain('white-space: pre-wrap')
+  })
+})
+
+describe('L5F-287 — « Aucune activité » jamais pendant le chargement du journal', () => {
+  const vide = () => screen.queryByText(/Aucune activité/)
+
+  it('ni journal ni résumé de la fiche encore arrivés : « Chargement du journal… », sans nombres', async () => {
+    const { default: crmApi } = await import('../../../api/crmApi')
+    monter([])
+    await waitFor(() => expect(crmApi.getLeadJalonsDevis).toHaveBeenCalled())
+    await act(async () => {})
+    expect(vide()).toBeNull()
+    expect(screen.getByText('Chargement du journal…')).toBeInTheDocument()
+    expect(puce('Notes').textContent).toBe('Notes')
+  })
+
+  it('fiche lue et journal vide : « Aucune activité » et les nombres à zéro', async () => {
+    monter([], { state: lead({ chatter_recent: [] }) })
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(screen.queryByText('Chargement du journal…')).toBeNull()
+    expect(puce('Notes').textContent).toBe('Notes 0')
   })
 })
