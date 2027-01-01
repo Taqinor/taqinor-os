@@ -589,7 +589,13 @@ describe('LeadsPage — WhatsApp en masse', () => {
   const file = () => screen.getByTestId('lp-wa-queue')
 
   async function preparer(reponse) {
-    crmApi.getMessageTemplates.mockImplementation(async () => ({ data: MODELES }))
+    // Servis page par page : ceux de la page 2 sont proposés aussi.
+    crmApi.getMessageTemplates.mockImplementation(async ({ page = 1 } = {}) => ({
+      data: {
+        count: MODELES.length, results: MODELES.slice(page - 1, page),
+        next: page < MODELES.length ? `?page=${page + 1}` : null,
+      },
+    }))
     crmApi.bulkLeads.mockImplementation(async () => ({ data: reponse }))
     await ouvrirListeEtCocher('Alpha', 'Bravo')
     await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))

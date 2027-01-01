@@ -2,6 +2,7 @@
 // modèles de message, doublons. Rien ne part avant la première page de leads (`pret`).
 import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
+import fetchAllPages from '../../../utils/fetchAllPages'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 
 export default function useLecturesAnnexes(pret) {
@@ -10,7 +11,7 @@ export default function useLecturesAnnexes(pret) {
   const [users, setUsers] = useState([])
   const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer)
   useEffect(() => {
-    if (pret && peutAssignables) crmApi.getAssignableUsers().then(r => setUsers(r.data.results ?? r.data)).catch(() => {})
+    if (pret && peutAssignables) crmApi.getAssignableUsers().then(r => setUsers(r.data)).catch(() => {})
   }, [pret, peutAssignables])
 
   // ACVI73 — le minuteur « À contacter » du kanban lit le réglage servi.
@@ -28,8 +29,8 @@ export default function useLecturesAnnexes(pret) {
   useEffect(() => {
     if (!pret) return
     crmApi.getSlaBreach().then(r => setSlaBreach(r.data)).catch(() => {})
-    crmApi.getMessageTemplates()
-      .then((r) => setMessageTemplates(r.data.results ?? r.data ?? [])).catch(() => {})
+    fetchAllPages((page) => crmApi.getMessageTemplates({ page, page_size: 200 }).then((r) => r.data))
+      .then((modeles) => setMessageTemplates(modeles ?? [])).catch(() => {})
     refreshDoublonsCount()
   }, [pret])
 

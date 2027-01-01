@@ -71,6 +71,10 @@ Texte proposé : « la maquette, moins les 53 px de l'en-tête de l'ERP : 15 et 
 - `e2e/helpers.js`, `e2e/parcours-budget.spec.js` : vérifient que la fiche s'ouvre, puis la ferment.
 - `VX95ForgivenessKanbanArchive`, `ListView.rendu`, `CallNudgeDesktop.ez2`, `ListView.confirmMaison` : nouveau message d'annulation, format du numéro, ordre du nom.
 
+## Défaut trouvé en route, corrigé
+
+L'envoi WhatsApp en masse ne proposait que la première page des modèles de message. Le défaut existait avant ce lot ; la garde `check_liste_page1` l'a vu quand la lecture a changé de fichier. Toutes les pages sont lues maintenant : `LeadsPage.gestes.test.jsx`, modèles servis page par page.
+
 ## Recette de L5F-248 (serveur)
 
 `file_suivi.jours_ouvres_retard_par_etape` s'appuie déjà sur `retard_ouvre_des_fiches(leads, company_id, aujourd_hui, memo=, echues=)`, public et par lead. Le sérialiseur (`serializers_lead.py`, à côté de `get_touche_en_retard`) peut le réutiliser, avec un seul calcul par page pour garder le même nombre de requêtes à 5 et 60 leads. Non essayé.
@@ -84,5 +88,5 @@ Texte proposé : « la maquette, moins les 53 px de l'en-tête de l'ERP : 15 et 
 
 - Sur le code final : tests de l'écran (`features/crm`, `pages/crm`, `features/kanban`, `hooks`) 3 509 passent ; `node --test` 4 593 passent, 0 échec ; eslint sans erreur ; build réussi.
 - Playwright sur le code final, Chromium et téléphone : 43 passent, 1 ignoré (`leads-density`, `leads-board`, `leads`, `ux-bulk-edit-undo`, `mobile`). `activities` et `parcours-budget` ont passé juste avant les deux derniers réglages de style.
-- Gardes `stage-names` et `backend-lint-fast` : seul `lint-imports` échoue ici, l'outil n'étant pas installé (aucun fichier Python modifié).
+- Gardes `backend-lint-fast` : seul `lint-imports` échoue ici, l'outil n'étant pas installé. Gardes `stage-names` : restent rouges ici 2 cas de `test_ci_guards`, et 1 de `test_nightly_qa_scripts`, déjà rouges en local avant ce lot. Aucun fichier Python modifié.
 - Safari mobile : non joué, ce navigateur manque ici.
