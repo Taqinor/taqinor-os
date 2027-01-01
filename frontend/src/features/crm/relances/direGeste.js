@@ -18,6 +18,13 @@ export function direGeste(etape, action, payload) {
   return reponseEnvoyee(etape, payload)?.label ?? 'étape faite'
 }
 
+/** L5S-054 — les AUTRES étapes que le geste a retirées du suivi (arrêt, refus, client joint) : nommées, jamais tues. */
+export function direRetirees(retirees) {
+  if (!retirees?.length) return ''
+  const noms = retirees.map((e) => `« ${e.libelle} »`).join(', ')
+  return retirees.length > 1 ? `${retirees.length} autres étapes retirées : ${noms}.` : `Étape retirée aussi : ${noms}.`
+}
+
 /** L5S-142 — « Pas joint » sur un appel : le message prêt est proposé (maquette), jamais sur un numéro invalide
     ou bloqué, ni pour qui ne veut plus être contacté. */
 export function messageApres(etape, action, payload) {

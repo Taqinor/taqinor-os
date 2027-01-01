@@ -42,12 +42,14 @@ export function messageProchaineTouche(prochaine) {
     timeZone: fuseauMaroc(t), ...(autreAnnee(jourServi) && { year: 'numeric' }),
   }).format(t)
   // Une échéance d'un jour passé n'est jamais « programmée » : elle est en retard (même règle que le
-  // serveur : la veille au plus tard). Jours du CALENDRIER, dits « il y a » : le retard en jours ouvrés
-  // n'est pas servi ici, et ne se calcule pas à l'écran.
+  // serveur : la veille au plus tard). Le retard en jours ouvrés est celui de la fiche, s'il est servi
+  // (`jours_ouvres_retard`) ; sinon des jours du CALENDRIER, dits « il y a » : il ne se calcule pas ici.
+  const ouvres = prochaine.jours_ouvres_retard
   const jours = joursEntre(jourServi, todayLocalIso())
-  if (jours > 0) {
+  if (ouvres > 0 || (ouvres === undefined && jours > 0)) {
     const nom = (prochaine.cle && prochaine.libelle) || (CANAL_LABELS[prochaine.canal] ?? prochaine.canal)
-    return `Étape suivante déjà en retard${nom ? ` : « ${nom} »` : ''}, prévue le ${quand} (il y a ${jours} ${jours > 1 ? 'jours' : 'jour'}).`
+    const age = ouvres > 0 ? `${ouvres} ${ouvres > 1 ? 'jours ouvrés' : 'jour ouvré'} de retard` : `il y a ${jours} ${jours > 1 ? 'jours' : 'jour'}`
+    return `Étape suivante déjà en retard${nom ? ` : « ${nom} »` : ''}, prévue le ${quand} (${age}).`
   }
   // SUIVI-BLOCAGE (30/09/2026) — une ÉTAPE posée par le moteur (« Préparer et
   // envoyer le devis », « Planifier la visite »…) porte le canal « appel »

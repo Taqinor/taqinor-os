@@ -867,6 +867,21 @@ describe('L5S-146 « Dernier geste »', () => {
     expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
   })
 
+  it('L5S-054 les autres étapes retirées par le geste sont nommées, et le retard de la suite est en jours ouvrés', async () => {
+    serveurVivant(CINQ)
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {
+      ...CINQ[0], statut: 'fait', annulation: { possible: true },
+      etape_fermee: { id: CINQ[0].id, libelle: CINQ[0].libelle },
+      etapes_retirees: [{ id: 419, libelle: '2e appel' }, { id: 420, libelle: 'Dernier message' }],
+      prochaine_touche: { due_at: '2026-09-01T09:00:00Z', canal: 'appel', libelle: 'Appel de suivi', cle: '', jours_ouvres_retard: 7 },
+    } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('2 autres étapes retirées : « 2e appel », « Dernier message ».'))
+    expect(bandeau()).toHaveTextContent('(7 jours ouvrés de retard)')
+  })
+
   it('un report est dit avec sa date, sans « Annuler » : le serveur ne sait pas le défaire', async () => {
     serveurVivant(CINQ)
     crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z' } })
