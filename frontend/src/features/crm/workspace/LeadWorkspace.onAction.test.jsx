@@ -4,6 +4,7 @@ import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspace
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import crmApi from '../../../api/crmApi'
+import { RAISONS_FROID } from '../raisonsFroid'
 
 /* LW16-wire — le contrat `onAction` du rail (IdentityRail/StageControl, lane 2)
    gagne deux cas : 'set-field' (édition rapide responsable/relance) et
@@ -32,6 +33,7 @@ vi.mock('./IdentityRail', async () => (await import('../../../test/leadWorkspace
     [['open-devis', 'auto'], 'open-devis-auto'],
     [['relance-arreter'], 'relance-arreter'],
     [['signe'], 'signe'],
+    [['change-stage', (await import('../stages')).COLD_STAGE], 'change-stage-froid'],
   ]))
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace())
@@ -69,6 +71,23 @@ describe("LW16-wire — onAction('set-field'/'change-stage')", () => {
     fireEvent.click(screen.getByText('change-stage-contacted'))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('stage backward'))
     expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  // L5F-308 — la fiche : le refus de mise au Froid se lit sous la raison.
+  it('mise au Froid refusée : le texte du serveur sous la raison, dialogue ouvert, aucun toast', async () => {
+    const refus = 'Ce lead n\'a encore jamais été contacté : notez d\'abord un premier contact.'
+    crmApi.updateLead.mockRejectedValueOnce({
+      response: { status: 409, data: { parc_raison: [refus], detail: refus } },
+    })
+    renderEdit()
+    fireEvent.click(screen.getByText('change-stage-froid'))
+    const raison = await screen.findByRole('combobox', { name: 'Raison de mise au Froid' })
+    fireEvent.change(raison, { target: { value: RAISONS_FROID[0][0] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre au Froid' }))
+    await waitFor(() => expect(raison).toHaveAttribute('aria-invalid', 'true'))
+    expect(raison).toHaveAccessibleDescription(refus)
+    expect(raison).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   // DEV-202611-0061 (13/11/2026) — choix batterie changé puis « devis

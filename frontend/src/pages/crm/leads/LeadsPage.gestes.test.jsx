@@ -77,6 +77,36 @@ describe('LeadsPage — barre d\'actions en masse', () => {
     }]]))
   })
 
+  // L5F-308 — le refus du serveur se lit sous la raison, le panneau reste ouvert.
+  const REFUS_MASSE = 'Ce lead n\'a encore jamais été contacté : notez d\'abord un premier contact.'
+  it.each([
+    ['toute la demande refusée (409)', () => crmApi.bulkLeads.mockRejectedValue({
+      response: { status: 409, data: { parc_raison: [REFUS_MASSE], detail: REFUS_MASSE } },
+    })],
+    ['toutes les fiches écartées (200)', () => crmApi.bulkLeads.mockResolvedValue({
+      data: { updated: 0, unchanged: 0, skipped: [{ id: 1, nom: 'Alpha', reason: REFUS_MASSE }] },
+    })],
+  ])('mise au Froid en masse, %s : le texte du serveur sous la raison, sans bandeau', async (_, refuser) => {
+    refuser()
+    await ouvrirListeEtCocher('Alpha')
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Étape' }))
+    await userEvent.click(within(barreMasse()).getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: STAGE_LABELS[COLD_STAGE] }))
+    const raison = () => within(barreMasse()).getByRole('combobox', { name: 'Raison de mise au Froid' })
+    await userEvent.click(raison())
+    await userEvent.click(await screen.findByRole('option', { name: RAISONS_FROID[0][1] }))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Appliquer' }))
+
+    await waitFor(() => expect(raison()).toHaveAttribute('aria-invalid', 'true'))
+    expect(raison()).toHaveAccessibleDescription(REFUS_MASSE)
+    expect(screen.queryAllByText(REFUS_MASSE, { exact: false })).toHaveLength(1)
+    // Une autre raison efface le refus.
+    await userEvent.click(raison())
+    await userEvent.click(await screen.findByRole('option', { name: RAISONS_FROID[1][1] }))
+    expect(raison()).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByText(REFUS_MASSE)).toBeNull()
+  })
+
   it('les canaux proposés sont ceux des Paramètres : l\'ajouté s\'envoie, l\'archivé disparaît', async () => {
     const [[archive, libelleArchive]] = Object.entries(CANAL_LABELS)
     crmApi.getCanaux.mockImplementation(() => Promise.resolve({ data: [
@@ -882,6 +912,29 @@ describe('LeadsPage — « Annuler » après un geste', () => {
       await waitFor(() => expect(ecrits()).toEqual([[1, { stage: COLD_STAGE, parc_raison: MOTIF }]]))
       await waitFor(() => est(COLD_STAGE))
     }
+
+    // L5F-308 — refusé : le dialogue reste, le texte du serveur sous la raison.
+    const REFUS = 'Ce lead n\'a encore jamais été contacté : notez d\'abord un premier contact.'
+    it.each(GESTES)('%s : le refus du serveur s\'affiche sous la raison, dialogue ouvert', async (_, geste, est) => {
+      toutMontrer()
+      crmApi.updateLead.mockRejectedValue({
+        response: { status: 409, data: { parc_raison: [REFUS], detail: REFUS } },
+      })
+      await geste()
+      await donnerLaRaison()
+      const motif = () => within(screen.getByRole('dialog')).getByRole('combobox')
+      await waitFor(() => expect(motif()).toHaveAttribute('aria-invalid', 'true'))
+      expect(motif()).toHaveAccessibleDescription(REFUS)
+      expect(screen.queryAllByText(REFUS, { exact: false })).toHaveLength(1)
+      // Autre raison, acceptée : le dialogue se ferme et le lead passe au Froid.
+      ecrire()
+      await userEvent.selectOptions(motif(), RAISONS_FROID[1][0])
+      expect(motif()).not.toHaveAttribute('aria-invalid')
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mettre au Froid' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(ecrits().at(-1)).toEqual([1, { stage: COLD_STAGE, parc_raison: RAISONS_FROID[1][0] }])
+      await waitFor(() => est(COLD_STAGE))
+    })
 
     it.each(GESTES)('%s : « Annuler » rend l\'étape d\'avant, sans relire la liste', async (_, geste, est) => {
       await mettreAuFroid(geste, est)

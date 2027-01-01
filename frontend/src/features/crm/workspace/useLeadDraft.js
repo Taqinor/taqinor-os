@@ -405,7 +405,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     if (res) setOpenedAt(res.id, res.date_modification)
     return res
   }), [agir, mettreEnFile, patcher])
-  const changeStage = useCallback(async (newStage, { confirmeRecul = false, parcRaison } = {}) => {
+  const changeStage = useCallback(async (newStage, {
+    confirmeRecul = false, parcRaison, refusSousChamp = false,
+  } = {}) => {
     const st = stateRef.current
     const prev = getField(st, 'stage')
     if (st.mode !== 'edit' || prev === newStage) return
@@ -440,8 +442,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // Toute autre panne (réseau/serveur/400 sans detail) reste visible —
       // plus de clic muet en offline — via un toast générique distinct.
       const detail = refusEtape(err?.response?.data)
-      toast.error(detail || "Échec du changement d'étape — réessayez.")
       onSavedRef.current?.(undefined, st.leadId)
+      // L5F-308 — refus d'un passage au Froid : rendu au dialogue, sans toast.
+      if (refusSousChamp && detail) return detail
+      toast.error(detail || "Échec du changement d'étape — réessayez.")
     }
   }, [flush, ecrireEtape])
 

@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux'
 import { ecrireLeads, leadsRetires, updateLead } from '../../../features/crm/store/crmSlice'
 import { COLD_STAGE, STAGE_LABELS, isSortieSigne } from '../../../features/crm/stages'
 import annulerEtape from '../../../features/crm/signesListe/annulerEtape'
+import { refusEtape } from '../../../features/crm/raisonsFroid'
 import { useConfirmDialog } from '../../../ui/confirm'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
@@ -183,6 +184,12 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         setWaSkipped(data?.skipped ?? [])
         return
       }
+      // L5F-308 — toute la mise au Froid refusée : le panneau montre les motifs
+      // du serveur sous la raison, au lieu du bandeau.
+      if (action === 'set_stage' && params.parc_raison && data?.skipped?.length
+          && !data.updated && !data.unchanged) {
+        return [...new Set(data.skipped.map((s) => s.reason))]
+      }
       const bilan = await bilanLot(action, data)
       setBulkMsg(bulkResultMessage(bilan))
       if (action === 'set_stage') {
@@ -202,6 +209,8 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         })
       }
     } catch (err) {
+      const refus = params.parc_raison ? refusEtape(err?.response?.data) : ''
+      if (refus) return [refus]
       setBulkMsg(err?.response?.data?.detail
         ?? "L'action en masse a échoué — réessayez.")
     } finally {
