@@ -20,6 +20,7 @@ import { ReactReduxContext } from 'react-redux'
 import { estResponsable } from '../../hooks/useHasPermission'
 import reportingApi from '../../api/reportingApi'
 import { useBadgeTaches } from '../../features/taches/useBadgeTaches'
+import { AUTH_LOGOUT_EVENT } from '../../providers/session-bridge'
 
 const TTL_MS = 60_000
 
@@ -40,11 +41,14 @@ export function badgePersonnel(cleApp, { n } = {}) {
 let cache = null
 let enVol = null
 
-/** Vide le cache — utilisé par les tests et par un changement de société. */
+/** Vide le cache — à la déconnexion, et par les tests. */
 export function _resetBadgeCache() {
   cache = null
   enVol = null
 }
+
+// Poste partagé : les chiffres d'un compte ne passent jamais au suivant.
+if (typeof window !== 'undefined') window.addEventListener(AUTH_LOGOUT_EVENT, _resetBadgeCache)
 
 /** Normalise la réponse en `{ [cleApp]: {valeur, label, unite?} }`. */
 export function indexerBadges(payload) {
@@ -62,15 +66,18 @@ export function chargerBadges() {
   const maintenant = Date.now()
   if (cache && cache.expire > maintenant) return Promise.resolve(cache.badges)
   if (enVol) return enVol
-  enVol = reportingApi.kpiBadges()
+  const requete = reportingApi.kpiBadges()
     .then((res) => {
+      // Cache vidé entre-temps (déconnexion) : la réponse est celle du compte parti.
+      if (enVol !== requete) return {}
       const badges = indexerBadges(res?.data)
       cache = { expire: Date.now() + TTL_MS, badges }
       return badges
     })
     .catch(() => ({})) // agrément, jamais une alarme
-    .finally(() => { enVol = null })
-  return enVol
+    .finally(() => { if (enVol === requete) enVol = null })
+  enVol = requete
+  return requete
 }
 
 /**
@@ -99,7 +106,9 @@ export function useAppBadges() {
   // serveur répondrait 403 à chaque arrivée sur l'accueil) ; il s'ajoute au fédéré sans l'écraser.
   const { n: tachesN } = useBadgeTaches({ actif: codes.includes('taches_voir') })
   const taches = badgePersonnel('taches', { n: tachesN })
-  return taches ? { ...badges, taches } : badges
+  // Sans le droit, rien du cache partagé n'est servi (ni l'état déjà lu).
+  const federes = autorise ? badges : {}
+  return taches ? { ...federes, taches } : federes
 }
 
 export default useAppBadges
