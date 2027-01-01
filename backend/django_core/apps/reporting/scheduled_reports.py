@@ -256,6 +256,7 @@ def _rendre_saved_query(report):
     """``(bytes, titre, filename, content_type)`` du XLSX d'une requête."""
     from core import data_explorer
 
+    from .export_fichier import ligne_coupure, octets_xlsx, plafond_atteint
     from .rapport_builder import (
         _sans_colonnes_interdites, spec_sans_champs_gated,
     )
@@ -282,10 +283,12 @@ def _rendre_saved_query(report):
     tableau = [[ligne.get(c, '') for c in entetes] for ligne in lignes]
     entetes, tableau = _sans_colonnes_interdites(
         entetes, tableau, requete.dataset)
+    limite = plafond_atteint(requete.spec, len(lignes))
+    if limite:
+        tableau = tableau + [ligne_coupure(limite)]
     titre = requete.titre or report.name
     try:
-        from apps.records.xlsx import workbook_bytes
-        contenu = workbook_bytes(entetes, tableau, sheet_title=titre[:31])
+        contenu = octets_xlsx(entetes, tableau, sheet_title=titre[:31])
     except Exception:  # pragma: no cover - dépend d'openpyxl
         logger.warning('email_saved_reports: sérialisation xlsx en échec '
                        '(rapport %s)', report.pk, exc_info=True)

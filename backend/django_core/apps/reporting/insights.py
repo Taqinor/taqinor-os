@@ -28,7 +28,7 @@ from apps.audit.views import CanViewActivityLog  # ADRG69
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.texte_libre import masque, sans_montant
 from .query_params import DATE_OU_VIDE, date_param, entier_param
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import export_xlsx, ligne_coupure
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -47,10 +47,10 @@ def _co(user):
     return None
 
 
-def _maybe_xlsx(request, filename, headers, rows, title):
+def _maybe_xlsx(request, filename, headers, rows, title, **filtrage):
     """Renvoie une réponse .xlsx si ?export=xlsx, sinon None."""
     if request.query_params.get('export') == 'xlsx':
-        return build_xlsx_response(filename, headers, rows, sheet_title=title)
+        return export_xlsx(filename, headers, rows, title, **filtrage)
     return None
 
 
@@ -60,6 +60,21 @@ def _qdate(value):
         return date.fromisoformat((value or '').strip())
     except (ValueError, TypeError):
         return None
+
+
+def _filtres_cohortes(request, start, end):
+    """Fenêtre et regroupement à écrire quand la route a reçu des filtres."""
+    recu = _qdate(request.query_params.get('from')) or _qdate(
+        request.query_params.get('to'))
+    return {
+        'debut': start if recu else None, 'fin': end if recu else None,
+        'filtres': {'Regroupement': request.query_params.get('group_by')},
+    }
+
+
+def _nombre(valeur):
+    """Montant servi en texte -> nombre pour le .xlsx (None reste vide)."""
+    return Decimal(valeur) if isinstance(valeur, str) and valeur else valeur
 
 
 # Facteur mensuel-équivalent par périodicité de contrat. On lit la table
@@ -142,8 +157,10 @@ def recurring_revenue(request):
 
     upcoming.sort(key=lambda r: r['prochaine_visite'] or '')
 
-    rows = [[c['client'], c['periodicite_label'], c['prix'],
-             c['prochaine_visite'] or '', c['monthly_equivalent']]
+    rows = [[c['client'], c['periodicite_label'], Decimal(c['prix']),
+             date.fromisoformat(c['prochaine_visite'])
+             if c['prochaine_visite'] else None,
+             Decimal(c['monthly_equivalent'])]
             for c in contracts]
     x = _maybe_xlsx(
         request, 'revenu-recurrent.xlsx',
@@ -286,18 +303,30 @@ def audit_log(request):
         return getattr(user_obj, 'username', None) == user_filter
 
     items = []
+    # F8 — le fichier annonce qu'un plafond a écarté des lignes.
+    export = request.query_params.get('export') == 'xlsx'
+    coupe = False
 
     def act_date(act):
         # Le chatter porte created_at ; SettingsAuditLog porte timestamp.
         return getattr(act, 'created_at', None) or getattr(act, 'timestamp')
 
+    def _au_dela(qs):
+        """Une entrée de la période demandée reste au-delà de la borne."""
+        if not export:
+            return False
+        return any(not (since and act_date(act).date() < since)
+                   for act in qs[limit:limit + 1])
+
     # Chacune des sources : (clé type, queryset, accès objet→ref, accès→id).
     # N83 — `ref_fn` donne le libellé affiché, `id_fn` la PK de l'objet lié pour
     # le lien profond du Journal (object_type + object_id côté front).
     def _collect(type_key, qs, ref_fn, id_fn):
+        nonlocal coupe
         if type_filter and type_filter != type_key:
             return
-        for act in qs:
+        coupe = coupe or _au_dela(qs)
+        for act in qs[:limit]:
             if since and act_date(act).date() < since:
                 continue
             user_obj = getattr(act, 'user', None)
@@ -320,31 +349,33 @@ def audit_log(request):
     # PEM24 — le chatter ne filtre pas l'exemple : écarté AVANT la borne.
     _collect('lead',
              LeadActivity.objects.filter(**co).exclude(lead__exemple=True)
-             .select_related('user', 'lead')[:limit],
+             .select_related('user', 'lead'),
              lambda a: str(a.lead) if a.lead_id else '—',
              lambda a: a.lead_id)
     _collect('devis',
              DevisActivity.objects.filter(**co)
              .exclude(devis__reference__startswith=PREFIXE_EXEMPLE)
-             .select_related('user', 'devis')[:limit],
+             .select_related('user', 'devis'),
              lambda a: a.devis.reference if a.devis_id else '—',
              lambda a: a.devis_id)
     _collect('chantier',
              InstallationActivity.objects.filter(**co)
-             .select_related('user', 'installation')[:limit],
+             .select_related('user', 'installation'),
              lambda a: a.installation.reference if a.installation_id else '—',
              lambda a: a.installation_id)
     _collect('sav',
              TicketActivity.objects.filter(**co)
-             .select_related('user', 'ticket')[:limit],
+             .select_related('user', 'ticket'),
              lambda a: a.ticket.reference if a.ticket_id else '—',
              lambda a: a.ticket_id)
 
     # SettingsAuditLog : même format de changement que le chatter (L16) via le
     # helper unique `_field_change`. Pas de cible profonde (réglage de société).
     if not type_filter or type_filter == 'parametres':
-        for log in (SettingsAuditLog.objects.filter(**co)
-                    .select_related('user')[:limit]):
+        reglages = (SettingsAuditLog.objects.filter(**co)
+                    .select_related('user'))
+        coupe = coupe or _au_dela(reglages)
+        for log in reglages[:limit]:
             if since and log.timestamp.date() < since:
                 continue
             if not _user_match(log.user):
@@ -362,14 +393,19 @@ def audit_log(request):
             })
 
     items.sort(key=lambda it: it['date'], reverse=True)
+    coupe = coupe or len(items) > limit
     items = items[:limit]
 
-    rows = [[it['date'], it['user'], it['type_label'], it['object_ref'],
-             it['summary']] for it in items]
+    rows = [[datetime.fromisoformat(it['date']), it['user'], it['type_label'],
+             it['object_ref'], it['summary']] for it in items]
+    if export and coupe:
+        rows.append(ligne_coupure(limit))
     x = _maybe_xlsx(
         request, 'journal-activite.xlsx',
         ['Date', 'Utilisateur', 'Type', 'Référence', 'Action'],
-        rows, 'Journal')
+        rows, 'Journal', debut=since, filtres={
+            'Type': _TYPE_LABELS.get(type_filter, type_filter),
+            'Utilisateur': user_filter})
     if x:
         return x
 
@@ -502,8 +538,9 @@ def job_costing(request):
     # Export interne (clairement marqué interne) — toléré pour l'admin, mais
     # JAMAIS un export client. On garde le prix d'achat hors de ce fichier en
     # n'exportant que les colonnes facturé/coût/marge agrégées par chantier.
-    rows_xlsx = [[r['ref'], r['client'], r['invoiced_ht'],
-                  r['cost_estimate'], r['margin'], r['margin_pct']]
+    rows_xlsx = [[r['ref'], r['client'], Decimal(r['invoiced_ht']),
+                  Decimal(r['cost_estimate']), Decimal(r['margin']),
+                  r['margin_pct']]
                  for r in rows]
     x = _maybe_xlsx(
         request, 'cout-revient-INTERNE.xlsx',
@@ -605,7 +642,7 @@ def analytics(request):
         for k, v in sorted(kwc_par_mois.items())
     ]
 
-    rows = [[s['mois'], s['kwc']] for s in kwc_series]
+    rows = [[s['mois'], Decimal(s['kwc'])] for s in kwc_series]
     x = _maybe_xlsx(
         request, 'analytics-kwc.xlsx',
         ['Mois', 'kWc installés'], rows, 'kWc par mois')
@@ -777,8 +814,8 @@ def commissions(request):
         request, 'commissions.xlsx',
         ['Commercial', 'Devis signés', base_label, 'Commission'],
         [[r['commercial'], r['count'], r['base'], r['commission']]
-         for r in out],
-        'Commissions')
+         for r in rows],
+        'Commissions', debut=start, fin=end)
     if x:
         return x
 
@@ -842,10 +879,11 @@ def sales_leaderboard(request):
     x = _maybe_xlsx(
         request, 'classement-commerciaux.xlsx',
         ['Commercial', 'CA HT signé', 'Devis signés', 'Deal moyen HT', 'kWc', 'Taux victoire %'],
-        [[r['commercial'], r['ca_ht'], r['nb_devis_signes'],
-          r['avg_deal_ht'], r['kwc'], r['win_rate_pct'] or '—']
+        [[r['commercial'], _nombre(r['ca_ht']), r['nb_devis_signes'],
+          _nombre(r['avg_deal_ht']), _nombre(r['kwc']),
+          '—' if r['win_rate_pct'] is None else r['win_rate_pct']]
          for r in rows],
-        'Classement commerciaux')
+        'Classement commerciaux', debut=start, fin=end)
     if x:
         return x
 
@@ -1090,9 +1128,9 @@ def cohorts(request):
         request, 'cohortes.xlsx',
         ['Cohorte', 'Leads', 'Signés', 'Taux (%)', 'Délai moyen (j)'],
         [[r['cohorte'], r['nb_leads'], r['nb_signes'],
-          r['taux_signature'], r['avg_days_to_sign'] or '']
+          r['taux_signature'], r['avg_days_to_sign']]
          for r in result],
-        'Cohortes')
+        'Cohortes', **_filtres_cohortes(request, start, end))
     if x:
         return x
 
@@ -1210,10 +1248,11 @@ def profitability(request):
         request, 'rentabilite-INTERNE.xlsx',
         ['Segment', 'Chantiers', 'CA facturé HT',
          'Coût estimé (interne)', 'Marge (interne)', 'Marge %'],
-        [[r['segment_value'], r['count'], r['revenue_ht'],
-          r['cost_estimate'], r['margin'], r['margin_pct']]
+        [[r['segment_value'], r['count'], Decimal(r['revenue_ht']),
+          Decimal(r['cost_estimate']), Decimal(r['margin']), r['margin_pct']]
          for r in rows],
-        'Rentabilité par segment (interne)')
+        'Rentabilité par segment (interne)', debut=start, fin=end,
+        filtres={'Segment': request.query_params.get('segment')})
     if x:
         return x
 

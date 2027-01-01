@@ -272,14 +272,19 @@ class RapportDefinitionViewSet(CompanyScopedModelViewSet):
         entetes, lignes = _sans_colonnes_interdites(
             entetes, lignes, obj.dataset)
 
+        from .export_fichier import ligne_coupure, octets_xlsx, plafond_atteint
+
+        limite = plafond_atteint(obj.spec, len(rows))
+        if limite:
+            lignes = lignes + [ligne_coupure(limite)]
+
         base = obj.titre or obj.dataset or 'rapport'
         nom = ''.join(
             c for c in base if c.isalnum() or c in ('-', '_')) or 'rapport'
 
         if fmt == 'xlsx':
             try:
-                from apps.records.xlsx import workbook_bytes
-                contenu = workbook_bytes(
+                contenu = octets_xlsx(
                     entetes, lignes, sheet_title=base[:31])
             except Exception:  # pragma: no cover - dépend d'openpyxl
                 logger.warning("export : échec ignoré, comportement dégradé", exc_info=True)

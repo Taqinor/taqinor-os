@@ -58,7 +58,8 @@ class TestBalanceAgeeExport(TestCase):
         resp = self.api.get('/api/django/reporting/balance-agee/export/')
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp['Content-Type'], XLSX_CT)
-        self.assertIn('balance-agee.xlsx', resp['Content-Disposition'])
+        self.assertIn(f'balance-agee-{date.today().isoformat()}.xlsx',
+                      resp['Content-Disposition'])
 
     def test_rows_bucketing_and_total(self):
         rows = balance_agee_rows(self.user)
@@ -84,9 +85,48 @@ class TestBalanceAgeeExport(TestCase):
         wb = load_workbook(BytesIO(resp.content))
         ws = wb.active
         self.assertEqual(ws.title, 'Balance âgée')
-        header = [c.value for c in ws[1]]
+        self.assertIn(f"arrêtée au {date.today():%d/%m/%Y}", ws['A1'].value)
+        header = [c.value for c in ws[2]]
         self.assertEqual(header[0], 'Client')
         self.assertIn('Total dû', header)
+
+    def _classeur(self, **params):
+        from openpyxl import load_workbook
+        resp = self.api.get(
+            '/api/django/reporting/balance-agee/export/', params)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp, load_workbook(BytesIO(resp.content))
+
+    def test_detail_par_facture_types_et_total(self):
+        self.client_obj.ice = '001234567000089'
+        self.client_obj.save(update_fields=['ice'])
+        _, wb = self._classeur()
+        detail = wb['Détail par facture']
+        entetes = [c.value for c in detail[2]]
+        ligne = dict(zip(entetes, detail[3]))
+        self.assertEqual(ligne['ICE'].value, '001234567000089')
+        self.assertEqual(ligne['Facture'].value, 'FAC-BE-0001')
+        self.assertTrue(ligne['Échéance'].is_date)
+        self.assertEqual(ligne['Montant dû'].value, 6000)
+        resume = wb['Balance âgée']
+        pied = [c.value for c in resume[resume.max_row]]
+        self.assertEqual(detail.cell(detail.max_row, len(entetes)).value,
+                         pied[-1])
+
+    def test_tranche_choisie(self):
+        resp, wb = self._classeur(bucket='31_60')
+        self.assertIn('-31-60.xlsx', resp['Content-Disposition'])
+        self.assertIn('31–60 j', wb.active['A1'].value)
+        self.assertEqual(wb.active['A3'].value, 'Débiteur')
+        # Une tranche sans créance : aucune ligne client, aucun détail.
+        _, vide = self._classeur(bucket='90_plus')
+        self.assertEqual(vide.active.max_row, 2)
+        self.assertEqual(vide['Détail par facture'].max_row, 2)
+
+    def test_tranche_inconnue_refusee(self):
+        resp = self.api.get(
+            '/api/django/reporting/balance-agee/export/', {'bucket': 'x'})
+        self.assertEqual(resp.status_code, 400)
 
     def test_company_scoped(self):
         # Une autre société ne voit pas la créance de la première.

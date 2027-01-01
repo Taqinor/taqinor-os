@@ -397,3 +397,33 @@ class TestPDFExport(ReportsBase):
         # prix_achat (3000) ne doit jamais apparaître dans la sortie PDF
         self.assertNotIn('3000', html,
                          'Le prix d\'achat est apparu dans le HTML du PDF stock')
+
+
+class TestExportsFideles(ReportsBase):
+    """F8 — montants en nombres, période dans le nom et en tête du fichier."""
+
+    def _feuille(self, url):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp, load_workbook(BytesIO(resp.content)).active
+
+    def test_periode_dans_le_nom_et_en_tete(self):
+        resp, ws = self._feuille(
+            '/api/django/reporting/reports/sales/'
+            '?export=xlsx&from=2026-01-01&to=2026-01-31')
+        self.assertIn('rapport-ventes_2026-01-01_2026-01-31.xlsx',
+                      resp['Content-Disposition'])
+        self.assertEqual(ws['A1'].value, 'Période : du 01/01/2026 au 31/01/2026')
+        self.assertEqual(ws['A2'].value, 'Étape')
+
+    def test_valeur_du_stock_en_nombre(self):
+        Produit.objects.create(
+            company=self.company, nom='Panneau', sku='F8-P',
+            prix_vente=Decimal('1500'), quantite_stock=2)
+        resp, ws = self._feuille(
+            '/api/django/reporting/reports/stock/?export=xlsx')
+        self.assertIn('"rapport-stock.xlsx"', resp['Content-Disposition'])
+        self.assertEqual(ws['C2'].value, 3000)
+        self.assertEqual(ws['C2'].data_type, 'n')

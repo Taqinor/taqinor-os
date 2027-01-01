@@ -18,7 +18,7 @@ chargement du module — aucune arête d'import statique cross-app depuis
 `reporting`). Filtrable période/technicien/équipe. Réservé responsable/admin.
 Export `?export=xlsx` (tableau récapitulatif par technicien).
 """
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import export_xlsx
 from .query_params import DATE_OU_VIDE, IDENTIFIANT, date_param, id_param
 from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
@@ -258,10 +258,11 @@ def field_service_report(request):
              p['trajet_moyen_min'], p['duree_sur_site_moyenne_min']]
             for p in par_technicien_out
         ]
-        return build_xlsx_response(
+        return export_xlsx(
             'rapport-field-service.xlsx',
             ['Technicien', 'Total tickets', '% FTF', 'MTTR (j)',
              '% récidive', 'Trajet moyen (min)', 'Durée sur site moy. (min)'],
-            rows, sheet_title='Field Service')
+            rows, 'Field Service', debut=start, fin=end, filtres={
+                'Technicien n°': technicien_id, 'Équipe n°': equipe_id})
 
     return Response(result)
