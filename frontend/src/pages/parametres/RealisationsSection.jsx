@@ -22,6 +22,7 @@ import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // Icône (chemins bruts) de la section — un toit et un rayon.
 const REAL_ICON = <><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>
@@ -62,6 +63,7 @@ export default function RealisationsSection() {
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState(BROUILLON_VIDE)
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getRealisations({ page, ...o })

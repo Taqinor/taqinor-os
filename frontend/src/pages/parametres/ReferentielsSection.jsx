@@ -16,6 +16,7 @@ import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // Icône (chemins bruts) partagée par les trois cartes de référentiel.
 const REF_ICON = <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>
@@ -29,6 +30,7 @@ function TauxTvaList() {
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ code: '', libelle: '', taux: '' })
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getTauxTva({ page, ...o })
@@ -100,6 +102,7 @@ function ConditionsList() {
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ libelle: '', delai_jours: '', escompte_pct: '' })
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
   const accesEscompte = useAccesMontant()
 
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getConditionsPaiement({ page, ...o })
@@ -175,6 +178,7 @@ function UnitesList() {
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ code: '', libelle: '' })
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
 
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getUnitesMesure({ page, ...o })
     .then(r => r?.data))

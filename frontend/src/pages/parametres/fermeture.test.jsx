@@ -14,6 +14,7 @@ import StatutsSection from './StatutsSection'
 import MonitoringSection from './MonitoringSection'
 import TraductionsSection from './TraductionsSection'
 import EmailSection from './EmailSection'
+import ReferentielsSection from './ReferentielsSection'
 import AchatsParametresPage from './AchatsParametresPage'
 import GammesMarquesPage from './GammesMarquesPage'
 
@@ -115,5 +116,13 @@ describe('TP-08 — avertissement à la fermeture ou au rechargement', () => {
     repond(ventesApi.getParametresGammes, { id: 1, nom_essentielle: 'Eco' })
     rendre(<GammesMarquesPage />)
     await saisirEtVerifier(() => screen.getByDisplayValue('Eco'), 'Economique')
+  })
+
+  it('formulaires « Ajouter » (référentiels)', async () => {
+    for (const lire of ['getTauxTva', 'getConditionsPaiement', 'getUnitesMesure']) {
+      parametresApi[lire]?.mockImplementation?.(() => Promise.resolve({ data: [] }))
+    }
+    rendre(<ReferentielsSection />)
+    await saisirEtVerifier(() => screen.getAllByRole('textbox')[0], 'tva_10')
   })
 })
