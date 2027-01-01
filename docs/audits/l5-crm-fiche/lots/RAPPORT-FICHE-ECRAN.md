@@ -228,4 +228,4 @@ d'onglets ; les groupes s'ouvrent fermés à chaque lead) ; `?onglet=historique`
   reportées dans `CorpsFiche.test.jsx`), les deux tests de feuille remplacés par `fiche-forme.spec.js`, et l'accord de la
   campagne suivi à obtenir pour L5F-213.
 
-assemblée (sans le lot 3 de la liste, voir le message en tête), PR à ouvrir
+assemblée (sans le lot 3 de la liste, voir le message en tête) ; PR ouverte en brouillon par la session écran : taqinor/taqinor-os#1830 — ne pas en ouvrir une seconde
