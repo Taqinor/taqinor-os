@@ -726,3 +726,18 @@ class TestNtai37EndpointTrierIa(ApprobationsBase):
         self.assertIn('score_ia', items[0])
         self.assertIn('raison_ia', items[0])
         self.assertTrue(items[0]['raison_ia'])
+
+
+class TestDemandeurReel(ApprobationsBase):
+    """L5 accueil — la colonne « Demandeur » nomme l'auteur de la demande."""
+
+    def _demandeurs(self, source):
+        resp = self.api.get(self._url() + '?source=' + source)
+        self.assertEqual(resp.status_code, 200)
+        return [it['demandeur'] for it in resp.data['items']]
+
+    def test_requisition_sert_son_auteur(self):
+        DemandeAchat.objects.create(
+            company=self.company, reference='DA-AUT', objet='Rails',
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.resp_user)
+        self.assertEqual(self._demandeurs('installations'), ['xkb1_resp'])

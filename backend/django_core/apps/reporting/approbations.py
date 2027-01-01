@@ -119,7 +119,7 @@ def _installations_items(company):
             'libelle': f'Réquisition {da.reference}',
             # ZCTR9 — DemandeAchat.date_creation existe déjà (auto_now_add).
             'cree_le': da.date_creation,
-            'demandeur': None,
+            'demandeur': getattr(da.created_by, 'username', None),
             # ZCTR9 — seule source à porter une vraie priorité aujourd'hui.
             'priorite': da.priorite or None,
             # VX100 — montant réel (Σ lignes, property existante
