@@ -82,6 +82,21 @@ class PartagesPublicsTests(TestCase):
         ligne = next(r for r in lignes(resp) if r['id'] == self.partage_public.pk)
         self.assertEqual(ligne['token'], self.partage_public.token)
 
+    def test_dt02_liste_refusee_sans_droit_du_module(self):
+        """DT-02 — un rôle sans aucun code du module Documents ne lit ni les
+        noms ni les échéances des partages ; avec ``ged_voir``, il les lit."""
+        from apps.roles.models import Role
+        for nom, codes, attendu in (('Sans GED', ['stock_voir'], 403),
+                                    ('Avec GED', ['ged_voir'], 200)):
+            role = Role.objects.create(
+                company=self.co, nom=nom, permissions=codes)
+            compte = User.objects.create_user(
+                username=f'dt02-{attendu}', password='x', company=self.co,
+                role=role)
+            for url in ('partages/', f'partages/{self.partage_public.pk}/'):
+                resp = auth(compte).get(f'{BASE}{url}')
+                self.assertEqual(resp.status_code, attendu, (nom, url))
+
     def test_creation_doc_invisible_404_comme_absent(self):
         api = auth(self.resp)
         self.assertEqual(

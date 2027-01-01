@@ -103,9 +103,9 @@ READ_ACTIONS = ['list', 'retrieve']
 # ``sav_gerer`` pouvait geler ou caviarder un document).
 #
 # Trois codes, deux paliers :
-#   * ``ged_voir``        — lecture (déclaratif : la LECTURE GED reste ouverte à
-#     tout rôle interne via ``IsAnyRole``, contrat GED37 — WIR174 ne referme PAS
-#     les branches de lecture) ;
+#   * ``ged_voir``        — lecture : exigée par ``LectureDuModule`` (un code du
+#     module suffit) sur les documents, les dépôts et, depuis DT-02, les
+#     partages ; les vues en ``IsAnyRole`` restent lisibles de tout rôle ;
 #   * ``ged_gerer``       — écriture documentaire courante (mappé sur tous les
 #     rôles qui écrivaient déjà : aucun accès retiré) ;
 #   * ``ged_gouvernance`` — DIRECTION SEULE : poser/lever un legal hold,
@@ -2721,8 +2721,8 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
     généré côté serveur. Le mot de passe se pose via le champ `password`
     (write-only) — jamais renvoyé en clair.
 
-    Lecture : tout rôle authentifié (un responsable suit ses partages).
-    Création/modification/révocation : responsable/admin.
+    Lecture : un code du module Documents (DT-02 — la liste porte des noms de
+    documents et des échéances). Création/modification/révocation : responsable/admin.
     """
     queryset = PartageGed.objects.select_related(
         'document', 'created_by', 'company').all()
@@ -2733,7 +2733,7 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
