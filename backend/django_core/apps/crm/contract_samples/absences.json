@@ -1,5 +1,5 @@
 {
-  "endpoint": "GET|POST /api/django/crm/relance-etapes/absences/ ; GET …/absences/apercu/ ; DELETE …/absences/<id>/",
+  "endpoint": "GET /api/django/crm/relance-etapes/absences/",
   "forme_serveur": "partielle",
   "pourquoi": "L5S-082, L5S-083, L5S-172 — déclarer une absence depuis l'écran Équipe : voir ce qui tombe pendant les dates, enregistrer, et reporter au retour ce qui peut l'être.",
   "apercu_parametres": "utilisateur=7&date_debut=2026-10-05&date_fin=2026-10-09 (tous obligatoires)",
@@ -82,6 +82,7 @@
     }
   },
   "notes": {
+    "routes": "`GET` la liste (`exemple`) ; `POST` déclarer (`corps` → `exemple_declaree`) ; `GET …/absences/apercu/` (`apercu_parametres` → `exemple_apercu`) ; `DELETE …/absences/<id>/` retirer.",
     "qui": "Chacun ses propres dates ; celles d'un autre : la Direction, son supérieur, le responsable de son équipe ou un « Commercial responsable ». Sinon 409 sur `utilisateur`. Lire exige `crm_voir` ; déclarer et retirer, le droit des gestes du suivi.",
     "exemple": "`GET` : les absences en cours ou à venir, la plus proche d'abord. `utilisateur` null = une fermeture de toute la société (lue seulement).",
     "exemple_apercu": "Rien n'est écrit. `rappels_promis` et `autres_etapes` : les étapes ouvertes des fiches de la personne datées dans la période, comptées à part. `a_traiter` : celles que « Reporter au retour » ne bouge pas, `raison` = `rappel_promis` (leur plan porte un rappel promis au client) ou `visite`. `retour_le` : le premier jour ouvré après l'absence.",
