@@ -19,9 +19,9 @@ import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
-import { COLD_STAGE, RAISON_WHATSAPP_OPPOSE, isStageMoveBackward } from '../stages'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
+import { regleChangementEtape } from './regleEtape'
 import { useRaisonFroid } from '../useRaisonFroid'
-import { isSortieSigne } from '../stages'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question que sur le board (elle nomme le
 // lead et les deux étapes) : une seule formulation pour tous les gestes qui
 // font reculer un lead.
@@ -280,22 +280,22 @@ export default function LeadWorkspace({
   const confirmerRecul = useConfirmerRecul()
   const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
   const changeStageConfirme = useCallback(async (cible) => {
-    // Décision fondateur 08/10/2026 — quitter « Signé » dés-accepte le devis
-    // côté serveur : la question est posée même vers Froid (pas un recul) ;
-    // un 409 (suite réelle) est affiché par le moteur (texte serveur).
+    // Les questions à poser viennent de la règle pure `regleEtape.js`.
+    const regle = regleChangementEtape(stageCourant, cible)
+    // Un 409 (suite réelle) est affiché par le moteur (texte serveur).
     const fiche = { nom: leadNom, stage: stageCourant, devis: devisLead }
-    if (!isStageMoveBackward(stageCourant, cible) && isSortieSigne(stageCourant, cible)) {
+    if (regle.confirmerSortieSigne) {
       if (!(await confirmerRecul(fiche, cible))) return undefined
-      if (cible !== COLD_STAGE) return changeStage(cible)
+      if (!regle.demanderRaisonFroid) return changeStage(cible)
     }
     // ACVI9 — le Froid exige une raison : demandée avant le PATCH, annulée rien ne part.
-    if (cible === COLD_STAGE) {
+    if (regle.demanderRaisonFroid) {
       // L5F-308 — l'écriture part du dialogue, qui garde le refus sous la raison.
       await demanderRaisonFroid(fiche,
         (parcRaison) => changeStage(cible, { parcRaison, refusSousChamp: true }))
       return undefined
     }
-    if (!isStageMoveBackward(stageCourant, cible)) return changeStage(cible)
+    if (!regle.confirmerRecul) return changeStage(cible)
     const ok = await confirmerRecul(fiche, cible)
     if (!ok) return undefined
     return changeStage(cible, { confirmeRecul: true })
