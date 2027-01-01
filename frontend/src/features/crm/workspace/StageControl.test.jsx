@@ -35,13 +35,13 @@ const ouvrirMenu = (container) => {
 describe('LW16 — StageControl', () => {
   it('CONTACTED à 8 j affiche l\'ancienneté en classe/rotting warning', () => {
     // LW33 — le compteur de jours vit dans un <span className="num"> (échelle
-    // numérique dédiée) : le texte « depuis 8 j » est désormais scindé sur
+    // numérique dédiée) : le texte « depuis 8 jours » est désormais scindé sur
     // plusieurs nœuds, hors de portée du matcher texte par défaut de RTL
     // (qui ne concatène pas le texte de plusieurs éléments). On requête le
     // conteneur par classe puis on vérifie son textContent complet.
     const { container } = render(<StageControl state={makeState()} onChangeStage={vi.fn()} onSigne={vi.fn()} />)
     const since = container.querySelector('.lw-stage-since')
-    expect(since).toHaveTextContent('depuis 8 j')
+    expect(since).toHaveTextContent('depuis 8 jours')
     expect(since).toHaveAttribute('data-rotting', 'warning')
     expect(since.className).toMatch(/lw-stage-since--warning/)
   })
@@ -54,17 +54,15 @@ describe('LW16 — StageControl', () => {
       onSigne={vi.fn()}
     />)
     const since = container.querySelector('.lw-stage-since')
-    expect(since).toHaveTextContent('depuis 2 j')
+    expect(since).toHaveTextContent('depuis 2 jours')
     expect(since).toHaveAttribute('data-rotting', 'ok')
   })
 
-  // LWC1 — compactage : au repos, UNE seule pilule (l'étape courante), jamais
-  // les 6. Les autres étapes ne coûtent plus une ligne de rail.
-  it('au repos, seule l\'étape COURANTE est rendue (menu fermé)', () => {
+  // L5F-230 — au repos : le titre de l'étape courante et les barres, menu fermé.
+  it('au repos, un seul bouton « Changer l\'étape » et aucun menu ouvert', () => {
     const { container } = render(<StageControl state={makeState()} onChangeStage={vi.fn()} onSigne={vi.fn()} />)
     expect(container.querySelectorAll('.lw-stagepill')).toHaveLength(1)
-    expect(screen.getByText(STAGE_LABELS[CONTACTED])).toBeInTheDocument()
-    expect(screen.queryByText(STAGE_LABELS[QUOTE_SENT])).toBeNull()
+    expect(screen.getByRole('heading', { name: STAGE_LABELS[CONTACTED] })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem')).toBeNull()
   })
 
@@ -73,15 +71,14 @@ describe('LW16 — StageControl', () => {
     expect(screen.getByRole('group', { name: 'Étape du lead' })).toBeInTheDocument()
   })
 
-  it('le menu liste les AUTRES étapes, jamais l\'étape courante', async () => {
+  it('le menu liste les étapes, la courante marquée « en cours » et jamais choisissable', async () => {
     const { container } = render(<StageControl state={makeState()} onChangeStage={vi.fn()} onSigne={vi.fn()} />)
     ouvrirMenu(container)
     const items = await screen.findAllByRole('menuitem')
-    expect(items).toHaveLength(PIPELINE_STAGES.length - 1)
-    const noms = items.map((i) => i.textContent)
-    expect(noms).not.toContain(STAGE_LABELS[CONTACTED])
-    expect(noms).toContain(STAGE_LABELS[QUOTE_SENT])
-    expect(noms).toContain(STAGE_LABELS[CONVERSION_STAGE])
+    expect(items).toHaveLength(PIPELINE_STAGES.length)
+    const ici = screen.getByRole('menuitem', { name: `${STAGE_LABELS[CONTACTED]}, en cours` })
+    expect(ici).toHaveAttribute('aria-disabled', 'true')
+    expect(ici).toHaveTextContent('en cours')
   })
 
   it('choisir l\'étape signée ouvre la signature (onSigne), jamais un PATCH direct', async () => {
