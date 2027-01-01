@@ -18,15 +18,11 @@ import ArbreHistorique from './ArbreHistorique'
 // chaque ligne) + l'état courant en une phrase. Lecture serveur dédiée.
 import JournalRelance from './JournalRelance'
 import { enumOptions } from './enumOptions'
+import {
+  CADENCE_CHOICES, CIVILITES, CONTACT_PREFERENCES, DECLENCHEURS, FREINS_PRINCIPAUX, LANGUES_PREFEREES,
+} from './choixPipeline'
 import fetchAllPages from '../../../../utils/fetchAllPages'
 import ChampDecimal from '../ChampDecimal'
-
-// Les trois cadences nommées du gabarit (MRY4) — jamais un libellé inventé.
-const CADENCE_CHOICES = [
-  { value: 'contact', label: 'Contact' },
-  { value: 'apres_devis', label: 'Après devis' },
-  { value: 'reveil', label: 'Réveil' },
-]
 
 // MRY15 — remplace l'ancien « Initialiser le plan de relance » (fondation
 // relance du 24/08/2026, revue Fable finale) : le moteur démarre maintenant
@@ -339,30 +335,6 @@ function ResumeAssocie({ leadId, devis, erreurs, setErreurs }) {
     </div>
   )
 }
-
-// CADV26 — vocabulaires alignés sur le serveur (garde `check_choices_declares.py`).
-// source-choix: crm.Lead.frein_principal
-const FREINS_PRINCIPAUX = {
-  aucun: 'Aucun frein', prix: 'Prix', compare: 'Compare d’autres devis',
-  timing: 'Timing', technique: 'Technique', confiance: 'Confiance',
-}
-// source-choix: crm.Lead.declencheur
-const DECLENCHEURS = {
-  economies: 'Les économies', coupures: 'Les coupures / l’autonomie',
-  ecologie: 'L’écologie', technologie: 'La technologie',
-}
-// Langue préférée du contact — pré-sélectionne la langue du message WhatsApp.
-const LANGUES_PREFEREES = { fr: 'Français', darija: 'Darija' }
-
-// CAD65 — civilité du client (FACULTATIVE) : elle décide de la salutation de
-// tous les messages (« Bonjour Mme Salma » / « لالة »). Vide = salutation
-// NEUTRE (le prénom seul), jamais un « M. » supposé.
-// source-choix: crm.Lead.civilite
-const CIVILITES = { 'M.': 'M.', Mme: 'Mme' }
-
-// CAD150 — préférence de contact du CLIENT (vide = non renseignée).
-// source-choix: crm.Lead.contact_preference
-const CONTACT_PREFERENCES = { whatsapp_only: 'WhatsApp uniquement', phone_ok: 'Rappel téléphonique OK' }
 
 // LW11 — Suivi commercial SANS le select d'étape (remplacé par StageControl
 // LW16, rail identité). Port 1:1 des autres champs pipeline + verrous perdu/motif.
