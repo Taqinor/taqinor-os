@@ -1,6 +1,6 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 28/12/2026, session serveur, avec la PR des cinq points.
+Dernière écriture : 01/01/2027, session de clôture de la PR des cinq points (#1794).
 
 ## Reprendre ici
 - **Tout est construit** : le serveur (lots 1 à 3 : PR #1753, #1755 portée par #1763, #1762), la coque et les 18 écrans (PR #1750, #1754, #1760, #1763),
@@ -40,7 +40,25 @@ fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, 
 - Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
   carte, donc un bouton, par article (le même PDF).
 
-## Décisions prises sans question à Reda (D11 à D38)
+## Depuis le 28/12/2026 (écrit le 01/01/2027, avant la mise en file de la PR #1794)
+- `main` repris dans la branche le 01/01/2027 : seuls `docs/CODEMAP.md` et le DONE LOG de `PLAN_AUDIT_TRANSVERSE.md` se croisaient ; aucun conflit de code.
+- Aucune migration dans cette branche : rien à renuméroter (la 0154 des Chantiers vient de `main`).
+- Chantiers, depuis le 28/12 : `main` a changé la corbeille des photos et des mémos (`pieces_retirees`), pas les routes `interventions/overage-review`
+  et `planning-camionnettes`, ni `permissions.py`, ni `urls.py` : ASTK354 reste tel qu'écrit.
+- Relecteur neuf du 01/01/2027 (lecture du code seule, aucune requête jouée) : aucune fuite sur les deux routes des Chantiers ; aucun prix sur le bon de
+  pose, le bon de transfert, le bon de livraison, le bon d'assemblage ni les étiquettes (l'étiquette de rayon porte le prix de vente, derrière son droit).
+- Vu par ce relecteur, antérieur à la branche, laissé tel quel (D39) : un technicien retiré d'un chantier relit encore ce chantier dans SES PROPRES
+  gestes passés (`journal/`, `gestes/`, `a-verifier/`, et ses demandes d'achat dans `aujourdhui/`) : la ligne entre par `created_by`, le bloc du chantier
+  n'est pas retu. Les tests de `ChantierDUnAutreTests` créent tout par le Magasinier : ce cas n'y est pas joué.
+- Notes du même relecteur, sans suite ici : `_borner` compare aussi `remis_a` (texte libre) au compte ; la note de `abimes-reception/` n'est pas relue pour
+  une référence écrite à la main ; le masque ne vide pas `nom`/`ville` d'un bloc imbriqué repéré par son seul `id`.
+- Le prix d'achat figure dans des PDF internes tenus par un droit (commande fournisseur, facture fournisseur, analyse des achats), antérieurs à la branche :
+  aucun n'est servi à un technicien ni à un client.
+- Non prouvé : le relecteur n'a pas lu `reslotting-suggestions`, `catalogue-b2b`, `assistant/niveaux`, `seuils`, `demarrage`, `panneau-par-defaut`,
+  `mouvements/<id>/annuler` (Stock), `changement-client`, `dossier-as-built`, `nouvelle-donnee`, `sync/` (Chantiers) ; rien n'a été rejoué à l'écran depuis le 28/12.
+- Sur ce poste, les copies parallèles de la base de test (`test_erp_db_1` à `_4`) étaient périmées : supprimées puis reconstruites par le harnais.
+
+## Décisions prises sans question à Reda (D11 à D39)
 La liste complète, chacune réversible, est dans `contrat-de-sortie.md` §3 : D11 réception conforme en 3 gestes ; D12 retour du technicien « à vérifier » ;
 D13 il compte sa camionnette ; D14 « Promis » ; D15 et D20 qui lit et écrit coordonnées et RIB ; D16 le gérant termine un comptage ; D17 prendre ce qui est
 chargé pour un autre chantier ; D18 et D21 quoi proposer à commander ; D19 qui voit une demande d'achat ; D22 à D24 choix de la recette finale.
