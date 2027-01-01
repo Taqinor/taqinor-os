@@ -665,6 +665,31 @@ class TableRolesRoutesTests(_Base):
                         getattr(reponse, 'data', None))
         self.assertEqual(mail.outbox, [])
 
+    def test_l_ordre_de_la_file_suit_la_portee_de_chaque_role(self):
+        """L5S-203 — ``ordre=1`` rend, pour chaque RÔLE, exactement la file
+        qu'il lit sans lui : ses fiches, son équipe, toute la société, rien."""
+        self.comptes['chef'] = User.objects.create_user(
+            username=f'essai-chef-ordre-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom="Chef d'équipe essai ordre",
+                permissions=[*COMMERCIAL_RESP_PERMISSIONS, SCOPE_SUBTREE]))
+        User.objects.filter(pk=self.comptes['commercial'].pk).update(
+            supervisor=self.comptes['chef'])
+        for role, attendues in (('directeur', 3), ('chef', 2),
+                                ('commercial', 2), ('autre_societe', 0)):
+            with self.subTest(role=role):
+                file, ordre = (self._appeler(
+                    role, 'get', f'relance-etapes/?scope=all{suite}', {})
+                    for suite in ('', '&ordre=1'))
+                self.assertEqual(ordre.status_code, 200, ordre.data)
+                self.assertEqual(ordre.data, {
+                    'count': attendues, 'ordre': [
+                        {'lead': li['lead'], 'etape': li['id']}
+                        for li in file.data['results']]})
+        refus = self._appeler(
+            'technicien', 'get', 'relance-etapes/?scope=all&ordre=1', {})
+        self.assertEqual(refus.status_code, 403)
+
     def test_les_agregats_suivent_la_portee(self):
         """L5S-216 — un Commercial ne compte que ses fiches, un responsable
         d'équipe celles de son équipe, la direction toutes ; l'autre société,
