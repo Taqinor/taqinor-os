@@ -1,14 +1,15 @@
 /* La carte de gauche : filtres servis, journal groupé par jour, suite en descendant, annulation d'une ligne. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
-import { adresses, exporterJournal, lectures } from '../../commun/api'
+import { adresses, exporterJournal } from '../../commun/api'
 import { EtatLecture } from '../../commun/Pieces'
 import useEnvois from '../../commun/useEnvois'
 import { downloadBlob, stampedFilename } from '../../../../utils/downloadBlob'
 import { useHasPermission } from '../../../../hooks/useHasPermission'
 import { frenchError } from '../../../../lib/frenchError'
 import useCles from './useCles'
+import useJournal from './useJournal'
 import { Ligne, Paire, Pose } from './Lignes'
 import { CHIPS, PERIODES, cleJour, enJours, parametres, titreJour } from './journal'
 
@@ -23,25 +24,6 @@ function Filtre({ nom, valeur, options, onChange, tous }) {
       </select>
     </label>
   )
-}
-
-function useJournal(params, version) {
-  const [etat, setEtat] = useState({ lignes: [], page: 1, suite: false, chargement: true, erreur: null })
-  const cle = JSON.stringify(params)
-  const jeton = useRef(0)
-  const lire = useCallback(async (page) => {
-    const n = ++jeton.current
-    try {
-      // parametres-requete: page, genre, date_min, date_max, installation, par, produit
-      const d = await lectures.journal({ ...JSON.parse(cle), page })
-      if (n !== jeton.current) return
-      setEtat((e) => ({ lignes: page === 1 ? d.results : [...e.lignes, ...d.results], page, suite: Boolean(d.next), chargement: false, erreur: null }))
-    } catch (erreur) {
-      if (n === jeton.current) setEtat((e) => ({ ...e, chargement: false, erreur }))
-    }
-  }, [cle])
-  useEffect(() => { lire(1) }, [lire, version])
-  return { ...etat, relire: () => lire(1), continuer: () => (etat.suite ? lire(etat.page + 1) : null) }
 }
 
 export default function Journal({ filtres, onFiltre, personnes, chantiers, articles, version, onChange }) {

@@ -128,13 +128,15 @@ def constater_creance_ras_acompte(imputation):
 def verrouiller_commande(bon_commande_id):
     """Le premier verrou de toute écriture sur une réception : la commande,
     puis ses lignes par numéro, puis leurs articles par numéro. Le même ordre
-    partout, sinon deux gestes simultanés se bloquent l'un l'autre. Rend la
-    commande relue (``None`` sans commande)."""
+    partout, sinon deux gestes simultanés se bloquent l'un l'autre. ``no_key`` :
+    une écriture qui ne fait que CITER la commande ou la réception (provision,
+    point à vérifier) n'attend pas, et ne peut donc pas bloquer un geste. Rend
+    la commande relue (``None`` sans commande)."""
     from .models import BonCommandeFournisseur
     if bon_commande_id is None:
         return None
-    commande = BonCommandeFournisseur.objects.select_for_update().get(pk=bon_commande_id)
-    lignes = list(commande.lignes.select_for_update().order_by('pk'))
+    commande = BonCommandeFournisseur.objects.select_for_update(no_key=True).get(pk=bon_commande_id)
+    lignes = list(commande.lignes.select_for_update(no_key=True).order_by('pk'))
     verrouiller_articles(ligne.produit_id for ligne in lignes)
     return commande
 
@@ -175,7 +177,7 @@ def verrouiller_pour_reception(reception):
     from .erreurs_achats import EtatIncompatible
     from .models import BonCommandeFournisseur, ReceptionFournisseur
     commande = verrouiller_commande(reception.bon_commande_id)
-    verrou = ReceptionFournisseur.objects.select_for_update().get(pk=reception.pk)
+    verrou = ReceptionFournisseur.objects.select_for_update(no_key=True).get(pk=reception.pk)
     if (commande is not None and verrou.statut == ReceptionFournisseur.Statut.BROUILLON
             and commande.statut == BonCommandeFournisseur.Statut.ANNULE):
         raise EtatIncompatible(
