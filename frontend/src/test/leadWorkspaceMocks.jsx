@@ -24,9 +24,9 @@ vi.mock('../components/AssigneePicker', async (importOriginal) => {
   return { default: (props) => (assigneeReelHoist.current ? <Reel {...props} /> : <div data-testid="assignee" />) }
 })
 vi.mock('../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/ConvertirClientDialog', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/PlanActiviteDialog', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/ConvertirClientDialog', () => ({ default: () => null }))
 vi.mock('../api/axios', () => ({
   default: { get: vi.fn(() => Promise.resolve({ data: [] })) },
 }))

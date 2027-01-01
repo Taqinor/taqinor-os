@@ -27,7 +27,7 @@ vi.mock('../../../utils/fetchAllPages', () => ({
 
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
-import AppointmentBooker from '../../../pages/crm/leads/AppointmentBooker'
+import AppointmentBooker from './AppointmentBooker'
 import { toast } from '../../../ui/confirm'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { documentContrat } from '../../../test/fixtures/contractSamples'

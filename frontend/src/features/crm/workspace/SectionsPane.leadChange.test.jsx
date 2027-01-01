@@ -14,7 +14,7 @@ vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => []
 vi.mock('../useCanaux', () => ({ default: () => ({ labels: {} }) }))
 vi.mock('../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
 vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
+vi.mock('./AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
 
 afterEach(nettoyerSectionsPane)
 

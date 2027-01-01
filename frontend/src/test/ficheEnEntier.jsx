@@ -13,9 +13,9 @@ import LeadWorkspace from '../features/crm/workspace/LeadWorkspace'
 vi.mock('../features/crm/useCanaux', () => ({ default: () => ({ labels: {} }) }))
 vi.mock('../components/AssigneePicker', () => ({ default: () => null }))
 vi.mock('../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/ConvertirClientDialog', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/PlanActiviteDialog', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/ConvertirClientDialog', () => ({ default: () => null }))
 
 export function monterFiche(lead) {
   const auth = (e = { user: { id: 42 }, role: 'admin' }) => e
