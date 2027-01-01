@@ -364,6 +364,11 @@ class DelegationDesDossiersTests(_Base):
             self.assertEqual((r.status_code, 'lead_ids' in r.data),
                              (400, True), brut)
         self.assertEqual(Lead.objects.filter(owner=self.moi).count(), 7)
+        # L5F-067 — la délégation passe par la porte commune : l'écriture est
+        # signée et le responsable marqué « saisi à la main ».
+        for fiche in Lead.objects.filter(pk__in=cochees):
+            self.assertEqual(fiche.updated_by_id, self.moi.pk)
+            self.assertIn('owner', fiche.saisies_humaines)
 
     def test_une_fiche_hors_portee_refuse_tout_le_geste(self):
         suivi, _froid, restent, autre = self._jeu()
