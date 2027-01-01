@@ -28,7 +28,7 @@ function demanderALAssistant(leadId) {
 export default function ActionsIdentite({
   leadId, exemple, archived, alreadyClient, pompage, hasGps, conceptionCalepinage,
   devisReady, devisNotReadyMsg, oppose, waPhone, callPhone, raisonNumero,
-  aideWhatsApp, onWhatsApp, onCall, onAction, peutModifier, archiveBusy,
+  'data-aide': aideWhatsApp, onWhatsApp, onCall, onAction, peutModifier, archiveBusy,
 }) {
   const carteDoree = useCarteDoree() // un seul doré à l'écran : celui du geste guidé
 

@@ -18,7 +18,7 @@ function toIsoLocal(d) {
 // Toute écriture passe par `onAction`. `aideRappel` : le repère de prise en
 // main, écrit par le rail (la table des gestes le cherche dans son source).
 export default function SuiviIdentite({
-  state, users, onAction, exemple, peutReassigner, peutModifier, aideRappel,
+  state, users, onAction, exemple, peutReassigner, peutModifier, 'data-aide': aideRappel,
 }) {
   const server = state.server || {}
 

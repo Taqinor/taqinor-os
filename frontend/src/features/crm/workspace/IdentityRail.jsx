@@ -229,7 +229,7 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
       <SuiviIdentite
         state={state} users={users} onAction={onAction} exemple={exemple}
         peutReassigner={peutReassigner} peutModifier={peutModifier}
-        aideRappel={exemple ? 'geste-fixer-rappel' : undefined}
+        data-aide={exemple ? 'geste-fixer-rappel' : undefined}
       />
 
       <PucesIdentite
@@ -244,7 +244,7 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
         pompage={pompage} hasGps={hasGps} conceptionCalepinage={conceptionCalepinage}
         devisReady={devisReady} devisNotReadyMsg={devisNotReadyMsg}
         oppose={oppose} waPhone={waPhone} callPhone={callPhone} raisonNumero={raisonNumero}
-        aideWhatsApp={exemple ? 'geste-envoyer-whatsapp' : undefined}
+        data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
         onWhatsApp={openWhatsApp} onCall={call} onAction={onAction}
         peutModifier={peutModifier} archiveBusy={archiveBusy}
       />
