@@ -1,0 +1,117 @@
+// L5F-260 — les trois chiffres du dossier : même source que leur bloc, aucun calcul à l'écran, jamais 0.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
+
+vi.mock('./useConceptionLead', () => ({ default: vi.fn() }))
+
+import useConceptionLead from './useConceptionLead'
+import ChiffresDossier from './ChiffresDossier'
+import { formatKwc, formatNumber } from '../../../lib/format'
+import { libelleStatutDevis } from '../../ventes/devisStatuts'
+import { devisRetenu } from '../stages'
+
+const conception = {
+  etat: 'complet', option_retenue: 'avec', livrabilite: { option: 'avec' },
+  valeurs: {
+    sans: { nb_panneaux: { valeur: 8 }, puissance_kwc: { valeur: 4.56 } },
+    avec: { nb_panneaux: { valeur: 10 }, puissance_kwc: { valeur: 5.7 } },
+  },
+}
+const lire = (donnees, statut = 'ok') => useConceptionLead.mockReturnValue({ statut, donnees })
+const etat = (server = {}, draft = {}) => ({ server: { id: 7, date_creation: '2026-11-02T10:00:00+01:00', ...server }, draft })
+const chiffre = (nom) => screen.getByTestId(`chiffre-${nom}`)
+const norm = (s) => s.replace(/\s+/g, ' ').trim()
+
+beforeEach(() => lire(conception))
+afterEach(cleanup)
+
+describe('ChiffresDossier — sources', () => {
+  it('facture : le champ facture_hiver de la fiche, brouillon compris (comme la section Énergie)', () => {
+    render(<ChiffresDossier state={etat({ facture_hiver: '900.00' }, { facture_hiver: '1150.00' })} />)
+    expect(norm(chiffre('facture').textContent)).toBe(norm(`Facture d'hiver${formatNumber(1150, { maxDecimals: 2 })}MAD / mois`))
+  })
+
+  it('puissance et panneaux : la conception du lead (magasin partagé), option retenue', () => {
+    render(<ChiffresDossier state={etat()} />)
+    expect(useConceptionLead).toHaveBeenCalledWith(7, { creeLe: '2026-11-02T10:00:00+01:00' })
+    expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance${formatKwc(5.7)}, 10 panneaux`))
+  })
+
+  it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
+    const server = { devis: [
+      { id: 1, statut: 'refuse' },
+      { id: 2, statut: 'brouillon' },
+      { id: 3, statut: 'brouillon', is_active: false },
+    ] }
+    render(<ChiffresDossier state={etat(server)} />)
+    expect(devisRetenu(server).id).toBe(2)
+    expect(norm(chiffre('devis').textContent)).toBe('Devis1en brouillon')
+    cleanup()
+    render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })} />)
+    expect(norm(chiffre('devis').textContent)).toBe(`Devis2${libelleStatutDevis('envoye').toLowerCase()}s`)
+  })
+
+  it('tous les devis refusés : ils sont dits refusés', () => {
+    render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'refuse' }] })} />)
+    expect(norm(chiffre('devis').textContent)).toBe('Devis1refusé')
+  })
+})
+
+describe('ChiffresDossier — valeurs absentes', () => {
+  it('« Ajouter » ou « Aucun », jamais 0', () => {
+    lire(null, 'vide')
+    const ajouter = vi.fn()
+    render(<ChiffresDossier state={etat({ facture_hiver: '0.00', devis: [] })} onAjouterFacture={ajouter} />)
+    fireEvent.click(within(chiffre('facture')).getByRole('button', { name: /Ajouter/ }))
+    expect(ajouter).toHaveBeenCalledTimes(1)
+    expect(chiffre('puissance').textContent).toContain('Aucun')
+    expect(chiffre('devis').textContent).toContain('Aucun')
+    expect(screen.getByTestId('chiffres-dossier').textContent).not.toMatch(/\b0\b/)
+  })
+
+  it('conception en calcul, en panne ou refusée : dite, sans chiffre', () => {
+    for (const [statut, donnees, texte] of [
+      ['attente', null, 'En calcul'], ['charge', null, '…'], ['erreur', null, 'Indisponible'],
+      ['ok', { etat: 'refus', valeurs: {} }, 'Aucun'],
+    ]) {
+      lire(donnees, statut)
+      render(<ChiffresDossier state={etat()} />)
+      expect(norm(chiffre('puissance').textContent)).toBe(`Puissance${texte}`)
+      cleanup()
+    }
+  })
+
+  it('aucun prix d’achat ni marge', () => {
+    render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'brouillon', prix_achat: 4242, marge: 31 }] })} />)
+    expect(screen.getByTestId('chiffres-dossier').textContent).not.toMatch(/4242|31|marge|achat/i)
+  })
+})
+
+describe('ChiffresDossier — gestes', () => {
+  it('appellent leurs fonctions', () => {
+    const p = { onDevisAuto: vi.fn(), onCalepinage: vi.fn(), onOuvrirDevis: vi.fn() }
+    render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'brouillon' }] })} {...p} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Devis auto — Devis automatique' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Calepinage' }))
+    fireEvent.click(within(chiffre('devis')).getByRole('button'))
+    expect([p.onDevisAuto, p.onCalepinage, p.onOuvrirDevis].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
+  })
+
+  it('un refus rend le bouton inactif et dit la raison', () => {
+    const p = { onDevisAuto: vi.fn(), onCalepinage: vi.fn() }
+    render(<ChiffresDossier state={etat()} {...p} devisAutoRefus="Renseignez la facture du lead." calepinageRefus="Lecture seule." />)
+    for (const [nom, raison] of [['Devis auto — Devis automatique', 'Renseignez la facture du lead.'], ['Calepinage', 'Lecture seule.']]) {
+      const bouton = screen.getByRole('button', { name: nom })
+      expect(bouton.disabled).toBe(true)
+      expect(document.getElementById(bouton.getAttribute('aria-describedby')).textContent).toBe(raison)
+      fireEvent.click(bouton)
+    }
+    expect(p.onDevisAuto).not.toHaveBeenCalled()
+    expect(p.onCalepinage).not.toHaveBeenCalled()
+  })
+
+  it('un lead d’exemple n’a pas de bouton Calepinage (comme le rail)', () => {
+    render(<ChiffresDossier state={etat({ exemple: true })} />)
+    expect(screen.queryByRole('button', { name: 'Calepinage' })).toBeNull()
+  })
+})
