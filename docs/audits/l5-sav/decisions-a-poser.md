@@ -1,0 +1,32 @@
+# Décisions à poser au fondateur : module SAV (L5, 01/01/2027)
+
+Ce lot n'est PAS posé par la session cloud : la session du poste le regroupe avec les autres modules.
+La recommandation est toujours l'option (1). Les décisions déjà prises ne sont pas reposées : ASAV90 (la garantie
+repart après un remplacement), ASAV91 (garantie de pose « à confirmer », jamais facturée d'office), ASAV92 (pas de
+facturation récurrente des contrats), ASAV93, ASAV94 (le délai repart à la réouverture), ASAV95 (couverture jugée à
+la date d'ouverture du ticket).
+
+Rien ne se construit sur une de ces questions avant la réponse. Ce qui se construit sans elles est dans `ETAT.md`.
+
+| N° | Question | (1) Recommandé | (2) | (3) | Coût si on se trompe | Exigence |
+|---|---|---|---|---|---|---|
+| D1 | Écrire au client quand son ticket est créé ? | Oui : un brouillon WhatsApp « demande reçue, numéro … », envoyé d'un clic par le bureau, texte validé par vous | En plus, un e-mail automatique | Rien, comme aujourd'hui | Un message mal réglé part à tous les clients ; rien = le client rappelle | XS-F1 |
+| D2 | Que montre la page de suivi ouverte par le lien ? | Les étapes, la date, la raison d'une attente, notre téléphone ; le lien s'éteint 90 jours après la clôture ; sur la page du QR, seulement le type d'appareil | En plus, le prénom du technicien | Le statut seul | Le lien se transfère : trop montrer expose le client. « 90 jours » est notre proposition, sans source | XS-F2, F18 |
+| D3 | Couverture en trois lignes (matériel, main-d'œuvre, déplacement) : qui la fixe ? | Calculée ; « à confirmer » levé par un responsable, avec un motif | Le technicien la fixe | Garder le oui/non d'aujourd'hui | Facturer à tort, ou offrir la main-d'œuvre. Règle aussi la couverture cochée à la main : sans équipement daté, le ticket reste « à confirmer » | XS-F9 |
+| D4 | Délais de garantie par marque (déclarer la panne, renvoyer l'ancienne pièce) | Réglage vide, rempli avec les papiers de votre distributeur | Prérempli avec les documents trouvés sur le web | Pas d'échéance | Les documents trouvés ne sont pas marocains et se contredisent : un délai faux fait perdre une garantie | XS-F10 |
+| D5 | Ticket en attente d'une pièce ou du fabricant | Un motif et une date de retour ; le délai promis au client continue de courir, sauf quand c'est le client qu'on attend | Toute attente met le délai en pause | Pas de motif | Option 2 : nos retards deviennent invisibles | XS-F3 |
+| D6 | Fiche d'entretien annuel | Courte, une par type (réseau, pompage), points écrits avec votre technicien | Longue liste d'éditeur | Texte libre | Une longue liste se coche sans regarder | XS-F19 |
+| D7 | Qui saisit les relevés de compteur et les arrêts d'un appareil ? | Tout compte qui gère équipements ou tickets, technicien compris | Responsable et administrateur | Administrateur seul | Données jamais saisies, ou saisies par trop de monde | XS-F20 |
+| D8 | Le technicien lit-il les contrats et les retours au fabricant ? | Oui, sans les prix, avec le menu | Non, tout fermé | Contrats oui, retours non | Il part sans savoir ce qui est couvert | XS-F21 |
+| D9 | Alarme réglée | Se marque « résolue » à la main, et c'est proposé à la clôture du ticket lié | Résolue toute seule avec le ticket | À la main seulement | Option 2 : une alarme encore vraie disparaît | XS-F8 |
+| D10 | Main-d'œuvre dans le devis de réparation | Une ligne « à chiffrer » avec le temps relevé ; le bureau met le prix | Un tarif horaire réglé une fois | Pas de ligne | Un devis trop bas part chez le client | XS-F12 |
+| D11 | Technicien sans réseau | Le brouillon est gardé sur le téléphone, chaque envoi dit son état | Hors ligne complet | Rien | Option 2 : plusieurs lots de travail et des écrasements possibles | XS-S7 |
+| D12 | Paliers d'escalade qui n'ont aucun écran de réglage | Les parquer | Un petit écran de réglage | Les supprimer | Une fonction morte fait croire à une surveillance | V1 n° 5 |
+| D13 | AGRM38 : lier une commission à l'absence de ticket 90 jours après la pose | Non tant que tous les tickets ne sont pas saisis | Oui, tickets correctifs seulement | Oui, tous | Le vendeur aurait intérêt à ne pas ouvrir de ticket | tri H |
+| D14 | AGRM41 : afficher un engagement SAV (délais, zones) | Mesurer trois mois, puis décider | Afficher tout de suite | Ne rien afficher | Promettre trop court se paie ensuite | tri H |
+| D15 | ACSV50 : une panne après la POSE compte-t-elle comme « récidive de réparation » (gratuite) ? | Non : une réserve de pose se traite à part | Oui, comme aujourd'hui | — | Un vrai payant devient gratuit, ou l'inverse | tri H |
+| D16 | Affectation automatique d'un technicien : pour quels tickets ? | Seulement les demandes d'un client (saisie au bureau, QR, e-mail, WhatsApp) | Tous les tickets, y compris ceux nés d'une alarme ou d'une visite de contrat | Garder : saisie au bureau seulement | Option 2 : des visites planifiées reçoivent un technicien au hasard. Un correctif de l'option 2 existe sur la branche `l5-sav/a-prouver`, non fusionné | XS-F17, V1 n° 9 |
+
+## Ce que le fondateur seul peut fournir
+- Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).
+- Le texte validé du message « demande reçue » (D1), si l'option 1 est prise.
