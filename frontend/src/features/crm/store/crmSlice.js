@@ -506,6 +506,26 @@ export const relireListe = () => async (dispatch, getState) => {
   await dispatch(fetchLeads(JSON.parse(params)))
 }
 
+// L5F-311 — la 1re page de « ?ordering=urgence », affichée d'avance tant que la
+// lecture de la liste court. Cette lecture garde l'ordre du serveur par défaut et
+// remplace tout à la fin : l'ordre final ne change pas.
+export const avancerLesRetards = (params) => async (dispatch, getState) => {
+  const { fetchLeadsRequestId: lecture, leadsParams } = getState().crm
+  if (leadsParams === JSON.stringify(params ?? {})) return // liste déjà à l'écran
+  let reponse
+  try {
+    // parametres-requete: archived, ordering, page, page_size
+    reponse = await crmApi.getLeads({ ...params, ordering: 'urgence', page: 1, page_size: LEADS_PAGE_SIZE })
+  } catch {
+    return // une avance seulement : les pannes sont dites par la lecture de la liste
+  }
+  const { fetchLeadsInFlight, fetchLeadsRequestId } = getState().crm
+  const results = reponse.data?.results
+  if (fetchLeadsInFlight && fetchLeadsRequestId === lecture && results) {
+    dispatch(leadsChunkReceived({ requestId: lecture, results, first: true }))
+  }
+}
+
 // Un lead sorti PENDANT le chargement décale les pages suivantes : un autre
 // lead, que personne n'a touché, y manquerait. La liste est alors relue.
 function guetterLaListe(getState) {

@@ -1,12 +1,12 @@
 import {
-  useEffect, useMemo, useState, useCallback, lazy, Suspense,
+  useEffect, useMemo, useState, useCallback, useRef, lazy, Suspense,
 } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { X, Plus, } from 'lucide-react'
 import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
-import { fetchLeads, leadStagePatched, leadPatchedFromServer,
+import { fetchLeads, avancerLesRetards, leadStagePatched, leadPatchedFromServer,
   relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
@@ -190,6 +190,13 @@ export default function LeadsPage() {
     const thunk = dispatch(fetchLeads(archivedParam(filters.archived)))
     return () => thunk?.abort?.()
   }, [dispatch, filters.archived])
+  // L5F-311 — après la lecture ci-dessus : la page des retards, si c'est le tri.
+  // Le tri est lu à la demande seulement : en changer ne relit rien.
+  const urgenteDabord = useRef(false)
+  useEffect(() => { urgenteDabord.current = filters.tri === 'urgence' }, [filters.tri])
+  useEffect(() => {
+    if (urgenteDabord.current) dispatch(avancerLesRetards(archivedParam(filters.archived)))
+  }, [dispatch, filters.archived])
 
   // Lien profond `?lead=<id>` : la fiche demandée par l'adresse.
   const { wantedLeadId, echecLien, setEchecLien, deepLead, oublierLienProfond } =
@@ -356,6 +363,8 @@ export default function LeadsPage() {
   // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
   const [nonRelu] = Object.values(leadsNonRelus)
   const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
+  // Aucune page lue : l'écran n'affirme encore rien sur le contenu de la liste.
+  const pasEncoreLu = leads.length === 0 && leadsParams == null && !leadsError
   // Rien à effacer : l'état vide n'offre pas un bouton sans effet.
   const effacerFiltres = rienAEffacer(filters) ? undefined : () => setFilters(filtresEffaces)
   // T4-U3-014 — la fiche ouverte par son lien (`?lead=<id>`) ne dépend JAMAIS de la liste : elle reste montée même
@@ -460,7 +469,7 @@ export default function LeadsPage() {
             count={filtered.length}
             recherche={recherche}
             complet={complet}
-            loading={showSpinner || leadsLoading}
+            loading={showSpinner || leadsLoading || pasEncoreLu}
             onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
             onSansFiltres={() => setFilters((prev) => ({
               ...EMPTY_FILTERS, q: prev.q, tri: prev.tri, vue: prev.vue, archived: prev.archived,
@@ -474,12 +483,17 @@ export default function LeadsPage() {
         {!complet && !leadsError && leads.length > 0 && (
           <p className="lp-lecture" role="status"><Spinner /> Lecture des leads en cours : la liste se complète…</p>
         )}
-        {!showSpinner && (!error ? (
+        {pasEncoreLu && !showSpinner && !showSkeleton && (
+          <div className="lp-view-loading" role="status"><Spinner /> Lecture des leads…</div>
+        )}
+        {!showSpinner && !(pasEncoreLu && !showSkeleton) && (!error ? (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
           skeleton={<SqueletteVue view={view} />}
         >
+        {/* Avant la première page, aucune vue n'est montée sous le squelette. */}
+        {pasEncoreLu ? null : (<>
         {/* LB9-wire — KanbanView (lane LB1, board) accepte désormais 4 props
             OPTIONNELLES pour ses empty states à deux paliers (0 lead du tout
             vs 0 résultat filtré), dégradant proprement quand absentes : même
@@ -547,6 +561,7 @@ export default function LeadsPage() {
               prévue, glisser une carte replanifie le mois. */}
           {view === 'prevision' && <ForecastView {...propsAnalyse} />}
         </Suspense>
+        </>)}
         </FadeSwap>
         ) : (
           <EchecLectureLeads erreur={error} statut={leadsErrorStatus} onRetry={refetch} />

@@ -356,27 +356,35 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
 
   it('Froid, Archivées et Signé : un nombre avant la fin du chargement', async () => {
     premierePage()
-    repondre(() => compte({ archives: 80, par_etape: { COLD: 1400, SIGNED: 99 } }))
+    repondre(() => compte({ archives: 80, fiches_masquees: 1579, par_etape: { COLD: 1400, SIGNED: 99 } }))
     await servir()
     await dit('1 579 fiches masquées : Froid, Archivées, Signé')
     expect(crmApi.leadCompteurs).toHaveBeenCalledTimes(1)
   })
 
-  it('un perdu froid ou signé n’est compté qu’une fois (étapes demandées)', async () => {
+  it('des perdus ET des opposés : le nombre DISTINCT du serveur, en une seule lecture', async () => {
     premierePage()
-    repondre(({ stage }) => {
-      if (stage === COLD_STAGE) return compte({ perdus: 3 })
-      if (stage === SIGNED_STAGE) return compte()
-      return compte({ archives: 1, perdus: 5, par_etape: { COLD: 10, SIGNED: 2 } })
-    })
+    repondre(() => compte({
+      archives: 1, perdus: 5, opposes: 2, fiches_masquees: 15, par_etape: { COLD: 10, SIGNED: 2 },
+    }))
     await servir()
-    await dit('15 fiches masquées : Froid, Archivées, Signé, Perdues')
+    await dit('15 fiches masquées : Froid, Archivées, Signé, Perdues, Ne plus contacter')
+    expect(crmApi.leadCompteurs).toHaveBeenCalledTimes(1)
+  })
+
+  // `fiches_masquees` ne vaut que pour la vue d'ouverture telle quelle.
+  it('vue « À traiter » élargie (perdus ou archivés montrés) : la route n’est pas lue', async () => {
+    const { paramsCompteurs } = await import('./useCompteursLeads')
+    const base = { vue: 'a_traiter', perdus: 'sans', archived: 'actifs' }
+    expect(paramsCompteurs(base)).toEqual({})
+    expect(paramsCompteurs({ ...base, perdus: 'avec' })).toBeNull()
+    expect(paramsCompteurs({ ...base, archived: 'tous' })).toBeNull()
   })
 
   it.each([
     ['un filtre que la route ignore', '/crm/leads?vue=a_traiter&priorite=normale', () => compte({ archives: 80 }), 0],
     ['une panne de la route', undefined, () => { throw new Error('panne') }, 1],
-    ['des perdus et des opposés peut-être confondus', undefined, () => compte({ perdus: 2, opposes: 1 }), 1],
+    ['un serveur sans `fiches_masquees`', undefined, () => compte({ par_etape: { COLD: 3 } }), 1],
   ])('%s : « Fiches masquées », sans nombre', async (_cas, url, reponse, appels) => {
     premierePage([JEU[0], JEU[2]])
     repondre(reponse)
@@ -388,7 +396,7 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
 
   it('le responsable choisi part en identifiant ; la frappe ne redemande rien', async () => {
     premierePage([lead(1, 'Alpha', { owner: 7, owner_nom: 'moi' })])
-    repondre(() => compte({ archives: 4 }))
+    repondre(() => compte({ archives: 4, fiches_masquees: 4 }))
     await servir('/crm/leads?vue=a_traiter&owner_nom=moi')
     await userEvent.click(rangee().getByRole('button', { name: /^Mes leads/ }))
     await dit('4 fiches masquées : Archivées')
@@ -400,7 +408,7 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
 
   it('une écriture sur un lead fait relire les compteurs', async () => {
     const { default: useCompteursLeads } = await import('./useCompteursLeads')
-    repondre(() => compte({ archives: 4 }))
+    repondre(() => compte({ archives: 4, fiches_masquees: 4 }))
     const store = configureStore({ reducer: { crm: crmReducer } })
     const filtres = { vue: 'a_traiter', perdus: 'sans', archived: 'actifs' }
     const { result, rerender } = renderHook(() => useCompteursLeads({ filters: { ...filtres } }), {
@@ -409,7 +417,7 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     await waitFor(() => expect(result.current?.nombre).toBe(4))
     rerender()
     expect(crmApi.leadCompteurs).toHaveBeenCalledTimes(1)
-    repondre(() => compte({ archives: 5 }))
+    repondre(() => compte({ archives: 5, fiches_masquees: 5 }))
     act(() => { store.dispatch({ type: 'crm/updateLead/pending', meta: { arg: { id: 1 }, requestId: 'r' } }) })
     await waitFor(() => expect(result.current?.nombre).toBe(5))
   })
