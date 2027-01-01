@@ -156,6 +156,12 @@ export default function ComptesPortailAdmin() {
   }
 
   const provisionner = async (row) => {
+    if (!(await confirm({
+      title: `Ouvrir l'accès de ${nommer(row)} ?`,
+      description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche.',
+      confirmLabel: 'Ouvrir l’accès',
+      destructive: false,
+    }))) return
     setBusyId(row.id)
     try {
       montrer(row, (await portailApi.admin.comptes.provisionnerAcces(row.id)).data)
@@ -255,7 +261,8 @@ export default function ComptesPortailAdmin() {
       accessor: (r) => formatDateHeure(r.date_creation),
     },
     {
-      id: 'actions', header: '', width: 330, sortable: false, searchable: false, hideable: false,
+      // Épinglées à droite : à 1440 px le tableau dépasse, les gestes restent entiers.
+      id: 'actions', header: '', width: 330, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (
         <div className="flex flex-wrap items-center gap-1">
           {row.identifiant ? (

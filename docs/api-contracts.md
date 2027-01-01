@@ -275,7 +275,7 @@
 - frontend/src/api/installationsApi.js :: declarerRebutAssemblage -> /api/django/installations/ordres-assemblage/<>/declarer-rebut
     id:inconnu, motif_rebut:inconnu, produit:inconnu, quantite:inconnu, reference:inconnu
 - frontend/src/api/installationsApi.js :: demanderNouveauLienPublic -> /api/django/public/installations/intervention/<>/nouveau-lien
-    detail:texte
+    detail:inconnu
 - frontend/src/api/installationsApi.js :: deplacerPose -> /api/django/installations/chantiers/<>/deplacer-pose
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: deposerAsBuilt -> /api/django/installations/chantiers/<>/dossier-as-built
@@ -462,6 +462,8 @@
     detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference
     langue:inconnu, langues_disponibles:inconnu
+- frontend/src/api/portailApi.js :: verifier -> /api/django/public/portail/invitations/verifier
+    detail:inconnu, langue:inconnu, marque:inconnu
 - frontend/src/api/publicapiApi.js :: getCatalogue -> /api/django/publicapi/catalogue
     events:liste, scopes:liste
 - frontend/src/api/publicapiApi.js :: getChangelog -> /api/public/v1/changelog

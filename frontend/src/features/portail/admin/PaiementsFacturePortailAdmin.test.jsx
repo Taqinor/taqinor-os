@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* PACT98 — Paiements de facture (portail) : rapprochement, jamais de bouton
    « Rejeter » (aucun service serveur ne pose le statut echoue). */
@@ -18,7 +19,14 @@ import { enveloppe, pagine } from './paginationTest'
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
+  return render(<MemoryRouter><ThemeProvider><ConfirmProvider>{ui}</ConfirmProvider></ThemeProvider></MemoryRouter>)
+}
+
+// Un geste se confirme : premier appui, rien ne part ; la confirmation le fait partir.
+async function confirmer(nom) {
+  const dialogue = await screen.findByRole('alertdialog')
+  fireEvent.click(within(dialogue).getByRole('button', { name: nom }))
+  return dialogue
 }
 
 describe('PaiementsFacturePortailAdmin — PACT98', () => {
@@ -56,7 +64,12 @@ describe('PaiementsFacturePortailAdmin — PACT98', () => {
     renderPage(<PaiementsFacturePortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('FAC-3').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /rejeter/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /Rapprocher/ }).at(-1))
+    expect(await confirmer('Pas encore')).toHaveTextContent('FAC-3')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.admin.paiementsFacture.rapprocher).not.toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: /Rapprocher/ })[0])
+    await confirmer('Le virement est reçu')
     await waitFor(() => expect(portailApi.admin.paiementsFacture.rapprocher).toHaveBeenCalledWith(5))
   })
 

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { Check, Milestone, Pencil, Trash2, Undo2, X } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
+import { useConfirmDialog } from '../../../ui/confirm'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import {
   Button, EmptyState, StatusPill, Input, Switch, DataTable, toast,
@@ -20,6 +21,7 @@ const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '
 const dateDuJalon = (r) => (r.atteint && !r.date_jalon ? 'à renseigner' : formatDate(r.date_jalon))
 
 export default function JalonsChantierPortailAdmin() {
+  const { confirm, confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -40,6 +42,10 @@ export default function JalonsChantierPortailAdmin() {
 
   useEffect(() => { fetchJalons() }, [])
 
+  // Le client voit ces jalons dans son espace : chaque changement se confirme, le
+  // jalon et le chantier nommés.
+  const nommer = (row) => `« ${row.libelle} »${row.chantier_nom ? ` de ${row.chantier_nom}` : ''}`
+
   const agir = async (row, appel, succes, echec) => {
     setBusyId(row.id)
     try {
@@ -55,15 +61,28 @@ export default function JalonsChantierPortailAdmin() {
     }
   }
 
-  const marquerAtteint = (row) => agir(
+  const marquerAtteint = async (row) => (await confirm({
+    title: `Marquer atteint ${nommer(row)} ?`,
+    description: 'Le client le verra atteint dans son espace. « Marquer non atteint » revient en arrière.',
+    confirmLabel: 'Marquer atteint',
+    destructive: false,
+  })) && agir(
     row, () => portailApi.admin.jalonsChantier.marquerAtteint(row.id),
     'Jalon marqué atteint', 'Marquage impossible.')
 
-  const marquerNonAtteint = (row) => agir(
+  const marquerNonAtteint = async (row) => (await confirm({
+    title: `Marquer non atteint ${nommer(row)} ?`,
+    description: 'Le client ne le verra plus atteint dans son espace.',
+    confirmLabel: 'Marquer non atteint',
+    destructive: false,
+  })) && agir(
     row, () => portailApi.admin.jalonsChantier.marquerNonAtteint(row.id),
     'Jalon marqué non atteint', 'Marquage impossible.')
 
-  const supprimer = (row) => agir(
+  const supprimer = async (row) => (await confirmDelete({
+    title: `Supprimer le jalon ${nommer(row)} ?`,
+    description: 'Il disparaît aussi de l’espace du client. Cette suppression est définitive.',
+  })) && agir(
     row, () => portailApi.admin.jalonsChantier.supprimer(row.id),
     'Jalon hérité supprimé', 'Suppression impossible.')
 
@@ -115,7 +134,7 @@ export default function JalonsChantierPortailAdmin() {
       accessor: (r) => (r.cle_phase ? 'Chantier' : 'Hérité'),
     },
     {
-      id: 'actions', header: '', width: 320, sortable: false, searchable: false, hideable: false,
+      id: 'actions', header: '', width: 320, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => {
         if (enEdition(row)) {
           return (
