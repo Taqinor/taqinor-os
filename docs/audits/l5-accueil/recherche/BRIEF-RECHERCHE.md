@@ -44,3 +44,18 @@ Cherche aussi les contournements, les raisons de départ, et ce dont personne ne
 10 lignes au plus : le fichier écrit, les comptes, les trois constats les plus solides, les zones minces.
 
 Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output.
+
+---
+# Tour 2 (01/01/2027) — ce qui change par rapport au tour 1
+Constat du tour 1 : depuis cette session, `WebFetch` ne lit que `github.com` (et `www.microsoft.com`) ; tout autre
+hôte répond `ENOTFOUND` (réseau de la session). Règles du tour 2, qui remplacent « Outils et budget » :
+- Lis des pages hébergées sur `github.com` SEULEMENT : sources de documentation officielle (dépôts de docs des
+  éditeurs), dépôts de systèmes de design, textes de normes, et fils d'issues / discussions (voix d'utilisateurs).
+  Forme d'adresse qui marche : `https://github.com/<org>/<dépôt>/blob/<branche>/<chemin>` (fichier) ou
+  `/tree/<branche>/<dossier>` (liste), `/issues?q=<mots>` (recherche d'issues), `/issues/<n>`, `/discussions/<n>`.
+  `raw.githubusercontent.com` a répondu 404 : ne l'utilise pas. N'essaie AUCUN autre hôte.
+- `WebSearch` : 8 recherches au plus, seulement pour trouver le bon dépôt ou le bon chemin.
+- Au plus 80 appels d'outils. Chaque point doit être « page lue » ; un point non lu n'est pas écrit.
+- Une doc lue dans son dépôt source est de type E ; note le dépôt, la branche et le chemin (c'est l'adresse).
+- Pour une issue ou une discussion (type U) : pseudonyme, date, langue, nombre de réactions si affiché.
+Tout le reste du brief (ce qu'est un point, fin de fichier, message final, bloc de vérification) reste valable.
