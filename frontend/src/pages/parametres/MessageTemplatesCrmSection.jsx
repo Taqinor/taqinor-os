@@ -104,8 +104,8 @@ export default function MessageTemplatesCrmSection() {
         {!loading && templates.map((t) => (
           <div key={t.id}
                className={['mb-3 rounded-lg border border-border p-3', t.archived ? 'opacity-50' : ''].join(' ')}>
-            <div className="mb-2 flex items-center gap-1.5">
-              <Input key={t.nom} className="flex-1" defaultValue={t.nom}
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
                      onBlur={(e) => {
                        if (e.target.value.trim() && e.target.value !== t.nom) {
                          patchTemplate(t, { nom: e.target.value.trim() })

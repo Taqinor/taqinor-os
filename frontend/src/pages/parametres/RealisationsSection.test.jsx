@@ -217,3 +217,11 @@ describe('TP-11 réalisations illisibles', () => {
     expect(await screen.findByText('Ferme relue')).toBeInTheDocument()
   })
 })
+
+describe('Réalisations au téléphone', () => {
+  it('la ligne d’une réalisation passe à la ligne', async () => {
+    await renderSection()
+    const [segment] = await screen.findAllByLabelText(/^Segment de /)
+    expect(segment.parentElement).toHaveClass('flex-wrap')
+  })
+})

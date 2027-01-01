@@ -820,7 +820,7 @@ function GrilleHoraire({ saison, onChange }) {
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-[12px] font-medium text-foreground">{saison.label}</legend>
-      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8 lg:grid-cols-12">
+      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
         {HEURES.map(h => (
           <label key={h} className="block">
             <span className="block text-[10.5px] text-muted-foreground">{hh(h)}</span>

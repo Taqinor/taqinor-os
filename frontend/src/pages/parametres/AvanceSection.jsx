@@ -524,7 +524,7 @@ export default function AvanceSection({
             </div>
           ) : (
             <div key={d.id}
-                 className={`mb-1.5 flex items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
+                 className={`mb-1.5 flex flex-wrap items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
               {/* L813 — réordonner (haut/bas). */}
               <div className="flex flex-col">
                 <IconButton size="sm" variant="ghost" label="Monter"
@@ -536,7 +536,7 @@ export default function AvanceSection({
                   <ChevronDown className="size-3.5" aria-hidden="true" />
                 </IconButton>
               </div>
-              <span className="flex-1 text-sm text-foreground">
+              <span className="min-w-[8rem] flex-1 text-sm text-foreground">
                 {d.libelle}{d.obligatoire ? ' *' : ''}
               </span>
               {d.visible_liste && <Badge tone="outline">Liste</Badge>}

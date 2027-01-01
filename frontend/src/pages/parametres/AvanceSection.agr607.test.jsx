@@ -134,3 +134,18 @@ describe('Avancé : la liste de contrôle des chantiers se change dans Checklist
     expect(screen.getByRole('link', { name: 'Modifier dans Checklists' })).toBeInTheDocument()
   })
 })
+
+describe('Champs personnalisés au téléphone', () => {
+  it('la ligne d’un champ passe à la ligne', () => {
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin' }) => s } })
+    render(
+      <Provider store={store}>
+        <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={[]}
+          cfDefs={[{ id: 1, libelle: 'Orientation de la toiture', type: 'text', actif: true }]}
+          newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" newEtape="" />
+      </Provider>,
+      { wrapper: MemoryRouter },
+    )
+    expect(screen.getByText('Orientation de la toiture').parentElement).toHaveClass('flex-wrap')
+  })
+})

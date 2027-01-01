@@ -198,3 +198,14 @@ describe('TP-11 référentiels illisibles', () => {
     expect(screen.queryByText('Chargement impossible.')).toBeNull()
   })
 })
+
+describe('Référentiels à 390 px', () => {
+  it('les champs d’ajout et l’onglet de cadence au long nom passent à la ligne', async () => {
+    await renderSection()
+    for (const [bloc, champ] of [['ref-tva', 'Code'], ['ref-conditions', 'Libellé'], ['ref-unites', 'Code']]) {
+      expect(within(screen.getByTestId(bloc)).getByPlaceholderText(champ).parentElement)
+        .toHaveClass('flex-wrap')
+    }
+    expect(screen.getByRole('tab', { name: /Générique/ })).toHaveClass('whitespace-normal')
+  })
+})

@@ -783,7 +783,7 @@ export default function ApiWebhooksSection() {
                       {h.target_url} · {(h.events || []).join(', ') || 'aucun évènement'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Switch checked={h.enabled} onCheckedChange={() => toggleWebhook(h)} />
                     <Button type="button" size="sm" variant="ghost" onClick={() => sendTestPing(h.id)}>
                       <Send className="size-4" /> Ping de test

@@ -139,8 +139,8 @@ export default function RealisationsSection() {
               </p>
             )}
             {rows.map(row => (
-              <div key={row.id} className="flex items-center gap-3 border rounded-md px-3 py-2">
-                <div className="flex-1 min-w-0">
+              <div key={row.id} className="flex flex-wrap items-center gap-3 border rounded-md px-3 py-2">
+                <div className="min-w-[12rem] flex-1">
                   <div className="font-medium flex items-center gap-2">
                     {row.titre}
                     {!row.actif && <Badge>Inactive</Badge>}

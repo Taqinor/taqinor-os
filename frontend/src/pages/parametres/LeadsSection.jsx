@@ -345,7 +345,7 @@ export default function LeadsSection({
           <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
             {tags.map(t => (
               <div key={t.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      t.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L781 — couleur de l'étiquette (color-picker persistant). */}
                 <input type="color" aria-label={`Couleur de l'étiquette ${t.nom}`}
@@ -353,7 +353,7 @@ export default function LeadsSection({
                        onChange={e => setTagColor(t, e.target.value)}
                        className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={t.nom} className="flex-1" defaultValue={t.nom}
+                <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
                        onBlur={e => renameTag(t, e.target.value)} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
                 {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
@@ -388,10 +388,10 @@ export default function LeadsSection({
           <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
             {motifs.map(m => (
               <div key={m.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      m.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={m.nom} className="flex-1" defaultValue={m.nom}
+                <Input key={m.nom} className="min-w-[10rem] flex-1" defaultValue={m.nom}
                        onBlur={e => renameMotif(m, e.target.value)} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
                 {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
@@ -437,10 +437,10 @@ export default function LeadsSection({
           <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
               <div key={c.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      c.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L783 — un canal protégé est en lecture seule avec indice. */}
-                <div className="relative flex-1">
+                <div className="relative min-w-[10rem] flex-1">
                   {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
                   <Input key={c.libelle} className="w-full" defaultValue={c.libelle}
                          readOnly={c.protege}

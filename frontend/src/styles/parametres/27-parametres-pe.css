@@ -224,3 +224,18 @@
 }
 .header-lang-code { font-size: 0.7rem; font-weight: 600; line-height: 1; }
 
+
+/* TP-61 — au doigt, la règle globale des 44 px étirait les interrupteurs et les
+   cases (ovales). Dans les Paramètres (fenêtres comprises), ils gardent leur
+   forme ; la zone tactile reste grande grâce au pseudo-élément invisible. */
+@media (pointer: coarse) {
+  body:has(.pe-settings-sidebar) :is([role="switch"], [role="checkbox"], [role="radio"]) {
+    min-height: 0;
+    position: relative;
+  }
+  body:has(.pe-settings-sidebar) :is([role="switch"], [role="checkbox"], [role="radio"])::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
