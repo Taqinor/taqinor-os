@@ -229,7 +229,7 @@ class CabinetViewSet(DroitsArmoireMixin, CorpsObjetMixin, TenantMixin, viewsets.
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsResponsableOrAdmin()]
 
     def destroy(self, request, *args, **kwargs):
@@ -257,7 +257,7 @@ class FolderViewSet(DroitsDossierMixin, CorpsObjetMixin, TenantMixin, viewsets.M
     def get_permissions(self):
         if self.action in READ_ACTIONS or self.action in (
                 'descendants', 'favori'):
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsResponsableOrAdmin()]
 
     def _resolve_company_folder(self, folder_id):
@@ -299,7 +299,7 @@ class FolderViewSet(DroitsDossierMixin, CorpsObjetMixin, TenantMixin, viewsets.M
     def descendants(self, request, pk=None):
         """Sous-arbre strict du dossier (via le chemin matérialisé)."""
         folder = self.get_object()
-        qs = folder.descendants()
+        qs = selectors.folders_visibles(folder.descendants(), request.user)
         data = FolderSerializer(qs, many=True, context={'request': request}).data
         return Response(data)
 

@@ -1,4 +1,7 @@
-"""Droits sur les armoires et les dossiers de la GED (DT-09).
+"""Droits sur les armoires et les dossiers de la GED (DT-09, DT-10).
+
+Lecture : même règle que les documents — un code du module (``LectureDuModule``,
+posée par les vues) puis l'ACL GED19 (``selectors.folders_visibles``).
 
 « Documents clients » et « Importé » sont rangées par l'ERP (Reda,
 23/11/2026, ``docs/claude-memory/ged-organisation-2311.md`` : « on n'y touche
@@ -7,7 +10,8 @@ n'y déplace et n'y supprime aucun dossier ; responsable et direction, oui.
 """
 from rest_framework.exceptions import PermissionDenied
 
-from .models import Cabinet, RoutageDocumentaire
+from . import selectors
+from .models import Cabinet, Folder, RoutageDocumentaire
 from .services import CABINET_ROUTAGES_DEFAUT
 
 #: Armoires rangées par l'ERP, par leur nom de création (une armoire renommée
@@ -43,8 +47,24 @@ def exiger_rangement(user, cabinet):
         raise PermissionDenied(MESSAGE_TENUE.format(nom=cabinet.nom))
 
 
+def armoires_visibles(qs, user):
+    """Les armoires vides et celles dont ``user`` lit au moins un dossier : le
+    nom d'une armoire dont tout est réservé ne se lit pas."""
+    dossiers = Folder.objects.filter(company_id=user.company_id)
+    lisibles = selectors.folders_visibles(dossiers, user)
+    if lisibles is dossiers:
+        return qs
+    fermees = set(dossiers.values_list('cabinet_id', flat=True)) - set(
+        lisibles.values_list('cabinet_id', flat=True))
+    return qs.exclude(pk__in=fermees)
+
+
 class DroitsArmoireMixin:
-    """``CabinetViewSet`` : une armoire de l'ERP ne se renomme ni ne se supprime."""
+    """``CabinetViewSet`` : une armoire de l'ERP ne se renomme ni ne se supprime ;
+    une armoire dont tout est réservé ne se lit pas."""
+
+    def get_queryset(self):
+        return armoires_visibles(super().get_queryset(), self.request.user)
 
     def get_object(self):
         cabinet = super().get_object()

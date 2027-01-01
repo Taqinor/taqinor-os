@@ -1,7 +1,8 @@
 """GED37 — Permissions & garde-prix sur TOUS les endpoints GED.
 
 Contrat vérifié de bout en bout :
-  * LECTURE (list) ouverte à tout rôle authentifié (IsAnyRole) ;
+  * LECTURE des documents, armoires et dossiers : un code du module
+    (LectureDuModule ; un compte hérité sans rôle fin lit comme avant) ;
   * ÉCRITURE (create/update/delete + actions de mutation) réservée aux
     responsables/admins — un utilisateur « normal » (lecture seule) est REFUSÉ
     (403) sur les endpoints d'écriture ;
@@ -370,3 +371,37 @@ class ArmoiresEtDossiersTests(TestCase):
         self.assertEqual(self._creer(api, self.tenue).status_code, 201)
         self.assertTrue(all(c['dossiers_modifiables']
                             for c in lignes(api.get(f'{BASE}/cabinets/'))))
+
+    def test_dt10_sans_droit_ni_armoire_ni_dossier(self):
+        """DT-10 — même règle de lecture que les documents."""
+        routes = ('documents', 'cabinets', 'dossiers',
+                  f'cabinets/{self.tenue.pk}', f'dossiers/{self.dossier.pk}',
+                  f'dossiers/{self.dossier.pk}/descendants')
+        sans, lecteur = (self._api('sans droit', ['stock_voir']),
+                         self._api('lecteur', ['ged_voir']))
+        self.assertEqual(
+            {r: sans.get(f'{BASE}/{r}/').status_code for r in routes},
+            dict.fromkeys(routes, 403))
+        self.assertEqual(
+            {r: lecteur.get(f'{BASE}/{r}/').status_code for r in routes},
+            dict.fromkeys(routes, 200))
+
+    def test_dt10_armoire_et_dossier_reserves_ne_se_lisent_pas(self):
+        from apps.ged.models import AclGed
+        lecteur = self._api('lecteur', ['ged_voir'])
+        prive = Cabinet.objects.create(company=self.co, nom='Direction')
+        racine = Folder.objects.create(company=self.co, cabinet=self.libre, nom='R')
+        enfant = Folder.objects.create(
+            company=self.co, cabinet=self.libre, parent=racine, nom='Salaires')
+        ferme = Folder.objects.create(company=self.co, cabinet=prive, nom='Paie')
+        for dossier in (enfant, ferme):
+            AclGed.objects.create(
+                company=self.co, folder=dossier, niveau='lecture',
+                utilisateur=make_user(self.co, f'dt10-{dossier.pk}', 'normal'))
+        self.assertNotIn('Direction', {
+            c['nom'] for c in lignes(lecteur.get(f'{BASE}/cabinets/'))})
+        sous = lecteur.get(f'{BASE}/dossiers/{racine.pk}/descendants/')
+        self.assertEqual([d['nom'] for d in sous.json()], [])
+        admin = auth(make_user(self.co, 'dt10-admin', 'admin'))
+        self.assertIn('Direction', {
+            c['nom'] for c in lignes(admin.get(f'{BASE}/cabinets/'))})
