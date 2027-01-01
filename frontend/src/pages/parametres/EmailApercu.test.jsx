@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-vi.mock('../../api/parametresApi', () => ({ default: { apercuEmail: vi.fn() } }))
+vi.mock('../../api/parametresApi', () => ({ default: { apercuEmail: vi.fn(), essaiEmail: vi.fn() } }))
 
 import parametresApi from '../../api/parametresApi'
 import EmailApercu from './EmailApercu'
@@ -67,5 +67,32 @@ describe("EmailApercu : l'aperçu avant l'enregistrement", () => {
     rerender(<EmailApercu modele={{ ...MODELE, corps: '{xyz}' }} />)
     expect(await screen.findByText(/Mot inconnu : \{xyz\}/)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Rendu : Facture {reference}')).toBeNull())
+  })
+
+  it('« M’envoyer un essai » envoie le texte affiché et dit à quelle adresse', async () => {
+    parametresApi.essaiEmail.mockResolvedValue({ data: { envoye_a: 'karim@atlas.ma' } })
+    const { rerender } = render(<EmailApercu modele={MODELE} />)
+    ouvrir()
+    await screen.findByText('Rendu : Facture {reference}')
+    fireEvent.click(screen.getByRole('button', { name: "M'envoyer un essai" }))
+    expect(await screen.findByText(/Essai envoyé à karim@atlas\.ma/)).toBeInTheDocument()
+    expect(parametresApi.essaiEmail).toHaveBeenCalledTimes(1)
+    const [envoye] = parametresApi.essaiEmail.mock.calls[0]
+    expect(envoye).toMatchObject({ cle: 'facture', langue: 'fr', sujet: 'Facture {reference}' })
+    expect(JSON.stringify(envoye)).not.toContain('@')
+    // Le texte a changé depuis : la phrase ne parle plus de lui.
+    rerender(<EmailApercu modele={{ ...MODELE, sujet: 'Autre' }} />)
+    await waitFor(() => expect(screen.queryByText(/Essai envoyé/)).toBeNull())
+  })
+
+  it('dit clairement pourquoi un essai n’est pas parti', async () => {
+    parametresApi.essaiEmail.mockRejectedValue({ response: {
+      status: 409, headers: {}, data: { detail: "L'envoi d'e-mails n'est pas encore branché : aucun essai n'est parti." },
+    } })
+    render(<EmailApercu modele={MODELE} />)
+    ouvrir()
+    await screen.findByText('Rendu : Facture {reference}')
+    fireEvent.click(screen.getByRole('button', { name: "M'envoyer un essai" }))
+    expect(await screen.findByText(/pas encore branché/)).toBeInTheDocument()
   })
 })

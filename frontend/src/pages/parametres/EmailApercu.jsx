@@ -1,8 +1,9 @@
 // Aperçu d'un e-mail client rempli avec des valeurs d'exemple. Le serveur le
 // rend avec le même moteur que l'envoi, à partir du texte affiché à l'écran,
-// même pas encore enregistré.
+// même pas encore enregistré. L'essai part à la personne connectée : le serveur
+// lit son adresse, l'écran n'en envoie aucune.
 import { useEffect, useId, useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, Send } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { Button, Segmented } from '../../ui'
 import frenchError from '../../lib/frenchError'
@@ -21,9 +22,8 @@ const texteSaisi = (modele, langue) => ({
 })
 
 // Rend `{ rendu }` ou `{ erreur }` pour la saisie courante, jamais un mélange.
-function useApercu(modele, langue, ouvert) {
+function useApercu(demande, ouvert) {
   const [etat, setEtat] = useState({})
-  const demande = JSON.stringify(texteSaisi(modele, langue))
   useEffect(() => {
     if (!ouvert) return undefined
     let actif = true
@@ -61,10 +61,39 @@ function TexteRendu({ rendu, langue }) {
   )
 }
 
+// Monté avec `key={demande}` : dès que le texte change, le résultat du dernier
+// essai disparaît, car il ne parle plus du texte affiché.
+function EssaiEmail({ demande }) {
+  const [etat, setEtat] = useState({})
+  const envoyer = async () => {
+    setEtat({ enCours: true })
+    try {
+      const res = await parametresApi.essaiEmail(JSON.parse(demande))
+      setEtat({ adresse: res.data.envoye_a })
+    } catch (e) {
+      setEtat({ erreur: frenchError(e, "L'essai n'est pas parti.") })
+    }
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
+      <Button type="button" size="sm" variant="outline" disabled={etat.enCours} onClick={envoyer}>
+        <Send className="size-3.5" aria-hidden="true" /> M'envoyer un essai
+      </Button>
+      {etat.adresse && (
+        <p role="status" className="text-[12px]">
+          Essai envoyé à {etat.adresse}. Aucun client ne le reçoit.
+        </p>
+      )}
+      {etat.erreur && <p role="alert" className="text-[12px] text-destructive">{etat.erreur}</p>}
+    </div>
+  )
+}
+
 export default function EmailApercu({ modele }) {
   const [ouvert, setOuvert] = useState(false)
   const [langue, setLangue] = useState('fr')
-  const { rendu, erreur } = useApercu(modele, langue, ouvert)
+  const demande = JSON.stringify(texteSaisi(modele, langue))
+  const { rendu, erreur } = useApercu(demande, ouvert)
   const zone = useId()
 
   return (
@@ -88,6 +117,7 @@ export default function EmailApercu({ modele }) {
               {erreur && <p role="alert" className="text-[12.5px] text-destructive">{erreur}</p>}
               {rendu && <TexteRendu rendu={rendu} langue={langue} />}
             </div>
+            <EssaiEmail key={demande} demande={demande} />
           </div>
         )}
       </div>

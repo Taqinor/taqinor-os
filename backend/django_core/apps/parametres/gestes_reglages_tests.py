@@ -13,6 +13,7 @@ ne contient aucun test."""
 from contextlib import contextmanager
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
@@ -77,6 +78,12 @@ def _image(_company):
         content_type='image/png')}
 
 
+def _essai_email(company):
+    """L'essai part à l'adresse du compte : elle est posée ici."""
+    get_user_model().objects.filter(company=company).update(email='moi@atlas.ma')
+    return {'cle': 'envoi_devis', 'sujet': 'Essai', 'corps': 'Bonjour'}
+
+
 def _fetes(_company):
     annee = timezone.localdate().year + 1
     return {'annee': annee, 'dates': {
@@ -108,6 +115,7 @@ GESTES_DIRECTS = {
         {'cle': 'envoi_devis', 'sujet': 'Essai', 'corps': 'Bonjour'}]},
     ('post', 'email-templates/apercu/'): {
         'cle': 'envoi_devis', 'sujet': 'Essai', 'corps': 'Bonjour'},
+    ('post', 'email-templates/essai/'): _essai_email,
     ('put', 'traductions/bulk/'): {'items': [
         {'locale': 'en', 'key': 'essai.tp07', 'value': 'Trial'}]},
     ('post', 'onboarding-localisation/'): {
@@ -150,7 +158,10 @@ def jouer(api, base, company, methode, route):
 
 @contextmanager
 def sans_stockage_de_fichiers():
-    """Le stockage des images n'existe pas dans les tests."""
+    """Le stockage des images et l'envoi d'e-mails n'existent pas dans les tests
+    (le lanceur Django garde les messages en mémoire)."""
     with mock.patch('apps.parametres.views_uploads.get_minio_client'), \
-            mock.patch('apps.parametres.views_uploads.ensure_uploads_bucket'):
+            mock.patch('apps.parametres.views_uploads.ensure_uploads_bucket'), \
+            mock.patch('apps.ventes.email_service.is_email_configured',
+                       return_value=True):
         yield
