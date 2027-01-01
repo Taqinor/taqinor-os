@@ -64,8 +64,8 @@ export default function PilotageChantiersPage() {
               icon={<Clock />}
               label="Chantiers en retard"
               value={report?.chantiers_en_retard?.total ?? '—'}
-              periode="à ce jour, sur la date de pose prévue"
-              definition="Chantiers dont la pose prévue est dépassée et qui ne sont ni installés ni annulés."
+              periode="à ce jour, sur la fin de pose prévue"
+              definition="Chantiers dont la fin de pose prévue est dépassée et qui ne sont ni installés ni annulés. Sans date de fin, la date de pose prévue compte."
             />
             <KpiCard className="flex-1 min-w-[200px]"
               icon={<ReceiptText />}
@@ -102,7 +102,7 @@ export default function PilotageChantiersPage() {
             <div>
               <h3 className="mb-2 text-sm font-semibold">Chantiers en retard</h3>
               <Table
-                aria-label="Chantiers en retard vs date de pose prévue"
+                aria-label="Chantiers en retard sur la fin de pose prévue"
                 columns={[
                   {
                     key: 'reference', header: 'Chantier',
@@ -110,7 +110,7 @@ export default function PilotageChantiersPage() {
                   },
                   { key: 'client', header: 'Client' },
                   { key: 'date_pose_prevue', header: 'Pose prévue', cell: (r) => formatDate(r.date_pose_prevue) },
-                  { key: 'jours_retard', header: 'Retard', align: 'right', cell: (r) => jours(r.jours_retard) },
+                  { key: 'jours_retard', header: 'Retard sur la fin prévue', align: 'right', cell: (r) => jours(r.jours_retard) },
                 ]}
                 rows={report.chantiers_en_retard?.items || []}
                 getRowKey={(r) => r.installation_id}

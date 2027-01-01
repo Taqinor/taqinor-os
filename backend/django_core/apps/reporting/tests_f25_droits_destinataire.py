@@ -31,7 +31,7 @@ LOCMEM = override_settings(
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     ANYMAIL={'SENDINBLUE_API_KEY': 'test-key'})
 COMMERCIAL = ['crm_voir', 'crm_modifier', 'crm_export', 'ventes_voir',
-              'records_scope_soi']
+              'reporting_voir', 'records_scope_soi']
 
 
 def texte_xlsx(contenu):
@@ -255,6 +255,38 @@ class RapportFigeTests(DroitsDestinataireBase):
         self.assertEqual(self._total(self._recu('patron@f25.ma')), 1)
         self.assertEqual(self._historique(rapport)['badr@f25.ma'],
                          ('echec', sr.MOTIF_PORTEES))
+
+    def test_ventes_sans_le_module_reporting(self):
+        ferme = self._compte('sansreporting', [
+            'ventes_voir', 'ventes_modifier', 'crm_voir', 'crm_modifier'])
+        rapport = self._rapport(ferme.email)
+        self.assertEqual(self._envoyer(), 0)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(self._historique(rapport)[ferme.email],
+                         ('echec', sr.MOTIF_SANS_DROIT))
+
+    def test_envoi_interrompu_repris_sans_doublon(self):
+        for cadence in ({'schedule': 'daily'},
+                        {'schedule': 'monthly', 'jour_du_mois': MAINTENANT.day}):
+            with self.subTest(cadence['schedule']):
+                rapport = self._requete('patron@f25.ma,amina@f25.ma,badr@f25.ma',
+                                        **cadence)
+                vrai = sr._send_report_email
+
+                def _arrete(*args, **kw):
+                    if mail.outbox:
+                        raise KeyboardInterrupt
+                    return vrai(*args, **kw)
+                with self.assertRaises(KeyboardInterrupt), \
+                        mock.patch.object(sr, '_send_report_email', _arrete):
+                    self._envoyer()
+                self.assertEqual([m.to for m in mail.outbox], [['patron@f25.ma']])
+                self._envoyer()
+                self.assertEqual([m.to for m in mail.outbox],
+                                 [['amina@f25.ma'], ['badr@f25.ma']])
+                self.assertEqual(self._envoyer(), 0)
+                self.assertEqual(mail.outbox, [])
+                rapport.delete()
 
     def test_droit_du_module_et_export_du_stock(self):
         self._compte('stock', ['stock_voir', 'stock_modifier'])

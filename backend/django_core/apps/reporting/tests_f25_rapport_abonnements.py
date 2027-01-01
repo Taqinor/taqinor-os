@@ -3,6 +3,8 @@
 Même règle que les rapports sauvegardés (``tests_f25_droits_destinataire``),
 sur la chaîne ``RapportAbonnement``.
 """
+from unittest import mock
+
 from django.core import mail
 
 from apps.reporting import rapport_abonnements as ab
@@ -72,3 +74,24 @@ class AbonnementDroitsTests(DroitsDestinataireBase):
         detail = self._abonner({'emails': ['compta@cabinet.ma']})
         self.assertEqual(detail['detail'], 'Rapport envoyé.')
         self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
+
+    def test_envoi_interrompu_repris_sans_doublon(self):
+        vrai = ab._envoyer
+
+        def _arrete(*args, **kw):
+            if mail.outbox:
+                raise KeyboardInterrupt
+            return vrai(*args, **kw)
+        with self.assertRaises(KeyboardInterrupt), \
+                mock.patch.object(ab, '_envoyer', _arrete):
+            self._abonner({'users': [self.patron.pk, self.amina.pk]})
+        premier = [m.to for m in mail.outbox]
+        mail.outbox.clear()
+        abonnement = RapportAbonnement.objects.get()
+        self.assertEqual(ab.executer_abonnement(abonnement, MAINTENANT),
+                         RapportAbonnement.Statut.OK)
+        suite = [m.to for m in mail.outbox]
+        self.assertEqual(sorted(premier + suite),
+                         [['amina@f25.ma'], ['patron@f25.ma']])
+        self.assertEqual(abonnement.dernier_detail['destinataires'], 2)
+        self.assertNotIn('en_cours', abonnement.dernier_detail)

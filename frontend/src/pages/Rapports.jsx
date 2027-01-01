@@ -3,7 +3,7 @@
 // agrégées côté serveur, bornées à la société.
 // FG91 — onglet « Mes rapports » : CRUD des rapports sauvegardés (SavedReport),
 // avec planification email et épinglage tableau de bord.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
 import api from '../api/axios'
@@ -511,11 +511,16 @@ export function Component() {
   // Charge un rapport et trace son état (ok/error) à la résolution. L'état
   // « loading » est implicite : status[key] indéfini → carte « Chargement… »
   // (on ne met pas setState de façon synchrone dans l'effet).
-  const load = useCallback((key, promise, setter) => (
-    promise
-      .then((r) => { setter(r.data); setCardStatus(key, 'ok') })
-      .catch(() => { setter(null); setCardStatus(key, 'error') })
-  ), [setCardStatus])
+  // Une réponse dépassée (période changée, « Réessayer ») est jetée : jamais les
+  // chiffres de l'ancienne période sous les nouvelles dates.
+  const dernieres = useRef({})
+  const load = useCallback((key, promise, setter) => {
+    dernieres.current[key] = promise
+    const actuelle = () => dernieres.current[key] === promise
+    return promise
+      .then((r) => { if (actuelle()) { setter(r.data); setCardStatus(key, 'ok') } })
+      .catch(() => { if (actuelle()) { setter(null); setCardStatus(key, 'error') } })
+  }, [setCardStatus])
 
   // Les rapports period-aware (ventes/stock/service) se rechargent au filtre.
   useEffect(() => {
@@ -532,19 +537,13 @@ export function Component() {
     if (peutAttribution) load('attribution', crmApi.getAttributionLeads(attrParams), setAttribution)
   }, [from, to, load, peutLireChantiers, peutVentes, peutStock, peutAttribution])
 
-  // Commissions (admin) et rentabilité (admin, WIR100c) suivent la période ;
-  // une réponse d'une période dépassée est jetée.
+  // Commissions (admin) et rentabilité (admin, WIR100c) suivent la période.
   useEffect(() => {
-    if (!estAdmin) return undefined
-    let actuel = true
+    if (!estAdmin) return
     const params = { ...(from && { from }), ...(to && { to }) }
-    const suivre = (key, promise, setter) => promise
-      .then((r) => { if (actuel) { setter(r.data); setCardStatus(key, 'ok') } })
-      .catch(() => { if (actuel) { setter(null); setCardStatus(key, 'error') } })
-    suivre('commissions', reportingApi.commissions(params), setCommissions)
-    suivre('profitability', reportingApi.profitability(params), setProfitability)
-    return () => { actuel = false }
-  }, [from, to, estAdmin, setCardStatus])
+    load('commissions', reportingApi.commissions(params), setCommissions)
+    load('profitability', reportingApi.profitability(params), setProfitability)
+  }, [from, to, estAdmin, load])
 
   // Les autres insights (tout l'historique) ne sont chargés qu'une fois.
   useEffect(() => {
@@ -754,7 +753,7 @@ export function Component() {
             <InsightCard title="Attribution des leads"
                          note="Répartition des leads par commercial et par canal, croisée avec la conversion et le CA signé.">
               <Subhead>Par commercial</Subhead>
-              <Table headers={['Commercial', 'Leads', 'Signés', 'Taux', 'CA signé']}
+              <Table headers={['Commercial', 'Leads', 'Signés', 'Taux', 'CA signé TTC']}
                      rows={(attribution?.par_commercial ?? []).map((r) => [
                        r.commercial
                          ? <DrillLink to={`/crm/leads?owner=${encodeURIComponent(r.commercial)}`}>{r.commercial}</DrillLink>
@@ -771,7 +770,7 @@ export function Component() {
               {/* Pas de lien de drill-down ici : la liste des leads n'a pas
                   de filtre par canal aujourd'hui (contrairement à owner/stage
                   ci-dessus) — on n'invente pas une route qui n'existe pas. */}
-              <Table headers={['Canal', 'Leads', 'Signés', 'Taux', 'CA signé']}
+              <Table headers={['Canal', 'Leads', 'Signés', 'Taux', 'CA signé TTC']}
                      rows={(attribution?.par_source ?? []).map((r) => [
                        r.canal_label || r.canal,
                        fmt(r.nb_leads), fmt(r.nb_signes),

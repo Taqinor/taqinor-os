@@ -560,10 +560,12 @@ def _genre_refuse_a(kind, user):
 
 
 def _acteur_du_genre(report, lecteurs):
-    """F25 — au nom de qui rendre un rapport figé. ``is_responsable`` : la garde
-    des écrans correspondants. Seules les ventes y ont une portée de rôle."""
+    """F25 — au nom de qui rendre un rapport figé. ``is_responsable`` + lecture
+    du module reporting : la garde des écrans correspondants. Seules les ventes y ont une portée de rôle."""
+    from authentication.permissions import peut_lire_module
     comptes = comptes_du_rendu(report.owner, lecteurs)
-    if any(not c.is_responsable or _genre_refuse_a(report.target_kind, c)
+    if any(not c.is_responsable or not peut_lire_module(c, 'reporting')
+           or _genre_refuse_a(report.target_kind, c)
            for c in lecteurs):
         raise DestinataireRefuse(MOTIF_SANS_DROIT)
     acteur = acteur_commun(comptes)
@@ -773,14 +775,30 @@ def _heure_ok(report, now):
     return heure is None or now.hour >= int(heure)
 
 
-def _deja_journalise_ce_jour(report, now):
-    """ACEL31 — le rapport a déjà une ligne d'historique ce jour local."""
+def _lignes_du_jour(report, now):
+    """``(canal, destinataires)`` de l'historique de ce jour local."""
     from datetime import timedelta
     from .models import EnvoiRapport
     minuit = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    return EnvoiRapport.objects.filter(
+    return list(EnvoiRapport.objects.filter(
         company_id=report.company_id, saved_report=report,
-        envoye_le__gte=minuit, envoye_le__lt=minuit + timedelta(days=1)).exists()
+        envoye_le__gte=minuit, envoye_le__lt=minuit + timedelta(days=1)
+    ).values_list('canal', 'destinataires'))
+
+
+def _adresses_restantes(report, now):
+    """Destinataires sans ligne d'historique ce jour : chaque adresse a la
+    sienne, un envoi interrompu reprend donc aux suivantes, sans doublon."""
+    lignes = _lignes_du_jour(report, now)
+    if any(canal != 'email' or not adresses for canal, adresses in lignes):
+        return []  # lien WhatsApp ou « aucun destinataire » : une ligne clôt le jour
+    faites = {a for _, adresses in lignes for a in adresses.split(', ')}
+    return [a for a in report.recipient_list() if a not in faites]
+
+
+def _deja_journalise_ce_jour(report, now):
+    """ACEL31 — rien ne reste à tenter pour ce rapport ce jour local."""
+    return bool(_lignes_du_jour(report, now)) and not _adresses_restantes(report, now)
 
 
 def _deja_envoye_ce_mois(report, now):
@@ -799,6 +817,12 @@ def _deja_envoye_ce_mois(report, now):
     return (local.year, local.month) == (now.year, now.month)
 
 
+def _envoi_interrompu(report, now):
+    """Envoi commencé ce jour, arrêté avant le dernier destinataire."""
+    restantes = _adresses_restantes(report, now)
+    return bool(restantes) and len(restantes) < len(report.recipient_list())
+
+
 def _rapport_est_du(report, now):
     """Vrai si CE rapport doit partir à l'instant `now` (Casablanca).
 
@@ -814,7 +838,7 @@ def _rapport_est_du(report, now):
         jour = getattr(report, 'jour_du_mois', 1) or 1
         if now.day != int(jour):
             return False
-        if _deja_envoye_ce_mois(report, now):
+        if _deja_envoye_ce_mois(report, now) and not _envoi_interrompu(report, now):
             return False
     return _heure_ok(report, now) and not _deja_journalise_ce_jour(report, now)
 
@@ -887,7 +911,7 @@ def email_saved_reports():
             # NTDATA37 — la cible peut être un dashboard (PDF) ou une requête
             # sauvegardée (XLSX) en plus des 3 rapports figés ; le rendu dit
             # lui-même sous quel nom et quel type MIME il part.
-            if _envoyer_a_chacun(report, destinataires, now):
+            if _envoyer_a_chacun(report, _adresses_restantes(report, now), now):
                 sent += 1
         except Exception:  # pragma: no cover - défensif par rapport
             logger.warning('email_saved_reports: échec sur le rapport %s',

@@ -4,13 +4,16 @@ import { PERIODES, bornesDe, cleDe, libellePeriode } from './periodes'
 
 const CHAMP = 'min-h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground'
 
-export default function SelecteurPeriode({ periode, onChange }) {
+export default function SelecteurPeriode({ periode, onChange, libelleTout, parDefaut = false }) {
+  // `libelleTout` : l'écran sans choix montre une durée par défaut, pas tout l'historique.
+  const options = libelleTout
+    ? PERIODES.map((p) => (p.value === 'tout' ? { ...p, label: libelleTout } : p)) : PERIODES
   const borne = (cle) => (e) => onChange({ ...periode, [cle]: e.target.value })
   return (
     <div className="mb-4 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="max-w-full overflow-x-auto">
-          <Segmented aria-label="Période" className="[&_button]:whitespace-nowrap max-sm:[&_button]:px-2" options={PERIODES} value={cleDe(periode)}
+          <Segmented aria-label="Période" className="[&_button]:whitespace-nowrap max-sm:[&_button]:px-2" options={options} value={parDefaut ? 'tout' : cleDe(periode)}
             onChange={(cle) => onChange(bornesDe(cle))} />
         </div>
         <input type="date" aria-label="Du" className={CHAMP} value={periode.from}

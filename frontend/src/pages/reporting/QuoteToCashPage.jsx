@@ -48,11 +48,12 @@ const BUCKET_LABELS = [
 const isoLocal = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()]
   .map((n) => String(n).padStart(2, '0')).join('-')
 
-// Défaut de `ventes/dashboard/` : les 365 jours jusqu'à aujourd'hui.
-const douzeDerniersMois = () => {
-  const fin = new Date()
+// Défaut de `ventes/dashboard/` : les 365 jours jusqu'à la date de fin (à
+// défaut aujourd'hui). Une fin choisie seule garde cette durée.
+const fenetreDe = ({ from, to }) => {
+  const fin = to ? new Date(`${to}T00:00:00`) : new Date()
   const debut = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() - 365)
-  return { from: isoLocal(debut), to: isoLocal(fin) }
+  return { from: from || isoLocal(debut), to: to || isoLocal(fin) }
 }
 
 export default function QuoteToCashPage() {
@@ -61,9 +62,8 @@ export default function QuoteToCashPage() {
   // une photo à ce jour : aucune période. Chaque source échoue pour elle seule
   // (l'analyse est réservée responsable/admin).
   const { periode, changer } = usePeriode()
-  const defaut = douzeDerniersMois()
   const choisie = Boolean(periode.from || periode.to)
-  const fenetre = { from: periode.from || defaut.from, to: periode.to || defaut.to }
+  const fenetre = fenetreDe(periode)
   const bornes = useMemo(
     () => (choisie ? { start: fenetre.from, end: fenetre.to } : undefined),
     [choisie, fenetre.from, fenetre.to])
@@ -95,7 +95,7 @@ export default function QuoteToCashPage() {
         subtitle="Conversion devis → facture → encaissement, DSO, cycle moyen, prévision d'encaissement et analyse de facturation."
       />
 
-      <SelecteurPeriode periode={fenetre} onChange={changer} />
+      <SelecteurPeriode periode={fenetre} onChange={changer} parDefaut={!choisie} libelleTout="12 derniers mois" />
 
       {/* ── KPI (FG45) ─────────────────────────────────────────────────── */}
       <StateBlock loading={tableau.loading} error={tableau.error} onRetry={tableau.recharger}

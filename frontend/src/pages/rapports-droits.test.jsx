@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -80,6 +80,26 @@ describe('Rapports — cartes selon le droit de leur route', () => {
     expect(reporting.profitability).toHaveBeenCalled()
     await ouvrir('Insights')
     for (const titre of CARTES_ADMIN) expect(await screen.findByText(titre)).toBeInTheDocument()
+  })
+
+  it('une réponse de l’ancienne période ne remplace jamais la nouvelle', async () => {
+    const attente = {}
+    apiGet.mockImplementation((url, { params } = {}) => new Promise((ok) => {
+      if (url === '/reporting/reports/sales/') attente[params.from ?? 'tout'] = ok
+    }))
+    const ventes = (total) => ({ data: {
+      funnel: [{ label: 'Nouveau', count: total }], devis_par_statut: [], par_responsable: [], perdus_par_motif: [],
+    } })
+    monter({ role: 'admin', permissions: [] })
+    await waitFor(() => expect(attente.tout).toBeDefined())
+    fireEvent.change(document.querySelectorAll('input[type="date"]')[0], { target: { value: '2026-06-01' } })
+    await waitFor(() => expect(attente['2026-06-01']).toBeDefined())
+    attente['2026-06-01'](ventes(7))
+    expect((await screen.findAllByText('7')).length).toBeGreaterThan(0)
+    await act(async () => { attente.tout(ventes(999)) })
+    expect(screen.queryByText('999')).toBeNull()
+    expect(screen.getAllByText('7').length).toBeGreaterThan(0)
+    apiGet.mockImplementation(() => Promise.reject(new Error('hors test')))
   })
 
   const SERVICE = '/reporting/reports/service/'

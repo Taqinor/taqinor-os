@@ -304,10 +304,12 @@ def _envoyer(abonnement, adresses, filename, contenu, content_type):
     message.send(fail_silently=False)  # AMSG80 — l'échec lève : statut ``erreur``
 
 
-def _envoyer_a_chacun(abonnement, adresses):
+def _envoyer_a_chacun(abonnement, adresses, now):
     """F25 — adresses extérieures ensemble (droits du propriétaire), chaque
     compte interne à part avec SES droits. Renvoie ``(statut, detail)`` ; les
-    destinataires écartés sont nommés avec leur motif."""
+    destinataires écartés sont nommés avec leur motif. Les adresses servies
+    sont enregistrées après CHAQUE envoi : une tâche rejouée dans la même heure
+    reprend aux suivantes, sans double message."""
     from .models import RapportAbonnement
     from .scheduled_reports import (
         MOTIF_DESACTIVE, DestinataireRefuse, partager_destinataires,
@@ -317,8 +319,15 @@ def _envoyer_a_chacun(abonnement, adresses):
         abonnement.company, adresses)
     lots = [(externes, ())] if externes else []
     lots += [([adresse], comptes) for adresse, comptes in internes]
-    fichier, remis, ecarts = '', 0, []
+    creneau = now.strftime('%Y-%m-%dT%H')
+    en_cours = (abonnement.dernier_detail or {}).get('en_cours') or {}
+    servies = (list(en_cours.get('servies') or [])
+               if en_cours.get('creneau') == creneau else [])
+    fichier, ecarts = '', []
     for groupe, lecteurs in lots:
+        groupe = [a for a in groupe if a not in servies]
+        if not groupe:
+            continue
         try:
             filename, contenu, content_type = (
                 rendre_abonnement(abonnement, lecteurs) if lecteurs
@@ -333,7 +342,12 @@ def _envoyer_a_chacun(abonnement, adresses):
             ecarts.append((groupe, str(exc)))
         else:
             fichier = fichier or filename
-            remis += len(groupe)
+            servies += groupe
+            abonnement.dernier_detail = {
+                'detail': 'Envoi en cours.',
+                'en_cours': {'creneau': creneau, 'servies': servies}}
+            abonnement.save(update_fields=['dernier_detail', 'updated_at'])
+    remis = len(servies)
     ecarts += [([adresse], MOTIF_DESACTIVE) for adresse in desactives]
     motifs = ' ; '.join(f"{', '.join(groupe)} : {motif}"
                         for groupe, motif in ecarts)
@@ -365,7 +379,7 @@ def executer_abonnement(abonnement, now=None):
             detail = {'detail': 'Canal email non configuré : envoi ignoré.',
                       'destinataires': len(adresses)}
         else:
-            statut, detail = _envoyer_a_chacun(abonnement, adresses)
+            statut, detail = _envoyer_a_chacun(abonnement, adresses, now)
     except Exception as exc:  # défensif : jamais de propagation
         logger.warning(
             'envoyer_rapports_planifies: échec sur l\'abonnement %s',

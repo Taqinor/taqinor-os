@@ -37,7 +37,7 @@ const LIGNES = [
   { cle: 'ponctualite_pct', label: 'Arrivées à l’heure', format: pct,
     definition: 'Part des arrivées sur site dans le créneau promis.' },
   { cle: 'utilisation_pct', label: 'Taux d’occupation', format: pct,
-    definition: 'Temps affecté rapporté au temps disponible. Calculé seulement avec une date de début et de fin.' },
+    definition: 'Interventions affectées, comptées une journée chacune, rapportées aux jours disponibles. Calculé seulement avec une date de début et de fin.' },
 ]
 
 function Fiche({ params }) {

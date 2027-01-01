@@ -96,6 +96,12 @@ describe('QuoteToCashPage (WIR84 — consommateur des agrégateurs ventes)', () 
   const monter = (adresse) => render(
     <MemoryRouter initialEntries={[adresse]}><QuoteToCashPage /></MemoryRouter>)
 
+  it('garde 365 jours quand seule la fin est choisie', async () => {
+    monter('/?to=2024-06-30')
+    await waitFor(() => expect(ventesApi.getDashboardQuoteToCash).toHaveBeenCalledWith(
+      { start: '2023-07-01', end: '2024-06-30' }))
+  })
+
   it('envoie start/end aux deux routes qui les lisent, et écrit la base des montants', async () => {
     monter('/?from=2026-01-01&to=2026-03-31')
     const bornes = { start: '2026-01-01', end: '2026-03-31' }
