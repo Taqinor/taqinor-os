@@ -370,7 +370,7 @@ class DevisCycleActionsMixin:
             source, scales, user=request.user, version_parent=root, libelle=_label_for)
 
         return Response(
-            [DevisSerializer(v, context={'request': request}).data
+            [DevisSerializer(v, context={'request': request, 'sans_apercu': True}).data
              for v in created],
             status=status.HTTP_201_CREATED,
         )
@@ -453,7 +453,7 @@ class DevisCycleActionsMixin:
             if s.pk not in {r.pk for r in results}:
                 results.append(s)
         return Response(
-            [DevisSerializer(v, context={'request': request}).data
+            [DevisSerializer(v, context={'request': request, 'sans_apercu': True}).data
              for v in results],
         )
 

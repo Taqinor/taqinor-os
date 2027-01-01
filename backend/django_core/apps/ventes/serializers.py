@@ -897,7 +897,7 @@ class DevisSerializer(ChampsApercuMixin, SameCompanyFKSerializerMixin, TiersPaye
                 'statut': f.statut,
                 'statut_display': f.get_statut_display(),
                 'type_facture': f.type_facture,
-                **statut_affiche_facture(f, complet=self.parent is None),
+                **statut_affiche_facture(f, obj, complet=self.parent is None),
             }
             for f in sorted(obj.factures.all(), key=lambda f: f.reference)
         ]

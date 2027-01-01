@@ -76,6 +76,18 @@ class TestDevisLinksSerializer(TestCase):
                          {ref: a[2:] for ref, a in attendus.items()})
         self.assertTrue(FactureSerializer(Facture.objects.get(reference='FAC-A')).data['is_overdue'])
 
+    def test_facture_ancienne_sans_echeance_meme_statut_en_page_et_au_detail(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.ventes.serializers_apercu import statut_affiche_facture
+        f = Facture.objects.create(company=self.co, reference='FAC-E', client=self.cli, devis=self.devis,
+                                   statut='emise', montant_ttc=Decimal('1200'))
+        Facture.objects.filter(pk=f.pk).update(
+            date_echeance=None, date_emission=timezone.localdate() - timedelta(days=45))
+        f.refresh_from_db()
+        for complet in (True, False):
+            self.assertEqual(statut_affiche_facture(f, self.devis, complet=complet)['statut_affiche'], 'en_retard')
+
     def test_factures_liees_multiple_sorted(self):
         Facture.objects.create(
             company=self.co, reference='FAC-ULINK-0002', client=self.cli,

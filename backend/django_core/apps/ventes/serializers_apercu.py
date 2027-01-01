@@ -10,14 +10,22 @@ from .serializers_onglets import ChampsOngletsMixin
 
 def composition_panneaux(devis):
     """``{groupes: [{nombre, watt}], kwc}`` lu sur les LIGNES, ``None`` sans panneau.
-    ``watt`` et ``kwc`` restent ``None`` quand rien n'est lisible : jamais supposés."""
-    from .domain.scenario import panneaux_composes_du_devis, puissance_kwc_du_devis
+    ``watt`` et ``kwc`` restent ``None`` quand rien n'est lisible : jamais supposés.
+    Un devis à deux options signé dit les panneaux de l'option SIGNÉE, celle de son total."""
+    from .domain.scenario import _lignes_du_kwc, panneaux_composes_du_devis, puissance_kwc_du_devis
+    from .quote_engine.lignes_classement import kwc_lu_des_panneaux, paires_panneaux_lues
+    from .utils.options import deux_options_declarees, filter_lines_for_option
 
+    if devis.option_acceptee and deux_options_declarees(devis):
+        signees = filter_lines_for_option(_lignes_du_kwc(devis)[0], devis.option_acceptee, devis=devis)
+        paires, kwc = paires_panneaux_lues(signees), kwc_lu_des_panneaux(signees)
+    else:
+        paires, kwc = panneaux_composes_du_devis(devis), puissance_kwc_du_devis(devis)
     nombres = {}
-    for quantite, watt in panneaux_composes_du_devis(devis):
+    for quantite, watt in paires:
         nombres[watt] = nombres.get(watt, 0) + quantite
     groupes = [{'nombre': n, 'watt': watt} for watt, n in nombres.items() if n]
-    return {'groupes': groupes, 'kwc': puissance_kwc_du_devis(devis)} if groupes else None
+    return {'groupes': groupes, 'kwc': kwc} if groupes else None
 
 
 def suite_prevue(devis, user):
@@ -38,14 +46,18 @@ def suite_prevue(devis, user):
     return {'canal': canal, 'date': jour.isoformat()}
 
 
-def statut_affiche_facture(facture, complet=True):
+def statut_affiche_facture(facture, devis, complet=True):
     """Le statut que la LISTE DES FACTURES affiche (``factureHelpers.isOverdue``) : une facture émise dont
     l'échéance est passée se dit « En retard ». Même règle de retard que la facture elle-même ;
     en page (``complet=False``), l'échéance seule : le reste coûterait une requête par facture."""
     from apps.facturation.models import Facture
     from apps.facturation.serializers import FactureSerializer
-    retard = facture.statut == Facture.Statut.EMISE and (
-        (facture.date_echeance is not None and facture.date_echeance < timezone.localdate())
+    emise = facture.statut == Facture.Statut.EMISE
+    if facture.client_id == devis.client_id:
+        facture.client = devis.client  # déjà chargé : aucune requête par facture
+    echeance = facture.echeance_appliquee if emise else None
+    retard = emise and (
+        (echeance is not None and echeance < timezone.localdate())
         or (complet and FactureSerializer().get_is_overdue(facture)))
     statut = Facture.Statut.EN_RETARD if retard else Facture.Statut(facture.statut)
     return {'statut_affiche': statut.value, 'statut_affiche_display': statut.label}
@@ -56,11 +68,15 @@ class ChampsApercuMixin(serializers.Serializer):
     suite_prevue = serializers.SerializerMethodField()
     ligne_de_liste = serializers.SerializerMethodField()
 
+    def _un_seul_devis(self):
+        """Une page, ou une réponse à plusieurs devis (``sans_apercu``), ne calcule rien ici."""
+        return self.parent is None and not self.context.get('sans_apercu')
+
     @extend_schema_field(ChampsOngletsMixin(allow_null=True))
     def get_ligne_de_liste(self, obj):
         """Ce que la rangée de la liste dit de plus (ville, à facturer, corrigé…) : après un geste, l'écran
         remplace la rangée par ce détail et ne perd aucune alerte."""
-        if self.parent is not None or not obj.pk:
+        if not obj.pk or not self._un_seul_devis():
             return None
         return ChampsOngletsMixin(obj, context=self.context).data
 
@@ -70,12 +86,12 @@ class ChampsApercuMixin(serializers.Serializer):
             'watt': serializers.IntegerField(allow_null=True)}, many=True),
         'kwc': serializers.FloatField(allow_null=True)}, allow_null=True))
     def get_composition_panneaux(self, obj):
-        return None if self.parent is not None else composition_panneaux(obj)
+        return composition_panneaux(obj) if self._un_seul_devis() else None
 
     @extend_schema_field(inline_serializer('SuitePrevue', {
         'canal': serializers.CharField(), 'date': serializers.DateField()}, allow_null=True))
     def get_suite_prevue(self, obj):
         request = self.context.get('request')
-        if self.parent is not None or request is None:
+        if request is None or not self._un_seul_devis():
             return None
         return suite_prevue(obj, request.user)

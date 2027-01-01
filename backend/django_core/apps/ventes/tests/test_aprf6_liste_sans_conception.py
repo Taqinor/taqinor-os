@@ -216,6 +216,28 @@ class ListeLegereT4X4005Tests(TestCase):
         self.assertIsNone(complete['composition_panneaux'])
         self.assertIsNone(complete['suite_prevue'])
 
+    def test_lot8_les_panneaux_sont_ceux_de_l_option_signee(self):
+        from decimal import Decimal
+
+        from apps.ventes.models import LigneDevis
+        (d,) = self._creer(1)
+        d.lignes.all().delete()
+        for nom, quantite, variante in (
+                ('Panneau solaire 550W', 22, 'sans'), ('Panneau solaire 550W', 26, 'avec'),
+                ('Onduleur réseau 12kW', 1, 'sans'), ('Onduleur hybride 12kW', 1, 'avec'),
+                ('Batterie 10 kWh', 1, 'avec')):
+            LigneDevis.objects.create(devis=d, designation=nom, quantite=quantite, variante=variante,
+                                      prix_unitaire=Decimal('100'))
+        for option, attendu in (('sans_batterie', (22, 12.1)), ('avec_batterie', (26, 14.3))):
+            type(d).objects.filter(pk=d.pk).update(statut='accepte', option_acceptee=option)
+            lu = self.api.get('%s%s/' % (URL, d.pk)).json()['composition_panneaux']
+            self.assertEqual(lu, {'groupes': [{'nombre': attendu[0], 'watt': 550}], 'kwc': attendu[1]})
+
+    def test_lot8_plusieurs_devis_d_un_coup_ne_calculent_pas_l_apercu(self):
+        (d,) = self._creer(1, lead=self._lead_relance())
+        for rendu in self.api.get('%s%s/variantes/' % (URL, d.pk)).json():
+            self.assertEqual([rendu[c] for c in ('composition_panneaux', 'suite_prevue', 'ligne_de_liste')], [None] * 3)
+
     def test_lot8_le_detail_porte_la_meme_rangee_que_la_liste(self):
         from apps.ventes.serializers_onglets import ChampsOngletsMixin
         (d,) = self._creer(1, lead=self._lead_relance(ville='Agadir'))
