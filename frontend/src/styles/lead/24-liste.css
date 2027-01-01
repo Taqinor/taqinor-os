@@ -736,11 +736,25 @@
 }
 
 /* La liste se lit page après page : la phrase qui le dit, au-dessus de la vue. */
+/* Posée PAR-DESSUS le coin de la vue, hors du flux : dans le flux, ses 28 px
+   poussaient la liste, qui remontait d'autant sous le doigt à la fin de la
+   lecture (MB6 : la ligne visée n'était plus sous le point touché). */
 .lp-lecture {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 8px;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 8px;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--filet, var(--border));
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--ombre-menu, var(--shadow-ui-md));
   font-size: var(--t-13, 0.8rem);
   color: var(--texte-2, var(--muted-foreground));
+  pointer-events: none;
 }

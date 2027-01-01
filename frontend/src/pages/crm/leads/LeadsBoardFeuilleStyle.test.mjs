@@ -214,3 +214,12 @@ test('liste au bureau : la mention des fiches masquées ne replie pas le pied', 
   assert.equal(valeur('.lp-pied .lp-masquees', 'min-width', o), '0')
   assert.equal(valeur('.lp-pied .lp-masquees > span', 'text-overflow', o), 'ellipsis')
 })
+
+/* MB6 — « Lecture des leads en cours » ne pousse pas la liste : dans le flux,
+   la liste remontait de 28 px sous le doigt quand la mention disparaissait. */
+test('la mention de lecture en cours est hors du flux : la liste ne saute pas à la fin', () => {
+  assert.equal(valeur('.lp-lecture', 'position'), 'absolute')
+  assert.equal(valeur('.lp-lecture', 'margin'), '0')
+  assert.equal(valeur('.lp-lecture', 'pointer-events'), 'none')
+  assert.equal(valeur('.lp-page[data-view] > .lp-view-area', 'position'), 'relative')
+})
