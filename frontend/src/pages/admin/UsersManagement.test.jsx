@@ -1127,3 +1127,31 @@ describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
     await waitFor(() => expect(apiMock.delete).toHaveBeenCalledWith('/users/30/invitation/'))
   })
 })
+
+describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
+  const ilYA = (jours) => new Date(Date.now() - jours * 24 * 3600 * 1000).toISOString()
+  const NOUR = {
+    ...USERS[1], id: 20, username: 'nour', first_name: 'Nour', last_name: 'Alaoui', email: 'nour@x.ma',
+    last_login: ilYA(2), totp_enabled: true, supervisor: null,
+  }
+  const ligneDe = async (container, nom) => {
+    await screen.findAllByText(nom)
+    return within([...container.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes(nom)))
+  }
+
+  it('TR-28 : jamais connecté et absent depuis 90 jours se lisent sans ouvrir de fiche', async () => {
+    apiMock.get.mockResolvedValue({ data: [
+      USERS[0], NOUR,
+      { ...NOUR, id: 21, username: 'karim', first_name: '', last_name: '', last_login: null, totp_enabled: false },
+      { ...NOUR, id: 22, username: 'hind', first_name: '', last_name: '', last_login: ilYA(120) },
+    ] })
+    const { container } = renderPage()
+    const karim = await ligneDe(container, 'karim')
+    expect(karim.getByText('Jamais connecté')).toHaveClass('text-warning')
+    expect(karim.getByText('Non')).toBeInTheDocument()
+    expect((await ligneDe(container, 'hind')).getByText(/, il y a 120 jours$/)).toHaveClass('text-warning')
+    const nour = await ligneDe(container, 'nour')
+    expect(nour.getByText('Oui')).toBeInTheDocument()
+    expect(nour.queryByText(/il y a/)).toBeNull()
+  })
+})

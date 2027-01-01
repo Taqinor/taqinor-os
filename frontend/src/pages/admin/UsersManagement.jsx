@@ -36,6 +36,7 @@ import {
   RAISON_RETRAIT_RESERVE,
   raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
+import { derniereConnexion, etatDuCompte } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -508,6 +509,40 @@ export default function UsersManagement() {
       ),
     },
     {
+      id: 'role',
+      header: 'Rôle',
+      width: 170,
+      accessor: (u) => u.role_nom || '',
+      cell: (value) => (value
+        ? <StatusPill label={value} tone={roleTone(value)} />
+        : <span className="text-muted-foreground">—</span>),
+    },
+    {
+      id: 'last_login',
+      header: 'Dernière connexion',
+      width: 190,
+      searchable: false,
+      accessor: (u) => u.last_login || '',
+      cell: (_value, u) => {
+        const { texte, alerte } = derniereConnexion(u)
+        return <span className={alerte ? 'whitespace-normal font-medium text-warning' : 'text-muted-foreground'}>{texte}</span>
+      },
+    },
+    {
+      id: 'totp_enabled',
+      header: 'Double vérification',
+      width: 150,
+      searchable: false,
+      accessor: (u) => (u.totp_enabled ? 'Oui' : 'Non'),
+    },
+    {
+      id: 'is_active',
+      header: 'État',
+      width: 170,
+      accessor: (u) => etatDuCompte(u).label,
+      cell: (_value, u) => <StatusPill {...etatDuCompte(u)} />,
+    },
+    {
       id: 'poste',
       header: 'Poste',
       width: 160,
@@ -520,27 +555,6 @@ export default function UsersManagement() {
       width: 220,
       accessor: (u) => u.email || '',
       cell: (value) => value || '—',
-    },
-    {
-      id: 'role',
-      header: 'Rôle',
-      width: 170,
-      accessor: (u) => u.role_nom || '',
-      cell: (value) => (value
-        ? <StatusPill label={value} tone={roleTone(value)} />
-        : <span className="text-muted-foreground">—</span>),
-    },
-    {
-      id: 'is_active',
-      header: 'Actif',
-      width: 120,
-      searchable: false,
-      accessor: (u) => (!u.is_active ? 'Inactif' : u.invitation ? 'Invité' : 'Actif'),
-      cell: (_value, u) => (u.is_active && u.invitation
-        ? <StatusPill label="Invité" tone={u.invitation.expiree ? 'danger' : 'warning'} />
-        : u.is_active
-        ? <StatusPill label="Actif" tone="success" />
-        : <StatusPill label="Inactif" tone="neutral" />),
     },
   ], [])
 
