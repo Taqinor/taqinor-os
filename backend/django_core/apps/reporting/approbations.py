@@ -443,7 +443,7 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
             if approval is None:
                 return 404, {'detail': 'Introuvable.'}
             automation_services.decider_approval(
-                approval, approve=approve, user=user)
+                approval, approve=approve, user=user, motif=motif)
 
         elif source == 'ged':
             from apps.ged import selectors as ged_selectors

@@ -290,7 +290,8 @@ class AutomationApprovalSerializer(SameCompanyFKSerializerMixin,
             'id', 'rule', 'rule_nom', 'target_model', 'target_id',
             'description', 'context', 'status', 'status_display',
             'requested_by', 'requested_by_nom',
-            'decided_by', 'decided_by_nom', 'decided_at', 'date_creation',
+            'decided_by', 'decided_by_nom', 'decided_at', 'decision_note',
+            'date_creation',
         ]
         read_only_fields = fields
 

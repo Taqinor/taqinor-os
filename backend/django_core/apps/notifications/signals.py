@@ -425,6 +425,8 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
             'approuvée' if instance.status == AutomationApproval.Status.APPROVED
             else 'rejetée')
         body = f'{instance.description or "Votre demande"} a été {decided_label}.'
+        if instance.decision_note:  # H11 — le motif suit la décision.
+            body = f'{body} Motif : {instance.decision_note}'
         notify(
             requester, EventType.APPROVAL_DECIDED, 'Approbation décidée',
             body=body, link=link, company=company)

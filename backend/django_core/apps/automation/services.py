@@ -456,7 +456,7 @@ def verifier_decideur_approval(approval, user):
         raise DecisionInterdite(str(exc)) from exc
 
 
-def decider_approval(approval, *, approve, user):
+def decider_approval(approval, *, approve, user, motif=''):
     """XKB1 — approuve/rejette une ``AutomationApproval`` en attente.
 
     Lève ``DecisionError`` si l'approbation n'est pas ``PENDING``. Une
@@ -465,7 +465,9 @@ def decider_approval(approval, *, approve, user):
 
     APAR46 — lève ``DecisionInterdite`` (403) si ``user`` n'a pas le palier
     approbateur ou s'il est le demandeur, QUEL QUE SOIT le chemin (boîte
-    unifiée, décision en masse, jeton push)."""
+    unifiée, décision en masse, jeton push).
+
+    H11 — ``motif`` est gardé avec la décision et transmis au demandeur."""
     from django.db import transaction
 
     from . import engine
@@ -492,7 +494,9 @@ def decider_approval(approval, *, approve, user):
             else AutomationApproval.Status.REJECTED)
         verrou.decided_by = user
         verrou.decided_at = timezone.now()
-        verrou.save(update_fields=['status', 'decided_by', 'decided_at'])
+        verrou.decision_note = (motif or '').strip()
+        verrou.save(update_fields=[
+            'status', 'decided_by', 'decided_at', 'decision_note'])
         if approve:
             # L'action différée part APRÈS le commit de la décision.
             transaction.on_commit(
@@ -500,6 +504,7 @@ def decider_approval(approval, *, approve, user):
     approval.status = verrou.status
     approval.decided_by = verrou.decided_by
     approval.decided_at = verrou.decided_at
+    approval.decision_note = verrou.decision_note
     return approval
 
 
