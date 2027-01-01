@@ -53,3 +53,16 @@
 .lw-action--compact .cs-action__suite > .cs-action__geste:is(
   :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]), :has(> [data-geste="sauter"])
 ) { order: 0; }
+
+/* L5F-235 — la fenêtre « Message préparé ». */
+.lw-message__liste { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lw-message__modele {
+  width: 100%; min-height: var(--cible); padding: 8px 12px; text-align: start; cursor: pointer;
+  border: 1px solid var(--filet); border-radius: var(--r-bouton); background: none;
+  color: inherit; font: inherit;
+}
+.lw-message__relecture { display: flex; flex-direction: column; gap: 8px; }
+.lw-message__nom { margin: 0; font-weight: var(--graisse-forte, 600); }
+.lw-message__avis { margin: 0; font-size: var(--t-13); }
+.lw-message__pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (pointer: coarse) { .lw-message__pied > * { min-height: var(--cible); } }
