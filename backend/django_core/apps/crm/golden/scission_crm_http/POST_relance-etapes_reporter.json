@@ -220,6 +220,14 @@
    "texte": "Rappel promis au client vendredi à 9 h : « report golden »"
   },
   "posee_le": "2026-09-30T10:00:00Z",
+  "prochaine_touche": {
+   "canal": "appel",
+   "cle": "",
+   "due_at": "2026-10-02T09:00:00+00:00",
+   "due_date": "2026-10-02",
+   "jours_ouvres_retard": 0,
+   "libelle": "Premier appel"
+  },
   "rappel_convenu_le": "2026-10-02",
   "statut": "a_faire",
   "statut_libelle": "À faire",

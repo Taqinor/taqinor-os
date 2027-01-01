@@ -331,6 +331,7 @@
    "cle": "",
    "due_at": "2026-09-30T15:00:00+00:00",
    "due_date": "2026-09-30",
+   "jours_ouvres_retard": 0,
    "libelle": "Appel de relance"
   },
   "rappel_convenu_le": null,
