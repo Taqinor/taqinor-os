@@ -133,7 +133,7 @@ const savApi = {
     api.post(`/sav/tickets/${id}/prets-equipement/${pretId}/retourner/`,
       dateRetourReelle ? { date_retour_reelle: dateRetourReelle } : {}),
   // XSAV5 — pause/reprise SLA « en attente client ».
-  attenteClientTicket: (id) => api.post(`/sav/tickets/${id}/attente-client/`),
+  attenteClientTicket: (id, corps) => api.post(`/sav/tickets/${id}/attente-client/`, corps),
   reprendreTicket: (id) => api.post(`/sav/tickets/${id}/reprendre/`),
   // ZSAV3 — activités planifiées à échéance du ticket.
   getTicketActivites: (id) => api.get(`/sav/tickets/${id}/activites/`),

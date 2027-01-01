@@ -1149,7 +1149,7 @@ def creer_equipement_depuis_vente_pos(*, company, produit, client,
 def suggerer_recidive(*, company, installation_id, exclure_ticket_id=None,
                       a_la_date=None):
     """XFSM15 — suggère une récidive à la création d'un ticket : cherche la
-    dernière intervention TERMINÉE/VALIDÉE du MÊME chantier dans la fenêtre
+    dernière intervention de réparation TERMINÉE/VALIDÉE du MÊME chantier dans la fenêtre
     paramétrable (`SavSlaSettings.recidive_fenetre_jours`, défaut 30 jours).
 
     Lit `installations.Intervention` UNIQUEMENT via
@@ -1165,8 +1165,8 @@ def suggerer_recidive(*, company, installation_id, exclure_ticket_id=None,
     if not fenetre:
         return None, ''
 
-    from apps.installations.selectors import intervention_recente_pour_chantier
-    interv = intervention_recente_pour_chantier(
+    from .recidive import derniere_reparation  # D15 — jamais une pose
+    interv = derniere_reparation(
         company, installation_id, depuis_jours=fenetre, avant=a_la_date,
         exclure_ticket_id=exclure_ticket_id)
     if interv is None:
@@ -1238,7 +1238,7 @@ def router_whatsapp_entrant_vers_ticket(*, company, expediteur, texte):
     def _create(ref):
         return Ticket.objects.create(
             company=company, reference=ref, client=client,
-            type=Ticket.Type.CORRECTIF,
+            type=Ticket.Type.CORRECTIF, canal_ouverture=Ticket.CanalOuverture.WHATSAPP,
             description=f'[WhatsApp] {texte}'.strip())
     # AUD519 — même échéance SLA que le chemin manuel.
     ticket = poser_sla_due_at(
@@ -2042,7 +2042,7 @@ def creer_ticket_depuis_email_alias(message, company):
             company=company, reference=ref, client=client,
             type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
             categorie_equipement=categorie,
-            equipe=categorie.equipe_responsable,
+            equipe=categorie.equipe_responsable, canal_ouverture=Ticket.CanalOuverture.EMAIL,
             date_ouverture=timezone.localdate(),
             description=description[:4000])
     # AUD519 — même échéance SLA que le chemin manuel.

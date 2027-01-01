@@ -12,6 +12,7 @@ Run :
     docker compose exec django_core python manage.py test apps.sav.tests_ntsrv38 -v 2
 """
 from datetime import date
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -61,6 +62,8 @@ class NTSRV38BeatCablageTest(TestCase):
                 settings.CELERY_TASK_ROUTES[nom]['queue'], 'scheduled', nom)
 
 
+# D12 — paliers parqués : allumés ici, le verrou se prouve sur eux.
+@mock.patch('apps.sav.tasks.PALIERS_ESCALADE_ACTIFS', True)
 class NTSRV38VerrouTest(TestCase):
     def setUp(self):
         cache.clear()

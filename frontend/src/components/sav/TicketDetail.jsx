@@ -429,27 +429,6 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     } catch (err) { setActionError(frError(err, "Échec de l'insertion de la réponse type.")) }
   }
 
-  // XSAV5 — pause/reprise SLA « en attente client ».
-  const [attenteBusy, setAttenteBusy] = useState(false)
-  const mettreEnAttenteClient = async () => {
-    setAttenteBusy(true)
-    try {
-      const r = await savApi.attenteClientTicket(id)
-      setCurrent(r.data)
-      toast.success('Mis en attente client')
-    } catch (err) { setActionError(frError(err, 'Impossible de mettre en attente.')) }
-    finally { setAttenteBusy(false) }
-  }
-  const reprendreApresAttente = async () => {
-    setAttenteBusy(true)
-    try {
-      const r = await savApi.reprendreTicket(id)
-      setCurrent(r.data)
-      toast.success('Reprise après attente client')
-    } catch (err) { setActionError(frError(err, 'Impossible de reprendre.')) }
-    finally { setAttenteBusy(false) }
-  }
-
   const addIntervention = async () => {
     if (!interv.type_intervention) return
     setIntervBusy(true)
@@ -649,6 +628,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
 
       <EnTeteDecision
+        ticket={current} onTicket={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}
         isDesktopSplit={isDesktopSplit} datePosee={current.date_tournee} fields={fields} set={set} statutsProposes={statutsProposes}
         technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
         saving={saving} save={() => save()} cibleDirecte={cibleDirecte} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
@@ -710,9 +690,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       {/* ── WR11/FG81+FG86 — SLA première réponse + lien de suivi client ── */}
       <SectionSuiviClient
         current={current} setCurrent={setCurrent} loadHistorique={loadHistorique}
-        onSaved={onSaved} peutGerer={peutGerer} attenteBusy={attenteBusy}
-        reprendreApresAttente={reprendreApresAttente}
-        mettreEnAttenteClient={mettreEnAttenteClient}
+        onSaved={onSaved}
       />
 
       {/* ── WR11/FG82 — checklist de visite de maintenance ── */}

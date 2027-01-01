@@ -6,6 +6,7 @@ import {
 import { ticketSlaEcheance, ticketSlaTri } from '../../pages/sav/ticketsLogique'
 import { Badge } from '../../ui'
 import { StatutPill, PrioriteBadge, TicketDelai } from './TicketBadges'
+import { motifAttente, relanceDepassee, texteBadgeAttente } from './attente'
 
 // L'âge ne compte que pour un ticket ouvert d'au moins un jour.
 function ageOuvert(row) {
@@ -49,7 +50,17 @@ export const COLONNES_TICKETS = [
     header: 'Statut',
     width: 120,
     searchable: false,
-    cell: (_v, row) => <StatutPill statut={row.statut} />,
+    // D5 — sous le statut, la relance d'un ticket ouvert en attente.
+    cell: (_v, row) => (
+      <span className="flex flex-col items-start gap-1">
+        <StatutPill statut={row.statut} />
+        {TICKET_OPEN_STATUSES.includes(row.statut) && !row.annule && motifAttente(row) && (
+          <Badge tone={relanceDepassee(row.attente_retour_le) ? 'danger' : 'neutral'}>
+            {texteBadgeAttente(row)}
+          </Badge>
+        )}
+      </span>
+    ),
     exportValue: (row) => statusLabel(row.statut),
   },
   {

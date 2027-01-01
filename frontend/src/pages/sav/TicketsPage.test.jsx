@@ -302,7 +302,7 @@ describe("TicketDetail — ADRG22 gestes d'écriture selon les droits de la rout
     await screen.findByText('SAV-1', { exact: false })
     for (const nom of [/^Enregistrer$/, /Annuler le ticket/, /^Noter$/, /Ajouter la pièce/,
       /Retirer une pièce/, /Ajouter une intervention/, /Planifier une intervention/,
-      /Créer un devis/, /^Facturer$/, /Mettre en attente client/]) {
+      /Créer un devis/, /^Facturer$/, /Mettre en attente/]) {
       expect(screen.queryByRole('button', { name: nom })).toBeNull()
     }
     expect(screen.getAllByRole('combobox').find((c) => c.textContent === 'En cours')).toBeDisabled()
@@ -791,7 +791,7 @@ describe('TicketsPage — XS-S3 vues en un clic', () => {
 
   beforeEach(() => {
     savApi.getCompteursVuesTickets = vi.fn(() => Promise.resolve({
-      data: { en_retard: 3, a_risque: 0, aujourdhui: 1, en_attente: 12 } }))
+      data: { en_retard: 3, a_risque: 0, aujourdhui: 1, action_requise: 2, en_attente: 12 } }))
     savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T2] }))
   })
   afterEach(() => { delete savApi.getCompteursVuesTickets; delete savApi.getTickets })
@@ -802,7 +802,23 @@ describe('TicketsPage — XS-S3 vues en un clic', () => {
     expect(vueBouton(/À risque/)).toHaveTextContent('0')
     expect(vueBouton(/Aujourd/)).toHaveTextContent('1')
     expect(vueBouton(/En attente/)).toHaveTextContent('12')
+    expect(vueBouton(/Action requise/)).toHaveTextContent('2')
     expect(vueBouton(/^Tous$/)).toHaveAttribute('aria-pressed', 'true')
+  }, 60000)
+
+  it('D5 : « Action requise » est une vue du serveur', async () => {
+    rendreListe()
+    fireEvent.click(vueBouton(/Action requise/))
+    expect(adresse()).toBe('?vue=action_requise')
+    await waitFor(() => expect(savApi.getTickets)
+      .toHaveBeenCalledWith(expect.objectContaining({ vue: 'action_requise' })))
+  }, 60000)
+
+  it('D5 : un ticket en attente porte la date de relance dans la liste', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [
+      { ...T2, attente_motif: 'piece', attente_retour_le: '2027-01-07' }] }))
+    rendreListe('/sav?vue=en_attente')
+    expect((await screen.findAllByText('En attente, relance jeudi 7')).length).toBeGreaterThan(0)
   }, 60000)
 
   it('un clic : la liste est celle du serveur et l’adresse garde la vue', async () => {

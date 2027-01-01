@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.roles.models import Role
 from apps.sav.models import SavSlaSettings, Ticket
 
 User = get_user_model()
@@ -175,3 +176,178 @@ class XSAV5PauseTest(TestCase):
             'statut', 'sla_due_at', 'en_attente_client', 'attente_depuis'])
         self.ticket.recompute_sla_breach()
         self.assertFalse(self.ticket.sla_breach)
+
+
+class D5AttenteMotifTest(TestCase):
+    """D5 / XS-F3 — mise en attente avec motif et date « à revoir le ».
+
+    Seul le motif ``client`` arrête le délai ; pièce, fabricant et retour à
+    prévoir laissent le délai courir."""
+
+    def setUp(self):
+        self.company = make_company(slug='sav-xsav5-d5')
+        self.user = User.objects.create_user(
+            username='xsav5_d5_admin', password='x', role_legacy='admin',
+            company=self.company)
+        self.api = auth(self.user)
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='D5',
+            email='xsav5-d5@example.invalid')
+        self.ticket = Ticket.objects.create(
+            company=self.company, reference='SAV-XSAV5-D5',
+            client=self.client_obj, type=Ticket.Type.CORRECTIF,
+            statut=Ticket.Statut.EN_COURS,
+            sla_due_at=date(2024, 6, 10), created_by=self.user)
+        self.aujourdhui = timezone.localdate()
+        self.retour = self.aujourdhui + timedelta(days=4)
+
+    def _post(self, action, corps, api=None):
+        return (api or self.api).post(
+            f'/api/django/sav/tickets/{self.ticket.pk}/{action}/',
+            corps, format='json')
+
+    def _attendre(self, motif, retour=None):
+        resp = self._post('attente-client', {
+            'motif': motif,
+            'retour_le': (retour or self.retour).isoformat()})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.ticket.refresh_from_db()
+        return resp
+
+    def _reculer_attente(self, jours):
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            attente_depuis=self.aujourdhui - timedelta(days=jours))
+
+    def _assert_plus_d_attente(self):
+        self.ticket.refresh_from_db()
+        self.assertFalse(self.ticket.en_attente_client)
+        self.assertIsNone(self.ticket.attente_motif)
+        self.assertIsNone(self.ticket.attente_retour_le)
+        self.assertIsNone(self.ticket.attente_depuis)
+
+    def test_motifs_internes_laissent_courir_le_delai(self):
+        for motif in ('piece', 'fabricant', 'retour'):
+            with self.subTest(motif=motif):
+                resp = self._attendre(motif)
+                self.assertEqual(resp.data['attente_motif'], motif)
+                self.assertEqual(resp.data['attente_retour_le'],
+                                 self.retour.isoformat())
+                self.assertFalse(self.ticket.en_attente_client)
+                self.assertEqual(self.ticket.attente_depuis, self.aujourdhui)
+                self.assertEqual(self.ticket.sla_due_at_effectif(),
+                                 date(2024, 6, 10))
+
+    def test_motif_client_met_le_delai_en_pause(self):
+        self._attendre('client')
+        self.assertTrue(self.ticket.en_attente_client)
+        self.assertEqual(self.ticket.attente_motif, 'client')
+        self.assertEqual(self.ticket.attente_retour_le, self.retour)
+
+    def test_appel_sans_motif_reste_une_attente_client(self):
+        resp = self._post('attente-client', {})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertTrue(resp.data['en_attente_client'])
+        self.assertEqual(resp.data['attente_motif'], 'client')
+        self.assertIsNone(resp.data['attente_retour_le'])
+
+    def test_historique_porte_motif_date_et_auteur(self):
+        self._attendre('fabricant')
+        note = self.ticket.activites.filter(kind='note').latest('pk')
+        self.assertIn('Fabricant', note.body)
+        self.assertIn(self.retour.strftime('%d/%m/%Y'), note.body)
+        self.assertEqual(note.user, self.user)
+
+    def test_saisie_refusee_en_francais(self):
+        hier = (self.aujourdhui - timedelta(days=1)).isoformat()
+        cas = [
+            ({'motif': 'piece', 'retour_le': hier}, 'retour_le'),
+            ({'motif': 'piece'}, 'retour_le'),
+            ({'motif': 'client'}, 'retour_le'),
+            ({'motif': 'meteo', 'retour_le': self.retour.isoformat()}, 'motif'),
+        ]
+        for corps, champ in cas:
+            with self.subTest(corps=corps):
+                resp = self._post('attente-client', corps)
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn(champ, resp.data)
+        self.assertIn('à revoir le', str(
+            self._post('attente-client', {'motif': 'piece'}).data).lower())
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.attente_motif)
+        self.assertFalse(self.ticket.en_attente_client)
+
+    def test_aujourd_hui_est_accepte(self):
+        self._attendre('retour', self.aujourdhui)
+
+    def test_de_client_a_fabricant_clot_la_pause(self):
+        self._attendre('client')
+        self._reculer_attente(3)
+        self._attendre('fabricant')
+        self.assertFalse(self.ticket.en_attente_client)
+        self.assertEqual(self.ticket.jours_pause, 3)
+        self.assertEqual(self.ticket.attente_depuis, self.aujourdhui)
+
+    def test_de_piece_a_client_la_pause_demarre_aujourd_hui(self):
+        self._attendre('piece')
+        self._reculer_attente(5)
+        self._attendre('client')
+        self.assertTrue(self.ticket.en_attente_client)
+        self.assertEqual(self.ticket.attente_depuis, self.aujourdhui)
+        self.assertEqual(self.ticket.jours_pause, 0)
+
+    def test_reprise_d_une_attente_interne_ne_cumule_rien(self):
+        self._attendre('piece')
+        self._reculer_attente(5)
+        resp = self._post('reprendre', {})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self._assert_plus_d_attente()
+        self.assertEqual(self.ticket.jours_pause, 0)
+
+    def test_reprise_d_une_attente_client_cumule_la_pause(self):
+        self._attendre('client')
+        self._reculer_attente(2)
+        self.assertEqual(self._post('reprendre', {}).status_code, 200)
+        self._assert_plus_d_attente()
+        self.assertEqual(self.ticket.jours_pause, 2)
+
+    def test_resoudre_cloturer_annuler_met_fin_a_l_attente(self):
+        for statut in (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE):
+            with self.subTest(statut=statut):
+                Ticket.objects.filter(pk=self.ticket.pk).update(
+                    statut=Ticket.Statut.EN_COURS)
+                self.ticket.refresh_from_db()
+                self._attendre('piece')
+                self.ticket.statut = statut
+                self.ticket.save(update_fields=['statut'])
+                self._assert_plus_d_attente()
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            statut=Ticket.Statut.EN_COURS)
+        self._attendre('client')
+        self._reculer_attente(2)
+        resp = self._post('annuler', {'motif': 'Doublon'})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self._assert_plus_d_attente()
+        self.assertEqual(self.ticket.jours_pause, 2)
+
+    def test_ticket_clos_409(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            statut=Ticket.Statut.CLOTURE)
+        resp = self._post('attente-client', {
+            'motif': 'piece', 'retour_le': self.retour.isoformat()})
+        self.assertEqual(resp.status_code, 409, resp.content)
+
+    def test_role_sans_droit_403_et_autre_societe_404(self):
+        lecteur = User.objects.create_user(
+            username='xsav5_d5_lecteur', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Lecture', permissions=['sav_voir']))
+        autre = User.objects.create_user(
+            username='xsav5_d5_autre', password='x', role_legacy='admin',
+            company=make_company(slug='sav-xsav5-d5b', nom='Autre D5'))
+        corps = {'motif': 'piece', 'retour_le': self.retour.isoformat()}
+        for action in ('attente-client', 'reprendre'):
+            with self.subTest(action=action):
+                self.assertEqual(
+                    self._post(action, corps, auth(lecteur)).status_code, 403)
+                self.assertEqual(
+                    self._post(action, corps, auth(autre)).status_code, 404)

@@ -310,6 +310,11 @@ def scan_sla_breaches():
 
 # ── NTSRV12 — Paliers d'escalade SLA configurables (étend XSAV6) ────────────
 
+# Parqué, D12 : aucun écran ne règle les paliers. Modèle et données gardés ;
+# passer à True pour les rallumer.
+PALIERS_ESCALADE_ACTIFS = False
+
+
 def _paliers_escalade_par_company(company_ids):
     """NTSRV12 — ``{company_id: [EscaladeSlaNiveau ordonnés]}`` en UNE requête.
 
@@ -318,7 +323,7 @@ def _paliers_escalade_par_company(company_ids):
     from .models import EscaladeSlaNiveau
 
     ids = {cid for cid in company_ids if cid is not None}
-    if not ids:
+    if not ids or not PALIERS_ESCALADE_ACTIFS:
         return {}
     par_company = {}
     for palier in (EscaladeSlaNiveau.objects
@@ -418,6 +423,7 @@ def scan_sla_pre_alerts_and_escalations():
     notifications ordonnées, ex. J+0 → responsable, J+1 → direction), chacune
     idempotente via ``Ticket.sla_escalade_paliers_notifies``. AUCUN palier
     configuré = comportement XSAV6 strictement inchangé.
+    Parqué, D12 : voir ``PALIERS_ESCALADE_ACTIFS``.
     """
     from .selectors_assistant import LIEN_TICKET
     from authentication.selectors import active_company_ids
