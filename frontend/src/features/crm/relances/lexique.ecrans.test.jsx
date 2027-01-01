@@ -6,7 +6,7 @@ import {
 import { MemoryRouter } from 'react-router-dom'
 import { isAdminOrResponsableMock } from '../../../test/relancesSuiviMocks'
 import { mount } from '../../../test/relancesSuiviHarness'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import RelancesDuJourWidget from '../../../pages/crm/RelancesDuJourWidget'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
@@ -193,6 +193,28 @@ describe('lexique du suivi — le panneau d’appel, les réponses et la table',
       fireEvent.click(sous.getByRole('button', { name: nom }))
       expect(screen.getByTestId('suite-reponse')).toHaveTextContent(`L’étape est close « non joint » avec la note « ${nom} ».`)
     }
+  })
+
+  // Ce nom de famille dit « dossier » (le lexique veut « fiche »), mais il sert aussi de CLÉ au serveur
+  // (`parcours_suivi_outils.py`) et au guide : il se renomme des deux côtés à la fois, pas depuis l'écran.
+  const FAMILLE_CLE_DU_SERVEUR = ['Réveil (dossier au Froid)']
+
+  it('L5S-273 : chaque exemple du contrat de l’étape, monté dans la ligne', () => {
+    const contrat = documentContrat('crm', 'relance_etape_v2')
+    const exemples = Object.keys(contrat).filter((cle) => cle.startsWith('exemple'))
+    expect(exemples).toEqual(expect.arrayContaining(['exemple', 'exemple_fixe_email']))
+    let montees = 0
+    for (const nom of exemples) {
+      for (const etape of contrat[nom].results || []) {
+        cleanup()
+        render(<MemoryRouter><RelanceEtapeRow etape={etape} onFait={rien} onSauter={rien} onReporter={rien}
+          onOuvrirMessage={rien} /></MemoryRouter>)
+        if (etape.canal_adapte) expect(screen.getByTestId('canal-adapte')).toHaveTextContent(etape.canal_adapte)
+        sansMotInterdit(`${nom} · ${etape.template_cle || etape.cle || etape.id}`, FAMILLE_CLE_DU_SERVEUR)
+        montees += 1
+      }
+    }
+    expect(montees).toBeGreaterThan(exemples.length - 2)
   })
 
   it('les libellés de la table du parcours', () => {
