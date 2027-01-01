@@ -8,8 +8,12 @@ import parametresApi from '../../api/parametresApi'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 
+// Au-delà, la liste cacherait le premier champ de la page.
+const A_VOIR = 3
+
 export default function ResteARegler({ profile, onOuvrir }) {
   const [manques, setManques] = useState([])
+  const [tout, setTout] = useState(false)
   const [echecs, suivre] = useEchecsLecture()
   const lire = useCallback(() => suivre(
     'manques',
@@ -29,13 +33,15 @@ export default function ResteARegler({ profile, onOuvrir }) {
     )
   }
   if (manques.length === 0) return null
+  const visibles = tout ? manques : manques.slice(0, A_VOIR)
+  const caches = manques.length - visibles.length
 
   return (
     <Card data-testid="reste-a-regler">
       <CardContent className="flex flex-col gap-2 pt-4">
         <span className="text-sm font-semibold text-foreground">Il reste à régler</span>
         <ul className="flex flex-col gap-2">
-          {manques.map((m) => (
+          {visibles.map((m) => (
             <li key={m.cle}>
               <Button type="button" variant="outline" onClick={() => onOuvrir(m.onglet, `#${m.champ}`)}
                       className="h-auto min-h-11 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left">
@@ -45,6 +51,12 @@ export default function ResteARegler({ profile, onOuvrir }) {
             </li>
           ))}
         </ul>
+        {caches > 0 && (
+          <Button type="button" variant="link" size="sm" className="h-auto min-h-11 self-start p-0 md:min-h-0"
+                  onClick={() => setTout(true)}>
+            {caches === 1 ? "Voir l'autre réglage" : `Voir les ${caches} autres réglages`}
+          </Button>
+        )}
       </CardContent>
     </Card>
   )

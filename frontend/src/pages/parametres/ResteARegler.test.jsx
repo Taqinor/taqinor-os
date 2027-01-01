@@ -36,6 +36,17 @@ describe('Il reste à régler', () => {
     await waitFor(() => expect(screen.queryByText('Il reste à régler')).toBeNull())
   })
 
+  it('montre trois manques, puis le reste à la demande', async () => {
+    const [modele] = contrat.exemple.manques
+    const manques = [1, 2, 3, 4, 5].map((n) => ({ ...modele, cle: `m${n}`, libelle: `Manque ${n}` }))
+    parametresApi.getResteARegler.mockResolvedValue({ data: { manques } })
+    rendre()
+    await screen.findByText('Manque 3')
+    expect(screen.queryByText('Manque 4')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 2 autres réglages' }))
+    expect(screen.getByText('Manque 5')).toBeInTheDocument()
+  })
+
   it('n’affiche rien quand tout est réglé', async () => {
     parametresApi.getResteARegler.mockResolvedValue({ data: { manques: [] } })
     const { container } = render(<ResteARegler onOuvrir={() => {}} />)
