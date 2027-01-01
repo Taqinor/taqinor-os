@@ -42,11 +42,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
+  gap: 0;
   margin: 0;
+  margin-inline-start: -14px;
+  /* Rogne les 14 px de gauche (le point d’un début de ligne), pas l’anneau de focus des enfants. */
+  clip-path: inset(-20px -20px -20px 14px);
   color: var(--texte-2);
   font-size: var(--t-12);
   line-height: 24px;
+}
+/* Le « · » précède chaque fait dans sa marge : en tête de ligne il sort du cadre et se rogne. */
+.lw-bandeau-ligne2 > * { position: relative; padding-inline-start: 14px; }
+.lw-bandeau-ligne2 > *::before {
+  content: '·';
+  content: '·' / '';
+  position: absolute;
+  inset-inline-start: 5px;
 }
 .lw-bandeau-fait { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lw-bandeau-suivi { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; white-space: nowrap; }
@@ -177,3 +188,19 @@
 
 /* La puissance affichée n'est plus celle de la facture enregistrée : dit sous le chiffre. */
 .lw-chiffre-perime { display: block; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); white-space: normal; }
+
+/* La fiche ouverte par son adresse, à l'ordinateur : la rangée de l'étoile de la page hôte (marge et filet en style de
+   balise) ne prend plus de place, et l'étoile se range dans le bandeau, entre le retour et le rond. Ces éléments sont
+   hors de .crm-jetons : la marge (16 px) et le bandeau (56 px) sont écrits en pixels. */
+@media (min-width: 768px) {
+  .layout-content:has(.lw-page) { padding: 0; }
+  .route-fade:has(> .lw-page) { position: relative; }
+  .route-fade:has(> .lw-page) > div:not(.lw-page) {
+    position: absolute;
+    top: 24px;
+    left: 68px;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .route-fade > div:not(.lw-page) ~ .lw-page .lw-retour-liste + .sg-rond { margin-inline-start: 48px; }
+}

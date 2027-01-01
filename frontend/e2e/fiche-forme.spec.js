@@ -42,6 +42,8 @@ const CORPS = '.lw-body--edit:not([aria-hidden])'
 
 async function ouvrirFiche(page) {
   await page.goto(`/crm/leads/${leadId}`)
+  // Au téléphone le fil est replié derrière sa ligne de la carte « La fiche ».
+  if (page.viewportSize().width < 768) await page.locator(`${CORPS} .lw-fiche-ligne--fil`).click()
   await expect(page.locator('.lw-fil__suite .lw-fil__ev').first()).toBeVisible()
   await expect(page.locator('.lw-fil__epingle')).toBeVisible()
   // Les mesures se lisent au repos.
@@ -474,7 +476,8 @@ for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
     test('aucune cible visible de la fiche ne fait moins de 44 px de haut', async ({ page }) => {
       await ouvrirFiche(page)
       const petites = await page.locator('.lw-root').first().evaluate((racine) => {
-        const cibles = racine.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="checkbox"]')
+        // Le champ de fichier est caché (1 px) : la cible touchée est le trombone qui l'ouvre.
+        const cibles = racine.querySelectorAll('button, a[href], input:not([type="hidden"], [type="file"]), select, textarea, summary, [role="checkbox"]')
         return [...cibles]
           .filter((el) => el.checkVisibility?.() !== false)
           .map((el) => ({ el, r: el.getBoundingClientRect() }))
@@ -482,6 +485,85 @@ for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
           .map(({ el, r }) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${Math.round(r.height)} px`)
       })
       expect(petites).toEqual([])
+    })
+  })
+}
+
+// Essai 2 — au téléphone : l'étape tient à l'en-tête, une seule barre en bas, rien d'orphelin.
+test.describe('la fiche par son adresse au téléphone', () => {
+  test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+  test('l’étape prolonge l’en-tête et la prochaine action la suit sans vide', async ({ page }) => {
+    await ouvrirFiche(page)
+    const gauche = await boite(page.locator(`${CORPS} .lw-haut-gauche`))
+    const etapes = await boite(page.locator(`${CORPS} .lw-etapes`))
+    const action = await boite(page.locator(`${CORPS} .lw-action`))
+    expect(action.y - etapes.bas).toBeLessThanOrEqual(32)
+    expect(gauche.x).toBeCloseTo(0, 0)
+    expect(gauche.w).toBeCloseTo(TELEPHONE.width, 0)
+  })
+
+  test('aucune ligne du bandeau ne finit par un point ; l’étoile fait 44 px', async ({ page }) => {
+    await ouvrirFiche(page)
+    const fins = await page.locator('.lw-bandeau-ligne2').evaluate((p) => {
+      const lignes = new Map()
+      for (const e of p.children) {
+        const r = e.getBoundingClientRect()
+        lignes.set(Math.round((r.top + r.height / 2) / 12), e.textContent.trim())
+      }
+      return [...lignes.values()]
+    })
+    expect(fins).not.toContain('·')
+    // Ni ne commence par un : le point d'un début de ligne tombe dans la bande rognée à gauche.
+    await expect(page.locator('.lw-bandeau-ligne2')).toHaveCSS('clip-path', 'inset(-20px -20px -20px 14px)')
+    const etoile = await boite(page.locator('.route-fade > div:not(.lw-page) button'))
+    expect(etoile.w).toBeGreaterThanOrEqual(43.5)
+    expect(etoile.h).toBeGreaterThanOrEqual(43.5)
+  })
+
+  test('une seule barre en bas : celle du pouce', async ({ page }) => {
+    await ouvrirFiche(page)
+    await expect(page.locator('.bottom-tabbar')).toBeHidden()
+    expect((await boite(page.locator('.lw-thumbbar'))).bas).toBeCloseTo(TELEPHONE.height, 0)
+  })
+
+  test('les quatre filtres du fil et les trois chiffres tiennent chacun sur une ligne', async ({ page }) => {
+    await ouvrirFiche(page)
+    const hauts = (l) => l.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))])
+    expect(await hauts(page.locator(`${CORPS} .lw-fil__puce`))).toHaveLength(1)
+    await page.locator(`${CORPS} .lw-fiche-ligne, ${CORPS} .lw-table-ligne`).filter({ hasText: 'Devis et conception' }).first().click()
+    const chiffres = page.locator(`${CORPS} .lw-chiffre`)
+    await expect(chiffres).toHaveCount(3)
+    // Un devis et une puissance longs : le pire des libellés courants.
+    await chiffres.nth(1).locator('.lw-chiffre-n, .lw-chiffre-vide').evaluate((el) => { el.innerHTML = '12,78 <small>kWc, 18 panneaux</small>' })
+    expect(await hauts(chiffres)).toHaveLength(1)
+  })
+})
+
+for (const taille of BUREAUX) {
+  test.describe(`la fiche par son adresse à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('la fiche remplit l’écran, l’étoile dans son bandeau, l’invite de la note entière', async ({ page }) => {
+      await ouvrirFiche(page)
+      const zone = await boite(page.locator('.layout-content'))
+      const fiche = await boite(page.locator('.lw-page'))
+      expect(fiche.y).toBeCloseTo(zone.y, 0)
+      expect(fiche.bas).toBeCloseTo(zone.bas, 0)
+      const bandeau = await boite(page.locator('.lw-bandeau'))
+      const etoile = await boite(page.locator('.route-fade > div:not(.lw-page) button'))
+      expect(etoile.y).toBeGreaterThanOrEqual(bandeau.y)
+      expect(etoile.bas).toBeLessThanOrEqual(bandeau.bas)
+      // Elle ne recouvre ni le retour ni le rond.
+      expect(etoile.x).toBeGreaterThanOrEqual((await boite(page.locator('.lw-retour-liste'))).droite)
+      expect(etoile.droite).toBeLessThanOrEqual((await boite(page.locator('.lw-bandeau > .sg-rond'))).x)
+      const champ = page.locator(`${CORPS} textarea.chatter-note-input`)
+      await expect.poll(() => champ.evaluate((el) => {
+        const s = getComputedStyle(el)
+        const cx = document.createElement('canvas').getContext('2d')
+        cx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+        return cx.measureText(el.placeholder).width - (el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))
+      })).toBeLessThanOrEqual(0)
     })
   })
 }
