@@ -38,7 +38,9 @@ describe('scoreTooltip (VX221)', () => {
       ],
     })
     const [titre, detail] = tip.split('\n')
-    const points = detail.split(' · ').map((r) => Number.parseInt(r, 10))
+    expect(detail).toContain('· −10 Ajustement')
+    expect(detail).not.toMatch(/\+[-−]/)
+    const points = detail.split(' · ').map((r) => Number.parseInt(r.replace('−', '-'), 10))
     expect(points).toEqual([25, 20, 15, 10, -10])
     expect(points.reduce((a, b) => a + b, 0)).toBe(Number(titre.match(/(\d+)\/100/)[1]))
   })
