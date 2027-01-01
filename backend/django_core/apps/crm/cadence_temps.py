@@ -328,7 +328,7 @@ def adapter_canal_au_lead(gabarit, lead, *, dimanche_compris=True):
     WhatsApp serait pire que de n'envoyer rien — la commerciale écrit son
     message, exactement comme sur les barreaux d'appel qui n'ont déjà aucun
     gabarit. Poser des textes WhatsApp validés pour ces six moments est un
-    travail de TEXTES (`docs/crm/messages_meryem.md`), pas de moteur.
+    travail de TEXTES (le catalogue des messages), pas de moteur.
 
     `dimanche_compris=False` laisse le rendez-vous dominical en appel (état de
     CAD32 avant la décision CAD33 du 21/09/2026).

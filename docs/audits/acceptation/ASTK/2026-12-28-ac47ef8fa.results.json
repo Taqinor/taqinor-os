@@ -1,0 +1,35 @@
+{
+ "sha": "ac47ef8fabe8aea4bfe13859efe38aede9534c7d",
+ "date": "2026-12-28",
+ "groupe": "ASTK",
+ "verdict": "PASS",
+ "couvre": [
+  "ASTK352"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "R3-ASTK352-chantier-d-un-autre-partout",
+   "taches": [
+    "ASTK352"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/qa-explorer/captures/2026-12-28/ACCEPTATION-ASTK-R3-ASTK352-chantier-d-un-autre-partout.jpg",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "Techniciens affecté et non affecté, Magasinier, acheteur, Commercial, Directeur : 561 routes lues, écrans fiche article, Chercher, Produits, Traçabilité, Mouvements détaillé et Transferts au bureau et au téléphone ; notes écrites à la main, retours client, vagues, colis et étiquette, export Excel ; le sien et le magasin lisent comme avant."
+  }
+ ]
+}

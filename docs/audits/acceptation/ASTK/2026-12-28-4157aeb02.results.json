@@ -1,0 +1,35 @@
+{
+ "sha": "4157aeb02aa2c4b59b6f20761adf4e2206d1322f",
+ "date": "2026-12-28",
+ "groupe": "ASTK",
+ "verdict": "PASS",
+ "couvre": [
+  "ASTK354"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "R4-ASTK354-chantiers-d-un-autre",
+   "taches": [
+    "ASTK354"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/qa-explorer/captures/2026-12-28/ACCEPTATION-ASTK-R4-ASTK354-chantiers-d-un-autre.jpg",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "2 806 lectures comparées avant et après pour Technicien affecté et non affecté, Commercial, Commercial responsable, Magasinier et Directeur, dans les Chantiers, le Stock et les Achats ; PDF et étiquettes du chantier d'un autre : 404 ; les ventes du Commercial restent nommées ; 176 gestes sans écart de droit ; fiche d'un chantier à l'écran : la note d'un autre se lit en français correct."
+  }
+ ]
+}

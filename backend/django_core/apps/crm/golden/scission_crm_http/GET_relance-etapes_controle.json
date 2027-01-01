@@ -133,6 +133,144 @@
     "sautees": 0
    }
   ],
+  "jours_ouvres": [
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-09-30",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-01",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": {
+      "debut": "11:30",
+      "fin": "15:00"
+     }
+    },
+    "date": "2026-10-02",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-05",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-06",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-07",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-08",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": {
+      "debut": "11:30",
+      "fin": "15:00"
+     }
+    },
+    "date": "2026-10-09",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-12",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-13",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   }
+  ],
   "liste": null,
   "owner": null,
   "par_commercial": [
@@ -147,6 +285,11 @@
     "leads_travailles": 2,
     "nom": "golden-http-comm",
     "ouvert": 0,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 0,
+     "precedent": null
+    },
     "reportees": 0,
     "sautees": 0,
     "touches_faites": 0,
@@ -163,6 +306,11 @@
     "leads_travailles": 1,
     "nom": "golden-http-resp",
     "ouvert": 0,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 0,
+     "precedent": null
+    },
     "reportees": 0,
     "sautees": 0,
     "touches_faites": 0,
@@ -171,6 +319,30 @@
   ],
   "par_type": [],
   "periode_jours": 7,
+  "periode_precedente": {
+   "au": "2026-09-23",
+   "comptes": {
+    "faites": 0,
+    "ouvertes": 0,
+    "reportees": 0,
+    "retirees": 0,
+    "sautees": 0,
+    "tentees_sans_joindre": 0,
+    "total": 0
+   },
+   "du": "2026-09-17",
+   "mises_au_froid": 0,
+   "premier_contact": {
+    "dans_le_delai": 0,
+    "mediane_minutes": null,
+    "nouveaux": 0
+   },
+   "resultats": {
+    "devis_acceptes": 0,
+    "devis_envoyes": 0,
+    "visites_planifiees": 0
+   }
+  },
   "portee": "toute_la_societe",
   "premier_contact": {
    "dans_le_delai": 0,
@@ -185,6 +357,7 @@
    "devis_envoyes": 0,
    "visites_planifiees": 0
   },
+  "sans_responsable": null,
   "segment": null,
   "seuils": {
    "premier_contact_heures": 24,
@@ -209,6 +382,11 @@
    "niveau": "ok",
    "ouvert": 0,
    "precedent_a_temps_pct": null,
+   "repere": {
+    "assez_de_cas": false,
+    "cas": 0,
+    "precedent": null
+   },
    "reportees": 0,
    "sautees": 0
   }

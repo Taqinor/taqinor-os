@@ -1,5 +1,5 @@
 from django.urls import path, include
-from rest_framework.routers import DefaultRouter
+from .chantiers_tus import RouteurQuiTait
 from .views import (
     ProduitViewSet, CategorieViewSet, FournisseurViewSet,
     MouvementStockViewSet, MarqueViewSet, BonCommandeFournisseurViewSet,
@@ -54,7 +54,7 @@ from .views.gestes import (
     EchangerNumeroView, FriseSerieView, GesteView, RendreGesteView, SortirGesteView,
 )
 
-router = DefaultRouter()
+router = RouteurQuiTait()
 router.register(r'produits', ProduitViewSet)
 router.register(r'categories', CategorieViewSet)
 router.register(r'fournisseurs', FournisseurViewSet)

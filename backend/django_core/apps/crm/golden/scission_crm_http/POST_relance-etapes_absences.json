@@ -1,0 +1,19 @@
+{
+ "appel": "POST relance-etapes absences",
+ "corps": {
+  "a_traiter": [],
+  "absence": {
+   "date_debut": "2026-10-05",
+   "date_fin": "2026-10-09",
+   "id": "absence?#1",
+   "motif": "conge",
+   "motif_libelle": "Congé",
+   "remplacant": "user#2",
+   "remplacant_nom": "golden-http-comm",
+   "utilisateur": "user#1",
+   "utilisateur_nom": "golden-http-resp"
+  },
+  "etapes_reportees": 0
+ },
+ "statut": 201
+}

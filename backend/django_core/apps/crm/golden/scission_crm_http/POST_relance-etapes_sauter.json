@@ -18,6 +18,11 @@
   "due_date": "2026-09-30",
   "due_initial_at": "2026-09-30T14:00:00Z",
   "est_tache": false,
+  "etape_fermee": {
+   "id": "objet:etape_fermee?#1",
+   "libelle": "Appel à sauter"
+  },
+  "etapes_retirees": [],
   "exemple": false,
   "file": {
    "comptes": {
@@ -178,6 +183,7 @@
     "maintenant": 2,
     "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
     "prochain_rappel_promis_a": null,
+    "rappels_manuels": [],
     "restantes": 2,
     "semaine": 1,
     "suite_demain": 1,
@@ -326,6 +332,7 @@
    "cle": "",
    "due_at": "2026-09-30T15:00:00+00:00",
    "due_date": "2026-09-30",
+   "jours_ouvres_retard": 0,
    "libelle": "Appel de relance"
   },
   "rappel_convenu_le": null,
