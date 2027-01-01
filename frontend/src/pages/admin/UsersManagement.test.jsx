@@ -400,14 +400,15 @@ describe('UsersManagement — DataTable (J145)', () => {
   it('désactivation groupée : les Directeurs réservés et le dernier administrateur restent', () => {
     const estAdmin = (u) => u.role_nom === 'Administrateur' || u.role_nom === 'Directeur'
     const trier = (choisis, comptes, estDirecteur) => {
-      const { aDesactiver, gardes } = trierDesactivation(choisis, comptes, { soi: 'demo_admin', estDirecteur, estAdmin })
-      return [aDesactiver.map((u) => u.username), gardes]
+      const { aDesactiver, laisses } = trierDesactivation(choisis, comptes, { soi: 'demo_admin', estDirecteur, estAdmin })
+      return [aDesactiver.map((u) => u.username), laisses]
     }
     const tous = [...USERS, DIRECTEUR, { ...DIRECTEUR, id: 14, username: 'associe' }]
-    expect(trier(tous, tous, false)).toEqual([['sami'], ['patron', 'associe']])
-    expect(trier(tous, tous, true)).toEqual([['sami', 'patron', 'associe'], []])
+    expect(trier(tous, tous, false)).toEqual([['sami'], ['demo_admin (votre compte)',
+      'patron (géré par un Directeur seulement)', 'associe (géré par un Directeur seulement)']])
+    expect(trier(tous, tous, true)).toEqual([['sami', 'patron', 'associe'], ['demo_admin (votre compte)']])
     const sansProprietaire = [USERS[1], ...tous.slice(2)]
-    expect(trier(sansProprietaire, sansProprietaire, true)).toEqual([['sami', 'patron'], ['associe']])
+    expect(trier(sansProprietaire, sansProprietaire, true)).toEqual([['sami', 'patron'], ['associe (dernier administrateur actif)']])
   })
 
   it('refus 409 du dernier Directeur : pas de bloc « Désactiver le compte »', async () => {
@@ -626,7 +627,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     within(await screen.findByRole('alertdialog')).getByRole('button', { name: bouton }))
   let succes
   beforeEach(() => { succes = vi.spyOn(toast, 'success').mockImplementation(() => {}) })
-  afterEach(() => succes.mockRestore())
+  afterEach(() => { succes.mockRestore(); compteMock.actuel = {} })
 
   it('TR-04 — le premier clic n’écrit rien ; confirmer désactive et le dit', async () => {
     apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM] })
@@ -699,6 +700,21 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     await repondre(user, 'Désactiver')
     await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.'))
     expect(apiMock.patch.mock.calls.map(([url]) => url).sort()).toEqual(['/users/11/', '/users/15/'])
+  })
+
+  it('TR-04 — en groupe : la question dit qui n’est pas touché, et pourquoi', async () => {
+    compteMock.actuel = { permissions: ['passe_outre_directeur'], role_nom: 'Directeur' }
+    const parti = { ...USERS[1], id: 15, username: 'nour', is_active: false }
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM, parti] })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('nour')
+    await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner sur cette page' }))
+    const barre = screen.getByRole('region', { name: '3 ligne(s) sélectionnée(s)' })
+    await user.click(within(barre).getByRole('button', { name: 'Désactiver' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('Désactiver le compte de Karim Alami ?')
+    expect(boite).toHaveTextContent('Ne changent pas : demo_admin (votre compte), nour (déjà inactif).')
   })
 
   it('TR-04 — depuis la fiche : rien ne part, mot de passe compris, avant la confirmation', async () => {

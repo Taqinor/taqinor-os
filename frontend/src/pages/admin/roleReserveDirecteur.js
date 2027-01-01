@@ -56,20 +56,28 @@ export const raisonSelectionGardee = (choisis, estDirecteur) => {
     ? `La sélection contient un Directeur : seul un Directeur gère ce compte (${reserves.join(', ')}).` : null
 }
 
-/** VX235(d) — désactivation groupée : les comptes à désactiver et les noms laissés actifs. Le sien et
- *  un propriétaire protégé sont écartés ; il reste toujours un administrateur actif dans la société. */
+/** VX235(d) — désactivation groupée : les comptes à désactiver, et ceux laissés tels quels avec leur
+ *  raison (« Nom (raison) »). Il reste toujours un administrateur actif dans la société. */
 export const trierDesactivation = (choisis, comptes, { soi, estDirecteur, estAdmin }) => {
   const aDesactiver = []
-  const gardes = []
+  const laisses = []
   let admins = comptes.filter((c) => estAdmin(c) && c.is_active).length
+  const raisonDe = (compte) => {
+    if (!compte.is_active) return 'déjà inactif'
+    if (compte.username === soi) return 'votre compte'
+    if (compte.is_protected) return 'propriétaire protégé'
+    const garde = raisonCompteGarde(compte, estDirecteur, comptes)
+    if (garde) return garde === RAISON_DERNIER_DIRECTEUR ? 'dernier Directeur actif' : 'géré par un Directeur seulement'
+    return estAdmin(compte) && admins <= 1 ? 'dernier administrateur actif' : null
+  }
   for (const compte of choisis) {
-    if (!compte.is_active || compte.username === soi || compte.is_protected) continue
-    if ((estAdmin(compte) && admins <= 1) || raisonCompteGarde(compte, estDirecteur, comptes)) {
-      gardes.push(compte.username)
+    const raison = raisonDe(compte)
+    if (raison) {
+      laisses.push(`${nomDe(compte)} (${raison})`)
       continue
     }
     if (estAdmin(compte)) admins -= 1
     aDesactiver.push(compte)
   }
-  return { aDesactiver, gardes }
+  return { aDesactiver, laisses }
 }

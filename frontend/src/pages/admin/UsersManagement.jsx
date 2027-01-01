@@ -408,13 +408,14 @@ export default function UsersManagement() {
   }
 
   // TR-04 — désactiver coupe l'accès tout de suite : jamais au premier clic.
-  const confirmerDesactivation = (comptes) => {
+  const confirmerDesactivation = (comptes, laisses = []) => {
     const seul = comptes.length === 1
+    const suite = laisses.length > 0 ? ` Ne changent pas : ${laisses.join(', ')}.` : ''
     return askConfirm({
       title: seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
-      description: seul
+      description: (seul
         ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place.'
-        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place.`,
+        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place.`) + suite,
       confirmLabel: 'Désactiver',
       cancelLabel: 'Annuler',
       destructive: true,
@@ -539,21 +540,16 @@ export default function UsersManagement() {
       disabledReason: raisonSelectionGardee(rows, estDirecteur), // D-CHL5-95 : éteint, jamais offert puis refusé
       onClick: async () => {
         // VX235(d), D-CHL5-95 — le tri est dans `roleReserveDirecteur.js`.
-        const { aDesactiver, gardes } = trierDesactivation(
+        const { aDesactiver, laisses } = trierDesactivation(
           rows, users, { soi: currentUsername, estDirecteur, estAdmin: isAdminUser })
         if (aDesactiver.length > 0) {
-          if (!await confirmerDesactivation(aDesactiver)) return
+          if (!await confirmerDesactivation(aDesactiver, laisses)) return
           const faits = []
           for (const u of aDesactiver) if (await setActive(u, false)) faits.push(u)
           if (faits.length > 0) {
             toast.success(faits.length === 1 ? phraseDesactive(faits[0]) : `${faits.length} comptes sont désactivés.`)
           }
-        }
-        if (gardes.length > 0) {
-          toast.info(
-            `${gardes.length} compte(s) laissé(s) actif(s) : ${gardes.join(', ')}. Il faut toujours un `
-            + "administrateur actif, et seul un Directeur désactive un Directeur, jamais le dernier.")
-        }
+        } else toast.info(`Aucun compte à désactiver : ${laisses.join(', ')}.`)
         clear?.()
       },
     },
