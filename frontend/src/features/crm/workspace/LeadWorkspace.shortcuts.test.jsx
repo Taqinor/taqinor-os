@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { renderLeadWorkspace, makeStore } from '../../../test/leadWorkspaceHarness'
@@ -6,6 +6,10 @@ import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspace
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from './LeadWorkspace'
+import api from '../../../api/axios'
+import { CLE_RACCOURCIS, lireRaccourcis } from './reglageRaccourcis'
+import ReglageRaccourcis from './ReglageRaccourcis'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../../../ui'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
 
@@ -168,5 +172,77 @@ describe('LW16 — reculer d’étape se confirme avant le PATCH', () => {
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(
       1, { stage: CONTACTED, confirme_recul: true },
     ))
+  })
+})
+
+/* L5F-232 — réglage « Raccourcis clavier » : les touches SEULES de la fiche
+   (j, k, d, n) s'éteignent ; Ctrl/⌘ ne sont pas concernés. */
+describe('L5F-232 — réglage « Raccourcis clavier »', () => {
+  const FILE = [{ ...LEAD_A, id: 2 }, LEAD_A, { ...LEAD_A, id: 3 }]
+
+  afterEach(() => { window.localStorage.removeItem(CLE_RACCOURCIS) })
+
+  function taperLesQuatre() {
+    const onNavigateLead = vi.fn()
+    const onNote = vi.fn()
+    renderLeadWorkspace(
+      { lead: LEAD_A, leadsQueue: FILE, onNavigateLead }, 42, { permissions: ['crm_modifier'] },
+    )
+    const trigger = document.createElement('button')
+    trigger.className = 'ap-trigger'
+    document.querySelector('[role="dialog"]').appendChild(trigger)
+    window.addEventListener('lw:open-note-composer', onNote)
+    for (const key of ['j', 'k', 'd', 'n']) fireEvent.keyDown(document, { key })
+    window.removeEventListener('lw:open-note-composer', onNote)
+    const cible = document.activeElement === trigger
+    trigger.remove()
+    return { onNavigateLead, onNote, cible }
+  }
+
+  it('éteint : j, k, d et n ne font rien', () => {
+    window.localStorage.setItem(CLE_RACCOURCIS, '0')
+    const { onNavigateLead, onNote, cible } = taperLesQuatre()
+    expect(onNavigateLead).not.toHaveBeenCalled()
+    expect(onNote).not.toHaveBeenCalled()
+    expect(cible).toBe(false)
+  })
+
+  it('allumé (défaut, aucune clé) : j, k, d et n agissent comme avant', () => {
+    const { onNavigateLead, onNote, cible } = taperLesQuatre()
+    expect(onNavigateLead.mock.calls.map((c) => c[0].id)).toEqual([3, 2])
+    expect(onNote).toHaveBeenCalledTimes(1)
+    expect(cible).toBe(true)
+  })
+
+  it('éteint : Ctrl + Entrée envoie toujours la note', async () => {
+    window.localStorage.setItem(CLE_RACCOURCIS, '0')
+    const post = vi.fn(() => Promise.resolve({ data: {} }))
+    api.post = post // le mock commun d'axios ne porte que `get`
+    renderEdit()
+    fireEvent(window, new CustomEvent('lw:open-note-composer', { detail: { leadId: 1 } }))
+    const champ = await screen.findByPlaceholderText('Écrire une note (appel, commentaire…)')
+    fireEvent.change(champ, { target: { value: 'Toiture en tuiles' } })
+    fireEvent.keyDown(champ, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/crm/leads/1/noter/', { body: 'Toiture en tuiles' }))
+    delete api.post
+  })
+
+  it('l’interrupteur est coché par défaut, éteint puis garde le choix d’une session à l’autre', async () => {
+    const poser = () => render(
+      <DropdownMenu open>
+        <DropdownMenuTrigger>menu</DropdownMenuTrigger>
+        <DropdownMenuContent><ReglageRaccourcis /></DropdownMenuContent>
+      </DropdownMenu>,
+    )
+    const item = () => screen.findByRole('menuitemcheckbox', { name: 'Raccourcis clavier' })
+    const premiere = poser()
+    expect(await item()).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(await item())
+    expect(lireRaccourcis()).toBe(false)
+    premiere.unmount()
+    poser() // nouvelle session : seul le stockage du navigateur reste
+    expect(await item()).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(await item())
+    expect(lireRaccourcis()).toBe(true)
   })
 })
