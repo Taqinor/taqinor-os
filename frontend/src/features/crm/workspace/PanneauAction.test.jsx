@@ -22,7 +22,7 @@ const MODELE = exempleContrat('crm', 'relance_etape_v2').results[0]
 const etape = (plus = {}) => ({
   ...MODELE, id: 11, lead: 7, lead_nom: 'Yasmine El Exemple', lead_telephone: '0600000001',
   lead_whatsapp: '0600000001', statut: 'a_faire', canal: 'appel', overdue: true, jours_ouvres_retard: 2,
-  due_date: '2026-12-28', due_at: '2026-12-28T17:30:00Z', rappel_convenu_le: null, ...plus,
+  due_date: '2026-12-28', due_at: '2026-12-28T18:30:00Z', rappel_convenu_le: null, ...plus,
 })
 const servir = (...etapes) => crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { results: etapes } })
 const rendre = (props = {}) => render(

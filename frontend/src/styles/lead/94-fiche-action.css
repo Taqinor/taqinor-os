@@ -1,2 +1,19 @@
 /* L5 CRM fiche — le panneau « Prochaine action » posé dans la fiche. Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
    Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+.lw-action { position: relative; overflow: hidden; border-radius: var(--r-carte); }
+.lw-action .cs-action { padding: 16px 24px; }
+.lw-action .cs-action__titre { margin: 6px 0; font-size: var(--t-18); line-height: 24px; }
+.lw-action .cs-action__raison,
+.lw-action .cs-action__retard { margin: 0; color: var(--nuit-detail); font-size: var(--t-13); }
+.lw-action .cs-action__raison + .cs-action__retard { margin-top: 4px; }
+.lw-action__tard { color: var(--retard-fort-fond); font-weight: var(--graisse-forte, 600); }
+.lw-action .cs-action__bas { margin-top: 12px; }
+.lw-action .cs-action__principal { min-height: 52px; font-size: var(--t-16); }
+.lw-action__reessayer {
+  min-height: var(--cible); padding: 0 8px; border: 0; background: none; cursor: pointer;
+  color: var(--nuit-texte); font: inherit; text-decoration: underline;
+}
+.lw-action__anneaux {
+  position: absolute; top: -80px; right: -80px; width: 160px; height: 160px;
+  color: var(--or); pointer-events: none;
+}

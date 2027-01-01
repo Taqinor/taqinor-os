@@ -1,0 +1,47 @@
+// L5F-258 — ce que la fiche dit de la prochaine action. Fonctions pures : le lead
+// et ses étapes servies entrent, les mots du panneau sortent. Aucun calcul de
+// retard ici : le nombre de jours est `jours_ouvres_retard`, servi.
+import { getField, leadOppose } from './draftCore'
+import { heureCasa, jourTitre } from '../relances/datesSuivi'
+
+const instant = (etape) => (etape.due_at ? new Date(etape.due_at).getTime() : Infinity)
+const plusProche = (etapes) => [...etapes].sort((a, b) => instant(a) - instant(b))[0] ?? null
+
+/** L'étape que le panneau montre, parmi celles que la frise rend actionnables :
+ *  la plus ancienne en retard, sinon la plus proche à venir. */
+export function etapePrincipale(etapes) {
+  const ouvertes = (etapes ?? []).filter((e) => e.statut === 'a_faire')
+  return plusProche(ouvertes.filter((e) => e.overdue)) ?? plusProche(ouvertes)
+}
+
+/** `{ tard, prevu }` ; `tard` est `null` à l'heure, `null` sans étape. */
+export function retardAction(etape) {
+  if (!etape) return null
+  const n = etape.jours_ouvres_retard
+  let tard = null
+  if (etape.overdue) {
+    tard = Number.isInteger(n) && n >= 1
+      ? `En retard de ${n} ${n > 1 ? 'jours ouvrés' : 'jour ouvré'}`
+      : 'En retard'
+  }
+  const heure = heureCasa(etape.due_at)
+  const prevu = etape.due_date
+    ? `prévu ${jourTitre(etape.due_date)}${heure ? ` à ${heure}` : ''}`
+    : null
+  return { tard, prevu }
+}
+
+/** Les propriétés de `PanneauAction` tirées de l'état de la fiche. */
+export function proprietesDuLead(state) {
+  const texte = (cle) => (getField(state, cle) || '').trim()
+  return {
+    leadId: state.server?.id ?? null,
+    prenom: texte('prenom'),
+    nom: texte('nom'),
+    ville: texte('ville'),
+    telephone: texte('telephone'),
+    whatsapp: texte('whatsapp'),
+    nePlusContacter: leadOppose(state),
+    exemple: Boolean(state.server?.exemple),
+  }
+}
