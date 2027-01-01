@@ -854,12 +854,12 @@ class RegroupementTests(SocleRoles):
             company=self.company, user=self.commercial, push=True,
             event_type=EventType.DEVIS_OPENED)
 
-    def ouvrir(self, fois=1, reference='DEV-1'):
+    def ouvrir(self, fois=1, reference='DEV-1', reprise=True):
         with mock.patch(
                 'apps.notifications.services._dispatch_webpush') as push, \
                 self.captureOnCommitCallbacks(execute=True):
             for _ in range(fois):
-                notify_devis_opened(reference, self.lead, reprise=True)
+                notify_devis_opened(reference, self.lead, reprise=reprise)
         return [appel for appel in push.call_args_list
                 if appel.args[0] == self.commercial]
 
@@ -868,7 +868,7 @@ class RegroupementTests(SocleRoles):
             recipient=self.commercial, event_type=EventType.DEVIS_OPENED)
 
     def test_cinq_ouvertures_en_une_heure_une_ligne_et_un_push(self):
-        self.assertEqual(len(self.ouvrir()), 1)
+        self.assertEqual(len(self.ouvrir(reprise=False)), 1)
         recu = timezone.now() - datetime.timedelta(minutes=50)
         self.lignes().update(created_at=recu, read=True)
         self.assertEqual(self.ouvrir(fois=4), [])

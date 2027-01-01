@@ -1621,6 +1621,14 @@ def supprimer_abonnement_push(user, endpoint):
     return deleted
 
 
+def appareil_connu(user, endpoint):
+    """NT-29 — cet appareil recevrait-il un push ? Comme à l'envoi : par
+    personne, quelle que soit la société ouverte."""
+    from .models import PushSubscription
+    return bool(endpoint) and PushSubscription.objects.filter(
+        user=user, endpoint=endpoint).exists()
+
+
 def supprimer_notifications_du_compte(user, company_id, event_types):
     """Supprime (dur) les notifications in-app de ``user`` dans la société
     ``company_id`` pour ces types d'événement — différées comprises — et rend

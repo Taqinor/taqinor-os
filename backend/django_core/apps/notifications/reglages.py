@@ -95,8 +95,11 @@ def regler(user, reglages):
             if reglage.get('defaut'):
                 NotificationPreference.objects.filter(**cle).delete()
             elif canaux:
-                NotificationPreference.objects.update_or_create(
-                    **cle, defaults={'company': user.company, **canaux},
-                    create_defaults={
-                        'company': user.company,
-                        **default_prefs_for(cle['event_type']), **canaux})
+                choix, _ = NotificationPreference.objects.get_or_create(
+                    user=user, event_type=reglage['event_type'],
+                    defaults={'company': user.company,
+                              **default_prefs_for(reglage['event_type'])})
+                for champ, valeur in {
+                        'company': user.company, **canaux}.items():
+                    setattr(choix, champ, valeur)
+                choix.save()
