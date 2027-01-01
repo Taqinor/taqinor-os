@@ -16,7 +16,7 @@ from .lien_mot_de_passe import base_des_liens, tracer
 from .models import CustomUser
 from .serializers import UserSerializer
 from .services import exiger_reinitialisation
-from .views import IsAdminOrResponsableTier, PeutGererComptes, UserViewSet
+from .views_gestes_compte import GesteCompteViewSet
 
 
 class InvitationSerializer(UserSerializer):
@@ -53,18 +53,7 @@ _ENVOI = inline_serializer('InvitationReponse', {
 })
 
 
-class InvitationViewSet(UserViewSet):
-    def get_permissions(self):
-        return [IsAdminOrResponsableTier(), PeutGererComptes()]
-
-    def get_queryset(self):
-        acteur = self.request.user
-        if not acteur.company_id:
-            return CustomUser.objects.none()
-        return CustomUser.objects.filter(CustomUser.portee_membres(
-            company=acteur.company, ecriture=True)).select_related(
-                'role', 'company', 'fonction__departement')
-
+class InvitationViewSet(GesteCompteViewSet):
     def _invite(self):
         """Le compte invité que l'acteur peut gérer ; 409 s'il a déjà servi."""
         cible = self.get_object()

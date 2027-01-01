@@ -343,6 +343,13 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         source='fonction.departement.nom', read_only=True, allow_null=True)
     # TR-24 — invitation pas encore acceptée (dates d'envoi et d'expiration).
     invitation = serializers.SerializerMethodField()
+    # TR-36 — fin du blocage après trop d'essais, ou null.
+    bloque_jusqua = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_bloque_jusqua(self, obj):
+        from .password_policy import bloque_jusqua
+        return bloque_jusqua(obj)
 
     @extend_schema_field(inline_serializer('InvitationEnAttente', {
         'envoyee_le': serializers.DateTimeField(),
@@ -384,6 +391,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             # ``password_changed_at`` est calculé côté serveur (lecture seule).
             'must_change_password', 'password_changed_at',
             'password', 'date_joined', 'last_login', 'invitation',
+            'bloque_jusqua', 'totp_enabled',
             'company_id', 'company_nom',
             'company_est_demo', 'company_mode_presentation_actif',
             'company_essai_expire', 'company_date_creation',
@@ -397,7 +405,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             'portail_partenaire_id',
         )
         read_only_fields = (
-            'id', 'date_joined', 'last_login',
+            'id', 'date_joined', 'last_login', 'totp_enabled',
             'company_id', 'company_nom',
             'company_est_demo', 'company_mode_presentation_actif',
             'company_essai_expire', 'company_date_creation',
@@ -769,14 +777,19 @@ class MeSerializer(UserSerializer):
     accompagne = serializers.SerializerMethodField()
     cockpit_equipe_visible = serializers.SerializerMethodField()
     attribution_leads_visible = serializers.SerializerMethodField()
-    invitation = None  # une personne connectée n'attend plus d'invitation
+    # Une personne connectée n'attend plus d'invitation et n'est pas bloquée ;
+    # sa double vérification a sa propre page (Sécurité du compte).
+    invitation = bloque_jusqua = None
 
     class Meta(UserSerializer.Meta):
         _calculees = ('mobile_home_route_suggeree', 'accompagne',
                       'cockpit_equipe_visible', 'attribution_leads_visible')
         fields = tuple(f for f in UserSerializer.Meta.fields
-                       if f != 'invitation') + _calculees
-        read_only_fields = UserSerializer.Meta.read_only_fields + _calculees
+                       if f not in ('invitation', 'bloque_jusqua', 'totp_enabled')
+                       ) + _calculees
+        read_only_fields = tuple(
+            f for f in UserSerializer.Meta.read_only_fields
+            if f != 'totp_enabled') + _calculees
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):

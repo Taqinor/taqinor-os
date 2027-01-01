@@ -172,6 +172,10 @@ REFUS_IDENTIFIANT_DIRECTEUR = (
     'Seul un Directeur change l\'identifiant d\'un Directeur : '
     'demandez à un autre Directeur.')
 
+REFUS_DECONNEXION_DIRECTEUR = (
+    'Seul un Directeur déconnecte un Directeur de ses appareils : '
+    'demandez à un autre Directeur.')
+
 
 def est_compte_de_directeur(cible):
     """D-CHL5-73 — ``cible`` est-il le compte d'un Directeur ? Celui dont le rôle
@@ -203,6 +207,11 @@ def exiger_courriel(acteur, cible, nouveau):
     (annuaire externe) n'est pas un Directeur."""
     if (nouveau or '') != (cible.email or ''):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)
+
+
+def exiger_deconnexion(acteur, cible):
+    """TR-37 — même refus pour déconnecter un Directeur de ses appareils."""
+    _exiger_directeur_ou_soi(acteur, cible, REFUS_DECONNEXION_DIRECTEUR)
 
 
 def exiger_identifiant(acteur, cible, nouveau):

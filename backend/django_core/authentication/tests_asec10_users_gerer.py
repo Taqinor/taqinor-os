@@ -339,3 +339,94 @@ class InvitationTests(TestCase):
             set(lignes.values_list('field_label', flat=True)),
             {'Personne invitée', "Lien d'invitation copié", 'Invitation acceptée'})
         self.assertNotIn(copie, str(list(lignes.values())))
+
+
+class GestesUrgentsTests(TestCase):
+    """TR-36, TR-37 — débloquer un compte, fermer tous ses appareils."""
+
+    URL = '/api/django/users/'
+    MDP = 'Toiture-solaire-2027'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.company = Company.objects.create(nom='TR36', slug='tr36-co')
+        self.chef = self._compte('tr36_chef', ['users_voir', 'users_gerer', 'crm_voir'])
+        self.cible = self._compte('tr36_cible', ['crm_voir'])
+        self.sans = self._compte('tr36_sans', ['users_voir', 'crm_voir'])
+        self.directeur = self._compte('tr36_dir', DIRECTEUR_PERMISSIONS, nom='Directeur')
+        self.gerant = self._api(self.chef)
+
+    def _compte(self, username, codes, nom=None, company=None):
+        company = company or self.company
+        role = Role.objects.create(
+            company=company, nom=nom or username, permissions=list(codes))
+        return User.objects.create_user(
+            username=username, password=self.MDP, company=company, role=role,
+            role_legacy='responsable')
+
+    def _api(self, compte):
+        api = APIClient()
+        api.force_authenticate(compte)
+        return api
+
+    def _connexion(self, mdp, ip='10.0.0.1', api=None):
+        return (api or APIClient()).post(
+            '/api/django/token/', {'username': 'tr36_cible', 'password': mdp},
+            format='json', HTTP_X_FORWARDED_FOR=ip, REMOTE_ADDR=ip).status_code
+
+    def _geste(self, cible, geste, api=None):
+        return (api or self.gerant).post(f'{self.URL}{cible.pk}/{geste}/')
+
+    def _bloque(self):
+        return self.gerant.get(f'{self.URL}{self.cible.pk}/').data['bloque_jusqua']
+
+    def _journal(self, champ):
+        from apps.parametres.models import SettingsAuditLog
+        return SettingsAuditLog.objects.filter(
+            company=self.company, user=self.chef, field=f'user:tr36_cible:{champ}').count()
+
+    @override_settings(LOGIN_PLANCHER_ECHECS=3)
+    def test_un_compte_bloque_se_voit_et_se_debloque(self):
+        from datetime import timedelta
+        from unittest import mock
+        from django.utils import timezone
+        self.assertIsNone(self._bloque())
+        with mock.patch('authentication.throttles.LoginRateThrottle.allow_request',
+                        return_value=True):
+            for _ in range(3):
+                self.assertEqual(self._connexion('faux'), 401)
+            self.assertEqual(self._connexion(self.MDP), 401)
+            fin = self._bloque()
+            self.assertGreater(fin, timezone.now() + timedelta(minutes=10))
+            # Le verrou de la société (compte entier) se montre de la même façon.
+            User.objects.filter(pk=self.cible.pk).update(
+                locked_until=timezone.now() + timedelta(hours=2))
+            self.assertGreater(self._bloque(), fin)
+            resp = self._geste(self.cible, 'debloquer')
+            self.assertEqual((resp.status_code, resp.data['bloque_jusqua']), (200, None))
+            self.assertIsNone(self._bloque())
+            self.assertEqual(self._connexion(self.MDP), 200)
+        self.assertEqual(self._journal('verrou'), 1)
+
+    def test_fermer_tous_les_appareils(self):
+        appareils = [APIClient(), APIClient()]
+        for appareil in appareils:
+            self.assertEqual(self._connexion(self.MDP, api=appareil), 200)
+            self.assertEqual(appareil.get('/api/django/auth/me/').status_code, 200)
+        resp = self._geste(self.cible, 'fermer-appareils')
+        self.assertEqual((resp.status_code, resp.data), (200, {'fermes': 2}))
+        for appareil in appareils:
+            self.assertEqual(appareil.get('/api/django/auth/me/').status_code, 401)
+        self.assertEqual(self._connexion(self.MDP), 200)  # le compte reste ouvert
+        self.assertEqual(self._journal('appareils'), 1)
+
+    def test_gardes_des_gestes_urgents(self):
+        autre = Company.objects.create(nom='TR36 B', slug='tr36-b')
+        dehors = self._compte('tr36_dehors', ['crm_voir'], company=autre)
+        for geste in ('debloquer', 'fermer-appareils'):
+            with self.subTest(geste=geste):
+                self.assertEqual(self._geste(self.cible, geste, self._api(self.sans)).status_code, 403)
+                self.assertEqual(self._geste(dehors, geste).status_code, 404)
+                self.assertEqual(self._geste(self.directeur, geste).status_code, 403)
+                self.assertEqual(self._geste(self.cible, geste, APIClient()).status_code, 401)
