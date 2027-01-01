@@ -25,6 +25,7 @@ import {
 import {
   formatDateFR,
 } from '../../pages/sav/ticketsLogique'
+import { formatDate } from '../../lib/format'
 import { AvisMontantReserve, ChampTypeTicket, OptionsEquipement, ScannerQrPleinEcran } from '../../pages/sav/SavCommun'
 import { GarantieIndicator } from './TicketBadges'
 import { FicheEquipement } from './FicheEquipement'
@@ -111,7 +112,7 @@ export function SectionTicket({
         </FormField>
       )}
       <FormField label="Ouvert le">
-        <Input value={formatDateFR(current.date_ouverture)} readOnly />
+        <Input value={formatDate(current.date_ouverture || current.date_creation)} readOnly />
       </FormField>
       <ChampTypeTicket value={fields.type} onValueChange={(v) => set('type', v)} />
       <FormField label="Description" fullWidth>

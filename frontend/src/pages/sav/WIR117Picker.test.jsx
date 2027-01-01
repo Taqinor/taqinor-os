@@ -60,7 +60,7 @@ describe('WIR117 — picker de pièces compatibles d\'abord', () => {
     await waitFor(() => expect(savApi.getPiecesCompatibles).toHaveBeenCalledWith(1))
 
     const combos = screen.getAllByRole('combobox')
-    const produitCombo = combos.find((c) => (c.textContent || '').includes('Produit'))
+    const produitCombo = combos.find((c) => c.textContent === '— Produit —')
     expect(produitCombo).toBeTruthy()
     await user.click(produitCombo)
 
