@@ -28,8 +28,8 @@ import { toast } from '../../ui/confirm'
 // VX233 — feed d'audit extrait, verrouillé sur la section « tarification ».
 import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission } from '../../hooks/useHasPermission'
-import { toastErreurNonAffichee } from '../../lib/toast'
 import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
 
 // Champ numérique étiqueté + indice. step="any" : la frappe reste souveraine.
 function NumField({ label, value, onChange, hint, suffix }) {
@@ -53,7 +53,6 @@ export default function TarificationSection() {
   const [tiers, setTiers] = useState([])
   const [version, setVersion] = useState(1)
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
   // VX233 — historique de la tarification, révélé à la demande.
   const [showHistory, setShowHistory] = useState(false)
   // ALEC28 (D-ALEC-3) — l'historique lit le journal : `journal_activite_voir`.
@@ -70,6 +69,8 @@ export default function TarificationSection() {
   const [ci, setCi] = useState(null)
   // AERR56 — lecture rejetée : jamais de formulaire de repli enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
+  const { resultat, reussir, echouer, effacer } =
+    useResultatEnregistrement([form, tiers, lot5, pompage, ci])
   const recaler = useBrouillonGarde([form, tiers, lot5, pompage, ci])
 
   const charger = useCallback(() => {
@@ -247,17 +248,17 @@ export default function TarificationSection() {
       if (ci && res.data) setCi(ciDepuisServeur(res.data))
       setErreurs({})
       recaler()
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
+      reussir()
     } catch (e) {
       // CALX72 — un 400 (champ vers message) atterrit SOUS le champ nommé.
       const parChamp = e?.response?.status === 400
         ? erreursDuServeur(e.response.data) : {}
       if (Object.keys(parChamp).length) {
+        effacer()
         setErreurs(parChamp)
         toast.error(`Non enregistré : ${Object.keys(parChamp).length} champ(s) à corriger.`)
       } else {
-        toastErreurNonAffichee(e, 'Enregistrement impossible.') // le toast global parle
+        echouer(e)
       }
     } finally {
       setSaving(false)
@@ -471,7 +472,7 @@ export default function TarificationSection() {
         </div>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} saved={saved}
+      <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
         desactive={lectureEchouee} />
 
       {/* VX233 — historique des changements de la TARIFICATION (section

@@ -12,6 +12,7 @@ import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import useFormulaireReglages from './useFormulaireReglages'
 import { LectureEchouee } from './SectionEnregistrement'
+import { useResultatEnregistrement } from './enregistrement'
 
 const DEFAUTS = {
   notifier_maintenance_email: true,
@@ -52,6 +53,7 @@ export default function ReliabilitySettingsPage() {
   const {
     form, setForm, loading, setLoading, saving, setSaving, setField,
   } = useFormulaireReglages(DEFAUTS)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(form)
   // AERR56 — lecture rejetée : jamais de formulaire par défaut enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const [essai, setEssai] = useState(0)
@@ -76,9 +78,13 @@ export default function ReliabilitySettingsPage() {
     parametresApi.saveReliabilitySettings(form)
       .then((r) => {
         setForm(depuisServeur(r.data))
+        reussir()
         toast.success('Réglages de fiabilité enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch((err) => {
+        echouer(err)
+        toast.error(frErr(err, "L'enregistrement a échoué."))
+      })
       .finally(() => setSaving(false))
   }
 
@@ -88,7 +94,7 @@ export default function ReliabilitySettingsPage() {
     <PageReglages titre="Réglages fiabilité"
       sousTitre="Ce que votre société reçoit et affiche au sujet de la disponibilité du service.">
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <FormulaireReglages onSubmit={submit} saving={saving}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, act, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, act, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
 /* N94 — smoke de l'éditeur de traductions : il se monte, charge les surcharges,
    liste des clés du catalogue groupées par espace de noms, et affiche la valeur
@@ -61,5 +61,18 @@ describe('N94 TraductionsSection', () => {
     expect(screen.getByLabelText('Traduction English de common.save')).toHaveValue('Save')
     // AR : valeur statique du catalogue (pas de surcharge).
     expect(screen.getByLabelText('Traduction العربية de common.save')).toBeInTheDocument()
+  })
+})
+
+describe('TP-39 traductions : réseau coupé', () => {
+  it('la saisie reste et une phrase paraît près du bouton', async () => {
+    parametresApi.saveTranslationOverrides.mockRejectedValueOnce(new Error('Network Error'))
+    await renderSection()
+    const cellule = await screen.findByLabelText('Traduction Français de common.save')
+    fireEvent.change(cellule, { target: { value: 'Garder' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer/ }))
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(cellule).toHaveValue('Garder')
   })
 })

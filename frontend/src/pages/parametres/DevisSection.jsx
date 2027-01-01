@@ -18,6 +18,8 @@ import {
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
 import EchecLecture from './EchecLecture'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 /* WIR225/QG9 — Le « % de variation par défaut » des variantes de devis vivait
    sur `CompanyProfile.variante_pct` et n'était réglable NULLE PART : le seul
@@ -105,6 +107,7 @@ export default function DevisSection({
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
   const [variantePctSaving, setVariantePctSaving] = useState(false)
+  const retourVariante = useResultatEnregistrement(variantePct)
 
   // CCAT101 — lien profond `#prestations-ci` (depuis le catalogue stock) :
   // amène le bloc « Prestations C&I » à l'écran au montage.
@@ -134,12 +137,11 @@ export default function DevisSection({
     setVariantePctSaving(true)
     try {
       await ventesApi.setVarianteConfig(variantePct)
-      toast.success('Pourcentage de variation enregistré.')
+      retourVariante.reussir()
     } catch (err) {
-      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : on l'affiche
-      // tel quel plutôt qu'un message maison qui la masquerait.
-      toast.error(err?.response?.data?.detail
-        ?? 'Enregistrement du pourcentage impossible.')
+      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : elle est reprise
+      // telle quelle dans la phrase.
+      retourVariante.echouer(err)
     } finally {
       setVariantePctSaving(false)
     }
@@ -231,6 +233,7 @@ export default function DevisSection({
                     Enregistrer
                   </Button>
                 )}
+                <EtatEnregistrement resultat={retourVariante.resultat} />
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Les trois variantes générées sont réduite (−p %), standard et

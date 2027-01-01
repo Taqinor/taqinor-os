@@ -11,6 +11,8 @@ import toutesLesPages from './toutesLesPages'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 /* ============================================================================
    WIR154 — Administration Notifications (Paramètres > Notifications). Quatre
@@ -150,6 +152,7 @@ function CalendrierPanel() {
   const [saving, setSaving] = useState(false)
   const [holForm, setHolForm] = useState({ date: '', nom: '', recurrent_annuel: false })
   const recaler = useBrouillonGarde(wh)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(wh)
 
   const load = () => {
     setLoading(true)
@@ -178,8 +181,8 @@ function CalendrierPanel() {
       })
       setWh(versEcran(r.data))
       recaler()
-      toast.success('Calendrier ouvré enregistré.')
-    } catch (e) { toastErreurNonAffichee(e, 'Enregistrement impossible (réservé admin ?).') }
+      reussir()
+    } catch (e) { echouer(e) }
     finally { setSaving(false) }
   }
   const ajouterFerie = async () => {
@@ -218,6 +221,7 @@ function CalendrierPanel() {
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
         </div>
         <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>
+        <EtatEnregistrement resultat={resultat} />
       </div>
 
       <h4 className="mb-1 mt-3 text-sm font-semibold">Jours fériés</h4>

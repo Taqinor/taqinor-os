@@ -113,3 +113,16 @@ describe('EmailSection — AMSG89 rappel de RDV sujet seul', () => {
     expect(document.getElementById('pe-email-corps-en-envoi_devis')).not.toBeNull()
   })
 })
+
+describe('TP-39 e-mail : réseau coupé', () => {
+  it('la saisie reste et une phrase paraît près du bouton', async () => {
+    parametresApi.saveEmailTemplates.mockRejectedValue(new Error('Network Error'))
+    render(<EmailSection />)
+    const sujet = await screen.findByDisplayValue('Votre devis {reference}')
+    fireEvent.change(sujet, { target: { value: 'Nouveau sujet' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(sujet).toHaveValue('Nouveau sujet')
+  })
+})

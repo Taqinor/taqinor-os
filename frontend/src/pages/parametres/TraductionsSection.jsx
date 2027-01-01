@@ -15,7 +15,8 @@ import { RotateCcw, Save, CheckCircle2, Search, X } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { CATALOGS, LOCALES, useI18n } from '../../i18n'
 import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '../../ui'
-import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Libellés des colonnes de langue (ordre d'affichage = ordre du cadre N93).
@@ -57,7 +58,8 @@ export default function TraductionsSection() {
   // drafts = { `${locale}:${key}`: value } édités mais pas encore enregistrés.
   const [drafts, setDrafts] = useState({})
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(drafts)
+  const saved = Boolean(resultat?.ok)
   const [q, setQ] = useState('')
 
   useEffect(() => {
@@ -115,8 +117,8 @@ export default function TraductionsSection() {
       setDrafts({})
       // Effet immédiat : le provider i18n adopte les nouvelles surcharges.
       setOverrides(fresh)
-      marquerEnregistre(setSaved)
-    } catch (e) { toastEnregistrementImpossible(e) } finally { setSaving(false) }
+      reussir()
+    } catch (e) { echouer(e) } finally { setSaving(false) }
   }
 
   return (
@@ -214,6 +216,7 @@ export default function TraductionsSection() {
                 ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
                 : <><Save className="size-4" aria-hidden="true" /> Enregistrer{dirtyCount ? ` (${dirtyCount})` : ''}</>}
             </Button>
+            {!saved && <EtatEnregistrement resultat={resultat} />}
             {dirtyCount > 0 && (
               <span className="text-xs text-muted-foreground">
                 {dirtyCount} modification{dirtyCount > 1 ? 's' : ''} non enregistrée{dirtyCount > 1 ? 's' : ''}.

@@ -174,3 +174,14 @@ describe('AERR147 — suppressions confirmées', () => {
     apiMock.getRoutingRules.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 })
+
+describe('TP-39 calendrier : « Enregistré » près du bouton', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('paraît après succès', async () => {
+    const user = userEvent.setup()
+    await rendreCalendrier()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le calendrier' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+  })
+})

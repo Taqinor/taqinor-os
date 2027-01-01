@@ -9,6 +9,7 @@ import ReglesApprobationAchatSection from './ReglesApprobationAchatSection'
 import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
 
 /* ============================================================================
    WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -44,6 +45,7 @@ export default function AchatsParametresPage() {
   const {
     id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
   } = useFormulaireReglages(emptyForm)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(form)
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }  // AERR124 — fini le « Enregistrer » muet
@@ -91,9 +93,13 @@ export default function AchatsParametresPage() {
           tolerance_quantite_pct: data.tolerance_quantite_pct ?? f.tolerance_quantite_pct,
         }))
         recaler()
+        reussir()
         toast.success('Paramètres achats enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch((err) => {
+        echouer(err)
+        toast.error(frErr(err, "L'enregistrement a échoué."))
+      })
       .finally(() => setSaving(false))
   }
 
@@ -125,7 +131,7 @@ export default function AchatsParametresPage() {
           Réglages illisibles — paramètres achats non lus, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <FormulaireReglages onSubmit={submit} saving={saving} disabled={!id || echecLecture}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat} disabled={!id || echecLecture}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

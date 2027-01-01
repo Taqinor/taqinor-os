@@ -14,7 +14,7 @@ import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '../../ui'
 import { SectionTitle } from './peComponents'
 import { BoutonEnregistrer } from './SectionEnregistrement'
-import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import { useResultatEnregistrement } from './enregistrement'
 import useBrouillonGarde from './useBrouillonGarde'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
@@ -51,7 +51,7 @@ function DomaineList({ domaine, label, hint, icon }) {
   const [rows, setRows] = useState(null) // null = en cours de chargement
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(rows)
   const recaler = useBrouillonGarde(rows)
 
   const charger = useCallback(() => suivre('liste',
@@ -91,8 +91,8 @@ function DomaineList({ domaine, label, hint, icon }) {
       const res = await parametresApi.saveStatuts(domaine, payload)
       setRows((res.data?.results ?? payload).map(x => ({ ...x })))
       recaler()
-      marquerEnregistre(setSaved)
-    } catch (e) { toastEnregistrementImpossible(e) } finally { setSaving(false) }
+      reussir()
+    } catch (e) { echouer(e) } finally { setSaving(false) }
   }
 
   return (
@@ -154,7 +154,7 @@ function DomaineList({ domaine, label, hint, icon }) {
               ))}
             </div>
 
-            <BoutonEnregistrer save={save} saving={saving} saved={saved} />
+            <BoutonEnregistrer save={save} saving={saving} resultat={resultat} />
           </>
         )}
       </CardContent>

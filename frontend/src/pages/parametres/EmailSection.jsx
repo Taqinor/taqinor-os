@@ -14,6 +14,8 @@ import { toast } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
 import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
 // paire sujet/corps repliable par langue ; l'arabe se saisit de droite à gauche.
@@ -31,7 +33,8 @@ export default function EmailSection() {
   // n'est touché ici ; `apps.ventes.email_service` résout ce modèle au moment
   // de l'envoi réel (fallback sur le défaut usine si rien n'est personnalisé).
   const [templates, setTemplates] = useState([])
-  const [templatesSavedCle, setTemplatesSavedCle] = useState(null)
+  const [cleRetour, setCleRetour] = useState(null)
+  const { resultat, reussir, echouer, effacer } = useResultatEnregistrement(templates)
   const recaler = useBrouillonGarde(templates)
 
   useEffect(() => {
@@ -50,7 +53,8 @@ export default function EmailSection() {
     setTemplates(ts => ts.map(t => (t.cle === cle ? { ...t, [field]: value } : t)))
 
   const saveTemplate = async (t) => {
-    setTemplatesSavedCle(null)
+    setCleRetour(t.cle)
+    effacer()
     try {
       const res = await parametresApi.saveEmailTemplates([
         {
@@ -61,16 +65,16 @@ export default function EmailSection() {
       ])
       setTemplates(res.data.results ?? res.data)
       recaler()
-      setTemplatesSavedCle(t.cle)
+      reussir()
     } catch (e) {
-      toast.error(frenchError(e, 'Enregistrement impossible.'))
+      echouer(e)
     }
   }
 
   // Réinitialise ce modèle au texte par défaut usine (round-trip serveur pour
   // rester la source de vérité — jamais de valeur devinée côté client).
   const resetTemplate = async (t) => {
-    setTemplatesSavedCle(null)
+    effacer()
     try {
       const res = await parametresApi.saveEmailTemplates([
         { cle: t.cle, sujet: t.sujet_defaut, corps: t.corps_defaut },
@@ -208,9 +212,9 @@ export default function EmailSection() {
               ))}
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 <Button type="button" size="sm"
-                        variant={templatesSavedCle === t.cle ? 'success' : 'default'}
+                        variant={cleRetour === t.cle && resultat?.ok ? 'success' : 'default'}
                         onClick={() => saveTemplate(t)}>
-                  {templatesSavedCle === t.cle ? (
+                  {cleRetour === t.cle && resultat?.ok ? (
                     <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
                   ) : 'Enregistrer'}
                 </Button>
@@ -218,6 +222,7 @@ export default function EmailSection() {
                         onClick={() => resetTemplate(t)}>
                   <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
                 </Button>
+                {cleRetour === t.cle && !resultat?.ok && <EtatEnregistrement resultat={resultat} />}
               </div>
             </div>
           ))}

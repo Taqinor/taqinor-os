@@ -113,3 +113,19 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     expect(screen.queryByTestId('cgv-pro')).toBeNull()
   })
 })
+
+describe('TP-39 documents : l’échec reste à côté du bouton', () => {
+  it('le champ nommé par le serveur est dit, la saisie reste', async () => {
+    const user = userEvent.setup()
+    updateDocumentTemplates.mockRejectedValue({ response: { status: 400,
+      data: { cgv_titre: ['Titre trop long.'] } } })
+    await rendre()
+    await user.click(screen.getByRole('button', { name: /Ajouter une puce — CGV industrielles/ }))
+    await user.type(screen.getByLabelText('Puce 1 — CGV industrielles'), 'Réserves.')
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(alerte).toHaveTextContent('Titre trop long.')
+    expect(screen.getByLabelText('Puce 1 — CGV industrielles')).toHaveValue('Réserves.')
+  })
+})

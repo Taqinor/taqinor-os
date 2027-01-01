@@ -426,3 +426,14 @@ describe('AERR56 — lecture rejetée : jamais enregistrable', () => {
     expect(getTariffSettings).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('TP-39 tarification : réseau coupé', () => {
+  it('une phrase reste à côté du bouton', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue(new Error('Network Error'))
+    await rendreVierge()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    expect(await screen.findByText(/Non enregistré, votre saisie est gardée\./))
+      .toHaveAttribute('role', 'alert')
+  })
+})
