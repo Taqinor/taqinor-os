@@ -302,3 +302,12 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Corrections envoyées à la session écran A ; `lead_stage` sur les lignes du contrôle + refus serveur demandés à la session serveur A.
 - Deux sessions cloud de plus demandées à 14:10 UTC : écran B (`suivi/ecran-b` : SE17, SE18, SE23, SE24) et serveur B (`suivi/serveur-b` : SS24, SS23, SS25, SS31, SS22).
 - ERP d'essai rendu à « fiche ». Aucune tâche cochée (rien n'est fusionné).
+
+## 01/01/2027, ~19:00 UTC — PR 1821 fusionnée, 34 tâches cochées
+
+- **PR 1821** (serveur, suite) fusionnée à 18:12 UTC (`d9ad2c2444`). Calepinage prévenue (lot en attente de déploiement, ligne pour la commerciale). Non déployé.
+- **Cochées (34)** sur preuve recoupée (audit de la session serveur + vérificateur opus en contexte neuf, tests lus sur `origin/main`, CI verte) : 015, 023, 031, 033, 050, 054, 055, 062, 070, 071, 073, 074, 075, 076, 079, 080, 081, 082, 083, 084, 085, 086, 202, 203, 229, 236, 238, 248, 267, 268, 269, 277, 278, 289. Tableau : scratchpad `AUDIT-PREUVE-SERVEUR-d9ad2c24.md`. Réserves notées : 055 (gestes à la main prouvés dans `tests_suivi_e19_parquer_au_froid.py`), 203 (portée essayée par `owner`), 079 (`par_type` non vérifié), 086/087 (seuls les appels sont comptés, départ à 10 h).
+- **Proches du but** : 247 (une assertion sur la cohorte), 097 (clé `ancien`), 218 (description), 262 (test « deux requêtes pour 50 leads »), 263 et 234 (texte du cahier à corriger), 220 (non tenu).
+- **PR 1826** (écrans) : tête `3f5b39a579` (groupe7 + main), CI en cours avec rouges à lire ; livraison ERP d'essai relancée après abandon mémoire.
+- **Fiche** : a pris les huit demandes de `DEMANDES-A-FICHE-2027-01-01.md` pour sa PR `l5-crm-fiche/fiche` ; sa 1819 est sortie de la file (correction en cours).
+- Sessions cloud C (écran, serveur) demandées à ~18:40 UTC ; les cartes B retirées.
