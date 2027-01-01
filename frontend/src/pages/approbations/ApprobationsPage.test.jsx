@@ -315,3 +315,39 @@ describe('ApprobationsPage — L5 F4 le message du serveur est affiché', () => 
     expect(await approuver(new Error('boom'))).toBe('Décision impossible.')
   })
 })
+
+describe('ApprobationsPage — L5 F5 échec partiel d’une décision en masse', () => {
+  async function toutSelectionner() {
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /Tout sélectionner/i })[0])
+  }
+
+  it('approbation : le motif de chaque échec est montré', async () => {
+    reportingApi.deciderApprobationsEnMasse.mockResolvedValueOnce({ data: { resultats: [
+      { source: 'automation', id: 1, ok: true },
+      { source: 'installations', id: 7, ok: false, detail: 'Accès refusé.' },
+    ] } })
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    await toutSelectionner()
+    await userEvent.click(screen.getByRole('button', { name: /Approuver la sélection/ }))
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith(
+      '1 traitée(s), 1 échec(s). Réquisition R-007 : Accès refusé.'))
+    erreur.mockRestore()
+  })
+
+  it('refus : la ligne en échec reste ouverte avec son motif saisi et la raison', async () => {
+    reportingApi.deciderApprobation.mockImplementationOnce(() => Promise.resolve({ data: {} }))
+      .mockImplementationOnce(() => Promise.reject({ response: { data: { detail: 'Accès refusé.' } } }))
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    await toutSelectionner()
+    await userEvent.click(screen.getByRole('button', { name: /Refuser la sélection/ }))
+    await userEvent.type(screen.getByLabelText('Motif du refus — Règle X'), 'Doublon')
+    await userEvent.type(screen.getByLabelText('Motif du refus — Réquisition R-007'), 'Hors budget')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le refus' }))
+    expect(await screen.findByText('Accès refusé.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motif du refus — Règle X')).toBeNull()
+    expect(screen.getByLabelText('Motif du refus — Réquisition R-007')).toHaveValue('Hors budget')
+    erreur.mockRestore()
+  })
+})

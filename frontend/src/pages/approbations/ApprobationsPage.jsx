@@ -406,11 +406,18 @@ function ApprobationsFileTab() {
       const res = await reportingApi.deciderApprobationsEnMasse(payload, decision, '')
       const resultats = res.data?.resultats ?? []
       const ok = resultats.filter((r) => r.ok).length
-      const ko = resultats.length - ok
-      if (ko === 0) {
+      const echecs = resultats.filter((r) => !r.ok)
+      if (echecs.length === 0) {
         toast.success(`${ok} demande(s) traitée(s).`)
       } else {
-        toast.error(`${ok} traitée(s), ${ko} échec(s).`)
+        const raisons = echecs.map((r) => {
+          const ligne = selectedRows.find(
+            (it) => it.source === r.source && String(it.id) === String(r.id))
+          return `${ligne?.libelle || `#${r.id}`} : ${r.detail || 'Action impossible.'}`
+        })
+        toast.error(`${ok} traitée(s), ${echecs.length} échec(s). ${raisons.join(' · ')}`)
+        // Rien n'a abouti : rien à relire, la sélection reste telle quelle.
+        if (ok === 0) return
       }
       clear?.()
       reload()
@@ -439,7 +446,7 @@ function ApprobationsFileTab() {
       const key = `${it.source}-${it.id}`
       return reportingApi.deciderApprobation(it.source, it.id, 'refuser', motifs[key].trim())
         .then(() => ({ ok: true }))
-        .catch(() => ({ ok: false }))
+        .catch((err) => ({ ok: false, detail: err?.response?.data?.detail || 'Action impossible.' }))
     }))
     const ok = resultats.filter((r) => r.ok).length
     const ko = resultats.length - ok
@@ -449,7 +456,20 @@ function ApprobationsFileTab() {
       toast.error(`${ok} refusée(s), ${ko} échec(s).`)
     }
     clear?.()
-    setRefuserMasse(null)
+    if (ko === 0) {
+      setRefuserMasse(null)
+    } else {
+      // Le dialogue reste ouvert sur les seuls échecs : motifs conservés,
+      // raison affichée sous chaque demande.
+      const raisons = Object.fromEntries(
+        items.map((it, i) => [`${it.source}-${it.id}`, resultats[i].detail]))
+      setRefuserMasse((s) => (s ? {
+        ...s,
+        items: items.filter((_, i) => !resultats[i].ok),
+        raisons,
+        submitting: false,
+      } : s))
+    }
     reload()
   }
 
@@ -681,6 +701,11 @@ function ApprobationsFileTab() {
                       } : s))}
                       rows={2}
                     />
+                    {refuserMasse.raisons?.[key] && (
+                      <span role="alert" className="text-xs text-destructive">
+                        {refuserMasse.raisons[key]}
+                      </span>
+                    )}
                   </li>
                 )
               })}
