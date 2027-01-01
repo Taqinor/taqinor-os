@@ -256,7 +256,8 @@ export const SETTINGS_SEARCH_INDEX = [
     champs: { 'mot de passe': '[aria-label="Mot de passe actuel"]' } },
   { tab: 'equipe', terms: ['équipe', 'rôles', 'utilisateurs', 'départements', 'fonctions', 'organisation'] },
   { tab: 'confidentialite', terms: ['confidentialité', 'CNDP', 'données personnelles', 'registre des traitements', 'consentement', 'demandes de personnes'] },
-  { tab: 'messages', terms: ['relances des impayés', 'niveaux de relance', 'message', 'whatsapp', 'darija', 'rappel'] },
+  { tab: 'messages', terms: ['relances des impayés', 'niveaux de relance', 'message', 'whatsapp', 'darija', 'rappel'],
+    champs: { 'niveaux de relance': '[id^="pe-niv-jours-"]' } },
   { tab: 'email', terms: ['email', "compte d'envoi", 'capture entrante'] },
   { tab: 'api', terms: ['api', 'webhooks', "clés d'api"] },
   { tab: 'referentiels', terms: ['cadences de relance commerciale', 'relances des leads', 'référentiels', 'taux de tva', 'conditions de paiement', 'unités de mesure'],
@@ -308,7 +309,8 @@ export function searchSettings(query) {
     .map(({ tab, terms, champs }) => {
       const hits = terms.filter(t => motsNus(t).includes(requete))
       if (!hits.length) return null
-      return { tab, hits, champ: hits.map(h => champs?.[h]).find(Boolean) }
+      const vises = [...new Set(hits.map(h => champs?.[h]).filter(Boolean))]
+      return { tab, hits, champs: vises, champ: vises[0] }
     })
     .filter(Boolean)
 }

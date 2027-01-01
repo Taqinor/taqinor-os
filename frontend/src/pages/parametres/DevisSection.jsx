@@ -375,13 +375,13 @@ export default function DevisSection({
               de « (indicatif) ». Champ VIDÉ ⇒ le délai n'apparaît sur aucun
               document — jamais un forfait déguisé en donnée société. */}
           <div className="pe-grid-2 mt-2.5">
-            <Field label="Délai de visite technique (indicatif ; vide = non affiché)"
+            <Field label="Délai de visite technique" aide="Indicatif. Vide : non affiché."
                    htmlFor="pe-delai-visite">
               <Input id="pe-delai-visite" name="delai_visite_technique"
                      placeholder="48-72 h"
                      value={form.delai_visite_technique} onChange={set} />
             </Field>
-            <Field label="Délai d'installation (indicatif ; vide = non affiché)"
+            <Field label="Délai d’installation" aide="Indicatif. Vide : non affiché."
                    htmlFor="pe-delai-installation">
               <Input id="pe-delai-installation" name="delai_installation"
                      placeholder="7-14 jours ouvrés"

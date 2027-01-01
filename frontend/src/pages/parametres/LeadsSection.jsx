@@ -115,7 +115,7 @@ export default function LeadsSection({
             création manuelle) quand aucun responsable n'est choisi.
           </p>
           <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
-          <Field label="Responsable par défaut des nouveaux leads" htmlFor="pe-resp-leads">
+          <Field label="Responsable des nouveaux leads" htmlFor="pe-resp-leads">
             <Select value={form.responsable_defaut_leads ? String(form.responsable_defaut_leads) : NONE}
                     onValueChange={setFk('responsable_defaut_leads')}>
               <SelectTrigger id="pe-resp-leads"><SelectValue /></SelectTrigger>
@@ -162,7 +162,7 @@ export default function LeadsSection({
             chantiers quand aucun n'est choisi. Laisser vide = le créateur
             du chantier (comportement actuel).
           </p>
-          <Field label="Installateur par défaut des nouveaux chantiers" htmlFor="pe-default-installer">
+          <Field label="Installateur des nouveaux chantiers" htmlFor="pe-default-installer">
             <Select value={form.default_installer ? String(form.default_installer) : NONE}
                     onValueChange={setFk('default_installer')}>
               <SelectTrigger id="pe-default-installer"><SelectValue /></SelectTrigger>
@@ -186,7 +186,7 @@ export default function LeadsSection({
                     onCheckedChange={v => setForm(f => ({ ...f, referral_enabled: v }))} />
             Activer le programme de parrainage
           </label>
-          <ChampMontant administrateur label="Récompense de parrainage par défaut (DH)" htmlFor="pe-referral-reward">
+          <ChampMontant administrateur label="Récompense de parrainage (DH)" htmlFor="pe-referral-reward">
             <Input id="pe-referral-reward" type="number" step="any"
                    name="referral_reward" value={form.referral_reward}
                    onChange={set} />

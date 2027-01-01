@@ -232,7 +232,7 @@ export default function AvanceSection({
           ne change tant que vous ne les modifiez pas.
         </p>
         <div className="pe-grid-2">
-          <Field label="Tarif ONEE moyen (MAD/kWh) — repli sans distributeur" htmlFor="pe-onee">
+          <Field label="Tarif ONEE moyen (MAD/kWh)" aide="Utilisé quand le distributeur n’est pas connu." htmlFor="pe-onee">
             <Input id="pe-onee" type="number" step="any"
                    name="onee_tarif_kwh" value={form.onee_tarif_kwh} onChange={set} />
           </Field>
@@ -302,7 +302,7 @@ export default function AvanceSection({
                      name="password_min_length"
                      value={form.password_min_length} onChange={set} />
             </Field>
-            <Field label="Verrouillage après N échecs (0 = désactivé)" htmlFor="pe-lockout-n">
+            <Field label="Échecs avant verrouillage" aide="0 : jamais de verrouillage." htmlFor="pe-lockout-n">
               <Input id="pe-lockout-n" type="number" step="1" min="0"
                      name="lockout_max_attempts"
                      value={form.lockout_max_attempts} onChange={set} />
@@ -312,13 +312,13 @@ export default function AvanceSection({
                      name="lockout_duration_minutes"
                      value={form.lockout_duration_minutes} onChange={set} />
             </Field>
-            <Field label="Expiration du mot de passe (jours, 0 = jamais)" htmlFor="pe-pw-expiry">
+            <Field label="Expiration du mot de passe (jours)" aide="0 : jamais." htmlFor="pe-pw-expiry">
               <Input id="pe-pw-expiry" type="number" step="1" min="0"
                      name="password_expiry_days"
                      value={form.password_expiry_days} onChange={set} />
             </Field>
             {/* FG26 — rétention RGPD du journal d'audit (0 = illimité). */}
-            <Field label="Rétention du journal d'audit (jours, 0 = illimité)" htmlFor="pe-audit-retention">
+            <Field label="Conservation du journal (jours)" aide="0 : sans limite." htmlFor="pe-audit-retention">
               <Input id="pe-audit-retention" type="number" step="1" min="0"
                      name="audit_retention_days"
                      value={form.audit_retention_days} onChange={set} />
