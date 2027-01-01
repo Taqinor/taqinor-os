@@ -138,10 +138,29 @@ def _installations_items(company):
     return out
 
 
-def _core_workflow_items(company):
+def _etapes_actives(company):
+    """Étapes BPM dont c'est le TOUR : l'étape courante de leur instance, et
+    les membres en attente de son groupe parallèle (NTWFL10).
+
+    ``pending_steps_for_company`` sert TOUTES les étapes ``en_attente`` : le
+    moteur les crée dès le démarrage, donc l'étape 2 était listée, et
+    décidable, avant l'étape 1."""
     from core import workflow as core_workflow
+
+    etapes = core_workflow.pending_steps_for_company(company)
+    groupes = {
+        s.instance_id: s.step_def.groupe_parallele for s in etapes
+        if s.ordre == s.instance.etape_courante}
+    return [
+        s for s in etapes
+        if s.ordre == s.instance.etape_courante
+        or (groupes.get(s.instance_id)
+            and s.step_def.groupe_parallele == groupes[s.instance_id])]
+
+
+def _core_workflow_items(company):
     out = []
-    for step in core_workflow.pending_steps_for_company(company):
+    for step in _etapes_actives(company):
         out.append({
             'source': 'workflow',
             'id': step.id,
@@ -442,7 +461,7 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
         else:  # workflow
             from core import workflow as core_workflow
             step = next(
-                (s for s in core_workflow.pending_steps_for_company(company)
+                (s for s in _etapes_actives(company)
                  if s.id == int(obj_id)), None) if obj_id else None
             if step is None:
                 return 404, {'detail': 'Introuvable.'}
@@ -567,7 +586,7 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
 
     voulus = set(ids_par_item.values())
     steps = [
-        s for s in core_workflow.pending_steps_for_company(company)
+        s for s in _etapes_actives(company)
         if s.id in voulus
     ]
     trouves = {s.id for s in steps}

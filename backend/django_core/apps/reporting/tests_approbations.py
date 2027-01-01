@@ -726,3 +726,55 @@ class TestNtai37EndpointTrierIa(ApprobationsBase):
         self.assertIn('score_ia', items[0])
         self.assertIn('raison_ia', items[0])
         self.assertTrue(items[0]['raison_ia'])
+
+
+class TestEtapesDansLOrdre(ApprobationsBase):
+    """Une étape d'un circuit ne se voit ni ne se décide avant son tour."""
+
+    def _instance(self, code, groupes):
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code=code, nom=code)
+        for ordre, groupe in enumerate(groupes, start=1):
+            WorkflowStepDefinition.objects.create(
+                definition=wf, ordre=ordre, nom=f'Étape {ordre}',
+                groupe_parallele=groupe)
+        instance = core_workflow.demarrer_workflow(
+            wf, self.company, self.company, user=self.user)
+        return instance, list(instance.step_instances.order_by('ordre'))
+
+    def _servies(self, instance):
+        """Étapes de ``instance`` servies par la boîte, par identifiant."""
+        resp = self.api.get(self._url() + '?source=workflow')
+        siennes = set(instance.step_instances.values_list('pk', flat=True))
+        return [it['id'] for it in resp.data['items'] if it['id'] in siennes]
+
+    def _decider(self, step, decision='approuver', motif=''):
+        return self.resp_api.post(self._url() + 'decider/', {
+            'source': 'workflow', 'id': step.pk, 'decision': decision,
+            'motif': motif}, format='json')
+
+    def test_etape_2_invisible_et_refusee_avant_l_etape_1(self):
+        instance, (un, deux) = self._instance('ordre_seq', [None, None])
+        self.assertEqual(self._servies(instance), [un.pk])
+        for decision, motif in (('approuver', ''), ('refuser', 'Non')):
+            resp = self._decider(deux, decision, motif)
+            self.assertEqual(resp.status_code, 404, resp.data)
+        lot = self.resp_api.post(self._url() + 'decider-en-masse/', {
+            'items': [{'source': 'workflow', 'id': deux.pk}],
+            'decision': 'approuver', 'motif': ''}, format='json')
+        self.assertEqual(
+            [r['ok'] for r in lot.data['resultats']], [False], lot.data)
+        deux.refresh_from_db()
+        self.assertEqual(deux.statut, deux.STATUT_EN_ATTENTE)
+
+        self.assertEqual(self._decider(un).status_code, 200)
+        self.assertEqual(self._servies(instance), [deux.pk])
+        self.assertEqual(self._decider(deux).status_code, 200)
+
+    def test_groupe_parallele_decidable_dans_les_deux_sens(self):
+        instance, (a, b, suite) = self._instance('ordre_par', [1, 1, None])
+        self.assertEqual(self._servies(instance), [a.pk, b.pk])
+        self.assertEqual(self._decider(b).status_code, 200)
+        self.assertEqual(self._servies(instance), [a.pk])
+        self.assertEqual(self._decider(a).status_code, 200)
+        self.assertEqual(self._servies(instance), [suite.pk])
