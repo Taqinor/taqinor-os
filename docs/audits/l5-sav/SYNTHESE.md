@@ -229,3 +229,41 @@ Recommandation en premier. Les décisions ASAV90 à 95 ne sont pas reposées.
 3. **Écran réel** (poste) : chronométrer G1, G2, G3 et recompter les clics sur l'ERP d'essai, à 1440 et 375 px.
 4. **Contre-vérifier I3** : les constats « code I3 » (XS-S3, S5, S6, S11, doublon de XS-F16).
 5. **Demander au distributeur marocain** ses papiers de garantie et sa procédure de retour. Rien ne les remplace.
+
+## 9. Contre-vérification des affirmations (ajout du 01/01/2027, après la synthèse)
+
+Deux agents neufs ont repris les 94 affirmations de `recherche/A-RECOUPER.md`, 45 recherches chacun
+(`recherche/CONTRE-VERIF-1.md`, `recherche/CONTRE-VERIF-2.md`). **Aucune page n'a pu être ouverte** : l'outil de
+lecture est refusé par le réseau de cet environnement (« getaddrinfo ENOTFOUND »). C'est donc une deuxième recherche
+indépendante, pas une lecture. La lecture page ouverte reste due par le poste (section 8).
+
+| Verdict | Nombre |
+|---|---|
+| Confirmé par une deuxième recherche | 46 |
+| Nuancé | 27 |
+| Contredit | 1 |
+| Non retrouvé | 20 |
+| Confirmé page lue | 0 |
+
+Ce que cela change dans le tableau des exigences :
+
+| Exigence | Correction |
+|---|---|
+| XS-F1 | Un seul témoignage net « numéro reçu puis plus rien » (les n° 1 et 2 sont le même client). Le besoin reste porté par notre code (V1 n° 2) ; la preuve d'utilisateurs passe de « convergent » à « isolé ». D1 reste à poser |
+| XS-F2 | Intercom : la vue du client n'est dite que pour « soumis » et « en cours ». Jobber : le lien peut redemander l'e-mail ou 4 chiffres du téléphone après 14 jours. Option à ajouter à D2 : redemander les 4 derniers chiffres du téléphone quand le lien est ancien |
+| XS-F3 | L'échec du montage SMS « pièce arrivée » n'est pas retrouvé ; la demande existe. Sans effet sur l'exigence |
+| XS-F9 | Les témoignages « main-d'œuvre payée » sont moins nets que dit (un auteur sans date, un devis de 300 EUR mal situé). Le besoin reste ; ne citer aucun montant |
+| XS-F10 | Huawei : la pièce non renvoyée « peut être facturée », pas « réputée achetée ». Sungrow : 14 jours vient d'un formulaire australien de 2017, une autre version dit 4 semaines. Confirme l'option 1 de D4 : aucun délai prérempli |
+| XS-F15 | MaintainX : l'onglet « History » est d'abord le journal des changements de la fiche. La référence nommée devient « à relire » |
+| XS-F18 | MaintainX : demande par QR sans compte confirmée ; le rattachement d'office à l'appareil n'est pas retrouvé |
+| XS-F19 | « 0 à 97 % » mesure les gestes réellement faits alors que tout était coché, pas la part de fausses coches. L'exigence reste « Proposée » |
+| XS-S3 | Front dit aujourd'hui « at risk » puis « overdue ». Sans effet |
+| XS-S7 | Jobber hors ligne : la perte d'une note en attente est retrouvée ; la conservation des photos ne l'est pas. Odoo : seule l'actualisation FORCÉE efface les données locales. Renforce l'option 1 de D11 |
+| XS-S8 | Baymard : les 20 % portent sur des filtres actifs non visibles, pas sur leur conservation au retour de la fiche. La moitié « puces visibles » est fondée ; la moitié « gardés au retour » n'a plus de source |
+| XS-B3 | **Contredit** : le badge Stripe a six types, pas quatre. Sans effet sur l'exigence (mot + icône + couleur, rouge réservé au retard), mais ne plus écrire « quatre » |
+| XS-B4 | Zendesk : le panneau de contexte est fermé par défaut selon le résumé. Notre choix « contexte ouvert à côté du fil » est donc le nôtre, pas le leur |
+| XS-B5 | L'idée « l'attente paraît plus courte » vient d'un article de presse, pas de la designer citée |
+| XS-B7 | Le fil Odoo cité parle d'une grande image vide ; « 3 auteurs » n'est pas vérifiable. Reste « Proposée, à constater chez nous » |
+
+Les 20 « non retrouvés » (n° 3, 5, 8, 16, 21, 22, 23, 34, 39, 53, 54, 56, 57, 69, 71, 75, 81, 84, 89, 90) ne fondent
+plus rien tant que le poste n'a pas ouvert leur page. Aucune exigence « Gardée » ne repose sur eux seuls.
