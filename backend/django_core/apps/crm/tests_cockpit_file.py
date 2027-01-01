@@ -350,7 +350,7 @@ class OrdreNeufCopiesTests(_Base):
     def _tetes(self):
         return {nom: copie() for nom, copie in self._copies().items()}
 
-    def test_les_neuf_copies_rendent_le_meme_ordre(self):
+    def test_les_dix_copies_rendent_le_meme_ordre(self):
         for rang in INSERTION:
             self._poser(*JEU_TRI[rang])
         noms = list(self._copies())
@@ -880,6 +880,27 @@ class ArriveesDuWeekEndTests(_Base):
         self._arrivee(_a(5, 9, 30))                # lundi, ouvert
         self.assertEqual(
             self._a_l_heure(LUNDI), (2, [vendredi_soir, dimanche]))
+
+    def test_aucune_heure_de_rappel_n_est_annoncee(self):
+        """L5S-276 (décision du 01/01/2027) — la demande du week-end ne
+        promet aucune heure : ni champ servi, ni heure dans une phrase."""
+        self._arrivee(_a(4, 11))
+        gel = frozen(LUNDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+        data = api.get(URL, {'scope': 'all'}).data
+        (ligne,) = data['results']
+        self.assertEqual(ligne['groupe'], fs.ARRIVEES)
+        self.assertEqual(
+            [cle for cle in ligne if 'annonce' in cle], [])
+        self.assertIsNone(ligne['rappel_convenu_le'])
+        self.assertIsNone(data['file']['prochain_rappel_promis_a'])
+        phrases = [json.dumps(ligne['phrase'], ensure_ascii=False), data['file']['ordre_phrase'],
+                   *(g['titre'] for g in data['file']['groupes'])]
+        for phrase in phrases:
+            self.assertNotRegex(phrase, r'\d{1,2}\s?(h|:)\s?\d{0,2}')
 
     def test_mardi_le_groupe_est_absent(self):
         self._arrivee(_a(4, 11))
