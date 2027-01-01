@@ -52,3 +52,49 @@ class AccesClientTests(TestCase):
         with override_settings(PUBLIC_BASE_URL=''):
             provisionner_compte_portail_client(self.co, self.client_crm.pk)
         self.assertNotIn('/portail/client', mail.outbox[0].body)
+
+    def _ligne(self):
+        r = self.api.get(f'/api/django/portail/comptes-portail/{self.compte.pk}/')
+        return r.json()
+
+    def test_pt06_mail_non_parti_dit_identifiant_montre_et_renvoi_possible(self):
+        self.assertEqual(self._ligne()['identifiant'], '')  # aucun accès ouvert
+        with override_settings(**SANS_ENVOI):
+            r = self._post('provisionner-acces').json()
+            self.assertFalse(r['email_envoye'])
+            self.assertEqual((r['username'], r['adresse']), ('bennani@example.invalid', ADRESSE))
+            user = CustomUser.objects.get(portail_client_id=self.client_crm.pk)
+            avant = user.password
+            r = self._post('renvoyer-identifiants')
+            self.assertEqual((r.status_code, r.json()['email_envoye']), (200, False), r.content)
+            user.refresh_from_db()
+            self.assertEqual(user.password, avant)  # rien n'a changé
+        self.assertEqual(self._ligne()['identifiant'], 'bennani@example.invalid')
+        # L'adresse était fausse : corrigée sur la fiche, le renvoi la suit.
+        Client.objects.filter(pk=self.client_crm.pk).update(email='juste@example.invalid')
+        r = self._post('renvoyer-identifiants')
+        self.assertTrue(r.json()['email_envoye'], r.content)
+        self.assertEqual(mail.outbox[-1].to, ['juste@example.invalid'])
+        user.refresh_from_db()
+        mot_de_passe = mail.outbox[-1].body.split('Mot de passe temporaire : ')[1].split('\n')[0]
+        self.assertTrue(user.check_password(mot_de_passe))
+        self.assertTrue(user.must_change_password)
+        self.assertNotIn(mot_de_passe, r.content.decode())
+
+    def test_pt06_renvoi_refuse_sans_acces_ou_revoque_ou_sans_droit(self):
+        self.assertEqual(self._post('renvoyer-identifiants').status_code, 409)
+        self._post('provisionner-acces')
+        CustomUser.objects.filter(portail_client_id=self.client_crm.pk).update(is_active=False)
+        r = self._post('renvoyer-identifiants')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('révoqué', r.json()['detail'])
+        autre = Company.objects.create(nom='Autre', slug='pt-autre')
+        etranger = ComptePortailClient.objects.create(
+            company=autre, client=Client.objects.create(company=autre, nom='X', email='x@example.invalid'),
+            token_acces='token-pt-autre')
+        self.assertEqual(self._post('renvoyer-identifiants', etranger).status_code, 404)
+        simple = CustomUser.objects.create_user(
+            username='pt-simple', password='motdepasse-test-1234', company=self.co,
+            role=Role.objects.create(company=self.co, nom='pt-resp', permissions=['crm_voir', 'crm_modifier']))
+        self.api.force_authenticate(user=simple)
+        self.assertEqual(self._post('renvoyer-identifiants').status_code, 403)

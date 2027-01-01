@@ -453,11 +453,13 @@
 - frontend/src/api/portailApi.js :: photos -> /api/django/portail/mes-chantiers/<>/photos
     detail:texte, results:inconnu
 - frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
-    actif:inconnu, cree:inconnu, detail:inconnu, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
+    actif:inconnu, adresse:inconnu, cree:inconnu, detail:inconnu, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
 - frontend/src/api/portailApi.js :: recherche -> /api/django/portail/client/recherche
     groups:inconnu, query:inconnu
 - frontend/src/api/portailApi.js :: regenererJeton -> /api/django/portail/comptes-portail/<>/regenerer-jeton
     detail:texte, token_apercu:inconnu
+- frontend/src/api/portailApi.js :: renvoyerIdentifiants -> /api/django/portail/comptes-portail/<>/renvoyer-identifiants
+    detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference
     langue:inconnu, langues_disponibles:inconnu
 - frontend/src/api/publicapiApi.js :: getCatalogue -> /api/django/publicapi/catalogue
@@ -1620,7 +1622,7 @@
 - frontend/src/api/parametresApi.js :: updateUniteMesure -> /api/django/parametres/unites-mesure/<>  [UniteMesureSerializer]
     champs: actif, code, id, libelle
 - frontend/src/api/portailApi.js :: patch -> /api/django/portail/comptes-portail/<>  [ComptePortailClientSerializer]
-    champs: actif, client, client_nom, date_creation, derniere_connexion, email, id, token_apercu
+    champs: actif, client, client_nom, date_creation, derniere_connexion, email, id, identifiant, token_apercu
 - frontend/src/api/recordsApi.js :: createTag -> /api/django/records/tags  [TagSerializer]
     champs: couleur, created_at, id, nom
 - frontend/src/api/recordsApi.js :: deleteTag -> /api/django/records/tags/<>  [TagSerializer]

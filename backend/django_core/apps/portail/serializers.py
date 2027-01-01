@@ -148,18 +148,24 @@ class ComptePortailClientSerializer(SameCompanyFKSerializerMixin,
     # non réutilisable ; le lien complet ne s'obtient que par l'action dédiée
     # et tracée ``lien-acces``, et ``regenerer-jeton`` invalide l'ancien.
     token_apercu = serializers.SerializerMethodField()
+    # PT-06 — « accès ouvert ou non », et sous quel nom (annotation de la vue).
+    identifiant = serializers.SerializerMethodField()
 
     client_nom = NomLie('client')
 
     class Meta:
         model = ComptePortailClient
         fields = [
-            'id', 'client', 'client_nom', 'email', 'token_apercu', 'actif',
+            'id', 'client', 'client_nom', 'email', 'identifiant', 'token_apercu', 'actif',
             'derniere_connexion', 'date_creation',
         ]
         read_only_fields = [
             'token_apercu', 'derniere_connexion', 'date_creation',
         ]
+
+    @extend_schema_field(serializers.CharField())
+    def get_identifiant(self, obj):
+        return getattr(obj, 'identifiant_acces', None) or ''
 
     @extend_schema_field(serializers.CharField())
     def get_token_apercu(self, obj):

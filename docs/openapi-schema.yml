@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5570, operations: 8458, components: 4362}
+counts: {paths: 5572, operations: 8460, components: 4362}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2657,6 +2657,7 @@ operations:
 - post /api/django/portail/comptes-portail/{id}/lien-acces/ -> django_portail_comptes_portail_lien_acces_create
 - post /api/django/portail/comptes-portail/{id}/provisionner-acces/ -> django_portail_comptes_portail_provisionner_acces_create
 - post /api/django/portail/comptes-portail/{id}/regenerer-jeton/ -> django_portail_comptes_portail_regenerer_jeton_create
+- post /api/django/portail/comptes-portail/{id}/renvoyer-identifiants/ -> django_portail_comptes_portail_renvoyer_identifiants_create
 - get /api/django/portail/demandes-ticket-portail/ -> django_portail_demandes_ticket_portail_list
 - post /api/django/portail/demandes-ticket-portail/ -> django_portail_demandes_ticket_portail_create
 - delete /api/django/portail/demandes-ticket-portail/{id}/ -> django_portail_demandes_ticket_portail_destroy
@@ -6933,6 +6934,7 @@ operations:
 - post /api/v1/portail/comptes-portail/{id}/lien-acces/ -> v1_portail_comptes_portail_lien_acces_create
 - post /api/v1/portail/comptes-portail/{id}/provisionner-acces/ -> v1_portail_comptes_portail_provisionner_acces_create
 - post /api/v1/portail/comptes-portail/{id}/regenerer-jeton/ -> v1_portail_comptes_portail_regenerer_jeton_create
+- post /api/v1/portail/comptes-portail/{id}/renvoyer-identifiants/ -> v1_portail_comptes_portail_renvoyer_identifiants_create
 - get /api/v1/portail/demandes-ticket-portail/ -> v1_portail_demandes_ticket_portail_list
 - post /api/v1/portail/demandes-ticket-portail/ -> v1_portail_demandes_ticket_portail_create
 - delete /api/v1/portail/demandes-ticket-portail/{id}/ -> v1_portail_demandes_ticket_portail_destroy

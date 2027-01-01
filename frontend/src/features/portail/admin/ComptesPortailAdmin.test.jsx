@@ -16,6 +16,7 @@ vi.mock('../../../api/portailApi', () => ({
         creer: vi.fn(),
         patch: vi.fn(),
         provisionnerAcces: vi.fn(),
+        renvoyerIdentifiants: vi.fn(),
         lienAcces: vi.fn(),
         regenererJeton: vi.fn(),
       },
@@ -184,6 +185,36 @@ describe('ComptesPortailAdmin — PACT96', () => {
     await waitFor(() => expect(screen.getAllByText('c@d.ma').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('button', { name: /Provisionner l'accès/ })[0])
     await waitFor(() => expect(portailApi.admin.comptes.provisionnerAcces).toHaveBeenCalledWith(7))
+    expect(await screen.findByText('Accès portail créé — mot de passe temporaire envoyé par email.')).toBeTruthy()
+  })
+
+  it('PT-06 — e-mail non parti : dit, identifiant et adresse montrés, renvoi proposé', async () => {
+    const ligne = { id: 7, client: 4, client_nom: 'Omar Tazi', email: 'c@d.ma', actif: true }
+    portailApi.admin.comptes.liste
+      .mockResolvedValueOnce({ data: enveloppe([ligne]) })
+      .mockResolvedValue({ data: enveloppe([{ ...ligne, identifiant: 'c@d.ma' }]) })
+    portailApi.admin.comptes.provisionnerAcces.mockResolvedValue({ data: {
+      username: 'c@d.ma', adresse: 'https://erp.test/portail/client', email_envoye: false,
+      detail: 'Accès portail créé — e-mail non opérationnel : identifiants non envoyés.',
+    } })
+    portailApi.admin.comptes.renvoyerIdentifiants.mockResolvedValue({ data: {
+      username: 'c@d.ma', email_envoye: true, detail: 'Nouveaux identifiants envoyés à c@d.ma.',
+    } })
+    const succes = vi.spyOn(toast, 'success')
+    renderPage(<ComptesPortailAdmin />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Provisionner l'accès/ }))[0])
+    const echec = await screen.findByRole('alert')
+    expect(echec.textContent).toContain('identifiants non envoyés')
+    expect(echec.textContent).toContain('Identifiant : c@d.ma')
+    expect(echec.textContent).toContain('https://erp.test/portail/client')
+    expect(succes).not.toHaveBeenCalled()
+    fireEvent.click(within(echec).getByRole('button', { name: 'Renvoyer par e-mail' }))
+    expect(portailApi.admin.comptes.renvoyerIdentifiants).not.toHaveBeenCalled()
+    await confirmer('Renvoyer')
+    expect(await screen.findByText('Nouveaux identifiants envoyés à c@d.ma.')).toBeTruthy()
+    expect(portailApi.admin.comptes.renvoyerIdentifiants).toHaveBeenCalledWith(7)
+    expect((await screen.findAllByRole('button', { name: 'Renvoyer les identifiants à c@d.ma' })).length)
+      .toBeGreaterThan(0)
   })
 })
 

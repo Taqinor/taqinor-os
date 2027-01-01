@@ -410,6 +410,68 @@ def provisionner_compte_portail_client(company, client_id, avec_envoi=False, adr
         user, mot_de_passe, company, adresse=adresse))
 
 
+class RenvoiImpossible(Exception):
+    """PT-06 — pas d'accès à renvoyer, ou accès fermé : dit tel quel au bureau."""
+
+
+def _titulaires_portail_client():
+    """Les comptes utilisateur TITULAIRES de l'espace client : ouverts par le
+    bureau, jamais un collègue entré par invitation."""
+    from authentication.models import CustomUser
+
+    from .models import InvitationPortail
+    return CustomUser.objects.filter(
+        portee=CustomUser.PORTEE_PORTAIL_CLIENT,
+    ).exclude(pk__in=InvitationPortail.objects.filter(
+        utilisateur_cree__isnull=False).values('utilisateur_cree')).order_by('id')
+
+
+def avec_identifiant(comptes):
+    """PT-06 — ``comptes`` avec ``identifiant_acces`` : le nom d'utilisateur du
+    titulaire, ``None`` tant qu'aucun accès n'est ouvert."""
+    from django.db.models import OuterRef, Subquery
+    return comptes.annotate(identifiant_acces=Subquery(
+        _titulaires_portail_client().filter(
+            company_id=OuterRef('company_id'),
+            portail_client_id=OuterRef('client_id')).values('username')[:1]))
+
+
+def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
+    """PT-06 — Nouveau mot de passe temporaire, envoyé à l'e-mail ACTUEL de la
+    fiche client (une adresse corrigée est le cas courant). Rend ``(user,
+    envoye)``. Le mot de passe ne change QUE si le message est parti : sinon le
+    client perdrait un accès que personne ne pourrait lui redonner. Jamais
+    rendu à l'appelant ; ses séances ouvertes se ferment."""
+    from django.db import transaction
+    from django.utils.crypto import get_random_string
+
+    from apps.crm.selectors import get_company_client
+    from authentication.selectors import revoke_user_sessions
+
+    client = get_company_client(company, client_id) if company and client_id else None
+    user = None if client is None else _titulaires_portail_client().filter(
+        company=company, portail_client_id=client.id).first()
+    if user is None:
+        raise RenvoiImpossible("Aucun accès n'est ouvert pour ce client.")
+    if not user.is_active:
+        raise RenvoiImpossible("L'accès de ce client est révoqué : rouvrez-le d'abord.")
+    email = (getattr(client, 'email', '') or '').strip()
+    if not email:
+        raise RenvoiImpossible(MESSAGE_PROVISIONNEMENT_SANS_EMAIL)
+    mot_de_passe = get_random_string(LONGUEUR_MOT_DE_PASSE_TEMPORAIRE)
+    with transaction.atomic():
+        user.email = email
+        user.must_change_password = True
+        user.set_password(mot_de_passe)
+        user.save(update_fields=['email', 'must_change_password', 'password'])
+        envoye = _envoyer_identifiants_portail(user, mot_de_passe, company, adresse=adresse)
+        if envoye:
+            revoke_user_sessions(user)
+        else:
+            transaction.set_rollback(True)
+    return user, envoye
+
+
 def phrase_du_provisionnement(cree, envoye):
     """Le résultat dit au bureau — AMSG58 : « envoyé » seulement si l'e-mail
     est réellement parti."""
