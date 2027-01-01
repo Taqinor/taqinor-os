@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
 import { ClipboardCheck, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
-import { estAutoriseEntree } from '../../../../router/moduleGating'
+import { estAutoriseEntree, masqueeAuMenu } from '../../../../router/moduleGating'
 import { usePointsControle } from '../controle/pointsControle'
 import { ADRESSE_CONTROLE } from '../libellesSuivi'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
@@ -35,14 +35,17 @@ export default function RailCrm({ config }) {
   const role = useSelector((s) => s.auth?.role) || 'normal'
   const permissions = useSelector((s) => s.auth?.permissions)
   const roleNom = useSelector((s) => s.auth?.role_nom)
+  const profil = useSelector((s) => s.auth?.user)
   const { pathname, search } = useLocation()
   const [ouvert, setOuvert] = useState(false)
   // L5S-160 — ce que la page a lu du contrôle : en rouge sur sa tuile ; rien à voir ou rien de lu : rien.
   const points = usePointsControle()
   const droits = [role, permissions, roleNom]
-  const tuiles = TUILES.filter((t) => peutOuvrir(config, t.to, droits))
-  const plus = (config?.nav?.items ?? [])
-    .filter((it) => estAutoriseEntree(it, ...droits) && !tuiles.some((t) => t.to === it.to))
+  const items = config?.nav?.items ?? []
+  const masquee = (to) => items.some((it) => it.to === to && masqueeAuMenu(it, profil))
+  const tuiles = TUILES.filter((t) => peutOuvrir(config, t.to, droits) && !masquee(t.to))
+  const plus = items
+    .filter((it) => estAutoriseEntree(it, ...droits) && !masquee(it.to) && !tuiles.some((t) => t.to === it.to))
   // L'entrée la plus précise couvre le chemin : « /crm » (Clients) ne prend pas tout le CRM.
   const courante = `${pathname}${search}`.startsWith(ADRESSE_CONTROLE) ? ADRESSE_CONTROLE : [...tuiles, ...plus]
     .filter((e) => couvre(e.to, pathname))

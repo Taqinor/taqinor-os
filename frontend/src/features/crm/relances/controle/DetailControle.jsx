@@ -167,7 +167,7 @@ function BlocException({
   const reste = bloc.total - lignes.length
   return (
     <div data-testid={`controle-exception-${liste.cle}`}>
-      <h5 className="text-sm font-semibold">
+      <h4 className="text-sm font-semibold">
         <button
           type="button" aria-expanded={ouvert} aria-controls={id} onClick={onBasculer}
           className="focus-ring flex w-full items-center gap-1.5 rounded-md py-1 text-left"
@@ -178,7 +178,7 @@ function BlocException({
           <span>{liste.titre(seuils)}</span>
           <Badge tone={liste.tone} data-testid={`controle-total-${liste.cle}`}>{nombre(bloc.total)}</Badge>
         </button>
-      </h5>
+      </h4>
       {ouvert && (
         <div id={id} className="mt-1 flex flex-col gap-1.5">
           <ul className="flex flex-col gap-1.5">
@@ -218,7 +218,7 @@ export function Exceptions({ exceptions, seuils, navigate }) {
   })
   return (
     <section data-testid="controle-exceptions" className="flex flex-col gap-1.5">
-      <h4 className="text-sm font-semibold">À traiter en priorité</h4>
+      <h3 className="text-sm font-semibold">À traiter en priorité</h3>
       {presentes.length === 0 ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Forme glyphe="●" className="text-success" />
@@ -252,7 +252,7 @@ export function DetailParEtape({ parType }) {
   if (!parType || parType.length === 0) return null
   return (
     <section data-testid="controle-detail">
-      <h4 className="text-sm font-semibold">
+      <h3 className="text-sm font-semibold">
         <button
           type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)}
           className="focus-ring flex items-center gap-1.5 rounded-md py-1 text-left"
@@ -262,7 +262,7 @@ export function DetailParEtape({ parType }) {
             : <ChevronRight className="size-4 shrink-0" aria-hidden="true" />}
           Détail par étape
         </button>
-      </h4>
+      </h3>
       {ouvert && (
         <div id={id} className="mt-1 flex flex-col gap-1.5">
           <TableauDefilant enveloppe="overflow-x-auto" className="w-full text-xs">
@@ -334,11 +334,11 @@ export function PremierContactEtResultats({ donnees }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <section className="rounded-lg border border-border p-3" data-testid="controle-premier-contact">
-        <h4 className="text-sm font-semibold">Premier contact</h4>
+        <h3 className="text-sm font-semibold">Premier contact</h3>
         <p className="mt-1 text-sm text-muted-foreground">{phrasePremierContact(donnees.premier_contact)}</p>
       </section>
       <section className="rounded-lg border border-border p-3" data-testid="controle-resultats">
-        <h4 className="text-sm font-semibold">Résultats de la période</h4>
+        <h3 className="text-sm font-semibold">Résultats de la période</h3>
         <p className="mt-1 text-sm text-muted-foreground">{phraseResultats(donnees.resultats)}</p>
       </section>
     </div>
@@ -354,7 +354,7 @@ export function CommentLire({ seuils }) {
   const lignes = lignesLecture(seuils)
   return (
     <section data-testid="controle-comment-lire">
-      <h4 className="text-xs font-medium text-muted-foreground">
+      <h3 className="text-xs font-medium text-muted-foreground">
         <button
           type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)}
           className="focus-ring flex items-center gap-1.5 rounded-md py-1 text-left hover:text-foreground"
@@ -364,7 +364,7 @@ export function CommentLire({ seuils }) {
             : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
           Comment lire ce bloc
         </button>
-      </h4>
+      </h3>
       {ouvert && (
         <ul id={id} className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
           {lignes.map((ligne) => (

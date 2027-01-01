@@ -167,17 +167,12 @@ def client_credit_warning(client, montant_ttc_nouveau=None):
     Lecture seule — jamais de blocage, uniquement utilisé pour les avertissements.
     """
     from decimal import Decimal
-    # Import local pour éviter les cycles crm ↔ ventes au module scope.
-    from apps.ventes.models import Facture
-    STATUTS_OUVERTS = (
-        Facture.Statut.EMISE.value, Facture.Statut.EN_RETARD.value,
-    )
+    # Import local pour éviter les cycles crm ↔ facturation au module scope.
+    from apps.facturation.selectors import factures_ouvertes_du_client
     # montant_du de chaque facture ouverte (TTC − payé − avoirs).
-    factures_ouvertes = Facture.objects.filter(
-        client=client, statut__in=STATUTS_OUVERTS,
-    ).prefetch_related('paiements', 'avoirs')
     encours = sum(
-        (f.montant_du for f in factures_ouvertes), Decimal('0'))
+        (f.montant_du for f in factures_ouvertes_du_client(client)),
+        Decimal('0'))
 
     plafond = getattr(client, 'plafond_credit', None)
     depasse = plafond is not None and encours > plafond
@@ -225,16 +220,12 @@ def credit_hold_check(client, *, retard_jours_seuil=0):
     None, 'jours_retard_max': int}``. Lecture seule ; ne bloque RIEN par
     elle-même — c'est l'appelant (ventes) qui décide de refuser l'action
     selon ``CompanyProfile.credit_hold_actif``."""
-    from apps.ventes.models import Facture
+    from apps.facturation.selectors import factures_ouvertes_du_client
     warning = client_credit_warning(client)
 
     jours_retard_max = 0
     if retard_jours_seuil and retard_jours_seuil > 0:
-        ouvertes = Facture.objects.filter(
-            client=client,
-            statut__in=(Facture.Statut.EMISE, Facture.Statut.EN_RETARD),
-        ).prefetch_related('paiements', 'avoirs')
-        for f in ouvertes:
+        for f in factures_ouvertes_du_client(client):
             if f.montant_du > 0:
                 jours_retard_max = max(jours_retard_max, f.jours_retard)
 

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { toastSuccess } from '../../../../lib/toast'
 import { Button } from '../../../../ui'
-import { SUITES_A_POSER, peutClasser } from '../libellesSuivi'
+import { SUITES_A_POSER, estAuFroid, peutClasser } from '../libellesSuivi'
 import { dateRendue, jourCourt } from '../datesSuivi'
 import { ChoixSobres, SansDore } from '../marqueSuivi'
 import NoterConfier from '../NoterConfier'
@@ -49,7 +49,10 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
   const [ouvert, setOuvert] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState('')
+  // Au Froid (servi, ou appris du refus) : la fiche se reprend, « Poser une suite » serait refusé.
+  const [froide, setFroide] = useState(() => estAuFroid(ligne))
   const gestes = (GESTES[cle] ?? CLOSE)
+    .map((g) => (g === 'suite' && froide ? 'reprendre' : g))
     .filter((g) => (g === 'classer' ? peutClasser(ligne) : g !== 'reporter' || ligne.etape))
   // Le type de la suite à poser, et les jours travaillés qu'un panneau à date lit en s'ouvrant.
   const [type, setType] = useState('appel')
@@ -74,7 +77,15 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
       const { data } = await appel()
       toastSuccess(typeof dire.fait === 'function' ? dire.fait(data) : dire.fait)
       if (dire.reste) { fermer(); onEcrit?.() } else onSortie()
-    } catch (err) { setRefus(phraseRefus(err)) }
+    } catch (err) {
+      const phrase = phraseRefus(err)
+      // La fiche est passée au Froid entre-temps : le refus se lit sur la ligne, à côté de son geste de sortie.
+      if (ouvert === 'suite' && err?.response?.status === 409 && phrase.includes(`« ${NOMS.reprendre} »`)) {
+        setFroide(true)
+        setOuvert(null)
+      }
+      setRefus(phrase)
+    }
     setOccupe(false)
   }
   const reprendre = () => envoyer(
@@ -82,7 +93,7 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
     { fait: `${ligne.lead_nom} est de nouveau suivie : une étape « Décider la suite » est posée.` },
   )
   const poser = ({ rappelLe, rappelHeure, note }) => envoyer(
-    () => suiviApi.poserSuite(ligne.lead, { type, rappel_le: rappelLe, rappel_heure: rappelHeure, ...(note && { note }) }),
+    () => suiviApi.poserSuite(ligne.lead, { type, rappel_le: rappelLe, ...(rappelHeure && { rappel_heure: rappelHeure }), ...(note && { note }) }),
     {
       fait: (data) => {
         const posee = dateRendue(data)
@@ -92,14 +103,14 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
   )
   const reporter = ({ rappelLe, rappelHeure, note }) => envoyer(
     () => (note
-      ? suiviApi.reporterAvecNote(ligne.etape, { rappel_le: rappelLe, rappel_heure: rappelHeure, note })
-      : crmApi.reporterRelanceEtape(ligne.etape, { rappel_le: rappelLe, rappel_heure: rappelHeure })),
+      ? suiviApi.reporterAvecNote(ligne.etape, { rappel_le: rappelLe, ...(rappelHeure && { rappel_heure: rappelHeure }), note })
+      : crmApi.reporterRelanceEtape(ligne.etape, { rappel_le: rappelLe, ...(rappelHeure && { rappel_heure: rappelHeure }) })),
     {
       // D2 — la date RENDUE par le serveur, jamais celle qui a été choisie.
       fait: (data) => {
         const posee = dateRendue(data)
         if (!posee) return 'Étape reportée.'
-        const deplacee = posee.rappel_le !== rappelLe || posee.rappel_heure !== rappelHeure
+        const deplacee = posee.rappel_le !== rappelLe || (rappelHeure && posee.rappel_heure !== rappelHeure)
         return `Étape reportée : ${jourCourt(posee.rappel_le)}, ${posee.rappel_heure}${deplacee ? ' (replacée sur une heure ouverte)' : ''}.`
       },
       reste: !reportSort(cle),

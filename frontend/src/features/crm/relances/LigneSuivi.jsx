@@ -11,6 +11,8 @@ import { envoyerDirect, reponseDirecte } from './envoiFait'
 import RetourAppel from './RetourAppel'
 import GrilleIssues from './GrilleIssues'
 import { enregistrerAppel, useRetourAppel } from './appelPasse'
+import { dansUnChamp } from '../../taches/lib/clavierListe'
+import { dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { telHref } from '../../../lib/contactLinks'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { erreursDuRefus, estRefusNomme, nommerErreurs } from './refusGeste'
@@ -267,6 +269,14 @@ export default function LigneSuivi(props) {
     setRefus(''); setHors(null)
     setTimeout(() => racine.current?.querySelector(`[data-code="${hors}"]`)?.focus(), 0)
   }
+  // L5S-179 — Échap ferme le panneau ouvert, et rien d'autre ; dans un champ ou sous une fenêtre, il ne lui appartient pas.
+  const fermerAuClavier = (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || dansUnChamp(e.target) || dialogueParDessus(racine.current) || (!hors && !ouvert)) return
+    e.preventDefault()
+    if (hors) { fermerHors(); return }
+    setAppel(false); setOuvert(false)
+    racine.current?.querySelector('.cs-ligne__phrase')?.focus()
+  }
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
     // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
@@ -353,6 +363,7 @@ export default function LigneSuivi(props) {
     <li
       ref={racine} className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}
       data-ouverte={ouvert ? 'oui' : undefined} data-traitee={!actif && suiteTraitee ? 'oui' : undefined}
+      onKeyDown={fermerAuClavier}
       onClickCapture={() => disposition?.agir(etape.id)} onFocusCapture={() => disposition?.agir(etape.id)}
     >
       <div className="cs-ligne__rang">

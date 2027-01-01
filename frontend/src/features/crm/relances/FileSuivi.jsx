@@ -44,6 +44,11 @@ export function useFiltreEtTranche(vue) {
     garde: (etape) => filtre === 'tout' || categorie(etape) === filtre,
     libelleVide: FILTRES.find((f) => f.value === filtre)?.libelleVide,
     voirSuite: () => setTranche({ cle, limite: limite + TRANCHE }),
+    // Tout montrer jusqu'à la ligne de ce rang : sans filtre, par tranches entières.
+    montrerJusqua: (rang) => {
+      setFiltre('tout')
+      setTranche({ cle: `${vue}|tout`, limite: TRANCHE * Math.ceil((rang + 1) / TRANCHE) })
+    },
   }
 }
 
@@ -89,7 +94,7 @@ export function SuiteFile({ reste, onSuite }) {
   )
 }
 
-export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = null, avis = '', children, ...reste }) {
+export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = null, avis = '', onAide, children, ...reste }) {
   const marquer = (evenement) => {
     let ligne = evenement.target.closest?.(LIGNE)
     const dessous = ligne?.closest('[data-dessous]')
@@ -106,7 +111,9 @@ export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = nul
       </div>
       {bandeau && <div className="cs-file__bandeau">{bandeau}</div>}
       <p role="status" className={avis ? 'cs-file__avis' : 'sr-only'} data-testid="avis-file">{avis}</p>
-      <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.</p>
+      <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.
+        {onAide && <button type="button" className="cs-file__aide focus-ring" onClick={onAide}>Clavier : <kbd>?</kbd></button>}
+      </p>
     </Piece>
   )
 }

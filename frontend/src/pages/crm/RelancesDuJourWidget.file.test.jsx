@@ -645,7 +645,8 @@ describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
       jouer('Client Deux', entree)
       await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
       expect(animer).not.toHaveBeenCalled()
-      expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true')
+      // La marque suit le départ de la ligne au rendu d'après.
+      await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
       expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
     })
 
@@ -1171,6 +1172,29 @@ describe('L5S-137 ce qui arrive est annoncé, rien ne bouge sans clic', () => {
     expect(screen.getByText('Ordre servi.')).toBeInTheDocument()
   })
 
+  it('C3 « Afficher » déplie le groupe, va au-delà des 50 premières lignes et mène à la demande neuve', async () => {
+    compter.mockResolvedValue({ data: { nouvelles: 1, promis_dus: 0 } })
+    const vus = []
+    const dorigine = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function voir() { vus.push(this.getAttribute('data-ligne')) }
+    try {
+      const groupee = { ...file, groupes: [{ cle: 'en_retard', titre: 'En retard' }] }
+      const vieilles = Array.from({ length: 60 }, (_, i) => ({ ...APPEL, id: 2000 + i, lead: 3000 + i, lead_nom: `Ancien ${i}`, groupe: 'en_retard' }))
+      crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(vieilles, groupee))
+      monterDisposee()
+      const plier = await screen.findByRole('button', { name: /^En retard/ })
+      fireEvent.click(plier)
+      await act(async () => {})
+      const neuve = { ...APPEL, id: 799, lead: 899, lead_nom: 'Client Neuf', groupe: 'en_retard' }
+      crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([...vieilles, neuve], groupee))
+      await revenir()
+      fireEvent.click(await screen.findByRole('button', { name: 'Afficher' }))
+      await waitFor(() => expect(document.querySelector('[data-ligne="799"]')?.contains(document.activeElement)).toBe(true))
+      expect(vus).toContain('799')
+      expect(screen.getByRole('button', { name: /^En retard/ })).toHaveAttribute('aria-expanded', 'true')
+    } finally { Element.prototype.scrollIntoView = dorigine }
+  })
+
   it('un compte qui n’arrive pas ne dit rien et ne vide rien', async () => {
     compter.mockRejectedValue(new Error('Network Error'))
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(CINQ, file))
@@ -1208,6 +1232,16 @@ describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
   it('la réponse porte une autre étape : les deux sont nommées', async () => {
     await passer('CONTACTED')
     expect(bandeau()).toHaveTextContent(`Ce geste a fait passer la fiche de « ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} ».`)
+  })
+  it('« Client joint » sur un premier contact : le passage est dit aussi', async () => {
+    serveurVivant(CINQ.map((e) => ({ ...e, lead_stage: 'NEW' })))
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, lead_stage: 'CONTACTED' } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Il a répondu' }))
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: /^Client joint/ }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent(`« ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} »`))
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls[0][0]).toBe(700)
   })
   it('la même étape : aucune phrase', async () => {
     await passer('NEW')
@@ -1294,5 +1328,106 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
     fireEvent.click(ecrire)
     await act(async () => {})
     expect(lien(MESSAGE)).toBeInTheDocument()
+  })
+})
+
+describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
+  const matchMediaDorigine = window.matchMedia
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => { window.matchMedia = matchMediaDorigine; window.localStorage.clear() })
+  const ouvrirAuClavier = async () => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+  const touche = (key, options) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...options })
+  const marquee = () => document.querySelector('[data-marquee] .cs-ligne__nom').textContent
+  const phrase = (nom) => ligneDe(nom).querySelector('.cs-ligne__phrase')
+  const ecritures = () => [crmApi.marquerRelanceEtapeFait, crmApi.marquerRelanceEtapeSautee, crmApi.reporterRelanceEtape,
+    crmApi.arreterCadence, crmApi.annulerRelanceEtape].reduce((n, f) => n + f.mock.calls.length, 0)
+
+  it('L5S-179 flèches, J et K : la file entière se parcourt, sans sortir de ses bords', async () => {
+    await ouvrirAuClavier()
+    for (const [t, nom] of [['ArrowDown', 'Deux'], ['j', 'Trois'], ['ArrowDown', 'Quatre'], ['j', 'Cinq'], ['j', 'Cinq'],
+      ['k', 'Quatre'], ['ArrowUp', 'Trois'], ['k', 'Deux'], ['k', 'Un'], ['ArrowUp', 'Un']]) {
+      touche(t)
+      expect(marquee()).toBe(`Client ${nom}`)
+      expect(phrase(`Client ${nom}`)).toHaveFocus()
+    }
+  })
+
+  it('L5S-179 Entrée ouvre la ligne marquée, Échap la ferme et lui rend le clavier', async () => {
+    await ouvrirAuClavier()
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(phrase('Client Un')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(phrase('Client Un'), { key: 'Escape' })
+    expect(phrase('Client Un')).toHaveAttribute('aria-expanded', 'false')
+    expect(phrase('Client Un')).toHaveFocus()
+    // Le panneau d'un geste se ferme de même, sans rien envoyer.
+    const avant = ecritures()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.keyDown(ligneDe('Client Un').querySelector('[data-dessous] button'), { key: 'Escape' })
+    expect(document.querySelector('[data-dessous]')).toBeNull()
+    expect(ecritures()).toBe(avant)
+  })
+
+  it('L5S-179 P passe la ligne pour cette session, sans rien écrire', async () => {
+    await ouvrirAuClavier()
+    const avant = ecritures()
+    touche('p')
+    await waitFor(() => expect(marquee()).toBe('Client Deux'))
+    expect(ecritures()).toBe(avant)
+  })
+
+  it('L5S-179 dans un champ, avec « g » ou sous une fenêtre, aucune lettre n’agit ; aucune touche seule n’écrit', async () => {
+    await ouvrirAuClavier()
+    const avant = ecritures()
+    const champ = document.body.appendChild(document.createElement('textarea'))
+    for (const key of ['j', 'k', 'p', 'ArrowDown', 'Enter', '?']) fireEvent.keyDown(champ, { key })
+    champ.remove()
+    touche('g'); touche('p')
+    expect(marquee()).toBe('Client Un')
+    expect(screen.queryByTestId('aide-clavier')).toBeNull()
+    for (const key of 'abcdefhiklmnoqrstuvwxyz0123456789'.split('').concat(['Delete', 'Backspace', ' '])) fireEvent.keyDown(document.body, { key })
+    expect(ecritures()).toBe(avant)
+    expect(nomsDeLaFile()).toHaveLength(5)
+    touche('?')
+    fireEvent.keyDown(await screen.findByTestId('aide-clavier'), { key: 'j' })
+    expect(marquee()).toBe('Client Un')
+  })
+
+  it('L5S-179 « ? » montre l’aide ; on y éteint les touches, et le choix est gardé', async () => {
+    await ouvrirAuClavier()
+    touche('?')
+    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces touches dans la file' }))
+    fireEvent.keyDown(screen.getByTestId('aide-clavier'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('aide-clavier')).toBeNull())
+    touche('j')
+    expect(marquee()).toBe('Client Un')
+    cleanup()
+    await ouvrirAuClavier()
+    touche('j')
+    expect(marquee()).toBe('Client Un')
+    fireEvent.click(screen.getByRole('button', { name: /^Clavier/ }))
+    expect(await screen.findByRole('checkbox', { name: 'Utiliser ces touches dans la file' })).not.toBeChecked()
+  })
+
+  it('L5S-180 un geste : une seule annonce, et « Annuler » s’atteint et se joue au clavier', async () => {
+    await ouvrirAuClavier()
+    const dites = new Set()
+    const veille = new MutationObserver(() => document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')
+      .forEach((z) => { if (/Client Un|Appel Un/.test(z.textContent)) dites.add(z.textContent) }))
+    veille.observe(document.body, { subtree: true, childList: true, characterData: true })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Un'))
+    await act(async () => {})
+    veille.disconnect()
+    expect([...dites]).toEqual(['Client Un, Appel Un : Pas de réponse. Annuler est possible.'])
+    const annuler = within(screen.getByTestId('bandeau-geste')).getByRole('button', { name: 'Annuler' })
+    annuler.focus()
+    expect(annuler).toHaveFocus()
+    touche('z', { ctrlKey: true })
+    await waitFor(() => expect(nomsDeLaFile()).toContain('Client Un'))
   })
 })

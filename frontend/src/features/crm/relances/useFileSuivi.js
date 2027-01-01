@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import useGestesSuivi from './useGestesSuivi'
 import { DUREE_REPLI } from './marqueSuivi'
-import { lignesEntieres } from './suiviApi'
 import { toastError } from '../../../lib/toast'
 
 /** La logique de la file « À faire aujourd'hui » : lecture des touches dues et
@@ -32,6 +31,8 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   const demande = useRef(0)
   const segment = useRef(scope)
   const lu = useRef(null)
+  const monte = useRef(true)
+  useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
     const perimee = estPerimee.bind(null, laDemande, demande)
@@ -63,8 +64,9 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // à faire, ou passée à un autre jour que celui montré, quitte la liste ; une panne laisse la ligne telle quelle.
   const relireLead = (lead) => {
     signaler()
-    return crmApi.getRelanceEtapesDues({ lead, scope: 'lead' }, { suppressErrorToast: true }).then((r) => {
-      const servies = new Map(lignesEntieres(r).map((e) => [e.id, e]))
+    return crmApi.getRelanceEtapesDues({ lead, scope: 'lead' }, { suppressErrorToast: true }).then(({ data }) => {
+      if (data?.next) throw new Error('liste partielle')  // cette route rend tout ; une suite annoncée ne se devine pas
+      const servies = new Map((data?.results ?? []).map((e) => [e.id, e]))
       setEtapes((prev) => prev.flatMap((e) => {
         if (e.lead !== lead) return [e]
         const lue = servies.get(e.id)
@@ -86,7 +88,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
       signaler()
       // MRY9/MRY11 — une action peut faire naître une NOUVELLE touche due
       // (report, clôture de cadence…) : refetch silencieux, jamais bloquant.
-      setTimeout(() => { charger() }, 1000)
+      setTimeout(() => { if (monte.current) charger() }, 1000)
     },
     // CAD50 — la touche redevient `a_faire` : la relecture la rend à sa place, dans l'ordre du serveur.
     apresAnnulation: () => { charger(); signaler() },

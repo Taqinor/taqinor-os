@@ -14,6 +14,8 @@ import {
    société) ; au-delà des jours servis, une date précise part telle quelle : c'est le serveur qui juge. */
 
 const HEURE_PAR_DEFAUT = '11:00'
+// Sans heure : rien n'est envoyé, le serveur pose l'étape à la première heure ouverte du jour.
+const SANS_HEURE = ''
 
 export default function ReporterRapide({ etape, joursOuvres, occupe = false, refus = '', bouton = 'Reporter à cette date', libelleDate = 'Reporter au', avant = null, suite = null, onChoisir, onDate, onFerme }) {
   const sansDore = useContext(SansDore)
@@ -43,11 +45,11 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
     if (precise.date < aujourdhui) setErreur('Cette date est déjà passée : choisissez aujourd’hui ou une date à venir.')
     else if (precise.date <= dernier && !servis.includes(precise.date)) {
       setErreur(`${jourCourt(precise.date)} n’est pas un jour travaillé : choisissez-en un autre.`)
-    } else if (!heureOuverte(plageDu(precise.date), precise.heure)) {
+    } else if (precise.heure && !heureOuverte(plageDu(precise.date), precise.heure)) {
       const plage = plageDu(precise.date)
       setErreur(`${precise.heure} est hors des heures ouvertes ce jour-là : de ${plage.debut} à ${plage.fin}${
         plage.pause ? `, sauf de ${plage.pause.debut} à ${plage.pause.fin}` : ''}.`)
-    } else choisir({ rappelLe: precise.date, rappelHeure: precise.heure })
+    } else choisir({ rappelLe: precise.date, ...(precise.heure && { rappelHeure: precise.heure }) })
   }
   const dit = erreur || refus
   return (
@@ -61,14 +63,14 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
       )}
       <div className="cs-report__jours" role="group" aria-label="Jour">
         {jours.map(({ nom, date }, i) => {
-          const h = heureDuJour(plageDu(date), heure)
+          const h = heure === SANS_HEURE ? SANS_HEURE : heureDuJour(plageDu(date), heure)
           return (
             <Button
               key={date} type="button" variant={i || sansDore || precise ? 'outline' : 'default'} className="cs-report__jour" disabled={occupe}
-              onClick={() => choisir({ rappelLe: date, rappelHeure: h })}
+              onClick={() => choisir({ rappelLe: date, ...(h && { rappelHeure: h }) })}
             >
               <span>{nom}</span>
-              <small>{jourCourt(date)}, <bdi dir="ltr">{h}</bdi></small>
+              <small>{jourCourt(date)}, {h ? <bdi dir="ltr">{h}</bdi> : 'sans heure'}</small>
             </Button>
           )
         })}
@@ -98,9 +100,10 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
               aria-describedby={dit ? `${champ}-refus` : undefined} onChange={(e) => changer({ heure: e.target.value })}
             />
           </div>
-          <BoutonDore type="button" disabled={occupe || !precise.date || !precise.heure} onClick={envoyerPrecise}>{bouton}</BoutonDore>
+          <BoutonDore type="button" disabled={occupe || !precise.date} onClick={envoyerPrecise}>{bouton}</BoutonDore>
         </div>
       )}
+      {precise && !precise.heure && <p className="text-xs text-muted-foreground">Sans heure : l’étape se pose à la première heure ouverte de ce jour.</p>}
       {dit && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger" data-testid="refus-report">{dit}</p>}
       {!precise && (
         <div className="cs-report__heures" role="group" aria-label="Heure">
@@ -109,6 +112,9 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
               <bdi dir="ltr">{h}</bdi>
             </BoutonChoix>
           ))}
+          <BoutonChoix type="button" size="sm" choisi={heure === SANS_HEURE} aria-pressed={heure === SANS_HEURE} onClick={() => setHeure(SANS_HEURE)}>
+            Sans heure
+          </BoutonChoix>
         </div>
       )}
       <div className="cs-report__note">
