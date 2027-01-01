@@ -1204,7 +1204,7 @@ def profitability(request):
             'margin': str(margin),              # INTERNE
             'margin_pct': round(margin_pct, 1),  # INTERNE
         })
-    rows.sort(key=lambda r: r['revenue_ht'], reverse=True)
+    rows.sort(key=lambda r: Decimal(r['revenue_ht']), reverse=True)
 
     x = _maybe_xlsx(
         request, 'rentabilite-INTERNE.xlsx',

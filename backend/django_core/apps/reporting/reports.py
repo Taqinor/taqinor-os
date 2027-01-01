@@ -231,9 +231,11 @@ def sales_report(request):
         return p
 
     # FG92 — comparaison périodique (?compare=prev|yoy)
+    # Sans ``from``, la valeur courante porte sur tout l'historique : pas de
+    # fenêtre comparable, donc pas de comparaison.
     comparison = None
     compare = request.query_params.get('compare')
-    if compare in ('prev', 'yoy'):
+    if compare in ('prev', 'yoy') and start:
         if compare == 'prev':
             p_start, p_end = _prior_window(start, end)
         else:

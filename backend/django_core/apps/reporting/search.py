@@ -823,14 +823,15 @@ def notifications(request):
     if not _groupe_permis(request.user, 'ventes.facture'):
         fac_qs = fac_qs.none()
     fac_qs = (scope_queryset(fac_qs, request.user, ['created_by'])
-              .select_related('client').order_by('date_echeance')[:20])
+              .select_related('client').order_by('date_echeance'))
+    nb_factures = fac_qs.count()  # compté avant la coupe de la liste
     factures = [
         {'id': f.id, 'label': f.reference,
          'sublabel': getattr(f.client, 'nom', '') or '',
          # `date` = échéance (sert au tri par urgence côté cloche).
          'date': f.date_echeance.isoformat() if f.date_echeance else None,
          'overdue': bool(f.date_echeance and f.date_echeance < today)}
-        for f in fac_qs
+        for f in fac_qs[:20]
     ]
 
     # ── N83 — signaux maintenance : contrats à renouveler ≤ 90 j + visites
@@ -865,7 +866,7 @@ def notifications(request):
     visites_dues = visites_dues[:20]
 
     return Response({
-        'total': (len(activites) + len(garanties) + len(factures)
+        'total': (len(activites) + len(garanties) + nb_factures
                   + len(renouvellements) + len(visites_dues)),
         'activites_en_retard': activites,
         'garanties_expirantes': garanties,

@@ -67,7 +67,8 @@ class TestSignePerduExclu(TestCase):
 
     def test_signe_perdu_exclu_partout(self):
         # Rapport ventes : funnel SIGNED = 1 (le perdu exclu), gagnés = 1.
-        resp = self.api.get(f'{BASE}/reports/sales/?compare=prev')
+        resp = self.api.get(
+            f'{BASE}/reports/sales/?compare=prev&from={date.today().replace(day=1)}')
         self.assertEqual(resp.status_code, 200)
         funnel = {f['stage']: f['count'] for f in resp.data['funnel']}
         self.assertEqual(funnel[stages.SIGNED], 1)

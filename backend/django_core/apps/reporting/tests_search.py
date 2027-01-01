@@ -382,6 +382,19 @@ class TestNotifications(TestCase):
         self.assertEqual(len(fac), 1)
         self.assertTrue(fac[0]['overdue'])
 
+    def test_total_compte_toutes_les_impayees_au_dela_de_vingt(self):
+        """R9 — la liste est coupée à 20, le compte ne l'est pas."""
+        client = Client.objects.create(company=self.company, nom='C')
+        for i in range(23):
+            Facture.objects.create(
+                company=self.company, reference=f'FAC-NOTIF-{i}', client=client,
+                statut=Facture.Statut.EN_RETARD,
+                date_echeance=date.today() - timedelta(days=10),
+                taux_tva=Decimal('20'), remise_globale=Decimal('0'))
+        resp = self.api.get('/api/django/reporting/notifications/')
+        self.assertEqual(len(resp.data['factures_impayees']), 20)
+        self.assertEqual(resp.data['total'], 23)
+
     def test_structure_keys_present(self):
         resp = self.api.get('/api/django/reporting/notifications/')
         self.assertEqual(resp.status_code, 200)
