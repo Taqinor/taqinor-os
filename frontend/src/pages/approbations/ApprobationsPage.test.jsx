@@ -113,7 +113,8 @@ describe('ApprobationsPage (XKB1/ZCTR7-9 — boîte d’approbations centralisé
 
   it('affiche le badge « En retard » pour les items au-delà du SLA', async () => {
     renderPage(<ApprobationsPage />)
-    expect(await screen.findAllByText('En retard')).not.toHaveLength(0)
+    expect(await screen.findAllByText(/^En retard · attend depuis 5 jours ouvrés$/))
+      .not.toHaveLength(0)
   })
 
   it('approuver une ligne appelle deciderApprobation avec sa source/id', async () => {
@@ -511,5 +512,25 @@ describe('ApprobationsPage — L5 E4 « en retard » d’abord, et le mot est d�
     renderAt('/approbations')
     await screen.findAllByText('Règle X')
     expect(screen.queryByText(/En retard :/)).toBeNull()
+  })
+})
+
+describe('ApprobationsPage — L5 B6 l’attente dite en mots', () => {
+  const ligne = (id, jours, retard = false) => ({
+    source: 'automation', id, libelle: `Demande ${id}`, anciennete_jours: jours, en_retard: retard })
+
+  it('0, 1, 3 jours et en retard ; aucune couleur avant le retard', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce({ data: { total: 4,
+      items: [ligne(1, 0), ligne(2, 1), ligne(3, 3), ligne(4, 6, true)] } })
+    renderAt('/approbations')
+    for (const texte of ['demandé aujourd’hui', 'attend depuis 1 jour ouvré',
+      'attend depuis 3 jours ouvrés']) {
+      const [noeud] = await screen.findAllByText(texte)
+      expect(noeud.className).not.toMatch(/destructive|warning/)
+      expect(noeud.querySelector('[class*="destructive"], [class*="warning"]')).toBeNull()
+    }
+    const [retard] = screen.getAllByText('En retard · attend depuis 6 jours ouvrés')
+    expect(retard.className).toMatch(/text-destructive/)
+    expect(screen.queryByText(/j ouvré\(s\)/)).toBeNull()
   })
 })

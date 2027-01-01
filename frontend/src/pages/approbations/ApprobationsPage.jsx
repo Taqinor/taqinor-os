@@ -56,6 +56,13 @@ function fetchApprobations(params) {
     .then((r) => ({ items: r.data?.items ?? [], slaJours: r.data?.sla_jours }))
 }
 
+// L5 B6 — l'attente en mots ; ancienneté non servie : rien.
+function attenteEnMots(jours) {
+  if (jours === null || jours === undefined) return ''
+  if (jours === 0) return 'demandé aujourd’hui'
+  return `attend depuis ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}`
+}
+
 // Échec de chargement : jamais confondu avec « rien à afficher ».
 function EchecChargement({ titre, onReessayer, ...props }) {
   return (
@@ -550,12 +557,15 @@ function ApprobationsFileTab() {
       cell: (v) => (v === null || v === undefined ? '—' : formatMAD(v)),
     },
     {
-      id: 'anciennete', header: 'Ancienneté', width: 140,
+      id: 'anciennete', header: 'Ancienneté', width: 190,
       accessor: (r) => r.anciennete_jours ?? 0,
+      // Aucune couleur tant que ce n'est pas en retard. `whitespace-normal` :
+      // la carte du téléphone tronquerait la phrase sur une ligne.
       cell: (v, r) => (
-        <span className="flex items-center gap-1.5">
-          {r.anciennete_jours ?? 0} j ouvré(s)
-          {r.en_retard && <Badge tone="danger">En retard</Badge>}
+        <span className={r.en_retard ? 'whitespace-normal font-medium text-destructive' : 'whitespace-normal'}>
+          {r.en_retard
+            ? `En retard · ${attenteEnMots(r.anciennete_jours)}`
+            : attenteEnMots(r.anciennete_jours)}
         </span>
       ),
     },
