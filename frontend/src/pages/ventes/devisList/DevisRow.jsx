@@ -25,7 +25,7 @@ const DEPLIEES = Object.fromEntries(Object.entries(NOMBRE_COLONNES).map(([cle, n
 // Lot 8 (V-B-04, V-B-07) — dans la liste : deux lignes de texte au plus, UNE action et un menu ; un clic ouvre le devis
 // à côté. Sur la fiche, les gestes restent en clair et ce qui s'ouvre se déplie sous la ligne.
 export default function DevisRow({ d, ctx }) {
-  const { selectedIds, toggleSelected, highlightId, superieurStatus, ouvrirDevis, disposition = 'fiche' } = ctx
+  const { selectedIds, toggleSelected, highlightId, superieurStatus, ouvrirDevis, disposition = 'fiche', enAttente } = ctx
   const { locale } = useI18n()
   const calendrierHegirien = useSelector((s) => s.auth.user?.calendrier_hegirien)
   const afficherHegirien = shouldShowHijri({ locale, calendrierHegirien })
@@ -43,7 +43,7 @@ export default function DevisRow({ d, ctx }) {
   return (
     <>
       {/* QX12 — lien profond ?devis=<pk> : la ligne ciblée porte un id ancrable, et le devis s'ouvre à côté. */}
-      <tr id={`devis-row-${d.id}`} aria-current={ouvert ? 'true' : undefined} onClick={fiche ? undefined : auClic}
+      <tr id={`devis-row-${d.id}`} inert={enAttente} aria-current={ouvert ? 'true' : undefined} onClick={fiche ? undefined : auClic}
         className={fiche ? undefined : `devis-ligne${highlightId === d.id ? ' devis-ligne-ouverte' : ''}`}>
         {!compacte && (
           <td>

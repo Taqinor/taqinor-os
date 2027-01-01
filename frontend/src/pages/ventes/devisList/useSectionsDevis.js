@@ -40,7 +40,7 @@ function useVersions(searchParams, montrer) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement du lien profond ?variantes= au montage uniquement (D-ENF22)
   }, [])
   return {
-    versionsOpenId, variantesEtat, ouvrirVersions,
+    versionsOpenId, setVersionsOpenId, variantesEtat, ouvrirVersions,
     basculerVersions: (id) => ouvrirVersions(versionsOpenId === id ? null : id),
   }
 }
@@ -104,9 +104,9 @@ function useLecture(canSeeLectureClient, montrer) {
   }
 }
 
-export function useSectionsDevis({ fiche, searchParams, montrer, devis, lireDetail, role, canSeeLectureClient }) {
+export function useSectionsDevis({ fiche, searchParams, ouvertId, montrer, devis, lireDetail, role, canSeeLectureClient }) {
   const aCote = (id) => { if (!fiche) montrer(id) }
-  const versions = useVersions(searchParams, aCote)
+  const { setVersionsOpenId, ...versions } = useVersions(searchParams, aCote)
   const historique = useHistorique(role, aCote)
   const lecture = useLecture(canSeeLectureClient, aCote)
   // QG11 — toiture (`?design3d=<id>` l'ouvre au montage) ; VNT79 — la vente ; PV43, PV76 — conception et étude.
@@ -117,6 +117,13 @@ export function useSectionsDevis({ fiche, searchParams, montrer, devis, lireDeta
   const [panneauVenteOpenId, setVente] = useState(null)
   const [conceptionOpenId, setConception] = useState(null)
   const [etudeOpenId, setEtude] = useState(null)
+  // Un autre devis est ouvert, ou plus aucun (croix, retour du téléphone, autre page) : ses sections se ferment.
+  const [vu, setVu] = useState(ouvertId)
+  if (!fiche && vu !== ouvertId) {
+    setVu(ouvertId)
+    const posers = [setVersionsOpenId, historique.setHistoOpenId, lecture.setSuiviOpenId, setRoof, setVente, setConception, setEtude]
+    for (const poser of posers) poser((id) => (id === ouvertId ? id : null))
+  }
   const ouvrir = (poser) => (id) => { poser(id); if (id != null) aCote(id) }
 
   // Le plan de toiture et l'étude lisent le devis COMPLET. Un échec referme la section et le dit, sans boucle.
@@ -136,16 +143,9 @@ export function useSectionsDevis({ fiche, searchParams, montrer, devis, lireDeta
     }
   }, [roofOpenId, etudeOpenId, devis, lireDetail])
 
-  const sections = {
+  return {
     ...versions, ...historique, ...lecture,
     roofOpenId, setRoofOpenId: ouvrir(setRoof), panneauVenteOpenId, setPanneauVenteOpenId: ouvrir(setVente),
     conceptionOpenId, setConceptionOpenId: ouvrir(setConception), etudeOpenId, setEtudeOpenId: ouvrir(setEtude),
   }
-  const toutFermer = () => {
-    versions.ouvrirVersions(null)
-    historique.setHistoOpenId(null)
-    lecture.setSuiviOpenId(null)
-    for (const poser of [setRoof, setVente, setConception, setEtude]) poser(null)
-  }
-  return { sections, toutFermer }
 }

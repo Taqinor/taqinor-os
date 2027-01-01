@@ -11,9 +11,9 @@ export function pisteDocument(d) {
   // du BC / d'une facture liée / d'un chantier, jamais via `d.statut` lui-même.
   // refuse/expire = statuts terminaux NÉGATIFS : la piste s'arrête au dernier
   // jalon positif (envoyé) sans jamais franchir « Accepté ».
-  const courante = (d.statut === 'refuse' || d.statut === 'expire' || d.is_expired)
-    ? 'envoye'
-    : d.statut === 'brouillon' ? 'brouillon'
+  // Un brouillon, même expiré, n'a jamais été envoyé.
+  const courante = d.statut === 'brouillon' ? 'brouillon'
+    : (d.statut === 'refuse' || d.statut === 'expire' || d.is_expired) ? 'envoye'
       : d.statut === 'envoye' ? 'envoye'
         : chantierEnCours(d.chantier) ? 'chantier'
           : (d.factures_liees?.length > 0) ? 'facture'

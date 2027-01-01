@@ -32,17 +32,20 @@ function direIgnores(ignores) {
   )
 }
 
-export function BarreBrouillons({ vue, ids, selection, setSelection, relire }) {
+export function BarreBrouillons({ vue, ids, selection, setSelection, relire, enAttente }) {
   const [occupe, setOccupe] = useState(false)
   const ranger = vue === 'vieux'
-  const n = selection.length
+  // Une recherche ou une autre page cache des cases cochées : on n'envoie que ce que l'on voit.
+  const choisis = selection.filter((id) => ids.includes(id))
+  const n = choisis.length
 
   const envoyer = async (lesquels, versRanges, annulable) => {
     setOccupe(true)
     try {
       const { data } = await ventesApi.rangerBrouillons(lesquels, versRanges)
       const faits = data?.ids ?? []
-      setSelection([])
+      // « Annuler » peut venir d'une autre vue : sa sélection n'est pas la nôtre.
+      if (annulable) setSelection((avant) => avant.filter((id) => !lesquels.includes(id)))
       relire()
       if (faits.length) {
         const s = faits.length > 1 ? 's' : ''
@@ -66,7 +69,7 @@ export function BarreBrouillons({ vue, ids, selection, setSelection, relire }) {
     : 'Remettre avec les vieux brouillons'
   return (
     <div className={n ? 'devis-selection devis-selection-active' : 'devis-selection'} role="group"
-      aria-label="Brouillons choisis">
+      aria-label="Brouillons choisis" inert={enAttente}>
       <Checkbox checked={tout} aria-label="Tout cocher sur la page"
         onCheckedChange={() => setSelection(tout ? [] : ids)} />
       <span className="devis-selection-compte" aria-live="polite">
@@ -76,7 +79,7 @@ export function BarreBrouillons({ vue, ids, selection, setSelection, relire }) {
         {n ? 'Tout décocher' : 'Tout cocher'}
       </button>
       {n > 0 && (
-        <Button className="devis-selection-geste" loading={occupe} onClick={() => envoyer(selection, ranger, true)}>
+        <Button className="devis-selection-geste" loading={occupe} onClick={() => envoyer(choisis, ranger, true)}>
           {ranger ? <Archive /> : <Undo2 />} {geste}
         </Button>
       )}

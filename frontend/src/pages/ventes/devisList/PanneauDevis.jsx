@@ -1,5 +1,5 @@
 // Lot 8 (V-B-07, V-B-10, D-VENTES-7) — un devis ouvert à côté de la liste, qui reste visible et utilisable : ce n'est
-// pas une fenêtre, rien n'est bloqué derrière. Sous 1 024 px il prend toute la page. Une ligne sans donnée est omise.
+// pas une fenêtre, rien n'est bloqué derrière. Sous 1 240 px il prend toute la page. Une ligne sans donnée est omise.
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Eye, Mail, MapPin, MessageCircle, Pencil, Phone, X } from 'lucide-react'

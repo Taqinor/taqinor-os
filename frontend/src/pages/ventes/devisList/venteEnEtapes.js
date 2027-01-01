@@ -8,6 +8,9 @@ import { pisteDocument } from './StatutDevis.jsx'
 const positif = (valeur) => (toNumber(valeur) ?? 0) > 0
 const leJour = (mot, valeur) => (valeur ? `${mot} le ${dateCourte(valeur)}` : mot)
 
+// Refusé, expiré ou accepté sans date d'envoi : rien ne dit qu'il est parti d'ici.
+const envoi = (d) => (d.date_envoi || d.statut === 'envoye' ? leJour('envoyé', d.date_envoi) : '')
+
 function accord(d, accepte) {
   if (accepte) {
     const parEquipe = d.signature_info?.signee_par_client === false
@@ -42,7 +45,7 @@ export function venteEnEtapes(d) {
   const { courante } = pisteDocument(d)
   const accepte = !['brouillon', 'envoye'].includes(courante)
   const etapes = [
-    ['devis', 'Devis', courante === 'brouillon' ? ['attente', 'pas encore envoyé'] : ['fait', leJour('envoyé', d.date_envoi)]],
+    ['devis', 'Devis', courante === 'brouillon' ? ['attente', 'pas encore envoyé'] : ['fait', envoi(d)]],
     ['accord', 'Accord', accord(d, accepte)],
     ['facture', 'Facture', facture(d, accepte)],
     ['paye', 'Payé', paye(d, accepte)],

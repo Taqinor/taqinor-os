@@ -69,6 +69,7 @@ import DevisBarre from './devisList/DevisBarre.jsx'
 import PanneauDevis from './devisList/PanneauDevis.jsx'
 import { useDevisOuvert } from './devisList/useDevisOuvert.js'
 import { useSectionsDevis } from './devisList/useSectionsDevis.js'
+import { relireVueCourante, reponseCourante } from './devisList/reponseCourante.js'
 import { useVariantesDevis } from './devisList/useVariantesDevis.js'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 import EntetesTableau from './devisList/EntetesTableau.jsx'
@@ -150,10 +151,10 @@ export default function DevisList({ ficheId = null } = {}) {
   // APX17 — confirmations maison (VX19/L152) : plus une seule popup du système.
   const { confirm, confirmDelete } = useConfirmDialog()
   const [searchParams, setSearchParams] = useSearchParams()
+  const ventes = useSelector(s => s.ventes)
   const {
-    devis, loading, error, devisCount, devisSynthese, devisSyntheseEchec,
-    devisSyntheseChargement, devisOnglets,
-  } = useSelector(s => s.ventes)
+    devis, loading, error, devisCount, devisSynthese, devisSyntheseEchec, devisSyntheseChargement, devisOnglets,
+  } = ventes
   // Lot 7 (V-E-09) — onglet, filtres, tri et page vivent dans l'URL.
   const urlEtat = useListeUrlEtat(searchParams, setSearchParams)
   const {
@@ -240,10 +241,9 @@ export default function DevisList({ ficheId = null } = {}) {
     return r
   }, [page, taillePage, brouillons, onglet, qServeur, statutFilter, showSuperseded, auteurs, clientFiltre, corriges, tri])
   // Relit la page affichée (et la synthèse de l'en-tête) après un geste.
-  const relire = () => dispatch(fiche ? rafraichirDevis(ficheId) : fetchDevis(requete))
-  const nbPages = devisCount ? Math.max(1, Math.ceil(devisCount / taillePage)) : 1
-  // Une page qui n'existe plus (lien gardé, lot rangé, devis supprimés) revient à la première.
-  const pagePerdue = page > 1 && !loading && (error ? /page/i.test(frenchError(error, '')) : page > nbPages && devisCount != null)
+  const relire = () => dispatch(fiche ? rafraichirDevis(ficheId) : relireVueCourante(requete))
+  const { aJour, nbPages, pagePerdue } = reponseCourante(ventes, { requete, page, taillePage, fiche })
+  const vueDAvant = !aJour && !!ventes.devisRequete
   useEffect(() => { if (pagePerdue) ecrire({ page: null }) }, [pagePerdue, ecrire])
   // Une page déjà servie : jamais le squelette pleine page (le champ de
   // recherche resterait démonté pendant la frappe).
@@ -260,30 +260,29 @@ export default function DevisList({ ficheId = null } = {}) {
     const q = query.trim().toLowerCase()
     if (fiche) return devis.filter(d => d.id === ficheId)
     return devis.filter(d => {
+      // Le temps de la lecture, les lignes de la vue d'avant restent (grisées) : rien ne saute.
+      const cherche = !q || [d.reference, d.client_nom].some(v => String(v ?? '').toLowerCase().includes(q))
+      if (vueDAvant) return cherche
       // P95-04 — la recherche montre aussi le devis accepté en cours de révision (servi tant qu'il est la vente en vigueur).
       if (!showSuperseded && d.is_active === false && !(q && d.statut === 'accepte')) return false
       if (statutFilter !== 'tous' && effStatutOf(d) !== statutFilter) return false
       if (equipeId && equipeMembreIds && !equipeMembreIds.has(d.created_by)) return false
-      // Le temps de la lecture, jamais les lignes de la vue d'avant dans celle des brouillons.
       if (brouillons === 'vieux' ? !d.vieux_brouillon : brouillons && !d.range_le) return false
-      if (!q) return true
-      const ref = String(d.reference ?? '').toLowerCase()
-      const client = String(d.client_nom ?? '').toLowerCase()
-      return ref.includes(q) || client.includes(q)
+      return cherche
     })
-  }, [devis, statutFilter, query, showSuperseded, equipeId, equipeMembreIds, fiche, ficheId, brouillons])
+  }, [devis, statutFilter, query, showSuperseded, equipeId, equipeMembreIds, fiche, ficheId, brouillons, vueDAvant])
 
   // Lot 8 (V-B-07) — le devis ouvert à côté de la liste (`?devis=`), et ce qui s'ouvre dedans.
   const ouverture = useDevisOuvert({
-    fiche, searchParams, ecrire, devis, visibles: filteredDevis, loading, pageDejaServie,
-    page, nbPages, taillePage, total: devisCount,
+    fiche, searchParams, ecrire, devis, visibles: filteredDevis, loading: loading || !aJour, pageDejaServie,
+    page, nbPages, taillePage, total: aJour ? devisCount : null,
   })
   const { highlightId, introuvableId, montrer, lireDetail } = ouverture
-  const { sections, toutFermer } = useSectionsDevis({
-    fiche, searchParams, montrer, devis, lireDetail, role, canSeeLectureClient,
+  const sections = useSectionsDevis({
+    fiche, searchParams, ouvertId: highlightId, montrer, devis, lireDetail, role, canSeeLectureClient,
   })
-  const fermerPanneau = () => { toutFermer(); ouverture.fermer() }
-  const large = !useIsMobile('(max-width: 1023px)')
+  // Sous 1 240 px, une liste resserrée ne montrerait plus le client : le devis prend la page.
+  const large = !useIsMobile('(max-width: 1239px)')
   const aCote = ouverture.ouvert ? (large ? 'a-cote' : 'pleine-page') : null
   const variantes = useVariantesDevis({
     accesVariantePct, relire, ecrire, fiche, ouvrirVersions: sections.ouvrirVersions,
@@ -426,7 +425,7 @@ export default function DevisList({ ficheId = null } = {}) {
       // Fiche : le devis n'existe plus, retour à la liste (pas de relecture d'un devis supprimé).
       if (fiche) navigate('/ventes/devis', { replace: true })
       else {
-        if (highlightId === d.id) fermerPanneau()
+        if (highlightId === d.id) ouverture.fermer()
         relire()
       }
     } catch (err) {
@@ -660,7 +659,7 @@ export default function DevisList({ ficheId = null } = {}) {
   const nombreTotal = devisSynthese?.total ?? devisCount ?? devis.length
 
   // Changer de page soi-même referme le devis ouvert : il n'est plus dans ce que l'on regarde.
-  const allerPage = (n) => { toutFermer(); ecrire({ page: n, devis: null, variantes: null, design3d: null }) }
+  const allerPage = (n) => ecrire({ page: n, devis: null, variantes: null, design3d: null })
 
   const toggleSelected = (id) => setSelectedIds(prev =>
     prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
@@ -678,7 +677,7 @@ export default function DevisList({ ficheId = null } = {}) {
   // `versionsOpenId` (seule la ligne ouverte le rend), donc le partager est sûr.
   const disposition = fiche ? 'fiche' : aCote === 'a-cote' ? 'compacte' : brouillons ? 'brouillons' : 'liste'
   const rowCtx = {
-    disposition,
+    disposition, enAttente: !aJour,
     // ACAL345 — état + handlers des flux PDF (SPL204) et d'envoi (SPL205),
     // passés tels quels : DevisRow n'en lit que ce qu'il destructure.
     ...pdf, ...envoi,
@@ -698,7 +697,7 @@ export default function DevisList({ ficheId = null } = {}) {
   // ── ARC49 — Rangée d'en-tête, partagée par le cas « filtre sans résultat » et le mode `renderRow` du moteur.
   const devisHeaderRow = (
     <EntetesTableau disposition={disposition} tri={tri} trier={(t) => ecrire({ tri: t })}
-      toutCoche={allFilteredSelected} basculerTout={toggleSelectAll} />
+      toutCoche={allFilteredSelected} basculerTout={toggleSelectAll} enAttente={!aJour} />
   )
 
   // V-F-03 — { clé d'onglet: nombre } servi ; inconnu = aucun nombre affiché.
@@ -764,7 +763,8 @@ export default function DevisList({ ficheId = null } = {}) {
     )
   }
 
-  const messageVide = loading ? 'Chargement des devis…'
+  const enLecture = loading || (!aJour && !error) || undefined
+  const messageVide = !aJour && error ? 'Cette vue n’a pas pu être lue.' : loading || !aJour ? 'Chargement des devis…'
     : brouillons === 'vieux' ? 'Aucun vieux brouillon : rien à ranger.'
       : brouillons === 'ranges' ? 'Aucun brouillon rangé.'
         : 'Aucun devis ne correspond à ces filtres.'
@@ -799,7 +799,7 @@ export default function DevisList({ ficheId = null } = {}) {
             saveCurrentDevisView={saveCurrentDevisView} />
           {brouillons
             ? <BarreBrouillons vue={brouillons} ids={filteredDevis.map(d => d.id)} selection={selectedIds}
-              setSelection={setSelectedIds} relire={relire} />
+              setSelection={setSelectedIds} relire={relire} enAttente={!aJour} />
             : <BarreLotPdf nombre={selectedIds.length} generer={openBatchPdfModal} effacer={() => setSelectedIds([])} />}
         </>
       )}
@@ -875,7 +875,7 @@ export default function DevisList({ ficheId = null } = {}) {
         />
       )}
 
-      {!fiche && devis.length === 0 && nombreTotal === 0 && !brouillons ? (
+      {!fiche && aJour && devis.length === 0 && nombreTotal === 0 && !brouillons ? (
         <EmptyState
           illustrated
           title="Aucun devis"
@@ -887,11 +887,11 @@ export default function DevisList({ ficheId = null } = {}) {
         /* APX15(b) — LE board Ventes : colonnes = statuts DOCUMENT (règle #4),
            montant en héros, et AUCUNE action d'état par glisser-déposer —
            accepter/refuser restent des actions explicites de la vue liste. */
-        <div id="devis-tableau" className="mt-4">
+        <div id="devis-tableau" className="mt-4" inert={!aJour} aria-busy={enLecture}>
           <DevisKanbanBoard devis={filteredDevis} onOpenDevis={openEdit} />
         </div>
       ) : (
-        <Card id="devis-tableau" aria-busy={loading || undefined} className={fiche ? 'mt-4 overflow-hidden' : 'devis-liste mt-4 overflow-hidden'}>
+        <Card id="devis-tableau" aria-busy={enLecture} className={fiche ? 'mt-4 overflow-hidden' : 'devis-liste mt-4 overflow-hidden'}>
           <div className="overflow-x-auto">
             {filteredDevis.length === 0 ? (
               /* ── ARC49 — Filtre sans résultat : ligne pleine largeur conservée
@@ -943,7 +943,7 @@ export default function DevisList({ ficheId = null } = {}) {
       {!fiche && devisCount != null && devisCount > taillePage && (
         <nav className="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Pages de la liste des devis" data-testid="devis-pagination">
           <span className="text-sm text-muted-foreground">
-            Page {page} sur {nbPages} · {devisCount} devis
+            {aJour ? `Page ${page} sur ${nbPages} · ${devisCount} devis` : `Page ${page}`}
           </span>
           <div className="flex gap-2">
             <Button type="button" size="sm" variant="outline" className="min-h-11"
@@ -951,14 +951,14 @@ export default function DevisList({ ficheId = null } = {}) {
               Page précédente
             </Button>
             <Button type="button" size="sm" variant="outline" className="min-h-11"
-              disabled={page >= nbPages || loading} onClick={() => allerPage(page + 1)}>
+              disabled={page >= nbPages || loading || !aJour} onClick={() => allerPage(page + 1)}>
               Page suivante
             </Button>
           </div>
         </nav>
       )}
 
-      {aCote && <PanneauDevis ouverture={{ ...ouverture, fermer: fermerPanneau }} ctx={rowCtx} pleinePage={!large} />}
+      {aCote && <PanneauDevis ouverture={ouverture} ctx={rowCtx} pleinePage={!large} />}
     </div>
   )
 }
