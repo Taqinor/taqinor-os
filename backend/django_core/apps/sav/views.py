@@ -65,6 +65,7 @@ from .query_params import (
 )
 from .pdf import fiche_synthese_ticket_pdf, rapport_intervention_pdf
 from .pieces_ticket import lignes_devis_reparation, pieces_facturables
+from .selectors_historique import HistoriqueLigneSerializer, historique_equipement
 from .serializers import (
     DowntimeEntreeSerializer, EquipementSerializer, TicketSerializer, TicketActivitySerializer,
     PieceConsommeeSerializer, PieceRetireeSerializer, PretEquipementSerializer,
@@ -426,7 +427,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
                 # NTMOB23 — QR de partage : une LECTURE (le jeton public
                 # existait déjà pour les étiquettes imprimées).
                 'partage_qr',
-                'etiquettes', 'registre_garanties',
+                'etiquettes', 'registre_garanties', 'historique',
                 'estimations_maintenance', 'disponibilite']:
             return [HasPermissionOrLegacy('equipement_voir')()]
         elif self.action in WRITE_ACTIONS + [
@@ -440,6 +441,14 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         elif self.action == 'destroy':
             return [IsAdminRole()]
         return [IsAdminRole()]
+
+    @extend_schema(responses=HistoriqueLigneSerializer(many=True))
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def historique(self, request, pk=None):
+        """XS-F15 — ce qui a déjà été fait sur l'appareil."""
+        return Response(HistoriqueLigneSerializer(
+            historique_equipement(self.get_object(), request.user),
+            many=True).data)
 
     def _check_tenant(self, serializer):
         company = self.request.user.company

@@ -230,3 +230,53 @@ class RemplacementTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         neuf.refresh_from_db()
         self.assertGreaterEqual(neuf.date_fin_garantie, ancien.date_fin_garantie)
+
+
+class HistoriqueAppareilTests(TestCase):
+    """XS-F15 — tout ce qui a été fait sur un appareil, du plus récent au plus
+    ancien."""
+
+    setUp = RemplacementTests.setUp
+    _post = RemplacementTests._post
+
+    def _historique(self, api):
+        return api.get(
+            f'/api/django/sav/equipements/{self.ancien.pk}/historique/')
+
+    def test_quatre_lignes_dans_l_ordre(self):
+        self.ticket.date_ouverture = self.today - timedelta(days=5)
+        self.ticket.save(update_fields=['date_ouverture'])
+        vieux = Ticket.objects.create(
+            company=self.company, reference='SAV-A9-0',
+            client=self.client_obj, installation=self.inst,
+            equipement=self.ancien, type=Ticket.Type.CORRECTIF,
+            description='Onduleur en défaut', created_by=self.user,
+            date_ouverture=self.today - timedelta(days=30))
+        Ticket.objects.filter(pk=self.ticket.pk).update(equipement=self.ancien)
+        dossier = WarrantyClaim.objects.create(
+            company=self.company, equipement=self.ancien, rma_ref='RMA-9',
+            date_signalement=self.today - timedelta(days=10),
+            cout_recupere=1234)
+        self.assertEqual(self._post().status_code, 201)
+        r = self._historique(self.api)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(
+            [(li['type'], li['cible_id']) for li in r.data],
+            [('remplacement', self.ticket.pk), ('ticket', self.ticket.pk),
+             ('dossier_fabricant', dossier.pk), ('ticket', vieux.pk)])
+        self.assertEqual(
+            set(r.data[0]),
+            {'type', 'date', 'titre', 'reference', 'statut', 'cible_id'})
+        self.assertEqual(r.data[3]['titre'], 'Onduleur en défaut')
+        self.assertNotIn('1234', str(r.data))
+
+    def test_autre_societe_404(self):
+        autre, _ = Company.objects.get_or_create(
+            slug='asav9-autre', defaults={'nom': 'Autre'})
+        intrus = User.objects.create_user(
+            username='asav9_intrus', password='x', role_legacy='admin',
+            company=autre)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(intrus)}')
+        self.assertEqual(self._historique(api).status_code, 404)
