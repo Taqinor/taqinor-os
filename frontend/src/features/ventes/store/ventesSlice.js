@@ -46,14 +46,18 @@ function filtresDeLaVue(requete) {
   return Object.fromEntries(Object.entries(requete ?? {}).filter(([cle]) => !SANS_EFFET_SUR_LES_NOMBRES.has(cle)))
 }
 
+// Lot 8 — « cette réponse répond-elle à cette demande ? » : la seule question que se posent le store et la liste.
+export const memeRequete = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
 // Lot 7 — `GET devis/onglets/` : une réponse n'est posée que si elle répond aux filtres ENCORE demandés ; un
-// échec laisse les nombres absents, jamais ceux de la vue d'avant. Changer de page ou de tri ne relit rien.
-function lireOngletsDevis(requete, { dispatch, getState, signal } = {}) {
+// échec laisse les nombres absents, jamais ceux de la vue d'avant. Changer de page ou de tri ne relit rien ; un geste
+// (`relecture`) relit toujours.
+function lireOngletsDevis(requete, { dispatch, getState, signal, relecture = false } = {}) {
   const filtres = filtresDeLaVue(requete)
   const cle = JSON.stringify(filtres)
   const { devisOngletsCle, devisOnglets, devisRequete } = getState?.()?.ventes ?? {}
   const memeVue = devisOngletsCle === cle && !!devisOnglets?.vue
-  if (memeVue && devisRequete && JSON.stringify(devisRequete) !== JSON.stringify(requete)) return
+  if (!relecture && memeVue && devisRequete && !memeRequete(devisRequete, requete)) return
   dispatch(ongletsDemandes({ cle }))
   ventesApi.getDevisOnglets(filtres, { signal }).then(
     (r) => dispatch(ongletsPoses({ cle, donnees: r.data })),
@@ -100,19 +104,19 @@ export const fetchDevis = createCancellableThunk('ventes/fetchDevis', (requete, 
 // 2 000 devis) : UN `GET devis/<id>/` remplace la seule ligne touchée
 // (`devisPatched`). Si la lecture échoue, repli sûr sur la relecture complète.
 // T4-X4-005 — « complète » = la DERNIÈRE page demandée par l'écran Devis
-// (`devisRequete`), jamais tous les devis.
+// (`devisDemandee`), jamais tous les devis.
 export const rafraichirDevis = createAsyncThunk('ventes/rafraichirDevis', async (id, { dispatch, getState }) => {
   if (id == null) return null
   try {
     const res = await ventesApi.getDevisById(id)
     dispatch(devisPatched(res.data))
     // Lot 7 — le geste peut avoir changé le devis d'onglet : les nombres sont relus, pas la liste.
-    const affichee = getState()?.ventes?.devisRequete
-    if (affichee) lireOngletsDevis(affichee, { dispatch, getState })
+    const demandee = getState()?.ventes?.devisDemandee
+    if (demandee) lireOngletsDevis(demandee, { dispatch, getState, relecture: true })
     return res.data
   } catch {
     // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple, brouillons, onglet, client, corriges_non_relus, tri
-    dispatch(fetchDevis(getState()?.ventes?.devisRequete ?? undefined))
+    dispatch(fetchDevis(getState()?.ventes?.devisDemandee ?? undefined))
     return null
   }
 })
@@ -393,6 +397,8 @@ const ventesSlice = createSlice({
     // qu'aucune page n'a été demandée, ou si elle a échoué : `devisSyntheseEchec`).
     devisCount: null,
     devisRequete: null,
+    // Lot 8 — la dernière requête DEMANDÉE (`devisRequete` est celle qui a été SERVIE) ; null = tous les devis.
+    devisDemandee: null,
     devisSynthese: null,
     devisSyntheseEchec: false,
     devisSyntheseChargement: false,
@@ -460,9 +466,14 @@ const ventesSlice = createSlice({
 
     builder
       // Devis
-      .addCase(fetchDevis.pending, pending)
+      .addCase(fetchDevis.pending, (state, action) => {
+        pending(state)
+        state.devisDemandee = action.meta.arg ?? null
+      })
       .addCase(fetchDevis.fulfilled, (state, action) => {
         settleLoading(state)
+        // Une réponse tardive, d'une vue quittée depuis, ne remplace rien.
+        if (!memeRequete(action.meta.arg, state.devisDemandee)) return
         state.devis = action.payload.results ?? action.payload
         // T4-X4-005 — une page (écran Devis) porte son compte et sa synthèse ;
         // la lecture complète (tableau de bord) remet ces champs à zéro.
@@ -477,7 +488,10 @@ const ventesSlice = createSlice({
           state.devisSyntheseChargement = false
         }
       })
-      .addCase(fetchDevis.rejected, rejected)
+      .addCase(fetchDevis.rejected, (state, action) => {
+        if (memeRequete(action.meta.arg, state.devisDemandee)) rejected(state, action)
+        else settleLoading(state)
+      })
       .addCase(createDevis.fulfilled, (state, action) => { state.devis.push(action.payload) })
       .addCase(convertirDevisEnBC.fulfilled, (state, action) => {
         state.bonsCommande.push(action.payload)

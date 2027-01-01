@@ -35,10 +35,10 @@ function EnteteTri({ cle, libelle, classe, premierSens, courant, trier }) {
   )
 }
 
-export default function EntetesTableau({ disposition, tri, trier, toutCoche, basculerTout }) {
+export default function EntetesTableau({ disposition, tri, trier, toutCoche, basculerTout, enAttente }) {
   const caseTout = (
     <th className="w-8">
-      <Checkbox checked={toutCoche} onCheckedChange={basculerTout} aria-label="Tout sélectionner" />
+      <Checkbox checked={toutCoche} onCheckedChange={basculerTout} disabled={enAttente} aria-label="Tout sélectionner" />
     </th>
   )
   if (disposition === 'fiche') {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import userEvent from '@testing-library/user-event'
 
@@ -42,7 +42,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/devisListMocks.js')).uxviewsApiMock())
 
 import DevisList from './DevisList'
-import { choisir, ouvrirDetails, ouvrirFiltres, ouvrirMenu } from './devisList.testHelpers.jsx'
+import { choisir, entreeDuMenu, ouvrirDetails, ouvrirFiltres, ouvrirMenu } from './devisList.testHelpers.jsx'
 import { renderListeVentes } from '../../test/devisListRender.jsx'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -300,7 +300,8 @@ const ONGLETS = {
 
 function Adresse() {
   const l = useLocation()
-  return <output data-testid="adresse">{l.search}</output>
+  const aller = useNavigate()
+  return <><output data-testid="adresse">{l.search}</output><button type="button" onClick={() => aller(-1)}>Retour du navigateur</button></>
 }
 function afficher({ url = '/ventes/devis', lignes = [devis(1), devis(2)], onglets = ONGLETS, ...ventes } = {}) {
   const store = configureStore({
@@ -540,6 +541,18 @@ describe('Lot 7 — la liste des devis', () => {
       expect(ventesApi.rangerBrouillons).toHaveBeenLastCalledWith([11, 12], false)
     })
 
+    it('un brouillon coché que la recherche cache n’est ni compté, ni envoyé', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(toast, 'success').mockReturnValue(1)
+      ventesApi.rangerBrouillons.mockImplementation((ids) => Promise.resolve(rangement(ids)))
+      afficher({ url: '/ventes/devis?brouillons=vieux', lignes: brouillons, onglets: VIEUX })
+      await user.click(screen.getByRole('button', { name: 'Tout cocher' }))
+      fireEvent.change(screen.getByLabelText('Rechercher un devis'), { target: { value: 'DEV-L7-11' } })
+      expect(screen.getByText('1 brouillon choisi')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Ranger le brouillon' }))
+      expect(ventesApi.rangerBrouillons).toHaveBeenLastCalledWith([11], true)
+    })
+
     it('un devis que le serveur n’a pas rangé : sa raison est dite', async () => {
       const user = userEvent.setup()
       const avis = vi.spyOn(toast, 'warning').mockReturnValue(1)
@@ -561,6 +574,67 @@ describe('Lot 7 — la liste des devis', () => {
       await user.click(screen.getByRole('button', { name: 'Tout cocher' }))
       await user.click(screen.getByRole('button', { name: 'Remettre avec les vieux brouillons' }))
       expect(ventesApi.rangerBrouillons).toHaveBeenLastCalledWith([11], false)
+    })
+  })
+
+  describe('La réponse affichée répond-elle à la vue demandée ?', () => {
+    const SERVIE = { page: 1, page_size: 25, brouillons: 'recents', avec_exemple: 1, actifs: 1 }
+    const AUTRE = { ...SERVIE, page: 2 }
+    const lignes = () => [...document.querySelectorAll('.devis-ligne')]
+    const tableau = () => document.getElementById('devis-tableau')
+
+    it('les lignes d’une autre vue attendent grisées, sans geste ; rien ne saute', () => {
+      afficher({ url: '/ventes/devis?onglet=acceptes_a_facturer&statut=accepte', devisCount: 27, devisRequete: SERVIE, loading: true })
+      expect(lignes()).toHaveLength(2)
+      for (const l of lignes()) expect(l).toHaveAttribute('inert')
+      expect(tableau()).toHaveAttribute('aria-busy', 'true')
+      expect(screen.getByRole('checkbox', { name: 'Tout sélectionner' })).toBeDisabled()
+      expect(screen.getByTestId('devis-pagination')).not.toHaveTextContent('27')
+      expect(screen.getByRole('button', { name: 'Page suivante' })).toBeDisabled()
+    })
+
+    it('une relecture de la même vue ne grise pas ; une vue pas lue le dit', () => {
+      afficher({ devisRequete: SERVIE, loading: true })
+      for (const l of lignes()) expect(l).not.toHaveAttribute('inert')
+      cleanup()
+      afficher({ url: '/ventes/devis?onglet=acceptes_a_facturer', lignes: [], devisCount: 0, devisRequete: SERVIE, error: 'réseau' })
+      expect(screen.getByText('Cette vue n’a pas pu être lue.')).toBeInTheDocument()
+      expect(tableau()).not.toHaveAttribute('aria-busy')
+    })
+
+    it('la page demandée n’est jugée que sur la réponse de cette vue', () => {
+      afficher({ url: '/ventes/devis?page=2', devisRequete: SERVIE, devisDemandee: AUTRE })
+      expect(adresse()).toBe('?page=2')
+      cleanup()
+      afficher({ url: '/ventes/devis?page=2', devisRequete: SERVIE, devisDemandee: SERVIE, error: 'Page invalide.' })
+      expect(adresse()).toBe('?page=2')
+      cleanup()
+      afficher({ url: '/ventes/devis?page=2', devisRequete: AUTRE, devisDemandee: AUTRE })
+      expect(adresse()).toBe('')
+    })
+
+    it('« Annuler » d’un rangement relit la vue où l’on est, et y laisse la sélection', async () => {
+      const user = userEvent.setup()
+      const dit = vi.spyOn(toast, 'success').mockReturnValue(1)
+      ventesApi.rangerBrouillons.mockImplementation((ids) => Promise.resolve(rangement(ids)))
+      const vieux = { statut: 'brouillon', statut_effectif: 'brouillon', vieux_brouillon: true }
+      fetchDevis.mockImplementation((r) => ({ type: 'test/demande', r }))
+      const store = configureStore({ reducer: {
+        ventes: (s = { devis: [devis(11, vieux), devis(12, vieux)], devisCount: 2, loading: false, error: null, devisOnglets: ONGLETS }, a) => (
+          a.type === 'test/demande' ? { ...s, devisDemandee: a.r, devisRequete: a.r } : s),
+        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'] }) => s,
+      } })
+      render(<Provider store={store}><MemoryRouter initialEntries={['/ventes/devis?brouillons=vieux']}><ThemeProvider><DevisList /></ThemeProvider></MemoryRouter></Provider>)
+      await user.click(screen.getByRole('checkbox', { name: 'Sélectionner DEV-L7-11' }))
+      await user.click(screen.getByRole('button', { name: 'Ranger le brouillon' }))
+      await waitFor(() => expect(dit).toHaveBeenCalled())
+      await user.click(screen.getByRole('button', { name: 'Retirer le filtre Vieux brouillons' }))
+      await user.click(screen.getByRole('checkbox', { name: 'Sélectionner DEV-L7-12' }))
+      fetchDevis.mockClear()
+      await act(async () => { await dit.mock.lastCall[1].action.onClick() })
+      expect(demande().brouillons).toBe('recents')
+      expect(screen.getByText('1 devis sélectionné(s)')).toBeInTheDocument()
+      fetchDevis.mockImplementation(() => ({ type: 'ventes/fetchDevis/noop' }))
     })
   })
 
@@ -684,6 +758,43 @@ describe('Lot 8 — un devis ouvert à côté de la liste', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await user.click(screen.getByRole('button', { name: 'Revenir à la liste des devis' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /Ouvrir le devis DEV-L7-2,/ })).toHaveFocus())
+  })
+
+  it('à côté de la liste à partir de 1 240 px ; en dessous, pleine page', () => {
+    for (const [largeur, classe] of [[1239, 'devis-page-pleine-page'], [1240, 'devis-page-a-cote']]) {
+      mockMatchMedia()
+      const factice = window.matchMedia
+      window.matchMedia = (q) => ({ ...factice(q), matches: largeur <= Number(/max-width: (\d+)px/.exec(q)?.[1] ?? 0) })
+      ouvrir('/ventes/devis?devis=2')
+      expect(document.querySelector('.devis-page')).toHaveClass(classe)
+      cleanup()
+    }
+  })
+
+  it('« retour » du navigateur ferme le panneau ET ses sections, et rend le focus à la rangée', async () => {
+    const user = userEvent.setup()
+    ouvrir()
+    await user.click(rangee(2).querySelector('[data-label="Total TTC"]'))
+    await choisir(panneau('DEV-L7-2'), 'Historique et notes')
+    await waitFor(() => expect(panneau('DEV-L7-2')).toHaveTextContent('Historique des modifications'))
+    while (screen.queryAllByRole('menu').length > 0) await user.keyboard('{Escape}')
+    act(() => { document.activeElement.blur() })
+    fireEvent.click(screen.getByRole('button', { name: 'Retour du navigateur', hidden: true }))
+    expect(screen.queryByRole('complementary', { name: /^Devis/ })).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Ouvrir le devis DEV-L7-2,/ })).toHaveFocus())
+    await user.click(rangee(2).querySelector('[data-label="Total TTC"]'))
+    expect(panneau('DEV-L7-2')).not.toHaveTextContent('Historique des modifications')
+    expect(await entreeDuMenu(panneau('DEV-L7-2'), 'Historique et notes')).not.toBeNull()
+  })
+
+  it.each([
+    ['un brouillon expiré', { statut: 'brouillon', is_expired: true }, 'Devis : à venirpas encore envoyé'],
+    ['un refusé sans date d’envoi', { statut: 'refuse' }, 'Devis : fait'],
+    ['un refusé envoyé', { statut: 'refuse', date_envoi: '2026-08-10' }, 'Devis : faitenvoyé le 10/08'],
+  ])('première étape de la vente, %s', (_nom, extra, attendu) => {
+    ouvrir('/ventes/devis?devis=1', { 1: [devis(1, extra)] })
+    const [premiere] = within(screen.getByRole('list', { name: 'Où en est la vente' })).getAllByRole('listitem')
+    expect(plat(premiere)).toBe(attendu)
   })
 
   it('la vie de la vente et la lecture du client : ce qui est servi, le reste est omis', () => {

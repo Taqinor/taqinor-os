@@ -35,6 +35,30 @@ export function useClavier({ aller, fermer }) {
   }, [])
 }
 
+/* Ouvrir ou fermer un devis refait les cellules de la liste, et le focus retombe sur la page. Fermé (Échap, croix,
+   retour du téléphone), ou ouvert au clavier depuis la liste (`suivre`), il revient au nom de la rangée APRÈS le rendu. */
+function useFocusRangee({ highlightId, loading, visibles }) {
+  const ouvert = useRef(null)
+  const attendu = useRef(null)
+  useEffect(() => {
+    if (!highlightId && ouvert.current) attendu.current = { id: ouvert.current, ferme: true }
+    ouvert.current = highlightId
+    const { id, ferme } = attendu.current ?? {}
+    if (!id || (ferme ? highlightId : highlightId !== id)) return
+    const nom = rangeeOuvrable(id)
+    if (!nom || nom.closest('[inert]')) {
+      if (!loading) attendu.current = null
+      return
+    }
+    attendu.current = null
+    const ailleurs = document.activeElement && document.activeElement !== document.body
+    if (ailleurs && (ferme || !focusDansLaListe())) return
+    if (ferme) nom.scrollIntoView?.({ block: 'nearest' })
+    nom.focus({ preventScroll: true })
+  }, [highlightId, loading, visibles])
+  return useCallback((id) => { attendu.current = { id } }, [])
+}
+
 /* `devis` : la page servie ; `visibles` : ses rangées affichées ; `total` : le nombre servi par le serveur. */
 export function useDevisOuvert({
   fiche, searchParams, ecrire, devis, visibles, loading, pageDejaServie, page, nbPages, taillePage, total,
@@ -89,18 +113,15 @@ export function useDevisOuvert({
   const relireDetail = () => { if (partiel) lireDetail(partiel).then((c) => setDetailEchecId(c ? null : partiel.id)) }
 
   // ── Passer au voisin. En bout de page, la page suivante se lit et son premier devis s'ouvre.
+  const suivre = useFocusRangee({ highlightId, loading, visibles })
   const passage = useRef(null)
   const rechercheLien = useRef(null)
   // Ouvrir ajoute une étape à l'historique (le geste « retour » du téléphone ferme) ; passer au voisin la remplace.
   // La liste se resserre et refait ses cellules : qui était au clavier dans la liste y reste, sur la rangée ouverte.
   const montrer = useCallback((id, depuisListe = focusDansLaListe()) => {
+    if (depuisListe && id !== highlightId) suivre(id)
     ecrire({ ...PERSONNE, devis: id }, { etape: !highlightId })
-    if (depuisListe) {
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body || focusDansLaListe()) rangeeOuvrable(id)?.focus({ preventScroll: true })
-      })
-    }
-  }, [ecrire, highlightId])
+  }, [ecrire, highlightId, suivre])
   useEffect(() => {
     if (!highlightId || loading || !pageDejaServie) return
     const saut = passage.current
@@ -136,16 +157,8 @@ export function useDevisOuvert({
   }
 
   const fermer = () => {
-    const id = highlightId
     passage.current = null
     ecrire(PERSONNE)
-    if (id) {
-      requestAnimationFrame(() => {
-        const nom = rangeeOuvrable(id)
-        nom?.scrollIntoView?.({ block: 'nearest' })
-        nom?.focus({ preventScroll: true })
-      })
-    }
   }
 
   // QX12 — une seule fois par devis ouvert, sa rangée vient à l'écran ; une relecture ne redéplace rien.
