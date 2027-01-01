@@ -426,9 +426,9 @@ class TestChampsManquants(TestCase):
             self.assertEqual(champs_manquants(lead), attendu, reference)
 
     def test_type_none_defaults_to_residentiel(self):
-        self.assertEqual(champs_manquants(self._lead()), ['facture hiver'])
+        self.assertEqual(champs_manquants(self._lead()), ['Facture mensuelle (MAD/mois)'])
         self.assertEqual(champs_manquants(self._lead(type_installation='')),
-                         ['facture hiver'])
+                         ['Facture mensuelle (MAD/mois)'])
 
     def test_residentiel_winter_only_when_toggle_off(self):
         lead = self._lead(type_installation='residentiel',
@@ -439,14 +439,14 @@ class TestChampsManquants(TestCase):
     def test_residentiel_summer_required_when_toggle_on(self):
         lead = self._lead(type_installation='residentiel',
                           facture_hiver=650, ete_differente=True)
-        self.assertEqual(champs_manquants(lead), ['facture été'])
+        self.assertEqual(champs_manquants(lead), ['Facture Été (MAD/mois)'])
         lead.facture_ete = 900
         self.assertEqual(champs_manquants(lead), [])
 
     def test_residentiel_both_missing(self):
         lead = self._lead(type_installation='residentiel', ete_differente=True)
         self.assertEqual(champs_manquants(lead),
-                         ['facture hiver', 'facture été'])
+                         ['Facture Hiver (MAD/mois)', 'Facture Été (MAD/mois)'])
 
     def test_industriel_and_commercial_need_conso(self):
         # ALEA47 — kWh seul ≠ prêt : contrat + rythme exigés aussi.
@@ -516,9 +516,9 @@ class TestDevisAutoSerializerField(TestCase):
         row = [r for r in data if r['nom'] == 'PasPrêt'][0]
         self.assertIn('devis_auto', row)
         self.assertFalse(row['devis_auto']['pret'])
-        self.assertEqual(row['devis_auto']['manquants'], ['facture hiver'])
+        self.assertEqual(row['devis_auto']['manquants'], ['Facture mensuelle (MAD/mois)'])
         self.assertEqual(row['devis_auto']['message'],
-                         'Manque : facture hiver')
+                         'Manque : Facture mensuelle (MAD/mois)')
 
     def test_field_when_ready(self):
         lead = Lead.objects.create(

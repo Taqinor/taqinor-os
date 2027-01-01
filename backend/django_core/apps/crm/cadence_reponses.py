@@ -263,7 +263,11 @@ def reattribuer_lead(lead, user, nouveau_responsable, *,
     if ancien is not None and ancien.pk == nouveau_responsable.pk:
         return None
     lead.owner = nouveau_responsable
-    lead.save(update_fields=['owner'])
+    if user is None:  # attribution automatique : aucune saisie humaine à signer
+        lead.save(update_fields=['owner'])
+    else:
+        from .fiche_ecritures import enregistrer_geste
+        enregistrer_geste(lead, user, ['owner'])
     return effets_reattribution(lead, user, ancien,
                                 prevenir_client=prevenir_client)
 

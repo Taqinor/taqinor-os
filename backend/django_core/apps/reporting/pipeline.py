@@ -126,8 +126,8 @@ def _lead_value(lead):
     memo = 'devis' in prefetch
     if memo and hasattr(lead, '_aprf14_valeur'):
         return lead._aprf14_valeur
-    from apps.crm.devis_retenu import devis_retenu_du_lead
-    valeur = _montant_du_devis(devis_retenu_du_lead(lead))
+    from apps.crm.devis_selectors import devis_retenu_de
+    valeur = _montant_du_devis(devis_retenu_de(lead))
     if memo:
         lead._aprf14_valeur = valeur
     return valeur

@@ -288,7 +288,7 @@
    {
     "champ": "facture_hiver",
     "choix": null,
-    "libelle": "facture hiver",
+    "libelle": "Facture mensuelle (MAD/mois)",
     "nature": "nombre",
     "question": "Question à l'appel : « Votre facture d'électricité, elle est de combien ? Elle couvre un mois ou deux mois ? » — le montant ENREGISTRÉ est toujours MENSUEL : une facture de deux mois est divisée par deux à la saisie.",
     "section": "energie"
@@ -296,7 +296,7 @@
    {
     "champ": "facture_ete",
     "choix": null,
-    "libelle": "facture ete",
+    "libelle": "Facture Été (MAD/mois)",
     "nature": "nombre",
     "question": "Question à l'appel : « Combien payez-vous en été, à peu près ? »",
     "section": "energie"
