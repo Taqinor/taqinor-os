@@ -2646,25 +2646,18 @@ class TicketWorksheet(models.Model):
         return f'Feuille {self.modele.nom} (ticket {self.ticket_id})'
 
     def champs_requis_manquants(self):
-        """Liste des clés de champs REQUIS du modèle sans valeur (ou valeur
-        vide/None) dans ``valeurs`` — sert de garde à la complétion."""
-        manquants = []
-        for champ in (self.modele.champs or []):
-            if not champ.get('requis'):
-                continue
-            cle = champ.get('cle')
-            valeur = self.valeurs.get(cle) if cle else None
-            if valeur in (None, ''):
-                manquants.append(cle)
-        return manquants
+        """Libellés de ce qui empêche de terminer la feuille (champs requis et
+        points, XS-F19) — sert de garde à la complétion."""
+        from .points_entretien import manquants
+        return manquants(self)
 
     def marquer_complete(self, user):
-        """Marque la feuille complétée si tous les champs requis sont
-        renseignés ; lève ``ValueError`` sinon (garde bloquante, ZMFG6)."""
-        manquants = self.champs_requis_manquants()
-        if manquants:
-            raise ValueError(
-                'Champs requis manquants : ' + ', '.join(manquants))
+        """Marque la feuille complétée si rien ne manque ; lève ``ValueError``
+        qui nomme ce qui manque sinon (garde bloquante, ZMFG6)."""
+        from .points_entretien import refus_completion
+        refus = refus_completion(self)
+        if refus:
+            raise ValueError(refus)
         self.complete = True
         self.complete_par = user
         self.complete_le = timezone.now()

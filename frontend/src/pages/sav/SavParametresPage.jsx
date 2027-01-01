@@ -734,6 +734,7 @@ const WS_TYPE_APPLICABLE = [
 ]
 const WS_TYPE_CHAMP = [
   ['texte', 'Texte'], ['nombre', 'Nombre'], ['case', 'Case à cocher'], ['mesure', 'Mesure'],
+  ['point', 'Point à vérifier'],
 ]
 
 function WorksheetModelesSection() {
@@ -847,6 +848,11 @@ function WorksheetModeleRow({ modele, busy, onPatchChamps, onToggleActif, onDele
             </li>
           ))}
         </ul>
+      )}
+      {champs.filter((c) => c.type === 'point').length > 10 && (
+        <p className="mb-2 text-xs text-muted-foreground" role="status">
+          Une longue liste se coche sans regarder.
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Input className="w-32" placeholder="Clé" value={cle} onChange={(e) => setCle(e.target.value)} />

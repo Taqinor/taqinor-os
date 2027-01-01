@@ -24,6 +24,7 @@ from core.texte_libre import SansMontantMixin, masque
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .supervision_fiche import SupervisionFicheMixin
+from .points_entretien import precedente
 from .textes_reserves import valeurs_lues
 from .models import (
     Equipement, Ticket, TicketActivity, PieceConsommee,
@@ -1346,13 +1347,14 @@ class TicketWorksheetSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
     modele_nom = serializers.CharField(
         source='modele.nom', read_only=True, allow_null=True)
     champs_requis_manquants = serializers.SerializerMethodField()
+    precedente = serializers.SerializerMethodField()
 
     class Meta:
         model = TicketWorksheet
         fields = [
             'id', 'ticket', 'modele', 'modele_nom', 'valeurs', 'complete',
             'complete_par', 'complete_le', 'champs_requis_manquants',
-            'date_creation',
+            'precedente', 'date_creation',
         ]
         read_only_fields = [
             'id', 'company', 'complete', 'complete_par', 'complete_le',
@@ -1362,6 +1364,10 @@ class TicketWorksheetSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_champs_requis_manquants(self, obj):
         return obj.champs_requis_manquants()
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_precedente(self, obj):
+        return precedente(obj, self._lecteur())
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)

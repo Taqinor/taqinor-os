@@ -17,6 +17,7 @@ from apps.ventes.utils.pdf import (
 import logging
 
 from .dateutils import legale_seule_au
+from .points_entretien import valeur_imprimee
 
 logger = logging.getLogger(__name__)
 
@@ -96,8 +97,7 @@ def _worksheet_payload(ticket, lire=_lu):
         rows.append({
             'libelle': lire(champ.get('libelle', cle)),
             'type': champ.get('type', 'texte'),
-            'valeur': (lire(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
-                       else valeurs.get(cle)),
+            'valeur': valeur_imprimee(champ, valeurs.get(cle), lire),
         })
     return {
         'modele_nom': lire(worksheet.modele.nom),
