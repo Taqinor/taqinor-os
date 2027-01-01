@@ -417,9 +417,13 @@ class LeadCadenceActionsMixin:
     # MRY25 prévoit `null` sur un dénominateur vide.
     @extend_schema(parameters=[sd.P_JOURS], responses=inline_serializer('CrmKpiCadences', {
         'joints_sous_5j_pct': serializers.FloatField(allow_null=True),
+        'joints_sous_5j': serializers.IntegerField(),
+        'leads_crees': serializers.IntegerField(),
         'cadences_completes': serializers.IntegerField(),
         'cadences_arretees_joint': serializers.IntegerField(),
         'perdus_avec_motif_pct': serializers.FloatField(allow_null=True),
+        'perdus_avec_motif': serializers.IntegerField(),
+        'perdus': serializers.IntegerField(),
         'signatures': serializers.IntegerField(),
         'devis_envoyes': serializers.IntegerField(),
         'tentatives_moy_avant_abandon': serializers.FloatField(
