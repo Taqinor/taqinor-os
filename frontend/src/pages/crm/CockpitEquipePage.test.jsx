@@ -185,8 +185,8 @@ describe('CockpitEquipePage — L5S-286', () => {
       expect(zone).toHaveClass('cs-tableau')
       Object.defineProperty(zone, 'scrollWidth', { configurable: true, value: 900 })
       Object.defineProperty(zone, 'clientWidth', { configurable: true, value: 326 })
-      fireEvent.scroll(zone)
-      expect(zone).toHaveAttribute('data-suite', 'oui')
+      // L'écoute du défilement se pose après l'affichage : on redonne le geste jusqu'à ce qu'elle réponde.
+      await waitFor(() => { fireEvent.scroll(zone); expect(zone).toHaveAttribute('data-suite', 'oui') })
     }
   })
 })

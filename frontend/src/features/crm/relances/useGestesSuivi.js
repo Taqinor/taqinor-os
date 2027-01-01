@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
-import { fetchAllPages } from '../../../utils/fetchAllPages'
+import { lignesEntieres } from './suiviApi'
 import { direGeste, messageApres } from './direGeste'
 
 /* Les gestes de la ligne qui écrivent, communs au cockpit et au suivi : l'envoi, puis le journal de la
@@ -70,8 +70,8 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   const relire = async (id, action, payload) => {
     const etape = trouver(id)
     direEchec(id, { etat: 'verif', action, payload, texte: direGeste(etape, action, payload) })
-    const lues = await fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getRelanceEtapesDues(
-      { lead: etape.lead, scope: 'lead', page, page_size: pageSize }, { suppressErrorToast: true }).then((r) => r.data))
+    const lues = lignesEntieres(await crmApi.getRelanceEtapesDues(
+      { lead: etape.lead, scope: 'lead' }, { suppressErrorToast: true }))
     const servie = lues.find((e) => e.id === id)
     const inchangee = servie?.statut === 'a_faire'
       && (action !== 'reporter' || (servie.due_at === etape.due_at && servie.due_date === etape.due_date))
