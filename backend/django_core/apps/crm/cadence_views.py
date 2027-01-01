@@ -26,7 +26,7 @@ from .serializers_cadence import RelanceEtapeSerializer
 from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
 from . import file_suivi
 from . import schema_docs as sd
-from .cadence_selectors import STATUTS_SUIVI
+from .cadence_selectors import SCOPE_FAITES, STATUTS_SUIVI
 from .controle_listes import LISTES, MESSAGE_PAGE
 from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import fermee, lead_ouvert
@@ -232,7 +232,7 @@ def _prochaine_touche_publique(etape):
 # ── RELANCE FOUNDATION — file « Relances du jour » + actions Fait/Sauter ────
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
-                                                   sd.P_SCOPE, *file_suivi.PARAMETRES], responses=sd.OBJ))
+                                                   *file_suivi.PARAMETRES], responses=sd.OBJ))
 class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin,
                           mixins.ListModelMixin, viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
@@ -327,9 +327,12 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
-        complete, rangee = request.query_params.get('scope') == 'all', None
-        if complete and lead_id is None:
-            payload, rangee = file_suivi.lire_la_file(
+        scope = request.query_params.get('scope')
+        complete, rangee = scope == 'all', None
+        if lead_id is None and (complete or scope == SCOPE_FAITES):
+            lire = (file_suivi.lire_la_file if complete
+                    else file_suivi.lire_les_faites)
+            payload, rangee = lire(
                 qs, self.get_serializer, request, exemples)
         else:
             lignes = self.get_serializer(

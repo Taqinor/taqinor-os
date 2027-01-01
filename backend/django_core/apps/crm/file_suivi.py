@@ -676,13 +676,17 @@ _INSTANT = re.compile(
 #: Les paramètres facultatifs de la file, publiés au schéma.
 #: ``verifier_les_parametres`` refuse tout ce qui en sort.
 PARAMETRES = [
+    sd.param('scope', description=(
+        'Portée de la liste : overdue, today (défaut), all (la file), '
+        'tomorrow, week, faites (les étapes faites aujourd’hui).')),
     sd.param_entier_borne(
-        'limite', 1, PAGE_MAXI, 'Lignes par page (scope=all).'),
+        'limite', 1, PAGE_MAXI, 'Lignes par page (scope=all ou faites).'),
     sd.param_texte_motif(
         'curseur', MOTIF_CURSEUR, CURSEUR_MAXI,
         'Le curseur_suivant d’une page reçue, tel quel : toute autre valeur '
         'est refusée en 400 quand la page est demandée (limite).'),
-    sd.param_enum_ou_vide('canal', CANAUX, 'Un seul type de geste.'),
+    sd.param_enum_ou_vide(
+        'canal', CANAUX, 'Un seul type de geste (scope=all ou faites).'),
     sd.param_instant_ou_vide(
         'depuis', 'Instant de la dernière lecture, avec fuseau (compte=1).'),
     sd.param_enum_ou_vide(
@@ -710,9 +714,12 @@ def _cle_de_rang(groupe, etape):
     return (list(TITRES).index(groupe), *place, etape.pk)
 
 
+def _encoder(cle):
+    return base64.urlsafe_b64encode(json.dumps(cle).encode()).decode()
+
+
 def _ecrire_curseur(paire):
-    brut = json.dumps(_cle_de_rang(*paire)).encode()
-    return base64.urlsafe_b64encode(brut).decode()
+    return _encoder(_cle_de_rang(*paire))
 
 
 #: Les places d'une clé après son groupe, selon ``_cle_de_rang`` : ``i``
@@ -754,28 +761,39 @@ def _cle_possible(cle):
         map(_place_possible, places, cle[1:]))
 
 
-def _lire_curseur(brut):
+def _cle_de_faite(etape):
+    """La place d'une étape faite : la plus récente d'abord."""
+    return (-etape.traite_le.timestamp(), -etape.pk)
+
+
+def _cle_de_faite_possible(cle):
+    """``cle`` a-t-elle la forme d'une clé de ``_cle_de_faite`` ?"""
+    return (isinstance(cle, list) and len(cle) == 2
+            and type(cle[0]) is float and _place_possible('f', cle[0])
+            and _place_possible('i', cle[1]))
+
+
+def _lire_curseur(brut, possible=_cle_possible):
     """La clé portée par ``curseur`` ; ``None`` pour la première page. Tout ce
-    qu'``_ecrire_curseur`` n'aurait pas pu écrire est refusé."""
+    qu'``_encoder`` n'aurait pas pu écrire est refusé."""
     if not brut:
         return None
     if len(brut) <= CURSEUR_MAXI:
         try:
             cle = json.loads(base64.urlsafe_b64decode(brut.encode()))
-            if (_cle_possible(cle) and brut == base64.urlsafe_b64encode(
-                    json.dumps(cle).encode()).decode()):
+            if possible(cle) and brut == _encoder(cle):
                 return tuple(cle)
         except (ValueError, RecursionError):
             pass
     raise serializers.ValidationError({'curseur': 'Curseur illisible.'})
 
 
-def _coupe_demandee(request):
+def _coupe_demandee(request, possible=_cle_possible):
     """``(limite, curseur lu, canal)`` de la requête (déjà vérifiée par
     ``verifier_les_parametres``)."""
     limite = entier_param(request, 'limite')
     apres = None if limite is None else _lire_curseur(
-        request.query_params.get('curseur'))
+        request.query_params.get('curseur'), possible)
     canal = request.query_params.get('canal') or None
     return limite, apres, canal
 
@@ -820,6 +838,24 @@ def lire_la_file(qs, serialiser, request, exemples):
     if limite is not None:
         reponse['curseur_suivant'] = suite
     return reponse, (rangees, calendrier)
+
+
+def lire_les_faites(qs, serialiser, request, exemples):
+    """L5S-286 — ``(réponse, None)`` de ``scope=faites`` : ``canal``, ``limite`` et
+    ``curseur`` y agissent comme sur la file, ``count`` reste celui de la
+    liste ENTIÈRE ; seules les lignes de la page sont sérialisées."""
+    limite, apres, canal = _coupe_demandee(request, _cle_de_faite_possible)
+    etapes = list(annoter_lignes(qs))
+    voulues = [e for e in etapes if canal in (None, _canal(e))
+               and (apres is None or _cle_de_faite(e) > apres)]
+    page = voulues[:limite]
+    reponse = {'count': len(etapes), 'results': ([] if apres else exemples)
+               + list(serialiser(page, many=True).data)}
+    if limite is not None:
+        reponse['curseur_suivant'] = (
+            _encoder(_cle_de_faite(page[-1])) if len(voulues) > limite
+            else None)
+    return reponse, None
 
 
 # ── L5S-076 — ce qui est arrivé depuis la dernière lecture ─────────────────

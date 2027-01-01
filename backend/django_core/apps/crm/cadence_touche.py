@@ -558,12 +558,14 @@ class Demandeur:
     """L5S-289 (D-SUIVI-19) — qui demande « Annuler », et qui il encadre.
 
     Le responsable de l'auteur d'un geste : la Direction (rôle administrateur),
-    un rôle dont la portée est toute la société (« Commercial responsable »),
+    un rôle dont la portée est toute la société ET qui confie les fiches
+    (``crm_reassign`` : « Commercial responsable »),
     un supérieur dans la hiérarchie des comptes (``supervisor``) ou le
     responsable d'une équipe commerciale active dont l'auteur est membre
-    (``cockpit_equipe.equipes_pilotees``). Un compte SANS rôle fin voit toute
-    la société par héritage : cela n'en fait le responsable de personne. Lu en base une seule fois, et
-    seulement si un geste d'un autre que le demandeur est à juger."""
+    (``cockpit_equipe.equipes_pilotees``). Voir toute la société par défaut
+    (compte sans rôle fin, rôle sans marqueur ``records_scope_*``) ne fait le
+    responsable de personne. Lu en base une seule fois, et seulement si un
+    geste d'un autre que le demandeur est à juger."""
 
     def __init__(self, user):
         self.user = user
@@ -578,7 +580,8 @@ class Demandeur:
         user = self.user
         if getattr(user, 'is_admin_role', False):
             return None
-        if user.role_id and record_scope_for(user) == 'all':
+        if (user.role_id and record_scope_for(user) == 'all'
+                and 'crm_reassign' in (user.role.permissions or [])):
             return None
         encadres = subtree_user_ids(user) - {user.pk}
         for equipe in equipes_pilotees(user):

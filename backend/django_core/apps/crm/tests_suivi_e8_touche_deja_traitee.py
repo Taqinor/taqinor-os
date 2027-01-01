@@ -43,6 +43,7 @@ pas au suivi (``agent_actions``, ``fiche_ecritures``, ``leads_socle``,
 import datetime
 import importlib
 import itertools
+import pathlib
 import pkgutil
 import re
 
@@ -327,6 +328,25 @@ class PrenomsDesModulesTests(SimpleTestCase):
                 fautes += [f'{nom}.{attribut}: {texte}'
                            for texte in _textes(valeur)
                            if PRENOMS.search(texte)]
+        self.assertEqual(fautes, [])
+
+    def test_aucun_prenom_dans_le_code_des_modules(self):
+        """Commentaires et noms de fichier cités compris. Restent deux CLÉS
+        du catalogue des messages, enregistrées en base."""
+        cles = re.compile(r'\b(annonce_appel_reda|offre_reda)\b')
+        prenom = re.compile(
+            PRENOMS.pattern.replace(r'\b', r'(?:\b|_)'), re.IGNORECASE)
+        self.assertTrue(prenom.search('docs/crm/messages_meryem.md'))
+        dossier = pathlib.Path(apps.crm.__file__).parent
+        fichiers = [*sorted(dossier.glob('cadence_*.py')),
+                    dossier / 'suite_touche.py']
+        self.assertGreater(len(fichiers), 10)
+        fautes = [
+            f'{fichier.name}:{rang}: {ligne.strip()}'
+            for fichier in fichiers
+            for rang, ligne in enumerate(
+                fichier.read_text(encoding='utf-8').splitlines(), 1)
+            if prenom.search(cles.sub('', ligne))]
         self.assertEqual(fautes, [])
 
 
