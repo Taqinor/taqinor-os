@@ -7,8 +7,7 @@ premier envoi répond ``Depassement`` (409, ``code=depassement``, rien n'est
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
-from .camionnettes_chargees import autres_chantiers
-from .droits_gestes import chantiers_lus
+from .droits_gestes import autres_chantiers, promis_lisibles
 
 
 class Depassement(APIException):
@@ -160,8 +159,7 @@ def _promis_aux_autres(company, produit, installation, lecteur):
     from .selectors_promis import promis_a
     promis = [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
               for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
-    lus = chantiers_lus(company, lecteur, [p['installation_id'] for p in promis])
-    return [p if p['installation_id'] in lus else {**p, 'nom': autres_chantiers(1)} for p in promis]
+    return promis_lisibles(company, lecteur, promis)
 
 
 def points_visibles(user):

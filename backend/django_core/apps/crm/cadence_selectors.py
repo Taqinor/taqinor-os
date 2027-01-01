@@ -194,12 +194,17 @@ def kpi_cadences(company, *, jours=30):
     return {
         'joints_sous_5j_pct': (round(100.0 * joints / nb_leads, 1)
                                if nb_leads else None),
+        # Les comptes derrière chaque pourcentage (L5S-164).
+        'joints_sous_5j': joints,
+        'leads_crees': nb_leads,
         'cadences_completes': cadences_completes,
         'cadences_arretees_joint': cadences_arretees_joint,
         'definition_joint': DEFINITION_JOINT,
         'perdus_avec_motif_pct': (
             round(100.0 * perdus_avec_motif / nb_perdus, 1)
             if nb_perdus else None),
+        'perdus_avec_motif': perdus_avec_motif,
+        'perdus': nb_perdus,
         'signatures': signatures,
         'devis_envoyes': devis_envoyes,
         'tentatives_moy_avant_abandon': (

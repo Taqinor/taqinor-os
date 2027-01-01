@@ -481,7 +481,7 @@ def _tracabilite_squelette(lot, serie):
     }
 
 
-def tracabilite_produit(company, *, lot=None, serie=None):
+def tracabilite_produit(company, *, lot=None, serie=None, lecteur=None):
     """NTWMS16 — chaîne de traçabilité COMPLÈTE d'un lot ou d'un n° de série.
 
     AMONT : fournisseur + réception d'origine (``achats`` lu par l'accesseur
@@ -494,8 +494,9 @@ def tracabilite_produit(company, *, lot=None, serie=None):
 
     Renvoie ``{lot, serie, produit, amont, stock, aval}``, ou ``None`` si le
     numéro est inconnu dans cette société (l'appelant renvoie 404).
-    LECTURE SEULE.
+    LECTURE SEULE. Le chantier que ``lecteur`` ne lit pas n'est pas nommé.
     """
+    from .droits_gestes import chantier_montre, chantiers_lus
     from .models import LigneReceptionFournisseur, LotEntrepot
     from .models_wms import LignePicking, UniteLogistiqueLigne
 
@@ -564,17 +565,17 @@ def tracabilite_produit(company, *, lot=None, serie=None):
     # ── AVAL — vagues de prélèvement (chantier demandeur) ─────────────────
     lots_ids = [lot_obj.id for lot_obj in lots]
     if lots_ids:
-        for ligne in (LignePicking.objects
-                      .filter(company=company, lot_id__in=lots_ids)
-                      .select_related('vague', 'installation')
-                      .order_by('id')):
+        prelevees = list(LignePicking.objects.filter(company=company, lot_id__in=lots_ids)
+                         .select_related('vague', 'installation').order_by('id'))
+        lus = chantiers_lus(company, lecteur, {li.installation_id for li in prelevees if li.installation_id})
+        for ligne in prelevees:
             trouve = True
-            chantier = ligne.installation
+            chantier = ligne.installation if ligne.installation_id in lus else None
             chaine['aval'].append({
                 'type': 'picking',
                 'vague_reference': ligne.vague.reference,
                 'quantite_prelevee': ligne.quantite_prelevee,
-                'chantier_id': ligne.installation_id,
+                'chantier_id': chantier and chantier.pk,
                 'chantier_reference': (chantier.reference
                                        if chantier is not None else None),
             })
@@ -596,7 +597,7 @@ def tracabilite_produit(company, *, lot=None, serie=None):
         equipement = equipement_scoped_by_serial(company, serie)
         if equipement is not None:
             trouve = True
-            installation = equipement.installation
+            installation = chantier_montre(company, lecteur, equipement.installation)
             client_nom = ''
             if installation is not None and installation.client_id:
                 client = installation.client

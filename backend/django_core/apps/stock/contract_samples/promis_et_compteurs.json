@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/stock/produits/<int:pk>/promis/",
-  "pourquoi": "« Promis à » : les chantiers qui attendent l'article, la pose la plus proche d'abord, sans date en dernier. Compteurs et filtres côté serveur : un compte fait sur une page serait faux.",
+  "pourquoi": "« Promis à » : les chantiers qui attendent l'article, la pose la plus proche d'abord, sans date en dernier. Un chantier que le compte ne lit pas : `installation_id`, `reference`, `ville` et `equipe` nuls, `nom` « un autre chantier ». Compteurs et filtres côté serveur : un compte fait sur une page serait faux.",
   "exemple": {
     "produit_id": 9,
     "total": 4,
