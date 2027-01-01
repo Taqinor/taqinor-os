@@ -195,3 +195,28 @@ describe('Chantiers — Commercial et Admin Ventes sur les cinq pages du module'
     expect(liens).toEqual(Object.keys(PAGES).filter((p) => PAGES[p][nom]))
   }, 60000)
 })
+
+/* Sans session, le vrai routeur : ce qu'une adresse montre à quelqu'un qui n'est pas connecté. */
+describe('Sans connexion', () => {
+  let router, store
+
+  beforeAll(async () => {
+    const { default: api } = await import('../api/axios')
+    // Le serveur répond « pas de session » à tout.
+    api.defaults.adapter = (config) => Promise.reject(
+      Object.assign(new Error('401'), { config, response: { status: 401, data: {}, headers: {}, config } }))
+    ;({ store } = await import('../store'))
+    ;({ default: router } = await import('./index'))
+    const { logout } = await import('../features/auth/store/authSlice')
+    store.dispatch(logout())
+  }, 60000)
+  afterEach(() => { cleanup(); vi.unstubAllEnvs() })
+
+  it('TR-20 — la page d’inscription fermée mène à la connexion, ouverte elle s’affiche', async () => {
+    await router.navigate('/register')
+    expect(router.state.location.pathname).toBe('/login')
+    vi.stubEnv('VITE_TENANT_SIGNUP_ENABLED', '1')
+    await router.navigate('/register')
+    expect(router.state.location.pathname).toBe('/register')
+  })
+})

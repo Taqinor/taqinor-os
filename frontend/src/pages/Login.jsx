@@ -122,6 +122,13 @@ export default function Login() {
     }
   }
 
+  // TR-15 / TR-20 — ce qui vient de réussir sur l'écran d'avant.
+  let annonce = null
+  if (venantDe?.nouveauMotDePasse) {
+    annonce = 'Votre nouveau mot de passe est enregistré. Connectez-vous avec.'
+  } else if (searchParams.get('inscription') === 'ok') {
+    annonce = 'Votre société est créée. Connectez-vous avec l’identifiant que vous venez de choisir.'
+  }
   const motDePasseRefuse = !!error?.suite && !otpRequired
   const pied = TENANT_SIGNUP_ENABLED ? (
     // PACT116 / ASEC13 — porte de l'inscription, seulement si elle est ouverte.
@@ -138,11 +145,7 @@ export default function Login() {
       <MarqueDeLEcran marque={marque} />
       <h1>Connectez-vous</h1>
 
-      {venantDe?.nouveauMotDePasse && (
-        <p className="cnx-note cnx-note--bien" role="status">
-          Votre nouveau mot de passe est enregistré. Connectez-vous avec.
-        </p>
-      )}
+      {annonce && <p className="cnx-note cnx-note--bien" role="status">{annonce}</p>}
 
       {/* WIR134 / NTSEC28 — mention légale de connexion (si configurée). */}
       {banner && <p className="cnx-note" data-testid="login-banner">{banner}</p>}

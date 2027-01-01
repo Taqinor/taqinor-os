@@ -151,6 +151,15 @@ describe('Login — champs reliés et clavier', () => {
     expect(champ).toHaveAttribute('type', 'password')
   })
 
+  it('TR-20 — après une inscription, l’écran dit qu’elle a réussi', () => {
+    render(
+      <Provider store={makeStore()}>
+        <MemoryRouter initialEntries={['/login?inscription=ok']}><Login /></MemoryRouter>
+      </Provider>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Votre société est créée.')
+  })
+
   it('sans compte, l’écran dit qui envoie l’invitation', () => {
     renderLogin()
     expect(screen.getByText(/La personne qui gère Taqinor dans votre\s+entreprise vous envoie une invitation/))

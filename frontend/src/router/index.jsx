@@ -475,6 +475,12 @@ function RacineOuHorsLigne() {
   return <Suspense fallback={<Fallback />}><Login /></Suspense>
 }
 
+// TR-20 / D-ASEC-2 — tant que l'inscription est fermée, sa page mène à la
+// connexion (le serveur, lui, répond 404 à l'envoi).
+const inscriptionLoader = () => (
+  import.meta.env.VITE_TENANT_SIGNUP_ENABLED === '1' ? null : redirect('/login')
+)
+
 const router = createBrowserRouter([
   // Entrée de l'OS : un visiteur non connecté arrive DIRECTEMENT sur le login.
   // La landing reste dans le code (route /landing) mais n'est plus l'entrée.
@@ -492,7 +498,7 @@ const router = createBrowserRouter([
   { path: '/mot-de-passe-oublie', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><MotDePasseOublie /></Suspense></RouteErrorBoundary> },
   { path: '/nouveau-mot-de-passe', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><NouveauMotDePasse /></Suspense></RouteErrorBoundary> },
   // PACT116 — inscription publique d'une societe (sans login, sans layout ERP).
-  { path: '/register', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><RegisterCompany /></Suspense></RouteErrorBoundary> },
+  { path: '/register', loader: inscriptionLoader, element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><RegisterCompany /></Suspense></RouteErrorBoundary> },
   // Référence interne du design system (sans auth ni layout : page autonome).
   { path: '/ui', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><UIShowcase /></Suspense></RouteErrorBoundary> },
   // XSAL17 — réservation de visite publique (sans login, sans layout ERP).
