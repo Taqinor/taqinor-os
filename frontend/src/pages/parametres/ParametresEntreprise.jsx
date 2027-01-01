@@ -63,6 +63,7 @@ import NotificationsAdminSection from './NotificationsAdminSection'
 import SecuriteTerrainSection from './SecuriteTerrainSection'
 import EquipeSection from './EquipeSection'
 import MessagesSection from './MessagesSection'
+import EchecLecture from './EchecLecture'
 import EnvoisClientsSection from './EnvoisClientsSection'
 import EmailSection from './EmailSection'
 import ApiWebhooksSection from './ApiWebhooksSection'
@@ -110,7 +111,7 @@ export default function ParametresEntreprise() {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirm: confirmerAction, confirmDelete: confirmerSuppression } = useConfirmDialog()
   const dispatch = useDispatch()
-  const { profile, loading, saving, uploading, error, saveSuccess, verrouUpdatedAt } = useSelector(s => s.parametres)
+  const { profile, loading, saving, uploading, error, erreurLecture, saveSuccess, verrouUpdatedAt } = useSelector(s => s.parametres)
   const { categories, fournisseurs } = useSelector(s => s.stock)
   // WR12 — rôle courant : les réglages sensibles (commission, DGI) ne sont
   // éditables que par un directeur/admin. Le backend gate déjà l'écriture
@@ -916,7 +917,7 @@ export default function ParametresEntreprise() {
 
   // AERR169 — écran d'attente seulement tant qu'AUCUN profil n'est là : une relecture
   // (revisite, 409) ne démonte plus les sections (sinon chaque panneau relit et alerte deux fois).
-  if (!profile && (loading || !error)) return (
+  if (!profile && (loading || !erreurLecture)) return (
     <div className="flex min-h-[200px] items-center justify-center gap-3 text-sm text-muted-foreground">
       <Spinner className="size-5 text-primary" />
       Chargement…
@@ -1065,6 +1066,8 @@ export default function ParametresEntreprise() {
             <span className="text-sm font-medium text-success">Profil enregistré avec succès.</span>
           </div>
         )}
+        <EchecLecture erreur={erreurLecture} onRetry={() => dispatch(fetchProfile())}
+          precision="Les réglages de la société n’ont pas pu être lus." />
         {error && !saved && (
           <div className="mb-4 flex items-center gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5">
             <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />

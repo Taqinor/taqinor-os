@@ -6,7 +6,7 @@ export const fetchProfile = createAsyncThunk('parametres/fetchProfile', async (_
     const res = await parametresApi.getProfile()
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue({ response: { status: err.response?.status ?? null } })
   }
 })
 
@@ -67,6 +67,8 @@ const parametresSlice = createSlice({
     saving: false,
     uploading: false,
     error: null,
+    // C7 — échec de LECTURE du profil (statut HTTP), jamais mêlé aux refus d'écriture.
+    erreurLecture: null,
     saveSuccess: false,
     // APAR73 — horodatage du verrou optimiste (`updated_at` du profil), rangé
     // à part : une écriture instantanée le fait avancer SANS toucher `profile`
@@ -82,14 +84,14 @@ const parametresSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchProfile.pending, (state) => { state.loading = true; state.error = null })
+      .addCase(fetchProfile.pending, (state) => { state.loading = true; state.error = null; state.erreurLecture = null })
       .addCase(fetchProfile.fulfilled, (state, action) => {
         state.loading = false
         state.profile = action.payload
       })
       .addCase(fetchProfile.rejected, (state, action) => {
         state.loading = false
-        state.error = action.payload
+        state.erreurLecture = action.payload
       })
 
       // APAR42 — une nouvelle tentative / un succès ACQUITTE l'erreur
