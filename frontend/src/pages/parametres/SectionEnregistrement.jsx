@@ -1,5 +1,6 @@
 import { Save, CheckCircle2 } from 'lucide-react'
 import { Button, Spinner } from '../../ui'
+import { PORTEE_REGLAGES } from './porteeReglages'
 
 /* Éléments d'écran PARTAGÉS des sections Paramètres qui s'enregistrent d'un
    bloc (Statuts, Documents, Tarification) : bouton « Enregistrer / Enregistré ! »
@@ -29,9 +30,22 @@ export function PhraseLectureSeule() {
   )
 }
 
+/* TP-40 — ce que change l'enregistrement, et ce que le client garde. Rien tant
+   que la portée de la section n'est pas établie (`porteeReglages.js`). */
+export function PhrasePortee({ section, className = '' }) {
+  const phrases = PORTEE_REGLAGES[section]
+  if (!phrases) return null
+  return (
+    <div data-testid={`portee-${section}`}
+      className={`flex flex-col gap-0.5 text-xs text-muted-foreground ${className}`}>
+      {phrases.map(phrase => <p key={phrase}>{phrase}</p>)}
+    </div>
+  )
+}
+
 /* Après un succès le bouton lui-même dit « Enregistré ! » (pas de second
    message) ; après un échec la phrase paraît à côté de lui. */
-export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false }) {
+export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false, portee }) {
   if (lectureSeule) return <PhraseLectureSeule />
   const saved = Boolean(resultat?.ok)
   return (
@@ -43,6 +57,7 @@ export function BoutonEnregistrer({ save, saving, resultat, desactive = false, l
           : <><Save className="size-4" aria-hidden="true" /> Enregistrer</>}
       </Button>
       {!saved && <EtatEnregistrement resultat={resultat} />}
+      <PhrasePortee section={portee} />
     </span>
   )
 }

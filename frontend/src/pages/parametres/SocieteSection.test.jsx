@@ -103,3 +103,17 @@ describe('Société : les réglages de démonstration se changent dans Démo & O
       .not.toBeInTheDocument()
   })
 })
+
+// TP-40 — le logo et la signature partent dès le choix du fichier : leur portée
+// est dite sous la zone de dépôt.
+describe('TP-40 — portée du logo et de la signature', () => {
+  afterEach(cleanup)
+
+  it('dit que le logo change aussi les devis envoyés, pas la signature', () => {
+    renderSection()
+    expect(screen.getByText(/nouveau logo paraît aussi sur les devis déjà envoyés/))
+      .toBeInTheDocument()
+    expect(screen.getByText(/garde la signature du jour de son émission/))
+      .toBeInTheDocument()
+  })
+})
