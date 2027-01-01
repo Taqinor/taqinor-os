@@ -9019,6 +9019,7 @@ query_params:
   get /api/django/reporting/archive/client/{id}/: export
   get /api/django/reporting/assistant/ca/: au du
   get /api/django/reporting/assistant/diagnostic/: jours
+  get /api/django/reporting/balance-agee/export/: bucket
   get /api/django/reporting/calendar.ics: token
   get /api/django/reporting/calendar/: assignee from to types
   get /api/django/reporting/classeurs/: ordering page page_size search
@@ -9895,6 +9896,7 @@ query_params:
   get /api/v1/reporting/archive/client/{id}/: export
   get /api/v1/reporting/assistant/ca/: au du
   get /api/v1/reporting/assistant/diagnostic/: jours
+  get /api/v1/reporting/balance-agee/export/: bucket
   get /api/v1/reporting/calendar.ics: token
   get /api/v1/reporting/calendar/: assignee from to types
   get /api/v1/reporting/classeurs/: ordering page page_size search
