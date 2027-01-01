@@ -5,7 +5,7 @@ import crmApi from '../../../../api/crmApi'
 import VilleCheckDialog from './VilleCheckDialog'
 import { getField, isSuggested, SEGMENTS_PRO } from '../draftCore'
 import { ChampIce } from './SectionPro'
-import { useDuplicateCheck } from '../../../../hooks/useDuplicateCheck'
+import { useDoublonsLead } from '../../doublonsLead'
 import { usePasteClean, parsePastedPhone } from '../../../../hooks/usePasteClean'
 import PhoneHint from '../../../../components/PhoneHint'
 import useCardPaste from '../useCardPaste'
@@ -47,7 +47,7 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
 
   // VX239 — avertissement doublon EN DIRECT (non bloquant). En édition on exclut
   // le lead courant de ses propres doublons.
-  const dupMatches = useDuplicateCheck(v('telephone'), v('email'), {
+  const dupMatches = useDoublonsLead(v('telephone'), v('email'), {
     exclude: mode === 'edit' ? leadId : undefined,
   })
 
@@ -115,8 +115,8 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
           {dupMatches.slice(0, 3).map((d, i) => (
             <span key={d.id}>
               {i > 0 && ', '}
-              <button type="button" className="lw-dup-link" onClick={() => onOpenDuplicate?.(d.id)}>
-                {`${d.nom} ${d.prenom || ''}`.trim() || `#${d.id}`}
+              <button type="button" className="lw-dup-link" title="Ouvrir cette fiche" onClick={() => onOpenDuplicate?.(d.id)}>
+                {`Ouvrir ${`${d.nom} ${d.prenom || ''}`.trim() || `#${d.id}`}`}
                 {d.is_archived ? ' (archivé)' : ''}
               </button>
             </span>

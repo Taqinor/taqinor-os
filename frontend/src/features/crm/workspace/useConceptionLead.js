@@ -126,3 +126,9 @@ export default function useConceptionLead(leadId, { creeLe = null } = {}) {
     () => CHARGE,
   )
 }
+
+/** La puissance lue sur la fiche (`lead.conception.kwc`) date-t-elle d'avant le dernier changement ? Vrai tant que le serveur
+ *  dit la version périmée (`perimee`) ou un calcul en file (`attente`). La fiche du lead, elle, ne le dit pas : qui affiche
+ *  cette puissance hors de la carte « Conception » lit ce signal pour écrire « recalcul en cours » à côté. */
+export const conceptionEnRecalcul = (lue) => lue?.statut === 'attente' || Boolean(lue?.donnees?.perimee)
+export const useConceptionEnRecalcul = (leadId) => conceptionEnRecalcul(useConceptionLead(leadId))

@@ -141,7 +141,7 @@ export function funnelRank(stage) {
 //   - Froid → n'importe quelle étape active → oui (réactivation) ;
 //   - vers Froid → oui (mise au parking, autorisée depuis n'importe où) ;
 //   - sinon → uniquement vers une étape PLUS avancée (jamais de recul).
-// Utilisé par le garde de drag (KanbanView), les options du StageMover et
+// Utilisé par le garde de drag (KanbanView), le menu « Déplacer vers… » et
 // l'InlineEdit stage de la liste — un SEUL garde, tous les chemins (souris,
 // clavier, select) obtiennent la même réponse (bug #8 meurt avec ça).
 export function isStageMoveAllowed(current, target) {

@@ -111,6 +111,9 @@ export default function PlanifierVisiteModal({
   const [gabarit, setGabarit] = useState('toiture')
   const [duree, setDuree] = useState(String(DUREE_PAR_GABARIT.toiture))
   const [users, setUsers] = useState([])
+  // L5S-260 — lecture des techniciens en panne : la liste reste, un message le dit, « Réessayer » relit.
+  const [panneUsers, setPanneUsers] = useState(false)
+  const [essaiUsers, setEssaiUsers] = useState(0)
   const [saving, setSaving] = useState(false)
   const [erreurs, setErreurs] = useState({})
   const [erreurGenerale, setErreurGenerale] = useState('')
@@ -140,10 +143,10 @@ export default function PlanifierVisiteModal({
     if (!open) return undefined
     let active = true
     crmApi.getAssignableUsers()
-      .then((r) => { if (active) setUsers(r.data ?? []) })
-      .catch(() => { if (active) setUsers([]) })
+      .then((r) => { if (active) { setUsers(r.data ?? []); setPanneUsers(false) } })
+      .catch(() => { if (active) setPanneUsers(true) })
     return () => { active = false }
-  }, [open])
+  }, [open, essaiUsers])
 
   const fermer = () => { if (!saving) onOpenChange(false) }
 
@@ -273,6 +276,12 @@ export default function PlanifierVisiteModal({
                 <option key={u.id} value={u.id}>{nomComplet(u)}</option>
               ))}
             </select>
+            {panneUsers && (
+              <p role="alert" className="form-hint">
+                La liste des techniciens n’a pas pu être lue.{' '}
+                <button type="button" className="btn-link" onClick={() => setEssaiUsers((n) => n + 1)}>Réessayer</button>
+              </p>
+            )}
           </FormField>
           <FormField label="Note (optionnelle)" htmlFor="pv-notes" error={erreurs.notes?.[0]}>
             <div className="flex items-start gap-2">

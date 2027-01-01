@@ -114,8 +114,9 @@ describe('changeStage — Annuler comme le kanban (AERR119)', () => {
     await act(async () => { await result.current.changeStage('QUOTE_SENT') })
     expect(crmApi.updateLead).toHaveBeenNthCalledWith(1, 1, { stage: 'QUOTE_SENT' })
     expect(undoToast.fn).toHaveBeenCalledTimes(1)
-    const { message, onUndo, onCommit } = undoToast.fn.mock.calls[0][0]
-    expect(message).toBe('Lead « Ahmed Benali » → Devis envoyé')
+    const { message, description, duration, onUndo, onCommit } = undoToast.fn.mock.calls[0][0]
+    // L5F-253 — le message de la liste et de la vue par étape, 10 s, le nom du lead dessous.
+    expect([message, description, duration]).toEqual([`Passée de ${STAGE_LABELS.CONTACTED} à ${STAGE_LABELS.QUOTE_SENT}`, 'Benali Ahmed', 10000])
     expect(onCommit).toBeUndefined()
     await act(async () => { await onUndo() })
     expect(crmApi.updateLead).toHaveBeenNthCalledWith(2, 1, { stage: 'CONTACTED', undo: true })
@@ -671,7 +672,7 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, stage: TROISIEME }), 1)
     expect(undoToast.fn).toHaveBeenCalledTimes(1)
     const { message, onUndo } = undoToast.fn.mock.calls[0][0]
-    expect(message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[TROISIEME]}`)
+    expect(message).toMatch(new RegExp(`^Passée de .+ à ${STAGE_LABELS[TROISIEME]}$`))
     await act(async () => { await onUndo() })
     expect(corps()).toEqual([{ ville: 'Rabat' }, { stage: TROISIEME }, { stage: DEUXIEME, undo: true }])
     expect(result.current.state.server.stage).toBe(DEUXIEME)
@@ -727,7 +728,7 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
       const result = await auFroid()
       expect(undoToast.fn).toHaveBeenCalledTimes(1)
       const { message, onUndo } = undoToast.fn.mock.calls[0][0]
-      expect(message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[COLD_STAGE]}`)
+      expect(message).toMatch(new RegExp(`^Passée de .+ à ${STAGE_LABELS[COLD_STAGE]}$`))
       // Le serveur rend aussi la raison d'avant : la fiche prend sa réponse, sans autre lecture.
       crmApi.updateLead.mockImplementationOnce((id, c) => Promise.resolve(
         { data: { ...FICHE, ville: 'Rabat', stage: c.stage, parc_raison: null, date_modification: 'c' } }))
