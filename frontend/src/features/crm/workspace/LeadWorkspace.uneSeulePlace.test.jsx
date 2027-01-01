@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import crmApi from '../../../api/crmApi'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
@@ -10,7 +11,9 @@ vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWork
 
 installerHooksLeadWorkspace()
 
+// L'étape part de l'exemple de contrat ; seuls les champs lus par ces cas sont posés.
 const ETAPE = {
+  ...exempleContrat('crm', 'relance_etape_v2').results[0],
   id: 5, lead_id: 1, cadence: 'contact', canal: 'appel', statut: 'a_faire', libelle: 'Rappel',
   due_date: '2026-12-28', due_at: '2026-12-28T17:30:00Z', overdue: true,
 }
