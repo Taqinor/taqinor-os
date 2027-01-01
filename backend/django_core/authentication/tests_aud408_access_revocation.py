@@ -171,6 +171,27 @@ class Aud408AccessRevocationTest(TestCase):
         User.objects.filter(pk=self.user.pk).update(is_active=False)
         self.assertEqual(self._rafraichir(refresh).status_code, 401)
 
+    def test_une_seance_d_avant_la_desactivation_ne_se_rouvre_pas(self):
+        """TR-03 — désactiver, rafraîchir, réactiver : ni l'ancien accès, ni
+        l'ancien rafraîchissement, ni un jeton obtenu entre-temps ne rouvrent."""
+        api, access = self._login()
+        refresh = api.cookies['refresh_token'].value
+        gerant = self._gerant()
+        self._activer(gerant, False)
+        entre_temps = self._rafraichir(refresh)
+        self._activer(gerant, True)
+        rouverts = []
+        if self._bearer(access).get(ME).status_code != 401:
+            rouverts.append("ancien jeton d'accès")
+        if entre_temps.status_code != 401:
+            rouverts.append('rafraîchissement pendant la désactivation')
+        if self._rafraichir(refresh).status_code != 401:
+            rouverts.append('ancien rafraîchissement après réactivation')
+        self.assertEqual(rouverts, [])
+        # Le compte réactivé se reconnecte normalement.
+        _, nouveau = self._login()
+        self.assertEqual(self._bearer(nouveau).get(ME).status_code, 200)
+
     # ── Compatibilité : jetons sans claim de session ──────────────────────
     def test_jeton_sans_claim_de_session_reste_accepte(self):
         """``AccessToken.for_user`` (scripts, outils, tests) est inchangé."""
