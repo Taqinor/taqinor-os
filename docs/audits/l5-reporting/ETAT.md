@@ -107,9 +107,8 @@ vrai serveur de courrier ; le PDF réel des tableaux envoyés ; toute donnée r�
    `maquettes/VERDICT.md` s'il existe, sinon il reste à faire par un agent qui n'a pas écrit les maquettes.
 
 ### Ce qui attend le FONDATEUR
-Les 21 questions encore ouvertes de `decisions-a-poser.md`. Tant qu'elles n'ont pas de réponse, ne sont NI construits NI mergés :
-le regard du matin, Mes chiffres, le paquet comptable, les envois programmés, et toute redéfinition d'un chiffre
-(encaissé à la date du paiement, valeur d'un lead signé, définitions uniques, alerte d'encours, marge par chantier).
+Plus aucune question de définition : réponses reçues le 01/01/2027. Restent son accord sur la migration additive de 7e, son régime
+de TVA (le paquet écrit « à confirmer »), et son accord ÉCRIT avant de retirer un ancien écran (D13).
 
 ### Limites de cette session (voulues, non contournées)
 Pas de claims posés d'ici ; pas de pile de revue du bureau (écrans vus sur une pile locale de démonstration) ; `check_forme_code.py` et
