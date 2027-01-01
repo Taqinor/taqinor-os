@@ -1984,6 +1984,24 @@ def _passer_aux_regles_2710(devis):
         body='Règles du 27/10 appliquées au recalcul.')
 
 
+def _avec_nominal(existant, imposee):
+    """ADNV32 — l'``etude_ci`` rangée complétée de la SEULE ``capacite_nominale_kwh``
+    (option « avec » et départ à une batterie) quand la fiche des batteries des
+    lignes la publie ; ``existant`` lui-même quand il n'y a rien à poser."""
+    unite = ((imposee or {}).get('banque') or {}).get('kwh_nominal')
+    bloc = dict(existant)
+    for cle, batterie, quantite in (
+            (CLE_OPTION_AVEC, 'batterie', None), ('depart_une_batterie', None, 1)):
+        porteur = existant.get(cle) or {}
+        cible = (porteur.get(batterie) or {}) if batterie else porteur
+        nombre = quantite or cible.get('quantite')
+        if not unite or not cible or not nombre or cible.get('capacite_nominale_kwh') is not None:
+            continue
+        cible = dict(cible, capacite_nominale_kwh=round(unite * nombre, 2))
+        bloc[cle] = dict(porteur, **{batterie: cible}) if batterie else cible
+    return bloc if bloc != existant else existant
+
+
 def rafraichir_etude_ci_devis(devis, *, force=False):
     """CIQ119 — (re)pose ``etude_ci`` / ``production_figee`` d'un devis C&I.
 
@@ -1993,7 +2011,8 @@ def rafraichir_etude_ci_devis(devis, *, force=False):
     « taille donnée » (aucun redimensionnement) et n'écrit QUE les dérivées
     ``moteur_ci`` par ``etude_schema.ecrire`` (``update_fields`` : aucun
     statut, aucune ligne, aucun total — règle #4). Empreinte identique ⇒
-    aucune écriture. Plus aucun panneau ⇒ dérivées RETIRÉES, jamais périmées.
+    aucune écriture, sauf la capacité nominale manquante (ADNV32). Plus
+    aucun panneau ⇒ dérivées RETIRÉES, jamais périmées.
     Ne lève jamais : une étude n'empêche pas d'enregistrer un devis.
     """
     from apps.ventes.conception.etudes_lignes import etude_ci_calculee, preparation_etude_ci
@@ -2010,7 +2029,10 @@ def rafraichir_etude_ci_devis(devis, *, force=False):
         existant = preparation.get('existant')
         if preparation['kwc']:
             if not force and existant.get('empreinte') == preparation['empreinte']:
-                return existant
+                bloc = _avec_nominal(existant, preparation['imposee'])
+                if bloc is not existant:
+                    ecrire(devis, proprietaire=MOTEUR_CI, **{CLE_ETUDE_CI: bloc})
+                return bloc
             if force:
                 _passer_aux_regles_2710(devis)
             etude, bloc = etude_ci_calculee(devis, preparation)
@@ -2020,7 +2042,8 @@ def rafraichir_etude_ci_devis(devis, *, force=False):
                        **{CLE_ETUDE_CI: None, CLE_PRODUCTION_FIGEE: None,
                           CLE_PRODUCTION_FIGEE_RASANTE: None})
             return None
-        bloc = poser_depart(devis, bloc, existant)  # « une seule batterie » (case cochée)
+        # « une seule batterie » (case cochée) ; un bloc repris d'un envoyé reçoit aussi son nominal.
+        bloc = _avec_nominal(poser_depart(devis, bloc, existant), preparation['imposee'])
         ecrire(devis, proprietaire=MOTEUR_CI,
                **{CLE_ETUDE_CI: bloc, CLE_PRODUCTION_FIGEE: etude.get('production'),
                   CLE_PRODUCTION_FIGEE_RASANTE: etude.get('production_rasante')})
