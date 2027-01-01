@@ -17,10 +17,10 @@ const CLIENT_SRC = readFileSync(join(HERE, '../pages/crm/ClientDetailPanel.jsx')
 const FOURNISSEUR_SRC = readFileSync(join(HERE, '../pages/stock/FournisseurFiche360.jsx'), 'utf8')
 const PRODUIT_SRC = readFileSync(join(HERE, '../pages/stock/ProduitDetail.jsx'), 'utf8')
 // LW37 — la fiche lead n'utilise PLUS RelationCounters (fondue en cockpit en
-// LW13) : le compteur devis est devenu le badge d'onglet du rail contexte
-// (`ContextRail`, « N devis »), toujours ZÉRO appel réseau (dérivé du lead déjà
+// LW13) : le compteur devis est le compte du groupe « Devis et conception » de
+// la fiche (`CorpsFiche`, « N devis »), toujours ZÉRO appel réseau (dérivé du lead déjà
 // chargé). Client/Fournisseur/Produit consomment toujours RelationCounters.
-const CONTEXTRAIL_SRC = readFileSync(join(HERE, '../features/crm/workspace/ContextRail.jsx'), 'utf8')
+const CORPSFICHE_SRC = readFileSync(join(HERE, '../features/crm/workspace/CorpsFiche.jsx'), 'utf8')
 
 for (const [name, src] of [
   ['ClientDetailPanel.jsx', CLIENT_SRC],
@@ -36,9 +36,10 @@ for (const [name, src] of [
   })
 }
 
-test('ContextRail : badge devis dérivé de state.server.devis déjà chargé — ZÉRO appel réseau, jamais prix_achat', () => {
-  assert.match(CONTEXTRAIL_SRC, /const nbDevis = \(state\.server\?\.devis \?\? \[\]\)\.length/)
-  assert.doesNotMatch(CONTEXTRAIL_SRC, /\.prix_achat\b|\bprix_achat:/)
+test('CorpsFiche : compte des devis dérivé de state.server.devis déjà chargé — ZÉRO appel réseau, jamais prix_achat', () => {
+  // L5F-229 — le compte passe par la fonction partagée, qui ne lit que la fiche chargée.
+  assert.match(CORPSFICHE_SRC, /const nbDevis = devisActifs\(server\)\.length/)
+  assert.doesNotMatch(CORPSFICHE_SRC, /\.prix_achat\b|\bprix_achat:/)
 })
 
 test('ClientDetailPanel.jsx : compteurs dérivés de `data` déjà chargé (endpoint /documents/ existant) — ZÉRO appel réseau nouveau', () => {

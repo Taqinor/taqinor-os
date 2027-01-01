@@ -53,10 +53,10 @@ describe('règles de la carte lead', () => {
   })
 
   it('L5F-151 — état du devis : brouillon ou envoyé seulement, refusés et remplacés ignorés', () => {
-    expect(etatDevisCarte({ devis: [{ statut: 'brouillon' }] }))
+    expect(etatDevisCarte({ devis: [{ statut: 'brouillon', retenu: true }] }))
       .toEqual({ statut: 'brouillon', mots: 'Devis en brouillon' })
     expect(etatDevisCarte({
-      devis: [{ statut: 'refuse' }, { statut: 'brouillon', is_active: false }, { statut: 'envoye' }],
+      devis: [{ statut: 'refuse' }, { statut: 'brouillon', is_active: false }, { statut: 'envoye', retenu: true }],
     })).toEqual({ statut: 'envoye', mots: 'Devis envoyé' })
     expect(etatDevisCarte({ devis: [{ statut: 'accepte' }] })).toBeNull()
     expect(etatDevisCarte({ devis: [{ statut: 'expire' }] })).toBeNull()

@@ -30,7 +30,7 @@ etape('PF9.5-ecran-confirme', ['ACNC5'], async ({ page, suivi, testInfo }) => {
   const b = await brouillonAcompte(r, v)
   const p = await onglet(page, suivi, ctx)
   await p.goto(`/crm/leads/${v.leadId}`)
-  await p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await p.locator('button[data-groupe="devis"]').click()
   const li = p.getByRole('region', { name: `Vente du devis ${v.reference}` }).getByTestId(`facture-vente-${b.id}`)
   await expect(li).toBeVisible({ timeout: 60_000 })
   const rxE = new RegExp(`/ventes/factures/${b.id}/emettre/$`)

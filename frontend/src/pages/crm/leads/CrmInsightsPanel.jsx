@@ -7,7 +7,7 @@ import {
 } from '../../../ui'
 import { formatMAD, formatNumber, formatPercent } from '../../../lib/format'
 import ScoreBadge from '../../../features/crm/ScoreBadge'
-import { nomLead } from './nomLeadModale'
+import { nomLead } from '../../../features/crm/stages'
 
 // WR9 — surfaces consultatives du pipeline (lecture seule) :
 //  - FG39 : atteinte des objectifs commerciaux (réalisé vs cible) ;

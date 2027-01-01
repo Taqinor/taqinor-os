@@ -26,11 +26,11 @@ import { resolveCss } from '../../../test/readCss.mjs'
    `.num`, actions facture/chantier busy-par-id), CTA « Devis automatique »
    (prêt → bouton + menu ; pas prêt → champs manquants cliquables), barre
    WhatsApp multi-devis FR/Darija (état `wa` fourni par le parent — ici des
-   props contrôlées, comme le fera réellement ContextRail). */
+   props contrôlées, comme le fera réellement CorpsFiche). */
 
 const {
   apercuFacturerVente, createFromDevis, whatsappDevis, whatsappDevisApercu, shareLinkDevis, getOffresTaillesDevis,
-  getProduits, CATALOGUE_SUBSTITUTIONS, reviserDevis, noterLead, envoyerEmailDevis, updateLead,
+  getProduits, CATALOGUE_SUBSTITUTIONS, reviserDevis, noterLead, envoyerEmailDevis, updateLead, getLead,
 } = vi.hoisted(() => {
   // LANE E — SUBSTITUTIONS (29/08/2026) — catalogue minimal servant les tests
   // du chargement paresseux ci-dessous (MÊME forme que DevisOffresTailles.
@@ -75,6 +75,8 @@ const {
     noterLead: vi.fn(() => Promise.resolve({ data: {} })),
     // ALEA55 — « Proposer une relance J+3 » : la date de relance du lead (API existante).
     updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    // L5F-280 — la fiche relue juste avant de poser la relance.
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
     // ALEA52 — canal e-mail de la boîte d'envoi (QJ14).
     envoyerEmailDevis: vi.fn(() => Promise.resolve({ data: { statut: 'envoye' } })),
   }
@@ -98,6 +100,7 @@ vi.mock('../../../api/crmApi', () => ({
     whatsappDevisApercu,
     noterLead,
     updateLead,
+    getLead,
     getLeadSalleVenteAnalytics: () => Promise.resolve({ data: null }),
   },
 }))
@@ -1985,8 +1988,45 @@ describe('ALEA55 — formats du PDF sur la carte, relance J+3 dans la boîte d�
     expect(updateLead).not.toHaveBeenCalled()
     await user.click(case_)
     await user.click(screen.getByRole('button', { name: /Copier le lien|Copié/ }))
-    await waitFor(() => expect(updateLead).toHaveBeenCalledWith(7, { relance_date: dateRelanceJ3() }))
+    // L5F-280 — la relance est confiée au moteur de la fiche (qui l'envoie avec la version lue), jamais écrite à côté.
+    await waitFor(() => expect([onAction.mock.calls.some(([t, c]) => t === 'set-field' && c.key === 'relance_date' && c.value === dateRelanceJ3()), updateLead.mock.calls.length]).toEqual([true, 0]))
     expect(await screen.findByText(/Relance planifiée le/)).toBeInTheDocument()
+  })
+
+  // Sans moteur de fiche (`onAction` absent) : l'envoi relit la fiche et envoie la version.
+  const envoyerAvecRelance = async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true, writable: true,
+    })
+    updateLead.mockClear()
+    renderTab({ state: leadState({ devis: [devis1] }), onAction: undefined })
+    await ouvrirEnvoi(user, { avance: false })
+    await user.click(screen.getByRole('checkbox', { name: 'Proposer une relance J+3' }))
+    await user.click(screen.getByRole('button', { name: /Copier le lien/ }))
+  }
+
+  it('L5F-280 : la relance part avec la version de la fiche relue', async () => {
+    getLead.mockResolvedValueOnce({ data: { lock_version: 4, relance_date: null } })
+    await envoyerAvecRelance()
+    await waitFor(() => expect(updateLead).toHaveBeenCalledWith(7, { relance_date: dateRelanceJ3(), lock_version: 4 }))
+  })
+
+  it('L5F-280 : une date posée entre-temps par un collègue n’est pas écrasée', async () => {
+    getLead.mockResolvedValueOnce({ data: { lock_version: 5, relance_date: '2026-11-20' } })
+    await envoyerAvecRelance()
+    expect(await screen.findByText(/Relance déjà planifiée le .* conservée/)).toBeInTheDocument()
+    expect(updateLead).not.toHaveBeenCalled()
+  })
+
+  it('L5F-280 : refus 409, dit en clair, rien n’est annoncé planifié', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    getLead.mockResolvedValueOnce({ data: { lock_version: 4 } })
+    updateLead.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'La fiche a changé.' } } })
+    await envoyerAvecRelance()
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith('Relance non planifiée : La fiche a changé.'))
+    expect(screen.queryByText(/Relance planifiée le/)).toBeNull()
+    erreur.mockRestore()
   })
 
   it('relance déjà planifiée : jamais écrasée, la case n’est pas proposée', async () => {

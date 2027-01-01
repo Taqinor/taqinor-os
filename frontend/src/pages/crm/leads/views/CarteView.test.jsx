@@ -16,7 +16,7 @@ vi.mock('../../../../components/MapView', () => ({
   default: ({ markers, onMarkerClick }) => (
     <div data-testid="mapview">
       {markers.map((m) => (
-        <button key={m.id} type="button" data-color={m.color} onClick={() => onMarkerClick(m)}>
+        <button key={m.id} type="button" data-color={m.color} data-popup={m.popupHtml} onClick={() => onMarkerClick(m)}>
           {m.label}
         </button>
       ))}
@@ -98,5 +98,32 @@ describe('CarteView — liste lue en partie', () => {
     render(partielle(<CarteView leads={[]} />))
     expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
+  })
+})
+
+describe('CarteView — nom d’un lead', () => {
+  const LONG = 'Alphaexemple Betaexemple Gammaexemple Xy'
+
+  it('nom seul, prénom seul, société seule ; nom entier au survol', () => {
+    render(
+      <CarteView
+        leads={[
+          { id: 1, nom: 'Alpha' },
+          { id: 2, prenom: 'Bêta' },
+          { id: 3, societe: 'Société Exemple' },
+          { id: 4, nom: LONG },
+        ]}
+        onOpenLead={vi.fn()}
+      />,
+    )
+    for (const nom of ['Alpha', 'Bêta', 'Société Exemple', LONG]) {
+      expect(screen.getByRole('button', { name: nom })).toHaveAttribute('title', nom)
+    }
+  })
+
+  it('numéro de la bulle écrit par groupes, de gauche à droite', () => {
+    render(<CarteView leads={[{ id: 1, nom: 'Alpha', telephone: '212612345678', gps_lat: '33.5', gps_lng: '-7.6' }]} />)
+    expect(screen.getByRole('button', { name: 'Alpha' }).dataset.popup)
+      .toMatch(/<span dir="ltr"[^>]*>\+212 6 12 34 56 78<\/span>/)
   })
 })

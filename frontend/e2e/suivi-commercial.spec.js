@@ -120,7 +120,7 @@ test.describe('CIQ521 — suivi d’un lead commercial, en direct', () => {
 
   test('3. « Qui décide : avec la direction » noté au panneau d’appel → « Décision à plusieurs »', async ({ page, request }, testInfo) => {
     await page.goto(`/crm/leads/${lead.id}`)
-    await page.locator('a.lw-rail-contact-link', { hasText: '☎' }).click()
+    await page.locator('.cs-action__principal').click()
     await expect(page.getByRole('dialog', { name: /Appel —/ })).toBeVisible()
     const question = page.getByTestId('question-appel-decideur').first()
     await expect(question).toBeVisible({ timeout: 30_000 })

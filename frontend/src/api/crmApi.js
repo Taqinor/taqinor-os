@@ -39,10 +39,9 @@ const crmApi = {
   leadCompteurs: (params) => api.get('/crm/leads/compteurs/', { params }),
   getLead: (id, config) => api.get(`/crm/leads/${id}/`, config),
   createLead: (data) => api.post('/crm/leads/', data),
-  updateLead: (id, data) => api.patch(`/crm/leads/${id}/`, data),
-  // Garde serveur du « Devis auto » : 200 {ok:true} si le lead est prêt,
-  // 400 {detail:'Manque : …'} sinon — la règle vit côté backend.
-  checkDevisAuto: (id) => api.post(`/crm/leads/${id}/devis-auto/`),
+  updateLead: (id, data, config) => (config
+    ? api.patch(`/crm/leads/${id}/`, data, config)
+    : api.patch(`/crm/leads/${id}/`, data)),
   // Archivage réversible (Commerciale) + suppression RÉVERSIBLE (admin, VX96 :
   // soft-delete + corbeille 30 min). `deleteLead` renvoie { corbeille_id } ;
   // `restaurerCorbeille` annule la suppression via le TrashViewSet partagé.
@@ -179,10 +178,12 @@ const crmApi = {
   // l'agent dérivait de son fuseau local, pas de Casablanca).
   // CAD26 — `mode: 'veille'` (facultatif) : « Mettre en veille jusqu'au… »
   // au lieu du décalage historique ; absent, le corps est inchangé.
-  reporterRelanceEtape: (id, { rappel_le, rappel_heure, mode }) =>
-    api.post(`/crm/relance-etapes/${id}/reporter/`,
-      mode ? { rappel_le, rappel_heure, mode } : { rappel_le, rappel_heure },
-      { suppressErrorToast: true }),
+  // L5F-297 — `note` (facultative, 500 caractères au plus, refus 400
+  // `erreurs.note`) ; vide, le corps est inchangé.
+  reporterRelanceEtape: (id, { rappel_le, rappel_heure, mode, note }) =>
+    api.post(`/crm/relance-etapes/${id}/reporter/`, {
+      rappel_le, rappel_heure, ...(mode ? { mode } : {}), ...(note ? { note } : {}),
+    }, { suppressErrorToast: true }),
   // Employés assignables (id, username, poste, avatar_url) — ouvert à la
   // Commerciale (le sélecteur de responsable doit marcher pour elle aussi).
   getAssignableUsers: (params) => api.get('/crm/assignable-users/', { params }),

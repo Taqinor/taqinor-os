@@ -13,11 +13,10 @@
 import { useContext, useMemo } from 'react'
 import { Map } from 'lucide-react'
 import MapView, { escapeHtml } from '../../../../components/MapView'
-import { STAGE_COLORS, STAGE_LABELS } from '../../../../features/crm/stages'
+import { STAGE_COLORS, STAGE_LABELS, nomLead } from '../../../../features/crm/stages'
 import { EmptyState } from '../../../../ui'
 import { formatPhoneMA } from '../../../../lib/format'
 import { NombresExacts } from '../nombresExacts'
-import { nomLead } from '../nomLeadModale'
 import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
 
 // LB29 — Couleur de l'épingle selon l'étape (repli neutre tokenisé — recon-05
@@ -33,7 +32,7 @@ function pinColor(stage) {
 // DOM), donc une variable CSS custom property y cascade normalement.
 function buildPopupHtml(lead) {
   const stage = escapeHtml(STAGE_LABELS[lead.stage] ?? lead.stage ?? '—')
-  const tel = lead.telephone ? `<br><span style="color:var(--muted-foreground)"><bdi dir="ltr">${escapeHtml(formatPhoneMA(lead.telephone))}</bdi></span>` : ''
+  const tel = lead.telephone ? `<br><span dir="ltr" style="color:var(--muted-foreground)">${escapeHtml(formatPhoneMA(lead.telephone))}</span>` : ''
   return `<br><em style="font-size:0.85em;color:var(--muted-foreground)">${stage}</em>${tel}`
 }
 
@@ -154,9 +153,10 @@ export default function CarteView({ leads = [], onOpenLead }) {
                 <button
                   type="button"
                   className="carte-no-gps-btn"
+                  title={nomLead(lead) || `Lead #${lead.id}`}
                   onClick={() => onOpenLead?.(lead)}
                 >
-                  {nomLead(lead) || `Lead #${lead.id}`}
+                  <span className="truncate min-w-0">{nomLead(lead) || `Lead #${lead.id}`}</span>
                   {lead.stage && (
                     <span
                       className="carte-no-gps-stage"

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -19,7 +19,7 @@ import { toast } from '../../../ui'
 
    L'ancienne fiche n'a plus de bouton « Mettre à jour » : l'édition est
    AUTOSAUVÉE (PATCH partiel débouncé) et la fenêtre reste ouverte (SaveChip
-   « ✓ Enregistré »). Les rails (IdentityRail/ContextRail) sont interceptés —
+   « ✓ Enregistré »). Les rails (IdentityRail/CorpsFiche) sont interceptés —
    mêmes idiomes que LeadWorkspace.onAction.test.jsx — pour cibler le SHELL + le
    MOTEUR + les SECTIONS RÉELLES (frappe de champ → PATCH partiel). Le lien
    SIGNED→SigneDialog est prouvé ici au niveau du shell (le lien
@@ -29,9 +29,6 @@ import { toast } from '../../../ui'
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 // SigneDialog rendu en sonde : prouve l'ouverture par onAction('signe').
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => <div data-testid="signe-dialog" /> }))
-// ContextRail neutralisé : ses appels réseau (historique/records/marketing) sont
-// hors sujet ici — couverts par ContextRail.test.jsx / TimelineTab.test.jsx.
-vi.mock('./ContextRail', () => ({ default: () => null }))
 // IdentityRail intercepté en harnais onAction (patron onAction.test.jsx) —
 // expose un bouton « signe » pour le câblage SIGNED→SigneDialog du shell, et
 // (F4) « relance-cadence » pour le raccourci « ⋯ » qui doit recharger la
@@ -64,14 +61,16 @@ describe('L5F-302 — la fiche a changé depuis son ouverture', () => {
     const annonce = vi.spyOn(toast, 'error')
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: {
       detail: 'Cet enregistrement a été modifié par quelqu\'un d\'autre depuis son ouverture.',
-      code: 'conflit_version', lock_version: 4, actuel: {},
+      code: 'conflit_version', lock_version: 4, actuel: { id: 1, ville: 'Fès', lock_version: 4 },
       champs_changes: [{ champ: 'ville', libelle: 'Ville', valeur_actuelle: 'Fès' }],
     } } })
     renderEdit()
     await settled()
     fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
-    await waitFor(() => expect(annonce.mock.calls).toEqual(
-      [['La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.']]), { timeout: 4000 })
+    // L5F-280 — le bandeau de conflit remplace le message volant.
+    const dit = await screen.findByText('Cette fiche a changé pendant votre saisie.', undefined, { timeout: 4000 })
+    expect(dit.closest('[role="alert"]')).toHaveTextContent('vous avez écrit « Rabat », la fiche dit maintenant « Fès »')
+    expect(annonce).not.toHaveBeenCalled()
     expect(document.body).not.toHaveTextContent(/quelqu'un|conflit_version/)
     annonce.mockRestore()
     cleanup()
@@ -198,6 +197,7 @@ describe('AERR108 — quitter la fiche ne perd plus la frappe', () => {
       const onOpenDuplicate = vi.fn()
       renderEdit({ onOpenDuplicate })
       await settled()
+      await ouvrirGroupe('contact')
       fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
       fireEvent.click(await screen.findByRole('button', { name: /Doublon/ }))
       await waitFor(() => expect(onOpenDuplicate).toHaveBeenCalledWith(77))
@@ -321,7 +321,7 @@ describe('LW37 — adversité du moteur (blueprint D2)', () => {
     // appels légitimes au montage, jamais une seule requête dupliquée.
     await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByText('rail-relance-cadence'))
-    await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }))
+    await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }, { suppressErrorToast: true }))
     // CAD48 — même raison : le raccourci bump `relanceVersion`, qui refait
     // recalculer LES DEUX lecteurs (CadenceFrise ET le champ « Relance le »
     // de SectionPipeline) — deux appels de plus après résolution.

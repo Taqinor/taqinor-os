@@ -1,6 +1,6 @@
 /* Nouveau fichier car : KanbanView.test.jsx (déjà regardé) monte LeadCard pour
    des signaux précis (stagnation, SLA, PII, devis auto, relance) et
-   KanbanView ne câble pas « Archiver » ; aucun fichier de test ne fige le rendu
+   la carte n'a pas de geste « Archiver » (le tableau garde le sien) ; aucun fichier de test ne fige le rendu
    de la carte seule : identité, téléphone, ouverture et menu complet. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
@@ -284,7 +284,7 @@ describe('LeadCard — la troisième ligne ne dit qu’une chose, par ordre de p
 })
 
 describe('LeadCard — où en est le devis', () => {
-  const devis = (statut, over = {}) => ({ id: 1, statut, is_active: true, total_ttc: '1000', ...over })
+  const devis = (statut, over = {}) => ({ id: 1, statut, is_active: true, total_ttc: '1000', retenu: true, ...over })
   const pictos = () => carte().querySelectorAll('.kb-card-devis')
 
   it.each([
@@ -323,7 +323,7 @@ describe('LeadCard — où en est le devis', () => {
   })
 
   it('le devis de la fiche : le plus récent, sauté s’il est refusé ou remplacé', () => {
-    monter(fiche({ devis: [devis('refuse'), devis('brouillon', { is_active: false }), devis('envoye')] }))
+    monter(fiche({ devis: [devis('refuse', { retenu: false }), devis('brouillon', { is_active: false, retenu: false }), devis('envoye')] }))
     expect(pictos()[0].getAttribute('title')).toBe('Devis envoyé')
   })
 })
@@ -393,5 +393,13 @@ describe('LeadCard — au doigt : la carte ne se traîne pas, appeler reste à u
     monter(fiche({ pii_masked: true, telephone: null, whatsapp: null }))
     expect(screen.getByLabelText('Coordonnées masquées (permission PII)')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^(Appeler|Ouvrir WhatsApp)/ })).toBeNull()
+  })
+})
+
+describe('LeadCard — numéro dans une note en arabe', () => {
+  it('le numéro est isolé de gauche à droite', () => {
+    monter(fiche({ next_activity: { state: 'today', summary: 'اتصل على 06 12 34 56 78 غدا', due_date: '2026-06-10' } }))
+    const numero = document.querySelector('.kb-quoi-texte bdi[dir="ltr"]')
+    expect(numero?.textContent).toBe('06 12 34 56 78')
   })
 })

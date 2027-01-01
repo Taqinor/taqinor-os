@@ -1,0 +1,231 @@
+# Rapport — l'écran de la fiche du lead (branche `l5-crm-fiche/fiche`)
+
+Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fiche/maquette/maquette.html`
+(branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
+(trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
+
+## Message à l'orchestrateur (01/01/2027, 20:20 UTC) — je ne peux pas t'écrire directement, lis ici
+
+- `l5-crm-fiche/fiche` = main (0bf8ae9939, PR 1819 fusionnée) + `fiche-moteur` (ad117021bb) + `lot-3-serveur` (657adc579a).
+  `openapi-schema.yml` et `CODEMAP.md` régénérés par les scripts. Conflit `useEnvoiDevis.js` : les deux côtés gardés
+  (dans la fiche la relance J+3 passe par le moteur ; sans fiche ouverte, fiche relue et version envoyée).
+- **NON fusionné : le lot 3 de la liste** (`origin/claude/focused-ramanujan-syzdet`, 0e5b632395). Il entre en conflit avec
+  `fiche-moteur` sur 19 fichiers, presque tous dans `pages/crm/leads` : `LeadsPage.jsx`, `useGestesLead.js`,
+  `nomLeadModale.js`, `signeIntercept.js`, `views/KanbanView.jsx`, `LeadCard.jsx`, `CalendarView.jsx`, `CarteView.jsx`,
+  `ForecastView.jsx`, `outilsLigneLead.js`, `useGestesTableau.js`, `20-leadspage.css`, six tests de la liste,
+  `CallNudgeDesktop.ez2.test.jsx`, `CODEMAP.md`. Les deux sessions (moteur : 10f5e3c8ec, ad117021bb ; liste : 85d04a1653 à
+  c625af4dc0) ont écrit les mêmes fichiers depuis d27a278db1. Ces fichiers me sont interdits et le choix est de fond :
+  je ne tranche pas. **Demande : que l'une des deux sessions fusionne l'autre et marque « prêt pour refusion »** ; je
+  refusionne aussitôt, puis je fais L5F-205 côté fiche (nouveaux chemins, renvois d'une ligne retirés).
+- En cours chez moi : boutons WhatsApp (barre du pouce et ordinateur) par le message préparé, garde de contact, défauts
+  de l'essai et du vérificateur (deux lanes).
+
+## Où en est la branche (01/01/2027, vers 19:45 UTC)
+
+- **Tête poussée : 061c06f74e.** Fusionnés depuis 18:10 : finitions (groupes, champ vide, squelette), corrections du
+  vérificateur (libellé de la facture, relance, compte des devis, date de relance avec version), passe téléphone
+  (arrivée, barre du pouce, cibles de 44 px), trois tests qui lisaient une feuille de style remplacés par 27 mesures au
+  navigateur (`frontend/e2e/fiche-forme.spec.js`), et **la branche de la PR 1819** (`claude/focused-ramanujan-syzdet`,
+  d27a278db1, CI verte) comme demandé par l'orchestrateur.
+- **Conflits de cette fusion** : `index.css` (la feuille stock 92 garde son numéro ; les feuilles de la fiche sont
+  renumérotées 101 à 107), `LeadWorkspace.skeleton.test.jsx` (les deux tests gardés), `CODEMAP.md` (empreinte réécrite par
+  `codemap_fingerprint.py --write`), `openapi-schema.yml` (régénéré par `check_openapi_schema.py --write`).
+- **Défaut bloquant du vérificateur corrigé** (3eaf4a7d2a) : `reglageRaccourcis.js` devient `prefsRaccourcis.js` (deux
+  fichiers ne différaient que par la casse ; sous Windows le menu « ⋯ » plantait).
+- **« Discussion ouverte »** : le message préparé appelle `POST crm/leads/<id>/discussion-ouverte/` (0411b65d98). La cause du
+  « pas noté au journal » lu par un commercial était un droit serveur : l'ancien appel `log-interaction` est réservé aux
+  responsables (`backend/django_core/apps/crm/chatter_views.py:175-177`) ; la route neuve demande seulement `crm_modifier`.
+- **En cours (deux lanes)** : (1) groupes ouverts selon la maquette, doublons dans « Origine et suivi », « Froid » sans
+  explication, blocs clairs en sombre, bandeaux tardifs qui poussent la page ; (2) tout bouton WhatsApp passe par le
+  message préparé (décision plus bas), garde de contact, puissance périmée après changement de facture, un seul message
+  de conflit, une seule lecture à l'ouverture et mesure du temps, création sans moyen de contact, bandeau de la fiche
+  ouverte par son adresse, diagnostic de MB6.
+- **PR** : pas encore ouverte : la PR 1819 est ouverte, verte, non fusionnée à 19:40 UTC.
+- **Garde rouge hors de mes fichiers** : `check_duplicats_litteraux.py` (session moteur, demande 6).
+
+### Ce qui reste à l'écran
+
+- Défauts du relecteur (essai sur e5c944ffd) en cours de correction : voir « En cours ».
+- Téléphone (lane, mesuré à 390 × 844) : « Prochaine action » passe de 730-942 px à 339-551 px (visible sans défiler) ;
+  cibles sous 44 px : 41-42 à 390 et 68 à 1024 avant, 0 et 0 après ; clavier ouvert (390 × 450) : la note 43 px visibles
+  sur 44 (0 avant), e-mail et GPS 41 sur 44. NON vérifié : clavier réel iOS / Android, Safari mobile.
+- L5F-245 : le squelette a la forme de la fiche ; « aucun saut » n'est PAS tenu tant que les bandeaux tardifs poussent
+  la page (en cours). Sur `/crm/leads/<id>`, l'attente est un indicateur de `LeadDetailPage.jsx` (hors de mes fichiers).
+- L5F-228, restes : deux champs date à l'aspect du navigateur, « devis envoyés » en échec, `AssigneePicker` (en cours).
+- `e2e/mobile.spec.js` MB6 : rouge sur la base d'essai (diagnostic en cours).
+- L5F-243, 244 (tailles, graisses, lisibilité partout) : pas commencées ; contrôle E sur trois leads : pas joué.
+
+## Tâches
+
+| Tâche | État | Preuve | Ce qui reste |
+|---|---|---|---|
+| L5F-200 | fait | `useActionsFiche.js` (237 lignes) ; test qui fige a1400308, déplacement 5a7c1786 ; `LeadWorkspace.onAction.test.jsx` vert sans modification | — |
+| L5F-201 | fait | `regleEtape.js`, `validationCreation.js` + tests purs (c614b1c4, 60a3b544) ; test qui fige 17b1a576 ; `LeadWorkspaceCreate.test.jsx` inchangé | — |
+| L5F-202 | fait | rail coupé : IdentityRail 261 lignes, BandeauxIdentite 297, ActionsIdentite 222, PucesIdentite 119, FaitsIdentite 112, SuiviIdentite 93, FenetreAppel 80, lectureConception 59, useAppelLead 41 ; `lw:open-appel` figé par `IdentityRail.appel.test.jsx` (3ea8a673) ; tests du rail inchangés | — |
+| L5F-203 | fait | `SectionEnergie.jsx` 254 lignes, `SectionEquipements.jsx` 322, `SectionPompage.jsx` 407 ; ids et `name` figés par test (9ca1da45) ; `check_choices_declares` : « OK : 90 liste(s) » avant et après | — |
+| L5F-206 | fait | `choixPipeline.js`, `BlocCadence.jsx` ; props de `RelanceEtapeRow` figées par test (8321af90) ; `CadenceFrise.jsx` non modifié | — |
+| L5F-207 | fait | 6e6762e9 ; `LeadWorkspace.toiture3d.test.jsx` : 5 garanties réécrites sur le chemin vivant (page Conception 3D, `createAutoQuote`) + 1 test d'absence | commentaires périmés dans `frontend/e2e/calepinage-parite-crm.spec.js:3-13` (hors de mes fichiers) |
+| L5F-209 | part `ContextRail` faite | dc5ce44b (test : changer de lead vide la note et le WhatsApp en cours), b08556e2 ; `git grep localComposer localWa` : 0 | `patchServer` et les commentaires `LeadForm` du moteur : demande à la session moteur (plus bas) |
+| L5F-211 | fait | d8943caf8c (test), f2840058d2, 4affe3d18e ; `SEGMENTS_PRO` n'a plus qu'une définition (`draftCore.js:247`) | listes de sections gardées différentes là où l'écran diffère aujourd'hui (palette : 6 repères ; registre de `SectionsPane` : sections conditionnelles) |
+| L5F-212 | fait | 3f95009f26 (test), a1e8749c19, 95657f965f : un seul appel à `check-duplicates` à l'ouverture, même numéro WhatsApp aux deux boutons | relevé réseau réel à jouer à l'écran |
+| L5F-213 | fait | 3d4e4b53c5 (rouge), 4e682ad7f6 : `useRelanceCadence.js` + `QuestionsRelance.jsx`, même question du 409 depuis le menu et depuis la section | accord de la session suivi : rien n'est écrit dans `relances/` |
+| L5F-214 | fait, sans changer le code | 419586d77f : 5 tests « une saisie en cours survit » (segment, relance, relance après envoi de devis, CIN, recontact froid) ; raisons une par une en tête de `LeadWorkspace.ecrituresACote.test.jsx` | — |
+| L5F-210 | prête, NON livrée | branche locale `l5f-210-en-attente` (c65c9646 rouge, 207dbb12 vert) | le serveur refuse encore un canal ajouté aux Paramètres sur un point de contact : demande à la session serveur (plus bas). Livrée dès que le serveur l'accepte |
+| Pose des pièces | fait | `LeadWorkspace.assemblage.test.jsx` : 0 `id` en double (:145), groupes fermés avec « N / M » (:153), une erreur ouvre son groupe (:159) ; fichiers neufs `BandeauFiche.jsx`, `MenuFiche.jsx`, `CorpsFiche.jsx`, `SectionsFiche.jsx`, `useGroupesOuverts.js` ; `ContextRail.jsx` et `ActionsIdentite.jsx` supprimés (tests repris dans `CorpsFiche.test.jsx`) | — |
+| L5F-215 | fait côté code, vu sur captures | `LeadWorkspace.assemblage.test.jsx` :50, :60, :66, :71, :105 | contrôle E complet (trois leads, relecteur neuf) |
+| L5F-217 | fait côté code | même fichier, :80-95 : bandeau « Ne plus contacter », aucun bouton WhatsApp, « Appeler » reste | lead opposé à jouer à l'écran, ordinateur et téléphone |
+| L5F-218 | fait côté fiche | :105 (rang et flèches), :113 (rien sans liste), :119 (saisie enregistrée avant de changer) | `LeadDetailPage.jsx` doit passer la liste (demande 4) : sans cela, pas de flèches en pleine page |
+| L5F-219 | fait côté code | :132 (menu « ⋯ ») ; tableau « geste → place » ci-dessous | contrôle E |
+| L5F-261 | fait côté code | :171 (rond « moi »), :183 (« Annuler » en message flottant) | contrôle E |
+| L5F-230 | fait côté code | `StageControl.parcours.test.jsx` (:45 à :109), `StageControl.gestes.test.jsx` (:51) | contrôle E à jouer à l'écran |
+| L5F-231 | fait côté code | `StageControl.gestes.test.jsx` (:67, :74, :95-125), `useLeadDraft.changeStage.test.jsx:834` | « réponse en 1 s » et « Annuler rétablit » à jouer à l'écran |
+| L5F-232 | fait côté code | `LeadWorkspace.shortcuts.test.jsx` (4 cas ajoutés) ; réglage gardé par appareil (`localStorage`) | l'interrupteur `ReglageRaccourcis` se pose dans le menu « ⋯ » du bandeau (assemblage) |
+| L5F-233 | page écrite | `docs/audits/l5-crm-fiche/lots/ANALYSE-APPEL-GUIDE.md` | la session « suivi » n'a pas répondu (question en fin de page) |
+| L5F-260 | composant fait | `ChiffresDossier.test.jsx` (10 cas) | pose dans la page (assemblage), contrôle E |
+| L5F-263, part de 226 | composant fait | `TableFiche.test.jsx`, `groupesFiche.test.js` (15 cas : 0 champ perdu, 0 en double, trois types) | pose dans la page (assemblage), contrôle E |
+
+| L5F-222, 223, 224, 262 | faits côté code | `TimelineTab.fil.test.jsx`, `RondCanal.test.jsx` | contrôle E, rendu de l'arabe et « visible sans défiler » à jouer à l'écran |
+| L5F-287 (part fil) | défaut confirmé et corrigé | « Chargement du journal… » au lieu de « Aucune activité » pendant la lecture (4577fb87, 2cbb01a0) | recherche sans résultat et plantage de la liste au téléphone : à rejouer sur la pile |
+| L5F-258, 259, 235 | composant fait | `PanneauAction.test.jsx` (:37 à :220), `MessagePrepare.test.jsx` (:46-100) | pose dans la page ; `discussion-ouverte` ; contrôle E |
+| L5F-225, 227 | composant fait | `BlocEnergie.test.jsx` (:25, :33, :47, :122), `ManqueDevis.test.jsx` (:31, :45, :52) | pose dans la page ; contrôle E |
+
+| État d'enregistrement, conflit, champs faux (2A) | fait côté code | `LeadWorkspace.etatEnregistrement.test.jsx`, `BandeauConflit.jsx`, `BandeauChampsFaux.jsx`, `numeroCherchable.js` (doublon dès 8 chiffres) | contrôle E |
+| Haut en une pièce | fait | ce79011deb, 9a9fb1bd0e ; `hautUnePiece.test.mjs` ; étapes sur une ligne à 1366 avec le menu de l'ERP ouvert (vu à l'écran) | — |
+| L5F-220, 194, 285 | fait, sauf un cas | b22141111b, 90f99c7ae8, d5f99d6ea5, f5d744f86f, fc248a4442 ; déplacement de la note mesuré toutes les 100 ms pendant 5 s : 0 px sur deux leads à 1440 et 1366, 0 px sur 9 ouvertures à 390 × 844 | lead à deux bandeaux : 67 px (voir plus haut) ; non remesuré après L5F-216 et 229 |
+| L5F-221 | fait, sauf un cas | b2377bc289, 7dc7f77b11 ; `zonesDefilement.test.mjs` ; lead à un bandeau : 2 zones, la page ne glisse pas | lead à deux bandeaux : 3 zones, débordement de 56 px |
+| L5F-216 | fait côté code | 58672a8382, eb1d3f53ed ; `LeadWorkspace.unSeulChamp.test.jsx` : un seul responsable, « Relance le » masqué quand une étape est ouverte, dates du journal en clair | `missingFields.js` et `lf-relance-date` |
+| L5F-229 | fait | e943874b6d, 6e9c7f242c ; relevé sur trois leads : facture (4 endroits, une source), puissance (libellé « avec / sans batterie » ajouté), montant (« Montant estimé » des faits renommé « Montant du devis » car c'est le devis, pas le champ saisi) | onglet Devis non comparé (pas trouvé à l'écran) |
+
+| L5F-197, 199 | déjà tenues | 29265d998c (test `leadChange`), 1d57b8ef46 (test du squelette) | pas vues à l'écran ; les 0,3 s de L5F-199 non chronométrées |
+| L5F-226 | fait | a8ed55cd5c, ec4a09d0a8, 9ef0edcbca, b276ad57e4 ; « Devis et conception » entier à 1366 et 390 ; « 4 remplis » | contrôle E |
+| L5F-228 | fait, avec restes | 7f6817e400, d04611be4e ; « + Ajouter » gris, contraste 7,8 (clair) et 9,0 (sombre) | dates, « devis envoyés » en échec, `AssigneePicker` |
+| L5F-245 | PARTIELLE | c8c5e75832, a996046b27 ; squelette aux colonnes de la fiche, 0 animation en mouvement réduit | « aucun saut » non tenu (bandeaux tardifs) ; le scintillement dure 1,6 s (kit `ui/`) |
+| L5F-240, 241, 242 | faites, mesurées | 4dae37cc23, 8b4ec827d8, b1a530c434, ec79037985, a981a151ea, e4149487ab | clavier réel et Safari mobile non vérifiés |
+| L5F-198 (écran) | fait | c2cf9032f4 (rouge), 1892f60032 : « Facture d'hiver » si « été différent », sinon « Facture mensuelle » | serveur et `relances/` : demandes 7 et 8 |
+| L5F-216 (suite) | fait | a38d81170a, 5ceedc9d5a : le lien « Relance non planifiée » mène à l'étape ouverte ; la touche `d` vise la fiche ouverte | — |
+| L5F-229 (suite) | fait | 4871fc1f9c, ed0608fc5f, 29c78830b6 : `devisActifs()` dans `groupesFiche.js`, un seul nombre | — |
+| L5F-280 (date de relance) | fait | 70c69d9a27 (rouge), d2b81e64d9 : fiche relue, `lock_version` envoyée, 409 dit | — |
+| L5F-235, L5F-069 (fiche) | fait pour le message préparé | 0411b65d98 ; `MessagePrepare.test.jsx` : un seul appel, `(7, 3)` | boutons WhatsApp hors message préparé : en cours |
+
+Les autres tâches de la consigne ne sont pas commencées ou sont en cours : elles entrent dans ce tableau à mesure.
+
+## Où vit chaque geste (L5F-219)
+
+| Geste | Place |
+|---|---|
+| Appeler (seul bouton or), WhatsApp, Message préparé, Fait, Reporter (date de relance), Sauter, Script d'appel | panneau « Prochaine action » |
+| Changer l'étape | titre d'étape et barres ; « Annuler » en message flottant |
+| Devis auto, Calepinage | à droite des chiffres du dossier |
+| Questionnaire client, Convertir en client, Arrêter / Relancer la cadence, Ne plus contacter / Autoriser, Archiver / Restaurer, Demander à l'assistant, Appeler, réglage « Raccourcis clavier » | menu « ⋯ » du bandeau |
+| Changer le responsable, lead précédent / suivant, rang | bandeau |
+| Score et ses raisons, canal, tags, priorité, prochaine activité, plan d'activité, playbook, champ de relance | groupe « Origine et suivi » |
+| Doublons, client lié, CIN, segment, recontact d'un lead froid, parcage | bandeaux d'alerte sous le bandeau, ou groupe « Contact et adresse » |
+| Montant estimé, dernier échange, onglet Devis, carte Conception | groupe « Devis et conception » |
+| Pièces jointes, Visite | groupes « Documents » et « Visite » |
+| Historique | le fil, toujours visible ; dictée, pièce jointe, journal d'appel dans la zone de note |
+| Note, WhatsApp, Appeler au téléphone | barre du pouce |
+
+Retiré par l'assemblage, à connaître : le repli mémorisé des sections et la mémoire du dernier onglet (il n'y a plus
+d'onglets ; les groupes s'ouvrent fermés à chaque lead) ; `?onglet=historique` n'ouvre plus rien (le fil est visible).
+
+## Contrôles joués
+
+(lignes de résultat collées à chaque poussée)
+
+- Poussée du 01/01 vers 16:10 UTC, tête ceee7310a1 (avant 211-214), copie propre de la branche :
+  `vitest run src/features/crm src/providers` : « Test Files 133 passed (133) / Tests 2176 passed (2176) » ;
+  `eslint src/features/crm src/providers` : aucune erreur ; `node --test "src/**/*.test.mjs"` : « pass 4594 / fail 0 ».
+  Non joués à cette poussée : build, specs Playwright (pile locale pas prête), `ci_guards.py stage-names` en entier.
+- Poussée du 01/01 vers 17:30 UTC, tête fa318c1caa (assemblage 1 + refusions) :
+  `vitest run src/features/crm src/pages/crm src/providers src/ui` : 263 fichiers, 4 193 tests, verts après les deux
+  alignements de données de test (fa318c1caa) ; `eslint src` : aucune erreur ; `node --test "src/**/*.test.mjs"` :
+  « pass 4623 / fail 0 » ; gardes `check_stages.py` « Stage names consistent with STAGES.py. »,
+  `check_ecrans_atteignables.py` « aucun NOUVEL ecran inatteignable », `check_duplicats_litteraux.py` « tous dans la base
+  de dette » ; build `VITE_E2E=1` : vert.
+  Playwright sur la pile locale, tête de l'assemblage 1 (avant refusions) : `leads.spec.js` + `leads-board.spec.js` +
+  `leads-density.spec.js` (chromium) : « 1 skipped, 30 passed (3.3m) » ; `mobile.spec.js` (mobile) : « 12 passed (48.4s) ».
+  NON joués : les specs `e2e/acceptation/*` dont des lignes ont été adaptées à la mise en page neuve (relues par eslint
+  seulement) ; `suivi-commercial.spec.js:71` échoue ici à l'envoi du devis (« E-mail non opérationnel », pile locale).
+- Gardes connues rouges sur la poussée d'avant, corrigées par l'assemblage : `check_ecrans_atteignables.py` (ChiffresDossier,
+  TableFiche, ReglageRaccourcis pas encore posés dans la page), `check_duplicats_litteraux.py` (6 lignes recopiées entre
+  deux tests), `codemap_fingerprint.py --check` (carte du code à rafraîchir avant l'ouverture de la PR).
+
+- `python scripts/ci_guards.py stage-names` : la garde `test_ci_guards.py::TestControleBranche` (2 cas,
+  « node:test interrompu ») est rouge DANS CET ENVIRONNEMENT aussi sur `origin/main` sans aucun de mes commits
+  (`2 failed, 18 passed`, arbre de travail séparé à 6376250d) : cause d'environnement, à juger par la CI.
+
+- Tête 80b33722b4 (assemblages 1, 2A, 2B et refusions), dépôt principal : `npx vitest run src/features/crm src/pages/crm
+  src/providers src/ui` : « Test Files 268 passed (268), Tests 4234 passed (4234) » ; `npx eslint src e2e` : rien ;
+  `node --test "src/**/*.test.mjs"` : « pass 4630, fail 0 » ; `npm run check-hex` : OK. Lane 2B, sur son arbre : build OK,
+  `check_stages` et `check_ecrans_atteignables` OK, `leads` + `leads-board` + `leads-density` : 30 réussis, 1 ignoré ;
+  `mobile.spec.js` : 11 réussis, 1 échec (MB6, voir plus haut) ; `check_duplicats_litteraux` : rouge (demande 6).
+
+## Demandes aux autres sessions
+
+6. **Session moteur — BLOQUE LA CI de la PR de la fiche** : `python scripts/check_duplicats_litteraux.py` est rouge sur ses
+   fichiers depuis la refusion : `draftCore.js:56-65` = `reglesSections.js:68-77` (10 lignes), `draftCore.js:105-110` =
+   `reglesSections.js:100-105` (6 lignes), et 7 lignes recopiées entre `useLeadDraft.conflitVersion.test.jsx:77-83`,
+   `useLeadDraft.enregistrement.test.jsx:35-41`, `useLeadDraft.erreur400.test.jsx:277-283`. Mes composants importent
+   désormais les règles depuis `reglesSections.js` (demande E-4 faite) : le re-service de `draftCore.js` peut partir.
+   Restes de ses demandes : E-1, E-2, E-4, E-5 faites (assemblage 2A) ; E-6 sans objet (déjà fait) ; E-7 : le segment
+   envoie la version ; `useEnvoiDevis.js:101` NON fait (l'envoi du devis avance l'étape : la version tenue par l'écran
+   serait périmée, il faudrait relire puis écrire, ou une action du serveur) ; E-3 (prop `etape` de `ProchaineAction`) est
+   à la session suivi.
+
+4. **Sessions du lot 2 / lot 3 liste (`LeadDetailPage.jsx`)** — L5F-218 : passer à `LeadWorkspace` `leadsQueue` (les leads
+   filtrés de la liste d'où l'on vient), `leadsQueueComplete` (booléen) et `onNavigateLead(lead)` (va à `/crm/leads/<id>`).
+   Sans eux, la pleine page n'a ni flèches ni rang (voulu pour un lien collé, manquant quand on vient de la liste).
+   Même fichier : la bande vide avec l'étoile au-dessus de la fiche prend environ 90 px ; la maquette n'en a pas.
+5. **Déclaré** : j'ai touché deux tests de `pages/crm/leads/` (hors de mes fichiers), deux lignes chacun, parce qu'ils
+   ouvrent la fiche et cherchaient un champ de l'ancienne mise en page : `LeadsPage.etats.test.jsx` (déplie « Origine et
+   suivi » avant de saisir le montant) et `LeadsPage.retourTelephone.test.jsx` (déplie « Contact et adresse »). Aucune
+   attente de la liste n'a changé. Et deux tests du moteur après refusion : `stages.devisRetenu.test.jsx` (lit le montant
+   dans `FaitsIdentite`), `RelationCountersMountPoints.test.mjs` (lit `CorpsFiche.jsx`).
+
+1. **Session serveur (lot 2)** — L5F-210 : `PointContact.canal` (`backend/django_core/apps/crm/models.py:2425`,
+   `choices=Lead.Canal.choices`, `max_length=20`) refuse tout canal ajouté aux Paramètres ; `PointContactSerializer`
+   (`serializers.py:146-157`) ne le remplace pas. Demande : accepter les canaux gérés, comme `validate_canal` de
+   `serializers_lead.py` le fait pour le lead. Sans cela, l'écran proposerait un canal que le serveur rejette en 400.
+2. **Session moteur** — L5F-209 : retirer `patchServer` (`useLeadDraft.js:485, 611` ; le test
+   `useLeadDraft.changeStage.test.jsx:170, 176, 310` s'en sert) et les commentaires qui parlent de `LeadForm`
+   (`useLeadDraft.js:30, 531`, `draftCore.js:14, 418`, `LeadDetailPage.jsx:22`).
+3. **Session suivi** — L5F-233 : répondre à la question de fin de `ANALYSE-APPEL-GUIDE.md`.
+
+7. **Session serveur** — `backend/django_core/apps/crm/activity.py:40-41, 411-419` : le journal écrit « Facture mensuelle
+   (MAD/mois) », « Facture Hiver (MAD/mois) », « Facture Été (MAD/mois) » ; l'écran dit « Facture d'hiver » / « Facture
+   d'été » / « Facture mensuelle » (L5F-198).
+8. **Session moteur / suivi** — même libellé à reprendre dans `workspace/useLeadDraft.js:119` (corrigé à l'affichage
+   seulement), `relances/PanneauScriptAppel.jsx:415`, `relances/QuestionsRelance`/`QuestionsAppel.jsx:33, 304`.
+9. **Campagne suivi** — L5F-213 : la question du 409 d'une relance se pose maintenant depuis le menu et depuis la
+   section par le même composant (`useRelanceCadence.js`, `QuestionsRelance.jsx`) ; rien n'est écrit dans `relances/`.
+   Son accord est demandé avant la fusion de la PR.
+
+## Décisions prises seul
+
+- Fil : les puces Devis, E-mails et Système disparaissent (la maquette en montre quatre) ; leurs entrées restent dans
+  « Échanges » ou « Tout le détail ». Sans note épinglée, le haut du fil montre « Dernière note · date ».
+- Bloc Énergie : pour un lead commercial ou industriel, 5 champs (« N sur 5 ») — le questionnaire « maison » y est déjà
+  masqué aujourd'hui ; agricole : les 10. Les libellés de « Il manque… » sont ceux du serveur.
+- Panneau : pas de ligne « numéro » (la maquette n'en a pas) ; sans étape de cadence, Fait / Reporter / Sauter sont absents.
+- À trancher côté serveur : `log-interaction` est réservé à Responsable / Admin ; un autre rôle verra « WhatsApp ouvert,
+  mais pas noté au journal » (sera levé par `discussion-ouverte`).
+
+- Feuilles de style de la fiche : six feuilles neuves `styles/lead/92` à `97`, une par pièce, plus `29-workspace-lw.css`
+  pour la mise en page ; importées à la fin d'`index.css`.
+- « Devis et conception » est un groupe de « Le reste de la fiche » aussi sur ordinateur (la maquette ne le dessine
+  qu'au téléphone) : l'onglet Devis d'aujourd'hui doit garder une place.
+- L5F-232 : le réglage est gardé par appareil ; il se pose dans le menu « ⋯ » du bandeau.
+- L5F-230 : une étape sautée est verte sans date ; pour un lead Froid, seules les étapes vues dans l'historique sont
+  dites franchies.
+- L5F-210 retenue tant que le serveur refuse le canal (voir demande 1).
+
+- **Tout bouton « WhatsApp » de la fiche ouvre le message préparé** (choix du modèle, texte relu) : la route
+  `discussion-ouverte` exige un modèle, et c'est le seul moyen d'écrire UNE ligne « Discussion ouverte » par ouverture.
+- **Feuilles de la fiche renumérotées 101 à 107** : le numéro 92 a été pris par le stock sur la branche de la PR 1819.
+- **Les bandeaux tardifs ne déplacent plus ni la note ni le fil** (place réservée ou pose sans pousser), lecture de
+  L5F-220, 221 et 245.
+- **À dire dans le texte de la PR** : les tests retirés avec les onglets (`ContextRail`, `ActionsIdentite` : garanties
+  reportées dans `CorpsFiche.test.jsx`), les deux tests de feuille remplacés par `fiche-forme.spec.js`, et l'accord de la
+  campagne suivi à obtenir pour L5F-213.
+
+assemblée (sans le lot 3 de la liste, voir le message en tête) ; PR ouverte en brouillon par la session écran : taqinor/taqinor-os#1830 — ne pas en ouvrir une seconde

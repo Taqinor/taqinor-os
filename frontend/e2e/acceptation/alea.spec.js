@@ -10,7 +10,7 @@
 import { test, expect, request as pwRequest } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { groupe } from './_oracles.js'
-import { API_DJANGO, PNG_1PX, assurerSessionPage, boutonNouveauLead, gotoLeads, isoDansJours, lireJson, listeDe } from '../helpers.js'
+import { API_DJANGO, PNG_1PX, assurerSessionPage, boutonNouveauLead, gotoLeads, isoDansJours, lireJson, listeDe, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('ALEA', ['ALEA26', 'ALEA5', 'ALEA6', 'ALEA7', 'ALEA8', 'ALEA9', 'ALEA10', 'ALEA12', 'ALEA16', 'ALEA17', 'ALEA18', 'ALEA19', 'ALEA29', 'ALEA32', 'ALEA56', 'ALEA57', 'ALEA58'])
 test.describe.configure({ timeout: 600_000 })
@@ -131,13 +131,13 @@ sortie('ok')`)
   serveur?.proc.stdin.end()
 })
 
-/** Ouvre la fiche du lead et déplie la section Contact (repliée par défaut quand elle est complète). */
+/** Ouvre la fiche du lead et déplie le groupe « Contact et adresse » (fermé à l'ouverture). */
 async function ouvrirFicheContact(page, id) {
   await page.goto(`/crm/leads/${id}`)
   await expect(page.locator('.modal-title, h1, h2').filter({ hasText: /Lead —/ }).first()).toBeVisible({ timeout: 60_000 })
   const lat = page.locator('#lf-gps-lat')
   if (!(await lat.isVisible().catch(() => false))) {
-    await page.locator('section.lw-section').filter({ has: page.locator('.lw-section-title', { hasText: /^Contact$/ }) }).locator('.lw-section-head').click()
+    await ouvrirGroupeFiche(page, 'contact')
   }
   await expect(lat).toBeVisible({ timeout: 30_000 })
 }
@@ -148,9 +148,12 @@ etape('P1.2', ['ALEA16'], async ({ page, suivi }) => {
   // Création par la vraie fenêtre « Nouveau lead » (attente de l'enregistrement portée à 60 s).
   const nom = `${NOM} UI ${Date.now()}`
   await boutonNouveauLead(page).click()
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const fenetre = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
   await expect(fenetre.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   await fenetre.locator('#lf-nom').fill(nom)
+  await fenetre.locator('#lf-telephone').fill(`06${String(Date.now()).slice(-8)}`)  // L5F-182 — un nom seul est refusé
   await fenetre.locator('#lf-ville').fill('Casablanca')
   await fenetre.getByRole('button', { name: 'Créer le lead' }).click()
   await expect(fenetre).toHaveCount(0, { timeout: 60_000 })
@@ -539,7 +542,7 @@ sortie(dict(lead=l.id, co=co.id, libelles=[lib for _c, lib in PRESTATIONS_CI]))`
   // Écran : bouton désactivé, motif et postes nommés.
   const p = suivi.surveiller(await ctx.newPage())
   await p.goto(`/crm/leads/${ids.lead}`)
-  await p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await p.locator('button[data-groupe="devis"]').click()
   await expect(p.getByTestId('lw-devis-auto-bloque')).toBeDisabled({ timeout: 60_000 })
   const bloc = p.getByTestId('lw-devis-catalogue-ci')
   await expect(bloc).toContainText('postes sans prix')
@@ -555,7 +558,7 @@ sortie('ok')`)
   da = await lire()
   expect(da.catalogue_ci.pret, `prêt avec les articles : ${JSON.stringify(da.catalogue_ci.manquants)}`).toBe(true)
   await p.reload()
-  await p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await p.locator('button[data-groupe="devis"]').click()
   await expect(p.getByTestId('lw-devis-catalogue-ci')).toHaveCount(0, { timeout: 60_000 })
   await ctx.close()
   await py(`${PRELUDE}

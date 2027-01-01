@@ -20,7 +20,13 @@ import {
   SECTION_FIELDS,
   CHAMPS_SITE,
   usersAvecResponsable,
-  DEFAULT_CANAL,
+  CHAMPS_ENSEMBLE,
+  groupeDe,
+  champsMisEnCause,
+  clesAEnvoyer, conflitsAMontrer,
+  REPRISES_MS,
+  delaiAvantEnvoi,
+  etatEnregistrement,
 } from './draftCore.js'
 import { NEW_STAGE } from '../stages.js'
 
@@ -54,22 +60,28 @@ test('canonEq — booléens et objets (custom_data) par contenu', () => {
   assert.equal(canonEq({ a: 1 }, { a: 2 }), false)
 })
 
-test('LOAD_LEAD purge TOUT l\'état satellite (wa/note/bill/stale)', () => {
+test('LOAD_LEAD purge TOUT l\'état satellite (wa/note, tri, champs de côté, panne)', () => {
   const dirty = editState({
     draft: { nom: 'X' },
     wa: { selected: [1, 2], langue: 'darija', preview: { message: 'hi' } },
     composer: { note: 'brouillon note', file: {} },
-    bill: { editing: true, hiver: '650', ete: '', error: 'boom' },
-    stale: { theirs: 'Meriem', at: '2026-01-01' },
+    base: { nom: 'Karim' },
+    envoye: { nom: ['X'] },
+    conflits: { nom: { actuelle: 'Z' } },
+    ecartes: { nom: 'X' },
+    erreurEcartee: 'refus',
+    refused: '[]',
+    panne: { echecs: 3, depuis: 1 },
     saveState: 'error',
+    saveError: 'refus',
   })
   const next = reducer(dirty, { type: 'LOAD_LEAD', payload: { lead: { id: 9, nom: 'Y' }, mode: 'edit' } })
   assert.deepEqual(next.wa.selected, [])
   assert.equal(next.wa.preview, null)
   assert.equal(next.composer.note, '')
   assert.equal(next.composer.file, null)
-  assert.equal(next.bill.editing, false)
-  assert.equal(next.stale, null)
+  for (const tranche of ['base', 'envoye', 'conflits', 'ecartes', 'messagesEcartes']) assert.deepEqual(next[tranche], {}, tranche)
+  for (const tranche of ['refused', 'panne', 'saveError']) assert.equal(next[tranche], null, tranche)
   assert.equal(next.saveState, 'idle')
   assert.deepEqual(next.draft, {})
   assert.equal(next.leadId, 9)
@@ -159,7 +171,7 @@ test('création — défauts VX93 + suggestion dérivée de l\'état', () => {
   assert.equal(s.mode, 'create')
   assert.equal(getField(s, 'owner'), '5')
   assert.equal(getField(s, 'ville'), 'Casablanca')
-  assert.equal(getField(s, 'canal'), 'walk_in')
+  assert.equal(getField(s, 'canal'), '')   // L5F-183 — jamais « Visite » d'office
   assert.equal(isSuggested(s, 'owner'), true)
   // éditer la ville la retire du « suggéré »
   const s2 = reducer(s, { type: 'SET_FIELD', key: 'ville', value: 'Rabat' })
@@ -324,7 +336,6 @@ test('création — fiche laissée vide : les seules valeurs non nulles sont les
   assert.deepEqual(nonNulles, {
     stage: NEW_STAGE,
     owner: '5',
-    canal: DEFAULT_CANAL,
     priorite: 'normale',
     ville: 'Fès',
     perdu: false,
@@ -415,4 +426,141 @@ test('création — rattachement gardé tant que la ville ne change pas, et repo
 test('édition — retaper la ville n\'ajoute rien au brouillon : le serveur efface lui-même le rattachement périmé', () => {
   const s = saisir(initState({ mode: 'edit', lead: { id: 1, ville: 'Douar Essai', ville_reference: 'Marrakech' } }), { ville: 'Rabat' })
   assert.deepEqual(dirtyKeys(s), ['ville'])
+})
+
+// ── L5F-136 — les champs qui voyagent ensemble ──────────────────────────────
+// La liste est écrite ICI en toutes lettres : un groupe retiré du moteur fait rougir son test.
+const ENSEMBLES = [
+  ['perdu', 'motif_perte'],
+  ['ete_differente', 'facture_ete'],
+  ['gps_lat', 'gps_lng'],
+  ['heure_debut', 'heure_fin'],
+  ['contrat_electricite', 'option_tarifaire_bt'],
+  ['categorie_commerciale', 'reponses_categorie'],
+  ['dossier_subvention', 'dossier_subvention_le'],
+  ['niveau_statique_m', 'niveau_statique_source'],
+  ['debit_forage_m3h', 'debit_forage_source'],
+  ['besoin_eau_m3j', 'besoin_eau_source'],
+  ['pompe_hmt_m', 'pompe_hmt_source'],
+]
+for (const [a, b] of ENSEMBLES) {
+  test(`L5F-136 — ${a} + ${b} : l'un refusé retient l'autre, jamais un champ étranger`, () => {
+    for (const [refuse, lie] of [[a, b], [b, a]]) {
+      assert.deepEqual([...groupeDe(refuse)].sort(), [a, b].sort())
+      const reponse = { [refuse]: ['Refusé.'] }
+      assert.deepEqual(champsMisEnCause(reponse, [a, 'ville', b]), [a, b])
+      // Le serveur peut nommer celui qui MANQUAIT à l'envoi : celui qui est parti attend.
+      assert.deepEqual(champsMisEnCause(reponse, [lie, 'ville']), [lie])
+      let s = initState({ mode: 'edit', lead: { id: 7, ville: 'Fès' } })
+      s = saisir(s, { [a]: 'v1', [b]: 'v2', ville: 'Rabat' })
+      s = reducer(s, { type: 'FLUSH_START', keys: [a, b, 'ville'] })
+      s = reducer(s, { type: 'FLUSH_ERROR', error: 'refus', ecartes: champsMisEnCause(reponse, [a, b, 'ville']) })
+      assert.deepEqual(clesAEnvoyer(s), ['ville'])
+      assert.deepEqual(clesAEnvoyer(s, { force: true }).sort(), [a, b, 'ville'].sort())
+      assert.equal(getField(s, a), 'v1')
+      assert.equal(getField(s, b), 'v2')
+    }
+  })
+}
+
+test('L5F-136 — ces onze groupes et aucun autre ; aucun champ dans deux groupes, aucun inconnu de TRACKED_KEYS', () => {
+  const trier = (groupes) => groupes.map((g) => [...g].sort().join('+')).sort()
+  assert.deepEqual(trier(CHAMPS_ENSEMBLE), trier(ENSEMBLES))
+  const membres = CHAMPS_ENSEMBLE.flat()
+  assert.equal(new Set(membres).size, membres.length)
+  assert.deepEqual(membres.filter((k) => !TRACKED_KEYS.includes(k)), [])
+})
+
+test('L5F-136 — un champ hors groupe voyage seul', () => {
+  assert.deepEqual(groupeDe('ville'), ['ville'])
+  assert.deepEqual(champsMisEnCause({ ville: ['Refusée.'] }, ['ville', 'nom', 'gps_lat']), ['ville'])
+})
+
+test('L5F-136 — lien par la charge : tout champ que `toPayload` ajoute de lui-même est du groupe du champ envoyé', () => {
+  const gps = toPayload({ gps_lat: '' })
+  assert.equal(gps.effacer_gps, true)                  // efface la position ENTIÈRE : latitude et longitude
+  assert.ok(groupeDe('gps_lat').includes('gps_lng'))
+  const ete = toPayload({ ete_differente: false })
+  assert.deepEqual(ete, { ete_differente: false, facture_ete: null })
+  assert.ok(groupeDe('ete_differente').includes('facture_ete'))
+})
+
+test('L5F-138 — un refus qui ne nomme aucun champ envoyé ne met rien en cause (texte libre, enveloppe, autre champ)', () => {
+  const envoyes = ['ville', 'nom']
+  for (const reponse of [
+    null, undefined, 'texte', ['liste'], {}, { detail: 'Verrouillé.' }, { non_field_errors: ['Non.'] },
+    { code: 'x', error: { code: 'validation_error', fields: {} } }, { email: ['Faux.'] },
+  ]) assert.deepEqual(champsMisEnCause(reponse, envoyes), [])
+})
+
+// ── L5F-140 — les essais d'une panne s'espacent ─────────────────────────────
+test('L5F-140 — paliers de 2, 5, 15, 30 puis 60 s, et 60 s ensuite', () => {
+  assert.deepEqual(REPRISES_MS, [2000, 5000, 15000, 30000, 60000])
+  const delais = [1, 2, 3, 4, 5, 6, 40].map((echecs) => delaiAvantEnvoi({ panne: { echecs, depuis: 1000 } }, 1500, 1000))
+  assert.deepEqual(delais, [2000, 5000, 15000, 30000, 60000, 60000, 60000])
+})
+
+test('L5F-140 — hors panne, le délai de frappe ; en panne, une frappe ne rapproche ni ne repousse l\'essai', () => {
+  assert.equal(delaiAvantEnvoi({ panne: null }, 1500, 99), 1500)
+  const panne = { echecs: 3, depuis: 0 }
+  assert.equal(delaiAvantEnvoi({ panne }, 1500, 4000), 11000)
+  assert.equal(delaiAvantEnvoi({ panne }, 1500, 14900), 1500)  // jamais en pleine frappe
+  assert.equal(delaiAvantEnvoi({ panne }, 1500, 999999), 1500)
+  assert.equal(delaiAvantEnvoi({ panne: { echecs: 1, depuis: 999999 } }, 1500, 0), 2000)  // horloge reculée
+})
+
+// ── L5F-236 — l'état d'enregistrement à dire ────────────────────────────────
+test('L5F-236 — repos, modifie, enregistrement, enregistre, erreur : dérivés de l\'état', () => {
+  let s = editState()
+  assert.equal(etatEnregistrement(s), 'repos')
+  s = reducer(s, { type: 'SET_FIELD', key: 'nom', value: 'Karim B' })
+  assert.equal(etatEnregistrement(s), 'modifie')
+  s = reducer(s, { type: 'FLUSH_START' })
+  assert.equal(etatEnregistrement(s), 'enregistrement')
+  const echec = reducer(s, { type: 'FLUSH_ERROR', error: 'réseau' })
+  assert.equal(etatEnregistrement(echec), 'erreur')
+  s = reducer(s, { type: 'FLUSH_SUCCESS', res: { id: 7, nom: 'Karim B' } })
+  assert.equal(etatEnregistrement(s), 'enregistre')
+  s = reducer(s, { type: 'SET_FIELD', key: 'nom', value: 'Karim C' })
+  assert.equal(etatEnregistrement(s), 'modifie')
+})
+
+test('L5F-236 — un conflit passe avant tout autre état', () => {
+  let s = reducer(editState(), { type: 'SET_FIELD', key: 'nom', value: 'Karim B' })
+  s = reducer(s, { type: 'SET_SERVER', res: { id: 7, nom: 'Karim Z' } })
+  assert.equal(etatEnregistrement(s), 'conflit')
+})
+
+test('L5F-280 — SET_STALE et CLEAR_STALE ne sont plus des actions : l\'état ne bouge pas', () => {
+  const s = editState()
+  assert.equal(reducer(s, { type: 'SET_STALE', stale: { theirs: 'Meriem' } }), s)
+  assert.equal(reducer(s, { type: 'CLEAR_STALE' }), s)
+})
+
+// Une fiche lue sans le champ (ligne de liste partielle) : aucune valeur de départ n'est connue. Le refus du serveur
+// tranche s'il NOMME le champ comme changé ; sinon la saisie repart.
+test('L5F-280 — sans valeur de départ connue, un champ que le refus nomme est un conflit ; non nommé, il repart', () => {
+  const tape = reducer(editState(), { type: 'SET_FIELD', key: 'champ_absent_de_la_ligne', value: 'Rabat' })
+  assert.equal(Object.hasOwn(tape.base || {}, 'champ_absent_de_la_ligne'), false)
+  const refus = { id: 7, champ_absent_de_la_ligne: 'Fès', lock_version: 4 }
+  const nomme = reducer(tape, { type: 'CONFLIT_VERSION', actuel: refus, nommes: ['champ_absent_de_la_ligne'] })
+  assert.deepEqual(conflitsAMontrer(nomme).map((c) => [c.champ, c.valeurServeur, c.valeurSaisie]),
+    [['champ_absent_de_la_ligne', 'Fès', 'Rabat']])
+  assert.deepEqual(clesAEnvoyer(nomme), [])
+  const tu = reducer(tape, { type: 'CONFLIT_VERSION', actuel: refus })
+  assert.deepEqual(conflitsAMontrer(tu), [])
+  assert.deepEqual(clesAEnvoyer(tu), ['champ_absent_de_la_ligne'])
+})
+
+// L5F-183 — le canal d'une fiche neuve : vide (null au serveur) ou le dernier choisi, jamais « Visite » d'office.
+test('création — canal : sans choix le serveur reçoit null ; le dernier canal choisi est repris ; un choix part tel quel', () => {
+  const sansChoix = initState({ mode: 'create', currentUserId: 5 })
+  assert.equal(chargeCreation(sansChoix).canal, null)
+  const dernier = initState({ mode: 'create', currentUserId: 5, lastCanal: 'salon' })
+  assert.equal(getField(dernier, 'canal'), 'salon')
+  assert.equal(chargeCreation(dernier).canal, 'salon')
+  const choisi = reducer(sansChoix, { type: 'SET_FIELD', key: 'canal', value: 'site_web' })
+  assert.equal(chargeCreation(choisi).canal, 'site_web')
+  const efface = reducer(dernier, { type: 'SET_FIELD', key: 'canal', value: '' })
+  assert.equal(chargeCreation(efface).canal, null)
 })

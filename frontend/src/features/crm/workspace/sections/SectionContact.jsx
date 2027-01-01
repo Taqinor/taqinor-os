@@ -3,7 +3,9 @@ import { Button, FormField, Input } from '../../../../ui'
 import { toast } from '../../../../ui/confirm'
 import crmApi from '../../../../api/crmApi'
 import VilleCheckDialog from './VilleCheckDialog'
-import { getField, isSuggested, SEGMENTS_PRO } from '../draftCore'
+import { numeroCherchable } from '../numeroCherchable'
+import { getField, isSuggested } from '../draftCore'
+import { SEGMENTS_PRO } from '../reglesSections'
 import { ChampIce } from './SectionPro'
 import { useDuplicateCheck } from '../../../../hooks/useDuplicateCheck'
 import { usePasteClean, parsePastedPhone } from '../../../../hooks/usePasteClean'
@@ -15,6 +17,8 @@ import ChampDecimal from '../ChampDecimal'
 // tout l'état de données vit dans le moteur (`state`/`setField`). La détection
 // de carte de visite (VX237) est une interaction locale éphémère, remise à zéro
 // à chaque changement de lead (jamais de fuite inter-leads).
+const nomDuDoublon = (d) => `${d.nom} ${d.prenom || ''}`.trim() || `#${d.id}`
+
 export default function SectionContact({ state, setField, errors = {}, mode, refData = {} }) {
   // LW29 (volet front — critique Fable #7) : pour un utilisateur sans
   // `can_view_client_pii`, le serializer NULLe et VERROUILLE les champs PII —
@@ -25,7 +29,7 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
     ? 'Coordonnées masquées — votre rôle ne permet pas de voir/modifier les données personnelles.'
     : undefined
   const v = (k) => getField(state, k) ?? ''
-  const { leadId, onOpenDuplicate } = refData
+  const { leadId, onOpenDuplicate, doublonsEnDirect } = refData
 
   // VX237 — collage d'une carte de visite dans « Nom » : { nom, telephone }
   // détectés, JAMAIS répartis en silence — un bandeau propose « Répartir ».
@@ -47,9 +51,12 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
 
   // VX239 — avertissement doublon EN DIRECT (non bloquant). En édition on exclut
   // le lead courant de ses propres doublons.
-  const dupMatches = useDuplicateCheck(v('telephone'), v('email'), {
+  // L5F-212 — cherchés une fois par la fiche ; section montée seule, elle cherche.
+  const recus = doublonsEnDirect !== undefined
+  const propres = useDuplicateCheck(recus ? '' : numeroCherchable(v('telephone')), recus ? '' : v('email'), {
     exclude: mode === 'edit' ? leadId : undefined,
   })
+  const dupMatches = doublonsEnDirect ?? propres
 
   const villeSuggested = isSuggested(state, 'ville')
 
@@ -115,9 +122,12 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
           {dupMatches.slice(0, 3).map((d, i) => (
             <span key={d.id}>
               {i > 0 && ', '}
-              <button type="button" className="lw-dup-link" onClick={() => onOpenDuplicate?.(d.id)}>
-                {`${d.nom} ${d.prenom || ''}`.trim() || `#${d.id}`}
-                {d.is_archived ? ' (archivé)' : ''}
+              {nomDuDoublon(d)}{d.is_archived ? ' (archivé)' : ''}{' '}
+              <button
+                type="button" className="lw-dup-link" aria-label={`Ouvrir ${nomDuDoublon(d)}`}
+                onClick={() => onOpenDuplicate?.(d.id)}
+              >
+                Ouvrir
               </button>
             </span>
           ))}

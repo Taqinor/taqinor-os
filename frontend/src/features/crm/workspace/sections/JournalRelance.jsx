@@ -10,9 +10,8 @@
 // (constante serveur `JOURNAL_TYPES`), sa cause de `cause`, son auteur de
 // `par` — l'écran ne devine JAMAIS depuis un texte libre.
 //
-// Distinct de `ArbreHistorique` juste à côté (le chatter CONDENSÉ du client,
-// données déjà chargées par le shell) : ici c'est le PLAN DE RELANCE qui parle,
-// avec ses causes, et c'est une lecture serveur dédiée.
+// Il se lit dans le fil du lead, fermé par défaut (`TimelineTab`) : ici c'est le
+// PLAN DE RELANCE qui parle, avec ses causes, par une lecture serveur dédiée.
 //
 // CAD142 (round 2, 23/09/2026) — les visites ne sont PAS un type de ligne à
 // part : la preuve d'origine du constat était fausse (`planifier_visite` ne

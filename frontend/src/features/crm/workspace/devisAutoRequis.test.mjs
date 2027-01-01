@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exempleContrat } from '../../../test/fixtures/contractSamples.js'
 import { chipsAComplete, missingFieldTarget } from './missingFields.js'
-import { sectionAutoRepliee, sectionCoeurKeys } from './draftCore.js'
+import { sectionAutoRepliee, sectionCoeurGroupes } from './draftCore.js'
 import { PIPELINE_STAGES } from '../stages.js'
 
 const etat = (server = {}, draft = {}) => ({ server, draft, mode: 'edit' })
@@ -31,7 +31,7 @@ test('facture d’hiver à 0 → section Énergie NON complète (vide du serveur
 
 test('agricole : les champs hydrauliques vivent dans « Pompage » ; seule la phase (ALEA67) est dans l’énergie', () => {
   const { requis } = exempleContrat('crm', 'devis_auto_pret', 'exemple_agricole').devis_auto
-  assert.deepEqual(sectionCoeurKeys(etat({ devis_auto: { requis } }), 'energie'), ['raccordement'])
+  assert.deepEqual(sectionCoeurGroupes(etat({ devis_auto: { requis } }), 'energie').flat(), ['raccordement'])
 })
 
 test('un libellé RENOMMÉ laisse la puce cliquable sur le bon champ', () => {
@@ -75,7 +75,7 @@ test('AGR415 — agricole : le cœur « Pompage » LIT les groupes servis (nouve
   const { requis } = exempleContrat('crm', 'devis_auto_pret', 'exemple_agricole').devis_auto
   // ALEA67 — le groupe « phase » (raccordement) vit dans l’énergie : le cœur Pompage garde les groupes hydrauliques.
   const hydrauliques = requis.filter((g) => !g.includes('raccordement')).flat()
-  assert.deepEqual(sectionCoeurKeys(etat({ devis_auto: { requis } }), 'pompage'), hydrauliques)
+  assert.deepEqual(sectionCoeurGroupes(etat({ devis_auto: { requis } }), 'pompage').flat(), hydrauliques)
   // Sans règle servie (création) : repli sur HMT + débit, jamais le CV.
-  assert.deepEqual(sectionCoeurKeys(etat({}), 'pompage'), ['pompe_hmt_m', 'pompe_debit_m3h'])
+  assert.deepEqual(sectionCoeurGroupes(etat({}), 'pompage').flat(), ['pompe_hmt_m', 'pompe_debit_m3h'])
 })

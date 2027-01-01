@@ -8,7 +8,7 @@ import { CheckCircle2, GitMerge, Users } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { STAGE_LABELS } from '../../../features/crm/stages'
-import { nomLead } from './nomLeadModale'
+import { nomLead } from '../../../features/crm/stages'
 import {
   Button, Spinner, Checkbox, RadioGroup, RadioGroupItem, Badge, EmptyState,
 } from '../../../ui'

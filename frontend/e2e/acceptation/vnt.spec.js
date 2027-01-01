@@ -156,7 +156,7 @@ function panneauVente(page, r) {
 
 async function ouvrirFacturer(page, r) {
   await page.goto(`/crm/leads/${r.leadId}`)
-  await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await page.locator('button[data-groupe="devis"]').click()
   await panneauVente(page, r).getByRole('button', { name: "Facturer l'acompte" }).click()
   const dialogue = page.getByRole('dialog').filter({ has: page.getByTestId('facturer-vente-form') })
   await expect(dialogue).toBeVisible({ timeout: 30_000 })
@@ -221,7 +221,7 @@ etape('P1.1', plage(15, 23), async ({ page, testInfo }) => {
     // Persistance : le lead s'ouvre, l'onglet Devis liste la réplique acceptée avec son bouton Facturer
     // (« Facturer l'acompte » du panneau de vente depuis VNT75 — voir ouvrirFacturer).
     await page.goto(`/crm/leads/${r.leadId}`)
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     await expect(page.getByTestId('lw-context-rail')).toContainText(r.reference)
     await expect(panneauVente(page, r).getByRole('button', { name: "Facturer l'acompte" })).toBeVisible()
     await page.reload()
@@ -488,7 +488,7 @@ etape('P2.1', ['VNT83', 'VNT62', 'VNT68', 'VNT70', 'VNT74', 'VNT75'], async ({ p
     const brouillon = v0.factures[0]
     expect([brouillon.nature, brouillon.statut, f2(brouillon.total_ttc)]).toEqual(['acompte', 'brouillon', '16350.00'])
     await page.goto(`/crm/leads/${r.leadId}`)
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     const panneau = panneauVente(page, r)
     await expect(panneau.getByTestId(`facture-vente-${brouillon.id}`)).toContainText('Brouillon', { timeout: 30_000 })
     await expect(panneau.getByTestId(`facture-vente-${brouillon.id}`)).toContainText('BROUILLON-')
@@ -513,7 +513,7 @@ etape('P2.1', ['VNT83', 'VNT62', 'VNT68', 'VNT70', 'VNT74', 'VNT75'], async ({ p
     expect(v1.factures).toHaveLength(1)
     expect([v1.factures[0].id, v1.factures[0].statut, f2(v1.paye_ttc), f2(v1.reste_a_facturer_ttc)])
       .toEqual([brouillon.id, 'payee', '15000.00', '39500.00'])
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     await expect(panneauVente(page, r).getByTestId(`facture-vente-${brouillon.id}`)).not.toContainText('Brouillon')
     suivi.verifie(5)
   }, { remise: '0' })
@@ -550,7 +550,7 @@ etape('P2.2', ['VNT83', 'VNT49', 'VNT58', 'VNT59', 'VNT60', 'VNT64', 'VNT73', 'V
     expect(mailsAvantGeste.emailLog, "témoin : EmailLog +1 après un envoi réel").toBe(mailsAvantReplique.emailLog + 1)
     expect(mailsAvantGeste.consoleMessages, "témoin : un message console de plus après un envoi réel").toBeGreaterThan(mailsAvantReplique.consoleMessages)
     await page.goto(`/crm/leads/${r.leadId}`)
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     await panneauVente(page, r).getByRole('button', { name: 'Prix négocié' }).click()
     const dlg = page.getByRole('dialog').filter({ hasText: 'Prix négocié' })
     await expect(dlg).toBeVisible({ timeout: 30_000 })
@@ -586,7 +586,7 @@ etape('P2.2', ['VNT83', 'VNT49', 'VNT58', 'VNT59', 'VNT60', 'VNT64', 'VNT73', 'V
     r.v2 = v2
     // Persistance : après rechargement la fiche montre la V2 acceptée avec son panneau ; la V1 n'a aucun bouton.
     await page.reload()
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     const pV1 = panneauVente(page, r)
     await expect(pV1).toContainText('Remplacé par')
     await expect(pV1.getByRole('button', { name: /Facturer|Prix négocié/ })).toHaveCount(0)
@@ -612,7 +612,7 @@ async function echeancierSolde(request, devisId) {
 }
 
 const ligneVente = (panneau, f) => panneau.getByTestId(`facture-vente-${f.id}`)
-const ongletDevis = (page) => page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i })
+const ongletDevis = (page) => page.locator('button[data-groupe="devis"]')
 
 etape('P2.3', ['VNT83', 'VNT67', 'VNT75', 'VNT77'], async ({ page, suivi, testInfo }) => {
   // Brouillon d'acompte automatique : Modifier le montant (→ 15 000) puis Supprimer, depuis le panneau.

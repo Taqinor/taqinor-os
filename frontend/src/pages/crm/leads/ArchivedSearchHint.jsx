@@ -1,6 +1,6 @@
 import { Button } from '../../../ui'
 import { STAGE_LABELS } from '../../../features/crm/stages'
-import { nomLead } from './nomLeadModale'
+import { nomLead } from '../../../features/crm/stages'
 
 const NOMMES = 3
 const direLead = (l) => [

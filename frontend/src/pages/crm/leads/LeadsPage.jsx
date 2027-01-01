@@ -1,5 +1,5 @@
 import {
-  useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense,
+  useEffect, useMemo, useState, useCallback, lazy, Suspense,
 } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
@@ -7,7 +7,7 @@ import { X, Plus, } from 'lucide-react'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import { fetchLeads, leadsUrgenceDAbord, leadPatchedFromServer,
-  relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
+  relireLeads, relireListe } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
 import {
@@ -24,15 +24,19 @@ import { NombresExacts } from './nombresExacts'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { toastSuccess } from '../../../lib/toast'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import useRetourCouche from './useRetourCouche'
 import ModalesLeads from './ModalesLeads'
 import useLecturesAnnexes from './useLecturesAnnexes'
 import useFiltresLeads, { useAdresseLeads, useLienLead, useModeDeplacement } from './useFiltresLeads'
 import BarreLeads, { BarreMasse, FichesMasquees, PiedLeads } from './BarreLeads'
-import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
+// La liste reste STATIQUE : chargée à la demande, elle glissait un « Chargement de la vue » entre son squelette et ses lignes.
+import ListView from './views/ListView'
+import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteListe, SqueletteVue } from './BandeauxEtatLeads'
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
+import { estFicheLue, marquerFicheLue } from './useDeepLinkedLead'
 // VX186 — KanbanView reste STATIQUE (vue par défaut la plus fréquente, zéro
 // flash de chargement au premier rendu). Les 4 autres vues + Prévision sont
 // désormais `lazy` : LeadsPage était le PLUS GROS chunk de route du repo
@@ -41,7 +45,6 @@ import useGestesLead from './useGestesLead'
 import KanbanView from './views/KanbanView'
 import EtatVideVueLeads from './views/EtatVideVueLeads'
 import { useOuvrirNouveauParUrl } from '../../../hooks/useOuvrirNouveauParUrl'
-const ListView = lazy(() => import('./views/ListView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
 const ChartsView = lazy(() => import('./views/ChartsView'))
 const CarteView = lazy(() => import('./views/CarteView'))  // FG37
@@ -68,6 +71,8 @@ export default function LeadsPage() {
   const {
     leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus, leadsParams, fetchLeadsInFlight, leadsCrees,
   } = useSelector(s => s.crm)
+  // L5F-160 — la liste d'abord : les lectures d'appoint attendent la première page (ou son échec).
+  const premierePageVenue = leadsParams != null || Boolean(leadsError)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
   // rôle ci-dessous (normal=ON, manager=OFF, comportement historique inchangé).
@@ -79,7 +84,7 @@ export default function LeadsPage() {
   const isMobile = useIsMobile()
   // Une première réponse (ou son échec) : les lectures annexes peuvent partir.
   const { users, slaBreach, messageTemplates, doublonsCount, refreshDoublonsCount } = useLecturesAnnexes(
-    leads.length > 0 || leadsParams != null || Boolean(leadsError))
+    leads.length > 0 || premierePageVenue)
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
@@ -140,7 +145,7 @@ export default function LeadsPage() {
   const [showDoublons, setShowDoublons] = useState(false)
   // Import CSV/XLSX (T9).
   const [showImport, setShowImport] = useState(false)
-  // FG35 — Lead express quick capture modal.
+  // FG35 — saisie courte : le premier geste de « Nouveau lead » (L5F-182).
   const [showExpressModal, setShowExpressModal] = useState(false)
 
   const canDelete = useIsAdmin()
@@ -187,7 +192,11 @@ export default function LeadsPage() {
     waQueue, setWaQueue, waSkipped, setWaSkipped,
   } = useActionsMasse({ leads, filtered, annonces: leadsAnnonces(view, filtered, pourAnalyse) })
 
-  const openNew = () => { setEditLead(null); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true) }
+  const openNew = () => setShowExpressModal(true)
+  const ouvrirFormulaireComplet = () => {
+    setShowExpressModal(false)
+    setEditLead(null); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
+  }
   // VX187 — `useCallback` : cette fonction est passée à CHAQUE carte/ligne
   // via `viewProps` (LeadCard, ListView) ; recréée à chaque rendu de
   // LeadsPage, elle cassait React.memo(LeadCard) (nouvelle référence de prop
@@ -197,22 +206,7 @@ export default function LeadsPage() {
   const onOpenLead = useCallback((lead) => {
     setEditLead(lead); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
   }, [])
-  // L5F-184 — le lead qu'on vient de créer : sa fiche s'ouvre à la fermeture du formulaire.
-  const vientDeCreer = useRef(null)
-  const ouvrirLeCree = () => {
-    const cree = vientDeCreer.current
-    vientDeCreer.current = null
-    if (cree) onOpenLead(cree)
-    return Boolean(cree)
-  }
-  const creerExpress = async (payload) => {
-    const reponse = await dispatch(creerLeadPuisRelire(payload))
-    vientDeCreer.current = reponse?.data ?? null
-    return reponse
-  }
-  const fermerExpress = () => { setShowExpressModal(false); ouvrirLeCree() }
   const closeForm = () => {
-    if (ouvrirLeCree()) return
     setShowForm(false)
     setEditLead(null)
     setFormDevisIntent(null)
@@ -223,14 +217,11 @@ export default function LeadsPage() {
   // change aussitôt, puis le lead MODIFIÉ (nommé par l'appel : la fiche ouverte
   // peut déjà en montrer un autre) est relu seul, écriture réussie ou refusée.
   // Sans lead (fusion), la liste est relue. Création : le magasin porte déjà le lead, lui seul est relu ;
-  // « Créer un autre » garde le formulaire ouvert, la note est donc oubliée aussitôt.
-  const onSaved = (res, leadId = res?.id) => {
-    if (leadId == null && !editLead) {
-      const { leads: lus, leadsCrees: crees } = store.getState().crm
-      vientDeCreer.current = lus.find((l) => l.id === crees.at(-1)) ?? null
-      queueMicrotask(() => { vientDeCreer.current = null })
-      return vientDeCreer.current ? relire(vientDeCreer.current.id) : refetch()
-    }
+  // `cree` (fiche fermée, lead créé) ouvre sa fiche, « Créer un autre » n'en ouvre aucune.
+  const onSaved = (res, leadId = res?.id, { cree } = {}) => {
+    if (cree) ouvrirLeadCree(cree)
+    const neuf = cree?.id ?? (leadId == null && !editLead ? store.getState().crm.leadsCrees.at(-1) : null)
+    if (neuf != null) return relire(neuf)
     if (res?.id != null) dispatch(leadPatchedFromServer(res))
     return leadId != null ? relire(leadId) : refetch()
   }
@@ -268,6 +259,20 @@ export default function LeadsPage() {
 
   useAdresseLeads(filters, view, setSearchParams, adresseLibre, ouverture)
 
+  // L5F-184 — la fiche du lead créé s'ouvre avec la réponse de la création (la liste
+  // n'est pas relue) ; « Créer un autre » la referme et rouvre une saisie vide. La
+  // fiche enregistre son brouillon en se fermant.
+  const ouvrirLeadCree = (cree) => {
+    onOpenLead(cree)
+    toastSuccess('Lead créé', {
+      duration: 10000,
+      action: {
+        label: 'Créer un autre',
+        onClick: () => { setShowForm(false); setEditLead(null); setShowExpressModal(true) },
+      },
+    })
+  }
+
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
   // formulaire de création, jamais un deuxième mécanisme de quick-create
@@ -278,11 +283,12 @@ export default function LeadsPage() {
 
   // Ouvrir un doublon depuis l'avertissement du formulaire : on charge la fiche
   // complète puis on bascule le formulaire dessus (même panneau, autre lead).
-  const onOpenDuplicate = (id) => {
+  const onOpenDuplicate = (id, apres) => {
     crmApi.getLead(id)
       .then(r => {
-        setEditLead(r.data); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
+        setEditLead(marquerFicheLue(r.data)); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
         oublierLienProfond()
+        apres?.()
       })
       .catch(() => {})
   }
@@ -333,15 +339,9 @@ export default function LeadsPage() {
   // Ce que les vues lisent : sous une recherche, sans la vue d'urgence.
   const filtresVus = useMemo(() => filtresAffiches(filters), [filters])
 
-  // LB27 — squelette EN FORME dans le shell (blueprint I9) : au lieu de
-  // blanchir la page ENTIÈRE au premier chargement (VX147's ancien retour
-  // anticipé), le shell (en-tête + FilterBar + KPI) reste visible tout de
-  // suite — seule la zone de vue affiche un squelette qui a la FORME de la
-  // vue active. `useDelayedLoading` (même hook que ClientList/DevisList/
-  // LeadWorkspace) absorbe l'anti-flash. L5F-188 — le squelette ne vient qu'après
-  // 1 s ; avant, la seule phrase « Lecture des leads… » (L5F-312), sans changer de mot.
-  // Placé AVANT le retour anticipé error (règle des Hooks, même raison que
-  // `viewProps` ci-dessus).
+  // LB27 — au premier chargement la barre reste ; seule la zone de vue attend.
+  // L5F-188 — rien avant 1 s, puis le squelette, à la forme de la vue.
+  // Placé AVANT le retour anticipé error (règle des Hooks).
   const initialLoading = leadsLoading && leads.length === 0
   const { showSkeleton } = useDelayedLoading(initialLoading, { spinnerDelay: 1000, skeletonDelay: 1000 })
 
@@ -363,10 +363,11 @@ export default function LeadsPage() {
   const fiche = (showForm || deepLead) && (
     <LeadWorkspace
       lead={showForm ? editLead : deepLead}
+      ficheLue={estFicheLue(showForm ? editLead : deepLead)}
       onClose={closeForm}
       onSaved={onSaved}
       onSigneRefuse={rouvrirSigne}
-      onOpenDuplicate={onOpenDuplicate}
+      onOpenDuplicate={(id) => onOpenDuplicate(id)}
       initialDevis={showForm ? formDevisIntent : null}
       focusSection={showForm ? formFocusSection : null}
       // VX224 — session de qualification en rafale : `filtered` est déjà
@@ -448,12 +449,6 @@ export default function LeadsPage() {
       {/* L5F-188 — pas avant la première page : sa ligne poussait puis rendait 44 px à la liste. */}
       {isMobile && !error && !pasEncoreLu && masquees}
       <div className="lp-view-area" style={isFiltersStale ? { opacity: 0.6 } : undefined}>
-        {/* LB27 — trois paliers, jamais deux affichés ensemble (blueprint
-            I9) : 0-300ms rien (le contenu réel, encore vide, ne flashe pas
-            à cette échelle) ; 300-500ms un spinner discret ; ≥500ms le
-            squelette EN FORME de la vue active, avec un crossfade FadeSwap
-            (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
-            une fois les leads arrivés. */}
         {!error && (
           <ArchivedSearchHint
             q={filters.q}
@@ -475,7 +470,9 @@ export default function LeadsPage() {
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
-          skeleton={<SqueletteVue view={view} />}
+          skeleton={showSkeleton && (view === 'liste' && !isMobile
+            ? <SqueletteListe tri={filters.tri} />
+            : <SqueletteVue view={view} />)}
         >
         {/* Avant la première page, aucune vue n'est montée sous le squelette. */}
         {pasEncoreLu ? null : (<>
@@ -567,8 +564,9 @@ export default function LeadsPage() {
         showDoublons={showDoublons} fermerDoublons={fermerDoublons} refreshDoublonsCount={refreshDoublonsCount}
         showImport={showImport} setShowImport={setShowImport} dialogueSaisie={dialogueSaisie}
         signeLead={signeLead} setSigneLead={setSigneLead} signeSaisie={signeSaisie} setSigneSaisie={setSigneSaisie}
-        rouvrirSigne={rouvrirSigne} showExpressModal={showExpressModal} fermerExpress={fermerExpress}
-        creerExpress={creerExpress}
+        rouvrirSigne={rouvrirSigne} showExpressModal={showExpressModal}
+        setShowExpressModal={setShowExpressModal} ouvrirLeadCree={ouvrirLeadCree}
+        ouvrirFormulaireComplet={ouvrirFormulaireComplet} onOpenDuplicate={onOpenDuplicate}
       />
 
       {/* VX42 — FAB mobile : le pouce vit dans le tiers bas de l'écran ; le

@@ -167,13 +167,13 @@ describe('MAJEUR2 — aucune relecture périmée n’écrase un état plus réce
     expect(hook.current.state.server.stage).toBe('NEW')
   })
 
-  it('ouverture (loadFresh) en vol, puis point-write (patchServer) : la lecture d’avant ne l’écrase pas', async () => {
+  it('ouverture (loadFresh) en vol, puis écriture d’étape : la lecture d’avant ne l’écrase pas', async () => {
     const [p, repondre] = differe()
     crmApi.getLead.mockReturnValueOnce(p).mockResolvedValue(lu('CONTACTED', 5))
     const hook = ouvrir()
     let relu
     act(() => { relu = hook.current.loadFresh(1) })
-    act(() => { hook.current.patchServer({ ...LEAD, stage: 'CONTACTED' }) })
+    await act(async () => { await hook.current.changeStage('CONTACTED') })
     await act(async () => { repondre(lu('NEW', 5)); await relu })
     expect(hook.current.state.server.stage).toBe('CONTACTED')
   })
@@ -307,12 +307,16 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     const h = ouvrir()
     for (let n = 1; n <= 5; n += 1) {
       const lecture = envois.length - 1
-      act(() => { h.result.current.patchServer({ ...LIGNE[1], n }) })
-      await repondre(lecture)
+      expect(envois[lecture].verbe).toBe('GET')
+      await act(async () => { h.result.current.changeStage(PIPELINE_STAGES[1 + (n % 2)]) })
+      await repondre(lecture)                       // lue avant l'écriture : rien n'est posé
+      expect(serveur(h).prenom).toBeUndefined()
+      await repondre(verbes().lastIndexOf('PATCH 1'))
     }
     await repondre(envois.length - 1)
-    expect(serveur(h).prenom).toBe('Prénom 1')
-    expect(envois).toHaveLength(6)
+    expect(serveur(h)).toMatchObject({ prenom: 'Prénom 1', stage: PIPELINE_STAGES[2] })
+    expect(verbes().filter((v) => v === 'PATCH 1')).toHaveLength(5)
+    expect(verbes().filter((v) => v === 'GET 1')).toHaveLength(6)
   })
 
   it('lecture impossible : l’écran le sait, la saisie reste, et une relecture réussie lève l’avertissement', async () => {
@@ -346,17 +350,21 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     expect(serveur(h).prenom).toBe('Prénom 2')
   })
 
-  it('frappe pendant la vérification de sortie : la nouvelle valeur part, elle n’est pas donnée pour enregistrée', async () => {
+  it('frappe pendant l’envoi de sortie : la nouvelle valeur n’est pas donnée pour enregistrée, elle part à la fermeture', async () => {
     const h = ouvrir()
     await repondre(0)
     act(() => { h.result.current.setField('ville', 'Rab') })
     act(() => { h.result.current.leaveGuard(() => {}) })
     act(() => { h.result.current.setField('ville', 'Rabat') })
+    expect(envois[1]).toMatchObject({ verbe: 'PATCH', corps: { ville: 'Rab' } })
     await repondre(1)
-    expect(envois[2]).toMatchObject({ verbe: 'PATCH', corps: { ville: 'Rabat' } })
+    expect(h.result.current.dirty).toBe(true)
+    expect(h.result.current.field('ville')).toBe('Rabat')
+    await act(async () => { h.unmount() })
+    expect(villes()).toEqual(['Rab', 'Rabat'])
   })
 
-  it('changement de fiche pendant la vérification de sortie : B n’est pas marquée en cours d’enregistrement', async () => {
+  it('changement de fiche pendant l’envoi de sortie : B n’est pas marquée en cours d’enregistrement', async () => {
     const h = ouvrir()
     await repondre(0)
     act(() => { h.result.current.setField('ville', 'Rabat') })
@@ -422,7 +430,7 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     expect(villes()).toEqual(['Rabat'])
   })
 
-  it('« Fermer » sur A puis lien vers B pendant la vérification : ni question, ni fermeture de B', async () => {
+  it('« Fermer » sur A puis lien vers B pendant l’envoi de sortie : ni question, ni fermeture de B', async () => {
     const h = ouvrir(); const fermer = vi.fn()
     await repondre(0)
     taper(h, 'ville', 'Rabat')
@@ -441,8 +449,7 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     await repondre(0)
     taper(h, 'ville', 'Rabat')
     act(() => { h.result.current.leaveGuard(fermer) })
-    await repondre(1)
-    await repondre(2, 'echouer')
+    await repondre(1, 'echouer')
     expect(question.poser).toHaveBeenCalledTimes(1)
     await aller(h, 2)
     taper(h, 'ville', 'Fès')
@@ -458,8 +465,8 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     await repondre(0)
     taper(h, 'ville', 'Rabat')
     act(() => { h.result.current.leaveGuard(fermer) })
-    await repondre(1)
-    await repondre(2, 'echouer')
+    await repondre(1, 'echouer')
+    expect(question.poser).toHaveBeenCalledTimes(1)
     expect(fermer).toHaveBeenCalledTimes(1)
     expect(villes()).toEqual(['Rabat'])
     expect(miroir(1)).toBeNull()
@@ -482,54 +489,60 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     expect(miroir(1)).toContain('Rabat')
   })
 
-  // Chaque écriture change `date_modification` en base, comme le vrai serveur.
-  const dater = () => {
-    let n = 0; base[1].date_modification = 'd0'; lignes[1] = { ...LIGNE[1], date_modification: 'd0' }
-    repondu = (id, corps) => {
-      n += 1; base[id].date_modification = `d${n}`
-      return { ...LIGNE[id], ...corps, date_modification: `d${n}` }
-    }
+  // Chaque écriture fait monter `lock_version` en base, comme le vrai serveur (de plus de 1 : rien ne suppose « +1 »).
+  const versionner = () => {
+    let n = 1; base[1].lock_version = n
+    repondu = (id, corps) => { n += 2; base[id].lock_version = n; return { ...LIGNE[id], ...corps, lock_version: n } }
   }
 
-  it('sortie demandée pendant notre propre envoi : pas de « modifiée par un autre »', async () => {
-    dater()
+  it('sortie demandée pendant notre propre envoi : notre écriture n’est pas prise pour celle d’un autre', async () => {
+    versionner()
     const h = await enregistrer('ville', 'Rabat'); const fermer = vi.fn()
     taper(h, 'ville', 'Salé')
-    base[1].date_modification = 'd1'                                    // déjà écrit en base, réponse encore en route
     await act(async () => { h.result.current.leaveGuard(fermer) })
-    for (let i = envois.length - 1; i > 0; i -= 1) await repondre(i)
     await repondreTout()
-    expect(h.result.current.state.stale).toBeFalsy()
+    expect(h.result.current.conflits).toEqual([])
     expect(fermer).toHaveBeenCalledTimes(1)
     expect(base[1].ville).toBe('Salé')
+    expect(envois.filter((e) => e.verbe === 'PATCH').map((e) => e.corps.lock_version)).toEqual([1, 3])
   })
 
-  it('étape changée pendant la vérification de sortie : la date lue avant ne compte plus', async () => {
-    dater()
+  it('étape changée pendant l’envoi de sortie : les deux écritures passent l’une après l’autre, sans conflit', async () => {
+    versionner()
     const h = ouvrir(); const fermer = vi.fn()
     await repondre(0)
     taper(h, 'ville', 'Rabat')
     await act(async () => { h.result.current.leaveGuard(fermer) })
     await act(async () => { h.result.current.changeStage('CONTACTED') })
-    await repondre(2)                                                   // la saisie est enregistrée (d1)
-    await repondre(1)                                                   // la vérification, partie avant, rend d0
+    expect(verbes().filter((v) => v === 'PATCH 1')).toHaveLength(1)
     await repondreTout()
-    expect(h.result.current.state.stale).toBeFalsy()
+    expect(h.result.current.conflits).toEqual([])
     expect(fermer).toHaveBeenCalledTimes(1)
+    expect(base[1]).toMatchObject({ ville: 'Rabat', stage: 'CONTACTED' })
+    expect(envois.filter((e) => e.verbe === 'PATCH').map((e) => e.corps)).toEqual([
+      { ville: 'Rabat', lock_version: 1 }, { stage: 'CONTACTED', lock_version: 3 },
+    ])
   })
 
   it('retour sur A pendant son envoi : une modification d’un autre utilisateur est encore vue à la sortie', async () => {
-    dater()
+    versionner()
     const h = await enregistrer('ville', 'Rabat'); const fermer = vi.fn()
     await aller(h, 2); await aller(h, 1)
     await repondreTout()
-    base[1].date_modification = 'autre'
+    const dejaRepondus = envois.length
+    base[1] = { ...base[1], ville: 'Tanger', lock_version: 50 }
+    crmApi.updateLead.mockImplementationOnce(() => Promise.reject({ response: { status: 409, data: {
+      detail: 'Fiche modifiée.', code: 'conflit_version', lock_version: 50, actuel: { ...base[1] }, champs_changes: ['ville'],
+    } } }))
     taper(h, 'ville', 'Salé')
     await act(async () => { h.result.current.leaveGuard(fermer) })
-    await repondreTout()
-    expect(h.result.current.state.stale).toBeTruthy()
+    for (let i = dejaRepondus; i < envois.length; i += 1) await repondre(i)
+    expect(h.result.current.conflits).toEqual([
+      { champ: 'ville', valeurServeur: 'Tanger', valeurSaisie: 'Salé', groupe: ['ville'] }])
     expect(fermer).not.toHaveBeenCalled()
+    expect(question.poser).not.toHaveBeenCalled()
     expect(villes()).toEqual(['Rabat'])
+    expect(base[1].ville).toBe('Tanger')
   })
 
   it.each(['repondre', 'echouer'])('après une écriture (%s), la copie pré-chargée du lead est jetée', async (issue) => {
@@ -821,5 +834,24 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     it('la première étape de la liste sert bien de recul depuis la deuxième', () => {
       expect(PIPELINE_STAGES.indexOf(PREMIERE)).toBeLessThan(PIPELINE_STAGES.indexOf(DEUXIEME))
     })
+  })
+})
+
+// L5F-231 — le vrai contrôle sur le vrai moteur : deux gestes depuis une barre, puis le message « Annuler ».
+describe('L5F-231 — changer depuis une barre', () => {
+  function Parcours() {
+    const draft = useLeadDraft(LEAD_A, { mode: 'edit', currentUserId: 42 })
+    return <StageControl state={draft.state} onChangeStage={draft.changeStage} onSigne={() => {}} />
+  }
+
+  it('ouvrir n’écrit rien ; choisir écrit l’étape et propose « Annuler »', async () => {
+    const cible = PIPELINE_STAGES[2]
+    const vue = render(<Parcours />)
+    fireEvent.keyDown(vue.container.querySelector(`.lw-etapes__pas[data-etape="${cible}"]`), { key: 'Enter' })
+    const item = await vue.findByRole('menuitem', { name: STAGE_LABELS[cible] })
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    await act(async () => { fireEvent.click(item) })
+    expect(crmApi.updateLead).toHaveBeenCalledWith(1, { stage: cible })
+    expect(undoToast.fn).toHaveBeenCalledTimes(1)
   })
 })

@@ -16,11 +16,14 @@ import {
 import { formatDate } from '../../../../lib/format'
 import { getField, leadOppose } from '../draftCore'
 import crmApi from '../../../../api/crmApi'
+import NonCharge from '../NonCharge'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
 import PhraseExemple from '../../../onboarding/priseEnMain/PhraseExemple'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
 import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
+import ValeurLue from '../ValeurLue'
+import { dateLue } from '../lectureValeur'
 
 // AVIS334 — créneau « 09:00–10:00 » lu de `heure_debut` + `duree_minutes` (contrat
 // `lead_visites`) ; l'heure seule sans durée ; rien sans heure.
@@ -120,7 +123,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           {loading ? (
             <Spinner className="size-3.5" />
           ) : erreur ? (
-            <p className="text-xs text-muted-foreground">Visites indisponibles pour le moment.</p>
+            <NonCharge quoi="visites" onReessayer={charger} />
           ) : visites.length === 0 ? (
             <p className="text-xs text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
           ) : (
@@ -171,12 +174,14 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}
           hint={exemple ? indiceExemple : undefined}
         >
-          <Input
-            id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
-            data-aide={exemple ? 'geste-planifier-visite' : undefined}
-            aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
-            value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
-          />
+          <ValeurLue texte={dateLue(v('visite_prevue_le'))}>
+            <Input
+              id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
+              data-aide={exemple ? 'geste-planifier-visite' : undefined}
+              aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
+              value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
+            />
+          </ValeurLue>
         </FormField>
         <div className="form-group" style={{ alignSelf: 'flex-end' }}>
           <label className="pdf-toggle">

@@ -1,38 +1,19 @@
 import { createElement, useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import {
-  User, TrendingUp, Zap, Droplet, Home, ClipboardList, Globe, FileText, ClipboardCheck, Phone,
-  Building2,
-} from 'lucide-react'
 import { ErrorBoundary } from '../../../ui'
 import { useKeyboardAwareScroll } from '../../../hooks/useKeyboardAwareScroll'
-import {
-  getField, SEGMENTS_PRO, WEB_ORIGIN_FIELDS, hasWebQuestionnaireData, sectionAutoRepliee,
-} from './draftCore'
+import { sectionAutoRepliee } from './reglesSections'
 // ROUND 5 — « ce qui manque » : une source unique, partagée avec l'onglet Devis.
 import { chipsAComplete, sectionsPointees } from './missingFields'
 import { jumpToField } from './jumpToField'
-import SectionContact from './sections/SectionContact'
-import SectionPipeline from './sections/SectionPipeline'
-import SectionEnergie, { SectionPompage, SectionEquipements } from './sections/SectionEnergie'
-import SectionSite from './sections/SectionSite'
-import SectionVisite from './sections/SectionVisite'
-import SectionDivers, { SectionOrigine, SectionWebQuestionnaire } from './sections/SectionDivers'
-import SectionPro from './sections/SectionPro'
+import registreSections from './registreSections'
+import SectionsFiche from './SectionsFiche'
 import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
-import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
-import { LIBELLES_SECTIONS } from './fieldLabels'
 
 // LW11 — Le centre : registre de sections + nav-chips sticky (scroll-spy rAF,
 // aria-current), repli persisté par section, wrapper `<form>` en création.
 // Chaque section est PURE (présentation) et reçoit { state, setField, errors,
 // mode, refData } ; SectionsPane possède la STRUCTURE (anchors data-nav-id,
 // entête repliable, ErrorBoundary par section — motif VX205).
-
-// AGR416 — sections résidentielles repliées à l'ouverture d'un lead agricole.
-const SECTIONS_REPLIEES_AGRICOLE = ['energie', 'equipements', 'toiture']
-// CIQ418 — même repli pour un lead COMMERCIAL / INDUSTRIEL : les sections
-// résidentielles s'ouvrent repliées (jamais retirées), « Professionnel » ouverte.
-const SECTIONS_REPLIEES_PRO = ['energie', 'equipements', 'toiture']
 
 const COLLAPSE_KEY = 'taqinor.lw.collapsed'
 const readCollapsed = () => {
@@ -43,7 +24,7 @@ const writeCollapsed = (map) => {
 }
 
 // Entête repliable + anchor de scroll-spy autour du contenu pur d'une section.
-function WorkspaceSection({ id, title, Icon, collapsed, complete, onToggle, children, lectureSeule = false }) {
+function WorkspaceSection({ id, title, Icon, collapsed, complete, onToggle, children }) {
   return (
     <section className="lw-section" data-nav-id={id}>
       <button
@@ -67,11 +48,7 @@ function WorkspaceSection({ id, title, Icon, collapsed, complete, onToggle, chil
       </button>
       {!collapsed && (
         <div className="lw-section-body">
-          {/* ADRG121 — sans `crm_modifier` : un seul fieldset désactive tous les
-              champs de la section (display: contents ⇒ aucune boîte, mise en page inchangée). */}
-          <fieldset disabled={lectureSeule} style={{ display: 'contents' }}>
-            <ErrorBoundary>{children}</ErrorBoundary>
-          </fieldset>
+          <ErrorBoundary>{children}</ErrorBoundary>
         </div>
       )}
     </section>
@@ -81,63 +58,23 @@ function WorkspaceSection({ id, title, Icon, collapsed, complete, onToggle, chil
 // Jeu toléré sous les bandeaux collants. Plus large (90 px), une section repliée (~45 px) cédait le repère à sa voisine.
 const MARGE_REPERE = 8
 
-export default function SectionsPane({
-  state, setField, errors, mode, focusSection = null,
-  formId, onSubmit, refData = {},
-}) {
+/* Les sections du lead. En création : le formulaire, sections dépliées et rail de sections.
+   Fiche ouverte : `SectionsFiche` (énergie, puis les groupes). */
+export default function SectionsPane(props) {
   const scrollRef = useRef(null)
-  const rafRef = useRef(null)
-  const peutModifier = useDroitMetier('crm_modifier') // ADRG121 — fiche en lecture seule sans le droit
-  // LW34 — clavier virtuel iOS : sur mobile <768 le centre est le SEUL
-  // conteneur scrollable (la fenêtre est en Sheet bas plein écran) ; sans ce
-  // recentrage, un champ bas de formulaire reste caché sous le clavier.
-  // No-op silencieux ailleurs (visualViewport absent hors WebKit mobile).
+  // LW34 — clavier virtuel iOS : sans ce recentrage, un champ bas de formulaire reste
+  // caché sous le clavier. No-op ailleurs.
   useKeyboardAwareScroll({ containerRef: scrollRef })
+  return props.mode === 'create'
+    ? <SectionsCreation {...props} scrollRef={scrollRef} />
+    : <SectionsFiche {...props} scrollRef={scrollRef} />
+}
 
-  const agricole = getField(state, 'type_installation') === 'agricole'
-  const pro = SEGMENTS_PRO.includes(getField(state, 'type_installation'))
-  const hasWebOrigin = WEB_ORIGIN_FIELDS.some((k) => {
-    const v = state.server ? state.server[k] : undefined
-    return v !== undefined && v !== null && v !== ''
-  })
-  // DÉCISION FONDATEUR 2026-08-18 — « toutes les questions et les détails
-  // doivent atteindre l'ERP » : questionnaire web complet + estimation
-  // montrée au visiteur + colonnes structurées QK1/QW2/QW3, invisibles avant
-  // (grep frontend = 0). hasWebQuestionnaireData vit dans draftCore.js (pure,
-  // testable) — même patron que hasWebOrigin ci-dessus.
-  const hasWebQuestionnaire = hasWebQuestionnaireData(state.server)
-
-  // Registre ORDONNÉ des sections du centre. Les zones de CONSULTATION
-  // (Devis/Activités/Pièces/Doublons/Historique) ont quitté le centre pour le
-  // rail contexte (blueprint D3) : ici, uniquement ce qui se SAISIT.
-  const registry = [
-    { id: 'contact', label: LIBELLES_SECTIONS.contact, Icon: User, Comp: SectionContact },
-    { id: 'pipeline', label: LIBELLES_SECTIONS.pipeline, Icon: TrendingUp, Comp: SectionPipeline },
-    // CIQ418 — lead commercial / industriel : la section « Professionnel »
-    // (contrat `lead_pro.json`), montée seulement pour ces segments.
-    ...(pro ? [{ id: 'pro', label: LIBELLES_SECTIONS.pro, Icon: Building2, Comp: SectionPro }] : []),
-    { id: 'energie', label: LIBELLES_SECTIONS.energie, Icon: Zap, Comp: SectionEnergie },
-    // L4 (+ extension fondateur) — questionnaire d'appel : occupation en
-    // journée + équipements (piscine/VE/clim/chauffe-eau), regroupés avec un
-    // renvoi vers les autres questions du même appel (raccordement, factures)
-    // déjà portées ailleurs. Compose la courbe de consommation journalière
-    // montrée au client.
-    // ALEA53 — le questionnaire d'appel RÉSIDENTIEL (présence en journée,
-    // piscine / VE / clim / chauffe-eau) ne s'applique pas à un lead commercial
-    // ou industriel : son rythme se pose dans « Professionnel ».
-    ...(pro ? [] : [{ id: 'equipements', label: LIBELLES_SECTIONS.equipements, Icon: Phone, Comp: SectionEquipements }]),
-    ...(agricole ? [{ id: 'pompage', label: LIBELLES_SECTIONS.pompage, Icon: Droplet, Comp: SectionPompage }] : []),
-    { id: 'toiture', label: LIBELLES_SECTIONS.toiture, Icon: Home, Comp: SectionSite },
-    { id: 'visite', label: LIBELLES_SECTIONS.visite, Icon: ClipboardList, Comp: SectionVisite },
-    ...(hasWebOrigin ? [{ id: 'origine', label: 'Origine web', Icon: Globe, Comp: SectionOrigine }] : []),
-    ...(hasWebQuestionnaire
-      ? [{
-        id: 'questionnaire', label: 'Réponses du questionnaire web',
-        Icon: ClipboardCheck, Comp: SectionWebQuestionnaire,
-      }]
-      : []),
-    { id: 'divers', label: 'Compléments', Icon: FileText, Comp: SectionDivers },
-  ]
+function SectionsCreation({
+  state, setField, errors, mode, formId, onSubmit, refData = {}, scrollRef,
+}) {
+  const rafRef = useRef(null)
+  const registry = registreSections(state)
 
   const [active, setActive] = useState(registry[0]?.id ?? 'contact')
   // Tête de registre, tenue à jour à chaque rendu : le scroll-spy la lit sans
@@ -146,74 +83,14 @@ export default function SectionsPane({
   const premiereSection = registry[0]?.id ?? 'contact'
   useEffect(() => { premiereSectionRef.current = premiereSection })
 
-  /* ROUND 5 — LE BANDEAU « À COMPLÉTER ».
-     ---------------------------------------------------------------------
-     L'ordre des sections ne bouge JAMAIS (mémoire spatiale : un formulaire
-     qui se réorganise se relit à chaque ouverture au lieu de s'apprendre).
-     L'intuition « voir d'abord ce qui manque » est livrée par un bandeau
-     qui POINTE — les sections, elles, restent à leur place.
-     Calculé 100 % côté client à partir de la charge déjà reçue : zéro appel
-     réseau. Vide = AUCUN chrome rendu (voir plus bas) : pas de boîte « tout
-     est complet » qui occuperait la place en permanence pour ne rien dire —
-     la leçon de la « case grise » retirée au round 3. */
   const chips = useMemo(() => chipsAComplete(state), [state])
   const pointees = useMemo(() => sectionsPointees(chips), [chips])
 
-  /* ROUND 5 — REPLI AUTOMATIQUE, uniquement À L'OUVERTURE.
-     Jamais pendant la session : replier une section sous les doigts de
-     l'utilisatrice serait pire que ne rien faire. D'où l'initialiseur
-     paresseux — il ne s'exécute qu'au montage, et la suite de la session est
-     à elle seule.
-     Deux garanties sur SES choix : `stored` (le localStorage) est appliqué EN
-     DERNIER, donc ni un dépli qu'elle a persisté ne se referme, ni un repli
-     qu'elle a choisi ne s'ouvre ; et l'auto-repli n'ÉCRIT PAS dans
-     localStorage — c'est un état d'ouverture, pas une préférence. */
-  /* CRX36 — « à l'ouverture » veut dire À L'OUVERTURE D'UN LEAD, pas au
-     montage du composant. Le workspace ne se démonte PAS quand on passe d'un
-     lead à l'autre (c'est tout l'intérêt du shell) : l'initialiseur paresseux
-     ne s'exécutait donc qu'une fois par session, et le deuxième lead héritait
-     du repli calculé sur les données du PREMIER — une section vide restait
-     dépliée, une section pleine restait repliée. Le calcul est extrait ici
-     pour être rejoué au CHANGEMENT DE LEAD, et à ce moment-là seulement. */
-  const calculerRepliAuto = () => {
-    const stored = readCollapsed()
-    // « Origine web » et « Réponses du questionnaire web » repliées par
-    // défaut (blueprint + décision fondateur 2026-08-18) : deux sections de
-    // consultation pure, jamais le premier écran qu'on regarde.
-    const auto = { origine: true, questionnaire: true }
-    if (mode === 'edit') {
-      for (const s of registry) {
-        if (s.id === 'origine' || s.id === 'questionnaire') continue
-        auto[s.id] = sectionAutoRepliee(state, s.id, { porteUnManquant: pointees.has(s.id) })
-      }
-      // AGR416 — lead AGRICOLE : les sections résidentielles (factures,
-      // questionnaire d'appel, toiture) s'ouvrent REPLIÉES — jamais retirées,
-      // l'ordre ne change pour aucun segment — et « Pompage » reste ouverte.
-      // Le choix persisté de l'utilisatrice (`stored`) prime toujours.
-      if (agricole) {
-        for (const id of SECTIONS_REPLIEES_AGRICOLE) auto[id] = true
-        auto.pompage = false
-      }
-      // CIQ418 — lead PRO : sections résidentielles repliées, « Professionnel »
-      // ouverte ; le choix persisté (`stored`) prime toujours.
-      if (pro) {
-        for (const id of SECTIONS_REPLIEES_PRO) auto[id] = true
-        auto.pro = false
-      }
-    }
-    return { ...auto, ...stored }
-  }
-  const [collapsed, setCollapsed] = useState(calculerRepliAuto)
-  // Recalcul au CHANGEMENT DE LEAD uniquement (pendant le rendu, jamais un
-  // setState synchrone en effet — lint v7 ; même motif que la remise à zéro
-  // du résumé multi-touch de `TimelineTab`). Le repli n'est donc JAMAIS
-  // recalculé pendant qu'on travaille sur le MÊME lead : replier une section
-  // sous les doigts de l'utilisatrice reste pire que ne rien faire.
-  const [repliPourLead, setRepliPourLead] = useState(state.leadId)
-  if (repliPourLead !== state.leadId) {
-    setRepliPourLead(state.leadId)
-    setCollapsed(calculerRepliAuto())
-  }
+  // « Origine web » et « Réponses du questionnaire web » repliées par défaut : de la
+  // consultation pure. Le choix enregistré de l'utilisatrice prime toujours.
+  const [collapsed, setCollapsed] = useState(
+    () => ({ origine: true, questionnaire: true, ...readCollapsed() }),
+  )
 
   const toggle = useCallback((id) => {
     setCollapsed((prev) => {
@@ -235,7 +112,7 @@ export default function SectionsPane({
     cibleRef.current = id
     setActive(id)
     jumpToField({ section: id, field, root: box })
-  }, [])
+  }, [scrollRef])
 
   // Scroll-spy throttlé rAF (corrige le smell recon 01 §6.11 : itération non
   // throttlée à chaque tick de scroll). Ligne de référence = le BAS de la
@@ -267,7 +144,7 @@ export default function SectionsPane({
       }
       setActive(current)
     })
-  }, [])
+  }, [scrollRef])
 
   // <768px, le scrolleur est .lw-body--edit (un ANCÊTRE — l'événement scroll
   // ne bulle pas, le onScroll React de .lw-center ne tire jamais) : écouteur
@@ -279,7 +156,7 @@ export default function SectionsPane({
     if (!body) return undefined
     body.addEventListener('scroll', onScroll, true)
     return () => body.removeEventListener('scroll', onScroll, true)
-  }, [onScroll])
+  }, [onScroll, scrollRef])
 
   useEffect(() => () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }, [])
 
@@ -292,27 +169,6 @@ export default function SectionsPane({
     gestes.forEach((g) => window.addEventListener(g, liberer, true))
     return () => gestes.forEach((g) => window.removeEventListener(g, liberer, true))
   }, [state.leadId])
-
-  // QX25/VX223 — ouverture directe sur une section (prop `focusSection` ou clé
-  // sessionStorage ciblant CE lead), une seule fois.
-  const focusRan = useRef(false)
-  useEffect(() => {
-    if (mode !== 'edit' || focusRan.current) return
-    let target = focusSection
-    if (!target) {
-      try {
-        const raw = sessionStorage.getItem('taqinor.leadform.pendingFocus')
-        if (raw) {
-          const pending = JSON.parse(raw)
-          sessionStorage.removeItem('taqinor.leadform.pendingFocus')
-          if (pending && String(pending.leadId) === String(state.leadId)) target = pending.section
-        }
-      } catch { console.warn('SectionsPane (calculerRepliAuto) : best-effort') }
-    }
-    if (!target) return
-    focusRan.current = true
-    setTimeout(() => jumpTo(target), 0)
-  }, [mode, focusSection, state.leadId, jumpTo])
 
   const sectionProps = { state, setField, errors, mode, refData }
 
@@ -332,29 +188,6 @@ export default function SectionsPane({
           </button>
         ))}
       </nav>
-      {/* ROUND 5 — bandeau « À compléter », épinglé SOUS le rail de sections
-          et rendu SEULEMENT s'il a quelque chose à dire. Zéro chrome quand
-          tout va bien : une boîte permanente qui affiche « rien à signaler »
-          coûte de la place à chaque ouverture et n'apprend rien (leçon de la
-          « case grise » du fondateur). Les chips ne déplacent RIEN — elles
-          pointent : chaque clic déplie la section concernée et focalise le
-          champ, l'ordre des sections reste immuable. */}
-      {mode === 'edit' && chips.length > 0 && (
-        <div className="lw-todo" role="group" aria-label="Informations à compléter">
-          <span className="lw-todo-label">À compléter</span>
-          {chips.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="lw-todo-chip"
-              aria-label={`Compléter : ${c.label}`}
-              onClick={() => jumpTo(c.section, c.field)}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="lw-sections">
         {registry.map(({ id, label, Icon, Comp }) => (
           <WorkspaceSection
@@ -365,7 +198,6 @@ export default function SectionsPane({
             collapsed={!!collapsed[id]}
             complete={!pointees.has(id) && sectionAutoRepliee(state, id, {})}
             onToggle={() => toggle(id)}
-            lectureSeule={mode === 'edit' && !peutModifier}
           >
             {/* createElement explicite — même faux positif compilateur que
                 LeadWorkspace (balise JSX dynamique « jamais utilisée »). */}
@@ -376,14 +208,10 @@ export default function SectionsPane({
     </div>
   )
 
-  // Le `<form>` n'existe qu'en création (display:contents — jamais entre la
-  // grille et le corps scrollable, cause racine P0).
-  if (mode === 'create') {
-    return (
-      <form id={formId} className="lw-form" noValidate onSubmit={onSubmit}>
-        {content}
-      </form>
-    )
-  }
-  return content
+  // `display:contents` — jamais entre la grille et le corps scrollable (cause racine P0).
+  return (
+    <form id={formId} className="lw-form" noValidate onSubmit={onSubmit}>
+      {content}
+    </form>
+  )
 }

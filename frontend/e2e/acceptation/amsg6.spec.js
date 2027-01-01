@@ -489,7 +489,7 @@ etape('PF8.4-AMSG84-ecran', ['AMSG84'], async ({ page, suivi }) => {
     await poserLead(lead.id, { perdu: true })
     suivi.attendre(/\/crm\/leads\/\d+\/whatsapp-devis-apercu\/?$/, 409)
     await page.goto(`/crm/leads/${lead.id}`)
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     await page.getByRole('checkbox', { name: `Sélectionner ${d.reference} pour WhatsApp` }).click()
     await page.getByRole('button', { name: /Envoyer par WhatsApp/ }).click()
     await expect(page.getByText('Message refusé : perdu/archivé.').first(), 'toast du refus').toBeVisible({ timeout: 30_000 })

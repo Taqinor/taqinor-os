@@ -1,0 +1,59 @@
+import { formatNumber } from '../../../lib/format'
+
+// L5F-202 — ce que la fiche dit de la conception 3D d'un lead, lu sur la seule
+// donnée servie (`server.conception`). Pur : les puces, les faits clés et le
+// bouton calepinage du rail le partagent.
+export default function lireConception(server) {
+  // PV22 — conception 3D DÉJÀ faite pour ce lead : `{kwc, image_url}` servis par
+  // la fiche (PV78, RETRIEVE seulement — aucun appel réseau ajouté ici). NULL-SAFE :
+  // sans conception le chip DISPARAÎT — jamais un « 0 kWc », jamais une vignette
+  // vide (règle « fait vérifié ou rien »).
+  const conception = (server.conception && typeof server.conception === 'object')
+    ? server.conception : null
+  const conceptionKwcBrut = conception?.kwc
+  const conceptionKwc = (conceptionKwcBrut != null && conceptionKwcBrut !== '')
+    ? Number(conceptionKwcBrut) : null
+  const showConception = Number.isFinite(conceptionKwc) && conceptionKwc > 0
+  const conceptionImage = (conception?.image_url || '').trim()
+  // ACAL273 — « conçus » = kWc du calepinage OUVERT du lead (lead sans devis
+  // chiffré) ; « vendus » = kWc des lignes du devis (puissance_kwc_du_devis).
+  const conceptionCalepinage = (conception?.calepinage
+    && typeof conception.calepinage === 'object'
+    && conception.calepinage.id != null) ? conception.calepinage : null
+  // R2-11 — « vendus » ne se dit que d'un devis ACCEPTÉ ; un devis en
+  // brouillon / envoyé / refusé / expiré donne des kWc « devisés » ; sans devis
+  // (clé `conception.devis` nulle ou absente) c'est la puissance « conçue ».
+  const conceptionDevis = (conception?.devis && typeof conception.devis === 'object'
+    && conception.devis.id != null) ? conception.devis : null
+  // ACAL2021 (lot 25) — le kWc affiché est celui de la CONCEPTION. Un devis
+  // accepté sert SA puissance (`devis.kwc`) : « vendus » seulement si elle est
+  // celle de la conception (au centième affiché) ; sinon le kWc reste « conçus »
+  // et la puissance vendue est dite à côté (illisible : rien n'est dit).
+  const kwcVendu = conceptionDevis?.statut === 'accepte' && 'kwc' in conceptionDevis
+    ? (Number.isFinite(Number(conceptionDevis.kwc)) && conceptionDevis.kwc !== null
+      ? Number(conceptionDevis.kwc) : null)
+    : undefined
+  const kwcDevise = conceptionDevis && conceptionDevis.statut !== 'accepte'
+    && conceptionDevis.kwc != null && conceptionDevis.kwc !== ''
+    && Number.isFinite(Number(conceptionDevis.kwc)) ? Number(conceptionDevis.kwc) : null
+  const memePuissance = kwcVendu === undefined
+    || (kwcVendu !== null && Math.round(kwcVendu * 100) === Math.round(conceptionKwc * 100))
+  const conceptionLibelle = !conceptionDevis
+    ? 'conçus'
+    : (conceptionDevis.statut === 'accepte'
+      ? (memePuissance ? 'vendus'
+        : (kwcVendu === null ? 'conçus'
+          : `conçus · devis accepté ${formatNumber(kwcVendu, { decimals: 2 })} kWc`))
+      : (kwcDevise !== null ? 'devisés' : 'conçus'))
+  // Lot 51 — « devisés » dit les kWc des LIGNES du devis (`devis.kwc` servi), jamais ceux de la conception ;
+  // devis illisible : la pastille retombe sur « conçus » (la puissance conçue, dite comme telle).
+  const kwcAffiche = conceptionLibelle === 'devisés' ? kwcDevise : conceptionKwc
+  // Y-3 — `estime` servi : aucun panneau posé, le kWc est un besoin estimé, jamais « conçus ».
+  const besoinEstime = conception?.estime === true && conceptionLibelle.startsWith('conçus')
+  const kwcTexte = `${formatNumber(kwcAffiche, { decimals: 2 })} kWc`
+
+  return {
+    conceptionImage, conceptionCalepinage, showConception,
+    conceptionLibelle, besoinEstime, kwcTexte,
+  }
+}

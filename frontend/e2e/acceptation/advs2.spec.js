@@ -36,7 +36,7 @@ etape('PA3-01.remise_auto_fiche', ['ADVS10'], async ({ page }) => {
   const m = marque()
   const lead = await leadCi(r, `ADVS10 Fiche ${m}`)
   await page.goto(`/crm/leads/${lead.id}`)
-  await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click({ timeout: 60_000 })
+  await page.locator('button[data-groupe="devis"]').click({ timeout: 60_000 })
   await page.getByRole('button', { name: /Devis modifiable/ }).click()
   await page.getByRole('menuitem', { name: /Remise %/ }).click()
   await page.getByLabel('Remise (%)').or(page.locator('.ldp-center input[type="number"]')).first().fill('10')

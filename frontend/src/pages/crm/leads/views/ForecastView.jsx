@@ -14,6 +14,7 @@ import {
 import {
   buildKanbanAnnouncements, leadKeyboardOptions, leadScreenReaderInstructions, toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
+import { dateDuJourMaroc } from '../../../../lib/dateLocale'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { useOptimisticSave } from '../../../../hooks/useOptimisticSave'
 import { EmptyState } from '../../../../ui'
@@ -80,7 +81,7 @@ function totauxColonne(leads, probas) {
 // Les N prochains mois (clé triable) à partir d'aujourd'hui, pour que les
 // colonnes proches existent même sans lead dedans (repère visuel constant).
 function upcomingMonthKeys(n = 6) {
-  const now = new Date()
+  const now = dateDuJourMaroc()
   const out = []
   for (let i = 0; i < n; i += 1) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
