@@ -81,6 +81,9 @@ function EchecLigne({ echec, nom, onReessayer }) {
 // L5S-155 — les issues d'un appel (maquette), par leur code ; libellés et suites viennent de la table du parcours.
 const ISSUES = ['pas_de_reponse', 'joint', 'rappel', 'visite', 'refus', 'numero_invalide']
 
+// Les panneaux qui arrêtent le suivi de la fiche.
+const SORTIES = ['classer', 'perdu']
+
 const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
 const ANCRES = { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp', reporter: 'geste-fixer-rappel' }
 
@@ -235,7 +238,10 @@ export default function LigneSuivi(props) {
     li.animate([{ height: `${li.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }], { duration: DUREE_REPLI, easing: 'ease-out', fill: 'forwards' })
   }, [etape.part])
 
-  const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
+  // Classée ou perdue ici : plus aucun geste, tant que la liste n'a pas relu cette ligne.
+  const [sortie, setSortie] = useState(null)
+  const sortieFaite = () => { setSortie(etape); setOuvert(false); props.onFicheSortie?.(etape.lead) }
+  const actif = !readOnly && sortie !== etape && (!etape.statut || etape.statut === 'a_faire')
   const motifFerme = !actif && suiteTraitee && !etape.annulation?.possible ? etape.annulation?.motif : ''
   const type = typeEtape(etape)
   const offre = actif ? catalogue(etape, type, { ...props, onPasser: disposition?.passer }) : {}
@@ -456,7 +462,7 @@ export default function LigneSuivi(props) {
           ) : (
             <NoterConfier
               key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
-              onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
+              onFerme={() => setHors(null)} onFicheChangee={() => { if (SORTIES.includes(hors)) sortieFaite(); props.onLeadEcrit?.() }}
             />
           )}
         </SansDore.Provider></ChoixSobres.Provider>

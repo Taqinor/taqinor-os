@@ -244,12 +244,24 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
 
   it('« Reporter » : un échec RÉSEAU se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.reporterRelanceEtape.mockRejectedValueOnce(new Error('Network Error'))
+    // La fiche relue dit l'étape inchangée : l'échec est vérifié avant d'être dit.
+    crmApi.getRelanceEtapesDues.mockResolvedValueOnce({ data: { count: 1, results: [touche()] } })
     await monterEtOuvrir(/Reporter/)
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demain() } })
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Pas de connexion au serveur')
     expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
     expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('« Reporter » : erreur réseau et fiche illisible : « peut-être enregistré », sur la ligne comme sous le geste', async () => {
+    crmApi.reporterRelanceEtape.mockRejectedValueOnce(new Error('Network Error'))
+    crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('Network Error'))
+    await monterEtOuvrir(/Reporter/)
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demain() } })
+    confirmer()
+    expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(/^Peut-être enregistré/)
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Peut-être enregistré/)
   })
 
   // SUIVI-RELOAD (02/11/2026) — ces deux succès relisaient toute la PÉRIODE

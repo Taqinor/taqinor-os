@@ -443,6 +443,9 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   const apresReponse = (id, res) => {
     const leadId = leadDeLaTouche(id)
     fusionnerUneLigne(res?.data)
+    const autres = new Set((res?.data?.etapes_retirees ?? []).map((e) => e.id))
+    // Retirées par ce geste : elles quittent la liste tout de suite, la relecture du lead les rend « annulées ».
+    if (autres.size) setDonnees((prev) => (prev ? fusionnerLignes(prev, autres, [], bornes) : prev))
     return apresEtapeChangee(leadId)
   }
   const { busyId, traiter, annuler, bandeau, mouvement, echecs, reessayer } = useGestesSuivi({

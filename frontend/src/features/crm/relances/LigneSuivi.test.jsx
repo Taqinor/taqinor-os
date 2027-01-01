@@ -690,6 +690,8 @@ describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
     fireEvent.change(suite.getByRole('combobox'), { target: { value: 'Prix trop élevé' } })
     fireEvent.click(suite.getByRole('button', { name: PARCOURS.modeles.perdu.label }))
     await waitFor(() => expect(updateLead).toHaveBeenCalledWith(ETAPE.lead, { perdu: true, motif_perte: 'Prix trop élevé' }))
+    // Le suivi est arrêté : la ligne n'offre plus aucun geste, sans attendre la relecture de la liste.
+    await waitFor(() => expect(ligne().querySelectorAll('.cs-geste')).toHaveLength(0))
     expect(onFait).not.toHaveBeenCalled()
     vi.restoreAllMocks()
   })

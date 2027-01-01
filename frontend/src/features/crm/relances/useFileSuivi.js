@@ -59,6 +59,8 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   }, [scope, rafraichir])  // `rafraichir` : la page signale une écriture voisine (liste froide)
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
+  // Fiche classée ou perdue : le serveur a arrêté son suivi, aucune de ses lignes n'attend la relecture pour partir.
+  const retirerFiche = (lead) => setEtapes((prev) => prev.filter((e) => e.lead !== lead))
 
   // L5S-159 — la fiche ouverte à côté a changé : seules SES lignes sont relues, à leur place. Une étape qui n'est plus
   // à faire, ou passée à un autre jour que celui montré, quitte la liste ; une panne laisse la ligne telle quelle.
@@ -79,7 +81,10 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // Le geste fait quitte la liste ; `useGestesSuivi` en garde le journal, pour « Dernier geste ».
   const gestes = useGestesSuivi({
     trouver: (id) => etapes.find((e) => e.id === id),
-    apresGeste: (id, _action, _res, replier) => {
+    apresGeste: (id, _action, res, replier) => {
+      // Les autres étapes que ce geste a retirées partent tout de suite : leurs boutons écriraient à tort.
+      const autres = (res?.data?.etapes_retirees ?? []).map((e) => e.id)
+      if (autres.length) setEtapes((prev) => prev.filter((e) => !autres.includes(e.id)))
       // L5S-145 — la ligne n'est plus à faire tout de suite ; elle se replie en 0,2 s, puis quitte la liste.
       if (replier) {
         setEtapes((prev) => prev.map((e) => (e.id === id ? { ...e, statut: 'fait', part: true } : e)))
@@ -113,6 +118,6 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   return {
     scope, setScope, loading, error, etapes, reussite, file,
-    signaler, charger, retirer, relireLead, arreterCadenceLead, ...gestes,
+    signaler, charger, retirer, retirerFiche, relireLead, arreterCadenceLead, ...gestes,
   }
 }

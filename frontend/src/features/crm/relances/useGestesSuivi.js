@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
-import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
+import { effacerBrouillon, messageProchaineTouche, messageRefus } from './brouillonTouche'
 import { oublierAppel } from './appelPasse'
 import { effacerReponses } from './reponsesAppel'
 import { dateRendue } from './datesSuivi'
@@ -13,6 +13,10 @@ import { direGeste, direPassage, direRetirees, direVeille, messageApres } from '
    se défait : `annulation` pour « Fait » et « Sauter », le jeton `annulation_report` pour un report. */
 
 const CLOTURES = ['fait', 'sauter']
+
+// Sans réponse, ou en erreur 5xx, l'écriture a pu se faire (502 rendu après l'enregistrement) : on relit avant de
+// dire « Non enregistré ». Un refus 4xx, lui, n'a rien écrit.
+const sansConfirmation = (err) => !err?.response || err.response.status >= 500
 
 /** L5S-145 — vrai quand la ligne faite peut se replier : le dernier geste est un clic ou un toucher (jamais le
     clavier), et la personne n'a pas demandé « moins d'animations ». */
@@ -93,14 +97,15 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
       return await traiterGesteTouche({
         action, id, payload, setBusyId,
         surSucces: (res) => reussir(id, action, payload, res),
-        surPanne: () => direEchec(id, { etat: 'perdu', action, payload, texte }),
+        surPanne: (err) => { if (!sansConfirmation(err)) direEchec(id, { etat: 'perdu', action, payload, texte }) },
       })
     } catch (err) {
-      if (!reponsePerdue(err)) throw err
+      if (!sansConfirmation(err)) throw err
       // Reçu sans réponse, ou jamais reçu : seul le serveur le sait, rien n'est renvoyé avant de l'avoir relu.
       const servie = await relire(id, action, payload).catch(() => {
         direEchec(id, { etat: 'doute', action, payload, texte })
-        throw err
+        // Ni confirmé ni relu : la phrase sous le geste ne dit pas un échec non plus (`reponsePerdue`).
+        throw Object.assign(err, { nonRelu: true })
       })
       if (servie) return servie
       direEchec(id, { etat: 'perdu', action, payload, texte })

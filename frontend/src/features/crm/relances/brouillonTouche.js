@@ -6,9 +6,9 @@ import { CANAL_LABELS } from './libellesSuivi'
 import { typeEtape, estTache } from './parcours'
 
 /** L5S-148 — le geste est parti, la réponse n'est pas revenue (délai de 20 s d'`api/axios.js`, passerelle
- *  coupée) : il est PEUT-ÊTRE enregistré. Une connexion refusée ou une erreur 500 ne l'est pas. */
+ *  coupée), ou la file n'a pas pu relire l'étape après l'erreur (`nonRelu`) : il est PEUT-ÊTRE enregistré. */
 export function reponsePerdue(err) {
-  return err?.code === 'ECONNABORTED' || [502, 504].includes(err?.response?.status)
+  return err?.nonRelu === true || err?.code === 'ECONNABORTED' || [502, 504].includes(err?.response?.status)
 }
 
 /** Un envoi raté que le serveur n'a pas expliqué. « Rien n'a été modifié » ne se dit que s'il a REFUSÉ (4xx) :

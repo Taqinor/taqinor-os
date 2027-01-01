@@ -41,6 +41,7 @@ vi.mock('../../api/crmApi', () => ({
     whatsappRelanceEtape: vi.fn(),
     annulerRelanceEtape: vi.fn(),
     arreterCadence: vi.fn(),
+    updateLead: vi.fn(),
     getLead: vi.fn((id) => Promise.resolve({ data: { id, nom: 'Essai' } })),
   },
 }))
@@ -768,7 +769,7 @@ describe('L5S-148 un échec se dit sur sa ligne', () => {
   it('trois lignes en échec disent chacune leur état', async () => {
     let finir
     await monterAvec((id) => Promise.reject(id === CINQ[0].id ? new Error('Network Error') : SANS_REPONSE),
-      (lead) => (lead === CINQ[1].lead ? new Promise((r) => { finir = r }) : Promise.reject(new Error('Network Error'))))
+      (lead) => (lead === CINQ[1].lead ? new Promise((r) => { finir = r }) : lead === CINQ[0].lead ? Promise.resolve(reponse([CINQ[0]])) : Promise.reject(new Error('Network Error'))))
     for (const nom of ['Client Un', 'Client Deux', 'Client Trois']) pasJoint(nom)
     await waitFor(() => expect(etat('Client Un')).toHaveTextContent('Non enregistré : « Pas de réponse ». Votre saisie est gardée.'))
     await waitFor(() => expect(etat('Client Deux')).toHaveTextContent('Peut-être enregistré : on vérifie avant de renvoyer.'))
@@ -792,6 +793,19 @@ describe('L5S-148 un échec se dit sur sa ligne', () => {
     expect(envois(1)).toBe(1)
   })
 
+  it.each([['502', { response: { status: 502 } }], ['500', { response: { status: 500 } }], ['sans réponse lisible', new Error('Network Error')]])(
+    'erreur %s après l’écriture : la ligne n’est jamais dite « Non enregistré »', async (_nom, err) => {
+      const dits = []
+      await monterAvec((id, faites) => { faites.add(id); return Promise.reject(err) }, fiche)
+      const veille = new MutationObserver(() => dits.push(document.body.textContent))
+      veille.observe(document.body, { subtree: true, childList: true, characterData: true })
+      pasJoint('Client Deux')
+      await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+      veille.disconnect()
+      expect(dits.filter((t) => t.includes('Non enregistré'))).toEqual([])
+      expect(envois(1)).toBe(1)
+    })
+
   it('« Réessayer » relit la fiche, puis renvoie le même geste une seule fois', async () => {
     let coupe = true
     const relues = vi.fn(fiche)
@@ -801,7 +815,8 @@ describe('L5S-148 un échec se dit sur sa ligne', () => {
     coupe = false
     fireEvent.click(within(etat('Client Deux')).getByRole('button'))
     await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
-    expect(relues).toHaveBeenCalledTimes(1)
+    // Une relecture après l'erreur, une autre avant de renvoyer.
+    expect(relues).toHaveBeenCalledTimes(2)
     expect(crmApi.marquerRelanceEtapeFait.mock.calls.map(([, corps]) => corps)).toEqual([{ outcome: 'non_joint' }, { outcome: 'non_joint' }])
   })
 
@@ -815,6 +830,35 @@ describe('L5S-148 un échec se dit sur sa ligne', () => {
     fireEvent.click(within(etat('Client Deux')).getByRole('button'))
     await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
     expect(envois(1)).toBe(1)
+  })
+})
+
+describe('une ligne retirée part tout de suite', () => {
+  // La relecture de la file ne répond jamais ici : ce qui part est parti sans elle.
+  const figer = () => crmApi.getRelanceEtapesDues.mockReturnValue(new Promise(() => {}))
+  const jumelle = { ...CINQ[1], id: 790, lead: CINQ[0].lead, lead_nom: 'Client Un', libelle: 'Message jumeau' }
+
+  it('les autres étapes que le geste a retirées', async () => {
+    serveurVivant([...CINQ, jumelle])
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, etapes_retirees: [{ id: 790, libelle: 'Message jumeau' }] } })
+    monterDisposee()
+    await attendreListe()
+    figer()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(nomsDeLaFile()).toEqual(['Client Deux', 'Client Trois', 'Client Quatre', 'Client Cinq']))
+  })
+
+  it('une fiche classée : toutes ses lignes, sans attendre la relecture', async () => {
+    crmApi.updateLead.mockResolvedValue({ data: {} })
+    serveurVivant([...CINQ, jumelle])
+    monterDisposee()
+    await attendreListe()
+    figer()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: /^Plus de gestes/ }))
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Classer' }))
+    fireEvent.click(within(screen.getByTestId('panneau-classer')).getByRole('button', { name: 'Trop cher pour lui' }))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Un'))
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
   })
 })
 

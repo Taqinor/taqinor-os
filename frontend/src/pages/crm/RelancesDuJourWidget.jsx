@@ -273,7 +273,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const navigate = useNavigate()
   const {
     relireLead, scope, setScope, loading, error, etapes, reussite, file, busyId,
-    signaler, charger, retirer, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
+    signaler, charger, retirer, retirerFiche, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
@@ -383,7 +383,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         onVisiteChanged={() => { charger(); signaler() }}
         // CAD152 — une réponse écrite sur la fiche depuis le panneau
         // d'appel : le score servi a changé, la file est relue en place.
-        onLeadEcrit={() => charger()}
+        onLeadEcrit={() => charger()} onFicheSortie={retirerFiche}
         // L5S-139 — « Arrêter le suivi » est rangé sous « ⋯ ».
         pied={etape.exemple ? null : <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
       />
