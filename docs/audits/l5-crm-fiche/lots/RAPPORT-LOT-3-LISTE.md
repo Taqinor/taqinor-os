@@ -2,7 +2,7 @@
 
 **À la session « moteur » : DÉJÀ FAITES ici, ne pas les réécrire — L5F-144, 145, 146, 148, 149, 152, 153 (déjà sur `main`) ; 154, 155, 156, 158, 159, 160, 161, 184, 186, 187, 188, 189.** Reste à toi, de ta plage : L5F-157 (`src/api/crmApi.js`) et L5F-185.
 
-Branche `l5-crm-fiche/lot-3-liste`, partie de `ade4a679d6` (tête de la PR 1819). **Elle existe seulement en local : la pousser attend l'accord de Reda.**
+Branche `claude/focused-ramanujan-syzdet`, repartie de `main` après la fusion de la PR 1819. Aucune PR ouverte.
 Mesures : ERP d'essai local, Chromium, 01/01/2027. Aucun lead d'essai n'y était en retard ce jour-là : tout ce qui dépend d'un retard affiché est « non vu à l'écran ».
 
 ## Tableau
