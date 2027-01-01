@@ -1,4 +1,5 @@
 import functools  # AGQ23 — enveloppe d'idempotence d'une action
+from types import SimpleNamespace
 
 from drf_spectacular.utils import extend_schema_view
 from ..openapi_params import (
@@ -912,6 +913,14 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         # normalisés (DataError 500 sinon).
         from ..utils.corps import nettoyer_json
         etude_extra = nettoyer_json(corps.get('etude_params'))
+        # ADNV33 (jumeau) — le devis automatique fusionne aussi ces clés : la
+        # case « Devis final » suit le même refus, AVANT toute création.
+        if isinstance(etude_extra, dict) and etude_extra.get('devis_final') is True:
+            from .devis_pdf import _reponse_refus_devis_final, refus_devis_final
+            motif = refus_devis_final(SimpleNamespace(
+                lead=lead_obj, lead_id=lead_obj.id, company_id=company.id))
+            if motif:
+                return _reponse_refus_devis_final(motif)
         # COP2-V3 — les champs de composition IMPOSÉE présents (corps validé).
         imposes = imposition_du_corps(corps)
         # Relecture m2 — l'option unique a-t-elle été décidée par la REQUÊTE

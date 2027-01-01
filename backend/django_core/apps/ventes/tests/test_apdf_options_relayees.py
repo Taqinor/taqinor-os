@@ -177,6 +177,16 @@ class DevisFinalSansVisiteTests(TestCase):
              'etude_params': {'devis_final': True}}, format='json'))
         self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
 
+    def test_auto_refuse(self):
+        """ADNV33, jumeau — ``POST devis/auto/`` fusionne aussi les clés d'étude."""
+        from apps.ventes.models import Devis
+        avant = Devis.objects.filter(company=self.company).count()
+        self._refus(self.api.post(
+            '/api/django/ventes/devis/auto/',
+            {'lead': self.lead.pk, 'etude_params': {'devis_final': True}},
+            format='json'))
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+
     def test_replace_lines_visite_effectuee_passe(self):
         self.lead.visite_effectuee = True
         self.lead.save(update_fields=['visite_effectuee'])

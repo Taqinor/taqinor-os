@@ -48,7 +48,7 @@ export default function BlocsEditionComplete({
           cette version » seulement si le devis est modifiable (QJR516). */}
       {editDevis?.id && (
         <HistoriqueConfiguration devisId={editDevis.id}
-                                 peutRevenir={peutEditerDevis(editDevis)}
+                                 peutRevenir={peutEditerDevis(editDevis, { estDirecteur })}
                                  onRevenir={revenirAVersion}
                                  rafraichir={versionHistorique} />
       )}
