@@ -3,6 +3,7 @@
 // change de nature rend ce test rouge et le nomme. Les composants de la fiche importent ces noms depuis `draftCore.js`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import * as coeur from './draftCore.js'
 import * as regles from './reglesSections.js'
 
@@ -74,4 +75,21 @@ test('reglesSections — chaque règle est servie à l\'identique par draftCore'
   const noms = Object.keys(regles)
   assert.ok(noms.length >= 15)
   for (const nom of noms) assert.equal(coeur[nom], regles[nom], nom)
+})
+
+// E-4 — les composants lisent ces règles à leur source, pas à travers `draftCore.js`.
+test('les composants importent les règles par section depuis reglesSections.js', () => {
+  const FICHIERS = [
+    'BandeauxIdentite.jsx', 'BlocEnergie.jsx', 'SectionsPane.jsx', 'SectionsFiche.jsx', 'registreSections.js',
+    'sections/SectionContact.jsx', 'sections/SectionDivers.jsx', 'missingFields.js', 'reglesEnergie.js',
+    'groupesFiche.js', 'useSaisieFacture.js',
+  ]
+  const fautes = []
+  for (const fichier of FICHIERS) {
+    const source = readFileSync(new URL(fichier, import.meta.url), 'utf8')
+    for (const [, liste] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\.?\/draftCore(?:\.js)?'/g)) {
+      for (const nom of liste.split(',').map((n) => n.trim()).filter((n) => n in regles)) fautes.push(`${fichier} : ${nom}`)
+    }
+  }
+  assert.deepEqual(fautes, [])
 })
