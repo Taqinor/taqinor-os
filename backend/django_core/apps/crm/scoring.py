@@ -235,13 +235,13 @@ def _jours_depuis(instant):
     return (timezone.now() - instant).days
 
 
-def _age_fraicheur(lead):
+def _age_fraicheur(lead, lu=None):
     """``(jours écoulés, jours depuis le dernier échange)`` : l'âge que
     ``_recency_score`` note, depuis la dernière interaction, sinon depuis la
     création (``None`` sans aucune date), et l'âge du dernier échange réel
     avec le client (``None`` : jamais contacté)."""
     from .signaux import fraicheur_du_dossier
-    derniere, echange = fraicheur_du_dossier(lead)
+    derniere, echange = fraicheur_du_dossier(lead, lu)
     return _jours_depuis(derniere or lead.date_creation), _jours_depuis(echange)
 
 
@@ -469,6 +469,16 @@ _FACTEUR_LABELS = {
     # CRX22 — l'ajustement persistant est un facteur comme un autre : le
     # tooltip « pourquoi ce score » ne doit pas cacher un delta appliqué.
     'ajustement': 'Ajustement',
+    # CAD133 — ce que le client a FAIT, un signal par ligne (``_W_COMPORTEMENT``).
+    'proposition_ouverte': 'Proposition ouverte par le client',
+    'proposition_rouverte': 'Proposition consultée plusieurs fois',
+    'lue_en_detail': 'Proposition lue en détail',
+    'questionnaire_repondu': 'Questionnaire rempli',
+    'rappel_demande': 'Rappel demandé par le client',
+    'client_joint': 'Client joint au téléphone',
+    # Les deux lignes qui font tomber la somme juste.
+    'bornage': 'Score limité entre 0 et 100',
+    'evolution': 'Évolution depuis le dernier calcul du score',
 }
 
 
@@ -478,11 +488,16 @@ def score_reasons(lead) -> list[dict]:
     (aucun recalcul de pondération différent) : le front affiche « pourquoi »
     sans dupliquer la logique. Chaque entrée = ``{'facteur', 'label', 'points'}``.
 
-    Le total des ``points`` peut dépasser 100 (bonus QK2) ; le score exposé reste
-    borné par ``compute_score``. On n'expose que les facteurs qui rapportent des
-    points (> 0) pour rester lisible — SAUF l'ajustement CRX22, montré aussi
-    quand il est NÉGATIF : un score rabaissé à la main doit s'expliquer."""
-    fraicheur = _age_fraicheur(lead)  # lue une fois : points ET phrase
+    La somme des ``points`` ÉGALE le score affiché, comme
+    ``LeadSerializer.get_score`` : la colonne persistée ``Lead.score``, sinon
+    ``compute_score``. Le bornage 0–100 et l'écart avec un score enregistré plus tôt ont chacun
+    leur ligne. Un facteur à 0 n'est pas exposé ; seuls l'ajustement CRX22 et
+    ces deux lignes peuvent être NÉGATIFS."""
+    from .signaux import lire_le_dossier
+
+    lu = lire_le_dossier(lead)  # une passe : fraîcheur ET comportement
+    fraicheur = _age_fraicheur(lead, lu)
+    affiche = getattr(lead, 'score', None)
     parts = [
         ('completude', _completeness_score(lead)),
         ('facture', _bill_points(lead)),
@@ -491,8 +506,13 @@ def score_reasons(lead) -> list[dict]:
         ('recency', _recency_score(lead, fraicheur)),
         ('solar', _solar_signals_score(lead)),
         ('readiness', _readiness_score(lead)),
+        *_points_comportement(lead, lu).items(),
         ('ajustement', score_ajustement(lead)),
     ]
+    brut = sum(pts for _key, pts in parts)
+    borne = max(0, min(brut, 100))
+    parts.append(('bornage', borne - brut))
+    parts.append(('evolution', 0 if affiche is None else affiche - borne))
     reasons = [
         {
             'facteur': key,
@@ -501,7 +521,7 @@ def score_reasons(lead) -> list[dict]:
             'points': pts,
         }
         for key, pts in parts
-        if pts > 0 or (key == 'ajustement' and pts != 0)
+        if pts
     ]
     reasons.sort(key=lambda r: r['points'], reverse=True)
     return reasons
@@ -533,6 +553,15 @@ _W_COMPORTEMENT = {
 }
 
 
+def _points_comportement(lead, lu=None) -> dict:
+    """``{signal: points}`` des signaux de comportement présents."""
+    from .signaux import signaux_comportement
+
+    signaux = signaux_comportement(lead, lu)
+    return {cle: points for cle, points in _W_COMPORTEMENT.items()
+            if signaux.get(cle)}
+
+
 def _behaviour_score(lead) -> int:
     """CAD133 — points de COMPORTEMENT, jamais de déclaration.
 
@@ -540,11 +569,7 @@ def _behaviour_score(lead) -> int:
     ``signaux``), et le total reste borné par le ``min(…, 100)`` de
     ``compute_score`` comme les bonus QK2.
     """
-    from .signaux import signaux_comportement
-
-    signaux = signaux_comportement(lead)
-    return sum(points for cle, points in _W_COMPORTEMENT.items()
-               if signaux.get(cle))
+    return sum(_points_comportement(lead).values())
 
 
 def score_label(score: int) -> str:

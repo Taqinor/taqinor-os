@@ -330,7 +330,8 @@ describe('la mention des fiches masquées ne cite que ce qui l’est, avec le bo
 describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première page', () => {
   const CONTRAT = exempleContrat('crm', 'lead_compteurs')
   const compte = (champs = {}) => ({
-    ...CONTRAT, total: 0, archives: 0, perdus: 0, opposes: 0, ...champs,
+    // Sans `perdus_ou_opposes` par défaut : le serveur d'avant le lot 2.
+    ...CONTRAT, total: 0, archives: 0, perdus: 0, opposes: 0, perdus_ou_opposes: undefined, ...champs,
     par_etape: { ...exempleContrat('crm', 'lead_compteurs', 'exemple_vide').par_etape, ...champs.par_etape },
   })
   // Page 2 en route tout le cas : l'écran ne peut rien compter lui-même. Elle
@@ -392,6 +393,19 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     await dit('Fiches masquées : Froid')
     expect(crmApi.leadCompteurs.mock.calls.length).toBeGreaterThanOrEqual(appels)
     if (!appels) expect(crmApi.leadCompteurs).not.toHaveBeenCalled()
+  })
+
+  // Lot 2 — par toutes les entrées, le nombre est servi sans attendre la fin de la liste (la page 2 ne répond jamais).
+  it.each([
+    ['l’ouverture normale', undefined, '9'],
+    ['?view=liste', '/crm/leads?view=liste', '7'],
+    ['?view=kanban', '/crm/leads?view=kanban', '7'],
+    ['un lien avec un filtre connu', '/crm/leads?canal=site_web', '7'],
+  ])('%s : le nombre distinct dès la première page, perdus et opposés ensemble', async (_cas, url, nombre) => {
+    premierePage()
+    repondre(() => compte({ archives: 4, perdus: 2, opposes: 2, perdus_ou_opposes: 3, fiches_masquees: 9 }))
+    await servir(url)
+    await dit(`${nombre} fiches masquées : Archivées, Perdues, Ne plus contacter`)
   })
 
   // `?view=` seul n'allume pas « À traiter » : des perdus ET des opposés laissaient

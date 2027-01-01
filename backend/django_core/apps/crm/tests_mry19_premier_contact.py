@@ -568,6 +568,23 @@ class RetirerPremierContactAnnuleTests(TestCase):
         self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
         self.assertIsNone(lead.first_contacted_at)
 
+    def test_annulation_dite_avec_le_mot_etape_reconnue(self):
+        """L5S-273 — « Annulation par … : étape « X » » défait la ligne de
+        clôture comme « : touche « X » »."""
+        lead, premiere, seconde, lignes = self._deux_jointes()
+        traite_premiere = premiere.traite_le
+        self._annuler_par_la_route(premiere)
+        self._annuler_par_la_route(seconde)
+        notes = LeadActivity.objects.filter(
+            lead=lead, body__startswith='Annulation par ')
+        self.assertEqual(notes.count(), 2)
+        for note in notes:
+            corps = note.body.replace(' : touche « ', ' : étape « ', 1)
+            self.assertNotEqual(corps, note.body)
+            LeadActivity.objects.filter(pk=note.pk).update(body=corps)
+        self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
+        self.assertIsNone(lead.first_contacted_at)
+
     def test_hors_de_la_fenetre_il_reste(self):
         lead = self._ancien()
         traite_le, cloture_pk = self._annuler(self._joint(lead))
