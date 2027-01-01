@@ -78,3 +78,14 @@ test('AVIS48 — la règle du plancher tactile de 44 px est dans un bloc @layer 
   assert.ok(enveloppes.includes('@layer base'), `règle hors @layer base : ${enveloppes.join(' > ')}`)
   assert.ok(enveloppes.some((p) => p.startsWith('@media') && p.includes('pointer: coarse')), 'doit rester sous @media (pointer: coarse)')
 })
+
+const regleDe = (fichier, selecteur) => {
+  const css = readFileSync(join(HERE, 'deploy', fichier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const debut = css.indexOf(selecteur)
+  assert.ok(debut > 0, `règle absente de ${fichier} : ${selecteur}`)
+  return css.slice(debut, css.indexOf('}', debut))
+}
+
+test('au doigt, la case et l\'interrupteur gardent leur forme (pas 44 px de haut)', () => {
+  assert.match(regleDe('01-base.css', 'button:is([role="checkbox"], [role="switch"])[data-state] {'), /min-height: 0;/)
+})
