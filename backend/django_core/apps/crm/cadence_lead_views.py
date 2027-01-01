@@ -347,9 +347,9 @@ class LeadCadenceActionsMixin:
         deux 499. L'aperçu est désormais un calcul pur, et l'application ne
         traite qu'un lot par requête — les deux moitiés du même incident.
 
-        Réservé responsable/admin (l'action déplace des centaines de dossiers
-        au froid et pose des cadences ; ce n'est pas un geste de file
-        quotidienne) — garde répétée dans ``get_permissions``, qui PRIME sur
+        Ouvert à tout rôle qui écrit dans le CRM, Commercial compris, et borné
+        aux fiches qu'il voit (D-ACRM-2, L5S-218) : un Commercial ne place que
+        ses dossiers. Technicien et lecteur : 403 — garde répétée dans ``get_permissions``, qui PRIME sur
         le ``permission_classes`` de l'@action (bug CI #25)."""
         # CI #997 (fuzz) — ``apply`` est un booléen publié : absent = aperçu,
         # mais ``null`` / ``""`` étaient lus comme « absent » (200).
