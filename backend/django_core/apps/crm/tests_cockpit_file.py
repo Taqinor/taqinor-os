@@ -1462,3 +1462,37 @@ class OrdreDeLaFileTests(_Base):
     def test_sans_ordre_la_reponse_est_celle_d_aujourd_hui(self):
         self._etape(_a(-1))
         self.assertEqual(self._get(ordre=0).content, self._get().content)
+
+
+class EtapeDeLaFicheServieTests(_Base):
+    """L5S-293 — chaque ligne sert ``lead_stage``, une clé de ``STAGES.py``."""
+
+    def test_chaque_ligne_sert_la_cle_du_parcours_de_vente(self):
+        cles = list(stages.STAGES)
+        etapes = {}
+        for cle in cles:
+            lead = self._lead()
+            Lead.objects.filter(pk=lead.pk).update(stage=cle)
+            etapes[self._etape(_a(0, 9), lead=lead).pk] = cle
+        for params in ({'scope': 'all'}, {'scope': 'today'}, {}):
+            resp = self.api.get(URL, params)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            servies = {ligne['id']: ligne['lead_stage']
+                       for ligne in resp.data['results']}
+            self.assertEqual(servies, etapes, params)
+        frise = self.api.get(
+            URL, {'lead': RelanceEtape.objects.get(
+                pk=next(iter(etapes))).lead_id}).data['results']
+        self.assertEqual(frise[0]['lead_stage'], cles[0])
+
+    def test_le_contrat_publie_une_cle_de_stages_sur_chaque_ligne(self):
+        contrat = json.loads(
+            (Path(__file__).resolve().parent / 'contract_samples'
+             / 'relance_etape_v2.json').read_text(encoding='utf-8'))
+        self.assertIn('lead_stage', contrat['notes'])
+        lignes = [ligne for nom, bloc in contrat.items()
+                  if nom.startswith('exemple') and isinstance(bloc, dict)
+                  for ligne in bloc.get('results', [])]
+        self.assertTrue(lignes)
+        for ligne in lignes:
+            self.assertIn(ligne['lead_stage'], stages.STAGES)

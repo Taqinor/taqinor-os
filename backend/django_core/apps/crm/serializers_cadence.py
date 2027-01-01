@@ -35,6 +35,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # (`type_installation`, '' si non renseigné). Lecture seule : il ne sert
     # qu'aux CONSIGNES d'écran, jamais au rythme de la cadence.
     lead_segment = serializers.SerializerMethodField()
+    # L5S-293 (contrat `relance_etape_v2.json`, additif) — l'étape de la fiche
+    # dans le parcours de vente : la CLÉ de `STAGES.py`, jamais un libellé.
+    lead_stage = serializers.SerializerMethodField()
     # 17/11/2026 (contrat `relance_etape_v2.json`, additif) — le lead a-t-il
     # déjà reçu un devis ? Lu par la table du parcours (contexte `sans_devis`) :
     # sur le débrief d'une visite faite AVANT tout devis, les réponses de devis
@@ -187,6 +190,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'jours_retard',
             # L5S-262 — additif (contrat `relance_etape_v2.json`).
             'jours_ouvres_retard',
+            # L5S-293 — additif (contrat `relance_etape_v2.json`).
+            'lead_stage',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -274,6 +279,11 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         """AGR531 — ``Lead.type_installation`` ou ``''`` (lead déjà chargé :
         aucune requête de plus)."""
         return getattr(obj.lead, 'type_installation', None) or ''
+
+    def get_lead_stage(self, obj) -> str:
+        """L5S-293 — ``Lead.stage`` (clé de ``STAGES.py`` ; lead déjà chargé :
+        aucune requête de plus)."""
+        return getattr(obj.lead, 'stage', None) or ''
 
     def get_lead_devis_envoye(self, obj) -> bool:
         """17/11/2026 — ``True`` si le lead a déjà reçu un devis
