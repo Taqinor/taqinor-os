@@ -18,6 +18,7 @@ vi.mock('../../api/tachesApi', async (importOriginal) => ({ ...(await importOrig
 
 import { chargerBadges, indexerBadges, _resetBadgeCache, useAppBadges, badgePersonnel } from './useAppBadges'
 import { reinitialiserBadgeTaches } from '../../features/taches/useBadgeTaches'
+import { AUTH_LOGOUT_EVENT } from '../../providers/session-bridge'
 
 describe('ODY10 — useAppBadges', () => {
   beforeEach(() => {
@@ -125,5 +126,49 @@ describe('TCH124 — badgePersonnel', () => {
     cleanup()
     monter({ role: 'normal', role_nom: 'Viewer', permissions: ['taches_voir'] })
     await waitFor(() => expect(vu.taches).toEqual({ valeur: 3, label: 'Tâches du jour', unite: 'tâches' }))
+  })
+})
+
+// L5 accueil H1 — poste partagé : les chiffres d'un compte ne passent jamais au suivant.
+describe('L5 H1 — cache des badges et changement de compte', () => {
+  const badgesDeA = { data: { badges: [{ app: 'crm', valeur: 9, label: 'Relances' }] } }
+  const directeur = { role: 'admin', role_nom: 'Directeur', permissions: [] }
+  const viewer = { role: 'normal', role_nom: 'Viewer', permissions: ['ventes_voir'] }
+  let vu
+  function Sonde() { vu = useAppBadges(); return null }
+  const monter = (auth) => render(
+    <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}><Sonde /></Provider>,
+  )
+  beforeEach(() => {
+    cleanup(); vu = null; _resetBadgeCache(); kpiBadgesMock.mockClear()
+    kpiBadgesMock.mockImplementation(() => Promise.resolve({ data: { badges: [] } }))
+  })
+
+  it('la déconnexion vide le cache : le compte suivant relit le serveur', async () => {
+    kpiBadgesMock.mockImplementationOnce(() => Promise.resolve(badgesDeA))
+    await chargerBadges()
+    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
+    await expect(chargerBadges()).resolves.toEqual({})
+    expect(kpiBadgesMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('une réponse en vol au moment de la déconnexion n’est ni servie ni gardée', async () => {
+    let repondre
+    kpiBadgesMock.mockImplementationOnce(() => new Promise((ok) => { repondre = ok }))
+    const enCours = chargerBadges()
+    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
+    repondre(badgesDeA)
+    await expect(enCours).resolves.toEqual({})
+    await expect(chargerBadges()).resolves.toEqual({})
+    expect(kpiBadgesMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('un compte sans droit ne reçoit pas les badges gardés en cache', async () => {
+    kpiBadgesMock.mockImplementationOnce(() => Promise.resolve(badgesDeA))
+    monter(directeur)
+    await waitFor(() => expect(vu.crm?.valeur).toBe(9))
+    cleanup()
+    monter(viewer)
+    expect(vu).toEqual({})
   })
 })

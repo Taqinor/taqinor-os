@@ -275,10 +275,21 @@ export default function HomeMenu() {
   const badgesFederes = useAppBadges()
   // AVIS330 — la tuile Visites compte SES visites non terminées du jour (le
   // compte fédéré est celui de la société) ; journée vide → badge fédéré.
-  const nbVisitesDuJour = maJournee.filter((v) => !STATUTS_CLOS.includes(v.statut)).length
+  const visitesComptees = maJournee.filter((v) => !STATUTS_CLOS.includes(v.statut))
+  const nbVisitesDuJour = visitesComptees.length
+  // La journée servie contient aussi les retards : le libellé le dit quand il y en a.
+  const avecRetard = visitesComptees.some(
+    (v) => v.jourServi && v.date_prevue && v.date_prevue < v.jourServi)
   const badges = useMemo(() => (nbVisitesDuJour > 0
-    ? { ...badgesFederes, visites: { valeur: nbVisitesDuJour, label: 'Mes visites du jour', unite: '' } }
-    : badgesFederes), [badgesFederes, nbVisitesDuJour])
+    ? {
+      ...badgesFederes,
+      visites: {
+        valeur: nbVisitesDuJour,
+        label: avecRetard ? 'Mes visites du jour et en retard' : 'Mes visites du jour',
+        unite: '',
+      },
+    }
+    : badgesFederes), [badgesFederes, nbVisitesDuJour, avecRetard])
   const [query, setQuery] = useState('')
   const [pinned, setPinned] = useState(readPinned)
   const [recent] = useState(readRecent)
