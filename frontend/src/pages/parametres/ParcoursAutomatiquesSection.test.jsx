@@ -72,6 +72,11 @@ describe('AMET17 — ParcoursAutomatiquesSection', () => {
     ).toHaveAttribute('aria-checked', String(!attendu.valeur)))
   })
 
+  it('aucun code interne à l’écran : chaque parcours porte un mot simple', () => {
+    rendre()
+    expect(screen.getByTestId('parcours-automatiques').textContent).not.toMatch(/PA[1-9]/)
+  })
+
   it('lecture seule : les bascules sont inertes', async () => {
     rendre({ lectureSeule: true })
     for (const d of DRAPEAUX) {
