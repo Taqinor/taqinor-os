@@ -82,7 +82,7 @@ index f15ac3a196..63b4e95ee3 100644
    const relus = await py(`from apps.sav.models import Ticket
  sortie(sorted(Ticket.objects.filter(pk__in=${J(tickets.map((t) => t.id))}).values_list('technicien_responsable_id', flat=True)))`)
 diff --git a/frontend/e2e/acceptation/aerr.spec.js b/frontend/e2e/acceptation/aerr.spec.js
-index 6cc71296f0..cbf1dd9187 100644
+index 6cc71296f0..a85435edcb 100644
 --- a/frontend/e2e/acceptation/aerr.spec.js
 +++ b/frontend/e2e/acceptation/aerr.spec.js
 @@ -180,7 +180,7 @@ async function listeTickets(p, m) {
@@ -94,7 +94,7 @@ index 6cc71296f0..cbf1dd9187 100644
    return { ligne, fiche, champ, sortirDuChamp }
  }
  
-@@ -313,6 +313,7 @@ etape('PF12.1-AERR26', ['AERR26'], async ({ page, suivi, testInfo }) => {
+@@ -313,9 +313,11 @@ etape('PF12.1-AERR26', ['AERR26'], async ({ page, suivi, testInfo }) => {
    const { ligne, fiche, champ } = await listeTickets(p, m)
    await ligne(ref).getByText(ref).click({ timeout: 60_000 })
    await expect(champ.instructions).toHaveValue(ancien)
@@ -102,6 +102,18 @@ index 6cc71296f0..cbf1dd9187 100644
    await champ.instructions.fill(nouveau)
    await fiche.getByRole('button', { name: 'Mettre à jour' }).click()
    await expect(toast(p, 'Ticket mis à jour')).toBeVisible({ timeout: 30_000 })
++  await fiche.getByRole('button', { name: /^voir .* automatique/ }).click() // événements automatiques repliés
+   const entree = fiche.locator('div.rounded-lg.bg-card').filter({ hasText: 'Instructions :' })
+   await expect(entree, 'historique : une ligne « Instructions »').toHaveCount(1, { timeout: 30_000 })
+   await expect(entree, 'ancien texte').toContainText(ancien)
+@@ -334,6 +336,7 @@ sortie([[a.field_label, a.old_value, a.new_value, a.user_id] for a in TicketActi
+   await p.reload()
+   const l2 = await listeTickets(p, m)
+   await l2.ligne(ref).getByText(ref).click({ timeout: 60_000 })
++  await l2.fiche.getByRole('button', { name: /^voir .* automatique/ }).click() // événements automatiques repliés
+   const e2 = l2.fiche.locator('div.rounded-lg.bg-card').filter({ hasText: 'Instructions :' })
+   await expect(e2, 'après rechargement : la ligne est relue').toHaveCount(1, { timeout: 30_000 })
+   await expect(e2).toContainText(nouveau)
 diff --git a/frontend/e2e/acceptation/aerr5.spec.js b/frontend/e2e/acceptation/aerr5.spec.js
 index 022b7b3021..c1ebe75e95 100644
 --- a/frontend/e2e/acceptation/aerr5.spec.js

@@ -16,12 +16,11 @@ campagne ; la 1823 a été fermée par le poste, qui la rouvre à son tour). **R
 Pour livrer le lot 1 seul : partir de `4130c8f3f8`. Avant la PR du lot 2, appliquer les correctifs ci-dessous.
 
 ### Correctifs à appliquer par le poste (fichiers hors du périmètre SAV)
-Dossier `a-appliquer/`. `git apply --check` passe sur les trois (01/01/2027).
-1. `ez15-chemin-de-la-fiche.patch` : la fiche a changé de dossier ; sans lui, `frontend-static` est rouge (3 tests sur 8).
-2. `apub2-lien-mort.patch` : l'essai complet attendait un formulaire sur un lien mort ; il doit attendre
-   « Ce lien n'est pas valide ».
-3. `adrg22-affecter-et-dater.patch` : deux essais cherchaient un bouton « Assigner à … » par technicien ; la sélection
-   en lot n'a plus qu'un bouton « Affecter et dater ». Les droits sont les mêmes (technicien et commercial revérifiés).
+Dossier `a-appliquer/`, un jeu par lot. `git apply --check` passe sur les trois (01/01/2027).
+1. `LOT1-asav115-adresse-notification.patch` : **avec le lot 1**. L'essai cherchait l'ancienne adresse morte des notifications.
+2. `LOT2-ez15-chemin-de-la-fiche.patch` : la fiche a changé de dossier ; sans lui, `frontend-static` est rouge.
+3. `LOT2-essais-navigateur.patch` : dix essais suivent les nouveaux écrans (sections repliées à ouvrir, « Affecter et
+   dater » au lieu d'un bouton par technicien, colonne « Garantie » à afficher, lien public mort). Aucun contrôle retiré.
 
 ### Lot 1 : dix corrections
 Adresses de six notifications ; appareil prêté non rendu signalé une fois ; réclamation rouverte sans date de fin ;
@@ -60,15 +59,23 @@ interdit ; « Ma file » ouvre le bon ticket ; commentaires faux corrigés.
 |---|---|
 | `manage.py test apps.sav` et le contrôle des pages publiques (serveur du lot 2, complet) | 1 330 sur 1 330 |
 | Même suite sur `origin/main`, pour comparer | 1 295 sur 1 295 |
-| `vitest run src/pages/sav src/components/sav src/features/sav` | 404 sur 404, puis 243 sur 243 (tickets et composants) après les dernières retouches |
+| `vitest run src/pages/sav src/components/sav src/features/sav` | 404 sur 404 |
 | `eslint` sur ces dossiers | propre |
 | Gardes `scripts/check_*.py` | verts, sauf `cve_severite`, `lighthouse` et `mutation_score`, déjà rouges sur `main` dans ce conteneur, et `stages`, gêné par d'anciens dossiers de travail |
 | `lint-imports` | 23 règles tenues, 0 rompue |
 | Construction du site (`vite build`) avec les correctifs | passe |
-| Essais complets dans un navigateur | E2E_FINAL |
+| Essais complets dans un navigateur | main et lot 2 joués côte à côte ; **aucun écart restant sur les tickets** (détail ci-dessous) |
 | CI GitHub | **jamais rendue en entier** : pas de PR ouverte |
 
 Base de test : tables créées depuis les modèles, sans jouer les migrations. Le SAV n'ajoute aucune migration.
+
+### Essais complets dans un navigateur (serveur réel, correctifs appliqués)
+Joués sur `main` et sur le lot 2 : `ux-bulk-edit-undo`, `asav`, `asav2`, `asav5`, `apub2`, `adrg3`, `aerr5` ; et, pour les
+tickets, `acsv`, `aerr`, `aerr7`, `aerr8`, `adrg9`. Ils ont trouvé trois vrais défauts, corrigés : comptes par statut
+absents à 1280 px, deux boutons « Plus » confondus, libellés de la décision non reliés à leur champ.
+- Rouges sur `main` aussi, donc pas de ce lot : AERR25, P114.10, P121.1, P122.1 (ses dates tombent en 2026 alors que le
+  quota se compte en 2027), ADRG34, ADRG35, ADRG36, ADRG39 ; ACSV114 et ACSV115 se bloquent au rechargement des deux côtés.
+- Non joués : `aerr4`, `aerr15`, `apdf`, `amon`.
 
 ### Relecture finale du lot 2 par un critique séparé
 Un défaut sérieux, deux moyens, deux mineurs : tous corrigés et testés. Le sérieux : une clôture pouvait passer avant que
