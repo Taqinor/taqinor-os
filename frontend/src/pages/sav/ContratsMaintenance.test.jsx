@@ -54,7 +54,8 @@ function makeStore(permissions = [], role) {
     reducer: { auth: (state = { role_nom: 'Responsable', role, permissions }) => state },
   })
 }
-function renderPage(permissions = [], role) {
+// D8 — compte de bureau hérité par défaut : il écrit les contrats.
+function renderPage(permissions = [], role = 'responsable') {
   // DataTable a besoin d'un <Router> (useSearchParams) et d'un <ThemeProvider>
   // (useDensity) — patron DataTable.test.jsx.
   return render(
@@ -294,5 +295,21 @@ describe('ContratsMaintenance — prestations O&M (CIQ648)', () => {
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(saveContratOm).toHaveBeenCalledTimes(2))
     expect(saveContratOm.mock.calls[1][1]).toEqual(premier)
+  })
+})
+
+describe('ContratsMaintenance — D8 le technicien lit sans prix ni geste', () => {
+  it('ni prix, ni création, ni édition ; le bureau les garde', async () => {
+    getContrats.mockResolvedValue({ data: [{ id: 3, client_nom: 'Ferme Nord', periodicite: 'annuel', actif: true }] })
+    renderPage(['sav_voir', 'sav_gerer', 'equipement_voir'], 'normal')
+    expect((await screen.findAllByText('Ferme Nord')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Prix')).toBeNull()
+    expect(screen.queryByText('Récurrent')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Générer les visites dues|Ajouter|Désactiver|O&M/ })).toBeNull()
+    cleanup()
+    renderPage(['sav_voir', 'sav_gerer', 'prix_vente_voir'], 'responsable')
+    expect((await screen.findAllByText('Prix')).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Générer les visites dues/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ajouter/ })).toBeInTheDocument()
   })
 })

@@ -18,11 +18,12 @@ from rest_framework.decorators import api_view, parser_classes, permission_class
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
-from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
+from authentication.permissions import LectureDuModule
 from authentication.scoping import visible_user_ids
 from core.parseurs import PARSEURS_JSON
 
 from . import activity
+from .droits_sav import EcritureBureauSav
 from .models import Equipement, SavSlaSettings, Ticket, WarrantyClaim
 from .query_params import ENTIER_ID, entier_param
 
@@ -301,7 +302,7 @@ def dossiers(request):
         'date': serializers.DateField(required=False)}),
     responses={200: _DOSSIER})
 @api_view(['POST'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([EcritureBureauSav])
 @parser_classes(PARSEURS_JSON)
 def noter_etape(request, pk):
     """Noter l'accord, la pièce reçue ou l'ancienne pièce renvoyée."""
@@ -330,7 +331,7 @@ def noter_etape(request, pk):
         'code_erreur': serializers.CharField(required=False, allow_blank=True)}),
     responses={200: _DOSSIER})
 @api_view(['POST'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([EcritureBureauSav])
 @parser_classes(PARSEURS_JSON)
 def cocher_pieces(request, pk):
     """Cocher les pièces du dossier (le numéro de série se lit sur l'appareil)."""
@@ -354,7 +355,7 @@ def cocher_pieces(request, pk):
         'date': serializers.CharField(allow_blank=True)}),
     responses={200: _DOSSIER})
 @api_view(['POST'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([EcritureBureauSav])
 @parser_classes(PARSEURS_JSON)
 def poser_relance(request, pk):
     """« À relancer le » ; date vide = retirer la relance."""

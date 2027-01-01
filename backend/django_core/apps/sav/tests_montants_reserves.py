@@ -7,6 +7,7 @@ remplacée par la mention ; un champ dont la valeur en base porte un montant,
 """
 import inspect
 import re
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -25,7 +26,7 @@ from . import (
     textes_reserves, views,
 )
 from .models import (
-    CategorieEquipement, Equipement, KbArticle, SavSlaSettings, Ticket,
+    CategorieEquipement, ContratMaintenance, PrestationContrat, Equipement, KbArticle, SavSlaSettings, Ticket,
     TicketActivity, TicketChecklistItem, TicketWorksheet, WarrantyClaim,
     WorksheetMaintenanceModele,
 )
@@ -518,3 +519,111 @@ class SavMontantsReservesRouteTest(TestCase):
             self.tech,
             f'/api/django/sav/categories-equipement/{categorie.pk}/')
         self.assertEqual(data['commentaire'], 'Parc résidentiel')
+
+
+#: D8 — aucune clé de ce genre dans ce que lit le technicien.
+CLE_D_ARGENT = re.compile(r'prix|tarif|franchise|cout|montant|marge|total', re.I)
+
+
+def _cles(valeur):
+    if isinstance(valeur, dict):
+        for cle, sous in valeur.items():
+            yield cle
+            yield from _cles(sous)
+    elif isinstance(valeur, list):
+        for sous in valeur:
+            yield from _cles(sous)
+
+
+class ContratsEtRetoursParRoleTest(TestCase):
+    """D8 — le technicien LIT contrats et retours fabricant, sans prix, et
+    n'écrit ni l'un ni l'autre."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='SAV D8', slug='sav-d8')
+        self.inst, self.client_obj = make_installation(
+            self.company, ref='CHT-D8')
+        self.tech = self._compte('d8_tech', self.company, 'Technicien', [
+            'sav_voir', 'sav_gerer', 'equipement_voir'])
+        self.chef = self._compte('d8_chef', self.company, 'Chef technique', [
+            'sav_voir', 'sav_gerer', 'equipement_voir', 'equipement_gerer'])
+        self.resp = User.objects.create_user(
+            username='d8_resp', password='x', company=self.company,
+            role_legacy='responsable')
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='OND-D8',
+            prix_achat=10, prix_vente=100)
+        equipement = Equipement.objects.create(
+            company=self.company, produit=produit, installation=self.inst)
+        self.rma = WarrantyClaim.objects.create(
+            company=self.company, equipement=equipement,
+            cout_recupere=Decimal('1500.00'))
+        self.contrat = ContratMaintenance.objects.create(
+            company=self.company, client=self.client_obj,
+            installation=self.inst, periodicite='annuel',
+            date_debut=date(2026, 1, 1), prix=Decimal('2400.00'))
+        PrestationContrat.objects.create(
+            company=self.company, contrat=self.contrat, type='nettoyage', libelle='Nettoyage',
+            prix_ht=Decimal('600.00'))
+
+    def _compte(self, username, company, nom, permissions):
+        return User.objects.create_user(
+            username=username, password='x', company=company,
+            role=Role.objects.create(
+                company=company, nom=nom, permissions=permissions))
+
+    def _ecritures(self):
+        base = '/api/django/sav'
+        contrat = f'{base}/contrats-maintenance'
+        rma = f'{base}/warranty-claims'
+        return [
+            ('post', f'{contrat}/'),
+            ('patch', f'{contrat}/{self.contrat.pk}/'),
+            ('post', f'{contrat}/generer-dus/'),
+            ('post', f'{contrat}/planifier-tournee/'),
+            ('post', f'{rma}/'),
+            ('patch', f'{rma}/{self.rma.pk}/'),
+            ('post', f'{rma}/{self.rma.pk}/etape/'),
+            ('post', f'{rma}/{self.rma.pk}/pieces/'),
+            ('post', f'{rma}/{self.rma.pk}/relance/'),
+        ]
+
+    def test_le_technicien_lit_sans_aucun_montant(self):
+        base = '/api/django/sav'
+        for url in (f'{base}/contrats-maintenance/',
+                    f'{base}/contrats-maintenance/{self.contrat.pk}/',
+                    f'{base}/contrats-maintenance/tournee/',
+                    f'{base}/warranty-claims/',
+                    f'{base}/warranty-claims/{self.rma.pk}/',
+                    f'{base}/dossiers-fabricant/?equipement={self.rma.equipement_id}'):
+            reponse = auth(self.tech).get(url)
+            self.assertEqual(reponse.status_code, 200, url)
+            argent = [c for c in _cles(reponse.data) if CLE_D_ARGENT.search(c)]
+            self.assertEqual(argent, [], url)
+
+    def test_le_technicien_n_ecrit_rien(self):
+        for methode, url in self._ecritures():
+            reponse = getattr(auth(self.tech), methode)(url, {}, format='json')
+            self.assertEqual(reponse.status_code, 403, f'{methode} {url}')
+        url = f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/rentabilite/'
+        self.assertEqual(auth(self.tech).get(url).status_code, 403)
+
+    def test_le_bureau_ecrit_toujours(self):
+        url = f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/'
+        for user in (self.chef, self.resp):
+            reponse = auth(user).patch(url, {'notes': 'vu'}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            reponse = auth(user).patch(
+                f'/api/django/sav/warranty-claims/{self.rma.pk}/', {},
+                format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    def test_autre_societe_introuvable(self):
+        autre = Company.objects.create(nom='SAV D8 B', slug='sav-d8-b')
+        chef = self._compte('d8_autre', autre, 'Chef technique', [
+            'sav_voir', 'sav_gerer', 'equipement_gerer'])
+        for url in (f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/',
+                    f'/api/django/sav/warranty-claims/{self.rma.pk}/'):
+            self.assertEqual(auth(chef).get(url).status_code, 404, url)
+            reponse = auth(chef).patch(url, {}, format='json')
+            self.assertEqual(reponse.status_code, 404, url)

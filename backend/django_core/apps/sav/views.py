@@ -60,6 +60,7 @@ from .models import (
     WorksheetMaintenanceModele, TicketWorksheet, Probleme, ProblemeIncident,
 )
 from .dateutils import add_months
+from .droits_sav import PeutSaisirSuivi, permissions_bureau, permissions_du_suivi
 from .query_params import (
     CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE, CORPS_TICKET_CLIENT_OU_EQUIPEMENT,
     DATE_OU_VIDE, ENTIER_ID, ID_MAX, LIMITE_MAX, ORDRES_PROBLEME, ORDRES_PROBLEME_SCHEMA, ou_vide,
@@ -423,9 +424,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
             if self.action in ('mettre_au_rebut', 'reactiver_rebut'):  # ADRG39 : + equipement_gerer
                 return [IsResponsableOrAdmin(), HasPermissionOrLegacy('equipement_gerer')()]
             return [HasPermissionOrLegacy('equipement_gerer')()]
-        elif self.action == 'destroy':
-            return [IsAdminRole()]
-        return [IsAdminRole()]
+        return permissions_du_suivi(self)
 
     @extend_schema(responses=HistoriqueLigneSerializer(many=True))
     @action(detail=True, methods=['get'], pagination_class=None)
@@ -775,7 +774,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         }),
         responses={201: EquipementDowntimeSerializer})
     @action(detail=True, methods=['get', 'post'], url_path='downtime', pagination_class=None,
-            permission_classes=[IsAdminRole])
+            permission_classes=[PeutSaisirSuivi])
     def downtime(self, request, pk=None):
         """XSAV16 — Journal d'immobilisation de cet équipement.
 
@@ -821,7 +820,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         responses=EquipementDowntimeSerializer)
     @action(detail=True, methods=['post'],
             url_path=r'downtime/(?P<downtime_id>[^/.]+)/cloturer',
-            permission_classes=[IsAdminRole])
+            permission_classes=[PeutSaisirSuivi])
     def cloturer_downtime(self, request, pk=None, downtime_id=None):
         """XSAV16 — Ferme une fenêtre d'immobilisation en cours (idempotent)."""
         equipement = self.get_object()
@@ -874,7 +873,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
                 'id': drf_serializers.IntegerField(),
                 'reference': _CharF()}, null=True)}, extra=True)})
     @action(detail=True, methods=['get', 'post'], url_path='releves-compteur', pagination_class=None,
-            permission_classes=[IsAdminRole])
+            permission_classes=[PeutSaisirSuivi])
     def releves_compteur(self, request, pk=None):
         """XSAV17 — Relevés compteur (heures/kWh) de cet équipement.
 
@@ -3027,10 +3026,7 @@ class WarrantyClaimViewSet(EcritureSansMentionMixin, IdempotentCreateMixin,
     ordering_fields = ['date_creation', 'date_signalement', 'statut']
     ordering = ['-date_creation']
 
-    def get_permissions(self):
-        if self.action in ['list', 'retrieve']:
-            return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
+    get_permissions = permissions_bureau  # D8 — écriture fermée au technicien
 
     def get_queryset(self):
         qs = super().get_queryset()

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 /* FG83 — écran de réclamations garantie fournisseur (RMA). savApi mocké. */
@@ -129,5 +131,21 @@ describe('DossierFabricant — XS-F10 / D4', () => {
       screen.getAllByRole('button', { name: /Dossier/ }).length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('button', { name: /Dossier/ })[0])
     expect(await screen.findByText('Retour au fabricant')).toBeInTheDocument()
+  })
+})
+
+describe('WarrantyClaimsPage — D8 le technicien lit', () => {
+  it('ni création ni « Éditer », le dossier reste ouvert à la lecture', async () => {
+    savApi.getWarrantyClaims.mockResolvedValue({
+      data: [{ id: 4, equipement_produit: 'Onduleur Nord', equipement_serie: 'SN-4', statut: 'ouvert' }],
+    })
+    const auth = { role: 'normal', permissions: ['sav_voir', 'sav_gerer', 'equipement_voir'] }
+    const store = configureStore({ reducer: { auth: (state = auth) => state } })
+    renderPage(<Provider store={store}><WarrantyClaimsPage /></Provider>)
+    await waitFor(() => expect(screen.getAllByText(/Onduleur Nord/).length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: /Éditer|Créer/ })).toBeNull()
+    expect(screen.queryByText('Équipement requis.')).toBeNull()
+    expect(screen.queryByLabelText('Équipement')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Dossier/ }).length).toBeGreaterThan(0)
   })
 })

@@ -8,6 +8,7 @@ import {
   Plus, Pencil, Check, X, ShieldAlert, Undo2,
 } from 'lucide-react'
 import savApi from '../../api/savApi'
+import useDroitBureau from '../../features/sav/useDroitBureau'
 import stockApi from '../../api/stockApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import {
@@ -81,6 +82,7 @@ export default function WarrantyClaimsPage() {
   const [formError, setFormError] = useState(null)
   const [edit, setEdit] = useState(null) // { id, statut, resolution, rma_ref }
   const [dossierId, setDossierId] = useState(null) // XS-F10 — dossier ouvert
+  const peutEcrire = useDroitBureau() // D8 — le technicien lit, le bureau écrit
 
   const load = () => {
     setLoading(true)
@@ -229,9 +231,9 @@ export default function WarrantyClaimsPage() {
         </span>
       ) : (
         <span className="flex items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => startEdit(row)} title="Éditer">
+          {peutEcrire && <Button variant="ghost" size="sm" onClick={() => startEdit(row)} title="Éditer">
             <Pencil /> Éditer
-          </Button>
+          </Button>}
           <Button variant="ghost" size="sm" onClick={() => setDossierId(row.id)}>
             <Undo2 /> Dossier
           </Button>
@@ -263,7 +265,7 @@ export default function WarrantyClaimsPage() {
         </header>
 
         {/* ── Création ── */}
-        <Card className="p-4">
+        {peutEcrire && <Card className="p-4">
           <Form onSubmit={(e) => { e.preventDefault(); create() }}
                 className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_2fr_1fr_1fr_auto]">
             <FormField label="Équipement">
@@ -304,7 +306,7 @@ export default function WarrantyClaimsPage() {
             <Button type="submit" loading={envoiCreation}><Plus /> Créer</Button>
           </Form>
           <ErreurFormulaire message={formError} />
-        </Card>
+        </Card>}
 
         {dossierId && (
           <DossierFabricant key={dossierId} reclamationId={dossierId}
