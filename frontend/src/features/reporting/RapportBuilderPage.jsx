@@ -5,9 +5,12 @@ import coreApi from '../../api/coreApi'
 import { downloadBlob, filenameFromResponse } from '../../api/importApi'
 import { frenchError } from '../../lib/frenchError'
 import { messageErreurBlob } from '../../utils/pdfBlob'
-import { toast } from '../../ui'
+import { Button, Input, toast } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import BoutonExport from './socle/BoutonExport'
+import PageHeader from '../../components/layout/PageHeader'
+import { StateBlock } from '../../components/StateBlock'
+import { Table } from '../../pages/reporting/Table'
 
 /* ============================================================================
    PACT146 — Générateur de rapports croisés (NTEXT10,
@@ -58,6 +61,9 @@ const FORM_VIDE = {
 
 const AGREGAT_VIDE = { alias: '', field: '', agg: 'sum' }
 
+const LISTE = 'h-9 w-full rounded-md border border-input bg-card px-2 text-sm text-foreground'
+const GROUPE = 'space-y-2 rounded-md border border-border p-3'
+
 function listeDe(reponse) {
   const charge = reponse?.data
   if (Array.isArray(charge)) return charge
@@ -87,6 +93,9 @@ export default function RapportBuilderPage() {
   const [erreur, setErreur] = useState(null)
   const [rechargement, setRechargement] = useState(0)
   const [occupe, setOccupe] = useState(false)
+  const [chargement, setChargement] = useState(true)
+  // Lecture ratée : dite à part, jamais une liste vide.
+  const [lectureRatee, setLectureRatee] = useState(null)
   const { confirmDelete } = useConfirmDialog()
 
   useEffect(() => {
@@ -97,18 +106,26 @@ export default function RapportBuilderPage() {
     ])
       .then(([resDefs, resDatasets]) => {
         if (!vivant) return
+        setLectureRatee(null)
         setDefinitions(listeDe(resDefs))
         setDatasets(listeDe(resDatasets))
       })
       .catch((err) => {
-        if (vivant) setErreur(frenchError(err, 'Chargement impossible.'))
+        if (vivant) setLectureRatee(frenchError(err, 'Chargement impossible.'))
       })
+      .finally(() => { if (vivant) setChargement(false) })
     return () => { vivant = false }
   }, [rechargement])
 
   const datasetChoisi = useMemo(
     () => datasets.find((d) => d.name === form.dataset), [datasets, form.dataset])
   const champsDuDataset = datasetChoisi?.fields ?? []
+
+  function reessayer() {
+    setChargement(true)
+    setLectureRatee(null)
+    setRechargement((n) => n + 1)
+  }
 
   function basculerChamp(champ) {
     setForm((precedent) => ({
@@ -248,71 +265,98 @@ export default function RapportBuilderPage() {
   const colonnesPlates = rows.length ? Object.keys(rows[0]) : []
   const datasetResultat = datasets.find((d) => d.name === resultat?.definition.dataset)
 
+  const entete = (
+    <PageHeader
+      title="Générateur de rapports croisés"
+      subtitle="Une définition est rejouée à la demande sur les données du jour. Le croisement est calculé par le serveur ; sans axe de lignes, le résultat reste à plat."
+    />
+  )
+
+  if (chargement || lectureRatee) {
+    return (
+      <div className="rapport-builder" data-testid="rapport-builder">
+        {entete}
+        <StateBlock loading={chargement} error={lectureRatee} onRetry={reessayer} />
+      </div>
+    )
+  }
+
+  const colonnesDefinitions = [
+    {
+      key: 'titre',
+      header: 'Titre',
+      cell: (d) => <span data-testid={`rapport-definition-${d.id}`}>{d.titre}</span>,
+    },
+    {
+      key: 'dataset',
+      header: 'Dataset',
+      cell: (d) => datasets.find((j) => j.name === d.dataset)?.label || d.dataset,
+    },
+    {
+      key: 'forme',
+      header: 'Forme',
+      cell: (d) => (d.pivot_spec && Object.keys(d.pivot_spec).length ? 'Croisé' : 'À plat'),
+    },
+    { key: 'partage', header: 'Visibilité', cell: (d) => d.partage_label || d.partage },
+    { key: 'owner', header: 'Propriétaire', cell: (d) => d.owner_username || '—' },
+    {
+      key: 'actions',
+      header: 'Actions',
+      cell: (d) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <Button type="button" size="sm" onClick={() => executer(d)}>Exécuter</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => modifier(d)}>
+            Modifier
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => exporter(d, 'csv')}>
+            Export CSV
+          </Button>
+          <BoutonExport onExporter={(sortie) => exporter(d, 'xlsx', sortie)} />
+          <Button type="button" size="sm" variant="ghost" onClick={() => supprimer(d)}>
+            Supprimer
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  // Croisement tel que servi : une colonne par clé, la ligne de totaux en pied.
+  const colonnesCroisees = pivot ? [
+    {
+      key: 'ligne',
+      header: (resultat.definition.pivot_spec?.rows || [])
+        .map((c) => libelleChamp(datasetResultat, c)).join(', ') || 'Lignes',
+      cell: (rk) => rk.join(' / ') || '—',
+    },
+    ...pivot.col_keys.map((ck) => ({
+      key: `c-${ck.join(',')}`,
+      header: ck.join(' / ') || '—',
+      cell: (rk) => cellule(pivot.cells?.[rk.join(',')]?.[ck.join(',')]),
+    })),
+    { key: 'total', header: 'Total', cell: (rk) => cellule(pivot.row_totals?.[rk.join(',')]) },
+  ] : []
+
   return (
-    <div className="rapport-builder" data-testid="rapport-builder">
-      <h3>Générateur de rapports croisés</h3>
-      <p>
-        Une définition est rejouée à la demande sur les données du jour. Le
-        croisement est calculé par le serveur ; sans axe de lignes, le résultat
-        reste à plat.
-      </p>
-      {erreur && <p className="rapport-builder__error" role="alert">{erreur}</p>}
+    <div className="rapport-builder space-y-4" data-testid="rapport-builder">
+      {entete}
+      {erreur && <p className="text-sm text-destructive" role="alert">{erreur}</p>}
 
       <section data-testid="rapport-builder-definitions">
         <h4>Définitions enregistrées</h4>
-        {definitions.length === 0 ? (
-          <p>Aucune définition enregistrée.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Titre</th>
-                <th>Dataset</th>
-                <th>Forme</th>
-                <th>Visibilité</th>
-                <th>Propriétaire</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {definitions.map((d) => (
-                <tr key={d.id} data-testid={`rapport-definition-${d.id}`}>
-                  <td>{d.titre}</td>
-                  <td>{datasets.find((j) => j.name === d.dataset)?.label || d.dataset}</td>
-                  <td>
-                    {d.pivot_spec && Object.keys(d.pivot_spec).length
-                      ? 'Croisé'
-                      : 'À plat'}
-                  </td>
-                  <td>{d.partage_label || d.partage}</td>
-                  <td>{d.owner_username || '—'}</td>
-                  <td>
-                    <button type="button" onClick={() => executer(d)}>
-                      Exécuter
-                    </button>
-                    <button type="button" onClick={() => modifier(d)}>
-                      Modifier
-                    </button>
-                    <button type="button" onClick={() => exporter(d, 'csv')}>
-                      Export CSV
-                    </button>
-                    <BoutonExport onExporter={(sortie) => exporter(d, 'xlsx', sortie)} />
-                    <button type="button" onClick={() => supprimer(d)}>
-                      Supprimer
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <Table
+          aria-label="Définitions enregistrées"
+          columns={colonnesDefinitions}
+          rows={definitions}
+          getRowKey={(d) => d.id}
+          empty="Aucune définition enregistrée."
+        />
       </section>
 
       <section data-testid="rapport-builder-creation">
         <h4>{editionId ? 'Modifier la définition' : 'Nouvelle définition'}</h4>
-        <form onSubmit={enregistrer}>
+        <form onSubmit={enregistrer} className="space-y-3">
           <label htmlFor="rapport-titre">Titre</label>
-          <input
+          <Input
             id="rapport-titre"
             value={form.titre}
             onChange={(e) => setForm({ ...form, titre: e.target.value })}
@@ -321,6 +365,7 @@ export default function RapportBuilderPage() {
 
           <label htmlFor="rapport-dataset">Dataset</label>
           <select
+            className={LISTE}
             id="rapport-dataset"
             value={form.dataset}
             onChange={(e) => setForm({
@@ -336,12 +381,12 @@ export default function RapportBuilderPage() {
           </select>
 
           {form.dataset && (
-            <fieldset>
+            <fieldset className={GROUPE}>
               <legend>Champs à extraire</legend>
               {champsDuDataset.length === 0 ? (
                 <p>Ce dataset n’expose aucun champ interrogeable.</p>
               ) : champsDuDataset.map((champ) => (
-                <label key={champ} htmlFor={`champ-${champ}`}>
+                <label key={champ} htmlFor={`champ-${champ}`} className="mr-3 inline-flex items-center gap-1 text-sm">
                   <input
                     id={`champ-${champ}`}
                     type="checkbox"
@@ -354,10 +399,11 @@ export default function RapportBuilderPage() {
             </fieldset>
           )}
 
-          <fieldset>
+          <fieldset className={GROUPE}>
             <legend>Croisement (facultatif)</legend>
             <label htmlFor="pivot-rows">Lignes</label>
             <select
+              className={LISTE}
               id="pivot-rows"
               value={form.pivotRows}
               onChange={(e) => setForm({ ...form, pivotRows: e.target.value })}
@@ -369,6 +415,7 @@ export default function RapportBuilderPage() {
             </select>
             <label htmlFor="pivot-columns">Colonnes</label>
             <select
+              className={LISTE}
               id="pivot-columns"
               value={form.pivotColumns}
               onChange={(e) => setForm({ ...form, pivotColumns: e.target.value })}
@@ -380,6 +427,7 @@ export default function RapportBuilderPage() {
             </select>
             <label htmlFor="pivot-measure">Mesure</label>
             <select
+              className={LISTE}
               id="pivot-measure"
               value={form.pivotMeasure}
               onChange={(e) => setForm({ ...form, pivotMeasure: e.target.value })}
@@ -391,6 +439,7 @@ export default function RapportBuilderPage() {
             </select>
             <label htmlFor="pivot-agg">Agrégat</label>
             <select
+              className={LISTE}
               id="pivot-agg"
               value={form.pivotAgg}
               onChange={(e) => setForm({ ...form, pivotAgg: e.target.value })}
@@ -403,7 +452,7 @@ export default function RapportBuilderPage() {
                 cellule, combinés par une formule (ex. « cout / nb »). Calculée
                 par le serveur (`core.pivot`), jamais ici ; division par zéro =
                 cellule vide. */}
-            <fieldset data-testid="rapport-builder-formule">
+            <fieldset data-testid="rapport-builder-formule" className={GROUPE}>
               <legend>Mesure calculée (facultatif)</legend>
               {form.pivotAgregats.map((agregat, index) => {
                 const n = index + 1
@@ -415,13 +464,14 @@ export default function RapportBuilderPage() {
                 return (
                   <div key={index}>
                     <label htmlFor={`pivot-agregat-alias-${n}`}>{`Nom de l'agrégat ${n}`}</label>
-                    <input
+                    <Input
                       id={`pivot-agregat-alias-${n}`}
                       value={agregat.alias}
                       onChange={(e) => maj('alias', e.target.value)}
                     />
                     <label htmlFor={`pivot-agregat-champ-${n}`}>{`Champ de l'agrégat ${n}`}</label>
                     <select
+                      className={LISTE}
                       id={`pivot-agregat-champ-${n}`}
                       value={agregat.field}
                       onChange={(e) => maj('field', e.target.value)}
@@ -433,6 +483,7 @@ export default function RapportBuilderPage() {
                     </select>
                     <label htmlFor={`pivot-agregat-calcul-${n}`}>{`Calcul de l'agrégat ${n}`}</label>
                     <select
+                      className={LISTE}
                       id={`pivot-agregat-calcul-${n}`}
                       value={agregat.agg}
                       onChange={(e) => maj('agg', e.target.value)}
@@ -441,29 +492,33 @@ export default function RapportBuilderPage() {
                         <option key={valeur} value={valeur}>{libelle}</option>
                       ))}
                     </select>
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => setForm((precedent) => ({
                         ...precedent,
                         pivotAgregats: precedent.pivotAgregats.filter((_, i) => i !== index),
                       }))}
                     >
                       {`Retirer l'agrégat ${n}`}
-                    </button>
+                    </Button>
                   </div>
                 )
               })}
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant="outline"
                 onClick={() => setForm((precedent) => ({
                   ...precedent,
                   pivotAgregats: [...precedent.pivotAgregats, { ...AGREGAT_VIDE }],
                 }))}
               >
                 Ajouter un agrégat nommé
-              </button>
+              </Button>
               <label htmlFor="pivot-formule">Formule (mesure calculée)</label>
-              <input
+              <Input
                 id="pivot-formule"
                 value={form.pivotFormule}
                 placeholder="ex. cout / nb"
@@ -474,6 +529,7 @@ export default function RapportBuilderPage() {
 
           <label htmlFor="rapport-partage">Visibilité</label>
           <select
+            className={LISTE}
             id="rapport-partage"
             value={form.partage}
             onChange={(e) => setForm({ ...form, partage: e.target.value })}
@@ -483,13 +539,13 @@ export default function RapportBuilderPage() {
             ))}
           </select>
 
-          <button type="submit" disabled={occupe || !form.dataset}>
+          <Button type="submit" disabled={occupe || !form.dataset}>
             {editionId ? 'Modifier la définition' : 'Enregistrer la définition'}
-          </button>
+          </Button>
           {editionId && (
-            <button type="button" onClick={annulerEdition}>
+            <Button type="button" variant="outline" onClick={annulerEdition}>
               Annuler
-            </button>
+            </Button>
           )}
         </form>
       </section>
@@ -498,62 +554,36 @@ export default function RapportBuilderPage() {
         <section data-testid="rapport-builder-resultat">
           <h4>Résultat — {resultat.definition.titre}</h4>
           {pivot ? (
-            <table data-testid="rapport-builder-croise">
-              <thead>
-                <tr>
-                  <th>{(resultat.definition.pivot_spec?.rows || [])
-                    .map((c) => libelleChamp(datasetResultat, c)).join(', ') || 'Lignes'}</th>
-                  {pivot.col_keys.map((ck) => (
-                    <th key={ck.join(',')}>{ck.join(' / ') || '—'}</th>
-                  ))}
-                  <th>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pivot.row_keys.map((rk) => {
-                  const cle = rk.join(',')
-                  return (
-                    <tr key={cle}>
-                      <td>{rk.join(' / ') || '—'}</td>
-                      {pivot.col_keys.map((ck) => (
-                        <td key={`${cle}-${ck.join(',')}`}>
-                          {cellule(pivot.cells?.[cle]?.[ck.join(',')])}
-                        </td>
-                      ))}
-                      <td>{cellule(pivot.row_totals?.[cle])}</td>
-                    </tr>
-                  )
-                })}
-                <tr>
-                  <td>Total</td>
-                  {pivot.col_keys.map((ck) => (
-                    <td key={`total-${ck.join(',')}`}>
-                      {cellule(pivot.col_totals?.[ck.join(',')])}
-                    </td>
-                  ))}
-                  <td>{cellule(pivot.grand_total)}</td>
-                </tr>
-              </tbody>
-            </table>
-          ) : (
-            <table data-testid="rapport-builder-plat">
-              <thead>
-                <tr>
-                  {colonnesPlates.map((c) => <th key={c}>{libelleChamp(datasetResultat, c)}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((ligne, index) => (
-                  // Lignes ANONYMES servies par le serveur (`run_query` ne
-                  // garantit aucune clé métier) : l'index est la seule clé.
-                  <tr key={index}>
-                    {colonnesPlates.map((c) => (
-                      <td key={c}>{cellule(ligne[c])}</td>
+            <div data-testid="rapport-builder-croise">
+              <Table
+                columns={colonnesCroisees}
+                rows={pivot.row_keys}
+                getRowKey={(rk) => rk.join(',')}
+                footer={(
+                  <tr className="border-t border-border font-semibold">
+                    <td className="px-3 py-2">Total</td>
+                    {pivot.col_keys.map((ck) => (
+                      <td key={`total-${ck.join(',')}`} className="px-3 py-2">
+                        {cellule(pivot.col_totals?.[ck.join(',')])}
+                      </td>
                     ))}
+                    <td className="px-3 py-2">{cellule(pivot.grand_total)}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                )}
+              />
+            </div>
+          ) : (
+            <div data-testid="rapport-builder-plat">
+              {/* Lignes anonymes servies par le serveur : clé = index. */}
+              <Table
+                columns={colonnesPlates.map((c) => ({
+                  key: c,
+                  header: libelleChamp(datasetResultat, c),
+                  cell: (ligne) => cellule(ligne[c]),
+                }))}
+                rows={rows}
+              />
+            </div>
           )}
           <p>{rows.length} ligne(s) servie(s) par le serveur.</p>
         </section>

@@ -99,6 +99,10 @@ const RESULTAT_CROISE = {
   },
 }
 
+/** La ligne du tableau qui porte la définition `id`. */
+const ligneDe = async (id) => (
+  await screen.findByTestId(`rapport-definition-${id}`)).closest('tr')
+
 beforeEach(() => {
   vi.clearAllMocks()
   reportingApi.listRapportDefinitions.mockResolvedValue({ data: DEFINITIONS })
@@ -145,7 +149,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_PLAT })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     expect(within(ligne).getByText('À plat')).toBeInTheDocument()
     await user.click(within(ligne).getByRole('button', { name: 'Exécuter' }))
 
@@ -163,7 +167,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_CROISE })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-3')
+    const ligne = await ligneDe(3)
     expect(within(ligne).getByText('Croisé')).toBeInTheDocument()
     await user.click(within(ligne).getByRole('button', { name: 'Exécuter' }))
 
@@ -184,7 +188,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
     expect(confirmation).toHaveBeenCalledTimes(1)
     expect(reportingApi.deleteRapportDefinition).not.toHaveBeenCalled()
@@ -207,7 +211,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_PLAT })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     expect(within(ligne).getByText('Tickets SAV')).toBeInTheDocument()
     expect(within(ligne).queryByText('sav_tickets')).toBeNull()
 
@@ -227,7 +231,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
     expect(reportingApi.deleteRapportDefinition).toHaveBeenCalledWith(4)
   })
@@ -241,7 +245,7 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Export CSV' }))
 
     await vi.waitFor(() => expect(reportingApi.exportRapportDefinition)
@@ -255,7 +259,7 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-3')
+    const ligne = await ligneDe(3)
     await user.click(within(ligne).getByRole('button', { name: /Exporter Excel/ }))
     await user.click(await screen.findByRole('menuitem', { name: /Données/ }))
 
@@ -278,7 +282,7 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-3')
+    const ligne = await ligneDe(3)
     await user.click(within(ligne).getByRole('button', { name: /Exporter Excel/ }))
     await user.click(await screen.findByRole('menuitem', { name: /À lire/ }))
 
@@ -294,7 +298,7 @@ describe('RapportBuilderPage — édition d’une définition (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
 
     expect(await screen.findByRole('heading', { name: 'Modifier la définition' }))
@@ -318,7 +322,7 @@ describe('RapportBuilderPage — édition d’une définition (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
     await screen.findByRole('heading', { name: 'Modifier la définition' })
 
@@ -396,11 +400,26 @@ describe('RapportBuilderPage — mesure formule (FE-XPLT11)', () => {
       }],
     })
     render(<RapportBuilderPage />)
-    const ligne = await screen.findByTestId('rapport-definition-9')
+    const ligne = await ligneDe(9)
     await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
 
     expect(screen.getByLabelText('Formule (mesure calculée)')).toHaveValue('cout / nb')
     expect(screen.getByLabelText("Nom de l'agrégat 2")).toHaveValue('nb')
     expect(screen.getByLabelText("Calcul de l'agrégat 2")).toHaveValue('count')
+  })
+})
+
+describe('RapportBuilderPage — chargement et lecture ratée (S3)', () => {
+  it('dit le chargement, puis l’erreur avec « Réessayer », jamais une liste vide', async () => {
+    const user = userEvent.setup()
+    reportingApi.listRapportDefinitions.mockRejectedValueOnce(new Error('500'))
+    render(<RapportBuilderPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
+
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText('Aucune définition enregistrée.')).toBeNull()
+    await user.click(reessayer)
+    expect(await ligneDe(3)).toHaveTextContent('Tickets par technicien')
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 })
