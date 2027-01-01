@@ -32,6 +32,7 @@ class EnvoiClientSerializer(serializers.Serializer):
 
 @extend_schema(responses=inline_serializer('EnvoisClients', {
     'email_branche': serializers.BooleanField(),
+    'rappel_avant_echeance_jours': serializers.IntegerField(),
     'envois': EnvoiClientSerializer(many=True)}))
 @api_view(['GET'])
 @permission_classes([IsAdminOrResponsableTier])
@@ -40,6 +41,8 @@ def envois_clients(request):
     company = _audit_company(request)
     return Response({
         'email_branche': registre.email_branche(),
+        'rappel_avant_echeance_jours':
+            registre.rappel_avant_echeance_jours(company),
         'envois': EnvoiClientSerializer(
             registre.lignes_envois(company), many=True).data,
     })

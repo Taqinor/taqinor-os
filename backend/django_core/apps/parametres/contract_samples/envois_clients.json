@@ -3,6 +3,7 @@
   "pourquoi": "TP-47 — la page « Ce que vos clients reçoivent » affiche exactement ce que le serveur lit : une ligne par envoi automatique, son état réel et où le régler. Exemple d'une société neuve dont l'envoi d'e-mails est branché ; comparé à la vraie réponse par tests_envois_clients.",
   "exemple": {
     "email_branche": true,
+    "rappel_avant_echeance_jours": 5,
     "envois": [
       {
         "cle": "facture_avant_echeance",

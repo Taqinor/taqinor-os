@@ -60,9 +60,14 @@ def _coupe(raison):
     return {'etat': COUPE, 'raison': raison}
 
 
-def _pre_echeance(company):
+def rappel_avant_echeance_jours(company):
+    """Délai du rappel avant la date limite, en jours (0 = coupé)."""
     from .models import CompanyProfile
-    jours = CompanyProfile.lire(company=company).rappel_pre_echeance_jours or 0
+    return CompanyProfile.lire(company=company).rappel_pre_echeance_jours or 0
+
+
+def _pre_echeance(company):
+    jours = rappel_avant_echeance_jours(company)
     if jours <= 0:
         return {**_coupe('Coupé par votre réglage (0 jour).'),
                 'quand': "Avant la date limite d'une facture."}
