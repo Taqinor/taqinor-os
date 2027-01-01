@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
-/* NTSRV30 — Assistant de clôture (2 étapes).
+/* NTSRV30 / XS-S5 — Clôture d'un ticket sur UN écran à défiler.
 
    Critère d'acceptation : un agent novice ne peut pas refermer un ticket en
-   oubliant cause/remède, et un agent expert garde l'ancien raccourci
-   « Clôture rapide » en un clic.
+   oubliant cause/remède (ou sans dire pourquoi il n'y en a pas — XS-S12), un
+   agent expert garde l'ancien raccourci « Clôture rapide » en un clic, et un
+   envoi qui échoue au milieu ne fait perdre aucune saisie.
    SOLMVP41 — l'étape « Créer un article KB » est partie avec l'app kb
    (Groupe SOLMVP) ; ses tests dédiés partent avec elle. */
 
@@ -22,16 +23,38 @@ vi.mock('../../api/savApi', () => ({
   default: {
     getCausesDefaillance: vi.fn(() => Promise.resolve({ data: CAUSES })),
     getRemedesDefaillance: vi.fn(() => Promise.resolve({ data: REMEDES })),
+    getPiecesCompatibles: vi.fn(() => Promise.resolve({ data: { results: [] } })),
     updateTicket: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
     cloturerTicket: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
+    resoudreTicket: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
+    noterTicket: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
+    addTicketPiece: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     lienClientTicket: vi.fn(() => Promise.resolve({
       data: { token: 'jeton-9', url: 'https://exemple.test/suivi/jeton-9' },
     })),
   },
 }))
+vi.mock('../../api/stockApi', () => ({
+  default: {
+    getProduits: vi.fn(() => Promise.resolve({ data: [{ id: 31, nom: 'Fusible 16A', sku: 'F16' }] })),
+  },
+}))
+vi.mock('../../api/recordsApi', () => ({
+  default: { uploadAttachment: vi.fn(() => Promise.resolve({ data: { id: 1 } })) },
+}))
+vi.mock('../../api/installationsApi', () => ({
+  default: {
+    getInterventions: vi.fn(() => Promise.resolve({ data: [{ id: 5, compte_rendu: '' }] })),
+    updateIntervention: vi.fn(() => Promise.resolve({ data: { id: 5 } })),
+  },
+}))
+vi.mock('../../ui/file-utils', async (io) => ({ ...(await io()), compressImage: vi.fn((f) => Promise.resolve(f)) }))
 
 import savApi from '../../api/savApi'
+import recordsApi from '../../api/recordsApi'
+import installationsApi from '../../api/installationsApi'
 import TicketClotureWizard from './TicketClotureWizard'
+import ClotureTicket from './ClotureTicket'
 
 const TICKET = {
   id: 9,
@@ -39,90 +62,102 @@ const TICKET = {
   description: 'Onduleur en défaut.',
   equipement_nom: 'Onduleur X',
 }
+const CASE_ENQUETE = "Préparer le lien d'enquête à envoyer au client"
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+const bouton = (name) => screen.getByRole('button', { name })
+const cliquer = (name) => fireEvent.click(bouton(name))
+const saisir = (libelle, value) => fireEvent.change(screen.getByLabelText(libelle), { target: { value } })
+
 async function rendreEtChargerReferentiels(props = {}) {
   render(<TicketClotureWizard ticket={TICKET} {...props} />)
-  await waitFor(() =>
-    expect(screen.getByRole('option', { name: 'Défaut composant' }))
-      .toBeInTheDocument())
+  await screen.findByRole('button', { name: 'Remplacement pièce' })
 }
 
-async function allerEtapeFinale() {
-  await rendreEtChargerReferentiels()
-  fireEvent.change(screen.getByLabelText(/Cause de la panne/),
-    { target: { value: '1' } })
-  fireEvent.change(screen.getByLabelText(/Remède appliqué/),
-    { target: { value: '7' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+async function choisirCauseEtRemede(props = {}) {
+  await rendreEtChargerReferentiels(props)
+  cliquer('Défaut composant')
+  cliquer('Remplacement pièce')
 }
 
-describe('TicketClotureWizard (NTSRV30)', () => {
+async function remplirTerrain() {
+  await screen.findByRole('option', { name: 'Fusible 16A (F16)' })
+  saisir('Produit de la pièce', '31')
+  fireEvent.change(screen.getByLabelText('Photos à joindre'),
+    { target: { files: [new File(['x'], 'onduleur.png', { type: 'image/png' })] } })
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Compte rendu' }),
+    { target: { value: 'Fusible remplacé.' } })
+}
+
+describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
   it('charge les référentiels cause/remède à l\'ouverture', async () => {
     await rendreEtChargerReferentiels()
     expect(savApi.getCausesDefaillance).toHaveBeenCalled()
     expect(savApi.getRemedesDefaillance).toHaveBeenCalled()
-    expect(screen.getByRole('option', { name: 'Remplacement pièce' }))
-      .toBeInTheDocument()
+    expect(bouton('Défaut composant')).toBeInTheDocument()
   })
 
-  it('refuse l\'étape 1 sans cause ni remède, en nommant chaque champ',
-    async () => {
-      await rendreEtChargerReferentiels()
-      fireEvent.click(screen.getByRole('button', { name: 'Suivant' }))
-      expect(screen.getByText('Choisissez la cause de la panne.'))
-        .toBeInTheDocument()
-      expect(screen.getByText('Choisissez le remède appliqué.'))
-        .toBeInTheDocument()
-      // Toujours à l'étape 1 : rien n'a été clôturé.
-      expect(screen.getByText(/étape 1 sur 2/)).toBeInTheDocument()
-      expect(savApi.cloturerTicket).not.toHaveBeenCalled()
-    })
+  it('tout tient sur un seul écran, dans l\'ordre du terrain', async () => {
+    await rendreEtChargerReferentiels()
+    await screen.findByRole('textbox', { name: 'Compte rendu' })
+    const titres = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(titres).toEqual([
+      'Photos (facultatif)', 'Pièce posée (facultatif)', 'Cause de la panne (obligatoire)',
+      'Remède appliqué (obligatoire)', 'Compte rendu (facultatif)',
+      'À distance ou sur site (obligatoire)', 'Enquête client (facultatif)',
+    ])
+    expect(screen.queryByRole('button', { name: 'Suivant' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/étape \d sur/)).not.toBeInTheDocument()
+  })
 
-  it('avance à l\'étape 2 (canal + enquête) une fois cause et remède choisis', async () => {
-    await allerEtapeFinale()
-    expect(screen.getByText(/étape 2 sur 2/)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Canal de résolution/)).toBeInTheDocument()
+  it('nomme chaque manque et amène au premier, sans rien envoyer', async () => {
+    await rendreEtChargerReferentiels()
+    cliquer('Clôturer le ticket')
+    expect(screen.getByText('Choisissez la cause de la panne.')).toBeInTheDocument()
+    expect(screen.getByText('Choisissez le remède appliqué.')).toBeInTheDocument()
+    expect(screen.getByText('Il manque : la cause, le remède')).toBeInTheDocument()
+    expect(bouton('Défaut composant')).toHaveFocus()
+    expect(savApi.cloturerTicket).not.toHaveBeenCalled()
   })
 
   it('clôture en posant cause, remède et canal de résolution', async () => {
-    await allerEtapeFinale()
-    fireEvent.change(screen.getByLabelText(/Canal de résolution/),
-      { target: { value: 'a_distance' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Clôturer le ticket' }))
+    await choisirCauseEtRemede()
+    cliquer('À distance')
+    cliquer('Clôturer le ticket')
     await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalledWith(9))
-    expect(savApi.updateTicket).toHaveBeenCalledWith(9, {
+    await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalledWith(9, {
       cause: 1, remede: 7, canal_resolution: 'a_distance',
-    })
+    }))
   })
 
-  it('déclenche l\'enquête et affiche le lien client', async () => {
-    await allerEtapeFinale()
-    fireEvent.click(screen.getByRole('button', { name: 'Clôturer le ticket' }))
-    await waitFor(() =>
-      expect(savApi.lienClientTicket).toHaveBeenCalledWith(9))
-    expect(await screen.findByText('https://exemple.test/suivi/jeton-9'))
-      .toBeInTheDocument()
+  it('déclenche l\'enquête, affiche le lien client et le remet à la fiche', async () => {
+    const onTermine = vi.fn()
+    await choisirCauseEtRemede({ onTermine })
+    cliquer('Clôturer le ticket')
+    expect(await screen.findByText('https://exemple.test/suivi/jeton-9')).toBeInTheDocument()
+    expect(savApi.lienClientTicket).toHaveBeenCalledWith(9)
+    await waitFor(() => expect(onTermine).toHaveBeenCalledWith(
+      { rapide: false, lienEnquete: 'https://exemple.test/suivi/jeton-9' }))
   })
 
   it('n\'appelle pas l\'enquête quand la case est décochée', async () => {
-    await allerEtapeFinale()
-    fireEvent.click(screen.getByLabelText(/Envoyer l'enquête de satisfaction/))
-    fireEvent.click(screen.getByRole('button', { name: 'Clôturer le ticket' }))
-    await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalled())
+    const onTermine = vi.fn()
+    await choisirCauseEtRemede({ onTermine })
+    fireEvent.click(screen.getByLabelText(CASE_ENQUETE))
+    cliquer('Clôturer le ticket')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
     expect(savApi.lienClientTicket).not.toHaveBeenCalled()
   })
 
   it('garde le raccourci « Clôture rapide » en un clic', async () => {
     const onTermine = vi.fn()
     await rendreEtChargerReferentiels({ onTermine })
-    fireEvent.click(screen.getByRole('button', { name: 'Clôture rapide' }))
+    cliquer('Clôture rapide')
     await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalledWith(9))
+    await waitFor(() => expect(onTermine).toHaveBeenCalledWith({ rapide: true }))
     // Le raccourci ne pose NI cause NI remède : comportement d'avant, intact.
     expect(savApi.updateTicket).not.toHaveBeenCalled()
-    await waitFor(() =>
-      expect(onTermine).toHaveBeenCalledWith({ rapide: true }))
   })
 
   it('affiche l\'erreur serveur au lieu d\'un message générique', async () => {
@@ -130,9 +165,8 @@ describe('TicketClotureWizard (NTSRV30)', () => {
       response: { data: { detail: 'Transition interdite depuis Nouveau.' } },
     })
     await rendreEtChargerReferentiels()
-    fireEvent.click(screen.getByRole('button', { name: 'Clôture rapide' }))
-    expect(await screen.findByText('Transition interdite depuis Nouveau.'))
-      .toBeInTheDocument()
+    cliquer('Clôture rapide')
+    expect(await screen.findByText(/Transition interdite depuis Nouveau\./)).toBeInTheDocument()
   })
 
   it('ACSV105 — refus « non facturé » renvoyé à la fiche (forçage sans cause/remède)', async () => {
@@ -143,8 +177,115 @@ describe('TicketClotureWizard (NTSRV30)', () => {
     const onRefusNonFacture = vi.fn()
     const onTermine = vi.fn()
     await rendreEtChargerReferentiels({ onRefusNonFacture, onTermine })
-    fireEvent.click(screen.getByRole('button', { name: 'Clôture rapide' }))
+    cliquer('Clôture rapide')
     await waitFor(() => expect(onRefusNonFacture).toHaveBeenCalledWith(message))
+    expect(onTermine).not.toHaveBeenCalled()
+  })
+
+  it('XS-S12 — « Cause non trouvée » et « Sans remède » : motif exigé, écrit au fil, champs vides', async () => {
+    const onTermine = vi.fn()
+    await rendreEtChargerReferentiels({ onTermine })
+    cliquer('Cause non trouvée')
+    cliquer('Sans remède')
+    cliquer('Clôturer le ticket')
+    expect(screen.getByText(
+      'Il manque : le motif de la cause non trouvée, le motif du « sans remède »')).toBeInTheDocument()
+    expect(savApi.cloturerTicket).not.toHaveBeenCalled()
+    saisir('Pourquoi la cause n\'est pas trouvée', 'Panne intermittente')
+    saisir('Pourquoi il n\'y a pas de remède', 'À surveiller')
+    cliquer('Clôturer le ticket')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(savApi.noterTicket).toHaveBeenCalledWith(
+      9, 'Cause non trouvée : Panne intermittente\nSans remède : À surveiller')
+    expect(savApi.updateTicket).toHaveBeenCalledWith(9, { canal_resolution: 'sur_site' })
+  })
+
+  it('un seul appui envoie pièce, photo et compte rendu, après la clôture', async () => {
+    const onTermine = vi.fn()
+    await choisirCauseEtRemede({ onTermine })
+    await remplirTerrain()
+    cliquer('Clôturer le ticket')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(savApi.addTicketPiece).toHaveBeenCalledWith(
+      9, { produit: '31', quantite: '1', decrement: false }, { idempotencyKey: expect.any(String) })
+    expect(recordsApi.uploadAttachment).toHaveBeenCalledWith('sav.ticket', 9, expect.any(File))
+    expect(installationsApi.updateIntervention).toHaveBeenCalledWith(5, { compte_rendu: 'Fusible remplacé.' })
+    const rang = (f) => f.mock.invocationCallOrder[0]
+    expect(rang(savApi.cloturerTicket)).toBeLessThan(rang(savApi.updateTicket))
+    expect(rang(savApi.updateTicket)).toBeLessThan(rang(savApi.addTicketPiece))
+  })
+
+  it('un envoi en échec ne perd rien, et réessayer ne renvoie que ce qui manque', async () => {
+    savApi.addTicketPiece.mockRejectedValueOnce({
+      response: { status: 409, data: { detail: 'Stock insuffisant : 0 en main.' } },
+    })
+    const onTermine = vi.fn()
+    await choisirCauseEtRemede({ onTermine })
+    await remplirTerrain()
+    cliquer('Clôturer le ticket')
+    expect(await screen.findByText(/Stock insuffisant : 0 en main\./)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Déjà parti' })).toHaveTextContent('Ticket clôturé')
+    expect(screen.getByRole('list', { name: 'Pas parti' })).toHaveTextContent('Pièce')
+    expect(screen.getByRole('textbox', { name: 'Compte rendu' })).toHaveValue('Fusible remplacé.')
+    expect(screen.getByLabelText('Produit de la pièce')).toHaveValue('31')
+    expect(onTermine).not.toHaveBeenCalled()
+    cliquer('Réessayer l\'envoi')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(savApi.cloturerTicket).toHaveBeenCalledTimes(1)
+    expect(savApi.updateTicket).toHaveBeenCalledTimes(1)
+    expect(recordsApi.uploadAttachment).toHaveBeenCalledTimes(1)
+    expect(installationsApi.updateIntervention).toHaveBeenCalledTimes(1)
+    const cles = savApi.addTicketPiece.mock.calls.map((c) => c[2].idempotencyKey)
+    expect(cles).toHaveLength(2)
+    expect(cles[0]).toBe(cles[1])
+  })
+
+  it('refus « non facturé » avec une saisie en cours : elle est gardée puis enregistrée', async () => {
+    const message = 'Impossible de clôturer : ticket facturable sans facture.'
+    savApi.cloturerTicket.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'ticket_non_facture', detail: message } },
+    })
+    const onRefusNonFacture = vi.fn()
+    await choisirCauseEtRemede({ onRefusNonFacture })
+    cliquer('Clôturer le ticket')
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument()
+    expect(onRefusNonFacture).not.toHaveBeenCalled()
+    expect(bouton('Défaut composant')).toHaveAttribute('aria-pressed', 'true')
+    cliquer('Enregistrer la saisie, puis clôturer sans facture')
+    await waitFor(() => expect(onRefusNonFacture).toHaveBeenCalledWith(message))
+    expect(savApi.updateTicket).toHaveBeenCalledWith(9, {
+      cause: 1, remede: 7, canal_resolution: 'sur_site',
+    })
+    expect(savApi.cloturerTicket).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ClotureTicket (dialogue de la fiche)', () => {
+  it('fermer après un envoi partiel fait relire le ticket par la fiche', async () => {
+    savApi.addTicketPiece.mockRejectedValueOnce({
+      response: { status: 409, data: { detail: 'Stock insuffisant : 0 en main.' } },
+    })
+    const onFermer = vi.fn()
+    const onTermine = vi.fn()
+    render(<ClotureTicket ticket={TICKET} cible="cloture" onFermer={onFermer} onTermine={onTermine} />)
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    cliquer('Défaut composant')
+    cliquer('Remplacement pièce')
+    await remplirTerrain()
+    cliquer('Clôturer le ticket')
+    await screen.findByText(/Stock insuffisant : 0 en main\./)
+    cliquer('Fermer')
+    expect(onFermer).toHaveBeenCalled()
+    expect(onTermine).toHaveBeenCalledTimes(1)
+  })
+
+  it('fermer sans rien avoir envoyé ne relit rien', async () => {
+    const onFermer = vi.fn()
+    const onTermine = vi.fn()
+    render(<ClotureTicket ticket={TICKET} cible="cloture" onFermer={onFermer} onTermine={onTermine} />)
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    cliquer('Fermer')
+    expect(onFermer).toHaveBeenCalled()
     expect(onTermine).not.toHaveBeenCalled()
   })
 })
