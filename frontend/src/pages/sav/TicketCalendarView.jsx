@@ -1,6 +1,6 @@
 // ZMFG3 — vue calendrier des tickets SAV (glisser pour replanifier, création
 // rapide sur un créneau), sortie de TicketsPage.jsx (fichier ≥ 2 000 lignes, C20).
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useRef } from 'react'
 import { AlertTriangle, Plus, ChevronRight, ChevronLeft } from 'lucide-react'
 import {
   DndContext, PointerSensor, TouchSensor, useDraggable, useDroppable,
@@ -19,6 +19,8 @@ import { frError, formatDateFR } from './ticketsLogique'
 import ComboboxClient from '../../components/ComboboxClient'
 import { ChampTypeTicket } from './SavCommun'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import { FileMessages } from '../../components/sav/MessageClient'
+import { messageRdv } from '../../components/sav/messagesRendezVous'
 
 const CAL_WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 const CAL_MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -121,7 +123,7 @@ const ecrireLastTicketType = (v) => {
   catch { console.warn('TicketsPage (ecrireLastTicketType) : localStorage indisponible (navigation privée, quota) : no-op') }
 }
 
-function CalendarQuickCreateDialog({ date: openDate, onClose, onCreated }) {
+function CalendarQuickCreateDialog({ date: openDate, onClose, onCreated, onMessages }) {
   const [clientId, setClientId] = useState(null)
   const [description, setDescription] = useState('')
   const [type, setType] = useState(lireLastTicketType)
@@ -141,6 +143,8 @@ function CalendarQuickCreateDialog({ date: openDate, onClose, onCreated }) {
       // Pose la date planifiée sur le ticket fraîchement créé.
       await savApi.replanifierTicket(r.data.id, openDate)
       ecrireLastTicketType(type)  // VX240(d) — mémorise le type pour la prochaine création
+      const cree = { id: r.data.id, reference: r.data.reference } // D1 / D18
+      onMessages?.([{ ...cree, cas: 'recue' }, messageRdv(cree, null, openDate)].filter(Boolean))
       onCreated?.()
       onClose()
     } catch (e) {
@@ -193,6 +197,8 @@ export function TicketCalendarView({ tickets, onSelect, onReload }) {
   const [quickCreateDate, setQuickCreateDate] = useState(null)
   const [dragTicket, setDragTicket] = useState(null)
   const peutGerer = useDroitMetier('sav_gerer') // ADRG154 — POST sav/tickets/ et replanifier
+  const [messages, setMessages] = useState([]) // D1 / D18 — brouillons à proposer.
+  const prevenu = useRef(false)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -218,9 +224,16 @@ export function TicketCalendarView({ tickets, onSelect, onReload }) {
     try {
       await savApi.replanifierTicket(ticket.id, targetDate)
       const ancienne = ticket.date_tournee
+      prevenu.current = false
+      setMessages([messageRdv(ticket, ancienne, targetDate)].filter(Boolean))
       toastWithUndo({
         message: `${ticket.reference} replanifié au ${targetDate.slice(8, 10)}/${targetDate.slice(5, 7)}`,
-        onUndo: () => savApi.replanifierTicket(ticket.id, ancienne).then(() => onReload?.(), () => {}),
+        // Client déjà prévenu de la nouvelle date : on propose le retour.
+        onUndo: () => savApi.replanifierTicket(ticket.id, ancienne).then(() => {
+          setMessages(prevenu.current
+            ? [messageRdv(ticket, targetDate, ancienne)].filter(Boolean) : [])
+          onReload?.()
+        }, () => {}),
       })
       onReload?.()
     } catch (err) { toastErreurNonAffichee(err, 'Replanification impossible.') }
@@ -275,8 +288,11 @@ export function TicketCalendarView({ tickets, onSelect, onReload }) {
           date={quickCreateDate}
           onClose={() => setQuickCreateDate(null)}
           onCreated={() => onReload?.()}
+          onMessages={setMessages}
         />
       )}
+      <FileMessages messages={messages} setMessages={setMessages}
+                    onEnvoye={() => { prevenu.current = true }} />
     </div>
   )
 }

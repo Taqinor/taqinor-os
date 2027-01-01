@@ -133,3 +133,67 @@ describe('TicketSuiviPage — mise en page publique (XS-S9, XS-B5)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Suivi de votre demande')
   })
 })
+
+describe('TicketSuiviPage — où en est la demande (D2)', () => {
+  const ticket = (plus = {}) => ({
+    reference: 'SAV-7', statut: 'en_cours', statut_display: 'En cours',
+    societe: 'Soleil SARL',
+    etapes: [
+      { cle: 'recue', etat: 'fait', date: '2026-07-01' },
+      { cle: 'prise_en_charge', etat: 'fait', date: null },
+      { cle: 'intervention', etat: 'en_cours', date: null },
+      { cle: 'resolu', etat: 'a_venir', date: null },
+    ],
+    contact: { telephone: null, lien_whatsapp: null },
+    ...plus,
+  })
+  const ouvrir = async (data) => {
+    api.get.mockResolvedValueOnce({ data })
+    renderPage()
+    await screen.findByText('SAV-7')
+  }
+
+  it('montre les quatre étapes, datées quand la date est connue', async () => {
+    await ouvrir(ticket())
+    const etapes = screen.getAllByRole('listitem')
+    expect(etapes.map((li) => li.textContent)).toEqual([
+      'Demande reçueFait le 1 juillet 2026', 'Prise en chargeFait',
+      'InterventionÉtape actuelle', 'RésoluÀ venir',
+    ])
+    expect(etapes[2]).toHaveAttribute('aria-current', 'step')
+  })
+
+  it.each([
+    ['client', 'Nous attendons votre réponse.'],
+    ['piece', 'Nous attendons une pièce.'],
+    ['fabricant', 'Nous attendons la réponse du fabricant.'],
+    ['retour', 'Une nouvelle visite est à prévoir.'],
+  ])('dit l’attente « %s » en clair', async (motif, phrase) => {
+    await ouvrir(ticket({ attente_motif: motif }))
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['rendez_vous', 'Rendez-vous prévu le 9 juillet 2026'],
+    ['point', 'Nous refaisons le point le 9 juillet 2026'],
+  ])('annonce la prochaine date (%s)', async (type, phrase) => {
+    await ouvrir(ticket({ prochaine_date: { type, date: '2026-07-09' } }))
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+  })
+
+  it('propose de nous joindre avec le téléphone de la société', async () => {
+    await ouvrir(ticket({
+      contact: { telephone: '0612345678', lien_whatsapp: 'https://wa.me/212612345678?text=x' },
+    }))
+    expect(screen.getByRole('link', { name: 'Nous écrire sur WhatsApp' }))
+      .toHaveAttribute('href', 'https://wa.me/212612345678?text=x')
+    expect(screen.getByRole('link', { name: 'Appeler le 0612345678' }))
+      .toHaveAttribute('href', 'tel:0612345678')
+  })
+
+  it('sans téléphone au profil : aucun bouton de contact, aucune attente inventée', async () => {
+    await ouvrir(ticket())
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByText(/Nous attendons|Rendez-vous/)).toBeNull()
+  })
+})

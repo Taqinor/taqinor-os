@@ -15,6 +15,7 @@ import { formatDateFR } from '../../pages/sav/ticketsLogique'
 import { StatutPill } from './TicketBadges'
 import { techniciensPossibles } from './techniciens'
 import { Bascule } from './cloture/Champs'
+import MessageClient from './MessageClient'
 import { upsertTicket } from '../../features/sav/store/ticketsSlice'
 import { TICKET_PRIORITES } from '../../features/sav/ticketStatuses'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -218,8 +219,8 @@ const MessageChamp = ({ children }) => (
   children ? <p className="text-xs text-destructive">{children}</p> : null
 )
 
-function Fenetre({ onFermer, onOuvrir }) {
-  const { saisie, poser, erreurs, erreur, enCours, envoyer } = useSaisieTicket(onOuvrir)
+function Fenetre({ onFermer, onOuvrir, onCree }) {
+  const { saisie, poser, erreurs, erreur, enCours, envoyer } = useSaisieTicket(onCree)
   const tickets = useLecture(saisie.client, lireTickets)
   // Client choisi : la liste rend le focus à son bouton, on passe aussitôt à la
   // description — la suite se tape sans clic de plus.
@@ -264,14 +265,20 @@ function Fenetre({ onFermer, onOuvrir }) {
 /* Le bouton et sa fenêtre : la page n'a qu'à dire comment ouvrir un ticket. */
 export default function NouveauTicket({ onOuvrir }) {
   const [ouvert, setOuvert] = useState(false)
+  const [cree, setCree] = useState(null) // D1 — message « demande reçue ».
   const ouvrir = (ticket) => {
     setOuvert(false)
     if (ticket?.id != null) onOuvrir(ticket)
   }
+  const apresCreation = (ticket) => {
+    ouvrir(ticket)
+    if (ticket?.id != null) setCree(ticket.id)
+  }
   return (
     <>
       <Button size="sm" onClick={() => setOuvert(true)}><Plus /> Nouveau ticket</Button>
-      {ouvert && <Fenetre onFermer={() => setOuvert(false)} onOuvrir={ouvrir} />}
+      {ouvert && <Fenetre onFermer={() => setOuvert(false)} onOuvrir={ouvrir} onCree={apresCreation} />}
+      {cree != null && <MessageClient ticketId={cree} cas="recue" onFini={() => setCree(null)} />}
     </>
   )
 }

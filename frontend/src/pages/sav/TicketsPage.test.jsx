@@ -29,6 +29,8 @@ vi.mock('../../features/crm/rechercheEntreprises', async (io) => ({
 }))
 
 import TicketsPage, { KanbanColumn } from './TicketsPage.jsx'
+import { appliquerLot } from '../../components/sav/actionsLotTickets'
+import { FileMessages } from '../../components/sav/MessageClient.jsx'
 import { TicketDetail } from '../../components/sav/TicketDetail.jsx'
 import {
   StatutPill,
@@ -632,6 +634,49 @@ describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
     await user.click(await screen.findByRole('option', { name: nom }))
   }
 
+  // D1 — après la création, le brouillon WhatsApp se propose, jamais tout seul.
+  async function creer(reponse) {
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({ data: reponse }))
+    savApi.traceMessageClient = vi.fn(() => Promise.resolve({ data: { trace: true } }))
+    const { user, f } = await ouvrir()
+    await choisirClient(user, f, 'Client Sept')
+    await user.type(f.getByLabelText(/Description/), 'Panne')
+    await user.click(f.getByRole('button', { name: 'Créer et ouvrir le ticket' }))
+    await waitFor(() => expect(savApi.getMessageClient).toHaveBeenCalledWith(99, { cas: 'recue' }))
+    return user
+  }
+  const PRET = { texte: 'Bonjour, demande SAV-99 reçue.', lien_wa: 'https://wa.me/212600000000?text=x' }
+
+  it('D1 — le message prêt se lit ; le clic ouvre WhatsApp et note la trace', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const user = await creer(PRET)
+    const boite = await screen.findByRole('dialog', { name: 'Message « demande reçue » prêt' })
+    expect(boite).toHaveTextContent(PRET.texte)
+    expect(open).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Envoyer sur WhatsApp' }))
+    expect(open).toHaveBeenCalledWith(PRET.lien_wa, '_blank', 'noopener')
+    expect(savApi.traceMessageClient).toHaveBeenCalledWith(99, { cas: 'recue', texte: PRET.texte })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Message/ })).toBeNull())
+    open.mockRestore()
+  }, 60000)
+
+  it('D1 — « Ne pas envoyer » : rien ne s’ouvre, aucune trace', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const user = await creer(PRET)
+    await user.click(await screen.findByRole('button', { name: 'Ne pas envoyer' }))
+    expect(screen.queryByRole('dialog', { name: /Message/ })).toBeNull()
+    expect(open).not.toHaveBeenCalled()
+    expect(savApi.traceMessageClient).not.toHaveBeenCalled()
+    open.mockRestore()
+  }, 60000)
+
+  it('D1 — texte vide dans les réglages : aucun message ne s’affiche', async () => {
+    await creer({ code: 'texte_vide', raison: 'Aucun texte réglé.' })
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-99/))
+    expect(screen.queryByRole('dialog', { name: /Message/ })).toBeNull()
+    expect(screen.queryByText('Aucun texte réglé.')).toBeNull()
+  }, 60000)
+
   it('ticket complet : une seule fenêtre, le bon envoi, le ticket créé s’ouvre', async () => {
     const { user, f } = await ouvrir()
     expect(f.getByRole('combobox', { name: /Client/ })).toHaveFocus()
@@ -1024,4 +1069,43 @@ describe('TicketsPage — densité de la liste', () => {
     expect(await screen.findByText('Calendrier')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
   }, 60000)
+})
+
+describe('D18 — en lot : une liste à ouvrir un par un, jamais de rafale', () => {
+  const LIGNES = [
+    { id: 1, reference: 'SAV-1', date_tournee: '2099-03-04' },
+    { id: 2, reference: 'SAV-2', date_tournee: null },
+    { id: 3, reference: 'SAV-3', date_tournee: null },
+  ]
+
+  it('seuls les tickets réellement changés sont à prévenir', async () => {
+    savApi.actionsGroupeesTickets = vi.fn(() => Promise.resolve({
+      data: { traites: 2, echecs: [{ id: 3, raison: 'refusé' }] } }))
+    const prevenir = vi.fn()
+    await appliquerLot([1, 2, 3], LIGNES, [['date_tournee', { date_tournee: '2099-03-06' }]], prevenir)
+    expect(prevenir).toHaveBeenCalledWith([
+      { id: 1, reference: 'SAV-1', cas: 'rdv_deplace', ancienne: '2099-03-04', nouvelle: '2099-03-06' },
+      { id: 2, reference: 'SAV-2', cas: 'rdv_pose', ancienne: null, nouvelle: '2099-03-06' },
+    ])
+    await appliquerLot([1, 2], LIGNES.slice(0, 2), [['annuler', {}]], prevenir)
+    expect(prevenir).toHaveBeenLastCalledWith([
+      { id: 1, reference: 'SAV-1', cas: 'rdv_annule', ancienne: '2099-03-04', nouvelle: null },
+    ])
+  })
+
+  it('la liste s’affiche ; rien ne s’ouvre avant le clic', async () => {
+    savApi.getMessageClient = vi.fn((id) => Promise.resolve({
+      data: { texte: `Texte ${id}`, lien_wa: 'https://wa.me/212600000000' } }))
+    const user = userEvent.setup()
+    render(<FileMessages setMessages={() => {}} messages={[
+      { id: 1, reference: 'SAV-1', cas: 'rdv_pose', nouvelle: '2099-03-06' },
+      { id: 2, reference: 'SAV-2', cas: 'rdv_pose', nouvelle: '2099-03-06' },
+    ]} />)
+    const liste = await screen.findByRole('dialog', { name: 'Clients à prévenir' })
+    expect(within(liste).getAllByRole('listitem')).toHaveLength(2)
+    expect(liste).not.toHaveTextContent('Texte 1')
+    await user.click(within(liste).getByRole('button', { name: 'Ouvrir SAV-2' }))
+    expect(await screen.findByRole('dialog', { name: 'Message « rendez-vous posé » prêt' }))
+      .toHaveTextContent('Texte 2')
+  })
 })

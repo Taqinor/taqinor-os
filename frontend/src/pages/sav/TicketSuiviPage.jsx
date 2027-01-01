@@ -1,7 +1,7 @@
 /**
  * XSAV10/FG86 — Page PUBLIQUE de suivi client d'un ticket SAV (aucun login).
- * Route /suivi/:token — autonome (pas de layout ERP). Affiche uniquement le
- * statut public (référence, statut, date_modification) et, une fois le
+ * Route /suivi/:token — autonome (pas de layout ERP). Affiche le statut public,
+ * les étapes datées, l'attente, la prochaine date et le contact (D2), puis, une fois le
  * ticket résolu/clôturé, propose l'enquête de satisfaction (CSAT, une seule
  * réponse par ticket). Jamais de prix, chatter ou information client —
  * garanti côté serveur (voir apps/sav/public_views.py).
@@ -14,6 +14,7 @@ import { formatDateTime } from '../../lib/format'
 import NoIndex from '../../components/NoIndex'
 import { CadrePublic, LienInvalide, Panne } from '../../components/sav/PagePublique'
 import NoteEtoiles from '../../components/sav/NoteEtoiles'
+import { AttenteEtDate, EtapesDemande, NousJoindre } from '../../components/sav/SuiviDemande'
 import { BOUTON, CARTE, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
@@ -109,6 +110,7 @@ export default function TicketSuiviPage() {
             ) : (
               <p className="text-xl font-bold">{ticket.statut_display || ticket.statut}</p>
             )}
+            <AttenteEtDate motif={ticket.attente_motif} prochaine={ticket.prochaine_date} />
             {ticket.date_modification && (
               <p className="text-sm text-muted-foreground">
                 Dernière mise à jour :{' '}
@@ -116,6 +118,8 @@ export default function TicketSuiviPage() {
               </p>
             )}
           </section>
+
+          <EtapesDemande etapes={ticket.etapes} />
 
           {enqueteOuverte && csatState !== 'sent' && (
             <form onSubmit={submitCsat} className={`${CARTE} flex flex-col gap-3`} noValidate>
@@ -160,6 +164,11 @@ export default function TicketSuiviPage() {
               Merci pour votre retour !
             </p>
           )}
+
+          <NousJoindre
+            contact={ticket.contact}
+            secondaire={enqueteOuverte && csatState !== 'sent'}
+          />
         </>
       )}
     </CadrePublic>

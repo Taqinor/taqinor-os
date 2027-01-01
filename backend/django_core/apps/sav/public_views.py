@@ -22,6 +22,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from .models import Equipement, Ticket, TicketSatisfaction
+from .services import TYPES_HORS_PARC
+from .suivi_public import complements, lien_eteint
 
 import logging
 
@@ -117,9 +119,10 @@ def _valider_sous_notes(brut):
 
 # ── Vue publique ──────────────────────────────────────────────────────────────
 
-# Champs publics autorisés — liste exhaustive (défense en profondeur).
-# Tout ajout doit être délibéré ; cout et chatter sont EXCLUS par conception.
-_PUBLIC_FIELDS = ('reference', 'statut', 'date_modification')
+# Champs publics recopiés du ticket — tout ajout doit être délibéré ; cout et
+# chatter sont EXCLUS par conception. ``date_modification`` servie = dernier
+# changement VISIBLE du client (``suivi_public``), jamais la colonne brute.
+_PUBLIC_FIELDS = ('reference', 'statut')
 
 
 @extend_schema(responses=inline_serializer('SavPublicTicketStatut', {
@@ -131,6 +134,10 @@ _PUBLIC_FIELDS = ('reference', 'statut', 'date_modification')
     'fusionne_dans_reference': drf_serializers.CharField(allow_null=True),
     'csat_detaille_actif': drf_serializers.BooleanField(),
     'societe': drf_serializers.CharField(),
+    'etapes': drf_serializers.ListField(child=drf_serializers.DictField()),
+    'attente_motif': drf_serializers.CharField(allow_null=True),
+    'prochaine_date': drf_serializers.DictField(allow_null=True),
+    'contact': drf_serializers.DictField(),
 }))
 @api_view(['GET'])
 @authentication_classes([])
@@ -140,20 +147,18 @@ def ticket_public_status(request, token):
     """FG86 — Statut public d'un ticket SAV (lecture seule, sans login).
 
     Résout le ticket par son share_token uniquement (pas de company depuis la
-    requête).  Renvoie UNIQUEMENT : reference, statut, date_modification.
+    requête).  Renvoie la référence, le statut, les étapes datées, l'attente, la
+    prochaine date et le contact de la société (D2).
     Jamais : cout, chatter, informations client, ou tout champ interne.
     Un token inconnu ou absent retourne 404 sans fuite de données.
     """
     if not token:
         return _not_found()
     try:
-        ticket = Ticket.objects.only(
-            # ``company`` : NTSRV23 lit le drapeau d'affichage de la société ;
-            # sans lui, l'accès déclencherait une requête différée par appel.
-            'share_token', 'company', 'annule', 'motif_annulation',
-            *_PUBLIC_FIELDS,
-        ).get(share_token=token)
+        ticket = Ticket.objects.select_related('company').get(share_token=token)
     except Ticket.DoesNotExist:
+        return _not_found()
+    if lien_eteint(ticket):  # D2 : même réponse qu'un jeton inconnu.
         return _not_found()
 
     payload = {field: getattr(ticket, field) for field in _PUBLIC_FIELDS}
@@ -177,6 +182,7 @@ def ticket_public_status(request, token):
     # La page porte le nom de la société qui a envoyé le lien, jamais une marque
     # écrite en dur (SCA29).
     payload['societe'] = ticket.company.nom
+    payload.update(complements(ticket))
     return _noindex(Response(payload))
 
 
@@ -215,8 +221,11 @@ def ticket_public_satisfaction(request, token):
     try:
         ticket = Ticket.objects.only(
             'id', 'company_id', 'statut', 'share_token', 'annule',
+            'date_resolution',
         ).get(share_token=token)
     except Ticket.DoesNotExist:
+        return _not_found()
+    if lien_eteint(ticket):
         return _not_found()
 
     # ASAV30 — pas de note de satisfaction sur un ticket annulé / fusionné.
@@ -290,6 +299,17 @@ def _ticket_si_plafond_atteint(equipement):
     return recents.first() if recents.count() >= PLAFOND_SIGNALEMENTS_QR_24H else None
 
 
+def _apercu_appareil(equipement):
+    """D2 / XS-F18 — de l'appareil, son TYPE seulement, et seulement quand le
+    catalogue le dit : ni nom, ni adresse, ni série, ni date de pose."""
+    apercu = {'valide': True, 'societe': equipement.company.nom}
+    categorie = equipement.produit.categorie
+    type_equipement = getattr(categorie, 'type_equipement', None)
+    if type_equipement and type_equipement not in TYPES_HORS_PARC:
+        apercu['type_appareil'] = categorie.get_type_equipement_display()
+    return apercu
+
+
 def _appareil_retire():
     """ACSV71 — appareil remplacé ou au rebut : 410 et quoi faire."""
     return _noindex(Response(
@@ -307,6 +327,7 @@ _SignalerReponse = inline_serializer('SavPublicSignalerReponse', {
 @extend_schema(methods=['GET'], responses={
     200: inline_serializer('SavPublicLienValide', {
         'valide': drf_serializers.BooleanField(),
+        'type_appareil': drf_serializers.CharField(required=False),
         'societe': drf_serializers.CharField()}),
     410: _SignalerReponse,
 })
@@ -349,14 +370,14 @@ def equipement_public_signaler(request, token):
     try:
         equipement = Equipement.objects.select_related(
             'company', 'installation', 'installation__client', 'client_vente',
+            'produit__categorie',
         ).get(public_token=token)
     except Equipement.DoesNotExist:
         return _not_found()
     if equipement.est_retire:  # ACSV71 : appareil remplacé / au rebut
         return _appareil_retire()
-    if request.method == 'GET':  # XS-F18 : le lien sert-il encore ? Rien sur l'appareil.
-        return _noindex(Response(
-            {'valide': True, 'societe': equipement.company.nom}))
+    if request.method == 'GET':  # XS-F18 : le lien sert-il encore ?
+        return _noindex(Response(_apercu_appareil(equipement)))
 
     # Honeypot : un champ caché que seuls les bots remplissent. Réponse 201
     # factice (aucune trace du piège pour l'appelant) sans rien créer.

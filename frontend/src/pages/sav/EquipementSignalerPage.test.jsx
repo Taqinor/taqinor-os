@@ -146,3 +146,17 @@ describe('EquipementSignalerPage — mise en page publique (XS-B5)', () => {
     expect(screen.getByText(/panne\.png/)).toBeInTheDocument()
   })
 })
+
+describe('EquipementSignalerPage — type d’appareil (D2)', () => {
+  it('dit le type d’appareil quand le serveur le donne', async () => {
+    api.get.mockResolvedValue({ data: { valide: true, type_appareil: 'Onduleur' } })
+    renderPage()
+    expect(await screen.findByText('Appareil : Onduleur')).toBeInTheDocument()
+  })
+
+  it('ne dit rien de l’appareil quand le type est inconnu', async () => {
+    renderPage()
+    await waitFor(() => expect(screen.queryByText('Vérification du lien…')).toBeNull())
+    expect(screen.queryByText(/^Appareil :/)).toBeNull()
+  })
+})

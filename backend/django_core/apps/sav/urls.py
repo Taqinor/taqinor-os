@@ -36,6 +36,7 @@ from .maintenance import ContratMaintenanceViewSet
 from .garde_appareil import (
     etat_garde, prendre_appareil, recu_garde, rendre_appareil)
 from .reglage_distance import regler_a_distance, regles_a_distance
+from .messages_client import message_client, message_client_envoye
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
 router = DefaultRouter()
@@ -284,6 +285,11 @@ urlpatterns = [
          name='sav-regles-a-distance'),
     path('tickets/<int:pk>/regler-a-distance/', regler_a_distance,
          name='sav-regler-a-distance'),
+    # D1 / D18 — brouillons de messages au client et leur trace.
+    path('tickets/<int:pk>/message-client/', message_client,
+         name='sav-message-client'),
+    path('tickets/<int:pk>/message-client/envoye/', message_client_envoye,
+         name='sav-message-client-envoye'),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),

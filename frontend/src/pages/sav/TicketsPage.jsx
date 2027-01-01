@@ -60,6 +60,7 @@ import { useFiltresTickets } from '../../components/sav/useFiltresTickets'
 import { BarreFiltresTickets } from '../../components/sav/BarreFiltresTickets'
 import { appliquerLot } from '../../components/sav/actionsLotTickets'
 import { AffecterDaterDialog } from '../../components/sav/AffecterDaterDialog'
+import { FileMessages } from '../../components/sav/MessageClient'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
@@ -228,10 +229,11 @@ export default function TicketsPage() {
 
   // ZSAV10 — action groupée atomique par opération ; XS-S11 : échecs nommés.
   const bulkAction = async (ids, lignesLot, operations, clear) => {
-    if (await appliquerLot(ids, lignesLot, operations)) clear?.()
+    if (await appliquerLot(ids, lignesLot, operations, setAPrevenir)) clear?.()
     // Toujours recharger : certains tickets ont pu changer côté serveur.
     reload()
   }
+  const [aPrevenir, setAPrevenir] = useState([]) // D18 — clients à prévenir après un lot.
   // XS-S11 — sélection en cours d'affectation / datation.
   const [lot, setLot] = useState(null)
 
@@ -456,6 +458,7 @@ export default function TicketsPage() {
               onAppliquer={(operations) => { setLot(null); bulkAction(lot.ids, lot.lignes, operations, lot.clear) }} />
           )}
 
+          <FileMessages messages={aPrevenir} setMessages={setAPrevenir} />
           {detailTicket && (
             <TicketDetail ticket={detailTicket} onClose={closeDetail} onSaved={reload} />
           )}

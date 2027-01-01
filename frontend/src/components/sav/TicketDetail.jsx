@@ -51,6 +51,8 @@ import GardeAppareil from './GardeAppareil'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
 import ClotureTicket from './ClotureTicket'
+import { FileMessages } from './MessageClient'
+import { messageRdv } from './messagesRendezVous'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
 import QuiPaie from './QuiPaie'
@@ -224,6 +226,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     }
   }
 
+  const [messages, setMessages] = useState([]) // D1 / D18 — brouillons à proposer.
+  const proposer = (m) => m && setMessages((deja) => [...deja, m])
   const reloadAll = async () => {
     try {
       const r = await savApi.getTicket(id)
@@ -361,12 +365,14 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       if (champsEnvoyes || !date) await envoyerChamps()
       etape = 'date'
       await poserDate(date)
+      if (date && !assistant) proposer(messageRdv(current, current.date_tournee, date))
       etape = 'statut'
       // Déjà enregistré : la liste le montre, même si l'assistant est annulé.
       if (assistant) { setClotureCible(assistant); onSaved?.(); return }
       const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
+      if (action && fields.statut === 'nouveau') proposer({ id, reference: current.reference, cas: 'rouverte' })
       loadHistorique()
       toast.success('Ticket mis à jour')
       onSaved?.()
@@ -512,6 +518,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setActionError(null)
     try {
       await savApi.annulerTicket(id, motif)
+      proposer(messageRdv(current, current.date_tournee, null))
       setAnnulerOpen(false)
       setMotif('')
       await reloadAll()
@@ -630,6 +637,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       isDesktopSplit={isDesktopSplit} reference={current.reference} titleContent={titleContent}
       headerContent={headerContent} brouillonEnCours={brouillonEnCours} onClose={onClose}
     >
+      <FileMessages messages={messages} setMessages={setMessages} />
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
 
       <EnTeteDecision

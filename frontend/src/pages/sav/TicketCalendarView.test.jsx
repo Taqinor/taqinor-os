@@ -232,3 +232,18 @@ describe('TicketCalendarView — ADRG154 droits', () => {
     expect(savApi.replanifierTicket).toHaveBeenCalledWith(1, '2099-01-01')
   })
 })
+
+describe('TicketCalendarView — D18 rendez-vous déplacé au glisser', () => {
+  it('dépôt sur une date à venir : le brouillon « déplacé » est proposé', async () => {
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({
+      data: { texte: 'Nouvelle date.', lien_wa: 'https://wa.me/212600000000' } }))
+    const t = { id: 7, reference: 'SAV-7', date_tournee: '2099-03-04', statut: 'planifie' }
+    render(<TicketCalendarView tickets={[t]} onSelect={() => {}} onReload={() => {}} />)
+    await dnd.onDragEnd({
+      active: { data: { current: { ticket: t } } },
+      over: { data: { current: { date: '2099-03-06' } } },
+    })
+    expect(await screen.findByRole('dialog', { name: 'Message « rendez-vous déplacé » prêt' })).toBeInTheDocument()
+    expect(savApi.getMessageClient).toHaveBeenCalledWith(7, { cas: 'rdv_deplace', ancienne_date: '2099-03-04' })
+  })
+})

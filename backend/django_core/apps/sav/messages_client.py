@@ -1,0 +1,288 @@
+"""D1 + D18 (L5 SAV) — messages au client, écrits par la société.
+
+Rien ne part tout seul : un message est un BROUILLON ``wa.me`` qu'une personne
+ouvre d'un clic. Les textes vivent dans ``SavSlaSettings.textes_client``, vides
+par défaut : aucun texte n'est proposé tant que la société ne l'a pas écrit.
+
+Pas de message la nuit : la fenêtre est celle des messages de la société
+(``notifications.selectors.fenetre_notifications`` : jours ouvrés, jours fériés
+et Ramadan compris).
+
+Ancien mécanisme ``notifications_client`` (XSAV4, éteint par défaut) : un seul
+des deux propose le brouillon. Dès que le texte du cas est écrit, c'est CE
+module qui propose ; l'ancien ne prépare plus son brouillon WhatsApp pour ce
+cas (``remplace``). On choisit ce sens parce que l'ancien ne se déclenche ni à
+la création ni à la pose d'une date : le faire gagner laisserait ces moments
+sans message. Son e-mail et la cloche du portail ne changent pas.
+
+Fichier à part : ``views.py`` dépasse 2 000 lignes et ne grossit plus.
+"""
+import re
+
+from django.utils import timezone, translation
+from django.utils.formats import date_format
+from drf_spectacular.utils import (
+    OpenApiParameter, extend_schema, extend_schema_field, inline_serializer,
+)
+from rest_framework import serializers
+from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.exceptions import NotFound
+from rest_framework.response import Response
+
+from authentication.permissions import HasPermissionOrLegacy
+from authentication.scoping import scope_queryset
+from core.parseurs import PARSEURS_JSON
+
+from . import activity
+from .champs_corps import TexteSansSubstitut, sans_substituts
+from .models import SavSlaSettings, Ticket
+from .notifications_client import client_oppose
+
+CAS = ('recue', 'rouverte', 'rdv_pose', 'rdv_deplace', 'rdv_annule')
+CAS_LIBELLES = {
+    'recue': 'demande reçue', 'rouverte': 'demande rouverte',
+    'rdv_pose': 'rendez-vous posé', 'rdv_deplace': 'rendez-vous déplacé',
+    'rdv_annule': 'rendez-vous annulé',
+}
+VARIABLES = ('reference', 'date', 'ancienne_date', 'societe', 'lien')
+LONGUEUR_MAX = 1000
+#: Ancien modèle XSAV4 → cas qui le remplace.
+_ANCIENNES_CLES = {'ticket_recu': 'rouverte', 'ticket_planifie': 'rdv_pose'}
+#: Marque de la trace dans l'historique (``TicketActivity.field``).
+CHAMP_TRACE = 'message_client'
+_VARIABLE = re.compile(r'\{([^{}]*)\}')
+
+RAISONS = {
+    'texte_vide': 'Aucun texte réglé pour ce message.',
+    'client_oppose': 'Ce client ne souhaite plus recevoir de messages.',
+    'sans_telephone': "Ce client n'a pas de numéro de téléphone utilisable.",
+    'nuit': "Aucun message n'est proposé à cette heure (nuit ou jour non ouvré).",
+    'deja_envoye': 'Ce message a déjà été ouvert dans WhatsApp.',
+    'variable_sans_valeur': 'Le texte demande une information absente ici.',
+    'sans_objet': 'Ce message ne correspond pas à la situation du ticket.',
+}
+
+
+# ── Réglage ───────────────────────────────────────────────────────────────────
+
+def _verifier_texte(cle, texte):
+    if not isinstance(texte, str):
+        raise serializers.ValidationError(f'« {cle} » : texte attendu.')
+    texte = sans_substituts(texte).replace('\x00', '').strip()
+    if len(texte) > LONGUEUR_MAX:
+        raise serializers.ValidationError(
+            f'« {cle} » : {LONGUEUR_MAX} caractères au plus.')
+    inconnues = [v for v in _VARIABLE.findall(texte) if v not in VARIABLES]
+    if inconnues:
+        raise serializers.ValidationError(
+            f'« {cle} » : variable inconnue {{{inconnues[0]}}}.')
+    if set(_VARIABLE.sub('', texte)) & {'{', '}'}:
+        raise serializers.ValidationError(f'« {cle} » : accolade non fermée.')
+    return texte
+
+
+@extend_schema_field({
+    'type': 'object', 'nullable': True, 'additionalProperties': False,
+    'properties': {c: {'type': 'string', 'maxLength': LONGUEUR_MAX}
+                   for c in CAS}})
+class TextesClientField(serializers.JSONField):
+    """Les cinq textes ; une variable inconnue est refusée et nommée."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict):
+            raise serializers.ValidationError('Objet de textes attendu.')
+        inconnues = [k for k in data if k not in CAS]
+        if inconnues:
+            raise serializers.ValidationError(
+                f'Message inconnu : « {sans_substituts(inconnues[0])} ».')
+        return {cle: _verifier_texte(cle, texte) for cle, texte in data.items()}
+
+
+def texte_regle(sla, cas):
+    textes = sla.textes_client if isinstance(sla.textes_client, dict) else {}
+    texte = textes.get(cas)
+    return texte.strip() if isinstance(texte, str) else ''
+
+
+def remplace(sla, ancienne_cle):
+    """Vrai quand un texte écrit ici remplace le brouillon de l'ancien modèle."""
+    return bool(texte_regle(sla, _ANCIENNES_CLES.get(ancienne_cle)))
+
+
+# ── Brouillon ─────────────────────────────────────────────────────────────────
+
+def _date_client(jour):
+    if jour is None:
+        return ''
+    with translation.override('fr'):
+        return date_format(jour, 'l j F Y')
+
+
+def _sans_objet(ticket, cas, ancienne):
+    """Le cas demandé ne correspond pas à l'état du ticket."""
+    if cas == 'rdv_annule':
+        return not (ticket.annule or ticket.date_tournee is None) or not (
+            ancienne or ticket.date_tournee)
+    if ticket.annule:
+        return True
+    if cas == 'rouverte':
+        return not ticket.reopen_count or ticket.statut not in Ticket.OPEN_STATUTS
+    if cas == 'rdv_pose':
+        return ticket.date_tournee is None
+    if cas == 'rdv_deplace':
+        return ticket.date_tournee is None or ancienne == ticket.date_tournee
+    return False
+
+
+def _marque(ticket, cas, ancienne):
+    """Clé d'anti-doublon : par ticket, par réouverture ou par date."""
+    if cas == 'recue':
+        return cas
+    if cas == 'rouverte':
+        return f'{cas}:{ticket.reopen_count}'
+    jour = (ancienne or ticket.date_tournee) if cas == 'rdv_annule' \
+        else ticket.date_tournee
+    return f'{cas}:{jour.isoformat() if jour else ""}'
+
+
+def _traces(ticket, marque):
+    return ticket.activites.filter(field=CHAMP_TRACE, new_value=marque)
+
+
+def _valeurs(ticket, cas, ancienne, gabarit, request):
+    from apps.parametres.selectors import company_identity
+
+    jour = ticket.date_tournee
+    if cas == 'rdv_annule':  # la date dont on parle est celle qui tombe
+        ancienne = jour = ancienne or ticket.date_tournee
+    elif cas != 'rdv_deplace':
+        ancienne = None
+    valeurs = {
+        'reference': ticket.reference or '',
+        'date': _date_client(jour),
+        'ancienne_date': _date_client(ancienne),
+        'societe': company_identity(ticket.company).get('nom') or '',
+        'lien': '',
+    }
+    if '{lien}' in gabarit:  # le jeton n'est créé que si le texte le demande
+        from apps.ventes.services import public_url
+
+        valeurs['lien'] = public_url(
+            f'/suivi/{ticket.ensure_share_token()}', request) or ''
+    return valeurs
+
+
+def _refus(code, detail=None):
+    return {'code': code, 'raison': detail or RAISONS[code]}
+
+
+def brouillon(ticket, cas, *, ancienne=None, request=None):
+    """``{texte, lien_wa}``, ou ``{code, raison}`` quand rien n'est proposé."""
+    from apps.notifications.selectors import fenetre_notifications
+
+    gabarit = texte_regle(SavSlaSettings.get(ticket.company), cas)
+    if not gabarit:
+        return _refus('texte_vide')
+    if _sans_objet(ticket, cas, ancienne):
+        return _refus('sans_objet')
+    if client_oppose(ticket):
+        return _refus('client_oppose')
+    if _traces(ticket, _marque(ticket, cas, ancienne)).exists():
+        return _refus('deja_envoye')
+    if not fenetre_notifications(ticket.company, timezone.now()).ouverte:
+        return _refus('nuit')
+    valeurs = _valeurs(ticket, cas, ancienne, gabarit, request)
+    manquantes = [v for v in _VARIABLE.findall(gabarit) if not valeurs.get(v)]
+    if manquantes:
+        return _refus('variable_sans_valeur',
+                      f'Le texte demande {{{manquantes[0]}}}, sans valeur ici.')
+    texte = _VARIABLE.sub(lambda m: valeurs[m.group(1)], gabarit)
+    from apps.ventes.services import _build_wa_draft_url
+
+    telephone = getattr(ticket.client, 'telephone', None) if ticket.client else None
+    lien = _build_wa_draft_url(telephone, texte) if telephone else None
+    if not lien:
+        return _refus('sans_telephone')
+    return {'texte': texte, 'lien_wa': lien}
+
+
+def tracer_ouverture(ticket, user, cas, texte, *, ancienne=None):
+    """Trace le texte réellement ouvert. ``False`` si déjà tracé. On ne sait
+    pas s'il est parti : la trace dit « ouvert dans WhatsApp », jamais plus."""
+    marque = _marque(ticket, cas, ancienne)
+    if _traces(ticket, marque).exists():
+        return False
+    nom = user.get_full_name().strip() or user.get_username()
+    entree = activity.log_whatsapp(
+        ticket, user,
+        f'Message « {CAS_LIBELLES[cas]} » ouvert dans WhatsApp par {nom} :\n{texte}')
+    entree.field, entree.new_value = CHAMP_TRACE, marque
+    entree.save(update_fields=['field', 'new_value'])
+    return True
+
+
+# ── Routes ────────────────────────────────────────────────────────────────────
+
+class _Demande(serializers.Serializer):
+    cas = serializers.ChoiceField(choices=CAS)
+    ancienne_date = serializers.DateField(required=False, allow_null=True)
+
+
+class _Ouverture(_Demande):
+    texte = TexteSansSubstitut(max_length=4000)
+
+
+_MESSAGE = inline_serializer('SavMessageClient', {
+    'texte': serializers.CharField(required=False),
+    'lien_wa': serializers.CharField(required=False),
+    'code': serializers.CharField(required=False),
+    'raison': serializers.CharField(required=False)})
+_TRACE = inline_serializer('SavMessageClientTrace', {
+    'trace': serializers.BooleanField()})
+
+
+def _ticket_visible(request, pk):
+    """Même société et même portée que ``TicketViewSet.get_queryset``."""
+    qs = Ticket.objects.select_related('company', 'client').filter(
+        company=request.user.company)
+    qs = scope_queryset(qs, request.user, ['technicien_responsable', 'created_by'])
+    ticket = qs.filter(pk=pk).first() if pk < 2 ** 63 else None
+    if ticket is None:
+        raise NotFound('Ticket introuvable.')
+    return ticket
+
+
+@extend_schema(
+    parameters=[
+        OpenApiParameter('cas', {'type': 'string', 'enum': list(CAS)},
+                         OpenApiParameter.QUERY, required=True),
+        OpenApiParameter('ancienne_date', {'type': 'string', 'format': 'date'},
+                         OpenApiParameter.QUERY, required=False),
+    ],
+    responses={200: _MESSAGE})
+@api_view(['GET'])
+@permission_classes([HasPermissionOrLegacy('sav_voir')])
+def message_client(request, pk):
+    """D1 / D18 — le brouillon d'un cas, ou pourquoi il n'y en a pas."""
+    ticket = _ticket_visible(request, pk)
+    entree = _Demande(data=request.query_params)
+    entree.is_valid(raise_exception=True)
+    return Response(brouillon(
+        ticket, entree.validated_data['cas'],
+        ancienne=entree.validated_data.get('ancienne_date'), request=request))
+
+
+@extend_schema(request=_Ouverture, responses={200: _TRACE, 201: _TRACE})
+@api_view(['POST'])
+@permission_classes([HasPermissionOrLegacy('sav_gerer')])
+@parser_classes(PARSEURS_JSON)
+def message_client_envoye(request, pk):
+    """D1 / D18 — trace « ouvert dans WhatsApp par … » (auteur : le serveur)."""
+    ticket = _ticket_visible(request, pk)
+    entree = _Ouverture(data=request.data)
+    entree.is_valid(raise_exception=True)
+    donnees = entree.validated_data
+    cree = tracer_ouverture(
+        ticket, request.user, donnees['cas'], donnees['texte'],
+        ancienne=donnees.get('ancienne_date'))
+    return Response({'trace': True}, status=201 if cree else 200)
