@@ -1,18 +1,18 @@
 # R5 — La première minute de la journée, et les demandes qui attendent (comportement observé)
 
+**Tour 1 bis, pages lues le 01/01/2027.**
+
 Sous-question : que font réellement les gens dans les premières minutes de leur journée dans un outil de travail, et que
-font les responsables quand des demandes attendent leur décision ? Lecture : 01/01/2027. Types T et E seulement.
+font les responsables quand des demandes attendent leur décision (combien de temps, pourquoi, sur quel appareil) ?
 
 **À lire avant tout.**
-- Toutes les sources ouvertes viennent de Microsoft (chercheurs de Microsoft, ou personnel de Microsoft observé), et
-  leurs populations sont des travailleurs de bureau de grandes entreprises technologiques ou des utilisateurs de
-  Microsoft 365. **Aucune ne porte sur un ERP, une petite entreprise, le Maroc, des installateurs ou des techniciens.**
-  Leur transposition est une hypothèse, pas un fait.
-- **Sur les approbations, rien de solide** : aucune page ouverte ne mesure combien de temps une demande attend, pourquoi
-  un responsable tarde, ni la part décidée sur téléphone. Les chiffres du § B sont tous des « extraits seuls » et ne
-  fondent rien.
-- Mesures « journaux » = comportement observé ; questionnaires et entretiens = comportement **déclaré**. La colonne
-  « Affirmation » dit lequel.
+- **Aucune source lue ne porte sur un ERP de petite entreprise solaire, le Maroc, des installateurs ou des
+  techniciens solaires.** Toute transposition est une hypothèse.
+- R5-01 à R5-24 (sources Microsoft) viennent du tour 1 : gardés tels quels, **non rouverts au tour 1 bis**.
+- Sur les approbations, il existe maintenant quelques mesures lues, mais **aucune ne mesure le délai d'un responsable
+  de petite structure, ni ses raisons mesurées, ni la part décidée sur téléphone**. Les mesures trouvées viennent d'un
+  autre contexte (un journal d'achats ERP, la relecture de code) ou d'éditeurs (type P, à pondérer bas).
+- « Journaux » = comportement observé ; questionnaire ou entretien = comportement **déclaré**.
 
 ## Points
 
@@ -45,93 +45,130 @@ font les responsables quand des demandes attendent leur décision ? Lecture : 01
 | R5-23 | T | Même essai, journaux : aucune différence significative de la courbe d'usage des applications de production sur la journée. Le gain « première heure » mesuré ne concerne que le dialogue centré sur la tâche, et ne tient pas ensuite. | « no statistically significant differences between weeks in average productive application usage » | idem | CHI 2018 | page lue |
 | R5-24 | T | Même essai, déclaré : les rituels de reprise existants consistaient en général à faire une liste ; un participant demande un suivi pour reprendre le matin. | « keep a todo list or track things I was working on to help me pick back up in the morning. » (P6) | idem | CHI 2018 | page lue |
 
-### B. Approbations, commerciaux, techniciens — **extraits seuls, ne fondent rien**
+### B. Approbations, commerciaux, techniciens — pistes du tour 1, pages ouvertes au tour 1 bis
 
-Aucune citation mot pour mot : le moteur de recherche ne rend qu'un résumé. Chiffres à ne pas réutiliser sans ouvrir la page.
+| id | type | Ce que la page dit (mesure · échantillon · année · payeur) | Citation (mot pour mot) | Adresse | Date | Lecture |
+|---|---|---|---|---|---|---|
+| R5-26 | P | Délai médian demande → bon de commande : 55 h (rapport 2026 de Procurify, données de ses clients ; nombre d'entreprises non donné). Auteur de la page : Michele Kerr. | « the median requisition-to-PO cycle time is 55 hours » | https://www.procurify.com/blog/improve-purchase-order-cycle-time/ | mise à jour 29/04/2026 | page lue |
+| R5-26b | P | Même page : le retard viendrait d'une information manquante plus que de la lenteur de l'approbateur (affirmation d'éditeur, sans mesure montrée). | « The approval itself isn’t slow — the missing information is. » | idem | 29/04/2026 | page lue |
+| R5-27 | P | Causes de retard citées : notifications, accès mobile, petites factures envoyées trop haut, approbateur absent sans délégué. **Piste précisée** : aucune donnée ni étude, ce sont des repères d'éditeur. | « an absent approver with no delegate, or coding disputes disguised as approval delay. » | https://www.stampli.com/resources/approval-bottlenecks-cycle-time/ | non datée | page lue |
+| R5-28 | T | Déclaré : environ un tiers des 1 000 managers et 214 dirigeants américains interrogés citent les niveaux de hiérarchie ou d'approbation comme frein à la décision ; les dirigeants citent d'abord la technique (39 %) et les compétences (38 %). Cabinet West Monroe, article de David McCann (CFO.com, repris par Yahoo). | « 1,000 managers and 214 C-suite executives » (échantillon ; le « tiers » est une paraphrase) | https://finance.yahoo.com/news/slow-decision-making-lop-off-094607576.html | 05/02/2026 | page lue |
+| R5-29 | T | 26 501 demandes de restructuration de crédit, 30 chargés de crédit d'une banque, un mois : moins d'accords vers midi. Mesure le sens de la décision, pas son délai. Royal Society Open Science. | « by midday they showed decision fatigue and were less likely to agree to a loan restructuring request » | https://www.cam.ac.uk/research/news/loan-applications-processed-around-midday-more-likely-to-be-rejected | 05/05/2021 | page lue |
+| R5-30 | P | Salesforce, enquête de 4 050 professionnels de la vente, 22 pays, août-septembre 2025 : 40 % du temps à vendre. Rien sur le début de journée. | « While the average seller spends 40% of their time selling » | https://www.salesforce.com/news/stories/state-of-sales-report-announcement-2026/ | 03/02/2026 | page lue |
+| R5-31 | P | Salesforce, 280 commerciaux et responsables : consulter le courriel est déclaré comme première chose faite (au réveil ou le matin). La page ne parle pas du CRM ; année non donnée. | « Our survey says checking email is #1. » | https://www.salesforce.com/resources/articles/day-in-the-life-of-a-salesperson/ | non datée | page lue |
+| R5-32 | T | Le « 23 min 15 s » est rapporté par Gloria Mark dans un article de Gallup (presse de cabinet). La page ne dit pas de quelle mesure publiée il vient ; non vérifié contre l'article de recherche. | « it was resumed, on average, in 23 minutes and 15 seconds. » | https://news.gallup.com/businessjournal/23146/too-many-interruptions-work.aspx | 08/06/2006 | page lue |
+| R5-33 | P | Zoho (gestion d'interventions) : le technicien ouvre l'application et voit ses interventions du jour. Discours d'éditeur, aucune observation. | « Technicians open the app and see a list of jobs for the day » | https://blog.zoho.com/fsm/zoho-fsm-mobile-app-blog.html | 14/08/2025 | page lue |
 
-| id | type | Ce que le résumé de recherche rapporte (non vérifié) | Adresse | Lecture |
+### C. Élargissement hors Microsoft (pages lues au tour 1 bis)
+
+| id | type | Affirmation (mesure · échantillon · année) | Citation (mot pour mot) | Adresse | Date | Lecture |
+|---|---|---|---|---|---|---|
+| R5-34 | T | Journal d'un jour, 20 universitaires au Royaume-Uni (échantillon de convenance, prépublication UCL) : plan fait le matin, puis le courriel déborde (12 personnes : 51 min prévues, 68 min passées). | « Twelve participants planned to spend 51 min but later reported spending 68 min on average on email and communication » | https://discovery.ucl.ac.uk/id/eprint/10126354/7/Brumby_CSCW_UCL_OA_1.pdf | 21/04/2021 | page lue |
+| R5-35 | T | Entretiens, même étude : quatre façons de planifier (minimale, par jour, par semaine, à plusieurs niveaux). Certains font la liste du jour le matin ; d'autres ne planifient presque pas et s'en disent satisfaits. | « I make a to-do list at the beginning of the day, sometimes at the end of the day » (P2) | idem | 21/04/2021 | page lue |
+| R5-36 | T | Même étude : parmi les causes de retard, le besoin d'information en plus, jusqu'à repousser une tâche avant de décider (code cité par 4 personnes). Tâches de recherche, pas des approbations. | « postponed a task while gathering enough evidence to make a decision » | idem | 21/04/2021 | page lue |
+| R5-37 | T | Entretiens (8 employés d'une grande entreprise technologique) : les heures au bord de la journée sont jugées mauvaises pour les réunions. Auteurs : Univ. de Californie, Toronto, Microsoft. Pages 1-8 lues. | « people find very early or late hours to be sub-optimal for holding meetings » | https://arxiv.org/pdf/2309.08104 | 15/09/2023 | page lue |
+| R5-38 | T | Journaux d'un ERP (Oracle Financials), demandes d'achat, 7 023 dossiers après nettoyage (43 101 au départ) : moyenne de 7,9 jours entre confirmation du budget et approbation (33,6 h et 59,8 h pour les deux étapes d'avant). Moyennes, pas médianes ; causes non étudiées ; lignes d'exemple datées de 2004 ; organisation non identifiée dans les pages lues (8-17). | « more time consumption between the activities ‘requisite budget confirmation’ and ‘purchase requisite approved I’, causing the delay » | https://repositorio.unib.org/id/eprint/6774/1/applsci-13-04145-v2.pdf | 2023 (Applied Sciences) | page lue |
+| R5-39 | T | Relecture de code (accord d'un pair, analogie seulement) : 350 043 relectures après filtrage ; première réponse médiane 4 h (Gerrit) et 5 h (Phabricator). | « Time-to-response (median) for both Gerrit and Phabricator is less than a day » | https://ar5iv.arxiv.org/html/2203.05048 | 09/03/2022 | page lue |
+| R5-40 | T | Même étude, examen à la main de relectures en retard : la raison du retard n'est presque jamais écrite ; quand elle l'est, « occupé ». | « only in 2% of the cases the reviewer expressed a statement related to why their response was delayed » | idem | 09/03/2022 | page lue |
+| R5-41 | T | Essai **enregistré, sans résultat** : environ 7 300 managers de la fonction publique de l'Ontario, rappels pour approuver les absences à temps ; point de départ 65 % d'approbations à temps. | « increase the rate of timely attendance approvals from its current baseline of 65% » | https://oecd-opsi.org/?p=44738 | 24/04/2025 | page lue |
+| R5-42 | P | Enquête TEKsystems (plus de 300 informaticiens) : 28 % regardent leur appareil mobile avant toute chose le matin (au réveil, pas dans un outil de travail). | « 28% of respondents check their mobile device first thing in the morning » | https://www.computerworld.com/article/1385267/is-byod-burning-out-your-workforce-3.html | 24/09/2014 | page lue |
+| R5-43 | P | Rapport Intermedia (éditeur) : un peu plus de la moitié des actifs américains interrogés commencent la journée par leurs messages de travail ; échantillon non donné. | « begin their workday by checking their work emails, calls and other messages » | https://www.hrdive.com/news/study-millennials-contractors-are-changing-the-definition-of-workplace/530851/ | 28/08/2018 | page lue |
+| R5-44 | T | Achats de **consommateurs** (Journal of Marketing, résumé par l'université) : sur téléphone, qualité de décision comparable mais moins d'assurance. Pas des approbations. | « Smartphone users expected their decisions to be worse, but they performed just as well. » | https://news.miami.edu/mbs/stories/2026/11/why-shopping-on-your-phone-can-make-you-second-guess-a-purchase.html | 20/11/2026 | page lue |
+
+### Pistes non lues (ne fondent rien)
+
+| id | type | Ce qu'un résumé de recherche rapporte (non vérifié) | Adresse | Lecture |
 |---|---|---|---|---|
-| R5-25 | E | Coupa (éditeur, son propre référentiel) : 27,5 h écoulées en moyenne pour les entreprises de moins de 250 M$ ; 6,2 h chez les meilleurs, de la demande à l'approbation. Année et échantillon non établis. | https://www.coupa.com/blog/coupa-benchmark-requisition-to-approval-workflow-times | extrait seul (site injoignable) |
-| R5-26 | E | Procurify (éditeur) : médiane demande → bon de commande 55 h (rapport 2026) ; l'écart viendrait moins de la vitesse de clic de l'approbateur que de demandes sans contexte, d'un circuit flou, d'un fournisseur non créé. Échantillon non établi. | https://www.procurify.com/blog/improve-purchase-order-cycle-time/ | extrait seul |
-| R5-27 | E | Stampli (éditeur) : causes de retard citées : notifications ou mobile insuffisants, trop de petites factures envoyées haut, approbateur absent sans délégué, litiges d'imputation. Liste non mesurée. | https://www.stampli.com/resources/approval-bottlenecks-cycle-time/ | extrait seul (site injoignable) |
-| R5-28 | T | West Monroe (cabinet) : 1 000 responsables et 214 dirigeants américains ; environ un tiers citent les niveaux hiérarchiques ou d'approbation comme premier frein à la décision. | https://finance.yahoo.com/news/slow-decision-making-lop-off-094607576.html | extrait seul |
-| R5-29 | T | Baer et Schnall, 26 501 décisions de 30 chargés de crédit d'une banque : moins d'accords en milieu de journée (fatigue de décision). Autre métier, effet sur le sens de la décision, pas sur le délai. | https://www.cam.ac.uk/research/news/loan-applications-processed-around-midday-more-likely-to-be-rejected | extrait seul |
-| R5-30 | E | Salesforce, State of Sales 2026 : 4 050 vendeurs, août-septembre 2025 ; 40 % du temps passé à vendre. Rien sur le début de journée. | https://www.salesforce.com/news/stories/state-of-sales-report-announcement-2026/ | extrait seul |
-| R5-31 | E | Salesforce, enquête « une journée de vendeur » (280 personnes, année non établie) : consulter le courriel est la première activité du matin ; le CRM ne figure pas parmi les premières habitudes. | https://www.salesforce.com/resources/articles/day-in-the-life-of-a-salesperson/ | extrait seul |
-| R5-32 | T | Le chiffre courant « 23 min 15 s pour reprendre » (Gloria Mark) vient d'un entretien de presse (Gallup), pas du résumé de l'article CHI 2005. À ne pas citer comme résultat publié. | https://news.gallup.com/businessjournal/23146/too-many-interruptions-work.aspx | extrait seul |
-| R5-33 | E | Éditeurs de gestion d'interventions (Zoho, Arrivy) : le technicien est censé commencer par la liste de ses interventions du jour. Discours d'éditeur, aucune observation. | https://blog.zoho.com/fsm/zoho-fsm-mobile-app-blog.html | extrait seul |
+| R5-25 | P | Coupa : délai moyen demande → approbation (27,5 h sous 250 M$, 6,2 h chez les meilleurs). | https://www.coupa.com/blog/coupa-benchmark-requisition-to-approval-workflow-times | extrait seul (403) |
+| R5-45 | P | Relecture de code chez Google : délai médian d'accord sous 4 h (billet de vendeur ; le résumé officiel lu ne donne aucun délai). | https://graphite.com/blog/how-google-does-code-review | extrait seul |
+| R5-46 | T | Forrester 2016 : sur mobile, des responsables approuveraient vite sans regarder le détail (opinion). | https://www.forrester.com/blogs/16-05-24-is_mobile_approval_an_oxymoron | extrait seul (404) |
+| R5-47 | P | Ardent Partners 2025 : 41 % des responsables comptes fournisseurs citent des circuits d'approbation longs. Page d'origine du chiffre non identifiée. | https://www.medius.com/media/q3cnt2ny/ardent-partners-ap-metrics-that-matter-report-medius.pdf | extrait seul (fichier trop gros) |
+| R5-48 | T | Étude « Understanding and Supporting Daily Planning in Knowledge Work ». | https://dl.eusset.eu/items/5af5c8ef-b5aa-441a-bec9-302374165cb5 | extrait seul (refus) |
 
 ## 1. Ce que disent les sources
 
-1. Au travail de bureau, l'arrivée commence par la boîte de ce qui est arrivé : déclaré en 2001 (R5-01), observé en
-   journaux en 2012 (R5-03), en télémétrie en 2025 (R5-06), raconté en 2019 (R5-08). La boîte, pas un tableau de bord :
-   aucune source ouverte ne montre des gens qui commencent par lire des indicateurs (aucune ne le teste non plus).
+1. Au bureau, l'arrivée commence par ce qui est arrivé (boîte, messages) : déclaré en 2001 (R5-01), vu en journaux en
+   2012 (R5-03), en télémétrie en 2025 (R5-06), raconté en 2019 (R5-08) ; des enquêtes de vendeurs, faibles, vont dans
+   le même sens (R5-31, R5-42, R5-43).
 2. La première heure sert plus à prendre connaissance qu'à produire (R5-03, R5-04).
 3. Le tri du matin est un premier passage : le facile part tout de suite, le reste est repoussé (R5-08, R5-11, R5-12).
-4. On reporte surtout ce qui demande du temps, de la lecture ou une information manquante (R5-13, R5-14), et davantage
-   quand la pile est haute (R5-15).
-5. « Traiter tout de suite » dépend d'abord de savoir répondre immédiatement, puis de l'urgence (R5-12). Transposition
-   à une demande d'approbation (tout ce qu'il faut pour décider est là ou non) : **hypothèse**, cohérente avec R5-26
-   (extrait seul).
-6. Un marquage manuel « à revoir » est souvent sans suite (R5-16) ; ce qui reste sous les yeux sert de rappel
-   (R5-17, R5-20).
-7. Reprendre après interruption prend des minutes, parfois des heures (R5-18, R5-19) ; la visibilité, l'échéance et
-   l'importance aident à revenir (R5-20, R5-21).
-8. Les interruptions sont très fréquentes dans l'univers Microsoft 365 (R5-07) ; ce niveau n'est pas transposable tel
-   quel à une équipe de moins de dix personnes.
-9. Beaucoup ont un rituel de reprise, en général une liste (R5-24) ; une aide à planifier change le ressenti plus que
-   l'activité mesurée (R5-22, R5-23).
-10. Ordre de traitement : pas de règle unique, dans l'ordre d'arrivée pour les uns, par priorité pour les autres
-    (R5-09, R5-10).
-11. Sur les délais d'approbation, le disponible est du discours d'éditeur non vérifié (R5-25 à R5-27).
+4. On repousse surtout ce qui demande du temps ou de l'information, davantage quand la pile est haute (R5-13, R5-14,
+   R5-15, R5-36).
+5. « Traiter tout de suite » dépend d'abord de savoir répondre immédiatement, puis de l'urgence (R5-12). Pour une
+   approbation, « tout est là pour décider » reste une **hypothèse** ; un éditeur l'affirme sans mesure (R5-26b).
+6. Un marquage « à revoir » est souvent sans suite (R5-16) ; ce qui reste sous les yeux sert de rappel (R5-17, R5-20).
+7. Reprendre après interruption prend des minutes, parfois des heures (R5-18, R5-19).
+8. Beaucoup font une liste pour démarrer, pas tous (R5-24, R5-35) ; un plan du matin est vite dépassé par le courriel
+   (R5-34).
+9. Les délais d'approbation lus vont d'ordres de grandeur en jours dans les achats (médiane 55 h jusqu'au bon de
+   commande chez un éditeur, R5-26 ; moyenne de 7,9 jours pour une étape dans un journal ERP ancien, R5-38) à des
+   heures pour une relecture entre pairs (R5-39). **Ces chiffres ne sont pas comparables entre eux et aucun n'est une
+   cible pour ce logiciel.**
+10. La raison d'un retard n'est en général pas écrite dans les données (R5-40) ; les causes citées ailleurs sont
+    déclarées (R5-28) ou avancées par des éditeurs (R5-26b, R5-27).
+11. L'ordre de traitement n'a pas de règle unique (R5-09, R5-10).
 
 ## 2. Produits étudiés en profondeur
 
-Aucun. La mission porte sur des comportements, pas sur des produits ; pas de liste « à garder / à éviter ».
+Aucun : la mission porte sur des comportements. Pas de liste « à garder / à éviter ».
 
-Problèmes derrière les comportements (pour la synthèse, sans dessin) : savoir en arrivant ce qui a changé et ce qui
-m'attend (R5-01, R5-03, R5-06) ; ne pas perdre ce que j'ai repoussé (R5-16, R5-17) ; retrouver où j'en étais
-(R5-18 à R5-21, R5-24).
+Problèmes derrière les comportements (sans dessin) : savoir en arrivant ce qui a changé et ce qui m'attend (R5-01,
+R5-03, R5-06) ; ne pas perdre ce que j'ai repoussé (R5-16, R5-17) ; retrouver où j'en étais (R5-18 à R5-21, R5-24) ;
+ne pas attendre une information pour décider (R5-14, R5-36 ; R5-26b, éditeur) ; ne pas bloquer quand l'approbateur est
+absent (R5-27, éditeur).
 
 ## 3. Contre-arguments
 
-- Contre « on traite d'abord le prioritaire » : l'enquête de 2019 trouve plus de tri séquentiel que par priorité
-  (R5-09), à l'inverse de celle de 2001 (R5-10). Deux échantillons Microsoft, questions différentes.
-- Contre « aider à planifier le matin rend plus productif » : les journaux d'applications ne le montrent pas sur la
-  journée (R5-23) ; le gain est surtout ressenti (R5-22).
-- Contre « le début de journée est le moment de concentration » : ennui le plus signalé à 9 h (R5-05), focalisation
-  maximale en milieu d'après-midi (même article).
-- Contre « la boîte d'abord vaut pour tout métier » : aucun contre-exemple **ni confirmation** pour un technicien de
-  terrain, un commercial qui commence par des appels, ou un utilisateur d'ERP. Requête essayée : « field service
-  technicians daily routine mobile app check today's jobs start of day survey » (éditeurs seulement).
+- Contre « on traite d'abord le prioritaire » : tri plus souvent séquentiel en 2019 (R5-09), l'inverse en 2001 (R5-10).
+- Contre « aider à planifier le matin rend plus productif » : les journaux ne le montrent pas sur la journée (R5-23) ;
+  des personnes planifient peu et s'en trouvent bien (R5-35).
+- Contre « le début de journée est le moment de concentration » : ennui le plus signalé à 9 h (R5-05).
+- Contre « l'approbateur est le goulot parce qu'il est lent » : selon un éditeur, c'est l'information manquante
+  (R5-26b) ; dans le journal ERP, l'étape d'approbation est pourtant la plus longue (R5-38), sans que la cause soit connue.
+- Contre « décider sur téléphone, c'est décider moins bien » : chez des consommateurs, qualité comparable (R5-44) ;
+  rien de mesuré sur des approbations.
+- Contre « la boîte d'abord vaut pour tout métier » : ni contre-exemple ni confirmation pour un technicien de terrain
+  solaire ou un commercial qui commence par des appels.
 
-## 4. Zones minces
+## 4. Zones minces ou contradictoires
 
 | Non établi | Ce qui l'établirait |
 |---|---|
-| Durée d'attente des demandes dans une PME, et pourquoi | Les horodatages de l'outil lui-même (demande créée → décidée), en lecture seule ; à défaut Coupa, Procurify, APQC ouverts |
-| Part des décisions prises sur téléphone | Journaux de l'outil (type d'appareil à la décision). Requêtes « mobile approval percentage » (3 essais) : rien |
-| Pourquoi les approbateurs tardent (mesuré) | Étude de journaux d'ERP ou de fouille de processus (jeux BPI 2020, 4TU : https://data.4tu.nl/collections/_/5065541/1, non ouvert) |
-| Première minute d'un technicien ou d'un commercial d'une petite structure | Observation directe de l'équipe, ou journaux de navigation de l'outil (premier écran après l'arrivée) |
-| Début de journée dans un CRM ou un ERP | Requêtes « salespeople daily routine CRM first thing » : vendeurs d'outils seulement |
-| Études en français ou sur le Maroc | Requête « enquête délais de validation demandes d'achat » : rien de pertinent (un baromètre factures Yooz 2021, non ouvert) |
-| Données récentes Asana, HubSpot, Slack sur le matin | Non ouvertes ; les résumés ne montrent rien sur le matin |
+| Durée d'attente des demandes dans une petite entreprise | Les horodatages de l'outil (demande créée, décidée), en lecture seule |
+| Pourquoi un responsable tarde (mesuré) | Motif demandé aux responsables, ou observation ; rien de mesuré trouvé |
+| Part des décisions prises sur téléphone | Journaux de l'outil (type d'appareil à la décision) ; aucune étude lue |
+| Début de journée d'un technicien de terrain | Observation de l'équipe ; une étude sur des techniciens télécom vue en résumé de recherche, adresse non identifiée |
+| Début de journée dans un CRM ou un ERP | Journaux de navigation de l'outil (premier écran après connexion) |
+| Études en français ou sur le Maroc | Une enquête FLASHS pour Hostinger (août 2024, https://www.hostinger.com/fr/tutoriels/mails-professionnels-iceberg/) ouverte : rien sur le matin ; rien trouvé sur le Maroc ; arabe non cherché |
 
-## 5. Sources injoignables ou refusées
+## 5. Sources qui ont refusé ou sont restées illisibles (tour 1 bis)
 
-Depuis cette session, `WebFetch` a répondu « getaddrinfo ENOTFOUND » (hôte hors des domaines réseau autorisés de la
-session, d'après le message de l'outil) pour :
-- `arxiv.org` (https://arxiv.org/pdf/1901.04375 ; contourné sans miroir : même article publié sur microsoft.com, source officielle des auteurs)
-- `www.coupa.com` (https://www.coupa.com/blog/coupa-benchmark-requisition-to-approval-workflow-times)
-- `www.stampli.com` (https://www.stampli.com/resources/approval-bottlenecks-cycle-time/)
+- https://www.coupa.com/blog/coupa-benchmark-requisition-to-approval-workflow-times : HTTP 403.
+- https://www.apqc.org/resources/blog/how-hidden-payment-delays-disrupt-cash-cycle : HTTP 403.
+- https://www.apqc.org/resource-library/resource/hidden-delays-slow-payments-and-strain-cash-flow : HTTP 403.
+- https://dl.eusset.eu/items/5af5c8ef-b5aa-441a-bec9-302374165cb5 : page de défi « Anubis », « Access Denied ».
+- https://core.ac.uk/download/228196395.pdf : HTTP 403.
+- https://ojs.ruc.dk/index.php/pdc/article/view/75/67 : HTTP 503.
+- https://www.forrester.com/blogs/16-05-24-is_mobile_approval_an_oxymoron : HTTP 404.
+- https://www.medius.com/media/q3cnt2ny/ardent-partners-ap-metrics-that-matter-report-medius.pdf : taille maximale dépassée.
+- https://sback.it/publications/icse2018seip.pdf : contenu vide.
+- https://plg.uwaterloo.ca/~migod/846/current/summaries/10-Youssef-GoogleCodeReview-slides.pdf : PDF non rendu en texte, non exploité.
 
-Après ces trois échecs identiques, aucune autre lecture n'a été tentée hors de `www.microsoft.com` (consigne du
-message d'erreur). Pour ouvrir les sources du § B, ces domaines devraient être autorisés dans les réglages réseau.
+Les trois hôtes injoignables au tour 1 : arxiv.org et stampli.com se lisent ici ; coupa.com refuse (403).
+
+Les PDF de R5-34 à R5-36 et R5-38 n'étaient pas rendus en texte par WebFetch : ils ont été lus page par page avec
+l'outil Read sur le fichier que WebFetch avait enregistré.
+
+### 5 bis. Textes adressés aux agents
+
+Aucun relevé dans les pages lues.
 
 ## 6. Compte
 
-- Recherches : 25 / 25.
-- Documents lus : 8 (1 page WorkLab, 1 fiche d'article sans point propre, 6 articles ou rapports PDF). Iqbal et Horvitz
-  lu en entier, Venolia pages 1-10 sur 11, Williams, Sarrafzadeh (x2) en entier, « Bored Mondays » pages 1-8.
-- Points : 33 (24 sur page lue, 9 extraits seuls). Par type : E 8, U 0, T 25, P 0.
-- Langues : anglais pour toutes les sources retenues ; une recherche en français sans résultat utile ; arabe non cherché.
+- Recherches : tour 1, 25 / 25 ; tour 1 bis, 15 / 15.
+- Documents : 8 au tour 1 ; 19 ouverts et lisibles au tour 1 bis (dont 3 sans point : page Google, Hostinger, une
+  ethnographie d'un centre d'ambulances hors sujet).
+- Points sur page lue : 44 (24 du tour 1, 20 du tour 1 bis). Par type : E 2, U 0, T 34, P 8. (R5-26 et R5-26b comptés
+  comme deux points.)
+- Pistes non lues : 5 (R5-25, R5-45 à R5-48).
+- Langues : anglais pour toutes les sources retenues ; une recherche en français par tour ; arabe non cherché.
