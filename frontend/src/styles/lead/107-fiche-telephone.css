@@ -142,6 +142,11 @@
   .lw-fiche-ligne[aria-expanded="true"] > .lw-fiche-ligne__chevron { transform: rotate(90deg); }
 }
 
+/* La page hôte fixe la taille de l'étoile de favori : la fiche lui rend sa cible tactile. */
+@media (pointer: coarse), (max-width: 767px) {
+  .route-fade:has(> .lw-page) > div:not(.lw-page) button { min-width: var(--cible); min-height: var(--cible); }
+}
+
 /* L5F-241 — la barre du pouce : Note, WhatsApp, puis Appeler (le seul or), 52 px. */
 .lw-root.crm-jetons .lw-thumbbar {
   gap: 8px;
