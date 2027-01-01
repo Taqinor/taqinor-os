@@ -47,8 +47,9 @@ export default function MessagesSection({
           <SectionTitle label="Niveaux de relance" icon={<><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>}/>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
             Seuils de retard (en jours) pour relancer les factures impayées.
-            Vue / consigne / impression uniquement — aucun envoi automatique.
-            Le message est utilisé comme consigne/modèle pour ce niveau.
+            Un niveau par e-mail part tout seul au client, avec ce message s&apos;il
+            est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
+            à votre équipe.
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
@@ -176,7 +177,7 @@ export default function MessagesSection({
                   </Button>
                 )}
                 {/* L776 — remettre le texte d'origine de ce modèle. */}
-                {resetMessage && (
+                {peutModifier && resetMessage && (
                   <Button type="button" size="sm" variant="outline"
                           onClick={() => resetMessage(m)}>
                     <RotateCcw className="size-3.5" aria-hidden="true" /> Remettre le texte d&apos;origine

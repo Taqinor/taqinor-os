@@ -158,7 +158,7 @@ export default function EmailSection() {
                 <span>Compte d'envoi configuré.</span></>
             ) : (
               <><AlertCircle className="size-4 text-amber-600" />
-                <span>Aucun compte d'envoi configuré — envoi inactif (NO-OP).</span></>
+                <span>Aucun compte d'envoi branché : aucun e-mail ne part.</span></>
             )}
           </div>
           <div className="mt-2 text-[11.5px] text-muted-foreground">
@@ -191,7 +191,7 @@ export default function EmailSection() {
                 <span>Capture entrante configurée.</span></>
             ) : (
               <><AlertCircle className="size-4 text-amber-600" />
-                <span>Capture entrante inactive (NO-OP).</span></>
+                <span>Les réponses des clients ne sont pas lues : aucune boîte branchée.</span></>
             )}
           </div>
           )}

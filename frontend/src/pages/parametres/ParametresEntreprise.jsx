@@ -499,7 +499,7 @@ export default function ParametresEntreprise() {
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
-      toastErreurNonAffichee(e, 'Réinitialisation impossible.')
+      toastErreurNonAffichee(e, "Texte d'origine non remis.")
     }
   }
 
