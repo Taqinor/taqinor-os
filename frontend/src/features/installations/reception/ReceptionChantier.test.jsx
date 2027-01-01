@@ -1340,8 +1340,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
     const { data: ligne } = reponseContrat('installations', 'chantier_reserve_photo')
     // La création ne sert pas `photo` (`reserve_contrat`) : elle se joint après.
-    const { photo: _jointe, ...sansPhoto } = ligne
-    const creee = { ...sansPhoto, id: 40, description: 'Cache du coffret' }
+    const { photo: _jointe, ...creee } = { ...ligne, id: 40, description: 'Cache du coffret' }
     const coupure = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
     const photo = new File(['x'], 'coffret.jpg', { type: 'image/jpeg' })
     const saisir = async () => {
