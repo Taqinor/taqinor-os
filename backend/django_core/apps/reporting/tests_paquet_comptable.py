@@ -113,8 +113,8 @@ class PaquetTests(PaquetBase):
         self.assertIn('à confirmer', corps['regime_tva'])
         self.assertEqual([f['reference'] for f in corps['factures_sans_pdf']], [simple.reference])
         self.assertFalse(self.piece(corps, 'factures_pdf')['controle']['conforme'])
-        self.assertEqual(set(corps), set(contrat('paquet_comptable.json')))
-        self.assertEqual(set(journal), set(contrat('paquet_comptable.json')['pieces'][0]))
+        self.assertEqual(set(corps), set(contrat('paquet_comptable.json')['exemple']))
+        self.assertEqual(set(journal), set(contrat('paquet_comptable.json')['exemple']['pieces'][0]))
 
     def test_archive_fichiers_et_rien_n_est_ecrit(self):
         multi, simple = self.mois_rempli()

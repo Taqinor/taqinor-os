@@ -1,6 +1,6 @@
 import { createElement, lazy } from 'react'
 import {
-  Banknote, BarChart3, FileText, HardHat, Inbox, Mail, Scale, ScrollText,
+  Banknote, BarChart3, FileText, HardHat, Inbox, Mail, Package, Scale, ScrollText,
   Share2, Sheet, Sunrise, Table2, Target, Timer, TrendingUp, Tv, UserCheck, Users, Wrench,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
@@ -49,6 +49,7 @@ const MesChiffresPage = lazy(() => import('../../pages/reporting/MesChiffresPage
 const Reporting = lazy(() => import('../../pages/Reporting').then((m) => ({ default: m.Component })))
 const Rapports = lazy(() => import('../../pages/Rapports').then((m) => ({ default: m.Component })))
 const BalanceAgeePage = lazy(() => import('../../pages/reporting/BalanceAgeePage'))
+const PaquetComptablePage = lazy(() => import('../../pages/reporting/PaquetComptablePage'))
 const CommercialDashboard = lazy(() => import('../../pages/reporting/CommercialDashboard'))
 const CohortsPage = lazy(() => import('../../pages/reporting/CohortsPage'))
 const DashboardConfigPage = lazy(() => import('../../pages/reporting/DashboardConfigPage'))
@@ -101,6 +102,7 @@ const config = {
       { to: '/reporting',            label: 'Reporting',        k: 'nav.reporting',  icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
       { to: '/rapports',             label: 'Rapports',         k: 'nav.rapports',   icon: navIcon(FileText),    roles: ['responsable','admin'] },
       { to: '/reporting/balance-agee', label: 'Balance âgée',   k: 'nav.balance_agee', icon: navIcon(Scale),  roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
+      { to: '/reporting/paquet-comptable', label: 'Paquet comptable', k: 'nav.paquet_comptable', icon: navIcon(Package), roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
       { to: '/reporting/commercial', label: 'Tableau commercial', k: 'nav.tableau_commercial', icon: navIcon(TrendingUp), roles: ['responsable','admin'] },
       // WIR84 — écran consommateur des agrégateurs Quote-to-Cash de `ventes`.
       { to: '/reporting/quote-to-cash', label: 'Quote-to-Cash', k: 'nav.quote_to_cash', icon: navIcon(Banknote), roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
@@ -141,6 +143,7 @@ const config = {
   titles: [
     ['/reporting/matin', 'Regard du matin'],
     ['/reporting/mes-chiffres', 'Mes chiffres'],
+    ['/reporting/paquet-comptable', 'Paquet comptable'],
     ['/reporting/commercial', 'Tableau commercial'],
     ['/reporting/cohortes', 'Cohortes'],
     ['/reporting/dashboards', 'Tableaux de bord'],
@@ -156,6 +159,7 @@ const config = {
     { path: '/rapports', component: Rapports },
     // AARG72 — droit de lecture des factures (LectureFactures côté serveur).
     { path: '/reporting/balance-agee', component: BalanceAgeePage, roles: RESPONSABLE_ADMIN, perm: 'ventes_voir', permRepliPalier: true },
+    { path: '/reporting/paquet-comptable', component: PaquetComptablePage, roles: RESPONSABLE_ADMIN, perm: 'ventes_voir', permRepliPalier: true },
     { path: '/reporting/commercial', component: CommercialDashboard, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/quote-to-cash', component: QuoteToCashPage, roles: RESPONSABLE_ADMIN, perm: 'ventes_voir', permRepliPalier: true },
     { path: '/reporting/cohortes', component: CohortsPage, roles: RESPONSABLE_ADMIN },
