@@ -60,10 +60,10 @@ function makeStore(bonsCommande = [], auth = {}) {
   })
 }
 
-function renderPage(bonsCommande, auth) {
+function renderPage(bonsCommande, auth, entree = '/ventes/bons-commande') {
   return render(
     <Provider store={makeStore(bonsCommande, auth)}>
-      <MemoryRouter><BonCommandeList /></MemoryRouter>
+      <MemoryRouter initialEntries={[entree]}><BonCommandeList /></MemoryRouter>
     </Provider>,
   )
 }
@@ -185,5 +185,14 @@ describe('BonCommandeList — une pastille distincte par statut', () => {
   it('colore chaque statut de vente (StatusPill), libellé conservé', () => {
     expect(['en_attente', 'confirme', 'livre', 'emise', 'annulee'].map(statusTone))
       .toEqual(['warning', 'info', 'success', 'info', 'danger'])
+  })
+})
+
+describe('BonCommandeList — lien depuis un devis (?q=)', () => {
+  it('ouvre la liste filtrée sur le bon de commande demandé', () => {
+    renderPage([BC_AVEC_RELIQUAT, { ...BC_AVEC_RELIQUAT, id: 2, reference: 'BC-2026-002' }],
+      undefined, '/ventes/bons-commande?q=BC-2026-002')
+    expect(screen.getByText('BC-2026-002')).toBeInTheDocument()
+    expect(screen.queryByText('BC-2026-001')).toBeNull()
   })
 })

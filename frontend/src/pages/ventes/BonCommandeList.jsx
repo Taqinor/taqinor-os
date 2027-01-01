@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Plus, FilePlus2, PackageX, ShoppingCart } from 'lucide-react'
 // APX11 — en-tête unique VX28 + accent de module (identité Ventes).
 // APX13 — la chaîne documentaire devis→BC→facture, visible ici aussi.
@@ -69,7 +69,9 @@ export default function BonCommandeList() {
   const estDirecteur = useEstDirecteur()
 
   const [activeTab, setActiveTab] = useState('tous')
-  const [search, setSearch]       = useState('')
+  // Lien depuis la ligne d'un devis : ?q=<référence> pré-remplit la recherche.
+  const [searchParams] = useSearchParams()
+  const [search, setSearch]       = useState(() => searchParams.get('q') ?? '')
   const [actionId, setActionId]   = useState(null)
   const [showForm, setShowForm]   = useState(false)
   const [editBC, setEditBC]       = useState(null)

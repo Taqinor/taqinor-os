@@ -313,7 +313,7 @@ export default function DevisRow({ d, ctx }) {
             {d.bon_commande_etat?.exists && (
               <button
                 type="button"
-                onClick={() => navigate('/ventes/bons-commande')}
+                onClick={() => navigate(`/ventes/bons-commande?q=${encodeURIComponent(d.bon_commande_etat.reference)}`)}
                 title={`Bon de commande ${d.bon_commande_etat.reference} — ${d.bon_commande_etat.statut_display}`}
                 className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-xs font-medium hover:bg-muted"
               >
@@ -325,7 +325,7 @@ export default function DevisRow({ d, ctx }) {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => navigate('/ventes/factures')}
+                onClick={() => navigate(`/ventes/factures?q=${encodeURIComponent(f.reference)}`)}
                 title={`Facture ${f.reference} — ${f.statut_display}`}
                 className="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-xs font-medium text-success hover:bg-success/20"
               >
