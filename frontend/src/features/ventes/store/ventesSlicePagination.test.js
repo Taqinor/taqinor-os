@@ -200,6 +200,7 @@ describe('T4-X4-005 — fetchDevis(requete) : une page et sa synthèse', () => {
       expect(s.getState().ventes.devis.map((d) => d.id)).toEqual([1, 2, 3])
       expect(s.getState().ventes.devisRequete).toBeNull()
       const tard = s.dispatch(fetchDevis())
+      await partie(faites, 3)
       const liste = s.dispatch(fetchDevis(autre))
       await partie(faites, 4)
       faites[3].oui(lignes([7], 1)); await liste
