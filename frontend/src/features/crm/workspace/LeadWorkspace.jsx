@@ -554,12 +554,17 @@ export default function LeadWorkspace({
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">
               <div className="lw-haut">
-                <div className="lw-piece lw-skeleton-pane"><SkeletonLine /><SkeletonLine /></div>
-                <div className="lw-skeleton-pane"><SkeletonCard /></div>
+                <div className="lw-piece lw-haut-gauche lw-skeleton-pane">
+                  <SkeletonLine /><SkeletonLine /><SkeletonText lines={3} />
+                </div>
+                <div className="lw-haut-droite lw-skeleton-pane"><SkeletonCard /></div>
               </div>
               <div className="lw-bas">
-                <div className="lw-piece lw-skeleton-pane"><SkeletonText lines={5} /></div>
-                <div className="lw-skeleton-pane"><SkeletonCard /></div>
+                <div className="lw-piece lw-bas-gauche lw-skeleton-pane"><SkeletonText lines={8} /></div>
+                <div className="lw-zone lw-bas-droite lw-skeleton-pane">
+                  <div className="lw-piece"><SkeletonCard /></div>
+                  <div className="lw-piece lw-skeleton-pane"><SkeletonText lines={5} /></div>
+                </div>
               </div>
             </div>
           )}
