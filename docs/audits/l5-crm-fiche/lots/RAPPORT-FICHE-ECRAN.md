@@ -4,31 +4,34 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Où en est la branche (01/01/2027, vers 17:40 UTC)
+## Où en est la branche (01/01/2027, vers 18:10 UTC)
 
-- **La page suit maintenant le plan de la maquette** (assemblage 1 fusionné) : bandeau (rond, nom · ville, type, téléphone,
-  WhatsApp, « suivie par … », rang dans la liste, menu « ⋯ »), étapes en cinq barres + chiffres du dossier, panneau
-  « Prochaine action », fil du lead avec la zone de note, bloc Énergie, « Le reste de la fiche ». Clair et sombre existent.
-  Vu sur captures à 1440 × 900 (clair, sombre) et 390 × 844 : conforme dans les grandes lignes ; restent les écarts
-  listés sous « Ce qui reste à l'écran ».
-- **Refusions faites** : `l5-crm-fiche/fiche-moteur` (a02210e0d9) et `l5-crm-fiche/lot-3-serveur` (6b5c841cfd), sans conflit.
-  `l5-crm-fiche/lot-3-liste` : absente de GitHub à 17:20 UTC.
-- **En cours** : assemblage 2A (état « Modifié / Enregistrement… / ✓ Enregistré », bandeau de conflit du moteur, bandeau
-  des champs faux, demandes E-1 à E-7 du moteur) et 2B (zone de note sur une ligne à place fixe, haut en une seule pièce,
-  un seul champ responsable et relance, chiffres uniques). Ensuite : téléphone (L5F-240, 241, 242), finitions
-  (L5F-243, 244, 245, 197, 198, 199, 226, 228), `discussion-ouverte`.
-- **PR** : pas encore ouverte (la PR 1819 n'est pas fusionnée à 17:20 UTC).
+- **La page suit le plan de la maquette**, en clair et en sombre : bandeau, étapes en cinq barres + chiffres du dossier
+  (une seule pièce), panneau « Prochaine action », fil du lead avec la note sur une ligne à place fixe, bloc Énergie,
+  « Le reste de la fiche ». Assemblages 1, 2A et 2B fusionnés (tête 80b33722b4, poussée).
+- **Refusions faites** : `l5-crm-fiche/fiche-moteur` (a02210e0d9) et `l5-crm-fiche/lot-3-serveur` (6b5c841cfd), sans conflit ;
+  aucun commit plus récent à 18:00 UTC. `l5-crm-fiche/lot-3-liste` : absente de GitHub à 18:00 UTC.
+- **En cours** : passe téléphone (L5F-240, 241, 242) et finitions (L5F-197, 199, 226, 228, 245, ménage des règles mortes).
+  Ensuite : L5F-243, 244, 198, `discussion-ouverte`, contrôle E (trois leads, relecteur neuf).
+- **PR** : pas encore ouverte (la PR 1819 est ouverte, non fusionnée, à 18:00 UTC).
+- **Garde rouge hors de mes fichiers** : `check_duplicats_litteraux.py` (fichiers de la session moteur, demande 6). Elle
+  bloquera la CI de la PR tant que la session moteur ne l'a pas corrigée.
 - **Pile locale** : elle tourne dans cet environnement (Postgres, Redis, Django, données de démonstration ; stockage de
   fichiers simulé). Les specs Playwright et les captures se jouent dessus.
 
-### Ce qui reste à l'écran (vu sur captures, en cours de correction)
+### Ce qui reste à l'écran (mesuré par la lane 2B, pas encore corrigé)
 
-- Le haut est en deux cartes, la maquette en dessine une seule ; « Devis auto » et « Calepinage » sont sur leur ligne.
-- La zone de note est plus haute que la maquette ; une ligne « Ajouter un point de contact » s'insère avant le fil.
-- « ✓ Enregistré » n'est pas écrit au repos dans le bandeau.
-- Téléphone : bandeau trop haut, barre du pouce à redessiner (ordre Note · WhatsApp · Appeler, or, 52 px), carte « La fiche ».
+- Lead avec deux bandeaux (dont « doublon probable », qui arrive tard) : la note descend de 67 px après l'ouverture
+  (603 → 670 à 1440 × 900) et la zone d'édition déborde de 56 px. Avec un seul bandeau : 0 px, deux zones de défilement,
+  la page ne glisse pas. L5F-220 et L5F-221 ne sont donc PAS tenues dans ce cas.
+- `missingFields.js` vise encore le champ `lf-relance-date`, absent quand une étape de cadence est ouverte.
+- Le texte d'invite de la note est coupé quand le menu de l'ERP est ouvert ; « Devis et conception » est tronqué dans
+  la liste des groupes.
+- Téléphone : bandeau trop haut, barre du pouce à redessiner (en cours).
 - Au-dessus de la fiche en pleine page, la coque laisse une bande vide avec une étoile (environ 90 px) : elle vient de
   `LeadDetailPage.jsx`, hors de mes fichiers (demande plus bas).
+- `e2e/mobile.spec.js` MB6 (ligne 421) échoue sur la base d'essai chargée (362 leads à traiter : le lead créé n'est pas
+  dans les lignes affichées). Cause probable, non vérifiée sur une base propre ; la liste n'est pas dans mes fichiers.
 
 ## Tâches
 
@@ -63,6 +66,13 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 | L5F-287 (part fil) | défaut confirmé et corrigé | « Chargement du journal… » au lieu de « Aucune activité » pendant la lecture (4577fb87, 2cbb01a0) | recherche sans résultat et plantage de la liste au téléphone : à rejouer sur la pile |
 | L5F-258, 259, 235 | composant fait | `PanneauAction.test.jsx` (:37 à :220), `MessagePrepare.test.jsx` (:46-100) | pose dans la page ; `discussion-ouverte` ; contrôle E |
 | L5F-225, 227 | composant fait | `BlocEnergie.test.jsx` (:25, :33, :47, :122), `ManqueDevis.test.jsx` (:31, :45, :52) | pose dans la page ; contrôle E |
+
+| État d'enregistrement, conflit, champs faux (2A) | fait côté code | `LeadWorkspace.etatEnregistrement.test.jsx`, `BandeauConflit.jsx`, `BandeauChampsFaux.jsx`, `numeroCherchable.js` (doublon dès 8 chiffres) | contrôle E |
+| Haut en une pièce | fait | ce79011deb, 9a9fb1bd0e ; `hautUnePiece.test.mjs` ; étapes sur une ligne à 1366 avec le menu de l'ERP ouvert (vu à l'écran) | — |
+| L5F-220, 194, 285 | fait, sauf un cas | b22141111b, 90f99c7ae8, d5f99d6ea5, f5d744f86f, fc248a4442 ; déplacement de la note mesuré toutes les 100 ms pendant 5 s : 0 px sur deux leads à 1440 et 1366, 0 px sur 9 ouvertures à 390 × 844 | lead à deux bandeaux : 67 px (voir plus haut) ; non remesuré après L5F-216 et 229 |
+| L5F-221 | fait, sauf un cas | b2377bc289, 7dc7f77b11 ; `zonesDefilement.test.mjs` ; lead à un bandeau : 2 zones, la page ne glisse pas | lead à deux bandeaux : 3 zones, débordement de 56 px |
+| L5F-216 | fait côté code | 58672a8382, eb1d3f53ed ; `LeadWorkspace.unSeulChamp.test.jsx` : un seul responsable, « Relance le » masqué quand une étape est ouverte, dates du journal en clair | `missingFields.js` et `lf-relance-date` |
+| L5F-229 | fait | e943874b6d, 6e9c7f242c ; relevé sur trois leads : facture (4 endroits, une source), puissance (libellé « avec / sans batterie » ajouté), montant (« Montant estimé » des faits renommé « Montant du devis » car c'est le devis, pas le champ saisi) | onglet Devis non comparé (pas trouvé à l'écran) |
 
 Les autres tâches de la consigne ne sont pas commencées ou sont en cours : elles entrent dans ce tableau à mesure.
 
@@ -110,6 +120,12 @@ d'onglets ; les groupes s'ouvrent fermés à chaque lead) ; `?onglet=historique`
 - `python scripts/ci_guards.py stage-names` : la garde `test_ci_guards.py::TestControleBranche` (2 cas,
   « node:test interrompu ») est rouge DANS CET ENVIRONNEMENT aussi sur `origin/main` sans aucun de mes commits
   (`2 failed, 18 passed`, arbre de travail séparé à 6376250d) : cause d'environnement, à juger par la CI.
+
+- Tête 80b33722b4 (assemblages 1, 2A, 2B et refusions), dépôt principal : `npx vitest run src/features/crm src/pages/crm
+  src/providers src/ui` : « Test Files 268 passed (268), Tests 4234 passed (4234) » ; `npx eslint src e2e` : rien ;
+  `node --test "src/**/*.test.mjs"` : « pass 4630, fail 0 » ; `npm run check-hex` : OK. Lane 2B, sur son arbre : build OK,
+  `check_stages` et `check_ecrans_atteignables` OK, `leads` + `leads-board` + `leads-density` : 30 réussis, 1 ignoré ;
+  `mobile.spec.js` : 11 réussis, 1 échec (MB6, voir plus haut) ; `check_duplicats_litteraux` : rouge (demande 6).
 
 ## Demandes aux autres sessions
 
