@@ -13,6 +13,7 @@ import { fetchFactures, annulerFacture } from '../../../features/ventes/store/ve
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom } from '../../../lib/toast'
 import { toNumber } from '../../../lib/format'
+import { montantPropose, retenueDue } from './factureHelpers.js'
 import { toast } from '../../../ui'
 import { todayLocalIso } from '../../../lib/dateLocale.js'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
@@ -353,10 +354,13 @@ export default function useFactureGestes({ dispatch, confirm, lot, relire = () =
   const openEncaissementGroupe = () => {
     cleEncaissement.current = nouvelleCle()
     egErreurs.clearAll()
-    setEncaissementRepartition({})
+    // Une retenue de garantie ne se règle pas maintenant : chaque part est posée, pour que
+    // la répartition automatique ne la solde pas au passage.
+    setEncaissementRepartition(facturesEncaissables.some((f) => retenueDue(f) > 0)
+      ? Object.fromEntries(facturesEncaissables.map((f) => [f.id, String(montantPropose(f) ?? '')])) : {})
     setEncaissementForm({
       montant: String(facturesEncaissables.reduce(
-        (s, f) => s + toNumber(f.montant_du ?? 0), 0)),
+        (s, f) => s + toNumber(montantPropose(f) ?? 0), 0)),
       mode: 'virement', date: todayLocalIso(), reference: '',
     })
     setEncaissementOpen(true)

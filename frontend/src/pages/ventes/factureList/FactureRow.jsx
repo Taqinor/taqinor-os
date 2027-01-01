@@ -4,25 +4,37 @@
 import { Checkbox, StatusPill } from '../../../ui'
 import { formatMAD } from '../../../lib/format'
 import { dateCourte } from '../triListe.js'
-import { precisionStatut, resteAPayer, statutAffiche, typeFacture } from './vueFactures.js'
+import { precisionStatut, resteAPayer, retenueAPart, statutAffiche, texteRelance, typeFacture } from './vueFactures.js'
 import MenuFacture, { ActionDuMoment } from './MenuFacture'
 
-/** « rien » quand tout est réglé ; un brouillon ne réclame encore rien. */
+/** « rien » quand tout est réglé ; un brouillon ne réclame encore rien. La retenue de
+    garantie, due plus tard, est nommée sous le reste. */
 export function Reste({ f, decimals }) {
   if (f.statut === 'brouillon') return <span className="text-muted-foreground">—</span>
-  if (Number(resteAPayer(f)) === 0) return <span className="text-muted-foreground">rien</span>
-  return <strong className="font-semibold">{formatMAD(resteAPayer(f), { decimals })}</strong>
+  const retenue = retenueAPart(f)
+  return (
+    <>
+      {Number(resteAPayer(f)) === 0
+        ? <span className="text-muted-foreground">rien</span>
+        : <strong className="font-semibold">{formatMAD(resteAPayer(f), { decimals })}</strong>}
+      {retenue > 0 && (
+        <span className="block text-xs text-muted-foreground">+ retenue de garantie {formatMAD(retenue, { decimals, withSymbol: false })}</span>
+      )}
+    </>
+  )
 }
 
 export function EtatFacture({ f, aujourdhui }) {
   const { cle, libelle } = statutAffiche(f)
   const precision = precisionStatut(f, aujourdhui)
+  const relance = texteRelance(f, aujourdhui)
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <StatusPill status={cle} label={libelle} className="font-semibold" />
       {precision && (
         <span className={`text-xs ${cle === 'en_retard' ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{precision}</span>
       )}
+      {relance && <span className="basis-full text-xs text-muted-foreground">{relance}</span>}
     </span>
   )
 }
@@ -52,7 +64,7 @@ function CarteTelephone({ f, ctx }) {
       <span className="flex items-center gap-3">
         {ctx.choixMultiple && <CaseFacture f={f} ctx={ctx} />}
         <NomClient f={f} ctx={ctx} />
-        <span className="ml-auto shrink-0 tabular-nums">
+        <span className="ml-auto shrink-0 text-right tabular-nums">
           <span className="text-xs text-muted-foreground">Reste </span><Reste f={f} decimals={ctx.decimals} />
         </span>
       </span>
@@ -109,7 +121,6 @@ function CellulesACote({ f, ctx }) {
 
 export default function FactureRow({ f, ctx }) {
   const ouverte = String(ctx.factureOuverteId ?? '') === String(f.id)
-  const signalee = String(f.id) === String(ctx.highlightFactureId)
   // Toute la ligne ouvre la fiche, sauf ses boutons ; un clic venu d'un menu ou d'un
   // dialogue posé hors de la ligne (portail) n'est pas un clic sur la ligne.
   const ouvrir = (e) => {
@@ -117,11 +128,10 @@ export default function FactureRow({ f, ctx }) {
   }
   const Cellules = ctx.telephone ? CarteTelephone : ctx.factureOuverteId ? CellulesACote : CellulesBureau
   return (
-    // VX231(a) — ancre et surbrillance du lien ?facture=<id> (depuis les encaissements).
+    // VX231(a) — ancre du lien ?facture=<id> (depuis les encaissements).
     <tr id={`facture-row-${f.id}`} aria-current={ouverte ? 'true' : undefined} onClick={ouvrir} className={[
       'group cursor-pointer',
       ouverte ? 'bg-info/10 shadow-[inset_3px_0_0_var(--info)]' : '',
-      signalee ? 'ring-2 ring-inset ring-primary' : '',
     ].filter(Boolean).join(' ')}>
       <Cellules f={f} ctx={ctx} />
     </tr>

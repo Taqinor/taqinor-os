@@ -1,6 +1,7 @@
 // Ce que montre la liste des encaissements : vues, recherche, filtres, tri et total.
 // Pur (ni React ni réseau) ; les montants sont ceux du serveur, jamais recalculés.
 import { dateFr, enCentimes, lireMontantCherche, montantCorrespond, sansAccent, somme, trierPar } from '../triListe.js'
+import { montantPropose } from '../factureList/factureHelpers.js'
 
 // AUD132 / AFAC18 — un paiement rejeté OU annulé (erreur de saisie) sort du payé,
 // comme il sort de `Facture.montant_paye` côté serveur. Il reste visible et nommé.
@@ -52,11 +53,11 @@ export const totalRecu = (paiements) => somme(paiements.filter(estCompte), (p) =
 export function facturesAEncaisser(factures, q = '') {
   const texte = sansAccent(q)
   const montant = lireMontantCherche(q)
-  const exact = (f) => montant !== null && enCentimes(f.montant_du) === enCentimes(montant)
+  const exact = (f) => montant !== null && enCentimes(montantPropose(f)) === enCentimes(montant)
   return factures
     .filter((f) => ['emise', 'en_retard'].includes(f.statut) && f.encaissable !== false && enCentimes(f.montant_du) > 0)
     .filter((f) => !texte || sansAccent(f.client_nom).includes(texte) || sansAccent(f.reference).includes(texte)
-      || (montant !== null && (montantCorrespond(f.montant_du, montant) || montantCorrespond(f.total_ttc, montant))))
+      || (montant !== null && (montantCorrespond(montantPropose(f), montant) || montantCorrespond(f.total_ttc, montant))))
     .sort((a, b) => Number(exact(b)) - Number(exact(a))
       || String(a.date_echeance || '9999').localeCompare(String(b.date_echeance || '9999')) || b.id - a.id)
 }

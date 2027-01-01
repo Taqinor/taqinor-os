@@ -3,7 +3,7 @@
 import {
   dateCourte, enCentimes, lireMontantCherche, montantCorrespond, sansAccent, somme, trierPar,
 } from '../triListe.js'
-import { isOverdue, isPartiallyPaid, STATUTS_HORS_ENCAISSEMENT } from './factureHelpers.js'
+import { isOverdue, isPartiallyPaid, resteServi, retenueDue, STATUTS_HORS_ENCAISSEMENT } from './factureHelpers.js'
 
 export const VUES_FACTURES = [
   { cle: 'toutes', libelle: 'Toutes' },
@@ -19,9 +19,10 @@ export const ETATS_FACTURE = [
   { value: 'brouillon', label: 'Brouillons' },
   { value: 'emise', label: 'Émises, pas encore en retard' },
   { value: 'partielle', label: 'Partiellement payées' },
+  { value: 'a_relancer', label: 'En retard, à relancer' },
 ]
 
-export const TRIS_FACTURE = ['client', 'total', 'reste']
+export const TRIS_FACTURE = ['client', 'date', 'total', 'reste']
 
 // Anciennes adresses `?statut=` du tableau de bord et vues enregistrées avant les cinq onglets.
 const VUE_DE_STATUT = { en_retard: 'en_retard', overdue: 'en_retard', emise: 'a_payer', payee: 'payees', annulee: 'annulees' }
@@ -62,6 +63,9 @@ const DANS_ETAT = {
   brouillon: (f) => f.statut === 'brouillon',
   emise: (f) => f.statut === 'emise' && !isOverdue(f),
   partielle: isPartiallyPaid,
+  // Servi : échue, non contestée, non exclue des relances. C'est le groupe « factures en
+  // retard » de la page « À faire » (`?vue=en_retard&etat=a_relancer`).
+  a_relancer: (f) => f.a_relancer === true,
 }
 
 /** Recherche (référence, client, montant), type et état : ce que les onglets comptent. */
@@ -71,7 +75,7 @@ export function chercherFactures(factures, { q = '', type = '', etat = '' } = {}
   return factures.filter((f) => (!type || f.type_facture === type)
     && (!etat || DANS_ETAT[etat](f))
     && (!texte || sansAccent(f.reference).includes(texte) || sansAccent(f.client_nom).includes(texte)
-      || (montant !== null && (montantCorrespond(f.total_ttc, montant) || montantCorrespond(f.montant_du, montant)))))
+      || (montant !== null && (montantCorrespond(f.total_ttc, montant) || montantCorrespond(resteServi(f), montant)))))
 }
 
 /** `cible` : la facture d'un lien `?facture=` reste dans la liste, même annulée. */
@@ -82,8 +86,11 @@ export const compterVues = (factures) => Object.fromEntries(
   VUES_FACTURES.map(({ cle }) => [cle, factures.filter(DANS_VUE[cle]).length]))
 
 /** Reste à payer servi : zéro pour un brouillon (rien n'est encore réclamé). */
-export const resteAPayer = (f) => (estVivante(f) ? f.montant_du : 0)
+export const resteAPayer = (f) => (estVivante(f) ? resteServi(f) : 0)
 export const totalReste = (factures) => somme(factures, resteAPayer)
+/** Retenues de garantie des mêmes factures : dues plus tard, hors du reste à payer. */
+export const retenueAPart = (f) => (estVivante(f) ? retenueDue(f) : 0)
+export const totalRetenues = (factures) => somme(factures, retenueAPart)
 
 const rang = (f) => {
   if (!estVivante(f)) return f.statut === 'brouillon' ? 2 : 3
@@ -94,13 +101,14 @@ const rang = (f) => {
 function parUrgence(a, b) {
   const ecart = rang(a) - rang(b)
   if (ecart) return ecart
-  if (rang(a) === 0) return (b.jours_retard || 0) - (a.jours_retard || 0) || enCentimes(b.montant_du) - enCentimes(a.montant_du)
+  if (rang(a) === 0) return (b.jours_retard || 0) - (a.jours_retard || 0) || enCentimes(resteAPayer(b)) - enCentimes(resteAPayer(a))
   if (rang(a) === 1) return String(a.date_echeance || '9999').localeCompare(String(b.date_echeance || '9999'))
   return String(b.date_emission || '').localeCompare(String(a.date_emission || '')) || b.id - a.id
 }
 
 const LECTEURS = {
   client: (f) => f.client_nom ?? '',
+  date: (f) => f.date_emission ?? '',
   total: (f) => enCentimes(f.total_ttc),
   reste: (f) => enCentimes(resteAPayer(f)),
 }
@@ -133,4 +141,31 @@ export function precisionStatut(f, aujourdhui) {
   if (cle !== 'payee') return ''
   const dernier = paiementsComptes(f).map((p) => p.date_paiement || '').sort().at(-1)
   return dernier ? `le ${dateCourte(dernier, aujourdhui)}` : ''
+}
+
+/** La dernière relance, sur la ligne : un message préparé n'est jamais dit envoyé. */
+export function texteRelance(f, aujourdhui) {
+  if (!estVivante(f)) return ''
+  if (f.message_prepare_le) return `message préparé le ${dateCourte(f.message_prepare_le, aujourdhui)}`
+  return f.derniere_relance ? `relancée le ${dateCourte(f.derniere_relance, aujourdhui)}` : ''
+}
+
+const signe = (montant, sens) => ({ montant: Math.abs(montant) / 100, sens: montant < 0 ? -sens : sens })
+
+/** Ce qui sépare le montant facturé du reste, hors paiements (listés un par un) : chaque
+    ligne du décompte servi qui n'est pas nulle, avec son sens. */
+export function lignesDecompte(f) {
+  const d = f.decompte ?? {}
+  const ecart = enCentimes(d.ecart)
+  return [
+    ['Notes de débit', d.notes_debit, 1],
+    ['Escompte accordé', d.escomptes, -1],
+    ['Avances affectées', d.avances, -1],
+    ['Avoirs', d.avoirs ?? f.avoirs_total, -1],
+    ['Retenue à la source', d.retenues_subies, -1],
+    ['Abandon de créance', d.abandons, -1],
+    ['Retenue de garantie, due plus tard', d.retenue_garantie, -1],
+    [ecart < 0 ? 'Trop-perçu' : f.statut === 'annulee' ? 'Facture annulée' : 'Soldée sans paiement noté', d.ecart, -1],
+  ].filter(([, valeur]) => enCentimes(valeur) !== 0)
+    .map(([libelle, valeur, sens]) => ({ libelle, ...signe(enCentimes(valeur), sens) }))
 }

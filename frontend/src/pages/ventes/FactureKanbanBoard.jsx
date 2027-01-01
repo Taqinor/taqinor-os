@@ -1,4 +1,5 @@
 import { formatMAD } from '../../lib/format'
+import { resteAPayer } from './factureList/vueFactures.js'
 import { kanbanSummary } from './factureKanban'
 
 /* ZFAC9 — Vue kanban des factures par statut (pipeline visuel). Wiring/
@@ -61,9 +62,9 @@ export default function FactureKanbanBoard({ factures, today, onOpenFacture }) {
                         <span className="fkb-card-meta" title="Échéance">
                           {new Date(f.date_echeance).toLocaleDateString('fr-FR')}
                         </span>
-                      ) : f.montant_du != null && Number(f.montant_du) > 0 ? (
+                      ) : Number(resteAPayer(f)) > 0 ? (
                         <span className="fkb-card-meta" title="Montant dû">
-                          Dû {formatMAD(f.montant_du)}
+                          Dû {formatMAD(resteAPayer(f))}
                         </span>
                       ) : null}
                     </div>

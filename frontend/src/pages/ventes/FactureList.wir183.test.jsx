@@ -387,6 +387,18 @@ describe('WIR183 — ZFAC6 : encaissement groupé', () => {
       })))
   })
 
+  it('une retenue de garantie ne se solde pas au passage : part et total proposés la laissent de côté', async () => {
+    const user = userEvent.setup()
+    const retenue = { ...deux[0], montant_du: '12000.00', montant_exigible: '10800.00', decompte: { retenue_garantie: '1200.00' } }
+    renderList({ factures: [retenue, { ...deux[1], montant_du: '500.00', montant_exigible: '500.00' }] })
+    await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    await user.click(within(await screen.findByRole('region', { name: 'Actions factures en masse' }))
+      .getByRole('button', { name: 'Encaissement groupé' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Encaisser' }))
+    await waitFor(() => expect(api.encaissementGroupeFactures).toHaveBeenCalledWith(
+      expect.objectContaining({ montant: '11300', repartition: { 1: '10800.00', 3: '500.00' } })))
+  })
+
   it('après l’encaissement groupé, le total relit le serveur', async () => {
     // AERR3 (C-AERR-003) — mutant : retirer fetchFactures() du point de relecture ⇒ échec.
     await monterRelue({ ...emise, montant_du: 12000 }, [{ ...emise, montant_du: 3000 }])

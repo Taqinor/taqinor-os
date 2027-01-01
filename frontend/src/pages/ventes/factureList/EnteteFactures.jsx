@@ -74,6 +74,7 @@ export default function EnteteFactures({ factures, liste, compta, gestes, isAdmi
         <span data-testid="factures-total">
           {n} facture{n > 1 ? 's' : ''}, reste à payer{' '}
           <strong className="font-semibold tabular-nums text-foreground">{formatMAD(liste.total, { decimals: liste.decimals })}</strong>
+          {liste.retenues > 0 && <>, et {formatMAD(liste.retenues, { decimals: liste.decimals })} de retenues de garantie</>}
         </span>
       ) : undefined}
       // Une fiche ouverte porte le geste principal : l'en-tête n'en montre pas un second.

@@ -228,6 +228,15 @@ class PaiementSerializer(serializers.ModelSerializer):
             return None
         return f"{c.nom} {c.prenom or ''}".strip()
 
+    def to_representation(self, instance):
+        # Un règlement posé sur une facture ne porte pas de client en base : on
+        # sert celui de sa facture (comme ``client_nom``), sinon aucun écran ne
+        # retrouve les paiements d'un client.
+        data = super().to_representation(instance)
+        if data.get('client') is None and instance.facture_id:
+            data['client'] = instance.facture.client_id
+        return data
+
     class Meta:
         model = Paiement
         fields = '__all__'
@@ -416,6 +425,10 @@ class FactureSerializer(SameCompanyFKSerializerMixin,
     # la règle « encaissable » vit au serveur (LA porte unique), l'écran la lit.
     encaissable = serializers.SerializerMethodField()
     motif_non_encaissable = serializers.SerializerMethodField()
+    # V-F-05 — les lignes qui font le reste à payer (``decompte_facture``).
+    decompte = serializers.SerializerMethodField()
+    devis_accepte_le = serializers.DateField(
+        source='devis.date_acceptation', read_only=True, allow_null=True)
     # VNT91 — les blocs de la vente du PDF facture, lus par LA fonction du PDF
     # (``utils/pdf.contexte_vente_facture``), servis au DÉTAIL seulement
     # (``retrieve``) — jamais sur la liste paginée (un calcul par ligne = N+1).
@@ -470,6 +483,14 @@ class FactureSerializer(SameCompanyFKSerializerMixin,
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_motif_non_encaissable(self, obj):
         return self._motif_encaissement(obj)
+
+    @extend_schema_field(serializers.DictField(child=serializers.CharField()))
+    def get_decompte(self, obj):
+        from core.money import quantize_mad
+
+        from .selectors import decompte_facture
+        return {cle: str(quantize_mad(montant))
+                for cle, montant in decompte_facture(obj).items()}
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField(child=serializers.CharField())))
     def get_tva_par_taux(self, obj):
@@ -1045,6 +1066,32 @@ class FactureListeSerializer(FactureSerializer):
 
     situation_vente = None
     prochaines_echeances = None
+    # V-F-02 — la dernière relance sur la ligne : envoyée, ou message WhatsApp
+    # préparé que personne n'a encore confirmé (jamais dit « envoyé »).
+    derniere_relance = serializers.SerializerMethodField()
+    message_prepare_le = serializers.SerializerMethodField()
+    # La facture est-elle dans la file de relance (page « À faire », Relances) ?
+    a_relancer = serializers.SerializerMethodField()
 
     class Meta(FactureSerializer.Meta):
         pass
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_derniere_relance(self, obj):
+        jour = max((r.date for r in obj.relances.all()), default=None)
+        return jour.isoformat() if jour else None
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_message_prepare_le(self, obj):
+        from django.utils import timezone
+        notes = getattr(obj, 'rappels_prepares', None) or []
+        prepare = max((timezone.localtime(n.created_at).date() for n in notes), default=None)
+        relance = max((r.date for r in obj.relances.all()), default=None)
+        if prepare is None or (relance and relance >= prepare):
+            return None
+        return prepare.isoformat()
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_a_relancer(self, obj):
+        from .recouvrement import facture_en_retard_a_relancer
+        return facture_en_retard_a_relancer(obj)

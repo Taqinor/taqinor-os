@@ -1,7 +1,7 @@
 {
   "endpoint": "GET /api/django/ventes/factures/",
   "forme_serveur": "partielle",
-  "pourquoi": "AFAC2 (C-AFAC-003) — seule une facture ÉMISE ou EN RETARD s'encaisse. La règle vit au SERVEUR (porte unique `exiger_facture_encaissable`, AFAC9) ; l'écran (ligne facture, encaissement groupé, « Payer en ligne », « Demander un paiement carte » — AFAC10) LIT `encaissable` au lieu de décider seul (`montant_du > 0 && statut !== 'annulee'`, brouillon compris). Chaque facture de la liste (et du détail) porte deux clés additives : `encaissable` (booléen) et `motif_non_encaissable` (phrase française prête à afficher, ou null quand la facture est encaissable). Le libellé du motif lié au délai légal CAD122 suit la décision AFAC86.",
+  "pourquoi": "AFAC2 (C-AFAC-003) — seule une facture ÉMISE ou EN RETARD s'encaisse. La règle vit au SERVEUR (porte unique `exiger_facture_encaissable`, AFAC9) ; l'écran (ligne facture, encaissement groupé, « Payer en ligne », « Demander un paiement carte » — AFAC10) LIT `encaissable` au lieu de décider seul (`montant_du > 0 && statut !== 'annulee'`, brouillon compris). Chaque facture de la liste (et du détail) porte deux clés additives : `encaissable` (booléen) et `motif_non_encaissable` (phrase française prête à afficher, ou null quand la facture est encaissable). Le libellé du motif lié au délai légal CAD122 suit la décision AFAC86. L5 Ventes lot 9 (V-F-05) — `montant_exigible` est le RESTE À PAYER affiché partout ; `decompte` en donne chaque ligne (facture + notes_debit − toutes les autres = reste), la retenue de garantie non libérée nommée à part. Sur la LISTE seulement : `derniere_relance`, `message_prepare_le` (rappel préparé, pas encore confirmé envoyé) et `a_relancer` (échue, non contestée, non exclue : la file de la page « À faire »).",
   "exemple": {
     "id": 118,
     "reference": "FAC-2026-10-0007",
@@ -25,5 +25,33 @@
     "montant_du": "0.00",
     "encaissable": false,
     "motif_non_encaissable": "Facture soldée : plus rien à encaisser."
+  },
+  "exemple_retenue_garantie": {
+    "id": 121,
+    "reference": "FAC-2026-10-0009",
+    "statut": "en_retard",
+    "total_ttc": "12000.00",
+    "montant_paye": "0.00",
+    "montant_du": "12000.00",
+    "montant_exigible": "10800.00",
+    "encaissable": true,
+    "motif_non_encaissable": null,
+    "decompte": {
+      "facture": "12000.00",
+      "notes_debit": "0.00",
+      "paiements": "0.00",
+      "escomptes": "0.00",
+      "avances": "0.00",
+      "retenues_subies": "0.00",
+      "avoirs": "0.00",
+      "abandons": "0.00",
+      "retenue_garantie": "1200.00",
+      "ecart": "0.00",
+      "reste": "10800.00"
+    },
+    "devis_accepte_le": null,
+    "derniere_relance": null,
+    "message_prepare_le": "2026-12-21",
+    "a_relancer": true
   }
 }

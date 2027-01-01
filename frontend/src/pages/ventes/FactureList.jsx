@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { FileWarning, Plus, ReceiptText } from 'lucide-react'
 import { fetchFactures, emettreFacture } from '../../features/ventes/store/ventesSlice'
 import { Button, Card, EmptyState } from '../../ui'
@@ -63,18 +63,14 @@ function ListeVide({ liste, onNouvelle }) {
   )
 }
 
-/* VX231(a) — `?facture=<id>` (lien des Encaissements) : la ligne est amenée à l'écran et
-   signalée trois secondes. Elle reste dans la liste même si sa vue l'écarterait. */
-function useFactureSignalee(factures) {
-  const [searchParams] = useSearchParams()
-  const [signaleeId, setSignaleeId] = useState(() => searchParams.get('facture') || null)
+/* VX231(a) — au premier affichage, la ligne de la facture ouverte par un lien est amenée à l'écran. */
+function useLigneOuverteVisible(id) {
+  const fait = useRef(false)
   useEffect(() => {
-    if (!signaleeId || factures.length === 0) return undefined
-    document.getElementById(`facture-row-${signaleeId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    const t = setTimeout(() => setSignaleeId(null), 3000)
-    return () => clearTimeout(t)
-  }, [signaleeId, factures.length])
-  return { signaleeId, cible: searchParams.get('facture') || '' }
+    if (!id || fait.current) return
+    fait.current = true
+    document.getElementById(`facture-row-${id}`)?.scrollIntoView({ block: 'nearest' })
+  }, [id])
 }
 
 export default function FactureList() {
@@ -92,9 +88,9 @@ export default function FactureList() {
   const gestes = useFactureGestes({ dispatch, confirm, lot, relire })
   const compta = useFactureCompta()
   const echeance = useEcheanceFacture(relire)
-  const { signaleeId, cible } = useFactureSignalee(factures)
-  const liste = useVueFactures(factures, cible)
+  const liste = useVueFactures(factures)
   const { ouverte, visibles } = liste
+  useLigneOuverteVisible(ouverte?.id)
 
   const [showForm, setShowForm] = useState(false)
   const [editFacture, setEditFacture] = useState(null)
@@ -128,7 +124,7 @@ export default function FactureList() {
     selectedIds: lot.selectedIds, toggleSelect: lot.toggleSelect, choixMultiple,
     openPayModal: setPayTarget, openNoteDebit: setNoteDebitTarget,
     today: todayLocalIso(), decimals: liste.decimals,
-    ouvrirFacture: liste.ouvrir, factureOuverteId: ouverte?.id ?? null, highlightFactureId: signaleeId,
+    ouvrirFacture: liste.ouvrir, factureOuverteId: ouverte?.id ?? null,
   }
 
   const pageHeader = (

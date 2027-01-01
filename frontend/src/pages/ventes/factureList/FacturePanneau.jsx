@@ -11,7 +11,7 @@ import ventesApi from '../../../api/ventesApi'
 import { useActionsVente } from '../../../features/ventes/vente/useActionsVente'
 import HistoriqueActivitesListe from '../HistoriqueActivitesListe'
 import { dateCourte, enCentimes } from '../triListe.js'
-import { precisionStatut, resteAPayer, statutAffiche, typeFacture } from './vueFactures.js'
+import { lignesDecompte, precisionStatut, resteAPayer, retenueAPart, statutAffiche, typeFacture } from './vueFactures.js'
 import MenuFacture, { ActionDuMoment, BoutonPdfFacture } from './MenuFacture'
 import useFicheFacture, { derniereRelance } from './useFicheFacture.js'
 
@@ -82,8 +82,10 @@ function CetteFacture({ f, ctx, mad }) {
           </Montant>
         )
       })}
-      {enCentimes(f.avoirs_total) > 0 && <Montant libelle="Avoirs">{`− ${mad(f.avoirs_total)}`}</Montant>}
-      <Montant libelle="Reste sur cette facture" fort>{mad(resteAPayer(f))}</Montant>
+      {lignesDecompte(f).map(({ libelle, montant, sens }) => (
+        <Montant key={libelle} libelle={libelle}>{`${sens < 0 ? '−' : '+'} ${mad(montant)}`}</Montant>
+      ))}
+      <Montant libelle="Reste sur cette facture" fort>{f.statut === 'brouillon' ? 'rien avant l’émission' : mad(resteAPayer(f))}</Montant>
       <Echeance f={f} ctx={ctx} />
       {actions.erreur && <p role="alert" data-testid="facture-erreur" className="text-sm text-destructive">{actions.erreur.message}</p>}
     </Section>
@@ -132,12 +134,12 @@ function EtapeVente({ libelle, detail, faite }) {
   )
 }
 
-function TouteLaVente({ f, vente, mad }) {
+function TouteLaVente({ f, vente, mad, aujourdhui }) {
   const court = (v) => mad(v, false)
   return (
     <Section titre="Toute la vente">
       <ol className="my-2 flex items-start gap-2">
-        <EtapeVente libelle="Devis" detail="accepté" faite />
+        <EtapeVente libelle="Devis" detail={f.devis_accepte_le ? `accepté le ${dateCourte(f.devis_accepte_le, aujourdhui)}` : 'accepté'} faite />
         <EtapeVente libelle="Facturé" detail={court(vente.emis_ttc)} faite={enCentimes(vente.emis_ttc) > 0} />
         <EtapeVente libelle="Payé" detail={court(vente.paye_ttc)} faite={enCentimes(vente.reste_a_payer_ttc) <= 0} />
       </ol>
@@ -145,6 +147,7 @@ function TouteLaVente({ f, vente, mad }) {
       <Montant libelle="Facturé">{mad(vente.emis_ttc)}</Montant>
       <Montant libelle="Payé">{mad(vente.paye_ttc)}</Montant>
       <Montant libelle="Reste à payer" fort>{mad(vente.reste_a_payer_ttc)}</Montant>
+      {retenueAPart(f) > 0 && <Montant libelle="dont retenue de garantie, due plus tard">{mad(retenueAPart(f))}</Montant>}
       {f.devis && (
         <Link to={`/ventes/devis?devis=${encodeURIComponent(f.devis)}`}
           className="mt-1 w-fit text-sm text-info underline-offset-4 hover:underline">
@@ -181,7 +184,7 @@ function Suite({ f, ctx, mad }) {
   return (
     <>
       {f.statut !== 'brouillon' && <DerniereRelance f={f} ctx={ctx} fiche={fiche} relireFiche={relireFiche} />}
-      {fiche.detail.situation_vente && <TouteLaVente f={f} vente={fiche.detail.situation_vente} mad={mad} />}
+      {fiche.detail.situation_vente && <TouteLaVente f={f} vente={fiche.detail.situation_vente} mad={mad} aujourdhui={ctx.today} />}
       <details className="border-t border-border py-4">
         <summary className="min-h-10 cursor-pointer text-sm font-semibold focus-ring">Historique</summary>
         {fiche.historique.length

@@ -9,6 +9,7 @@ import { AlerteErreur } from '../../../ui/AlertesServeur'
 import { RechercheListe } from '../gabaritListe'
 import PaiementDialog from '../PaiementDialog'
 import { decimalesDe } from '../triListe.js'
+import { montantPropose } from '../factureList/factureHelpers.js'
 import { facturesAEncaisser } from './vuePaiements.js'
 
 const MONTREES = 20
@@ -32,7 +33,7 @@ export default function NoterPaiement({ recherche = '', onFermer, relire }) {
   }
 
   const trouvees = facturesAEncaisser(factures ?? [], q)
-  const decimals = decimalesDe(trouvees.map((f) => f.montant_du))
+  const decimals = decimalesDe(trouvees.map((f) => montantPropose(f)))
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
       <DialogContent>
@@ -58,7 +59,7 @@ export default function NoterPaiement({ recherche = '', onFermer, relire }) {
                   </span>
                   <span className="shrink-0 tabular-nums">
                     <span className="text-xs text-muted-foreground">reste </span>
-                    <strong className="font-semibold">{formatMAD(f.montant_du, { decimals })}</strong>
+                    <strong className="font-semibold">{formatMAD(montantPropose(f), { decimals })}</strong>
                   </span>
                 </Button>
               </li>

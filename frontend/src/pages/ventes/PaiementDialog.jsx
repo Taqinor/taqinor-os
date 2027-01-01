@@ -20,6 +20,7 @@ import {
   toast,
 } from '../../ui'
 import { formatMAD, formatDateTime } from '../../lib/format'
+import { montantPropose, resteServi, retenueDue } from './factureList/factureHelpers.js'
 // VX155 — jalon « facture payée » : un cran au-dessus du toast succès plat.
 import { toastMilestone } from '../../lib/toast'
 import { MODES_PAIEMENT } from '../../features/ventes/modesPaiement'
@@ -128,12 +129,13 @@ function CorpsPaiementDialog({ facture, relireFacture, onOpenChange, onSaved }) 
   // (Ré)initialise le formulaire à chaque nouvelle facture ciblée.
   useEffect(() => {
     if (!facture) return
+    const propose = montantPropose(facture) ?? ''
     // eslint-disable-next-line react-hooks/set-state-in-effect -- (ré)init form on facture change (D-ENF22)
-    setPayMontant(facture.montant_du ?? '')
+    setPayMontant(propose)
     relireFacture(facture.id).then((fr) => {
       // Prérempli = dû de la facture fraîche, sauf si l'utilisateur a déjà tapé.
       if (fr?.montant_du != null) {
-        setPayMontantBrut((cur) => (String(cur) === String(facture.montant_du ?? '') ? fr.montant_du : cur))
+        setPayMontantBrut((cur) => (String(cur) === String(propose) ? montantPropose(fr) : cur))
       }
     })
     setPayDate(todayIso())
@@ -229,7 +231,8 @@ function CorpsPaiementDialog({ facture, relireFacture, onOpenChange, onSaved }) 
         <DialogHeader>
           <DialogTitle>Enregistrer un paiement — {facture?.reference}</DialogTitle>
           <DialogDescription>
-            Payé {formatMAD(facture?.montant_paye)} / Dû {formatMAD(facture?.montant_du)}
+            Payé {formatMAD(facture?.montant_paye)} / Dû {formatMAD(resteServi(facture))}
+            {retenueDue(facture) > 0 && ` + ${formatMAD(retenueDue(facture))} de retenue de garantie, due plus tard`}
             {' — '}
             {/* EZ13 — le « paiement simple (sans détail) » est déjà là : tout
                 est pré-rempli (reste dû, date du jour, dernier mode utilisé),

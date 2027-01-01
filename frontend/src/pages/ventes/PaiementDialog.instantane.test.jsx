@@ -45,6 +45,15 @@ describe('PaiementDialog — AFAC65 : instantané relu', () => {
     await waitFor(() => expect(screen.getByLabelText(/Montant/)).toHaveValue(2000))
   })
 
+  it('avec une retenue de garantie : propose le reste à payer, et nomme la retenue', async () => {
+    const { exempleContrat } = await import('../../test/fixtures/contractSamples')
+    const f = exempleContrat('facturation', 'facture_encaissable', 'exemple_retenue_garantie')
+    ventesApi.getFacture.mockResolvedValue({ data: f })
+    render(<PaiementDialog facture={{ id: f.id, reference: f.reference, montant_du: f.montant_du }} onOpenChange={() => {}} onSaved={() => {}} />)
+    expect(await screen.findByText(/Dû 10\s800,00\sMAD \+ 1\s200,00\sMAD de retenue de garantie, due plus tard/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Montant/)).toHaveValue(10800)
+  })
+
   it('relit la facture après un paiement enregistré', async () => {
     ventesApi.getFacture.mockResolvedValue({ data: FACTURE_SERVEUR })
     ventesApi.enregistrerPaiement.mockResolvedValue({ data: { statut: 'partiellement_payee' } })

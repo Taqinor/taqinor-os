@@ -9,6 +9,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../../ui'
 import { formatMAD, toNumber } from '../../../lib/format'
+import { montantPropose } from './factureHelpers.js'
 import { AnnulationFactureDialog } from './AnnulationFactureDialog'
 import { TableauLignes } from '../../../ui/TableauDefilant'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
@@ -326,7 +327,7 @@ export default function DialoguesFacture({ gestes, lot, docs, factures }) {
                 <tr key={f.id}>
                   <td data-label="Facture">{f.reference}</td>
                   <td className="ta-right tabular-nums" data-label="Reste dû">
-                    {formatMAD(toNumber(f.montant_du ?? 0))}
+                    {formatMAD(toNumber(montantPropose(f) ?? 0))}
                   </td>
                   <td className="ta-right" data-label="Montant affecté">
                     <Input

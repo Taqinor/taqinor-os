@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import { decimalesDe, lireTri, triSuivant } from '../triListe.js'
 import { useEtatAdresse } from '../gabaritListe'
-import { adresseDeVue, chercherFactures, compterVues, dansVue, lireVue, totalReste, trierFactures, TRIS_FACTURE } from './vueFactures.js'
+import { adresseDeVue, chercherFactures, compterVues, dansVue, lireVue, totalReste, totalRetenues, trierFactures, TRIS_FACTURE } from './vueFactures.js'
 
-const PREMIER_SENS = { total: 'desc', reste: 'desc' }
+const PREMIER_SENS = { date: 'desc', total: 'desc', reste: 'desc' }
 
-export default function useVueFactures(factures, cible) {
+export default function useVueFactures(factures) {
   const [searchParams, changer] = useEtatAdresse()
   const { vue, etat } = lireVue(searchParams)
   const type = searchParams.get('type') ?? ''
@@ -18,9 +18,11 @@ export default function useVueFactures(factures, cible) {
   const chercher = (q) => { setSearch(q); changer({ q }) }
 
   const trouvees = chercherFactures(factures, { q: search, type, etat })
+  // `?facture=<id>` (Encaissements, « À faire ») ouvre la fiche, même hors de la vue.
+  const cible = searchParams.get('facture') || ''
   const comptes = compterVues(trouvees)
   const visibles = trierFactures(dansVue(trouvees, vue, cible), tri)
-  const ouverteId = searchParams.get('id')
+  const ouverteId = searchParams.get('id') || cible
   const rang = visibles.findIndex((f) => String(f.id) === ouverteId)
   return {
     vue, etat, type, tri, search, chercher, comptes, visibles, rang,
@@ -29,14 +31,15 @@ export default function useVueFactures(factures, cible) {
     pleine: searchParams.get('plein') === '1',
     kanban: searchParams.get('affichage') === 'kanban',
     total: totalReste(visibles),
-    decimals: decimalesDe(factures.flatMap((f) => [f.total_ttc, f.montant_du])),
+    retenues: totalRetenues(visibles),
+    decimals: decimalesDe(factures.flatMap((f) => [f.total_ttc, f.montant_du, f.montant_exigible])),
     filtresActifs: [type, etat].filter(Boolean).length,
     changerVue: (v) => changer({ vue: v === 'toutes' ? '' : v, statut: '' }),
     // `statut` est l'ancienne adresse : le premier réglage la remplace par les nouvelles.
     filtrer: (valeurs) => changer({ vue: vue === 'toutes' ? '' : vue, etat, statut: '', ...valeurs }),
     trierPar: (cle) => changer({ tri: triSuivant(tri, cle, PREMIER_SENS) }),
-    ouvrir: (f) => changer({ id: f.id }),
-    fermer: () => changer({ id: '', plein: '' }),
+    ouvrir: (f) => changer({ id: f.id, facture: '' }),
+    fermer: () => changer({ id: '', facture: '', plein: '' }),
     basculerPleine: () => changer({ plein: searchParams.get('plein') === '1' ? '' : '1' }),
     afficher: (mode) => changer({ affichage: mode === 'kanban' ? 'kanban' : '' }),
     configuration: { vue, etat, type },

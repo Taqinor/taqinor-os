@@ -683,11 +683,25 @@
      null,
      false
     ],
+    "decompte": [
+     "SerializerMethodField",
+     true,
+     false,
+     "*",
+     false
+    ],
     "devis": [
      "CompanyScopedPrimaryKeyRelatedField",
      false,
      false,
      null,
+     false
+    ],
+    "devis_accepte_le": [
+     "DateField",
+     true,
+     false,
+     "devis.date_acceptation",
      false
     ],
     "devis_reference": [

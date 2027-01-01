@@ -1,0 +1,17 @@
+{
+  "endpoint": "GET /api/django/ventes/paiements/",
+  "forme_serveur": "partielle",
+  "pourquoi": "L5 Ventes lot 9 — un règlement enregistré sur une facture ne porte PAS de client en base ; la liste sert celui de sa facture dans `client` (comme `client_nom`), pour que « Voir l'encaissement » et « Réaffecter » retrouvent les paiements et les factures du client. Une avance sans facture porte son propre client.",
+  "exemple": {
+    "id": 412,
+    "facture": 121,
+    "facture_reference": "FAC-2026-10-0009",
+    "client": 57,
+    "client_nom": "Squalli Hind",
+    "montant": "3000.00",
+    "date_paiement": "2026-12-05",
+    "mode": "virement",
+    "mode_display": "Virement",
+    "statut": "encaisse"
+  }
+}

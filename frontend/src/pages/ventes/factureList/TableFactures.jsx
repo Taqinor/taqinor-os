@@ -9,7 +9,7 @@ const colonne = (id, header, droite) => ({
   id, header, sortable: false, hideable: false, reorderable: false, ...(droite ? { align: 'right' } : {}),
 })
 const FACTURE_DT_COLUMNS = [
-  colonne('client', 'Client'), colonne('type', 'Type'), colonne('etat', 'Où ça en est'),
+  colonne('client', 'Client'), colonne('type', 'Type et date'), colonne('etat', 'Où ça en est'),
   colonne('total_ttc', 'Total TTC', true), colonne('reste', 'Reste à payer', true), colonne('actions', 'Gestes'),
 ]
 
@@ -34,7 +34,7 @@ function EnTetes({ liste, lot, factures, aCote }) {
           onCheckedChange={(v) => setSelectedIds(v ? ids : [])} aria-label="Tout sélectionner" />
       </th>
       <EnTeteTri cle="client" libelle="Client" {...tri} />
-      <th scope="col">Type</th>
+      <EnTeteTri cle="date" libelle="Type et date" {...tri} />
       <th scope="col">Où ça en est</th>
       <EnTeteTri cle="total" libelle="Total TTC" droite {...tri} />
       <EnTeteTri cle="reste" libelle="Reste à payer" droite {...tri} />
