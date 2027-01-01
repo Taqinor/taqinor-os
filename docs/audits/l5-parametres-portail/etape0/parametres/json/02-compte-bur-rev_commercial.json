@@ -1,0 +1,70 @@
+{
+ "role": "rev_commercial",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "Mes préférences": {
+   "ms": 1289,
+   "url": "/apps",
+   "texte": "nnées\n\nLes vignettes photo ne se chargent qu'au toucher, le chat se rafraîchit moins souvent et les photos envoyées sont toujours compressées au maximum.\n\nMode « une main »\n\nSur la checklist chantier, ramène le choix d'étape dans le tiers bas de l'écran, à portée du pouce quand l'autre main est prise.\n\nVerrouiller avec Face ID / empreinte\n\nMasque l'écran quand l'app revient au premier plan après une mise en veille prolongée. C'est un verrou d'écran local : votre session reste ouverte, il ne remplace pas la connexion.\n\nAccueil mobile automatique par rôle\n\nSur téléphone, atterrir directement sur l'accueil adapté à votre rôle (Ma journée, Mes leads…) plutôt que sur le tableau de bord classique.",
+   "dialog": [
+    "Mes préférences\n\nPersonnalisez votre espace. Votre numéro suit votre compte ; les autres réglages restent sur cet appareil.\n\nMon numéro de téléphone\nEnregistrer mon numéro\n\nIl sert aux boutons Appeler et WhatsApp entre vous et la personne qui vous accompagne.\n\nThème\nClair\nSystème\nSombre\nDensité par défaut\nConfort\nCompact\n\nS'applique aux tableaux (lignes plus ou moins compactes).\n\nModule d'atterrissage au login\nMenu d'accueil — mes applications (par défaut)\nDernier module visité\nSTOCK\nAPRÈS-VENTE\nCRM\nPORTAIL CLIENT\nVISITES\nVENTES\nPUBLICITÉ\nCHANTIERS\nTâches\nINTELLIGENCE\nTIERS\nANALYSE\nTABLEAU DE BORD\nDOCUMENTS\nPARAMÈTRES\nENTITÉS\nADMINISTRATION AVANCÉE\nDONNÉES\nCALEPINAGE\nPrise en main\n\nL'écran ouvert automatiquement après la connexion.\n\nÀ l'ouverture d'une app\nProposer de reprendre (par défaut)\nToujours reprendre où j'en étais\nToujours ouvrir le cockpit de l'app\n\nChaque app retient votre der"
+   ]
+  },
+  "Paramètres": {
+   "ms": 1252,
+   "url": "/403",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nERP\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\n\nAccès refusé (403)\n\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\n\nRetour à l'accueil",
+   "dialog": []
+  },
+  "Utilisateurs": {
+   "ms": 1284,
+   "url": "/403",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nERP\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\n\nAccès refusé (403)\n\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\n\nRetour à l'accueil",
+   "dialog": []
+  },
+  "cloche": [
+   "Tout marquer lu",
+   "Préférences de notifications",
+   "Activités",
+   "Échéances",
+   "Financier",
+   "Annonces",
+   "Nouvelle connexion depuis un appareil inconnu"
+  ],
+  "palette": {
+   "mot de passe": "Recherche rapide\n\nRecherchez leads, clients, devis, factures, chantiers, équipements et tickets, ou lancez une action.\n\nAucun résultat pour « mot de passe ».\n↑ ↓ naviguer\n↵ ouvrir\nÉchap fermer",
+   "paramètres": "Recherche rapide\n\nRecherchez leads, clients, devis, factures, chantiers, équipements et tickets, ou lancez une action.\n\nAucun résultat pour « paramètres ».\n↑ ↓ naviguer\n↵ ouvrir\nÉchap fermer",
+   "notifications": "Recherche rapide\n\nRecherchez leads, clients, devis, factures, chantiers, équipements et tickets, ou lancez une action.\n\nAucun résultat pour « notifications ».\n↑ ↓ naviguer\n↵ ouvrir\nÉchap fermer",
+   "2FA": "Recherche rapide\n\nRecherchez leads, clients, devis, factures, chantiers, équipements et tickets, ou lancez une action.\n\nAucun résultat pour « 2FA ».\n↑ ↓ naviguer\n↵ ouvrir\nÉchap fermer"
+  }
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-com-compte-1.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-com-compte-2.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-com-compte-3.png",
+   "url": "/403"
+  },
+  {
+   "nom": "bur-com-compte-4.png",
+   "url": "/403"
+  },
+  {
+   "nom": "bur-com-compte-5.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-com-compte-6.png",
+   "url": "/apps"
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+{
+ "role": "rev_commercial",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "/parametres": {
+   "ms": 1426,
+   "urlFinale": "/403",
+   "taillesTexte": [
+    "14px",
+    "16px"
+   ],
+   "nbCibles": 1,
+   "ciblesSous32": 0,
+   "ciblesSous44": 1,
+   "champs": 0,
+   "boutons": 0,
+   "hauteurPage": 900,
+   "largeur": 1440,
+   "h": [],
+   "nav": [
+    "Toutes les apps"
+   ],
+   "onglets": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nERP\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\n\nAccès refusé (403)\n\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\n\nRetour à l'accueil"
+  },
+  "/admin/users": {
+   "ms": 2109,
+   "urlFinale": "/403",
+   "taillesTexte": [
+    "14px",
+    "16px"
+   ],
+   "nbCibles": 1,
+   "ciblesSous32": 0,
+   "ciblesSous44": 1,
+   "champs": 0,
+   "boutons": 0,
+   "hauteurPage": 900,
+   "largeur": 1440,
+   "h": [],
+   "nav": [
+    "Toutes les apps"
+   ],
+   "onglets": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nERP\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\n\nAccès refusé (403)\n\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\n\nRetour à l'accueil"
+  },
+  "/parametres/notifications": {
+   "ms": 1383,
+   "urlFinale": "/parametres/notifications",
+   "taillesTexte": [
+    "11px",
+    "12.48px",
+    "13.6px",
+    "16px",
+    "20px"
+   ],
+   "nbCibles": 497,
+   "ciblesSous32": 497,
+   "ciblesSous44": 497,
+   "champs": 0,
+   "boutons": 497,
+   "hauteurPage": 900,
+   "largeur": 1440,
+   "h": [
+    "H2:Préférences de notifications"
+   ],
+   "nav": [
+    "Toutes les apps",
+    "Administration"
+   ],
+   "onglets": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nAdministration\nPréférences de notifications\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nPréférences de notifications\n\nChoisissez comment être prévenu pour chaque événement.\n\nÉvénement\tIn-app\tWhatsApp\nnon disponible\n\tEmail\tPush sur cet appareil\nNouveau lead assigné\t\n\t\n\t\n\t\n\nCompte à réactiver\t\n\t\n\t\n\t\n\nLead non contacté (SLA)\t\n\t\n\t\n\t\n\nNouveau lead site web\t\n\t\n\t\n\t\n\nDevis accepté\t\n\t\n\t\n\t\n\nProposition ouverte par le client\t\n\t\n\t\n\t\n\nRéponse email du client sur un devis\t\n\t\n\t\n\t\n\nRelance de devis à faire\t\n\t\n\t\n\t\n\nLead chaud non contacté (escalade)\t\n\t\n\t\n\t\n\nClient souhaite être contacté\t\n\t\n\t\n\t\n\nAvis du supérieur demandé sur un devis\t\n\t\n\t\n\t\n\nRappel téléphonique demandé\t\n\t\n\t\n\t\n\nRappel demandé non actionné (SLA)\t\n\t\n\t\n\t\n\nLead Meta rattrapé par le pull (webhook muet)\t\n\t\n\t\n\t\n\nRelances du j"
+  }
+ },
+ "notes": [
+  {
+   "apresLogin": "http://127.0.0.1:5261/apps"
+  }
+ ],
+ "captures": [
+  {
+   "nom": "bur-com-tour-1.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-com-tour-2.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-com-tour-3.png",
+   "url": "/403"
+  },
+  {
+   "nom": "bur-com-tour-4.png",
+   "url": "/403"
+  },
+  {
+   "nom": "bur-com-tour-5.png",
+   "url": "/parametres/notifications"
+  }
+ ],
+ "header": [
+  "Ouvrir le menu",
+  "Accueil — ERP",
+  "Ouvrir la recherche",
+  "Recherche et commandes ⌘K",
+  "Toutes les apps",
+  "Ouvrir le Copilote",
+  "Notifications : 0",
+  "Langue : FR",
+  "Clair",
+  "Système",
+  "Sombre",
+  "R rev_commercial — Menu utilisateur"
+ ],
+ "nav0": [
+  "Toutes les apps -> /apps"
+ ],
+ "menuCompte": [
+  "Mes préférences",
+  "Paramètres",
+  "Utilisateurs",
+  "Déconnexion"
+ ]
+}

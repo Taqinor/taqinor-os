@@ -1,0 +1,211 @@
+{
+ "role": "rev_directeur",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "apercus": [
+   "APERÇU (EXEMPLE) |  | Bonjour M. Alami, voici votre devis {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple",
+   "APERÇU (EXEMPLE) |  | Bonjour M. Alami, voici vos 2 devis {marque} :",
+   "APERÇU (EXEMPLE) |  | Bonjour M. Alami, voici votre facture {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple",
+   "APERÇU (EXEMPLE) |  | Bonjour M. Alami, petit rappel concernant votre facture {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple",
+   "APERÇU (EXEMPLE) |  | Bonjour M. Alami, petit rappel concernant votre devis {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, je suis {conseiller} de {marque}. Vous venez de nous laisser une demande pour le solaire, merci. Je vous appelle dans quelques minutes pour une première estimation ; si ce n'est pas le bon moment, dites-moi l'heure qui vous arrange. Répondez STOP et je n'insiste plus.",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, {conseiller} de {marque}. Vous venez de remplir notre formulaire pour le solaire ; vous pouvez me demander à tout moment d'où viennent vos coordonnées. Je vous dérange deux minutes ?",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, {conseiller} de {marque}. Je vous appelle au sujet de votre demande solaire. Je vous ai envoyé un message WhatsApp, répondez-y quand vous voulez. Bonne journée.",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, {conseiller} de {marque}. Je reviens vers vous pour votre demande solaire — vous avez deux minutes maintenant ?",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, {conseiller} de {marque}. Dernier essai avant de classer votre demande : votre projet solaire est-il toujours d'actualité ?",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, je n'ai pas réussi à vous joindre. Pour que l'estimation soit juste, j'ai besoin de votre facture (une photo suffit) et de votre adresse : je vous montre vos panneaux posés sur votre toit, avec l'économie estimée. Quel moment vous arrange pour un appel de cinq minutes ? Répondez STOP et je n'insiste plus.",
+   "APERÇU (EXEMPLE) |  | Bonjour M. {prenom}, c'est {conseiller} de {marque}. Je vous ai laissé deux messages, je ne veux pas insister : dites-moi juste si le projet est toujours d'actualité, et à quelle heure je peux vous appeler. Bonne journée. Répondez STOP et je n'insiste plus."
+  ],
+  "accolades": [],
+  "msgToasts": [],
+  "msgBouton": [],
+  "journal": {
+   "ms": 1048,
+   "yAvantDefilement": 3683,
+   "texte": "Journal des modifications\n\nDerniers changements de paramètres : qui a modifié quoi et quand. Lecture seule.\n\nToutes les sections\nToutes les sections\nProfil entreprise\nModèles de message\nRôles & permissions\nUtilisateurs\nAutomatisations\nTarification & ROI\nreferentiels\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:36\nEssai journal L5 → —\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:36\n— → Essai journal L5\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:34\nlibelle=Message d'identité (essai) → libelle=Message d'identité\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:34\nlibelle=Message d'identité → libelle=Message d'identité (essai)\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:33\nlibelle=Message d'identité (essai) → libelle=Message d'identité\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:33\nlibelle=Message d'identité → libelle=Message d'identité (essai)\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:28\nlibelle=Message d'identité (essai) → libelle=Message d'identité\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:28\nlibelle=Message d'identité → libelle=Message d'identité (essai)\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:28\nEssai L5 étape 0 → —\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:27\n— → Essai L5 étape 0\nMot de passe réinitialisé\nutilisateurs\nrev_directeur · 01/01/2027 16:24\n— → réinitialisé\nMot de passe réinitialisé\nutilisateurs\nrev_directeur · 01/01/2027 16:24\n— → réinitialisé"
+  },
+  "pageJournal": {
+   "url": "/journal",
+   "texte": "Journal d'activité\n\nQui a fait quoi, et quand — heures en Africa/Casablanca.\n\nActivité\nSécurité\nAnalytiques\nJour\nSemaine\nMois\nTous les utilisateurs\nToutes les actions\nCréation\nModification\nSuppression\nChangement de statut\nConnexion\nDéconnexion\nÉchec de connexion\nAlerte de sécurité\nPDF généré\nEmail envoyé\nWhatsApp envoyé\nExport\nDevis accepté\nDevis refusé\nNotification envoyée\nChangement de société active\nPaiement\nTous les modules\nCRM\nVentes\nChantiers\nAprès-vente\nStock\nParamètres\nUtilisateurs\nRôles\nActivité — Jour · 199 évènement(s)\n00h\n01h\n02h\n03h\n04h\n05h\n06h\n07h\n08h\n09h\n10h\n11h\n12h\n13h\n14h\n15h\n16h\n17h\n18h\n19h\n20h\n21h\n22h\n23h\nDate / heure\tUtilisateur\tAction\tObjet\tDétail\tHistorique\n01/01/2027 16:36\trev_directeur\tModification\tTAQINOR Démo\tInstructions paiement : Essai journal L5 → —\t\n\n01/01/2027 16:36\trev_directeur\tModification\tTAQINOR Démo\tInstructions paiement : — → Essai journal L5\t\n\n01/01/2027 16:36\tSystème\tNotification envoyée\tDemande ou dépôt du client (portail) → 6165\tNotification portail_demande_client → in_app (envoyé) destinataire=rev_responsable\t\n\n01/01/2027 16:36\tSystème\tNotification envoyée\tDemande ou dépôt du client (portail) → 6177\tNotification portail_demande_client → i"
+  },
+  "equipe": "ui porte son département et son rôle par défaut) et un rôle (ses permissions). Le manager de chacun est calculé automatiquement à partir de cette structure.\n\nÀ compléter (18)\nNadia Berrada\nfonction manquante\nCompléter\nKarim Tahiri\nfonction manquante\nCompléter\nYoussef Technicien\nfonction manquante\nCompléter\nHamza Ouazzani\nfonction manquante\nCompléter\nDirecteur\nfonction manquante\nCompléter\nResponsable\nfonction manquante\nCompléter\nHamza Chef\nfonction manquante\nCompléter\nCommercial\nfonction manquante\nCompléter\nAdminventes\nfonction manquante\nCompléter\nAnas Poseur\nfonction manquante\nCompléter\nMehdi Poseur\nfonction manquante\nCompléter\nOmar Poseur\nfonction manquante\nCompléter\nKarim Poseur\nfonction manquante\nCompléter\nRachid Poseur\nfonction manquante\nCompléter\nIlyas Poseur\nfonction manquante\nCompléter\nSolo Poseur\nfonction manquante\nCompléter\nYoussef Amrani\nfonction manquante\nCompléter\nAdmin\nfonction manquante\nCompléter\n+ Département\n+ Équipe\nÉquipes sans département\nÉquipe Hamza\nTerrain\nChef :\nHamza Chef\nsans fonction\nTechnicien\nAnas Poseur\nsans fonction\nTechnicien\nMehdi Poseur\nsans fonction\nTechnicien\nÉquipe Karim\nTerrain\nChef :\nKarim Poseur\nsans fonction\nTechnicien\nRachid Poseur\nsans fonction\nTechnicien\nIlyas Poseur\nsans fonction\nTechnicien\nÉquipe Youssef\nTerrain\nChef :\nHamza Ouazzani\nsans fonction\nTechnicien\nOmar Poseur\nsans fonction\nTechnicien\n\nLa gestion des employés se fait dans Administration → Utilisateurs (menu latéral), et les rôles & permissions dans Administration → Rôles.",
+  "roles": {
+   "url": "/roles",
+   "texte": "Page introuvable (404)\n\nLa page demandée n'existe pas ou a été déplacée.\n\nRetour à l'accueil"
+  },
+  "pwd": {
+   "yMotDePasse": 2289,
+   "champs": [
+    {
+     "v": 0,
+     "ph": "••••••••",
+     "ac": "current-password"
+    },
+    {
+     "v": 0,
+     "ph": "••••••••",
+     "ac": "new-password"
+    },
+    {
+     "v": 0,
+     "ph": "••••••••",
+     "ac": "new-password"
+    }
+   ]
+  },
+  "nouvel": {
+   "ms": 1032,
+   "dialog": 0,
+   "texte": "Gestion des utilisateurs\nAnnuler\nNouvel utilisateur\nPrénom\nNom\nNom d'utilisateur*\nEmail\nTéléphone\nMot de passe*\nRôle\nUtilisateur (Système)\nAdministrateur (Système)\nAdmin RH (Système)\nAdmin Ventes (Système)\nCommercial (Système)\nCommercial responsable (Système)\nCommercial terrain (Système)\nDirecteur (Système)\nMagasinier (Système)\nPortail client (Système)\nPortail fournisseur (Système)\nPortail partenaire (Système)\nResponsable (Système)\nTechnicien (Système)\nTechnicien responsable (Système)\nUtilisateur (Système)\nViewer (Système)\nSuperviseur direct (optionnel)\n— Aucun —\n— Aucun —\nNadia Berrada\nKarim Tahiri\nYoussef Technicien\nHamza Ouazzani\nDirecteur\nResponsable\nHamza Chef\nCommercial\nAdminventes\nAnas Poseur\nMehdi Poseur\nOmar Poseur\nKarim Poseur\nRachid Poseur\nIlyas Poseur\nSolo Poseur\nYoussef Amrani\nAdmin\nSécurité\nDemander un changement de mot de passe à la première connexion\nAnnuler\nCréer\nColonnes\n4/4\nExporter\n\t\nUTILISATEUR\n\t\nPOSTE\n\t\nEMAIL\n\t\nRÔLE\n\t\nACTIF\n\t\n\n\t\nDA\ndemo_admin\nPropriétaire protégé\n\t—\tdemo_admin@taqinor.local\t\nDirecteur\t\nActif\t\n\n\n\t\nDR\ndemo_resp\n\t—\tdemo_resp@taqinor.local\t\nResponsable\t\nActif\t\n\n\n\t\nDP\ndemo_portail\n\t—\tdemo_portail@taqinor.local\t\nPortail client\t\nActif\t\n\n\n\t\nDT\ndemo_tech\n\t—\tdemo_tech@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nDT\ndemo_tech2\n\t—\tdemo_tech2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRD\nrev_directeur\n\t—\trev_directeur@taqinor.local\t\nDirecteur\t\nActif\t\n\n\n\t\nRR\nrev_responsable\n\t—\trev_responsable@taqinor.local\t\nResponsable\t\nActif\t\n\n\n\t\nRT\nrev_technicien\n\t—\trev_technicien@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRC\nrev_commercial\n\t—\trev_commercial@taqinor.local\t\nCommercial\t\nActif\t\n\n\n\t\nRA\nrev_adminventes\n\t—\trev_adminventes@taqinor.local\t\nAdmin Ventes\t\nActif\t\n\n\n\t\nRH\nrev_hamza2\n\t—\trev_hamza2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRH\nrev_hamza3\n\t—\trev_hamza3@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRY\nrev_youssef2\n\t—\trev_youssef2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRK\nrev_karim1\n\t—\trev_karim1@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRK\nrev_karim2\n\t—\trev_karim2@taqinor.lo",
+   "champs": [
+    {
+     "t": "text",
+     "n": "new-first_name",
+     "req": false,
+     "label": "Prénom",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "text",
+     "n": "new-last_name",
+     "req": false,
+     "label": "Nom",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "text",
+     "n": "new-username",
+     "req": true,
+     "label": "Nom d'utilisateur*",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "email",
+     "n": "new-email",
+     "req": false,
+     "label": "Email",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "tel",
+     "n": "new-phone",
+     "req": false,
+     "label": "Téléphone",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "password",
+     "n": "new-password",
+     "req": true,
+     "label": "Mot de passe*",
+     "ac": "new-password",
+     "v": ""
+    },
+    {
+     "t": "button",
+     "n": "new-role",
+     "label": "Rôle",
+     "v": ""
+    },
+    {
+     "t": "select-one",
+     "n": "",
+     "req": false,
+     "label": "",
+     "ac": "",
+     "v": "3337"
+    },
+    {
+     "t": "button",
+     "n": "new-supervisor",
+     "label": "Superviseur direct (optionnel)",
+     "v": ""
+    },
+    {
+     "t": "select-one",
+     "n": "",
+     "req": false,
+     "label": "",
+     "ac": "",
+     "v": "__none__"
+    },
+    {
+     "t": "checkbox",
+     "n": "",
+     "req": false,
+     "label": "",
+     "ac": "",
+     "v": "on"
+    },
+    {
+     "t": "text",
+     "n": "",
+     "req": false,
+     "label": "Recherche globale",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "select-one",
+     "n": "",
+     "req": false,
+     "label": "Lignes par page",
+     "ac": "",
+     "v": "25"
+    }
+   ]
+  },
+  "usersToasts": []
+ },
+ "notes": [
+  {
+   "echec": "retour",
+   "e": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('a[href=\"/parametres\"]').last()\u001b[22m\n"
+  }
+ ],
+ "captures": [
+  {
+   "nom": "bur-dir-msg2-1.png",
+   "url": "/parametres?onglet=messages"
+  },
+  {
+   "nom": "bur-dir-journal-2.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-pagejournal-3.png",
+   "url": "/journal"
+  },
+  {
+   "nom": "bur-dir-equipe-4.png",
+   "url": "/parametres?onglet=equipe"
+  },
+  {
+   "nom": "bur-dir-roles-5.png",
+   "url": "/roles"
+  },
+  {
+   "nom": "bur-dir-pwd-6.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-users-7.png",
+   "url": "/admin/users"
+  },
+  {
+   "nom": "bur-dir-nouvel-8.png",
+   "url": "/admin/users"
+  },
+  {
+   "nom": "bur-dir-users-9.png",
+   "url": "/admin/users"
+  }
+ ]
+}

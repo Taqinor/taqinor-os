@@ -1,0 +1,196 @@
+{
+ "role": "rev_directeur",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "notif": {
+   "ms": 513,
+   "url": "/parametres/notifications",
+   "nbInter": 0,
+   "avant": [],
+   "push": {
+    "permission": "denied",
+    "abo": false,
+    "interOn": 0,
+    "lignes": 0
+   },
+   "ecritures": [
+    "POST /api/django/adminops/tracker-usage/",
+    "POST /api/django/crm/appareils-equipe/ce-navigateur/",
+    "POST /api/django/adminops/tracker-usage/",
+    "PATCH /api/django/notifications/preferences/lead_assigned/"
+   ],
+   "apresRecharge": [
+    {
+     "nom": "Nouveau lead assigné — In-app",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — WhatsApp (non disponible)",
+     "on": "false",
+     "off": true,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Email",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Push sur cet appareil",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    }
+   ],
+   "restaure": [
+    {
+     "nom": "Nouveau lead assigné — In-app",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — WhatsApp (non disponible)",
+     "on": "false",
+     "off": true,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Email",
+     "on": "false",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Push sur cet appareil",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    }
+   ],
+   "pushClic": {
+    "etat": [
+     {
+      "nom": "Nouveau lead assigné — In-app",
+      "on": "true",
+      "off": false,
+      "h": 20,
+      "w": 36
+     },
+     {
+      "nom": "Nouveau lead assigné — WhatsApp (non disponible)",
+      "on": "false",
+      "off": true,
+      "h": 20,
+      "w": 36
+     },
+     {
+      "nom": "Nouveau lead assigné — Email",
+      "on": "false",
+      "off": false,
+      "h": 20,
+      "w": 36
+     },
+     {
+      "nom": "Nouveau lead assigné — Push sur cet appareil",
+      "on": "false",
+      "off": false,
+      "h": 20,
+      "w": 36
+     }
+    ],
+    "ecritures": [
+     "PATCH /api/django/notifications/preferences/lead_assigned/"
+    ]
+   },
+   "pushApres": [
+    {
+     "nom": "Nouveau lead assigné — In-app",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — WhatsApp (non disponible)",
+     "on": "false",
+     "off": true,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Email",
+     "on": "false",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Push sur cet appareil",
+     "on": "false",
+     "off": false,
+     "h": 20,
+     "w": 36
+    }
+   ],
+   "pushRestaure": [
+    {
+     "nom": "Nouveau lead assigné — In-app",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — WhatsApp (non disponible)",
+     "on": "false",
+     "off": true,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Email",
+     "on": "false",
+     "off": false,
+     "h": 20,
+     "w": 36
+    },
+    {
+     "nom": "Nouveau lead assigné — Push sur cet appareil",
+     "on": "true",
+     "off": false,
+     "h": 20,
+     "w": 36
+    }
+   ]
+  }
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-dir-cloche-1.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-dir-notif-2.png",
+   "url": "/parametres/notifications"
+  },
+  {
+   "nom": "bur-dir-push-3.png",
+   "url": "/parametres/notifications"
+  }
+ ]
+}

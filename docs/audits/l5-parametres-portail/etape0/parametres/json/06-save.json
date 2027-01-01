@@ -1,0 +1,73 @@
+{
+ "role": "rev_directeur",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "valeurAuChargement": "",
+  "garde": {
+   "url": "/parametres",
+   "dialog": [
+    "Modifications non enregistrées\n\nModifications non enregistrées — quitter cette page ?\n\nRester sur la page\nQuitter sans enregistrer"
+   ],
+   "valeurApresRester": "Saisie non enregistrée",
+   "ecritures": [
+    "POST /api/django/adminops/tracker-usage/",
+    "POST /api/django/crm/appareils-equipe/ce-navigateur/",
+    "POST /api/django/adminops/tracker-usage/",
+    "POST /api/django/adminops/tracker-usage/"
+   ]
+  },
+  "retourNavigateur": {
+   "url": "/apps",
+   "dialog": [],
+   "valeurAuRechargement": ""
+  },
+  "msg": {
+   "avant": "",
+   "dialogAuChangement": [],
+   "apresAllerRetour": "Essai L5 non enregistré",
+   "ms": 1585,
+   "ecritures": [
+    "PATCH /api/django/ventes/niveaux-relance/9/",
+    "PATCH /api/django/ventes/niveaux-relance/10/",
+    "PATCH /api/django/ventes/niveaux-relance/11/"
+   ],
+   "restaure": true
+  },
+  "cad": {
+   "ecritures": [
+    "POST /api/django/adminops/tracker-usage/",
+    "POST /api/django/adminops/tracker-usage/",
+    "PATCH /api/django/parametres/cadence-relance/887/"
+   ],
+   "retourEcritures": [
+    "PATCH /api/django/parametres/cadence-relance/887/"
+   ],
+   "restaure": 1
+  }
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-dir-garde-1.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-retour-2.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-dir-msg-3.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-cad-4.png",
+   "url": "/parametres?onglet=referentiels"
+  },
+  {
+   "nom": "bur-dir-cad-5.png",
+   "url": "/parametres?onglet=referentiels"
+  }
+ ]
+}

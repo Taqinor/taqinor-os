@@ -1,0 +1,25 @@
+{
+ "role": "rev_directeur",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "fermeture": {
+   "bloque": false
+  },
+  "menu1": {
+   "dialogue": 1,
+   "url": "/parametres"
+  },
+  "menu2": {
+   "dialogue": 1,
+   "url": "/parametres"
+  },
+  "precedent3": {
+   "dialogue": 1,
+   "url": "/parametres"
+  }
+ },
+ "notes": [],
+ "captures": []
+}

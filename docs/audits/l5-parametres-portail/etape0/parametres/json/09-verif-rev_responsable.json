@@ -1,0 +1,62 @@
+{
+ "role": "rev_responsable",
+ "vue": "bur",
+ "console": [
+  {
+   "url": "http://127.0.0.1:5261/admin/users",
+   "t": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  }
+ ],
+ "reseau": [
+  {
+   "s": 403,
+   "m": "GET",
+   "u": "/api/django/adminops/licences/",
+   "page": "/admin/users"
+  }
+ ],
+ "mesures": {
+  "roles": {
+   "href": "/admin/roles",
+   "url": "/admin/roles",
+   "texte": "Gestion des rôles\n\nCréez des rôles personnalisés avec des permissions précises pour votre entreprise.\n\nNouveau rôle\nColonnes\n4/4\nExporter\nNOM\n\t\nTYPE\n\t\nPERMISSIONS\n\t\nUTILISATEURS\n\t\nAdministrateur\tSystème\t145 permissions\t1 utilisateur\n\t\n\nAdmin RH\tSystème\t14 permissions\t0\t\n\nAdmin Ventes\tSystème\t30 permissions\t1 utilisateur\n\t\n\nCommercial\tSystème\t41 permissions\t1 utilisateur\n\t\n\nCommercial responsable\tSystème\t62 permissions\t0\t\n\nCommercial terrain\tSystème\t5 permissions\t0\t\n\nDirecteur\tSystème\t148 permissions\t2 utilisateurs\n\t\n\nMagasinier\tSystème\t6 permissions\t0\t\n\nPortail client\tSystème\t1 permission\t2 utilisateurs\n\t\n\nPortail fournisseur\tSystème\t1 permission\t0\t\n\nPortail partenaire\tSystème\t1 permission\t0\t\n\nResponsable\tSystème\t92 permissions\t2 utilisateurs\n\t\n\nTechnicien\tSystème\t34 permissions\t11 utilisateurs\n\t\n\nTechnicien responsable\tSystème\t57 permissions\t0\t\n\nUtilisateur\tSystème\t12 permissions\t0\t\n\nVi"
+  },
+  "apps": [
+   "Mes applications",
+   "Choisissez une application pour y entrer. Tapez pour filtrer.",
+   "TOUTES LES APPLICATIONS",
+   "STOCK",
+   "APRÈS-VENTE",
+   "4",
+   "4 — Leads actifs",
+   "CRM",
+   "VISITES",
+   "VENTES",
+   "CHANTIERS",
+   "CALEPINAGE",
+   "PORTAIL CLIENT",
+   "PUBLICITÉ",
+   "INTELLIGENCE",
+   "TIERS",
+   "ANALYSE",
+   "TABLEAU DE BORD",
+   "DOCUMENTS",
+   "PARAMÈTRES",
+   "Reprendre",
+   "DONNÉES"
+  ],
+  "liensJournal": []
+ },
+ "notes": [
+  {
+   "echec": "journalAcces",
+   "e": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('ADMINISTRATION AVANCÉE')\u001b[22m\n"
+  }
+ ],
+ "captures": [
+  {
+   "nom": "bur-resp-roles-1.png",
+   "url": "/admin/roles"
+  }
+ ]
+}

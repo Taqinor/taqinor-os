@@ -1,0 +1,50 @@
+{
+ "role": "rev_directeur",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "avant": "Journal des modifications\n\nDerniers changements de paramètres : qui a modifié quoi et quand. Lecture seule.\n\nToutes les sections\nToutes les sections\nProfil entreprise\nModèles de message\nRôles & permissions\nUtilisateurs\nAutomatisations\nTarification & ROI\nreferentiels\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:36\nEssai journal L5 → —\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:36\n— → Essai journal L5\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:34\nlibelle=Message d'identité (essai) → libelle=Message d'identité\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:34\nlibelle=Message d'identité → libe",
+  "retour": {
+   "toasts": [],
+   "texteRegion": [
+    "tilisé comme consigne/modèle pour ce niveau.\n\nNiveau 1\nJours (J+)\nMessage / consigne\nNiveau 2\nJours (J+)\nMessage / consigne\nNiveau 3\nJours (J+)\nMessage / consigne\nAjouter un niveau\nNiveaux enregistrés",
+    "tilisé comme consigne/modèle pour ce niveau.\n\nNiveau 1\nJours (J+)\nMessage / consigne\nNiveau 2\nJours (J+)\nMessage / consigne\nNiveau 3\nJours (J+)\nMessage / consigne\nAjouter un niveau\nNiveaux enregistrés"
+   ]
+  },
+  "persiste": "Essai de trace L5",
+  "apres": "Journal des modifications\n\nDerniers changements de paramètres : qui a modifié quoi et quand. Lecture seule.\n\nToutes les sections\nToutes les sections\nProfil entreprise\nModèles de message\nRôles & permissions\nUtilisateurs\nAutomatisations\nTarification & ROI\nreferentiels\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:36\nEssai journal L5 → —\nInstructions de paiement\nprofil\nrev_directeur · 01/01/2027 16:36\n— → Essai journal L5\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:34\nlibelle=Message d'identité (essai) → libelle=Message d'identité\nÉtape de cadence de relance modifié\nreferentiels\nrev_directeur · 01/01/2027 16:34\nlibelle=Message d'identité → libe",
+  "journalActivite": "\tHistorique\n01/01/2027 16:41\trev_directeur\tConnexion\t—\tConnexion\t—\n01/01/2027 16:40\tSystème\tModification\trev_directeur\tDernière connexion : 01/01/2027 à 16:38 → 01/01/2027 à 16:40\t\n\n01/01/2027 16:40\trev_technicien\tConnexion\t—\tConnexion\t—\n01/01/2027 16:40\tSystème\tModification\trev_technicien\tDernière connexion : 01/01/2027 à 16:38 → 01/01/2027 à 16:40\t\n\n01/01/2027 16:40\trev_commercial\tConnexion\t—\tConnexion\t—\n01/01/2027 16:40\tSystème\tModification\trev_commercial\tDernière connexion : 01/01/2027 à 16:37 → 01/01/2027 à 16:40\t\n\n01/01/2027 16:39\trev_responsable\tConnexion\t—\tConnexion\t—\n01/01/2027 16:39\tSystème\tModification\trev_responsable\tDernière connexion : 01/01/2027 à 16:37 → 01/01/2027 à 16:39\t\n\n",
+  "restaure": true,
+  "journalDans": [
+   "ANALYSE"
+  ],
+  "appsVisitees": [
+   "STOCK",
+   "APRÈS-VENTE",
+   "VISITES",
+   "VENTES",
+   "CHANTIERS",
+   "CALEPINAGE",
+   "PORTAIL CLIENT",
+   "PUBLICITÉ",
+   "Tâches",
+   "INTELLIGENCE",
+   "TIERS",
+   "ANALYSE",
+   "TABLEAU DE BORD",
+   "DOCUMENTS",
+   "PARAMÈTRES",
+   "ENTITÉS",
+   "ADMINISTRATION AVANCÉE",
+   "DONNÉES"
+  ]
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-dir-niveaux-1.png",
+   "url": "/parametres?onglet=messages"
+  }
+ ]
+}

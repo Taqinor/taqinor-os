@@ -1,0 +1,42 @@
+{
+ "role": "rev_technicien",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "prefs": "Mes préférences | Personnalisez votre espace. Votre numéro suit votre compte ; les autres réglages restent sur cet appareil. | Mon numéro de téléphone | Enregistrer mon numéro | Il sert aux boutons Appeler et WhatsApp entre vous et la personne qui vous accompagne. | Thème | Clair | Système | Sombre | Densité par défaut | Confort | Compact | S'applique aux tableaux (lignes plus ou moins compactes). | Module d'atterrissage au login | Menu d'accueil — mes applications (par défaut) | Dernier module visité | STOCK | APRÈS-VENTE | CRM | PORTAIL CLIENT | VISITES | VENTES | PUBLICITÉ | CHANTIERS | Tâches | INTELLIGENCE | TIERS | ANALYSE | TABLEAU DE BORD | DOCUMENTS | PARAMÈTRES | ENTITÉS | ADMINISTRATION AVANCÉE | DONNÉES | CALEPINAGE | Prise en main | L'écran ouvert automatiquement après la connexion. | À l'ouverture d'une app | Proposer de reprendre (par défaut) | Toujours reprendre où j'en étais | Toujours ouvrir le cockpit de l'app | Chaque app retient votre dernier écran pendant la session ; les filtres et tris des tableaux, eux, restent enregistrés comme avant. | Réduire les animations | Coupe les transitions/animations de mouvement, même si votre système ne le demande pas. | Mode « Plein soleil » | Blanc pur, encre noire, bordures franches, ombres coupées — pour travailler écran en plein soleil. La taille du texte ne change pas. | Qualité photo | Standard compressé | Original | Sur le terrain (checklist, numérisation, SAV), « Standard compressé » réduit la consommation data sans perte visible ; « Original » envoie la photo telle quelle. | Mode économie de données | Les vignettes photo ne se chargent qu'au toucher, le chat se rafraîchit moins souvent et les photos envoyées sont toujours compressées au maximum. | Mode « une main » | Sur la checklist chantier, ramène le choix d'étape dans le tiers bas de l'écran, à portée du pouce quand l'autre main est prise. | Verrouiller avec Face ID / empreinte | Masque l'écran quand l'app revient au premier plan après une mise en veille prolongée. C'est un verrou d'écran local : votre session reste ouverte, il ne remplace pas la connexion. | Accueil mobile automatique par rôle | Sur téléphone, atterrir directement sur l'accueil adapté à votre rôle (Ma journée, Mes leads…) plutôt que sur le tableau de bord classique.",
+  "acces": {
+   "/parametres?onglet=securite_compte": [
+    "/403",
+    "les apps Déconnexion ERP ⌘K FR Clair Système Sombre R rev_technicien Accès refusé (403) Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. Retour à l'accueil"
+   ],
+   "/parametres": [
+    "/403",
+    "les apps Déconnexion ERP ⌘K FR Clair Système Sombre R rev_technicien Accès refusé (403) Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. Retour à l'accueil"
+   ],
+   "/admin/users": [
+    "/403",
+    "les apps Déconnexion ERP ⌘K FR Clair Système Sombre R rev_technicien Accès refusé (403) Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. Retour à l'accueil"
+   ],
+   "/mon-compte": [
+    "/mon-compte",
+    "TECHNICIEN Choisissez une application pour commencer. Toutes les apps Déconnexion ERP ⌘K FR Clair Système Sombre R rev_technicien Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Retour à l'accueil"
+   ],
+   "/profil": [
+    "/profil",
+    "TECHNICIEN Choisissez une application pour commencer. Toutes les apps Déconnexion ERP ⌘K FR Clair Système Sombre R rev_technicien Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Retour à l'accueil"
+   ]
+  }
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-tech-prefs-1.png",
+   "url": "/apps"
+  },
+  {
+   "nom": "bur-tech-prefs-2.png",
+   "url": "/apps"
+  }
+ ]
+}

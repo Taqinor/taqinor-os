@@ -1,0 +1,1190 @@
+{
+ "role": "rev_directeur",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "noms": [
+   "Prise en main",
+   "Société & identité",
+   "Démo & Onboarding",
+   "Leads",
+   "Clients",
+   "Devis & Factures",
+   "Modèles de documents",
+   "Tarification & ROI",
+   "Messages & relances",
+   "Réalisations",
+   "Modèles brandés",
+   "Stock",
+   "Supervision",
+   "Checklists",
+   "Étapes chantier",
+   "Kits d'outillage",
+   "Documentation terrain",
+   "Sécurité & terrain",
+   "Équipe & rôles",
+   "Sécurité du compte",
+   "Confidentialité",
+   "Statuts",
+   "Automatisations",
+   "Notifications",
+   "Email",
+   "Données",
+   "API & Webhooks",
+   "Avancé",
+   "Traductions",
+   "Couverture i18n",
+   "Applications",
+   "Référentiels",
+   "Exports planifiés"
+  ],
+  "onglets": [
+   {
+    "nom": "Prise en main",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": null,
+    "contenu": "\n\nOnglet d’assistance — aucun réglage à enregistrer ici.\n\nPrise en main\n\nQuelques étapes pour bien démarrer. Leur état se met à jour automatiquement à mesure que vous configurez votre espace.\n\n1 / 3 étapes complétées\n33 %\n\nChargement de l'état…",
+    "yBarreActif": 0,
+    "champs": 1,
+    "boutons": 33,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 34,
+    "cibles": 34,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-1.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Société & identité",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.",
+    "contenu": "\n\nCet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.\n\nMode présentation\n\nMasque les coordonnées (email, téléphone, adresse) des clients et pistes lors d'une démonstration devant un prospect. N'affecte jamais les documents officiels.\n\nDésactivé\nDémonstration\n\nCette société est une société de démonstration. Vous pouvez régénérer un jeu de données complet à tout moment.\n\nRéinitialiser les données de démonstration\nT\nTAQINOR Démo\n\n12 Boulevard Zerktouni, Casablanca · demo@taqinor.local · +212 5 22 00 00 00\n\n#2563EB\nAperçu PDF\nIdentité\nNom de l'entreprise*\nAdresse\nCoordonnées\nEmail\nTéléphone\nInformations légales\nRIB / IBAN\nBanque\nCapital social\nForme juridique\nChamps hérités (France)\nPaiement & conditions (factures)\n\nTexte libre affiché sur vos factures, juste sous le RIB. Tant qu'un champ est vide, rien ne s'affiche : vos factures restent identiques jusqu'à ce que vous les renseigniez. (Ces blocs ne concernent que les factures, pas les devis premium.)\n\nInstructions de paiement\nConditions générales\nIdentifiants légaux (Maroc)\n\nL'ICE, l'IF et le RC apparaissent en pied de page de vos factures.\n\nL'ICE est obligatoire au Maroc sur les factures. Renseignez-le pour des factures conformes (vous pouvez tout de même enregistrer sans).\n\nICE*\nIF (Identifiant Fiscal)\nRC (Registre de Commerce)\nPatente / Taxe professionnelle\nCNSS\nApparence PDF\nCouleur principale\nAperçu\nLogo de l'entreprise\n\nAffiché en en-tête du PDF\n\nGlissez ou parcourez\n\nPNG, JPEG, WebP — max 2 Mo\nSignature électronique\n\nApposée en bas du PDF\n\nGlissez ou parcourez\n\nPNG, JPEG, WebP — max 2 Mo\n\nAperçu PDF : le logo, la signature et les informations ci-contre apparaissent automatiquement dans l'en-tête et le pied de page de tous vos devis et factures.\n\nEnregistrer",
+    "yBarreActif": 0,
+    "champs": 21,
+    "boutons": 36,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 9,
+    "sous44": 54,
+    "cibles": 57,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé",
+     "H3:TAQINOR Démo"
+    ],
+    "capture": "bur-dir-onglet-2.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Démo & Onboarding",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nMode présentation\n\nMasque les coordonnées (email, téléphone, adresse) des clients et pistes lors d'une démonstration devant un prospect. N'affecte jamais les documents officiels.\n\nDésactivé\nDémonstration\n\nCette société est une société de démonstration. Vous pouvez régénérer un jeu de données complet à tout moment.\n\nRéinitialiser les données de démonstration",
+    "yBarreActif": 0,
+    "champs": 2,
+    "boutons": 34,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 5,
+    "sous44": 36,
+    "cibles": 36,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-3.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Leads",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.",
+    "contenu": "\n\nCet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.\n\nLeads\n\nResponsable assigné automatiquement aux nouveaux leads (site web et création manuelle) quand aucun responsable n'est choisi.\n\nResponsable par défaut des nouveaux leads\n— Aucun (laisser non assigné) —\n— Aucun (laisser non assigné) —\ndemo_admin\ndemo_portail\ndemo_resp\ndemo_tech\ndemo_tech2\nessai-l5-etape0@example.invalid\nrev_admin\nrev_adminventes\nrev_commercial\nrev_directeur\nrev_hamza2\nrev_hamza3\nrev_karim1\nrev_karim2\nrev_karim3\nrev_responsable\nrev_solo\nrev_technicien\nrev_technicien2\nrev_youssef2\n\nResponsable des leads de type commercial ou industriel. Laisser « Comme les autres leads » = le responsable par défaut ci-dessus.\n\nResponsable des leads commerciaux et industriels\nComme les autres leads\nComme les autres leads\ndemo_admin\ndemo_portail\ndemo_resp\ndemo_tech\ndemo_tech2\nessai-l5-etape0@example.invalid\nrev_admin\nrev_adminventes\nrev_commercial\nrev_directeur\nrev_hamza2\nrev_hamza3\nrev_karim1\nrev_karim2\nrev_karim3\nrev_responsable\nrev_solo\nrev_technicien\nrev_technicien2\nrev_youssef2\n\nInstallateur (technicien) assigné automatiquement aux nouveaux chantiers quand aucun n'est choisi. Laisser vide = le créateur du chantier (comportement actuel).\n\nInstallateur par défaut des nouveaux chantiers\n— Aucun (créateur du chantier) —\n— Aucun (créateur du chantier) —\ndemo_admin\ndemo_portail\ndemo_resp\ndemo_tech\ndemo_tech2\nessai-l5-etape0@example.invalid\nrev_admin\nrev_adminventes\nrev_commercial\nrev_directeur\nrev_hamza2\nrev_hamza3\nrev_karim1\nrev_karim2\nrev_karim3\nrev_responsable\nrev_solo\nrev_technicien\nrev_technicien2\nrev_youssef2\n\nProgramme de parrainage : récompense par défaut pré-remplie sur chaque nouveau parrainage (écran CRM → Parrainage).\n\nActiver le programme de parrainage\nRécompense de parrainage par défaut (DH)\n\nDélai maximum avant la première prise de contact sur un nouveau lead. Au-delà, le lead est signalé « non contacté » (badge kanban + filtre SLA). 0 = SLA désactivé.\n\nDélai SLA de premier contact (heures)\n\nFenêtres de contact : heures pendant lesquelles le moteur de relances peut poser une touche. Les messages (WhatsApp / e-mail) partent à partir de « Début des messages », les appels seulement à partir de « Début des appels » — la journée téléphonique commence plus tard qu'un message écrit. Le vendredi, la pause de prière est respectée pour les appels ; pendant le Ramadan (dates laissées vides = hors Ramadan), une fenêtre plus courte s'applique aux deux.\n\nLes dates du Ramadan ne sont ",
+    "yBarreActif": 0,
+    "champs": 87,
+    "boutons": 135,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 222,
+    "cibles": 222,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-4.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Clients",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nChamps personnalisés des fiches clients\n\nAjoutez vos propres champs aux fiches clients (ICE, mentions légales B2B, segment commercial…). Ils apparaissent dans le formulaire client ; rien n'est perdu si vous désactivez ou retirez un champ. Le ré-ordonnancement et l'édition fine se font dans l'onglet Avancé (module « Clients »).\n\nAucun champ client pour l'instant\n\nAjoutez un champ ci-dessous pour l'afficher sur les fiches clients.\n\nTexte\nTexte\nNombre\nDate\nChoix\nOui/Non\nObligatoire\nVisible en liste",
+    "yBarreActif": 0,
+    "champs": 5,
+    "boutons": 37,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 42,
+    "cibles": 42,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-5.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Devis & Factures",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer",
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.",
+    "contenu": "\n\nCet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.\n\nDevis\n\nConditions de paiement par marché : une liste de jalons (commande, livraison du matériel, mise en service, réception définitive…) dont les pourcentages totalisent 100 %. Les factures d'acompte suivent ces valeurs.\n\nRésidentiel\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nAjouter un jalon\nTotal : 100 %\nAgricole\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nAjouter un jalon\nTotal : 100 %\nIndustriel\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nAjouter un jalon\nTotal : 100 %\nCommercial\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nJalon\nAcompte\nLivraison du matériel\nSolde\nCommande\nLivraison du matériel (commerce et industrie)\nMise en service\nRéception définitive\n%\n↑\n↓\n×\nAjouter un jalon\nTotal : 100 %\n% de variation par défaut des variantes\nEnregistrer\n\nLes trois variantes générées sont réduite (−p %), standard et augmentée (+p %). La modale de création part de cette valeur.\n\nValidité du d",
+    "yBarreActif": 0,
+    "champs": 105,
+    "boutons": 84,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 189,
+    "cibles": 189,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-6.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Modèles de documents",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nPersonnalisez les textes imprimés sur le devis (proposition). Laisser un champ vide conserve le texte par défaut : le PDF reste alors strictement identique. Les montants, les statuts et la mise en page ne changent pas. Révision actuelle : v1.\nValidité de l’offre\nBadge (page 1)\nVide = texte par défaut : Validité : 30 jours\nFormat une page\nVide = texte par défaut : · Validité : 30 jours\nConditions générales du devis\nTitre\nVide = texte par défaut : Conditions générales du devis\nPuces\n\nLes marqueurs {acompte}, {materiel}, {solde} et {tva_note} sont remplis automatiquement sur le PDF.\n\nAjouter une puce\nGaranties\nTitre\nVide = texte par défaut : Garanties jusqu’à 30 ans\nDétail\nVide = texte par défaut : Structure 20 ans, panneaux 12 ans produit + 30 ans performance (87,4 %), onduleur 10 ans. Sérénité totale.\nLibellé performance\nVide = texte par défaut : Performance panneau (87,4 %)\nSignature & acceptation\nTitre « Bon pour accord »\nVide = texte par défaut : Bon pour accord\nMention manuscrite\nVide = texte par défaut : Lu et approuvé — Signature précédée de « Bon pour accord »\nLibellé du tampon d’acceptation\nVide = texte par défaut : Accepté le {date} par {nom}\n\nLe tampon n’apparaît que lorsqu’un devis est accepté (nom + date saisis). Les marqueurs {date} et {nom} sont remplis automatiquement.\n\nConditions générales commerciales et industrielles\nCGV commerciales\n\nMarqueurs admis : {echeancier}, {retenue} et {tva_note}, remplis automatiquement sur le PDF.\n\nAjouter une puce\n\nVariante vide : reprend les CGV standard.\n\nCGV industrielles\n\nMarqueurs admis : {echeancier}, {retenue} et {tva_note}, remplis automatiquement sur le PDF.\n\nAjouter une puce\n\nVariante vide : reprend les CGV standard.\n\nEnregistrer",
+    "yBarreActif": 0,
+    "champs": 19,
+    "boutons": 44,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 61,
+    "cibles": 63,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-7.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Tarification & ROI",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRéglez le barème ONEE et les hypothèses de rentabilité utilisées pour estimer les économies d’un projet. Les prix du barème sont déjà TTC (jamais de TVA ajoutée). Facturation progressive jusqu’au seuil, sélective au-delà (mois entier au tarif de la tranche atteinte). Révision : v1.\nBarème ONEE résidentiel (TTC)\n\nPaliers mensuels (kWh → prix MAD/kWh TTC). Laissez la borne vide pour le palier supérieur ouvert. Défaut = barème ONEE 2026 (TVA 20 %) — change chaque année où la TVA change, réglable ici.\n\nJusqu’à (kWh/mois)\nPrix MAD/kWh TTC\nAjouter un palier\nModèle de facturation\nSeuil progressif → sélectif\nkWh/mois\n≤ seuil : progressif (chaque tranche à son prix). > seuil : sélectif.\nTolérance\nkWh\nDécale les bornes opératoires (200/300/500 → 210/310/510).\nRedevance compteur (MAD/mois)\nMAD TTC/mois\nCharges fixes TTC de la facture (location du compteur + entretien du branchement), retirées avant de convertir un montant en kWh. Vide = conversion refusée ; saisir 0 si votre facture n'en porte pas.\nForce motrice / agricole\nTarif unique force motrice / agricole\nMAD/kWh TTC\nClasse séparée, moins chère que le haut barème résidentiel (~0,90–0,95).\nSurplus injecté\nCompenser / valoriser le surplus injecté\n\nPar défaut désactivé : pas de net-metering au Maroc, le surplus vaut zéro et on dimensionne sur l’autoconsommation.\n\nHypothèses de rentabilité\nAutoconsommation par défaut\n%\nPart de la production réellement consommée sur site (conservateur).\nPertes système\n%\nOnduleur, câblage, salissure, température.\nProductible & irradiation (PVGIS)\nInterroger PVGIS au point GPS exact du site\n\nSi PVGIS est indisponible (réseau bloqué), on retombe automatiquement sur le productible manuel conservateur ci-dessous.\n\nProductible manuel (repli)\nkWh/kWc/an\nInclinaison par défaut\n°\nAzimut par défaut\n°\nSud 0 · Est −90 · Ouest +90 · Nord +180.\nTranches horaires et leurs tarifs\n\nNommez la tranche de chaque heure telle que votre facture ou votre contrat la nomme : un champ de tarif apparaît pour chaque tranche nommée. Laissez tout vide si votre tarif n’est pas horaire — l’économie horaire sera alors omise, jamais estimée.\n\nDécoupage différent selon la saison\nToute l’année\n00 h\n01 h\n02 h\n03 h\n04 h\n05 h\n06 h\n07 h\n08 h\n09 h\n10 h\n11 h\n12 h\n13 h\n14 h\n15 h\n16 h\n17 h\n18 h\n19 h\n20 h\n21 h\n22 h\n23 h\nTarif de chaque tranche\n\nAucune tranche nommée dans le découpage horaire.\n\nSource des tarifs horaires\nFacture, contrat ou barème offi",
+    "yBarreActif": 0,
+    "champs": 84,
+    "boutons": 53,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 137,
+    "cibles": 137,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-8.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Messages & relances",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer les niveaux",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nNiveaux de relance\n\nSeuils de retard (en jours) pour relancer les factures impayées. Vue / consigne / impression uniquement — aucun envoi automatique. Le message est utilisé comme consigne/modèle pour ce niveau.\n\nNiveau 1\nJours (J+)\nMessage / consigne\nNiveau 2\nJours (J+)\nMessage / consigne\nNiveau 3\nJours (J+)\nMessage / consigne\nAjouter un niveau\nEnregistrer les niveaux\nMessages WhatsApp\n\nModèles du message « Envoyer par WhatsApp » (devis, facture, rappel). Variantes Français et Darija. Placeholders disponibles : {civilite} {nom} {reference} {lien} {n}. Le lien envoyé est public, en lecture seule, expire après 30 jours et ne montre que le PDF client.\n\nDevis (un seul)({civilite} {nom} {reference} {lien} {lien_rdv} {marque})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nBonjour M. Alami, voici votre devis {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple\n\nEnregistrer\nRéinitialiser au modèle par défaut\nDevis (plusieurs) — en-tête({civilite} {nom} {n} {lien_rdv} {marque})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nBonjour M. Alami, voici vos 2 devis {marque} :\n\nEnregistrer\nRéinitialiser au modèle par défaut\nDevis (plusieurs) — ligne({reference} {lien} {lien_rdv})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nDEV-2026-0001 : https://taqinor.ma/p/exemple\n\nEnregistrer\nRéinitialiser au modèle par défaut\nFacture({civilite} {nom} {reference} {lien} {marque})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nBonjour M. Alami, voici votre facture {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple\n\nEnregistrer\nRéinitialiser au modèle par défaut\nRappel de paiement({civilite} {nom} {reference} {lien} {marque})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nBonjour M. Alami, petit rappel concernant votre facture {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple\n\nEnregistrer\nRéinitialiser au modèle par défaut\nRelance de devis({civilite} {nom} {marque} {reference} {lien})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nBonjour M. Alami, petit rappel concernant votre devis {marque} (DEV-2026-0001) : https://taqinor.ma/p/exemple\n\nEnregistrer\nRéinitialiser au modèle par défaut\nTicket SAV reçu({civilite} {nom} {reference} {lien})\nFrançais\nDarija (laisser vide = utiliser le Français)\nAPERÇU (EXEMPLE)\n\nBonjour M. Alami, votre ticket SAV ",
+    "yBarreActif": 0,
+    "champs": 158,
+    "boutons": 186,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 193,
+    "cibles": 344,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-9.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Réalisations",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRéalisations\n\nVos installations réelles, une par ligne, avec le lien de leur page publique. Le message de suivi « Voici une installation comparable à la vôtre » choisit automatiquement celle de la ville du prospect (à défaut, la plus proche) et joint ce lien. La puissance et le mois de mise en service restent vides tant qu'ils ne sont pas connus : la phrase concernée est alors omise, jamais complétée au hasard.\n\nAucune réalisation enregistrée. Tant que ce catalogue est vide, le message de suivi n'annonce aucun chantier comparable.\n\nSegment (facultatif)\nRésidentiel\nCommercial\nIndustriel\nAgricole — pompage\n\nUne réalisation agricole ne sert de preuve qu'aux leads agricoles ; tant qu'aucune n'existe, la touche J4 n'est pas posée pour eux.\n\nAjouter la réalisation",
+    "yBarreActif": 0,
+    "champs": 8,
+    "boutons": 34,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 5,
+    "sous44": 42,
+    "cibles": 42,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-10.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Modèles brandés",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nModèles de texte brandés réutilisables (PDF, email, WhatsApp). Le corps accepte des variables de la forme {{ client.nom }} : elles sont remplacées littéralement au moment de l'envoi, jamais exécutées. L'aperçu rend le modèle enregistré sur un contexte d'exemple.\n\nModèles de la société\n\nAucun modèle brandé\n\nCréez votre premier modèle ci-dessous (ex. « relance de devis » par email).\n\nEmail\nEmail\nPDF\nWhatsApp\nCréer le modèle",
+    "yBarreActif": 0,
+    "champs": 6,
+    "boutons": 35,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 40,
+    "cibles": 41,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-11.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Stock",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nStock — Capacités\n\nDésactiver une capacité masque son affichage dans les écrans stock (aucune donnée existante n'est modifiée ou supprimée — réversible à tout moment).\n\nLots & numéros de série (réception, registre d'expiration, étiquettes)\nColisage (préparation/contrôle des colis avant expédition)\nScan code-barres (panneaux de réception scan-first)\nEnregistrer\nStock — Marques\n\nMarques proposées sur les produits (ajout libre possible). Une marque utilisée par des produits ne peut pas être supprimée.\n\nCatégories produit\nAccessoires\nOnduleurs\nPanneaux solaires\nAjouter\nFournisseurs\nCâblerie du Nord\nDépôt Électrique Atlas\nElectra Distribution\nFixations du Souss\nSunPro Maroc\nAjouter\nStock — Nomenclatures de code-barres\n\nRoute vos codes internes (préfixe magasin) vers le bon type d'entité. Sans nomenclature active, le scan continue de fonctionner comme avant (jetons internes, GS1, EAN).\n\nAucune nomenclature\n\nCréez-en une pour router vos codes internes.\n\nDéfaut (EAN/UPC)\nDéfaut (EAN/UPC)\nGS1\nCréer",
+    "yBarreActif": 0,
+    "champs": 7,
+    "boutons": 58,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 65,
+    "cibles": 65,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-12.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Supervision",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nSupervision de la production\n\nQuand des relevés existent pour un système, sa production est comparée à l’attendu. Sous le seuil ci-dessous, le système est signalé en sous-performance. Activez l’auto-ticket pour créer automatiquement un ticket SAV (sans doublon par drapeau ouvert).\n\nSeuil de sous-performance (%)\n\nPourcentage SOUS l’attendu déclenchant le signalement (défaut 20 %).\n\nCréer automatiquement un ticket SAV en cas de sous-performance\nEnregistrer",
+    "yBarreActif": 0,
+    "champs": 3,
+    "boutons": 35,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 5,
+    "sous44": 38,
+    "cibles": 38,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-13.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Checklists",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nChantiers — Modèles de checklist\n\nComposez des checklists nommées et associez chacune à un type d'installation : à la création d'un chantier, le modèle du type correspondant est sélectionné automatiquement. Sans correspondance, c'est le modèle « Défaut » (protégé) qui s'applique — il porte les étapes actuelles, donc rien ne change tant que vous ne créez pas de modèle typé. Désactiver une étape la retire des nouveaux chantiers sans toucher aux chantiers existants.\n\nDéfaut\nAucun (modèle « Défaut »)\nActif\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nSérie\nActif\nsystème\nÉtape\nAucun (modèle « Défaut »)\nAucun (modèle « Défaut »)\nRésidentiel\nIndustriel / Commercial\nAgricole (pompage)\nAjouter",
+    "yBarreActif": 0,
+    "champs": 13,
+    "boutons": 71,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 84,
+    "cibles": 84,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-14.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Étapes chantier",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nÉtapes du chantier\n\nLe cycle de vie configurable des chantiers. Une étape bloquante ne se franchit que si ses éléments requis sont réunis et les points d'arrêt QHSE levés.\n\nAucune étape définie\n\nAjouter",
+    "yBarreActif": 0,
+    "champs": 2,
+    "boutons": 34,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 5,
+    "sous44": 36,
+    "cibles": 36,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-15.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Kits d'outillage",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nKits d'outillage\n\nComposez des kits d'outillage nommés (liste ordonnée d'outils du catalogue) et associez chacun à un type d'intervention : il sera pré-sélectionné à la préparation d'une intervention de ce type. Désactiver un kit le retire des nouvelles préparations sans toucher à l'historique. L'outillage durable n'est jamais du stock vendable.\n\nTout type d'intervention\nTout type d'intervention\nPose\nRaccordement\nMise en service\nContrôle\nDépannage\nActif\n\nAucun outil dans ce kit.\n\nAucun outil au catalogue\nOutil\nTout type d'intervention\nTout type d'intervention\nPose\nRaccordement\nMise en service\nContrôle\nDépannage\nActif\n\nAucun outil dans ce kit.\n\nAucun outil au catalogue\nOutil\nTout type d'intervention\nTout type d'intervention\nPose\nRaccordement\nMise en service\nContrôle\nDépannage\nActif\n\nAucun outil dans ce kit.\n\nAucun outil au catalogue\nOutil\nTout type d'intervention\nTout type d'intervention\nPose\nRaccordement\nMise en service\nContrôle\nDépannage\nAjouter",
+    "yBarreActif": 0,
+    "champs": 12,
+    "boutons": 56,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 68,
+    "cibles": 68,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-16.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Documentation terrain",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nDocumentation terrain — Shot list\n\nComposez la liste des prises de vue attendues lors d'une intervention, groupées par phase (avant / pendant / après). Un créneau marqué « Obligatoire » doit avoir au moins une photo avant que l'intervention puisse passer à « Terminée ». Désactiver un créneau le retire des nouvelles interventions sans toucher à l'historique.\n\nAvant\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAvant\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAvant\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nPendant\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nPendant\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nPendant\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAprès\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAprès\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAprès\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAprès\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAprès\nAvant\nPendant\nAprès\nObligatoire\nActif\nsystème\nAvant\nAvant\nPendant\nAprès\nAjouter",
+    "yBarreActif": 0,
+    "champs": 25,
+    "boutons": 90,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 115,
+    "cibles": 115,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-17.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Sécurité & terrain",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nConsignes de sécurité\n\nPoints cochés et signés par le technicien sur chaque intervention (EPI portés, consignation électrique…). Désactiver retire le point des nouvelles interventions sans toucher à l'historique.\n\nActif\nsystème\nActif\nsystème\nActif\nsystème\nActif\nsystème\nActif\nActif\nActif\nActif\nActif\nActif\nActif\nActif\nActif\nAjouter\nRevue des dépassements (F12)\n\nSeuil de dépassement de la consommation prévue au-delà duquel une intervention est signalée à la revue.\n\n%\nServices optionnels (OCR / transcription / IA photo)\n\nLaissez vide pour désactiver (aucun coût, aucune clé). Tant qu'un champ est vide : la saisie de n° de série reste manuelle, les mémos vocaux portent « Non transcrit — service non configuré », et le contrôle qualité IA des photos ne signale rien.\n\nFournisseur OCR n° de série (F9)\nFournisseur de transcription (F14)\nFournisseur QA photo IA (F20)",
+    "yBarreActif": 0,
+    "champs": 19,
+    "boutons": 82,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 101,
+    "cibles": 101,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-18.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Équipe & rôles",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nOrganisation\nOrganigramme\nFonctions\nDépartements\n\nDirection, départements, équipes et personnes. Chaque personne a une fonction (qui porte son département et son rôle par défaut) et un rôle (ses permissions). Le manager de chacun est calculé automatiquement à partir de cette structure.\n\nLa gestion des employés se fait dans Administration → Utilisateurs (menu latéral), et les rôles & permissions dans Administration → Rôles.",
+    "yBarreActif": 0,
+    "champs": 1,
+    "boutons": 36,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 37,
+    "cibles": 37,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-19.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Sécurité du compte",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nDouble authentification (2FA)\n\nRenforce la sécurité de votre compte en demandant, à chaque connexion, un code à 6 chiffres généré par une application d'authentification (Google Authenticator, Authy, etc.). Cette protection est optionnelle : tant que vous ne l'activez pas, votre connexion reste inchangée.\n\nDouble authentification désactivée.\nActiver la double authentification\nSessions actives\n\nLes appareils actuellement connectés à votre compte. Révoquez une session si vous ne la reconnaissez pas : l'appareil concerné sera déconnecté.\n\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:24\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\ncet appareil\n172.21.0.1 · vu le 01/01/2027 16:24\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:24\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:23\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:22\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:22\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:21\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:21\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:21\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:20\nRévoquer\nMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36\n172.21.0.1 · vu le 01/01/2027 16:20\nRévoquer\nMozilla/5.0 (Window",
+    "yBarreActif": 0,
+    "champs": 4,
+    "boutons": 52,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 8,
+    "sous44": 56,
+    "cibles": 56,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-20.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Confidentialité",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer le consentement"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRegistre des traitements (CNDP)\nExporter en CSV\n\nDéclaration des traitements de données personnelles auprès de la CNDP (loi 09-08) : une ligne par finalité (ex. « gestion des prospects », « paie »). Le CSV exporté sert de base à la déclaration officielle.\n\nAucun traitement déclaré\n\nAjoutez votre premier traitement ci-dessous.\n\nAjouter\nDemandes de personnes concernées\n\nAccès, effacement ou rectification des données d'une personne concernée (loi 09-08). Le traitement exécute l'export/effacement réel (fournisseurs DSR internes) ; la rectification reste manuelle.\n\nAucune demande\n\nSoumettez votre première demande ci-dessous.\n\nAccès (export)\nAccès (export)\nEffacement\nRectification\nSoumettre\nRegistre de consentement\n\nPreuve du double opt-in (loi 09-08) : pour chaque personne et chaque finalité, l'état du consentement, la version du texte présenté et l'IP de confirmation. Un consentement ne se supprime pas — il se révoque.\n\nAucun consentement enregistré\n\nAjoutez le premier consentement ci-dessous.\n\nEnregistrer le consentement\nBenchmarking anonymisé\nJ'accepte que des indicateurs agrégés et anonymisés de mon entreprise (jamais de données nominatives, jamais de documents) puissent être utilisés pour des comparatifs sectoriels. Ce consentement est révocable à tout moment ; aucune agrégation n'est réalisée tant qu'il n'est pas donné.",
+    "yBarreActif": 0,
+    "champs": 10,
+    "boutons": 38,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 48,
+    "cibles": 48,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-21.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Statuts",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRenommez, réordonnez ou masquez les statuts de chantier, de SAV et de bon de commande. Ces réglages ne changent que l’affichage : les clés internes, les transitions et les données existantes restent intactes. L’entonnoir des leads est géré séparément.\nStatuts de chantier\n\nÉtapes de réalisation des chantiers (réalisation physique). Renommer ou réordonner ne change que l’affichage : les chantiers existants et les transitions restent intacts.\n\nsigne\nmateriel_commande\nplanifie\nen_cours\ninstalle\nreceptionne\ncloture\nEnregistrer\nStatuts SAV (tickets)\n\nCycle de vie des tickets de service après-vente. Couche d’affichage uniquement : les tickets existants ne changent pas.\n\nnouveau\nplanifie\nen_cours\nresolu\ncloture\nEnregistrer\nStatuts de bon de commande\n\nSuivi des bons de commande fournisseur. Renommer/réordonner n’affecte que l’affichage.\n\nen_attente\nconfirme\nlivre\nannule\nEnregistrer",
+    "yBarreActif": 0,
+    "champs": 17,
+    "boutons": 84,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 8,
+    "sous44": 101,
+    "cibles": 101,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-22.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Automatisations",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nAutomatisations\n\nComposez des règles « si ceci → alors cela » sur les événements de votre activité (étape d'un lead, devis accepté, statut de chantier, facture en retard, stock sous le seuil…). Chaque règle est activable/désactivable et chaque exécution est journalisée. Sans règle activée, rien ne change. Les configurations avancées (déclencheur / action) acceptent un objet JSON optionnel, par ex. {\"stage\": \"SIGNED\"} ou {\"field\": \"priorite\", \"value\": \"haute\"}.\n\nAucune règle\n\nAjoutez votre première automatisation ci-dessous.\n\nGénérer une règle (IA)\nCréer depuis un modèle\nChangement d'étape d'un lead\nChangement d'étape d'un lead\nDevis accepté\nChantier atteint un statut\nFacture en retard\nGarantie proche expiration\nVisite de maintenance due\nStock sous le seuil\nÉchéance de champ (± N jours)\nWebhook entrant\nChangement d'état d'un enregistrement\nCréer une activité / tâche\nEnvoyer un WhatsApp\nEnvoyer un email\nCréer une activité / tâche\nAssigner un enregistrement\nMettre à jour un champ\nCréer un ticket SAV\nExiger une approbation\nAjouter la règle\nApprobations en attente\n\nAucune approbation en attente\n\nLes actions exigeant une validation apparaîtront ici.\n\nJournal d'exécutions\n\nAucune exécution\n\nLes déclenchements de vos règles seront tracés ici.\n\nWebhooks entrants\n\nAttachez une URL tokenisée à une règle « Webhook entrant » : un POST externe reçu sur cette URL déclenche la règle. Ajoutez un secret HMAC pour exiger une signature. La rotation invalide immédiatement l'ancien token.\n\nAucune règle « Webhook entrant »\n\nCréez d'abord une règle dont le déclencheur est « Webhook entrant ».",
+    "yBarreActif": 0,
+    "champs": 7,
+    "boutons": 39,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 44,
+    "cibles": 46,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-23.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Notifications",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer le calendrier"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRègles de routage\n\nDirige chaque type d'événement vers un rôle destinataire.\n\nÉvénement\nChoisir un événement\nLead chaud non contacté (escalade)\nChantier à installer\nFacture en retard\nGarantie bientôt expirée\nVisite de maintenance due\nStock bas\nLot bientôt périmé\nTicket SAV ouvert\nTicket SAV proche de son délai\nActivité SAV à échéance\nRécapitulatif\nApprobation demandée\nApprobation décidée\nRelance d'approbation\nApprobation escaladée\nBon de commande créé\nTicket SAV résolu\nÉquipement SAV remplacé\nRapport O&M envoyé au client\nDemande d'achat en attente (SLA)\nTranche d'échéancier à facturer\nAlerte de sécurité\nWebhook désactivé automatiquement\nRôle cible\nResponsable\nAdmin\nResponsable\nNormal\nAjouter\n\nAucune règle définie.\n\nCalendrier ouvré & jours fériés\nLun\nMar\nMer\nJeu\nVen\nSam\nDim\nHeures par jour\nEnregistrer le calendrier\nJours fériés\nDate\nNom\nRécurrent\nAjouter\nAnnonces internes\nTitre\nMessage\nLecture obligatoire\nCréer\n\nAucune annonce.\n\nGabarits WhatsApp\nNom\nCorps (FR)\nCréer\n\nAucun gabarit.",
+    "yBarreActif": 0,
+    "champs": 19,
+    "boutons": 42,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 5,
+    "sous44": 61,
+    "cibles": 61,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-24.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Email",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer",
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nCompte d'envoi email\n\nEnvoi des documents clients (devis, factures) et des relances par email. Tant qu'aucune clé n'est configurée, l'envoi reste inactif : aucun email réel n'est expédié (le comportement actuel est préservé).\n\nAucun compte d'envoi configuré — envoi inactif (NO-OP).\nAdresse expéditrice : contact@votre-domaine.com\n\nActivation (administrateur serveur) : définir EMAIL_BACKEND, BREVO_API_KEY et DEFAULT_FROM_EMAIL dans l'environnement.\n\nCapture des emails entrants\n\nRattache automatiquement les réponses des clients au bon fil (devis/facture) lorsqu'une référence est reconnue. Inactive tant qu'aucune boîte de réception n'est configurée.\n\nCapture entrante inactive (NO-OP).\nModèles d'e-mail\n\nSujet et corps des e-mails envoyés aux clients (devis, factures, relances). Un champ laissé vide retombe sur le modèle par défaut — le comportement d'envoi actuel reste inchangé tant que rien n'est personnalisé ici.\n\nDevis({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nFacture({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nRappel de paiement({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nNotification({civilite} {nom} {reference} {lien} {n} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nTicket SAV reçu({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nTicket SAV planifié({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nTicket SAV résolu({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nRappel pré-échéance({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nLivraison en transit({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nLivraison livrée({civilite} {nom} {reference} {lien} {entreprise})\nSujet\nCorps\nAnglais\nArabe\nEnregistrer\nRéinitialiser au modèle par défaut\nEnvoi de devis({civilite} {nom} {reference} {lien} {validite} {lien_rdv} {entreprise})\nSujet\nCorps\nAngla",
+    "yBarreActif": 0,
+    "champs": 70,
+    "boutons": 57,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 94,
+    "cibles": 127,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-25.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Données",
+    "url": "/parametres",
+    "btns": [
+     "Ouvrir l'export / sauvegarde"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nSessions d'inventaire\n\nComptages physiques du stock. La validation d'une session émet les ajustements de stock pour chaque écart ; l'annulation n'est possible que sur un brouillon. Donnée interne.\n\nAucune session d'inventaire\n\nLes sessions de comptage physique apparaîtront ici.\n\nExplosion de kit (nomenclature)\n\nDécompose un kit en ses lignes composant (prix de vente / TVA / marque lus sur chaque produit). Le prix d'achat n'est jamais exposé.\n\n— Choisir un kit —\n— Choisir un kit —\nExploser\nFacteur d'échelle (dupliquer, optionnel)\nDupliquer\nHistorique des révisions\nRemplacement de composant (nomenclatures)\n\nRemplace un produit par un autre dans toutes les nomenclatures (kits stock et kits de pré-assemblage). Prévisualisez d'abord les kits impactés, puis confirmez : l'application est atomique et chaque kit modifié garde une révision de sa composition.\n\n— Produit remplacé —\n— Produit remplacé —\nAccessoires\nBatterie 5 kWh\nCâble solaire 6mm² (100m)\nCâble solaire 6 mm² (au mètre)\nCoffret AC 25 A\nCrochets de toit inox\nInstallation\nKit fixation toiture\nMicro-onduleur 800W\nOnduleur hybride 5kW\nOnduleur réseau 10kW\nPanneau mono 450W\nPanneau mono 550W\nPanneau poly 330W\nPompe immergée solaire 10 CV\nSocles\nStructures acier\nTableau De Protection AC/DC\nTransport\nVariateur de pompe solaire\n— Produit de remplacement —\n— Produit de remplacement —\nAccessoires\nBatterie 5 kWh\nCâble solaire 6mm² (100m)\nCâble solaire 6 mm² (au mètre)\nCoffret AC 25 A\nCrochets de toit inox\nInstallation\nKit fixation toiture\nMicro-onduleur 800W\nOnduleur hybride 5kW\nOnduleur réseau 10kW\nPanneau mono 450W\nPanneau mono 550W\nPanneau poly 330W\nPompe immergée solaire 10 CV\nSocles\nStructures acier\nTableau De Protection AC/DC\nTransport\nVariateur de pompe solaire\nPrévisualiser\nFiches techniques\n\nParamètres électriques/dimensionnels (module, onduleur ou batterie) et PDF constructeur, rattachés à un produit. Un produit a au plus une fiche.\n\nAucune fiche technique\n\nAjoutez-en une pour un produit ci-dessous.\n\nNouvelle fiche\n— Produit —\n— Produit —\nAccessoires (ACC-KIT)\nBatterie 5 kWh (BAT-5K)\nCâble solaire 6mm² (100m) (CAB-6MM)\nCâble solaire 6 mm² (au mètre) (CAB-6M)\nCoffret AC 25 A (COF-AC)\nCrochets de toit inox (CRO-TOIT)\nInstallation (INST-STD)\nKit fixation toiture (FIX-KIT)\nMicro-onduleur 800W (OND-800M)\nOnduleur hybride 5kW (OND-5KH)\nOnduleur réseau 10kW (OND-10KR)\nPanneau mono 450W (PAN-450M)\nPanneau mono 550W (PAN-550M)\nPanneau ",
+    "yBarreActif": 0,
+    "champs": 16,
+    "boutons": 44,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 60,
+    "cibles": 60,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-26.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "API & Webhooks",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nClés d'API\n\nLes clés permettent à un système externe de lire vos données via l'API publique (/api/public/v1/). Chaque clé est limitée aux droits cochés. La clé complète n'est affichée qu'à la création.\n\nUsage — aujourd'hui : 0 / 10000 req. · ce mois-ci : 0 / 300000 req. (plan « gratuit »)\n\nCréer la clé\nLire les leads\nLire les devis\nLire les factures\nLire les chantiers\nLire le stock (disponibilité, sans coûts)\nLire le statut de licence (plan, modules, sièges)\nLire le flux d'évènements (limité aux familles déjà autorisées)\nLire les favoris épinglés d'un utilisateur consentant (?owner=)\nLire les vues sauvegardées d'équipe, ou d'un utilisateur consentant (?owner=)\nLire les calepinages (sans géométrie brute ni coût interne)\nLire les demandes d'achat et les demandes de prix (sans aucun prix d'achat)\nLire la fiabilité (sauvegardes, rapport SLA mensuel, limites & usage)\nLire la langue des documents d'un client (langue seule, sans fiche)\nCréer/mettre à jour des leads\nCréer des activités (notes) sur un lead\nCréer un devis brouillon (jamais envoyé/accepté)\nCréer un ticket SAV correctif\nLive (données réelles)\nTest (bac à sable de démo)\n\nAucune clé pour l'instant.\n\nWebhooks\n\nRecevez une notification HTTP signée (HMAC-SHA256) sur vos évènements métier. Le secret de signature n'est affiché qu'à la création.\n\nNouveau lead\nLead perdu\nLead — étape changée\nDevis envoyé\nDevis accepté\nFacture créée\nFacture payée\nPaiement enregistré\nChantier clôturé\nIntervention terminée\nTicket SAV créé\nTicket SAV résolu\nStock — seuil atteint\nLivraison — livrée\nPlan de licence — changé\nSièges — quota atteint\nVue partagée à l'équipe\nÉlément restauré depuis la corbeille\nCalepinage — variante retenue\nCalepinage — simulation aboutie\nLangue changée (client ou société)\nIncident — ouvert\nIncident — résolu\nFenêtre de maintenance — annoncée\nPremiers pas — étape complétée\nAjouter le webhook\n\nAucun webhook pour l'instant.\n\nMonitoring des intégrations\n7 j\n30 j\n90 j\n\nVolume d’appels, taux d’erreur et latence sur la fenêtre choisie, santé des webhooks sur 24 h et jobs d’import/export en cours.\n\nAppels (7 j)\n\n0\n\nTaux d’erreur 4xx/5xx\n\n0 %\n\nLatence moyenne\n\n— ms\n\nLatence p95\n\n— ms\n\nSanté des webhooks (24 h)\n\n0 succès\n0 échec(s) retentable(s)\n0 échec(s) définitif(s)\n0 actif(s) · 0 désactivé(s)\nRéférence de l'API\nVoir la référence\n\nDocumentation des endpoints en lecture seule, de l'authentification par clé (Authorization: Api-Key …), ",
+    "yBarreActif": 0,
+    "champs": 48,
+    "boutons": 84,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 132,
+    "cibles": 132,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-27.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Avancé",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.",
+    "contenu": "\n\nCet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.\n\nHypothèses ROI\n\nConstantes utilisées pour les estimations d'économies/rentabilité. Les valeurs par défaut reprennent l'historique du simulateur — rien ne change tant que vous ne les modifiez pas.\n\nTarif ONEE moyen (MAD/kWh) — repli sans distributeur\nProductible (kWh/kWc/an)\nProductible vide : chaque devis lit le productible PVGIS de la ville du client. Toute valeur saisie est appliquée telle quelle.\n\nLe tarif ONEE ne sert que de repli quand le client n'a pas de distributeur connu (sinon la grille du distributeur s'applique).\n\nSeuil d'approbation de remise (%)\nSurcharge du seuil « Déclaration » (kW)\n\nSeuil des textes : 11 kW — décret 2.25.100 art. 5 (BO 7489 du 09/03/2026, en vigueur le 09/06/2026) ; loi 82-21 art. 2-6 (BO 7400). Vide = seuil des textes.\n\nSurcharge du seuil « Autorisation » (kW)\n\nSeuil des textes : 5000 kW — décret 2.25.100 art. 5, 18 (BO 7489 du 09/03/2026, en vigueur le 09/06/2026) ; loi 82-21 art. 2-6 (BO 7400). Vide = seuil des textes.\n\nÉcart de recette toléré sur la puissance crête (%)\n\nVide : l'écart sera affiché sans verdict.\n\nÉchantillon de courbes I-V à la recette (%)\n\nVide : l'écart sera affiché sans verdict.\n\nSeuil interne de performance ratio (%) — alerte interne\n\nVide : l'écart sera affiché sans verdict.\n\nRésistance d'isolement minimale à la recette (MΩ)\n\nVide : l'écart sera affiché sans verdict.\n\nDélai d'intervention du suivi (heures)\n\nVide : non engagé.\n\nDélai de réception définitive (mois)\n\nVide : non engagé.\n\nContrôle de sécurité obligatoire avant démarrage\nGarantie de production autorisée\nValidation de la garantie de production (qui, quand)\n\nNon autorisée : aucune garantie de production n'est imprimée.\n\nÉcart de recette pompage toléré (%)\n\nNon saisi : l'écart sera affiché sans verdict.\n\nSeuils loi 82-21 proposés à la création d'un chantier (régime suggéré, modifiable) : sous le 1er seuil = Déclaration, entre les deux = Accord de raccordement, au-dessus du 2nd = Autorisation. Ils viennent des textes ; une surcharge ne se saisit que par choix délibéré de la société.\n\nAu-delà de ce seuil de remise, un devis exige l'approbation d'un administrateur avant l'envoi. Vide = désactivé (défaut).\n\nSécurité — mots de passe & verrouillage\n\nRègles appliquées aux mots de passe et aux connexions de votre société. Valeurs par défaut sans effet (longueur 8, complexité non exigée, verrouillage désactivé, expiration jamais) — la connexion reste identique tant que vous ne",
+    "yBarreActif": 0,
+    "champs": 63,
+    "boutons": 150,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 8,
+    "sous44": 213,
+    "cibles": 213,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-28.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Traductions",
+    "url": "/parametres",
+    "btns": [
+     "Enregistrer"
+    ],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRelisez et ajustez les libellés de l’interface par langue (Français, English, العربية) sans changement de code. Une valeur laissée vide ou réinitialisée revient au texte livré par défaut.\nchantiers.*\n3\nchantiers.approvisionnement.subtitle\nFRANÇAIS\nENGLISH\nالعربية\nchantiers.approvisionnement.title\nFRANÇAIS\nENGLISH\nالعربية\nchantiers.debourse.reserve\nFRANÇAIS\nENGLISH\nالعربية\nclient.*\n6\nclient.langue_document.ar\nFRANÇAIS\nENGLISH\nالعربية\nclient.langue_document.fr\nFRANÇAIS\nENGLISH\nالعربية\nclient.langue_document.help\nFRANÇAIS\nENGLISH\nالعربية\nclient.langue_document.label\nFRANÇAIS\nENGLISH\nالعربية\nclient.releve_mensuel_auto.help\nFRANÇAIS\nENGLISH\nالعربية\nclient.releve_mensuel_auto.label\nFRANÇAIS\nENGLISH\nالعربية\ncommon.*\n10\ncommon.cancel\nFRANÇAIS\nENGLISH\nالعربية\ncommon.close\nFRANÇAIS\nENGLISH\nالعربية\ncommon.create\nFRANÇAIS\nENGLISH\nالعربية\ncommon.delete\nFRANÇAIS\nENGLISH\nالعربية\ncommon.edit\nFRANÇAIS\nENGLISH\nالعربية\ncommon.loading\nFRANÇAIS\nENGLISH\nالعربية\ncommon.logout\nFRANÇAIS\nENGLISH\nالعربية\ncommon.save\nFRANÇAIS\nENGLISH\nالعربية\ncommon.search\nFRANÇAIS\nENGLISH\nالعربية\ncommon.update\nFRANÇAIS\nENGLISH\nالعربية\ncompta.*\n1\ncompta.exports.title\nFRANÇAIS\nENGLISH\nالعربية\ncrm.*\n1\ncrm.cockpit.subtitle\nFRANÇAIS\nENGLISH\nالعربية\nlang.*\n5\nlang.ar\nFRANÇAIS\nENGLISH\nالعربية\nlang.en\nFRANÇAIS\nENGLISH\nالعربية\nlang.fr\nFRANÇAIS\nENGLISH\nالعربية\nlang.partial_notice\nFRANÇAIS\nENGLISH\nالعربية\nlang.switcher\nFRANÇAIS\nENGLISH\nالعربية\nnav.*\n102\nnav.activites\nFRANÇAIS\nENGLISH\nالعربية\nnav.agent_actions\nFRANÇAIS\nENGLISH\nالعربية\nnav.agent_ia\nFRANÇAIS\nENGLISH\nالعربية\nnav.approbations\nFRANÇAIS\nENGLISH\nالعربية\nnav.atelier\nFRANÇAIS\nENGLISH\nالعربية\nnav.avoirs\nFRANÇAIS\nENGLISH\nالعربية\nnav.balance_agee\nFRANÇAIS\nENGLISH\nالعربية\nnav.bons_commande\nFRANÇAIS\nENGLISH\nالعربية\nnav.calendrier\nFRANÇAIS\nENGLISH\nالعربية\nnav.carte\nFRANÇAIS\nENGLISH\nالعربية\nnav.categories\nFRANÇAIS\nENGLISH\nالعربية\nnav.chantiers\nFRANÇAIS\nENGLISH\nالعربية\nnav.classeurs\nFRANÇAIS\nENGLISH\nالعربية\nnav.clients\nFRANÇAIS\nENGLISH\nالعربية\nnav.cohortes\nFRANÇAIS\nENGLISH\nالعربية\nnav.commandes_fournisseur\nFRANÇAIS\nENGLISH\nالعربية\nnav.conception_3d\nFRANÇAIS\nENGLISH\nالعربية\nnav.concurrents_perte\nFRANÇAIS\nENGLISH\nالعربية\nnav.conditionnements\nFRANÇAIS\nENGLISH\nالعربية\nnav.contrats_maintenance\nFRANÇAIS\nENGLISH\nالعربية\nnav.crm_cockpit\nFRANÇAIS\nENGLISH\nالعربية\nnav.dashboard\nFRANÇAIS\nENGLISH\nالعربية\nnav.dashboards_partage\nFRANÇAIS\nENGLISH\nالعربية\nnav.dashboards_tv\nFRANÇAIS\nENGLISH\nالعربية\nnav.",
+    "yBarreActif": 0,
+    "champs": 530,
+    "boutons": 34,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 564,
+    "cibles": 564,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-29.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Couverture i18n",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nRapport de couverture i18n de l’UI (composants de page réels, verticaux parqués exclus : agriculture, education, hospitality, immobilier, mrp, sante). Dernier calcul du script scripts/extract_i18n_strings.py : 2026-09-12T09:21:48+00:00.\n2.1%\n9 / 438 composants de page migrés vers le cadre i18n (useI18n/useT).\nExporter en CSV\nDomaine\tMigrés\tTotal\tCouverture\tChaînes en dur restantes\nadmin\t0\t8\t0%\t113\nadminops\t0\t7\t0%\t29\nadsengine\t0\t24\t0%\t260\nao\t0\t10\t0%\t102\nassurances\t0\t6\t0%\t57\nbtp_chantier\t1\t12\t8.3%\t141\ncompta\t1\t34\t2.9%\t357\ncontrats\t0\t10\t0%\t212\ncore\t0\t10\t0%\t82\ncpq\t0\t4\t0%\t42\ncredit\t0\t8\t0%\t70\ncrm\t1\t19\t5.3%\t116\nentites\t0\t2\t0%\t10\nesg\t0\t3\t0%\t39\nfiscal\t0\t3\t0%\t24\nflotte\t0\t9\t0%\t154\nfpa\t0\t7\t0%\t72\nged\t0\t11\t0%\t251\ngestion_projet\t0\t10\t0%\t145\nia\t0\t1\t0%\t1\ninnovation\t0\t8\t0%\t51\ninstallations\t1\t27\t3.7%\t508\njuridique\t0\t1\t0%\t1\nkb\t0\t2\t0%\t16\nlitiges\t0\t1\t0%\t6\nlogistique\t0\t5\t0%\t32\nmagasin\t0\t6\t0%\t33\nmarketing\t0\t25\t0%\t133\nmigration\t0\t3\t0%\t13\nofflinesync\t0\t5\t0%\t20\npaie\t0\t9\t0%\t139\nparametres\t1\t24\t4.2%\t167\nportail\t0\t1\t0%\t6\npos\t0\t7\t0%\t78\nqhse\t0\t8\t0%\t307\nreporting\t0\t18\t0%\t238\nrh\t1\t25\t4%\t342\nsav\t1\t10\t10%\t241\nscm\t0\t9\t0%\t46\nstock\t1\t17\t5.9%\t372\ntiers\t0\t1\t0%\t7\ntransport\t0\t3\t0%\t24\nveille_ao\t0\t4\t0%\t24\nventes\t1\t14\t7.1%\t336\nvoip\t0\t3\t0%\t14\nworkflow\t0\t4\t0%\t30",
+    "yBarreActif": 0,
+    "champs": 1,
+    "boutons": 34,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 7,
+    "sous44": 35,
+    "cibles": 35,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-30.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Applications",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nModules installés pour votre société. Désactiver un module masque sa navigation et ses écrans (aucune donnée n'est supprimée) ; le réactiver le restaure aussitôt. Activer un module active aussi les modules dont il dépend — l'effet exact vous est annoncé avant.\n\nToutes les catégories\nToutes les catégories\nCommercial\nFinance\nRH\nServices\nStock\nTechnique\nVentes\nVerticaux\nCommercial\nAppels d'offres\nInstallée\n\nGestion des appels d'offres publics/privés : bordereaux de prix (BOQ), cautions/garanties de soumission, dossier administratif, échéancier de deadlines et analyse gagné/perdu.\n\nNécessite : CRM, Ventes\n\nCalepinage\nInstallée\n\nConception de toiture et calepinage photovoltaïque : implantation des modules, variantes comparées, versions horodatées et rattachement à un lead, un client ou un devis.\n\nNécessite : CRM, Ventes\n\nConversations commerciales\nInstallée\n\nEnregistrements d'appels commerciaux : transcription asynchrone (key-gated STT) et analyse du transcript — sans clé, l'appel reste « non transcrit » sans erreur.\n\nMarketing\nInstallée\n\nEmail/SMS marketing, séquences de relance, enquêtes/NPS, événements et programme de fidélité.\n\nNécessite : CRM\n\nPortail client\nInstallée\n\nPortail self-service client : consultation devis/factures/chantiers, acceptation/e-signature de devis, paiement en ligne, dépôt de documents, timeline de chantier et ouverture de tickets SAV.\n\nNécessite : Ventes, CRM, Après-vente\n\nPublicité\nInstallée\n\nMoteur publicitaire Meta Ads autonome (propose→approuve→applique, campagnes toujours PAUSED).\n\nVeille appels d'offres\nInstallée\n\nVeille des avis de marché : le sas où atterrissent les avis collectés sur le portail public, signalés par un partenaire ou importés d'un fichier. Un humain trie ; les avis retenus deviennent des appels d'offres. Ne promet jamais l'exhaustivité.\n\nNécessite : Appels d'offres\n\nVisites terrain\nInstallée\n\nVisites techniques terrain : le commercial se déplace, photographie la toiture, le tableau et l'emplacement onduleur par emplacement nommé, relève les mesures ; le bureau d'études donne — ou refuse — le feu vert au calepinage. Le module n'émet aucun verdict technique : il enregistre ce qui a été relevé.\n\nNécessite : CRM\n\nFinance\nAssurances\nInstallée\n\nRegistre des polices d'assurance d'entreprise (RC pro, décennale, multirisque, cyber, homme-clé), échéancier de primes, sinistres transverses (hors véhicule) et attestations d'assurance.\n\nComptabil",
+    "yBarreActif": 0,
+    "champs": 73,
+    "boutons": 104,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 177,
+    "cibles": 177,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-31.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Référentiels",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nTaux de TVA\n\nTaux de TVA applicables de la société. Le taux par défaut des nouveaux documents se règle dans Société (« TVA standard ») ; il ne réécrit jamais un document déjà émis.\n\nAjouter\nConditions de paiement\nAjouter\nUnités de mesure\nAjouter\nCadences de relance\n\nOrdonnancement des touches automatiques du moteur de relances (délai, canal, gabarit de message). Les lignes sont posées à l'activation — cet écran modifie, n'ajoute ni ne supprime rien.\n\nContact\nAprès devis\nRéveil\nAprès l'appel (avant devis)\nVisite technique\nGénérique — historique, ne plus assigner\n\nCes réglages ne s’appliquent qu’aux relances à venir : un plan déjà lancé garde ses touches, ses libellés et ses dates.\n\nAjouter un barreau\n#1\nLibellé\nDélai (j)\nDélai (min)\nHeure cible\nCanal\nWhatsApp\nAppel\nWhatsApp\nE-mail\nGabarit de message\nRelance — identité (J0)\n— Aucun —\nDevis (un seul)\nDevis (plusieurs) — en-tête\nDevis (plusieurs) — ligne\nFacture\nRappel de paiement\nRelance de devis\nTicket SAV reçu\nTicket SAV planifié\nTicket SAV résolu\nLivraison en transit\nLivraison livrée\nRappel de RDV (J-1)\nRelance — identité (J0)\nRelance — script d'appel d'ouverture (J0)\nRelance — message sur répondeur\nRelance — script d'appel 3 (J1)\nRelance — script du dernier appel (J4)\nRelance — message de valeur (J2)\nRelance — script du vocal (J3)\nRelance — script d'appel du dimanche\nRelance — « je classe ? » (J7)\nRelance — clôture (J14)\nRéveil — lead jamais chiffré\nRéponse — rappelez-moi plus tard\nRéponse — ne me rappelez plus\nAprès devis — le PDF s'ouvre bien ? (J1)\nAprès devis — script d'appel de suivi (J2)\nAprès devis — chantier comparable (J4)\nAprès devis — garanties fabricants (J10)\nAprès devis — script d'appel de suivi (J7)\nAprès devis — validité de la proposition (J9)\nAprès devis — script d'appel de décision (J14)\nAprès devis — dernier message (J60)\nAprès devis — mise en pause (J14)\nAprès devis — dimanche famille\nAnnonce de l'appel du fondateur\nOffre du fondateur (après sa décision)\nRéveil — dormant avec devis\nRéveil — dernière chance\nRéveil — saison des factures\nAprès signature — avis Google\nAprès signature — parrainage\nAprès devis — proposer la visite technique\nVisite — confirmation la veille\nAprès visite — débrief avec le client (envoi manuel)\nPompage — proposer la visite de relevé du point d'eau\nSegment — dossier d'autoproduction 82-21 (industriel/commercial)\nSegment — dossier de subvention agricole (FDA)\nIdentité — lead venu par re",
+    "yBarreActif": 0,
+    "champs": 81,
+    "boutons": 91,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 5,
+    "sous44": 172,
+    "cibles": 172,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-32.png",
+    "reseau": [],
+    "console": []
+   },
+   {
+    "nom": "Exports planifiés",
+    "url": "/parametres",
+    "btns": [],
+    "phrase": "Cet onglet dispose de ses propres boutons d’enregistrement dans la section.",
+    "contenu": "\n\nCet onglet dispose de ses propres boutons d’enregistrement dans la section.\n\nLivraison récurrente d'un jeu de données vers un système externe (SFTP ou bucket S3). Différent de l'export manuel de l'onglet « Données », qui télécharge un fichier immédiatement. Tant que les accès à la destination n'ont pas été fournis, l'exécution reste sans effet et le statut affiché est « Non configuré ».\n\nExports planifiés\n\nAucun export planifié\n\nDéclarez votre premier export récurrent ci-dessous.\n\nCSV\nCSV\nParquet\nSFTP\nSFTP\nBucket S3\nCréer l'export",
+    "yBarreActif": 0,
+    "champs": 6,
+    "boutons": 36,
+    "hauteur": 900,
+    "largeur": 1440,
+    "tailles": 6,
+    "sous44": 42,
+    "cibles": 42,
+    "h": [
+     "H2:Paramètres de l'entreprise",
+     "H3:Général",
+     "H3:Ventes & Devis",
+     "H3:Terrain & Stock",
+     "H3:Équipe & Sécurité",
+     "H3:Automatisation",
+     "H3:Avancé"
+    ],
+    "capture": "bur-dir-onglet-33.png",
+    "reseau": [],
+    "console": []
+   }
+  ]
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-dir-onglet-1.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-2.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-3.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-4.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-5.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-6.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-7.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-8.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-9.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-10.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-11.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-12.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-13.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-14.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-15.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-16.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-17.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-18.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-19.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-20.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-21.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-22.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-23.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-24.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-25.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-26.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-27.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-28.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-29.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-30.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-31.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-32.png",
+   "url": "/parametres"
+  },
+  {
+   "nom": "bur-dir-onglet-33.png",
+   "url": "/parametres"
+  }
+ ]
+}

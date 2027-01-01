@@ -1,0 +1,156 @@
+{
+ "role": "rev_responsable",
+ "vue": "bur",
+ "console": [
+  {
+   "url": "http://127.0.0.1:5261/admin/users",
+   "t": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  },
+  {
+   "url": "http://127.0.0.1:5261/admin/users",
+   "t": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  }
+ ],
+ "reseau": [
+  {
+   "s": 403,
+   "m": "GET",
+   "u": "/api/django/adminops/licences/",
+   "page": "/admin/users"
+  },
+  {
+   "s": 403,
+   "m": "GET",
+   "u": "/api/django/adminops/licences/",
+   "page": "/admin/users"
+  }
+ ],
+ "mesures": {
+  "nouvel": {
+   "ms": 1011,
+   "dialog": 0,
+   "texte": "Gestion des utilisateurs\nAnnuler\nNouvel utilisateur\nPrénom\nNom\nNom d'utilisateur*\nEmail\nTéléphone\nMot de passe*\nRôle\nUtilisateur (Système)\nAdministrateur (Système)\nAdmin RH (Système)\nAdmin Ventes (Système)\nCommercial (Système)\nCommercial responsable (Système)\nCommercial terrain (Système)\nDirecteur (Système) — donné par un Directeur seulement\nMagasinier (Système)\nPortail client (Système)\nPortail fournisseur (Système)\nPortail partenaire (Système)\nResponsable (Système)\nTechnicien (Système)\nTechnicien responsable (Système)\nUtilisateur (Système)\nViewer (Système)\nSuperviseur direct (optionnel)\n— Aucun —\n— Aucun —\nNadia Berrada\nKarim Tahiri\nYoussef Technicien\nHamza Ouazzani\nDirecteur\nResponsable\nHamza Chef\nCommercial\nAdminventes\nAnas Poseur\nMehdi Poseur\nOmar Poseur\nKarim Poseur\nRachid Poseur\nIlyas Poseur\nSolo Poseur\nYoussef Amrani\nAdmin\nSécurité\nDemander un changement de mot de passe à la première connexion\nAnnuler\nCréer\nColonnes\n4/4\nExporter\n\t\nUTILISATEUR\n\t\nPOSTE\n\t\nEMAIL\n\t\nRÔLE\n\t\nACTIF\n\t\n\n\t\nDA\ndemo_admin\nPropriétaire protégé\n\t—\tdemo_admin@taqinor.local\t\nDirecteur\t\nActif\t\n\n\n\t\nDR\ndemo_resp\n\t—\tdemo_resp@taqinor.local\t\nResponsable\t\nActif\t\n\n\n\t\nDP\ndemo_portail\n\t—\tdemo_portail@taqinor.local\t\nPortail client\t\nActif\t\n\n\n\t\nDT\ndemo_tech\n\t—\tdemo_tech@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nDT\ndemo_tech2\n\t—\tdemo_tech2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRD\nrev_directeur\n\t—\trev_directeur@taqinor.local\t\nDirecteur\t\nActif\t\n\n\n\t\nRR\nrev_responsable\n\t—\trev_responsable@taqinor.local\t\nResponsable\t\nActif\t\n\n\n\t\nRT\nrev_technicien\n\t—\trev_technicien@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRC\nrev_commercial\n\t—\trev_commercial@taqinor.local\t\nCommercial\t\nActif\t\n\n\n\t\nRA\nrev_adminventes\n\t—\trev_adminventes@taqinor.local\t\nAdmin Ventes\t\nActif\t\n\n\n\t\nRH\nrev_hamza2\n\t—\trev_hamza2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRH\nrev_hamza3\n\t—\trev_hamza3@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRY\nrev_youssef2\n\t—\trev_youssef2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRK\nrev_karim1\n\t—\trev_karim1@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRK\n",
+   "champs": [
+    {
+     "t": "text",
+     "n": "new-first_name",
+     "req": false,
+     "label": "Prénom",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "text",
+     "n": "new-last_name",
+     "req": false,
+     "label": "Nom",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "text",
+     "n": "new-username",
+     "req": true,
+     "label": "Nom d'utilisateur*",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "email",
+     "n": "new-email",
+     "req": false,
+     "label": "Email",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "tel",
+     "n": "new-phone",
+     "req": false,
+     "label": "Téléphone",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "password",
+     "n": "new-password",
+     "req": true,
+     "label": "Mot de passe*",
+     "ac": "new-password",
+     "v": ""
+    },
+    {
+     "t": "button",
+     "n": "new-role",
+     "label": "Rôle",
+     "v": ""
+    },
+    {
+     "t": "select-one",
+     "n": "",
+     "req": false,
+     "label": "",
+     "ac": "",
+     "v": "3337"
+    },
+    {
+     "t": "button",
+     "n": "new-supervisor",
+     "label": "Superviseur direct (optionnel)",
+     "v": ""
+    },
+    {
+     "t": "select-one",
+     "n": "",
+     "req": false,
+     "label": "",
+     "ac": "",
+     "v": "__none__"
+    },
+    {
+     "t": "checkbox",
+     "n": "",
+     "req": false,
+     "label": "",
+     "ac": "",
+     "v": "on"
+    },
+    {
+     "t": "text",
+     "n": "",
+     "req": false,
+     "label": "Recherche globale",
+     "ac": "",
+     "v": ""
+    },
+    {
+     "t": "select-one",
+     "n": "",
+     "req": false,
+     "label": "Lignes par page",
+     "ac": "",
+     "v": "25"
+    }
+   ]
+  },
+  "usersToasts": [
+   "Vous n'avez pas la permission d'effectuer cette action.",
+   "Vous n'avez pas la permission d'effectuer cette action."
+  ]
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-resp-users-1.png",
+   "url": "/admin/users"
+  },
+  {
+   "nom": "bur-resp-nouvel-2.png",
+   "url": "/admin/users"
+  },
+  {
+   "nom": "bur-resp-users-3.png",
+   "url": "/admin/users"
+  }
+ ]
+}
