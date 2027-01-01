@@ -23,6 +23,9 @@ from .views import (
     SwitchCompanyView,
 )
 from .views_console_create import TenantConsoleCreateView
+from .views_mot_de_passe_oublie import (
+    ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
+)
 from .views_telephone import MonTelephoneView
 from .views_console import (
     TenantConsoleListView,
@@ -78,6 +81,13 @@ urlpatterns = [
          name='auth_session_revoke'),
     path('auth/change-password/', ChangePasswordView.as_view(),
          name='auth_change_password'),
+    # TR-15 — mot de passe oublié : lien à usage unique reçu par courriel.
+    path('auth/mot-de-passe-oublie/', DemanderLienView.as_view(),
+         name='auth_mot_de_passe_oublie'),
+    path('auth/mot-de-passe-oublie/lien/', EtatDuLienView.as_view(),
+         name='auth_mot_de_passe_oublie_lien'),
+    path('auth/mot-de-passe-oublie/choisir/', ChoisirMotDePasseView.as_view(),
+         name='auth_mot_de_passe_oublie_choisir'),
     # SCA22 — console fondateur des tenants (staff-only, sans billing).
     path('auth/console/tenants/', TenantConsoleListView.as_view(),
          name='auth_console_tenants'),

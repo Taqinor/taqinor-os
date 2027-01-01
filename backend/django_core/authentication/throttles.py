@@ -31,3 +31,13 @@ class Desactivation2FAThrottle(GesteSecuriteParUtilisateurThrottle):
 
 class ChangementMotDePasseThrottle(GesteSecuriteParUtilisateurThrottle):
     scope = 'asec5_changement_mdp'
+
+
+class LienMotDePasseThrottle(AnonRateThrottle):
+    """TR-15 / TR-16 — routes publiques du mot de passe oublié, par IP (le
+    bureau partage la sienne). Zone nginx jumelle : ``public_token_limit``."""
+    scope = 'tr15_lien_mot_de_passe'
+    rate = '30/hour'
+
+    def get_rate(self):
+        return self.rate
