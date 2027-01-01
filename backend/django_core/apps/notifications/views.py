@@ -868,17 +868,16 @@ def push_subscribe(request):
 def attention_summary(request):
     """VX207 — décompte canonique UNIQUE des approbations décidables pour l'utilisateur courant.
 
-    Lu par ``useApprobationsCount`` (badge de la barre, en-tête « Ma file », cloche) : l'agrégateur
-    ``reporting.approbations`` (mêmes ``_SOURCE_LOADERS``, jamais forké). ASUP64 (D-ASUP-7 = retirer) —
+    Lu par ``useApprobationsCount`` (badge de la barre, en-tête « Ma file », cloche) : le nombre de
+    lignes décidables de la boîte (``reporting.approbations_droits``, jamais recompté ici). ASUP64 (D-ASUP-7 = retirer) —
     ``actions_dues``/``en_retard``/``aujourdhui``/``mentions_non_lues`` retirés : aucun lecteur ; « Ma file »
     (``records.views.ActivityViewSet.ma_file``) compte déjà les paniers d'à-faire à l'écran."""
     nb_approbations = 0
     company = request.user.company if request.user.company_id else None
     if company is not None:
         try:
-            from apps.reporting import approbations as appro
-            for source in appro._SOURCE_LOADERS:
-                nb_approbations += len(appro._SOURCE_LOADERS[source](company))
+            from apps.reporting import approbations_droits
+            nb_approbations = approbations_droits.compter_a_decider(request.user)
         except Exception:  # pragma: no cover - défensif, jamais de 500
             logger.warning("attention summary : échec ignoré, comportement dégradé", exc_info=True)
     return Response({'approbations': nb_approbations})

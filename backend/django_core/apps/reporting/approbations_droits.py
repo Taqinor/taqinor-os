@@ -1,0 +1,194 @@
+"""L5 accueil (H4, A2) — qui peut décider quoi dans la boîte d'approbations.
+
+Chaque source garde SA règle dans SON service (palier, séparation des tâches,
+approbateur désigné, droit ``approuver_demande_achat``) : c'est lui qui refuse
+au moment de décider. Ce module répond à la même question AVANT le geste, sans
+effet de bord (ni ligne de journal, ni exception), pour que la file ne montre
+que ce que le compte peut décider. Le test croisé
+``tests_approbations.TestDroitEgalDecision`` prouve, rôle par rôle et source
+par source, que les deux réponses sont la même.
+
+Une seule requête par source, plus une lecture des réglages : le nombre de
+requêtes ne dépend pas du nombre de demandes."""
+from dataclasses import dataclass
+
+MOTIF_PALIER = (
+    'Cette décision est réservée aux responsables et aux administrateurs.')
+MOTIF_PROPRE_DEMANDE = (
+    'Vous avez fait cette demande : une autre personne doit la décider.')
+MOTIF_AUTRE_APPROBATEUR = (
+    'Une autre personne est désignée pour décider cette demande.')
+MOTIF_DROIT_ACHAT = (
+    "Votre rôle ne permet pas de décider une demande d'achat.")
+
+
+@dataclass(frozen=True)
+class Droit:
+    """Réponse à « ce compte peut-il décider cette demande ? »."""
+    peut: bool
+    motif: str | None = None
+
+
+_OUI = Droit(True)
+
+
+class Decideur:
+    """Le compte qui regarde la file, avec les réglages que les règles lisent
+    (gardés en mémoire : une lecture par appel, pas par demande)."""
+
+    def __init__(self, user):
+        from core.workflow import a_palier_approbateur
+
+        self.user = user
+        self.company = user.company if user.company_id else None
+        self.approbateur = a_palier_approbateur(user)
+        self.admin = bool(getattr(user, 'is_admin_role', False))
+        self._separation_achats = None
+
+    def est(self, user_id):
+        return user_id is not None and user_id == self.user.pk
+
+    def separation_achats(self):
+        if self._separation_achats is None:
+            from apps.stock.selectors import sod_stricte_active
+            self._separation_achats = bool(sod_stricte_active(self.company))
+        return self._separation_achats
+
+
+def etapes_actives(company):
+    """Étapes BPM dont c'est le TOUR : l'étape courante de leur instance, et
+    les membres en attente de son groupe parallèle (NTWFL10).
+
+    ``pending_steps_for_company`` sert TOUTES les étapes ``en_attente`` : le
+    moteur les crée dès le démarrage, donc l'étape 2 était listée, et
+    décidable, avant l'étape 1."""
+    from django.db.models import prefetch_related_objects
+
+    from core import workflow as core_workflow
+
+    etapes = core_workflow.pending_steps_for_company(company)
+    groupes = {
+        s.instance_id: s.step_def.groupe_parallele for s in etapes
+        if s.ordre == s.instance.etape_courante}
+    actives = [
+        s for s in etapes
+        if s.ordre == s.instance.etape_courante
+        or (groupes.get(s.instance_id)
+            and s.step_def.groupe_parallele == groupes[s.instance_id])]
+    prefetch_related_objects(actives, 'instance__demandeur')
+    return actives
+
+
+def _approbations_automatisation(company):
+    from apps.automation import selectors as automation_selectors
+    return automation_selectors.approvals_en_attente(company).select_related(
+        'rule', 'requested_by')
+
+
+def _demandes_ged(company):
+    from apps.ged import selectors as ged_selectors
+    return ged_selectors.demandes_approbation_en_attente(company)
+
+
+def _demandes_achat(company):
+    from apps.installations import selectors as installations_selectors
+    return installations_selectors.demandes_achat_en_attente(
+        company).select_related('chantier', 'programme', 'created_by')
+
+
+#: source -> lecture de ses demandes en attente (bornée à la société).
+_LECTURES = {
+    'automation': _approbations_automatisation,
+    'ged': _demandes_ged,
+    'installations': _demandes_achat,
+    'workflow': etapes_actives,
+}
+
+
+def objets_en_attente(source, company):
+    return _LECTURES[source](company)
+
+
+def demandeur_de(source, objet):
+    """Celui qui a fait la demande, ou ``None`` (demande du système)."""
+    if source == 'automation':
+        return objet.requested_by
+    if source == 'installations':
+        return objet.created_by
+    if source == 'workflow':
+        return objet.instance.demandeur
+    return objet.demandeur
+
+
+def _droit_palier(demandeur_id, decideur):
+    """Palier approbateur, et jamais sa propre demande hors administrateur :
+    ``automation.services.verifier_decideur_approval`` et
+    ``core.workflow.verifier_decideur``."""
+    if not decideur.approbateur:
+        return Droit(False, MOTIF_PALIER)
+    if decideur.est(demandeur_id) and not decideur.admin:
+        return Droit(False, MOTIF_PROPRE_DEMANDE)
+    return _OUI
+
+
+def _droit_automation(approval, decideur):
+    return _droit_palier(approval.requested_by_id, decideur)
+
+
+def _droit_workflow(step, decideur):
+    return _droit_palier(step.instance.demandeur_id, decideur)
+
+
+def _droit_ged(demande, decideur):
+    """``ged.services._assert_peut_decider`` : jamais le demandeur, même
+    administrateur ; sinon l'approbateur désigné, ou un administrateur."""
+    if decideur.est(demande.demandeur_id):
+        return Droit(False, MOTIF_PROPRE_DEMANDE)
+    if (demande.approbateur_id is not None
+            and not decideur.est(demande.approbateur_id)
+            and not decideur.admin):
+        return Droit(False, MOTIF_AUTRE_APPROBATEUR)
+    return _OUI
+
+
+def _droit_installations(da, decideur):
+    """Le palier de la boîte (VX101), puis les deux gardes de
+    ``installations.services.decider_demande_achat``."""
+    from core.permissions import _user_has_or_legacy
+
+    if not (decideur.user.is_responsable
+            and _user_has_or_legacy(decideur.user, 'approuver_demande_achat')):
+        return Droit(False, MOTIF_DROIT_ACHAT)
+    if decideur.est(da.created_by_id) and decideur.separation_achats():
+        return Droit(False, MOTIF_PROPRE_DEMANDE)
+    return _OUI
+
+
+_DROITS = {
+    'automation': _droit_automation,
+    'ged': _droit_ged,
+    'installations': _droit_installations,
+    'workflow': _droit_workflow,
+}
+
+
+def droit_sur(source, objet, decideur):
+    return _DROITS[source](objet, decideur)
+
+
+def examiner(decideur, sources=None):
+    """``(source, objet, droit)`` pour chaque demande en attente de la société
+    du compte ; rien pour un compte sans société."""
+    if decideur.company is None:
+        return
+    for source in (sources or _LECTURES):
+        for objet in objets_en_attente(source, decideur.company):
+            yield source, objet, droit_sur(source, objet, decideur)
+
+
+def compter_a_decider(user):
+    """Nombre de demandes que ``user`` peut décider maintenant : le chiffre du
+    menu, du bandeau d'accueil et de l'onglet « À décider »."""
+    if user is None or not getattr(user, 'company_id', None):
+        return 0
+    return sum(1 for _s, _o, droit in examiner(Decideur(user)) if droit.peut)
