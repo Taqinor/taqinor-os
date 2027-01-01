@@ -614,6 +614,17 @@ def _liste_reports(lignes, owner):
 
 # ── Les exceptions de l'instant (toute la portée ; ``owner`` filtre après) ──
 
+#: L5S-097 — un retard ANCIEN : cinq jours ouvrés ou plus.
+RETARD_ANCIEN_JOURS = 5
+
+
+def _mesure_du_retard(owner_id, jours):
+    """Ce que porte en plus une ligne de ``en_retard`` : à qui elle est
+    (``owner``, ``None`` sans responsable) et depuis combien de jours ouvrés."""
+    return {'owner': owner_id, 'jours_de_retard': jours,
+            'ancien': jours >= RETARD_ANCIEN_JOURS}
+
+
 def _en_retard(etapes_echues, today, absences, ouvres):
     """Étapes ouvertes (touches ET tâches) en retard d'au moins UN jour
     compté ; ``jours_de_retard`` = ce nombre de jours OUVRÉS. Une étape échue
@@ -626,7 +637,7 @@ def _en_retard(etapes_echues, today, absences, ouvres):
         if retard < 1:
             continue                    # aucun jour compté : pas en retard
         lignes.append((etape.lead.owner_id, _ligne_etape(
-            etape, {'jours_de_retard': retard})))
+            etape, _mesure_du_retard(etape.lead.owner_id, retard))))
     return lignes
 
 
@@ -653,7 +664,7 @@ def _rappels_en_retard(rappels, today, absences, ouvres):
                 'libelle': LIBELLE_RAPPEL_MANUEL, 'type_etape': '',
                 'est_tache': False, 'canal': 'appel', 'due_date': jour,
                 'nb_reports': 0, 'prevu_au_depart': jour,
-                'jours_de_retard': retard}))
+                **_mesure_du_retard(lead.owner_id, retard)}))
     return lignes
 
 
@@ -885,10 +896,20 @@ def _a_temps_pct(etapes, today, absences, proprietaire, ouvres):
     return _pct(sum(1 for j in jugements if j == A_TEMPS), len(jugements))
 
 
-def _lignes_par_type(par_type):
+def _mesure_d_avant(etapes, today, absences, proprietaire, ouvres):
+    """``(a_temps_pct, par_type)`` de la période précédente : la même mesure
+    que la période courante."""
+    _cases, _retards, verdict, par_type = _mesure_de_la_periode(
+        etapes, today, absences, proprietaire, ouvres)
+    return _pct(verdict[A_TEMPS], verdict['du']), par_type
+
+
+def _lignes_par_type(par_type, avant=None):
     """``par_type`` dans l'ORDRE de la table du parcours ; un type sans étape
     JUGÉE n'est pas servi ; ``reportees`` comme au verdict ; ``reponses`` par
-    effectif décroissant."""
+    effectif décroissant ; ``repere`` (L5S-079) lit ``avant``, le ``par_type``
+    de la période précédente."""
+    from .controle_listes import repere
     from .suite_touche import TYPES_ORDONNES, TYPES_TACHE
 
     lignes = []
@@ -897,6 +918,8 @@ def _lignes_par_type(par_type):
         if not bloc or not bloc['compteurs']['du']:
             continue
         compteurs = bloc['compteurs']
+        passe = ((avant or {}).get(type_id) or {'compteurs': _compteurs()})[
+            'compteurs']
         lignes.append({
             'type_etape': type_id,
             'est_tache': type_id in TYPES_TACHE,
@@ -906,6 +929,9 @@ def _lignes_par_type(par_type):
             SAUTEES: compteurs[SAUTEES],
             OUVERT: compteurs[OUVERT],
             'reportees': compteurs['reportees'],
+            'a_temps_pct': _pct(compteurs[A_TEMPS], compteurs['du']),
+            'repere': repere(
+                compteurs['du'], _pct(passe[A_TEMPS], passe['du'])),
             'reponses': [
                 {'cle': cle, 'n': n} for cle, n in sorted(
                     bloc['reponses'].items(),
@@ -1435,8 +1461,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             for leads in (
                 [x for x in arrives if x.date_creation >= bascule],
                 [x for x in arrives if x.date_creation < bascule]))
-        precedent_pct = _a_temps_pct(precedente, today, absences,
-                                     proprietaire, ouvres)
+        precedent_pct, par_type_avant = _mesure_d_avant(
+            precedente, today, absences, proprietaire, ouvres)
 
         # Les responsables concernés (la période courante de TOUTE la portée
         # et chaque liste d'exceptions, jamais filtrés sur ``owner``) : la
@@ -1489,7 +1515,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'sans_responsable': sans_responsable[0] if sans_responsable else None,
         'jours_ouvres': jours_ouvres_de(company),
         'exceptions': exceptions,
-        'par_type': _lignes_par_type(par_type),
+        'par_type': _lignes_par_type(par_type, par_type_avant),
         'premier_contact': premier_contact,
         'resultats': resultats,
         'periode_precedente': controle_listes.periode_precedente(

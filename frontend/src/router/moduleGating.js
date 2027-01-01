@@ -107,6 +107,10 @@ export function estAutoriseEntree(entree, tier, permissions, roleNom) {
   return roles.includes(tier) && perms.includes(entree.perm)
 }
 
+/* L5F-291 — `visibleSi: '<clé de /auth/me/>'` : une entrée de MENU dont le serveur dit si la page a un contenu pour
+   ce compte. Seul un `false` servi la masque ; l'adresse, elle, reste ouverte et la page dit son refus. */
+export const masqueeAuMenu = (entree, profil) => Boolean(entree?.visibleSi) && profil?.[entree.visibleSi] === false
+
 /* T4-X8-016 (lot 8) — `permModule: '<module>'` : miroir EXACT de la garde serveur `LectureDuModule`
    (backend/django_core/authentication/permissions.py) — une entrée passe pour :
      • un compte de palier admin (`is_admin_role` : superuser ou `roles_gerer`, palier de menu 'admin'

@@ -469,14 +469,14 @@ def _faite(spec):
     return dict(spec, statut=RelanceEtape.Statut.FAIT)
 
 
-# Constat : « issue inconnue » et « rappel illisible » répondent sous la clé
-# nue (``outcome``, ``rappel_le``), les autres refus sous ``erreurs``.
+# L5S-219 : tous les refus répondent sous ``erreurs.<champ>``.
 _REFUS_MARQUER = [
     L('déjà traitée', _faite(_APPEL), {'outcome': 'joint'}, 409,
       'erreurs.etape', message='deja'),
     L('sauter une tâche', _DEVIS, {'action': 'sauter'}, 409, 'erreurs.etape',
       message='tache'),
-    L('issue inconnue', _APPEL, {'outcome': 'zzz'}, 400, 'outcome'),
+    L('issue inconnue', _APPEL, {'outcome': 'zzz'}, 400,
+      'erreurs.outcome'),
     L('refus sur « Décider la suite »', _DECIDER, {'outcome': 'refuse'}, 409,
       'erreurs.outcome', message='decider'),
     L('motif de refus sans « refus »', _APPEL,
@@ -497,7 +497,7 @@ _REFUS_MARQUER = [
     L('appel fait sans issue', _APPEL, {}, 409, 'erreurs.outcome',
       message='issue'),
     L('rappel illisible', _APPEL, {'outcome': 'rappel', 'rappel_le': 'x'}, 400,
-      'rappel_le'),
+      'erreurs.rappel_le'),
     L('rappel passé', _APPEL, dict(_PASSE, outcome='rappel'), 400,
       'erreurs.rappel_le'),
     L('frein principal manquant', _DECISION, {'outcome': 'joint'}, 409,
@@ -516,7 +516,8 @@ _PRIORITES_MARQUER = [
       {'action': 'sauter', 'outcome': 'zzz'}, 409, 'erreurs.etape',
       message='tache'),
     L('issue inconnue > motif de refus', _APPEL,
-      {'outcome': 'zzz', 'motif_refus': 'Motif essai'}, 400, 'outcome'),
+      {'outcome': 'zzz', 'motif_refus': 'Motif essai'}, 400,
+      'erreurs.outcome'),
     L('décider la suite > motif de refus', _DECIDER,
       {'outcome': 'refuse', 'motif_refus': 'Inconnu'}, 409,
       'erreurs.outcome', message='decider'),
@@ -528,7 +529,8 @@ _PRIORITES_MARQUER = [
     L('issue obligatoire > rappel', _APPEL, {'rappel_le': 'x'}, 409,
       'erreurs.outcome', message='issue'),
     L('rappel > frein principal', _DECISION,
-      {'outcome': 'joint', 'rappel_le': 'x'}, 400, 'rappel_le'),
+      {'outcome': 'joint', 'rappel_le': 'x'}, 400,
+      'erreurs.rappel_le'),
 ]
 
 _EFFETS_MARQUER = [
@@ -636,7 +638,7 @@ _REFUS_REPONDRE = [
     _R('déjà traitée', _faite(_APPEL), 'ne_plus_contacter', 409,
        'erreurs.etape', message='deja'),
     _R('réponse inconnue', _APPEL, 'zzz', 400, 'erreurs.reponse'),
-    _R('réponse sans valeur ici', _APPEL, 'question_prix', 409,
+    _R('réponse sans valeur ici', _DECIDER, 'question_prix', 409,
        'erreurs.reponse'),
     _R('motif de perte absent', _DECIDER, 'perdu', 409,
        'erreurs.motif_perte'),
@@ -755,6 +757,196 @@ class TableDesEffetsTests(_Effets):
         self.assertEqual({ligne['corps']['reponse']
                           for ligne in _EFFETS_REPONDRE},
                          set(cadence_reponses.REPONSES_TOUCHE))
+
+
+# ── L5S-077 — les quatre réponses du client, sur chaque type d'étape ───────
+
+_QUATRE = {
+    'intéressé': {'outcome': 'joint'},
+    'à rappeler': dict(outcome='rappel', **_RAPPEL),
+    'question de prix': {'reponse': 'question_prix'},
+    'ne veut plus': {'outcome': 'refuse'},
+}
+_TYPES_OU_LE_CLIENT_REPOND = {
+    'contact_appel': _APPEL,
+    'contact_message': {'ordre': 1},
+    'suivi_appel': _SUIVI,
+    'suivi_message': {'cadence': 'apres_devis', 'ordre': 1},
+    'reveil_appel': {'cadence': 'reveil', 'ordre': 1},
+    'reveil_message': {'cadence': 'reveil', 'ordre': 2},
+    'generique': {'cadence': 'generique', 'ordre': 1},
+    **{cle: {'cadence': 'generique', 'cle': cle} for cle in (
+        'appel_apres_reponse', 'message_creneau', 'dernier_appel',
+        'rappel_convenu')},
+    # Clés du moteur hors gabarit : posées par leur clé.
+    'pieces_recues': {'cadence': 'generique', 'ordre': 1,
+                      'canal': 'whatsapp'},
+    'infos_devis': {'cadence': 'generique', 'ordre': 1},
+    'confirmation': {'cadence': 'apres_devis', 'cle': 'confirmation'},
+    'debrief': {'cadence': 'apres_devis', 'cle': 'debrief'},
+}
+
+
+class QuatreReponsesPartoutTests(_Effets):
+
+    def test_reponse_x_type_d_etape(self):
+        self.assertEqual(set(_TYPES_OU_LE_CLIENT_REPOND),
+                         set(st.REPONSES_PAR_TYPE) - st.TYPES_TACHE)
+        for type_id, spec in _TYPES_OU_LE_CLIENT_REPOND.items():
+            for nom, corps in _QUATRE.items():
+                with self.subTest(type=type_id, reponse=nom):
+                    lead, etape = self._touche(spec)
+                    if type_id in ('infos_devis', 'pieces_recues'):
+                        etape.cle = type_id
+                        etape.save(update_fields=['cle'])
+                    self.assertEqual(st.type_etape(etape), type_id)
+                    cle = corps.get('reponse') or corps['outcome']
+                    # « Fait — passer à la suite » tient lieu d'« intéressé »
+                    # sur une étape générique.
+                    if (type_id, cle) != ('generique', 'joint'):
+                        self.assertIn(cle, st.REPONSES_PAR_TYPE[type_id])
+                    resp = self.api.post(
+                        f'/api/django/crm/relance-etapes/{etape.pk}/fait/',
+                        corps, format='json')
+                    self.assertEqual(resp.status_code, 200, resp.data)
+                    lead.refresh_from_db()
+                    ouvertes = lead.relance_etapes.filter(statut=_A_FAIRE)
+                    self.assertTrue(ouvertes.exists()
+                                    or lead.stage == stages.COLD)
+                    encore = {e.cadence for e in ouvertes
+                              if st.nature_touche(e) == st.NATURE_BARREAU}
+                    etait = ({etape.cadence} if st.nature_touche(etape)
+                             == st.NATURE_BARREAU else set())
+                    self.assertEqual(
+                        {a['cle'] for a in resp.data['relances_arretees']},
+                        etait - encore)
+                    self.assertTrue(all(
+                        a['nom'] for a in resp.data['relances_arretees']))
+                    if nom in ('question de prix', 'ne veut plus'):
+                        self.assertFalse(encore)
+
+    def _fiche_a_plusieurs_etapes(self, spec):
+        """L'étape répondue, et un suivi de proposition ouvert dans deux jours."""
+        lead, etape = self._touche(dict(
+            spec, lead={'stage': stages.QUOTE_SENT}, autres=[
+                {'cadence': 'apres_devis', 'ordre': 2, 'jours': -1,
+                 'statut': RelanceEtape.Statut.FAIT},
+                {'cadence': 'apres_devis', 'ordre': 7, 'jours': 2}]))
+        # Posées la veille : l'horloge gelée les ferait croire nées du geste.
+        lead.relance_etapes.update(
+            created_at=GEL - datetime.timedelta(days=1))
+        return lead, etape, lead.relance_etapes.get(
+            cadence='apres_devis', ordre=7)
+
+    def _poster(self, etape, corps, action='fait'):
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/{action}/',
+            corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp
+
+    def test_la_question_de_prix_met_en_pause_le_suivi_ouvert_a_cote(self):
+        """L'historique dit « Aucun message de relance ne part » : vrai depuis
+        n'importe quelle étape, puis le suivi reprend À SA PLACE."""
+        for type_id, spec in _TYPES_OU_LE_CLIENT_REPOND.items():
+            if type_id in ('suivi_appel', 'suivi_message', 'infos_devis',
+                           'pieces_recues'):
+                continue
+            with self.subTest(type=type_id):
+                lead, etape, suivi = self._fiche_a_plusieurs_etapes(spec)
+                prevu = suivi.due_at
+                resp = self._poster(etape, {'reponse': 'question_prix'})
+                self.assertIn('apres_devis', {
+                    a['cle'] for a in resp.data['relances_arretees']})
+                [question] = lead.relance_etapes.filter(statut=_A_FAIRE)
+                self.assertEqual(st.type_etape(question), 'question_prix')
+                self.assertTrue(lead.activites.filter(
+                    body__startswith='Suivi de proposition en pause').exists())
+                self._poster(question, {})
+                [reprise] = lead.relance_etapes.filter(statut=_A_FAIRE)
+                self.assertEqual((reprise.pk, reprise.due_at),
+                                 (suivi.pk, prevu))
+
+    def test_annuler_la_question_de_prix_rend_le_suivi(self):
+        lead, etape, suivi = self._fiche_a_plusieurs_etapes(
+            _TYPES_OU_LE_CLIENT_REPOND['confirmation'])
+        self._poster(etape, {'reponse': 'question_prix'})
+        self._poster(etape, {}, 'annuler')
+        self.assertEqual(
+            set(lead.relance_etapes.filter(statut=_A_FAIRE)
+                .values_list('pk', flat=True)), {etape.pk, suivi.pk})
+
+    def test_une_pause_plus_longue_que_la_date_prevue_ne_reprend_pas_en_retard(
+            self):
+        lead, etape, suivi = self._fiche_a_plusieurs_etapes(
+            _TYPES_OU_LE_CLIENT_REPOND['rappel_convenu'])
+        self._poster(etape, {'reponse': 'question_prix'})
+        question = lead.relance_etapes.get(statut=_A_FAIRE)
+        RelanceEtape.objects.filter(pk=suivi.pk).update(
+            due_at=GEL - datetime.timedelta(days=1),
+            due_date=(GEL - datetime.timedelta(days=1)).date())
+        self._poster(question, {})
+        reprise = lead.relance_etapes.get(statut=_A_FAIRE)
+        self.assertEqual(reprise.pk, suivi.pk)
+        self.assertGreaterEqual(reprise.due_at, GEL)
+        lead.refresh_from_db()
+        self.assertEqual(lead.relance_date, reprise.due_date)
+
+
+# ── L5S-088 — le passage d'étape causé par un geste ───────────────────────
+
+class PassageTests(_Effets):
+
+    def _passage(self, spec, corps, action='fait', etape=None):
+        if etape is None:
+            _lead, etape = self._touche(spec)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/{action}/',
+            corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return etape, resp.data['passage']
+
+    def test_un_geste_qui_deplace_la_fiche_dit_d_ou_vers_ou_et_pourquoi(self):
+        issues = dict(LeadActivity.OUTCOMES)
+        nouveau = dict(_APPEL, lead={'stage': stages.NEW})
+        froid = {'cadence': 'reveil', 'ordre': 1,
+                 'lead': {'stage': stages.COLD}}
+        propose = dict(_SUIVI, lead={'stage': stages.QUOTE_SENT})
+        devis = {'cadence': 'generique', 'cle': 'devis',
+                 'lead': {'stage': stages.CONTACTED}}
+        for nom, spec, corps, avant, apres, raison in (
+                ('joint', nouveau, {'outcome': 'joint'},
+                 stages.NEW, stages.CONTACTED, issues['joint']),
+                ('question de prix', nouveau, {'reponse': 'question_prix'},
+                 stages.NEW, stages.CONTACTED,
+                 'Question de prix — veut négocier'),
+                ('réveil', froid, {'outcome': 'joint'},
+                 stages.COLD, stages.CONTACTED, issues['joint']),
+                ('suivi', propose, {'outcome': 'joint'},
+                 stages.QUOTE_SENT, stages.FOLLOW_UP, issues['joint']),
+                ('devis envoyé', devis, {},
+                 stages.CONTACTED, stages.QUOTE_SENT, 'Étape faite')):
+            with self.subTest(geste=nom):
+                _etape, passage = self._passage(spec, corps)
+                self.assertEqual(passage, {
+                    'avant': avant, 'apres': apres, 'raison': raison})
+
+    def test_annuler_le_geste_rend_le_passage_inverse(self):
+        etape, _ = self._passage(
+            dict(_APPEL, lead={'stage': stages.NEW}), {'outcome': 'joint'})
+        _etape, passage = self._passage(None, {}, 'annuler', etape=etape)
+        self.assertEqual(passage, {
+            'avant': stages.CONTACTED, 'apres': stages.NEW,
+            'raison': 'Geste annulé'})
+
+    def test_un_geste_qui_ne_deplace_pas_la_fiche_rend_null(self):
+        spec = dict(_APPEL, lead={'stage': stages.CONTACTED})
+        for action, corps in (('fait', {'outcome': 'non_joint'}),
+                              ('sauter', {}),
+                              ('reporter', _RAPPEL)):
+            with self.subTest(action=action):
+                _etape, passage = self._passage(spec, corps, action)
+                self.assertIsNone(passage)
 
 
 # ── L5S-053 — un appel « fait » porte toujours une issue ────────────────────

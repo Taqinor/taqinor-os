@@ -89,8 +89,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from testkit.time import frozen
 from apps.crm import activity, horaires, stages
 from apps.crm.models import (
-    Appointment, Client, Lead, PeriodeAbsence, Playbook, PlaybookEtape,
-    RelanceEtape, SalleVente)
+    Appointment, Client, EquipeCommerciale, Lead, LeadActivity,
+    PeriodeAbsence, Playbook, PlaybookEtape, RelanceEtape, SalleVente)
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -659,7 +659,7 @@ _CLES_ID = {'id', 'pk'}
 #: Clé parente d'un objet imbriqué -> famille de son `id`.
 _FAMILLE_PAR_PARENT = {
     'touche': 'etape', 'etape_courante': 'etape', 'prochaine_touche': 'etape',
-    'derniere_touche': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
+    'derniere_touche': 'etape', 'ligne': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
     'commerciaux': 'user', 'par_commercial': 'user',
     'absences': 'absence', 'absence': 'absence'}
 
@@ -903,7 +903,44 @@ class ScissionGoldenHttpTests(TestCase):
                 + [(n, 'post', p, f, corps) for n, p, f, corps in posts]
                 + [(n, 'get', p, f, None) for n, p, f in gets_apres]
                 + [('DELETE relance-etapes absences', 'delete',
-                    self._chemin_de_l_absence, 'absence', None)])
+                    self._chemin_de_l_absence, 'absence', None)]
+                + [(n, 'get', p, 'etape', None) for n, p in (
+                    ('GET relance-etapes scope-faites',
+                     'relance-etapes/?scope=faites'),
+                    ('GET relance-etapes controle-reports',
+                     self._chemin_des_reports),
+                    ('GET cockpit-equipe', self._chemin_du_cockpit),
+                    ('GET leads liste-froide', self._chemin_liste_froide))])
+
+    def _chemin_des_reports(self):
+        """Une étape en retard, reportée deux fois : ``nb_reports`` et
+        ``prevu_au_depart`` ne sont figés que s'ils portent une valeur."""
+        RelanceEtape.objects.filter(pk=self.etapes[4].pk).update(
+            nb_reports=2, due_initial_at=GEL - datetime.timedelta(days=9),
+            due_at=GEL - datetime.timedelta(days=2),
+            due_date=GEL.date() - datetime.timedelta(days=2))
+        return 'relance-etapes/controle/?jours=7&liste=en_retard'
+
+    def _chemin_du_cockpit(self):
+        """Une équipe d'un membre, dont le demandeur est responsable."""
+        equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Équipe Golden', responsable=self.resp)
+        equipe.membres.add(self.commerciale)
+        return 'cockpit-equipe/'
+
+    def _chemin_liste_froide(self):
+        """Un reste d'import sans responsable, joint une fois : la liste n'est
+        pas vide et porte un dernier signe."""
+        lead = self.fx.noter('lead', Lead.objects.create(
+            company=self.company, nom='Prospect Golden Cinq',
+            stage=stages.CONTACTED, source=Lead.Source.ODOO_IMPORT_TEST,
+            telephone='+212661000005'))
+        lead.relance_etapes.all().delete()
+        LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.resp, outcome='joint',
+            kind=LeadActivity.Kind.APPEL, body='Appel golden.')
+        lead.relance_etapes.all().delete()
+        return 'leads/liste-froide/'
 
     def _chemin_sans_suite(self):
         """Une fiche neuve sans étape, créée APRÈS les lectures figées."""
@@ -1598,7 +1635,7 @@ _ROUTEUR = (
 #: lignes `motif|nom`. Une route d'@action ajoutée ou déplacée change ce
 #: résumé sans toucher les deux listes ci-dessus (les `routes__*.json` triés
 #: disent alors laquelle).
-_URL_A_PLAT = (368, 'ef870e20b383a5565f55ac6fc37cb5969e305b8de20a60d4ef75b063ac9480c0')
+_URL_A_PLAT = (370, 'b91e16404712cdd273c54b9f32ed45cf68141abd8ed16a3cfbfad43dcdb8f9c3')
 
 
 def _urls_a_plat():

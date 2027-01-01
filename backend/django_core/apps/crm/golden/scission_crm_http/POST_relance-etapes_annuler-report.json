@@ -207,7 +207,7 @@
       "est_tache": false,
       "exemple": false,
       "groupe": "aujourd_hui",
-      "id": "objet:ligne?#1",
+      "id": "etape#1",
       "jours_ouvres_retard": 0,
       "jours_retard": 0,
       "lead": "lead#1",
@@ -259,6 +259,10 @@
        ],
        "plus_tard": [
         "veille_meme_touche"
+       ],
+       "question_prix": [
+        "contact_arretee",
+        "question_prix_etape"
        ],
        "rappel": [
         "touche_suivante_a_la_date"
@@ -314,6 +318,7 @@
   "note": "",
   "ordre": 1,
   "overdue": false,
+  "passage": null,
   "phrase": {
    "code": "ordinaire",
    "texte": "Premier contact à établir : appelez le client."
@@ -338,6 +343,10 @@
    ],
    "plus_tard": [
     "veille_meme_touche"
+   ],
+   "question_prix": [
+    "contact_arretee",
+    "question_prix_etape"
    ],
    "rappel": [
     "touche_suivante_a_la_date"

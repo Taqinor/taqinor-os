@@ -217,6 +217,7 @@
   "note": "report golden",
   "ordre": 1,
   "overdue": false,
+  "passage": null,
   "phrase": {
    "code": "rappel",
    "texte": "Rappel promis au client vendredi à 9 h : « report golden »"
@@ -249,6 +250,10 @@
    ],
    "plus_tard": [
     "veille_meme_touche"
+   ],
+   "question_prix": [
+    "contact_arretee",
+    "question_prix_etape"
    ],
    "rappel": [
     "touche_suivante_a_la_date"

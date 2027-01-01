@@ -61,13 +61,15 @@
    "non_joint": [
     "touche_suivante"
    ],
+   "question_prix": [
+    "question_prix_etape"
+   ],
    "rappel": [
     "touche_suivante_a_la_date"
    ],
    "refuse": [
     "relances_arretees",
-    "etape_decider_suite",
-    "touche_suivante"
+    "etape_decider_suite"
    ],
    "sans_issue": [
     "touche_suivante"

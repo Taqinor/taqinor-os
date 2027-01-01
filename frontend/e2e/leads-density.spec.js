@@ -770,3 +770,45 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     })
   })
 }
+
+// Lot 2 — un rappel dépassé écrit sa date sous l'action : la rangée garde ses 38 px, et 12 rangées restent entières.
+test.describe('Liste, 1366×768 : le rappel dépassé ne grandit pas la rangée', () => {
+  test.use({ viewport: { width: 1366, height: 768 } })
+
+  test('12 rangées entières, action et date écrites en entier', async ({ page }) => {
+    await page.route(/\/crm\/leads\/\?/, async (route) => {
+      const reponse = await route.fetch()
+      const corps = await reponse.json()
+      const modele = corps.results?.[0]
+      if (modele) {
+        corps.results = Array.from({ length: 20 }, (_, i) => ({
+          ...modele, id: 900000 + i, nom: `Rappel Essai ${i}`, stage: 'QUOTE_SENT', is_archived: false, perdu: false,
+          relance_date: '2026-12-01', jours_ouvres_retard: 12, next_activity: null, prochaine_touche_at: null,
+        }))
+        Object.assign(corps, { count: 20, next: null })
+      }
+      await route.fulfill({ response: reponse, json: corps })
+    })
+    await page.goto('/crm/leads?view=liste&vue=a_traiter&tri=urgence')
+    await expect(page.locator('tr.lv-row').first()).toContainText('Relancer le devis')
+    const mesurer = () => page.evaluate(() => {
+      const zone = document.querySelector('.lv-wrap').getBoundingClientRect()
+      const rangees = [...document.querySelectorAll('tr.lv-row')]
+      const boites = rangees.map((r) => r.getBoundingClientRect())
+      return {
+        hauteurs: [...new Set(boites.map((b) => Math.round(b.height)))],
+        entieres: boites.filter((b) => b.bottom <= zone.bottom).length,
+        coupes: rangees.filter((r) => {
+          const cellule = r.querySelector('.lv-quoi')
+          const td = cellule.closest('td').getBoundingClientRect()
+          return [...cellule.children].some((e) => {
+            const b = e.getBoundingClientRect()
+            return b.top < td.top || b.bottom > td.bottom || b.right > td.right + 0.5 || e.scrollWidth > e.clientWidth + 1
+          })
+        }).length,
+      }
+    })
+    // La police et le pied arrivent après la première rangée : on lit la page une fois posée.
+    await expect.poll(mesurer).toEqual({ hauteurs: [38], entieres: 12, coupes: 0 })
+  })
+})

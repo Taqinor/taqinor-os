@@ -212,7 +212,7 @@
       "est_tache": false,
       "exemple": false,
       "groupe": "aujourd_hui",
-      "id": "objet:ligne?#1",
+      "id": "etape#5",
       "jours_ouvres_retard": 0,
       "jours_retard": 0,
       "lead": "lead#3",
@@ -264,6 +264,10 @@
        ],
        "plus_tard": [
         "veille_meme_touche"
+       ],
+       "question_prix": [
+        "contact_arretee",
+        "question_prix_etape"
        ],
        "rappel": [
         "touche_suivante_a_la_date"
@@ -322,6 +326,7 @@
   "note": "sauté pour le golden",
   "ordre": 4,
   "overdue": false,
+  "passage": null,
   "phrase": {
    "code": "note",
    "texte": "Note : « sauté pour le golden »"
@@ -336,6 +341,7 @@
    "libelle": "Appel de relance"
   },
   "rappel_convenu_le": null,
+  "relances_arretees": [],
   "statut": "sautee",
   "statut_libelle": "Sautée",
   "suites": {},
