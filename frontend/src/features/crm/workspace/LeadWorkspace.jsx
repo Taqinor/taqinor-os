@@ -30,15 +30,15 @@ import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
-import { sectionDuChamp } from './missingFields'
 import { contactDuLead } from './contactLead'
 import { jumpToField } from './jumpToField'
-import fieldLabels, { LIBELLES_SECTIONS, libelleSection } from './fieldLabels'
+import fieldLabels, { libelleSection } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
 import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import CorpsFiche from './CorpsFiche'
+import BandeauChampsFaux from './BandeauChampsFaux'
 import BandeauConflit from './BandeauConflit'
 import BandeauFiche from './BandeauFiche'
 import NoteFeuille from './NoteFeuille'
@@ -85,58 +85,23 @@ function goToSection(id) {
 
 const MOTS_ETAT = { modifie: 'Modifié', enregistrement: 'Enregistrement…', enregistre: '✓ Enregistré' }
 
-// Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant.
-// RÈGLE FONDATEUR 08/09/2026 — en erreur, le chip NOMME le champ fautif (déjà
-// résolu par l'appelant via fieldLabels.js → `errorField`) et un clic dessus y
-// saute (déplie + focalise, `jumpToField` — jamais de re-saisie manuelle de la
-// même logique que SectionsPane/DevisTab). « Réessayer » reste TOUJOURS une
-// action distincte et visible : quand aucun champ n'est résolvable (échec
-// réseau/serveur générique — pas de data 400 exploitable), le chip retombe sur
-// son unique bouton historique (texte + comportement inchangés, régression
-// zéro pour ce cas — cf. LeadWorkspace.test.jsx « échec réseau »).
+// Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant. Les champs refusés sont nommés par
+// `BandeauChampsFaux` ; ici, l'état et « Réessayer ».
 // L5F-236 — `etat` vient du moteur (`etatEnregistrement`) ; `lue` : la fiche relue au serveur peut se dire enregistrée.
-function SaveChip({ etat, saveError, errorField, lue, onRetry }) {
+function SaveChip({ etat, saveError, lue, onRetry }) {
   const calme = etat === 'repos' && lue ? 'enregistre' : etat
   if (MOTS_ETAT[calme]) {
     return (
       <span className={`lw-etat lw-etat--${calme}`} role="status" aria-live="polite">{MOTS_ETAT[calme]}</span>
     )
   }
-  if (etat === 'conflit') {
-    return (
-      <span className="lw-etat lw-etat--alerte" role="status" aria-live="polite">
-        <span>⚠ Conflit à choisir</span>
-        <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
-      </span>
-    )
-  }
-  if (etat === 'erreur') {
-    if (errorField) {
-      return (
-        <span className="lw-savechip-group lw-etat" role="alert">
-          <button
-            type="button"
-            className="lw-savechip lw-savechip--error"
-            title={saveError}
-            onClick={() => jumpToField({ section: errorField.section, field: errorField.inputId })}
-          >
-            ⚠ {LIBELLES_SECTIONS[errorField.section]
-              ? `Section « ${LIBELLES_SECTIONS[errorField.section]} » — ` : ''}{saveError}
-          </button>
-          <button type="button" className="lw-savechip-retry" onClick={onRetry}>
-            Réessayer
-          </button>
-        </span>
-      )
-    }
-    return (
-      <span className="lw-etat lw-etat--alerte" role="alert">
-        <span title={saveError ?? undefined}>⚠ Non enregistré</span>
-        <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
-      </span>
-    )
-  }
-  return null
+  if (etat !== 'conflit' && etat !== 'erreur') return null
+  return (
+    <span className="lw-etat lw-etat--alerte" role={etat === 'erreur' ? 'alert' : 'status'}>
+      <span title={saveError ?? undefined}>{etat === 'erreur' ? '⚠ Non enregistré' : '⚠ Conflit à choisir'}</span>
+      <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
+    </span>
+  )
 }
 
 // L5F-280 — un champ en conflit est désigné comme les champs refusés (son groupe s'ouvre, il est marqué).
@@ -195,14 +160,6 @@ export default function LeadWorkspace({
     getField(state, 'telephone'), getField(state, 'email'),
     { exclude: state.leadId ?? undefined },
   )
-  // RÈGLE FONDATEUR 08/09/2026 — quel champ nommer sur le chip d'erreur (SaveChip) :
-  // la PREMIÈRE clé de `errors` qui a une entrée dans fieldLabels.js (celles sans
-  // entrée — `submit`, motif_perte posé par la validation CLIENT de création,
-  // etc. — sont ignorées ici, `find(Boolean)` saute silencieusement les `undefined`).
-  const cleErreur = Object.keys(errors).find((k) => fieldLabels[k])
-  const primaryErrorField = cleErreur
-    ? { ...fieldLabels[cleErreur], section: sectionDuChamp(cleErreur, getField(state, 'type_installation')) }
-    : null
   // Primitives STABLES hoistées : le compilateur React (lint v7) refuse de
   // préserver un useCallback dont les deps mêlent optional-chaining et objet
   // entier — on ne dépend que de scalaires.
@@ -516,7 +473,7 @@ export default function LeadWorkspace({
           etat={(
             <SaveChip
               etat={draft.etatEnregistrement} saveError={state.saveError} lue={!leadLoading && !state.nonRelue}
-              errorField={primaryErrorField} onRetry={draft.retry}
+              onRetry={draft.retry}
             />
           )}
         />
@@ -551,6 +508,10 @@ export default function LeadWorkspace({
           if (rejouer?.stage) changeStageConfirme(rejouer.stage)
         }}
       />
+
+      {mode === 'edit' && (
+        <BandeauChampsFaux errors={errors} type={getField(state, 'type_installation')} rootRef={rootRef} />
+      )}
 
       {/* MAJEUR2 — une fiche qui n'a pas pu être relue ne reste jamais périmée en silence. */}
       {mode === 'edit' && state.nonRelue && (

@@ -28,8 +28,8 @@ vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWork
 
 installerHooksLeadWorkspace()
 
-function renderEdit(props = {}) {
-  return renderLeadWorkspace({ lead: LEAD_A, ...props })
+function renderEdit(props = {}, auth = {}) {
+  return renderLeadWorkspace({ lead: LEAD_A, ...props }, 42, auth)
 }
 
 async function settled() {
@@ -117,7 +117,11 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
         },
       },
     })
-    renderEdit()
+    // « km par semaine » n'est posé qu'avec un véhicule électrique.
+    const lead = { ...LEAD_A, equip_voiture_electrique: true }
+    crmApi.getLead.mockResolvedValue({ data: lead })
+    // Un champ désactivé (sans `crm_modifier`) ne prend pas le curseur.
+    renderEdit({ lead }, { permissions: ['crm_modifier'] })
     await settled()
     await saisirVilleEtLaisserPartir('Agadir')
     const titre = await screen.findByText('2 champs à corriger')
@@ -127,6 +131,7 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     expect(liens[0]).toHaveTextContent("Puissance totale climatisation (kW) » : Assurez-vous qu'il n'y a pas plus de 3 chiffres avant la virgule.")
     expect(liens[1]).toHaveTextContent('Valeur trop grande.')
 
+    fireEvent.click(liens[1])
     fireEvent.click(liens[1])
     await waitFor(() => expect(document.activeElement?.id).toBe(fieldLabels.equip_ve_km_semaine.inputId))
   })

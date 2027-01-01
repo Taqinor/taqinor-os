@@ -125,3 +125,39 @@
     min-height: var(--cible);
   }
 }
+
+/* L5F-238 — les champs faux : tous nommés, rien de coupé, chacun mène à son champ. */
+.lw-faux {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lw-faux-titre {
+  margin: 0;
+  font-weight: var(--graisse-forte);
+}
+.lw-faux-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lw-faux-champ {
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-faux-champ {
+    min-height: var(--cible);
+  }
+}
