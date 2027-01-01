@@ -238,6 +238,10 @@ test('L5F-186 — la recherche a un contour qui se voit (jeton --contour-champ, 
   assert.match(valeur('.lp-page .lp-bandeau-recherche input', 'border', { medias: ['(min-width: 769px)'] }), /var\(--contour-champ\)/)
 })
 
+test('L5F-187 — au téléphone aussi, « Nouveau lead » est bleu nuit, jamais or', () => {
+  assert.equal(valeur('.lp-page .fab-button', 'background', { medias: ['(max-width: 768px)'] }), 'var(--nuit)')
+})
+
 test('L5F-187 — la légende de la carte a ses espaces et ses pastilles de couleur', () => {
   assert.match(valeur('.carte-legend', 'gap'), /px/)
   assert.equal(valeur('.carte-legend-dot', 'width'), '10px')
@@ -247,4 +251,9 @@ test('L5F-187 — la légende de la carte a ses espaces et ses pastilles de coul
 test('L5F-188 — le squelette du kanban a les quatre colonnes et les deux bandes étroites', () => {
   assert.equal(valeur('.lp-skeleton-col', 'flex'), '1 1 0')
   assert.equal(valeur('.lp-skeleton-bande', 'flex'), '0 0 44px')
+})
+
+test('L5F-189 — à 1366, la cellule du téléphone laisse voir « +212 6 12 34 56 78 » en entier', () => {
+  const sel = '.lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.m-hide:has(> .lv-tel)'
+  assert.equal(valeur(sel, 'padding-right', { medias: ['max-width: 1439px'] }), '0')
 })

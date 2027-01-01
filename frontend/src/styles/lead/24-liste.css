@@ -365,6 +365,8 @@
   .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 168px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 132px !important; }
   .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
+  /* L5F-189 : « +212 6 12 34 56 78 » tient en entier. */
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.m-hide:has(> .lv-tel) { padding-right: 0; }
   /* Sous cette largeur le nom garde ses 180 px et le tableau défile. */
   .lv-table.lv-avec-actions.lv-nom-elastique { min-width: 1004px; }
   .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) { min-width: 1054px; }

@@ -1,0 +1,87 @@
+# Lot 3 de la liste des leads — rapport de la session « écran »
+
+Branche `l5-crm-fiche/lot-3-liste`, partie de `ade4a679d6` (tête de la PR 1819). **Elle existe seulement en local : la pousser attend l'accord de Reda.**
+Mesures : ERP d'essai local, Chromium, 01/01/2027. Aucun lead d'essai n'y était en retard ce jour-là : tout ce qui dépend d'un retard affiché est « non vu à l'écran ».
+
+## Tableau
+
+| Tâche | État | Preuve | Reste |
+|---|---|---|---|
+| L5F-144, 145, 146, 148, 149, 152, 153, 164, 168 | déjà fait sur `main` | tri tâche par tâche du 01/01 ; 152 : `views/LeadCard.rendu.test.jsx:161` | rien |
+| L5F-147 | fait | `LeadsPage.jsx` 595 lignes (659 avant) ; `ModalesLeads.jsx`, `useLecturesAnnexes.js` | mêlé au commit « Liste des leads », pas à part |
+| L5F-150 | fait | `ListView.jsx` 419 lignes (534 avant) ; `useDefilementTableau.js`, `usePalierTableau.js` ; aucun test changé | rien |
+| L5F-154, 155, 156 | fait dans mon périmètre | `nomLeadModale.js` (`nomLead`) | voir « Chez les autres sessions » |
+| L5F-157 | pas fait | `src/api/crmApi.js`, fichier de la session « moteur et défauts » | à elle |
+| L5F-158 | fait, compte administrateur seulement | tableau plus bas, trois passages | autres rôles non mesurés |
+| L5F-159 | fait, écart écrit | première ligne en 1,4 à 1,9 s (3 s permises) ; 26 requêtes au plus avant elle (20 permises) | la coque, hors CRM |
+| L5F-160 | fait | `LeadsPage.parcours.test.jsx`, « la première page d'abord » | rien |
+| L5F-161 | fait | `useApprobationsCount.test.jsx`, « L5F-161 » ; relevé : 0 requête doublée, identité lue une fois | la liste de fichiers de la tâche est périmée : la cause était `src/hooks/useApprobationsCount.js` |
+| L5F-163 | fait | `groupesUrgence.test.mjs` et `LeadsPage.vueATraiter.test.jsx`, « L5F-163 » | contrôle E avec des retards |
+| L5F-165, 169, 175, 176, 180, 251, 252, 254, 255, 256 | fait sauf contrôle E | tests cités au tri | contrôle E complet |
+| L5F-167, 171, 178, 179 | mesuré, seuil non tenu | voir « Densité » | texte à faire accepter par Reda |
+| L5F-170, 249 | pas fini | l'écran lit déjà `jours_ouvres_retard` (`carteLead.js`, `prochaineActionListe.js`) | attendent L5F-248 |
+| L5F-177, 253 | fait pour la liste et le kanban | `LeadsPage.gestes.test.jsx`, `VX95ForgivenessKanbanArchive.test.mjs` | la fiche (`useLeadDraft.js`) |
+| L5F-184 | fait | `LeadsPage.parcours.test.jsx`, « après une création » : 3 cas ; `e2e/helpers.js` | rien |
+| L5F-186 | fait en partie | 0 texte sous 4,5 pour 1 sur liste et kanban (1440, 1366, 390) ; contour de la recherche 3,19 | repère de focus et ligne survolée non mesurés ; contour à montrer à Reda |
+| L5F-187 | fait en partie | légende de la carte stylée ; « Nouveau lead » bleu nuit au téléphone aussi (il était doré) ; tests dans `LeadsBoardFeuilleStyle.test.mjs` | part des couleurs vives non mesurée |
+| L5F-188 | fait en partie | squelette aux colonnes réelles, rien avant 1 s : `LeadsPage.etats.test.jsx` | pas de film « aucun saut » |
+| L5F-189 | fait pour la liste, la carte et la file WhatsApp | `ListView.rendu.test.jsx`, `CallNudgeDesktop.ez2.test.jsx` ; numéro entier à 1280, 1366, 1440, 1600 et 1920 | rien dans mon périmètre |
+| L5F-205 | fait | un commit par composant ; 1 213 tests passent | les renvois d'une ligne dans `pages/crm/leads` partent quand la fiche importe le nouveau chemin |
+| L5F-248 | pas fait, côté serveur | recette plus bas | session serveur |
+| L5F-270 | périmé | note de suivi, `TACHES.md:1508` | rien |
+| L5F-291, 299 | livrés au lot 2 | `RAPPORT-LOT-2-ECRAN.md` | rien |
+
+## Requêtes à l'ouverture (L5F-158, L5F-159)
+
+| Page | 1re ligne, trois passages | Requêtes de données avant elle | Doublées |
+|---|---|---|---|
+| Liste | 1,89 · 1,84 · 1,88 s | 26 · 26 · 26 | 0 |
+| Par étape | 1,45 · 1,88 · 1,86 s | 26 · 26 · 26 | 0 |
+
+- 17 viennent de la coque de l'ERP (cloche, thème, entités, maintenance…) : hors de mon périmètre, à donner à leur propriétaire.
+- 5 viennent de la liste : première page, compteurs, canaux, vues enregistrées, probabilités.
+- 4 ne partent qu'une fois la première page reçue (L5F-160) ; elles tombent pendant son dessin, d'où 26 et non 22.
+- Un seul compte, administrateur. La tâche demande trois passages par rôle.
+
+## Densité (L5F-167, 171, 178, 179)
+
+| Format | Lignes ou cartes entières | Demandé |
+|---|---|---|
+| Liste 1440 × 900 | 15 | 16 |
+| Liste 1366 × 768 | 12 | 13 |
+| Par étape 1440 × 900 | 4 | 5 |
+| Par étape 1366 × 768 | 3 | non fixé |
+| Téléphone 390 × 844 | 5 | 8 |
+
+Texte proposé : « la maquette, moins les 53 px de l'en-tête de l'ERP : 15 et 12 lignes, 4 cartes à 1440, 3 à 1366 ». Pour le téléphone, l'en-tête n'explique pas tout l'écart (5 pour 8) : les barres du haut et du bas comptent aussi.
+« Par étape » à 1366 : je garde la carte entière (3 par colonne). En montrer plus demanderait de retirer une information.
+
+## Décisions prises, visibles à l'écran
+
+1. Après une création, la fiche du lead s'ouvre, saisie express comprise. « Créer un autre » n'ouvre rien.
+2. Un lead s'écrit partout « nom prénom ». Les fenêtres d'archivage et de suppression et le cockpit écrivaient « prénom nom ».
+3. Une vue garde son dernier nombre exact quand « Archivés » est ouvert. Il s'efface dès qu'on écrit sur un lead ou qu'on change un autre filtre. Un changement fait par un collègue n'est vu qu'à la relecture.
+4. Pendant la première seconde, seul « Lecture des leads… » s'affiche (L5F-312), puis le squelette.
+5. À 1366, la colonne Téléphone perd sa marge droite pour montrer le numéro entier.
+
+## Tests dont l'attente a changé, et pourquoi
+
+- `LeadsPage.etats` « créer un lead relit la liste » devient « ne relit que lui » : demandé par L5F-184.
+- `LeadsPage.gestes`, `LeadsPage.serveurLent` (saisie express) : la fiche est maintenant ouverte devant la liste.
+- `e2e/helpers.js`, `e2e/parcours-budget.spec.js` : vérifient que la fiche s'ouvre, puis la ferment.
+- `VX95ForgivenessKanbanArchive`, `ListView.rendu`, `CallNudgeDesktop.ez2`, `ListView.confirmMaison` : nouveau message d'annulation, format du numéro, ordre du nom.
+
+## Recette de L5F-248 (serveur)
+
+`file_suivi.jours_ouvres_retard_par_etape` s'appuie déjà sur `retard_ouvre_des_fiches(leads, company_id, aujourd_hui, memo=, echues=)`, public et par lead. Le sérialiseur (`serializers_lead.py`, à côté de `get_touche_en_retard`) peut le réutiliser, avec un seul calcul par page pour garder le même nombre de requêtes à 5 et 60 leads. Non essayé.
+
+## Chez les autres sessions
+
+- Nom du lead (L5F-155) ou commentaires morts : `stages.js:144,211,469`, `CadenceFrise.jsx:66`, `relances/datesSuivi.js:8`, `IdentityRail.jsx`, `SectionContact.jsx:119`, `DevisTab.jsx:229`, `LeadWorkspace.jsx:724,799`, `useLeadDraft.js:427`.
+- `LeadWorkspace.jsx` : la liste compte sur `onSaved()` sans argument, puis `onClose()`, à la création. Garder cet ordre.
+
+## Vérifications
+
+- Tests de l'écran (`features/crm`, `pages/crm`, `features/kanban`, `hooks`) : 3 509 passent, avant L5F-205 et les derniers réglages de style. Après : `features/crm/workspace` et `lib` (1 213), puis `leads/views` et le parcours de la page (394).
+- Playwright, Chromium et téléphone : 47 passent, 5 ignorés (`leads-density`, `leads-board`, `leads`, `ux-bulk-edit-undo`, `mobile`, `activities`, `parcours-budget`), avant les deux derniers réglages de style (largeur du téléphone, couleur du bouton).
+- Safari mobile : non joué, ce navigateur manque ici.
