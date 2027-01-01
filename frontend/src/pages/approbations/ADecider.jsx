@@ -9,6 +9,8 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { ChargementPage } from '../../ui/ChargementPage'
 import Liste from './Liste'
+import ConfirmationApprobation from './ConfirmationApprobation'
+import useEnvoiDiffere, { envoisEnCours } from './useEnvoiDiffere'
 import { EchecChargement, MotifDialog } from './commun'
 import {
   SOURCE_LABELS, SOURCES, CIBLE_TELEPHONE, MOTIF_REFUS, cleDe, titreDe,
@@ -105,7 +107,9 @@ export default function ADecider({ onCompte, onRetrait }) {
     filtresCourants.current = params
     const lecture = ++derniereLecture.current
     const aJour = () => active && lecture === derniereLecture.current
-    fetchApprobations(params)
+    // L5 H8 — un envoi encore en vol est attendu avant de relire la file.
+    const enVol = envoisEnCours()
+    ;(enVol ? enVol.then(() => fetchApprobations(params)) : fetchApprobations(params))
       .then((data) => { if (aJour()) appliquer(data, params) })
       .catch(() => { if (aJour()) setPasAJour(true) })
       .finally(() => { if (aJour()) setLoading(false) })
@@ -129,8 +133,46 @@ export default function ADecider({ onCompte, onRetrait }) {
   // APAR41 — refus unitaire : dialogue de motif maison (plus de prompt natif).
   const [motifRefus, setMotifRefus] = useState(null) // { item, motif, ...MOTIF_REFUS } | null
 
-  const decider = async (item, decision, motif = '') => {
+  // Raison d'un envoi qui a échoué, écrite sur la ligne restée à décider.
+  const [raisons, setRaisons] = useState({})
+  const noterRaisons = (ajouts) => setRaisons((r) => ({ ...r, ...ajouts }))
+  const [aConfirmer, setAConfirmer] = useState(null) // { items } | null
+  const [aRefocaliser, setARefocaliser] = useState(null)
+  useEffect(() => {
+    if (aRefocaliser) {
+      document.querySelector(`[data-testid="approbation-approve-${aRefocaliser}"]`)?.focus()
+    }
+  }, [aRefocaliser])
+
+  const { attentes, lancer, annuler } = useEnvoiDiffere({
+    onEnvoye: (item) => {
+      toast.success('Demande approuvée.')
+      retirer(cleDe(item))
+      reload()
+    },
+    onEchec: (item, err) => {
+      const raison = err?.response?.data?.detail || 'Action impossible.'
+      noterRaisons({ [cleDe(item)]: raison })
+      toast.error(raison)
+    },
+  })
+
+  const approuver = (item) => {
+    const cle = cleDe(item)
+    setRaisons((r) => ({ ...r, [cle]: undefined }))
+    if (item.irreversible) setAConfirmer({ items: [item] })
+    // Ma propre demande : le passe-outre se demande tout de suite, pas 8 s après.
+    else if (item.ma_demande) decider(item, 'approuver', '', true)
+    else {
+      setARefocaliser(null)
+      decocher(cle)
+      lancer(item)
+    }
+  }
+
+  const decider = async (item, decision, motif = '', confirmee = false) => {
     const key = cleDe(item)
+    if (decision === 'approuver' && !confirmee) { approuver(item); return }
     if (decidingKey) return
     if (decision === 'refuser' && !motif.trim()) {
       setMotifRefus({ item, motif: '', ...MOTIF_REFUS })
@@ -165,25 +207,32 @@ export default function ADecider({ onCompte, onRetrait }) {
       })
       return
     }
+    setAConfirmer({ items: choisies })
+  }
+
+  const approuverLot = async (choisies) => {
     const payload = choisies.map((it) => ({ source: it.source, id: it.id }))
     try {
-      const res = await reportingApi.deciderApprobationsEnMasse(payload, decision, '')
+      const res = await reportingApi.deciderApprobationsEnMasse(payload, 'approuver', '')
       const resultats = res.data?.resultats ?? []
       const ok = resultats.filter((r) => r.ok).length
       const echecs = resultats.filter((r) => !r.ok)
       if (echecs.length === 0) {
         toast.success(`${ok} demande(s) traitée(s).`)
       } else {
-        const raisons = echecs.map((r) => {
+        const details = echecs.map((r) => {
           const ligne = choisies.find(
             (it) => it.source === r.source && String(it.id) === String(r.id))
           return `${ligne?.libelle || `#${r.id}`} : ${r.detail || 'Action impossible.'}`
         })
-        toast.error(`${ok} traitée(s), ${echecs.length} échec(s). ${raisons.join(' · ')}`)
+        toast.error(`${ok} traitée(s), ${echecs.length} échec(s). ${details.join(' · ')}`)
+        noterRaisons(Object.fromEntries(
+          echecs.map((r) => [cleDe(r), r.detail || 'Action impossible.'])))
         // Rien n'a abouti : rien à relire, la sélection reste telle quelle.
         if (ok === 0) return
       }
-      setCochees(new Set())
+      // Les échecs restent cochés, prêts à être relus.
+      setCochees(new Set(echecs.map(cleDe)))
       reload()
     } catch {
       toast.error('Action en masse impossible.')
@@ -329,6 +378,9 @@ export default function ADecider({ onCompte, onRetrait }) {
             onCocher={setCochees}
             occupee={decidingKey}
             onDecider={decider}
+            attentes={attentes}
+            onAnnuler={(cle) => { annuler(cle); setARefocaliser(cle) }}
+            raisons={raisons}
             actionsLot={(choisies) => (
               <>
                 <Button type="button" size="sm" className={CIBLE_TELEPHONE}
@@ -348,6 +400,19 @@ export default function ADecider({ onCompte, onRetrait }) {
               : titre)}
           />
         </section>
+      )}
+
+      {aConfirmer && (
+        <ConfirmationApprobation
+          items={aConfirmer.items}
+          onAnnuler={() => setAConfirmer(null)}
+          onConfirmer={() => {
+            const { items: confirmees } = aConfirmer
+            setAConfirmer(null)
+            if (confirmees.length > 1) approuverLot(confirmees)
+            else decider(confirmees[0], 'approuver', '', true)
+          }}
+        />
       )}
 
       <MotifDialog

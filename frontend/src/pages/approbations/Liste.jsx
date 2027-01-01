@@ -1,6 +1,7 @@
 import { CheckCircle2, XCircle } from 'lucide-react'
 import { Badge, Button, Card, Checkbox } from '../../ui'
 import { formatMAD } from '../../lib/format'
+import BandeAnnulation from './BandeAnnulation'
 import {
   SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, cleDe, titreDe,
 } from './mots'
@@ -12,7 +13,7 @@ import {
 
 const decidable = (r) => r.peut_decider !== false
 
-function Ligne({ r, cochee, onCocher, occupee, onDecider, lien }) {
+function Ligne({ r, cochee, onCocher, occupee, onDecider, lien, raison }) {
   const cle = cleDe(r)
   const titre = titreDe(r)
   const attente = attenteEnMots(r.anciennete_jours)
@@ -74,6 +75,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, lien }) {
         ) : r.motif_blocage ? (
           <p className="w-full text-sm text-muted-foreground md:w-auto md:max-w-xs">{r.motif_blocage}</p>
         ) : null}
+        {raison && <p role="alert" className="w-full text-sm text-destructive">{raison}</p>}
       </div>
     </Card>
   )
@@ -81,8 +83,9 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, lien }) {
 
 export default function Liste({
   lignes, groupes, cochees, onCocher, actionsLot, occupee, onDecider, lien,
+  attentes, onAnnuler, raisons,
 }) {
-  const choisissables = lignes.filter(decidable)
+  const choisissables = lignes.filter((r) => decidable(r) && !attentes[cleDe(r)])
   const choisies = choisissables.filter((r) => cochees.has(cleDe(r)))
   const tout = choisissables.length > 0 && choisies.length === choisissables.length
 
@@ -134,14 +137,19 @@ export default function Liste({
           <ul className="flex flex-col gap-2">
             {s.lignes.map((r) => (
               <li key={cleDe(r)}>
-                <Ligne
-                  r={r}
-                  cochee={cochees.has(cleDe(r))}
-                  onCocher={(v) => cocher([cleDe(r)], v)}
-                  occupee={occupee}
-                  onDecider={onDecider}
-                  lien={lien}
-                />
+                {attentes[cleDe(r)] ? (
+                  <BandeAnnulation r={r} attente={attentes[cleDe(r)]} onAnnuler={onAnnuler} />
+                ) : (
+                  <Ligne
+                    r={r}
+                    cochee={cochees.has(cleDe(r))}
+                    onCocher={(v) => cocher([cleDe(r)], v)}
+                    occupee={occupee}
+                    onDecider={onDecider}
+                    lien={lien}
+                    raison={raisons[cleDe(r)]}
+                  />
+                )}
               </li>
             ))}
           </ul>

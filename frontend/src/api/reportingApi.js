@@ -1,4 +1,5 @@
 import api from './axios'
+import { originFrom } from './origin'
 
 // Reporting + recherche globale + notifications in-app (lecture seule).
 const reportingApi = {
@@ -119,6 +120,27 @@ const reportingApi = {
     api.post('/reporting/approbations-en-attente/decider/', {
       source, id, decision, motif,
     }),
+  // L5 H8 — approbation encore en attente quand l'écran se ferme : la requête
+  // doit survivre à la page, ce qu'axios (XHR) ne permet pas. Même
+  // authentification (cookies httpOnly) ; session expirée : le client axios,
+  // qui la renouvelle, reprend la main.
+  approuverEnQuittant: async (source, id) => {
+    const corps = { source, id, decision: 'approuver', motif: '' }
+    const chemin = '/reporting/approbations-en-attente/decider/'
+    const res = await fetch(`${originFrom(import.meta.env.VITE_API_URL)}/api/django${chemin}`, {
+      method: 'POST',
+      credentials: 'include',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corps),
+    })
+    if (res.status === 401) return api.post(chemin, corps)
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      throw Object.assign(new Error('Envoi refusé.'), { response: { status: res.status, data } })
+    }
+    return res
+  },
   deciderApprobationsEnMasse: (items, decision, motif) =>
     api.post('/reporting/approbations-en-attente/decider-en-masse/', {
       items, decision, motif,
