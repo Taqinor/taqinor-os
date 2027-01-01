@@ -539,6 +539,9 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     total_affiche = serializers.SerializerMethodField()
     nb_options = serializers.SerializerMethodField()
     client_nom = serializers.CharField(source='client.nom', read_only=True)
+    # Adresse de la fiche client, pour préremplir « Envoyer par email ».
+    client_email = serializers.CharField(
+        source='client.email', read_only=True, allow_null=True, default=None)
     lead_nom = serializers.SerializerMethodField()
     # VX98 — auteur de la dernière modification (puce de fraîcheur). Lecture seule.
     updated_by_nom = serializers.CharField(
@@ -1045,6 +1048,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             'signataire_nom': sig.signataire_nom,
             'signed_at': sig.signed_at.isoformat() if sig.signed_at else None,
             'has_pdf': bool(sig.signed_pdf_key),
+            # Signature du CLIENT (lien public, portail, avenant) et non une
+            # acceptation saisie par l'équipe : consentement ET trace du
+            # navigateur (la saisie au bureau n'en passe jamais, y compris
+            # avant ADVS19 où elle posait les drapeaux de consentement).
+            'signee_par_client': bool(
+                (sig.consentement_explicite or sig.consent_esign)
+                and (sig.ip_address or sig.user_agent)),
             # ERR-ACCEPTATION-PDF-SIGNE-SYNCHRONE — rendu hors requête :
             # « pret » / « en_preparation » / « refuse » / « absent ».
             'pdf_signe': etat_pdf_signe(sig),
