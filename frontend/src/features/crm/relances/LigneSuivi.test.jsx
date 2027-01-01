@@ -1,6 +1,6 @@
 // Nouveau fichier car : la ligne de la file est un composant neuf, sans essai existant.
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, within, waitFor, cleanup } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, fireEvent, within, waitFor, cleanup, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -706,3 +706,77 @@ describe('L5S-176/177 — la ligne au téléphone', () => {
     expect(bouton.querySelector('.cs-geste__mot')).toHaveTextContent('répondu')
   })
 })
+
+describe('L5S-157/178 — appeler, puis revenir', () => {
+  const avant = window.matchMedia
+  let compte
+  beforeEach(() => { mockMatchMedia((q) => q.includes('max-width')); compte = vi.spyOn(crmApi, 'appelerRelanceEtape').mockResolvedValue({}) })
+  afterEach(() => { cleanup(); compte.mockRestore(); gestes.onFait.mockReset(); window.matchMedia = avant })
+  const revenir = () => act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  const question = () => screen.queryByRole('dialog', { name: 'Alors, cet appel ?' })
+  const composer = () => {
+    const lien = screen.getByRole('link', { name: 'Appeler' })
+    lien.addEventListener('click', (e) => e.preventDefault()) // jsdom ne compose pas
+    fireEvent.click(lien)
+    return lien
+  }
+
+  it('« Appeler » est le lien d’appel ; au retour, « Pas de réponse » en premier, noté d’un toucher avec sa note', () => {
+    gestes.onFait.mockResolvedValue({})
+    monter()
+    expect(composer()).toHaveAttribute('href', 'tel:+212500000001')
+    expect(compte).toHaveBeenCalledWith(1)
+    expect(question()).not.toBeInTheDocument()
+    revenir()
+    const boutons = within(question()).getAllByRole('button')
+    expect(boutons[0].querySelector('b')).toHaveTextContent('Pas de réponse')
+    fireEvent.change(within(question()).getByLabelText(/dicter/), { target: { value: 'sonne dans le vide' } })
+    fireEvent.click(boutons[0])
+    expect(gestes.onFait).toHaveBeenCalledWith(1, { note: 'sonne dans le vide', outcome: 'non_joint' })
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it('page rechargée : la question est là ; la fermer n’écrit rien et l’étape reste à faire', () => {
+    const vue = monter()
+    composer()
+    vue.unmount()
+    monter()
+    expect(question()).toBeInTheDocument()
+    fireEvent.click(within(question()).getByRole('button', { name: /^Fermer sans noter/ }))
+    expect(question()).not.toBeInTheDocument()
+    expect(gestes.onFait).not.toHaveBeenCalled()
+    expect(compte).toHaveBeenCalledTimes(1)
+    revenir()
+    expect(question()).toBeInTheDocument()
+  })
+
+  it('une autre issue ouvre « Fait » avec la note déjà dictée', async () => {
+    monter()
+    composer()
+    revenir()
+    fireEvent.change(within(question()).getByLabelText(/dicter/), { target: { value: 'rappeler lundi' } })
+    fireEvent.click(within(question()).getByRole('button', { name: /^Il a répondu, ou une autre issue/ }))
+    expect(await screen.findByDisplayValue('rappeler lundi')).toBeInTheDocument()
+  })
+
+  it('pas de question sur une autre ligne, ni sur une étape traitée', () => {
+    window.localStorage.setItem('taqinor.relance.appel', '2')
+    monter()
+    expect(question()).not.toBeInTheDocument()
+    cleanup()
+    monter({ id: 2, statut: 'fait' }, { readOnly: true })
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it('exemple, ne plus contacter ou grand écran : un bouton, jamais un lien d’appel', () => {
+    for (const plus of [{ exemple: true }, { lead_ne_plus_contacter: true }]) {
+      monter(plus)
+      expect(screen.queryByRole('link', { name: 'Appeler' })).not.toBeInTheDocument()
+      cleanup()
+    }
+    mockMatchMedia(false)
+    monter()
+    expect(screen.getByRole('button', { name: 'Appeler' })).toBeInTheDocument()
+  })
+})
+

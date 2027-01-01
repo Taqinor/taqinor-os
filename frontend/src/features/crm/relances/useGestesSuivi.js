@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
+import { oublierAppel } from './appelPasse'
 import { lignesEntieres } from './suiviApi'
 import { direGeste, messageApres } from './direGeste'
 
@@ -50,6 +51,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   const reussir = (id, action, payload, res, verifie = false) => {
     const etape = trouver(id)
     effacerBrouillon(id)
+    oublierAppel(id)
     direEchec(id, null)
     if (etape) {
       const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null

@@ -831,6 +831,13 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; padding-inline: 6px; justify-content: center; white-space: nowrap; }
   .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
 }
+/* L5S-157 — la feuille du retour d'appel : tout tient sur un écran, sans défiler. */
+.cs-retour { display: flex; flex-direction: column; gap: 12px; padding: 24px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); color: var(--texte-1); }
+.cs-retour__titre { font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; }
+.cs-retour__qui { margin: 0; font-size: var(--t-14); color: var(--texte-2); }
+.cs-retour__issues { display: grid; gap: 8px; }
+.cs-retour__note { display: grid; gap: 4px; }
+.cs-retour button { min-height: var(--cible); }
 /* L5S-177 — au téléphone, toute cible fait 44 px, à 8 px au moins de sa voisine : ligne, panneaux, bandeau,
    contrôle, équipe, et la feuille « Plus » qui monte du bas. */
 @media (max-width: 767px) {
@@ -880,7 +887,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
    filtre et le panneau « Prochaine action », et l'or reste l'action suivante. « Plein soleil » garde le clair. */
 /* Chaque bloc qui pose lui-même `.crm-jetons` (filtres, « Prochaine action », liste du rail en portail) reprend
    les mêmes correspondances : sans cela, il retombe sur les valeurs claires. */
-:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille) {
+:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour) {
   --fond: var(--background);
   --surface: var(--card);
   --surface-2: var(--muted);

@@ -269,6 +269,17 @@ describe('« À faire aujourd\'hui » — état vide utile', () => {
   })
 })
 
+describe('L5S-157 — l\'appel a son issue', () => {
+  it('un geste enregistré sur l\'étape : la question du retour ne reviendra pas', async () => {
+    window.localStorage.setItem('taqinor.relance.appel', String(APPEL.id))
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL]))
+    mount()
+    const question = await screen.findByRole('dialog', { name: 'Alors, cet appel ?' })
+    fireEvent.click(within(question).getAllByRole('button')[0])
+    await waitFor(() => expect(window.localStorage.getItem('taqinor.relance.appel')).toBeNull())
+  })
+})
+
 describe('L5S-173/174 — relue en place', () => {
   const widget = (rafraichir) => <MemoryRouter><RelancesDuJourWidget rafraichir={rafraichir} /></MemoryRouter>
 
