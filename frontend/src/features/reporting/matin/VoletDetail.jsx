@@ -58,7 +58,7 @@ function Lignes({ donnees }) {
   )
 }
 
-function Contenu({ chiffre, charger, params }) {
+function DetailChiffre({ chiffre, charger, params }) {
   const demande = useMemo(() => ({ chiffre, ...params }), [chiffre, params])
   const { data, loading, error, recharger } = useChargementRapport(charger, demande)
   if (loading) return <Skeleton className="h-40 w-full" />
@@ -82,7 +82,8 @@ export default function VoletDetail({ ouvert, onFermer, charger, params }) {
             <SheetTitle>{ouvert.titre}</SheetTitle>
             <SheetDescription>{ouvert.precision}</SheetDescription>
           </SheetHeader>
-          <Contenu chiffre={ouvert.chiffre} charger={charger} params={params} />
+          {/* parametres-requete: chiffre, du, au (« Mes chiffres » ajoute `commercial`, déclaré par sa vue) */}
+          <DetailChiffre chiffre={ouvert.chiffre} charger={charger} params={params} />
         </SheetContent>
       )}
     </Sheet>
