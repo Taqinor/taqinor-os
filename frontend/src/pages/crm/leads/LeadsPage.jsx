@@ -1,12 +1,12 @@
 import {
-  useEffect, useMemo, useState, useCallback, useRef, lazy, Suspense,
+  useEffect, useMemo, useState, useCallback, lazy, Suspense,
 } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { X, Plus, } from 'lucide-react'
 import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
-import { fetchLeads, avancerLesRetards, leadStagePatched, leadPatchedFromServer,
+import { fetchLeads, leadsUrgenceDAbord, leadStagePatched, leadPatchedFromServer,
   relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
@@ -177,6 +177,12 @@ export default function LeadsPage() {
   const canDelete = useIsAdmin()
   const canReassign = useDroitMetier('crm_reassign'), canWrite = useDroitMetier('crm_modifier'), canExport = useDroitMetier('crm_export')
 
+  // L5F-311 — le tri, dit au magasin AVANT la lecture ci-dessous (ordre des
+  // effets) : en changer ne relit rien, et partir de l'écran l'oublie.
+  useEffect(() => {
+    dispatch(leadsUrgenceDAbord(filters.tri === 'urgence'))
+    return () => { dispatch(leadsUrgenceDAbord(false)) }
+  }, [dispatch, filters.tri])
   // Le filtre « Archivés » est une dimension SERVEUR : on refait l'appel avec
   // le bon paramètre quand il change (les autres filtres restent côté client).
   // LB6 — useCallback : `refetch` entre dans `viewProps` (onRefetch) — une
@@ -189,13 +195,6 @@ export default function LeadsPage() {
   useEffect(() => {
     const thunk = dispatch(fetchLeads(archivedParam(filters.archived)))
     return () => thunk?.abort?.()
-  }, [dispatch, filters.archived])
-  // L5F-311 — après la lecture ci-dessus : la page des retards, si c'est le tri.
-  // Le tri est lu à la demande seulement : en changer ne relit rien.
-  const urgenteDabord = useRef(false)
-  useEffect(() => { urgenteDabord.current = filters.tri === 'urgence' }, [filters.tri])
-  useEffect(() => {
-    if (urgenteDabord.current) dispatch(avancerLesRetards(archivedParam(filters.archived)))
   }, [dispatch, filters.archived])
 
   // Lien profond `?lead=<id>` : la fiche demandée par l'adresse.
