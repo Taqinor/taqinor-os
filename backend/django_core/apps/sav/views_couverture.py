@@ -25,8 +25,9 @@ from .models import Equipement, Ticket
 
 _LIGNE = inline_serializer('CouvertureLigne', {
     'ligne': serializers.ChoiceField(choices=LIGNES),
-    'verdict': serializers.ChoiceField(
-        choices=[COUVERT, PAYANT, A_CONFIRMER]),
+    # Texte et non liste fermée : le schéma garde son « VerdictEnum ».
+    'verdict': serializers.CharField(
+        help_text=f'{COUVERT}, {PAYANT} ou {A_CONFIRMER}'),
     'fin': serializers.DateField(allow_null=True),
     'source': serializers.CharField(),
     'decide_par': serializers.CharField(allow_null=True),
@@ -46,11 +47,17 @@ _REPONSE = inline_serializer('Couverture', {
 
 class _DecisionSerializer(serializers.Serializer):
     ligne = serializers.ChoiceField(choices=LIGNES)
-    verdict = serializers.ChoiceField(choices=[COUVERT, PAYANT])
+    verdict = serializers.CharField(help_text=f'{COUVERT} ou {PAYANT}')
     motif = ChaineStricte(max_length=500, error_messages={
         'blank': 'Le motif est obligatoire.',
         'required': 'Le motif est obligatoire.'})
     fin = serializers.DateField(required=False, allow_null=True)
+
+    def validate_verdict(self, value):
+        if value not in (COUVERT, PAYANT):
+            raise serializers.ValidationError(
+                'Choisissez « couvert » ou « payant ».')
+        return value
 
     def validate(self, attrs):
         fin = attrs.get('fin')
@@ -106,25 +113,33 @@ def _enregistrer(request, objet, date_reference):
     objet.refresh_from_db()
 
 
-def _reponse(request, donnees):
-    return Response({**donnees,
-                     'peut_decider': _palier_responsable(request.user)})
+def _reponse(request, donnees, code):
+    """``peut_decider`` dit ce que la route d'écriture acceptera."""
+    droit = HasPermissionOrLegacy(code)().has_permission(request, None)
+    return Response({**donnees, 'peut_decider': bool(
+        droit and _palier_responsable(request.user))})
+
+
+def _reponse_equipement(request, equipement):
+    """La fiche décide sur le ticket retenu, sinon sur l'équipement."""
+    donnees = couverture_equipement(equipement, request.user)
+    return _reponse(request, donnees,
+                    'sav_gerer' if donnees['ticket'] else 'equipement_gerer')
 
 
 @extend_schema(responses=_REPONSE)
 @api_view(['GET'])
 @permission_classes([HasPermissionOrLegacy('sav_voir')])
 def couverture_du_ticket(request, pk):
-    return _reponse(request, couverture_ticket(_ticket_ou_404(request, pk)))
+    return _reponse(request, couverture_ticket(_ticket_ou_404(request, pk)),
+                    'sav_gerer')
 
 
 @extend_schema(responses=_REPONSE)
 @api_view(['GET'])
 @permission_classes([HasPermissionOrLegacy('equipement_voir')])
 def couverture_de_l_equipement(request, pk):
-    equipement = _equipement_ou_404(request, pk)
-    return _reponse(request,
-                    couverture_equipement(equipement, request.user))
+    return _reponse_equipement(request, _equipement_ou_404(request, pk))
 
 
 @extend_schema(request=_DecisionSerializer, responses=_REPONSE)
@@ -134,7 +149,7 @@ def couverture_de_l_equipement(request, pk):
 def decider_couverture_du_ticket(request, pk):
     ticket = _ticket_ou_404(request, pk)
     _enregistrer(request, ticket, ticket.date_reference_couverture)
-    return _reponse(request, couverture_ticket(ticket))
+    return _reponse(request, couverture_ticket(ticket), 'sav_gerer')
 
 
 @extend_schema(request=_DecisionSerializer, responses=_REPONSE)
@@ -145,8 +160,7 @@ def decider_couverture_du_ticket(request, pk):
 def decider_couverture_de_l_equipement(request, pk):
     equipement = _equipement_ou_404(request, pk)
     _enregistrer(request, equipement, timezone.localdate())
-    return _reponse(request,
-                    couverture_equipement(equipement, request.user))
+    return _reponse_equipement(request, equipement)
 
 
 _DEUX = inline_serializer('DeuxGaranties', {

@@ -52,6 +52,7 @@ import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
 import ClotureTicket from './ClotureTicket'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
+import QuiPaie from './QuiPaie'
 import { EnTeteDecision } from './TicketDetailDecision'
 import { SectionContexte, SectionSuivi, SectionTicket } from './TicketDetailChamps'
 import { SectionPiecesConsommees, SectionPiecesUnifiees } from './TicketDetailPieces'
@@ -681,6 +682,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         handleEquipScanned={handleEquipScanned} garantieCalculee={garantieCalculee}
         linkedEquip={linkedEquip} finGarantie={finGarantie}
       />
+      <QuiPaie key={`${current.id}-${current.equipement}-${current.installation}`}
+               cible="ticket" id={current.id} />
 
       <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
         {/* ── Infos ── */}

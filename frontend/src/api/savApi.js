@@ -285,6 +285,15 @@ const savApi = {
   escaladerAlarme: (id, ticketId) =>
     api.post(`/sav/alarmes-onduleur/${id}/escalader/`, ticketId ? { ticket: ticketId } : {}),
 
+  // D3 « qui paie ? » et D17 deux garanties.
+  getTicketCouverture: (id) => api.get(`/sav/tickets/${id}/couverture/`),
+  deciderTicketCouverture: (id, data) => api.post(`/sav/tickets/${id}/couverture/decider/`, data),
+  getEquipementCouverture: (id) => api.get(`/sav/equipements/${id}/couverture/`),
+  deciderEquipementCouverture: (id, data) =>
+    api.post(`/sav/equipements/${id}/couverture/decider/`, data),
+  getDeuxGaranties: (id) => api.get(`/sav/equipements/${id}/deux-garanties/`),
+  saisirGarantieFabricant: (id, data) => api.post(`/sav/equipements/${id}/garantie-fabricant/`, data),
+
   // ── Insights SAV (backend/apps/reporting) ──
   // XSAV8 — rapport de conformité SLA + KPI avancés (responsable/admin).
   getSavSlaReport: (params) => api.get('/reporting/insights/sav-sla/', { params }),
