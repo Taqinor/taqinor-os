@@ -15,6 +15,10 @@
 | D-PP-9 | Portail client | Combien de temps le lien de suivi reste-t-il ouvert après la réception (un jour aujourd'hui) ? | **Jusqu'au dossier complet** : ouvert tant que le dossier administratif n'est pas marqué complet, puis fermé (PT-15). |
 | D-PP-10 | Portail client | « Portail à onglets laissé en l'état » interdit-il aussi les petites réparations ? | **Non : réparer le téléphone et les confirmations** (PT-01 à 04, PT-20 côté client, PT-22), sans rien ajouter de neuf. |
 | D-PP-11 | Toutes sessions | Qui déploie ? | **Claude déploie lui-même après chaque merge** (« deploy yourself and keep this in memory and supress the old i deploy ») ; la minuterie du serveur reste éteinte. |
+| D-PP-12 | Documents | Durée par défaut d'un lien de partage et d'un lien de dépôt ? | **30 jours**, date visible et modifiable sur chaque lien (débloque DT-03 et DT-13). |
+| D-PP-13 | Documents | Que faire des 35 écrans et modèles vides sur 46 ? | **Les cacher** du menu ; données et code gardés. |
+| D-PP-14 | Documents | Pièces comptables (factures, justificatifs de dépense, notes de frais) : effacement définitif refusé, le Directeur passe outre avec trace ? | **Oui, comme construit.** |
+| D-PP-15 | Documents | Fermer aussi « Chantiers » et « Portail client » aux remaniements des rôles ordinaires ? | **Oui**, comme « Documents clients » et « Importé ». |
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT
