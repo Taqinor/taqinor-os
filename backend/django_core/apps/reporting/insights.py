@@ -425,9 +425,11 @@ def _marge_devis(devis):
     AANA80 — CA HT = ``option_totaux(devis)['ht']`` (= ``Devis.total_ht`` :
     option retenue, remises, ×N villas, palier) ; coût = ``prix_achat`` ×
     quantité VENDUE (``lignes_vendues`` : option retenue × villas).
-    Renvoie ``{'ca_ht', 'cout', 'marge'}`` ; ``marge`` ne somme que les lignes
-    dont le prix d'achat est CONNU (une ligne sans coût connu ne fabrique pas
-    de marge). Utilise ``devis.lignes`` (prefetch conseillé, avec ``produit``).
+    Renvoie ``{'ca_ht', 'cout', 'marge', 'cout_manquant'}`` ; ``marge`` ne
+    somme que les lignes dont le prix d'achat est CONNU (une ligne sans coût
+    connu ne fabrique pas de marge). D5 — ``cout_manquant`` : aucune ligne
+    vendue, une ligne chiffrée sans produit, ou un produit au prix d'achat
+    vide ou nul. Utilise ``devis.lignes`` (prefetch conseillé, avec ``produit``).
     """
     from apps.ventes.utils.options import lignes_vendues, option_totaux
     # AANA80 — CA = total HT du devis (option retenue, ×N villas, palier) ;
@@ -440,7 +442,11 @@ def _marge_devis(devis):
     cout = sum((Decimal(li.produit.prix_achat) * q for li, q in connues), Decimal('0'))
     brut_connu = sum((Decimal(str(li.total_ht)) for li, _q in connues), Decimal('0'))
     marge = (ca_ht * brut_connu / brut if brut else Decimal('0')) - cout
-    return {'ca_ht': ca_ht, 'cout': cout, 'marge': marge}
+    cout_manquant = not vendues or any(
+        not li.produit.prix_achat if li.produit is not None else li.total_ht
+        for li, _q in vendues)
+    return {'ca_ht': ca_ht, 'cout': cout, 'marge': marge,
+            'cout_manquant': cout_manquant}
 
 
 def _facture_ht_vente(devis):
@@ -454,11 +460,45 @@ def _facture_ht_vente(devis):
         devis, emises=True)), Decimal('0')) if devis else Decimal('0')
 
 
+COUT_MANQUANT = 'coût manquant'
+
+
+def _cout_complet(chantier):
+    """D5 — coût matière du chantier, ou ``None`` s'il n'est pas connu en
+    entier (pas de devis, prix d'achat non saisi) : jamais une marge inventée.
+    """
+    if not chantier.devis_id:
+        return None
+    lecture = _marge_devis(chantier.devis)
+    return None if lecture['cout_manquant'] else lecture['cout']
+
+
+def _ligne_chantier(chantier, invoiced, cost):
+    """Une ligne du coût de revient ; coût, marge et % valent ``None`` quand
+    le coût est manquant."""
+    margin = None if cost is None else invoiced - cost
+    return {
+        'ref': chantier.reference,
+        'client': str(chantier.client) if chantier.client_id else '—',
+        'invoiced_ht': str(invoiced),
+        'cout_manquant': cost is None,
+        'cost_estimate': None if cost is None else str(cost),   # INTERNE
+        'margin': None if cost is None else str(margin),        # INTERNE
+        'margin_pct': None if cost is None else round(          # INTERNE
+            float(margin / invoiced * 100) if invoiced else 0.0, 1),
+    }
+
+
+def _xlsx_cout(ligne, cle):
+    return COUT_MANQUANT if ligne[cle] is None else Decimal(ligne[cle])
+
+
 _INSIGHTS_JOB_COSTING_REPONSE = inline_serializer('InsightsJobCostingReponse', {
     'internal': drf_serializers.JSONField(allow_null=True),
     'total_invoiced_ht': drf_serializers.JSONField(allow_null=True),
     'total_cost_estimate': drf_serializers.JSONField(allow_null=True),
     'total_margin': drf_serializers.JSONField(allow_null=True),
+    'nb_cout_manquant': drf_serializers.IntegerField(),
     'chantiers': drf_serializers.JSONField(allow_null=True),
     'margin_by_month': drf_serializers.JSONField(allow_null=True),
 })
@@ -483,6 +523,10 @@ def job_costing(request):
     devis (factures ÉMISES de toute la chaîne de versions, façade
     ``apps.ventes.selectors.factures_de_la_vente``) : un acompte re-pointé sur
     la V2 reste au chantier de la V1, un brouillon n'est jamais facturé.
+
+    D5 — chantiers annulés exclus ; un chantier au coût incomplet n'a pas de
+    marge, sort des totaux et du récap mensuel, et y est compté
+    (``nb_cout_manquant``).
     """
     co = _co(request.user)
     if co is None:
@@ -490,7 +534,7 @@ def job_costing(request):
     from apps.installations.models import Installation
 
     chantiers = (Installation.objects
-                 .filter(**co)
+                 .filter(**co, annule=False)
                  .select_related('client', 'devis')
                  .prefetch_related('devis__lignes__produit',
                                    'devis__factures__lignes',
@@ -499,42 +543,39 @@ def job_costing(request):
 
     rows = []
     monthly = defaultdict(lambda: {'invoiced': Decimal('0'),
-                                   'cost': Decimal('0')})
+                                   'cost': Decimal('0'),
+                                   'complets': 0, 'manquants': 0})
     total_invoiced = Decimal('0')
     total_cost = Decimal('0')
 
     for ch in chantiers:
         invoiced = _facture_ht_vente(ch.devis)
-        cost = (_marge_devis(ch.devis)['cout'] if ch.devis_id
-                else Decimal('0'))
-        margin = invoiced - cost
-        margin_pct = (float(margin / invoiced * 100)
-                      if invoiced else 0.0)
-        total_invoiced += invoiced
-        total_cost += cost
+        cost = _cout_complet(ch)
+        if cost is not None:
+            total_invoiced += invoiced
+            total_cost += cost
         # Mois de rattachement : réception/clôture/signature/création.
         ref_date = (ch.date_reception or ch.date_cloture
                     or ch.date_signature
                     or (ch.date_creation.date() if ch.date_creation else None))
         if ref_date:
-            key = ref_date.strftime('%Y-%m')
-            monthly[key]['invoiced'] += invoiced
-            monthly[key]['cost'] += cost
-        rows.append({
-            'ref': ch.reference,
-            'client': str(ch.client) if ch.client_id else '—',
-            'invoiced_ht': str(invoiced),
-            'cost_estimate': str(cost),   # INTERNE
-            'margin': str(margin),        # INTERNE
-            'margin_pct': round(margin_pct, 1),  # INTERNE
-        })
+            mois = monthly[ref_date.strftime('%Y-%m')]
+            if cost is None:
+                mois['manquants'] += 1
+            else:
+                mois['complets'] += 1
+                mois['invoiced'] += invoiced
+                mois['cost'] += cost
+        rows.append(_ligne_chantier(ch, invoiced, cost))
 
     margin_by_month = [
         {
             'mois': k,
             'invoiced': str(v['invoiced']),
             'cost': str(v['cost']),
-            'margin': str(v['invoiced'] - v['cost']),
+            'margin': (str(v['invoiced'] - v['cost'])
+                       if v['complets'] else None),
+            'nb_cout_manquant': v['manquants'],
         }
         for k, v in sorted(monthly.items())
     ]
@@ -545,8 +586,8 @@ def job_costing(request):
     # JAMAIS un export client. On garde le prix d'achat hors de ce fichier en
     # n'exportant que les colonnes facturé/coût/marge agrégées par chantier.
     rows_xlsx = [[r['ref'], r['client'], Decimal(r['invoiced_ht']),
-                  Decimal(r['cost_estimate']), Decimal(r['margin']),
-                  r['margin_pct']]
+                  _xlsx_cout(r, 'cost_estimate'), _xlsx_cout(r, 'margin'),
+                  COUT_MANQUANT if r['cout_manquant'] else r['margin_pct']]
                  for r in rows]
     x = _maybe_xlsx(
         request, 'cout-revient-INTERNE.xlsx',
@@ -561,6 +602,7 @@ def job_costing(request):
         'total_invoiced_ht': str(total_invoiced),
         'total_cost_estimate': str(total_cost),
         'total_margin': str(total_margin),
+        'nb_cout_manquant': sum(1 for r in rows if r['cout_manquant']),
         'chantiers': rows,
         'margin_by_month': margin_by_month,
     })
@@ -1169,6 +1211,7 @@ _INSIGHTS_PROFITABILITY_REPONSE = inline_serializer('InsightsProfitabilityRepons
     'total_cost_estimate': drf_serializers.JSONField(allow_null=True),
     'total_margin': drf_serializers.JSONField(allow_null=True),
     'rows': drf_serializers.JSONField(allow_null=True),
+    'nb_cout_manquant': drf_serializers.IntegerField(),
 })
 
 
@@ -1203,6 +1246,10 @@ def profitability(request):
       - cost_estimate   : coût matière estimé (HT achat × qté)  [INTERNE]
       - margin          : marge brute  [INTERNE]
       - margin_pct      : taux de marge  [INTERNE]
+      - nb_cout_manquant : chantiers écartés des montants (D5)
+
+    D5 — chantiers annulés exclus ; CA, coût et marge ne somment que les
+    chantiers au coût complet.
     """
     co = _co(request.user)
     if co is None:
@@ -1220,17 +1267,20 @@ def profitability(request):
     start = _qdate(request.query_params.get('from'))
     end = _qdate(request.query_params.get('to'))
 
-    chantiers_qs = Installation.objects.filter(**co).select_related(
-        'devis', 'lead').prefetch_related('devis__lignes__produit',
-                                          'devis__factures__lignes',
-                                          'devis__factures__avoirs__lignes')
+    chantiers_qs = (Installation.objects
+                    .filter(**co, annule=False)
+                    .select_related('devis', 'lead')
+                    .prefetch_related('devis__lignes__produit',
+                                      'devis__factures__lignes',
+                                      'devis__factures__avoirs__lignes'))
     if start:
         chantiers_qs = chantiers_qs.filter(date_creation__date__gte=start)
     if end:
         chantiers_qs = chantiers_qs.filter(date_creation__date__lte=end)
 
     buckets: dict = defaultdict(lambda: {
-        'count': 0, 'revenue': Decimal('0'), 'cost': Decimal('0')
+        'count': 0, 'revenue': Decimal('0'), 'cost': Decimal('0'),
+        'manquants': 0,
     })
 
     for ch in chantiers_qs:
@@ -1239,11 +1289,12 @@ def profitability(request):
         else:  # canal
             key = (ch.lead.canal if ch.lead_id and ch.lead else '') or '—'
 
-        invoiced = _facture_ht_vente(ch.devis)
-        cost = (_marge_devis(ch.devis)['cout'] if ch.devis_id
-                else Decimal('0'))
+        cost = _cout_complet(ch)
         buckets[key]['count'] += 1
-        buckets[key]['revenue'] += invoiced
+        if cost is None:
+            buckets[key]['manquants'] += 1
+            continue
+        buckets[key]['revenue'] += _facture_ht_vente(ch.devis)
         buckets[key]['cost'] += cost
 
     rows = []
@@ -1252,22 +1303,28 @@ def profitability(request):
         margin = b['revenue'] - b['cost']
         margin_pct = (float(margin / b['revenue'] * 100)
                       if b['revenue'] else 0.0)
+        aucun_complet = b['manquants'] == b['count']
         rows.append({
             'segment_value': key,
             'count': b['count'],
+            'nb_cout_manquant': b['manquants'],
             'revenue_ht': str(b['revenue']),
-            'cost_estimate': str(b['cost']),    # INTERNE
-            'margin': str(margin),              # INTERNE
-            'margin_pct': round(margin_pct, 1),  # INTERNE
+            'cost_estimate': None if aucun_complet else str(b['cost']),  # INTERNE
+            'margin': None if aucun_complet else str(margin),            # INTERNE
+            'margin_pct': (None if aucun_complet                         # INTERNE
+                           else round(margin_pct, 1)),
         })
     rows.sort(key=lambda r: Decimal(r['revenue_ht']), reverse=True)
 
     x = _maybe_xlsx(
         request, 'rentabilite-INTERNE.xlsx',
         ['Segment', 'Chantiers', 'CA facturé HT',
-         'Coût estimé (interne)', 'Marge (interne)', 'Marge %'],
+         'Coût estimé (interne)', 'Marge (interne)', 'Marge %',
+         'Chantiers au coût manquant (écartés)'],
         [[r['segment_value'], r['count'], Decimal(r['revenue_ht']),
-          Decimal(r['cost_estimate']), Decimal(r['margin']), r['margin_pct']]
+          _xlsx_cout(r, 'cost_estimate'), _xlsx_cout(r, 'margin'),
+          COUT_MANQUANT if r['margin'] is None else r['margin_pct'],
+          r['nb_cout_manquant']]
          for r in rows],
         'Rentabilité par segment (interne)', debut=start, fin=end,
         filtres={'Segment': request.query_params.get('segment')})
@@ -1275,7 +1332,8 @@ def profitability(request):
         return x
 
     total_rev = sum((Decimal(r['revenue_ht']) for r in rows), Decimal('0'))
-    total_cost = sum((Decimal(r['cost_estimate']) for r in rows), Decimal('0'))
+    total_cost = sum((Decimal(r['cost_estimate'] or 0) for r in rows),
+                     Decimal('0'))
 
     return Response({
         'internal': True,
@@ -1285,5 +1343,6 @@ def profitability(request):
         'total_revenue_ht': str(total_rev),
         'total_cost_estimate': str(total_cost),
         'total_margin': str(total_rev - total_cost),
+        'nb_cout_manquant': sum(r['nb_cout_manquant'] for r in rows),
         'rows': rows,
     })
