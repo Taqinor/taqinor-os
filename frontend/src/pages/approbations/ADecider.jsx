@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Inbox, XCircle } from 'lucide-react'
+import { CheckCircle2, Inbox, SlidersHorizontal, XCircle } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import {
   Button, EmptyState, Input, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Textarea, toast,
@@ -60,6 +61,11 @@ export default function ADecider({ onCompte, onRetrait }) {
   const [priorite, setPriorite] = useState('')
   const [trier, setTrier] = useState(TRI_PAR_DEFAUT)
   const [recherche, setRecherche] = useState('')
+  // Au téléphone, les trois réglages repoussaient la première demande hors de
+  // l'écran : ils s'ouvrent à la demande, le bouton dit combien sont actifs.
+  const telephone = useEstTelephone()
+  const [filtresOuverts, setFiltresOuverts] = useState(false)
+  const nbFiltres = [source, priorite, trier !== TRI_PAR_DEFAUT].filter(Boolean).length
   const [cochees, setCochees] = useState(() => new Set())
   // Seuil « en retard » de la société, tel que le serveur le donne ; inconnu
   // tant qu'il ne le donne pas (aucun nombre supposé).
@@ -338,6 +344,26 @@ export default function ADecider({ onCompte, onRetrait }) {
     <div>
       <Remplacements />
       <div className="mb-4 flex flex-wrap items-end gap-3">
+        {items.length > 0 && (
+          <div className="min-w-0 flex-1 md:min-w-60">
+            <Input
+              type="search"
+              className={CIBLE_TELEPHONE}
+              aria-label="Rechercher une demande"
+              placeholder="Rechercher une demande…"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+            />
+          </div>
+        )}
+        {telephone && (
+          <Button type="button" variant="outline" className={CIBLE_TELEPHONE}
+                  aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts((v) => !v)}>
+            <SlidersHorizontal />
+            {nbFiltres ? `Filtrer (${nbFiltres})` : 'Filtrer'}
+          </Button>
+        )}
+        {(!telephone || filtresOuverts) && (<>
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">Source</span>
           <Select value={source || 'all'} onValueChange={(v) => setSource(v === 'all' ? '' : v)}>
@@ -372,6 +398,7 @@ export default function ADecider({ onCompte, onRetrait }) {
             </SelectContent>
           </Select>
         </div>
+        </>)}
       </div>
 
       {pasAJour && dejaCharge && !loading && (
@@ -408,13 +435,6 @@ export default function ADecider({ onCompte, onRetrait }) {
         />
       ) : (
         <section aria-label="Approbations en attente" className="flex flex-col gap-3">
-          <Input
-            type="search"
-            aria-label="Rechercher une demande"
-            placeholder="Rechercher une demande…"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-          />
           <Liste
             lignes={visibles}
             groupes={trier === TRI_PAR_DEFAUT}

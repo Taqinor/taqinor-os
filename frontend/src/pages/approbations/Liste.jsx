@@ -3,7 +3,7 @@ import { Badge, Button, Card, Checkbox } from '../../ui'
 import { formatMAD } from '../../lib/format'
 import BandeAnnulation from './BandeAnnulation'
 import {
-  SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, cleDe, nomDe, titreDe,
+  SOURCE_LABELS, CASE_TACTILE, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, cleDe, nomDe, titreDe,
 } from './mots'
 
 /* La liste « À décider » : une carte par demande, le même DOM au bureau et au
@@ -22,7 +22,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
       <div className="flex flex-wrap items-start gap-3">
         {decidable(r) ? (
           <Checkbox
-            className="mt-0.5"
+            className={`mt-0.5 ${CASE_TACTILE}`}
             aria-label={`Choisir ${titre}`}
             checked={cochee}
             onCheckedChange={(v) => onCocher(v === true)}
@@ -32,7 +32,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
           <button
             type="button"
             onClick={() => onOuvrir(r)}
-            className="flex min-h-11 items-center gap-1 self-start text-left font-semibold text-foreground hover:underline md:min-h-0"
+            className="relative flex min-h-0 items-center gap-1 self-start text-left font-semibold text-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:underline"
           >
             {titre}
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -40,6 +40,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
           <span className="text-sm text-muted-foreground">
             {[r.demandeur, SOURCE_LABELS[r.source] || r.source].filter(Boolean).join(' · ')}
           </span>
+          {r.detail && <span className="text-sm text-foreground">{r.detail}</span>}
           {/* L5 B3 — le rouge est réservé au retard et à l'urgent. */}
           {(r.en_retard || attente) && (
             <span className={r.en_retard ? 'text-sm font-medium text-destructive' : 'text-sm text-muted-foreground'}>
@@ -72,7 +73,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
               <CheckCircle2 /> Approuver
             </Button>
             <Button
-              size="sm" className={CIBLE_TELEPHONE} variant="ghost"
+              size="sm" className={CIBLE_TELEPHONE} variant="outline"
               disabled={occupee === cle}
               onClick={() => onDecider(r, 'refuser')}
               data-testid={`approbation-reject-${cle}`}
@@ -120,6 +121,7 @@ export default function Liste({
       {choisissables.length > 0 && (
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <Checkbox
+            className={CASE_TACTILE}
             aria-label="Tout sélectionner"
             checked={tout ? true : choisies.length > 0 ? 'indeterminate' : false}
             onCheckedChange={() => cocher(choisissables.map(cleDe), !tout)}

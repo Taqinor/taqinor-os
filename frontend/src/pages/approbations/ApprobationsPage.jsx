@@ -18,7 +18,7 @@ export default function ApprobationsPage() {
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">Approbations en attente</h1>
-        <div className="page-subtitle">
+        <div className="page-subtitle max-md:hidden">
           Ce qui attend votre décision, le suivi de vos demandes et votre suppléant
           pendant une absence.
         </div>

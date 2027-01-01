@@ -13,6 +13,9 @@ export const SOURCES = Object.keys(SOURCE_LABELS)
 // L5 A10 — « Approuver » / « Refuser » : 48 px de haut au téléphone (au bureau
 // au doigt, la règle commune « pointer: coarse » donne 44 px).
 export const CIBLE_TELEPHONE = 'max-md:min-h-12'
+// La règle tactile commune étire tout bouton à 44 px : une case à cocher garde
+// sa taille, c'est sa zone de toucher, invisible, qui s'agrandit.
+export const CASE_TACTILE = "relative min-h-0 after:absolute after:-inset-3.5 after:content-['']"
 
 export const cleDe = (r) => `${r.source}-${r.id}`
 export const titreDe = (r) => r.libelle || `#${r.id}`
