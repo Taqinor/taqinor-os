@@ -276,6 +276,34 @@ class TestEndpointAndNotification(IntegrityBase):
         self.assertIn('total_anomalies', resp.data)
         self.assertIn('devis_acceptes_sans_chantier', resp.data['familles'])
 
+    def test_seules_les_familles_des_modules_lus(self):
+        """L5 A2 — un rôle fin sans lecture du SAV ni des chantiers ne reçoit
+        que les familles de ventes, et le total ne compte qu'elles ; le compte
+        hérité garde tout."""
+        from apps.reporting.integrity import FAMILIES, MODULE_DES_FAMILLES
+        from apps.roles.models import Role
+        self.assertEqual(set(MODULE_DES_FAMILLES), {cle for cle, _, _ in FAMILIES})
+        Devis.objects.create(
+            company=self.company, reference='DEV-A2', client=self.client_obj,
+            statut=Devis.Statut.ACCEPTE)
+        self._installation(statut=Installation.Statut.RECEPTIONNE)
+        role = Role.objects.create(
+            company=self.company, nom='Ventes seules',
+            permissions=['reporting_voir', 'ventes_voir', 'crm_modifier'])
+        user = User.objects.create_user(
+            username='a2_ventes', password='x', company=self.company, role=role)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        url = '/api/django/reporting/insights/integrite/'
+        resp = api.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(set(resp.data['familles']),
+                         {'devis_acceptes_sans_chantier', 'factures_payees_avec_solde'})
+        self.assertEqual(resp.data['total_anomalies'], 1)
+        complet = self.api.get(url).data
+        self.assertEqual(set(complet['familles']), set(MODULE_DES_FAMILLES))
+        self.assertEqual(complet['total_anomalies'], 2)
+
     def test_tenant_isolation(self):
         other_client = Client.objects.create(
             company=self.other_company, nom='AutreClient')

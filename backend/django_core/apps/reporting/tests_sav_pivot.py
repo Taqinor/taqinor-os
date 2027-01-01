@@ -106,6 +106,23 @@ class TestSavTicketsCoutGating(SavPivotBase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(Decimal(str(resp.data['rows'][0]['cout_moyen'])), Decimal('300'))
 
+    def test_rapports_sav_exigent_la_lecture_du_sav(self):
+        """L5 A2 (ADRG70) — un rôle fin qui lit les rapports et les prix
+        d'achat mais pas le SAV : 403 sur les trois routes ; avec ``sav_voir`` : 200."""
+        codes = ['reporting_voir', 'crm_modifier', 'prix_achat_voir']
+        for nom, permissions, attendu in (
+                ('sans-sav', codes, 403), ('avec-sav', codes + ['sav_voir'], 200)):
+            role = Role.objects.create(
+                company=self.company, nom=nom, permissions=permissions)
+            user = User.objects.create_user(
+                username=f'a2_{nom}', password='x', company=self.company, role=role)
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+            for route in ('sav-tickets-pivot', 'sav-tickets-cout-moyen', 'sav-taux-attache'):
+                with self.subTest(role=nom, route=route):
+                    resp = api.get(f'/api/django/reporting/insights/{route}/')
+                    self.assertEqual(resp.status_code, attendu)
+
 
 class TestSavPivotSchemaEtDates(SavPivotBase):
     def test_enum_des_champs_identique_au_dataset(self):
