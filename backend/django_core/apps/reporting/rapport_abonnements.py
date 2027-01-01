@@ -176,23 +176,27 @@ def destinataires_emails(abonnement):
 
 # ── Rendu : rejoue la RapportDefinition puis sérialise ──────────────────────
 
-def executer_definition(rapport_def, lecteur=None):
+def executer_definition(rapport_def, lecteur=None, lecteurs=()):
     """Rejoue la définition (NTEXT10) et renvoie ``(lignes, pivot|None)``.
 
     AANA25 — ``lecteur`` : l'utilisateur qui EXPORTE (sa portée et ses
     permissions s'appliquent) ; absent (envoi planifié, sans acteur) : le
     propriétaire. Dans les deux cas la spec est purgée des champs sous
     permission du dataset : un fichier de rapport ne porte JAMAIS de prix
-    d'achat, même rejoué par un admin."""
+    d'achat, même rejoué par un admin.
+
+    F25 — ``lecteurs`` (comptes internes destinataires de l'envoi) : rendu
+    borné par leurs droits ET ceux du propriétaire, ou ``DestinataireRefuse``."""
     from core import data_explorer
     from core.pivot import PivotSpec, build_pivot
 
-    from .rapport_builder import spec_sans_champs_gated
+    from .scheduled_reports import lecture_commune
 
+    acteur, spec = lecture_commune(
+        rapport_def.dataset, rapport_def.spec, rapport_def.company,
+        lecteur if lecteur is not None else rapport_def.owner, lecteurs)
     lignes = data_explorer.run_query(
-        rapport_def.dataset, rapport_def.company,
-        lecteur if lecteur is not None else rapport_def.owner,
-        spec_sans_champs_gated(rapport_def.dataset, rapport_def.spec))
+        rapport_def.dataset, rapport_def.company, acteur, spec)
     pivot_spec = rapport_def.pivot_spec or {}
     if not pivot_spec:
         return lignes, None
@@ -219,12 +223,14 @@ def _lignes_plates(rows):
     return entetes, [[r.get(c, '') for c in entetes] for r in rows]
 
 
-def rendre_abonnement(abonnement):
+def rendre_abonnement(abonnement, lecteurs=()):
     """Rend le rapport de l'abonnement : ``(filename, bytes, content_type)``.
 
     ``xlsx`` best-effort : si le constructeur partagé n'est pas disponible, on
     dégrade proprement en CSV (jamais d'exception ni de dépendance dure) —
     même politique que ``core.scheduled_export.rendre_extrait`` pour parquet.
+
+    F25 — ``lecteurs`` : voir :func:`executer_definition`.
     """
     from .models import RapportAbonnement
 
@@ -232,7 +238,7 @@ def rendre_abonnement(abonnement):
     from .rapport_builder import _sans_colonnes_interdites
 
     rapport_def = abonnement.rapport_def
-    rows, pivot = executer_definition(rapport_def)
+    rows, pivot = executer_definition(rapport_def, lecteurs=lecteurs)
     entetes, lignes = (_lignes_pivot(pivot) if pivot
                        else _lignes_plates(rows))
     # AUD801 — le chemin E-MAIL n'appelait même pas le filtre de colonnes
@@ -298,6 +304,47 @@ def _envoyer(abonnement, adresses, filename, contenu, content_type):
     message.send(fail_silently=False)  # AMSG80 — l'échec lève : statut ``erreur``
 
 
+def _envoyer_a_chacun(abonnement, adresses):
+    """F25 — adresses extérieures ensemble (droits du propriétaire), chaque
+    compte interne à part avec SES droits. Renvoie ``(statut, detail)`` ; les
+    destinataires écartés sont nommés avec leur motif."""
+    from .models import RapportAbonnement
+    from .scheduled_reports import (
+        MOTIF_DESACTIVE, DestinataireRefuse, partager_destinataires,
+    )
+
+    externes, internes, desactives = partager_destinataires(
+        abonnement.company, adresses)
+    lots = [(externes, ())] if externes else []
+    lots += [([adresse], comptes) for adresse, comptes in internes]
+    fichier, remis, ecarts = '', 0, []
+    for groupe, lecteurs in lots:
+        try:
+            filename, contenu, content_type = (
+                rendre_abonnement(abonnement, lecteurs) if lecteurs
+                else rendre_abonnement(abonnement))
+            _envoyer(abonnement, groupe, filename, contenu, content_type)
+        except DestinataireRefuse as exc:
+            ecarts.append((groupe, str(exc)))
+        except Exception as exc:  # n'arrête pas les destinataires suivants
+            logger.warning(
+                "envoyer_rapports_planifies: échec sur l'abonnement %s",
+                abonnement.pk, exc_info=True)
+            ecarts.append((groupe, str(exc)))
+        else:
+            fichier = fichier or filename
+            remis += len(groupe)
+    ecarts += [([adresse], MOTIF_DESACTIVE) for adresse in desactives]
+    motifs = ' ; '.join(f"{', '.join(groupe)} : {motif}"
+                        for groupe, motif in ecarts)
+    if not remis:
+        return RapportAbonnement.Statut.ERREUR, {
+            'detail': (motifs or 'Aucun message envoyé.')[:2000]}
+    detail = 'Rapport envoyé.' + (f' Non envoyé à {motifs}' if motifs else '')
+    return RapportAbonnement.Statut.OK, {
+        'detail': detail[:2000], 'fichier': fichier, 'destinataires': remis}
+
+
 def executer_abonnement(abonnement, now=None):
     """Exécute UN abonnement et journalise le résultat SUR la ligne.
 
@@ -318,10 +365,7 @@ def executer_abonnement(abonnement, now=None):
             detail = {'detail': 'Canal email non configuré : envoi ignoré.',
                       'destinataires': len(adresses)}
         else:
-            filename, contenu, content_type = rendre_abonnement(abonnement)
-            _envoyer(abonnement, adresses, filename, contenu, content_type)
-            detail = {'detail': 'Rapport envoyé.', 'fichier': filename,
-                      'destinataires': len(adresses)}
+            statut, detail = _envoyer_a_chacun(abonnement, adresses)
     except Exception as exc:  # défensif : jamais de propagation
         logger.warning(
             'envoyer_rapports_planifies: échec sur l\'abonnement %s',

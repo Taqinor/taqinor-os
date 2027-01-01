@@ -24,7 +24,7 @@ from core.mixins import TenantMixin
 from core.parseurs import ObjetJSON
 
 from .models import Classeur, ClasseurPartageInterne
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers as drf_serializers
 from rest_framework.parsers import JSONParser
 
@@ -187,14 +187,38 @@ class ClasseurSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
     # CI #993 — vrai booléen JSON seul (``0``/``"true"`` étaient convertis en
     # silence : « accepted schema-violating request » sur POST/PATCH).
     partage = BooleenStrict(required=False)
+    # L5 A1 — ce que PATCH et DELETE accepteront de ce lecteur.
+    modifiable = serializers.SerializerMethodField()
+    supprimable = serializers.SerializerMethodField()
 
     class Meta:
         model = Classeur
         fields = [
             'id', 'titre', 'cellules', 'liens', 'partage',
-            'created_at', 'updated_at',
+            'modifiable', 'supprimable', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def _lecteur(self):
+        return getattr(self.context.get('request'), 'user', None)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_supprimable(self, classeur):
+        user = self._lecteur()
+        return user is not None and _est_maitre(user, classeur)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_modifiable(self, classeur):
+        user = self._lecteur()
+        if user is None:
+            return False
+        if _est_maitre(user, classeur):
+            return True
+        # Lu une fois par réponse, jamais une requête par ligne.
+        if '_ids_en_edition' not in self.context:
+            self.context['_ids_en_edition'] = set(
+                _partages_en_edition(user).values_list('classeur_id', flat=True))
+        return classeur.pk in self.context['_ids_en_edition']
 
 
 def _est_maitre(user, classeur):
@@ -206,7 +230,7 @@ def _est_maitre(user, classeur):
     return bool(user.is_admin_role)
 
 
-def _partage_en_edition(user, classeur):
+def _partages_en_edition(user):
     """Le partage interne « Édition » (nominatif ou par rôle) permet de
     modifier, jamais de supprimer ; « Lecture » ne permet que de lire."""
     from django.db.models import Q
@@ -214,8 +238,9 @@ def _partage_en_edition(user, classeur):
     role = getattr(user, 'role_legacy', '') or ''
     if role:  # un partage nominatif porte role='' : il ne vise pas les autres
         vise |= Q(role=role)
-    return classeur.partages_internes.filter(
-        vise, niveau=ClasseurPartageInterne.Niveau.EDITION).exists()
+    return ClasseurPartageInterne.objects.filter(
+        vise, classeur__company=user.company,
+        niveau=ClasseurPartageInterne.Niveau.EDITION)
 
 
 class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
@@ -254,7 +279,9 @@ class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         classeur, user = serializer.instance, self.request.user
-        self._exiger(_est_maitre(user, classeur) or _partage_en_edition(user, classeur))
+        self._exiger(
+            _est_maitre(user, classeur)
+            or _partages_en_edition(user).filter(classeur=classeur).exists())
         serializer.save(company=user.company)
 
     def perform_destroy(self, instance):

@@ -1,6 +1,8 @@
 """XPLT22 — classeur léger embarqué avec données live (mini-spreadsheet BI)."""
 from django.contrib.auth import get_user_model
+from django.db import connection, transaction
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -269,6 +271,8 @@ class TestClasseurApi(ClasseurBase):
         titres = [c['titre'] for c in resp.data.get('results', resp.data)]
         self.assertIn('Partagé fin', titres)
 
+    URL = '/api/django/reporting/classeurs/'
+
     def _api_de(self, user):
         api = APIClient()
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
@@ -318,6 +322,72 @@ class TestClasseurApi(ClasseurBase):
         self.assertEqual(codes(self.viewer, edition), [200, 200, 200, 403])
         self.assertEqual(codes(self.owner, societe), [200, 200, 200, 204])
         self.assertEqual(codes(admin, sans_maitre), [200, 200, 200, 204])
+
+    def test_modifiable_et_supprimable_disent_ce_que_le_serveur_accepte(self):
+        """L5 A1 — l'écran masque ses actions d'après ces deux booléens : ils
+        doivent valoir exactement ce que PATCH et DELETE répondent."""
+        Niveau = ClasseurPartageInterne.Niveau
+        admin = User.objects.create_user(
+            username='xplt22_admin2', password='x', role_legacy='admin', company=self.company)
+
+        def classeur(titre, proprietaire, niveau=None, **cible):
+            c = Classeur.objects.create(
+                company=self.company, titre=titre, proprietaire=proprietaire, partage=True)
+            if niveau:
+                ClasseurPartageInterne.objects.create(
+                    company=self.company, classeur=c, niveau=niveau, **cible)
+            return c
+        classeur('À soi', self.viewer)
+        classeur('Partagé société', self.owner)
+        classeur('Lecture', self.owner, Niveau.LECTURE, utilisateur=self.viewer)
+        classeur('Édition', self.owner, Niveau.EDITION, utilisateur=self.viewer)
+        classeur('Édition par rôle', self.owner, Niveau.EDITION, role='admin')
+        classeur('Société', None)
+        attendus = {
+            self.viewer: {'À soi': (True, True), 'Partagé société': (False, False),
+                          'Lecture': (False, False), 'Édition': (True, False),
+                          'Édition par rôle': (False, False), 'Société': (False, False)},
+            admin: {'À soi': (False, False), 'Partagé société': (False, False),
+                    'Lecture': (False, False), 'Édition': (False, False),
+                    'Édition par rôle': (True, False), 'Société': (True, True)},
+        }
+        for user, attendu in attendus.items():
+            api = self._api_de(user)
+            resp = api.get(self.URL)
+            lignes = resp.data.get('results', resp.data) if hasattr(resp.data, 'get') else resp.data
+            self.assertEqual(
+                {li['titre']: (li['modifiable'], li['supprimable']) for li in lignes}, attendu)
+            for ligne in lignes:
+                with self.subTest(user=user.username, classeur=ligne['titre']):
+                    url = f"{self.URL}{ligne['id']}/"
+                    detail = api.get(url).data
+                    self.assertEqual(
+                        (detail['modifiable'], detail['supprimable']), attendu[ligne['titre']])
+                    with transaction.atomic():
+                        modifie = api.patch(url, {'liens': {}}, format='json').status_code
+                        supprime = api.delete(url).status_code
+                        transaction.set_rollback(True)
+                    self.assertEqual((modifie == 200, supprime == 204), attendu[ligne['titre']])
+
+    def test_la_liste_ne_fait_pas_une_requete_par_classeur(self):
+        def creer(n):
+            for i in range(n):
+                c = Classeur.objects.create(
+                    company=self.company, titre=f'C{i}', proprietaire=self.owner)
+                ClasseurPartageInterne.objects.create(
+                    company=self.company, classeur=c, utilisateur=self.viewer,
+                    niveau=ClasseurPartageInterne.Niveau.EDITION)
+        api = self._api_de(self.viewer)
+
+        def requetes():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(api.get(self.URL).status_code, 200)
+            return len(ctx)
+        creer(1)
+        requetes()  # caches de session
+        une = requetes()
+        creer(6)
+        self.assertEqual(requetes(), une)
 
 
 class TestClasseurTypesStricts(ClasseurBase):

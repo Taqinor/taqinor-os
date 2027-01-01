@@ -18,7 +18,9 @@ Principes (règles fondatrices) :
   - Aucun prix d'achat / marge n'est jamais exposé (rapports client-safe).
   Texte utilisateur en FRANÇAIS ; code/identifiants en anglais.
 """
+import json
 import logging
+import re
 from types import SimpleNamespace
 
 from celery import shared_task
@@ -48,6 +50,148 @@ def _is_email_configured():
         return False
 
 
+# ── F25 / K19 — les droits de CHAQUE destinataire ───────────────────────────
+#
+# Une adresse d'un compte ACTIF de la société reçoit un rendu borné à la fois
+# par ses droits et par ceux du propriétaire ; une adresse extérieure garde le
+# rendu du propriétaire, qui en répond. Au moindre doute : rien n'est envoyé.
+
+MOTIF_SANS_DROIT = ("Le destinataire n'a pas le droit de lire ou d'exporter "
+                    'les données de ce rapport : rien envoyé.')
+MOTIF_PORTEES = ('Le propriétaire et le destinataire ne voient pas les mêmes '
+                 'dossiers : rien envoyé à cette adresse.')
+MOTIF_FILTRE = ('Ce rapport est filtré sur un champ que le destinataire ne '
+                'peut pas voir : rien envoyé à cette adresse.')
+MOTIF_DESACTIVE = 'Compte désactivé : rien envoyé.'
+MOTIF_PORTAIL = ('Compte portail : ce rapport est réservé aux comptes '
+                 'internes.')
+MOTIF_TABLEAU = ("Aucun bloc de ce tableau de bord n'est ouvert à la fois au "
+                 'propriétaire et au destinataire.')
+MOTIF_RENDU = ('Rendu du rapport impossible (cible introuvable, format ou '
+               'données indisponibles).')
+MOTIF_BACKEND = 'Envoi refusé par le backend email.'
+
+#: Métriques calculées (sans jeu de données) qui suivent la portée du lecteur.
+#: Toute autre est un chiffre de la société ENTIÈRE : jamais pour un compte borné.
+METRIQUES_BORNEES = frozenset({
+    'reporting.ca_ht', 'reporting.ca_ttc', 'reporting.panier_moyen',
+    'reporting.encaisse_ht', 'reporting.ca_signe_ht'})
+
+
+class DestinataireRefuse(Exception):
+    """Ce destinataire ne doit rien recevoir ; le message est le motif écrit."""
+
+
+def partager_destinataires(company, adresses):
+    """``(extérieures, [(adresse, comptes actifs)], désactivées)``.
+
+    Un compte d'une AUTRE société n'est pas cherché : l'adresse reste
+    extérieure et rien ne le signale."""
+    from email.utils import parseaddr
+
+    from django.contrib.auth import get_user_model
+    from django.db.models.functions import Lower, Trim
+
+    cles = {a: (parseaddr(a)[1] or a).strip().lower() for a in adresses}
+    comptes = {}
+    for compte in (get_user_model().objects.filter(company=company)
+                   .annotate(adresse_cle=Lower(Trim('email')))
+                   .filter(adresse_cle__in=set(cles.values()) - {''})
+                   .select_related('role').order_by('pk')):
+        comptes.setdefault(compte.adresse_cle, []).append(compte)
+    externes, internes, desactives, vues = [], [], [], set()
+    for adresse, cle in cles.items():
+        if cle not in comptes:
+            externes.append(adresse)
+            continue
+        if cle in vues:
+            continue
+        vues.add(cle)
+        actifs = [c for c in comptes[cle] if c.is_active]
+        if actifs:
+            internes.append((adresse, actifs))
+        else:
+            desactives.append(adresse)
+    return externes, internes, desactives
+
+
+def comptes_du_rendu(owner, lecteurs):
+    """Les comptes qui bornent ENSEMBLE le rendu (destinataire d'abord)."""
+    if any(c.portee != c.PORTEE_INTERNE for c in lecteurs):
+        raise DestinataireRefuse(MOTIF_PORTAIL)
+    comptes = {c.pk: c for c in lecteurs}
+    if owner is not None:
+        comptes.setdefault(owner.pk, owner)
+    return list(comptes.values())
+
+
+def acteur_commun(comptes):
+    """Le compte dont la portée est contenue dans celle de tous les autres ;
+    ``None`` si aucune n'est contenue dans les autres."""
+    from core.scoping import visible_user_ids
+    portees = [(c, visible_user_ids(c)) for c in comptes]
+    for compte, vus in portees:
+        if all(autres is None or (vus is not None and set(vus) <= set(autres))
+               for _autre, autres in portees):
+            return compte
+    return None
+
+
+def _champs_interdits_a(jeu, comptes):
+    from core.data_explorer import champs_interdits, get_dataset
+
+    from .rapport_builder import champs_gated
+    return set(champs_gated(jeu)).union(
+        *(champs_interdits(get_dataset(jeu), c) for c in comptes))
+
+
+def lecture_commune(jeu, spec, company, owner, lecteurs=()):
+    """``(acteur, spec)`` d'une lecture de ``jeu``.
+
+    Sans ``lecteurs`` : le propriétaire, comme toujours. Avec : le compte à la
+    portée la plus étroite et une spec sans AUCUN champ interdit à l'un d'eux,
+    ou :class:`DestinataireRefuse`."""
+    from core import data_explorer as moteur
+
+    from .rapport_builder import spec_sans_champs_gated
+
+    spec = spec_sans_champs_gated(jeu, spec)
+    if not lecteurs:
+        return owner, spec
+    comptes = comptes_du_rendu(owner, lecteurs)
+    try:
+        for lecteur in lecteurs:
+            moteur.exiger_export_dataset(jeu, lecteur)
+    except moteur.DatasetNonAutorise as exc:
+        raise DestinataireRefuse(MOTIF_SANS_DROIT) from exc
+    moteur.exiger_lecture_dataset(jeu, owner)
+    dataset = moteur.get_dataset(jeu)
+    acteur = acteur_commun(comptes)
+    if acteur is None:
+        qs = dataset['provider'](company, lecteurs[0])
+        if any(moteur._borne_portee(qs, c) is not qs for c in comptes):
+            raise DestinataireRefuse(MOTIF_PORTEES)
+        acteur = lecteurs[0]  # jeu sans responsable : la portée n'y joue pas
+    interdits = _champs_interdits_a(jeu, comptes)
+    if interdits:
+        lue = moteur._spec_lue(spec)
+        cles = ('select', 'filters', 'group_by', 'order_by', 'aggregates')
+        positions = [lue[cle] for cle in cles]
+        propres = dict(zip(cles, moteur._sans_champs_interdits(
+            interdits, *positions)))
+        du_proprietaire = moteur._sans_champs_interdits(
+            _champs_interdits_a(jeu, [owner] if owner else []), *positions)
+        if propres['filters'] != du_proprietaire[1]:
+            # Retirer ce filtre livrerait PLUS de lignes qu'au propriétaire.
+            raise DestinataireRefuse(MOTIF_FILTRE)
+        if not (propres['select'] or propres['group_by']
+                or propres['aggregates']):
+            propres['select'] = [f for f in dataset['fields']
+                                 if f not in interdits]
+        spec = {**spec, **propres}
+    return acteur, spec
+
+
 # ── Rendu d'un rapport → (en-têtes, lignes). Borné à la société. ─────────────
 
 def _company_filter(company):
@@ -60,13 +204,21 @@ def _company_filter(company):
     return {'company': company}
 
 
-def render_sales(report):
-    """Funnel des leads par étape (miroir léger de reports.sales_report)."""
+def render_sales(report, acteur=None):
+    """Funnel des leads par étape (miroir léger de reports.sales_report).
+
+    F25 — borné comme l'écran à la portée de ``acteur`` (défaut : le
+    propriétaire)."""
     from apps.crm import stages as stage_mod
     from apps.crm.models import Lead
 
+    from .services import borner_portee
+
     co = _company_filter(report.company)
     leads = Lead.objects.filter(is_archived=False, **co)
+    acteur = acteur or getattr(report, 'owner', None)
+    if acteur is not None:
+        leads = borner_portee(leads, acteur, 'leads')
     rows = []
     # AANA21 / D-AANA-1 — même funnel que reports.sales_report : un lead perdu
     # ne compte dans aucune étape (jamais « signé »).
@@ -167,17 +319,72 @@ def jeu_du_widget(widget, company):
         return None
 
 
-def rendre_dashboard_html(report, dashboard):
+def _widget_commun(widget, jeu, report, lecteurs):
+    """F25 — ``widget`` tel que propriétaire ET destinataires peuvent le lire ;
+    lève (bloc refusé) sinon."""
+    from apps.semantic.services import MetriqueInconnue, get_metric
+    from authentication.permissions import peut_lire_module
+    from core.dashboard_data import (
+        REPARTITION_LANGUE, TYPE_METRIQUE, TYPE_REPARTITION_LANGUE,
+    )
+    from core.scoping import visible_user_ids
+
+    comptes = comptes_du_rendu(report.owner, lecteurs)
+    metrique = widget.get('type') == TYPE_METRIQUE or widget.get('metrique')
+    cite = [widget.get('filtres_globaux'), widget.get('group_by')]
+    if metrique:
+        try:
+            definition = get_metric(
+                report.company, widget.get('metrique') or widget.get('cle'))
+        except MetriqueInconnue:
+            return widget  # l'exécution rend l'erreur nommée
+        if definition.est_adaptateur:
+            adaptateur = definition.mesure['adapter']
+            prefixe = adaptateur.split('.')[0]
+            module = {'reporting': 'ventes'}.get(prefixe, prefixe)
+            if not all(peut_lire_module(c, module) for c in lecteurs):
+                raise DestinataireRefuse(MOTIF_SANS_DROIT)
+            bornes = [c for c in comptes if visible_user_ids(c) is not None]
+            # Deux comptes bornés : la portée « devis » (auteur OU responsable
+            # du lead) de l'un n'est pas contenue dans celle de l'autre.
+            if len(bornes) > 1 or (
+                    bornes and adaptateur not in METRIQUES_BORNEES):
+                raise DestinataireRefuse(MOTIF_PORTEES)
+            return widget
+        cite += [definition.mesure, definition.filtres,
+                 definition.dimensions_par_defaut]
+    elif widget.get('type') == TYPE_REPARTITION_LANGUE:
+        jeu = REPARTITION_LANGUE['dataset']
+    if not jeu:
+        return widget
+    _acteur, spec = lecture_commune(
+        jeu, None if metrique else widget.get('spec'), report.company,
+        report.owner, lecteurs)
+    # Ce qui n'est pas dans la spec (mesure, filtres globaux) ne peut pas être
+    # purgé : un champ interdit cité là refuse le bloc.
+    mots = {m.split('__')[0] for m in re.findall(
+        r'\w+', json.dumps(cite, default=str, ensure_ascii=False))}
+    if mots & _champs_interdits_a(jeu, comptes):
+        raise DestinataireRefuse(MOTIF_SANS_DROIT)
+    return {**widget, 'spec': spec}
+
+
+def rendre_dashboard_html(report, dashboard, lecteurs=()):
     """Le HTML du PDF d'un tableau de bord (fonction PURE, testable seule).
 
     Un widget en ERREUR est affiché AVEC son message : un tableau de bord qui
     tait un widget cassé ment par omission. Un widget sans ligne affiche
     « aucune donnée » plutôt qu'un cadre vide.
+
+    F25 — ``lecteurs`` : les comptes internes à qui CE PDF est destiné.
     """
     from types import SimpleNamespace
 
     from core.dashboard_data import executer_dashboard
-    from core.data_explorer import DatasetInconnu, DatasetNonAutorise, exiger_export_dataset
+    from core.data_explorer import (
+        ChampNonAutorise, DatasetInconnu, DatasetNonAutorise,
+        exiger_export_dataset,
+    )
 
     from .rapport_builder import sans_cles_interdites, spec_sans_champs_gated
 
@@ -187,22 +394,33 @@ def rendre_dashboard_html(report, dashboard):
     layout = dict(dashboard.layout or {})
     widgets_purges = []
     refus = {}  # ADRG146 — widget dont le propriétaire n'a pas l'export du jeu
+    acteur, refuses = report.owner, 0
+    if lecteurs:
+        comptes = comptes_du_rendu(report.owner, lecteurs)
+        acteur = acteur_commun(comptes) or comptes[0]
     for index, widget in enumerate(layout.get('widgets') or []):
-        jeu = jeu_du_widget(widget, report.company) if isinstance(widget, dict) else None
-        if jeu:
+        if isinstance(widget, dict):
+            jeu = jeu_du_widget(widget, report.company)
             try:
-                exiger_export_dataset(jeu, report.owner)
-            except (DatasetNonAutorise, DatasetInconnu) as exc:
+                if jeu:
+                    exiger_export_dataset(jeu, report.owner)
+                if lecteurs:
+                    widget = _widget_commun(widget, jeu, report, lecteurs)
+                elif jeu:
+                    widget = {**widget, 'spec': spec_sans_champs_gated(
+                        jeu, widget.get('spec'))}
+            except (DatasetNonAutorise, DatasetInconnu, ChampNonAutorise,
+                    DestinataireRefuse) as exc:
                 ident = widget.get('id') or f'widget-{index}'
                 refus[ident] = str(exc)  # non exécuté : bloc d'erreur, jamais tu
                 widget = {'id': ident, 'titre': widget.get('titre', '')}
-            else:
-                widget = {**widget, 'spec': spec_sans_champs_gated(
-                    jeu, widget.get('spec'))}
+                refuses += 1
         widgets_purges.append(widget)
+    if lecteurs and refuses and refuses == len(widgets_purges):
+        raise DestinataireRefuse(MOTIF_TABLEAU)
     layout['widgets'] = widgets_purges
     donnees = executer_dashboard(
-        SimpleNamespace(layout=layout), report.company, report.owner)
+        SimpleNamespace(layout=layout), report.company, acteur)
     blocs = []
     for widget in donnees['widgets']:
         titre = _echappe(widget.get('titre') or widget.get('id') or '')
@@ -234,12 +452,12 @@ def rendre_dashboard_html(report, dashboard):
             + ''.join(blocs) + '</body></html>')
 
 
-def _rendre_dashboard(report):
+def _rendre_dashboard(report, lecteurs=()):
     """``(bytes, titre, filename, content_type)`` du PDF d'un dashboard."""
     dashboard = report.resoudre_cible()
     if dashboard is None:
         return None, None, None, None
-    html = rendre_dashboard_html(report, dashboard)
+    html = rendre_dashboard_html(report, dashboard, lecteurs)
     try:
         from core.pdf import render_pdf
         contenu = render_pdf(html=html, company=report.company)
@@ -252,14 +470,12 @@ def _rendre_dashboard(report):
     return contenu, titre, f'{_nom_fichier(titre)}.pdf', MIME_PDF
 
 
-def _rendre_saved_query(report):
+def _rendre_saved_query(report, lecteurs=()):
     """``(bytes, titre, filename, content_type)`` du XLSX d'une requête."""
     from core import data_explorer
 
     from .export_fichier import ligne_coupure, octets_xlsx, plafond_atteint
-    from .rapport_builder import (
-        _sans_colonnes_interdites, spec_sans_champs_gated,
-    )
+    from .rapport_builder import _sans_colonnes_interdites
 
     requete = report.resoudre_cible()
     if requete is None:
@@ -271,9 +487,13 @@ def _rendre_saved_query(report):
     try:
         # AANA25 — e-mail planifié ET lien public : jamais de champ sous
         # permission, même si le propriétaire (admin) pouvait le voir.
+        acteur, spec = lecture_commune(
+            requete.dataset, requete.spec, report.company, report.owner,
+            lecteurs)
         lignes = data_explorer.run_query(
-            requete.dataset, report.company, report.owner,
-            spec_sans_champs_gated(requete.dataset, requete.spec))
+            requete.dataset, report.company, acteur, spec)
+    except DestinataireRefuse:
+        raise
     except Exception:
         logger.warning('email_saved_reports: exécution de la requête %s en '
                        'échec (rapport %s)', requete.pk, report.pk,
@@ -324,25 +544,44 @@ def _motif_du_genre(report):
 
 
 def _export_du_genre_refuse(report):
+    return _genre_refuse_a(report.target_kind, report.owner)
+
+
+def _genre_refuse_a(kind, user):
     from core.data_explorer import DatasetNonAutorise, exiger_export_dataset
-    if lecture_du_genre_refusee(report.target_kind, report.owner):
+    if lecture_du_genre_refusee(kind, user):
         return True
     try:
-        if report.target_kind in JEU_DU_GENRE:
-            exiger_export_dataset(JEU_DU_GENRE[report.target_kind], report.owner)
+        if kind in JEU_DU_GENRE:
+            exiger_export_dataset(JEU_DU_GENRE[kind], user)
     except DatasetNonAutorise:
         return True
     return False
 
 
-def _rendre_legacy(report):
+def _acteur_du_genre(report, lecteurs):
+    """F25 — au nom de qui rendre un rapport figé. ``is_responsable`` : la garde
+    des écrans correspondants. Seules les ventes y ont une portée de rôle."""
+    comptes = comptes_du_rendu(report.owner, lecteurs)
+    if any(not c.is_responsable or _genre_refuse_a(report.target_kind, c)
+           for c in lecteurs):
+        raise DestinataireRefuse(MOTIF_SANS_DROIT)
+    acteur = acteur_commun(comptes)
+    if acteur is None and report.target_kind == 'sales':
+        raise DestinataireRefuse(MOTIF_PORTEES)
+    return acteur
+
+
+def _rendre_legacy(report, lecteurs=()):
     """Les 3 rapports FIGÉS — rendu inchangé, au format .xlsx."""
     renderer = _RENDERERS.get(report.target_kind)
     # AANA27 — aussi gardé ici : `render_report_xlsx` y entre directement.
     if renderer is None or getattr(report, 'company_id', None) is None or _export_du_genre_refuse(report):
         return None, None, None, None
+    acteur = _acteur_du_genre(report, lecteurs) if lecteurs else None
     try:
-        headers, rows = renderer(report)
+        headers, rows = (renderer(report, acteur)
+                         if report.target_kind == 'sales' else renderer(report))
     except Exception:  # pragma: no cover - défensif (modèle/requête)
         logger.warning('email_saved_reports: rendu %r en échec (rapport %s)',
                        report.target_kind, report.pk, exc_info=True)
@@ -365,12 +604,16 @@ def _proprietaire_inactif(report):
     return report.owner_id is not None and not report.owner.is_active
 
 
-def rendre_rapport(report):
+def rendre_rapport(report, lecteurs=()):
     """NTDATA37 — rend N'IMPORTE QUELLE cible : ``(bytes, titre, nom, mime)``.
 
     ``(None, None, None, None)`` quand la cible est introuvable ou le rendu
     impossible — l'appelant journalise alors un envoi en échec AVEC son motif,
     plutôt que d'envoyer une pièce jointe vide.
+
+    F25 — ``lecteurs`` (comptes internes destinataires) borne AUSSI le rendu à
+    leurs droits, ou lève :class:`DestinataireRefuse`. Sans eux : les droits du
+    propriétaire (adresse extérieure, lien public).
     """
     from .models import SavedReport
 
@@ -378,10 +621,10 @@ def rendre_rapport(report):
     if getattr(report, 'company_id', None) is None or _proprietaire_inactif(report):
         return None, None, None, None
     if report.target_kind == SavedReport.TargetKind.DASHBOARD:
-        return _rendre_dashboard(report)
+        return _rendre_dashboard(report, lecteurs)
     if report.target_kind == SavedReport.TargetKind.QUERY:
-        return _rendre_saved_query(report)
-    return _rendre_legacy(report)
+        return _rendre_saved_query(report, lecteurs)
+    return _rendre_legacy(report, lecteurs)
 
 
 def render_report_xlsx(report):
@@ -397,8 +640,11 @@ def render_report_xlsx(report):
 
 
 def _send_report_email(report, content, title, filename=None,
-                       content_type=None):
+                       content_type=None, destinataires=None):
     """Envoie la pièce jointe aux destinataires via le backend configuré.
+
+    F25 — ``destinataires`` : le groupe qui partage CE fichier (défaut : toute
+    la liste du rapport).
 
     NO-OP (renvoie False) si l'email n'est pas configuré ou sans destinataire.
     Best-effort : toute exception est capturée, jamais propagée.
@@ -407,7 +653,8 @@ def _send_report_email(report, content, title, filename=None,
     le .xlsx historique : un appelant d'avant ce lot obtient EXACTEMENT le même
     message. Un PDF de tableau de bord servi sous un nom .xlsx ne s'ouvrirait
     nulle part, d'où ces deux paramètres."""
-    recipients = report.recipient_list()
+    recipients = (report.recipient_list() if destinataires is None
+                  else destinataires)
     if not recipients or not _is_email_configured():
         return False
     try:
@@ -453,6 +700,52 @@ def journaliser_envoi(report, canal, destinataires, statut, erreur=''):
         logger.warning('journaliser_envoi: écriture impossible (rapport %s)',
                        getattr(report, 'pk', None), exc_info=True)
         return None
+
+
+def _envoyer_un_lot(report, adresses, lecteurs=()):
+    """Un rendu, un message, une ligne d'historique. Vrai si le message part."""
+    erreur = ''
+    try:
+        content, title, filename, content_type = (
+            rendre_rapport(report, lecteurs) if lecteurs
+            else rendre_rapport(report))
+        if content is None:
+            erreur = MOTIF_RENDU
+        else:
+            # Toute la liste : l'appel historique, inchangé.
+            groupe = ({} if adresses == report.recipient_list()
+                      else {'destinataires': adresses})
+            if not _send_report_email(report, content, title, filename,
+                                      content_type, **groupe):
+                erreur = MOTIF_BACKEND
+    except DestinataireRefuse as exc:
+        erreur = str(exc)
+    except Exception:  # un destinataire en échec n'arrête pas les suivants
+        logger.warning('email_saved_reports: échec sur un destinataire du '
+                       'rapport %s', report.pk, exc_info=True)
+        erreur = MOTIF_RENDU
+    journaliser_envoi(report, 'email', adresses,
+                      'echec' if erreur else 'envoye', erreur)
+    return not erreur
+
+
+def _envoyer_a_chacun(report, destinataires, now):
+    """F25 — les adresses extérieures ensemble (droits du propriétaire), chaque
+    compte interne à part. Vrai si au moins un message est parti ;
+    ``last_sent_at`` est posé dès le premier."""
+    externes, internes, desactives = partager_destinataires(
+        report.company, destinataires)
+    lots = [(externes, ())] if externes else []
+    lots += [([adresse], comptes) for adresse, comptes in internes]
+    parti = False
+    for adresses, lecteurs in lots:
+        if _envoyer_un_lot(report, adresses, lecteurs) and not parti:
+            parti = True
+            report.last_sent_at = now
+            report.save(update_fields=['last_sent_at'])
+    for adresse in desactives:
+        journaliser_envoi(report, 'email', [adresse], 'echec', MOTIF_DESACTIVE)
+    return parti
 
 
 def _due_schedules(now):
@@ -594,22 +887,8 @@ def email_saved_reports():
             # NTDATA37 — la cible peut être un dashboard (PDF) ou une requête
             # sauvegardée (XLSX) en plus des 3 rapports figés ; le rendu dit
             # lui-même sous quel nom et quel type MIME il part.
-            content, title, filename, content_type = rendre_rapport(report)
-            if content is None:
-                journaliser_envoi(report, 'email', destinataires, 'echec',
-                                  'Rendu du rapport impossible (cible '
-                                  'introuvable, format ou données '
-                                  'indisponibles).')
-                continue
-            if _send_report_email(report, content, title, filename,
-                                  content_type):
-                report.last_sent_at = now
-                report.save(update_fields=['last_sent_at'])
+            if _envoyer_a_chacun(report, destinataires, now):
                 sent += 1
-                journaliser_envoi(report, 'email', destinataires, 'envoye')
-            else:
-                journaliser_envoi(report, 'email', destinataires, 'echec',
-                                  "Envoi refusé par le backend email.")
         except Exception:  # pragma: no cover - défensif par rapport
             logger.warning('email_saved_reports: échec sur le rapport %s',
                            getattr(report, 'pk', None), exc_info=True)

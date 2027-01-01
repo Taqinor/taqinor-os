@@ -71,13 +71,15 @@ export default function ClasseursListPage() {
       .catch(() => toast.error('Suppression impossible.'))
   }
 
+  // Le serveur dit ce que ce lecteur peut faire de chaque classeur.
+  const actions = colonneSupprimer(remove)
   const columns = [
     { id: 'titre', header: 'Titre', accessor: (r) => r.titre },
     {
-      id: 'partage', header: 'Partagé', width: 100,
-      accessor: (r) => (r.partage ? 'Oui' : 'Non'),
+      id: 'partage', header: 'Partagé', width: 160,
+      accessor: (r) => (r.modifiable === false ? 'Partagé en lecture' : r.partage ? 'Oui' : 'Non'),
     },
-    colonneSupprimer(remove),
+    { ...actions, cell: (v, r) => (r.supprimable === false ? null : actions.cell(v, r)) },
   ]
 
   return (
