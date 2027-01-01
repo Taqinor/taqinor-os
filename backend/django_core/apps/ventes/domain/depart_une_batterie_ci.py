@@ -163,7 +163,8 @@ def _lecture_simulee(devis, avec):
             'nb_panneaux': sum(int(li.quantite or 0) for li in lignes if li.produit_id in panneaux),
             'nb_batteries': sum(int(li.quantite or 0) for li in lignes if li.produit_id == batterie),
             'kwc': puissances_etude_horaire(relu)[0],
-            'capacite_utile_kwh': (avec.get('batterie') or {}).get('capacite_utile_kwh')}
+            'capacite_utile_kwh': (avec.get('batterie') or {}).get('capacite_utile_kwh'),
+            'capacite_nominale_kwh': (avec.get('batterie') or {}).get('capacite_nominale_kwh')}
 
 
 def _simuler(devis, scenario, nombre):
@@ -215,6 +216,7 @@ def _calculer(devis, nombre, scenario):
     bloc = {'nb_batteries': 1, 'batteries_ensuite': nombre - 1,
             'nb_panneaux': une['nb_panneaux'], 'kwc': _arrondi(une['kwc']),
             'capacite_utile_kwh': _arrondi(une['capacite_utile_kwh']),
+            'capacite_nominale_kwh': _arrondi(une['capacite_nominale_kwh']),  # ADNV32 (null : fiche muette)
             'total_ht': _arrondi(une['ht']), 'total_ttc': _arrondi(une['ttc']),
             'reference_option_avec': {'nb_batteries': nombre, 'total_ht': _arrondi(reference[0]),
                                       'total_ttc': _arrondi(reference[1])}}

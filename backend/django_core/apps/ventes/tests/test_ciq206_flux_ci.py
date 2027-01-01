@@ -1153,6 +1153,91 @@ class DepartUneBatterieRemiseTests(ciq120.RecomposerBatteriesTests):
         self.assertEqual(Decimal(str(remise['total_ttc'])), totaux['ttc'])
         self.assertEqual(Decimal(str(remise['total_ht'])), totaux['ht'])
 
+    # ── ADNV32 — la capacité NOMINALE rangée à côté de l'utile ──────────────
+
+    #: ``kwh_nominal`` des fiches Dyness semées (utiles : 4,60 / 9,22 / 15,27).
+    NOMINAUX = (('b5', '5.12'), ('b10', '10.24'), ('b16', '16.07'))
+
+    def _publier_nominaux(self, publier=True):
+        from decimal import Decimal
+        for attribut, nominal in self.NOMINAUX:
+            ciq120.FicheTechnique.objects.filter(produit_id=getattr(self, attribut).id).update(
+                bat_kwh_nominal=Decimal(nominal) if publier else None)
+
+    def _nominal_de(self, produit_id):
+        return {getattr(self, a).id: float(v) for a, v in self.NOMINAUX}[produit_id]
+
+    def _devis_coche(self):
+        devis, _reco = self._devis()
+        self.assertEqual(self._cocher(devis).status_code, 200)
+        return devis
+
+    def _etude(self, devis):
+        return ciq120.Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+
+    def test_capacite_nominale_rangee_option_avec_et_depart(self):
+        self._publier_nominaux()
+        etude = self._etude(self._devis_coche())
+        banque = etude['option_avec']['batterie']
+        unitaire = self._nominal_de(banque['produit'])
+        depart = etude['depart_une_batterie']
+        self.assertIn('capacite_nominale_kwh', banque)
+        self.assertAlmostEqual(banque['capacite_nominale_kwh'],
+                               unitaire * banque['quantite'], places=2)
+        self.assertAlmostEqual(depart.get('capacite_nominale_kwh') or 0, unitaire, places=2)
+        # L'utile (calculs) ne bouge pas.
+        self.assertLess(banque['capacite_utile_kwh'], banque['capacite_nominale_kwh'])
+        self.assertLess(depart['capacite_utile_kwh'], depart['capacite_nominale_kwh'])
+
+    def test_capacite_nominale_null_sans_nominal_publie(self):
+        self._publier_nominaux(False)
+        etude = self._etude(self._devis_coche())
+        for bloc in (etude['option_avec']['batterie'], etude['depart_une_batterie']):
+            self.assertIn('capacite_nominale_kwh', bloc)
+            self.assertIsNone(bloc['capacite_nominale_kwh'])
+
+    def test_devis_existant_a_empreinte_egale_recoit_la_cle(self):
+        """Étude rangée SANS la clé (d'avant la correction), rafraîchie sans
+        changement d'entrée, devis envoyé compris : la seule clé est posée."""
+        import copy
+        self._publier_nominaux()
+        devis = self._devis_coche()
+        params = copy.deepcopy(ciq120.Devis.objects.get(pk=devis.pk).etude_params)
+        etude = params['etude_ci']
+        etude['option_avec']['batterie'].pop('capacite_nominale_kwh', None)
+        etude['depart_une_batterie'].pop('capacite_nominale_kwh', None)
+        ciq120.Devis.objects.filter(pk=devis.pk).update(
+            etude_params=params, statut=ciq120.Devis.Statut.ENVOYE)
+        avant = copy.deepcopy(etude)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+            ciq120.etude_ci.rafraichir_etude_ci_devis(relu)
+        apres = self._etude(devis)
+        unitaire = self._nominal_de(apres['option_avec']['batterie']['produit'])
+        quantite = apres['option_avec']['batterie']['quantite']
+        pose = apres['option_avec']['batterie'].pop('capacite_nominale_kwh', None)
+        self.assertAlmostEqual(pose or 0, unitaire * quantite, places=2)
+        pose = apres['depart_une_batterie'].pop('capacite_nominale_kwh', None)
+        self.assertAlmostEqual(pose or 0, unitaire, places=2)
+        # Rien d'autre n'a changé : empreinte, utile, totaux.
+        self.assertEqual(apres, avant)
+
+    def test_recalcul_force_d_un_envoye_complete_le_depart_repris(self):
+        """Le bloc du départ d'un envoyé est REPRIS, jamais recalculé : il
+        reçoit la seule clé nominale, ses totaux et son utile restent."""
+        self._publier_nominaux()
+        devis = self._devis_coche()
+        params = ciq120.Devis.objects.get(pk=devis.pk).etude_params
+        avant = params['etude_ci']['depart_une_batterie']
+        unitaire = avant.pop('capacite_nominale_kwh')
+        ciq120.Devis.objects.filter(pk=devis.pk).update(
+            etude_params=params, statut=ciq120.Devis.Statut.ENVOYE)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+            ciq120.etude_ci.rafraichir_etude_ci_devis(relu, force=True)
+        self.assertEqual(self._etude(devis)['depart_une_batterie'],
+                         dict(avant, capacite_nominale_kwh=unitaire))
+
 
 class RecompositionGardeOptionSansTests(ciq120.RecomposerBatteriesTests):
     """ADNV1 — « Batteries au départ » ne recompose que l'option « avec » :
