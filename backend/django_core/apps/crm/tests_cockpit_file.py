@@ -297,7 +297,7 @@ class OrdreNeufCopiesTests(_Base):
                 ordre=ordre, canal=canal, **champs)
 
     def _copies(self):
-        """Les neuf copies, nommées : chacune rend le LIBELLÉ de l'étape
+        """Les dix copies, nommées : chacune rend le LIBELLÉ de l'étape
         qu'elle place en tête."""
         lead, company = self.lead, self.company
         etapes = list(lead.relance_etapes.all())
@@ -340,6 +340,11 @@ class OrdreNeufCopiesTests(_Base):
             'prochaines_touches': lambda: (
                 views_assistant.prochaines_touches(
                     company, [lead.pk])[lead.pk].libelle),
+            # L5S-217 — la dixième, en Python.
+            'journal_relance': lambda: (
+                cadence_selectors.journal_relance(
+                    company, self.acteur, lead.pk)['etat'][
+                        'prochaine_touche']['libelle']),
         }
 
     def _tetes(self):
@@ -349,7 +354,7 @@ class OrdreNeufCopiesTests(_Base):
         for rang in INSERTION:
             self._poser(*JEU_TRI[rang])
         noms = list(self._copies())
-        self.assertEqual(len(noms), 9)
+        self.assertEqual(len(noms), 10)
         rendus = {nom: [] for nom in noms}
         attendu = [ligne[0] for ligne in JEU_TRI]
         # On retire la tête attendue à chaque tour : l'ordre ENTIER est lu.

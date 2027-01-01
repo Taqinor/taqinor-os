@@ -998,7 +998,7 @@ def journal_relance(company, user, lead_id):
     from . import stages
     from .controle_suivi import etape_en_retard
     from .models import Lead, LeadActivity, RelanceEtape
-    from .cadence_reperes import prefixe_activite_touche
+    from .cadence_reperes import cle_prochaine_touche, prefixe_activite_touche
 
     lead = scope_queryset(
         Lead.objects.filter(company=company, pk=lead_id), user,
@@ -1121,12 +1121,10 @@ def journal_relance(company, user, lead_id):
     aujourdhui = aujourd_hui_local()
     ouvertes = [e for e in etapes
                 if e.statut == RelanceEtape.Statut.A_FAIRE]
-    # La PROCHAINE touche = la plus proche dans le temps, les lignes sans heure
-    # (d'avant MRY5) en DERNIER — la même règle que `_prochaine_touche_a_faire`
-    # côté services et que le cockpit, jamais une troisième.
+    # La PROCHAINE touche : l'ordre de la file (L5S-217), jamais un autre.
     prochaine = min(
         ouvertes,
-        key=lambda e: (e.due_at is None, e.due_at or aujourdhui, e.ordre),
+        key=cle_prochaine_touche,
         default=None)
     dernier = next(
         (a for a in reversed(activites)
