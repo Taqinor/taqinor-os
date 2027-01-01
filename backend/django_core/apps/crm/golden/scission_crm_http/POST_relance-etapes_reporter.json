@@ -6,6 +6,7 @@
    "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
    "possible": false
   },
+  "annulation_report": "<masque>",
   "appel_decision": false,
   "cadence": "contact",
   "canal": "appel",
