@@ -3,7 +3,7 @@ rapprochements, droits. HTTP réel et données en base ; seul le stockage des
 PDF est simulé."""
 import io
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
 
@@ -175,6 +175,19 @@ class PaquetTests(PaquetBase):
             for ws in load_workbook(io.BytesIO(archive.read(nom))):
                 for cellule in (c for ligne in ws.iter_rows() for c in ligne):
                     self.assertNotEqual(cellule.data_type, 'f', (nom, cellule.value))
+
+    def test_retenue_sans_paiement_est_dite(self):
+        facture = self.facture(emise=date(2026, 12, 3))
+        self.paiement(facture, '10', date(2026, 12, 4))
+        retenue = RetenueSubie.objects.create(
+            company=self.co, facture=facture, taux=Decimal('75'),
+            base=Decimal('200'), montant=Decimal('150'))
+        RetenueSubie.objects.filter(pk=retenue.pk).update(
+            date_creation=datetime(2026, 12, 20, 12, tzinfo=dt_timezone.utc))
+        phrase = self.piece(self.apercu(), 'encaissements')['controle']['phrase']
+        self.assertIn('1 retenue à la source sans paiement rattaché, 150,00 MAD', phrase)
+        novembre = self.piece(self.apercu(mois='2026-11'), 'encaissements')
+        self.assertNotIn('retenue', novembre['controle']['phrase'])
 
     def test_avoir_seul(self):
         ancienne = self.facture(emise=date(2026, 11, 3))

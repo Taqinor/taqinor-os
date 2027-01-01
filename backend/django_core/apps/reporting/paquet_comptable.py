@@ -32,7 +32,7 @@ from apps.records.xlsx import neutralize_cell
 from apps.roles.permissions import DroitDeLaGrille
 from apps.ventes.domain.instantanes_facture import acheteur_de_la_facture
 from apps.ventes.exports import ISSUED_STATUTS, build_export_xlsx_bytes
-from apps.ventes.models import Facture
+from apps.ventes.models import Facture, RetenueSubie
 from apps.ventes.utils.pdf import download_pdf
 from authentication.permissions import IsResponsableOrAdmin
 from core.dates import aujourd_hui_local
@@ -238,7 +238,20 @@ def _ligne_paiement(ligne):
     ]
 
 
-def _encaissements(chiffre, mois, periode):
+def _retenues_sans_paiement(company, debut, fin):
+    """« 1 retenue à la source sans paiement… » : saisie dans le mois et
+    rattachée à aucun paiement, elle n'est dans aucune ligne ; elle se dit."""
+    montants = list(RetenueSubie.objects.filter(
+        company=company, annulee=False, paiement__isnull=True,
+        date_creation__date__gte=debut, date_creation__date__lte=fin)
+        .values_list('montant', flat=True))
+    if not montants:
+        return ''
+    return (f' ; {_pluriel(len(montants), "retenue")} à la source sans paiement '
+            f'rattaché, {mad(sum(montants, ZERO))}, absente du fichier')
+
+
+def _encaissements(chiffre, mois, periode, retenues_a_part=''):
     from openpyxl import load_workbook
 
     prefetch_related_objects(
@@ -261,7 +274,8 @@ def _encaissements(chiffre, mois, periode):
         len(lignes), ecrit, 'Reçus sur le mois, au jour du paiement',
         ecrit == chiffre.montant,
         f'{_pluriel(len(lignes), "paiement")}, {sans_ice} sans ICE, '
-        f'{_pluriel(avances, "avance")} sans facture', octets=octets)
+        f'{_pluriel(avances, "avance")} sans facture{retenues_a_part}',
+        octets=octets)
 
 
 def _balance_agee(user):
@@ -350,7 +364,8 @@ def construire(user, debut, fin, aujourdhui, archive=None):
     journal, tva = _journal_et_tva(user.company, debut, fin, mois)
     chiffre = lecture.encaisse(debut, fin)
     encaisse = _encaissements(
-        chiffre, mois, f'du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}')
+        chiffre, mois, f'du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}',
+        _retenues_sans_paiement(user.company, debut, fin))
     pdf, manquantes = _parcourir_factures(user.company, debut, fin, archive)
     pieces = [journal, encaisse, tva, _balance_agee(user), pdf]
     corps = {
