@@ -1,5 +1,5 @@
 import {
-  useEffect, useMemo, useState, useCallback, lazy, Suspense,
+  useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense,
 } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
@@ -24,6 +24,7 @@ import { NombresExacts } from './nombresExacts'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { toast } from '../../../ui/Toaster'
 import { toastSuccess } from '../../../lib/toast'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import useRetourCouche from './useRetourCouche'
@@ -192,7 +193,9 @@ export default function LeadsPage() {
     waQueue, setWaQueue, waSkipped, setWaSkipped,
   } = useActionsMasse({ leads, filtered, annonces: leadsAnnonces(view, filtered, pourAnalyse) })
 
-  const openNew = () => setShowExpressModal(true)
+  // L'avis « Lead créé » couvrirait le bouton de la saisie suivante.
+  const avisCree = useRef(null)
+  const openNew = () => { if (avisCree.current != null) toast.dismiss?.(avisCree.current); setShowExpressModal(true) }
   const ouvrirFormulaireComplet = () => {
     setShowExpressModal(false)
     setEditLead(null); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
@@ -264,7 +267,7 @@ export default function LeadsPage() {
   // fiche enregistre son brouillon en se fermant.
   const ouvrirLeadCree = (cree) => {
     onOpenLead(cree)
-    toastSuccess('Lead créé', {
+    avisCree.current = toastSuccess('Lead créé', {
       duration: 10000,
       action: {
         label: 'Créer un autre',

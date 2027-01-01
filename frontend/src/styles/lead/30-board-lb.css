@@ -217,7 +217,7 @@
   }
 }
 .lv-group-toggle:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 .lv-group-chevron {
@@ -250,7 +250,7 @@
   cursor: pointer;
 }
 .lv-lead-name:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -258,7 +258,7 @@
    quand elle est focus directement (Tab), pas quand le focus est descendu
    sur un contrôle interne. */
 .lv-table tbody tr.lv-row:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 
@@ -283,7 +283,7 @@
    `outline-offset` négatif le ramène À L'INTÉRIEUR du cadre. */
 .kb-board:focus-visible,
 .kb-col:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 
@@ -340,7 +340,7 @@
   }
 }
 .kb-col-collapse-btn:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 1px;
 }
 

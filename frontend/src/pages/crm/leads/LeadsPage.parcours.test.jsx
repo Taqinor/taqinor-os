@@ -43,7 +43,7 @@ import BulkActionBar from './BulkActionBar'
 import LeadsPage from './LeadsPage'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
-import { Toaster } from '../../../ui/Toaster'
+import { Toaster, toast } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
@@ -1209,6 +1209,25 @@ describe('LeadsPage — « Nouveau lead » : la saisie courte d\'abord', () => {
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Nouveau lead express'))
     expect(screen.queryByRole('dialog', { name: /Charlie/ })).toBeNull()
     expect(within(screen.getByRole('dialog')).getByRole('textbox', { name: /^Nom/ })).toHaveValue('')
+  })
+
+  it('une nouvelle saisie retire l\'avis « Lead créé » : il couvrait son bouton « Créer le lead »', async () => {
+    creerCharlie()
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    await nouveau()
+    await userEvent.type(within(await saisie()).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    await userEvent.type(within(await saisie()).getByRole('textbox', { name: /^Téléphone/ }), '0600000009')
+    await userEvent.click(within(await saisie()).getByRole('button', { name: 'Créer le lead' }))
+    expect(await screen.findByText('Lead créé')).toBeInTheDocument()
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /Charlie/ }, { timeout: 10000 }))
+      .getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Le retrait est constaté sur l'appel : l'avis part aussi tout seul après 10 s.
+    const retirer = vi.spyOn(toast, 'dismiss')
+    await nouveau()
+    expect(retirer).toHaveBeenCalledWith(expect.any(Number))
+    retirer.mockRestore()
   })
 
   it('L5F-185 : « Ouvrir » sur un doublon ferme la saisie et ouvre la fiche trouvée', async () => {

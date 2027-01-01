@@ -178,7 +178,7 @@
 }
 
 .kb-drag-wrap:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 2px;
 }
 
@@ -213,7 +213,7 @@
 }
 
 .kb-card-open:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 2px;
 }
 
@@ -369,7 +369,7 @@
 }
 
 .kb-flash:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 1px;
 }
 
@@ -704,7 +704,7 @@
   cursor: pointer;
 }
 .lp-page.crm-jetons[data-view] .kb-col-bande-btn:focus-visible {
-  outline: 2px solid var(--or-trait);
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 .lp-page.crm-jetons[data-view] .kb-col-bande .kb-col-title {
