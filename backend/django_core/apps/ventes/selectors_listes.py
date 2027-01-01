@@ -65,6 +65,21 @@ def prefetch_devis_resume(prefixe='devis'):
     return (Prefetch(prefixe, queryset=_devis_sans_etude()),)
 
 
+def prefetch_devis_ordonnes():
+    """L5F-058 — les devis d'un lead, du plus récent au plus ancien, avec leurs
+    lignes, sous ``devis_ordonnes`` : lu par l'export .xlsx des leads du CRM,
+    qui n'importe pas ``ventes.models``."""
+    from django.db.models import Prefetch
+
+    from .models import Devis
+
+    return Prefetch(
+        'devis',
+        queryset=Devis.objects.order_by(
+            '-date_creation').prefetch_related('lignes'),
+        to_attr='devis_ordonnes')
+
+
 def prefetch_lignes_avec_produit(prefixe='devis'):
     """Les lignes des devis d'une LISTE, leur produit JOINT : une requête pour les deux.
 

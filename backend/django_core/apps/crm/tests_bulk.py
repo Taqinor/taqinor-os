@@ -140,6 +140,61 @@ class TestBulkRelancePerduArchive(BulkLeadsBase):
         self.assertFalse(lead.perdu)
         self.assertIsNone(lead.motif_perte)
 
+    #: Propres à chaque fiche ou à l'instant : jamais comparés.
+    PROPRES = {'id', 'token', 'telephone', 'phone_normalise', 'date_creation'}
+    #: ÉCARTS CONNUS de l'action en masse (L5F-071, tâche ouverte) : elle
+    #: n'écrit ni l'auteur et la date de modification, ni les champs saisis à
+    #: la main, ni le score, et compte moins d'enregistrements.
+    ECARTS = {'updated_by_id', 'date_modification', 'saisies_humaines',
+              'score', 'lock_version'}
+
+    def _ecarts(self, fiche, lot):
+        valeurs = []
+        for lead in (fiche, lot):
+            lead.refresh_from_db()
+            valeurs.append({f.attname: getattr(lead, f.attname)
+                            for f in lead._meta.concrete_fields
+                            if f.attname not in self.PROPRES})
+        return {k for k in valeurs[0] if valeurs[0][k] != valeurs[1][k]}
+
+    def _relances(self, lead):
+        return list(lead.relance_etapes.order_by('pk').values_list(
+            'cadence', 'cle', 'ordre', 'statut', 'due_date'))
+
+    def test_perdu_et_rouvert_memes_effets_fiche_et_lot(self):
+        """L5F-071 — « perdu » puis « rouvert », par la fiche et par l'action
+        en masse, comparés champ par champ. Un écart nouveau ou disparu
+        rougit : mettre alors la liste à jour, ou fermer la tâche."""
+        from apps.crm import stages
+        from apps.crm.cadence_plan import initialiser_plan_relance
+        fiche, lot = (
+            self.mk(nom='Duo', stage=stages.CONTACTED, owner=self.resp,
+                    telephone=f'061234567{i}') for i in (1, 2))
+        for lead in (fiche, lot):
+            initialiser_plan_relance(lead, user=self.resp)
+        self.assertEqual(self._ecarts(fiche, lot) - {'date_modification'}, set())
+        url = f'/api/django/crm/leads/{fiche.pk}/'
+
+        r = self.api.patch(
+            url, {'perdu': True, 'motif_perte': 'Trop cher'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self.bulk(action='set_perdu', ids=[lot.pk], motif='Trop cher')
+        self.assertEqual(r.data['updated'], 1, r.data)
+        self.assertEqual(self._ecarts(fiche, lot), self.ECARTS)
+        self.assertEqual((lot.perdu, lot.motif_perte), (True, 'Trop cher'))
+        self.assertEqual(self._relances(fiche), self._relances(lot))
+
+        r = self.api.patch(url, {'perdu': False}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self.bulk(action='unset_perdu', ids=[lot.pk])
+        self.assertEqual(r.data['updated'], 1, r.data)
+        # ÉCART : la fiche rouverte garde son motif, le lot l'efface.
+        self.assertEqual(self._ecarts(fiche, lot),
+                         self.ECARTS | {'motif_perte'})
+        self.assertEqual((fiche.motif_perte, lot.motif_perte),
+                         ('Trop cher', None))
+        self.assertEqual(self._relances(fiche), self._relances(lot))
+
     def test_archive_unarchive(self):
         lead = self.mk()
         self.bulk(action='archive', ids=[lead.id])
