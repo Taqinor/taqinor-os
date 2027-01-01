@@ -180,7 +180,7 @@
     },
     {
       "id": "classer", "label": "Classer",
-      "effet": "Demande le motif : la fiche passe « Perdu » et toutes ses relances s’arrêtent. Sur « Décider la suite » et sur l’appel de décision, c’est la réponse « perdu » de l’étape qui le fait."
+      "effet": "Demande pourquoi : toucher une des quatre raisons met la fiche au « Froid », avec cette raison écrite dans l’historique. Elle se reprend à tout moment. Refusé, avec l’explication, si la raison ne tient pas (« Injoignable » sans assez d’appels notés). Pour une fiche perdue, c’est la réponse « Perdu » de l’étape."
     },
     {
       "id": "sans_reponse", "label": "Sans réponse",

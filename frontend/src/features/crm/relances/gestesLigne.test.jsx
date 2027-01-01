@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
 import { gestesDeLigne } from './gestesLigne'
+import { RAISONS_CLASSER } from './libellesSuivi'
+import { RAISONS_FROID } from '../raisonsFroid'
+import { COLD_STAGE, SIGNED_STAGE } from '../stages'
 import LigneSuivi from './LigneSuivi'
 import { PARCOURS, gestes as gestesDeLaTable, typeEtape } from './parcours'
 import { LEXIQUE } from './lexique'
@@ -141,27 +144,25 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
   it.each(CAS)('L5S-291 %s (%s) : la ligne à l’heure, puis en vieux retard', (id, canal, colonnes, menu) => {
     const etape = etapeDeType(id, canal)
     expect(typeEtape(etape).id).toBe(id)
-    // « Décider la suite » classe déjà par son premier geste : « Classer » n'y est pas offert deux fois.
-    const classer = id === 'decider_suite' ? [] : ['Classer']
-    const aLHeure = { colonnes, menu: [...menu, 'Noter', 'Confier', ...classer] }
+    const aLHeure = { colonnes, menu: [...menu, 'Noter', 'Confier', 'Classer'] }
     expect(aLEcran(etape)).toEqual(aLHeure)
     // Quatre jours ouvrés : sous le seuil, rien ne bouge.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 })).toEqual(aLHeure)
     // Vieux retard : « Classer » et « Confier » sur la ligne, les gestes remplacés en tête du menu.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
-      colonnes: [colonnes[0], classer[0] ?? colonnes[1], 'Confier', 'Reporter'],
-      menu: [...(classer.length && colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, 'Noter'],
+      colonnes: [colonnes[0], 'Classer', 'Confier', 'Reporter'],
+      menu: [...(colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, 'Noter'],
     })
   })
 
-  it('L5S-291 un appel de décision en vieux retard : « Classer le dossier » et « Confier » montent sur la ligne', () => {
+  it('L5S-291 un appel de décision en vieux retard : « Classer » (Froid, jamais la réponse « Perdu ») et « Confier » montent sur la ligne', () => {
     const etape = { ...etapeDeType('suivi_appel', 'appel'), appel_decision: true }
     expect(aLEcran(etape)).toEqual({
       colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'],
-      menu: ['Sauter', 'Noter', 'Confier', 'Classer le dossier'],
+      menu: ['Sauter', 'Noter', 'Confier', 'Classer'],
     })
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
-      colonnes: ['Appeler', 'Classer le dossier', 'Confier', 'Reporter'],
+      colonnes: ['Appeler', 'Classer', 'Confier', 'Reporter'],
       menu: ['Pas joint', 'Client joint', 'Sauter', 'Noter'],
     })
   })
@@ -213,21 +214,40 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
     expect(patch).toHaveBeenLastCalledWith(30, { owner: 13 })
   })
 
-  it('L5S-139 « Classer » demande toujours sa raison, puis clôt la fiche « Perdu » avec ce motif', async () => {
-    vi.spyOn(crmApi, 'getMotifsPerte').mockResolvedValue({ data: { results: [{ id: 1, nom: 'Trop cher' }, { id: 2, nom: 'Projet abandonné' }] } })
-    const patch = vi.spyOn(crmApi, 'updateLead').mockResolvedValue({ data: {} })
+  it('L5S-139 « Classer » met la fiche au Froid avec la raison touchée, jamais « Perdu » ; un refus se lit et rien ne se ferme', async () => {
+    const motifs = vi.spyOn(crmApi, 'getMotifsPerte')
+    const patch = vi.spyOn(crmApi, 'updateLead')
+      .mockRejectedValueOnce({ response: { status: 409, data: { parc_raison: ['injoignable exige 5 appels tracés (2 trouvés)'] } } })
+      .mockResolvedValueOnce({ data: {} })
     const onLeadEcrit = vi.fn()
     monter({ overdue: true, jours_ouvres_retard: 5 }, { onLeadEcrit })
     // En vieux retard, « Classer » est SUR la ligne.
     fireEvent.click(within(document.querySelector('.cs-ligne__gestes')).getByRole('button', { name: 'Classer' }))
-    const bouton = screen.getByRole('button', { name: 'Classer la fiche' })
-    expect(bouton).toBeDisabled()
-    await screen.findByRole('option', { name: 'Projet abandonné' })
+    const raisons = screen.getByRole('group', { name: 'Pourquoi classer cette fiche ?' })
+    // Les quatre raisons de la maquette ; rien ne part tant qu'aucune n'est touchée.
+    expect(within(raisons).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['Projet repoussé', 'Trop cher pour lui', 'Déjà équipé', 'Injoignable après plusieurs essais'])
+    expect(screen.getByTestId('panneau-classer')).toHaveTextContent('Elle passe en « Froid », avec cette raison écrite. Elle se reprend à tout moment.')
     expect(patch).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('Pourquoi classer cette fiche ?'), { target: { value: 'Projet abandonné' } })
-    fireEvent.click(bouton)
-    await waitFor(() => expect(patch).toHaveBeenCalledWith(30, { perdu: true, motif_perte: 'Projet abandonné' }))
+    fireEvent.click(within(raisons).getByRole('button', { name: 'Injoignable après plusieurs essais' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('injoignable exige 5 appels tracés (2 trouvés)')
+    expect(onLeadEcrit).not.toHaveBeenCalled()
+    fireEvent.click(within(raisons).getByRole('button', { name: 'Projet repoussé' }))
     await waitFor(() => expect(onLeadEcrit).toHaveBeenCalledTimes(1))
+    expect(patch.mock.calls).toEqual([
+      [30, { stage: COLD_STAGE, parc_raison: 'injoignable' }], [30, { stage: COLD_STAGE, parc_raison: 'pas_maintenant_sans_date' }],
+    ])
+    expect(screen.queryByTestId('panneau-classer')).not.toBeInTheDocument()
+    expect(motifs).not.toHaveBeenCalled()
+  })
+
+  it('L5S-139 chaque raison de « Classer » est un code que le serveur accepte pour le Froid', () => {
+    const acceptes = RAISONS_FROID.map(([code]) => code)
+    expect(RAISONS_CLASSER.filter(([code]) => !acceptes.includes(code))).toEqual([])
+  })
+
+  it('L5S-139 une fiche signée ne se classe pas d’ici : le Froid dés-accepterait son devis', () => {
+    expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), lead_stage: SIGNED_STAGE }).menu).toEqual(['Sauter', 'Noter', 'Confier'])
   })
 })
 

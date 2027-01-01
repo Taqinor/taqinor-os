@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { Button, Label, Textarea } from '../../../ui'
 import { toastSuccess } from '../../../lib/toast'
+import { RAISONS_CLASSER } from './libellesSuivi'
+import { refusEtape } from '../raisonsFroid'
+import { COLD_STAGE, STAGE_LABELS } from '../stages'
 
 /* L5S-291 — « Noter », « Confier » et « Classer », les gestes de la ligne qui touchent la FICHE et jamais
    l'étape : une note libre dans l'historique (`noterLead`) ; la fiche passée à un collègue par le chemin du
-   sélecteur de responsable (`updateLead`, champ `owner`) ; la fiche close « Perdu » par le chemin de la liste
-   des leads (`updateLead`, `perdu` + `motif_perte`). « Confier » demande toujours à qui, « Classer » toujours
-   sa raison (un motif de Paramètres → CRM). Un refus du serveur se lit sous le champ, le panneau reste ouvert. */
+   sélecteur de responsable (`updateLead`, champ `owner`) ; la fiche mise au Froid par le chemin du kanban
+   (`updateLead`, `stage` + `parc_raison`). « Confier » demande toujours à qui, « Classer » toujours sa raison :
+   toucher la raison classe, aucun envoi sans elle. « Perdu » est une RÉPONSE de l'étape, jamais « Classer ». Un refus du serveur se lit sous le champ, le panneau reste ouvert. */
 
 /** Le nom à afficher d'un collègue : celui que sert la route, sinon son prénom. */
 const nomCollegue = (u) => u.nom || u.first_name || u.username
 
 function phraseDuRefus(err, champ) {
   const donnees = err?.response?.data
-  const message = [donnees?.[champ] ?? donnees?.erreurs?.[champ] ?? donnees?.detail].flat()[0]
+  const message = refusEtape(donnees) || [donnees?.[champ] ?? donnees?.erreurs?.[champ] ?? donnees?.detail].flat()[0]
   if (typeof message === 'string' && message) return message
   return err?.response?.status === 403
     ? 'Vous n’avez pas le droit de faire ce geste sur cette fiche.'
@@ -23,7 +26,8 @@ function phraseDuRefus(err, champ) {
 
 const liste = (donnees) => (Array.isArray(donnees) ? donnees : donnees?.results ?? [])
 
-// Ce que chaque geste demande, envoie et dit. `choix` : la liste à charger (absente : une note libre).
+// Ce que chaque geste demande, envoie et dit. `choix` : la liste à charger ; `raisons` : un bouton par
+// raison, qui envoie ; ni l'un ni l'autre : une note libre.
 const MODES = {
   noter: {
     champ: 'body', question: 'Note pour la fiche', bouton: 'Écrire la note',
@@ -40,12 +44,10 @@ const MODES = {
     fait: (nom) => `Fiche confiée à ${nom}.`,
   },
   classer: {
-    champ: 'motif_perte', question: 'Pourquoi classer cette fiche ?', bouton: 'Classer la fiche', vide: 'Choisir un motif',
-    suite: 'La fiche passe « Perdu » et toutes ses relances s’arrêtent.',
-    choix: () => crmApi.getMotifsPerte({ page_size: 200 }).then((r) => liste(r.data).map((m) => ({ valeur: m.nom, nom: m.nom }))),
-    panne: 'Liste des motifs indisponible pour le moment.',
-    envoyer: (lead, valeur) => crmApi.updateLead(lead, { perdu: true, motif_perte: valeur }),
-    fait: () => 'Fiche classée.',
+    champ: 'parc_raison', question: 'Pourquoi classer cette fiche ?', raisons: RAISONS_CLASSER,
+    suite: `Elle passe en « ${STAGE_LABELS[COLD_STAGE]} », avec cette raison écrite. Elle se reprend à tout moment.`,
+    envoyer: (lead, valeur) => crmApi.updateLead(lead, { stage: COLD_STAGE, parc_raison: valeur }),
+    fait: () => `Fiche classée en « ${STAGE_LABELS[COLD_STAGE]} ».`,
   },
 }
 
@@ -65,13 +67,13 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
     return () => { actif = false }
   }, [geste])
 
-  const envoyer = async () => {
+  const envoyer = async (choisie = valeur.trim()) => {
     setOccupe(true)
     setRefus('')
     try {
-      await geste.envoyer(etape.lead, valeur.trim())
+      await geste.envoyer(etape.lead, choisie)
       toastSuccess(geste.fait(options?.find((o) => o.valeur === valeur)?.nom))
-      if (geste.choix) onFicheChangee?.()
+      if (geste.choix || geste.raisons) onFicheChangee?.()
       onFerme()
     } catch (err) {
       setRefus(phraseDuRefus(err, geste.champ))
@@ -83,8 +85,17 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
   const decrit = { 'aria-invalid': Boolean(refus), 'aria-describedby': refus ? `${champ}-refus` : undefined }
   return (
     <div className="cs-ligne__hors" role="group" aria-label={`${libelle} : ${etape.lead_nom}`} data-testid={`panneau-${mode}`}>
-      <Label className="text-xs" htmlFor={champ}>{geste.question}</Label>
-      {geste.choix ? (
+      {geste.raisons
+        ? <p id={champ} className="text-xs font-medium">{geste.question}</p>
+        : <Label className="text-xs" htmlFor={champ}>{geste.question}</Label>}
+      {geste.raisons && (
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby={champ} aria-describedby={decrit['aria-describedby']}>
+          {geste.raisons.map(([code, nom]) => (
+            <Button key={code} type="button" size="sm" variant="outline" disabled={occupe} onClick={() => envoyer(code)}>{nom}</Button>
+          ))}
+        </div>
+      )}
+      {!geste.raisons && (geste.choix ? (
         <select
           id={champ} className="cs-ligne__choix" value={valeur} disabled={options === null} {...decrit}
           onChange={(e) => { setValeur(e.target.value); setRefus('') }}
@@ -94,11 +105,11 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
         </select>
       ) : (
         <Textarea id={champ} rows={2} value={valeur} autoFocus {...decrit} onChange={(e) => { setValeur(e.target.value); setRefus('') }} />
-      )}
+      ))}
       <p className="text-xs text-muted-foreground">{geste.suite}</p>
       {refus && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger">{refus}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={valeur.trim() === '' || occupe} onClick={envoyer}>{geste.bouton}</Button>
+        {geste.bouton && <Button type="button" size="sm" disabled={valeur.trim() === '' || occupe} onClick={() => envoyer()}>{geste.bouton}</Button>}
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Annuler</Button>
       </div>
     </div>

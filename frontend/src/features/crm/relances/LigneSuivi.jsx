@@ -11,6 +11,7 @@ import { MarqueSuivi } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { CANAL_LABELS } from './libellesSuivi'
+import { SIGNED_STAGE } from '../stages'
 import {
   PARCOURS, estTache, gestes, organiserReponses, reponsesDeLEtape, typeEtape,
 } from './parcours'
@@ -69,9 +70,6 @@ function catalogue(etape, type, props) {
   const repondu = reponses.find((r) => r.outcome === 'joint')
   // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
   const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
-  // Sur `decider_suite`, classer EST le premier geste de la tâche : offert une seule fois.
-  const perdu = reponses.find((r) => r.motif_perte)
-  const classer = perdu && !(estTache(type) && perdu === reponses[0]) ? perdu : null
   const surFiche = Boolean(etape.lead) && !etape.exemple
   // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
   // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
@@ -92,10 +90,10 @@ function catalogue(etape, type, props) {
       nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse),
     } : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
-    // « Classer » : la réponse « perdu » de l'étape quand la table en porte une ; sinon le geste sur la fiche
-    // (motif obligatoire), offert sur toute ligne due : en vieux retard il monte sur la ligne (L5S-139). Une
-    // étape à venir ne l'offre pas, comme ses autres gestes verrouillés.
-    classer: classer ? issue(classer.label, classer) : (!perdu && surFiche && !props.enAvance ? { libelle: table.classer, fiche: true } : null),
+    // « Classer » met la FICHE au Froid avec sa raison (maquette, D-SUIVI-15), sur toute ligne due ; en vieux
+    // retard il monte sur la ligne (L5S-139). « Perdu » reste une réponse de l'étape. Jamais sur une étape à
+    // venir, ni sur une fiche signée : en sortir dés-accepterait son devis.
+    classer: surFiche && !props.enAvance && etape.lead_stage !== SIGNED_STAGE ? { libelle: table.classer, fiche: true } : null,
     reporter: { libelle: table.reporter },
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
@@ -120,7 +118,7 @@ export default function LigneSuivi(props) {
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
   const [montage, setMontage] = useState(0)
-  // L5S-291 — « Noter » ou « Confier » : un panneau sous la ligne, sans la déplier.
+  // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [hors, setHors] = useState(null)
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
