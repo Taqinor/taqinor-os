@@ -70,6 +70,7 @@ import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { ouvrirGroupe } from '../../../test/ouvrirGroupe'
 
 // Vues `lazy` transformées une fois pour toutes, hors du délai des `findBy`.
 await Promise.all([
@@ -560,6 +561,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     const avant = await liste()
     await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
     const ouverte = await screen.findByRole('dialog', {}, LONG)
+    await ouvrirGroupe('origine')
     const montant = await within(ouverte).findByRole('textbox', { name: /^Montant estimé/ })
     await userEvent.type(montant, '1000')
     await userEvent.tab()
