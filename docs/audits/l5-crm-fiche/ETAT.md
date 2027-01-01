@@ -16,6 +16,28 @@
 - À dire à la session suivi : rendre `/crm/relances` sombre en thème sombre (décision 1).
 - Ensuite : la fiche du lead, maquette montrée à Reda avant tout code d'écran.
 
+### Relevé du 01/01/2027, 02:30 UTC environ (heure non relue : voir `git log`)
+
+- Sessions cloud NEUVES (les deux anciennes sont arrêtées) : serveur `session_011QAenaScmyLzPMTjz4pysJ`, écran
+  `session_011QAenaudyF9EZkT3JcHoHo` ; on leur écrit par leur titre (« CRM L5 liste-fin : serveur » / « : écran »),
+  on les lit par `mcp__claude-code-remote__list_events`. Reda autorise jusqu'à quatre sessions : deux cartes proposées
+  (« serveur, restes hors liste », « fiche, avant la maquette »), pas démarrées.
+- **PR 1817** ouverte (`l5-crm-fiche/liste-fin`), CI verte à `ae736367fc`, fusion automatique NON demandée.
+- Essai sur l'ERP d'essai (`preuves-crm-fiche/essai-liste-fin.md`) : 31 PASS, 7 ECHEC. Vérificateur
+  (`preuves-crm-fiche/taches-prouvees-pr1817.md`) : 6 prouvées (274, 298, 300, 301, 306, 310 — la 310 est contredite par
+  l'essai : tout se monte sans geste au téléphone), 18 partielles. Bloquants renvoyés aux sessions : nombre de fiches
+  masquées absent, cartes montées sans geste au téléphone.
+- Quatre tests d'écran hors lot, cassés par le passage à 2027, sont réparés dans la 1817 (horloge figée, tests seuls).
+- Densité : la maquette n'a pas l'en-tête de l'ERP (53 px). « Fini quand » amendés proposés dans le verdict du
+  vérificateur, à faire accepter par Reda au rapport de fusion ; question du bouton flottant au téléphone (5 leads
+  contre 8 dans la maquette).
+- Demandes de la session suivi (`local_99b4e8d6-…`) : deux clés dans `_FAMILLE_PAR_CLE` de `tests_scission_golden.py`
+  (confiées à la session serveur, pour la 1817) ; L5S-286 : entrée de rail et route « Contrôle » dans
+  `module.config.jsx`, à faire avec L5F-291 ; plus tard : relire le diff de ses huit fichiers de gel (D-SUIVI-18),
+  six phrases « touche → étape » (L5S-273), `_lignes_deja_annulees`.
+- Tris : `lots/TRI-SERVEUR.md` (44 tâches) et `lots/TRI-FICHE-ECRAN.md` (82 tâches), aucune question H.
+- Docker a été démarré sur le poste pour `livrer.sh`.
+
 ## Section précédente (28/12/2026, 21:40 UTC — arrêt sur consigne de Reda, quota de la semaine à 99 %)
 
 Consigne de Reda (28/12, 21:32 UTC) : plus aucune nouvelle tâche, tout sauvegarder, fusionner le plus possible, une seule et dernière PR par session.
