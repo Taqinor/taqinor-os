@@ -1103,8 +1103,7 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     etape = marquer_etape_relance(
         etape, user, RelanceEtape.Statut.FAIT, note=_note_reponse(spec, note),
         outcome=spec['outcome'], body=body, suite=False)
-    # La pause vaut pour TOUT le suivi ouvert de la fiche, pas pour la seule
-    # étape répondue : l'historique ci-dessous l'affirme.
+    # TOUT le suivi ouvert de la fiche : l'historique l'affirme plus bas.
     en_suivi = bool(mettre_en_pause_le_suivi(lead, user)) or (
         etape.cadence == 'apres_devis' and not est_etape_de_visite(etape))
     arreter_cadence(
