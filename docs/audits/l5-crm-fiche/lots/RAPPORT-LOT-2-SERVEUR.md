@@ -2,28 +2,65 @@
 
 État au 01/01/2027. Parti de `main` 3586b18780. Aucune PR, aucune migration, rien écrit dans `frontend/`.
 
-## À trancher avant la suite : des empreintes de gel à bouger
+## À trancher
 
-Dix tâches changent un corps figé ou ajoutent une route figée. Rien n'est régénéré. Accord demandé, symbole par symbole :
+1. **L5F-068 : arrêté, rien de poussé. C'est la condition 3 du suivi qui bloque.** Elle demande deux choses qui se
+   contredisent : « effets strictement identiques à aujourd'hui » et « l'interaction ne ferme aucune étape de relance par
+   elle-même ». Aujourd'hui, `log-interaction` en ferme déjà. Essai sur le code actuel, lead Contacté avec deux étapes ouvertes :
 
-| Tâche | Gel | Ce qui bougerait |
+   | Résultat envoyé (appel, e-mail ou WhatsApp) | Plan après l'envoi |
+   |---|---|
+   | aucun, `non_joint`, `rappel` sans date | inchangé |
+   | `joint`, `interesse` | les deux étapes annulées, une étape « Appeler le client… » posée |
+   | `refuse` | les deux étapes annulées, « Décider la suite » posée |
+   | `visite_acceptee` | les deux étapes annulées, étape `planifier` posée |
+
+   Cela vient des récepteurs de `receivers.py` et du moteur du suivi ; je n'y touche pas. Question au suivi : la condition
+   veut-elle dire « 068 n'ajoute aucune fermeture », les effets d'aujourd'hui restant tels quels ?
+   Si oui, le code est écrit et essayé en local : `stage` passe par le `LeadSerializer` et le `perform_update` de la fiche,
+   `relance_date` est refusée en 400 quand une étape est ouverte, tout est dans une seule transaction. Ses tests des
+   conditions 1 et 2 sont verts, ceux de la 3 aussi avec un résultat `non_joint`. À savoir avant de dire oui :
+   - sans plan ouvert, `joint` pose lui-même une étape ; une `relance_date` du même envoi déplace alors cette étape neuve,
+     comme le fait la fiche ;
+   - vers le Froid il faut un champ de plus, `parc_raison` (même nom que sur la fiche), refusé en 400 s'il manque ; la fiche,
+     elle, répond 409 ;
+   - Perdu n'est pas une étape : il n'est pas accepté dans cet envoi.
+
+2. **L5F-069 : la route est faite, il lui faut un appel de l'écran.** La garde « aucune route servie sans appelant » est rouge
+   tant que `frontend/src` n'appelle pas `POST leads/<id>/discussion-ouverte/`. Elle est donc poussée À PART, après le commit
+   « prêt pour refusion ». À reprendre avec l'écran qui l'appelle.
+
+3. **L5F-071 reste ouverte**, comme convenu. Écarts trouvés par le test, plus bas.
+
+## Empreintes bougées, avec l'accord de l'orchestrateur
+
+Une par une, jamais par `UPDATE_GOLDEN`. Aucune capture HTTP n'a changé.
+
+| Tâche | Gel | Symboles |
 |---|---|---|
+| L5F-295 | `services_split_ast.json` | `desaccepter_devis_du_lead` |
 | L5F-033 | `ast__serializers.py.json` | `SiteProfileSerializer`, `AppointmentSerializer`, `PointContactSerializer`, `SavedViewSerializer` |
-| L5F-034 | aucun (déplacement) | attend 033 |
+| L5F-033 | `serialiseur__SiteProfileSerializer.json`, `serialiseur__AppointmentSerializer.json`, `serialiseur__PointContactSerializer.json` | **trois fichiers absents de ma demande** : la classe du champ `client` ou `lead` devient `CompanyScopedPrimaryKeyRelatedField` |
 | L5F-046 | `ast__views.py.json` | `_annoter_prochaine_touche` retirée, `get_queryset` |
 | L5F-058 | `ast__views.py.json` | `_chantier_map`, `export_xlsx` |
-| L5F-068 | `ast__views.py.json` | `log_interaction` |
-| L5F-069 | routes figées (`routes__LeadViewSet.json`, `_URL_A_PLAT`) | une route de plus, ou `log_interaction` si on passe par elle |
 | L5F-070 | `ast__views.py.json` | `epingler`, `desepingler` |
-| L5F-071 | `services_split_ast.json` | `apply_bulk_action` (déjà refusé au lot 1) |
-| L5F-073 | `ast__views.py.json` | la description de `bulk` (elle compte dans l'empreinte) |
-| L5F-295 | `services_split_ast.json` | `desaccepter_devis_du_lead` |
+| L5F-073 | `ast__views.py.json` | `bulk` (description seule) |
+| L5F-069 (à part) | `routes__LeadViewSet.json`, `permissions__LeadViewSet.json`, `_URL_A_PLAT` | lignes de `discussion_ouverte` ajoutées, 358 routes deviennent 360 ; aucune ligne existante ne bouge |
 
-Proposition : oui pour tout sauf 071, où je n'écris que le test qui compare les deux chemins (la tâche reste ouverte).
-Les empreintes seraient changées une par une, jamais par `UPDATE_GOLDEN`. Les captures HTTP ne bougeraient pas.
+## L5F-295 : chaque transition, avant et après
 
-L5F-068 demande aussi de montrer le corps à la campagne suivi avant de coder. Proposition : `log-interaction` accepte en plus
-`stage` (clé d'étape) et `relance_date` (date), facultatifs ; sans eux, rien ne change.
+Cas : V1 acceptée, révisée en V2, V2 signée, puis le lead sort de « Signé ».
+
+| Devis | Avant | Maintenant |
+|---|---|---|
+| V2 | `accepte` → `envoye` | pareil |
+| V1, remplacée par V2 | restait `accepte`, et le lead la retenait | **`accepte` → `envoye`**, toujours inactive et remplacée par V2 |
+| Variante refusée d'office par la signature de la V1, un autre jour que celle de la V2 | restait `refuse` | **`refuse` → `envoye`, de nouveau active** : effet de l'annulation de l'acceptation de la V1, inséparable |
+| La même, quand les deux signatures sont du même jour | `refuse` → `envoye` | pareil |
+| Variante refusée par le client | `refuse` | pareil |
+
+Aucun rappel n'est créé. Une seconde note d'annulation est écrite, pour la V1. Si la V1 porte une facture, la sortie est refusée
+(409), comme pour tout devis facturé.
 
 ## Fait
 
@@ -35,17 +72,35 @@ L5F-068 demande aussi de montrer le corps à la campagne suivi avant de coder. P
 | L5F-060 | `crm.selectors.rang_etape`, lu par `recouvrement.py`. Contrat d'import « CRM vers `ventes.models` », 160 modules nommés. | 23 contrats tenus ; un import interdit écrit exprès le rend rouge ; un module neuf oublié rougit `test_importlinter_crm_vues` |
 | L5F-074 | `models_*.py` et `*_views.py` du CRM comptent dans l'empreinte de la carte ; la carte dit où vit chaque module. | `test_codemap_fingerprint` ; `--check` vert |
 | L5F-289 | Reportée au plan transverse (`L5F289`), avec les clauses que la garde des plans exige. | `docs/plans/PLAN_AUDIT_TRANSVERSE.md` |
+| L5F-295 | Sortir de « Signé » défait aussi l'acceptation des versions remplacées. | deux tests de `tests_sortie_signe_desaccepte` rouges sur `main`, verts après |
+| L5F-033 | Le contrôle de société des quatre sérialiseurs passe par le mixin commun ; quatre lignes de dette retirées de `fk_scoping_allow.txt`. | les onze réponses figées de `tests_l5f033_portee_validateurs` inchangées |
+| L5F-034 | Les quatre sérialiseurs rangés dans `serializers_referentiels.py` et `serializers_journal.py`. Déplacement pur. | schéma et contrat identiques |
+| L5F-046 | La liste lit la prochaine étape par le sélecteur du suivi ; la copie locale est supprimée. Seule différence : à date égale, l'ordre est départagé par l'identifiant. | `tests_cockpit_file`, budgets de requêtes |
+| L5F-058 | Les vues du lead ne lisent plus `Devis` en direct ; le contrat d'import n'a plus d'exception. | `test_importlinter_crm_vues` ; 23 contrats tenus |
+| L5F-070 | `epingler` et `desepingler` partagent leur corps. Le premier contact avait déjà une seule pose ; un test l'impose. | `test_chatter_pin`, `tests_mry19_premier_contact` |
+| L5F-073 | La description de l'action en masse cite `fiche_bulk.apply_bulk_action`. Les deux ordres de repli de la consommation sont écrits dans un test. | `tests_ciq405_entrees_ci` |
+| Test de L5F-071 | « Perdu » puis « rouvert », par la fiche et en masse, comparés champ par champ. | `tests_bulk` |
 | Demande 2 du suivi | `_lignes_deja_annulees` reconnaît aussi « : étape « X » ( ». | `tests_mry19_premier_contact` rouge avant, vert après |
 
 Précisions :
 - **Écran, détail du score** : des lignes peuvent être négatives (`bornage`, `evolution`, `ajustement`). `IdentityRail.jsx` les
   affiche bien ; `scoreTooltip.js` écrit `+` devant chaque nombre : une fiche à moins de trois lignes positives montrerait
   « +-4 ». À corriger côté écran.
-- **L5F-060, deux exceptions nommées** : `liste_views` et `masse_export_views`, que L5F-058 retire. Les « deux raccourcis vers
-  la comptabilité » n'existent plus : aucun module du CRM n'importe `apps.compta`. Rien à déclarer.
+- **L5F-060** : les deux exceptions nommées (`liste_views`, `masse_export_views`) ont disparu avec L5F-058. Les « deux
+  raccourcis vers la comptabilité » n'existent plus : aucun module du CRM n'importe `apps.compta`.
 - **L5F-060, le tri se trompait** : `recouvrement.py` lisait bien le rang d'étape, par le nom privé `_rang_funnel`.
 - **L5F-074, conséquence** : toute modification d'une vue du CRM demande maintenant
   `python scripts/codemap_fingerprint.py --write`, et deux branches qui en touchent une se croisent sur cette ligne.
+
+- **L5F-033** : le mixin commun seul laissait un super-utilisateur sans société créer une ligne (400 devenait 201).
+  `_LeadDeLaSocieteMixin` garde le refus d'avant.
+- **L5F-046** : un commentaire de `cadence_selectors.py` (fichier du suivi) cite encore l'ancien nom. Je n'y ai pas touché.
+- **L5F-071, écarts de l'action en masse** : elle n'écrit ni l'auteur ni la date de modification, ni les champs saisis à la
+  main, ni le score. Et la fiche rouverte garde son motif de perte, alors que l'action en masse l'efface. Les relances, elles,
+  finissent identiques.
+- **L5F-073, l'ordre est le même, avec un écart à décider** : un relevé de moins de 12 mois est annoncé comme LA source par le
+  devis automatique, alors que le moteur reçoit aussi le kWh saisi et choisit. Un cas réel : à inscrire comme tâche. L'autre
+  écart (facture sans contrat basse tension) est voulu (ALEA47). Les deux sont dans le test.
 
 ## Fusion de `main` (4f1bf4691a) et gel changé, à dire au suivi
 
@@ -53,13 +108,6 @@ Précisions :
 - `_FAMILLE_PAR_PARENT` reçoit `'ligne': 'etape'`. **Un seul gel change** :
   `apps/crm/golden/scission_crm_http/POST_relance-etapes_sauter.json`, un seul champ
   (`corps.file.lignes_ajoutees[0].ligne.id`) : `objet:ligne?#1` devient `etape#5`. Commit à part.
-- L'accord demandé en tête de ce rapport n'est pas encore reçu : les dix tâches du tableau restent en attente.
-
-## L5F-295 : défaut confirmé, correction prête, pas poussée
-
-V1 acceptée, révisée, V2 signée, puis sortie de « Signé » : la V2 repasse « envoyé », la V1 reste « accepté » et le lead la
-retient. Test écrit : rouge sur `main`. Correction essayée en local (la V1 remplacée suit la V2) : test vert, seul le gel de
-`desaccepter_devis_du_lead` rougit. Si la V1 porte une facture, la sortie serait refusée (409) comme pour tout devis facturé.
 
 ## Demandes du suivi
 
@@ -82,7 +130,10 @@ retient. Test écrit : rouge sur `main`. Correction essayée en local (la V1 rem
 
 ## Contrôles
 
-- Tests des modules touchés : 888 joués, 16 rouges. Les mêmes 16 sont rouges sur `main` ici (pièces PDF, pas de stockage
-  MinIO dans cet environnement) ; la CI les juge.
+- Suites entières `apps.crm` et `apps.installations` : 10 165 tests, 21 rouges en parallèle. Rejoués seuls : 15 restent rouges,
+  les mêmes 15 sur `main` ici (pièces jointes et PDF, pas de stockage MinIO) ; les 6 autres, des tests de concurrence,
+  passent. La CI juge.
+- Schéma, contrat et empreinte de la carte régénérés par leurs scripts ; `lint-imports` : 23 contrats tenus, aucun rompu.
 - Gardes `stage-names` : deux rouges propres à cette machine (`test_nightly_qa_scripts` : PowerShell absent ;
   `test_ci_guards` : tests Node de la feuille de style « non jugés » ici). Aucun fichier de ces gardes n'est touché.
+  Au commit de L5F-069, deux de plus : la garde des routes sans appelant et son propre test.
