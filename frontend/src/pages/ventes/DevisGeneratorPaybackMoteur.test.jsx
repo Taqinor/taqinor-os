@@ -714,6 +714,7 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
         expect(badge(container), `${document_} retouché`).toEqual(retouche)
       }, { timeout: 8000, interval: 400 })
       unmount()
+      window.localStorage.clear() // V-E-12 : sinon la quantité retouchée revient à l'ouverture suivante
     }
   }, 60000)
 

@@ -3,12 +3,13 @@
 // édition sur SON id (DevisGenerator monté avec editId). Droits lus de
 // l'exemple COMMITTÉ `devis_modifiabilite.json` (PACT10).
 // Run : npx vitest run src/pages/crm/leads/LeadDevisPanelEdition.test.jsx
+import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 // EDC (gardes CI) : fabriques partagées — src/test/mocksApiDevis.js.
@@ -34,6 +35,9 @@ import ventesApi from '../../../api/ventesApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { toast } from '../../../ui/confirm'
 import LeadDevisPanel from './LeadDevisPanel'
+import ConfirmProvider from '../../../providers/ConfirmProvider'
+import DevisTab from '../../../features/crm/workspace/DevisTab'
+import { leadState } from '../../../test/devisTabHarness'
 
 const LEAD = { id: 77, nom: 'Khalid' }
 
@@ -362,4 +366,48 @@ describe('EDC10 — largeur du générateur embarqué dans le panneau', () => {
       expect(regle('.gen-root').style.getPropertyValue('container-type')).toBe('inline-size')
     } finally { style.remove() }
   })
+})
+
+// ═══ V-E-18 — « Le chemin "fiche lead → devis → WhatsApp" reste à 4 clics, 0 champ, 0 changement de page. »
+// Les vrais écrans (onglet Devis, panneau, boîte d'envoi) reliés comme dans LeadWorkspace ; chaque clic passe par
+// `cliquer`. Le 4e est l'envoi DANS WhatsApp, hors de l'ERP : compté, pas joué. ═══
+const ENVOI_DANS_WHATSAPP = 1
+const etat = leadState()
+
+function FicheLead() {
+  const [mode, setMode] = useState(null)
+  return (
+    <>
+      <output data-testid="adresse">{useLocation().pathname}</output>
+      <DevisTab state={etat} wa={{ selected: [], langue: 'fr', preview: null }} onAction={(nom, intention) => nom === 'open-devis' && setMode(intention?.mode ?? intention)} />
+      {mode && <LeadDevisPanel lead={etat.server} mode={mode} onClose={() => setMode(null)} onDevisChanged={() => {}} />}
+    </>
+  )
+}
+
+it('fiche lead → devis → WhatsApp : 4 clics, 0 champ, 0 changement de page', async () => {
+  const user = userEvent.setup()
+  const devis = { ...exempleContrat('ventes', 'devis_modifiabilite', 'exemple_brouillon'), id: 42 }
+  ventesApi.creerDevisAuto.mockResolvedValue({ data: { devis, ...devis, alertes: [] } })
+  ventesApi.getDevisById.mockResolvedValue({ data: devis })
+  ventesApi.getProposalPdf.mockImplementation(() => new Promise(() => {})) // le dessin du PDF n'entre dans aucun clic
+  ventesApi.shareLinkDevis = vi.fn().mockResolvedValue({ data: { token: 'tok', path: '/proposition/karim/tok', niveau: 'standard' } })
+  const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+  const saisies = vi.fn()
+  document.addEventListener('input', saisies)
+  let clics = 0
+  const cliquer = async (bouton) => { clics += 1; await user.click(bouton) }
+  render(
+    <Provider store={configureStore({ reducer: { r: (x = {}) => x } })}>
+      <MemoryRouter initialEntries={['/crm/leads/7']}><ConfirmProvider><FicheLead /></ConfirmProvider></MemoryRouter>
+    </Provider>,
+  )
+  await cliquer(screen.getByRole('button', { name: 'Devis automatique' }))
+  await cliquer(await screen.findByTestId('ldp-envoyer'))
+  await cliquer(await screen.findByRole('button', { name: 'WhatsApp' }))
+  await waitFor(() => expect(ouvrir).toHaveBeenCalledWith(expect.stringMatching(/wa\.me|whatsapp/), '_blank', 'noopener'))
+  expect(clics + ENVOI_DANS_WHATSAPP).toBe(4)
+  expect(saisies).not.toHaveBeenCalled()
+  expect(screen.getByTestId('adresse')).toHaveTextContent('/crm/leads/7')
+  document.removeEventListener('input', saisies)
 })
