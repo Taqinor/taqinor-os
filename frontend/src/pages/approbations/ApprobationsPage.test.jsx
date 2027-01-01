@@ -372,6 +372,14 @@ describe('ApprobationsPage — L5 L2-1 qui peut révoquer une délégation', () 
     expect(await ouvrir(1, 'normal')).toBeInTheDocument()
   })
 
+  it('un responsable tiers peut la révoquer', async () => {
+    expect(await ouvrir(9, 'responsable')).toBeInTheDocument()
+  })
+
+  it('un compte tiers de palier limité ne le peut pas', async () => {
+    expect(await ouvrir(9, 'normal')).toBeNull()
+  })
+
   it('un administrateur tiers peut la révoquer', async () => {
     expect(await ouvrir(9, 'admin')).toBeInTheDocument()
   })

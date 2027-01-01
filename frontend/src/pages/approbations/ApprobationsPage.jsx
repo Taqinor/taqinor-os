@@ -84,7 +84,7 @@ function DelegationsTab() {
   const { confirmDelete } = useConfirmDialog()
   const currentUserId = useSelector((s) => s.auth.user?.id)
   // `role` porte le palier de menu (`menu_tier`) servi par le serveur.
-  const estAdmin = useSelector((s) => s.auth.role === 'admin')
+  const palier = useSelector((s) => s.auth.role)
   const [delegations, setDelegations] = useState([])
   const [users, setUsers] = useState([])
   const [choixRefuse, setChoixRefuse] = useState(false)
@@ -201,8 +201,10 @@ function DelegationsTab() {
           {new Date(d.date_debut).toLocaleDateString('fr-FR')} → {new Date(d.date_fin).toLocaleDateString('fr-FR')}
         </span>
       </span>
-      {/* Le serveur réserve ce geste au délégant et à l'administrateur. */}
-      {(estAdmin || d.delegant === currentUserId) && (
+      {/* Même règle que le serveur : le délégant, l'administrateur, et un
+          responsable qui n'est pas lui-même le suppléant. */}
+      {(palier === 'admin' || d.delegant === currentUserId
+        || (palier === 'responsable' && d.suppleant !== currentUserId)) && (
         <Button
           size="sm" variant="ghost"
           onClick={() => revoke(d)}
