@@ -225,7 +225,7 @@ describe('RolesManagement — axe « Applications visibles » (ODY26)', () => {
    d'activation dit « dans l'éditeur des rôles, coche « Tâches » ») : jamais son
    code brut dans le groupe « Autres ». */
 describe('RolesManagement — case « Tâches » (TCH130)', () => {
-  it('range `taches_voir` dans le groupe « Tâches », libellé « Tâches »', async () => {
+  it('range `taches_voir` dans le groupe « Tâches », avec un nom', async () => {
     rolesApiMock.getRoles.mockResolvedValue({ data: ROLES })
     rolesApiMock.getPermissionsDisponibles.mockResolvedValueOnce({
       data: { permissions: ['crm_voir', 'taches_voir'], modules: { taches_voir: 'taches' } },
@@ -238,7 +238,7 @@ describe('RolesManagement — case « Tâches » (TCH130)', () => {
     const titre = await screen.findByText('Tâches', { selector: '[class*="uppercase"]' })
     const carte = titre.closest('.shadow-none')
     expect(within(carte).getByRole('checkbox')).toBeInTheDocument()
-    expect(within(carte).getByText('Tâches', { selector: 'label' })).toBeInTheDocument()
+    expect(within(carte).getByText('Ouvrir ses tâches et son agenda', { selector: 'label' })).toBeInTheDocument()
     expect(screen.queryByText('Autres')).toBeNull()
     expect(screen.queryByText('taches_voir')).toBeNull()
   })
@@ -281,8 +281,8 @@ describe('RolesManagement — rôle plus large que le sien', () => {
 
     await user.click(within(ligne('Commercial')).getByRole('button', { name: 'Voir' }))
     expect(screen.getByText(raison)).toBeInTheDocument()
-    expect(screen.getByLabelText('Créer')).toBeChecked()
-    expect(screen.getByLabelText('Créer')).toBeDisabled()
+    expect(screen.getByLabelText('Créer un client')).toBeChecked()
+    expect(screen.getByLabelText('Créer un client')).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Fermer' })).toBeEnabled()
   })

@@ -24,7 +24,7 @@ function FiltresComptes({ roles, filtre, onChange }) {
         <option value="">Tous les droits</option>
         {PERMISSION_GROUPS.map((g) => (
           <optgroup key={g.label} label={g.label}>
-            {g.codes.map((c) => <option key={c.code} value={c.code}>{`${g.label.replace(/ \(.*\)$/, '')} : ${c.label}`}</option>)}
+            {g.codes.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </optgroup>
         ))}
       </select>

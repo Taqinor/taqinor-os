@@ -1063,7 +1063,7 @@ describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
     const { user, fenetre } = await ouvrir()
     expect(fenetre.querySelectorAll('input:not([type=hidden])')).toHaveLength(1)
     expect(within(fenetre).getByRole('combobox')).toHaveTextContent('Lecture seule')
-    expect(within(fenetre).getByText('Lit seulement : CRM.')).toBeInTheDocument()
+    expect(within(fenetre).getByText('Lit seulement : Clients.')).toBeInTheDocument()
     await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'salma.b@x.ma')
     expect(within(fenetre).queryByText(/lue par plusieurs personnes/)).toBeNull()
     await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
@@ -1076,7 +1076,7 @@ describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
 
   it('la phrase dit ce que le rôle fait et ce qu’il lit, même hors des cartes de l’éditeur', () => {
     expect(phraseDuRole({ permissions: ['visites_voir', 'visites_creer', 'prix_vente_voir', 'kb_voir', 'stock_voir'] }))
-      .toBe("Travaille dans : Visites. Lit seulement : Stock et Base d'aide.")
+      .toBe("Travaille dans : Visites techniques. Lit seulement : Stock et Base d'aide.")
     expect(phraseDuRole({ permissions: [] })).toBe("N'ouvre aucune application pour le moment.")
   })
 
@@ -1258,7 +1258,7 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await ligneDe(container, 'sami')
     const noms = () => [...container.querySelectorAll('table tbody tr')].map((tr) => ['demo_admin', 'nour', 'sami'].find((n) => tr.textContent.includes(n)))
     await user.selectOptions(screen.getByLabelText('Filtrer par droit'),
-      screen.getByRole('option', { name: "Données sensibles : Voir prix d'achat & marges" }))
+      screen.getByRole('option', { name: "Voir les prix d'achat et les marges" }))
     await waitFor(() => expect(noms()).toEqual(['demo_admin', 'nour']))
     await user.selectOptions(screen.getByLabelText('Filtrer par rôle'), 'Administrateur')
     await waitFor(() => expect(noms()).toEqual(['demo_admin']))
