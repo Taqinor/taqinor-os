@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5569, operations: 8457, components: 4361}
+counts: {paths: 5571, operations: 8459, components: 4361}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2820,6 +2820,7 @@ operations:
 - put /api/django/records/attachments/{id}/ -> django_records_attachments_update
 - get /api/django/records/attachments/{id}/download/ -> django_records_attachments_download_retrieve
 - patch /api/django/records/attachments/{id}/phase/ -> django_records_attachments_phase_partial_update
+- post /api/django/records/attachments/{id}/restaurer/ -> django_records_attachments_restaurer_create
 - get /api/django/records/comments/ -> django_records_comments_list
 - post /api/django/records/comments/ -> django_records_comments_create
 - delete /api/django/records/comments/{id}/ -> django_records_comments_destroy
@@ -7050,6 +7051,7 @@ operations:
 - put /api/v1/records/attachments/{id}/ -> v1_records_attachments_update
 - get /api/v1/records/attachments/{id}/download/ -> v1_records_attachments_download_retrieve
 - patch /api/v1/records/attachments/{id}/phase/ -> v1_records_attachments_phase_partial_update
+- post /api/v1/records/attachments/{id}/restaurer/ -> v1_records_attachments_restaurer_create
 - get /api/v1/records/comments/ -> v1_records_comments_list
 - post /api/v1/records/comments/ -> v1_records_comments_create
 - delete /api/v1/records/comments/{id}/ -> v1_records_comments_destroy
