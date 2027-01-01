@@ -838,8 +838,21 @@ def _lignes_par_type(par_type):
     return lignes
 
 
-def _premier_contact(portee, owner, debut, maintenant, sla, company, ouvres):
-    """Leads CRÉÉS sur la période (hors miroir Odoo). Deux horloges, chacune
+def _leads_arrives(portee, owner, debut):
+    """Les leads créés depuis ``debut`` (hors miroir Odoo). UNE requête."""
+    from .models import Lead
+
+    leads = (portee.filter(date_creation__gte=_debut_du_jour(debut))
+             .exclude(source=Lead.Source.ODOO_IMPORT_TEST))
+    if owner is not None:
+        leads = leads.filter(owner_id=owner)
+    return list(leads.only('id', 'date_creation', 'first_contacted_at',
+                           'stage', 'perdu', 'ne_plus_contacter'))
+
+
+def _premier_contact(portee, owner, debut, maintenant, sla, company, ouvres,
+                     *, leads=None):
+    """Leads CRÉÉS sur la période (``leads`` : déjà lus par l'appelant) (hors miroir Odoo). Deux horloges, chacune
     à sa place (contrat, ``notes.premier_contact``) :
 
     * le DÉLAI (``dans_le_delai``, ``plus_longue_attente_heures``) : la
@@ -849,19 +862,15 @@ def _premier_contact(portee, owner, debut, maintenant, sla, company, ouvres):
       (``horaires.minutes_ouvrees_entre``) — le KPI « rappelé en moins de
       5 min ouvrées » ; la médiane, jamais la moyenne."""
     from . import horaires, stages
-    from .models import Lead
     from .selectors import _mediane
 
-    leads = (portee.filter(date_creation__gte=_debut_du_jour(debut))
-             .exclude(source=Lead.Source.ODOO_IMPORT_TEST))
-    if owner is not None:
-        leads = leads.filter(owner_id=owner)
+    if leads is None:
+        leads = _leads_arrives(portee, owner, debut)
     nouveaux = 0
     delais = []
     dans_le_delai = 0
     attentes = []
-    for lead in leads.only('id', 'date_creation', 'first_contacted_at',
-                           'stage', 'perdu', 'ne_plus_contacter'):
+    for lead in leads:
         nouveaux += 1
         if lead.first_contacted_at is not None:
             delais.append(horaires.minutes_ouvrees_entre(
@@ -1102,6 +1111,7 @@ def controle_vide(raison):
         'premier_contact': {'nouveaux': 0, 'dans_le_delai': 0,
                             'mediane_minutes': None, 'delai_heures': None,
                             'plus_longue_attente_heures': None},
+        'periode_precedente': None,
         'resultats': {'visites_planifiees': 0, 'devis_envoyes': 0,
                       'devis_acceptes': 0},
         'cohorte_hebdo': [],
@@ -1169,14 +1179,15 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     with horaires.cache_local():
         # Les étapes dues sur les DEUX périodes (courante et précédente),
         # annulations du moteur exclues du dénominateur ; et, dans la MÊME
-        # requête, les étapes retirées pendant la période (L5S-067).
+        # requête, les étapes retirées pendant l'une ou l'autre (L5S-067).
         annulee = Q(statut=RelanceEtape.Statut.ANNULEE)
         lues = list(
             RelanceEtape.objects
             .filter(company=company, lead_id__in=portee_ids)
             .filter((Q(due_date__gte=debut_precedent, due_date__lte=today)
                      & ~annulee)
-                    | (annulee & Q(traite_le__gte=_debut_du_jour(debut))))
+                    | (annulee & Q(traite_le__gte=_debut_du_jour(
+                        debut_precedent))))
             .only('id', 'lead', 'statut', 'due_date', 'due_at',
                   'traite_le', 'created_at', 'cadence_depart', 'cle',
                   'libelle', 'cadence', 'canal', 'outcome', 'nb_reports'))
@@ -1221,11 +1232,17 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                       if owner is None or proprietaire.get(e.lead_id) == owner]
         cases, en_retard_du_jour, verdict, par_type = _mesure_de_la_periode(
             periode, today, absences, proprietaire, ouvres)
+        retirees = [e for e in retirees
+                    if owner is None or proprietaire.get(e.lead_id) == owner]
+        bascule = _debut_du_jour(debut)
         sorts = controle_listes.etapes_par_sort(
-            periode,
-            [e for e in retirees
-             if owner is None or proprietaire.get(e.lead_id) == owner],
+            periode, [e for e in retirees if e.traite_le >= bascule],
             _reportees_de_la_periode(reports, debut, today, owner))
+        sorts_precedents = controle_listes.etapes_par_sort(
+            precedente, [e for e in retirees if e.traite_le < bascule],
+            _reportees_de_la_periode(
+                reports, debut_precedent,
+                debut - datetime.timedelta(days=1), owner))
         verdict['comptes'] = controle_listes.comptes(sorts)
         echus = _standby_echus(standby, today, absences, ouvres)
         froids = controle_listes.mises_au_froid(company, portee_ids, today)
@@ -1292,8 +1309,13 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                         case, en_retard_du_jour.get(jour, 0)),
                 })
 
-        premier_contact = _premier_contact(
-            portee, owner, debut, maintenant, sla, company, ouvres)
+        arrives = _leads_arrives(portee, owner, debut_precedent)
+        premier_contact, contact_precedent = (
+            _premier_contact(portee, owner, debut, maintenant, sla, company,
+                             ouvres, leads=leads)
+            for leads in (
+                [x for x in arrives if x.date_creation >= bascule],
+                [x for x in arrives if x.date_creation < bascule]))
         precedent_pct = _a_temps_pct(precedente, today, absences,
                                      proprietaire, ouvres)
 
@@ -1309,6 +1331,9 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             periode_tous, en_retard, today, absences, proprietaire, ouvres,
             commerciaux, precedente_tous)
 
+    resultats, resultats_cumules = (
+        _resultats(company, portee, owner, depuis)
+        for depuis in (debut, debut_precedent))
     return {
         'periode_jours': jours,
         'owner': owner,
@@ -1340,7 +1365,12 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'exceptions': exceptions,
         'par_type': _lignes_par_type(par_type),
         'premier_contact': premier_contact,
-        'resultats': _resultats(company, portee, owner, debut),
+        'resultats': resultats,
+        'periode_precedente': controle_listes.periode_precedente(
+            debut_precedent, debut, sorts_precedents, contact_precedent,
+            (resultats_cumules, resultats),
+            controle_listes.passages_au_froid_avant(
+                company, portee_ids, owner, today)),
         # CADV65 — additif : la cohorte hebdomadaire (créés → joints → devis).
         'cohorte_hebdo': _cohorte_hebdo(company, portee, owner, debut),
         'definition_joint': DEFINITION_JOINT,

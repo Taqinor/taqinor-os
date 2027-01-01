@@ -36,6 +36,7 @@ from apps.crm import controle_listes as cl
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import suite_touche as st
+from apps.crm.cadence_reperes import journaliser_mise_au_froid
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
@@ -379,7 +380,7 @@ class BudgetDesListesTests(_JeuDesListes):
                 self.assertGreater(grosse[cle][2], pleine[cle][2])
                 # Mesuré : une page d'étapes lit ses lignes en une requête de
                 # plus que les listes d'exceptions, déjà lues pour le nombre.
-                attendu = 29 if cle in cl.SORTS else 28
+                attendu = 34 if cle in cl.SORTS else 33
                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
                                  (attendu, attendu))
 
@@ -438,6 +439,84 @@ class ReperesDesPourcentagesTests(_BaseControle):
             jours = [_jour(d) for d in range(debut, fin + 1)]
             self.assertEqual(len(jours), 14)
             self.assertEqual(sum(j.weekday() < 5 for j in jours), 10)
+
+
+class PeriodePrecedenteTests(_BaseControle):
+    """Besoin 2 de l'écran Contrôle — ``periode_precedente`` : les mêmes
+    nombres, sur les quatorze jours d'avant (``_jour(-27)`` à ``_jour(-14)``)."""
+
+    def _avant(self, **kw):
+        return self._controle(**kw)['periode_precedente']
+
+    def test_chaque_etape_est_comptee_dans_sa_periode(self):
+        lead = self._lead()
+        self._suivi(lead)
+        self._fait(lead, _jour(-27))
+        self._fait(lead, _jour(-14))
+        self._fait(lead, _jour(-28))                     # un jour trop tôt
+        self._fait(lead, _jour(-13))                     # période courante
+        self._fait(lead, _jour(-15), outcome='non_joint')
+        for retiree_le in (-20, -2):
+            etape = self._etape(
+                lead, _jour(-20), statut=RelanceEtape.Statut.ANNULEE)
+            RelanceEtape.objects.filter(pk=etape.pk).update(
+                traite_le=_a(retiree_le, 10))
+        controle = self._controle()
+        avant, courant = (controle['periode_precedente'],
+                          controle['verdict']['comptes'])
+        self.assertEqual((avant['du'], avant['au']),
+                         (_jour(-27).isoformat(), _jour(-14).isoformat()))
+        self.assertEqual(
+            {cle: n for cle, n in avant['comptes'].items() if n},
+            {'total': 4, 'faites': 2, 'tentees_sans_joindre': 1, 'retirees': 1})
+        self.assertEqual((courant['faites'], courant['retirees']), (1, 1))
+
+    def test_les_arrivees_et_leur_premier_contact(self):
+        for jours, minutes in ((-15, 30), (-15, 50), (-2, 10)):
+            lead = self._lead(cree_le=_a(jours, 10))
+            Lead.objects.filter(pk=lead.pk).update(
+                first_contacted_at=_a(jours, 10)
+                + datetime.timedelta(minutes=minutes))
+        controle = self._controle()
+        self.assertEqual(controle['periode_precedente']['premier_contact'], {
+            'nouveaux': 2, 'dans_le_delai': 2, 'mediane_minutes': 40})
+        self.assertEqual(controle['premier_contact']['nouveaux'], 1)
+        self.assertEqual(controle['premier_contact']['mediane_minutes'], 10)
+
+    def test_les_resultats_ne_comptent_pas_la_periode_courante(self):
+        from apps.visites.models import VisiteTerrain
+
+        lead = self._lead()
+        self._suivi(lead)
+        for jours in (-20, -1):
+            visite = VisiteTerrain.objects.create(
+                company=self.company, lead=lead, date_prevue=_jour(4))
+            VisiteTerrain.objects.filter(pk=visite.pk).update(
+                created_at=_a(jours, 10))
+        controle = self._controle()
+        vide = {'devis_envoyes': 0, 'devis_acceptes': 0}
+        self.assertEqual(controle['resultats'],
+                         {'visites_planifiees': 1, **vide})
+        self.assertEqual(controle['periode_precedente']['resultats'],
+                         {'visites_planifiees': 1, **vide})
+
+    def test_les_passages_au_froid_des_sept_jours_d_avant(self):
+        autre = self._utilisateur('autre-froid', role_legacy='responsable')
+        for jours, owner in ((-6, self.acteur), (-7, self.acteur),
+                             (-13, autre), (-14, self.acteur)):
+            lead = self._lead(stage=stages.COLD, owner=owner)
+            note = journaliser_mise_au_froid(lead, 'réveils sans réponse')
+            LeadActivity.objects.filter(pk=note.pk).update(
+                created_at=_a(jours, 10))
+        controle = self._controle()
+        self.assertEqual(controle['exceptions']['mises_au_froid']['total'], 1)
+        self.assertEqual(controle['periode_precedente']['mises_au_froid'], 2)
+        self.assertEqual(self._avant(owner=autre.pk)['mises_au_froid'], 1)
+
+    def test_le_controle_vide_n_annonce_aucune_periode(self):
+        from apps.crm.controle_suivi import controle_vide
+
+        self.assertIsNone(controle_vide('hors_role')['periode_precedente'])
 
 
 class DateDOrigineTests(_BaseControle):

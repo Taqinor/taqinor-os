@@ -61,6 +61,22 @@ def mises_au_froid(company, portee_ids, today):
     }) for note in dernieres.values()]
 
 
+def passages_au_froid_avant(company, portee_ids, owner, today):
+    """Combien de fiches, encore au Froid, y sont passées pendant les
+    ``MISES_AU_FROID_JOURS`` jours juste AVANT la liste ``mises_au_froid`` :
+    même règle, même longueur. UN COUNT."""
+    fin = datetime.datetime.combine(
+        today - datetime.timedelta(days=MISES_AU_FROID_JOURS - 1),
+        datetime.time(0, 0), tzinfo=horaires.CASABLANCA)
+    notes = LeadActivity.objects.filter(
+        company=company, field=CHAMP_MISE_AU_FROID, lead_id__in=portee_ids,
+        lead__stage=stages.COLD, created_at__lt=fin,
+        created_at__gte=fin - datetime.timedelta(days=MISES_AU_FROID_JOURS))
+    if owner is not None:
+        notes = notes.filter(lead__owner_id=owner)
+    return notes.values('lead_id').distinct().count()
+
+
 def _ranges_avec_raison(company):
     """Vrai pour une fiche rangée avec sa raison écrite : au Froid (journal de
     mise au Froid, L5S-055, ou ``parc_raison``), ou en Standby — parquée
@@ -181,6 +197,24 @@ def comptes(sorts):
     """``verdict.comptes`` : les six nombres, et leur somme ``total``."""
     nombres = {sort: len(ids) for sort, ids in sorts.items()}
     return {'total': sum(nombres.values()), **nombres}
+
+
+def periode_precedente(debut, debut_courant, sorts, contact, resultats, froids):
+    """Le repère de chaque nombre du contrôle : les MÊMES mesures sur la
+    période de même longueur juste avant, lues aujourd'hui (contrat,
+    ``notes.periode_precedente``). ``resultats`` = ``(depuis le début d'avant,
+    depuis le début courant)`` : leur différence est la période d'avant. Pur."""
+    depuis_avant, depuis_courant = resultats
+    return {
+        'du': debut.isoformat(),
+        'au': (debut_courant - datetime.timedelta(days=1)).isoformat(),
+        'comptes': comptes(sorts),
+        'premier_contact': {cle: contact[cle] for cle in (
+            'nouveaux', 'dans_le_delai', 'mediane_minutes')},
+        'resultats': {cle: nombre - depuis_courant[cle]
+                      for cle, nombre in depuis_avant.items()},
+        'mises_au_froid': froids,
+    }
 
 
 #: L5S-068 — les listes qu'on ouvre (``?liste=``) : celles des exceptions, puis

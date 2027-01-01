@@ -344,22 +344,54 @@ class Oracle:
                     round(max(attentes) / 60.0, 1) if attentes else None),
             },
             'resultats': self._resultats(ids_des_leads, debut, debut_instant),
+            'periode_precedente': self._precedente(
+                debut_precedent, debut, du_commercial, du_lead, ids_des_leads),
             'commerciaux': self._commerciaux(debut),
         }
 
-    def _comptes(self, debut, du_commercial):
+    def _precedente(self, debut, debut_courant, du_commercial, du_lead, ids):
+        """La période d'avant, recomptée ligne à ligne sur sa propre fenêtre."""
+        from apps.ventes.models import Devis
+        from apps.visites.models import VisiteTerrain
+
+        fin = debut_courant - datetime.timedelta(days=1)
+
+        def dans(jour):
+            return jour is not None and debut <= jour <= fin
+
+        nouveaux = [lead for lead in self.leads.values()
+                    if dans(_local(lead.date_creation)) and du_lead(lead)]
+        devis = list(Devis.objects.filter(company=self.company, lead_id__in=ids))
+        visites = VisiteTerrain.objects.filter(
+            company=self.company, lead_id__in=ids, date_prevue__isnull=False)
+        return {
+            'du': debut.isoformat(), 'au': fin.isoformat(),
+            'comptes': self._comptes(debut, du_commercial, fin),
+            'nouveaux': len(nouveaux),
+            'resultats': {
+                'visites_planifiees': sum(
+                    dans(_local(v.created_at)) for v in visites),
+                'devis_envoyes': sum(
+                    bool(d.date_envoi) and dans(_local(d.date_envoi))
+                    for d in devis),
+                'devis_acceptes': sum(dans(d.date_acceptation) for d in devis)},
+        }
+
+    def _comptes(self, debut, du_commercial, fin=None):
         """L5S-067 — chaque étape a UN sort ; une ouverte déjà reportée compte
         si son échéance d'origine ou courante tombe sur la période, une retirée
         si son retrait y est daté."""
+        fin = fin or self.today
         comptes = dict.fromkeys(('faites', 'tentees_sans_joindre', 'reportees',
                                  'sautees', 'retirees', 'ouvertes'), 0)
         for etape in self.etapes:
             if not du_commercial(etape):
                 continue
-            dans = debut <= etape.due_date <= self.today
+            dans = debut <= etape.due_date <= fin
             if etape.statut == RelanceEtape.Statut.ANNULEE:
                 retrait = etape.traite_le and _local(etape.traite_le)
-                comptes['retirees'] += bool(retrait and retrait >= debut)
+                comptes['retirees'] += bool(
+                    retrait and debut <= retrait <= fin)
             elif etape.statut == RelanceEtape.Statut.FAIT:
                 sort = ('tentees_sans_joindre' if etape.outcome == 'non_joint'
                         else 'faites')
@@ -369,7 +401,7 @@ class Oracle:
             elif etape.nb_reports:
                 origine = etape.due_initial_at
                 comptes['reportees'] += dans or bool(
-                    origine and debut <= _local(origine) <= self.today)
+                    origine and debut <= _local(origine) <= fin)
             else:
                 comptes['ouvertes'] += dans
         return {'total': sum(comptes.values()), **comptes}
@@ -535,6 +567,11 @@ def ecarts(attendu, servi):
     for a, s in zip(attendu['jours'], servi['jours']):
         for cle, valeur in a.items():
             verifier(f'jours[{a["date"]}].{cle}', valeur, s.get(cle))
+    avant = servi['periode_precedente']
+    for cle, valeur in attendu['periode_precedente'].items():
+        verifier(f'periode_precedente.{cle}', valeur,
+                 avant['premier_contact'][cle] if cle == 'nouveaux'
+                 else avant.get(cle))
     exceptions = servi['exceptions']
 
     def lignes(cle, champs):

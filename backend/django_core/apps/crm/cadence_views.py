@@ -555,6 +555,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
                        'par_type': serializers.ListField(child=serializers.DictField()),
                        'premier_contact': serializers.DictField(),
                        'resultats': serializers.DictField(),
+                       'periode_precedente': serializers.DictField(allow_null=True),
                        'raison': serializers.CharField(allow_null=True),
                        'portee': serializers.CharField(allow_null=True),
                    }))
