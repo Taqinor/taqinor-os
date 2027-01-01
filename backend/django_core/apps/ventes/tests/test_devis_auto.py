@@ -657,7 +657,7 @@ class CompositionImposeeTest(TestCase):
         from apps.ventes.domain.resynchronisation import sync_devis_from_layout
         return sync_devis_from_layout(
             Devis.objects.get(pk=devis.pk),
-            {'scenario': 'avec', 'panelWatt': 710,
+            {'scenario': 'avec_batterie', 'panelWatt': 710,
              'result': {'panels': 12, 'kwc': 8.52, 'annualKwh': 13000,
                         'savings': 12000}}, user=self.user)
 
@@ -665,11 +665,11 @@ class CompositionImposeeTest(TestCase):
         devis = self._devis_hybride_impose_batterie_10()
         reseau = Produit.objects.get(
             company=self.company, nom='Onduleur réseau Huawei 10kW Triphasé')
-        ligne = devis.lignes.get(produit=self.hybride)
-        ligne.produit = reseau
-        ligne.designation = reseau.nom
-        ligne.prix_unitaire = reseau.prix_vente
-        ligne.save()
+        # Comme l'écran : la ligne est réécrite par l'écrivain unique (rôle compris).
+        from apps.ventes.domain.lignes import creer_ligne
+        devis.lignes.get(produit=self.hybride).delete()
+        creer_ligne(devis, produit=reseau, designation=reseau.nom, quantite=1,
+                    prix_unitaire=reseau.prix_vente)
         rendu = self._resynchroniser_avec_batterie(devis)
         self.assertNotIn('a été imposé', str(rendu['avertissements']))
         produits = {li.produit_id: li.quantite for li in devis.lignes.all()}
