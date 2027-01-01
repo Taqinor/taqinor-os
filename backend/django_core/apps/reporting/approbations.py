@@ -119,7 +119,7 @@ def _installations_items(company):
             'libelle': f'Réquisition {da.reference}',
             # ZCTR9 — DemandeAchat.date_creation existe déjà (auto_now_add).
             'cree_le': da.date_creation,
-            'demandeur': None,
+            'demandeur': getattr(da.created_by, 'username', None),
             # ZCTR9 — seule source à porter une vraie priorité aujourd'hui.
             'priorite': da.priorite or None,
             # VX100 — montant réel (Σ lignes, property existante
@@ -148,7 +148,9 @@ def _core_workflow_items(company):
             'libelle': step.step_def.nom if step.step_def_id else 'Étape workflow',
             # ZCTR9 — WorkflowStepInstance hérite de TimestampedModel.
             'cree_le': step.created_at,
-            'demandeur': getattr(step.assignee, 'username', None),
+            # Celui qui a démarré le workflow, jamais l'assigné
+            # (l'approbateur) ; None si démarrage système.
+            'demandeur': getattr(step.instance.demandeur, 'username', None),
             'priorite': None,
             # VX100 — le moteur BPM générique n'a pas de route détail ni de
             # montant homogène : jamais fabriqués.

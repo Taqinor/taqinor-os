@@ -726,3 +726,35 @@ class TestNtai37EndpointTrierIa(ApprobationsBase):
         self.assertIn('score_ia', items[0])
         self.assertIn('raison_ia', items[0])
         self.assertTrue(items[0]['raison_ia'])
+
+
+class TestDemandeurReel(ApprobationsBase):
+    """L5 accueil — la colonne « Demandeur » nomme l'auteur de la demande."""
+
+    def _demandeurs(self, source):
+        resp = self.api.get(self._url() + '?source=' + source)
+        self.assertEqual(resp.status_code, 200)
+        return [it['demandeur'] for it in resp.data['items']]
+
+    def test_requisition_sert_son_auteur(self):
+        DemandeAchat.objects.create(
+            company=self.company, reference='DA-AUT', objet='Rails',
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.resp_user)
+        self.assertEqual(self._demandeurs('installations'), ['xkb1_resp'])
+
+    def _etape(self, code, initiateur):
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code=code, nom=code)
+        WorkflowStepDefinition.objects.create(
+            definition=wf, ordre=1, nom='Étape 1')
+        instance = core_workflow.demarrer_workflow(
+            wf, self.company, self.company, user=initiateur)
+        instance.step_instances.update(assignee=self.resp_user)
+
+    def test_etape_workflow_sert_l_initiateur_pas_l_assigne(self):
+        self._etape('wf_demandeur', self.user)
+        self.assertEqual(self._demandeurs('workflow'), ['xkb1_u'])
+
+    def test_etape_workflow_sans_initiateur_sert_none(self):
+        self._etape('wf_systeme', None)
+        self.assertEqual(self._demandeurs('workflow'), [None])

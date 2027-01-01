@@ -16,6 +16,7 @@ from drf_spectacular.utils import (
 from rest_framework import filters, serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
@@ -697,6 +698,17 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(req).data)
 
 
+class _DelegantOuAdmin(BasePermission):
+    """Seul le délégant (ou un admin de la société) change ou supprime une
+    délégation ; le suppléant ne fait que la lire."""
+
+    message = 'Seul le délégant ou un administrateur peut la modifier.'
+
+    def has_object_permission(self, request, view, obj):
+        return (obj.delegant_id == request.user.pk
+                or getattr(request.user, 'menu_tier', None) == 'admin')
+
+
 class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     """Délégations d'approbation (XKB3). Un employé gère ses propres
     délégations (délégant = lui-même) ; un admin/responsable peut en créer
@@ -709,6 +721,8 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     ordering_fields = ['date_debut', 'date_fin']
 
     def get_permissions(self):
+        if self.action in ('update', 'partial_update', 'destroy'):
+            return [IsAnyRole(), _DelegantOuAdmin()]
         return [IsAnyRole()]
 
     def get_queryset(self):
