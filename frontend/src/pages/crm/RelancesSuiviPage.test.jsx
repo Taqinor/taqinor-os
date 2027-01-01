@@ -474,6 +474,15 @@ describe('RelancesEquipePanel (SUIVI-ÉQUIPE)', () => {
     await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 7, owner: '7' }))
   })
 
+  it('D3 « À temps » sous 20 cas : ni pourcentage du jour, ni celui de la période d’avant', async () => {
+    crmApi.getControleSuivi.mockResolvedValue({ data: { ...DONNEES_EQUIPE, verdict: { ...DONNEES_EQUIPE.verdict, du: 19, a_temps: 15, a_temps_pct: 78.9 } } })
+    render(<RelancesEquipePanel owner="" />)
+    const tuile = await screen.findByTestId('equipe-tuile-a-temps')
+    expect(tuile).toHaveTextContent('15 sur 19')
+    expect(tuile).not.toHaveTextContent('%')
+    expect(tuile).not.toHaveTextContent('période précédente')
+  })
+
   it('les quatre tuiles et les barres rendent les chiffres SERVIS, tels quels, dans l\'ordre servi', async () => {
     render(<RelancesEquipePanel owner="" />)
     await waitFor(() => expect(screen.getByTestId('equipe-tuiles')).toBeInTheDocument())
