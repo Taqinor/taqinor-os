@@ -18,6 +18,15 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   `l5-pp/recherche-roles`) : le poste ne cherche PAS ces deux modules. Les sessions Documents et Notifications ont reçu
   la demande de refaire leur contrôle et de partir s'il passe ; sinon le poste fait leur tour 1. Paramètres et Portail
   client : tour 1 au poste (en cours) ; leurs tours 2 et 3 peuvent aller à leurs sessions cloud si elles ouvrent des pages.
+- **01/01/2027, soir — où en est la recherche.** Au poste (fichiers `recherche/<module>-T<n>-<lane>.md` sur
+  `l5-pp/notes`) : Paramètres tours 1 à 4 (voix : 1 à 3), Portail client tours 1 à 3, Documents tours 1 à 3. Les tours 3
+  et 4 trouvaient encore du neuf (13 à 37 % des points) : la règle d'arrêt à 5 % n'est atteinte nulle part. Recontrôle
+  lancé par trois agents neufs par module (`recherche/<module>-recontrole-<lane>.md`). Reste : lire les recontrôles,
+  écrire `<module>-SYNTHESE.md` (tableau des exigences, points « à retirer » exclus), puis plier les branches cloud
+  `l5-pp/recherche-{notifications,roles,taches}` quand leur synthèse est poussée. La session cloud Documents n'a jamais pu
+  lire de pages : son module est fait au poste.
+  Trous constants sur les trois modules : aucune voix marocaine ou maghrébine, presque rien en arabe, peu de preuve sur
+  la beauté, plusieurs sites d'aide solaires injoignables depuis le poste (DNS).
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
