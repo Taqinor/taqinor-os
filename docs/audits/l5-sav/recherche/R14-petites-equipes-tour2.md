@@ -1,23 +1,24 @@
 # R14 — Petites équipes de service (2 à 10 techniciens) : usage quotidien ou abandon (tour 2, zone Z5)
 
-Lane de recherche, 01/01/2027. **Tout est (résumé) : aucune page n'a été ouverte.** Le seul essai d'ouverture a échoué
-(voir « Sources refusées »). Aucun fait ci-dessous ne fonde à lui seul une décision : ouvrir d'abord l'URL indiquée.
-Les dates des pages ne sont pas connues, sauf mention. Les identifiants d'auteurs (A1…) viennent de résumés qui disent
-« un membre », « un autre » : la distinction entre auteurs est présumée, non vérifiée sur la page.
+**Tour 1 bis (01/01/2027).** 16 pages ouvertes, 9 sites refusés (et 3 adresses inaccessibles). Points : 10 (page lue),
+6 nuancés, 1 non étayé, 20 (extrait seul).
+
+Les citations viennent de l'outil de lecture de page, qui résume la page avec un petit modèle : à revérifier au
+contre-contrôle avant tout usage mot pour mot. Les points « (extrait seul) » ne fondent rien.
 
 ## Nouveau par rapport au tour 1
-Cinq thèmes absents de la liste du brief :
-1. La vue du matin : les listes ouvertes en premier (demandes, visites en retard, à facturer, brouillons, planning) (points 9-11).
-2. La file « action requise » avec échéance par file d'attente, qui fait remonter les dossiers oubliés (points 12-16).
-3. Le temps passé dans une étape n'est pas visible ; champ « prochaine étape » proposé par un utilisateur (point 17, anecdote).
-4. La messagerie interne de l'équipe vit à côté de l'outil (WhatsApp, Slack) (points 19-23).
-5. Notifications de toute l'équipe sur chaque téléphone : ignorées puis coupées (point 24, anecdote).
+Après lecture, il reste :
+1. La file « action requise » et les files à échéance : établies par la documentation officielle (points 12-16).
+2. La saisie lourde sur place et le choix de l'outil sans les techniciens : dites par des éditeurs seulement (27, 28, 35).
+3. Une étude universitaire (résumé lu) : les techniciens assimilent, adaptent ou résistent (point 33).
+4. Les thèmes venant des communautés Jobber (vue du matin, « prochaine étape », WhatsApp d'équipe, notifications)
+   **tombent** : le site refuse la lecture (403).
 
 ## Question
 Dans une petite équipe de service (2 à 10 techniciens), qu'est-ce qui fait qu'un outil de suivi des demandes est
 réellement utilisé tous les jours — ou abandonné pour l'agenda, le tableur, WhatsApp et le papier ?
 
-## Recherches faites
+## Recherches faites (tour 2, sans lecture de page)
 | n° | requête exacte | résultat en une ligne |
 |---|---|---|
 | 1 | electriciantalk OR contractortalk "went back to" paper "Jobber" OR "Housecall Pro" stopped using software small crew | aucun récit de retour au papier |
@@ -41,117 +42,156 @@ réellement utilisé tous les jours — ou abandonné pour l'agenda, le tableur,
 | 19 | groupe WhatsApp équipe techniciens dépannage interventions perte d'information artisan gérant témoignage coordination chantier | aucun témoignage utile |
 | 20 | Jobber community "What's the FIRST thing you check" stale jobs follow up list every morning | fil « première chose regardée » (31 réponses annoncées) |
 
-Total : **20 appels WebSearch** (mode standard), 1 appel WebFetch (échec).
+Total tour 2 : 20 appels WebSearch.
+
+## Recherches du tour 1 bis
+| n° | requête | résultat |
+|---|---|---|
+| 1 | forum artisan "logiciel d'intervention" techniciens témoignage abandonné retour Excel papier | aucun témoignage de forum |
+| 2 | study small firms field technicians adoption of digital work order app abandonment | étude LSE (S21), blogs éditeurs (S24) |
+| 3 | forum "we stopped using" Jobber OR ServiceM8 OR Tradify whiteboard | fils de forums UK/US, aucun retour au tableau blanc |
+| 4 | تطبيق إدارة أعمال الصيانة الفنيين شركة صغيرة واتساب ورق تجربة مستخدم منتدى | aucune voix d'utilisateur en arabe |
+| 5 | electriciansforums OR plumbersforums OR ukbusinessforums "back to paper" thread | aucun récit |
+| 6 | forum logiciel suivi des dépannages SAV "on est revenu" tableau Excel | aucun fil |
+| 7 | Maroc PME installateur maintenance WhatsApp suivi interventions témoignage | entretien éditeur marocain (S22), aucun témoignage client |
+| 8 | help.getjobber.com Jobber app offline mode | annonce du 18/03/2026 (refusée à la lecture) |
+| 9 | independent survey tradespeople WhatsApp spreadsheets pen and paper | aucune part d'usage chiffrée indépendante |
+| 10 | contractortalk OR garagejournal "we quit using" "back to" Google calendar | fil HeatingHelp (S25) |
+
+Total tour 1 bis : 10 appels WebSearch (plafond 10).
 
 ## Sources
-Toutes (résumé). Date de page non connue sauf mention.
-
-| n° | site | URL exacte | type | langue |
-|---|---|---|---|---|
-| S1 | PlumbingZone | https://www.plumbingzone.com/threads/field-service-management-software.89410/ | forum | EN |
-| S2 | PlumbingZone | https://www.plumbingzone.com/threads/service-software-of-choice.88752/ | forum | EN |
-| S3 | HVAC-Talk (archive) | https://hvac-talk.com/vbb/archive/index.php/t-2226005.html | forum | EN |
-| S4 | Communauté Jobber | https://community.getjobber.com/discussions/insights-reporting/whats-the-first-thing-you-check-in-jobber-/21 | communauté éditeur | EN |
-| S5 | Communauté Jobber | https://community.getjobber.com/discussions/job-details-scheduling/adding-custom-job-status-labels-in-jobber-to-filter-and-track-jobs-by-stage/17093/replies/17164 | communauté éditeur | EN |
-| S6 | Communauté Jobber | https://community.getjobber.com/discussions/team-management/what-tools-are-anyone-using-for-team-communication/7522 | communauté éditeur | EN |
-| S7 | Communauté Jobber | https://community.getjobber.com/discussions/job-details-scheduling/making-calls-from-the-jobber-app/9795 | communauté éditeur | EN |
-| S8 | Communauté Jobber | https://community.getjobber.com/discussions/job-details-scheduling/out-of-cell-service-area-access/6478 | communauté éditeur | EN |
-| S9 | Aide ServiceM8 | https://support.servicem8.com/help-center/desktop/basics/using-action-required-to-keep-on-top-of-jobs-and-scheduling | doc officielle | EN |
-| S10 | Aide ServiceM8 | https://support.servicem8.com/hc/en-us/articles/4415122014479-Queues-overview | doc officielle | EN |
-| S11 | Aide Jobber | https://help.getjobber.com/en/articles/jobs-list-page-and-key-metrics/ | doc officielle | EN |
-| S12 | Aide Housecall Pro | https://help.housecallpro.com/en/articles/2981393-open-work-section | doc officielle | EN |
-| S13 | Aide ServiceM8 | https://support.servicem8.com/hc/en-us/articles/200272544-How-do-I-see-my-ServiceM8-schedule-in-Google-Calendar | doc officielle | EN |
-| S14 | Prometheus Group | https://www.prometheusgroup.com/learning-center/why-field-technicians-resist-mobile-maintenance-apps-prometheus-group | blog éditeur | EN |
-| S15 | XOi | https://xoi.io/blog/avoid-tech-failures-choose-solutions-your-technicians-will-actually-use | blog éditeur | EN |
-| S16 | Salesforce (communiqué, enquête 2025) | https://www.salesforce.com/news/?p=86059 (URL à confirmer : le résumé ne dit pas quelle page porte les chiffres) | étude d'éditeur | EN |
-| S17 | ServiceTrade (enquête 2026) | https://servicetrade.com/?p=77813 (URL à confirmer, même réserve) | étude d'éditeur | EN |
-| S18 | Hacker News | https://news.ycombinator.com/item?id=13483984 (2017) | annonce d'éditeur | EN |
-| S19 | Zoho FSM | https://www.zoho.com/fsm/whatsapp.html | page produit | EN |
-| S20 | Mike Holt | https://forums.mikeholt.com/threads/scheduling-calendar.150756/latest | forum | EN |
+| n° | site | URL exacte | type | date de page | état |
+|---|---|---|---|---|---|
+| S1 | PlumbingZone | https://www.plumbingzone.com/threads/field-service-management-software.89410/ | forum | inconnue | refusée : 307 vers tollbit, puis 402 |
+| S2 | PlumbingZone | https://www.plumbingzone.com/threads/service-software-of-choice.88752/ | forum | inconnue | refusée (même site) |
+| S3 | HVAC-Talk | https://hvac-talk.com/vbb/archive/index.php/t-2226005.html | forum | inconnue | refusée : 307 vers tollbit, puis 402 |
+| S4 | Communauté Jobber | https://community.getjobber.com/discussions/insights-reporting/whats-the-first-thing-you-check-in-jobber-/21 | communauté éditeur | inconnue | refusée : 403 |
+| S5 | Communauté Jobber | https://community.getjobber.com/discussions/job-details-scheduling/adding-custom-job-status-labels-in-jobber-to-filter-and-track-jobs-by-stage/17093/replies/17164 | communauté éditeur | inconnue | refusée (même site) |
+| S6 | Communauté Jobber | https://community.getjobber.com/discussions/team-management/what-tools-are-anyone-using-for-team-communication/7522 | communauté éditeur | inconnue | refusée (même site) |
+| S7 | Communauté Jobber | https://community.getjobber.com/discussions/job-details-scheduling/making-calls-from-the-jobber-app/9795 | communauté éditeur | inconnue | refusée (même site) |
+| S8 | Communauté Jobber | https://community.getjobber.com/discussions/job-details-scheduling/out-of-cell-service-area-access/6478 | communauté éditeur | inconnue | refusée (même site) |
+| S9 | Aide ServiceM8 | https://support.servicem8.com/help-center/desktop/basics/using-action-required-to-keep-on-top-of-jobs-and-scheduling | doc officielle | non datée | page lue |
+| S10 | Aide ServiceM8 | https://support.servicem8.com/hc/en-us/articles/4415122014479-Queues-overview | doc officielle | non datée | page lue |
+| S11 | Aide Jobber | https://help.getjobber.com/en/articles/jobs-list-page-and-key-metrics/ | doc officielle | 02/12/2026 | page lue |
+| S12 | Aide Housecall Pro | https://help.housecallpro.com/en/articles/2981393-open-work-section | doc officielle | 21/01/2026 | page lue |
+| S13 | Aide ServiceM8 | https://support.servicem8.com/hc/en-us/articles/200272544-How-do-I-see-my-ServiceM8-schedule-in-Google-Calendar | doc officielle | non datée | page lue |
+| S14 | Prometheus Group | https://www.prometheusgroup.com/learning-center/why-field-technicians-resist-mobile-maintenance-apps-prometheus-group | blog éditeur, intéressé | non datée (pied de page © 2026) | page lue |
+| S15 | XOi | https://xoi.io/blog/avoid-tech-failures-choose-solutions-your-technicians-will-actually-use | blog éditeur, intéressé | 04/04/2018 | page lue |
+| S16 | Salesforce | https://www.salesforce.com/news/?p=86059 | étude d'éditeur, intéressé | 09/04/2025 | page lue |
+| S17 | ServiceTrade | https://servicetrade.com/?p=77813 | étude d'éditeur, intéressé | 2026 (jour non indiqué) | page lue |
+| S18 | Hacker News | https://news.ycombinator.com/item?id=13483984 | annonce d'éditeur | 25/01/2017 | page lue |
+| S19 | Zoho FSM | https://www.zoho.com/fsm/whatsapp.html | page produit | non datée | page lue |
+| S20 | Mike Holt | https://forums.mikeholt.com/threads/scheduling-calendar.150756/latest | forum | inconnue | refusée : 403 |
+| S21 | LSE Research Online | https://researchonline.lse.ac.uk/id/eprint/128847 | étude universitaire (notice et résumé) | 2025 | page lue |
+| S22 | Finances News Hebdo | https://fnh.ma/articles/digisav | entretien avec un éditeur marocain, intéressé | 27/10/2025 | page lue |
+| S23 | Electrical Times | https://www.electricaltimes.co.uk/uk-tradespeople-losing-ten-working-weeks-a-year-to-admin-they-could-automate-survey-finds/ | enquête d'un cabinet de conseil en IA, intéressé | 23/03/2026 | page lue |
+| S24 | MangoApps | https://www.mangoapps.com/articles/why-technicians-work-around-field-service-software | blog éditeur, intéressé | 29/09/2026 | page lue |
+| S25 | HeatingHelp | https://forum.heatinghelp.com/discussion/139521/my-wife-is-either-going-to-cry | forum | 01/2012 | page lue |
 
 ## Points de donnée
-| n° | axe | sujet | ce qui est dit (paraphrase) | qui parle | source | |
-|---|---|---|---|---|---|---|
-| 1 | S | Papier | Un membre répond qu'il utilise le « programme » « Pen & Paper » (boutade sur le papier). | plombier (A1) | S1 | (résumé) |
-| 2 | S | Changement d'outil | Un membre dit que l'entreprise où il travaille va bientôt changer de plateforme. | plombier (A2) | S1 | (résumé) |
-| 3 | S | Outil lourd | Beaucoup de clics pour retirer une ligne, ajouter une photo, terminer un travail (outil terrain QuickBooks) ; support sans réponse. | plombier (A3) | S1 ou S2 | (résumé) |
-| 4 | S | Adoption réussie | Passé des factures papier il y a un peu plus d'un an ; « une fois habitué, c'est très bien ». | plombier (A4) | S2 | (résumé) |
-| 5 | S | Retour au papier ? | Un an après la mise en place d'ESC, la question de revenir au papier a été posée aux techniciens (réponse non connue) ; l'entreprise est passée ensuite à FieldEdge, jugé très mauvais par l'auteur. | métier CVC (A5) | S3 | (résumé) |
-| 6 | F | Abandon de logiciels de comptes | Après plusieurs logiciels de comptabilité, retour aux livres et registres. Hors suivi des demandes. | plombier (A6) | fil PlumbingZone non identifié | (résumé) |
-| 7 | F | Agenda + tableau blanc | Un petit atelier tourne avec Google Agenda et un tableau blanc ; un autre garde un carnet papier comme référence et un agenda synchronisé sur téléphone. Auteurs et pages non attribuables : non comptés. | métiers divers | requête 6 | (résumé) |
-| 8 | F | Outil générique | Un électricien dit utiliser Asana : plusieurs employés, tâches assignées, alertes sur téléphone. | électricien (A7) | S20 | (résumé) |
-| 9 | F | Vue du matin | Ouvre d'abord : nouvelles demandes, devis approuvés, à facturer, visites en retard, brouillons — là où le délai client ou le paiement court. | dirigeant (B1) | S4 | (résumé) |
-| 10 | F | Vue du matin | D'autres commencent par le planning du jour, en vue carte, pour vérifier les tournées. | utilisateur (B2) | S4 | (résumé) |
-| 11 | F | Vue du matin | D'autres : fil d'activité, notifications, travaux à planifier et travaux planifiés. | utilisateur (B3) | S4 | (résumé) |
-| 12 | F | Action requise ServiceM8 | Liste unique, bureau et mobile, des travaux demandant une action, dont files expirées et réponses clients sans suite. | éditeur | S9 | (résumé) |
-| 13 | F | Files avec expiration | Un travail en attente (ex. pièce) va dans une file ; à la date d'expiration il revient dans « action requise ». | éditeur | S10, S9 | (résumé) |
-| 14 | S | Liste à vider | ServiceM8 conseille de garder la liste vide ; point rouge au planning quand un rendez-vous est passé sans clôture. | éditeur | S9 | (résumé) |
-| 15 | F | Jobber | Statut « action requise » : travail actif sans visite à venir ; il faut replanifier ou clore ; tâche visible à l'accueil des administrateurs. | éditeur | S11 | (résumé) |
-| 16 | F | Housecall Pro | File « Needs Attention » en tête du tableau mobile : travaux non planifiés ou impayés. | éditeur | S12 (attribution de page à vérifier) | (résumé) |
-| 17 | F | Âge dans l'étape | L'outil ne montre pas depuis quand un travail est à une étape ; proposé : un champ « prochaine étape » touché par le technicien et un e-mail du matin listant les dépassements. | utilisateur (B4) | S5 | (résumé) |
-| 18 | F | Devis sans réponse | Les relances automatiques servent de filet ; après 3-4 jours, appeler les gros devis ; date d'expiration ferme. | utilisateur (B5) | https://community.getjobber.com/discussions/quoting/how-do-you-manage-quotes-that-never-get-accepted/17362 | (résumé) |
-| 19 | F | Messagerie interne | La messagerie de l'outil ne suffit pas quand plusieurs travaillent sur le même travail. | dirigeant (C1) | S6 | (résumé) |
-| 20 | F | WhatsApp | « WhatsApp works best for us » ; les liens de l'outil s'ouvrent dans l'application pour qui a l'accès. | utilisateur (C2) | S6 | (résumé) |
-| 21 | F | Slack / autre | D'autres utilisent Slack (« plusieurs membres ») ou recommandent Connecteam. | utilisateurs (C3, C4) | S6 | (résumé) |
-| 22 | F | Réponse éditeur | Jobber répond qu'aucune messagerie interne n'est prévue à court terme. | éditeur | S6 | (résumé) |
-| 23 | F | Zoho FSM | Intégration WhatsApp pour messages aux clients avec variables client et rendez-vous ; pas les groupes d'équipe. | éditeur | S19 | (résumé) |
-| 24 | S | Notifications | Chaque technicien reçoit les notifications de tous ; elles sont ignorées et l'application mise en silence. | dirigeant (C5) | fil communauté Jobber non identifié (requête 11) | (résumé) |
-| 25 | S | Appels | L'appel lancé depuis l'appli mobile part du numéro personnel du technicien ; des équipes font appeler le bureau. | utilisateurs / ambassadeur | S7 | (résumé) |
-| 26 | S | Hors réseau | L'appli Jobber ne marche pas hors ligne, sauf notes internes (date inconnue : à revérifier). | communauté | S8 | (résumé) |
-| 27 | S | Saisie sur place | Les applis exigeant beaucoup de saisie au moment du travail perdent face au papier ; exemple : 15 champs pour un simple code défaut. Maintenance industrielle. | éditeur | S14 | (résumé) |
-| 28 | S | Causes d'échec | Charge administrative ajoutée, déploiement sans les techniciens, logiciel choisi pour les rapports ; conseil : piloter avec les sceptiques et mesurer l'usage réel. | éditeur | S15 | (résumé) |
-| 29 | S | Temps administratif | Environ 7 h par semaine perdues en tâches à faible valeur (saisie, résumés) ; 81 % finissent la paperasse hors horaires. Estimations déclarées, enquête d'éditeur. | Salesforce | S16 | (résumé) |
-| 30 | F | Frictions | Plus de 800 techniciens (incendie, mécanique) : 45 % des mécaniques signalent une mauvaise communication avec le bureau, 44 % le planning ou les changements de dernière minute. | ServiceTrade | S17 | (résumé) |
-| 31 | F | Canaux dispersés | Demandes arrivant par e-mail, téléphone, SMS et WhatsApp, regroupées par l'outil (argument du fondateur). | éditeur | S18 | (résumé) |
-| 32 | F | Double agenda | Le planning ServiceM8 vu dans Google Agenda est en lecture seule et pas en temps réel. | éditeur | S13 | (résumé) |
+| n° | axe | sujet | ce qui est dit | source | marque, citation, date |
+|---|---|---|---|---|---|
+| 1 | S | Papier | Boutade « Pen & Paper » (A1). | S1 | (extrait seul) |
+| 2 | S | Changement d'outil | Son entreprise va changer de plateforme (A2). | S1 | (extrait seul) |
+| 3 | S | Outil lourd | Beaucoup de clics, support sans réponse (A3). | S1/S2 | (extrait seul) |
+| 4 | S | Adoption réussie | Passé du papier à un outil, jugé bon (A4). | S2 | (extrait seul) |
+| 5 | S | Retour au papier ? | Question posée aux techniciens après un an d'outil (A5). | S3 | (extrait seul) |
+| 6 | F | Logiciels de comptes | Retour aux registres (A6), hors suivi des demandes. | fil non identifié | (extrait seul) |
+| 7 | F | Agenda + tableau blanc | Petits ateliers sur agenda et tableau blanc ou carnet. | requête 6 | (extrait seul) |
+| 8 | F | Outil générique | Un électricien utilise Asana (A7). | S20 | (extrait seul) |
+| 9 | F | Vue du matin | Demandes, devis approuvés, à facturer, retards, brouillons (B1). | S4 | (extrait seul) |
+| 10 | F | Vue du matin | D'autres commencent par le planning en carte (B2). | S4 | (extrait seul) |
+| 11 | F | Vue du matin | D'autres : activité, notifications, à planifier (B3). | S4 | (extrait seul) |
+| 12 | F | Action requise (ServiceM8) | Liste à l'échelle de l'entreprise des travaux qui demandent une attention, dont ceux sortis d'une file expirée. La présence « sur mobile » n'a pas été vérifiée. | S9 | (page lue : nuancé) « a business-wide view of jobs that require attention or action » ; non datée |
+| 13 | F | Files à échéance (ServiceM8) | Files pour attente externe (pièce, accord client) ou interne (assignées à une personne). Toutes ont une date d'expiration ; à échéance le travail revient dans « Action Required ». Exemple : pièce attendue en 2 jours, échéance à 3. | S10 | (page lue) « All jobs in queues have expiry dates. » ; non datée |
+| 14 | S | Liste à vider | L'objectif est de garder la liste vide. Le point rouge au planning n'est pas dans la page lue. | S9 | (page lue : nuancé) « keep the Action Required list empty » ; non datée |
+| 15 | F | Jobber | « Action requise » = travail actif sans visite à venir ; il faut replanifier ou clore. La page ne dit pas que la tâche s'affiche à l'accueil des administrateurs. | S11 | (page lue : nuancé) « still active, but they have no more upcoming visits » ; 02/12/2026 |
+| 16 | F | Housecall Pro | « Needs Attention » en tête du tableau mobile : non planifiés ou impayés, limité aux travaux assignés à l'employé ; visible sur l'application de l'employé dépêché, pas sur celle du dirigeant. | S12 | (page lue : nuancé) « The two statuses that qualify a Job as needing attention are Unscheduled and Unpaid » ; 21/01/2026 |
+| 17 | F | Âge dans l'étape | Ancienneté dans l'étape invisible ; champ « prochaine étape » proposé (B4). | S5 | (extrait seul) |
+| 18 | F | Devis sans réponse | Relances automatiques puis appel (B5). | fil https://community.getjobber.com/discussions/quoting/how-do-you-manage-quotes-that-never-get-accepted/17362 | (extrait seul) |
+| 19 | F | Messagerie interne | La messagerie de l'outil ne suffit pas (C1). | S6 | (extrait seul) |
+| 20 | F | WhatsApp | « WhatsApp marche le mieux pour nous » (C2). | S6 | (extrait seul) |
+| 21 | F | Slack / autre | Slack ou Connecteam (C3, C4). | S6 | (extrait seul) |
+| 22 | F | Réponse éditeur | Pas de messagerie interne prévue. | S6 | (extrait seul) |
+| 23 | F | Zoho FSM | WhatsApp pour les messages aux clients (modèles à variables, rappels, fin de travail). La page ne parle pas de groupes d'équipe. | S19 | (page lue : nuancé) « Use the WhatsApp web interface to respond to customer queries instantly. » ; non datée |
+| 24 | S | Notifications | Tous reçoivent tout, puis coupent (C5). | fil non identifié | (extrait seul) |
+| 25 | S | Appels | L'appel part du numéro personnel. | S7 | (extrait seul) |
+| 26 | S | Hors réseau | Appli Jobber sans mode hors ligne sauf notes. Peut-être périmé : un extrait de recherche annonce une mise à jour du 18/03/2026 sur le travail sans internet (page refusée, 403). | S8 | (extrait seul) |
+| 27 | S | Saisie sur place | Les applis qui exigent beaucoup de saisie au moment du travail perdent face au papier. Exemple donné (pas une mesure) : 15 champs pour un code défaut. Conseil : trois touches au plus. | S14 | (page lue) « Apps that require extensive data entry at the point of work will consistently lose to paper » ; non datée |
+| 28 | S | Causes d'échec | Déploiement imposé d'en haut, charge administrative, outil choisi pour les rapports. Conseil : pilote avec les sceptiques, mesurer l'usage à 30 jours. | S15 | (page lue) « the service tech is rarely involved in choosing it » ; 04/04/2018 |
+| 29 | S | Temps administratif | Estimation déclarée : plus de 7 h par semaine en tâches à faible valeur ; 81 % font des heures en plus sur l'administratif au moins une fois par mois (et non « hors horaires » en général). Le titre porte aussi « 81 % » à propos des agents IA : à revérifier. | S16 | (page lue : nuancé) « Techs Waste Nearly a Full Day's Work Weekly on Paperwork » ; 09/04/2025 |
+| 30 | F | Frictions | Les chiffres « 45 % communication, 44 % planning » chez les techniciens mécaniques ne sont pas sur la page lue. Elle traite de la protection incendie (800+ techniciens au total) et donne d'autres chiffres (45 % planning ou changements de dernière minute). | S17 | (page lue : non étayé) « frustrated with the operational chaos surrounding it » ; 2026 |
+| 31 | F | Canaux dispersés | Argument du fondateur d'un éditeur : les demandes arrivent par e-mail, téléphone, SMS et WhatsApp. | S18 | (page lue) « via email, phone call, text message, whatsapp, what the so many different ways! » ; 25/01/2017 |
+| 32 | F | Double agenda | Le planning vu dans Google Agenda est en lecture seule et pas en temps réel. | S13 | (page lue) « You are not able to make changes to your ServiceM8 schedule in Google Calendar » ; non datée |
+| 33 | S | Réaction des techniciens | Étude qualitative sur trois ans (maintenance) : les techniciens assimilent, adaptent ou résistent, et cherchent à garder leurs façons de faire. Taille des entreprises non indiquée dans la notice ; texte complet non lu. | S21 | (page lue) « technicians respond through assimilative, adaptive, or resistive actions compared to managerial intent » ; 2025 |
+| 34 | F | Maroc | Un éditeur affirme que beaucoup d'entreprises industrielles et techniques marocaines gèrent le SAV à la main. Intéressé, aucune étude à l'appui ; ne vise pas les petits installateurs. | S22 | (page lue) « gèrent encore leur service après-vente (SAV) de manière manuelle ou via des outils non intégrés » ; 27/10/2025 |
+| 35 | S | Contournement | Les outils pensés pour le bureau (poste fixe, identifiant à retenir, réseau, e-mail d'entreprise) sont contournés. | S24 | (page lue) « Field technician adoption isn't a training problem. » ; 29/09/2026 |
+| 36 | F | Agenda générique | Un fil de 2012 : A8 a un logiciel de planning « avec beaucoup de bugs » et des rendez-vous manqués, essaie Google Agenda et s'inquiète de la sauvegarde ; A9 conseille Google Agenda avec un compte par camion ; A10 utilise Outlook, réparti par le bureau. Aucun abandon constaté. | S25 | (page lue) « has lots of glitches » ; 01/2012 |
+| 37 | S | Administratif le soir | Enquête en ligne, 167 dirigeants britanniques dont 13 % d'artisans : 77 % des artisans font l'administratif le soir. Sous-échantillon très petit, source intéressée. | S23 | (page lue) titre : « UK tradespeople losing ten working weeks a year to admin they could automate, survey finds » ; 23/03/2026 |
 
 ## Ce qui revient
-Compte sur les utilisateurs seulement ; la période n'est pas établie (dates de pages inconnues).
+Comptes refaits sur les seuls points « page lue » et « nuancé ».
 
-| thème | points | fils / sources | auteurs distincts | types | langue | poids |
-|---|---|---|---|---|---|---|
-| Messagerie d'équipe à côté de l'outil | 19-22 | 1 fil | au moins 4 (C1-C4) | communauté éditeur | EN | thème, un seul lieu |
-| Vue du matin courte, orientée délai et argent | 9-11 | 1 fil | 3 (B1-B3) | communauté éditeur | EN | thème, un seul lieu |
-| Dossiers qui dorment : file, échéance, âge | 12-18 | 3 docs + 2 fils | 2 (B4, B5) | doc officielle surtout | EN | fonction établie par les docs ; voix d'utilisateurs : anecdote |
-| Saisie et clics qui rebutent | 3, 27, 28, 29 | 1 fil + 3 éditeurs | 1 (A3) | éditeurs surtout | EN | utilisateurs : anecdote |
-| Papier / agenda gardé ou envisagé | 1, 5, 6, 7 | 3 fils au moins | 3 (A1, A5, A6), très hétérogènes (boutade, question sans réponse, comptabilité) | forum | EN | aucun récit net d'abandon d'un suivi de demandes |
-| Notifications, appels, hors réseau | 24-26 | 3 fils | 1-2 | communauté éditeur | EN | anecdote |
+| thème | points | sources lues | auteurs utilisateurs lus | poids |
+|---|---|---|---|---|
+| Dossiers qui dorment : file, échéance, liste à vider | 12-16 | 4 docs officielles, 3 éditeurs | 0 | fonction établie comme pratique des produits ; besoin des utilisateurs non prouvé |
+| Saisie et conception qui rebutent | 27, 28, 35 (33 en appui partiel) | 3 blogs éditeurs, 1 étude | 0 | avis d'éditeurs convergents ; pas une mesure |
+| Agenda générique gardé ou essayé | 36 | 1 fil (2012) | 3 (A8-A10) | un seul fil ancien, faible |
+| Charge administrative | 29, 37 | 2 enquêtes intéressées | 0 (réponses déclarées, non lues une à une) | faible |
+| WhatsApp | 23, 31, 34 | 3 pages d'éditeurs ou entretien | 0 | rien sur les groupes d'équipe |
+| Vue du matin, âge dans l'étape, notifications | aucun point lu | — | 0 | ne fonde rien |
 
-Réponse honnête à la question : **aucun récit net d'abandon d'un outil de suivi des demandes par une équipe de 2 à 10
-techniciens n'a été trouvé** avec ces 20 requêtes. Les causes d'abandon ci-dessus viennent surtout d'éditeurs. Aucune
-étude indépendante sur l'adoption par les TPE de terrain ni sur le temps de saisie toléré. Aucune voix d'utilisateur
-en français.
+Réponse honnête à la question : **aucun récit lu d'abandon d'un outil de suivi des demandes par une équipe de 2 à 10
+techniciens**. Les causes d'abandon viennent d'éditeurs. Aucune étude lue sur les TPE de terrain ni sur le temps de
+saisie toléré. Aucune voix d'utilisateur en français ou en arabe.
 
 ## À garder / à éviter (petit installateur solaire)
-- Garder : une page du matin avec 3 à 5 listes, chacune répondant à un retard possible — demandes non traitées
-  (client sans réponse), visites du jour et en retard (qui va où), dossiers sans prochaine action (oubli), à facturer
-  (argent). Points 9-11, 15, 16. Les listes « à facturer » touchent les ventes : hors périmètre SAV, à signaler seulement.
-- Garder : toute mise en attente (pièce, client, fabricant) porte une date ; à échéance le ticket remonte tout seul.
-  Problème résolu : le dossier oublié. Points 12-14, 17.
-- Garder : afficher « depuis N jours dans cet état ». Problème résolu : le ticket qui ne bouge pas. Point 17 (anecdote).
-- Garder : un lien partageable vers le ticket, qui s'ouvre sur le téléphone, et un partage en un geste vers WhatsApp.
-  Problème résolu : la coordination reste dans le groupe, le dossier reste dans l'outil. Points 19-22 (inférence de la
-  lane à partir du point 20, à valider).
-- Éviter : vouloir remplacer le groupe WhatsApp par un clavardage interne (points 19-22 : les équipes gardent leur
-  messagerie ; cela ne prouve pas qu'un clavardage intégré échouerait).
-- Éviter : beaucoup de champs obligatoires sur place (points 27, 28 : sources d'éditeurs).
-- Éviter : notifier toute l'équipe de tout ; chacun ne reçoit que ses dossiers (point 24, anecdote).
+- Garder : toute mise en attente (pièce, client, fabricant) porte une date ; à échéance le ticket remonte seul
+  (point 13, doc officielle).
+- Garder : une liste « action requise » courte, faite pour être vidée (points 12, 14, 15).
+- Garder, comme choix à décider : le gérant doit voir cette liste pour toute l'équipe. Chez Housecall Pro elle n'est
+  visible que sur l'application de l'employé dépêché (point 16).
+- Éviter : beaucoup de saisie obligatoire sur place (points 27, 35 : éditeurs seulement, à vérifier sur nos écrans).
+- Éviter : choisir ou déployer l'écran mobile sans l'essayer avec un technicien (point 28 : éditeur).
+- Retirés faute de lecture : « vue du matin à 3-5 listes », « depuis N jours dans cet état », « partage vers WhatsApp »,
+  « ne notifier que ses dossiers ». Idées de conception possibles, sans preuve ici.
 
 ## Contre-argument
-- Le logiciel tient aussi : passage du papier à un outil jugé bon après un an (point 4) ; plusieurs membres de
-  PlumbingZone préfèrent Housecall Pro (résumé de la requête 7).
-- L'agenda et le tableau blanc suffisent à certaines petites structures (point 7, non attribuable) ; un éditeur
-  concède qu'Excel et WhatsApp suffisent à petite échelle (page non identifiée, requête 9).
-- La « vue du matin » n'est pas uniforme : certains ne regardent que le planning (point 10). Imposer cinq listes à tous
-  n'est pas établi.
+- Contre « la saisie lourde fait abandonner » : l'étude LSE montre aussi que les techniciens s'adaptent ou assimilent,
+  pas seulement qu'ils résistent (point 33, résumé seul).
+- Contre « un agenda générique suffit » : un agenda séparé peut être en lecture seule et en retard (point 32) ; A8
+  s'inquiète de la sauvegarde (point 36).
+- Contre « une vue du matin pour le dirigeant » comme norme : la file de Housecall Pro vise l'employé (point 16).
+- Récit de retour au papier : aucun trouvé (requêtes 1, 3, 5, 6, 10 du tour 1 bis).
 
 ## Non couvert
-- Récits d'abandon détaillés (electriciantalk, contractortalk, plbg : rien d'exploitable remonté).
-- Études indépendantes chiffrées ; temps de saisie toléré en minutes.
-- Voix en français ; témoignages sur des photos ou informations perdues dans un groupe WhatsApp.
-- Dates des messages et nombre réel d'auteurs dans chaque fil : demandent l'ouverture des pages.
+- Récits d'abandon détaillés (les grands forums métiers refusent la lecture).
+- Études indépendantes chiffrées ; temps de saisie toléré.
+- Voix en français et en arabe ; photos ou informations perdues dans un groupe WhatsApp.
 - Reddit, Quora, Facebook, YouTube : non utilisés.
 
 ## Sources refusées
-- www.prometheusgroup.com : échec de résolution (ENOTFOUND), hôte hors des domaines réseau autorisés de la session.
-  Un seul essai ; aucune autre ouverture tentée, aucun détour.
+- community.getjobber.com : 403.
+- productupdates.getjobber.com : 403.
+- www.plumbingzone.com : 307 vers tollbit.plumbingzone.com (adresse donnée par le serveur), un essai, 402.
+- hvac-talk.com : même renvoi vers tollbit, un essai, 402.
+- www.contractortalk.com : même renvoi vers tollbit, un essai, 402.
+- forums.mikeholt.com : 403.
+- www.ukbusinessforums.co.uk : 403.
+- www.checkatrade.com : 403.
+- electricalcontractingnews.com : mur de vérification, aucun contenu.
+
+Inaccessibles (pas un refus du site) : electriciansforums.net (erreur DNS EAI_AGAIN, deux essais), tilersforums.com
+(erreur DNS), https://help.getjobber.com/en/articles/offline-mode/ (404, adresse supposée par la lane).
+
+## Texte adressé aux agents
+Aucun.
+
+## Zones minces après lecture
+- Aucun témoignage d'utilisateur lu sur l'abandon ou l'usage quotidien d'un suivi de demandes (hors un fil de 2012).
+- La place réelle de WhatsApp dans une petite équipe n'est pas établie.
+- La « vue du matin » et l'âge d'un dossier dans son état ne sont établis par aucune page lue.
+- Rien sur les installateurs solaires, ni sur le Maroc hors l'affirmation d'un éditeur (point 34).
+- Pour trancher : demander à la personne du bureau et à un technicien TAQINOR ce qu'ils ouvrent le matin et ce qu'ils
+  ne saisissent pas, ou observer une semaine d'usage.
