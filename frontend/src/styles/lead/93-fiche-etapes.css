@@ -56,11 +56,12 @@
 /* Les barres : cinq étapes du parcours, puis Froid à part. */
 .lw-etapes__barres {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) 130px;
-  gap: 8px;
+  grid-template-columns: repeat(5, minmax(max-content, 1fr)) minmax(0, max-content);
+  gap: 6px;
   margin-top: 14px;
 }
 .lw-etapes__pas {
+  white-space: nowrap;
   position: relative;
   display: flex;
   flex-direction: column;

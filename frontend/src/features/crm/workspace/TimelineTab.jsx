@@ -15,6 +15,7 @@ import RondCanal from './RondCanal'
 import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
 import { formatDate } from '../../../lib/format'
+import { jourTitre } from '../relances/datesSuivi'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
 
@@ -77,6 +78,11 @@ function PieceJointe({ a }) {
 }
 
 // Titre et détail d'une entrée. `note` : le titre est le texte d'une note (bulle).
+// L5F-216 — le journal sert des dates « 2026-12-28 » : la fiche les écrit en clair.
+const datesEnClair = (valeur) => (typeof valeur === 'string'
+  ? valeur.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (jour) => jourTitre(jour))
+  : valeur)
+
 function lireEntree(a) {
   const resultat = OUTCOME_LABELS[a.outcome]
   const avec = (mot) => (a.body ? <>{mot} : {dansLaLigne(a.body)}</> : mot)
@@ -97,7 +103,7 @@ function lireEntree(a) {
     case 'email': return { titre: avec('E-mail'), detail: [resultat] }
     case 'creation': return { titre: a.body || 'Lead créé' }
     case 'modification':
-      return { titre: <>{a.field_label}&nbsp;: {a.old_value} → <strong>{a.new_value}</strong></> }
+      return { titre: <>{a.field_label}&nbsp;: {datesEnClair(a.old_value)} → <strong>{datesEnClair(a.new_value)}</strong></> }
     default:
       if (LIBELLES_DEVIS[a.kind]) return { titre: LIBELLES_DEVIS[a.kind], detail: [a.body] }
       return { titre: a.body || 'Autre événement' }
@@ -295,7 +301,7 @@ export default function TimelineTab({
   const [pcForm, setPcForm] = useState({ canal: 'site_web', source: '', detail: '' })
   const [pcSaving, setPcSaving] = useState(false)
 
-  const ajouterPointContact = useCallback((event) => {
+  const ajouterPointContact = (event) => {
     event.preventDefault()
     if (!leadId) return
     setPcSaving(true)
@@ -311,7 +317,7 @@ export default function TimelineTab({
       .catch((err) => toastError(errorMessageFrom(
         err, "Le point de contact n'a pas pu être enregistré — réessayez.")))
       .finally(() => setPcSaving(false))
-  }, [leadId, pcForm])
+  }
 
   // ── Épingler / désépingler (backend LW28) ────────────────────────────────
   const togglePin = useCallback((item) => {
@@ -434,53 +440,56 @@ export default function TimelineTab({
         </div>
       )}
 
-      <div className="lw-context-touch-add">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
-          {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
-        </Button>
-        {pcOpen && (
-          <form onSubmit={ajouterPointContact} className="lw-context-touch-form">
-            <select
-              value={pcForm.canal}
-              onChange={(e) => setPcForm({ ...pcForm, canal: e.target.value })}
-              aria-label="Canal du point de contact"
-            >
-              {CANAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-            <input
-              placeholder="Source (ex. campagne Meta)"
-              value={pcForm.source}
-              onChange={(e) => setPcForm({ ...pcForm, source: e.target.value })}
-              aria-label="Source du point de contact"
-            />
-            <input
-              placeholder="Détail"
-              value={pcForm.detail}
-              onChange={(e) => setPcForm({ ...pcForm, detail: e.target.value })}
-              aria-label="Détail du point de contact"
-            />
-            <Button type="submit" disabled={pcSaving}>
-              {pcSaving ? 'Enregistrement…' : 'Enregistrer'}
-            </Button>
-          </form>
-        )}
-      </div>
-
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
-      {!videNonLu && (filtered.length === 0 && autos.length === 0
-        ? (
-          <p className="gen-hint chatter-empty">
-            {enAttente ? 'Chargement du journal…' : 'Aucune activité pour le moment.'}
+      {/* La suite du fil défile seule ; « Ajouter un point de contact » la termine, jamais
+          entre la note et le fil (L5F-220). */}
+      <div className="lw-fil__suite">
+        {!videNonLu && (filtered.length === 0 && autos.length === 0
+          ? (
+            <p className="gen-hint chatter-empty">
+              {enAttente ? 'Chargement du journal…' : 'Aucune activité pour le moment.'}
+            </p>
+          )
+          : lignes(filtered)
+        )}
+        {/* Fondateur 9 — une seule ligne discrète : le nombre d'entrées que le filtre cache (rien à 0). */}
+        {masques > 0 && (
+          <p className="gen-hint" data-testid="timeline-masques">
+            {masques === 1 ? '1 élément masqué par le filtre' : `${masques} éléments masqués par le filtre`}
           </p>
-        )
-        : <div className="lw-fil__suite">{lignes(filtered)}</div>
-      )}
-      {/* Fondateur 9 — une seule ligne discrète : le nombre d'entrées que le filtre cache (rien à 0). */}
-      {masques > 0 && (
-        <p className="gen-hint" data-testid="timeline-masques">
-          {masques === 1 ? '1 élément masqué par le filtre' : `${masques} éléments masqués par le filtre`}
-        </p>
-      )}
+        )}
+        <div className="lw-context-touch-add">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
+            {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
+          </Button>
+          {pcOpen && (
+            <form onSubmit={ajouterPointContact} className="lw-context-touch-form">
+              <select
+                value={pcForm.canal}
+                onChange={(e) => setPcForm({ ...pcForm, canal: e.target.value })}
+                aria-label="Canal du point de contact"
+              >
+                {CANAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <input
+                placeholder="Source (ex. campagne Meta)"
+                value={pcForm.source}
+                onChange={(e) => setPcForm({ ...pcForm, source: e.target.value })}
+                aria-label="Source du point de contact"
+              />
+              <input
+                placeholder="Détail"
+                value={pcForm.detail}
+                onChange={(e) => setPcForm({ ...pcForm, detail: e.target.value })}
+                aria-label="Détail du point de contact"
+              />
+              <Button type="submit" disabled={pcSaving}>
+                {pcSaving ? 'Enregistrement…' : 'Enregistrer'}
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

@@ -16,7 +16,6 @@
    La facture rangée est toujours MENSUELLE (la section Énergie convertit une saisie
    bimestrielle avant de l'écrire) : « MAD / mois » est donc exact. */
 import { useId } from 'react'
-import { Box, Zap } from 'lucide-react'
 import useConceptionLead from './useConceptionLead'
 import { getField } from './draftCore'
 import { formatKwc, formatNumber } from '../../../lib/format'
@@ -32,10 +31,13 @@ function puissanceDe({ statut, donnees }) {
   if (statut === 'erreur') return { texte: 'Indisponible' }
   const valeurs = (donnees?.etat !== 'refus' && donnees?.valeurs) || {}
   const retenue = donnees?.livrabilite?.option ?? donnees?.option_retenue
-  const table = valeurs[retenue] ?? valeurs.sans ?? valeurs.avec
+  const option = valeurs[retenue] ? retenue : (valeurs.sans ? 'sans' : 'avec')
+  const table = valeurs[option]
   const kwc = positif(table?.puissance_kwc?.valeur)
   if (kwc === null) return { texte: 'Aucun' }
-  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur) }
+  // L5F-229 — deux options servies : la carte « Conception » montre deux puissances, le chiffre dit laquelle.
+  const quelle = valeurs.sans && valeurs.avec ? `, ${option} batterie` : ''
+  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur), quelle }
 }
 
 // Le devis retenu (même choix que le rail) et combien partagent son statut.
@@ -60,9 +62,9 @@ export default function ChiffresDossier({
   const devis = devisDe(server)
   const id = useId()
   const gestes = [
-    { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', icone: <Zap size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onDevisAuto, refus: devisAutoRefus },
+    { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', agir: onDevisAuto, refus: devisAutoRefus },
     // Un lead d'exemple n'a pas de calepinage (même règle que le rail).
-    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', nom: calepinageNom ? `Calepinage — ${calepinageNom}` : undefined, icone: <Box size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onCalepinage, refus: calepinageRefus },
+    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', nom: calepinageNom ? `Calepinage — ${calepinageNom}` : undefined, agir: onCalepinage, refus: calepinageRefus },
   ].filter(Boolean)
 
   return (
@@ -80,7 +82,7 @@ export default function ChiffresDossier({
         )}
       </div>
       <div className="lw-chiffre" data-testid="chiffre-puissance">
-        <span className="lw-chiffre-nom">Puissance</span>
+        <span className="lw-chiffre-nom">Puissance{puissance.quelle}</span>
         {puissance.kwc ? (
           <b className="lw-chiffre-n">
             {formatKwc(puissance.kwc).replace(/\s*kWc$/, '')}{' '}
@@ -100,14 +102,13 @@ export default function ChiffresDossier({
         </button>
       </div>
       <div className="lw-chiffres-gestes">
-        {gestes.map(({ cle, texte, nom, icone, agir, refus }) => (
+        {gestes.map(({ cle, texte, nom, agir, refus }) => (
           <button
             key={cle} type="button" className="lw-chiffres-geste" aria-label={nom}
             disabled={!!refus} title={refus ?? nom}
             aria-describedby={refus ? `${id}-${cle}` : undefined}
             onClick={() => agir?.()}
           >
-            {icone}
             {texte}
           </button>
         ))}

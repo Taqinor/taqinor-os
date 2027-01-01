@@ -251,7 +251,7 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
 
   it('taper dans le champ appelle setComposer({note}) — jamais un state local', () => {
     const { setComposer } = renderTab()
-    fireEvent.change(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), {
+    fireEvent.change(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), {
       target: { value: 'Bonjour' },
     })
     expect(setComposer).toHaveBeenCalledWith({ note: 'Bonjour' })
@@ -263,24 +263,24 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
      une NOUVELLE LIGNE, sinon une note multiligne serait impossible à taper.
      L'envoi passe par Ctrl/⌘+Entrée (la convention de tous les composers) et
      par le bouton « Noter », qui n'a jamais bougé. */
-  it("ordre fondateur 2026-08-01 : le champ est un textarea de 3 lignes, jamais une ligne unique", () => {
+  it('L5F-220 : le champ est un textarea d’une ligne qui grandit, jamais une simple entrée', () => {
     renderTab()
-    const champ = screen.getByPlaceholderText('Écrire une note (appel, commentaire…)')
+    const champ = screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer')
     expect(champ.tagName).toBe('TEXTAREA')
-    expect(champ).toHaveAttribute('rows', '3')
+    expect(champ).toHaveAttribute('rows', '1')
     // Les bornes (min/max-height) vivent en CSS, en `em` — pas en JS.
     expect(champ).toHaveClass('chatter-note-input')
   })
 
   it("ordre fondateur 2026-08-01 : Entrée SEULE ne poste rien (elle écrit une nouvelle ligne)", () => {
     renderTab({ composer: composerBase({ note: 'Ligne 1' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter' })
     expect(apiPost).not.toHaveBeenCalled()
   })
 
   it('⌘+Entrée poste aussi (macOS), pas seulement Ctrl+Entrée', async () => {
     renderTab({ composer: composerBase({ note: 'Depuis un Mac' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/crm/leads/7/noter/', { body: 'Depuis un Mac' }))
   })
 
@@ -292,7 +292,7 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
 
   it('Ctrl+Entrée poste la note (composer.note fourni par le moteur) puis vide via resetComposer', async () => {
     const { resetComposer, refreshHistorique } = renderTab({ composer: composerBase({ note: 'Bonjour client' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', ctrlKey: true })
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/crm/leads/7/noter/', { body: 'Bonjour client' }))
     await waitFor(() => expect(resetComposer).toHaveBeenCalled())
     expect(refreshHistorique).toHaveBeenCalled()
@@ -300,14 +300,14 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
 
   it('note vide et sans fichier : Ctrl+Entrée ne poste rien', () => {
     renderTab({ composer: composerBase() })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', ctrlKey: true })
     expect(apiPost).not.toHaveBeenCalled()
   })
 
   it('échec de la note : toast, jamais avalé', async () => {
     apiPost.mockRejectedValueOnce({ response: { data: {} } })
     const { resetComposer } = renderTab({ composer: composerBase({ note: 'Bonjour' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', ctrlKey: true })
     await waitFor(() => expect(toastError).toHaveBeenCalled())
     expect(resetComposer).not.toHaveBeenCalled()
   })
@@ -398,31 +398,46 @@ describe('PACT104 — ajout manuel d’un point de contact (collection racine, a
   })
 })
 
-describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis défilement', () => {
-  const PLACEHOLDER = 'Écrire une note (appel, commentaire…)'
+describe('L5F-220 — la zone de note tient en UNE ligne, à place fixe', () => {
+  const PLACEHOLDER = 'Écrire une note… Ctrl + Entrée pour l’enregistrer'
 
-  it('la feuille de style livrée, appliquée au composer rendu, pose ses bornes', () => {
+  it('une rangée : champ d’une ligne qui grandit jusqu’à huit, puis défile ; les gestes à sa droite', () => {
     const style = document.createElement('style')
     style.textContent = resolveCss(`${globalThis.process.cwd()}/src/index.css`)
     document.head.appendChild(style)
     try {
       renderTab()
       const champ = screen.getByPlaceholderText(PLACEHOLDER)
+      expect(champ).toHaveAttribute('rows', '1')
       const saisie = getComputedStyle(champ)
-      // Bornes en `em` : elles suivent la police et le zoom.
-      expect(saisie.minHeight).toMatch(/3 \* 1\.45em|4\.35em/)
+      expect(saisie.minHeight).toBe('40px')
       expect(saisie.maxHeight).toMatch(/8 \* 1\.45em|11\.6em/)
       expect(saisie.overflowY).toBe('auto')
       expect(saisie.resize).toBe('none')
-      expect(saisie.width).toBe('100%')
-      // La boîte est une colonne : les boutons ne s'étirent pas avec le champ.
       const boite = getComputedStyle(champ.closest('.chatter-note-box'))
-      expect(boite.flexDirection).toBe('column')
-      expect(boite.alignItems).toBe('stretch')
-      expect(getComputedStyle(document.querySelector('.chatter-note-actions')).display).toBe('flex')
+      expect(boite.flexDirection).toBe('row')
     } finally {
       style.remove()
     }
+  })
+
+  it('dans l’ordre : le champ, la pièce jointe, « Journal d’appel », « Noter »', () => {
+    renderTab()
+    const boite = screen.getByPlaceholderText(PLACEHOLDER).closest('.chatter-note-box')
+    const gestes = [...boite.querySelectorAll('textarea, button')]
+      .map((el) => el.getAttribute('aria-label') || el.textContent.trim() || el.tagName)
+    const rang = (nom) => gestes.indexOf(nom)
+    expect(rang('Écrire une note')).toBe(0)
+    expect(rang('Attacher une pièce jointe à la note')).toBeGreaterThan(0)
+    expect(rang('Journal d’appel')).toBeGreaterThan(rang('Attacher une pièce jointe à la note'))
+    expect(rang('Noter')).toBeGreaterThan(rang('Journal d’appel'))
+    expect(screen.getByTitle('Journaliser un appel')).toHaveTextContent('Journal d’appel')
+  })
+
+  it('« Ajouter un point de contact » est à la fin du fil, jamais entre la note et le fil', () => {
+    renderTab()
+    const ajout = screen.getByRole('button', { name: 'Ajouter un point de contact' })
+    expect(ajout.closest('.lw-fil__suite')).not.toBeNull()
   })
 
   it('la hauteur suit le contenu, mesurée champ remis à « auto », sans borne en JS', () => {
@@ -438,7 +453,8 @@ describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis
       contenu = 40
       rerender(<TimelineTab {...props} composer={composerBase({ note: 'court' })} />)
       expect(champ.style.height).toBe('40px')
-      expect(mesures).toEqual(['auto', 'auto'])
+      // Une mesure par rendu, une de plus quand le champ passe en pleine largeur.
+      expect(mesures).toEqual(['auto', 'auto', 'auto'])
     } finally {
       espion.mockRestore()
     }

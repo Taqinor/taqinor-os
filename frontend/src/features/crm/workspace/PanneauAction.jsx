@@ -116,19 +116,23 @@ function Anneaux() {
  * @param {string} [ville] @param {boolean} [exemple]  pour « Message préparé ».
  * @param {{appeler?: string, whatsapp?: string}} [aides]  repères de la prise en main (fiche d'exemple).
  * @param {(action?: string) => void} [onChanged]  après un geste enregistré : le parent relit la fiche.
+ * @param {(leadId: number|string, ouverte: boolean) => void} [onEtape]  une étape de suivi est-elle ouverte.
  */
 export default function PanneauAction({
   leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false,
-  reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged,
+  reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged, onEtape,
 }) {
   const [relecture, setRelecture] = useState(0)
   const [ouverte, setOuverte] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
   const [prepare, setPrepare] = useState(false)
   const { chargement, etapes, erreur, reessayer } = useEtapes(leadId, `${reloadToken}/${relecture}`)
+  const etape = etapePrincipale(etapes)
+  const aUneEtape = Boolean(etape)
+  // L5F-216 — la fiche ne propose « Relance le » que quand « Reporter » n'est pas là.
+  useEffect(() => { if (!chargement) onEtape?.(leadId, aUneEtape) }, [chargement, leadId, aUneEtape, onEtape])
   if (!leadId) return null
 
-  const etape = etapePrincipale(etapes)
   const interdit = nePlusContacter || Boolean(etape?.lead_ne_plus_contacter)
   const appelable = Boolean(telephone || whatsapp)
   const appelDeVoix = etape?.canal === 'appel'

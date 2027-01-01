@@ -66,3 +66,8 @@
 .lw-message__avis { margin: 0; font-size: var(--t-13); }
 .lw-message__pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 @media (pointer: coarse) { .lw-message__pied > * { min-height: var(--cible); } }
+
+/* L5F-220 — le panneau en attente n'est jamais plus haut que le panneau rempli (la fiche
+   n'affiche pas de numéro) : sinon la note remonte quand les étapes arrivent. */
+.lw-action .cs-action[aria-busy="true"] .cs-action__numero { display: none; }
+.lw-action .cs-action[aria-busy="true"] .cs-action__bas { margin-top: 8px; }

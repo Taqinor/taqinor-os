@@ -361,17 +361,35 @@
   background: var(--nuit);
   color: var(--nuit-texte);
 }
-/* En sombre « nuit » est l'or : « Noter » prend une surface neutre pour laisser l'or à « Appeler ». */
+/* En sombre « nuit » est l'or : « Noter » prend l'encre inversée, pour laisser l'or à « Appeler ». */
 :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .chatter-note-actions > .lw-noter {
-  border-color: var(--filet-fort);
-  background: var(--surface-3);
-  color: var(--texte-1);
+  border-color: transparent;
+  background: var(--texte-1);
+  color: var(--surface);
 }
 @media (min-width: 1024px) {
   .lw-haut,
   .lw-bas { grid-template-columns: minmax(0, 1fr) 500px; }
+  /* Le haut est UNE pièce : le panneau bleu nuit en est la partie droite (maquette `.haut`). */
+  .lw-haut.lw-haut {
+    gap: 0;
+    border-radius: var(--r-carte);
+    background: var(--surface);
+    box-shadow: var(--ombre-posee);
+  }
+  .lw-haut > .lw-haut-gauche {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .lw-haut-droite { gap: 0; }
+  .lw-haut > .lw-haut-gauche { padding-inline: 20px; }
+  .lw-haut-droite > .lw-action { border-radius: 0 var(--r-carte) var(--r-carte) 0; }
+  /* Fiche d'exemple : le champ de rappel reste sous le panneau, dans la même pièce. */
+  .lw-haut-droite > .lw-action:not(:last-child) { border-bottom-right-radius: 0; }
+  .lw-haut-droite > .lw-rail-triade { padding: 8px 16px 12px; }
   .lw-bas {
-    flex: 1 0 380px;
+    flex: 1 0 300px;
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
   }
@@ -393,6 +411,7 @@
 @media (min-width: 1024px) and (max-width: 1366px) {
   .lw-haut,
   .lw-bas { grid-template-columns: minmax(0, 1fr) 470px; }
+  .lw-haut > .lw-haut-gauche { padding-inline: 16px; }
 }
 @media (min-width: 1024px) and (max-height: 800px) {
   .lw-body--edit,
@@ -1659,8 +1678,20 @@ div:has(+ .lw-note-feuille) {
    On ne borne QUE la route du workspace via :has() — les autres pages
    gardent leur croissance naturelle + scroll de .layout-content. */
 .layout-content > .route-fade:has(> .lw-page) {
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
+/* L5F-221 — la barre au-dessus de la fiche (favori) ne pousse plus la fiche hors de l'écran. */
+.layout-content > .route-fade > .lw-page {
+  flex: 1 1 0;
+  height: auto;
+}
+/* Les textes masqués (position absolue) restent dans leur zone qui défile : sinon ils allongent
+   la page, et un saut vers un champ la faisait glisser. */
+.lw-body--edit,
+.lw-zone,
+.lw-bas-gauche .lw-fil__suite { position: relative; }
 .lw-page {
   height: 100%;
   min-height: 0;

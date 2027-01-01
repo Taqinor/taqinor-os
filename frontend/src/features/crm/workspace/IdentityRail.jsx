@@ -34,7 +34,7 @@ import { jumpToField } from './jumpToField'
    reloadToken (relit les étapes de suivi) ; onRelanceChanged (après un geste du panneau). */
 export default function IdentityRail({
   state, onAction, onFusion, contact, doublonsEnDirect, historique,
-  compact = false, reloadToken = 0, onRelanceChanged,
+  compact = false, reloadToken = 0, onRelanceChanged, onEtape,
 }) {
   const server = state.server || {}
   const leadId = server.id ?? null
@@ -116,7 +116,7 @@ export default function IdentityRail({
             key={leadId} leadId={leadId} prenom={prenom} nom={nomSeul}
             telephone={telephone} whatsapp={whatsapp} ville={getField(state, 'ville') || ''}
             nePlusContacter={oppose} exemple={exemple} compact={compact}
-            reloadToken={reloadToken}
+            reloadToken={reloadToken} onEtape={onEtape}
             onChanged={(action) => (onRelanceChanged ?? (() => onAction('refresh')))(action)}
             aides={exemple ? { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp' } : undefined}
           />
