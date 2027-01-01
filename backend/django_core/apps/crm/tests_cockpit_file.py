@@ -1554,6 +1554,50 @@ class FaitesAujourdhuiTests(_Base):
             [ligne['id'] for ligne in data['results']], [chez_moi.pk])
         self.assertEqual(data['file']['traitees_aujourdhui'], 1)
 
+    def test_limite_et_curseur_parcourent_la_liste_entiere(self):
+        # Deux gestes au même instant : départagés, ni perdus ni doublés.
+        attendus = [self._faite(GEL - datetime.timedelta(minutes=m)).pk
+                    for m in (9, 7, 7, 3, 1)]
+        attendus = [attendus[i] for i in (4, 3, 2, 1, 0)]
+        lus, curseur, pages = [], '', 0
+        while curseur is not None:
+            data = self._get(limite=2, curseur=curseur)
+            self.assertEqual(data['count'], 5)
+            lus.append([ligne['id'] for ligne in data['results']])
+            curseur, pages = data['curseur_suivant'], pages + 1
+            self.assertLess(pages, 5)
+        self.assertEqual(lus, [attendus[:2], attendus[2:4], attendus[4:]])
+        self.assertNotIn('curseur_suivant', self._get())
+        self.assertIsNone(self._get(limite=5)['curseur_suivant'])
+
+    def test_canal_ne_sert_qu_un_type_de_geste(self):
+        appel = self._faite(GEL, canal='appel')
+        message = self._faite(GEL, canal='whatsapp')
+        self.assertEqual(self._ids_servis(canal='appel'), [appel.pk])
+        self.assertEqual(self._ids_servis(canal='message'), [message.pk])
+        self.assertEqual(self._get(canal='message')['count'], 2)
+        page = self._get(canal='message', limite=1)
+        self.assertIsNone(page['curseur_suivant'])
+
+    def test_le_curseur_d_une_autre_liste_est_refuse(self):
+        for _rang in range(2):
+            self._faite(GEL)
+            self._etape(_a(0, 9))
+        suivant = {
+            scope: self.api.get(URL, {'scope': scope, 'limite': 1})
+            .data['curseur_suivant'] for scope in ('all', 'faites')}
+        for scope, autre in (('all', 'faites'), ('faites', 'all')):
+            with self.subTest(scope=scope):
+                resp = self.api.get(URL, {
+                    'scope': scope, 'limite': 1, 'curseur': suivant[autre]})
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn('curseur', resp.data)
+
+    def test_le_schema_publie_la_valeur(self):
+        from apps.crm.file_suivi import PARAMETRES
+        scope = next(p for p in PARAMETRES if p.name == 'scope')
+        self.assertIn('faites', scope.description)
+
     def test_un_geste_annule_quitte_la_liste(self):
         etape = self._etape(_a(0, 9))
         resp = self.api.post(
