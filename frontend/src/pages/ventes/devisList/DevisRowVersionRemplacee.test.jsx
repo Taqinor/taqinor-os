@@ -145,3 +145,18 @@ describe('AVIS15 — lien « Visite technique » du devis', () => {
     expect(screen.queryByText(/Visite technique/)).toBeNull()
   })
 })
+
+describe('Chips BC / facture — ouvrent la liste filtrée sur le document', () => {
+  it('porte la référence du document en ?q=', async () => {
+    const navigate = vi.fn()
+    rendre({
+      ...BASE, statut: 'accepte',
+      factures_liees: [{ id: 11, reference: 'FAC-11', statut: 'emise', statut_display: 'Émise' }],
+      bon_commande_etat: { exists: true, id: 5, reference: 'BC-5', statut: 'confirme', statut_display: 'Confirmé' },
+    }, undefined, { navigate })
+    await userEvent.click(screen.getByTitle(/^Bon de commande BC-5/))
+    expect(navigate).toHaveBeenLastCalledWith('/ventes/bons-commande?q=BC-5')
+    await userEvent.click(screen.getByTitle(/^Facture FAC-11/))
+    expect(navigate).toHaveBeenLastCalledWith('/ventes/factures?q=FAC-11')
+  })
+})

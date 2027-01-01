@@ -160,6 +160,15 @@ class ApiKey(models.Model):
         from django.utils import timezone
         return self.expire_le <= timezone.now()
 
+    @property
+    def auteur_desactive(self):
+        """TR-07 — vrai quand le compte qui a créé la clé est désactivé : la
+        clé ne répond plus (son texte n'a été montré qu'à cette personne).
+        Lu à chaque appel, donc vrai quel que soit le chemin de désactivation
+        (écran, annuaire, compte dormant). Une clé sans auteur connu n'est pas
+        concernée ; la rotation par un collègue la remplace."""
+        return self.created_by is not None and not self.created_by.is_active
+
     def rotate(self, *, grace_jours=7, created_by=None):
         """NTAPI23 — rotation sans coupure : émet une NOUVELLE clé (mêmes
         label/scopes/environnement) et pose `expire_le` = maintenant +

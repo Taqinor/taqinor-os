@@ -25,6 +25,8 @@ class ApiKeySerializer(SameCompanyFKSerializerMixin,
     # société si elle redevient inscriptible.
     same_company_fields = ('created_by',)
     created_by_nom = serializers.SerializerMethodField()
+    # TR-07 — vrai : la clé ne répond plus, son auteur est désactivé.
+    auteur_desactive = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = ApiKey
@@ -33,7 +35,8 @@ class ApiKeySerializer(SameCompanyFKSerializerMixin,
             # NTAPI26 — environnement (test/live). NTAPI23 — grace period de
             # rotation en cours (None = clé permanente).
             'environnement', 'expire_le',
-            'created_by', 'created_by_nom', 'created_at', 'last_used_at',
+            'created_by', 'created_by_nom', 'auteur_desactive',
+            'created_at', 'last_used_at',
         ]
         read_only_fields = fields
 

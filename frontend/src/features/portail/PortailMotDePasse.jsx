@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PortailValiderMotDePasse from './PortailValiderMotDePasse'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { ChevronLeft } from 'lucide-react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import api from '../../api/axios'
 import { fetchMe } from '../auth/store/authSlice'
@@ -35,8 +36,10 @@ export default function PortailMotDePasse() {
   const navigate = useNavigate()
   const user = useSelector((s) => s.auth.user)
   const doitChanger = useSelector((s) => !!s.auth.user?.must_change_password)
-  // PT-08 — « temporaire » seulement quand il l'est.
-  const libelleActuel = doitChanger ? 'Mot de passe temporaire' : 'Mot de passe actuel'
+  const accueilPortail = portalHomePath(user)
+  // TR-19 — « temporaire » seulement pour le mot de passe reçu par courriel.
+  const libelleActuel = doitChanger && accueilPortail
+    ? 'Mot de passe temporaire' : 'Mot de passe actuel'
   const [actuel, setActuel] = useState('')
   const [nouveau, setNouveau] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -74,14 +77,23 @@ export default function PortailMotDePasse() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+    <div className={`mx-auto flex w-full max-w-md flex-col gap-4${accueilPortail ? '' : ' p-4 sm:pt-12'}`}>
+      {!doitChanger && (
+        <Link to={accueilPortail || '/apps'}
+              className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium text-muted-foreground">
+          <ChevronLeft size={20} aria-hidden="true" />Retour
+        </Link>
+      )}
       <h1 className="font-display text-xl font-semibold tracking-tight">
-        Choisissez votre mot de passe
+        {doitChanger ? 'Choisissez votre mot de passe' : 'Changer mon mot de passe'}
       </h1>
+      {user?.username && (
+        <p className="text-sm">Compte : <strong>{user.username}</strong></p>
+      )}
       <p className="text-sm text-muted-foreground">
         {!doitChanger
-          ? 'Vous pouvez changer votre mot de passe à tout moment.'
-          : portalHomePath(user)
+          ? 'Vos autres appareils seront déconnectés.'
+          : accueilPortail
             ? 'Votre mot de passe a été transmis par email : il est temporaire. '
               + 'Définissez le vôtre pour accéder à votre espace.'
             : 'Votre mot de passe a expiré ou a été réinitialisé : '

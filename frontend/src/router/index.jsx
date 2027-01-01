@@ -42,6 +42,8 @@ const Login = lazy(() => import('../pages/Login'))
 // PACT116 — inscription d'une nouvelle societe (onboarding SaaS). Le backend
 // `POST /auth/register-company/` existait deja ; il n'avait AUCUNE porte.
 const RegisterCompany = lazy(() => import('../pages/RegisterCompany'))
+const MotDePasseOublie = lazy(() => import('../features/auth/MotDePasseOublie'))
+const NouveauMotDePasse = lazy(() => import('../features/auth/NouveauMotDePasse'))
 const Dashboard = lazy(() => import('../pages/Dashboard').then(m => ({ default: m.Component })))
 // NTDMO26 — assistant first-run « société réelle » (voir la route ci-dessous).
 const DemarrageWizard = lazy(() => import('../pages/onboarding/DemarrageWizard'))
@@ -296,16 +298,6 @@ const portalLoader = (portee) => async ({ request }) => {
   return null
 }
 
-// Catch-all (VX78) : la route 404 n'a volontairement AUCUN loader (un visiteur
-// anonyme doit voir le 404, pas /login). On y ajoute donc la SEULE bascule
-// portail — sans exiger de session — pour qu'un lien périmé ne rende jamais la
-// coquille ERP à un compte externe.
-const notFoundLoader = async () => {
-  const { isAuthenticated, user } = store.getState().auth
-  if (!isAuthenticated) return null
-  return redirectSiPortail(user)
-}
-
 // ERR27 — Garde de rôle/permission sur les routes d'administration. Reflète
 // EXACTEMENT le gating du menu (Sidebar.jsx) : une route n'est accessible que si
 // le rôle (menu_tier) figure dans `roles` ET — si une permission est exigée —
@@ -476,6 +468,12 @@ function RacineOuHorsLigne() {
   return <Suspense fallback={<Fallback />}><Login /></Suspense>
 }
 
+// TR-20 / D-ASEC-2 — tant que l'inscription est fermée, sa page mène à la
+// connexion (le serveur, lui, répond 404 à l'envoi).
+const inscriptionLoader = () => (
+  import.meta.env.VITE_TENANT_SIGNUP_ENABLED === '1' ? null : redirect('/login')
+)
+
 const router = createBrowserRouter([
   // Entrée de l'OS : un visiteur non connecté arrive DIRECTEMENT sur le login.
   // La landing reste dans le code (route /landing) mais n'est plus l'entrée.
@@ -489,8 +487,11 @@ const router = createBrowserRouter([
   { path: '/',      loader: rootLoader, element: <RouteErrorBoundary><RacineOuHorsLigne /></RouteErrorBoundary> },
   { path: '/landing', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><Landing /></Suspense></RouteErrorBoundary> },
   { path: '/login',  element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><Login /></Suspense></RouteErrorBoundary> },
+  // TR-15 — mot de passe oublié : demander un lien, puis l'ouvrir (sans session).
+  { path: '/mot-de-passe-oublie', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><MotDePasseOublie /></Suspense></RouteErrorBoundary> },
+  { path: '/nouveau-mot-de-passe', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><NouveauMotDePasse /></Suspense></RouteErrorBoundary> },
   // PACT116 — inscription publique d'une societe (sans login, sans layout ERP).
-  { path: '/register', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><RegisterCompany /></Suspense></RouteErrorBoundary> },
+  { path: '/register', loader: inscriptionLoader, element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><RegisterCompany /></Suspense></RouteErrorBoundary> },
   // Référence interne du design system (sans auth ni layout : page autonome).
   { path: '/ui', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><UIShowcase /></Suspense></RouteErrorBoundary> },
   // XSAL17 — réservation de visite publique (sans login, sans layout ERP).
@@ -735,10 +736,10 @@ const router = createBrowserRouter([
 
   // Catch-all — VX78 : un favori/lien périmé affiche désormais l'écran 404
   // (ui/NotFound.jsx) au lieu de rebondir en silence vers /dashboard.
-  // NTPRT8 — `notFoundLoader` n'exige AUCUNE session (le 404 anonyme est
-  // préservé) mais renvoie un compte PORTAIL connecté vers son shell : un lien
-  // périmé ne doit jamais rendre la coquille ERP à un client externe.
-  { path: '*', loader: notFoundLoader, element: <WithLayout><NotFound /></WithLayout> },
+  // TR-21 — même garde que le reste de l'ERP : sans session, une adresse
+  // inconnue mène à la connexion (elle montrait le menu complet) ; un compte
+  // PORTAIL rejoint son espace (NTPRT8).
+  { path: '*', loader: authLoader, element: <WithLayout><NotFound /></WithLayout> },
 ])
 
 export default router
