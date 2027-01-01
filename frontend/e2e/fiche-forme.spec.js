@@ -457,9 +457,11 @@ for (const taille of BUREAUX) {
       const trou = await page.evaluate((corps) => {
         const pose = document.querySelector(`${corps} .lw-bandeaux-tardifs`)
         const dernier = pose.lastElementChild.getBoundingClientRect()
-        return Math.round(pose.nextElementSibling.getBoundingClientRect().top - dernier.bottom)
+        // Comparé à l'écart ordinaire entre deux pièces de la colonne.
+        const ecart = parseFloat(getComputedStyle(pose.parentElement).rowGap) || 0
+        return Math.round(pose.nextElementSibling.getBoundingClientRect().top - dernier.bottom - ecart)
       }, CORPS)
-      expect(trou).toBeLessThanOrEqual(24)
+      expect(trou).toBeLessThanOrEqual(4)
     })
   })
 }
