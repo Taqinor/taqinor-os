@@ -865,7 +865,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         ).exclude(pk=cible.pk)
         for suivante, echeance in cadence_temps.recaler_suivantes(
                 suivantes, delta=delta, nouveau=nouveau,
-                company=lead.company):
+                company=lead.company, canal=cible.canal):
             # Ricochet : jamais un report compté, l'origine suit du même
             # écart (COCKPIT-CONTRÔLE).
             deplacer_echeance_etape(suivante, echeance)
