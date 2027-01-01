@@ -1112,8 +1112,12 @@ const gestes = (etape) => within(rangee(etape).querySelector('[data-dessous]')).
   .map((b) => b.textContent.trim())
 const lecturesPeriode = () => crmApi.getRelanceEtapesSuivi.mock.calls.length
 
-async function ouvrirSuivi() {
-  crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: TOUTES } })
+// L'exemple du contrat sert les jours travaillés (« Reporter » propose alors des jours à toucher). Les essais du
+// panneau à date jouent un serveur qui ne les sert pas.
+const { jours_ouvres: _joursServis, ...SANS_JOURS_SERVIS } = DONNEES
+
+async function ouvrirSuivi(donnees = DONNEES) {
+  crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...donnees, results: TOUTES } })
   // La relecture du seul lead reste en attente : ce qui change à l'écran vient
   // alors de la seule réponse du geste.
   crmApi.getRelanceEtapesDues.mockImplementation(() => new Promise(() => {}))
@@ -1209,7 +1213,7 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     ['une tâche', TACHE_J, null],
     ['une étape future', FUTURE, 'Demain'],
   ])('« Reporter » sur %s', async (_, etape, onglet) => {
-    await ouvrirSuivi()
+    await ouvrirSuivi(SANS_JOURS_SERVIS)
     if (onglet) {
       activerOnglet(onglet)
       await waitFor(() => expect(rangee(etape)).toBeDefined())
@@ -1301,7 +1305,7 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
 describe('la ligne dans le suivi — la pièce Contrôle se relit après un geste', () => {
   async function ouvrirEnRoleNormal() {
     isAdminOrResponsableMock.mockReturnValue(false)
-    await ouvrirSuivi()
+    await ouvrirSuivi(SANS_JOURS_SERVIS)
     await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1))
   }
 
@@ -1505,6 +1509,7 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
   })
 
   it('un « Reporter » ouvert garde sa date quand le jour change', async () => {
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: SANS_JOURS_SERVIS })
     await ouvrirLaSemaineLeQuatorze()
     await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
