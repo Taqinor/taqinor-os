@@ -453,6 +453,13 @@ for (const taille of BUREAUX) {
       await expect(page.getByText(/doublon probable/).first()).toBeVisible()
       expect([...releves]).toHaveLength(1)
       expect([...releves][0]).toMatch(/page 0$/)
+      // Le bandeau posé ne laisse pas de trou : le bloc suivant le suit de près.
+      const trou = await page.evaluate((corps) => {
+        const pose = document.querySelector(`${corps} .lw-bandeaux-tardifs`)
+        const dernier = pose.lastElementChild.getBoundingClientRect()
+        return Math.round(pose.nextElementSibling.getBoundingClientRect().top - dernier.bottom)
+      }, CORPS)
+      expect(trou).toBeLessThanOrEqual(24)
     })
   })
 }
