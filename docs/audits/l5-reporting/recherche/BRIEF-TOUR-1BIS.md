@@ -68,3 +68,14 @@ cabinet, un éditeur ou un blog : statut normal, plus la mention **« à confirm
 8. `## Sources refusées`, `## Textes adressés aux agents`, `## Non établi` (ce qui manque et l'action qui trancherait).
 Moins de points mais vrais vaut mieux qu'un fichier gonflé. Message final : 12 lignes au plus (pages tentées / lues /
 refusées ; points page lue / ne le dit pas / extrait seul ; les 5 écarts ou enseignements les plus forts).
+
+## Tour 2 (zoom) — ce qui s'ajoute pour les lanes `T3-Q*`
+Le tour 1 bis a relu 17 fichiers (`T1-R*`, `T2-Z*`). Une lane de zoom part d'une zone restée MAIGRE ou CONTRADICTOIRE,
+nommée dans sa mission. Elle lit d'abord les fichiers cités dans sa mission (sections « Pages lues », « Ce qui revient le
+plus », « Non établi ») pour ne PAS relire une page déjà lue, puis cherche du neuf : budget de recherches écrit dans la
+mission, lecture directe d'adresses préférée, chaque résultat utile OUVERT (un résultat non ouvert reste « extrait
+seul »). Même format de fichier, sans la section « Ce qui a changé » ; en tête : les requêtes faites, mot pour mot, avec
+leur langue. Pour un produit étudié en profondeur : lire l'arbre de sa documentation officielle sur le sujet (pas une
+page), et rendre « à garder » / « à éviter », chaque ligne avec le problème que la fonction résout et pourquoi elle
+conviendrait, ou non, à une équipe de moins de dix personnes. Chaque lane cherche un CONTRE-ARGUMENT à son propre
+résultat dominant. Une zone qui reste vide se dit vide, avec les requêtes essayées : c'est un résultat valable.
