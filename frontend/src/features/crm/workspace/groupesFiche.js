@@ -80,6 +80,9 @@ const AGRICOLE = { cle: 'type', nom: 'Détails agricoles', champs: [...ENERGIE_D
 const DETAILS = { commercial: PROFESSIONNEL, industriel: PROFESSIONNEL, agricole: AGRICOLE }
 
 /** Les groupes de la fiche pour ce type, dans l'ordre d'affichage. */
+// L5F-229 — LE compte « Devis » de la fiche : les actifs. Une version remplacée (`is_active: false`) n'est plus un devis en jeu.
+export const devisActifs = (fiche) => (fiche?.devis ?? []).filter((d) => d?.is_active !== false)
+
 export const groupesDuType = (type) => [...COMMUNS, DETAILS[type] ?? RESIDENTIEL]
 
 /** Clé du groupe qui porte ce champ, `'energie'` pour le bloc Énergie, sinon null. */

@@ -55,7 +55,7 @@ describe('ChiffresDossier — sources', () => {
     ] }
     render(<ChiffresDossier state={etat(server)} />)
     expect(devisRetenu(server).id).toBe(2)
-    expect(norm(chiffre('devis').textContent)).toBe('Devis1 en brouillon')
+    expect(norm(chiffre('devis').textContent)).toBe('Devis2 dont 1 en brouillon')
     cleanup()
     render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })} />)
     expect(norm(chiffre('devis').textContent)).toBe(`Devis2 ${libelleStatutDevis('envoye').toLowerCase()}s`)
