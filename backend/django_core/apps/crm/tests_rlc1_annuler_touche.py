@@ -12,6 +12,8 @@ pas ». Ce fichier prouve les trois moitiés de la réponse :
     jamais annulable.
 """
 import datetime
+import json
+import pathlib
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -23,6 +25,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm.models import (
@@ -42,6 +45,8 @@ from apps.crm.cadence_reperes import (
     LIBELLE_RELANCE_ACOMPTE,
 )
 from apps.crm.serializers_cadence import RelanceEtapeSerializer
+from apps.crm.tests_cockpit_controle import GEL, _jour
+from apps.crm.tests_cockpit_controle import _Base as _BaseControle
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -732,7 +737,8 @@ class QuiPeutAnnulerTests(_Base):
 
         def role(nom, permissions):
             return Role.objects.create(
-                company=self.company, nom=nom, permissions=list(permissions))
+                company=self.company, nom=nom, est_systeme=True,
+                permissions=list(permissions))
 
         chef = self._compte('chef')
         seule = role('Commercial', COMMERCIAL_PERMISSIONS)
@@ -759,6 +765,37 @@ class QuiPeutAnnulerTests(_Base):
             with self.subTest(compte=compte.username):
                 self.assertEqual(
                     self._annule(compte, etape).status_code, statut)
+
+    def test_un_role_sans_marqueur_de_portee_n_encadre_personne(self):
+        self._sur_mesure_n_annule_que_les_siens()
+
+    def test_crm_reassign_sur_un_role_sur_mesure_n_encadre_personne(self):
+        """D-SUIVI-23 — le droit de confier les fiches n'en fait pas le
+        responsable de toute la société."""
+        self._sur_mesure_n_annule_que_les_siens('crm_reassign')
+
+    def _sur_mesure_n_annule_que_les_siens(self, *droits):
+        """Un rôle commercial sur mesure, sans marqueur ``records_scope_*``,
+        voit toute la société mais n'annule que ses propres gestes."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, SCOPE_SELF)
+
+        collegue = User.objects.create_user(
+            username=f'{self.slug}-sur-mesure', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom='Commercial sur mesure',
+                permissions=[
+                    *(p for p in COMMERCIAL_PERMISSIONS if p != SCOPE_SELF),
+                    *droits]))
+        etape = self._geste()
+        resp = self._annule(collegue, etape)
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertEqual(resp.data, {'erreurs': {'traite_par': self.PHRASE}})
+        etape.refresh_from_db()
+        self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
+        RelanceEtape.objects.filter(pk=etape.pk).update(traite_par=collegue)
+        self.assertEqual(self._annule(collegue, etape).status_code, 200)
 
     def test_le_service_refuse_le_collegue_sans_rien_ecrire(self):
         collegue = self._compte('collegue')
@@ -826,3 +863,101 @@ class ApiAnnulerTests(_Base):
         self.assertEqual(resp.status_code, 404)
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
+
+
+# ── « Annuler » un report : tout revient où c'était, ou rien ne bouge ────────
+# Horloge : mercredi 30/09/2026, 10 h.
+URL_ETAPES = '/api/django/crm/relance-etapes/'
+CONTRAT_REPORT = json.loads(
+    (pathlib.Path(__file__).parent / 'contract_samples'
+     / 'relance_annuler_report.json').read_text(encoding='utf-8'))
+
+
+class AnnulerReportTests(_BaseControle):
+
+    def setUp(self):
+        super().setUp()
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.lead = self._lead()
+        self.etape = self._etape(self.lead, _jour(0), heure=15)
+        self.suite = self._etape(self.lead, _jour(2))
+        RelanceEtape.objects.filter(lead=self.lead).update(cadence_depart=GEL)
+
+    def _etat(self):
+        self.lead.refresh_from_db()
+        return (self.lead.relance_date, self.lead.saisies_humaines, list(
+            RelanceEtape.objects.filter(lead=self.lead).order_by('pk').values()))
+
+    def _reporter(self, **corps):
+        resp = self.api.post(
+            f'{URL_ETAPES}{self.etape.pk}/reporter/',
+            {'rappel_le': _jour(5).isoformat(), 'note': 'Essai', **corps},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data['annulation_report']
+
+    def _annuler(self, jeton, api=None, etape=None):
+        return (api or self.api).post(
+            f'{URL_ETAPES}{(etape or self.etape).pk}/annuler-report/',
+            {'jeton': jeton}, format='json')
+
+    def _refuse(self, resp, statut=409):
+        self.assertEqual(resp.status_code, statut, resp.data)
+
+    def test_tout_revient_ou_c_etait(self):
+        for mode in ('decaler', 'veille'):
+            with self.subTest(mode=mode):
+                avant = self._etat()
+                jeton = self._reporter(mode=mode)
+                self.assertNotEqual(self._etat(), avant)
+                resp = self._annuler(jeton)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual(self._etat(), avant)
+                self.assertEqual(resp.data['due_date'], _jour(0).isoformat())
+                self.assertLessEqual(set(CONTRAT_REPORT['exemple']), set(resp.data))
+                note = LeadActivity.objects.filter(
+                    lead=self.lead).latest('pk')
+                self.assertIsNone(note.user_id)
+                self.assertIn('Report annulé par', note.body)
+
+    def test_une_fiche_qui_a_bouge_n_est_pas_touchee(self):
+        jeton = self._reporter()
+        RelanceEtape.objects.filter(pk=self.suite.pk).update(note='autre')
+        etat = self._etat()
+        resp = self._annuler(jeton)
+        self._refuse(resp)
+        self.assertEqual(resp.data['erreurs'],
+                         CONTRAT_REPORT['exemple_refus']['erreurs'])
+        self.assertEqual(self._etat(), etat)
+
+    def test_un_second_clic_ne_defait_rien_de_plus(self):
+        jeton = self._reporter()
+        self.assertEqual(self._annuler(jeton).status_code, 200)
+        self._refuse(self._annuler(jeton))
+
+    def test_le_jeton_est_celui_de_cette_etape_et_de_ce_jour(self):
+        jeton = self._reporter()
+        self._refuse(self._annuler(jeton, etape=self.suite))
+        self._refuse(self._annuler(jeton[:-2] + 'xx'))
+        self._refuse(self._annuler(''), 400)
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+        with frozen(GEL + datetime.timedelta(hours=25)):
+            self._refuse(self._annuler(jeton, api))
+
+    def test_seuls_l_auteur_et_son_responsable_annulent(self):
+        for role, statut in (('responsable', 403), ('admin', 200)):
+            with self.subTest(role=role):
+                jeton = self._reporter()
+                api = APIClient()
+                api.force_authenticate(
+                    self._utilisateur(f'autre-{role}', role_legacy=role))
+                self._refuse(self._annuler(jeton, api), statut)
+                if statut == 403:
+                    self.assertEqual(self._annuler(jeton).status_code, 200)
+
+    def test_une_veille_longue_ne_s_annule_pas(self):
+        self.assertIsNone(self._reporter(
+            mode='veille', rappel_le=_jour(61).isoformat()))

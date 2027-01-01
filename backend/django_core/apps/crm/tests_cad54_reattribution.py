@@ -355,14 +355,15 @@ class DelegationDesDossiersTests(_Base):
             libelle=PASSATION_LIBELLE).exists())
         self.assertEqual(res.data['passations_posees'], 0)
 
-    def test_un_signe_avec_une_etape_ouverte_suit_ses_etapes(self):
+    def test_aucune_fiche_signee_n_est_confiee(self):
+        """D-SUIVI-25 — même avec une étape encore ouverte."""
         ouvert = self._mien('Signe ouvert', stage=stages.SIGNED)
         etape = self._touche(ouvert, libelle='Confirmer la signature')
         clos = self._mien('Signe clos', stage=stages.SIGNED)
         apercu = self.api.get(self.URL, {'vers': self.nouveau.pk})
         self.assertEqual(apercu.status_code, 200, apercu.content)
         self.assertEqual(
-            (apercu.data['dossiers'], apercu.data['etapes_ouvertes']), (1, 1))
+            (apercu.data['dossiers'], apercu.data['etapes_ouvertes']), (0, 0))
         res = self.api.post(
             self.URL, {'vers': self.nouveau.pk, 'prevenir_clients': True},
             format='json')
@@ -370,7 +371,7 @@ class DelegationDesDossiersTests(_Base):
         ouvert.refresh_from_db()
         clos.refresh_from_db()
         self.assertEqual((ouvert.owner_id, clos.owner_id),
-                         (self.nouveau.pk, self.moi.pk))
+                         (self.moi.pk, self.moi.pk))
         self.assertTrue(RelanceEtape.objects.filter(
             pk=etape.pk, lead=ouvert, statut=RelanceEtape.Statut.A_FAIRE).exists())
         self.assertEqual(res.data['passations_posees'], 0)

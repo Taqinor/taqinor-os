@@ -293,16 +293,18 @@ class ReporterTests(_Base):
             {'due_at': 'jeudi prochain'}, format='json')
         self.assertEqual(resp.status_code, 400)
 
-    def test_report_recale_sur_la_fenetre_dappel(self):
-        """Un rappel demandé « samedi » ne peut pas tomber un samedi."""
+    def test_un_report_au_samedi_est_refuse_sous_le_champ(self):
+        """Un rappel demandé « samedi » ne peut pas tomber un samedi : refusé
+        (il glissait au lundi sans le dire)."""
+        avant = RelanceEtape.objects.get(pk=self.etapes[0].pk).due_at
         resp = self.api.post(
             f'/api/django/crm/relance-etapes/{self.etapes[0].pk}/reporter/',
             {'rappel_le': '2026-09-12', 'rappel_heure': '10:00'},
             format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('12/09/2026', resp.data['erreurs']['rappel_le'])
         etape = RelanceEtape.objects.get(pk=self.etapes[0].pk)
-        self.assertEqual(
-            etape.due_at.astimezone(CASA).date(), datetime.date(2026, 9, 14))
+        self.assertEqual(etape.due_at, avant)
 
     def _reporter(self, **corps):
         return self.api.post(
@@ -627,7 +629,8 @@ class ReportOrdreDesDatesTests(TestCase):
              (2, 'appel', _le(2026, 10, 5, 18)),
              (3, 'whatsapp', _le(2026, 10, 4, 16)),
              (6, 'appel', _le(2026, 10, 9, 18))],
-            _le(2026, 10, 11, 9))
+            # Lundi, à l'ouverture des messages.
+            _le(2026, 10, 12, 8, 30))
 
         self.assertEqual(suite, [
             _le(2026, 10, 12, 17), _le(2026, 10, 18, 16),
