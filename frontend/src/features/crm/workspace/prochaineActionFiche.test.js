@@ -1,3 +1,4 @@
+// Nouveau fichier car : prochaineActionFiche.js est un module neuf de traduction pure, sans rendu.
 // L5F-258 — ce que la fiche dit de la prochaine action : traduit le lead et ses
 // étapes servies, sans rien recalculer.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'

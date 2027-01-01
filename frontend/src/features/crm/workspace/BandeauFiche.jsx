@@ -1,4 +1,4 @@
-import { createElement, Fragment } from 'react'
+import { createElement } from 'react'
 import { useSelector } from 'react-redux'
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { IconButton } from '../../../ui'
@@ -78,7 +78,7 @@ export default function BandeauFiche({
           {archived && <span className="lw-archived-badge">Archivé</span>}
         </div>
         <p className="lw-bandeau-ligne2">
-          {faits.map((f) => <Fragment key={f}><span className="lw-bandeau-fait">{f}</span><span aria-hidden="true">·</span></Fragment>)}
+          {faits.map((f) => <span key={f} className="lw-bandeau-fait">{f}</span>)}
           <span id="lf-owner" className="lw-bandeau-suivi" data-field-anchor="lf-owner" tabIndex={-1}>
             <span>suivie par</span>
             <AssigneePicker

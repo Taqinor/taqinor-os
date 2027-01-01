@@ -8,7 +8,7 @@ import {
   WEB_ORIGIN_FIELDS, WEB_QUESTIONNAIRE_STRUCTURED_FIELDS, estValeurWebRenseignee, etatChampSite, champsSiteAPoser,
 } from '../reglesSections'
 import CustomFieldsInput from '../../../../components/CustomFieldsInput'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 import ValeurLue from '../ValeurLue'
 import { dateLue } from '../lectureValeur'
 

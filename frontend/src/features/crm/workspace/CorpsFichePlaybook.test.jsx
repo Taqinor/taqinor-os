@@ -1,3 +1,5 @@
+// Nouveau fichier car : reprend les cas du playbook de l'ancien LeadForm ; il simule le fil et l'onglet Devis, que
+// CorpsFiche.test.jsx monte en vrai.
 // WIR14 (porté) — la checklist du playbook (NTCRM13, progression auto-générée
 // par apps/crm/receivers.py à chaque changement de stage) est visible depuis
 // la fiche lead : groupe « Origine et suivi » (L5F-227). Remplace

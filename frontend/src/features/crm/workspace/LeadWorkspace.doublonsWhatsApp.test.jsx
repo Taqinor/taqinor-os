@@ -1,40 +1,23 @@
+// Nouveau fichier car : doublons et WhatsApp dans la fiche entière, sans simuler le bandeau ni le panneau qui les
+// portent.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, fireEvent, cleanup } from '@testing-library/react'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
-import crmReducer from '../store/crmSlice'
+import { screen, within, fireEvent, cleanup } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
-import LeadWorkspace from './LeadWorkspace'
+import { monterFiche } from '../../../test/ficheEnEntier'
 
 /* L5F-212 — fiche montée en entier (rail, sections, barre-pouce) : ce que
    chaque endroit affiche des doublons, et le numéro des deux boutons WhatsApp.
    Sans le harnais commun : il neutralise `useDuplicateCheck`, que cette suite
    doit laisser réel pour compter les appels au serveur. */
-vi.mock('../useCanaux', () => ({ default: () => ({ labels: {} }) }))
-vi.mock('../../../components/AssigneePicker', () => ({ default: () => null }))
-vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/ConvertirClientDialog', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }))
-vi.mock('../../../api/crmApi', () => {
-  const vide = () => vi.fn(() => Promise.resolve({ data: [] }))
-  const objet = () => vi.fn(() => Promise.resolve({ data: {} }))
-  return {
-    default: {
-      getAssignableUsers: vide(), getTags: vide(), getMotifsPerte: vide(),
-      getLead: objet(), getLeadDuplicates: vide(), getLeadClientMatch: vide(),
-      getLeadPointsContact: objet(), getLeadJalonsDevis: objet(),
-      getRelanceEtapesLead: objet(), getLeadPhotoToit: objet(), updateLead: objet(),
-      getMessageTemplates: vi.fn(() => Promise.resolve({ data: [{ id: 3, nom: 'Premier contact', corps: 'Bonjour', langue: 'fr' }] })),
-      renderMessageTemplate: vi.fn(() => Promise.resolve({ data: { texte: 'Bonjour' } })),
-      journaliserDiscussionOuverte: objet(),
-      checkDuplicates: vi.fn(() => Promise.resolve({ data: [{ id: 99, nom: 'Doublon', prenom: 'Test' }] })),
-    },
-  }
+vi.mock('../../../api/crmApi', async () => {
+  const { crmApiFicheLectures, objet } = await import('../../../test/crmApiFicheLectures')
+  return crmApiFicheLectures({
+    getMessageTemplates: vi.fn(() => Promise.resolve({ data: [{ id: 3, nom: 'Premier contact', corps: 'Bonjour', langue: 'fr' }] })),
+    renderMessageTemplate: vi.fn(() => Promise.resolve({ data: { texte: 'Bonjour' } })),
+    journaliserDiscussionOuverte: objet(),
+    checkDuplicates: vi.fn(() => Promise.resolve({ data: [{ id: 99, nom: 'Doublon', prenom: 'Test' }] })),
+  })
 })
 
 const LEAD = { id: 1, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, telephone: '0612345678', whatsapp: '' }
@@ -58,13 +41,7 @@ afterEach(() => {
   ouvrir.mockRestore()
 })
 
-const monter = (lead = LEAD) => render(
-  <Provider store={configureStore({ reducer: { crm: crmReducer, auth: (e = { user: { id: 42 }, role: 'admin' }) => e } })}>
-    <MemoryRouter>
-      <LeadWorkspace lead={lead} onClose={vi.fn()} onSaved={vi.fn()} />
-    </MemoryRouter>
-  </Provider>,
-)
+const monter = (lead = LEAD) => monterFiche(lead)
 
 const attendreDoublons = async () => {
   await screen.findByText(/1 doublon probable/, {}, { timeout: 5000 })

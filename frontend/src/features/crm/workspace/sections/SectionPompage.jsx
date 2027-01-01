@@ -3,7 +3,7 @@ import { getField } from '../draftCore'
 import { jumpToField } from '../jumpToField'
 import fieldLabels from '../fieldLabels'
 import SelectEnum from './SelectEnum'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 import TriStateSelect from './TriStateSelect'
 import { onTriStateChange } from './triState'
 

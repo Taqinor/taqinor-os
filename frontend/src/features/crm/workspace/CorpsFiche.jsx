@@ -19,6 +19,7 @@ import { LiensContact, ScoreExplique } from './PiecesIdentite'
 import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
+import useRegleReglages from './useRegleReglages'
 import lireConception, { optionAcceptee } from './lectureConception'
 import { ResumeDevis } from './ChiffresDossier'
 import ApercuFil from './ApercuFil'
@@ -208,7 +209,7 @@ export default function CorpsFiche({
 
   const nbDevis = devisActifs(server).length
   const lecture = lireConception(server)
-  const devisAuto = etatDevisAuto(server)
+  const devisAuto = etatDevisAuto(server, useRegleReglages())
 
   // Les listes lues au serveur ne se montent qu'à la première ouverture de leur groupe.
   const pieces = {

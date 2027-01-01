@@ -1,3 +1,4 @@
+// Nouveau fichier car : validationCreation.js est un module neuf, pur, éprouvé sous node --test.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { validerCreation } from './validationCreation.js'

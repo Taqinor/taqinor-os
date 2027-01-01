@@ -4,7 +4,28 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (01/01/2027, 21:25 UTC) — je ne peux pas t'écrire directement, lis ici
+## Message à l'orchestrateur (01/01/2027, 23:55 UTC) — PRÊTE POUR ESSAI 3 sur le commit qui porte ce texte
+
+**Contrôles joués en local sur l'ensemble (main + liste + moteur e0b78ed555 + serveur e814b21b6e + les cinq lanes de
+l'essai 2)**, PR fermée donc sans CI :
+- `npm run lint` : 0 ; `node --test "src/**/*.test.mjs"` : 4642 passés, 0 échec ; `npm run check-hex` : 0 ;
+  `VITE_E2E=1 npm run build` : 0.
+- `npx vitest run` (tout le frontend) : 1275 fichiers, 20 354 passés, 1 échec (attente d'un test croisée entre deux
+  lanes, corrigée ensuite, fichier rejoué vert). Suite entière PAS rejouée après les trois derniers commits (tests ciblés
+  verts : 3 fichiers / 50 tests).
+- Playwright (`fiche-forme`, `leads`, `leads-board`, `leads-density`, `mobile`, `devis`) : 75 passés, 2 échecs, 2 sautés.
+  `devis.spec.js` E4 passe rejoué seul. **`leads-board.spec.js:34` (LB33) reste rouge ici** : il crée 20 leads et, depuis
+  L5F-184 (la fiche du lead créé s'ouvre après chaque création), chaque tour prend 12 à 20 s sur cette machine : budget
+  de 180 s dépassé. Cinq créations de suite passent. À juger en CI ; si rouge aussi, le test (fichier de la liste) doit
+  créer ses leads par l'API.
+- `python scripts/ci_guards.py stage-names` : passage complet joué AVANT les deux derniers commits de gardes ; depuis,
+  rejouées une à une et vertes : placement des tests, paramètres de requête, listes lues en entier, formes d'API, lignes
+  recopiées, empreinte CODEMAP, déterminisme. **Restent rouges, hors de mes fichiers** : `check_routes_appelees`
+  (`devis-auto` sans appelant : `checkDevisAuto` retiré de `crmApi.js` par 10f5e3c8ec) et `check_forme_code`
+  (`backend/.../crm/cadence_reponses.py` : +4 lignes nettes, budget 0). **Non jugeables ici** : « Tests runner de gardes »
+  (ADEP21, 2 tests rendent « non jugé »/« vert » au lieu de « rouge ») et QAH11 (`pwsh` introuvable sur cette machine).
+- Suite serveur CRM : NON jouée ici (aucun fichier serveur touché par moi, hors le conflit de
+  `tests_cad54_reattribution.py` résolu en gardant le test de la route : à vérifier par la session serveur).
 
 - **PR ouverte : taqinor/taqinor-os#1830** (branche `l5-crm-fiche/fiche`, tête 2675553775). Elle contient main (PR 1819),
   `fiche-moteur` (ab5fde1534, qui porte le lot 3 de la liste) et `lot-3-serveur` (8f16f030e3). `openapi-schema.yml`,
@@ -30,6 +51,28 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
   n° 13 (sans souhait de batterie, la puissance ne désigne plus une option) ; n° 3 déjà tenu (mention en moins de 1 s).
 - **Refusions faites** : moteur e0b78ed555, serveur e814b21b6e, main (jusqu'à 41 commits de plus, conflit sur
   `tests_cad54_reattribution.py` : test de la route gardé, la CI le juge).
+- **Gardes de `stage-names` — état après la lane « gardes » (fusionnée)** : vertes en local : déterminisme des tests,
+  choix déclarés, formes d'API (`docs/api-contracts.md` régénéré), listes lues en entier, placement des tests (38 fichiers
+  neufs déclarés dans `FILE-ECRAN-FAIT.md`, lignes `FICHE-ECRAN-01` à `38`), empreinte CODEMAP. **Restent rouges, hors de
+  mes fichiers** :
+  - `check_routes_appelees` : `/api/django/crm/leads/<>/devis-auto` sans appelant. Son seul appelant, `checkDevisAuto` de
+    `frontend/src/api/crmApi.js` (interdit), a été retiré par le commit 10f5e3c8ec de la liste/moteur ; `main` l'a encore
+    (`crmApi.js:45`). À décider par le moteur : remettre la fonction, ou retirer la route (`crm/devis_views.py:236`).
+  - `check_forme_code` : `backend/django_core/apps/crm/cadence_reponses.py` (2003 lignes) a +4 lignes nettes, budget 0
+    (commit serveur 41a729a774 croisé avec `main`) : au serveur de retirer 4 lignes ou de citer le chemin sur une tâche
+    cochée.
+  - `check_duplicats_litteraux` : 3 blocs dans mes tests, lane « gestes » en cours.
+- **Essai 2, lanes « téléphone » (143d5d7bc7) et « gestes » (3e1a484ae4) fusionnées** : N4, n° 20, 19, 12, N12 ;
+  N5 (confirmation, « Annuler », « Appeler » sans or), N10, N11, n° 18 (test seulement, pas vu à l'écran), n° 5, n° 16 ;
+  n° 14 : rien à corriger. Lignes recopiées des tests : garde verte.
+- **Demandes au SERVEUR nées de l'essai 2** (`backend/django_core/apps/crm`) : `fiche_ecritures.py` ~417-440 : appeler
+  `rouvrir_touches_arretees` (`cadence_plan.py:980`) à la levée de « ne plus contacter » (N5 : la relance effacée par
+  l'opposition n'est pas rendue à l'annulation ; l'écran le dit en attendant) ; `leads_views.py:440` : lecture du
+  questionnaire journalisée en note système ; `chatter_views.py` ~269 : accepter et journaliser « WhatsApp sans modèle ».
+- **Demandes à la LISTE** : `pages/crm/leads/views/LigneLead.jsx:458` et `LeadCardSouris.jsx:24` : passer le 2e argument
+  de `raisonCatalogueCi`.
+- **Vu, pas encore corrigé (à moi)** : à 1366, « Facture mensuelle » chevauche sa valeur dans le bloc Énergie ;
+  `sections/SectionPipeline.jsx:440` : la case « Ne plus contacter » s'applique sans confirmation.
 - **Fichiers touchés hors de ma liste, à connaître** : quatre tests de `pages/crm/leads` (`LeadsPage.etats`,
   `LeadsPage.parcours`, `LeadsPage.retourTelephone`, `LeadsPage.serveurLent` repris tel quel du moteur) : saisie d'un
   téléphone à la création (L5F-182 côté formulaire complet), nom du bouton de fermeture au téléphone, dépliage d'un groupe.

@@ -6,7 +6,7 @@ import fieldLabels, { libelleFacture } from '../fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../../ventes/solar'
 import SelectEnum from './SelectEnum'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 
 /* CIQ418 — « Professionnel » : la fiche d'un lead COMMERCIAL ou INDUSTRIEL.
    Contrat partagé `lead_pro.json` (CIQ1, check_api_shapes) : chaque colonne

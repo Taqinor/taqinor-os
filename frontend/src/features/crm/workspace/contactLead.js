@@ -2,7 +2,7 @@ import { normalizePhoneE164 } from '../../../lib/format'
 import { getField, leadOppose } from './draftCore'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 
-// La garde de contact à l'écran, miroir de `garde_contact_du_lead` (409 serveur) : la raison du refus, ou null.
+// La garde de contact à l'écran : la raison du refus, ou null. Le serveur refuse de son côté (`garde_contact_du_lead`, 409).
 export function refusWhatsApp(state) {
   if (leadOppose(state)) return RAISON_WHATSAPP_OPPOSE
   if (getField(state, 'perdu') || state.server?.perdu) return 'Lead perdu : pas de message WhatsApp.'

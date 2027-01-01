@@ -4,6 +4,7 @@ import {
   StatusPill,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
+import { DropdownMenuLabel } from '../../../ui/DropdownMenu'
 import {
   Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../../ui/Sheet'
@@ -66,6 +67,20 @@ const anciennete = (jours) => {
   return `${jours} ${jours === 1 ? 'jour' : 'jours'}`
 }
 
+// Les petites barres de la maquette : une par étape du parcours, remplies jusqu'à
+// celle-ci ; Froid, à part, est un trait pointillé.
+function BarresEtape({ etape }) {
+  if (etape === COLD_STAGE) {
+    return <i className="lw-barres lw-barres--froid" aria-hidden="true" />
+  }
+  const rang = PARCOURS.indexOf(etape)
+  return (
+    <i className="lw-barres" aria-hidden="true">
+      {PARCOURS.map((key, i) => <u key={key} className={i <= rang ? 'lw-barres__plein' : undefined} />)}
+    </i>
+  )
+}
+
 // Le menu des étapes, ancré sur ce qui a été touché (le bouton ou une barre).
 // L'ouvrir ne change rien ; Échap le ferme et rend le focus au déclencheur.
 function MenuEtapes({ courante, onChoisir, children }) {
@@ -73,6 +88,7 @@ function MenuEtapes({ courante, onChoisir, children }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="lw-stage-menu">
+        <DropdownMenuLabel className="lw-menu-etapes__titre">Changer l&apos;étape</DropdownMenuLabel>
         {PIPELINE_STAGES.map((key) => {
           const label = STAGE_LABELS[key]
           const ici = key === courante
@@ -86,7 +102,10 @@ function MenuEtapes({ courante, onChoisir, children }) {
                 ? 'Marquer comme signé (ouvre la signature du devis)'
                 : `Passer à « ${label} »`}
             >
-              <StatusPill status={key} label={OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label} />
+              <span className="lw-menu-etapes__nom">
+                <BarresEtape etape={key} />
+                {OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label}
+              </span>
               {ici && <span className="lw-etapes__encours">en cours</span>}
             </DropdownMenuItem>
           )
@@ -116,6 +135,8 @@ export default function StageControl({
 
   const etatDe = (key) => {
     if (key === courante) return 'ici'
+    // Froid est à part du parcours : ni « passée », ni en gras quand il n'est pas courant.
+    if (key === COLD_STAGE) return 'avenir'
     // Un lead Froid ne montre que ce qu'il a réellement franchi, jamais « Signé ».
     if (froid) return franchies.has(key) && key !== CONVERSION_STAGE ? 'fait' : 'avenir'
     return PARCOURS.indexOf(key) < rang ? 'fait' : 'avenir'
@@ -226,7 +247,7 @@ export default function StageControl({
                 {detail && <span className="sr-only">, </span>}
                 <small>{detail}</small>
                 {/* Le nom lu EST le texte visible, suivi de l'état (WCAG 2.5.3). */}
-                {etat !== 'ici' && (
+                {etat !== 'ici' && key !== COLD_STAGE && (
                   <span className="sr-only">{etat === 'fait' ? ', passée' : ', pas encore atteinte'}</span>
                 )}
               </button>

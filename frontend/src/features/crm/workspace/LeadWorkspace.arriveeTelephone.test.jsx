@@ -1,34 +1,19 @@
 /* Nouveau fichier car : L5F-240, l'arrivée sur téléphone traverse le bandeau, le haut (chiffres) et le bas (carte
    « La fiche ») ; les tests de chaque pièce la neutralisent. */
 import {
-  installerHooksLeadWorkspace, crmApiLeadWorkspace, LEAD_A,
+  LEAD_A,
 } from '../../../test/leadWorkspaceMocks'
 import {
-  describe, it, expect, vi, beforeEach,
+  describe, it, expect, beforeEach,
 } from 'vitest'
 import {
   screen, waitFor, fireEvent, within, act,
 } from '@testing-library/react'
+import { arriverAuTelephone, ecran } from '../../../test/ficheAuTelephone'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { jumpToField } from './jumpToField'
-
-vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-vi.mock('../../../api/crmApi', () => crmApiLeadWorkspace())
-
-installerHooksLeadWorkspace()
-
-const TELEPHONE = '(max-width: 767px)'
-const ecran = (telephone) => {
-  window.matchMedia = (media) => ({
-    media,
-    matches: telephone && media === TELEPHONE,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })
-}
 
 const journal = [
   { id: 3, kind: 'whatsapp', body: 'Photo envoyée', created_at: '2026-03-03T09:00:00Z' },
@@ -36,9 +21,7 @@ const journal = [
   { id: 1, kind: 'note', body: 'Décide avec un proche', pinned: true, created_at: '2026-03-01T09:00:00Z' },
 ]
 beforeEach(() => {
-  ecran(true)
-  sessionStorage.clear()
-  window.history.replaceState({ fiche: 'ouverte' }, '')
+  arriverAuTelephone()
   api.get.mockImplementation((url) => Promise.resolve({ data: String(url).includes('/historique/') ? journal : [] }))
   crmApi.getLead.mockImplementation(() => Promise.resolve({ data: LEAD_A }))
 })

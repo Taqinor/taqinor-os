@@ -1,3 +1,4 @@
+// Nouveau fichier car : groupesFiche.js est un module neuf : la liste « champ → groupe » se vérifie sans rendu.
 // L5F-263 / L5F-226 — la liste « champ → groupe » : 0 champ perdu, 0 champ en double.
 import { describe, it, expect } from 'vitest'
 import fieldLabels from './fieldLabels'

@@ -58,3 +58,12 @@ export function verrousEtape(etape) {
     && Boolean(heureTraite(etape.message_ouvert_le))
   return { enAvance, fait: enAvance && !tache && !messageOuvert, sauter: tache || enAvance }
 }
+
+/** Pourquoi « Fait » ou « Sauter » est grisé, en clair ; `null` quand rien ne l'est. */
+export function raisonVerrous(etape) {
+  const { enAvance, fait, sauter } = verrousEtape(etape)
+  if (!fait && !sauter) return null
+  if (!enAvance) return 'Une tâche ne se saute pas : « Fait » la termine, « Reporter » change la date.'
+  const qui = fait ? '« Fait » et « Sauter » attendent' : '« Sauter » attend'
+  return `${qui} le jour prévu (${jourTitre(etape.due_date)}). « Reporter » change la date.`
+}
