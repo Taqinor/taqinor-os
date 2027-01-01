@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { Button, Spinner } from '../../../ui'
 import { formatNumber } from '../../../lib/format'
+import { fetchAllPages } from '../../../utils/fetchAllPages'
 import BlocPanne from './BlocPanne'
 import { heureTraite, messageRefus } from './brouillonTouche'
 import { erreursDuRefus } from './refusGeste'
@@ -13,8 +14,9 @@ import { erreursDuRefus } from './refusGeste'
 
 // La fiche d'exemple de la prise en main peut précéder la liste : hors compteurs, elle n'y figure pas. Un
 // serveur qui ne connaît pas `faites` répond la file DUE : jamais présentée comme faite.
-function lireFaites(reponse) {
-  const lignes = (reponse.data?.results ?? []).filter((l) => !l.exemple)
+async function lireFaites() {
+  const lues = await fetchAllPages(() => crmApi.getRelanceEtapesDues({ scope: 'faites' }).then((r) => r.data))
+  const lignes = (Array.isArray(lues) ? lues : []).filter((l) => !l.exemple)
   if (lignes.some((l) => l.statut !== 'fait')) throw new Error('scope=faites non servi')
   return lignes
 }
@@ -59,9 +61,8 @@ export default function FaitAujourdhui({ compte, lueA, onAnnuler }) {
   useEffect(() => {
     if (!ouvert) return undefined
     let active = true
-    crmApi.getRelanceEtapesDues({ scope: 'faites' })
-      .then((r) => {
-        const lues = lireFaites(r)
+    lireFaites()
+      .then((lues) => {
         if (active) { setLignes(lues); setErreur(false) }
       })
       .catch(() => { if (active) setErreur(true) })
