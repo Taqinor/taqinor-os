@@ -1,25 +1,33 @@
-import { useMemo, useState, useEffect, useCallback } from 'react'
+import {
+  useMemo, useState, useEffect, useCallback, useContext, Fragment,
+} from 'react'
+import { ReactReduxContext } from 'react-redux'
+import { ChevronDown, ChevronRight, Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
 import { Button } from '../../../ui'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import NoteComposer from './NoteComposer'
-import { TIMELINE_FILTERS, matchesTimelineFilter } from './timelineFiltres'
-import ChatterTimeline from '../../../components/ChatterTimeline'
+import {
+  TIMELINE_FILTERS, matchesTimelineFilter, compterFiltre, libelleAutomatiques,
+  canalDeEntree, dateEnColonne, horodatage,
+} from './timelineFiltres'
+import RondCanal from './RondCanal'
+import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
 import { formatDate } from '../../../lib/format'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
 
 // LW20 — Onglet Historique : le chatter devient le fil unique — en-tête
-// multi-touch (points-contact/), filtre par type persisté, notes épinglées en
-// tête (backend LW28) via `ChatterTimeline`'s `pinned`/`onTogglePin`, composer
+// multi-touch (points-contact/), quatre filtres (L5F-222), note épinglée (backend
+// LW28), composer
 // (note + pièce jointe + CallLogPopover) porté tel quel — SAUF que l'état du
 // composer vient du MOTEUR (`props.composer`, jamais un `useState` local) :
 // une note tapée sur un lead ne peut plus structurellement fuiter sur un
 // autre (blueprint D2, recon 05 P1#4).
 
 // Historique du lead — le filtre n'est plus retenu d'un lead à l'autre ni d'une session à l'autre (il cachait les
-// notes du client sous « Devis » / « Appels » choisi sur une autre fiche) : un lead s'ouvre TOUJOURS sur « Tous » ; le
+// notes du client sous « Appels » choisi sur une autre fiche) : un lead s'ouvre TOUJOURS sur « Échanges » ; le
 // choix tient tant que CE lead reste ouvert.
 
 // PACT104 — vocabulaire STRICTEMENT réutilisé de `Lead.Canal` (aucun nouveau
@@ -35,6 +43,147 @@ const CANAL_OPTIONS = [
   ['autre', 'Autre'],
 ]
 
+const FUSEAU_DEFAUT = 'Africa/Casablanca'
+const LIBELLES_DEVIS = {
+  devis_sent: 'Devis envoyé',
+  devis_opened: 'Proposition ouverte',
+  devis_signed: 'Devis signé',
+  devis_refused: 'Devis refusé',
+  devis_engagement: 'Engagement proposition',
+}
+
+// L5F-224 — dans un texte écrit de droite à gauche, les groupes d'un numéro (« 06 00 11 22 33 ») seraient remis dans
+// l'autre ordre : chaque nombre est isolé de gauche à droite. Un texte sans lettre arabe ni hébraïque reste tel quel.
+const DROITE_A_GAUCHE = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
+const NOMBRE = /(\+?\d(?:[\d .\u00a0/-]*\d)?)/
+
+function nombresIsoles(texte) {
+  if (!DROITE_A_GAUCHE.test(texte ?? '')) return texte
+  return texte.split(NOMBRE).map((morceau, i) => (
+    i % 2 ? <span key={i} dir="ltr">{morceau}</span> : morceau
+  ))
+}
+
+// Le même texte posé au milieu d'un titre français : isolé, avec son propre sens.
+const dansLaLigne = (texte) => (DROITE_A_GAUCHE.test(texte ?? '') ? <bdi>{nombresIsoles(texte)}</bdi> : texte)
+
+function PieceJointe({ a }) {
+  if (!a.attachment_url) return null
+  return (
+    <a href={a.attachment_url} target="_blank" rel="noopener noreferrer" className="lw-fil__piece">
+      <Paperclip size={14} strokeWidth={1.8} aria-hidden="true" /> {a.attachment_filename || 'Pièce jointe'}
+    </a>
+  )
+}
+
+// Titre et détail d'une entrée. `note` : le titre est le texte d'une note (bulle).
+function lireEntree(a) {
+  const resultat = OUTCOME_LABELS[a.outcome]
+  const avec = (mot) => (a.body ? <>{mot} : {dansLaLigne(a.body)}</> : mot)
+  switch (a.kind) {
+    case 'note':
+      if (parseMarketingTouch(a.body)) {
+        return {
+          titre: <><Megaphone size={14} strokeWidth={1.8} aria-hidden="true" /> <strong>Marketing&nbsp;:</strong> {a.body}</>,
+        }
+      }
+      return { titre: nombresIsoles(a.body), note: true, detail: ['Note'] }
+    case 'appel': {
+      const canal = canalDeEntree(a)
+      const mot = { 'appel-repondu': 'Appel répondu', 'appel-sans-reponse': 'Appel sans réponse' }[canal] ?? 'Appel'
+      return { titre: avec(mot), detail: ['joint', 'non_joint'].includes(a.outcome) ? [] : [resultat] }
+    }
+    case 'whatsapp': return { titre: dansLaLigne(a.body) || 'Message WhatsApp', detail: ['WhatsApp', resultat] }
+    case 'email': return { titre: avec('E-mail'), detail: [resultat] }
+    case 'creation': return { titre: a.body || 'Lead créé' }
+    case 'modification':
+      return { titre: <>{a.field_label}&nbsp;: {a.old_value} → <strong>{a.new_value}</strong></> }
+    default:
+      if (LIBELLES_DEVIS[a.kind]) return { titre: LIBELLES_DEVIS[a.kind], detail: [a.body] }
+      return { titre: a.body || 'Autre événement' }
+  }
+}
+
+function BoutonEpingle({ a, onTogglePin }) {
+  return (
+    <button
+      type="button"
+      className="lw-fil__epingler"
+      onClick={() => onTogglePin(a)}
+      aria-label={a.pinned ? 'Désépingler cette note' : 'Épingler cette note'}
+      title={a.pinned ? 'Désépingler' : 'Épingler en tête'}
+    >
+      {a.pinned
+        ? <PinOff size={14} strokeWidth={1.8} aria-hidden="true" />
+        : <Pin size={14} strokeWidth={1.8} aria-hidden="true" />}
+    </button>
+  )
+}
+
+// L5F-223 — ce qui est épinglé est nommé pour ce que c'est : un appel ne passe jamais pour une note.
+const NOMS_EPINGLE = { note: 'Note épinglée', appel: 'Appel épinglé' }
+
+// La note épinglée (ou toute entrée épinglée), sinon la dernière note écrite par une personne : en haut du fil, hors
+// du défilement. `entrees` est triée de la plus récente à la plus ancienne.
+function EnHaut({ entrees, fuseau, onTogglePin }) {
+  const epinglees = entrees.filter((a) => a.pinned)
+  const derniere = epinglees.length === 0
+    ? entrees.find((a) => matchesTimelineFilter(a, 'notes') && a.body)
+    : null
+  const montrees = derniere ? [derniere] : epinglees
+  if (montrees.length === 0) return null
+  return (
+    <div className="lw-fil__epingles">
+      {montrees.map((a) => {
+        const nom = a.pinned ? NOMS_EPINGLE[a.kind] ?? 'Entrée épinglée' : 'Dernière note'
+        return (
+          <div className="lw-fil__epingle" key={a.id}>
+            <Pin size={14} strokeWidth={1.8} aria-hidden="true" />
+            <div>
+              <strong>{nom} · {dateEnColonne(a.created_at, fuseau).court}</strong>
+              <div className="lw-fil__texte" dir="auto">
+                {nombresIsoles(a.body) || a.attachment_filename || lireEntree(a).titre}
+              </div>
+            </div>
+            {a.pinned && <BoutonEpingle a={a} onTogglePin={onTogglePin} />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function Entree({ a, date, onTogglePin }) {
+  const { titre, note, detail = [] } = lireEntree(a)
+  const morceaux = (a.pinned ? [`${NOMS_EPINGLE[a.kind] ?? 'Entrée épinglée'} en haut du fil`] : detail).filter(Boolean)
+  // Les jalons de devis ne s'épinglent pas (id textuel, hors du journal).
+  const epinglable = onTogglePin && !String(a.kind).startsWith('devis_')
+  return (
+    <div className={`lw-fil__ev lw-fil__ev--${a.kind}`}>
+      <div className="lw-fil__date" title={date.titre}>
+        <span>{date.jour}</span>
+        <span>{date.heure}</span>
+      </div>
+      <RondCanal canal={canalDeEntree(a)} />
+      <div className="lw-fil__corps">
+        <div
+          className={`lw-fil__titre${note ? ' lw-fil__dit lw-fil__texte' : ''}`}
+          dir={note ? 'auto' : undefined}
+        >
+          {titre}
+        </div>
+        <div className="lw-fil__detail">
+          {morceaux.map((m) => <Fragment key={m}>{m} · </Fragment>)}
+          {a.user_nom ? <>par <bdi>{a.user_nom}</bdi></> : 'automatique'}
+          {a.bulk && <span className="lw-fil__masse">en masse</span>}
+          <PieceJointe a={a} />
+        </div>
+      </div>
+      {epinglable && <BoutonEpingle a={a} onTogglePin={onTogglePin} />}
+    </div>
+  )
+}
+
 export default function TimelineTab({
   state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
 }) {
@@ -49,8 +198,7 @@ export default function TimelineTab({
   const chatterRecent = state.server?.chatter_recent
 
   // CRX37 — jalons du cycle de vie des devis (envoyé / ouvert / signé /
-  // refusé). `ChatterTimeline` sait rendre ces quatre `kind` depuis QX32 et le
-  // filtre « Devis » ci-dessus les attend — il ne manquait que la SOURCE :
+  // refusé). Le fil les dessine avec les échanges ; leur SOURCE est
   // `crm.selectors.lead_jalons_devis`, adossé au sélecteur cross-app
   // `ventes.selectors.devis_events_for_lead`. GET paresseux (une fois par
   // lead) ; une erreur ne lève pas de toast, elle se lit sur place (« Non
@@ -96,22 +244,23 @@ export default function TimelineTab({
   )
   // Fusion + retri chronologique. Les jalons portent un `id` TEXTUEL
   // (« devis-42-sent ») : aucune collision avec les `id` numériques du
-  // chatter. Les notes épinglées (LW28) restent en tête, comme les sert le
-  // backend — un jalon n'est jamais épinglé.
-  const entries = useMemo(() => {
-    if (jalonsDevis.length === 0) return chatter
-    const horodatage = (a) => a?.created_at || ''
-    return [...chatter, ...jalonsDevis].sort((a, b) => {
-      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
-      return horodatage(b).localeCompare(horodatage(a))
-    })
-  }, [chatter, jalonsDevis])
+  // chatter. Une note épinglée (le serveur la sert en premier) garde SA date.
+  const entries = useMemo(
+    () => [...chatter, ...jalonsDevis].sort((a, b) => horodatage(b.created_at) - horodatage(a.created_at)),
+    [chatter, jalonsDevis],
+  )
+  const redux = useContext(ReactReduxContext)
+  const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
 
-  const [choix, setChoix] = useState({ leadId, filtre: 'tous' })
-  const filter = choix.leadId === leadId ? choix.filtre : 'tous'
-  const changeFilter = useCallback((key) => setChoix({ leadId, filtre: key }), [leadId])
-  const filtered = entries.filter((a) => matchesTimelineFilter(a.kind, filter, a.body))
-  const masques = entries.length - filtered.length
+  const [choix, setChoix] = useState({ leadId, filtre: 'echanges', ouvert: false })
+  const filter = choix.leadId === leadId ? choix.filtre : 'echanges'
+  const autoOuvert = choix.leadId === leadId && choix.ouvert
+  const changeFilter = useCallback((key) => setChoix({ leadId, filtre: key, ouvert: false }), [leadId])
+  const basculerAuto = () => setChoix({ leadId, filtre: filter, ouvert: !autoOuvert })
+  const filtered = entries.filter((a) => matchesTimelineFilter(a, filter))
+  // « Échanges » ne cache pas l'automatique : il le regroupe. Rien n'est donc « masqué » sous cette puce.
+  const autos = filter === 'echanges' ? entries.filter((a) => !filtered.includes(a)) : []
+  const masques = entries.length - filtered.length - autos.length
 
   // FG204 — en-tête « 1er contact / dernier contact / N touches ». GET
   // paresseux (une fois par lead), silencieux si vide ; une erreur se lit sur
@@ -185,9 +334,106 @@ export default function TimelineTab({
   }
   // Rien à montrer ET le fil n'a pas été lu en entier : jamais « Aucune activité ».
   const videNonLu = entries.length === 0 && (historiqueNonLu || rate('jalons'))
+  // L5F-287 — un fil sans entrée n'est « vide » qu'une fois LU : la lecture de la fiche (`chatter_recent`) et les
+  // jalons sont arrivés. Avant, on écrit « Chargement du journal… » et aucune puce n'annonce de nombre.
+  const [ficheLue, setFicheLue] = useState(null)
+  if (Array.isArray(chatterRecent) && ficheLue !== leadId) setFicheLue(leadId)
+  const enAttente = Boolean(leadId) && entries.length === 0 && !videNonLu
+    && !(ficheLue === leadId && lectures.pour === leadId && lectures.jalons === 'lu')
+
+  // Le mois est redit dès qu'on remonte sur un mois passé : la colonne ne porte que le jour.
+  const ceMois = dateEnColonne(new Date().toISOString(), fuseau).mois
+  const lignes = (liste, depart = ceMois) => {
+    let precedent = depart
+    const rendu = []
+    let groupeRendu = false
+    for (const a of liste) {
+      const date = dateEnColonne(a.created_at, fuseau)
+      // Le groupe tient la place de l'événement automatique le plus récent.
+      if (!groupeRendu && autos.length > 0 && depart === ceMois && horodatage(autos[0].created_at) >= horodatage(a.created_at)) {
+        rendu.push(<Fragment key="auto">{groupeAuto(precedent)}</Fragment>)
+        groupeRendu = true
+      }
+      const nouveau = date.mois && date.mois !== precedent
+      precedent = date.mois || precedent
+      rendu.push(
+        <Fragment key={a.id}>
+          {nouveau && <div className="lw-fil__mois">{date.moisEcrit}</div>}
+          <Entree a={a} date={date} onTogglePin={togglePin} />
+        </Fragment>,
+      )
+    }
+    if (!groupeRendu && autos.length > 0 && depart === ceMois) {
+      rendu.push(<Fragment key="auto">{groupeAuto(precedent)}</Fragment>)
+    }
+    return rendu
+  }
+
+  const groupeAuto = (mois) => (
+    <>
+      <button type="button" className="lw-fil__auto" aria-expanded={autoOuvert} onClick={basculerAuto}>
+        {autoOuvert
+          ? <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+          : <ChevronRight size={14} strokeWidth={1.8} aria-hidden="true" />}
+        <span>{libelleAutomatiques(autos)}</span>
+      </button>
+      {autoOuvert && autos.map((a) => {
+        const date = dateEnColonne(a.created_at, fuseau)
+        const autreMois = date.mois && date.mois !== mois
+        return (
+          <Fragment key={a.id}>
+            {autreMois && <div className="lw-fil__mois">{date.moisEcrit}</div>}
+            <Entree a={a} date={date} onTogglePin={togglePin} />
+          </Fragment>
+        )
+      })}
+    </>
+  )
 
   return (
-    <div className="lw-context-timeline">
+    <div className="lw-context-timeline lw-fil">
+      <div className="lw-fil__tete">
+        <h3>Le fil du lead</h3>
+        <div className="lw-fil__puces" role="group" aria-label="Filtrer le fil">
+          {TIMELINE_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className="lw-fil__puce"
+              aria-pressed={filter === f.key}
+              onClick={() => changeFilter(f.key)}
+            >
+              {f.label}
+              {f.compte && !videNonLu && !enAttente && <> <b>{compterFiltre(entries, f.key)}</b></>}
+            </button>
+          ))}
+        </div>
+      </div>
+      {peutNoter && (
+        <NoteComposer
+          leadId={leadId}
+          composer={composer}
+          setComposer={setComposer}
+          resetComposer={resetComposer}
+          refreshHistorique={refreshHistorique}
+          onAction={onAction}
+        />
+      )}
+
+      <EnHaut entrees={entries} fuseau={fuseau} onTogglePin={togglePin} />
+
+      {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
+      {touch && touch.count > 0 && (
+        <div className="lw-context-touch-summary">
+          <span>1er contact&nbsp;: {formatDate(touch.timeline?.[0]?.date_contact)}</span>
+          <span>
+            Dernier contact&nbsp;:
+            {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
+          </span>
+          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
+        </div>
+      )}
+
       <div className="lw-context-touch-add">
         <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
           {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
@@ -220,50 +466,14 @@ export default function TimelineTab({
         )}
       </div>
 
-      <div className="lw-context-filter" role="group" aria-label="Filtrer l'historique">
-        {TIMELINE_FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`lw-context-filter-chip${filter === f.key ? ' is-active' : ''}`}
-            aria-pressed={filter === f.key}
-            onClick={() => changeFilter(f.key)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {peutNoter && (
-        <NoteComposer
-          leadId={leadId}
-          composer={composer}
-          setComposer={setComposer}
-          resetComposer={resetComposer}
-          refreshHistorique={refreshHistorique}
-          onAction={onAction}
-        />
-      )}
-
-      {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
-      {touch && touch.count > 0 && (
-        <div className="lw-context-touch-summary">
-          <span>1er contact&nbsp;: {formatDate(touch.timeline?.[0]?.date_contact)}</span>
-          <span>
-            Dernier contact&nbsp;:
-            {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
-          </span>
-          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
-        </div>
-      )}
-
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
-      {!videNonLu && (
-        <ChatterTimeline
-          entries={filtered}
-          pinned
-          onTogglePin={togglePin}
-        />
+      {!videNonLu && (filtered.length === 0 && autos.length === 0
+        ? (
+          <p className="gen-hint chatter-empty">
+            {enAttente ? 'Chargement du journal…' : 'Aucune activité pour le moment.'}
+          </p>
+        )
+        : <div className="lw-fil__suite">{lignes(filtered)}</div>
       )}
       {/* Fondateur 9 — une seule ligne discrète : le nombre d'entrées que le filtre cache (rien à 0). */}
       {masques > 0 && (

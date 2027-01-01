@@ -42,6 +42,8 @@ vi.mock('../../../lib/toast', () => ({
 afterEach(() => { cleanup(); vi.clearAllMocks(); try { localStorage.clear() } catch { /* noop */ } })
 
 const leadState = () => initState({ lead: { id: 7, nom: 'Karim' }, mode: 'edit' })
+// La fiche lue avec un journal vide (`chatter_recent`) : le seul cas où « Aucune activité » est vrai (L5F-287).
+const leadLu = () => initState({ lead: { id: 7, nom: 'Karim', chatter_recent: [] }, mode: 'edit' })
 
 const composerBase = (overrides = {}) => ({ note: '', file: null, ...overrides })
 
@@ -64,18 +66,20 @@ function renderTab(props = {}) {
 }
 
 describe('LW20 — logique pure du filtre (co-localisée, testable sans DOM)', () => {
-  it('matchesTimelineFilter route chaque kind vers le bon filtre', () => {
-    expect(matchesTimelineFilter('note', 'notes')).toBe(true)
-    expect(matchesTimelineFilter('appel', 'notes')).toBe(false)
-    expect(matchesTimelineFilter('appel', 'appels')).toBe(true)
-    expect(matchesTimelineFilter('email', 'appels')).toBe(false)
-    expect(matchesTimelineFilter('email', 'emails')).toBe(true)
-    expect(matchesTimelineFilter('devis_signed', 'devis')).toBe(true)
-    expect(matchesTimelineFilter('creation', 'systeme')).toBe(true)
-    expect(matchesTimelineFilter('modification', 'systeme')).toBe(true)
-    expect(matchesTimelineFilter('note', 'tous')).toBe(true)
+  const note = (body, extra = {}) => ({ kind: 'note', body, user_nom: 'Commercial 1', ...extra })
+
+  it('matchesTimelineFilter route chaque entrée vers le bon filtre', () => {
+    expect(matchesTimelineFilter(note('x'), 'notes')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'appel' }, 'notes')).toBe(false)
+    expect(matchesTimelineFilter({ kind: 'appel' }, 'appels')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'email' }, 'appels')).toBe(false)
+    expect(matchesTimelineFilter({ kind: 'email' }, 'echanges')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'devis_signed' }, 'echanges')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'creation' }, 'echanges')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'modification' }, 'echanges')).toBe(false)
+    expect(matchesTimelineFilter({ kind: 'modification' }, 'tout')).toBe(true)
   })
-  it('le filtre « Devis » laisse passer chaque action du client sur la page du devis (notes système déjà stockées)', () => {
+  it('chaque action du client sur la page du devis (note système stockée) reste un échange', () => {
     const corps = [
       'Le client a ouvert le devis DEV-TEST-1',
       'Le client a rouvert le devis DEV-TEST-1 — 3ᵉ consultation',
@@ -85,22 +89,23 @@ describe('LW20 — logique pure du filtre (co-localisée, testable sans DOM)', (
       'Le client décline la proposition DEV-TEST-1 — motif : le prix. Aucun statut changé : à vous de relancer, réviser ou refuser.',
       'Ancienne version DEV-TEST-1 (remplacée par DEV-TEST-2) ouverte par le client — la relance porte sur la version en vigueur.',
       "Rappel demandé — opposition loi 09-08 active : la lever sur la fiche après l'appel",
+      'Le client a recontacté (WhatsApp).',
     ]
     for (const body of corps) {
-      expect(matchesTimelineFilter('note', 'devis', body)).toBe(true)
-      expect(matchesTimelineFilter('note', 'tous', body)).toBe(true)
-      expect(matchesTimelineFilter('note', 'notes', body)).toBe(true)
-      expect(matchesTimelineFilter('note', 'appels', body)).toBe(false)
+      const systeme = note(body, { user_nom: null })
+      expect(matchesTimelineFilter(systeme, 'echanges')).toBe(true)
+      expect(matchesTimelineFilter(systeme, 'tout')).toBe(true)
+      expect(matchesTimelineFilter(systeme, 'appels')).toBe(false)
     }
   })
-  it('une note sans rapport avec la page du devis reste cachée sous « Devis »', () => {
-    expect(matchesTimelineFilter('note', 'devis', 'Appel de suivi : client intéressé')).toBe(false)
-    expect(matchesTimelineFilter('note', 'devis', 'Le client a recontacté (WhatsApp).')).toBe(false)
-    expect(matchesTimelineFilter('note', 'devis')).toBe(false)
-    expect(matchesTimelineFilter('appel', 'devis', 'Le client a ouvert le devis DEV-TEST-1')).toBe(false)
+  it('une note du système sans geste du client est automatique : hors « Échanges » et « Notes »', () => {
+    const systeme = note('Conception recalculée : 6 panneaux', { user_nom: null, field: 'conception_version' })
+    expect(matchesTimelineFilter(systeme, 'echanges')).toBe(false)
+    expect(matchesTimelineFilter(systeme, 'notes')).toBe(false)
+    expect(matchesTimelineFilter(systeme, 'tout')).toBe(true)
   })
-  it('TIMELINE_FILTERS liste les 6 filtres attendus', () => {
-    expect(TIMELINE_FILTERS.map((f) => f.key)).toEqual(['tous', 'notes', 'appels', 'emails', 'devis', 'systeme'])
+  it('TIMELINE_FILTERS liste les 4 filtres attendus', () => {
+    expect(TIMELINE_FILTERS.map((f) => f.key)).toEqual(['echanges', 'notes', 'appels', 'tout'])
   })
 })
 
@@ -134,31 +139,33 @@ describe('LW20 — filtre par type', () => {
     const user = userEvent.setup()
     renderTab({ historique: entries })
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
-    expect(screen.queryByText(/Une note/)).toBeNull()
-    expect(screen.getAllByText('Appel').length).toBeGreaterThan(0)
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
+    // La dernière note reste en haut (L5F-223) : c'est le FIL qui ne la montre plus sous « Appels ».
+    expect(document.querySelector('.lw-fil__suite').textContent).not.toContain('Une note')
+    expect(screen.getByRole('img', { name: 'Appel répondu' })).toBeInTheDocument()
     // Historique du lead : le choix n'est plus écrit en mémoire du navigateur (il cachait les notes du client).
     expect(localStorage.getItem('taqinor.lw.timelineFilter')).toBeNull()
   })
 
-  it('un filtre retenu d’une session précédente est ignoré : on ouvre sur « Tous »', () => {
+  it('un filtre retenu d’une session précédente est ignoré : on ouvre sur « Échanges »', () => {
     localStorage.setItem('taqinor.lw.timelineFilter', 'appels')
     renderTab({ historique: entries })
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Tous' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: /^Échanges/ })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('choisir « Appels » sur le lead A, puis ouvrir le lead B : B commence sur « Tous »', async () => {
+  it('choisir « Appels » sur le lead A, puis ouvrir le lead B : B commence sur « Échanges »', async () => {
     const user = userEvent.setup()
     const { rerender } = renderTab({ historique: entries })
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
-    expect(screen.queryByText(/Une note/)).toBeNull()
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
+    // La dernière note reste en haut (L5F-223) : c'est le FIL qui ne la montre plus sous « Appels ».
+    expect(document.querySelector('.lw-fil__suite').textContent).not.toContain('Une note')
     rerender(
       <TimelineTab state={initState({ lead: { id: 8, nom: 'Autre' }, mode: 'edit' })} historique={entries}
         refreshHistorique={vi.fn()} composer={composerBase()} setComposer={vi.fn()} resetComposer={vi.fn()} />,
     )
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Tous' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: /^Échanges/ })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -189,7 +196,7 @@ describe('Fondateur 9 — ligne « N éléments masqués par le filtre »', () =
     { id: 4, kind: 'note', body: 'Autre note', user_nom: 'Sami', created_at: t },
   ]
 
-  it('rien à 0 masqué (filtre « Tous »)', () => {
+  it('rien à 0 masqué (filtre « Échanges »)', () => {
     renderTab({ historique: entries })
     expect(screen.queryByTestId('timeline-masques')).toBeNull()
   })
@@ -197,23 +204,24 @@ describe('Fondateur 9 — ligne « N éléments masqués par le filtre »', () =
   it('singulier à 1 masqué, pluriel à 3 masqués', async () => {
     const user = userEvent.setup()
     renderTab({ historique: [entries[0], entries[1]] })
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
     expect(screen.getByTestId('timeline-masques').textContent).toBe('1 élément masqué par le filtre')
     cleanup()
     renderTab({ historique: entries })
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
     expect(screen.getByTestId('timeline-masques').textContent).toBe('3 éléments masqués par le filtre')
   })
 })
 
 describe('LW20 — notes épinglées (📌) + épingler/désépingler', () => {
-  it('une note épinglée est rendue en tête avec l\'icône 📌', () => {
+  it('une note épinglée porte le signe de l\'épingle, écrit', () => {
     const entries = [
       { id: 1, kind: 'note', body: 'Note normale', user_nom: 'Sami', pinned: false, created_at: new Date().toISOString() },
       { id: 2, kind: 'note', body: 'Note importante', user_nom: 'Sami', pinned: true, created_at: new Date().toISOString() },
     ]
     renderTab({ historique: entries })
-    expect(screen.getAllByText('📌').length).toBeGreaterThan(0)
+    expect(screen.getByRole('img', { name: 'Note épinglée' })).toBeInTheDocument()
+    expect(document.querySelector('.lw-fil__epingle').textContent).toContain('Note importante')
   })
 
   it('cliquer sur épingler/désépingler appelle le bon endpoint puis refreshHistorique', async () => {
@@ -451,7 +459,7 @@ describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () =>
   it('jalons et points de contact non lus : les deux sont nommés, « Réessayer » les relit', async () => {
     getLeadJalonsDevis.mockImplementationOnce(panne)
     getLeadPointsContact.mockImplementationOnce(panne)
-    renderTab()
+    renderTab({ state: leadLu() })
     await waitFor(() => expect(screen.getByRole('status'))
       .toHaveTextContent('Non chargé : jalons des devis, points de contact'))
     expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
@@ -459,13 +467,13 @@ describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () =>
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
     expect(getLeadJalonsDevis).toHaveBeenCalledTimes(2)
     expect(getLeadPointsContact).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
   })
 
   it('un vrai vide garde son texte, sans « Non chargé »', async () => {
-    renderTab()
+    renderTab({ state: leadLu() })
     await waitFor(() => expect(getLeadJalonsDevis).toHaveBeenCalled())
-    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
     expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
   })
 })
