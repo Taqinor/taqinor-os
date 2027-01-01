@@ -1,7 +1,7 @@
 {
   "_doc": "SUIVI-PARCOURS (30/09/2026) — LA TABLE UNIQUE du suivi commercial : pour chaque ÉTAPE, sa question, ses réponses, ce que chaque réponse ENVOIE au serveur, ce qui SE PASSE ENSUITE et ce qui est seulement STOCKÉ. Trois lecteurs, une seule source : (1) l'écran (`RelanceEtapeRow.jsx` y lit question et réponses — plus aucune liste écrite à la main par cadence) ; (2) la garde de parcours (`backend/django_core/apps/crm/tests_parcours_suivi.py` rejoue chaque réponse par l'API réelle et vérifie `suite`) ; (3) le guide PDF publié dans la GED (`docs/meryem/`, généré par `scripts/generer_guide_suivi.py`). Modifier une réponse ici sans que le moteur suive casse la garde ; modifier le moteur sans cette table aussi. Les PHRASES affichées sous une réponse choisie restent celles du serveur (`etape.suites` → `suite_phrases.json`, garde CAD17) : `effet` est le texte du GUIDE.",
-  "version": "1.9",
-  "maj": "2026-12-17",
+  "version": "2.0",
+  "maj": "2027-01-01",
   "legende_suite": {
     "etape": "Une étape de clé `cle` est ouverte ensuite (`jour` : aujourdhui | demain | date_choisie).",
     "barreau_suivant": "La touche suivante du même protocole est ouverte (à son délai prévu, ou `jour: date_choisie`).",
@@ -227,6 +227,7 @@
           "effet": "Le client attend une décision (administration, banque, direction, bailleur des murs…) : la raison de l’attente est demandée et son étiquette est posée (« Attend un accord (DPA / banque) » pour l’administration), puis le dossier se met en veille comme pour « Plus tard » — cette même touche revient à la date convenue, rien ne part d’ici là. Au-delà d’un mois : le suivi s’arrête et un réveil est daté (son premier geste est un appel). Le dossier ne passe jamais au Froid par cette réponse.",
           "suite": { "type": "meme_etape", "jour": "date_choisie" }
         },
+        { "modele": "question_prix", "effet": "La prise de contact s’arrête, le dossier passe « Contacté ». Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         {
           "modele": "refus",
           "effet": "Toutes les relances s’arrêtent. Étape suivante : « Décider la suite » (perdu avec son motif, ou relance ultérieure) — possible dès maintenant. Le lead n’est pas marqué perdu tout seul.",
@@ -272,6 +273,7 @@
         { "modele": "rappel", "effet": "La touche suivante est programmée à la date choisie ; le reste du suivi glisse d’autant. Sur la dernière touche : « Rappeler le client — rappel convenu » est posée à la date et à l’heure convenues.", "suite": { "type": "barreau_suivant", "jour": "date_choisie" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "rappel_convenu", "jour": "date_choisie" } }] },
         { "modele": "plus_tard", "effet": "Veille : cette même touche revient à la date convenue. La troisième fois : Froid (sauf une date du trimestre en cours).", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "attente_accord", "effet": "Étiquette de la raison de l’attente (« Attend un accord (DPA / banque) » pour l’administration), puis la veille de « Plus tard » : cette même touche revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "La prise de contact s’arrête, le dossier passe « Contacté ». Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "effet": "Le numéro n’existe pas ou n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
@@ -315,6 +317,7 @@
         { "modele": "occupe", "effet": "Comme « Pas de réponse » ; la note « Occupé » est gardée.", "suite": { "type": "etape", "cle": "message_creneau", "jour": "aujourdhui" } },
         { "modele": "numero_invalide", "effet": "Comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "etape", "cle": "message_creneau", "jour": "aujourdhui" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la date choisie.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -330,6 +333,7 @@
         { "modele": "rappel", "label": "Créneau convenu le…", "effet": "Cette étape est close et l’étape « Rappeler le client — rappel convenu » est posée à la date et à l’heure convenues.", "suite": { "type": "etape", "cle": "rappel_convenu", "jour": "date_choisie" } },
         { "modele": "a_repondu", "effet": "Étape suivante : « Appeler le client — il a répondu au message », au prochain créneau d’appel.", "suite": { "type": "etape", "cle": "appel_apres_reponse", "jour": "aujourdhui" } },
         { "modele": "visite", "effet": "Planification, ou étape « Planifier la visite » si la date n’est pas fixée.", "suite": { "type": "visite_planifiee" }, "suite_sans_date": { "type": "etape", "cle": "planifier", "jour": "aujourdhui" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "label": "Client refuse", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -348,6 +352,7 @@
         { "modele": "occupe", "effet": "Comme « Pas de réponse » ; la note « Occupé » est gardée. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants) : « Planifier la visite — relevé du point d’eau » à la place du devis. Client commercial ou industriel sans pièce reçue : « Relancer le client pour ses pièces » à la place du devis (dans trois jours).", "suite": { "type": "etape", "cle": "devis", "jour": "demain" }, "variantes": [{ "contexte": "pro_sans_piece", "suite": { "type": "etape", "cle": "pieces_recues" } }, { "contexte": "agricole_sans_releve_eau", "suite": { "type": "etape", "cle": "planifier", "jour": "aujourdhui" } }] },
         { "modele": "numero_invalide", "effet": "Comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête. Client commercial ou industriel sans pièce reçue : « Relancer le client pour ses pièces » à la place du devis (dans trois jours).", "suite": { "type": "etape", "cle": "devis", "jour": "demain" }, "variantes": [{ "contexte": "pro_sans_piece", "suite": { "type": "etape", "cle": "pieces_recues" } }, { "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la date choisie.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -366,6 +371,7 @@
         { "modele": "occupe", "effet": "Comme « Pas de réponse » ; la note « Occupé » est gardée.", "suite": { "type": "etape", "cle": "dernier_appel", "jour": "demain" } },
         { "modele": "numero_invalide", "effet": "Comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "etape", "cle": "dernier_appel", "jour": "demain" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la nouvelle date.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -387,7 +393,9 @@
           "variantes": [{ "contexte": "seconde_relance_pieces", "suite": { "type": "reprise" } }]
         },
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la date choisie.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "a_repondu", "effet": "Étape suivante : « Appeler le client — il a répondu au message », au prochain créneau d’appel. Si le suivi d’un devis envoyé n’était pas allé au bout, c’est lui qui reprend.", "suite": { "type": "reprise_ou", "cle": "appel_apres_reponse", "jour": "aujourdhui" } },
         { "modele": "visite", "effet": "Planification, ou étape « Planifier la visite » si la date n’est pas fixée.", "suite": { "type": "visite_planifiee" }, "suite_sans_date": { "type": "etape", "cle": "planifier", "jour": "aujourdhui" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "label": "Client refuse", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -407,6 +415,7 @@
         { "modele": "occupe", "effet": "Comme « Pas de réponse » ; la note « Occupé » est gardée.", "suite": { "type": "etape", "cle": "dernier_appel", "jour": "demain" } },
         { "modele": "numero_invalide", "effet": "Comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "etape", "cle": "dernier_appel", "jour": "demain" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la nouvelle date.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -498,7 +507,7 @@
       "reconnaissance": { "libelles": ["Question de prix — préparer l’appel du fondateur (aucune offre avant sa décision)"] },
       "question": "La décision sur le prix est-elle prise ?",
       "reponses": [
-        { "modele": "fait", "label": "Décision prise — reprendre le suivi", "effet": "Le suivi de proposition reprend à sa touche suivante (jamais depuis le début).", "suite": { "type": "suivi_proposition" } },
+        { "modele": "fait", "label": "Décision prise — reprendre le suivi", "effet": "Le suivi de proposition pendant reprend à sa touche suivante (jamais depuis le début). Sans devis envoyé : « Préparer et envoyer le devis » est posée pour demain.", "suite": { "type": "reprise" } },
         { "modele": "rappel", "label": "Pas encore — à rappeler le…", "effet": "L’étape reste ouverte, déplacée à la date choisie.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "refus", "label": "Client refuse", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } }
       ]
@@ -529,8 +538,10 @@
       "reponses": [
         { "modele": "joint", "label": "Confirmé — le rendez-vous tient", "effet": "La confirmation est gardée dans l’historique. Rien d’autre ne bouge : le « Débrief visite » attend le lendemain de la visite.", "suite": { "type": "inchange" } },
         { "modele": "sans_reponse", "label": "Pas de réponse — la visite reste prévue", "effet": "« Pas de réponse » est gardé dans l’historique ; rien n’est relancé. La visite reste prévue et le « Débrief visite » attend.", "suite": { "type": "inchange" } },
+        { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la date choisie ; le rendez-vous ne bouge pas.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "replanifier", "effet": "La planification s’ouvre : la visite existante est déplacée à la nouvelle date, la confirmation et le débrief suivent. Cette étape reste ouverte, à la veille de la nouvelle date.", "suite": { "type": "visite_planifiee" } },
         { "modele": "visite_abandonnee", "label": "Annule le rendez-vous", "effet": "Le rendez-vous est annulé (le technicien est prévenu), la confirmation et le débrief sont retirés. Le suivi continue sans visite : le suivi de proposition reprend s’il était pendant, sinon « Préparer et envoyer le devis » est posée. Fiche incomplète pour chiffrer : « Appeler le client — compléter les informations du devis » à la place du devis, une seule fois.", "suite": { "type": "reprise" }, "variantes": [{ "contexte": "infos_manquantes", "suite": { "type": "reprise_ou", "cle": "infos_devis", "jour": "demain" } }] },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision. Le rendez-vous et le « Débrief visite » ne bougent pas.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "label": "Ne veut plus du projet", "effet": "Toutes les relances s’arrêtent, le rendez-vous est annulé ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -589,6 +600,7 @@
         { "modele": "rappel", "effet": "Le réveil suivant est déplacé à la date choisie. Sur le dernier réveil : le dossier sort du Froid et « Rappeler le client — rappel convenu » est posée à cette date.", "suite": { "type": "barreau_suivant", "jour": "date_choisie" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "rappel_convenu", "jour": "date_choisie" } }] },
         { "modele": "plus_tard", "effet": "Veille : ce même réveil revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "attente_accord", "effet": "Étiquette de la raison de l’attente (« Attend un accord (DPA / banque) » pour l’administration), puis la veille de « Plus tard » : ce même réveil revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Le dossier sort du Froid, les réveils restants sont annulés. Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Les réveils s’arrêtent ; le dossier reste au Froid, sans autre relance.", "suite": { "type": "fin", "etat": "froid" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
@@ -608,6 +620,7 @@
         { "modele": "rappel", "effet": "Le réveil suivant est déplacé à la date choisie. Sur le dernier réveil : le dossier sort du Froid et « Rappeler le client — rappel convenu » est posée à cette date.", "suite": { "type": "barreau_suivant", "jour": "date_choisie" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "rappel_convenu", "jour": "date_choisie" } }] },
         { "modele": "plus_tard", "effet": "Veille : ce même réveil revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "attente_accord", "effet": "Étiquette de la raison de l’attente (« Attend un accord (DPA / banque) » pour l’administration), puis la veille de « Plus tard » : ce même réveil revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Le dossier sort du Froid, les réveils restants sont annulés. Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Les réveils s’arrêtent ; le dossier reste au Froid.", "suite": { "type": "fin", "etat": "froid" } },
         { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "effet": "Le numéro n’existe pas ou n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
@@ -624,6 +637,7 @@
         { "modele": "fait", "effet": "Sur un barreau de l’ancien plan : la touche suivante est programmée à son délai. Sur une étape posée par l’ERP : un suivi de proposition pendant reprend, sinon « Préparer et envoyer le devis » est posée pour demain. Sur un dossier Signé : rien d’autre n’est posé.", "suite": { "type": "reprise" } },
         { "modele": "visite", "effet": "Planification, ou étape « Planifier la visite » si la date n’est pas fixée.", "suite": { "type": "visite_planifiee" }, "suite_sans_date": { "type": "etape", "cle": "planifier", "jour": "aujourdhui" } },
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la date choisie (sur un barreau de l’ancien plan : la touche suivante est programmée à cette date).", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
+        { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "label": "Client refuse", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
         { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "masquee_si": "touche_appel", "effet": "Sur un message : le numéro n’existe pas ou n’est pas sur WhatsApp. Comme « Fait — passer à la suite », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "reprise" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }

@@ -561,7 +561,22 @@ def instant_utc(quand):
 
 # ── SS17 ── « Reporter » : la suite du plan ne tombe jamais hors des heures ──
 
-def recaler_suivantes(suivantes, *, delta, nouveau, company):
+def _jour_libre(etape, echeance, ancienne, occupe, company):
+    """L5S-221 — ``echeance`` décalée au jour ouvré suivant tant que son jour
+    porte déjà une étape du même genre (appel ou message) qui tombait un
+    AUTRE jour avant le report : deux gestes voulus le même jour y restent.
+    Inscrit la place prise dans ``occupe`` (``{(jour, genre): jour d'avant}``)."""
+    canal = etape.canal or 'appel'
+    avant = ancienne.astimezone(horaires.CASABLANCA).date()
+    for _ in range(_MAX_DECALAGES):
+        place = (echeance.astimezone(horaires.CASABLANCA).date(), _genre(canal))
+        if occupe.setdefault(place, avant) == avant:
+            break
+        echeance = _lendemain_joignable(echeance, company, canal)
+    return echeance
+
+
+def recaler_suivantes(suivantes, *, delta, nouveau, company, canal='appel'):
     """EX-71 — ``[(étape, échéance), …]`` des étapes qui suivent une touche
     reportée à ``nouveau`` (glissée de ``delta``), sans rien écrire.
 
@@ -573,6 +588,10 @@ def recaler_suivantes(suivantes, *, delta, nouveau, company):
     avant le report (jamais le rang). Seule exception : une étape de week-end
     datée AVANT la touche reportée saute d'une semaine pour ne pas la
     précéder ; celles qui venaient APRÈS la touche reportée ne l'attendent pas.
+
+    L5S-221 — CAD20 vaut aussi ici : deux étapes du même genre venues de jours
+    différents ne se posent pas le même jour (``_jour_libre``), la touche
+    reportée (``canal``) comprise. Une étape de week-end garde son jour.
     """
     from .controle_suivi import etape_datee_avant
 
@@ -583,6 +602,8 @@ def recaler_suivantes(suivantes, *, delta, nouveau, company):
     droits = _droits_du_week_end(company, etapes[0].cadence)
     # Deux chaînes : celles datées avant la touche reportée, et les autres.
     avant = apres = nouveau
+    occupe = {(nouveau.astimezone(horaires.CASABLANCA).date(), _genre(canal)):
+              ancien.astimezone(horaires.CASABLANCA).date()}
     resultat = []
     with horaires.cache_local():
         for etape in etapes:
@@ -590,6 +611,9 @@ def recaler_suivantes(suivantes, *, delta, nouveau, company):
             echeance, week_end = _echeance_recalee(
                 etape, delta, company, avant if devancait else apres,
                 droits.get(_repere_du_barreau(etape), (False, False)))
+            if not week_end:
+                echeance = _jour_libre(
+                    etape, echeance, etape.due_at, occupe, company)
             if devancait:
                 avant = echeance
                 if not week_end:

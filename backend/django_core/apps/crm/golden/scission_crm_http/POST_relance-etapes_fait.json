@@ -227,6 +227,7 @@
   "note": "",
   "ordre": 2,
   "overdue": false,
+  "passage": null,
   "phrase": {
    "code": "ordinaire",
    "texte": "Premier contact à établir : appelez le client."
@@ -241,6 +242,12 @@
    "libelle": "Appeler le client — compléter les informations du devis"
   },
   "rappel_convenu_le": null,
+  "relances_arretees": [
+   {
+    "cle": "contact",
+    "nom": "Prise de contact"
+   }
+  ],
   "statut": "fait",
   "statut_libelle": "Fait",
   "suites": {},
