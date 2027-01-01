@@ -295,7 +295,8 @@ class EnvoisProgrammesContratTests(TestCase):
 
     def test_edition_et_suppression_par_les_methodes_existantes(self):
         sr = SavedReport.objects.create(
-            company=self.company, name='À éditer', target_kind='sales')
+            company=self.company, name='À éditer', target_kind='sales',
+            owner=self.user)
         url = f'{self.URL}{sr.id}/'
         res = self.api.patch(url, {'schedule': 'daily'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)

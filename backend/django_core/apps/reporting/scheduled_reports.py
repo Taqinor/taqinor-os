@@ -96,17 +96,21 @@ class DestinataireRefuse(Exception):
     """Ce destinataire ne doit rien recevoir ; le message est le motif écrit."""
 
 
+def cle_adresse(adresse):
+    """« Amina <amina@x.ma> » et « AMINA@x.ma » sont la même adresse."""
+    from email.utils import parseaddr
+    return (parseaddr(adresse)[1] or adresse).strip().lower()
+
+
 def partager_destinataires(company, adresses):
     """``(extérieures, [(adresse, comptes actifs)], désactivées)``.
 
     Un compte d'une AUTRE société n'est pas cherché : l'adresse reste
     extérieure et rien ne le signale."""
-    from email.utils import parseaddr
-
     from django.contrib.auth import get_user_model
     from django.db.models.functions import Lower, Trim
 
-    cles = {a: (parseaddr(a)[1] or a).strip().lower() for a in adresses}
+    cles = {a: cle_adresse(a) for a in adresses}
     comptes = {}
     for compte in (get_user_model().objects.filter(company=company)
                    .annotate(adresse_cle=Lower(Trim('email')))
@@ -899,16 +903,21 @@ def _lignes_de_l_envoi(report, now):
 
 
 def _adresses_restantes(report, now):
-    """Destinataires sans ligne d'historique pour cet envoi : chaque adresse a
+    """Destinataires (une fois chacun) sans ligne d'historique pour cet envoi : chaque adresse a
     la sienne, un envoi interrompu reprend donc aux suivantes, sans doublon
-    (la casse d'une adresse ne compte pas, comme au partage des lots)."""
+    (ni la casse ni le nom affiché ne comptent, comme au partage des lots)."""
     lignes = _lignes_de_l_envoi(report, now)
     if any(canal != 'email' or not adresses for canal, adresses, _ in lignes):
         return []  # lien WhatsApp ou « aucun destinataire » : une ligne clôt l'envoi
     if lignes and report.updated_at > min(heure for *_, heure in lignes):
         return []  # liste modifiée depuis : la nouvelle sert au prochain envoi
-    faites = {a.lower() for _, adresses, _ in lignes for a in adresses.split(', ')}
-    return [a for a in report.recipient_list() if a.lower() not in faites]
+    vues = {cle_adresse(a) for _, adresses, _ in lignes for a in adresses.split(', ')}
+    restantes = []
+    for adresse in report.recipient_list():
+        if cle_adresse(adresse) not in vues:
+            vues.add(cle_adresse(adresse))
+            restantes.append(adresse)
+    return restantes
 
 
 def _deja_journalise_ce_jour(report, now):
@@ -929,13 +938,14 @@ def _deja_envoye_ce_mois(report, now):
         local = dernier.astimezone(now.tzinfo) if now.tzinfo else dernier
     except (ValueError, TypeError):  # pragma: no cover - défensif
         local = dernier
-    return (local.year, local.month) == (now.year, now.month)
+    # Un envoi fini le lendemain compte pour le mois où il a commencé.
+    debut = _debut_de_l_envoi(report, local)
+    return (debut.year, debut.month) == (now.year, now.month)
 
 
 def _envoi_interrompu(report, now):
     """Envoi commencé, arrêté avant le dernier destinataire."""
-    restantes = _adresses_restantes(report, now)
-    return bool(restantes) and len(restantes) < len(report.recipient_list())
+    return bool(_lignes_de_l_envoi(report, now) and _adresses_restantes(report, now))
 
 
 def _rapport_est_du(report, now):
@@ -961,7 +971,9 @@ def diffuser(report, now, adresses, manuel=False):
     d'échec. Vrai si un message est parti."""
     from .envois_periodes import periode_pour, prevenir_proprietaire
 
-    report.periode_envoi = periode_pour(report, now.date())
+    # Repris le lendemain, un envoi garde la période de son jour de départ.
+    jour = now if manuel else _debut_de_l_envoi(report, now)
+    report.periode_envoi = periode_pour(report, jour.date())
     report.envoi_manuel = manuel
     report.echecs_envoi = []
     try:

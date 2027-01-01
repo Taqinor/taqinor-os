@@ -313,11 +313,15 @@ class RapportFigeTests(DroitsDestinataireBase):
         self.assertEqual(len(mail.outbox), 2)
 
     def test_meme_adresse_en_deux_casses_un_seul_envoi(self):
-        rapport = self._requete('Amina@f25.ma, amina@f25.ma')
-        SavedReport.objects.filter(pk=rapport.pk).update(
-            updated_at=MAINTENANT - timedelta(days=1))
-        self.assertEqual(self._envoyer(), 1)
-        self.assertEqual(self._envoyer(1), 0)
+        for liste in ('Amina@f25.ma, amina@f25.ma',
+                      'amina@f25.ma, Amina <amina@f25.ma>'):
+            with self.subTest(liste=liste):
+                rapport = self._requete(liste)
+                SavedReport.objects.filter(pk=rapport.pk).update(
+                    updated_at=MAINTENANT - timedelta(days=1))
+                self.assertEqual(self._envoyer(), 1)
+                self.assertEqual(self._envoyer(1), 0)
+                rapport.delete()
 
     def test_proprietaire_sans_le_module_reporting(self):
         ferme = self._compte('ferme', [

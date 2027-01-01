@@ -182,8 +182,14 @@ def rapport_partage_public(request, token):
     # NTDATA37 — la cible peut être un tableau de bord (PDF) ou une requête
     # sauvegardée (XLSX) : c'est le RENDU qui dit son nom de fichier et son
     # type MIME. Servir un PDF sous un nom .xlsx ne s'ouvrirait nulle part.
-    from .scheduled_reports import MIME_XLSX, rendre_rapport
-    contenu, titre, nom_fichier, type_mime = rendre_rapport(report)
+    from .scheduled_reports import MIME_XLSX, RapportVide, rendre_rapport
+    from .envois_periodes import periode_du_dernier_lien
+    report.periode_envoi = periode_du_dernier_lien(report)
+    try:
+        contenu, titre, nom_fichier, type_mime = rendre_rapport(report)
+    except RapportVide:
+        return Response({'detail': 'Aucune donnée sur la période de ce rapport.'},
+                        status=status.HTTP_404_NOT_FOUND)
     if contenu is None:
         return Response({'detail': 'Rapport indisponible.'},
                         status=status.HTTP_404_NOT_FOUND)

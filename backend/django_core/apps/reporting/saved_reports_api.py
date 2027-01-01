@@ -282,6 +282,19 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
         serializer.save(company=self.request.user.company,
                         owner=self.request.user)
 
+    def perform_update(self, serializer):
+        """Un rapport part avec les droits de son propriétaire : lui seul, ou un
+        administrateur, change ce qui part et à qui. Épingler reste ouvert."""
+        rapport, demandes = serializer.instance, serializer.validated_data
+        change = [c for c, v in demandes.items()
+                  if c != 'pinned' and getattr(rapport, c, None) != v]
+        if change and rapport.owner_id != self.request.user.pk and not (
+                self.request.user.is_admin_role):
+            raise PermissionDenied(
+                'Seuls la personne qui a créé ce rapport et un '
+                'administrateur peuvent le modifier.')
+        super().perform_update(serializer)
+
     @extend_schema(request=None, responses=inline_serializer(
         'SavedReportPartageCoupe', {'partage_revoque_le': serializers.DateTimeField()}))
     @action(detail=True, methods=['post'], url_path='couper-partage',

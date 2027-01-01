@@ -86,6 +86,14 @@ def periode_pour(report, jour):
     return Periode(None, jour)
 
 
+def periode_du_dernier_lien(report):
+    """Période écrite à l'historique du dernier lien WhatsApp envoyé : le
+    lien ouvre ce que l'historique annonce. ``None`` sans envoi journalisé."""
+    ligne = report.envois.filter(canal='whatsapp', statut='envoye').order_by(
+        '-pk').values_list('periode_du', 'periode_au').first()
+    return Periode(*ligne) if ligne and ligne[1] else None
+
+
 def prochain_envoi(report, now):
     """Date et heure du prochain envoi prévu, ``None`` sans cadence."""
     from .scheduled_reports import (

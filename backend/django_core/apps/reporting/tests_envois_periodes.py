@@ -14,12 +14,14 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Lead
 from apps.notifications.models import Notification
 from apps.reporting import scheduled_reports as sr
+from apps.reporting.diffusion_views import CHEMIN_PARTAGE, make_report_token
 from apps.reporting.envois_periodes import (
     Periode, periode_de_cadence, prochain_envoi, rythme_du_cron,
 )
 from apps.reporting.models import (
     EnvoiRapport, RapportAbonnement, RapportDefinition, SavedReport,
 )
+from apps.reporting.rapport_abonnements import executer_abonnement
 from apps.roles.models import Role
 from authentication.models import Company
 from testkit.time import frozen
@@ -59,6 +61,17 @@ class PeriodesTests(TestCase):
         self.assertEqual(prochain_envoi(rapport, LUNDI + timedelta(days=1)),
                          LUNDI + timedelta(days=7))
         self.assertIsNone(prochain_envoi(SavedReport(schedule='none'), LUNDI))
+
+    def test_prochain_envoi_sur_un_vrai_passage(self):
+        """Passages à l'heure pile, de 6 h à 23 h."""
+        libre, tot = SavedReport(schedule='weekly'), SavedReport(
+            schedule='weekly', heure_envoi=2)
+        for rapport, maintenant, attendu in (
+                (libre, LUNDI.replace(minute=20), LUNDI.replace(hour=9)),
+                (libre, LUNDI.replace(hour=23, minute=10),
+                 LUNDI.replace(hour=6) + timedelta(days=7)),
+                (tot, LUNDI.replace(hour=1), LUNDI.replace(hour=6))):
+            self.assertEqual(prochain_envoi(rapport, maintenant), attendu)
 
     def test_rythme_d_un_ancien_envoi(self):
         self.assertEqual(rythme_du_cron('0 8 * * 1'), 'Chaque lundi à 8 h')
@@ -180,6 +193,58 @@ class EnvoisTests(TestCase):
         # La cadence du jour part quand même.
         self.assertEqual(self._passer(), 1)
         self.assertEqual(len(mail.outbox), 2)
+
+    def test_repris_le_lendemain_garde_son_mois(self):
+        fevrier = datetime(2027, 2, 28, 23, 0, tzinfo=CASA)
+        rapport = self._rapport(schedule='monthly', jour_du_mois=28)
+        with mock.patch.object(sr, '_diffuser_sur_le_canal', return_value=True):
+            sr.diffuser(rapport, fevrier + timedelta(hours=7), [])
+        self.assertEqual(rapport.periode_envoi.au, date(2027, 1, 31))
+        rapport.last_sent_at = fevrier + timedelta(hours=7)
+        self.assertFalse(sr._deja_envoye_ce_mois(
+            rapport, datetime(2027, 3, 28, 6, 0, tzinfo=CASA)))
+
+    def test_ancien_abonnement_d_un_proprietaire_sans_export(self):
+        perdu = self._compte('perdu', ['crm_voir', 'reporting_voir'])
+        abonnement = RapportAbonnement.objects.create(
+            company=self.company, cron='0 8 * * 1',
+            destinataires=['compta@cabinet.ma'],
+            rapport_def=RapportDefinition.objects.create(
+                company=self.company, owner=perdu, titre='Vieux',
+                dataset='crm_leads', spec={'select': ['nom']}))
+        self._piste(date(2026, 12, 30))
+        self.assertEqual(executer_abonnement(abonnement, LUNDI), 'erreur')
+        self.assertEqual(mail.outbox, [])
+
+    def test_lien_whatsapp_ouvre_la_periode_de_l_historique(self):
+        rapport = self._rapport(canal='whatsapp')
+        EnvoiRapport.objects.create(
+            company=self.company, saved_report=rapport, canal='whatsapp',
+            statut='envoye', periode_du=date(2026, 12, 28),
+            periode_au=date(2027, 1, 3))
+        self._piste(date(2026, 11, 2))
+        url = CHEMIN_PARTAGE.format(token=make_report_token(rapport))
+        self.assertEqual(APIClient().get(url).status_code, 404)
+        self._piste(date(2026, 12, 30))
+        reponse = APIClient().get(url)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse['X-Rapport'], 'Ventes')
+
+    def test_modifier_reserve_au_proprietaire_ou_admin(self):
+        autre = self._compte('soi', [
+            'crm_voir', 'crm_modifier', 'ventes_voir', 'reporting_voir',
+            'reporting_export', 'records_scope_soi'])
+        rapport = self._rapport()
+        client, url = self._client(autre), f'{BASE}{rapport.pk}/'
+        refus = client.patch(url, {'recipients': 'moi@perso.ma'}, format='json')
+        self.assertEqual(refus.status_code, 403, refus.data)
+        self.assertIn('créé ce rapport', str(refus.data['detail']))
+        rapport.refresh_from_db()
+        self.assertEqual(rapport.recipients, 'compta@cabinet.ma')
+        epingle = client.patch(url, {'pinned': True}, format='json')
+        self.assertEqual(epingle.status_code, 200, epingle.data)
+        admin = self._client(self.patron).patch(url, {'name': 'V'}, format='json')
+        self.assertEqual(admin.status_code, 200, admin.data)
 
     def test_envoyer_maintenant_reserve_au_proprietaire_ou_admin(self):
         autre = self._compte('resp', ['reporting_voir', 'reporting_export'],

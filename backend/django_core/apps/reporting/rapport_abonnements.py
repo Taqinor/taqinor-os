@@ -392,8 +392,10 @@ def executer_abonnement(abonnement, now=None):
     """
     from .models import RapportAbonnement
     from .scheduled_reports import (
-        CAUSE_PROPRIETAIRE_INACTIF, _proprietaire_inactif,
+        CAUSE_PROPRIETAIRE_INACTIF, MOTIF_PROPRIETAIRE_SANS_EXPORT,
+        _proprietaire_inactif,
     )
+    from .envois_periodes import peut_exporter_fichier
 
     now = now or _now_casablanca()
     statut = RapportAbonnement.Statut.OK
@@ -404,6 +406,10 @@ def executer_abonnement(abonnement, now=None):
             # ADRG156 — même règle que les rapports sauvegardés.
             statut = RapportAbonnement.Statut.ERREUR
             detail = {'detail': CAUSE_PROPRIETAIRE_INACTIF}
+        elif (proprietaire := abonnement.rapport_def.owner) and not (
+                peut_exporter_fichier(proprietaire)):  # D23
+            statut = RapportAbonnement.Statut.ERREUR
+            detail = {'detail': MOTIF_PROPRIETAIRE_SANS_EXPORT}
         elif not adresses:
             statut = RapportAbonnement.Statut.SANS_DESTINATAIRE
             detail = {'detail': 'Aucun destinataire résolu : envoi ignoré.'}
