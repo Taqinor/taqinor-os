@@ -168,6 +168,18 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     })
   })
 
+  it('une ligne en vieux retard, DÉPLIÉE, garde « Confier » et « Classer » sous « ⋯ », et « Confier » s’ouvre sans la refermer', () => {
+    monter({ ...etapeDeType('suivi_appel', 'appel'), overdue: true, jours_ouvres_retard: 5 })
+    fireEvent.click(document.querySelector('.cs-ligne__phrase'))
+    expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
+    const noms = [...screen.getByRole('group', { name: 'Plus de gestes' }).querySelectorAll('button')].map((b) => b.textContent)
+    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', 'Noter', 'Confier', 'Classer'])
+    fireEvent.click(screen.getByRole('button', { name: 'Confier' }))
+    expect(screen.getByRole('button', { name: 'Confier la fiche' })).toBeInTheDocument()
+    expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
+  })
+
   it('L5S-291 l’exemple de la prise en main n’a pas de fiche : ni « Noter » ni « Confier »', () => {
     expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), exemple: true }).menu).toEqual(['Sauter'])
   })

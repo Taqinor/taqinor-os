@@ -231,7 +231,7 @@ export default function LigneSuivi(props) {
     focusRef.current = false
     racine.current?.querySelector('.cs-ligne__hors :is(input, button, textarea, select):not(:disabled)')?.focus()
   }, [hors])
-  const { ligne, menu, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
+  const { ligne, menu, menuOuvert, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
 
   const apresContact = () => {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
@@ -331,7 +331,7 @@ export default function LigneSuivi(props) {
             })}
             <MenuPlus
               nom={etape.lead_nom}
-              entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
+              entrees={(ouvert ? menuOuvert : menu).map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
             >
               {/* « Arrêter le suivi » n'est jamais l'action suivante : il ne porte pas le doré. */}
               <SansDore.Provider value>{pied}</SansDore.Provider>
