@@ -75,7 +75,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   }, [])
 
   // PT-01 — au téléphone la barre d'onglets défile : l'onglet ouvert y est
-  // toujours visible.
+  // toujours visible. PT-03 — dès 768 px elle passe à la ligne : aucun onglet coupé.
   useEffect(() => {
     ongletsRef.current?.querySelector('[aria-current="page"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
@@ -135,7 +135,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
         </div>
         <nav aria-label={chrome(langue, 'navigation')}
              className="scroll-x-touch mx-auto max-w-5xl overflow-x-auto px-4">
-          <ul ref={ongletsRef} className="flex min-w-max items-center gap-1 pb-2">
+          <ul ref={ongletsRef} className="flex min-w-max items-center gap-1 pb-2 md:min-w-0 md:flex-wrap">
             {(items || []).map((item) => (
               <li key={item.to}>
                 <NavLink

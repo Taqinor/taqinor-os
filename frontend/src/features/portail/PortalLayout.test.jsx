@@ -71,4 +71,10 @@ describe('Coquille du portail', () => {
     expect(screen.getByRole('heading', { name: 'Contenu' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'لوحة التحكم' })).toBeTruthy()
   })
+
+  it('PT-03 : sur ordinateur les onglets passent à la ligne, aucun n’est coupé', () => {
+    renderCoquille()
+    expect(classes(screen.getByRole('navigation').querySelector('ul')))
+      .toEqual(expect.arrayContaining(['md:flex-wrap', 'md:min-w-0']))
+  })
 })
