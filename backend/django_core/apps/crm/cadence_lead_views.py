@@ -12,12 +12,14 @@ from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from apps.parametres.models_relance import CADENCES_MOTEUR, Cadence
+from apps.roles.permissions import DroitDeLaGrille
 from .models import PlanActivite
 from .serializers_cadence import RelanceEtapeSerializer
 from . import schema_docs as sd
 from .params_requete import corps_objet, entier_param, texte_verifie
 from .cadence_reponses import CANAUX_RECONTACT_API
 from .cadence_views import _geste_atomique
+from .suite_choisie import TYPES_DE_SUITE, controler_suite, poser_suite
 from core.champs_stricts import ChaineStricte, entier_ou_400
 from core.parseurs import ChoixDocumente
 from authentication.permissions import HasPermissionOrLegacy, IsAnyRole, IsResponsableOrAdmin
@@ -144,6 +146,9 @@ class LeadCadenceActionsMixin:
                            # commerciale — qui appelle — serait refusée.
                            'panneau_appel'):
             return [HasPermissionOrLegacy('crm_voir')()]
+        if self.action == 'poser_suite':
+            # ADRG79 — écriture neuve : « Modifier », jamais le seul palier.
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         if self.action in ('appliquer_plan', 'initialiser_relance',
                            # MRY9 — arrêt manuel d'une cadence : sans cette
                            # ligne l'action retomberait sur IsAdminRole et la
@@ -242,6 +247,7 @@ class LeadCadenceActionsMixin:
                                     motif=ChaineStricte()), responses=sd.OBJ)
     @action(detail=True, methods=['post'], url_path='relance/arreter',
             permission_classes=[IsResponsableOrAdmin])
+    @_geste_atomique
     def arreter_relance(self, request, pk=None):
         """MRY9 — Arrête les cadences en cours du lead. Corps : ``{motif}``
         OBLIGATOIRE (400 sinon) et ``{cadences: [...]}`` optionnel.
@@ -269,10 +275,43 @@ class LeadCadenceActionsMixin:
             return Response(
                 {'cadences': 'Liste de textes (sans caractère nul) attendue.'},
                 status=status.HTTP_400_BAD_REQUEST)
+        from .cadence_config import CLE_DECIDER_SUITE
+        from .cadence_filet import assurer_prochaine_etape_apres_succes
         from .cadence_plan import arreter_cadence
         arretees = arreter_cadence(
             lead, user=request.user, motif=motif, cadences=cadences)
+        # L5S-050 — arrêter n'est pas décider : une fiche encore ouverte garde
+        # une suite. Le filet ne pose rien sur une fiche close ni quand une
+        # étape reste ouverte, et un devis envoyé ne relance pas le suivi.
+        assurer_prochaine_etape_apres_succes(
+            lead, request.user, cle=CLE_DECIDER_SUITE, avec_plan_devis=False)
         return Response({'arretees': arretees}, status=status.HTTP_200_OK)
+
+    @extend_schema(request=sd.corps('CrmPoserSuiteRequest',
+                                    type=serializers.ChoiceField(choices=sorted(TYPES_DE_SUITE)),
+                                    rappel_le=sd.ChampJour(),
+                                    rappel_heure=serializers.RegexField(sd.MOTIF_HEURE, required=False),
+                                    note=ChaineStricte(required=False, allow_blank=True, max_length=500)),
+                   responses=RelanceEtapeSerializer)
+    @action(detail=True, methods=['post'], url_path='relance/poser-suite',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
+    @_geste_atomique
+    def poser_suite(self, request, pk=None):
+        """« Poser une suite » : UNE étape, au type et à la date choisis, sur une
+        fiche qui n'en a aucune ; contrat ``lead_poser_suite.json``."""
+        lead = self.get_object()
+        texte_verifie(request, 'type', 'rappel_le', 'rappel_heure', 'note')
+        saisie, refus = controler_suite(request.data)
+        if refus:
+            corps = {'erreurs': {refus.champ: refus.phrase}}
+            return Response(corps, status=refus.statut)
+        type_suite, quand, note = saisie
+        etape = poser_suite(
+            lead, request.user, type_suite=type_suite, quand=quand, note=note,
+            heure_donnee=bool((request.data.get('rappel_heure') or '').strip()))
+        return Response(RelanceEtapeSerializer(
+            etape, context={'request': request}).data)
 
     @extend_schema(request=sd.corps('CrmLeadRecontactRequest', canal=ChoixDocumente(choices=CANAUX_RECONTACT_API),
                                     note=ChaineStricte(required=False, allow_blank=True)), responses=sd.OBJ)
@@ -308,9 +347,9 @@ class LeadCadenceActionsMixin:
         deux 499. L'aperçu est désormais un calcul pur, et l'application ne
         traite qu'un lot par requête — les deux moitiés du même incident.
 
-        Réservé responsable/admin (l'action déplace des centaines de dossiers
-        au froid et pose des cadences ; ce n'est pas un geste de file
-        quotidienne) — garde répétée dans ``get_permissions``, qui PRIME sur
+        Ouvert à tout rôle qui écrit dans le CRM, Commercial compris, et borné
+        aux fiches qu'il voit (D-ACRM-2, L5S-218) : un Commercial ne place que
+        ses dossiers. Technicien et lecteur : 403 — garde répétée dans ``get_permissions``, qui PRIME sur
         le ``permission_classes`` de l'@action (bug CI #25)."""
         # CI #997 (fuzz) — ``apply`` est un booléen publié : absent = aperçu,
         # mais ``null`` / ``""`` étaient lus comme « absent » (200).
@@ -382,9 +421,13 @@ class LeadCadenceActionsMixin:
     # MRY25 prévoit `null` sur un dénominateur vide.
     @extend_schema(parameters=[sd.P_JOURS], responses=inline_serializer('CrmKpiCadences', {
         'joints_sous_5j_pct': serializers.FloatField(allow_null=True),
+        'joints_sous_5j': serializers.IntegerField(),
+        'leads_crees': serializers.IntegerField(),
         'cadences_completes': serializers.IntegerField(),
         'cadences_arretees_joint': serializers.IntegerField(),
         'perdus_avec_motif_pct': serializers.FloatField(allow_null=True),
+        'perdus_avec_motif': serializers.IntegerField(),
+        'perdus': serializers.IntegerField(),
         'signatures': serializers.IntegerField(),
         'devis_envoyes': serializers.IntegerField(),
         'tentatives_moy_avant_abandon': serializers.FloatField(
@@ -396,11 +439,14 @@ class LeadCadenceActionsMixin:
         """Forme `kpi_cadences` (contrat MRY25). ``?jours=`` (30).
 
         `null` dès qu'un dénominateur est 0 — jamais un 0 % qui se lirait
-        comme un échec là où il n'y a rien à mesurer."""
+        comme un échec là où il n'y a rien à mesurer. L5S-216 — bornés aux
+        fiches que le demandeur voit."""
         jours = entier_param(request, 'jours', 30, mini=1, maxi=365,
                              tolerant=True)
-        from .selectors import kpi_cadences as _kpi
-        return Response(_kpi(request.user.company, jours=jours))
+        from .cadence_selectors import kpi_cadences as _kpi
+        from .cadence_selectors import portee_des_agregats
+        return Response(_kpi(request.user.company, jours=jours,
+                             portee=portee_des_agregats(request.user)))
 
     # ── CAD-I ── CAD87 — les trois mesures de la cadence ─────────────────────
     # PACT7 — même raison que `kpi_cadences` : un agrégat déclare sa forme,
@@ -423,19 +469,23 @@ class LeadCadenceActionsMixin:
         """Forme `mesure_cadence` (CAD87/CAD178). ``?jours=`` (90, borné
         [1, 365]).
 
-        LECTURE SEULE, bornée à `request.user.company`. Quatre mesures et rien
+        LECTURE SEULE, bornée aux fiches que le demandeur voit (L5S-216 ;
+        hors « toute la société », `gestes_par_appareil` est vide : ce
+        compteur ne connaît ni fiche ni personne). Quatre mesures et rien
         d'autre : taux de joint par (touche × heure × jour × canal),
         signatures par nombre de touches consommées, part de « WhatsApp
         uniquement » et de darija, et (CAD178) les gestes clés (Fait,
         Reporter, Appeler, WhatsApp) par famille d'appareil. Aucun seuil,
         aucune couleur — le jugement reste humain, et `null`/liste vide dès
         qu'un dénominateur est 0 ou qu'aucun geste n'a encore été compté."""
+        from .cadence_selectors import portee_des_agregats
         from .mesure_cadence import JOURS_MESURE_DEFAUT
         from .mesure_cadence import mesure_cadence as _mesure
         jours = entier_param(request, 'jours', JOURS_MESURE_DEFAUT,
                              mini=1, maxi=365,
                              tolerant=True)
-        return Response(_mesure(request.user.company, jours=jours))
+        return Response(_mesure(request.user.company, jours=jours,
+                                portee=portee_des_agregats(request.user)))
 
     # ── CAD-L ── CAD148 — le panneau d'appel guidé.
     @extend_schema(responses=sd.OBJ)

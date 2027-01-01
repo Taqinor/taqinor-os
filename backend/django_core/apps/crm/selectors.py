@@ -383,3 +383,10 @@ def pages_equipe_visibles(user):
         'attribution_leads_visible': bool(equipes) and (
             dispatch.attribution_a_un_contenu(user, equipes)),
     }
+
+
+def rang_etape(stage_key):
+    """L5F-060 — le rang d'avancement d'une étape du funnel pour les AUTRES
+    apps (Froid se range sous Nouveau) ; la règle vit dans ``fiche_funnel``."""
+    from .fiche_funnel import _rang_funnel
+    return _rang_funnel(stage_key)

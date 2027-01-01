@@ -242,8 +242,9 @@ class PromisCompteursEtTri(Base):
         api = APIClient()
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(autre)}')
         lignes = api.get(f'{PRODUITS}{produit.pk}/promis/').json()['lignes']
-        self.assertEqual({li['installation_id']: li['votre_chantier'] for li in lignes},
-                         {date.pk: True, sans_date.pk: False})
+        # ASTK352 — le chantier d'un autre reste compté, sans être désigné.
+        self.assertEqual([(li['installation_id'], li['votre_chantier'], li['quantite']) for li in lignes],
+                         [(date.pk, True, 3), (None, False, 1)])
 
     def _votre_chantier(self, produit, compte):
         api = APIClient()

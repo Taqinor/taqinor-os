@@ -61,9 +61,10 @@ async function compter(filters, params) {
   ]
   let nombre = null
   if (aTraiter) nombre = tout.fiches_masquees ?? null
-  // Liste sans vue : les archivés sont hors de `total` ; une fiche perdue ET
-  // opposée serait comptée deux fois, le nombre n'est alors pas écrit.
+  // Liste sans vue : les archivés sont hors de `total`. Une fiche perdue ET
+  // opposée compte une fois : `perdus_ou_opposes` ; sans cette clé, pas de nombre.
   else if (!(perdus && opposes)) nombre = perdus + opposes + archives
+  else if (tout.perdus_ou_opposes != null) nombre = tout.perdus_ou_opposes + archives
   return { nombre, archives, raisons: raisons.filter(([n]) => n > 0).map(([, mot]) => mot) }
 }
 

@@ -34,6 +34,10 @@ export const RAISON_MOT_DE_PASSE_RESERVE = 'Seul un Directeur réinitialise le m
 export const RAISON_SORTIE_RESERVE = 'Seul un Directeur désactive ou supprime le compte d\'un Directeur : demandez à un Directeur.'
 export const RAISON_DERNIER_DIRECTEUR = 'Ce compte est le dernier Directeur actif : donnez d\'abord ce rôle à un autre compte.'
 
+/* TR-05 — personne ne désactive son propre compte. Règle serveur :
+   `authentication/services.py` (403 `propre_compte`). */
+export const RAISON_PROPRE_COMPTE = 'Vous ne pouvez pas désactiver votre propre compte : demandez à une autre personne habilitée de le faire.'
+
 /** Pourquoi ce compte ne se désactive ni ne se supprime, ou `null`. */
 export const raisonCompteGarde = (compte, estDirecteur, comptes) => {
   if (!compte || !porteLeDirecteur(compte)) return null

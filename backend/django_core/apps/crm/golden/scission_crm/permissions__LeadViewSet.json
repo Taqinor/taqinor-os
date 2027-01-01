@@ -184,6 +184,16 @@
   ]
  },
  {
+  "action": "discussion_ouverte",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "HasPermissionOrLegacy_crm_modifier"
+   }
+  ]
+ },
+ {
   "action": "doublons",
   "methode": "GET",
   "permissions": [
@@ -446,6 +456,20 @@
    {
     "attrs": {},
     "classe": "HasPermissionOrLegacy_crm_voir"
+   }
+  ]
+ },
+ {
+  "action": "poser_suite",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
    }
   ]
  },

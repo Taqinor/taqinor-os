@@ -479,7 +479,7 @@ def export_mouvements_xlsx_task(job_id=None, company_id=None,
     ids = list(mouvement_ids or [])
     try:
         job.marquer_progression(10)
-        data = export_mouvements_xlsx_bytes(company_id, ids)
+        data = export_mouvements_xlsx_bytes(company_id, ids, lecteur=job.user)
         job.marquer_progression(80)
         key = store_export_result(
             data, company_id=company_id, job_id=job.pk, ext='xlsx',

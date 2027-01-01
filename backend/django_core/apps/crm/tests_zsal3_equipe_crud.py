@@ -946,6 +946,12 @@ class TestCockpitEquipe(TestCase):
         return json.loads(chemin.read_text(encoding='utf-8'))
 
     def test_respecte_le_contrat(self):
+        from apps.crm.models import Lead
+        # L5S-080 — un compte fermé qui porte une fiche : ``comptes_a_vider``.
+        parti = User.objects.create_user(
+            username='ck_parti', password='x', company=self.company,
+            is_active=False)
+        Lead.objects.create(company=self.company, nom='Lead', owner=parti)
         r = self._get(self.chef, **self.OCT)
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(_cles(r.json()), _cles(self._contrat()['exemple']))
@@ -1006,8 +1012,8 @@ class TestCockpitEquipe(TestCase):
         self.assertEqual(Decimal(str(attainment['realise'])), Decimal('3'))
         self.assertEqual(sara['suivi'], {
             'premier_contact_5min_pct': 33.3, 'premier_contact_mesures': 3,
-            'relances_en_retard': 1, 'leads_non_contactes': 1,
-            'leads_en_attente': 0})
+            'premier_contact_sous_objectif': 1, 'relances_en_retard': 1,
+            'leads_non_contactes': 1, 'leads_en_attente': 0})
         valeur = float(Decimal(str(self.envoye.total_ttc)))
         self.assertGreater(valeur, 0)
         self.assertEqual(sara['pipeline'], {

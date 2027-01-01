@@ -119,3 +119,20 @@ describe('LeadDetailPage — lot 73 (P87-4) lien « ?champ= »', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: "Jours d'ouverture" })).toHaveFocus())
   })
 })
+
+describe('LeadDetailPage — L5F-142 une seule lecture', () => {
+  it('la fiche reçoit ce que la page a lu, sans copie préchargée plus ancienne', async () => {
+    const { setPrefetched, getPrefetched } = await import('../../../features/crm/workspace/leadPrefetch')
+    setPrefetched(12, { id: 12, nom: 'Ancienne copie' })
+    crmApi.getLead.mockClear()
+    render(
+      <MemoryRouter initialEntries={['/crm/leads/12']}>
+        <Routes><Route path="/crm/leads/:id" element={<LeadDetailPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('lead-workspace')
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+    expect(etat.props).toMatchObject({ ficheLue: true, lead: { id: 12, nom: 'Alami' } })
+    expect(getPrefetched(12)).toBeNull()
+  })
+})

@@ -118,7 +118,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         qs = self.filter_queryset(self.get_queryset())
         n_rows = qs.count()
         if not should_async_export(n_rows):
-            return export_mouvements_xlsx(request.user.company, qs)
+            return export_mouvements_xlsx(request.user.company, qs, lecteur=request.user)
 
         from core.jobs import submit
         from ..services import MOUVEMENTS_EXPORT_JOB_KIND

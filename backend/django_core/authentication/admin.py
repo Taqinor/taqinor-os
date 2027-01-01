@@ -146,6 +146,21 @@ class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
         return obj.role_legacy
     role_display.short_description = 'Role'
 
+    def get_readonly_fields(self, request, obj=None):
+        """TR-01 (D-PP-5) — personne ne désactive son propre compte, ici non
+        plus : « actif » est en lecture seule sur sa propre fiche."""
+        champs = tuple(super().get_readonly_fields(request, obj))
+        if obj is not None and obj.pk == request.user.pk:
+            champs += ('is_active',)
+        return champs
+
+    def save_model(self, request, obj, form, change):
+        """TR-02 (D-PP-5) — désactiver ferme les séances, d'ici aussi."""
+        super().save_model(request, obj, form, change)
+        if change and not obj.is_active:
+            from .selectors import revoke_user_sessions
+            revoke_user_sessions(obj)
+
     def has_delete_permission(self, request, obj=None):
         """ASUP22 — un compte ne se supprime jamais depuis /admin/ : il se
         désactive (``is_active``), hors des gardes de ``UserViewSet.destroy``."""

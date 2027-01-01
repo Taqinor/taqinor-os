@@ -18,6 +18,7 @@ from ..openapi_helpers import (
 )
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.idempotency import IdempotentCreateMixin  # ACNC23
+from core.permissions import _user_has_or_legacy
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
@@ -79,6 +80,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
     ordering = ['-date_creation']
 
     parser_classes = [JSONParser]
+
+    def lit_tous_les_chantiers(self, user):
+        # Qui commande lit le chantier de sa commande (et le renvoie en la modifiant).
+        return _user_has_or_legacy(user, 'achats_commander')
 
     def get_queryset(self):
         # ASTK178 — `?fournisseur=<id>` filtré côté serveur (fiche 360).

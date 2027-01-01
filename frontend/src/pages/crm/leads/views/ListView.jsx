@@ -29,7 +29,7 @@ import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
 import LignesUrgence from './LignesUrgence'
 import { NombresExacts } from '../nombresExacts'
 import { VideIncomplet } from './AvisListeIncomplete'
-import { TRIS_PAR_URGENCE, sectionsUrgence, monterSections } from './sectionsUrgence'
+import { TRIS_PAR_URGENCE, avecLesCrees, sectionsUrgence, monterSections } from './sectionsUrgence'
 import useGestesTableau from './useGestesTableau'
 import useColonnesTableau from './useColonnesTableau'
 import EnteteTableau from './EnteteTableau'
@@ -52,6 +52,7 @@ const MOBILE_QUERY = '(max-width: 768px)'
    d'être. 200 monte tout jusqu'à 200 leads — la très grande majorité des
    pipelines — et borne le pire cas. */
 const LIST_RENDER_CAP = 200
+const AUCUN = []
 
 export default function ListView({
   leads, onOpenLead, onAutoQuote, onRefetch, users = [], onReassign,
@@ -67,6 +68,8 @@ export default function ListView({
   ficheOuverte = false,
   // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
   listeComplete = true, piedHote, hoteMention,
+  // Les leads créés depuis l'ouverture (identifiants), le dernier en queue.
+  crees = AUCUN,
 }) {
   const canDelete = useIsAdmin() // règle existante : destroy = admin
   const moi = useSelector((s) => s.auth?.user?.username)
@@ -254,11 +257,11 @@ export default function ListView({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- remise du plafond d'affichage au 1er palier (constante, pas de cascade) (D-ENF22)
   useEffect(() => { setLimiteRendu(LIST_RENDER_CAP); setAjouts({}) }, [sort, tri, listGroup, filtres])
   const exact = useContext(NombresExacts)
-  const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
-  const restants = Math.max(0, sorted.length - limiteRendu)
+  const rendus = useMemo(() => avecLesCrees(sorted, limiteRendu, crees), [sorted, limiteRendu, crees])
+  const restants = sorted.length - rendus.length
   const montees = useMemo(
-    () => (sections ? monterSections(sections, limiteRendu, ajouts) : null),
-    [sections, limiteRendu, ajouts],
+    () => (sections ? monterSections(sections, limiteRendu, ajouts, crees) : null),
+    [sections, limiteRendu, ajouts, crees],
   )
 
   // Au retour (fiche fermée, ou liste remontée après une autre page), la ligne
@@ -267,6 +270,15 @@ export default function ListView({
   // changée entre-temps (filtre, tri, groupe, « Charger plus ») : le retour est
   // abandonné, il ne ferait que déplacer la page plus tard.
   const [repereId, setRepereId] = useState(null)
+  // Un lead qu'on vient de créer est repéré de la même façon, où que le tri le range.
+  const creeVu = useRef(crees.at(-1))
+  useEffect(() => {
+    const id = crees.at(-1)
+    if (id === creeVu.current) return
+    creeVu.current = id
+    ecrireStockage('session', LIST_RETOUR_KEY, JSON.stringify(id))
+    retourAttendu.current = true
+  }, [crees])
   const affichage = JSON.stringify([sort, tri, listGroup, filtres])
   const affichageVu = useRef(affichage)
   useEffect(() => {
@@ -313,12 +325,12 @@ export default function ListView({
     if (listGroup !== 'stage') return null
     // APX9 — les COMPTEURS/TOTAUX de groupe restent ceux de `sorted` (totaux
     // RÉELS de l'étape) ; seules les LIGNES sont bornées par le plafond.
-    return groupLeadsByStage(sorted).map((g) => ({
-      ...g,
-      leads: sorted.filter((l) => l.stage === g.key).slice(0, limiteRendu),
-      restants: Math.max(0, sorted.filter((l) => l.stage === g.key).length - limiteRendu),
-    }))
-  }, [sorted, listGroup, limiteRendu])
+    return groupLeadsByStage(sorted).map((g) => {
+      const duGroupe = sorted.filter((l) => l.stage === g.key)
+      const montes = avecLesCrees(duGroupe, limiteRendu, crees)
+      return { ...g, leads: montes, restants: duGroupe.length - montes.length }
+    })
+  }, [sorted, listGroup, limiteRendu, crees])
 
   // La sélection « tout » porte sur les lignes RENDUES : on ne coche jamais ce
   // qui n'est pas à l'écran, ni au-delà du palier ni dans un groupe replié.
