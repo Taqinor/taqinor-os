@@ -168,6 +168,31 @@ class RetardUniqueTests(TestCase):
         self.assertEqual([self._retard_servi(j) for j in (LUNDI, MARDI)],
                          [0, 1])
 
+    def test_jours_ouvres_de_retard_le_nombre_de_la_file_pendant_un_conge(self):
+        """L5F-248 — responsable en congé : la fiche, la liste et la file du
+        suivi comptent pareil (avant, la fiche comptait les jours de congé)."""
+        def file_du_suivi(instant):
+            api = APIClient()
+            with frozen(instant):
+                api.credentials(HTTP_AUTHORIZATION=(
+                    f'Bearer {AccessToken.for_user(self.meryem)}'))
+                lignes = api.get('/api/django/crm/relance-etapes/', {
+                    'lead': self.lead.pk}).data
+            lignes = lignes.get('results', lignes) if isinstance(
+                lignes, dict) else lignes
+            return {x['jours_ouvres_retard'] for x in lignes}
+
+        self.assertEqual(self._retard_servi(MARDI), 2)
+        absence = PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.meryem,
+            date_debut=LUNDI.date(), date_fin=LUNDI.date())
+        self.assertEqual(self._retard_servi(MARDI), 1)
+        self.assertEqual(file_du_suivi(MARDI), {1})
+        absence.date_fin = MARDI.date()
+        absence.save()
+        self.assertEqual(self._retard_servi(MARDI), 0)
+        self.assertEqual(file_du_suivi(MARDI), {0})
+
     def test_jours_ouvres_de_retard_requetes_constantes(self):
         """L5F-248 — autant de requêtes pour 5 fiches en retard que pour 60,
         chacune avec une échéance plus ancienne."""

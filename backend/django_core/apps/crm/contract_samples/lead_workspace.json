@@ -20,7 +20,9 @@
     "entrees_ci": null,
     "indicateurs_internes": null,
     "incoherence_segment": null,
-    "segment_suggere": null
+    "segment_suggere": null,
+    "touche_en_retard": true,
+    "jours_ouvres_retard": 3
   },
   "exemple_avertissement": {
     "id": 1490,
@@ -40,6 +42,7 @@
       "incoherence_segment",
       "segment_suggere"
     ],
+    "jours_ouvres_retard": "L5F-248 : servi aussi par la liste. Entier ≥ 0 : jours ouvrés depuis la plus ancienne étape ouverte, hors fermetures de la société et congés du responsable, le nombre de la file du suivi. `touche_en_retard` vaut vrai si et seulement si ce nombre est au moins 1.",
     "cle_conditionnelle": "avertissements (ACVI97) : posée par to_representation, fiche seule, uniquement si le contrôle kWh est incohérent"
   }
 }
