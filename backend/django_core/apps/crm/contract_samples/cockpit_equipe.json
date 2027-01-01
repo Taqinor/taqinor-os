@@ -228,6 +228,7 @@
     "comptes_a_vider": []
   },
   "notes": {
+    "exemple_vide": "L5S-099 — rendu à qui ne pilote aucune équipe (sans `?equipe=`), et toujours à un compte sans `crm_voir` hors de toute équipe commerciale (un Technicien) : ses paramètres ne sont pas lus. Tout autre compte qui demande une équipe qu'il ne pilote pas reçoit 403.",
     "comptes_a_vider": "L5S-080 — les comptes désactivés (`actif` false), ou sans connexion depuis 30 jours (`actif` true ; un compte créé il y a moins de 30 jours n'y est pas), qui portent encore des fiches ouvertes : `fiches` = leads ouverts (non archivés, non perdus, étape hors SIGNED/COLD, hors fiche d'exemple), `etapes_dues` = étapes ouvertes de ces fiches, échues ou du jour. Bornés à la société et à ce que l'appelant peut voir, plus son équipe. Le plus de fiches d'abord ; `[]` s'il n'y en a aucun. Instantané, indépendant de la période.",
     "objectifs": "Une entrée par métrique de `metriques` (clés de `ObjectifCommercial.Metric`). `cible` null = aucun objectif posé pour ce membre et cette période (`objectif_id` null, `pct` null) ; `realise` toujours calculé (même calcul que `crm/objectifs/attainment/`) ; `pct` = realise / cible × 100, une décimale.",
     "equipe_totaux.objectifs": "Cible = somme des cibles des lignes (null si aucune) ; réalisé = somme des réalisés de TOUTES les lignes (responsable compris) ; pct = somme des réalisés des seules lignes qui ont une cible / cible × 100, une décimale (null sans cible) — un membre sans objectif ne gonfle pas le pourcentage.",
