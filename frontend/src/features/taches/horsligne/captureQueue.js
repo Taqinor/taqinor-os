@@ -32,7 +32,6 @@ export const MESSAGE_EN_FILE = 'Partira dès le retour du réseau'
 
 let compte = null
 const ecouteurs = new Set()
-const conflits = new Map() // client_op_id → { lockVersion, actuel }
 const jetees = []
 
 /** Pose le compte qui écrit (la coquille l'appelle avec l'utilisateur connecté). `null` : plus personne. */
@@ -41,6 +40,31 @@ export function definirCompteFile(userId, companyId = null) {
 }
 
 export const compteFile = () => compte
+
+// ── Les conflits, gardés par compte sur l'appareil (préfixe `taches:`, vidé à la déconnexion) ──
+const cleConflits = (userId) => `taches:conflits:${userId}`
+let memoire = null // { userId, carte: client_op_id → { lockVersion, actuel } }
+
+function lireConflits(userId) {
+  try { return new Map(JSON.parse(window.localStorage.getItem(cleConflits(userId))) ?? []) } catch { return new Map() }
+}
+/** Les conflits d'UN compte (le courant par défaut), relus du stockage au premier accès. */
+function conflits(userId = compte?.userId ?? null) {
+  if (memoire?.userId !== userId) memoire = { userId, carte: userId === null ? new Map() : lireConflits(userId) }
+  return memoire.carte
+}
+/** Réécrit les conflits lus en dernier ; `false` : stockage refusé, ils ne vivront qu'en mémoire. */
+function ecrireConflits() {
+  if (!memoire || memoire.userId === null) return false
+  try {
+    const cle = cleConflits(memoire.userId)
+    if (memoire.carte.size) window.localStorage.setItem(cle, JSON.stringify([...memoire.carte]))
+    else window.localStorage.removeItem(cle)
+    return true
+  } catch {
+    return false
+  }
+}
 
 let version = 0
 function notifier() {
@@ -139,7 +163,8 @@ async function rejouerUne(op) {
       return { client_op_id: id, status: 'replayed' }
     }
     if (classe.code === 'conflit_version') {
-      conflits.set(id, { lockVersion: classe.lockVersion, actuel: classe.actuel })
+      conflits(op.payload.userId).set(id, { lockVersion: classe.lockVersion, actuel: classe.actuel })
+      ecrireConflits()
       return { client_op_id: id, status: 'error', error: 'conflit_version' }
     }
     return { client_op_id: id, status: 'error', error: frenchError(err, 'Refusée par le serveur.') }
@@ -169,7 +194,7 @@ export function fileTaches() {
 /** Remplace la file (tests) ; sans argument, rétablit celle de l'application. */
 export function remplacerFile(autre = null) {
   file = autre
-  conflits.clear()
+  memoire = null // le stockage reste la référence : relu au prochain accès
   jetees.length = 0
 }
 
@@ -178,7 +203,7 @@ export function remplacerFile(autre = null) {
 if (typeof window !== 'undefined') {
   window.addEventListener(EVENEMENT_DECONNEXION, () => {
     file = null
-    conflits.clear()
+    memoire = null
     jetees.length = 0
   })
 }
@@ -231,14 +256,14 @@ export async function rejouerFile(f = fileTaches()) {
 /** Abandon explicite d'une op refusée ou en conflit. */
 export async function abandonner(clientOpId, f = fileTaches()) {
   await f.discard(clientOpId)
-  conflits.delete(clientOpId)
+  if (conflits().delete(clientOpId)) ecrireConflits()
   notifier()
 }
 
 /** « Garder la mienne » : la même action repart avec le `lock_version` de l'autre appareil. */
 export async function garderLaMienne(clientOpId, f = fileTaches()) {
   const op = (await f.pending()).find((x) => x.client_op_id === clientOpId)
-  const conflit = conflits.get(clientOpId)
+  const conflit = conflits().get(clientOpId)
   if (!op || !conflit) return null
   const corps = { ...(op.payload.corps ?? {}), lock_version: conflit.lockVersion }
   await abandonner(clientOpId, f)
@@ -249,7 +274,7 @@ export async function garderLaMienne(clientOpId, f = fileTaches()) {
 
 /** « Prendre l'autre » : l'op est abandonnée, l'état de l'autre appareil (`actuel`) fait foi. */
 export async function prendreLAutre(clientOpId, f = fileTaches()) {
-  const conflit = conflits.get(clientOpId)
+  const conflit = conflits().get(clientOpId)
   await abandonner(clientOpId, f)
   return conflit?.actuel ?? null
 }
@@ -257,10 +282,11 @@ export async function prendreLAutre(clientOpId, f = fileTaches()) {
 /** État lu par l'écran : { enAttente, refusees, conflits: [{ opId, lockVersion, actuel }] }. */
 export async function etatFile(f = fileTaches()) {
   const ops = await f.pending()
+  const carte = conflits()
   return {
     enAttente: ops.filter((op) => !op.serverError).length,
-    refusees: ops.filter((op) => op.serverError && !conflits.has(op.client_op_id)),
-    conflits: ops.filter((op) => conflits.has(op.client_op_id)).map((op) => ({ opId: op.client_op_id, ...conflits.get(op.client_op_id) })),
+    refusees: ops.filter((op) => op.serverError && !carte.has(op.client_op_id)),
+    conflits: ops.filter((op) => carte.has(op.client_op_id)).map((op) => ({ opId: op.client_op_id, ...carte.get(op.client_op_id) })),
   }
 }
 
@@ -280,7 +306,8 @@ export function brancherRejeu({ surJetees, f = fileTaches() } = {}) {
   }
   const surDeconnexion = async () => {
     await f.clear()
-    conflits.clear()
+    conflits().clear()
+    ecrireConflits()
     viderCache()
     notifier()
   }

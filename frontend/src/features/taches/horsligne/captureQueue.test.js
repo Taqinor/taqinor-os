@@ -238,6 +238,36 @@ describe('TCH100 — file d\'envoi : conflit entre appareils', () => {
     expect(api.planifierTache).toHaveBeenCalledTimes(1)
   })
 
+  it('un conflit survit au rechargement de la page', async () => {
+    const store = memoryStore()
+    const avant = creerFile({ store })
+    await enfilerReport(42, REPORT, avant)
+    await rejouerFile(avant)
+    await enfilerAjout([LIGNE], avant) // une autre op attend : le conflit n'est pas retenté au rechargement
+
+    vi.resetModules() // rechargement : la mémoire du module est perdue, le stockage de l'appareil reste
+    const page = await import('./captureQueue')
+    const apiPage = await import('../../../api/tachesApi')
+    const relue = page.creerFile({ store })
+    page.definirCompteFile(7, 1)
+    const etat = await page.etatFile(relue)
+    expect(etat.conflits).toEqual([expect.objectContaining({ lockVersion: 5, actuel })])
+    expect(etat.refusees).toEqual([])
+    expect(etat.enAttente).toBe(1)
+
+    // un autre compte ne voit jamais ce conflit ; le premier le retrouve
+    page.definirCompteFile(8, 1)
+    expect((await page.etatFile(relue)).conflits).toEqual([])
+    page.definirCompteFile(7, 1)
+    await page.garderLaMienne(etat.conflits[0].opId, relue)
+    expect(window.localStorage.getItem('taches:conflits:7')).toBeNull()
+    apiPage.planifierTache.mockResolvedValue({ data: {} })
+    apiPage.saisieRapide.mockResolvedValue({ data: {} })
+    await page.rejouerFile(relue)
+    expect(apiPage.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7, cle: expect.any(String) })
+    expect(await relue.count()).toBe(0)
+  })
+
   it('un refus 400 reste en file, marqué avec son message, jusqu\'à un abandon explicite', async () => {
     api.terminerTache.mockRejectedValue(erreurHttp(400, { detail: 'Tâche annulée.' }))
     const id = await enfilerCoche(41)
