@@ -1,17 +1,67 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
-État au 01/01/2027. Parti du lot 2 (`16215ee5e9`, `main` 6376250dd2 dedans). Aucune PR, aucune migration, rien écrit dans `frontend/`.
+État au 01/01/2027, après la relecture. Dedans : `main` 0bf8ae9939 (PR 1794, 1821, 1822 et 1819, le lot 2) et la tâche L5S-096 du suivi, reprise de `suivi/serveur-suite` (6f7e77eb11), qui n'est pas dans `main`.
+Aucune PR, rien écrit dans `frontend/`.
+
+**Rouge `backend-tests` du run 53160358025** : il venait de mon code (L5F-068, `log-interaction` refusait en 400 un corps conforme au schéma).
+La session écran l'a corrigé au commit `8780f24d08`, présent ici ; rien à pousser sur `lot-2-serveur`.
+
+**Une migration : `0169_libelles_raisons_de_parcage.py`.** Elle ne change que des libellés (`choices`), aucune requête en base, aucune valeur stockée.
+
+## Question pour le fondateur (L5F-267), rien n'est changé en attendant
+
+« Quand un client accepte une visite au téléphone, faut-il ajouter au score de sa fiche les 3 points "client joint au téléphone" ? »
+Aujourd'hui, et toujours ici : 3 points pour un appel « joint » ou « intéressé », 0 pour « visite acceptée ». Avec oui : 3 points aussi, et la
+fiche peut atteindre plus tôt le seuil d'attribution automatique. Les comptes, eux, sont alignés : sur trois fiches (joint, intéressé, visite
+acceptée), les signaux en comptaient 2 et en comptent 3, comme le cockpit et le contrôle ; les fiches qui gagnent les points restent 2.
+
+## Les quatre libellés du Froid, texte exact du serveur
+
+| Valeur stockée | Libellé |
+|---|---|
+| `injoignable` | Injoignable après plusieurs essais |
+| `pas_maintenant_sans_date` | Projet repoussé |
+| `trop_cher` | Trop cher pour lui |
+| `achete_ailleurs` | Déjà équipé |
+
+La garde `check_raisons_froid` et son test restent rouges jusqu'à ce que `frontend/src/features/crm/raisonsFroid.js` porte ces mots. Les lignes d'historique
+écrites avec les anciens mots restent lisibles et annulables.
+
+## Demandes de la campagne suivi
+
+| Demande | État | Preuve |
+|---|---|---|
+| 1, refus Signé → Froid | fait dans la fiche et le journal d'appel (409) ; le lot et l'API publique gardent la règle du 08/10/2026 (sortir de Signé dés-accepte le devis) | `tests_sortie_signe_desaccepte.py::TestSigneVersFroidRefuse`, `tests_mry10_journal_rappel.py::test_fiche_signee_garde_ses_protections` |
+| 2, `lead_ids` dans `leads/deleguer` | fait, lecture et écriture, 1 à 200 fiches | `tests_cad54_reattribution.py::test_la_route_ne_confie_que_les_fiches_cochees` |
+| 3, `?owner=` sur la liste | fait | `tests_yopsb13_lead_query_budget.py::LeadListeParResponsableTests` |
+| 4, liste froide | fait : le schéma annonce 30 ; `dossiers` était déjà servi | `tests_mry30_suivi_placement.py::test_lire_montre_les_dossiers_puis_en_prendre_plus_de_cinq` |
+| 5, `CadenceFrise` sans 09:00 | à la session écran | |
+| 6, annuler un passage au Froid | service prêt : `fiche_ecritures.annuler_passage_au_froid(lead, user) -> bool` ; le suivi doit l'appeler (L5S-089) et décide du délai | `tests_suivi_e19_parquer_au_froid.py`, trois tests `annuler_le_passage_au_froid` et `une_veille_d_avant` |
+| 7, libellés `ParcRaison` | fait au serveur, tableau ci-dessus | `test_les_anciens_libelles_de_l_historique_restent_lisibles` |
+| 8, mot « moteur » à l'écran | à la session écran | |
+| L5S-223, nombre de clients | pas de route neuve : `clients/?page_size=1` rend déjà le nombre dans `count`, avec une seule fiche ; pour les leads, `leads/compteurs/`. Une route sans appelant aurait rendu sa garde rouge | `tests_fg_features.py::test_l5s223_le_nombre_de_clients_sans_les_telecharger` ; à l'écran de s'en servir (`CrmCockpit.jsx`) |
+| L5S-225 et 250, `sla-breach` réduit | déjà sur `main` (L5F-278) : `?resume=1` rend le total et 10 lignes ; l'écran l'appelle déjà | `tests_fg_features.py::test_l5s225_948_fiches_sous_100_ko` ; temps à relever sur l'ERP d'essai |
+| L5S-252 et 260 | écran, à la session moteur : `features/crm/module.config.jsx` et `PlanifierVisiteModal.jsx` | |
+| vocabulaire « touche / cadence » | fait : six phrases disent « étape » et « suivi de relance » | `tests_cad49_relance_en_masse.py` |
+
+`annuler_passage_au_froid` rend `False` sans rien écrire si la fiche n'est pas au Froid, est perdue, est née au Froid ou venait de Signé. Par le lot ou le
+suivi, la date d'une veille antérieure n'est écrite nulle part : la fiche ressort sans veille, la date n'est pas devinée.
+Reste aussi à l'écran : « Préparer une touche » (`useCarte.js:45`).
+
+**L5F-286** (`devis_auto.py`) : la ville de rattachement situe la fiche ; `tests_devis_auto.py::test_l5f286_la_ville_de_rattachement_situe_le_lead`, rouge avant, vert après.
 
 ## Captures HTTP qui ont bougé
 
 | Tâche | Captures | Différence exacte |
 |---|---|---|
 | L5F-248 | 48 fichiers de `golden/scission_crm_http/` (toutes les réponses qui rendent une fiche, `sla/GET_leads_sla-breach.json` compris) | une clé ajoutée par fiche : `"jours_ouvres_retard": 0`. Aucune autre ligne |
+| L5F-198 | 53 fichiers de `golden/scission_crm_http/` | le seul libellé : « facture hiver » devient « Facture mensuelle (MAD/mois) » ; dans `GET_leads_panneau-appel.json`, aussi « facture ete » en « Facture Été (MAD/mois) » |
+| fusion de `main` | `POST_relance-etapes_annuler-report.json` | l'identifiant figé `ligne?#1` devient `etape#1` |
 | L5F-076 | `GET_leads_kpi-premier-contact.json` | une clé ajoutée : `"portee": "equipe"` |
 
 Ajoutées par script à côté de la clé voisine, jamais par `UPDATE_GOLDEN`. Les scènes d'écriture (L5F-067, L5F-071) n'ont pas bougé.
 
-Un autre gel a bougé, sans être une capture HTTP : `golden/services_split_scenario.json` (L5F-071). Une action en masse signe la fiche et
+Un autre gel a bougé, sans être une capture HTTP : `golden/services_split_scenario.json` (L5F-071, et le libellé de la note Meta pour L5F-198). Une action en masse signe la fiche et
 calcule son score : sur sept étapes du scénario et deux fiches, `saisies_humaines` passe de vide à `["stage"]`, `score` de vide à 18 et
 `updated_by` de vide à l'auteur. Rien d'autre.
 
@@ -36,23 +86,23 @@ Les chemins sont relatifs à `backend/django_core/apps/crm/`.
 | 050 | fait | `resume_associe` dans `chatter_views.py` ; gels inchangés | rien |
 | 052, 053, 055, 056, 057 | fait | `models.py` passe de 3 017 à 1975 lignes ; 40 symboles de module comparés en AST avant et après : identiques ; `makemigrations --check` : aucun changement après chaque déplacement ; base créée depuis zéro par les tests | rien |
 | 054 | fait | contrat `crm-split-models-decoupled` ; un `from apps.stock.models import Produit` écrit exprès dans `models_activite.py` le rend rouge ; aucun `ignore_imports` | rien |
-| 067 | fait | `fiche_ecritures.enregistrer_geste`, seule porte d'écriture ; `tests_bulk.py::test_les_gestes_passent_tous_par_la_meme_porte` (sept gestes, fiche et lot, et les actions de l'assistant sont le même PATCH) | rien |
+| 067 | fait | `fiche_ecritures.enregistrer_geste` ; `reattribuer_lead` y passe quand une personne agit, pas quand l'attribution est automatique ; `tests_bulk.py::test_les_gestes_passent_tous_par_la_meme_porte`, `tests_cad54_reattribution.py::test_la_route_ne_confie_que_les_fiches_cochees` | rien |
 | 071 | fait | `tests_bulk.py::test_perdu_et_rouvert_memes_effets_fiche_et_lot` : aucune colonne du lead, aucune relance ne diffère | rien |
 | 076 | fait | `tests_mry19_premier_contact.py::test_chacun_voit_le_chiffre_de_sa_portee` | l'écran |
-| 198 | fait, part serveur | `activity.libelle_du_champ` ; `tests_alea_chatter_champs_fiche.py::test_la_facture_porte_le_nom_de_l_ecran_selon_la_case` | messages du devis automatique, voir plus bas |
-| 248 | fait | `tests_alea_retard_unique.py::test_jours_ouvres_de_retard_servis_sur_la_fiche_et_la_liste` et `..._requetes_constantes` (5 et 60 fiches) | l'écran |
+| 198 | fait | un seul libellé, `activity.libelle_du_champ` : journal, devis automatique, note Meta, panneau d'appel ; `tests_alea_chatter_champs_fiche.py`, `tests_devis_auto.py` | rien |
+| 248 | fait | même nombre que la file du suivi, congés du responsable compris ; `tests_alea_retard_unique.py::test_jours_ouvres_de_retard_le_nombre_de_la_file_pendant_un_conge` et `..._requetes_constantes` ; contrat `lead_workspace.json` | l'écran |
 | 264 | fait | `views_assistant.py` lit `ordre_prochaine_touche()` ; `tests_cockpit_file.py::test_les_neuf_copies_rendent_le_meme_ordre` | rien |
-| 265 | fait | `tests_cad49_relance_en_masse.py::test_un_rappel_promis_dit_sa_propre_raison` (une seule requête d'étapes) | rien |
-| 266 | pas fait | `absences_views.py` et `remarques_views.py` n'existent ni ici ni dans `main` | attend le suivi |
-| 267 | fait | `tests_cad133_score_comportement.py::test_joint_la_meme_definition_que_le_cockpit_et_le_controle` | rien |
-| 277 | fait | `test_lead_detail_chatter.py:165` et `:189` ; 20 passages sur 20 verts | rien |
+| 265 | fait | `tests_cad49_relance_en_masse.py::test_trois_leads_deux_reportes_le_rappel_promis_ecarte` : deux reportés, un écarté, la date promise ne bouge pas ; même règle pour effacer | rien |
+| 266 | fait pour les absences, pas pour les remarques | les routes `relance-etapes/absences/`, `absences/apercu/` et `absences/<id>/` sont servies par `AbsencesActionsMixin` : aucune ligne à ajouter dans `urls.py` ; `remarques_views.py` n'existe dans aucune branche `suivi` poussée | le suivi doit écrire les remarques (SS33) |
+| 267 | fait, comptes seulement | `tests_cad133_score_comportement.py::test_joint_la_meme_definition_que_le_cockpit_et_le_controle` ; le même test vérifie que le score ne change pas | question au fondateur, en tête |
+| 277 | fait | `test_lead_detail_chatter.py:165` et `:189` ; trace des 20 passages sous « Contrôles » | rien |
 | 288 | fait | `tests_acrm_referentiels.py:177-271` (valeurs) et `:287-317` (budget) | rien |
 | 292 | fait par le suivi | `cadence_touche.annuler_touche_relance` appelle déjà `retirer_premier_contact_annule(lead, *, traite_le, cloture_pk)` ; `tests_mry19_premier_contact.py::RetirerPremierContactAnnuleTests` | rien |
-| 293 | fait | `tests_acrm_pipeline_pondere.py::test_les_montants_lisent_le_devis_retenu` | rien |
+| 293 | fait | `reporting/pipeline.py` lit `crm/devis_selectors.py::devis_retenu_de` ; `tests_acrm_pipeline_pondere.py::test_les_montants_lisent_le_devis_retenu` | rien |
 | 284 | fait | serveur prouvé au lot 2, filles 292 et 293 faites | rien |
 | 289 | fait au lot 2 | `docs/plans/PLAN_AUDIT_TRANSVERSE.md` | rien |
-| 064 | pas fait | aucune mesure possible ici | mesurer 1 500 leads sur l'ERP d'essai |
-| 072 | pas fait | la liste des noms morts n'existe pas encore | attend le suivi |
+| 064 | mesuré ici, pas sur l'ERP d'essai | 1 500 leads inventés, cinq recherches, six mesures chacune : médiane de 35 à 109 ms, pire cas 445 ms, requête la plus lente 17 ms ; aucun index posé | relever le temps sur l'ERP d'essai (300 ms au plus) |
+| 072 | fait | les noms retirés par le suivi (L5S-029, L5S-030) ne sont plus cités nulle part ; 18 noms de `cadence_selectors` que personne ne lisait par `selectors.py` sont retirés de cette façade ; les deux gels verts | rien |
 | 035, 036, 044, 047 | texte périmé | voir « Textes à corriger » | l'orchestrateur |
 
 ## Totaux qui changent (L5F-293)
@@ -68,9 +118,6 @@ devis accepté), ou dernier devis refusé (le devis précédent encore valable, 
 
 ## Effets à connaître
 
-- **L5F-267** : sur trois leads joints, intéressé et visite acceptée, les signaux en comptaient 2, le cockpit et le contrôle 3 ; tous 3
-  maintenant. Un lead « visite acceptée » gagne les 3 points « client joint » et compte comme échange récent. Le score sert au tri, aux
-  « leads chauds » et au seuil d'attribution automatique (`leads_score.maybe_assign_mql`) : un tel lead peut les franchir plus tôt.
 - **L5F-067 et 071** : une action en masse signe maintenant la fiche (auteur, date, champs saisis à la main) et recalcule le score, comme
   la fiche. Elle peut donc aussi déclencher l'attribution automatique, et une relance posée en lot est gardée comme une date saisie.
 - **L5F-071** : rouvrir un lead perdu depuis la fiche retire son motif de perte, comme le faisait déjà le lot. L'historique garde l'ancien.
@@ -78,13 +125,11 @@ devis accepté), ou dernier devis refusé (le devis précédent encore valable, 
 
 ## Décisions prises
 
-- **248** : pour une étape dont le responsable est en congé, la fiche suit la tâche (calendrier de la société, sans les congés
-  personnels), donc `touche_en_retard` vrai et un nombre jamais nul. La file du suivi sert un champ du même nom qui retire les congés :
-  les deux peuvent différer pendant un congé.
+- **248** : la pastille `touche_en_retard` suit maintenant ce nombre. Pendant un congé du responsable, une fiche peut donc ne plus la porter alors
+  que les filtres et compteurs « en retard », qui ne lisent pas les congés personnels, la comptent encore.
+- **Demande 1** : seule la fiche (et le journal d'appel) refuse. Le chemin en deux temps reste ouvert : sortir de Signé, puis passer au Froid.
 - **076** : la mention suit la portée du rôle. Un rôle sans limite de portée lit « toute l'équipe », même s'il n'est pas Directeur ; un
   commercial qui encadre compte aussi les leads de son équipe, avec la mention « vos leads ».
-- **198** : les messages du devis automatique disent encore « facture hiver ». Ils figurent dans de nombreuses captures HTTP et ne nomment
-  pas un champ de la fiche : je ne les ai pas changés.
 - **056** : les valeurs par défaut des jetons restent dans `models.py`, comme celles de la salle de vente, car les migrations les y nomment.
 
 - **057, hors périmètre strict** : le lecteur de contrats (`scripts/check_api_shapes.py`, `check_choices_declares.py`) ne suivait pas `choices=Lead.Canal.choices` quand `Lead`
@@ -101,6 +146,18 @@ devis accepté), ou dernier devis refusé (le devis précédent encore valable, 
 | `ast__views.py.json` | `LeadViewSet.perform_update` | 067 |
 | `ast__serializers.py.json`, `serialiseur__LeadSerializer.json` | `LeadSerializer`, champ `jours_ouvres_retard` | 248 |
 
+Après la relecture :
+
+| Gel | Symboles | Tâche |
+|---|---|---|
+| `ast__views.py.json` | `LeadViewSet.list`, `ReportToucheEchoue` | demandes 3 et vocabulaire |
+| `ast__models.py.json`, `modele__Lead.json` | `Lead` (quatre libellés) | demande 7 |
+| `services_split_ast.json` | `MOTIF_BULK_CADENCE_ACTIVE` | vocabulaire |
+| `services_split_ast.json` | `reattribuer_lead` | 067 |
+| `services_split_ast.json` | `_ensure_meta_form_note` | 198 |
+| `ast__serializers.py.json` | `LeadSerializer` | 248 |
+| `ast__selectors.py.json`, `facade__selectors.json` | `__all__` et 18 noms en moins | 072 |
+
 ## Lignes cochées qui portent une exception de la garde « forme du code »
 
 La garde refuse un nouveau ré-export dans `models.py`. Quatre noms y sont exigés par le gel `facade__models.json`, et la garde ne reconnaît
@@ -111,16 +168,22 @@ pas une constante déplacée. L'exception est écrite sur la ligne de la tâche,
 
 ## Textes à corriger dans `TACHES.md`
 
-- **035** : « Sans objet : la PR 1752 est fusionnée, les captures portent déjà `exemple`. Remplacée par : les captures HTTP sont vertes sur `main`. »
-- **036** : « Prochaine migration du CRM = 0169, vérifiée par `ls migrations` ; budgets 15 et 16 verts. »
-- **044** : « Sortir GPS, ville et références proches dans `geo_views.py` ; `locataire` reste dans `views.py`, comme l'explique l'en-tête de `geo_views.py`. » Fait.
-- **047** : « Les deux chemins appellent `reporter_prochaine_touche` (`fiche_ecritures.py`). » Fait ; tests `tests_alea_patch_atomique.py` et `tests_mry10_journal_rappel.py`.
+Texte à recopier tel quel :
+
+- [x] **L5F-035** Sans objet : la PR 1752 est fusionnée et les captures portent déjà `exemple`. Fini quand : les captures HTTP sont vertes sur `main`. (S-08, S-47)
+- [x] **L5F-036** Tailles, budgets et numéro de migration relevés le 01/01/2027. Fini quand : prochaine migration du CRM = 0170 (`ls migrations` finit à 0169) ; `models.py` 1 975 lignes, `views.py` 596, `serializers_lead.py` 1 380, `fiche_ecritures.py` 898, `fiche_bulk.py` 773 ; budgets 15 et 16 verts. (S-08)
+- [x] **L5F-044** Sortir GPS, ville et références proches dans un mixin de `geo_views.py` (neuf) ; `locataire` reste dans `views.py`, comme l'explique l'en-tête de `geo_views.py`. (CRXB8, S-14, S-28)
+- [x] **L5F-047** Les deux reports de touche (modification d'un lead, journal d'appel) appellent le seul service `reporter_prochaine_touche`, par `fiche_ecritures.py`. Fini quand : une panne simulée du report rend toujours 500 et annule tout, dans les deux chemins (`tests_alea_patch_atomique.py`, `tests_mry10_journal_rappel.py`). (D2, S-22)
 
 ## Contrôles
 
-- **Suite entière** (`apps.crm`, `apps.reporting`, `apps.installations` et deux tableaux de bord des ventes) au commit `8d1d2aef4d` : 11 013 tests,
-  15 rouges. Les 15 mêmes sont rouges sur `origin/main` rejoué ici : pièces jointes, PDF et OCR, sans stockage de fichiers sur ce poste. Les
-  commits suivants ne touchent que `docs/` et `scripts/`.
-- **Gardes** : rouges ici, et rien d'autre : « aucune route servie sans appelant » et son propre test (L5F-069, attend l'écran), le lanceur de
-  gardes (rouge aussi sur `main` sur ce poste), les scripts de nuit (PowerShell absent).
-- Import-linter : 24 contrats tenus. Schéma d'API régénéré après les déplacements : identique. Aucun changement de migration.
+- **Suite** (`apps.crm`, `apps.reporting`, `apps.installations`, `apps.publicapi`) au commit `b144a5abe5`, `main` 0bf8ae9939 compris : 11 795 tests, 19 rouges.
+  15 sont ceux déjà relevés sur `main` sur ce poste (pièces jointes, PDF, OCR : pas de stockage de fichiers). 3 tests de concurrence des chantiers manquent de
+  mémoire Postgres quand la suite tourne en parallèle : verts rejoués seuls (10 sur 10). Le dernier, `tests_ntadm42_licence_statut`, est rouge aussi sur `main`.
+  `apps.visites`, au commit `657adc579a` : 122 rouges, les mêmes 122 sur `main` d9ad2c2444 (photos, pas de stockage).
+- **L5F-277, 20 passages** : `test_historique_departage_le_meme_instant_par_l_identifiant` et `ScissionGoldenEcrituresTests.test_roles`, 20 fois de suite : 20 OK.
+- **Gardes** au même commit, quatre rouges : les libellés du Froid et leur test (L5F-301, attendent l'écran) ; le lanceur de gardes
+  (`test_feuille_neuve_jugee_par_les_tests_de_logique_pure`, rouge aussi sur `main`) ; les scripts de nuit (PowerShell absent ici). « Route sans appelant » et
+  « version en vigueur » sont vertes.
+- `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
+- Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
