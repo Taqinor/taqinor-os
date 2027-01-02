@@ -147,6 +147,87 @@ class ReportHorsFenetreTests(_Base):
         n.refresh_from_db()
         self.assertEqual(n.programmee_pour, JEUDI_08H30)
 
+    def _livrer(self, moment):
+        with frozen(moment), mock.patch.object(
+                services, '_dispatch_email', return_value=True) as email:
+            livrees = services.livrer_notifications_differees(now=moment)
+        return livrees, email.call_count
+
+    def test_un_pont_attend_le_premier_jour_travaille(self):
+        """Vendredi soir, week-end, lundi férié : mardi à l'ouverture."""
+        Holiday.objects.create(
+            company=self.company, date=LUNDI_08H30.date(), nom='Férié')
+        mardi = LUNDI_08H30 + datetime.timedelta(days=1)
+        n, _email = self._notifier(_t(2026, 10, 2, 21))
+        self.assertEqual(n.programmee_pour, mardi)
+        self.assertEqual(self._livrer(LUNDI_08H30), (0, 0))
+        self.assertEqual(self._livrer(mardi), (1, 1))
+
+    def test_un_ferie_annonce_la_veille_retient_ce_qui_attendait(self):
+        """La date de l'Aïd est confirmée le soir, après l'émission : rien ne
+        sonne le jour férié, tout part le lendemain, une fois."""
+        n, _email = self._notifier(MARDI_23H10)
+        self.assertEqual(n.programmee_pour, MERCREDI_08H30)
+        Holiday.objects.create(
+            company=self.company, date=MERCREDI_08H30.date(),
+            nom='Aïd al-Fitr', recurrent_annuel=False)
+        self.assertEqual(self._livrer(MERCREDI_08H35), (0, 0))
+        n.refresh_from_db()
+        self.assertEqual(n.programmee_pour, JEUDI_08H30)
+        self.assertEqual(self._livrer(JEUDI_08H30), (1, 1))
+
+    def test_un_balayage_en_retard_ne_sonne_pas_la_nuit(self):
+        """Serveur arrêté la journée, reparti à 23 h."""
+        self._notifier(DIMANCHE_11H)
+        self.assertEqual(self._livrer(_t(2026, 10, 5, 23)), (0, 0))
+        self.assertEqual(self._livrer(_t(2026, 10, 6, 8, 30)), (1, 1))
+
+    def test_l_heure_choisie_par_la_personne_est_tenue(self):
+        """« Reporter » à 20 h 30 : sa demande, pas une alerte de nuit."""
+        n, _email = self._notifier(MARDI_10H)
+        Notification.objects.filter(pk=n.pk).update(
+            reportee_le=MARDI_16H, programmee_pour=_t(2026, 9, 29, 20, 30))
+        self.assertEqual(self._livrer(_t(2026, 9, 29, 20, 30))[0], 1)
+
+    def test_apres_le_ramadan_l_ouverture_habituelle_revient(self):
+        self.profil.ramadan_debut = datetime.date(2026, 9, 1)
+        self.profil.ramadan_fin = MARDI_10H.date()
+        self.profil.save(update_fields=['ramadan_debut', 'ramadan_fin'])
+        n, _email = self._notifier(MARDI_16H)
+        self.assertEqual(n.programmee_pour, MERCREDI_08H30)
+
+    def test_le_lendemain_d_un_pont_un_seul_resume_dit_tout(self):
+        """Le Directeur : rien le jour férié ; le lendemain à 7 h 30 un résumé
+        compte les trois jours, et ce qui l'attend sonne à l'ouverture."""
+        from apps.notifications.digests import daily_digest
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        Holiday.objects.create(
+            company=self.company, date=LUNDI_08H30.date(), nom='Férié')
+        self.meryem.role = Role.objects.create(
+            nom='Directeur', company=self.company,
+            permissions=dict(CANONICAL_SYSTEM_ROLES)['Directeur'])
+        self.meryem.save(update_fields=['role'])
+        self.meryem = User.objects.get(pk=self.meryem.pk)
+        vendredi = _t(2026, 10, 2, 21)
+        for jours in range(3):
+            self._notifier(vendredi + datetime.timedelta(days=jours),
+                           event_type=EventType.DEVIS_OPENED,
+                           link=f'/ventes/devis?devis={jours + 1}')
+        self._notifier(DIMANCHE_11H, event_type=EventType.CHAT_MENTION)
+        recaps = Notification.objects.filter(event_type=EventType.DIGEST)
+        mardi = LUNDI_08H30 + datetime.timedelta(days=1)
+        with frozen(LUNDI_08H30 - datetime.timedelta(hours=1)):
+            daily_digest()
+        self.assertFalse(recaps.exists())
+        with frozen(mardi - datetime.timedelta(hours=1)):
+            daily_digest()
+            daily_digest()
+        self.assertIn('3 × ', recaps.get().body)
+        self.assertEqual(self._livrer(mardi)[0], 1)
+        self.assertFalse(Notification.objects.filter(
+            programmee_pour__isnull=False).exists())
+
     def test_pendant_le_ramadan_louverture_du_ramadan_fait_foi(self):
         """Fenêtre du Ramadan (défaut 09:00-15:00, CAD38/CAD39) : commune
         aux messages et aux appels."""

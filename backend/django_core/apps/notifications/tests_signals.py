@@ -886,6 +886,58 @@ class RetouchesTests(SocleRoles):
         self.assertEqual(
             push.call_args.kwargs['notification'].body, 'Nom corrigé')
 
+    def arrivee(self, responsable):
+        """Un prospect du site, confié dans le même geste ; ses push."""
+        from apps.crm.leads_notifications import notify_new_lead
+        with mock.patch('apps.notifications.sweeps.envoyer_apres_retouches'
+                        '.apply_async') as plus_tard, mock.patch(
+                            'apps.notifications.services._dispatch_webpush'
+                        ) as push, mock.patch(
+                            'apps.notifications.services._dispatch_email'
+                        ) as email, \
+                self.captureOnCommitCallbacks(execute=True):
+            lead = Lead.objects.create(
+                company=self.company, nom='Du site', owner=responsable)
+            notify_new_lead(lead)
+            siens = Notification.objects.filter(
+                recipient=responsable, dossier=f'lead:{lead.pk}')
+        for appel in plus_tard.call_args_list:
+            with mock.patch('apps.notifications.services._dispatch_webpush',
+                            push), mock.patch(
+                                'apps.notifications.services._dispatch_email',
+                                email):
+                regroupement.envoyer(*appel.args[0])
+        return siens, [
+            a.kwargs['notification'].event_type for a in push.call_args_list
+            if a.args[0] == responsable], email
+
+    def test_un_prospect_arrive_et_confie_ne_sonne_qu_une_fois(self):
+        """SEM-18 — deux lignes du même dossier, un seul push ; l'e-mail
+        d'arrivée (MRY3) part toujours."""
+        siens, push, email = self.arrivee(self.commercial)
+        self.assertEqual(
+            set(siens.values_list('event_type', flat=True)),
+            {EventType.LEAD_ASSIGNED, EventType.LEAD_NEW})
+        self.assertEqual(push, [EventType.LEAD_NEW])
+        self.assertIn(self.commercial, [a.args[0] for a in email.call_args_list])
+
+    def test_sans_push_de_l_arrivee_la_passation_sonne(self):
+        NotificationPreference.objects.create(
+            company=self.company, user=self.commercial, push=False,
+            event_type=EventType.LEAD_NEW)
+        self.assertEqual(
+            self.arrivee(self.commercial)[1], [EventType.LEAD_ASSIGNED])
+
+    def test_le_resume_du_directeur_ne_recompte_pas_ce_qui_a_sonne(self):
+        siens, push, _email = self.arrivee(self.directeur)
+        ligne = siens.get()
+        self.assertEqual(ligne.event_type, EventType.LEAD_ASSIGNED)
+        self.assertIn('Nouvelle demande', ligne.phrase)
+        self.assertEqual(push, [EventType.LEAD_ASSIGNED])
+        self.assertEqual(
+            resume_directeur.en_attente(self.directeur, self.company).count(),
+            0)
+
     def test_une_activite_assignee_garde_son_texte_et_part_tout_de_suite(self):
         lead = Lead.objects.create(
             company=self.company, nom='Essai', owner=self.commercial)

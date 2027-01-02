@@ -658,6 +658,7 @@ class LiensVersUnEcranTests(SimpleTestCase):
         attendus = {
             '/crm?client=7': '/crm?id=7',
             '/sav/tickets/7': '/sav?id=7',
+            '/crm/leads/7': '/crm/leads?lead=7',
             '/approbations/workflow/7': '/approbations?source=workflow',
             '/chantiers/demandes-achat?demande=7':
                 '/chantiers/demandes-achat?da=7',
@@ -667,6 +668,15 @@ class LiensVersUnEcranTests(SimpleTestCase):
             '/crm/leads?lead=7': '/crm/leads?lead=7',
         }
         self.assertEqual({a: normaliser(a) for a in attendus}, attendus)
+
+    def test_un_ancien_lien_nomme_aussi_son_dossier(self):
+        """SEM-19 — sans dossier, la ligne restait ouverte après l'appel du
+        prospect ou la résolution du ticket."""
+        from .traitees import dossier_du_lien
+        self.assertEqual(
+            [dossier_du_lien(f'{page}/7') for page in (
+                '/crm/leads', '/sav/tickets', '/ventes/devis')],
+            ['lead:7', 'ticket:7', 'devis:7'])
 
 
 class LienServiTests(TestCase):

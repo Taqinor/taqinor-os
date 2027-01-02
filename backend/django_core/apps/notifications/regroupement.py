@@ -55,6 +55,47 @@ TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
 TITRE_HERITAGE = 'Dossier repris — relances héritées'
 
 
+def _meme_arrivee(ligne, event_type):
+    """Les lignes ouvertes du même prospect, chez la même personne, sous
+    l'autre type, nées avec elle."""
+    return Notification.objects.filter(
+        recipient=ligne['recipient'], dossier=ligne['dossier'],
+        event_type=event_type, terminee_le__isnull=True,
+        created_at__gte=timezone.now() - ATTENTE)
+
+
+def _deja_confie(ligne):
+    """SEM-18 — chez le Directeur, la demande d'un prospect qu'on vient de lui
+    confier a déjà sonné : le résumé du lendemain ne la compte pas."""
+    from .resume_directeur import a_un_resume
+    if ligne['event_type'] != EventType.LEAD_NEW or not ligne['dossier'] \
+            or not a_un_resume(ligne['recipient']):
+        return None
+    garde = _meme_arrivee(ligne, EventType.LEAD_ASSIGNED).filter(
+        title=TITRE_LEAD_ASSIGNE).first()
+    if garde is not None:
+        garde.phrase = f"{garde.phrase} {ligne['phrase']}".strip()[:PHRASE_MAX]
+        garde.save(update_fields=['phrase'])
+    return garde
+
+
+def deja_sonne(ligne):
+    """SEM-18 — un prospect arrivé et confié à la même personne dans le même
+    geste ne sonne qu'une fois : l'alerte de la demande suffit."""
+    from .services import resolve_prefs
+    if ligne is None or ligne.event_type != EventType.LEAD_ASSIGNED \
+            or ligne.title != TITRE_LEAD_ASSIGNE or not ligne.dossier:
+        return False
+    return Notification.objects.filter(
+        recipient=ligne.recipient_id, dossier=ligne.dossier,
+        event_type=EventType.LEAD_NEW, au_resume=False,
+        terminee_le__isnull=True,
+        created_at__range=(ligne.created_at - ATTENTE,
+                           ligne.created_at + ATTENTE),
+    ).exists() and resolve_prefs(
+        ligne.recipient, EventType.LEAD_NEW)['push']
+
+
 def est_retouche(event_type, title, dossier):
     return bool(dossier) and event_type in RETOUCHES and (
         event_type != EventType.LEAD_ASSIGNED or title == TITRE_LEAD_ASSIGNE)
@@ -138,6 +179,9 @@ def regrouper(ligne, maintenant=None):
         classer(ligne['company'], [ligne['dossier']], SANS_CONTACT,
                 ligne['recipient'].pk)
         return None
+    deja_recue = _deja_confie(ligne)
+    if deja_recue is not None:
+        return deja_recue
     if ligne['event_type'] in MEME_FAIT:
         return Notification.objects.filter(
             recipient=ligne['recipient'], event_type=ligne['event_type'],

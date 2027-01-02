@@ -579,7 +579,8 @@ def notify_many(recipients, event_type, title, body='', link=None, company=None,
     return created
 
 
-def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None):
+def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None,
+                         maintenant=None):
     """N1 — l'instant où une notification émise MAINTENANT doit être livrée,
     ou ``None`` si elle part tout de suite.
 
@@ -614,7 +615,7 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None):
         return None
     try:
         from .heures import fenetre_de  # NT-40
-        fenetre = fenetre_de(user, company, timezone.now())
+        fenetre = fenetre_de(user, company, maintenant or timezone.now())
     except Exception:  # pragma: no cover - défensif
         logger.warning("report hors fenetre : échec ignoré, comportement dégradé", exc_info=True)
         return None
@@ -632,6 +633,7 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
     from . import envois
     from .liens import lien_a_ouvrir
+    from .regroupement import deja_sonne
     if not envois.reserver(instance, [
             c for c in ('push', 'email') if prefs.get(c)]):
         return {}
@@ -644,6 +646,9 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
             continue
         if canal == 'email' and skip_email:
             resultats[canal] = (envois.PARTI, envois.PAR_L_EMETTEUR)
+            continue
+        if canal == 'push' and deja_sonne(instance):
+            resultats[canal] = (envois.PARTI, envois.DEJA_SONNE)
             continue
         resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
             canal, user, event_type, title, body, link, instance,
@@ -910,6 +915,7 @@ def _livrer_differee(pk, maintenant):
     if ligne is None:
         return False
     from .droits import compte_dans
+    from .envois import A_TOUTE_HEURE
     company, event_type = ligne.company, ligne.event_type
     user = compte_dans(ligne.recipient, company)
     from .module_gating import event_module_disabled
@@ -922,6 +928,13 @@ def _livrer_differee(pk, maintenant):
         prefs = {'in_app': prefs.get('in_app')}
     en_attente = Notification.objects.filter(
         pk=pk, programmee_pour__isnull=False)
+    plus_tard = ligne.reportee_le is None and _report_hors_fenetre(
+        event_type, company, event_type not in A_TOUTE_HEURE, user, maintenant)
+    if plus_tard:
+        # Un férié annoncé la veille (l'Aïd), des heures changées dans la nuit
+        # ou un balayage en retard : l'heure notée le soir ne vaut plus.
+        en_attente.update(programmee_pour=plus_tard)
+        return False
     if not prefs.get('in_app'):
         # Le support disparaît avant l'envoi : il ne s'affiche jamais, et un
         # second passage ne trouve plus rien à envoyer.

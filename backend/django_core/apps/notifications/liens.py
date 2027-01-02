@@ -23,6 +23,7 @@ _ACCUEIL = '/dashboard'
 #: Adresses encore émises mais qu'aucun écran ne sert → la page réelle.
 _REDIRECTIONS = [(re.compile(motif), cible) for motif, cible in (
     (r'^/sav/tickets/(\d+)/?$', r'/sav?id=\1'),
+    (r'^/crm/leads/(\d+)/?$', r'/crm/leads?lead=\1'),
     (r'^/approbations/(automation|workflow)/\d+/?$',
      r'/approbations?source=\1'),
     (r'^/ventes/devis/(\d+)/?$', r'/ventes/devis?devis=\1'),

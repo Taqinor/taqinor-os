@@ -46,9 +46,12 @@ DEVIS_EN_ATTENTE = frozenset({E.DEVIS_NUDGE_DUE, E.DEVIS_REPLY})
 
 
 def dossier_du_lien(link):
-    """La clé du dossier qu'ouvre ``link``, ou ``''``."""
+    """La clé du dossier qu'ouvre ``link``, ou ``''`` ; un ancien lien
+    (``/crm/leads/7``, ``/sav/tickets/7``) compte comme sa page réelle."""
+    from .liens import normaliser
+    link = normaliser(link)
     for motif, prefixe in _CLES:
-        trouve = motif.match(str(link or ''))
+        trouve = motif.match(link)
         if trouve:
             return f'{prefixe}:{trouve.group(1)}'
     return ''
