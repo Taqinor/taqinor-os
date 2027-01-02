@@ -173,6 +173,7 @@
 .kb-card--lead .kb-card-foot { container: pied / inline-size; }
 @container pied (max-width: 200px) {
   .kb-card--lead .kb-card-foot > .kb-quoi { column-gap: 4px; }
+  .kb-card--lead .kb-quoi-texte { font-size: var(--t-12); } /* « Relance commerciale » en entier */
   .kb-card--lead .sg-jr { min-width: 30px; padding: 0 4px; }
   .kb-card--lead .kb-card-devis { width: 16px; margin: 0 -3px; }
 }

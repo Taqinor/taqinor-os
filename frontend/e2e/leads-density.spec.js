@@ -837,7 +837,8 @@ for (const cas of [
         if (modele) {
           corps.results = Array.from({ length: 30 }, (_, i) => ({
             ...modele, id: 900000 + i, nom: `Place ${i}`, prenom: 'Essai', ville: 'Agadir', stage: 'CONTACTED',
-            is_archived: false, perdu: false, relance_date: null, next_activity: null, prochaine_touche_at: null,
+            is_archived: false, perdu: false, relance_date: null,
+            next_activity: cas.vue === 'liste' || i % 2 ? { state: 'planned', summary: 'Relance commerciale', due_date: '2099-12-01' } : null, prochaine_touche_at: null,
           }))
           Object.assign(corps, { count: 30, next: null })
         }
@@ -866,6 +867,14 @@ for (const cas of [
       const m = await mesurer()
       noter(info, `${cas.nom} — première fiche (px), fiches entières`, `${m.haut}, ${m.entiers}`)
       expect(m.haut, 'haut de la première fiche').toBeLessThanOrEqual(cas.haut)
+      const actions = page.locator('.kb-quoi-texte, .lv-quoi-action').filter({ hasText: 'Relance commerciale' })
+      await expect(actions.first()).toBeAttached()
+      // Au dixième de pixel : deux pixels de trop suffisaient à écrire « Relance commercia… ».
+      expect(await actions.evaluateAll((els) => els.filter((e) => {
+        const texte = document.createRange()
+        texte.selectNodeContents(e)
+        return texte.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.1
+      }).length), 'actions coupées').toBe(0)
     })
   })
 }
