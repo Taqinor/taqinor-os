@@ -1,17 +1,18 @@
 diff --git a/backend/django_core/apps/records/views.py b/backend/django_core/apps/records/views.py
-index 1314ec83e1..30e4811078 100644
+index 1314ec83e1..2d36db2761 100644
 --- a/backend/django_core/apps/records/views.py
 +++ b/backend/django_core/apps/records/views.py
-@@ -74,6 +74,8 @@ _MA_FILE_ITEM = _S('MaFileItem', {
+@@ -74,6 +74,9 @@ _MA_FILE_ITEM = _S('MaFileItem', {
      'activity_id': drf.IntegerField(required=False),
      'source': drf.CharField(required=False),
      'source_id': drf.JSONField(required=False),
 +    'demandeur': drf.CharField(required=False, allow_null=True),
 +    'montant': drf.JSONField(required=False, allow_null=True),
++    'detail': drf.CharField(required=False, allow_null=True),
      'notification_id': drf.IntegerField(required=False, allow_null=True),
  }, many=True)
  
-@@ -84,6 +86,7 @@ _MA_FILE = _S('MaFile', {
+@@ -84,6 +87,7 @@ _MA_FILE = _S('MaFile', {
          'en_retard': drf.IntegerField(),
          'aujourdhui': drf.IntegerField(),
          'approbations': drf.IntegerField(),
@@ -19,7 +20,7 @@ index 1314ec83e1..30e4811078 100644
      }),
  })
  
-@@ -572,7 +575,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
+@@ -572,7 +576,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
              })
  
          # ── 2) Approbations décidables par l'utilisateur ───────────────────
@@ -28,7 +29,7 @@ index 1314ec83e1..30e4811078 100644
          if company is not None:
              try:
                  from apps.reporting import approbations as appro
-@@ -583,6 +586,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
+@@ -583,6 +587,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                          approbations_droits.Decideur(request.user))
                      if droit.peut]
                  appro._enrichir_urgence(appro_items, company)
@@ -36,7 +37,7 @@ index 1314ec83e1..30e4811078 100644
                  # VX210(b) — masque les items SNOOZÉS depuis « Ma file »
                  # (`SnoozedItem`, jamais retiré de l'inbox dédiée
                  # `/approbations` elle-même — seule la FILE respecte le
-@@ -599,6 +603,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
+@@ -599,6 +604,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                      if key in snoozed:
                          continue
                      nb_approbations += 1
@@ -44,16 +45,18 @@ index 1314ec83e1..30e4811078 100644
                      items.append({
                          'kind': 'approbation',
                          'title': it.get('libelle') or 'Approbation',
-@@ -607,6 +612,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
+@@ -607,6 +613,10 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                          'urgency': 'overdue' if it.get('en_retard') else 'today',
                          'source': it.get('source'),
                          'source_id': it.get('id'),
 +                        'demandeur': it.get('demandeur'),
 +                        'montant': it.get('montant'),
++                        # Un montant illisible (« 1.250 »), tel qu'écrit.
++                        'detail': it.get('detail'),
                      })
              except Exception:  # pragma: no cover - défensif, jamais de 500
                  logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
-@@ -676,6 +683,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
+@@ -676,6 +686,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                  'en_retard': nb_retard,
                  'aujourdhui': nb_aujourdhui,
                  'approbations': nb_approbations,
@@ -62,10 +65,10 @@ index 1314ec83e1..30e4811078 100644
          })
  
 diff --git a/backend/django_core/apps/reporting/tests_ody10_badges.py b/backend/django_core/apps/reporting/tests_ody10_badges.py
-index 9bf7da54fb..0dfd0c192b 100644
+index 9bf7da54fb..31479da084 100644
 --- a/backend/django_core/apps/reporting/tests_ody10_badges.py
 +++ b/backend/django_core/apps/reporting/tests_ody10_badges.py
-@@ -1065,6 +1065,23 @@ class TestDroitEgalDecision(RolesBase):
+@@ -1065,6 +1065,25 @@ class TestDroitEgalDecision(RolesBase):
                  compte, 'ged', DemandeApprobation.objects.first().pk
              ).status_code, 403)
  
@@ -78,9 +81,11 @@ index 9bf7da54fb..0dfd0c192b 100644
 +                    '/api/django/records/activities/ma-file/').data
 +                self.assertEqual(
 +                    {(i['source'], i['source_id']):
-+                     (i['demandeur'], i['montant']) for i in file['items']
++                     (i['demandeur'], i['montant'], i['detail'])
++                     for i in file['items']
 +                     if i['kind'] == 'approbation'},
-+                    {(i['source'], i['id']): (i['demandeur'], i['montant'])
++                    {(i['source'], i['id']):
++                     (i['demandeur'], i['montant'], i['detail'])
 +                     for i in boite if i['peut_decider']})
 +                self.assertEqual(
 +                    file['resume']['approbations_en_retard'],
@@ -90,7 +95,7 @@ index 9bf7da54fb..0dfd0c192b 100644
          ApprovalRequest.objects.create(
              company=self.company, demandeur=self.tiers,
 diff --git a/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx b/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
-index fbcc7291a0..06daf1937a 100644
+index fbcc7291a0..41318cc33b 100644
 --- a/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
 +++ b/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
 @@ -38,7 +38,7 @@ const file = vi.hoisted(() => ({ resume: {} }))
@@ -111,7 +116,7 @@ index fbcc7291a0..06daf1937a 100644
      expect(screen.getAllByRole('heading', { level: 2, name: 'Ma file' })).toHaveLength(1)
      expect(container.querySelectorAll('h1, h2')).toHaveLength(1)
      expect(container.querySelector('[style*="--module-accent-azur"]')).not.toBeNull()
-@@ -219,4 +219,16 @@ describe('Ma file — identité CRM', () => {
+@@ -219,4 +219,21 @@ describe('Ma file — identité CRM', () => {
      expect(pastille).toHaveAttribute('aria-hidden', 'true')
      file.resume = {}
    })
@@ -119,29 +124,43 @@ index fbcc7291a0..06daf1937a 100644
 +  it('une approbation dit qui demande et combien, et les retards disent de quoi ils parlent', async () => {
 +    file.resume = { en_retard: 1, approbations: 2, approbations_en_retard: 1 }
 +    file.items = [{ kind: 'approbation', title: 'Pince ampèremétrique', urgency: 'overdue',
-+      source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' }]
++      source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' },
++    { kind: 'approbation', title: 'Câble', urgency: 'today', source: 'demande_libre', source_id: 5,
++      demandeur: 'lina', montant: null, detail: 'Montant (MAD) : 1.250' },
++    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' }]
 +    rendre()
-+    expect(await screen.findByText('1 activité en retard · 2 approbations dont 1 en retard')).toBeInTheDocument()
++    expect(await screen.findByText(
++      '1 activité en retard · 2 approbations dont 1 en retard · 1 autre ligne en retard')).toBeInTheDocument()
 +    expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
++    expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
 +    expect(screen.getByText('1250.00 DH')).toBeInTheDocument()
 +    file.resume = {}
 +    file.items = []
 +  })
  })
 diff --git a/frontend/src/pages/activities/MesActivitesPage.jsx b/frontend/src/pages/activities/MesActivitesPage.jsx
-index 4d7af9c380..48cdbce78c 100644
+index 4d7af9c380..8df01d4fc4 100644
 --- a/frontend/src/pages/activities/MesActivitesPage.jsx
 +++ b/frontend/src/pages/activities/MesActivitesPage.jsx
 @@ -142,6 +142,8 @@ const URGENCY_DOT = {
    overdue: 'bg-destructive', today: 'bg-warning', upcoming: 'bg-success',
  }
  
-+const accorder = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
++const accorder = (n, mot, pluriel = `${mot}s`) => `${n} ${n > 1 ? pluriel : mot}`
 +
  export default function MesActivitesPage() {
    const navigate = useNavigate()
    const isAdmin = useIsAdmin()
-@@ -356,9 +358,14 @@ export default function MesActivitesPage() {
+@@ -338,6 +340,8 @@ export default function MesActivitesPage() {
+ 
+   // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
+   const resume = maFile.resume || {}
++  const autresEnRetard = maFile.items.filter(
++    (it) => it.urgency === 'overdue' && !['activite', 'approbation'].includes(it.kind)).length
+ 
+   // VX211 — ordre par persona (rôle) + départage optionnel « Victoires
+   // rapides d'abord ». JAMAIS un filtre : tous les items de `maFile.items`
+@@ -356,9 +360,15 @@ export default function MesActivitesPage() {
        <ModuleHero
          title="Ma file"
          subtitle={[
@@ -156,10 +175,11 @@ index 4d7af9c380..48cdbce78c 100644
 +            accorder(resume.approbations, 'approbation'),
 +            resume.approbations_en_retard ? `dont ${resume.approbations_en_retard} en retard` : null,
 +          ].filter(Boolean).join(' ') : null,
++          autresEnRetard ? `${accorder(autresEnRetard, 'autre ligne', 'autres lignes')} en retard` : null,
          ].filter(Boolean).join(' · ')
            || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
          accent="var(--module-accent-azur)"
-@@ -467,7 +474,12 @@ export default function MesActivitesPage() {
+@@ -467,7 +477,14 @@ export default function MesActivitesPage() {
                        <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
                          <span className="inline-flex items-center gap-2">
                            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -167,7 +187,9 @@ index 4d7af9c380..48cdbce78c 100644
 +                          <span className="flex flex-col">
 +                            <span>{it.title}</span>
 +                            {it.demandeur && (
-+                              <span className="text-xs text-muted-foreground">Demandé par {it.demandeur}</span>
++                              <span className="text-xs text-muted-foreground">
++                                {['Demandé par ' + it.demandeur, it.detail].filter(Boolean).join(' · ')}
++                              </span>
 +                            )}
 +                          </span>
                          </span>

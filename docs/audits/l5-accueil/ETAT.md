@@ -7,9 +7,10 @@ EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822
 seule PR à la fois pour toute la campagne L5). Le poste la rouvre à son tour : 1827 (ventes lot 1), ventes lot 2, SAV,
 Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre. **Rien n'est fusionné, rien n'est en ligne.**
 
-**LE PLUS URGENT, à fusionner seul si le poste le veut** : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, un seul commit posé
-directement sur `main` (`f719622de6`), deux fichiers serveur : une étape 2 ne se décide plus avant l'étape 1. Rien ne change à
-l'écran hors de ce défaut. Joué sur `main` seul : 75 tests sur 75. Pas passé en CI.
+**Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Deux correctifs sont à
+APPLIQUER PAR LE POSTE (fichiers d'autres propriétaires, l'un sans l'autre ou les deux) : `etape-role-requis.patch` (grave : un
+responsable décide une étape réservée à l'Administrateur ; **`main` a le même défaut**) et `ma-file-qui-combien.patch`.
+À fusionner seul si le poste le veut : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, posé sur `main` (`f719622de6`) : plus d'étape 2 avant l'étape 1.
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
 Le lot 5 les construit : `BRIEF-LOT5.md` (contrat, lanes 5A à 5F). H11 est fait (migration additive `automation/0023`).
@@ -42,6 +43,7 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
     jamais vu en vrai) ; « 1.250 » en montant ; le Directeur sur sa propre demande d'achat ; demande complétée ⇒ avis.
     « Commercial responsable » : bande « relances de l'équipe », tuile CRM « (équipe) » ; un « Commercial » : ni l'un ni l'autre.
 11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
+12. La revue d'écran du 02/01, à rejouer : liste dans `revue-ecran-0201.md`.
 
 **CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
 
@@ -109,7 +111,6 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 5. Captures des écrans de référence, puis jugement par paires (K8).
 6. Fixer k et le budget du contrat (§ 2 du contrat) : le quota n'est pas lisible d'ici. Pas d'outil « Auto-fix » ici.
 Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par le poste.
-
 7. Production, lecture seule : des circuits à plusieurs étapes existent-ils, et une étape a-t-elle été décidée avant la
    précédente ? (défaut du § 2)
 
@@ -148,5 +149,4 @@ commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé 
 (`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
 jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
 encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
-**Chez nous, pas fait** : la pastille du menu suit une décision avec 30 s de retard au plus (`useApprobationsCount.js`).
 **Après décision** : tout est construit, hors achats et documents (ligne ci-dessus).
