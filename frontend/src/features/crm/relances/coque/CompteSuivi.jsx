@@ -14,7 +14,7 @@ import { logoutUser } from '../../../auth/store/authSlice'
 export default function CompteSuivi() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  // L5S-184 — le nom de la personne, jamais son identifiant de connexion tant qu'un nom est servi.
+  // L5S-184 — le nom de la personne, jamais son identifiant de connexion, même quand aucun nom n'est servi.
   const nom = nomPersonne(useSelector((s) => s.auth?.user)) || 'Utilisateur'
   const lettres = initials(nom) || 'U'
   const deconnecter = async () => {

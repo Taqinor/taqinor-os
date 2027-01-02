@@ -21,7 +21,7 @@ vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn(), toastSuccess: vi.fn()
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
-    getAssignableUsers: vi.fn(() => Promise.resolve({ data: [{ id: 7, username: 'collegue_test' }] })),
+    getAssignableUsers: vi.fn(() => Promise.resolve({ data: [{ id: 7, nom: 'collegue_test' }] })),
     apercuDelegation: vi.fn(),
     deleguerDossiers: vi.fn(),
   },

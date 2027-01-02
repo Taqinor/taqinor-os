@@ -301,7 +301,7 @@ describe('Déléguer mes fiches (17/11/2026)', () => {
   beforeEach(() => {
     droit.mockReturnValue(true)
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
-      { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale' },
+      { id: 3, nom: 'responsable' }, { id: 12, nom: 'commerciale' },
     ] })
     crmApi.apercuDelegation.mockResolvedValue({ data: APERCU })
     crmApi.deleguerDossiers.mockResolvedValue({ data: RESULTAT })
@@ -354,14 +354,15 @@ describe('Déléguer mes fiches (17/11/2026)', () => {
     expect(screen.getByRole('button', { name: 'Déléguer' })).toBeDisabled()
   })
 
-  it('le collègue est nommé comme dans l’aperçu (prénom, à défaut identifiant)', async () => {
+  it('le collègue est nommé comme dans l’aperçu (prénom) ; L5S-184 sans nom, jamais par son identifiant', async () => {
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
       { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale', first_name: 'Commerciale Test' },
     ] })
     mount()
     fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
     expect(await screen.findByRole('option', { name: 'Commerciale Test' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'responsable' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Compte sans nom (n° 3)' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'responsable' })).toBeNull()
   })
 
   it('agit sur un autre responsable avec `de`', async () => {

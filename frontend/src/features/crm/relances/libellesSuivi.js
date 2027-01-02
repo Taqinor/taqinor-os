@@ -4,9 +4,13 @@ import { jourCourt } from './datesSuivi'
 import { COLD_STAGE, PIPELINE_STAGES, SIGNED_STAGE } from '../stages'
 import { RAISONS_FROID } from '../raisonsFroid'
 
-/** L5S-184 — un collègue tel qu'on l'affiche (`assignable-users`) : ses prénom et nom, sinon le `nom` servi ;
- *  l'identifiant de connexion seulement si rien d'autre n'est servi. */
-export const nomPersonne = (u) => formatPersonName(u?.first_name, u?.last_name) || u?.nom || u?.username || ''
+/** L5S-184 — un collègue tel qu'on l'affiche (`assignable-users`) : ses prénom et nom, sinon le `nom` servi.
+ *  Jamais l'identifiant de connexion, même servi comme `nom` : un compte sans nom le dit, avec son numéro. */
+export const nomPersonne = (u) => {
+  if (!u) return ''
+  const servi = u.nom && u.nom !== (u.username ?? u.identifiant) ? u.nom : ''
+  return formatPersonName(u.first_name, u.last_name) || servi || `Compte sans nom${u.id ? ` (n° ${u.id})` : ''}`
+}
 
 /** L5S-292 — en retard sans un jour ouvré écoulé (week-end, férié) : le jour prévu le dit, jamais un compte inventé. */
 export const motRetard = (etape) => (etape.due_date ? `En retard, prévue ${jourCourt(etape.due_date)}` : 'En retard')

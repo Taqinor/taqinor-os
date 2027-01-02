@@ -19,7 +19,7 @@ vi.mock('../../../auth/store/authSlice', () => ({
 
 const NOM_LU = 'CT Compte Test — Menu utilisateur'
 
-function rendre(user = { username: 'Compte Test' }) {
+function rendre(user = { first_name: 'Compte', last_name: 'Test' }) {
   const etat = { role: 'admin', permissions: [], user }
   const store = configureStore({ reducer: { auth: (s = etat) => s } })
   return render(
@@ -54,6 +54,14 @@ describe('Compte sur le bandeau du suivi', () => {
     rendre({ username: 'compte.test', first_name: 'Compte', last_name: 'Test' })
     await ouvrir(user)
     expect(screen.getByRole('menu')).toHaveTextContent('Compte Test')
+    expect(document.body).not.toHaveTextContent('compte.test')
+  })
+
+  it('L5S-184 un compte sans nom le dit, sans montrer son identifiant de connexion', async () => {
+    const user = userEvent.setup()
+    rendre({ id: 7, username: 'compte.test', nom: 'compte.test' })
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur$/ }))
+    expect(screen.getByRole('menu')).toHaveTextContent('Compte sans nom (n° 7)')
     expect(document.body).not.toHaveTextContent('compte.test')
   })
 
