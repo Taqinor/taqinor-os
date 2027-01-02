@@ -420,16 +420,17 @@ export default function GedNavigator() {
         // première armoire (sans quoi l'écran paraissait cassé sur un déploiement neuf).
         <EmptyState icon={Folder}
           title="Aucune armoire documentaire"
-          description="Commencez par créer une armoire (cabinet), puis ajoutez-y des dossiers et téléversez vos documents."
+          description="Créez une armoire, puis ajoutez-y des dossiers et vos documents."
           action={peutGerer && <Button onClick={() => setCabinetDlg(true)}>
             <Plus className="size-4" aria-hidden="true" /> Créer la première armoire
           </Button>} />
       ) : (
-          <CarteContenu contenu="p-0">
+          // Au téléphone, la liste des dossiers suit la recherche : rien ne s'intercale.
+          <CarteContenu contenu="p-0" classe={selected ? '' : 'max-md:hidden'}>
             {!selected ? (
               <EmptyState icon={Folder}
-                title="Aucun dossier sélectionné"
-                description="Sélectionnez un dossier dans l'arborescence pour afficher ses documents." />
+                title={total ? 'Choisissez un dossier' : 'Aucun dossier dans cette armoire'}
+                description={total ? 'Ses documents s’affichent ici.' : 'Les documents se rangent dans des dossiers.'} />
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
@@ -458,7 +459,8 @@ export default function GedNavigator() {
                     <Button size="sm" variant="ghost" onClick={() => setImportMasseDlg(true)}>
                       <FileUp className="size-4" aria-hidden="true" /> Importer (CSV)
                     </Button>
-                    <Button size="sm" variant="default"
+                    {/* Un dossier vide a déjà son bouton doré au milieu. */}
+                    <Button size="sm" variant={documents.length ? 'default' : 'ghost'}
                       onClick={() => setUploadDlg(true)}>
                       <Upload className="size-4" aria-hidden="true" /> Téléverser
                     </Button>
@@ -1130,7 +1132,7 @@ function CabinetDialog({ open, onOpenChange, onCreated }) {
         <DialogHeader>
           <DialogTitle>Nouvelle armoire</DialogTitle>
           <DialogDescription>
-            Une armoire (cabinet) est la racine d'une arborescence documentaire.
+            Une armoire regroupe des dossiers : « Clients », « Administratif »…
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">

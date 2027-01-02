@@ -672,12 +672,38 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(ecrire).toHaveBeenCalledWith(adresse)
     expect(gedApi.createPartage.mock.calls[0][0]).toMatchObject({ document: 8, password: undefined })
     // DT-40 — jamais en un geste : la question d'abord.
-    await userEvent.click(within(fenetre).getByRole('button', { name: /^Couper le lien créé/ }))
+    // SEM-07 — le lien qui vient de partir est dans la liste, et se coupe d'ici.
+    const couper = within(fenetre).getAllByRole('button', { name: /^Couper le lien créé/ })
+    expect(couper).toHaveLength(2)
+    await userEvent.click(couper[0])
     const question = await screen.findByRole('alertdialog')
     expect(gedApi.revoquerPartage).not.toHaveBeenCalled()
     await userEvent.click(within(question).getByRole('button', { name: 'Couper le lien' }))
-    await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(2))
-    await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
+    await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(4))
+    // L'adresse coupée ne reste pas sous les yeux.
+    await waitFor(() => expect(screen.queryByText(adresse)).toBeNull())
+  })
+
+  it('SEM-06 — au téléphone la liste des dossiers n’attend pas sous un encart vide ; un seul bouton doré', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Clients' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    renderGed()
+    const invite = await screen.findByText('Choisissez un dossier')
+    expect(invite.closest('.max-md\\:hidden')).not.toBeNull()
+    await userEvent.click(screen.getByText('Contrats'))
+    const milieu = await screen.findByRole('button', { name: 'Téléverser un document' })
+    expect(milieu.closest('.max-md\\:hidden')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Téléverser' }).className).not.toBe(milieu.className)
+    expect(screen.getByRole('button', { name: 'Téléverser' })).not.toHaveClass('bg-primary')
+  })
+
+  it('SEM-06 — une armoire sans dossier ne demande pas d’en choisir un', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Clients' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([]))
+    renderGed()
+    expect(await screen.findByText('Les documents se rangent dans des dossiers.')).toBeInTheDocument()
+    expect(screen.queryByText('Choisissez un dossier')).toBeNull()
   })
 
   it('DT-20 — documents en panne : « Chargement impossible », jamais « dossier vide » ; un refus se dit', async () => {
