@@ -82,10 +82,30 @@ class AccesClientTests(TestCase):
         self.assertTrue(r.json()['email_envoye'], r.content)
         self.assertEqual(mail.outbox[-1].to, ['juste@example.invalid'])
         user.refresh_from_db()
+        self.assertIsNone(user.liens_a_partir_de)  # un client n'attend pas
         mot_de_passe = mail.outbox[-1].body.split('Mot de passe temporaire : ')[1].split('\n')[0]
         self.assertTrue(user.check_password(mot_de_passe))
         self.assertTrue(user.must_change_password)
         self.assertNotIn(mot_de_passe, r.content.decode())
+
+    def test_une_adresse_corrigee_previent_l_ancienne_et_s_ecrit(self):
+        """Décidé le 02/01/2027 : l'ancienne adresse est prévenue, sans lire la
+        nouvelle ; l'historique garde le changement ; aucune attente."""
+        from apps.parametres.models import SettingsAuditLog
+        self._post('provisionner-acces')
+        mail.outbox.clear()
+        Client.objects.filter(pk=self.client_crm.pk).update(email='neuve@example.invalid')
+        for envois in (['neuve@example.invalid', 'bennani@example.invalid'], ['neuve@example.invalid']):
+            mail.outbox.clear()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self._post('renvoyer-identifiants').status_code, 200)
+            self.assertEqual([m.to[0] for m in mail.outbox], envois)  # une seule fois
+            if len(envois) == 2:
+                self.assertNotIn('neuve', mail.outbox[1].body)
+                self.assertIn(self.co.nom, mail.outbox[1].body)
+        ligne = SettingsAuditLog.objects.get(company=self.co, field__endswith=':courriel')
+        self.assertEqual((ligne.old_value, ligne.new_value),
+                         ('bennani@example.invalid', 'neuve@example.invalid'))
 
     def test_pt06_renvoi_refuse_sans_acces_ou_revoque_ou_sans_droit(self):
         self.assertEqual(self._post('renvoyer-identifiants').status_code, 409)
