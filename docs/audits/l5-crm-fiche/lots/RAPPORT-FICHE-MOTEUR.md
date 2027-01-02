@@ -1,5 +1,18 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
+**correction sortie de Signé poussée : 1e30dbc47a**
+
+### Sortie de « Signé » depuis la fiche (bloquant de l'essai 4), 02/01/2027
+
+- **Cause, lue dans le code du serveur (non rejouée sur un serveur)** : `backend/django_core/apps/crm/views.py:399-410` dés-accepte le devis (`desaccepter_devis_du_lead`), ce qui écrit la fiche et fait avancer sa version, AVANT `serializer.save()` ; or `core/mixins.py:306-314` y revérifie la version reçue contre la base. Toute version envoyée par la fiche est donc refusée (409 `conflit_version`), même fraîche, à chaque essai. La liste et le tableau n'envoient pas de version : leur retour passe. Le corps du refus (`actuel`) était lu au milieu de la transaction, avec le devis déjà « envoyé » : la fiche l'affichait alors que tout était défait.
+- **Correction côté fiche** (`frontend/src/features/crm/workspace/useLeadDraft.js`) : la sortie de « Signé » part sans version (comme la liste) ; après TOUT refus d'un changement d'étape, la fiche est relue au serveur, donc elle n'affiche plus un état défait.
+- **Tests** : `W/LeadWorkspace.shortcuts.test.jsx` (« sortie de « Signé » : « Ramener » passe du premier coup… » : le parcours, avec un serveur simulé qui refuse toute version) ; `W/useLeadDraft.changeStage.test.jsx` (« sortie de « Signé » depuis la fiche (essai 4) », 3 cas : sans version, les autres étapes gardent la version, refus puis relecture avec devis resté « accepté »).
+- **« Annuler » du premier de deux déplacements (409)** : le serveur ne défait que le dernier déplacement. `features/crm/signesListe/annulerEtape.js` retire le message précédent quand un nouveau paraît ; test `signesListe/signesListe.test.jsx` (« deux déplacements de suite… »). Fichier de la session liste, touché de quelques lignes.
+- **Joué** : `npx vitest run src/features/crm src/pages/crm` : 219 fichiers, 4 169 tests, 0 rouge ; eslint sur `src/features/crm` propre ; gardes étapes et forme du code à 0. Suite complète, build, Playwright et ERP d'essai : **pas rejoués pour ce commit**.
+- **Demande au serveur (la vraie réparation)** : dans `perform_update`, vérifier la version sous verrou AVANT la dés-acceptation, puis ne pas la revérifier dans `save()` pour cette requête ; le refus ne doit pas sérialiser `actuel` au milieu d'une transaction qui sera défaite. Ensuite la fiche pourra renvoyer la version sur ce geste (retirer `sansVersion` de `patcher`).
+- Branche refusionnée sur `origin/l5-crm-fiche/fiche` à `28ca8dda45` (un conflit, dans `W/LeadWorkspace.prefetch.test.jsx`, résolu avec la version de l'assemblage).
+- Reste de la demande : la vitesse d'ouverture (44 requêtes), en cours.
+
 Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans PR. Rien n'est déployé, la production n'a pas été touchée.
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
 « E4 » = `…/useLeadDraft.erreur400.test.jsx`, « EN » = `…/useLeadDraft.enregistrement.test.jsx`, « DC » = `…/draftCore.test.mjs`.
