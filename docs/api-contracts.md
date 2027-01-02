@@ -280,6 +280,8 @@
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: deposerAsBuilt -> /api/django/installations/chantiers/<>/dossier-as-built
     date_revision:texte, detail:inconnu, indice:inconnu, piece:inconnu, type_doc:inconnu
+- frontend/src/api/installationsApi.js :: fixerProchaineNouvelle -> /api/django/installations/chantiers/<>/prochaine-nouvelle
+    date:inconnu, par:inconnu, peut_fixer:booleen
 - frontend/src/api/installationsApi.js :: getApprovisionnement -> /api/django/installations/chantiers/<>/approvisionnement
     bons_commande:inconnu, demandes_achat:inconnu, installation:inconnu, lignes:inconnu, reference:inconnu, reservations:inconnu, resume:objet, statut:inconnu
 - frontend/src/api/installationsApi.js :: getCalendrierInterventions -> /api/django/installations/interventions/calendrier
@@ -346,6 +348,8 @@
     a_confirmer_par_client:inconnu, a_placer:inconnu, charge:inconnu, conflits:inconnu, debut:texte, equipes:inconnu, indisponibilites:inconnu, jours:liste, legende:liste, meteo:inconnu, nb_prets_a_poser:inconnu, peut_saisir_indisponibilite:inconnu
 - frontend/src/api/installationsApi.js :: getPresenceIntervention -> /api/django/installations/interventions/<>/presence
     derniere_position:inconnu, derniere_sortie:inconnu, duree_sur_site_min:inconnu, intervention:inconnu, nb_positions:inconnu, premiere_entree:inconnu, source_debut:inconnu
+- frontend/src/api/installationsApi.js :: getProchaineNouvelle -> /api/django/installations/chantiers/<>/prochaine-nouvelle
+    date:inconnu, par:inconnu, peut_fixer:booleen
 - frontend/src/api/installationsApi.js :: getRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
     detail:texte, installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: getRegimeSuggestion -> /api/django/installations/chantiers/regime-suggestion

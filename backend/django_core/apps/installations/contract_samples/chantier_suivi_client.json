@@ -130,7 +130,8 @@
       "role": "votre conseillère",
       "telephone": "+212600000000"
     },
-    "dossier_reseau": null
+    "dossier_reseau": null,
+    "prochaine_nouvelle": "2026-12-16"
   },
   "exemple_confirmation_confirmee": {
     "etat": "confirmee",

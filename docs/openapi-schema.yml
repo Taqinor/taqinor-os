@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5577, operations: 8465, components: 4369}
+counts: {paths: 5579, operations: 8469, components: 4370}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1829,6 +1829,8 @@ operations:
 - post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
+- get /api/django/installations/chantiers/{id}/prochaine-nouvelle/ -> django_installations_chantiers_prochaine_nouvelle_retrieve
+- post /api/django/installations/chantiers/{id}/prochaine-nouvelle/ -> django_installations_chantiers_prochaine_nouvelle_create
 - post /api/django/installations/chantiers/{id}/promesses/liberer/ -> django_installations_chantiers_promesses_liberer_create
 - post /api/django/installations/chantiers/{id}/promesses/reserver/ -> django_installations_chantiers_promesses_reserver_create
 - get /api/django/installations/chantiers/{id}/rapport-energie/ -> django_installations_chantiers_rapport_energie_retrieve
@@ -6109,6 +6111,8 @@ operations:
 - post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
+- get /api/v1/installations/chantiers/{id}/prochaine-nouvelle/ -> v1_installations_chantiers_prochaine_nouvelle_retrieve
+- post /api/v1/installations/chantiers/{id}/prochaine-nouvelle/ -> v1_installations_chantiers_prochaine_nouvelle_create
 - post /api/v1/installations/chantiers/{id}/promesses/liberer/ -> v1_installations_chantiers_promesses_liberer_create
 - post /api/v1/installations/chantiers/{id}/promesses/reserver/ -> v1_installations_chantiers_promesses_reserver_create
 - get /api/v1/installations/chantiers/{id}/rapport-energie/ -> v1_installations_chantiers_rapport_energie_retrieve
@@ -13253,6 +13257,7 @@ components:
 - ProblemeStatutEnum
 - ProchaineAction
 - ProchaineActionEnum
+- ProchaineNouvelleRequeteRequest
 - ProchaineToucheCrm
 - ProductibleReponse
 - ProductionReading

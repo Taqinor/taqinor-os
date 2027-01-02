@@ -489,6 +489,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
     ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
     !surPlace && !passee && !dejaDit ? ligneFenetre(intervention) : null,
+    // PT-12 — seulement une date saisie par une personne, qui est rappelée ce jour-là.
+    (s.prochaine_nouvelle || '') >= isoLocal(0) && dateLongue(s.prochaine_nouvelle)
+      ? `Prochaine nouvelle le ${dateLongue(s.prochaine_nouvelle)}.` : null,
   ].filter(Boolean)
 
   // ACHT1902 — la question n'est posée que si le serveur la sert, avant la pose,

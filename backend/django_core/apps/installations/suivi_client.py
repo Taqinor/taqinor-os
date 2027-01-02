@@ -57,7 +57,7 @@ LIBELLE_DEVIS = 'Devis accepté'
 
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
-        'conseiller', 'dossier_reseau')
+        'conseiller', 'dossier_reseau', 'prochaine_nouvelle')
 
 #: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
 NOUVELLE_D_ETAPE = {
@@ -494,6 +494,7 @@ def suivi_client(installation):
     from .confirmation_pose import confirmation_client
     from .dossier_reseau import dossier_du_client
     from .photos_client import nouvelles_du_chantier
+    from .prochaine_nouvelle import date_au_client
     from .selectors_recette import pv_reception_signe
 
     # PC3-02 — UNE période de pose pour toute la page, celle de l'en-tête de la
@@ -542,5 +543,6 @@ def suivi_client(installation):
         'documents': _comptes_rendus(installation),
         'conseiller': _conseiller(installation),
         'dossier_reseau': dossier_du_client(installation),  # PT-14
+        'prochaine_nouvelle': _iso(date_au_client(installation)),  # PT-12
     }
     return {cle: data[cle] for cle in CLES}
