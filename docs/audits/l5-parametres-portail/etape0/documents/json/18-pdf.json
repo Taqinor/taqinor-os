@@ -1,4 +1,0 @@
-[
- "warning No `HydrateFallback` element provided to render during initial hydration",
- "error Refused to display 'http://127.0.0.1:5261/' in a frame because it set 'X-Frame-Options' to 'deny'."
-]

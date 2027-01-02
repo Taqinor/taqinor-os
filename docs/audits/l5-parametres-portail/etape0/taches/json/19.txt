@@ -1,9 +1,0 @@
-{
- "plus": "TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | Demain | Échéance | Sans projet | Priorité | Notes | Check-list | Plus | Répéter, durée, étiquettes, en attente de… | Rappel | Le jour même | La veille | Choisir | Poser le rappel | Répéter | chaque jour | chaque jour travaillé | chaque samedi | chaque mois le 2 | chaque année le 02/01 | après fait | Étiquettes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Lié à : Mehdi Idrissi — Casablanca | Confidentielle | Sous-tâches | Abandonner | Supprimer | Reporter à dim. 3 | Fait | Demain | Échéance | Sans projet | Priorité | Notes | Check-list | Plus | Répéter, durée, étiquettes, en attente de… | Rappel | Le jour même | La veille | Choisir | Poser le rappel | Répéter | chaque jour | chaque jour travaillé | chaque samedi | chaque mois le 2 | chaque année le 02/01 | après fait | Étiquettes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Lié à : Mehdi Idrissi — Casablanca | Confidentielle | Sous-tâches | Abandonner | Supprimer | Reporter à dim. 3 | Fait | Demain | Échéance | Sans projet | Priorité | ",
- "mentionLead": true,
- "apresLien": {
-  "url": "http://127.0.0.1:5261/taches/recherche?q=essai-l5-etape0-lead",
-  "t": "aites aussi | Projet | Priorité haute | Plus de filtres | Ouvertes (1) | essai-l5-etape0-lead rappeler | demain | Lié à : | Mehdi Idrissi — Casablanca | Apps | Aujourd'hui | À trier | Projets | Agenda"
- }
-}
-[] [] []
