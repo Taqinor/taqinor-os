@@ -19,8 +19,9 @@ const { apiGet, apiPost } = vi.hoisted(() => ({
 vi.mock('../../../api/axios', () => ({ default: { get: apiGet, post: apiPost } }))
 
 const {
-  getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction,
+  getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction, getCanaux,
 } = vi.hoisted(() => ({
+  getCanaux: vi.fn(() => Promise.resolve({ data: [] })),
   getLeadPointsContact: vi.fn(() => Promise.resolve({ data: { count: 0, timeline: [] } })),
   createPointContact: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   // CRX37 — jalons devis fusionnés dans la timeline (enrichissement passif).
@@ -29,7 +30,9 @@ const {
   logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../api/crmApi', () => ({
-  default: { getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction },
+  default: {
+    getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction, getCanaux,
+  },
 }))
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))

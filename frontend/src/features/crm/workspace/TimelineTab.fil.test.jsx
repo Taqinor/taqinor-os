@@ -20,6 +20,7 @@ vi.mock('../../../api/crmApi', () => ({
     createPointContact: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadJalonsDevis: vi.fn(() => Promise.resolve({ data: { results: [] } })),
     logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
+    getCanaux: vi.fn(() => Promise.resolve({ data: [] })),
   },
 }))
 
@@ -257,6 +258,29 @@ describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
   it('un texte français n’est pas découpé', () => {
     monter([a(3, { kind: 'note', body: 'Rappeler au 06 00 11 22 33' })])
     expect(lignes()[0].querySelector('[dir="ltr"]')).toBeNull()
+  })
+})
+
+describe('L5F-210 — les canaux du point de contact viennent des Paramètres', () => {
+  it('canal ajouté : listé ; renommé : son libellé ; archivé : retiré ; jamais envoyé s’il serait refusé', async () => {
+    const { default: crmApi } = await import('../../../api/crmApi')
+    crmApi.getCanaux.mockResolvedValueOnce({ data: [
+      { cle: 'salon_exemple', libelle: 'Salon Exemple', ordre: 0 },
+      { cle: 'site_web', libelle: 'Site vitrine', ordre: 1 },
+      { cle: 'walk_in', libelle: 'Visite/Walk-in', archived: true },
+    ] })
+    monter([])
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter un point de contact' }))
+    const liste = screen.getByRole('combobox', { name: 'Canal du point de contact' })
+    const ajoute = await within(liste).findByRole('option', { name: /Salon Exemple/ })
+    // Le serveur n'accepte que les canaux du modèle : le canal ajouté se lit, il ne se choisit pas.
+    expect(ajoute).toBeDisabled()
+    expect(within(liste).getByRole('option', { name: 'Site vitrine' })).toBeEnabled()
+    expect(within(liste).queryByRole('option', { name: 'Visite/Walk-in' })).toBeNull()
+    expect(liste).toHaveValue('site_web')
+    fireEvent.submit(liste.closest('form'))
+    await waitFor(() => expect(crmApi.createPointContact)
+      .toHaveBeenCalledWith(expect.objectContaining({ lead: 7, canal: 'site_web' })))
   })
 })
 

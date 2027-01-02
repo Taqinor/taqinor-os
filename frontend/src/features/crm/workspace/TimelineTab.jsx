@@ -11,6 +11,8 @@ import {
 } from './timelineFiltres'
 import RondCanal from './RondCanal'
 import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
+import useCanaux from '../useCanaux'
+import { CANAL_LABELS } from '../stages'
 import NonCharge from './NonCharge'
 import { DROITE_A_GAUCHE, nombresIsoles } from './nombresIsoles'
 import JournalRelance from './sections/JournalRelance'
@@ -31,19 +33,6 @@ import { useEpingle, useFuseau } from './filHooks'
 // Historique du lead — le filtre n'est plus retenu d'un lead à l'autre ni d'une session à l'autre (il cachait les
 // notes du client sous « Appels » choisi sur une autre fiche) : un lead s'ouvre TOUJOURS sur « Échanges » ; le
 // choix tient tant que CE lead reste ouvert.
-
-// PACT104 — vocabulaire STRICTEMENT réutilisé de `Lead.Canal` (aucun nouveau
-// jeu de valeurs inventé — même contrat que le serveur, `models.py:282`).
-const CANAL_OPTIONS = [
-  ['meta_ads', 'Publicité Meta'],
-  ['whatsapp_ctwa', 'WhatsApp/CTWA'],
-  ['site_web', 'Site web'],
-  ['google_ads', 'Google Ads'],
-  ['reference', 'Référence'],
-  ['telephone', 'Téléphone'],
-  ['walk_in', 'Visite/Walk-in'],
-  ['autre', 'Autre'],
-]
 
 const LIBELLES_DEVIS = {
   devis_sent: 'Devis envoyé',
@@ -287,6 +276,12 @@ export default function TimelineTab({
   // d'attribution côté client.
   const [pcOpen, setPcOpen] = useState(false)
   const [pcForm, setPcForm] = useState({ canal: 'site_web', source: '', detail: '' })
+  // L5F-210 — la liste vient des Paramètres ; le journal n'ENREGISTRE que les canaux du modèle
+  // (`PointContact.canal`, mêmes clés que CANAL_LABELS) : un canal ajouté se lit, il ne se choisit pas.
+  const { proposables: canaux = [] } = useCanaux()
+  const acceptes = canaux.filter((c) => c.value in CANAL_LABELS)
+  const canalChoisi = acceptes.length === 0 || acceptes.some((c) => c.value === pcForm.canal)
+    ? pcForm.canal : acceptes[0].value
   const [pcSaving, setPcSaving] = useState(false)
 
   const ajouterPointContact = (event) => {
@@ -294,7 +289,7 @@ export default function TimelineTab({
     if (!leadId) return
     setPcSaving(true)
     crmApi.createPointContact({
-      lead: leadId, canal: pcForm.canal, source: pcForm.source, detail: pcForm.detail,
+      lead: leadId, canal: canalChoisi, source: pcForm.source, detail: pcForm.detail,
     })
       .then(() => crmApi.getLeadPointsContact(leadId))
       .then((r) => {
@@ -461,11 +456,15 @@ export default function TimelineTab({
           {pcOpen && (
             <form onSubmit={ajouterPointContact} className="lw-context-touch-form">
               <select
-                value={pcForm.canal}
+                value={canalChoisi}
                 onChange={(e) => setPcForm({ ...pcForm, canal: e.target.value })}
                 aria-label="Canal du point de contact"
               >
-                {CANAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {canaux.map((c) => (
+                  <option key={c.value} value={c.value} disabled={!(c.value in CANAL_LABELS)}>
+                    {c.value in CANAL_LABELS ? c.label : `${c.label} (pas encore accepté par le journal)`}
+                  </option>
+                ))}
               </select>
               <input
                 placeholder="Source (ex. campagne Meta)"
