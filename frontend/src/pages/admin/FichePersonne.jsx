@@ -89,7 +89,8 @@ export default function FichePersonne({
     }
     // TR-04 — éteindre « Compte actif », ou passer le dernier jour d'accès à une date passée, coupe l'accès : demandé avant toute écriture.
     const coupe = compte.is_active && !form.is_active
-    if ((coupe || (peutSeConnecter(compte) && !peutSeConnecter(form))) && !await confirmerDesactivation([compte])) return
+    const finPassee = !coupe && peutSeConnecter(compte) && !peutSeConnecter(form)
+    if ((coupe || finPassee) && !await confirmerDesactivation([compte], [], { finPassee })) return
     setEnvoi(true)
     setErreur(null)
     try {

@@ -88,7 +88,7 @@ function planificationEnMots(cron) {
 
 function ListeChoix({ label, value, choix, onChange }) {
   return (
-    <div className="min-w-[7.5rem] flex-1">
+    <div className="min-w-[10rem] flex-1">
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
         <SelectContent>

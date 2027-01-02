@@ -103,7 +103,7 @@ describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
       { ...abonnement, id: 3, label: 'Entier', evenements_coupes: [] },
     ] } })
     render(<ApiWebhooksSection />)
-    expect(await screen.findByText(/^Évènements coupés : facture.paid —.*Demandez ce droit à un Directeur\.$/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText(/^Évènements coupés : facture.paid —.*Un Directeur peut lui redonner ce droit\.$/, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText(/^Coupé — le rôle de la personne/)).toBeInTheDocument()
     expect(screen.getAllByText(/[Cc]oupé/)).toHaveLength(2)
   })
@@ -129,10 +129,10 @@ describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
       { ...cle, id: 3, label: 'Entière', portees_coupees: [] },
     ] } })
     render(<ApiWebhooksSection />)
-    expect(await screen.findByText('Droits coupés : read:devis — le rôle de Karim Alami ne les permet plus. Demandez ce droit à un Directeur.', {}, { timeout: 5000 }))
+    expect(await screen.findByText('Droits coupés : read:devis — le rôle de Karim Alami ne les permet plus. Un Directeur peut lui redonner ce droit.', {}, { timeout: 5000 }))
       .toBeInTheDocument()
     expect(screen.getAllByText(/coupés|Coupée/)).toHaveLength(2)
-    expect(screen.getByText('Coupée — le rôle de Karim Alami ne permet plus cette clé. Demandez ce droit à un Directeur.')).toBeInTheDocument()
+    expect(screen.getByText('Coupée — le rôle de Karim Alami ne permet plus cette clé. Un Directeur peut lui redonner ce droit.')).toBeInTheDocument()
   })
 })
 

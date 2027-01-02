@@ -548,6 +548,8 @@ class GestesUrgentsTests(TestCase):
         self.assertEqual([demande(), demande(), demande(page='/paie')], [False, True, False])
         self.assertEqual({n.recipient_id for n in recues}, {self.directeur.pk})
         self.assertEqual(recues.count(), 2)
+        self.assertFalse(demande(page='/admin/roles', droit=''))
+        self.assertTrue(recues.filter(title__endswith="demande l'accès à Rôles").exists())
         ligne = recues.get(body__contains='/ventes/devis')
         self.assertIn("demande l'accès à", ligne.title)
         self.assertEqual(ligne.link, f'/admin/users?compte={self.sans.pk}')

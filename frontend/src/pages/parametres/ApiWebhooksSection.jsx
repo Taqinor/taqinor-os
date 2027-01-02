@@ -749,8 +749,8 @@ export default function ApiWebhooksSection() {
                     {k.enabled && !k.auteur_desactive && k.portees_coupees?.length > 0 && (
                       <Badge variant="secondary">
                         {k.portees_coupees.length === (k.scopes || []).length
-                          ? `Coupée — le rôle de ${k.created_by_nom || 'son auteur'} ne permet plus cette clé. Demandez ce droit à un Directeur.`
-                          : `Droits coupés : ${libellesDe(catalogue.scopes, k.portees_coupees)} — le rôle de ${k.created_by_nom || 'son auteur'} ne les permet plus. Demandez ce droit à un Directeur.`}
+                          ? `Coupée — le rôle de ${k.created_by_nom || 'son auteur'} ne permet plus cette clé. Un Directeur peut lui redonner ce droit.`
+                          : `Droits coupés : ${libellesDe(catalogue.scopes, k.portees_coupees)} — le rôle de ${k.created_by_nom || 'son auteur'} ne les permet plus. Un Directeur peut lui redonner ce droit.`}
                       </Badge>
                     )}
                     {k.environnement === 'test' && <Badge tone="info">Test</Badge>}
@@ -841,8 +841,8 @@ export default function ApiWebhooksSection() {
                     {h.evenements_coupes?.length > 0 && (
                       <Badge variant="secondary">
                         {h.evenements_coupes.length === (h.events || []).length
-                          ? "Coupé — le rôle de la personne qui l'a créé ne permet plus cet abonnement. Demandez ce droit à un Directeur."
-                          : `Évènements coupés : ${libellesDe(catalogue.events, h.evenements_coupes)} — le rôle de la personne qui l'a créé ne les permet plus. Demandez ce droit à un Directeur.`}
+                          ? "Coupé — le rôle de la personne qui l'a créé ne permet plus cet abonnement. Un Directeur peut lui redonner ce droit."
+                          : `Évènements coupés : ${libellesDe(catalogue.events, h.evenements_coupes)} — le rôle de la personne qui l'a créé ne les permet plus. Un Directeur peut lui redonner ce droit.`}
                       </Badge>
                     )}
                     <div className="break-all text-xs text-muted-foreground">

@@ -24,6 +24,11 @@ from .throttles import DemandeAccesThrottle
 #: La page de l'application, sans paramètre : rien d'autre ne part aux administrateurs.
 PAGE = re.compile(r'/[a-z0-9/_-]{0,119}', re.ASCII)
 
+#: Les pages d'administration n'ont pas de module à elles : leur nom à l'écran.
+PAGES_ADMIN = {
+    '/admin/users': 'Utilisateurs', '/admin/roles': 'Rôles',
+    '/admin/securite-identite': 'Sécurité & Identité', '/admin/gouvernance-acces': 'Gouvernance des accès'}
+
 
 class DemandeAccesSerializer(serializers.Serializer):
     page = serializers.RegexField(rf'^{PAGE.pattern}$')
@@ -55,6 +60,8 @@ def _ouverte(lignes):
 def _nom_de_la_page(page, droit):
     from apps.roles.permissions_registre import PERMISSION_MODULE
     from core.modules import collect_manifests
+    if page in PAGES_ADMIN:
+        return PAGES_ADMIN[page]
     cle = PERMISSION_MODULE.get(droit) or page.strip('/').split('/')[0]
     return (collect_manifests().get(cle) or {}).get('label') or page
 
@@ -80,12 +87,12 @@ def demander(user, page, droit=''):
         prevenus = notify_many(
             CustomUser.admins_actifs_qs(user.company).exclude(pk=user.pk),
             EventType.APPROVAL_REQUESTED, f"{nom_de(user)} demande l'accès à {nom}",
-            body=f'Page demandée : {page}. Rien ne change tant que son rôle reste le même.',
+            body=f'Page demandée : {nom} ({page}). Rien ne change tant que son rôle reste le même.',
             link=f'/admin/users?compte={user.pk}', company=user.company, dossier=dossier)
         if not prevenus:
             raise ConflitEtat({'detail': (
                 "Aucun administrateur n'a pu être prévenu : demandez-lui directement.")})
-        tracer(user, user, 'Accès demandé', page, champ='acces_demande')
+        tracer(user, user, 'Accès demandé', nom, champ='acces_demande')
     return True
 
 
@@ -105,5 +112,5 @@ class DemanderAccesView(APIView):
             raise ConflitEtat({'detail': 'Votre rôle ouvre déjà cette page : rechargez-la.'})
         neuve = demander(request.user, corps.validated_data['page'], droit)
         return Response({'deja': not neuve, 'detail': (
-            'Demande envoyée aux administrateurs.' if neuve
+            'Demande envoyée aux administrateurs. Ils la reçoivent pendant les heures de travail.' if neuve
             else "Votre demande attend déjà la réponse d'un administrateur.")})

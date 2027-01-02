@@ -1326,7 +1326,8 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await enregistrer(user, fiche)
     const question = await screen.findByRole('alertdialog')
     expect(apiMock.patch).not.toHaveBeenCalled()
-    await user.click(within(question).getByRole('button', { name: /^Désactiver / }))
+    expect(question).toHaveTextContent("Terminer l'accès de Nour Alaoui ?")
+    await user.click(within(question).getByRole('button', { name: 'Terminer son accès' }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
       '/users/20/', expect.objectContaining({ acces_jusquau: '2026-01-31', is_active: true })))
   })
