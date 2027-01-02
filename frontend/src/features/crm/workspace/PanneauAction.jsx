@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
 import { normalizePhoneE164 } from '../../../lib/format'
@@ -7,7 +7,7 @@ import { lecturesApi } from './lecturesFiche'
 import { Dialog, DialogContent, DialogTitle } from '../../../ui'
 import ProchaineAction from '../relances/ProchaineAction'
 import RelanceEtapeRow from '../relances/RelanceEtapeRow'
-import ToucheMessageDialog from '../relances/ToucheMessageDialog'
+import { ToucheMessageDialogParesseux } from './panneauxParesseux'
 import { effacerBrouillon, ecrireBrouillon, lireBrouillon } from '../relances/brouillonTouche'
 import { traiterGesteTouche } from '../relances/refusGeste'
 import MessagePrepare from './MessagePrepare'
@@ -286,11 +286,13 @@ function Panneau({
         />
       )}
       {messageEtape && (
-        <ToucheMessageDialog
-          etape={messageEtape} open
-          onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
-          onSent={() => { setMessageEtape(null); relire() }}
-        />
+        <Suspense fallback={null}>
+          <ToucheMessageDialogParesseux
+            etape={messageEtape} open
+            onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
+            onSent={() => { setMessageEtape(null); relire() }}
+          />
+        </Suspense>
       )}
       {prepare && (
         <MessagePrepare

@@ -1173,6 +1173,8 @@ test.describe('ouverture par l’adresse : rien de ce qui attend un geste ne ret
   test('ni le générateur de devis, ni la carte, ni le message d’étape ne sont chargés avant l’étape', async ({ page }) => {
     // Les fichiers déjà demandés À L'INSTANT où l'étape s'affiche (un préchargement peut suivre).
     await page.addInitScript((corps) => {
+      // Le tampon par défaut (250 ressources) laisserait passer des morceaux.
+      performance.setResourceTimingBufferSize(2000)
       const guetter = () => {
         if (document.querySelector(`${corps} .lw-etapes`)) {
           window.__avantEtape = performance.getEntriesByType('resource').map((r) => r.name.split('/').pop())

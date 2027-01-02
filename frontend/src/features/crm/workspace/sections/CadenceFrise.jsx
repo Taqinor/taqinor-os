@@ -3,7 +3,7 @@
 // cadence puis ordre. Auto-suffisant (comme InitRelanceButton juste
 // au-dessus) : charge lui-même via `crmApi`, jamais un second appel réseau
 // pour les champs déjà posés sur le lead (`prochaine_touche_at` etc., MRY16).
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Check, SkipForward, Clock3, Ban, MapPin,
@@ -15,7 +15,7 @@ import { formatDate } from '../../../../lib/format'
 import { fuseauMaroc, jourEcheanceSociete } from '../../../../lib/dateLocale'
 import { toastError } from '../../../../lib/toast'
 import RelanceEtapeRow from '../../relances/RelanceEtapeRow'
-import ToucheMessageDialog from '../../relances/ToucheMessageDialog'
+import { ToucheMessageDialogParesseux } from '../panneauxParesseux'
 import { traiterGesteTouche } from '../../relances/refusGeste'
 import { STATUT_VISITE_TONE, visitePassee, libelleFaiteParPlanification } from '../../relances/visiteGuidance'
 
@@ -455,12 +455,15 @@ export default function CadenceFrise({
           )
         })}
       </ol>
-      <ToucheMessageDialog
-        etape={messageEtape}
-        open={!!messageEtape}
-        onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
-        onSent={() => { setMessageEtape(null); onChanged?.() }}
-      />
+      {messageEtape && (
+        <Suspense fallback={null}>
+          <ToucheMessageDialogParesseux
+            etape={messageEtape} open
+            onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
+            onSent={() => { setMessageEtape(null); onChanged?.() }}
+          />
+        </Suspense>
+      )}
     </>
   )
 }
