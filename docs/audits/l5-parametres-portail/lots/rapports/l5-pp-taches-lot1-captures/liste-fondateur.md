@@ -15,4 +15,21 @@ Rien n'est construit. Chaque ligne : ce qu'on voit, la règle écrite qui le fai
 | 9 | Salon Solaire Expo : 8 tâches ouvertes, échéance dans 3 jours, aucun avertissement | « À ce rythme » demande 5 tâches faites en 28 jours ; il en a 3 (§5, signal d) | Avertir aussi quand il reste plus d'une tâche par jour travaillé et moins de 5 faites | **Oui** |
 | 10 | La cloche dit « 1 tâche à 14 h 15 », pas laquelle | Un titre ne part jamais en notification sans ton accord (§8) | Le nommer dans la cloche seule, jamais sur l'écran verrouillé ni par e-mail | **Oui**, après l'accord de Notifications |
 
+## Agenda, répétitions, téléphone sans réseau (2 janvier)
+
+Ce qui marche déjà, essayé dans un vrai navigateur : glisser une tâche vers une autre heure ou un autre jour (férié compris), tirer son bas pour la
+durée, « Toute la journée » dans les deux sens, une tâche qui passe minuit ; au téléphone, tenir une tâche puis toucher l'heure. Ce qui manque :
+
+| N° | Ce qui manque | Choix | Conseil |
+|---|---|---|---|
+| 11 | Deux agendas côte à côte : Tâches est privé, personne ne voit celui d'un autre (D-TCH-1) | (a) rester privé, l'équipe se voit au Calendrier de l'ERP ; (b) montrer seulement « occupé », sans titre ; (c) ouvrir au Directeur | **a** |
+| 12 | Ramadan : tes dates et ta fenêtre d'appels (9 h-15 h) règlent déjà l'heure des messages, l'Agenda n'en dit rien | (a) griser les heures hors de la fenêtre, tout reste possible ; (b) rien ; (c) baisser aussi le temps de travail du jour | **a** ; c demande d'abord tes heures de travail du Ramadan, que l'ERP ne connaît pas |
+| 13 | Au doigt, une tâche se tient puis se pose ; elle ne suit pas le doigt | (a) laisser ; (b) la faire suivre, au risque de gêner le défilement | **a** |
+| 14 | « Pendant 5 semaines », « 5 fois » : la répétition s'arrête à une date, jamais après N fois | (a) ajouter « après N fois » (change la base de données) ; (b) laisser | **a** |
+| 15 | Jours choisis, « le premier lundi du mois », « toutes les 2 semaines », date de fin : seulement en l'écrivant dans la phrase, pas dans la fiche | (a) les ajouter dans la fiche ; (b) laisser | **a** |
+| 16 | « Chaque week-end » reste dans le titre | (a) samedi et dimanche ; (b) samedi seul ; (c) laisser | **a** |
+| 17 | « Une semaine sur deux », « chaque trimestre », « chaque 5 du mois », « chaque jour sauf dimanche » restent dans le titre | (a) les lire ; (b) laisser | **a** |
+| 18 | Changer l'heure ou le jour d'une tâche répétée : la règle écrite décide, l'écran ne demande pas « celle-ci » ou « toutes les suivantes » | (a) demander, comme Google Agenda ; (b) laisser | **a** |
+| 19 | Sans réseau, notes et check-list ne se lisent pas (écran et liste du jour, si) | (a) les garder avec la journée ; (b) laisser | **a** : un technicien en a besoin sur le toit |
+
 Une réponse suffit : « oui à tous tes conseils », ou les numéros refusés.

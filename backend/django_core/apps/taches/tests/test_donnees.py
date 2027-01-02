@@ -10,6 +10,7 @@ la présence d'un objet lié (`records.serializers.resolve_target`) et sa visibi
 `selectors/liens.py`) sont doublées quand l'objet devrait exister. Jour et instant injectés.
 """
 import datetime
+import json
 from types import SimpleNamespace
 from unittest import mock
 
@@ -152,6 +153,32 @@ class EffacementTests(_Base):
         autre.refresh_from_db()
         self.assertEqual(autre.lien_etat, LienEtat.OK)
         self.assertFalse(SuggestionTache.objects.filter(pk=suggestion.pk).exists())
+
+    def test_devis_du_sujet_efface_toutes_les_taches(self):
+        """ATCH62 — le libellé d'un lien vers un devis porte le nom du client : il part avec le lead ou le client, que la
+        tâche soit ouverte, faite ou en corbeille ; le devis d'un autre et l'autre société restent."""
+        Client, Lead, Devis = (registre.get_model(m) for m in ('crm.Client', 'crm.Lead', 'ventes.Devis'))
+        client = Client.objects.create(company=self.a, nom='Benali', telephone='0600000001')
+        autre = Client.objects.create(company=self.a, nom='Alami', telephone='0600000002')
+        lead = Lead.objects.create(company=self.a, nom='Benali', telephone='0600000001')
+        d1 = Devis.objects.create(company=self.a, reference='DEV-E-1', client=autre, lead=lead)
+        d2 = Devis.objects.create(company=self.a, reference='DEV-E-2', client=client)
+        d3 = Devis.objects.create(company=self.a, reference='DEV-E-3', client=autre)
+        nom = 'DEV-E — Benali — 1 000 DH'
+        ouverte = _liee(self.u1, CibleLiable.DEVIS, d1.pk, libelle=nom)
+        faite = _liee(self.u1, CibleLiable.DEVIS, d2.pk, libelle=nom, statut=StatutTache.FAIT, fait_le=timezone.now())
+        corbeille = _liee(self.u2, CibleLiable.DEVIS, d2.pk, libelle=nom)
+        corbeille.soft_delete(self.u2, record=False)
+        temoin = _liee(self.u1, CibleLiable.DEVIS, d3.pk, libelle='DEV-E-3 — Alami')
+
+        self.assertEqual(effacer_cibles(self.a.pk, leads=[lead.pk], clients=[client.pk]), 3)
+        for pk in (ouverte.pk, faite.pk, corbeille.pk):
+            relue = Tache.all_objects.get(pk=pk)
+            self.assertEqual((relue.lien_libelle, relue.lien_etat), ('', LienEtat.EFFACE))
+        temoin.refresh_from_db()
+        self.assertEqual((temoin.lien_libelle, temoin.lien_etat), ('DEV-E-3 — Alami', LienEtat.OK))
+        self.assertEqual(lien_de_tache(Tache.objects.get(pk=faite.pk))['libelle'], LIBELLE_LEAD_EFFACE)
+        self.assertNotIn('Benali', json.dumps(exporter(self.u1), default=str))
 
     def test_sujet_sans_cible_ne_touche_rien(self):
         tache = _liee(self.u1, CibleLiable.LEAD, LEAD)
