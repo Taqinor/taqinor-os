@@ -104,6 +104,21 @@ class RessourcesDUnModeleTests(SimpleTestCase):
         self.assertGreaterEqual(len(pdf[0].get_images()), 1)
         self.assertEqual([lien.get('uri') for lien in pdf[0].get_links()], ['https://example.com/page'])
 
+    def test_une_image_incluse_se_reconnait_a_ses_octets(self):
+        for genre, format_pil in (('png', 'PNG'), ('jpg', 'JPEG'), ('gif', 'GIF'), ('webp', 'WEBP')):
+            octets = BytesIO()
+            Image.new('RGB', (4, 4), 'red').save(octets, format_pil)
+            code = base64.b64encode(octets.getvalue()).decode()
+            for html in (f'<img src="data:image/{genre};base64,{code}">',
+                         f'<p style="background:url(\'data:image/{genre};base64,{code}\')">x</p>'):
+                with self.subTest(genre=genre, html=html[:6]):
+                    self.assertIn(code, html_sans_ressource(html))
+        for contenu in (b'', b'du texte', b'<p>une page</p>', b'%PDF-1.7', b'\x89PNG'):
+            code = 'data:image/png;base64,' + base64.b64encode(contenu).decode()
+            with self.subTest(contenu=contenu):
+                self.assertEqual(html_sans_ressource(f'<img src="{code}">'), '<img>')
+                self.assertEqual(css_sans_ressource(f'p{{background:url({code})}}'), 'p{background:none()}')
+
     def test_un_modele_ordinaire_ne_change_pas(self):
         html = ('<!DOCTYPE html><html lang="fr"><body><h1>Titre</h1>'
                 '<p class="a" style="color:#333;width:calc(1px + 2px)">Texte &nbsp;<br>suite</p></body></html>')

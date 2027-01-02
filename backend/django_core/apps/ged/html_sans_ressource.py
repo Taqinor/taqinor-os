@@ -4,9 +4,12 @@ Un modèle est écrit par un utilisateur, et le moteur de PDF ouvre ce que le HT
 désigne. Le HTML est donc relu puis RÉÉCRIT balise par balise (jamais corrigé sur
 place) : restent la mise en forme, les liens cliquables et les images incluses
 (``data:``) ; tout ce qui ferait ouvrir un fichier ou une adresse disparaît."""
+import base64
+import binascii
 import re
 from html import escape
 from html.parser import HTMLParser
+from io import BytesIO
 
 #: Balises qui chargent ou exécutent ; le contenu de ``_MUETTES`` part avec elles.
 _RETIREES = frozenset({
@@ -18,14 +21,42 @@ _ADRESSES = frozenset({'src', 'href', 'xlink:href'})
 _ATTRIBUTS_RETIRES = frozenset({
     'action', 'background', 'cite', 'data', 'formaction', 'longdesc', 'poster', 'rel', 'srcset', 'xml:base'})
 _NOM = re.compile(r'[a-z_][a-z0-9_:.-]*')
-_IMAGE_INCLUSE = re.compile(r'data:image/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]*', re.I)
+_IMAGE_INCLUSE = re.compile(r'data:image/(?:png|jpe?g|gif|webp);base64,([a-z0-9+/=\s]*)', re.I)
+#: Les seuls formats d'image gardés, reconnus à leurs octets et non à leur nom.
+_FORMATS = {'PNG': 'png', 'JPEG': 'jpeg', 'MPO': 'jpeg', 'GIF': 'gif', 'WEBP': 'webp'}
+#: Une image incluse de quelques octets peut en annoncer une géante.
+_PIXELS_MAX = 50_000_000
 _LIEN = re.compile(r'(?:https?:|mailto:|tel:|#)', re.I)
 
 _ECHAPPEMENT = re.compile(r'\\(?:([0-9a-f]{1,6})\s?|([^0-9a-f\n]))', re.I)
-#: ``url(…)`` hors image incluse ou repère interne, et les autres fonctions qui chargent.
+#: ``url(…)`` en entier quand c'est une image incluse ; sinon son ouverture, hors repère
+#: interne ; et les autres fonctions qui chargent.
 _CSS_CHARGE = re.compile(
-    r'url\s*\((?!\s*["\']?\s*(?:#|data:image/(?:png|jpe?g|gif|webp);base64,))'
+    r'url\s*\(\s*(?P<g>["\']?)\s*(?P<image>data:[a-z0-9+/=:;,\s]*)(?P=g)\s*\)'
+    r'|url\s*\((?!\s*["\']?\s*#)'
     r'|@import|image-set\s*\(|\bsrc\s*\(|\bimage\s*\(|attr\s*\((?!\s*[\w-]+\s*\))', re.I)
+
+
+def _image_incluse(adresse):
+    """L'adresse ``data:`` réécrite depuis ses octets, ou ``''`` si ce ne sont pas ceux d'une image."""
+    from PIL import Image
+    lue = _IMAGE_INCLUSE.fullmatch(adresse.strip())
+    if not lue:
+        return ''
+    try:
+        octets = base64.b64decode(re.sub(r'\s+', '', lue[1]), validate=True)
+        with Image.open(BytesIO(octets), formats=('PNG', 'JPEG', 'GIF', 'WEBP')) as image:
+            genre, (largeur, hauteur) = _FORMATS[image.format], image.size
+    except (binascii.Error, ValueError, KeyError, OSError, SyntaxError, Image.DecompressionBombError):
+        return ''
+    if largeur * hauteur > _PIXELS_MAX:
+        return ''
+    return f'data:image/{genre};base64,{base64.b64encode(octets).decode()}'
+
+
+def _sans_charge(trouve):
+    image = trouve['image'] and _image_incluse(trouve['image'])
+    return f'url({image})' if image else 'none(' + (')' if trouve['image'] is not None else '')
 
 
 def _clair(trouve):
@@ -44,7 +75,7 @@ def css_sans_ressource(css):
     css = re.sub(r'/\*.*?(?:\*/|$)', ' ', css.replace('\x00', ''), flags=re.S)
     avant = None
     while avant != css:
-        avant, css = css, _CSS_CHARGE.sub('none(', _ECHAPPEMENT.sub(_clair, css))
+        avant, css = css, _CSS_CHARGE.sub(_sans_charge, _ECHAPPEMENT.sub(_clair, css))
     return css
 
 
@@ -60,9 +91,9 @@ class _Reecriture(HTMLParser):
                 continue
             if nom in _ADRESSES:
                 propre = valeur.strip()
-                garde = _LIEN.match(propre) if balise == 'a' else (
-                    propre.startswith('#') or _IMAGE_INCLUSE.fullmatch(propre))
-                if not garde:
+                interne = _LIEN.match(propre) if balise == 'a' else propre.startswith('#')
+                valeur = valeur if interne else balise != 'a' and _image_incluse(propre)
+                if not valeur:
                     continue
             else:
                 valeur = css_sans_ressource(valeur)
