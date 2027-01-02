@@ -35,6 +35,7 @@ import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import CartesTelephone from './CartesTelephone'
 import FaitesSemaine from './FaitesSemaine'
+import ActiviteOuverte from './ActiviteOuverte'
 import { toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
@@ -596,6 +597,8 @@ export default function MesActivitesPage() {
       {actionError && (
         <p className="form-error mb-3" role="alert">{actionError}</p>
       )}
+
+      <ActiviteOuverte version={versionFaites} Liste={Liste} columns={colonnesActivites({ navigate, tactile, report, markDone })} />
 
       {/* VX83 — quick-add « + À faire » : promesse XKB4 rendue concrète. Une
           file où l'on ne peut pas s'ajouter une tâche est une demi-file. */}

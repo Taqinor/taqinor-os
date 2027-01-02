@@ -6,6 +6,7 @@ const recordsApi = {
   // ALEA20 — `extra` (page, page_size…) : lecture COMPLÈTE par `fetchAllPages`.
   getActivities: (model, id, extra) =>
     api.get('/records/activities/', { params: { model, id, ...extra } }),
+  getActivity: (id) => api.get(`/records/activities/${id}/`),
   getMyActivities: () => api.get('/records/activities/mine/'),
   // VX83 — « Ma file » : file de travail unifiée cross-module.
   getMaFile: () => api.get('/records/activities/ma-file/'),

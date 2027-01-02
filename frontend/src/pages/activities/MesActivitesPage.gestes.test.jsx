@@ -17,6 +17,7 @@ vi.mock('../../api/recordsApi', () => ({
     reopenActivity: (...a) => serveur.api.reopenActivity(...a),
     deleteActivity: (...a) => serveur.api.deleteActivity(...a),
     getDoneActivities: () => serveur.faites(),
+    getActivity: (...a) => serveur.api.getActivity(...a),
   },
 }))
 
@@ -32,11 +33,11 @@ beforeEach(() => {
 })
 afterEach(() => { toast.dismiss(); cleanup() })
 
-const rendre = () => {
+const rendre = (adresse = '/') => {
   const store = configureStore({
     reducer: { auth: (s = { role: 'responsable', role_nom: 'Technicien', permissions: [], user: { id: 1 } }) => s },
   })
-  return render(<Provider store={store}><MemoryRouter><MesActivitesPage /><Toaster /></MemoryRouter></Provider>)
+  return render(<Provider store={store}><MemoryRouter initialEntries={[adresse]}><MesActivitesPage /><Toaster /></MemoryRouter></Provider>)
 }
 
 const TOUT_A_JOUR = /Tout est à jour/
@@ -179,5 +180,21 @@ describe('TT-66 — la ligne de la file porte le nom de la fiche', () => {
     rendre()
     const file = await screen.findByRole('table', { name: 'Ma file' })
     await waitFor(() => expect(file).toHaveTextContent('Benali Sara'))
+  })
+})
+
+describe('TT-64 — « ?activite= » met l’activité demandée en avant', () => {
+  it('l’activité d’un collègue, absente de mes listes, est affichée avec son nom de fiche', async () => {
+    serveur.api.getActivity = vi.fn(() => Promise.resolve({ data: { id: 9, summary: 'Visiter le toit', due_date: '2027-01-02', target_label: 'Benali Sara', done: false } }))
+    rendre('/activites?activite=9')
+    const bloc = await screen.findByRole('table', { name: 'Activité ouverte' })
+    expect(bloc).toHaveTextContent('Visiter le toit')
+    expect(serveur.api.getActivity).toHaveBeenCalledWith('9')
+  })
+
+  it('activité introuvable : c’est dit', async () => {
+    serveur.api.getActivity = vi.fn(() => Promise.reject(new Error('404')))
+    rendre('/activites?activite=9')
+    expect(await screen.findByText('Cette activité n’est plus disponible.')).toBeInTheDocument()
   })
 })

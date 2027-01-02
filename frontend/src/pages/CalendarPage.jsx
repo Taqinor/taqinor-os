@@ -32,7 +32,7 @@ const TYPES = [
 ]
 const COLOR_VAR = Object.fromEntries(TYPES.map(t => [t.key, `var(${t.token})`]))
 const ROUTE = {
-  chantier: '/chantiers', activite: '/activites', contrat: '/sav/contrats',
+  chantier: '/chantiers', contrat: '/sav/contrats',
 }
 
 const MAX_PAR_CASE = 3
@@ -135,6 +135,8 @@ export default function CalendarPage() {
 
   const openEvent = (ev) => {
     if (ev.url) { navigate(ev.url); return }
+    // TT-64 — l'activité cliquée, pas la liste nue.
+    if (ev.link_type === 'activite') { navigate(`/activites?activite=${ev.link_id}`); return }
     const route = ROUTE[ev.link_type]
     if (route) navigate(route)
   }

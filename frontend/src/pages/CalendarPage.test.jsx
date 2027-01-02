@@ -363,6 +363,19 @@ describe('CalendarPage : le glisser suit le droit servi pour chaque évènement'
   })
 })
 
+describe('TT-64 — CalendarPage : toucher une activité ouvre cette activité', () => {
+  it('l’adresse porte son identifiant', async () => {
+    const date = `${new Date().toISOString().slice(0, 8)}15`
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [
+      { id: 'activite-41', type: 'activite', type_label: 'Activité', title: 'Rappeler Samira', date, obj_id: 41, link_type: 'activite', link_id: 41 },
+    ] } })
+    const user = userEvent.setup()
+    rendre()
+    await user.click(await screen.findByText('Rappeler Samira'))
+    expect(navigateMock).toHaveBeenCalledWith('/activites?activite=41')
+  })
+})
+
 describe('ADRG113 — CalendarPage : employés assignables selon les droits', () => {
   it('Technicien : aucune lecture des employés assignables', async () => {
     rendre({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'sav_gerer'] })
