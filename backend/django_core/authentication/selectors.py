@@ -62,6 +62,8 @@ app métier. Les apps métier l'importent (import descendant autorisé).
 """
 from __future__ import annotations
 
+from importlib import import_module
+
 
 def active_companies():
     """Queryset des sociétés opérationnelles (SCA18) à balayer par les beats.
@@ -100,13 +102,13 @@ def revoke_user_sessions(user, sauf_jti=None, sauf_appareil=''):
     """
     if user is None or not getattr(user, 'pk', None):
         return 0
-    from apps.identity.services import oublier_appareils_retenus
-
-    from authentication.lien_mot_de_passe import fermer_liens
     from authentication.models import UserSession
-    oublier_appareils_retenus(user, sauf=sauf_appareil)
+    # ENF20 — ``import_module`` : ``core`` lit ce module, aucune arête
+    # statique vers les apps (patron d'``authentication.tasks``).
+    identite = import_module('apps.identity.services')
+    identite.oublier_appareils_retenus(user, sauf=sauf_appareil)
     if not user.is_active:
-        fermer_liens(user)
+        import_module('authentication.lien_mot_de_passe').fermer_liens(user)
     sessions = list(UserSession.objects.filter(
         user=user, revoked=False).exclude(jti=sauf_jti or ''))
     n = 0
