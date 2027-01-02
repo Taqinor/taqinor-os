@@ -38,7 +38,7 @@ def taches_pour_calendrier(user, debut, fin, assignee_id=None, *, requete):
         return []
     usage = ASSISTANT if requete is not None and est_assistant(requete) else ECRAN
     evenements = [_evenement_tache(tache, user, usage) for tache in _datees(user, debut, fin)]
-    return sorted(evenements, key=lambda e: (e['date'], e['debut']))
+    return sorted(evenements, key=lambda e: (e['date'], e['journee_entiere'], e['debut']))
 
 
 def _peut_lire(user):

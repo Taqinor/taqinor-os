@@ -616,7 +616,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       {erreur ? <p className="erreur-champ" role="alert">{erreur}</p> : null}
 
       {projetsTrouves.length > 0 ? (
-        <div className="liste" role="list" aria-label="Projets trouvés">
+        <div className="liste es-projets" role="list" aria-label="Projets trouvés">
           {projetsTrouves.map((p) => (
             <button key={p.id} type="button" role="listitem" className="fiche-ligne" data-p={p.couleur} onClick={() => navigate(`/taches/projets/${p.id}`)}>
               <span><i className="point" aria-hidden="true" /> {p.nom}</span>

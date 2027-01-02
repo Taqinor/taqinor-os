@@ -51,6 +51,11 @@ class TachesAuCalendrierTests(TestCase):
                          (instant(9, 0), instant(10, 30), False))
         self.assertEqual((courte['debut'], courte['fin']), (instant(14, 15), instant(14, 45)))
 
+    def test_dans_un_jour_les_taches_a_heure_d_abord(self):
+        tache(self.moi, titre='Sans heure', jour_prevu=LUNDI)
+        tache(self.moi, titre='Dix heures', jour_prevu=LUNDI, heure_debut=datetime.time(10))
+        self.assertEqual(titres(self.lire()), ['Dix heures', 'Sans heure'])
+
     def test_jour_prevu_sinon_echeance_a_rendre(self):
         tache(self.moi, titre='Prévue', jour_prevu=LUNDI, echeance=datetime.date(2027, 3, 20))
         tache(self.moi, titre='Dossier', echeance=datetime.date(2027, 3, 12), echeance_heure=datetime.time(17))

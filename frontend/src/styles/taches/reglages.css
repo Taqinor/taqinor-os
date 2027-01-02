@@ -174,6 +174,8 @@
 .tch .es-recherche .valeur::-webkit-search-cancel-button, .tch .es-recherche .valeur::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 .tch .es-recherche .es-effacer { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -2px; border-radius: 999px; color: var(--tch-texte-doux); }
 @media (hover: hover) { .tch .es-recherche .es-effacer:hover { color: var(--tch-texte); } }
+.tch .es-projets > .fiche-ligne { padding-inline: var(--tch-gouttiere); } /* le projet trouvé s'aligne sur les tâches */
+.tch .es-projets > .fiche-ligne > span { display: inline-flex; align-items: center; gap: 8px; }
 .tch .es-resultats > .section:first-child { margin-top: 18px; }
 .tch .es-approche { margin: 14px var(--tch-gouttiere) 0; }
 .tch .ep-groupe > .ep-source { margin: 8px 0 0; font-size: var(--tch-taille-meta); }

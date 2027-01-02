@@ -78,7 +78,7 @@ index 4edbedf..23f8b60 100644
    { key: 'visite_maintenance', label: 'Maintenance', token: '--module-accent-brass' },
    { key: 'activite', label: 'Activités', token: '--module-accent-nuit' },
    { key: 'visite', label: 'Visites', token: '--module-accent-lune' },
-+  { key: 'tache', label: 'Mes tâches', token: '--module-accent-primary' },
++  { key: 'tache', label: 'Mes tâches', token: '--ao-provenance-devine' },
 +  { key: 'ferie', label: 'Jours fériés', token: '--module-accent-destructive' },
  ]
  const COLOR_VAR = Object.fromEntries(TYPES.map(t => [t.key, `var(${t.token})`]))

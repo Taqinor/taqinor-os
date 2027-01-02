@@ -27,10 +27,11 @@ confidentiels masqués pour l'assistant, rien pour une session d'assistance).
 
 ## 2. `frontend/src/pages/CalendarPage.jsx`
 
-À la fin de `TYPES` (jetons de `design/tokens.css`, clair et sombre) :
+À la fin de `TYPES` (jetons de `design/tokens.css`, clair et sombre ; le violet est emprunté aux Appels d'offres : les sept
+`--module-accent-*` sont déjà prises, et `primary` se confond avec « Maintenance ») :
 
 ```js
-  { key: 'tache', label: 'Mes tâches', token: '--module-accent-primary' },
+  { key: 'tache', label: 'Mes tâches', token: '--ao-provenance-devine' },
   { key: 'ferie', label: 'Jours fériés', token: '--module-accent-destructive' },
 ```
 
