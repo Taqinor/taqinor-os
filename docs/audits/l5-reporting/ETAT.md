@@ -42,13 +42,14 @@ exigent la branche 7e). « Joué ici » = vu sur la base de démonstration, pres
 | 1 | directeur | Ouvrir `/reporting/matin` | Sept chiffres puis « À traiter », une seule date, « comparé du 1er au … » sur les MÊMES jours du mois d'avant | oui |
 | 2 | directeur | « Mois dernier », puis « Voir… » sous CHAQUE chiffre | La liste s'ouvre ; son total = le chiffre, au centime | « Encaissé » seulement |
 | 3 | directeur | Cliquer chaque tranche de « Depuis quand attend-on l'argent ? » | Les factures de cette tranche ; puis « Voir la balance âgée » : mêmes montants | non (aucun impayé) |
-| 4 | directeur | Comparer « Encaissé » et `/ventes/dashboard/` sur le même mois | Égalité au centime | par test |
+| 4 | directeur | Comparer « Encaissé » et `/ventes/dashboard/` sur le même mois | Égalité au centime, sauf l'escompte des anciens paiements, que Ventes ajoute encore (L5F959) | par test |
 | 5 | directeur | « Ancien écran » depuis le regard du matin et depuis « Mes chiffres » | L'ancien écran répond toujours (D13 : rien n'est retiré sans accord écrit) | matin seulement |
-| 6 | commerciale | Ouvrir `/reporting/mes-chiffres` | Ses chiffres seulement, aucune commission ; cible absente : l'écran le dit | compte directeur |
+| 6 | commerciale | Ouvrir `/reporting/mes-chiffres` | Ses chiffres seulement, aucune commission ; cible absente : l'écran le dit ; cible posée : « saisi TTC, à ressaisir », réalisé HT égal à la carte « Devis signés » | compte directeur |
 | 7 | commerciale, puis technicien | Ouvrir `/reporting/matin` | Seulement les chiffres permis par leurs droits | par test |
 | 8 | directeur | `/reporting/paquet-comptable`, mois clos, « Préparer le paquet » | Une archive : journal, encaissements, TVA, balance, factures PDF, LISEZ-MOI ; « Régime de TVA … à confirmer » ; les montants ouverts dans Excel = ceux de l'écran | oui, sans facture |
 | 8b | directeur | `/reporting/cohortes`, `/rapports` (Analytics), `/reporting/commercial` | « Devis envoyés », « Dont signés », taux sur les devis ; « premier contact → signature » et le nombre non mesuré ; kWc des chantiers pas finis « à part » | par test |
 | 8c | directeur, puis commerciale | « Devis signés » sur `/reporting/matin` et `/reporting/mes-chiffres`, mêmes dates | La commerciale lit le MÊME montant HT aux deux endroits | par test |
+| 8d | directeur | « CA facturé » du mois d'un avoir, puis du mois de sa facture | L'avoir est une ligne négative de SON mois ; le mois de la facture ne bouge pas ; total = HT du journal du paquet, sauf notes de débit et factures annulées | par test |
 | 9 | directeur | `/reporting/commercial` et le menu Analyse | Plus d'onglet « Classement » ; plus de réglage des tableaux de bord au menu | onglet oui |
 | 10 | directeur | `/reporting/envois-programmes`, « Programmer un envoi », mensuel | L'aperçu annonce la date et la période AVANT d'enregistrer | oui |
 | 11 | directeur | « Envoyer maintenant », puis l'historique | Période et résultat écrits ; sans clé d'envoi : « Canal non configuré », jamais « envoyé » | oui |
@@ -70,13 +71,13 @@ sans droit d'export ; double envoi d'une même adresse ; envoi repris le lendema
 | 1 Délai de signature | juste | Un seul calcul, `services.py::delai_contact_signature` : premier contact noté → signature. Cohortes, analytics (`/rapports`) et Tableau commercial le lisent. Sans premier contact noté, le devis n'est pas mesuré ; analytics et Tableau commercial disent combien |
 | 2 kWc et marge du mois | juste | Mois de FIN du chantier (réception, sinon clôture) ; un chantier pas fini n'est dans aucun mois : `kwc_en_cours` (affiché), `en_cours` (marge ; la marge par mois n'a pas d'écran, seulement l'API) |
 | 3 Taux des cohortes | juste | Devis signés ÷ devis envoyés des leads de la cohorte (10 leads, 5 envoyés, 2 signés : 40 %) ; sans envoi, aucun taux. Colonnes « Devis envoyés », « Dont signés » |
-| 4 « Mes chiffres » | juste | Cartes et regard du matin : une seule population (`services.py::q_au_compte_de`, responsable du lead, sinon auteur), HT, parts additives. Objectif NON converti : la cible est TTC par conception (question A) ; l'écran dit sa base et sa population |
+| 4 « Mes chiffres » | juste | Cartes et regard du matin : une seule population (`services.py::q_au_compte_de`, responsable du lead, sinon auteur), HT, parts additives. Objectif : réponse A ci-dessous |
 | 5 Lead signé sans devis signé | juste | Aucune valeur, ni dernier devis ni estimation ; « dont N sans devis signé, comptés sans valeur » à l'écran. Le CRM lit la même valeur : ses totaux de pipeline suivent |
 | 6 Contrôle des encaissements | juste | Affirmation retirée (aucun second calcul n'est exposé à Reporting, voir 9). Le rapprochement journal / TVA reste |
 | 7 Envois | juste | (a) D23 n'existe que sur 7e : ordre de fusion à respecter. (b) Un ancien abonnement écrit « Situation au … », l'heure du calcul, et prévient son auteur d'un échec. Il reste une seconde chaîne (pas de filtre de période) : les convertir écrirait des données, non fait. (c) Seul un compte interne actif de la société reçoit, avec ses droits : adresse refusée à l'enregistrement (404 à la création, 409 ensuite) et de nouveau à l'envoi, dans les deux chaînes, motif à l'historique. Conséquence : un cabinet comptable sans compte ne reçoit plus rien par envoi programmé ; il reste le paquet à télécharger |
-| 8 Avoir d'un mois passé | juste | Question B |
+| 8 Avoir d'un mois passé | juste | Réponse B, construite |
 | 9 « Encaissé » recalculé | juste, pas déplaçable ici | `ventes/selectors.py` n'expose aucun encaissé par période, l'import du module interne est interdit (VNT9) et ce fichier est hors périmètre : tâche L5F956, plan devis. La règle écrite dans `CLAUDE.md` exempte `reporting` ; les imports de modèles de Reporting ne sont donc pas une faute de garde (23 contrats tenus) |
-| 10 Escompte dans « Encaissé » | juste | Question C |
+| 10 Escompte dans « Encaissé » | juste | Réponse C, construite |
 | 11 Table « Créances » | juste | Remise telle quelle sur l'ancien écran `/reporting` |
 
 Un test par chiffre, rouge sur l'ancien code (7 échecs sur `ca7e9f2bb1`), vert ici. « Taux de victoire » du Tableau commercial (leads signés ÷ leads non
@@ -89,27 +90,30 @@ neufs échouent sur `4fad065280`. Dans le navigateur, base de démonstration, co
 réponse 4xx/5xx. La table « Créances » n'y a pas été vue (aucun impayé de démonstration) : par test. NON vérifié : CI GitHub, scénarios
 `e2e/acceptation`, courrier réel, données réelles, comptes restreints à l'écran.
 
-**Questions pour Reda (rien n'est décidé ici).**
-- **A. Objectif en TTC ou en HT ?** La cible du CRM se saisit en « CA signé (MAD TTC) » (`crm/models_clients.py`, métrique `ca_signe`), son réalisé
-  est TTC et ne compte que les devis des leads dont la personne est responsable ; « Mes équipes » lit le même. « Signé » est HT partout
-  ailleurs. Choix : (1) passer cible et réalisé en HT, et ressaisir les cibles déjà posées ; (2) garder l'objectif en TTC, écrit TTC.
-- **B. Un avoir baisse le CA de quel mois ?** Aujourd'hui le CA d'un mois baisse quand un avoir touche une de ses factures, même des mois
-  plus tard ; le journal du comptable, lui, range l'avoir dans SON mois. Exemple : facture de novembre, avoir en décembre : le CA baisse en
-  novembre, le journal en décembre. Choix : (1) mois de l'avoir, comme le comptable : un mois clos ne bouge plus ; (2) mois de la facture.
-- **C. L'escompte compte-t-il dans « Encaissé » ?** Les anciens paiements portent l'escompte (`escompte_montant`) et l'« Encaissé » l'ajoute ; les nouveaux
-  passent par un avoir et ne l'ajoutent plus. Sur la base de démonstration : 0 paiement concerné sur 1 ; le bureau compte sur la copie avec
-  `Paiement.objects.filter(escompte_montant__gt=0).count()`. Choix : (1) ne compter que l'argent reçu ; (2) garder l'ajout des anciens.
+**Décisions de Reda, répondues via le bureau le 02/01/2027** (dialogue du bureau ; pas tapées dans cette session).
+| # | Réponse | Construit | Test rouge sur `f98bde68be` |
+|---|---|---|---|
+| A. Objectif | « Oui, hors taxe » : cible, réalisé et carte des devis signés en HT ; il ressaisit les cibles une fois, aucune conversion silencieuse | « Mes chiffres » : réalisé = le signé HT de la carte, sur la période de la cible. Toute cible est marquée « saisi TTC, à ressaisir », sans reste ni pourcentage. La ressaisie demande une colonne au CRM (migration) : L5F958. **Ne pas ressaisir avant** | `test_objectif_en_ht_et_cible_ttc_a_ressaisir` |
+| B. Avoir | « Son propre mois », comme le journal du comptable ; un mois clos ne change jamais | `metriques_ca.py::documents_ca` : une ligne par facture, une ligne négative par avoir, chacune à sa date. Une facture annulée par avoir reste dans son mois. Regard du matin, assistant, métriques `ca_ht` et `ca_ttc`, résumé de démonstration. « Panier moyen » reste une moyenne par facture nette de ses avoirs ; la marge par affaire aussi | `test_un_avoir_baisse_son_mois_jamais_celui_de_sa_facture`, `test_facture_net_d_avoirs_hors_brouillon_dans_la_fenetre` |
+| C. Escompte | « Seulement l'argent reçu », anciens paiements compris | Regard du matin, tableau de bord, assistant, paquet du comptable (colonne à part, hors total), métrique `encaisse_ht` | `test_argent_recu_sans_escompte_rejet_et_avance`, `test_encaisse_est_celui_du_tableau_de_bord`, deux tests du paquet |
+| D. Envois | « Oui, comptes internes seulement » | Branche 7e : e-mail et WhatsApp, même règle | quatre tests `test_whatsapp_*` de `tests_envois_periodes.py`, rouges sur `d788abc60e` |
+
+La question de la fusion des envois programmés (migration `0030`) attend encore sa réponse ICI.
 
 **Écarts à connaître.**
-- Canal WhatsApp d'un envoi programmé : les numéros restent libres et le lien public ouvre le rendu du propriétaire. Hors de la critique, qui
-  parle des adresses ; à trancher par le bureau.
-- « Encaissé » n'est PAS lu dans un sélecteur de Ventes : la façade n'en expose aucun par période et la règle de couches interdit le
-  module interne. `chiffres_periode.py::Lecture.encaisse` additionne les mêmes paiements ; un test tient l'égalité au centime avec le
-  tableau Ventes. Tâche L5F956 (propriétaire : devis) pour exposer la lecture.
-- Ce même « encaissé » comprend l'escompte accordé, comme celui de Ventes : un paiement de 9 800 avec 200 d'escompte compte 10 000, la
-  banque en montre 9 800. Le changer doit se faire des deux côtés à la fois.
+- WhatsApp d'un envoi programmé : seul le numéro d'un compte interne actif de la société reçoit un lien (cases à cocher ; numéro inconnu
+  refusé à l'enregistrement et de nouveau à l'envoi, motif à l'historique). Le lien nomme son lecteur et s'ouvre avec SES droits, relus à chaque
+  ouverture, jamais ceux du propriétaire ; les liens d'avant ne servent plus. Il s'ouvre toujours sans connexion, 7 jours : transféré, il montre ce que
+  son lecteur a le droit de voir.
+- « Encaissé » n'est PAS lu dans un sélecteur de Ventes (point 9) : tâche L5F956. En attendant, la parité est gardée par
+  `apps.reporting.tests_regard_matin.EncaisseTests.test_argent_recu_sans_escompte_rejet_et_avance` : pour deux comptes, il lit `/ventes/dashboard/` et
+  le regard du matin sur le même mois (paiement rejeté, avance sans facture, escompte) et n'admet qu'un écart, l'escompte. Un paiement compté d'un seul côté le rougit.
+- Ventes ajoute encore l'escompte à son « Encaissé » (Quote-to-Cash, écran Factures) : les deux « Encaissé » diffèrent de ce montant dès qu'un
+  ancien paiement en porte un. Et le journal des ventes perd une facture annulée par avoir, l'avoir y compte seul. Fichiers de Ventes : L5F959.
+- Notes de débit : dans le journal du comptable, pas dans « CA facturé ». Rien n'a été décidé ; l'avoir qui annule une note de débit est donc hors du CA.
+- « Mes équipes » (CRM) lit encore cible et réalisé en TTC jusqu'à L5F958.
 - Un rapport croisé quotidien ou hebdomadaire ne se filtre pas au jour : l'e-mail le dit (« situation au … »).
-- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis).
+- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis), L5F958 (CRM), L5F959 (facturation).
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |

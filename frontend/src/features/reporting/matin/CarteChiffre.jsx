@@ -11,7 +11,7 @@ const CHIFFRES = {
   },
   ca_facture: {
     titre: 'CA facturé, net des avoirs', quoi: ['le document', 'documents'],
-    definition: 'Factures moins avoirs, en HT.',
+    definition: 'Factures moins avoirs, en HT, chacun à sa date d’émission : un avoir baisse son propre mois.',
   },
   devis_envoyes: {
     titre: 'Devis envoyés', parNombre: true, quoi: ['le devis', 'devis'],
@@ -23,7 +23,7 @@ const CHIFFRES = {
   },
   encaisse: {
     titre: 'Encaissé', quoi: ['le paiement', 'paiements'],
-    definition: 'Argent reçu, à la date du paiement, en TTC.',
+    definition: 'Argent reçu, à la date du paiement, en TTC, sans l’escompte accordé.',
   },
   a_encaisser: {
     titre: 'À encaisser', sens: -1, quoi: ['la facture', 'factures'],

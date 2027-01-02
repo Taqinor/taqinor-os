@@ -46,6 +46,8 @@ class LienTokeniseTests(TestCase):
             Company.objects.create(nom='VoisineCo'), 'voisin@lien.ma')
         self.assertIsNone(diffusion_views.resolve_report_token(
             diffusion_views.make_report_token(self.report, voisin)))
+        self.assertIsNone(diffusion_views.resolve_report_token(
+            diffusion_views.make_report_token(self.report)))
 
     def test_jeton_resout_le_bon_rapport(self):
         token = diffusion_views.make_report_token(

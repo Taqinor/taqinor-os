@@ -123,10 +123,19 @@ def _chiffres(company, personne, periode, comparaison):
     return cartes
 
 
+def _cible_en_ttc(objectif):
+    """Décision du 02/01/2027 : la cible se lit en HT. Les cibles déjà saisies
+    l'ont été en TTC et ne se convertissent jamais en silence : elles restent
+    « saisi TTC, à ressaisir » jusqu'à leur ressaisie, que le CRM notera dans
+    ``base_saisie`` (colonne à créer, plan CRM L5F958). Sans elle : TTC."""
+    return getattr(objectif, 'base_saisie', 'TTC') != 'HT'
+
+
 def _objectif(company, personne, jour):
     """La cible de CA signé posée au CRM pour le mois, sinon le trimestre,
-    sinon l'année qui contient ``jour`` ; cible et réalisé sont ceux du CRM
-    (TTC). ``None`` : aucune cible saisie."""
+    sinon l'année qui contient ``jour``. Le réalisé est le signé HT de la carte
+    « Devis signés », sur la période de la cible. Une cible saisie en TTC ne se
+    compare pas à du HT : ni reste ni pourcentage. ``None`` : aucune cible."""
     from apps.crm.clients_selectors import compute_attainment
     from apps.crm.cockpit_equipe import _objectifs_existants
     for type_periode in ('month', 'quarter', 'year'):
@@ -138,13 +147,17 @@ def _objectif(company, personne, jour):
             continue
         calcul = compute_attainment(objectif)
         cible = Decimal(str(calcul['cible'] or 0))
-        realise = Decimal(str(calcul['realise'] or 0))
+        periode = (calcul['period_start'], calcul['period_end'])
+        realise = _Personnels(company, personne, periode).devis_signes().montant
+        en_ttc = _cible_en_ttc(objectif)
         return {
-            **periode_json((calcul['period_start'], calcul['period_end'])),
-            'cible': texte(cible), 'realise': texte(realise),
-            'reste': texte(max(cible - realise, Decimal('0'))),
-            'pct': round(float(realise / cible * 100), 1) if cible else None,
-            'base': 'TTC'}
+            **periode_json(periode),
+            'cible': texte(cible), 'cible_base': 'TTC' if en_ttc else 'HT',
+            'realise': texte(realise), 'base': 'HT',
+            'reste': None if en_ttc else texte(
+                max(cible - realise, Decimal('0'))),
+            'pct': round(float(realise / cible * 100), 1)
+            if cible and not en_ttc else None}
     return None
 
 
@@ -187,7 +200,8 @@ _REPONSE = inline_serializer('MesChiffres', {
     'absents': absents_schema('MesChiffresAbsent'),
     'objectif': inline_serializer('MesChiffresObjectif', {
         'du': s.DateField(), 'au': s.DateField(), 'cible': montant(),
-        'realise': montant(), 'reste': montant(),
+        'cible_base': s.ChoiceField(choices=['HT', 'TTC']),
+        'realise': montant(), 'reste': montant(allow_null=True),
         'pct': s.FloatField(allow_null=True), 'base': s.CharField(),
     }, allow_null=True),
     'relances': inline_serializer('MesChiffresRelances', {

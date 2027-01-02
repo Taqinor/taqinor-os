@@ -39,7 +39,7 @@ const texte = () => document.body.textContent.replace(/\s/g, ' ')
 const pret = () => screen.findByText('Taux de signature')
 
 describe('Mes chiffres', () => {
-  it('écrit les quatre chiffres, l’objectif TTC et les relances, sans commission', async () => {
+  it('écrit les quatre chiffres, l’objectif HT et les relances, sans commission', async () => {
     monter()
     await pret()
     const t = texte()
@@ -51,14 +51,27 @@ describe('Mes chiffres', () => {
     expect(t).toContain('2 signés sur 6 envoyés')
     expect(t).toContain('−17 pointscontre 2 sur 4défavorable')
     expect(t).toContain('Où en est mon objectif de janvier ?')
-    expect(t).toContain('la cible se saisit en TTC')
-    expect(t).toContain('106 800 MAD')
-    expect(t).toContain('36 % de la cible')
+    // La cible a été saisie en TTC : elle se dit, sans reste ni pourcentage.
+    expect(t).toContain('Réalisé, HT89 000 MAD')
+    expect(t).toContain('Cible, TTC300 000 MADsaisi TTC, à ressaisir')
+    expect(t).not.toContain('% de la cible')
     expect(t).toContain('1 relance en retard')
     expect(t).toContain("3 relances aujourd'hui")
     expect(t).not.toMatch(/commission|à ce rythme|classement/i)
     expect(screen.queryByRole('link', { name: 'Ancien écran' })).toBeNull()
     expect(screen.queryByLabelText('Commercial')).toBeNull()
+  })
+
+  it('cible ressaisie en HT : reste et pourcentage reviennent', async () => {
+    reportingApi.mesChiffres.mockResolvedValue({ data: page({ objectif: {
+      du: '2027-01-01', au: '2027-01-31', cible: '250000.00', cible_base: 'HT',
+      realise: '90000.00', base: 'HT', reste: '160000.00', pct: 36,
+    } }) })
+    monter()
+    await pret()
+    expect(texte()).toContain('Reste, HT160 000 MAD')
+    expect(texte()).toContain('36 % de la cible')
+    expect(texte()).not.toContain('à ressaisir')
   })
 
   it('le volet porte la même période et un total égal à la carte', async () => {

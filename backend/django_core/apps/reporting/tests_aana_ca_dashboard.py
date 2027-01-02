@@ -315,6 +315,9 @@ class TestTroisChiffresCa(TestCase):
                          Decimal('500'))
         tout = encaisse_ht(self.company)
         self.assertEqual(tout, Decimal('1500'))
+        # L'escompte d'un ancien paiement solde la facture, il n'encaisse rien.
+        Paiement.objects.filter(facture=dedans).update(escompte_montant=Decimal('120'))
+        self.assertEqual(encaisse_ht(self.company), Decimal('1500'))
         resp = self.api.get(URL)
         self.assertEqual(resp.status_code, 200)
         # Le mot « encaissé » de l'écran : TTC, à la date du paiement (les
@@ -334,6 +337,10 @@ class TestTroisChiffresCa(TestCase):
         LigneAvoir.objects.create(
             avoir=avoir, designation='Avoir', quantite=Decimal('1'),
             prix_unitaire=Decimal('250'))
+        # L'avoir compte à SA date : hors de la fenêtre, il ne la touche pas.
+        self.assertEqual(ca_facture_ht_periode(
+            self.company, self.du, self.au), Decimal('1000'))
+        Avoir.objects.filter(pk=avoir.pk).update(date_emission=self.au)
         self._facture('FAC-RPT1-F2', self.dehors)
         self._facture('FAC-RPT1-F3', self.dedans,
                       statut=Facture.Statut.BROUILLON)

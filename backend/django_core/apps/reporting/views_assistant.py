@@ -8,7 +8,7 @@ chacun avec son libellé et sa définition (jamais un « CA » nu) :
 * SIGNÉ HT — ``metriques_ca.ca_signe_ht`` : devis acceptés en vigueur, à la
   date de signature (la population et le montant du classement commercial) ;
 * FACTURÉ HT — ``metriques_ca.ca_facture_ht_periode`` : l'adaptateur de la
-  métrique ``ca_ht``, net d'avoirs, à la date d'émission ;
+  métrique ``ca_ht``, moins les avoirs, chacun à sa date d'émission ;
 * ENCAISSÉ TTC — ``chiffres_periode.Lecture.encaisse`` : argent reçu, à la date
   du paiement (F5 / D1), comme le tableau de bord. La clé ``montant_ht`` porte
   ici un montant TTC : la carte de l'assistant la lit, ``base`` dit la base.
@@ -181,14 +181,15 @@ def ca_trois_chiffres(request):
                             "pas deux fois.")},
             {'cle': 'facture_ht', 'libelle': 'Facturé HT', 'base': 'HT',
              'montant_ht': montant(facture),
-             'definition': ("Factures émises, payées ou en retard, selon la "
-                            "date d'émission dans la période ; HT net "
-                            "d'avoirs, hors brouillons et annulées.")},
+             'definition': ("Factures émises dans la période, moins les avoirs "
+                            "émis dans la période ; HT, hors brouillons. Un "
+                            "avoir baisse son propre mois, jamais celui de sa "
+                            "facture.")},
             {'cle': 'encaisse_ttc', 'libelle': 'Encaissé TTC', 'base': 'TTC',
              'montant_ht': montant(argent),
              'definition': ("Argent reçu dans la période, à la date du "
                             "paiement, toutes taxes comprises ; paiements "
-                            "rejetés exclus.")},
+                            "rejetés exclus, escompte accordé non compté.")},
         ],
         'note': NOTE + (NOTE_PORTEE if restreint else ''),
         'a_faire': 'voir_impayes' if reste_du else 'rien',

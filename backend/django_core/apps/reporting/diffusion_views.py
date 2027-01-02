@@ -49,7 +49,7 @@ DUREE_LIEN_SECONDES = 7 * 24 * 3600
 CHEMIN_PARTAGE = '/api/django/reporting/rapports-partages/{token}/'
 
 
-def make_report_token(report, comptes):
+def make_report_token(report, comptes=()):
     """Jeton signé, expirant : UN rapport, pour CES comptes."""
     return signing.dumps(
         {'rapport': report.pk, 'comptes': [c.pk for c in comptes]}, salt=_SALT)
@@ -107,7 +107,7 @@ def _tracer_acces(report, ip):
             exc_info=True)
 
 
-def lien_rapport(report, comptes, base_url=''):
+def lien_rapport(report, comptes=(), base_url=''):
     """Lien profond tokenisé vers le rendu du rapport."""
     from django.conf import settings
 

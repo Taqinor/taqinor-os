@@ -26,7 +26,8 @@ export function useLiens() {
 export function lienDossier(ligne, liens) {
   const id = ligne.lien_id ?? ligne.id
   if (ligne.type === 'devis' && liens.ventes) return `/ventes/devis/${id}`
-  const facture = ligne.type === 'facture' ? id : ligne.type === 'paiement' ? ligne.lien_id : null
+  const facture = ligne.type === 'facture' ? id
+    : ['paiement', 'avoir'].includes(ligne.type) ? ligne.lien_id : null
   if (facture != null && liens.ventes) return `/ventes/factures?id=${facture}`
   if (ligne.type === 'chantier' && liens.chantiers) return `/chantiers?id=${id}`
   return null
