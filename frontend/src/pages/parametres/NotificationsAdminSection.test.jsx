@@ -172,6 +172,12 @@ describe('AERR143 — un refus dit une fois', () => {
 describe('« Qui reçoit quoi » vise un rôle ou une personne', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+  it('dit sous le titre où vont les types hors de la liste', () => {
+    afficher(<NotificationsAdminSection />)
+    expect(screen.getByRole('group', { name: 'Qui reçoit quoi' }))
+      .toHaveTextContent('Les notifications absentes de la liste ne se règlent pas ici')
+  })
+
   it('la liste nomme la cible, et l’ajout envoie la personne choisie', async () => {
     const user = userEvent.setup()
     apiMock.getPreferences.mockResolvedValueOnce({
