@@ -784,6 +784,7 @@ class PiecesDUneFicheTests(TestCase):
         # Le nom du fichier importe peu : c'est le lien qui dit de quelle demande il s'agit.
         self.assertEqual(self.deposer_par_lien(attendues[0]['adresse'], 'IMG_1234.jpg'), 201)
         self.assertEqual({d['libelle']: d['recue'] for d in self.demandes(api)}, {'CIN': True, 'Facture': False})
+        self.assertEqual([bool(d['document']) for d in self.demandes(api)], [False, True])
         self.assertIn('IMG_1234.jpg', [p['nom'] for p in self.pieces(self.client_crm, 'crm.client')])
         # Un fichier classé là par quelqu'un d'autre ne solde pas la demande d'un client.
         services.matcher_depot_demandes(Document.objects.create(

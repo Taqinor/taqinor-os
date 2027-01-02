@@ -63,14 +63,14 @@ function etatDe(d) {
   return d.echeance < aujourdhui() ? `en retard, attendue le ${formatDate(d.echeance)}` : `attendue pour le ${formatDate(d.echeance)}`
 }
 
-function LigneDemandee({ demande: d, onAnnuler }) {
+function LigneDemandee({ demande: d, fichier, onAnnuler }) {
   const Icone = d.recue ? CircleCheck : Clock
   return (
     <li className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm">
       <Icone className={`size-4 shrink-0 ${d.recue ? 'text-success' : 'text-warning'}`} aria-hidden="true" />
       <span className="min-w-[8rem] flex-1 [overflow-wrap:anywhere]">
         <span className="font-medium">{d.libelle}</span>
-        <span className="text-muted-foreground"> · {etatDe(d)}</span>
+        <span className="text-muted-foreground"> · {etatDe(d)}{fichier ? ` : ${fichier}` : ''}</span>
       </span>
       {d.adresse && (
         <Button type="button" size="sm" variant="outline" aria-label={`Copier le lien : ${d.libelle}`}
@@ -95,6 +95,10 @@ export default function PiecesDemandees({ model, id, pieces }) {
     .then((r) => setLu({ demandes: r.data, panne: false }))
     .catch(() => setLu((avant) => ({ ...avant, panne: true }))), [model, id])
   useEffect(() => { lire() }, [lire])
+
+  const attendues = lu.demandes.filter((d) => !d.recue)
+  const recues = lu.demandes.filter((d) => d.recue)
+  const nomDuFichier = (d) => (pieces ?? []).find((p) => p.source === 'document' && p.id === d.document)?.nom
 
   const annuler = async (demande) => {
     const ok = await confirm({
@@ -126,10 +130,21 @@ export default function PiecesDemandees({ model, id, pieces }) {
           <Button type="button" size="sm" variant="outline" onClick={lire}>Réessayer</Button>
         </div>
       )}
-      {lu.demandes.length > 0 && (
+      {attendues.length > 0 && (
         <ul className="grid gap-1.5" aria-label="Pièces demandées">
-          {lu.demandes.map((d) => <LigneDemandee key={d.id} demande={d} onAnnuler={() => annuler(d)} />)}
+          {attendues.map((d) => <LigneDemandee key={d.id} demande={d} onAnnuler={() => annuler(d)} />)}
         </ul>
+      )}
+      {recues.length > 0 && (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+            {recues.length > 1 ? `${recues.length} pièces demandées reçues` : '1 pièce demandée reçue'}
+          </summary>
+          <ul className="grid gap-1.5" aria-label="Pièces demandées reçues">
+            {recues.map((d) => <LigneDemandee key={d.id} demande={d} fichier={nomDuFichier(d)} />)}
+          </ul>
+        </details>
       )}
       {demandee !== null && (
         <DemanderDialog model={model} id={id} piece={demandee} onClose={() => setDemandee(null)} onCree={lire} />

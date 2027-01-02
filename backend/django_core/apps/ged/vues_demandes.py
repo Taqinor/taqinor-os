@@ -31,6 +31,7 @@ def _ligne(request, demande):
     return oa.DemandeDePiece({
         'id': demande.pk, 'libelle': demande.libelle, 'echeance': demande.echeance,
         'recue': demande.statut != DEMANDE_DOC_EN_ATTENTE,
+        'document': demande.document_id,
         'adresse': (f'/ged/depot/{depot.token}'
                     if ouvert and voit_le_secret({'request': request}, demande.created_by_id) else ''),
         'peut_annuler': _peut_annuler(request, demande),

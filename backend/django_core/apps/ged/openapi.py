@@ -418,6 +418,7 @@ class DemandeDePiece(s.Serializer):
     libelle = s.CharField()
     echeance = s.DateField(allow_null=True)
     recue = s.BooleanField()
+    document = s.IntegerField(allow_null=True)
     adresse = s.CharField(allow_blank=True)
     peut_annuler = s.BooleanField()
 
