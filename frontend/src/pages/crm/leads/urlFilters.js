@@ -99,7 +99,7 @@ export function etatDOuverture(params, telephone) {
     return { view, source, filtresGardes: brut != null, filters: readFiltersFromParams(params) }
   }
   let gardes = {}
-  try { gardes = JSON.parse(brut) } catch { /* session illisible : les défauts */ }
+  try { gardes = JSON.parse(brut) } catch { console.warn('urlFilters (etatDOuverture) : session illisible, filtres par défaut') }
   const neuf = !source.url && !source.session && !params.has('owner') && !params.has('equipe')
   return {
     view,
