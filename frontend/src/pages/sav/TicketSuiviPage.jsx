@@ -37,9 +37,8 @@ export default function TicketSuiviPage() {
 function PageDuLien() {
   const t = useT()
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | valid | invalid
+  const [status, setStatus] = useState('loading') // loading | valid | invalid | panne
   const [ticket, setTicket] = useState(null)
-  const [error, setError] = useState(null)
 
   const [note, setNote] = useState(0)
   const [commentaire, setCommentaire] = useState('')
@@ -57,10 +56,9 @@ function PageDuLien() {
       })
       .catch((err) => {
         if (!alive) return
-        setError(
-          err?.response?.data?.detail
-          || 'Ce lien de suivi est invalide ou introuvable.')
-        setStatus('invalid')
+        // PT-38 — seul un refus du serveur dit « lien mort » ; le reste est une panne, à réessayer.
+        const statut = err?.response?.status
+        setStatus(!statut || statut >= 500 || statut === 429 ? 'panne' : 'invalid')
       })
     return () => { alive = false }
   }, [token])
@@ -99,7 +97,15 @@ function PageDuLien() {
 
       {status === 'loading' && <p>{t('Chargement…')}</p>}
       {status === 'invalid' && (
-        <p role="alert" className="page-error">{t(error)}</p>
+        <p role="alert" className="page-error">
+          {t("Ce lien n'est plus valide. Répondez au message qui vous l'a transmis pour en recevoir un nouveau.")}
+        </p>
+      )}
+      {status === 'panne' && (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p>{t('Un souci de notre côté, réessayez dans un instant.')} {t('Votre lien de suivi reste valable.')}</p>
+          <Button onClick={() => window.location.reload()}>{t('Réessayer')}</Button>
+        </div>
       )}
 
       {status === 'valid' && ticket && (
@@ -186,7 +192,7 @@ function PageDuLien() {
               />
               {csatError && <p role="alert" className="page-error">{t(csatError)}</p>}
               <Button type="submit" disabled={!note || csatState === 'sending'}>
-                {t(csatState === 'sending' ? 'Envoi…' : 'Envoyer ma réponse')}
+                {t(csatState === 'sending' ? 'Envoi…' : csatState === 'error' ? 'Réessayer' : 'Envoyer ma réponse')}
               </Button>
             </form>
           )}

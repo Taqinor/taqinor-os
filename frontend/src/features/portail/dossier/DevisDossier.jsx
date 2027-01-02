@@ -37,7 +37,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
     } catch (err) {
       const recues = err?.response?.status < 500 ? err.response.data : null
       setErreurs(['motif', 'texte', 'detail'].some((c) => message(recues, c)) ? recues
-        : { detail: 'Votre réponse n’est pas partie. Réessayez, ou contactez-nous.' })
+        : { echec: true, detail: 'Votre réponse n’est pas partie. Réessayez, ou contactez-nous.' })
       setEnvoi(false)
     }
   }
@@ -68,7 +68,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
       {sous('texte')}
       {sous('detail')}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={envoi}>{t(refus ? 'Refuser ce devis' : 'Envoyer ma demande')}</Button>
+        <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : refus ? 'Refuser ce devis' : 'Envoyer ma demande')}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={onFermer}>{t('Annuler')}</Button>
       </div>
     </form>

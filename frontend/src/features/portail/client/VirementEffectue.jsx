@@ -44,7 +44,7 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
     } catch (err) {
       const recues = err?.response?.status < 500 ? err.response.data : null
       setErreurs(['date', 'montant', 'recu', 'detail'].some((c) => message(recues, c)) ? recues
-        : { detail: 'Votre annonce n’est pas partie. Réessayez, ou contactez-nous.' })
+        : { echec: true, detail: 'Votre annonce n’est pas partie. Réessayez, ou contactez-nous.' })
     } finally {
       setEnvoi(false)
     }
@@ -82,7 +82,7 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
       </label>
       {message(erreurs, 'detail') && <p role="alert" className="text-destructive">{t(message(erreurs, 'detail'))}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={envoi}>{t('Prévenir le bureau')}</Button>
+        <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : 'Prévenir le bureau')}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => setOuvert(false)}>{t('Annuler')}</Button>
       </div>
     </form>

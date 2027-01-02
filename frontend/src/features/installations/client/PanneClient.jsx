@@ -36,6 +36,7 @@ export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler =
       const statut = e?.response?.status
       const recues = statut && statut < 500 ? e.response.data : null
       setErreurs([champ, 'photo', 'detail'].some((c) => message(recues, c)) && statut !== 429 ? recues : {
+        echec: true,
         detail: statut === 429 ? "Trop d'essais à la suite. Réessayez dans une minute."
           : "Votre message n'est pas parti. Vérifiez votre connexion, puis réessayez.",
       })
@@ -63,7 +64,7 @@ export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler =
       {sous('photo')}
       {sous('detail')}
       <div className="ch-suivi__gestes">
-        <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>{t(envoi ? 'Envoi…' : bouton)}</button>
+        <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>{t(envoi ? 'Envoi…' : erreurs?.echec ? 'Réessayer' : bouton)}</button>
         {onAnnuler && (
           <button type="button" className="ch-suivi__autre" disabled={envoi} onClick={onAnnuler}>{t('Annuler')}</button>
         )}
