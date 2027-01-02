@@ -77,7 +77,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` de semaine | lundi…dimanche [prochain], le lundi | monday…sunday, next monday, on monday | prochaine date de ce jour, **J exclu** (dit un lundi : J+7) |
 | `jour` période | semaine prochaine ; ce week-end, ce weekend ; fin de semaine | next week ; this weekend ; end of week | lundi suivant (J exclu) ; J si J est samedi ou dimanche, sinon samedi suivant ; vendredi de la semaine courante (J si J est vendredi), samedi/dimanche → vendredi suivant |
 | `jour` décalage | dans N jour(s) / semaine(s) / mois (N ≥ 1 ; N en chiffres, ou en lettres de un à trente : « dans quinze jours », « dans vingt et un jours », « dans une semaine » — R3-047) | in N day(s) / week(s) / month(s) | J+N ; J+7N ; même quantième N mois plus tard, borné à la fin du mois |
-| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J, l'année dite sur la puce si ce n'est pas celle de J ; avec année passée : gardée + alerte `date_passee` |
+| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J, l'année dite sur la puce si ce n'est pas celle de J ou à plus de six mois ; avec année passée : gardée + alerte `date_passee` |
 | `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
 | `jour` nom du jour + numéro | lundi 11, le lundi 11, lundi 11 à 10h | monday 11 | le prochain 11 (numéro 1 à 31) ; jour de semaine discordant : le numéro gagne, `deux_jour` ; pas un numéro s'il est suivi d'une unité ou d'un nom (« lundi 18 panneaux », « lundi 18h », « vendredi 15 min ») |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
@@ -1075,7 +1075,7 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 | `plan_matin` | `heure_matin` 08:30 | aucun plan validé ce jour ET (tâches du jour + Proposé) ≥ 1 | `TACHES_PLAN_DU_JOUR` |
 | `relance` « Message de 15 h » | `relance_jour` 15:00 | `choisir_relance` rend un motif | `TACHES_RELANCE` |
 | `bilan_soir` | `heure_soir` 18:00 | plan validé ou ≥ 1 faite, et pas jour de revue | `TACHES_BILAN_SOIR` |
-| `revue_semaine` | `heure_soir`, jour `revue_semaine` (« auto » = dernier jour travaillé de la semaine) | à la place du bilan, jamais en plus | `TACHES_BILAN_SOIR` |
+| `revue_semaine` | `heure_soir`, jour `revue_semaine` (« auto » = dernier jour travaillé de la semaine) | à la place du bilan, jamais en plus ; revue déjà faite (chaque projet actif décidé cette semaine) : le bilan, pas la revue | `TACHES_BILAN_SOIR` |
 
 - **Dû** (`due(type, maintenant, prefs, fenetre)`) : tick du balayage dans [heure, heure + 15 min).
 - **Ramadan** (D-ATCH-10) : pendant la période saisie par la société, une heure hors de la fenêtre des messages

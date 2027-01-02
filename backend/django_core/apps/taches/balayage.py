@@ -40,6 +40,7 @@ from apps.taches import confidentialite
 from apps.taches.auth_jeton import _poser_societe
 from apps.taches.choix import CanalIncitation, ClePreference, ModeRythme, StatutProjet, StatutRappel, StatutTache
 from apps.taches.models.presence import ReglagesSociete
+from apps.taches.models.projets import RevueProjet
 from apps.taches.models.rythme import IncitationCoach, ReglagesRythme
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur import sollicitations as regles
@@ -265,6 +266,14 @@ def _envoyes_du_jour(user, jour):
         montre_le__isnull=False).values_list('type', flat=True))
 
 
+def _revue_faite(user, jour):
+    """Chaque projet actif a sa décision cette semaine : « La revue t'attend » n'a plus rien à demander."""
+    actifs = projets_de(user).filter(statut=StatutProjet.ACTIF)
+    decides = RevueProjet.objects.filter(company_id=user.company_id, proprietaire=user, semaine=sel.lundi_de(jour)) \
+        .exclude(decision='')
+    return decides.exists() and not actifs.exclude(pk__in=decides.values('projet_id')).exists()
+
+
 def _prefs_de_base(reglages, maintenant, envoyes):
     """Ce que `due` lit sans lire la journée : heures dites, jours travaillés, congé, pauses, plafond."""
     user, jour = reglages.proprietaire, maintenant.date()
@@ -277,7 +286,7 @@ def _prefs_de_base(reglages, maintenant, envoyes):
         heure_limite=heures['heure_limite'] or regles.HEURE_LIMITE_DEFAUT,
         revue_semaine=_revue(preferences.get(ClePreference.REVUE_SEMAINE, 'auto')),
         dernier_jour_travaille_semaine=jour in travailles and max(travailles) == jour,
-        jour_travaille=jour in travailles,
+        revue_faite=_revue_faite(user, jour), jour_travaille=jour in travailles,
         en_conge=_en_conge(jour, _conges(preferences.get(ClePreference.CONGES))),
         pauses=tuple(p.get('type') if isinstance(p, dict) else p for p in reglages.pauses_sollicitations or ()),
         plafond_atteint=regles.plafond_atteint(envoyes))
