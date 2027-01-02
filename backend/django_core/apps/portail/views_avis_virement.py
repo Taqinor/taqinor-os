@@ -20,6 +20,8 @@ class VirementEffectueRequete(serializers.Serializer):
     date = serializers.DateField()
     montant = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=1)
     recu = serializers.FileField(required=False, allow_null=True)
+    #: Question P — vrai : remplace l'annonce que le bureau n'a pas encore vérifiée.
+    corrige = serializers.BooleanField(required=False, default=False)
 
 
 class VirementEffectueReponse(serializers.Serializer):
@@ -69,7 +71,7 @@ class AvisVirementMixin:
         try:
             avis = avis_virement.annoncer(
                 facture, corps.validated_data['date'], corps.validated_data['montant'],
-                corps.validated_data.get('recu'))
+                corps.validated_data.get('recu'), corps.validated_data['corrige'])
         except avis_virement.AvisRefuse as refus:
             if refus.champ:
                 raise ValidationError({refus.champ: str(refus)})
@@ -78,10 +80,8 @@ class AvisVirementMixin:
                            status=status.HTTP_201_CREATED)
         if getattr(avis, 'rejoue', False):  # RES-3 — déjà noté, le bureau déjà prévenu
             return reponse
-        _auditer_portail(AuditLog.Action.CREATE, request, instance=avis,
-                         detail=f'Virement annoncé pour la facture {facture.reference}')
-        services.notifier_demande_client(
-            company, client_id, 'virement annoncé',
-            f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
-            lien=f'/ventes/factures?facture={facture.pk}')
+        corrige = getattr(avis, 'corrige', False)
+        _auditer_portail(AuditLog.Action.UPDATE if corrige else AuditLog.Action.CREATE, request, instance=avis,
+                         detail=f'Virement {"corrigé" if corrige else "annoncé"} pour la facture {facture.reference}')
+        avis_virement.prevenir(avis, company, client_id)
         return reponse

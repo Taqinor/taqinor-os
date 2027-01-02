@@ -262,12 +262,16 @@ const EXACTES = {
   'Date du virement': 'تاريخ التحويل',
   'Montant viré (MAD)': 'المبلغ المحوَّل (بالدرهم)',
   'Photo ou PDF du reçu (facultatif)': 'صورة أو ملف PDF للوصل (اختياري)',
+  'Corriger mon annonce': 'تصحيح إشعاري',
+  'Envoyer la correction': 'إرسال التصحيح',
+  'Autre photo ou PDF du reçu (facultatif : le premier est gardé)': 'صورة أخرى أو ملف PDF للوصل (اختياري: نحتفظ بالأول)',
+  'Nous avons déjà vérifié votre annonce : elle ne se corrige plus. Rechargez la page, ou contactez-nous.': 'لقد تحققنا من إشعاركم: لم يعد تصحيحه ممكنًا. أعيدوا تحميل الصفحة أو اتصلوا بنا.',
   'Prévenir le bureau': 'إخبار المكتب',
   "Votre annonce n'est pas partie. Réessayez, ou contactez-nous.": 'لم يُرسل إشعاركم. أعيدوا المحاولة أو اتصلوا بنا.',
   'Vérifiez la date du virement.': 'تحققوا من تاريخ التحويل.',
   "Ce jour n'est pas encore passé : indiquez la date du virement.": 'لم يحن هذا اليوم بعد: أدخلوا تاريخ التحويل.',
-  'Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. Pour le corriger, contactez-nous.':
-    'سبق أن أخبرتمونا بتحويل لهذه الفاتورة: نحن نتحقق منه. لتصحيحه اتصلوا بنا.',
+  'Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. Pour le corriger, rechargez la page.':
+    'سبق أن أخبرتمونا بتحويل لهذه الفاتورة: نحن نتحقق منه. لتصحيحه أعيدوا تحميل الصفحة.',
   'Aucun document pour le moment.': 'لا توجد وثائق حاليًا.',
   'Vos garanties': 'ضماناتكم',
   'Reçu de paiement, avance': 'وصل أداء، تسبيق',

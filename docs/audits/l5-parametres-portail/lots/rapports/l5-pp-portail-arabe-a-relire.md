@@ -267,7 +267,11 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Votre annonce n'est pas partie. Réessayez, ou contactez-nous. | <span dir="rtl">لم يُرسل إشعاركم. أعيدوا المحاولة أو اتصلوا بنا.</span> | |
 | Vérifiez la date du virement. | <span dir="rtl">تحققوا من تاريخ التحويل.</span> | |
 | Ce jour n'est pas encore passé : indiquez la date du virement. | <span dir="rtl">لم يحن هذا اليوم بعد: أدخلوا تاريخ التحويل.</span> | |
-| Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. Pour le corriger, contactez-nous. | <span dir="rtl">سبق أن أخبرتمونا بتحويل لهذه الفاتورة: نحن نتحقق منه. لتصحيحه اتصلوا بنا.</span> | |
+| Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. Pour le corriger, rechargez la page. | <span dir="rtl">سبق أن أخبرتمونا بتحويل لهذه الفاتورة: نحن نتحقق منه. لتصحيحه أعيدوا تحميل الصفحة.</span> | |
+| Corriger mon annonce | <span dir="rtl">تصحيح إشعاري</span> | |
+| Envoyer la correction | <span dir="rtl">إرسال التصحيح</span> | |
+| Autre photo ou PDF du reçu (facultatif : le premier est gardé) | <span dir="rtl">صورة أخرى أو ملف PDF للوصل (اختياري: نحتفظ بالأول)</span> | |
+| Nous avons déjà vérifié votre annonce : elle ne se corrige plus. Rechargez la page, ou contactez-nous. | <span dir="rtl">لقد تحققنا من إشعاركم: لم يعد تصحيحه ممكنًا. أعيدوا تحميل الصفحة أو اتصلوا بنا.</span> | |
 | Aucun document pour le moment. | <span dir="rtl">لا توجد وثائق حاليًا.</span> | |
 | Vos garanties | <span dir="rtl">ضماناتكم</span> | |
 | Reçu de paiement, avance | <span dir="rtl">وصل أداء، تسبيق</span> | |
