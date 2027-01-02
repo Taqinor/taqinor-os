@@ -120,12 +120,21 @@ export default function ComptesPortailAdmin() {
 
   const creer = async () => {
     if (!clientChoisi) return
+    // F2 — rien ne s'écrit avant le « oui » : annuler ne laisse aucune ligne.
+    const choisi = clients.find((c) => String(c.id) === String(clientChoisi))
+    const ligne = rows.find((r) => String(r.client) === String(clientChoisi))
+    if (ligne?.identifiant) { toast.success('Ce client a déjà un accès'); return }
+    if (estAdmin && choisi && !choisi.email) {
+      toast.error("Ajoutez l'adresse e-mail du client avant d'ouvrir son accès : le mot de passe temporaire part par e-mail.")
+      return
+    }
+    if (estAdmin && !(await confirmerOuverture(ligne ?? { client_nom: choisi && designer(choisi) }))) return
     try {
       const row = (await portailApi.admin.comptes.creer({ client: clientChoisi })).data
       setClientChoisi('')
       load()
-      // PT-47 — une ligne n'ouvre rien : l'accès s'ouvre dans la foulée, confirmé.
-      if (estAdmin && row?.id && !row.identifiant) await provisionner(row)
+      // PT-47 — une ligne n'ouvre rien : l'accès s'ouvre dans la foulée.
+      if (estAdmin && row?.id && !row.identifiant) await ouvrir(row)
       else toast.success(row?.identifiant ? 'Ce client a déjà un accès' : "Client ajouté. Un administrateur doit encore ouvrir son accès.")
     } catch (e) {
       toast.error(
@@ -165,13 +174,16 @@ export default function ComptesPortailAdmin() {
     load()
   }
 
-  const provisionner = async (row) => {
-    if (!(await confirm({
-      title: `Ouvrir l'accès de ${nommer(row)} ?`,
-      description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche.',
-      confirmLabel: 'Ouvrir l’accès',
-      destructive: false,
-    }))) return
+  const confirmerOuverture = (row) => confirm({
+    title: `Ouvrir l'accès de ${nommer(row)} ?`,
+    description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche.',
+    confirmLabel: 'Ouvrir l’accès',
+    destructive: false,
+  })
+
+  const provisionner = async (row) => { if (await confirmerOuverture(row)) await ouvrir(row) }
+
+  const ouvrir = async (row) => {
     setBusyId(row.id)
     try {
       montrer(row, (await portailApi.admin.comptes.provisionnerAcces(row.id)).data)
@@ -258,12 +270,12 @@ export default function ComptesPortailAdmin() {
               <Send /> Renvoyer les identifiants
             </Button>
           ) : (
-            <Button variant="outline" size="sm" disabled={busyId === row.id}
+            <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
                     onClick={() => provisionner(row)}>
               <KeyRound /> Ouvrir l'accès
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={busyId === row.id}
+          <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
                   onClick={() => copierLien(row)}
                   aria-label={`Copier l'adresse de connexion pour ${row.email || row.client}`}>
             <Link2 /> Copier l'adresse de connexion
@@ -280,6 +292,7 @@ export default function ComptesPortailAdmin() {
         identifiant et un mot de passe temporaire. Si l'e-mail ne part pas,
         l'écran le dit et propose de le renvoyer. L'interrupteur « Accès »
         ferme tout de suite l'espace du client, même s'il est connecté.
+        {!estAdmin && ' Ouvrir ou rouvrir un accès, renvoyer les identifiants et copier l\'adresse sont réservés à un administrateur ; vous pouvez fermer un accès.'}
       </p>
 
       <Card className="p-4">

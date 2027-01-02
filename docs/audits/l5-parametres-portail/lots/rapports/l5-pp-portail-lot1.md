@@ -184,6 +184,59 @@ Choix faits :
 - Joué sur le vrai serveur d'essai : envoyer, copier, couper, puis rouvrir le lien coupé (rien ne s'ouvre). Aucun message n'est parti.
 - Base d'essai créée sans rejouer les migrations : leur SQL a été relu, pas exécuté. Chromium seulement, ni Safari ni vrai téléphone.
 
+## Liens morts, accessibilité, réseau lent (02/01/2027, soir)
+
+`origin/main` est fusionné (PR 1832 comprise). Trois sujets, chacun avec ses tests.
+
+### 1. Liens morts
+**VC-9 corrigé** : une adresse de l'API contenant un caractère nul rend le même 404 qu'une adresse inconnue, sur toute l'API. Aucune autre page de ce lot ne s'écarte du refus neutre ; les autres écarts du tableau sont chez leurs propriétaires.
+
+### 2. Accessibilité : chaque page par lien et le portail à onglets
+Contrôle automatique (axe, règles WCAG AA) en clair, en sombre et, pour les pages par lien, en arabe ; puis clavier seul, texte doublé et contraste mesuré sur l'image.
+
+| | Constat | État |
+|---|---|---|
+| A11Y-1 | Suivi, ticket, compte rendu, invitation : pas de zone « contenu principal », et pas de titre de niveau 1 sur le ticket ni sur certains liens morts | Corrigé |
+| A11Y-2 | Ouvrir, envoyer ou annuler un formulaire renvoyait le clavier en haut de la page | Corrigé : le clavier va au premier champ, à la réponse, ou revient au bouton |
+| A11Y-3 | Plusieurs boutons portaient le même nom (« Voir le devis (PDF) », « J'ai effectué le virement », « Voir le suivi », « Télécharger ») ; le commentaire de satisfaction n'en avait pas | Corrigé : chacun nomme son devis, sa facture, son chantier ou son document |
+| A11Y-4 | Portail à onglets : listes de devis, factures, chantiers, documents et demandes mal formées, donc non annoncées comme listes | Corrigé |
+| A11Y-5 | Le pied « WhatsApp / Appeler » pouvait cacher le champ atteint au clavier ; il fallait passer les 11 onglets avant le contenu | Corrigé : marge de défilement, et lien « Aller au contenu » |
+| A11Y-6 | Page de suivi et compte rendu : le texte ignorait la taille choisie dans le navigateur ; à 200 %, des boutons et montants sortaient de leur carte (suivi, dossier, portail) | Corrigé. À taille normale, la page de suivi est identique au pixel près (390 et 360 px) |
+| A11Y-7 | En arabe, six noms lus par le lecteur d'écran restaient en français | Corrigé, à relire avec le reste |
+| A11Y-8 | « étape 3 sur 7 » trop pâle : 4,2 en clair et 3,6 en sombre, pour 4,5 demandé ; étoiles de satisfaction presque invisibles | Corrigé |
+| A11Y-9 | Page du ticket : le texte touchait le bord du téléphone | Corrigé |
+| A11Y-10 | En arabe, l'adresse de la société restait à gauche | Corrigé |
+
+Après correction, axe ne signale plus rien sur ces pages. Captures : `captures-vie-client/7-…` (200 %) et `8-…` (arabe).
+
+### 3. Réseau lent ou coupé au téléphone
+Chaque geste joué sur le serveur d'essai : réseau coupé, réponse perdue après l'enregistrement, page rechargée, photo de 3,5 Mo à 60 Ko/s.
+
+| | Avant | Après |
+|---|---|---|
+| RES-1 | La page rechargée perdait tout le texte saisi | Panne, réponse, virement, réponse au devis, date et demande SAV du portail : le texte revient |
+| RES-2 | Une réponse au ticket renvoyée s'écrivait deux fois | Une seule fois ; une photo ajoutée au second envoi est gardée |
+| RES-3 | Un virement annoncé puis renvoyé était refusé | La même annonce est reconnue ; un autre montant ou une autre date reste refusé |
+| RES-4 | Une réponse au devis renvoyée était refusée | Reconnue, une seule note |
+| RES-5 | Une photo de 3,5 Mo ne partait jamais (arrêt à 20 s) ; le message disait « pas parti » sans le savoir | Photo réduite, partie en 8 à 9 s, deux minutes accordées ; le message dit qu'on ne sait pas et que renvoyer est sans risque |
+| RES-6 | Portail à onglets : demande SAV, justificatif et demande sur contrat renvoyés comptaient deux fois | Une seule fois dans l'heure. Deux photos différentes du même nom restent deux documents |
+
+### Limites
+- Une photo choisie n'est pas gardée si la page se recharge : le navigateur ne le permet pas ; le texte, si.
+- Un client qui **modifie** son texte avant de renvoyer une panne fait une nouvelle demande (trois au plus par 24 h).
+- RES-6 : seule la demande SAV a été rejouée au navigateur ; justificatif et contrat sont tenus par les tests.
+- Ni vrai lecteur d'écran, ni Safari, ni vrai téléphone : Chromium seulement. Le portail à onglets en arabe n'a pas été contrôlé.
+- Une phrase (« Aucune réponse… ») et six noms arabes de plus à relire.
+- Signature du devis, `/payer` et salle de vente : hors de ce lot, non contrôlés ici.
+
+### Vérifié
+- Django `apps.portail`, `apps.sav`, `core` : 5 575 tests, 7 rouges. Un venait de RES-3 (`test_pt24_lien_dossier` attendait l'ancien refus) : test mis à jour, puis `apps.portail` et VC-9 relancés, 570 verts. Les 6 autres, tous dans `core`, sont rouges aussi ici sur `origin/main` sans mon travail.
+- Écrans, suite entière : `vitest` 20 703 verts ; `node --test src/api` : 180 verts.
+- `backend-lint-fast` : 59 gardes OK ; `check_openapi_schema.py` et `check_openapi_shapes.py` OK.
+- Contraste remesuré après correction : aucun texte actif sous le seuil, en clair et en sombre (suivi et ticket).
+
+Questions J à M : toujours en attente du fondateur. Aucune nouvelle.
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.

@@ -198,6 +198,7 @@ const portailApi = {
     // PT-44 — les liens remis aux clients ; l'adresse n'y est jamais (AUD141).
     liensEnvoyes: {
       liste: () => api.get('/portail/liens-envoyes/'),
+      remettreSuivi: (interventionId) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, {}),
       couperSuivi: (interventionId) => api.delete(`/portail/liens-envoyes/suivi/${interventionId}/`),
     },
     comptes: {
@@ -217,6 +218,8 @@ const portailApi = {
     acceptationsDevis: {
       liste: (params) => api.get('/portail/acceptations-devis-portail/', { params }),
     },
+    // BUR-5 — les virements que les clients disent avoir faits.
+    virementsAnnonces: { liste: () => api.get('/portail/virements-annonces/') },
     paiementsFacture: {
       liste: (params) => api.get('/portail/paiements-facture-portail/', { params }),
       rapprocher: (id, payload) =>

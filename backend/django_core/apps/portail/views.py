@@ -30,7 +30,7 @@ from rest_framework.response import Response
 from authentication.mixins import TenantMixin
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, non_blanc
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminRole, IsResponsableOrAdmin,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole, IsResponsableOrAdmin,
 )
 
 from . import services
@@ -60,8 +60,11 @@ logger = logging.getLogger('portail.acces')
 
 
 class _PortailBaseViewSet(TenantMixin, viewsets.ModelViewSet):
-    """Base : société scopée + accès Administrateur/Responsable uniquement."""
-    permission_classes = [IsResponsableOrAdmin]
+    """Base : société scopée + accès Administrateur/Responsable uniquement.
+
+    BUR-1 — ``IsResponsableOrAdmin`` laisse passer tout rôle qui écrit dans le module
+    (Commercial, Technicien) ; le palier de l'écran est donc exigé ici aussi."""
+    permission_classes = [IsAdminOrResponsableTier, IsResponsableOrAdmin]
     parser_classes = [JSONParser]  # ENF6 (D2) — aucun upload par défaut
 
 
@@ -390,7 +393,7 @@ class PaiementFacturePortailViewSet(_PortailBaseViewSet):
     @extend_schema(request=_RAPPROCHER, responses=PaiementFacturePortailSerializer)
     # AARG8 (D-ASEC-VER-1) — crée un Paiement : exige en plus `encaisser`.
     @action(detail=True, methods=['post'], permission_classes=[
-        IsResponsableOrAdmin, HasPermissionOrLegacy('encaisser')])
+        IsAdminOrResponsableTier, IsResponsableOrAdmin, HasPermissionOrLegacy('encaisser')])
     def rapprocher(self, request, pk=None):
         from apps.ventes.services import AcompteAvantDelaiLegal
 
@@ -491,7 +494,7 @@ class JalonChantierPortailViewSet(_PortailBaseViewSet):
     # neuve ne doit pas monter la dette du scanner YRBAC4.
     @extend_schema(request=None, responses=JalonChantierPortailSerializer)
     @action(detail=True, methods=['post'],
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsAdminOrResponsableTier, IsResponsableOrAdmin])
     def marquer_non_atteint(self, request, pk=None):
         """ADOC129 — correction tracée d'un jalon marqué atteint à tort."""
         jalon = self.get_object()
@@ -572,7 +575,7 @@ class DemandeTicketPortailViewSet(_PortailBaseViewSet):
 
     @extend_schema(request=_TICKET_ID, responses=DemandeTicketPortailSerializer)
     @action(detail=True, methods=['post'], url_path='lier-ticket',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsAdminOrResponsableTier, IsResponsableOrAdmin])
     def lier_ticket(self, request, pk=None):
         """ADOC118 — corrige le ticket SAV lié tant que la demande n'est ni
         résolue ni refusée (409 sinon) ; même borne que la prise en charge."""
@@ -590,7 +593,7 @@ class DemandeTicketPortailViewSet(_PortailBaseViewSet):
         return Response(self.get_serializer(demande).data)
 
     @extend_schema(request=_MOTIF_REFUS, responses=DemandeTicketPortailSerializer)
-    @action(detail=True, methods=['post'], permission_classes=[IsResponsableOrAdmin])
+    @action(detail=True, methods=['post'], permission_classes=[IsAdminOrResponsableTier, IsResponsableOrAdmin])
     def refuser(self, request, pk=None):
         """ASOC98 — refus motivé (le client lit « Refusée » et le motif) ;
         même borne 409 que ``lier-ticket`` sur une demande close."""
