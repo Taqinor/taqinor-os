@@ -175,13 +175,14 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     })
   })
 
-  it('une ligne en vieux retard, DÉPLIÉE, garde « Confier » et « Classer » sous « ⋯ », et « Confier » s’ouvre sans la refermer', () => {
+  it('une ligne en vieux retard, DÉPLIÉE, garde « Classer » et « Confier » dans ses colonnes, et « Confier » s’ouvre sans la refermer', () => {
     monter({ ...etapeDeType('suivi_appel', 'appel'), overdue: true, jours_ouvres_retard: 5 })
     fireEvent.click(document.querySelector('.cs-ligne__phrase'))
     expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
     fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
     const noms = [...screen.getByRole('group', { name: 'Plus de gestes' }).querySelectorAll('button')].map((b) => b.textContent)
-    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', 'Noter', 'Confier', 'Classer'])
+    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', 'Noter'])
+    expect([...document.querySelectorAll('.cs-ligne__gestes > [data-code]')].map((b) => b.textContent)).toEqual(['Appeler', 'Classer', 'Confier', 'Reporter'])
     fireEvent.click(screen.getByRole('button', { name: 'Confier' }))
     expect(screen.getByRole('button', { name: 'Confier la fiche' })).toBeInTheDocument()
     expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
@@ -529,7 +530,8 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-12T09:00:00Z') })
     monter(etapeDeType('contact_appel', 'appel'), { joursOuvres: SEMAINES.lundi[1] })
     fireEvent.click(document.querySelector('.cs-ligne__phrase'))
-    fireEvent.click(within(document.querySelector('[data-dessous]')).getByRole('button', { name: 'Reporter' }))
+    // Un seul « Reporter » sous les yeux : celui de la ligne.
+    fireEvent.click(screen.getByRole('button', { name: 'Reporter' }))
     expect(screen.getAllByTestId('reporter-rapide')).toHaveLength(1)
     expect(screen.queryByLabelText('Reporter au')).toBeNull()
   })

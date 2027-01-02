@@ -507,8 +507,7 @@ describe('LigneSuivi — le focus', () => {
     annuler.focus()
     fireEvent.click(annuler)
     await waitFor(() => expect(within(zone()).queryByRole('button', { name: 'Annuler' })).toBeNull())
-    const reporter = within(zone()).getByRole('button', { name: 'Reporter' })
-    expect(reporter).toHaveFocus()
+    expect(bouton('Reporter')).toHaveFocus()
   })
 
   it('Échap pendant la saisie du motif d’arrêt ne perd pas le motif tapé', () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ouvrirLigne } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesWidgetHarness'
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 /* SUIVI-BLOCAGE (30/09/2026) — « après le script d'appel, ça bloque ».
@@ -112,7 +112,7 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
     expect(screen.getByText('Où en est le devis ?')).toBeInTheDocument()
     // Aucune réponse d'appel sur une tâche qui n'en est pas un.
     expect(screen.queryByRole('button', { name: 'Répondeur' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Devis envoyé — passer à la suite' }))
+    fireEvent.click(within(document.querySelector('[data-dessous]')).getByRole('button', { name: 'Devis envoyé — passer à la suite' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledWith(devis.id, {}))
   })

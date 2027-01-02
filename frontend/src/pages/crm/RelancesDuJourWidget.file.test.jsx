@@ -409,6 +409,8 @@ const bouton = (etape, nom) => within(ligne(etape)).getByRole('button', { name: 
 const cliquer = (etape, nom) => fireEvent.click(bouton(etape, nom))
 const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
 /** Les gestes d'une ligne : tous ses boutons, hors le nom du lead. */
+/** L5S-286 — les gestes que la ligne ouverte garde dans ses colonnes ; `gestes` : ceux de son panneau. */
+const colonnes = (etape) => [...ligne(etape).querySelectorAll('.cs-ligne__gestes > [data-code]')].map((b) => b.textContent.trim())
 const gestes = (etape) => within(ligne(etape).querySelector('[data-dessous]')).getAllByRole('button')
   .filter((b) => !b.textContent.includes(etape.lead_nom))
   .map((b) => b.textContent.trim())
@@ -447,21 +449,22 @@ describe('la ligne dans la file — ce qui se lit', () => {
 })
 
 describe('la ligne dans la file — les gestes offerts', () => {
-  it('un appel : script, Appeler, WhatsApp, Reporter, Pièce reçue, Sauter, Fait', async () => {
+  it('L5S-286 un appel ouvert : ses quatre gestes sur la ligne ; dans le panneau, ceux qu’elle ne montre pas', async () => {
     await ouvrirFile()
-    expect(gestes(APPEL)).toEqual(
-      ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue', 'Sauter', 'Fait'])
+    expect(colonnes(APPEL)).toEqual(['Appeler', 'Pas joint', 'Il a répondu', 'Reporter'])
+    expect(gestes(APPEL)).toEqual(['Script d’appel', 'WhatsApp', 'Pièce reçue', 'Sauter', 'Fait'])
   })
 
-  it('un message : proposer la visite, Appeler, WhatsApp, Reporter, Sauter, Fait', async () => {
+  it('L5S-286 un message ouvert : ses quatre gestes sur la ligne ; le panneau garde « Appeler »', async () => {
     await ouvrirFile()
-    expect(gestes(MESSAGE_JOIGNABLE)).toEqual(
-      ['Proposer la visiteSemez la visite', 'Appeler', 'WhatsApp', 'Reporter', 'Sauter', 'Fait'])
+    expect(colonnes(MESSAGE_JOIGNABLE)).toEqual(['WhatsApp', 'Sans réponse', 'Il a répondu', 'Reporter'])
+    expect(gestes(MESSAGE_JOIGNABLE)).toEqual(['Proposer la visiteSemez la visite', 'Appeler', 'Sauter', 'Fait'])
   })
 
   it('constat : une tâche n\'offre pas « Sauter »', async () => {
     await ouvrirFile()
-    expect(gestes(TACHE)).toEqual(['Appeler', 'WhatsApp', 'Reporter', 'Fait'])
+    expect(gestes(TACHE)).toEqual(['Appeler', 'WhatsApp', 'Fait'])
+    expect(colonnes(TACHE).at(-1)).toBe('Reporter')
   })
 
   it('constat : aucun « Annuler » dans la file avant un geste', async () => {

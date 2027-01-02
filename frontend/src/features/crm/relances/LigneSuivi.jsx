@@ -252,7 +252,7 @@ export default function LigneSuivi(props) {
     focusRef.current = false
     racine.current?.querySelector('.cs-ligne__hors :is(input, button, textarea, select):not(:disabled)')?.focus()
   }, [hors])
-  const { ligne, menu, menuOuvert, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
+  const { ligne, menu, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
 
   const apresContact = () => {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
@@ -292,6 +292,8 @@ export default function LigneSuivi(props) {
       // « Appeler » ouvre le panneau d'appel AVANT de composer (CAD152).
       apresContact()
       setAppel(Boolean(etape.lead_telephone))
+      // Déjà ouverte, la ligne remonte son panneau pour le montrer en appel.
+      if (ouvert) setMontage((n) => n + 1)
       ouvrir()
     } else if (code === 'whatsapp') {
       apresContact()
@@ -300,7 +302,12 @@ export default function LigneSuivi(props) {
       else ouvrir()
     } else if (offre[code].panneau) { setRefus(''); setHors(code) }
     else if (code === 'email') ouvrirPanneau([offre.email.libelle])
-    else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
+    else if (code === 'reporter') {
+      // Ligne ouverte : le bouton du panneau est déjà là, il répond sans que la ligne se remonte.
+      const bouton = dessous.current?.querySelector('[data-geste="reporter"]:not(:disabled)')
+      if (bouton) bouton.click()
+      else ouvrirPanneau([offre.reporter.libelle])
+    }
     else if (code === 'passer') disposition.passer(etape.id)
     else if (code === 'sauter') ouvrirPanneau([offre.sauter.libelle])
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
@@ -343,6 +350,9 @@ export default function LigneSuivi(props) {
   }
   const aDroite = Boolean(disposition?.large)
   const appelEnCours = Boolean(ouvert && enAppel && actionsAppel)
+  // L5S-286 (maquette) — ouverte, la ligne garde ses gestes ; son panneau ne répète pas ceux qu'elle montre. Pendant
+  // l'appel, les issues les remplacent ; la fiche d'exemple montre tous ses gestes dans son panneau.
+  const gestesVisibles = !ouvert || (!appelEnCours && !etape.exemple)
   // Étroite : l'appel monte en haut de l'écran ; numéro, script et issues y tiennent ensemble (`.cs-appel`).
   useEffect(() => {
     if (!appelEnCours || aDroite) return undefined
@@ -393,8 +403,7 @@ export default function LigneSuivi(props) {
         </div>
         {actif && (
           <div className="cs-ligne__gestes">
-            {/* Ouverte, la ligne montre ses gestes dans le panneau : jamais deux fois. */}
-            {!ouvert && ligne.map((code, i) => {
+            {gestesVisibles && ligne.map((code, i) => {
               if (!code) return <span key={i} />
               const Icone = ICONES[code]
               const lien = code === 'appeler' ? lienAppel : null
@@ -418,7 +427,7 @@ export default function LigneSuivi(props) {
             })}
             <MenuPlus
               nom={etape.lead_nom}
-              entrees={(ouvert ? menuOuvert : menu).map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
+              entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
             >
               {/* « Arrêter le suivi » n'est jamais l'action suivante : il ne porte pas le doré. */}
               <SansDore.Provider value>{pied}</SansDore.Provider>
@@ -484,7 +493,7 @@ export default function LigneSuivi(props) {
             panneauAppelInitial={appel}
             onPanneauAppel={setEnAppel}
             issuesAppel={actionsAppel ? (!aDroite && <GrilleIssues actions={actionsAppel} onAction={agirAppel} />) : undefined}
-            dansLigne sansDore={!tientDore}
+            dansLigne sansDore={!tientDore} gestesSurLigne={gestesVisibles ? ligne : undefined}
           />
         </ul>
       )}

@@ -17,7 +17,7 @@ const CLE_ETAPE_DEVIS = 'devis'
 
 export default function BarreGestes({
   etape, type, busy, navigate, ancre, carteDoree, toucheEmail, toucheMessage,
-  faitVerrouille, sauterVerrouille,
+  faitVerrouille, sauterVerrouille, gestesSurLigne = [],
   ouvrirPanneauAppel, onOuvrirMessage, setTexteOuvert, setPanel, setParAppel,
 }) {
   // VISCAD6-B — l'étape de filet « devis parti » porte une action de plus
@@ -37,11 +37,15 @@ export default function BarreGestes({
   const oppose = !toucheEmail && !!etape.lead_ne_plus_contacter
   const sansNumeroWhatsApp = !toucheEmail && !(etape.lead_whatsapp || etape.lead_telephone)
 
+  // L5S-286 — un geste déjà sur la ligne, au-dessus, ne se montre pas une seconde fois ici. Il reste dans la page,
+  // caché : la ligne le presse pour ouvrir son panneau.
+  const double = (code) => gestesSurLigne.includes(code)
+
   return (
     <>
       <div className="mt-2 flex flex-wrap justify-end gap-1.5">
         <Button
-          size="sm" variant="outline" disabled={busy || !etape.lead_telephone}
+          size="sm" variant="outline" disabled={busy || !etape.lead_telephone} hidden={double('appeler')}
           onClick={ouvrirPanneauAppel} data-aide={ancre('noter-appel')}
           title="Ouvre le script et les questions avant de composer le numéro."
         >
@@ -51,21 +55,21 @@ export default function BarreGestes({
             la modale WhatsApp : son bouton déplie le texte de l'e-mail. */}
         {toucheEmail ? (
           <Button
-            size="sm" variant="outline" disabled={busy}
+            size="sm" variant="outline" disabled={busy} hidden={double('email')}
             onClick={() => setTexteOuvert(true)}
           >
             <Mail className="size-3.5" /> E-mail
           </Button>
         ) : !oppose && (
           <Button
-            size="sm" variant="outline" disabled={busy || sansNumeroWhatsApp}
+            size="sm" variant="outline" disabled={busy || sansNumeroWhatsApp} hidden={double('whatsapp')}
             onClick={() => onOuvrirMessage(etape)} data-aide={ancre('envoyer-whatsapp')}
           >
             <MessageCircle className="size-3.5" /> WhatsApp
           </Button>
         )}
         <Button
-          size="sm" variant="outline" disabled={busy}
+          size="sm" variant="outline" disabled={busy} hidden={double('reporter')}
           onClick={() => setPanel('reporter')} data-aide={ancre('fixer-rappel')} data-geste="reporter"
         >
           <Clock3 className="size-3.5" /> Reporter

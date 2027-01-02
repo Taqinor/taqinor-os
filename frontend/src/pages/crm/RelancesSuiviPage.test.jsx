@@ -1131,6 +1131,7 @@ const controles = (etape) => {
 }
 const cliquer = (etape, nom) => fireEvent.click(within(rangee(etape)).getByRole('button', { name: nom }))
 const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
+const colonnes = (etape) => [...rangee(etape).querySelectorAll('.cs-ligne__gestes > [data-code]')].map((b) => b.textContent.trim())
 const gestes = (etape) => within(rangee(etape).querySelector('[data-dessous]')).queryAllByRole('button')
   .filter((b) => !b.textContent.includes(etape.lead_nom))
   .map((b) => b.textContent.trim())
@@ -1170,20 +1171,19 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
 
   it('un appel', async () => {
     await ouvrirSuivi()
-    expect(gestes(APPEL_J)).toEqual(
-      ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue', 'Sauter', 'Fait'])
+    expect(colonnes(APPEL_J)).toEqual(['Appeler', 'Pas joint', 'Il a répondu', 'Reporter'])
+    expect(gestes(APPEL_J)).toEqual(['Script d’appel', 'WhatsApp', 'Pièce reçue', 'Sauter', 'Fait'])
     expect(within(controles(APPEL_J)).getByRole('button', { name: 'Arrêter le suivi' })).toBeInTheDocument()
   })
 
   it('un message', async () => {
     await ouvrirSuivi()
-    expect(gestes(MESSAGE_J)).toEqual(
-      ['Proposer la visiteSemez la visite', 'Appeler', 'WhatsApp', 'Reporter', 'Sauter', 'Fait'])
+    expect(gestes(MESSAGE_J)).toEqual(['Proposer la visiteSemez la visite', 'Appeler', 'Sauter', 'Fait'])
   })
 
   it('constat : une tâche n\'offre pas « Sauter »', async () => {
     await ouvrirSuivi()
-    expect(gestes(TACHE_J)).toEqual(['Appeler', 'WhatsApp', 'Reporter', 'Fait'])
+    expect(gestes(TACHE_J)).toEqual(['Appeler', 'WhatsApp', 'Fait'])
   })
 
   it('constat : une étape faite aujourd\'hui offre « Annuler » mais pas « Arrêter la cadence »', async () => {
@@ -1198,8 +1198,8 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
     await ouvrirSuivi()
     activerOnglet('Demain')
     await waitFor(() => expect(rangee(FUTURE)).toBeDefined())
-    expect(gestes(FUTURE)).toEqual(
-      ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue'])
+    expect(colonnes(FUTURE)).toEqual(['Appeler', 'Reporter'])
+    expect(gestes(FUTURE)).toEqual(['Script d’appel', 'WhatsApp', 'Pièce reçue'])
     expect(within(rangee(FUTURE)).getByTestId('touche-en-avance')).toBeInTheDocument()
   })
 })

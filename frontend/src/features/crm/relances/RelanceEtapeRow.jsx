@@ -132,6 +132,8 @@ export default function RelanceEtapeRow({
   whatsappExemple = false,
   // Dépliée sous une ligne de la file : le nom, la phrase et le score y sont déjà dits.
   dansLigne = false,
+  // L5S-286 — dans la file : les codes des gestes que la ligne ouverte montre déjà au-dessus.
+  gestesSurLigne,
   // L5S-155 — la file sait quand le panneau d'appel est ouvert, et y pose les issues de l'étape.
   onPanneauAppel = null, issuesAppel,
   // L5S-212 — dans la file : vrai quand une autre ligne ouverte tient le doré.
@@ -304,7 +306,11 @@ export default function RelanceEtapeRow({
   const annulerPanneau = () => { gesteARendre.current = panel; fermer() }
   useEffect(() => {
     if (!gesteARendre.current || panel) return
-    racine.current?.querySelector(`[data-geste="${gesteARendre.current}"]`)?.focus()
+    // Le geste est peut-être sur la ligne, au-dessus : c'est alors lui qui reçoit le focus.
+    const surLigne = gestesSurLigne?.includes(gesteARendre.current)
+    ;(surLigne
+      ? racine.current?.closest('.cs-ligne')?.querySelector(`[data-code="${gesteARendre.current}"]`)
+      : racine.current?.querySelector(`[data-geste="${gesteARendre.current}"]`))?.focus()
     gesteARendre.current = ''
   })
 
@@ -624,7 +630,7 @@ export default function RelanceEtapeRow({
           etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre}
           carteDoree={carteDoree || eteint}
           toucheEmail={toucheEmail} toucheMessage={toucheMessage}
-          faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille}
+          faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille} gestesSurLigne={gestesSurLigne}
           ouvrirPanneauAppel={ouvrirPanneauAppel} onOuvrirMessage={onOuvrirMessage}
           setTexteOuvert={setTexteOuvert} setPanel={(p) => (p === 'reporter' && onReporterLigne ? onReporterLigne() : setPanel(p))} setParAppel={setParAppel}
         />
