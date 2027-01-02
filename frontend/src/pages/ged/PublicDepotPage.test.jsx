@@ -217,6 +217,18 @@ describe('DT-57 — pages publiques en arabe', () => {
     renderAt('/ged/depot/dep-1?lang=ar')
     expect(await screen.findByRole('alert')).toHaveTextContent('Motif jamais traduit.')
   })
+
+  it('?lang=ar — un fichier vide est arrêté ici, un fichier refusé par le serveur le dit en arabe', async () => {
+    gedApi.getDepotPublic.mockResolvedValueOnce({ data: { societe: 'Taqinor', formats: ['application/pdf'], taille_max_octets: 10485760 } })
+    gedApi.deposerPublique.mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Format non supporté (PDF, PNG, JPEG ou WebP uniquement).' } } })
+    renderAt('/ged/depot/dep-1?lang=ar')
+    const pdf = (contenu, nom) => new File(contenu, nom, { type: 'application/pdf' })
+    await userEvent.upload(await screen.findByLabelText('الملف'), [pdf([], 'vide.pdf'), pdf(['x'], 'faux.pdf')])
+    expect(screen.getByRole('alert')).toHaveTextContent('الملف «\u2068vide.pdf\u2069» فارغ.')
+    await userEvent.click(screen.getByRole('button', { name: 'إرسال الملف' }))
+    expect(await screen.findByText(/صيغة غير مقبولة/)).toBeInTheDocument()
+    expect(gedApi.deposerPublique).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('ASEC77 PublicPartagePage', () => {
