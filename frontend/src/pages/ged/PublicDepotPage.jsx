@@ -62,16 +62,23 @@ function Consignes({ info, langue: { t, date } }) {
   )
 }
 
-function Formulaire({ token, info, langue, onArrives }) {
+function Formulaire({ token, info, langue, onReste }) {
   const { t } = langue
   const [fichiers, setFichiers] = useState([])
   const [refus, setRefus] = useState([])
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
-  const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui }), [token])
+  const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui })
+    .then((res) => onReste(res.data?.quota_fichiers_restant)), [token, onReste])
+  // Un envoi raté (réponse perdue, lien rempli ailleurs) : on relit le lien, sans rien changer si la lecture échoue aussi.
+  const relire = useCallback((_arrives, rates) => {
+    if (!rates) return
+    gedApi.getDepotPublic(token).then((res) => onReste(res.data?.quota_fichiers_restant))
+      .catch((err) => { if ([404, 410].includes(err?.response?.status)) onReste(0) })
+  }, [token, onReste])
   const max = info.taille_max_octets
   const alleger = useCallback((file) => photoAEnvoyer(file, max ?? Infinity), [max])
-  const envois = useEnvois(envoyerUn, onArrives, undefined, alleger)
+  const envois = useEnvois(envoyerUn, relire, undefined, alleger)
   const complet = info.quota_fichiers_restant === 0
   const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
 
@@ -153,16 +160,10 @@ export default function PublicDepotPage() {
     }), [token])
 
   useEffect(() => { lire() }, [lire])
-  // Le compte baisse avec ce qui vient d'arriver. Un envoi raté (réponse perdue, lien rempli ailleurs) : on
-  // relit le lien, et la page garde ce qu'elle montre si la lecture échoue elle aussi.
-  const onArrives = useCallback((arrives, rates) => {
-    const reste = (valeur) => setInfo((i) => (typeof i?.quota_fichiers_restant === 'number'
-      ? { ...i, quota_fichiers_restant: Math.max(0, valeur(i.quota_fichiers_restant)) } : i))
-    reste((n) => n - arrives)
-    if (!rates) return
-    gedApi.getDepotPublic(token).then((res) => reste((n) => res.data?.quota_fichiers_restant ?? n))
-      .catch((err) => { if ([404, 410].includes(err?.response?.status)) reste(() => 0) })
-  }, [token])
+  // « Fichiers encore acceptés » suit le serveur, fichier après fichier.
+  const onReste = useCallback((reste) => {
+    if (typeof reste === 'number') setInfo((i) => ({ ...i, quota_fichiers_restant: reste }))
+  }, [])
 
   const titre = info?.societe && status === 'valid'
     ? t('{societe} vous demande un document', { societe: info.societe }) : t('Déposer un document')
@@ -175,7 +176,7 @@ export default function PublicDepotPage() {
         <Carte>
           {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">{t('De la part de {nom}.', { nom: info.envoye_par })}</p>}
           {info.message && <p dir="auto">{info.message}</p>}
-          <Formulaire token={token} info={info} langue={langue} onArrives={onArrives} />
+          <Formulaire token={token} info={info} langue={langue} onReste={onReste} />
         </Carte>
       )}
     </PagePublique>

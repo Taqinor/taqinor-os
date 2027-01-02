@@ -123,8 +123,10 @@ describe('pages publiques — panne et consignes du dépôt', () => {
   it('le nombre de fichiers encore acceptés baisse après chaque dépôt, jusqu’à fermer le choix', async () => {
     const user = userEvent.setup()
     gedApi.getDepotPublic.mockClear().mockResolvedValue({ data: { ...LIEN, quota_fichiers_restant: 3 } })
-    gedApi.deposerPublique.mockResolvedValue({ data: {} })
-      .mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(new Error('Network Error'))
+    let reste = 3
+    const recu = async () => ({ data: { quota_fichiers_restant: (reste -= 1) } })
+    gedApi.deposerPublique.mockImplementation(recu)
+      .mockImplementationOnce(recu).mockRejectedValueOnce(new Error('Network Error'))
     gedApi.getDepotPublic.mockResolvedValueOnce({ data: { ...LIEN, quota_fichiers_restant: 3 } })
       .mockRejectedValueOnce(new Error('Network Error'))
     renderAt('/ged/depot/dep-8')

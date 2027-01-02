@@ -466,7 +466,7 @@ PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'email': s.CharField(required=False, allow_blank=True),
 })
 PUBLIC_DEPOT_OK = S('DepotPublicReponse', {
-    'detail': s.CharField(), 'document': s.IntegerField()})
+    'detail': s.CharField(), 'document': s.IntegerField(), 'quota_fichiers_restant': s.IntegerField(allow_null=True)})
 PUBLIC_SIGNATURE = S('SignaturePublique', {
     **_DE_QUI,
     'document_nom': s.CharField(),

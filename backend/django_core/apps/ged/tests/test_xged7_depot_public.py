@@ -10,6 +10,7 @@ Couvre :
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -98,6 +99,28 @@ class ServiceDepositTests(XGed7Base):
         services.revoke_depot_public(depot)
         statut, _ = services.resolve_depot_public(depot.token)
         self.assertEqual(statut, services.DEPOT_INTROUVABLE)
+
+
+class MemeFichierTests(XGed7Base):
+    def envoyer(self, depot, contenu=_PDF_BYTES):
+        return APIClient().post(f'/api/django/ged/depot/{depot.token}/', {
+            'file': SimpleUploadedFile('cin.pdf', contenu, 'application/pdf')}, format='multipart')
+
+    def test_reessayer_apres_une_reponse_perdue_ne_double_pas(self):
+        depot, autre = (services.create_depot_public(
+            folder=self.folder_a, company=self.co_a, created_by=self.admin_a, quota_fichiers=3) for _ in range(2))
+        premier = self.envoyer(depot)
+        self.assertEqual((premier.status_code, premier.data['quota_fichiers_restant']), (201, 2))
+        encore = self.envoyer(depot)
+        self.assertEqual((encore.status_code, encore.data), (200, premier.data))
+        # Un autre contenu compte ; un autre lien ne dit rien de ce que le premier a reçu.
+        self.assertEqual(self.envoyer(depot, _PDF_BYTES + b' ').data['quota_fichiers_restant'], 1)
+        ailleurs = self.envoyer(autre)
+        self.assertEqual(ailleurs.status_code, 201)
+        self.assertNotEqual(ailleurs.data['document'], premier.data['document'])
+        # Jeté par le bureau, il se redépose.
+        Document.objects.filter(pk=premier.data['document']).update(supprime_le=timezone.now())
+        self.assertEqual(self.envoyer(depot).status_code, 201)
 
 
 class LiensOuvertsTests(XGed7Base):

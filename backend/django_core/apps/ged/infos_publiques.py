@@ -51,7 +51,28 @@ def infos_depot(depot):
         **de_qui(depot),
         **regles,
         'message': depot.message,
-        'quota_fichiers_restant': (
-            None if depot.quota_fichiers is None
-            else max(0, depot.quota_fichiers - depot.depots_effectues)),
+        'quota_fichiers_restant': _fichiers_restants(depot),
     }
+
+
+def _fichiers_restants(depot):
+    return None if depot.quota_fichiers is None else max(0, depot.quota_fichiers - depot.depots_effectues)
+
+
+def deja_recu_par_le_lien(depot, file):
+    """``(document ou None, empreinte)`` : le même contenu, déjà arrivé par ce lien."""
+    from .models import DocumentVersion
+    from .services import compute_checksum
+    empreinte = compute_checksum(file.read())
+    file.seek(0)
+    version = DocumentVersion.objects.filter(
+        company_id=depot.company_id, checksum=empreinte, document__custom_data__depot_public_id=depot.pk,
+        document__supprime_le__isnull=True).select_related('document').first()
+    return version and version.document, empreinte
+
+
+def recu_par_le_lien(depot, document):
+    """La réponse à un dépôt, avec le compte du lien après lui."""
+    depot.refresh_from_db(fields=['depots_effectues'])
+    return {'detail': 'Fichier déposé avec succès.', 'document': document.pk,
+            'quota_fichiers_restant': _fichiers_restants(depot)}

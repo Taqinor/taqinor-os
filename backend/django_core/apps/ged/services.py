@@ -5041,7 +5041,7 @@ def resolve_depot_public(token):
 
 
 def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
-                            uploader_nom='', uploader_email=''):
+                            uploader_nom='', uploader_email='', checksum=''):
     """XGED7 — Crée un Document (+ version 1) depuis un dépôt public anonyme.
 
     L'uploader anonyme est tracé par nom/email saisis dans `custom_data`
@@ -5064,7 +5064,7 @@ def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
                 'uploader_email': uploader_email or '',
             })
         add_version(
-            document, file_key=file_key, company=d.company,
+            document, file_key=file_key, company=d.company, checksum=checksum,
             filename=filename, size=size, mime=mime, uploaded_by=None)
         d.depots_effectues += 1
         d.octets_deposes += max(0, int(size or 0))
