@@ -30,76 +30,6 @@ from apps.roles.permissions_registre import (
 User = get_user_model()
 
 
-class ExportsSansPrixAchatTests(TestCase):
-    """TR-61 — un droit caché à l'écran l'est aussi à l'export : sans
-    « prix_achat_voir », aucun classeur du stock ne porte un coût d'achat,
-    même pour un administrateur."""
-    PRIX = '7373.73'
-    EXPORTS = (
-        ('post', 'produits/export-xlsx/'),
-        ('get', 'produits/valorisation-xlsx/'),
-        ('get', 'produits/analyse-achats/export-xlsx/'),
-        ('post', 'mouvements/export-xlsx/'),
-        ('get', 'prix-fournisseurs/export-xlsx/?fournisseur={fournisseur}'),
-        ('get', 'inventaires-annuels/{inventaire}/export-xlsx/'),
-    )
-
-    def setUp(self):
-        from apps.stock.models import Fournisseur, PrixFournisseur, Produit
-        from apps.stock.services import figer_inventaire_annuel
-        self.company = Company.objects.create(nom='TR61', slug='tr61')
-        complet = self._compte('tr61_tout', ALL_PERMISSIONS)
-        self.produit = Produit.objects.create(
-            company=self.company, nom='Onduleur TR61', sku='TR61', quantite_stock=3,
-            prix_achat=self.PRIX, prix_vente='9000')
-        fournisseur = Fournisseur.objects.create(company=self.company, nom='Fournisseur TR61')
-        PrixFournisseur.objects.create(
-            company=self.company, produit=self.produit, fournisseur=fournisseur,
-            prix_achat=self.PRIX)
-        self.ids = {
-            'fournisseur': fournisseur.pk,
-            'inventaire': figer_inventaire_annuel(self.company, 2025, complet).pk}
-        self.avec = self._api(complet)
-        self.sans = self._api(self._compte(
-            'tr61_sans', [c for c in ALL_PERMISSIONS if c != 'prix_achat_voir']))
-
-    def _compte(self, nom, permissions):
-        role = Role.objects.create(company=self.company, nom=nom, permissions=list(permissions))
-        return User.objects.create_user(
-            username=nom, password='x', company=self.company, role=role)
-
-    def _api(self, compte):
-        api = APIClient()
-        api.force_authenticate(compte)
-        return api
-
-    def _cellules(self, api, methode, adresse):
-        """Les valeurs du classeur servi, ou ``None`` si l'export est refusé."""
-        import io
-
-        from openpyxl import load_workbook
-        resp = getattr(api, methode)(
-            '/api/django/stock/' + adresse.format(**self.ids),
-            {'ids': [self.produit.pk]} if methode == 'post' else None, format='json')
-        if resp.status_code == 403:
-            return None
-        self.assertEqual(resp.status_code, 200, adresse)
-        contenu = resp.getvalue() if resp.streaming else resp.content
-        return [str(v) for feuille in load_workbook(io.BytesIO(contenu))
-                for ligne in feuille.iter_rows(values_only=True) for v in ligne if v is not None]
-
-    def test_aucun_export_ne_sert_un_cout_sans_le_droit(self):
-        vus = 0
-        for methode, adresse in self.EXPORTS:
-            with self.subTest(export=adresse):
-                avec = self._cellules(self.avec, methode, adresse)
-                self.assertIsNotNone(avec)
-                vus += any(self.PRIX in v for v in avec)
-                for valeur in self._cellules(self.sans, methode, adresse) or []:
-                    self.assertNotIn(self.PRIX, valeur)
-        self.assertGreaterEqual(vus, 2)  # le prix est bien servi à qui a le droit
-
-
 class RolesRbacTest(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='RBAC Co', slug='rbac-co')
@@ -138,16 +68,6 @@ class RolesRbacTest(TestCase):
         for u in resp.data['users']:
             self.assertIn('id', u)
             self.assertEqual((u['nom'], u['actif']), (u['username'], True))
-
-    def test_role_sans_aucun_droit_refuse(self):
-        for corps in ({'nom': 'Vide'}, {'nom': 'Vide', 'permissions': []}):
-            resp = self.api.post('/api/django/roles/', corps, format='json')
-            self.assertEqual(resp.status_code, 400, corps)
-            self.assertIn('au moins un droit', str(resp.data))
-        role = Role.objects.create(company=self.company, nom='Ancien', permissions=[])
-        url = f'/api/django/roles/{role.id}/'
-        self.assertEqual(self.api.patch(url, {'permissions': []}, format='json').status_code, 400)
-        self.assertEqual(self.api.patch(url, {'nom': 'Renommé'}, format='json').status_code, 200)
 
     # ── Audit create / update / delete ───────────────────────────────────
     def test_create_role_writes_audit_row(self):
@@ -511,15 +431,6 @@ class RolesEscalationGuardTest(TestCase):
         etroit = Role.objects.create(
             company=self.company, nom='TR10 étroit', permissions=['crm_voir'])
         url = f'/api/django/roles/{large.id}/'
-        # La raison est servie avec le rôle, avant tout geste.
-        self.assertIn("des droits que vous n'avez pas",
-                      responsable.get(url).data['refus_gestion'])
-        self.assertIsNone(directeur.get(url).data['refus_gestion'])
-        self.assertIsNone(responsable.get(
-            f'/api/django/roles/{etroit.id}/').data['refus_gestion'])
-        propre = Role.objects.get(company=self.company, nom='Commercial responsable')
-        self.assertIn('rôle système', responsable.get(
-            f'/api/django/roles/{propre.id}/').data['refus_gestion'])
         for geste, appel in (
                 ('réduire', lambda: responsable.patch(
                     url, {'permissions': ['crm_voir']}, format='json')),

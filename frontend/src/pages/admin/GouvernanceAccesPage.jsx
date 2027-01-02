@@ -96,7 +96,7 @@ function CampagnesTab() {
 
         {campaigns.length === 0 && <EmptyState title="Aucune revue" className="py-4" />}
         {campaigns.map((c) => (
-          <div key={c.id} className="rounded-md border">
+          <div key={c.id} className="rounded-md border border-border">
             <button type="button"
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
               onClick={() => setOpenId(openId === c.id ? null : c.id)}>
@@ -208,7 +208,7 @@ function SodTab() {
         <div className="flex flex-col gap-1.5">
           {rules.length === 0 && <EmptyState title="Aucune règle" className="py-4" />}
           {rules.map((r) => (
-            <div key={r.id} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+            <div key={r.id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
               <span>{droit(r.permission_a)}</span><span className="text-muted-foreground">et</span><span>{droit(r.permission_b)}</span>
               <Badge tone={SEVERITE[r.severite]?.[1] ?? 'neutral'}>{SEVERITE[r.severite]?.[0] ?? r.severite}</Badge>
               <Button size="sm" variant="ghost" className="ml-auto"

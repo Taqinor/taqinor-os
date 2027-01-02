@@ -20,7 +20,7 @@ function Octrois({ octrois, nom }) {
   return (
     <ul className="flex flex-col gap-2">
       {octrois.map((o) => (
-        <li key={o.id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
+        <li key={o.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
           <span className="font-medium">{nom(o.user)}</span>
           <span className="text-muted-foreground">{o.motif}</span>
           <Badge tone={o.actif ? 'warning' : 'neutral'} className="ml-auto">{o.actif ? 'En cours' : 'Terminé'}</Badge>
