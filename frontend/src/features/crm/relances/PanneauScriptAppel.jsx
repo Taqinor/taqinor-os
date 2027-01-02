@@ -48,6 +48,7 @@ import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
 import { QuestionPosee, SectionQuestions } from './QuestionsAppel'
 import IssuesAppel from './IssuesAppel'
+import { ecrireReponses, lireReponses, placeDe, questionsEnPlace, useFormeAppel } from './reponsesAppel'
 
 const PANNEAU_INDISPONIBLE = 'Questions indisponibles pour le moment — le '
   + 'script de l’étape reste lisible.'
@@ -83,19 +84,31 @@ export default function PanneauScriptAppel({
   // la réponse sera datée d'aujourd'hui (« traitée en avance », CAD44).
   issueEnAvance = false,
   onLeadEcrit,
+  // L5S-153 à 156 — dans la file : deux formes, des coches en place, et rien de perdu. `issues` remplace alors
+  // « Composer » et « Saisir l'issue » (absent : la colonne de droite les porte).
+  dansFile = false,
+  issues,
 }) {
   const actif = mode === 'fiche' || ouvert
   const [etat, setEtat] = useState({ chargement: false, panneau: null, erreur: '' })
   const [version, setVersion] = useState(0)
   const [script, setScript] = useState({ chargement: false, rendu: null, erreur: false })
-  const [saisies, setSaisies] = useState({})
+  const [courte, changerForme] = useFormeAppel()
+  const [garde] = useState(() => (dansFile && etape ? lireReponses(etape.id) : {}))
+  const [saisies, setSaisies] = useState(garde.saisies ?? {})
+  // Les réponses enregistrées pendant cet appel : leur valeur, et l'entrée gardée à sa place.
+  const [ecrites, setEcrites] = useState(garde.ecrites ?? {})
+  const [faites, setFaites] = useState(garde.faites ?? [])
   const [erreurs, setErreurs] = useState({})
   const [enCours, setEnCours] = useState('')
   const [objetsEcrits, setObjetsEcrits] = useState({})
-  const [periodes, setPeriodes] = useState({})
+  const [periodes, setPeriodes] = useState(garde.periodes ?? {})
   const [score, setScore] = useState(null)
 
   const etapeId = etape?.id ?? null
+  useEffect(() => {
+    if (dansFile && etapeId !== null) ecrireReponses(etapeId, { saisies, ecrites, faites, periodes })
+  }, [dansFile, etapeId, saisies, ecrites, faites, periodes])
   const oppose = !!etape?.lead_ne_plus_contacter
   // Le script de la LIGNE : une touche d'APPEL qui porte un gabarit (CAD78).
   const scriptLigne = Boolean(etape) && etape.canal === 'appel' && Boolean(etape.template_cle)
@@ -182,6 +195,9 @@ export default function PanneauScriptAppel({
     ? { id: etape.id, template_cle: etape.template_cle || '', canal: etape.canal }
     : undefined
   const g = panneau ? guidanceAppel(panneau, etape ? { touche: toucheLigne } : {}) : null
+  // Dans la file, la présence supposée est une question comme les autres, la première : jamais posée deux fois.
+  const listeQuestions = dansFile && g?.livre
+    ? questionsEnPlace([...(g.enTete ? [g.enTete] : []), ...g.questions.filter((q) => q.champ !== g.enTete?.champ)], faites) : null
   const cleTouche = etape ? etape.template_cle : panneau?.touche?.template_cle
   const titreTouche = scriptTouche(cleTouche)?.titre ?? null
   // CAD155 — la fenêtre RÉELLE du jour (servie, jamais recopiée) : elle vaut
@@ -211,6 +227,11 @@ export default function PanneauScriptAppel({
     if (enCours || typeof crmApi.updateLead !== 'function') return
     setEnCours(entree.champ)
     setErreurs((e) => ({ ...e, [entree.champ]: '' }))
+    if (dansFile) {
+      // Le choix touché se voit tout de suite ; la coche attend le serveur. Un échec le laisse marqué, à renvoyer.
+      if (Array.isArray(entree.choix)) setSaisies((s) => ({ ...s, [entree.champ]: valeur }))
+      setEcrites((e) => Object.fromEntries(Object.entries(e).filter(([champ]) => champ !== entree.champ)))
+    }
     Promise.resolve()
       .then(() => crmApi.updateLead(leadId, { [entree.champ]: valeur, ...supplement }))
       .then((r) => {
@@ -228,6 +249,14 @@ export default function PanneauScriptAppel({
             ...o,
             [`${leadId}.${entree.champ}`]: ecrit && typeof ecrit === 'object' ? ecrit : valeur,
           }))
+        }
+        if (dansFile) {
+          const place = placeDe(listeQuestions, entree.champ)
+          setEcrites((e) => ({ ...e, [entree.champ]: valeur }))
+          if (place) setFaites((f) => (placeDe(f.map((x) => x.entree), entree.champ) ? f : [...f, place]))
+          setVersion((v) => v + 1)
+          onLeadEcrit?.(data)
+          return
         }
         setSaisies((s) => {
           const suite = { ...s }
@@ -287,8 +316,15 @@ export default function PanneauScriptAppel({
   const contexteQuestions = {
     leadId, prefill: panneau?.prefill, objetsEcrits, saisies, erreurs, enCours,
     periodes, setSaisies, setErreurs, setPeriodes, ecrire, choisir, avecPeriode,
-    enregistrerLibre,
+    enregistrerLibre, ecrites: dansFile ? ecrites : null,
   }
+
+  const issuesDuPanneau = issues === undefined ? (
+    <IssuesAppel
+      telephone={telephone} onComposer={onComposer}
+      onSaisirIssue={onSaisirIssue} issueEnAvance={issueEnAvance}
+    />
+  ) : issues
 
   const contenu = (
     <div className="mt-2 flex flex-col gap-2 text-xs text-muted-foreground">
@@ -311,13 +347,13 @@ export default function PanneauScriptAppel({
             {BANDEAU_PROFIL_SUPPOSE}
           </p>
           <p>{EXPLICATION_PROFIL_SUPPOSE}</p>
-          {g.enTete && (
+          {g.enTete && !dansFile && (
             <QuestionPosee key={g.enTete.champ} entree={g.enTete} {...contexteQuestions} />
           )}
         </div>
       )}
       {g?.avertissement && (
-        <p className="text-xs text-warning" data-testid="segment-a-confirmer">{g.avertissement}</p>
+        <p className="text-xs text-warning-text" data-testid="segment-a-confirmer">{g.avertissement}</p>
       )}
       {titreTouche && <Badge tone="neutral" className="self-start">{titreTouche}</Badge>}
       {scriptLigne && (
@@ -326,7 +362,7 @@ export default function PanneauScriptAppel({
           {script.erreur && <p>{script.erreur === true ? 'Script indisponible pour le moment.' : script.erreur}</p>}
           {rendu && (
             <p
-              className={`whitespace-pre-wrap rounded-md bg-muted/40 p-2 text-sm text-foreground${rtl ? ' text-right' : ''}`}
+              className={`whitespace-pre-wrap rounded-md bg-muted/40 p-2 text-foreground ${dansFile ? 'cs-appel__dire' : 'text-sm'}${rtl ? ' text-right' : ''}`}
               dir={rtl ? 'rtl' : 'auto'} lang={rtl ? 'ar' : 'fr'}
               data-testid="texte-touche-contenu"
             >
@@ -352,7 +388,7 @@ export default function PanneauScriptAppel({
         </div>
       )}
       {manquants.length > 0 && (
-        <p className="text-xs text-warning">
+        <p className="text-xs text-warning-text">
           Informations manquantes ({manquants.join(', ')}) — la phrase correspondante a été omise du script.
         </p>
       )}
@@ -365,7 +401,7 @@ export default function PanneauScriptAppel({
                 {fenetre.pause ? ` (pause ${fenetre.pause})` : ''}
               </p>
               {fenetre.ramadan && (
-                <p className="text-warning" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
+                <p className="text-warning-text" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
               )}
               <p>{CONSIGNE_CRENEAU}</p>
               <ul className="ml-4 list-disc">
@@ -378,7 +414,7 @@ export default function PanneauScriptAppel({
             <>
               <p data-testid="jour-non-appelable">{JOUR_NON_APPELABLE}</p>
               {fenetre.ramadan && (
-                <p className="text-warning" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
+                <p className="text-warning-text" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
               )}
             </>
           )}
@@ -398,7 +434,7 @@ export default function PanneauScriptAppel({
           ))}
         </div>
       )}
-      {g?.livre && <SectionQuestions g={g} contexte={contexteQuestions} />}
+      {g?.livre && <SectionQuestions g={g} contexte={contexteQuestions} liste={listeQuestions} />}
       {/* CAD157 — ce que le chiffre ne compte PAS, dit à côté des réponses :
           aucune de ces mentions n'ouvre un champ au calcul (D7 tranchée). */}
       {/* CSV6 — ce bloc est RÉSIDENTIEL (orientation et ombrage, clim/VE/pompe,
@@ -414,7 +450,7 @@ export default function PanneauScriptAppel({
             const mention = mentionEquipementNonCompte(
               e, (champ) => fieldLabels[champ]?.label || champ)
             return mention && (
-              <p key={e.cle} className="text-warning" data-testid={`non-compte-equipement-${e.cle}`}>
+              <p key={e.cle} className="text-warning-text" data-testid={`non-compte-equipement-${e.cle}`}>
                 {mention}
               </p>
             )
@@ -509,10 +545,21 @@ export default function PanneauScriptAppel({
           />
         </div>
       )}
-      <IssuesAppel
-        telephone={telephone} onComposer={onComposer}
-        onSaisirIssue={onSaisirIssue} issueEnAvance={issueEnAvance}
-      />
+      {!dansFile && issuesDuPanneau}
+    </div>
+  )
+
+  // L5S-153 — la forme courte : ce qui se dit, puis trois questions. Les consignes restent dans le script entier.
+  const contenuCourt = dansFile && courte && (
+    <div className="flex flex-col gap-2 text-sm">
+      {panneau?.visite_client?.ligne && <p className="font-medium" role="status" data-testid="ligne-visite-client">{panneau.visite_client.ligne}</p>}
+      {accroche
+        ? <p className={`cs-appel__dire${rtl ? ' text-right' : ''}`} dir={rtl ? 'rtl' : 'auto'} lang={rtl ? 'ar' : 'fr'} data-testid="texte-touche-contenu">{accroche}</p>
+        : scriptLigne && <p>{script.erreur ? (script.erreur === true ? 'Script indisponible pour le moment.' : script.erreur) : 'Chargement du script…'}</p>}
+      {etat.chargement && !panneau && <p>Chargement des questions…</p>}
+      {etat.erreur && <p data-testid="panneau-indisponible">{etat.erreur}</p>}
+      {g && !g.livre && <p role="status" data-testid="segment-non-livre">{g.message}</p>}
+      {g?.livre && <SectionQuestions g={{ ...g, aNoter: null }} contexte={contexteQuestions} liste={listeQuestions.slice(0, 3)} />}
     </div>
   )
 
@@ -525,7 +572,17 @@ export default function PanneauScriptAppel({
         <PhoneCall className="size-3.5 shrink-0" aria-hidden="true" />
         <span>Script d’appel</span>
       </BasculeReplie>
-      {ouvert && contenu}
+      {ouvert && (dansFile ? (
+        <div className="cs-appel">
+          <div className="cs-appel__zone" role="region" aria-label={courte ? 'Trois questions' : 'Script entier'} tabIndex={0}>
+            {courte ? contenuCourt : contenu}
+          </div>
+          <button type="button" className="cs-geste cs-appel__forme" onClick={changerForme}>
+            {courte ? 'Voir tout le script' : 'Revenir à trois questions'}
+          </button>
+          {issuesDuPanneau}
+        </div>
+      ) : contenu)}
     </div>
   )
 }

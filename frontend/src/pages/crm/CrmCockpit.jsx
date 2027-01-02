@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Users, UserPlus, Map as MapIcon } from 'lucide-react'
 import { ModuleHero } from '../../ui/module'
 import { Badge, Button } from '../../ui'
@@ -61,7 +61,7 @@ function LigneChaineDossier({ lead, dateChamp, navigate }) {
     <li className="flex flex-wrap items-center gap-1.5 text-sm">
       <a
         href={`/crm/leads?lead=${lead.id}`}
-        className="font-medium text-primary underline"
+        className="font-medium text-primary-text underline"
         onClick={(e) => {
           e.preventDefault()
           navigate(`/crm/leads?lead=${lead.id}`)
@@ -99,7 +99,7 @@ function TuileChaine({ cle, titre, data, dateChamp, limite, navigate }) {
         </span>
       </div>
       {leads.length === 0 ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">Aucun dossier.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">Aucune fiche.</p>
       ) : (
         <ul className="mt-1.5 space-y-1">
           {leads.map((lead) => (
@@ -190,7 +190,21 @@ function phrasePanne({ clients, leads }) {
   return null
 }
 
+/* L5S-161 — `?vue=controle` : le contrôle en page entière, dans la même coque et sous le même droit que la file. */
 export default function CrmCockpit({ configCoque } = {}) {
+  const [recherche] = useSearchParams()
+  if (!configCoque || recherche.get('vue') !== 'controle') return <Cockpit configCoque={configCoque} />
+  return (
+    <CoqueSuivi config={configCoque} titre="Contrôle">
+      <div className="page">
+        <h1 className="sr-only">Contrôle du suivi</h1>
+        <ControleSuiviPanel pleine />
+      </div>
+    </CoqueSuivi>
+  )
+}
+
+function Cockpit({ configCoque }) {
   const t = useT()
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -251,16 +265,17 @@ export default function CrmCockpit({ configCoque } = {}) {
       <RelancesDuJourWidget
         onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
         onLecture={setLecture} enCoque={Boolean(configCoque)}
-        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage }) => (
+        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage, bandeau, mouvement, relireLead }) => (
           <DispositionSuivi
             file={<div data-testid="cockpit-file">{carte}</div>}
             lignes={lignes} entiere={entiere} illisible={illisible}
-            chargement={chargement} onOuvrirMessage={ouvrirMessage}
+            chargement={chargement} onOuvrirMessage={ouvrirMessage} bandeau={bandeau} mouvement={mouvement} onFicheModifiee={relireLead}
             controle={(
               <div data-testid="cockpit-controle-suivi">
                 <ControleSuiviPanel
                   rafraichir={versionFile + versionPrise}
                   onCommerciaux={redireEquipe} onResume={setResumeControle}
+                  onEcrit={() => setVersionPrise((v) => v + 1)}
                 />
               </div>
             )}

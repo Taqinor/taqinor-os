@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 import config from '../../module.config.jsx'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
 import { mockMatchMedia } from '../../../../test/matchMedia'
+import { usePublierPoints } from '../controle/pointsControle'
 import CoqueSuivi from './CoqueSuivi'
 import Piece from './Piece'
 
@@ -45,12 +46,24 @@ const ROLES = [
 ]
 
 describe('Rail du CRM', () => {
+  it.each([[2, 1, '3 points à voir'], [0, 1, '1 point à voir'], [0, 0, null]])('L5S-160 %i retard(s) et %i sans suite : la tuile Contrôle dit %s', (retards, sans, phrase) => {
+    const donnees = { exceptions: { en_retard: { total: retards }, sans_prochaine_etape: { total: sans } } }
+    const Lecture = () => { usePublierPoints(donnees, true); return null }
+    const { unmount } = render(<Lecture />)
+    rendre()
+    expect(within(rail()).getByRole('link', { name: phrase ? `Contrôle ${phrase}` : 'Contrôle' })).toBeInTheDocument()
+    unmount()
+  })
+
   it.each(ROLES)('%s : chaque entrée du menu est sur le rail ou sous « Plus », aucune de trop', (_nom, role, permissions) => {
     rendre({ role, permissions })
     const attendu = config.nav.items.filter((it) => estAutoriseEntree(it, role, permissions)).map((it) => it.to)
     ouvrirPlus()
     const plus = hrefs(listePlus()).filter((h) => h !== '/apps')
-    const tuiles = hrefs(rail()).filter((h) => !plus.includes(h) && h !== '/apps')
+    // « Contrôle » n'est pas une entrée du menu : c'est une vue du cockpit, sous le même droit que lui.
+    const controle = '/crm/cockpit?vue=controle'
+    expect(hrefs(rail()).includes(controle)).toBe(attendu.includes('/crm/cockpit'))
+    const tuiles = hrefs(rail()).filter((h) => !plus.includes(h) && h !== '/apps' && h !== controle)
     expect([...tuiles, ...plus].sort()).toEqual([...attendu].sort())
     expect(hrefs(listePlus())).toContain('/apps')
   })
@@ -85,13 +98,13 @@ describe('Rail du CRM', () => {
   it('les tuiles, dans l’ordre', () => {
     rendre()
     expect(within(rail()).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['Relances', 'Suivi des relances', 'Cockpit d’équipe', 'Leads'])
-    expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/relances', '/crm/cockpit-equipe', '/crm/leads'])
+      .toEqual(['Relances', 'Contrôle', 'Équipe', 'Leads'])
+    expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/cockpit?vue=controle', '/crm/cockpit-equipe', '/crm/leads'])
   })
 
   it('sans droit de lecture CRM, les tuiles gardées par la route disparaissent', () => {
     rendre({ role: 'normal', permissions: ['stock_voir'] })
-    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cockpit d’équipe'])
+    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Équipe'])
   })
 
   it('une entrée ajoutée au menu apparaît sous « Plus » (aucune liste recopiée)', () => {
@@ -105,6 +118,14 @@ describe('Rail du CRM', () => {
     rendre({ chemin: '/crm/leads/12' })
     const courants = within(rail()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
     expect(courants.map((a) => a.textContent)).toEqual(['Leads'])
+  })
+
+  it('L5S-286 : le contrôle en page entière marque sa tuile, pas celle de la file ; la seconde file est sous « Plus »', () => {
+    rendre({ chemin: '/crm/cockpit?vue=controle' })
+    const courants = within(rail()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(courants.map((a) => a.textContent)).toEqual(['Contrôle'])
+    ouvrirPlus()
+    expect(hrefs(listePlus())).toContain('/crm/relances')
   })
 
   it('une page rangée sous « Plus » y est marquée, et Échap referme la liste', () => {
@@ -190,13 +211,59 @@ describe('Feuille du suivi', () => {
     expect(telephone).toMatch(/\.cs-filtre \{[^}]*padding: 0 14px;/)
   })
 
+  // L5S-281 — un `.sr-only` (absolu) sorti de la zone qui défile allongeait le document : 389 px de vide
+  // sous la coque à 1440 × 900 (mesuré). Chaque zone qui défile est le repère de ses enfants absolus.
+  it('L5S-281 chaque zone qui défile dans la coque retient ses enfants absolus (aucune bande vide dessous)', () => {
+    const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
+    const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]])
+    const defilent = regles.filter(([sel, corps]) => /\.cs-(corps|colonne|file__cadre)\b/.test(sel)
+      && !sel.includes('@') && /overflow(-y)?:\s*auto/.test(corps))
+    expect(defilent.map(([sel]) => sel)).toEqual([
+      ".cs-coque[data-cadre='plein'] .cs-corps",
+      ".cs-suivi[data-disposition='large'] .cs-file__cadre",
+      '.cs-colonne',
+    ])
+    for (const [sel, corps] of defilent) expect(`${sel} { ${corps} }`).toMatch(/position:\s*relative/)
+  })
+
+  // L5S-286 — maquette : en disposition étroite, la tête de la ligne marquée reste bleu nuit une fois ouverte.
+  it('L5S-286 étroite : la tête bleu nuit de la ligne marquée ne dépend pas de « ouverte »', () => {
+    const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
+    const tete = /\.cs-suivi\[data-disposition='etroite'\] \.cs-file__cadre li\[data-marquee\]([^{]*)> \.cs-ligne__rang \{([^}]*)\}/.exec(css)
+    expect(tete).not.toBeNull()
+    expect(tete[1]).not.toContain('data-ouverte')
+    expect(tete[2]).toContain('var(--panneau-nuit)')
+    expect(css).not.toMatch(/li\[data-marquee\]:not\(\[data-ouverte\]\)/)
+  })
+
+  // L5S-286 — maquette : étroite, Contrôle et Équipe côte à côte au-dessus de la file.
+  it('L5S-286 étroite : les deux pièces repliées tiennent côte à côte, deux colonnes égales au téléphone', () => {
+    const css = feuille()
+    expect(css).toMatch(/\.cs-etages \{ grid-template-columns: auto minmax\(0, 1fr\); \}/)
+    expect(css).toMatch(/@media \(max-width: 767px\) \{ \.cs-etages \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/)
+  })
+
+  // L5S-294 — mesuré au banc : première ligne à 414 px en 390 × 844 (420 permis), 319 et 309 px à 1279
+  // (320 permis). Ces trois règles tiennent la mesure ; en retirer une la fait dépasser.
+  it('L5S-294 étroite : la tête de la file est resserrée, les périodes tiennent sur une rangée au téléphone', () => {
+    const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \{ gap: 8px; \}/)
+    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \.cs-file__cadre \{ padding-top: 4px; \}/)
+    expect(css).toMatch(/\.cs-suivi\[data-disposition='etroite'\] \[data-testid='cockpit-file'\] > \[class\*='shadow-card'\] > :first-child \{ padding-block: 0 4px; \}/)
+    expect(css).toMatch(/\.cs-suivi-onglets \[role='tablist'\] \{ display: grid; grid-template-columns: repeat\(4, auto\);/)
+  })
+
+  // L5S-283 — mesuré au banc par script sur les trois écrans à 1440, 1279 et 390 : seul texte actif sous 4,5,
+  // le badge rouge translucide posé sur le papier de la ligne ouverte (4,37). Sur la surface blanche : 5,7.
+  it('L5S-283 ligne ouverte : le badge rouge se pose sur la surface, jamais en translucide sur le papier', () => {
+    expect(feuille()).toMatch(/\.cs-ligne\[data-ouverte\] \.cs-ligne__dessous \[class\*='bg-destructive\/'\]\[class\*='text-destructive'\] \{ border-color: currentColor; background-color: var\(--surface\); \}/)
+  })
+
   it('aucune couleur écrite : seulement des variables', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
-      // Seule exception (coque claire quel que soit le thème) : les `rgb()` et `color-mix()` des jetons
-      // redéclarés sous `:root.dark`, que `../traitFile.test.mjs` compare un à un à design/tokens.css.
-      // Un hexa ou une couleur nommée y restent refusés.
-      .replace(/(:root\.dark[^{}]*\{)([^{}]*)\}/g, (_, tete, corps) => `${tete}${corps.replace(/\b(rgb|color-mix)\(/g, '(')}}`)
+      // Seule exception : le bloc sombre (L5S-288) mélange des JETONS entre eux ; une valeur y reste refusée.
+      .replace(/(:root\.dark[^{}]*\{)([^{}]*)\}/g, (_, tete, corps) => `${tete}${corps.replace(/\bcolor-mix\(in srgb,/g, '(')}}`)
     const declarations = [...css.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join(';')
       .replace(/var\(--[a-z0-9-]+\)/g, '')
     expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|color-mix)\(|\b(white|black|red|green|orange|gr[ae]y)\b(?!-)/i)

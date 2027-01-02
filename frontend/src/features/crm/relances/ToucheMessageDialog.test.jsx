@@ -228,7 +228,7 @@ describe('CAD64 — le repli de langue est VISIBLE', () => {
     render(<ToucheMessageDialog etape={ETAPE} open onOpenChange={() => {}} />)
     const bloc = await screen.findByText(REPLI.message)
     expect(screen.getByTestId('repli-langue'))
-      .toHaveTextContent('Ce texte n’existe pas encore en arabe : c’est la version française qui partira.')
+      .toHaveTextContent('Version arabe à écrire : ce texte n’existe pas encore, c’est la version française qui partira.')
     // La version française partie en repli se lit de gauche à droite.
     expect(bloc).toHaveAttribute('dir', 'auto')
     expect(bloc).toHaveAttribute('lang', 'fr')
@@ -239,7 +239,7 @@ describe('CAD64 — le repli de langue est VISIBLE', () => {
     crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: OMISE })
     render(<ToucheMessageDialog etape={ETAPE} open onOpenChange={() => {}} />)
     await screen.findByText(OMISE.message)
-    expect(screen.getByTestId('repli-langue')).toHaveTextContent('pas encore en darija')
+    expect(screen.getByTestId('repli-langue')).toHaveTextContent('Version darija à écrire')
   })
 
   it('texte présent dans la langue demandée : aucun avertissement', async () => {
@@ -357,5 +357,20 @@ describe('MRY14 ToucheMessageDialog', () => {
     expect(crmApi.whatsappRelanceEtape).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
     openSpy.mockRestore()
+  })
+})
+
+describe('L5S-212 — un seul doré dans la fenêtre : l’envoi', () => {
+  it('la langue choisie se lit à son cadre, jamais en doré', async () => {
+    render(<ToucheMessageDialog etape={ETAPE} open onOpenChange={() => {}} />)
+    await screen.findByText(MESSAGE.message)
+    const dores = () => [...document.querySelectorAll('button')]
+      .filter((b) => /(^| )bg-primary( |$)/.test(b.className)).map((b) => b.textContent.trim())
+    expect(dores()).toEqual(['Ouvrir WhatsApp'])
+    fireEvent.click(screen.getByRole('button', { name: 'Darija' }))
+    await screen.findByText(MESSAGE_DARIJA.message)
+    expect(screen.getByRole('button', { name: 'Darija' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Darija' })).toHaveClass('border-foreground')
+    expect(dores()).toEqual(['Ouvrir WhatsApp'])
   })
 })
