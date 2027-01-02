@@ -1,0 +1,47 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "invitation": {
+   "url": "/portail/invitation/accepter?token=jeton-essai",
+   "texte": "Rejoindre l’espace client | Choisissez le mot de passe de votre compte. | Mot de passe | Confirmez le mot de passe | Créer mon compte",
+   "largeur": 390
+  },
+  "pdf 1": {
+   "ms": 5905,
+   "fichier": "TAQINOR-Demo_Proposition_essai-l5-etape0_DEV-202701-0001.pdf"
+  },
+  "pdf 2": {
+   "ms": 549,
+   "fichier": "TAQINOR-Demo_Proposition_essai-l5-etape0_DEV-202701-0001.pdf"
+  },
+  "accueil": {
+   "ms": 1038,
+   "mesure": {
+    "tailles": [
+     "12px",
+     "14px",
+     "16px",
+     "20px",
+     "24px"
+    ],
+    "cibles": 20,
+    "sous44": 12,
+    "hauteur": 1033,
+    "navH": [
+     32,
+     32,
+     32,
+     32,
+     32,
+     32,
+     32,
+     32,
+     32,
+     32,
+     32
+    ]
+   }
+  }
+ }
+}

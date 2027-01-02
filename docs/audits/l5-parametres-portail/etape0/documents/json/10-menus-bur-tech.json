@@ -1,0 +1,189 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot bur-tech-menu-00-arrivee.png url=/apps",
+  "shot bur-tech-menu-01-ged.png url=/ged",
+  "shot bur-tech-route-numeriser.png url=/403",
+  "shot bur-tech-route-checklist.png url=/403",
+  "shot bur-tech-route-approbation.png url=/403",
+  "shot bur-tech-route-retention.png url=/403",
+  "shot bur-tech-route-tags.png url=/403",
+  "shot bur-tech-route-corbeille.png url=/403",
+  "shot bur-tech-route-coffres.png url=/403",
+  "shot bur-tech-route-regles-dossier.png url=/403",
+  "shot bur-tech-route-regles-acl.png url=/403",
+  "shot bur-tech-route-routages.png url=/403",
+  "shot bur-tech-route-planifications.png url=/403"
+ ],
+ "m": {
+  "landing": "http://127.0.0.1:5261/apps",
+  "loadGed": 1659,
+  "ged": {
+   "url": "/ged",
+   "sizes": [
+    "20px",
+    "14px",
+    "12px",
+    "16px"
+   ],
+   "nTargets": 10,
+   "small": 4,
+   "tabs": [],
+   "overflowX": 0,
+   "offscreen": [],
+   "targets": [
+    {
+     "t": "Nouvelle armoire",
+     "w": 160,
+     "h": 40,
+     "x": 1124,
+     "y": 84
+    },
+    {
+     "t": "Actualiser",
+     "w": 116,
+     "h": 40,
+     "x": 1292,
+     "y": 84
+    },
+    {
+     "t": "Recherche plein-texte",
+     "w": 463,
+     "h": 40,
+     "x": 293,
+     "y": 170
+    },
+    {
+     "t": "Tous les tags",
+     "w": 180,
+     "h": 40,
+     "x": 764,
+     "y": 170
+    },
+    {
+     "t": "Tous les tags",
+     "w": 1,
+     "h": 1,
+     "x": 763,
+     "y": 209
+    },
+    {
+     "t": "INPUT",
+     "w": 13,
+     "h": 13,
+     "x": 952,
+     "y": 186
+    },
+    {
+     "t": "Rechercher",
+     "w": 124,
+     "h": 40,
+     "x": 1053,
+     "y": 170
+    },
+    {
+     "t": "Assistant documentaire",
+     "w": 202,
+     "h": 40,
+     "x": 1206,
+     "y": 149
+    },
+    {
+     "t": "Dossier",
+     "w": 87,
+     "h": 32,
+     "x": 520,
+     "y": 248
+    },
+    {
+     "t": "Créer un dossier",
+     "w": 136,
+     "h": 32,
+     "x": 384,
+     "y": 332
+    }
+   ]
+  },
+  "gedText": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nDOCUMENTS\nTECHNICIEN\nDocuments (GED)\nToutes les apps\nDéconnexion\nDOCUMENTS\nDocuments (GED)\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nDocuments (GED)\nArborescence documentaire — créez une armoire et un dossier, puis téléversez vos documents.\nNouvelle armoire\nActualiser\nRECHERCHE PLEIN-TEXTE\nTAG\nTous les tags\nTous les tags\nSémantique\nRechercher\nAssistant documentaire\n0 DOSSIER\nDossier\nAucun dossier dans cette armoire.\nCréer un dossier\nAucun dossier sélectionné\nSélectionnez un dossier dans l'arborescence pour afficher ses documents.",
+  "nav": [
+   "DOCUMENTS -> /ged",
+   "Documents (GED) -> /ged",
+   "Toutes les apps -> /apps",
+   "Apps -> /apps",
+   "Documents (GED) -> /ged"
+  ],
+  "navText": "TAQINOR Démo\nERP SOLAIRE\nDOCUMENTS\nTECHNICIEN\nDocuments (GED)\nToutes les apps\nDéconnexion\n---\nDocuments (GED)\n---\nAppsDocuments (GED)",
+  "routes": {
+   "ged/numeriser": {
+    "ms": 13735,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/checklist": {
+    "ms": 1477,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/approbation": {
+    "ms": 2164,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/retention": {
+    "ms": 1278,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/tags": {
+    "ms": 1419,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/corbeille": {
+    "ms": 1374,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/coffres": {
+    "ms": 1485,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/regles-dossier": {
+    "ms": 1389,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/regles-acl": {
+    "ms": 1551,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/routages": {
+    "ms": 1665,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   },
+   "ged/planifications": {
+    "ms": 2124,
+    "url": "/403",
+    "t": "Accès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil"
+   }
+  }
+ }
+}

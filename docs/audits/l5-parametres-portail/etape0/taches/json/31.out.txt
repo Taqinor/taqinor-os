@@ -1,0 +1,16 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Semaine', exact: true }).or(getByRole('tab', { name: 'Semaine' })).first()[22m
+
+    at C:\dev\taqinor-os\.claude\worktrees\zen-panini-90baac\docs\audits\l5-parametres-portail\etape0\taches\scripts\31-bureau.mjs:23:121 {
+  log: [
+    "  - waiting for getByRole('button', { name: 'Semaine', exact: true }).or(getByRole('tab', { name: 'Semaine' })).first()"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.19.0

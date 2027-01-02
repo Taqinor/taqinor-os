@@ -1,0 +1,18 @@
+{
+ "detail": {
+  "url": "http://127.0.0.1:5261/crm/leads/2398",
+  "btn": [
+   {
+    "w": 40,
+    "libre": true
+   }
+  ]
+ },
+ "apresFermer": {
+  "url": "http://127.0.0.1:5261/crm/leads",
+  "btn": []
+ },
+ "menuPresent": 1,
+ "menu": "☎ Appeler\nDemander à l'assistant\nEnvoyer un questionnaire\nConvertir en client\nRelancer la cadence\nArrêter la cadence\nArchiver"
+}
+[] [] []

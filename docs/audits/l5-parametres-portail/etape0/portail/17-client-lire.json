@@ -1,0 +1,415 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "tel accueil": {
+   "ms": 1433,
+   "url": "/portail/client",
+   "titres": [
+    "Bonjour"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px",
+    "24px"
+   ],
+   "cibles": 20,
+   "sous44": 12,
+   "hauteur": 1009,
+   "texte": "Rechercher\nBonjour\n\nBienvenue dans votre espace client.\n\nDevis en attente\n1\nFactures impayées\n0\nTickets SAV ouverts\n0\nProchain jalon chantier\nAucun jalon à venir\nMes devis\nConsulter vos propositions et les accepter en ligne.\nMes commandes & factures\nSuivre vos factures et leur règlement.\nMes chantiers\nSuivre l’avancement et les photos de votre installation.\nMes demandes SAV\nOuvrir une demande et suivre son traitement."
+  },
+  "tel devis": {
+   "ms": 1672,
+   "url": "/portail/client/devis",
+   "titres": [
+    "Mes devis"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 17,
+   "sous44": 13,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes devis\n\nDEV-202701-0001\n\n01/01/2027 — valable jusqu’au 31/01/2027\n\nEnvoyé\n\nTotal TTC : 68 600,00 MAD\n\nVoir le devis (PDF)\n\nLa signature se fera sur le devis final, après la visite technique. Votre conseiller vous contacte pour la planifier."
+  },
+  "tel factures": {
+   "ms": 3238,
+   "url": "/portail/client/factures",
+   "titres": [
+    "Mes commandes & factures"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 12,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes commandes & factures\n\nLe paiement en ligne par carte sera bientôt disponible. En attendant, « Payer » vous donne les coordonnées bancaires pour un virement.\n\nAucune facture\n\nVous n’avez aucune facture pour le moment."
+  },
+  "tel livraisons": {
+   "ms": 725,
+   "url": "/portail/client/livraisons",
+   "titres": [],
+   "tailles": [],
+   "cibles": 0,
+   "sous44": 0,
+   "hauteur": 844,
+   "texte": ""
+  },
+  "tel chantiers": {
+   "ms": 2646,
+   "url": "/portail/client/chantiers",
+   "titres": [
+    "Mes chantiers"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 12,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes chantiers\n\nAucun chantier\n\nVous n’avez aucun chantier pour le moment."
+  },
+  "tel documents": {
+   "ms": 1443,
+   "url": "/portail/client/documents",
+   "titres": [
+    "Mes documents",
+    "Déposer un justificatif"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 20,
+   "sous44": 14,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes documents\n\nAucun document\n\nAucun document n’est partagé avec vous pour le moment.\n\nDéposer un justificatif\nType de document\nFacture ONEE\nPlan\nAutre justificatif\nLibellé (facultatif)\nFichier\nDéposer"
+  },
+  "tel sav": {
+   "ms": 2233,
+   "url": "/portail/client/sav",
+   "titres": [
+    "Mes demandes SAV",
+    "Nouvelle demande"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 19,
+   "sous44": 13,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes demandes SAV\nNouvelle demande\nSujet\nDescription\n0/4000\nEnvoyer la demande\n\nAucune demande\n\nVous n’avez encore ouvert aucune demande SAV."
+  },
+  "tel equipe": {
+   "ms": 2747,
+   "url": "/portail/client/equipe",
+   "titres": [
+    "Mon équipe",
+    "Inviter un collègue"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 19,
+   "sous44": 13,
+   "hauteur": 844,
+   "texte": "Rechercher\nMon équipe\nInviter un collègue\nE-mail\nRôle\nLecture seule\nLecture et écriture\nInviter\n\nAucun membre\n\nAucun collègue n’a encore été invité."
+  },
+  "tel contrats": {
+   "ms": 2345,
+   "url": "/portail/client/contrats",
+   "titres": [
+    "Mes contrats"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 12,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes contrats\n\nAucun contrat\n\nVous n’avez aucun contrat de maintenance pour le moment."
+  },
+  "tel consommation": {
+   "ms": 1513,
+   "url": "/portail/client/consommation",
+   "titres": [
+    "Ma consommation"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 12,
+   "hauteur": 844,
+   "texte": "Rechercher\nMa consommation\n\nAucune alerte ouverte\n\nSuivi de production non raccordé\n\nLe suivi de production de votre installation n’est pas encore raccordé."
+  },
+  "tel mes-donnees": {
+   "ms": 1245,
+   "url": "/portail/client/mes-donnees",
+   "titres": [
+    "Mes données"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 17,
+   "sous44": 13,
+   "hauteur": 844,
+   "texte": "Rechercher\nMes données\n\nTéléchargez une copie de vos données (devis, factures, demandes et documents) dans une archive ZIP.\n\nExporter mes données"
+  },
+  "tel mot-de-passe": {
+   "ms": 1206,
+   "url": "/portail/client/mot-de-passe",
+   "titres": [
+    "Choisissez votre mot de passe"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 20,
+   "sous44": 15,
+   "hauteur": 844,
+   "texte": "Rechercher\nChoisissez votre mot de passe\n\nVous pouvez changer votre mot de passe à tout moment.\n\nMot de passe temporaire\nNouveau mot de passe\nConfirmez le nouveau mot de passe\nValider mon mot de passe"
+  },
+  "bureau accueil": {
+   "ms": 1455,
+   "url": "/portail/client",
+   "titres": [
+    "Bonjour"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px",
+    "24px"
+   ],
+   "cibles": 20,
+   "sous44": 16,
+   "hauteur": 900,
+   "texte": "Rechercher\nBonjour\n\nBienvenue dans votre espace client.\n\nDevis en attente\n1\nFactures impayées\n0\nTickets SAV ouverts\n0\nProchain jalon chantier\nAucun jalon à venir\nMes devis\nConsulter vos propositions et les accepter en ligne.\nMes commandes & factures\nSuivre vos factures et leur règlement.\nMes chantiers\nSuivre l’avancement et les photos de votre installation.\nMes demandes SAV\nOuvrir une demande et suivre son traitement."
+  },
+  "bureau devis": {
+   "ms": 1469,
+   "url": "/portail/client/devis",
+   "titres": [
+    "Mes devis"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 17,
+   "sous44": 17,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes devis\n\nDEV-202701-0001\n\n01/01/2027 — valable jusqu’au 31/01/2027\n\nEnvoyé\n\nTotal TTC : 68 600,00 MAD\n\nVoir le devis (PDF)\n\nLa signature se fera sur le devis final, après la visite technique. Votre conseiller vous contacte pour la planifier."
+  },
+  "bureau factures": {
+   "ms": 1331,
+   "url": "/portail/client/factures",
+   "titres": [
+    "Mes commandes & factures"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 16,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes commandes & factures\n\nLe paiement en ligne par carte sera bientôt disponible. En attendant, « Payer » vous donne les coordonnées bancaires pour un virement.\n\nAucune facture\n\nVous n’avez aucune facture pour le moment."
+  },
+  "bureau livraisons": {
+   "ms": 1795,
+   "url": "/portail/client/livraisons",
+   "titres": [
+    "Mes livraisons"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 16,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes livraisons\n\nAucune livraison\n\nVous n’avez aucune livraison pour le moment."
+  },
+  "bureau chantiers": {
+   "ms": 1811,
+   "url": "/portail/client/chantiers",
+   "titres": [
+    "Mes chantiers"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 16,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes chantiers\n\nAucun chantier\n\nVous n’avez aucun chantier pour le moment."
+  },
+  "bureau documents": {
+   "ms": 1350,
+   "url": "/portail/client/documents",
+   "titres": [
+    "Mes documents",
+    "Déposer un justificatif"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 20,
+   "sous44": 20,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes documents\n\nAucun document\n\nAucun document n’est partagé avec vous pour le moment.\n\nDéposer un justificatif\nType de document\nFacture ONEE\nPlan\nAutre justificatif\nLibellé (facultatif)\nFichier\nDéposer"
+  },
+  "bureau sav": {
+   "ms": 1204,
+   "url": "/portail/client/sav",
+   "titres": [
+    "Mes demandes SAV",
+    "Nouvelle demande"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 19,
+   "sous44": 18,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes demandes SAV\nNouvelle demande\nSujet\nDescription\n0/4000\nEnvoyer la demande\n\nAucune demande\n\nVous n’avez encore ouvert aucune demande SAV."
+  },
+  "bureau equipe": {
+   "ms": 1171,
+   "url": "/portail/client/equipe",
+   "titres": [
+    "Mon équipe",
+    "Inviter un collègue"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 19,
+   "sous44": 19,
+   "hauteur": 900,
+   "texte": "Rechercher\nMon équipe\nInviter un collègue\nE-mail\nRôle\nLecture seule\nLecture et écriture\nInviter\n\nAucun membre\n\nAucun collègue n’a encore été invité."
+  },
+  "bureau contrats": {
+   "ms": 1375,
+   "url": "/portail/client/contrats",
+   "titres": [
+    "Mes contrats"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 16,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes contrats\n\nAucun contrat\n\nVous n’avez aucun contrat de maintenance pour le moment."
+  },
+  "bureau consommation": {
+   "ms": 1641,
+   "url": "/portail/client/consommation",
+   "titres": [
+    "Ma consommation"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 16,
+   "sous44": 16,
+   "hauteur": 900,
+   "texte": "Rechercher\nMa consommation\n\nAucune alerte ouverte\n\nSuivi de production non raccordé\n\nLe suivi de production de votre installation n’est pas encore raccordé."
+  },
+  "bureau mes-donnees": {
+   "ms": 1349,
+   "url": "/portail/client/mes-donnees",
+   "titres": [
+    "Mes données"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 17,
+   "sous44": 17,
+   "hauteur": 900,
+   "texte": "Rechercher\nMes données\n\nTéléchargez une copie de vos données (devis, factures, demandes et documents) dans une archive ZIP.\n\nExporter mes données"
+  },
+  "bureau mot-de-passe": {
+   "ms": 1641,
+   "url": "/portail/client/mot-de-passe",
+   "titres": [
+    "Choisissez votre mot de passe"
+   ],
+   "tailles": [
+    "12px",
+    "14px",
+    "16px",
+    "20px"
+   ],
+   "cibles": 20,
+   "sous44": 20,
+   "hauteur": 900,
+   "texte": "Rechercher\nChoisissez votre mot de passe\n\nVous pouvez changer votre mot de passe à tout moment.\n\nMot de passe temporaire\nNouveau mot de passe\nConfirmez le nouveau mot de passe\nValider mon mot de passe"
+  }
+ }
+}

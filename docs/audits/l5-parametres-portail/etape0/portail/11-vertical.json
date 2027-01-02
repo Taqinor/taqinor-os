@@ -1,0 +1,76 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "hauteurs": {
+   "inner": 844,
+   "doc": 1009,
+   "body": 1009,
+   "root": 1009,
+   "ovY": [
+    "visible",
+    "visible",
+    "visible"
+   ],
+   "hBody": "844px",
+   "hRoot": "844px"
+  },
+  "doigtVertical": [
+   165,
+   0,
+   0
+  ],
+  "doigtHorizontal": [
+   0,
+   0,
+   0
+  ],
+  "doigtHorizontalMenu": [
+   0,
+   92,
+   0
+  ],
+  "boutonsHorsEcran": [
+   {
+    "t": "FR",
+    "x": 784
+   },
+   {
+    "t": "AR",
+    "x": 826
+   },
+   {
+    "t": "Se déconnecter",
+    "x": 877
+   },
+   {
+    "t": "Documents",
+    "x": 473
+   },
+   {
+    "t": "SAV",
+    "x": 571
+   },
+   {
+    "t": "Équipe",
+    "x": 624
+   },
+   {
+    "t": "Contrats",
+    "x": 695
+   },
+   {
+    "t": "Consommation",
+    "x": 778
+   },
+   {
+    "t": "Mes données",
+    "x": 901
+   },
+   {
+    "t": "Rechercher",
+    "x": 898
+   }
+  ]
+ }
+}

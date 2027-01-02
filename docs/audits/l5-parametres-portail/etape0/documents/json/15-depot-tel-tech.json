@@ -1,0 +1,432 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/ged/documents/televerser/"
+ ],
+ "steps": [
+  "shot tel-tech-depot-1-fichier-choisi.png url=/ged",
+  "shot tel-tech-depot-2-liste.png url=/ged"
+ ],
+ "m": {
+  "envoiMs": 1934,
+  "liste": {
+   "url": "/ged",
+   "sizes": [
+    "20px",
+    "14px",
+    "12px",
+    "16px"
+   ],
+   "nTargets": 45,
+   "small": 15,
+   "tabs": [],
+   "overflowX": 0,
+   "offscreen": [
+    {
+     "t": "Dossier",
+     "w": 87,
+     "h": 44,
+     "x": 357,
+     "y": 507
+    },
+    {
+     "t": "essai-l5-etape0-com",
+     "w": 645,
+     "h": 44,
+     "x": -198,
+     "y": 559
+    },
+    {
+     "t": "essai-l5-etape0-tech",
+     "w": 645,
+     "h": 44,
+     "x": -198,
+     "y": 603
+    },
+    {
+     "t": "Téléverser",
+     "w": 102,
+     "h": 44,
+     "x": 337,
+     "y": 711
+    },
+    {
+     "t": "Mettre essai-l5-etape0-com.pdf en corbei",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 834
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-com.",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 834
+    },
+    {
+     "t": "Mettre essai-l5-etape0-dir.pdf en corbei",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 914
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-dir.",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 914
+    },
+    {
+     "t": "Mettre essai-l5-etape0-resp.pdf en corbe",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 994
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-resp",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 994
+    },
+    {
+     "t": "Mettre essai-l5-etape0-tech.pdf en corbe",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 1074
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-tech",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 1074
+    }
+   ],
+   "targets": [
+    {
+     "t": "Nouvelle armoire",
+     "w": 160,
+     "h": 44,
+     "x": -207,
+     "y": 152
+    },
+    {
+     "t": "Actualiser",
+     "w": 116,
+     "h": 44,
+     "x": -39,
+     "y": 152
+    },
+    {
+     "t": "Recherche plein-texte",
+     "w": 200,
+     "h": 40,
+     "x": -194,
+     "y": 245
+    },
+    {
+     "t": "Tous les tags",
+     "w": 180,
+     "h": 44,
+     "x": -194,
+     "y": 313
+    },
+    {
+     "t": "Tous les tags",
+     "w": 1,
+     "h": 44,
+     "x": -195,
+     "y": 356
+    },
+    {
+     "t": "INPUT",
+     "w": 13,
+     "h": 44,
+     "x": -194,
+     "y": 365
+    },
+    {
+     "t": "Rechercher",
+     "w": 124,
+     "h": 44,
+     "x": -194,
+     "y": 425
+    },
+    {
+     "t": "Assistant documentaire",
+     "w": 202,
+     "h": 44,
+     "x": 27,
+     "y": 212
+    },
+    {
+     "t": "Dossier",
+     "w": 87,
+     "h": 44,
+     "x": 357,
+     "y": 507
+    },
+    {
+     "t": "essai-l5-etape0-com",
+     "w": 645,
+     "h": 44,
+     "x": -198,
+     "y": 559
+    },
+    {
+     "t": "essai-l5-etape0-tech",
+     "w": 645,
+     "h": 44,
+     "x": -198,
+     "y": 603
+    },
+    {
+     "t": "Renommer",
+     "w": 104,
+     "h": 44,
+     "x": -123,
+     "y": 711
+    },
+    {
+     "t": "Déplacer",
+     "w": 95,
+     "h": 44,
+     "x": -14,
+     "y": 711
+    },
+    {
+     "t": "Lien de dépôt",
+     "w": 119,
+     "h": 44,
+     "x": 85,
+     "y": 711
+    },
+    {
+     "t": "Importer (CSV)",
+     "w": 125,
+     "h": 44,
+     "x": 208,
+     "y": 711
+    },
+    {
+     "t": "Téléverser",
+     "w": 102,
+     "h": 44,
+     "x": 337,
+     "y": 711
+    },
+    {
+     "t": "Tout sélectionner",
+     "w": 13,
+     "h": 44,
+     "x": -205,
+     "y": 767
+    },
+    {
+     "t": "Sélectionner essai-l5-etape0-com.pdf",
+     "w": 13,
+     "h": 44,
+     "x": -205,
+     "y": 832
+    },
+    {
+     "t": "essai-l5-etape0-com.pdf",
+     "w": 74,
+     "h": 80,
+     "x": -192,
+     "y": 816
+    },
+    {
+     "t": "Aperçu",
+     "w": 85,
+     "h": 44,
+     "x": 114,
+     "y": 834
+    },
+    {
+     "t": "Détails",
+     "w": 83,
+     "h": 44,
+     "x": 201,
+     "y": 834
+    },
+    {
+     "t": "Extraire",
+     "w": 89,
+     "h": 44,
+     "x": 286,
+     "y": 834
+    },
+    {
+     "t": "Mettre essai-l5-etape0-com.pdf en corbei",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 834
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-com.",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 834
+    },
+    {
+     "t": "Sélectionner essai-l5-etape0-dir.pdf",
+     "w": 13,
+     "h": 44,
+     "x": -205,
+     "y": 912
+    },
+    {
+     "t": "essai-l5-etape0-dir.pdf",
+     "w": 74,
+     "h": 80,
+     "x": -192,
+     "y": 896
+    },
+    {
+     "t": "Aperçu",
+     "w": 85,
+     "h": 44,
+     "x": 114,
+     "y": 914
+    },
+    {
+     "t": "Détails",
+     "w": 83,
+     "h": 44,
+     "x": 201,
+     "y": 914
+    },
+    {
+     "t": "Extraire",
+     "w": 89,
+     "h": 44,
+     "x": 286,
+     "y": 914
+    },
+    {
+     "t": "Mettre essai-l5-etape0-dir.pdf en corbei",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 914
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-dir.",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 914
+    },
+    {
+     "t": "Sélectionner essai-l5-etape0-resp.pdf",
+     "w": 13,
+     "h": 44,
+     "x": -205,
+     "y": 992
+    },
+    {
+     "t": "essai-l5-etape0-resp.pdf",
+     "w": 74,
+     "h": 80,
+     "x": -192,
+     "y": 976
+    },
+    {
+     "t": "Aperçu",
+     "w": 85,
+     "h": 44,
+     "x": 114,
+     "y": 994
+    },
+    {
+     "t": "Détails",
+     "w": 83,
+     "h": 44,
+     "x": 201,
+     "y": 994
+    },
+    {
+     "t": "Extraire",
+     "w": 89,
+     "h": 44,
+     "x": 286,
+     "y": 994
+    },
+    {
+     "t": "Mettre essai-l5-etape0-resp.pdf en corbe",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 994
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-resp",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 994
+    },
+    {
+     "t": "Sélectionner essai-l5-etape0-tech.pdf",
+     "w": 13,
+     "h": 44,
+     "x": -205,
+     "y": 1072
+    },
+    {
+     "t": "essai-l5-etape0-tech.pdf",
+     "w": 74,
+     "h": 80,
+     "x": -192,
+     "y": 1056
+    },
+    {
+     "t": "Aperçu",
+     "w": 85,
+     "h": 44,
+     "x": 114,
+     "y": 1074
+    },
+    {
+     "t": "Détails",
+     "w": 83,
+     "h": 44,
+     "x": 201,
+     "y": 1074
+    },
+    {
+     "t": "Extraire",
+     "w": 89,
+     "h": 44,
+     "x": 286,
+     "y": 1074
+    },
+    {
+     "t": "Mettre essai-l5-etape0-tech.pdf en corbe",
+     "w": 38,
+     "h": 44,
+     "x": 377,
+     "y": 1074
+    },
+    {
+     "t": "Plus d'actions pour essai-l5-etape0-tech",
+     "w": 38,
+     "h": 44,
+     "x": 417,
+     "y": 1074
+    }
+   ]
+  },
+  "listeText": "Documents (GED)\nArborescence documentaire — créez une armoire et un dossier, puis téléversez vos documents.\nNouvelle armoire\nActualiser\nRECHERCHE PLEIN-TEXTE\nTAG\nTous les tags\nTous les tags\nSémantique\nRechercher\nAssistant documentaire\n2 DOSSIERS\nDossier\nessai-l5-etape0-com\nessai-l5-etape0-tech\nessai-l5-etape0-com\n4 documents\nRenommer\nDéplacer\nLien de dépôt\nImporter (CSV)\nTéléverser\n\tDocument\tVersions\tCréé par\tMis à jour\t\n\t\nessai-l5-etape0-com.pdf\n\t1 (v1)\trev_commercial\t01/01/2027\t\nAperçu\nDétails\nExtraire\n\t\nessai-l5-etape0-dir.pdf\n\t1 (v1)\trev_directeur\t01/01/2027\t\nAperçu\nDétails\nExtraire\n\t\nessai-l5-etape0-resp.pdf\n\t1 (v1)\trev_responsable\t01/01/2027\t\nAperçu\nDétails\nExtraire\n\t\nessai-l5-etape0-tech.pdf\n\t1 (v1)\trev_technicien\t01/01/2027\t\nAperçu\nDétails\nExtraire"
+ }
+}

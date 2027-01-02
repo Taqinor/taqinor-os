@@ -1,0 +1,12 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot tel-com-lead-8-avant-clic.png url=/crm/leads?lead=2402&mesLeads=true",
+  "shot tel-com-lead-9-visionneuse.png url=/crm/leads?lead=2402&mesLeads=true"
+ ],
+ "m": {}
+}

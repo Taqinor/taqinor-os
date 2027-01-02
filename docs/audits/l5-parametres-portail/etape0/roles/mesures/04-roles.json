@@ -1,0 +1,8368 @@
+{
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "menu Commercial": [
+   "Modifier"
+  ],
+  "menu Directeur": [
+   "Modifier"
+  ],
+  "porteurs": "Administrateur\tSystème\t145 permissions\t1 utilisateur · \t · Admin RH\tSystème\t14 permissions\t0\t · Admin Ventes\tSystème\t30 permissions\t1 utilisateur · \t · Commercial\tSystème\t41 permissions\t1 utilisateur · \t · Commercial responsable\tSystème\t62 permissions\t0\t · Commercial terrain\tSystème\t5 permissions\t0\t · Directeur\tSystème\t148 permissions\t2 utilisateurs · \t · Magasinier\tSystème\t6 permissions\t0\t · Portail client\tSystème\t1 permission\t2 utilisateurs · \t · Portail fournisseur\tSystème\t1 permission\t0\t · Portail partenaire\tSystème\t1 permission\t0\t · Responsable\tSystème\t92 permissions\t2 utilisateurs · \t · Technicien\tSystème\t34 permissions\t11 utilisateurs · \t · Technicien responsable\tSystème\t57 permissions\t0\t · Utilisateur\tSystème\t12 permissions\t0\t · Viewer\tSystème\t19 permissions\t0\t",
+  "ouvrir éditeur ms Commercial": 1079,
+  "editeur Commercial": {
+   "cases": [
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Mouvements",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Mouvements",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer le magasin",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer le magasin",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Valider",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Valider",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Générer PDF",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Générer PDF",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 629,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 629,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Encaisser (paiements, avoirs, abandon de solde)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 657,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Encaisser (paiements, avoirs, abandon de solde)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 657,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Interventions",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Interventions",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Assigner techniciens",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Assigner techniciens",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir équipements",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir équipements",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer équipements",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer équipements",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir tickets",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir tickets",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer tickets",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer tickets",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 899,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 899,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Activer ou couper un module",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1057,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Activer ou couper un module",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1057,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les clés d'API et webhooks",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1085,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les clés d'API et webhooks",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1085,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Traiter les demandes loi 09-08",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1113,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Traiter les demandes loi 09-08",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1113,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réinitialiser la démo",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1141,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réinitialiser la démo",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1141,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les rôles",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les rôles",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir prix d'achat & marges",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir prix d'achat & marges",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les coordonnées client (tél/email/adresse/GPS)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1281,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les coordonnées client (tél/email/adresse/GPS)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1281,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Voir l'indicateur de marge",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1319,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir l'indicateur de marge",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1319,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les prix de vente",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1347,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les prix de vente",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1347,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir le journal",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir le journal",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Passer outre un gel (octroyé par le Directeur seul)",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1253,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Passer outre un gel (octroyé par le Directeur seul)",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1253,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mes enregistrements (pas ceux de mes coéquipiers)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1459,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mes enregistrements (pas ceux de mes coéquipiers)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1459,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon équipe",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1497,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon équipe",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1497,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon sous-arbre",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1525,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon sous-arbre",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1525,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Partager une vue à l'équipe",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Partager une vue à l'équipe",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Définir une vue par défaut de rôle",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1477,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Définir une vue par défaut de rôle",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1477,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Consulter la corbeille",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1505,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Consulter la corbeille",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1505,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Restaurer depuis la corbeille",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1533,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Restaurer depuis la corbeille",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1533,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exécuter une édition en masse",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1561,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exécuter une édition en masse",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1561,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1663,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1663,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_creer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1691,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_creer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1691,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1719,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1719,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1747,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1747,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_probleme_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1775,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_probleme_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1775,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_nps_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1803,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_nps_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1803,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_sentiment_ia_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1831,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_sentiment_ia_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1831,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_repondre_client_externe",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1859,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_repondre_client_externe",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1859,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_saisir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1887,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_saisir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1887,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1915,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1915,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_cloturer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1943,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_cloturer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1943,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1971,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1971,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1999,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1999,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "salaires_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2027,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "salaires_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2027,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cout_non_qualite_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2055,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cout_non_qualite_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2055,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_view",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2083,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_view",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2083,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_manage",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2111,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_manage",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2111,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_approve",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2139,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_approve",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2139,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_flightplan_manage",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2167,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_flightplan_manage",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2167,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_autonomy_toggle",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2195,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_autonomy_toggle",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2195,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2223,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2223,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2251,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2251,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2279,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2279,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2307,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2307,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2335,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2335,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2363,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2363,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2391,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2391,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2419,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2419,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2447,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2447,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2475,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2475,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2503,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2503,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2531,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2531,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2559,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2559,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2587,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2587,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer_mandats",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2615,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer_mandats",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2615,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_approuver_engagement",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2643,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_approuver_engagement",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2643,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2671,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2671,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2699,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2699,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_saisir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2727,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_saisir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2727,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2755,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2755,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_consulter_tout",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2783,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_consulter_tout",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2783,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_administrer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2811,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_administrer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2811,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2839,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2839,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2867,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2867,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gouvernance",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2895,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gouvernance",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2895,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2923,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2923,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2951,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2951,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_rentabilite_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2979,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_rentabilite_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2979,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3007,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3007,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3035,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3035,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3063,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3063,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_releve",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3091,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_releve",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3091,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_entites_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3119,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_entites_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3119,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_sandbox_creer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3147,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_sandbox_creer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3147,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3175,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3175,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_importer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3203,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_importer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3203,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_licences_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3231,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_licences_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3231,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3259,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3259,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3287,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3287,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_regles_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3315,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_regles_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3315,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_prix_contractuels_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3343,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_prix_contractuels_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3343,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_marge_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3371,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_marge_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3371,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_approbation_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3399,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_approbation_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3399,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3427,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3427,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_editer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3455,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_editer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3455,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_politiques_stock_editer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3483,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_politiques_stock_editer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3483,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3511,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3511,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_animer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3539,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_animer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3539,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_fournisseurs_classement_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3567,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_fournisseurs_classement_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3567,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3595,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3595,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3623,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3623,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3651,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3651,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3679,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3679,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "douane_responsable",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3707,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "douane_responsable",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3707,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "transport_responsable",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3735,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "transport_responsable",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3735,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_creer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3763,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_creer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3763,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_lever",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3791,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_lever",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3791,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_rfi_repondre",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3819,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_rfi_repondre",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3819,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_visa_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3847,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_visa_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3847,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_avenant_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3875,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_avenant_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3875,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_dgd_finaliser",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3903,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_dgd_finaliser",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3903,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_demande_achat",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3931,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_demande_achat",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3931,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_note_frais_direction",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3959,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_note_frais_direction",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3959,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "valider_dossier_fournisseur",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3987,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "valider_dossier_fournisseur",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3987,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "emettre_carte_achat",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4015,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "emettre_carte_achat",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4015,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4043,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4043,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_administration",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4071,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_administration",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4071,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "localisation_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4099,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "localisation_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4099,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_commander",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4127,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_commander",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4127,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_receptionner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4155,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_receptionner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4155,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_payer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4183,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_payer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4183,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "catalogue_prix_modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4211,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "catalogue_prix_modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4211,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "STOCK",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "STOCK",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "APRÈS-VENTE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "APRÈS-VENTE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CRM",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CRM",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VISITES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VISITES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VENTES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VENTES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CHANTIERS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CHANTIERS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CALEPINAGE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CALEPINAGE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PORTAIL CLIENT",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PORTAIL CLIENT",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PUBLICITÉ",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PUBLICITÉ",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "INTELLIGENCE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "INTELLIGENCE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TIERS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TIERS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ANALYSE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ANALYSE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TABLEAU DE BORD",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TABLEAU DE BORD",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DOCUMENTS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DOCUMENTS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PARAMÈTRES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PARAMÈTRES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ENTITÉS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ENTITÉS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ADMINISTRATION AVANCÉE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ADMINISTRATION AVANCÉE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DONNÉES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4678,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DONNÉES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4678,
+     "h": 48,
+     "desactive": false
+    }
+   ],
+   "defilement": [
+    {
+     "tag": "MAIN",
+     "cls": "layout-content",
+     "h": 5563,
+     "vu": 848
+    }
+   ],
+   "texte": "Gestion des rôles\n\nCréez des rôles personnalisés avec des permissions précises pour votre entreprise.\n\nModifier : Commercial\n41 permissions\nNom du rôle\n\nNom verrouillé (rôle système) — les permissions restent éditables.\n\nPermissions\nLecture seule\nSTOCK\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nMouvements\nGérer le magasin\nExporter\nCRM (LEADS & CLIENTS)\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nExporter\nRéassigner\nVENTES (DEVIS/FACTURES/AVOIRS)\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nValider\nGénérer PDF\nExporter\nRéassigner\nEncaisser (paiements, avoirs, abandon de solde)\nCHANTIERS / INSTALLATIONS\nTout cocher\nVoir\nGérer\nInterventions\nExporter\nAssigner techniciens\nAPRÈS-VENTE (SAV)\nTout cocher\nVoir équipements\nGérer équipements\nVoir tickets\nGérer tickets\nExporter\nRéassigner\nREPORTING\nTout cocher\nVoir\nExporter\nPARAMÈTRES\nTout cocher\nVoir\nModifier\nActiver ou couper un module\nGérer les clés d'API et webhooks\nTraiter les demandes loi 09-08\nRéinitialiser la démo\nUTILISATEURS\nTout cocher\nVoir\nGérer\nRÔLES\nTout cocher\nGérer les rôles\nDONNÉES SENSIBLES\nTout cocher\nVoir prix d'achat & marges\nVoir les coordonnées client (tél/email/adresse/GPS)\nVoir l'indicateur de marge\nVoir les prix de vente\nJOURNAL D'ACTIVITÉ\nTout cocher\nVoir le journal\nDIRECTION\nTout cocher\nPasser outre un gel (octroyé par le Directeur seul)\nVISIBILITÉ DES DONNÉES\nTout cocher\nLimiter à mes enregistrements (pas ceux de mes coéquipiers)\nLimiter à mon équipe\nLimiter à mon sous-arbre\nUX — VUES & CORBEILLE\nTout cocher\nPartager une vue à l'équipe\nDéfinir une vue par défaut de rôle\nConsulter la corbeille\nRestaurer depuis la corbeille\nExécuter une édition en masse\nTÂCHES\nTout cocher\nTâches\nAUTRES\nTout cocher\nvisites_voir\nvisites_creer\nvisites_modifier\nvisites_valider\nsav_probleme_gerer\nsav_nps_voir\nsav_sentiment_ia_voir\nsav_repondre_client_externe\ncompta_saisir\ncompta_valider\ncompta_cloturer\npaie_voir\npaie_gerer\nsalaires_voir\ncout_non_qualite_voir\nadsengine_view\nadsengine_manage\nadsengine_approve\nadsengine_flightplan_manage\nadsengine_autonomy_toggle\nqhse_voir\nqhse_gerer\nprojet_voir\nprojet_gerer\ncontrat_voir\ncontrat_gerer\nlitige_voir\nlitige_gerer\nkb_voir\nkb_gerer\njuridique_voir\njuridique_gerer\ndatarooms_voir\ndatarooms_gerer\njuridique_gerer_mandats\njuridique_approuver_engagement\nrh_voir\nrh_gerer\nfpa_saisir\nfpa_valider\nfpa_consulter_tout\nfpa_administrer\nged_voir\nged_gerer\nged_gouvernance\nao_voir\nao_gerer\nao_rentabilite_voir\ncalepinage_voir\ncalepinage_gerer\ncalepinage_approuver\ncalepinage_releve\nadminops_entites_gerer\nadminops_sandbox_creer\nadminops_config_package_exporter\nadminops_config_package_importer\nadminops_licences_voir\nveille_ao_voir\nveille_ao_gerer\ncpq_regles_gerer\ncpq_prix_contractuels_gerer\ncpq_marge_voir\ncpq_approbation_approuver\nscm_previsions_voir\nscm_previsions_editer\nscm_politiques_stock_editer\nscm_sop_voir\nscm_sop_animer\nscm_fournisseurs_classement_voir\nbtp_voir\nbtp_gerer\nassurances_voir\nassurances_gerer\ndouane_responsable\ntransport_responsable\nbtp_reserve_creer\nbtp_reserve_lever\nbtp_rfi_repondre\nbtp_visa_approuver\nbtp_avenant_approuver\nbtp_dgd_finaliser\napprouver_demande_achat\napprouver_note_frais_direction\nvalider_dossier_fournisseur\nemettre_carte_achat\nfiabilite_voir\nfiabilite_administration\nlocalisation_gerer\nachats_commander\nachats_receptionner\nachats_payer\ncatalogue_prix_modifier\nApplications visibles\nToutes les applications\n\nAucune restriction : ce rôle voit toutes les applications installées pour la société, y compris celles activées plus tard.\n\nSTOCK\nAPRÈS-VENTE\nCRM\nVISITES\nVENTES\nCHANTIERS\nCALEPINAGE\nPORTAIL CLIENT\nPUBLICITÉ\nTâches\nINTELLIGENCE\nTIERS\nANALYSE\nTABLEAU DE BORD\nDOCUMENTS\nPARAMÈTRES\nENTITÉS\nADMINISTRATION AVANCÉE\nDONNÉES\nAnnuler\nMettre à jour\nColonnes\n4/4\nExporter\nNOM\n\t\nTYPE\n\t\nPERMISSIONS\n\t\nUTILISATEURS\n\t\nAdministrateur\tSystème\t145 permissions\t1 utilisateur\n\t\n\nAdmin RH\tSystème\t14 permissions\t0\t\n\nAdmin Ventes\tSystème\t30 permissions\t1 utilisateur\n\t\n\nCommercial\tSystème\t41 permissions\t1 utilisateur\n\t\n\nCommercial responsable\tSystème\t62 permissions\t0\t\n\nCommercial terrain\tSystème\t5 permissions\t0\t\n\nDirecteur\tSystème\t148 permissions\t2 utilisateurs\n\t\n\nMagasinier\tSystème\t6 permissions\t0\t\n\nPortail client\tSystème\t1 permission\t2 utilisateurs\n\t\n\nPortail fournisseur\tSystème\t1 permission\t0\t\n\nPortail partenaire\tSystème\t1 permission\t0\t\n\nResponsable\tSystème\t92 permissions\t2 utilisateurs\n\t\n\nTechnicien\tSystème\t34 permissions\t11 utilisateurs\n\t\n\nTechnicien responsable\tSystème\t57 permissions\t0\t\n\nUtilisateur\tSystème\t12 permissions\t0\t\n\nViewer\tSystème\t19 permissions\t0\t"
+  },
+  "editeur mesure Commercial": {
+   "url": "/admin/roles",
+   "titre": "Gestion des rôles",
+   "taillesTexte": [
+    "10.88px",
+    "11.2px",
+    "11.52px",
+    "12.48px",
+    "12px",
+    "13.12px",
+    "13.68px",
+    "14px",
+    "16.8px",
+    "16px",
+    "20px",
+    "9.6px",
+    "9.92px"
+   ],
+   "nbCibles": 455,
+   "hauteurMin": 1,
+   "hauteurMediane": 18,
+   "ciblesSous40": 449,
+   "debordeX": 0,
+   "hauteurPage": 900
+  },
+  "pages Commercial": 6.181111111111111,
+  "ouvrir éditeur ms Technicien": 1162,
+  "editeur Technicien": {
+   "cases": [
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Mouvements",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Mouvements",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer le magasin",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer le magasin",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Générer PDF",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Générer PDF",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 629,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 629,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Encaisser (paiements, avoirs, abandon de solde)",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 657,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Encaisser (paiements, avoirs, abandon de solde)",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 657,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Interventions",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Interventions",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Assigner techniciens",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Assigner techniciens",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir équipements",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir équipements",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer équipements",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer équipements",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir tickets",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir tickets",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer tickets",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer tickets",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 899,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 899,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Activer ou couper un module",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1057,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Activer ou couper un module",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1057,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les clés d'API et webhooks",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1085,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les clés d'API et webhooks",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1085,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Traiter les demandes loi 09-08",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1113,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Traiter les demandes loi 09-08",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1113,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réinitialiser la démo",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1141,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réinitialiser la démo",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1141,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les rôles",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les rôles",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir prix d'achat & marges",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir prix d'achat & marges",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les coordonnées client (tél/email/adresse/GPS)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1281,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les coordonnées client (tél/email/adresse/GPS)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1281,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Voir l'indicateur de marge",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1319,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir l'indicateur de marge",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1319,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les prix de vente",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1347,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les prix de vente",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1347,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir le journal",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir le journal",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Passer outre un gel (octroyé par le Directeur seul)",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1253,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Passer outre un gel (octroyé par le Directeur seul)",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1253,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mes enregistrements (pas ceux de mes coéquipiers)",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1459,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mes enregistrements (pas ceux de mes coéquipiers)",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1459,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon équipe",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1497,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon équipe",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1497,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon sous-arbre",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1525,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon sous-arbre",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1525,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Partager une vue à l'équipe",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Partager une vue à l'équipe",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Définir une vue par défaut de rôle",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1477,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Définir une vue par défaut de rôle",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1477,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Consulter la corbeille",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1505,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Consulter la corbeille",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1505,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Restaurer depuis la corbeille",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1533,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Restaurer depuis la corbeille",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1533,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exécuter une édition en masse",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1561,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exécuter une édition en masse",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1561,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1663,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1663,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_creer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1691,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_creer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1691,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1719,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1719,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1747,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1747,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_probleme_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1775,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_probleme_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1775,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_nps_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1803,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_nps_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1803,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_sentiment_ia_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1831,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_sentiment_ia_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1831,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_repondre_client_externe",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1859,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_repondre_client_externe",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1859,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_saisir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1887,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_saisir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1887,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1915,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1915,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_cloturer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1943,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_cloturer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1943,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1971,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1971,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1999,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1999,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "salaires_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2027,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "salaires_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2027,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cout_non_qualite_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2055,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cout_non_qualite_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2055,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_view",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2083,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_view",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2083,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_manage",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2111,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_manage",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2111,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_approve",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2139,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_approve",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2139,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_flightplan_manage",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2167,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_flightplan_manage",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2167,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_autonomy_toggle",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2195,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_autonomy_toggle",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2195,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2223,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2223,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2251,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2251,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2279,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2279,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2307,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2307,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2335,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2335,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2363,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2363,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2391,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2391,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2419,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2419,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2447,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2447,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2475,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2475,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2503,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2503,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2531,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2531,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2559,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2559,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2587,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2587,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer_mandats",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2615,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer_mandats",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2615,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_approuver_engagement",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2643,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_approuver_engagement",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2643,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2671,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2671,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2699,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2699,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_saisir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2727,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_saisir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2727,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_valider",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2755,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_valider",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2755,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_consulter_tout",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2783,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_consulter_tout",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2783,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_administrer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2811,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_administrer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2811,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2839,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2839,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2867,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2867,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gouvernance",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2895,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gouvernance",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2895,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2923,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2923,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2951,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2951,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_rentabilite_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 2979,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_rentabilite_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 2979,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3007,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3007,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3035,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3035,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3063,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3063,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_releve",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3091,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_releve",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3091,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_entites_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3119,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_entites_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3119,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_sandbox_creer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3147,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_sandbox_creer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3147,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_exporter",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3175,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_exporter",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3175,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_importer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3203,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_importer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3203,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_licences_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3231,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_licences_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3231,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3259,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3259,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3287,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3287,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_regles_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3315,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_regles_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3315,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_prix_contractuels_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3343,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_prix_contractuels_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3343,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_marge_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3371,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_marge_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3371,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_approbation_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3399,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_approbation_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3399,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3427,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3427,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_editer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3455,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_editer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3455,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_politiques_stock_editer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3483,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_politiques_stock_editer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3483,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3511,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3511,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_animer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3539,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_animer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3539,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_fournisseurs_classement_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3567,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_fournisseurs_classement_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3567,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3595,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3595,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3623,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3623,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3651,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3651,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3679,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3679,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "douane_responsable",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3707,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "douane_responsable",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3707,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "transport_responsable",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3735,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "transport_responsable",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3735,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_creer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3763,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_creer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3763,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_lever",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3791,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_lever",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3791,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_rfi_repondre",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3819,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_rfi_repondre",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3819,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_visa_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3847,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_visa_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3847,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_avenant_approuver",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3875,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_avenant_approuver",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3875,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_dgd_finaliser",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3903,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_dgd_finaliser",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3903,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_demande_achat",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3931,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_demande_achat",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3931,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_note_frais_direction",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3959,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_note_frais_direction",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3959,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "valider_dossier_fournisseur",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 3987,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "valider_dossier_fournisseur",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 3987,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "emettre_carte_achat",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4015,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "emettre_carte_achat",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4015,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_voir",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4043,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_voir",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4043,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_administration",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4071,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_administration",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4071,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "localisation_gerer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4099,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "localisation_gerer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4099,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_commander",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4127,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_commander",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4127,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_receptionner",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4155,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_receptionner",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4155,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_payer",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4183,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_payer",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4183,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "catalogue_prix_modifier",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 4211,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "catalogue_prix_modifier",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 4211,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "STOCK",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "STOCK",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "APRÈS-VENTE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "APRÈS-VENTE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CRM",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CRM",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VISITES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VISITES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VENTES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VENTES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CHANTIERS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CHANTIERS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CALEPINAGE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CALEPINAGE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PORTAIL CLIENT",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PORTAIL CLIENT",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PUBLICITÉ",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PUBLICITÉ",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "INTELLIGENCE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "INTELLIGENCE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TIERS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TIERS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ANALYSE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ANALYSE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TABLEAU DE BORD",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TABLEAU DE BORD",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DOCUMENTS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DOCUMENTS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PARAMÈTRES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PARAMÈTRES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ENTITÉS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ENTITÉS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ADMINISTRATION AVANCÉE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ADMINISTRATION AVANCÉE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DONNÉES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4678,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DONNÉES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4678,
+     "h": 48,
+     "desactive": false
+    }
+   ],
+   "defilement": [
+    {
+     "tag": "MAIN",
+     "cls": "layout-content",
+     "h": 5563,
+     "vu": 848
+    }
+   ],
+   "texte": "Gestion des rôles\n\nCréez des rôles personnalisés avec des permissions précises pour votre entreprise.\n\nModifier : Technicien\n34 permissions\nNom du rôle\n\nNom verrouillé (rôle système) — les permissions restent éditables.\n\nPermissions\nLecture seule\nSTOCK\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nMouvements\nGérer le magasin\nExporter\nCRM (LEADS & CLIENTS)\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nExporter\nRéassigner\nVENTES (DEVIS/FACTURES/AVOIRS)\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nValider\nGénérer PDF\nExporter\nRéassigner\nEncaisser (paiements, avoirs, abandon de solde)\nCHANTIERS / INSTALLATIONS\nTout cocher\nVoir\nGérer\nInterventions\nExporter\nAssigner techniciens\nAPRÈS-VENTE (SAV)\nTout cocher\nVoir équipements\nGérer équipements\nVoir tickets\nGérer tickets\nExporter\nRéassigner\nREPORTING\nTout cocher\nVoir\nExporter\nPARAMÈTRES\nTout cocher\nVoir\nModifier\nActiver ou couper un module\nGérer les clés d'API et webhooks\nTraiter les demandes loi 09-08\nRéinitialiser la démo\nUTILISATEURS\nTout cocher\nVoir\nGérer\nRÔLES\nTout cocher\nGérer les rôles\nDONNÉES SENSIBLES\nTout cocher\nVoir prix d'achat & marges\nVoir les coordonnées client (tél/email/adresse/GPS)\nVoir l'indicateur de marge\nVoir les prix de vente\nJOURNAL D'ACTIVITÉ\nTout cocher\nVoir le journal\nDIRECTION\nTout cocher\nPasser outre un gel (octroyé par le Directeur seul)\nVISIBILITÉ DES DONNÉES\nTout cocher\nLimiter à mes enregistrements (pas ceux de mes coéquipiers)\nLimiter à mon équipe\nLimiter à mon sous-arbre\nUX — VUES & CORBEILLE\nTout cocher\nPartager une vue à l'équipe\nDéfinir une vue par défaut de rôle\nConsulter la corbeille\nRestaurer depuis la corbeille\nExécuter une édition en masse\nTÂCHES\nTout cocher\nTâches\nAUTRES\nTout cocher\nvisites_voir\nvisites_creer\nvisites_modifier\nvisites_valider\nsav_probleme_gerer\nsav_nps_voir\nsav_sentiment_ia_voir\nsav_repondre_client_externe\ncompta_saisir\ncompta_valider\ncompta_cloturer\npaie_voir\npaie_gerer\nsalaires_voir\ncout_non_qualite_voir\nadsengine_view\nadsengine_manage\nadsengine_approve\nadsengine_flightplan_manage\nadsengine_autonomy_toggle\nqhse_voir\nqhse_gerer\nprojet_voir\nprojet_gerer\ncontrat_voir\ncontrat_gerer\nlitige_voir\nlitige_gerer\nkb_voir\nkb_gerer\njuridique_voir\njuridique_gerer\ndatarooms_voir\ndatarooms_gerer\njuridique_gerer_mandats\njuridique_approuver_engagement\nrh_voir\nrh_gerer\nfpa_saisir\nfpa_valider\nfpa_consulter_tout\nfpa_administrer\nged_voir\nged_gerer\nged_gouvernance\nao_voir\nao_gerer\nao_rentabilite_voir\ncalepinage_voir\ncalepinage_gerer\ncalepinage_approuver\ncalepinage_releve\nadminops_entites_gerer\nadminops_sandbox_creer\nadminops_config_package_exporter\nadminops_config_package_importer\nadminops_licences_voir\nveille_ao_voir\nveille_ao_gerer\ncpq_regles_gerer\ncpq_prix_contractuels_gerer\ncpq_marge_voir\ncpq_approbation_approuver\nscm_previsions_voir\nscm_previsions_editer\nscm_politiques_stock_editer\nscm_sop_voir\nscm_sop_animer\nscm_fournisseurs_classement_voir\nbtp_voir\nbtp_gerer\nassurances_voir\nassurances_gerer\ndouane_responsable\ntransport_responsable\nbtp_reserve_creer\nbtp_reserve_lever\nbtp_rfi_repondre\nbtp_visa_approuver\nbtp_avenant_approuver\nbtp_dgd_finaliser\napprouver_demande_achat\napprouver_note_frais_direction\nvalider_dossier_fournisseur\nemettre_carte_achat\nfiabilite_voir\nfiabilite_administration\nlocalisation_gerer\nachats_commander\nachats_receptionner\nachats_payer\ncatalogue_prix_modifier\nApplications visibles\nToutes les applications\n\nAucune restriction : ce rôle voit toutes les applications installées pour la société, y compris celles activées plus tard.\n\nSTOCK\nAPRÈS-VENTE\nCRM\nVISITES\nVENTES\nCHANTIERS\nCALEPINAGE\nPORTAIL CLIENT\nPUBLICITÉ\nTâches\nINTELLIGENCE\nTIERS\nANALYSE\nTABLEAU DE BORD\nDOCUMENTS\nPARAMÈTRES\nENTITÉS\nADMINISTRATION AVANCÉE\nDONNÉES\nAnnuler\nMettre à jour\nColonnes\n4/4\nExporter\nNOM\n\t\nTYPE\n\t\nPERMISSIONS\n\t\nUTILISATEURS\n\t\nAdministrateur\tSystème\t145 permissions\t1 utilisateur\n\t\n\nAdmin RH\tSystème\t14 permissions\t0\t\n\nAdmin Ventes\tSystème\t30 permissions\t1 utilisateur\n\t\n\nCommercial\tSystème\t41 permissions\t1 utilisateur\n\t\n\nCommercial responsable\tSystème\t62 permissions\t0\t\n\nCommercial terrain\tSystème\t5 permissions\t0\t\n\nDirecteur\tSystème\t148 permissions\t2 utilisateurs\n\t\n\nMagasinier\tSystème\t6 permissions\t0\t\n\nPortail client\tSystème\t1 permission\t2 utilisateurs\n\t\n\nPortail fournisseur\tSystème\t1 permission\t0\t\n\nPortail partenaire\tSystème\t1 permission\t0\t\n\nResponsable\tSystème\t92 permissions\t2 utilisateurs\n\t\n\nTechnicien\tSystème\t34 permissions\t11 utilisateurs\n\t\n\nTechnicien responsable\tSystème\t57 permissions\t0\t\n\nUtilisateur\tSystème\t12 permissions\t0\t\n\nViewer\tSystème\t19 permissions\t0\t"
+  },
+  "editeur mesure Technicien": {
+   "url": "/admin/roles",
+   "titre": "Gestion des rôles",
+   "taillesTexte": [
+    "10.88px",
+    "11.2px",
+    "11.52px",
+    "12.48px",
+    "12px",
+    "13.12px",
+    "13.68px",
+    "14px",
+    "16.8px",
+    "16px",
+    "20px",
+    "9.6px",
+    "9.92px"
+   ],
+   "nbCibles": 455,
+   "hauteurMin": 1,
+   "hauteurMediane": 18,
+   "ciblesSous40": 449,
+   "debordeX": 0,
+   "hauteurPage": 900
+  },
+  "pages Technicien": 6.181111111111111,
+  "ouvrir éditeur ms Directeur": 1145,
+  "editeur Directeur": {
+   "cases": [
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Mouvements",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Mouvements",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer le magasin",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer le magasin",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 433,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Créer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 461,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 489,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Supprimer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 517,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Valider",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Valider",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 545,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Générer PDF",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Générer PDF",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 573,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 601,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 629,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 629,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Encaisser (paiements, avoirs, abandon de solde)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 657,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Encaisser (paiements, avoirs, abandon de solde)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 657,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Interventions",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Interventions",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Assigner techniciens",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Assigner techniciens",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir équipements",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir équipements",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer équipements",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer équipements",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir tickets",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir tickets",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 815,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer tickets",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer tickets",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 843,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 871,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 899,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réassigner",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 899,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 759,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 787,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Activer ou couper un module",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1057,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Activer ou couper un module",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1057,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les clés d'API et webhooks",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1085,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les clés d'API et webhooks",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1085,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Traiter les demandes loi 09-08",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1113,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Traiter les demandes loi 09-08",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1113,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réinitialiser la démo",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1141,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Réinitialiser la démo",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1141,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1029,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les rôles",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Gérer les rôles",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1001,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir prix d'achat & marges",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir prix d'achat & marges",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les coordonnées client (tél/email/adresse/GPS)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1281,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les coordonnées client (tél/email/adresse/GPS)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1281,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Voir l'indicateur de marge",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1319,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir l'indicateur de marge",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1319,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les prix de vente",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1347,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir les prix de vente",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1347,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir le journal",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Voir le journal",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1243,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Passer outre un gel (octroyé par le Directeur seul)",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1253,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Passer outre un gel (octroyé par le Directeur seul)",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1253,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mes enregistrements (pas ceux de mes coéquipiers)",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1459,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mes enregistrements (pas ceux de mes coéquipiers)",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1459,
+     "h": 40,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon équipe",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1497,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon équipe",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1497,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon sous-arbre",
+     "coche": false,
+     "tag": "BUTTON",
+     "y": 1525,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Limiter à mon sous-arbre",
+     "coche": false,
+     "tag": "INPUT",
+     "y": 1525,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Partager une vue à l'équipe",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Partager une vue à l'équipe",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Définir une vue par défaut de rôle",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1477,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Définir une vue par défaut de rôle",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1477,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Consulter la corbeille",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1505,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Consulter la corbeille",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1505,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Restaurer depuis la corbeille",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1533,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Restaurer depuis la corbeille",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1533,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exécuter une édition en masse",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1561,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Exécuter une édition en masse",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1561,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1449,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1663,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1663,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_creer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1691,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_creer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1691,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1719,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1719,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_valider",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1747,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "visites_valider",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1747,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_probleme_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1775,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_probleme_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1775,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_nps_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1803,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_nps_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1803,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_sentiment_ia_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1831,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_sentiment_ia_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1831,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_repondre_client_externe",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1859,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "sav_repondre_client_externe",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1859,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_saisir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1887,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_saisir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1887,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_valider",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1915,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_valider",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1915,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_cloturer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1943,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "compta_cloturer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1943,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1971,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1971,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 1999,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "paie_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 1999,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "salaires_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2027,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "salaires_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2027,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cout_non_qualite_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2055,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cout_non_qualite_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2055,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_view",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2083,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_view",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2083,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_manage",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2111,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_manage",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2111,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_approve",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2139,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_approve",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2139,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_flightplan_manage",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2167,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_flightplan_manage",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2167,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_autonomy_toggle",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2195,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adsengine_autonomy_toggle",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2195,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2223,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2223,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2251,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "qhse_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2251,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2279,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2279,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2307,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "projet_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2307,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2335,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2335,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2363,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "contrat_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2363,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2391,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2391,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2419,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "litige_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2419,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2447,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2447,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2475,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "kb_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2475,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2503,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2503,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2531,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2531,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2559,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2559,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2587,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "datarooms_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2587,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer_mandats",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2615,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_gerer_mandats",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2615,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_approuver_engagement",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2643,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "juridique_approuver_engagement",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2643,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2671,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2671,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2699,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "rh_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2699,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_saisir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2727,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_saisir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2727,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_valider",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2755,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_valider",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2755,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_consulter_tout",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2783,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_consulter_tout",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2783,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_administrer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2811,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fpa_administrer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2811,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2839,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2839,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2867,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2867,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gouvernance",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2895,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ged_gouvernance",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2895,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2923,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2923,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2951,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2951,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_rentabilite_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 2979,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "ao_rentabilite_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 2979,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3007,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3007,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3035,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3035,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_approuver",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3063,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_approuver",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3063,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_releve",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3091,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "calepinage_releve",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3091,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_entites_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3119,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_entites_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3119,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_sandbox_creer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3147,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_sandbox_creer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3147,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_exporter",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3175,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_exporter",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3175,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_importer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3203,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_config_package_importer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3203,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_licences_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3231,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "adminops_licences_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3231,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3259,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3259,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3287,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "veille_ao_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3287,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_regles_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3315,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_regles_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3315,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_prix_contractuels_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3343,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_prix_contractuels_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3343,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_marge_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3371,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_marge_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3371,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_approbation_approuver",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3399,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "cpq_approbation_approuver",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3399,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3427,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3427,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_editer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3455,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_previsions_editer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3455,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_politiques_stock_editer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3483,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_politiques_stock_editer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3483,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3511,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3511,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_animer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3539,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_sop_animer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3539,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_fournisseurs_classement_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3567,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "scm_fournisseurs_classement_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3567,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3595,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3595,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3623,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3623,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3651,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3651,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3679,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "assurances_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3679,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "douane_responsable",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3707,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "douane_responsable",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3707,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "transport_responsable",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3735,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "transport_responsable",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3735,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_creer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3763,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_creer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3763,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_lever",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3791,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_reserve_lever",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3791,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_rfi_repondre",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3819,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_rfi_repondre",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3819,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_visa_approuver",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3847,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_visa_approuver",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3847,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_avenant_approuver",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3875,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_avenant_approuver",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3875,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_dgd_finaliser",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3903,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "btp_dgd_finaliser",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3903,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_demande_achat",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3931,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_demande_achat",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3931,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_note_frais_direction",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3959,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "approuver_note_frais_direction",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3959,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "valider_dossier_fournisseur",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 3987,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "valider_dossier_fournisseur",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 3987,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "emettre_carte_achat",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4015,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "emettre_carte_achat",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4015,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_voir",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4043,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_voir",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4043,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_administration",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4071,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "fiabilite_administration",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4071,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "localisation_gerer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4099,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "localisation_gerer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4099,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_commander",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4127,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_commander",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4127,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_receptionner",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4155,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_receptionner",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4155,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_payer",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4183,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "achats_payer",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4183,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "catalogue_prix_modifier",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4211,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "catalogue_prix_modifier",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4211,
+     "h": 20,
+     "desactive": false
+    },
+    {
+     "texte": "STOCK",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "STOCK",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "APRÈS-VENTE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "APRÈS-VENTE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CRM",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CRM",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4342,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VISITES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VISITES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VENTES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "VENTES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CHANTIERS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CHANTIERS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4398,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CALEPINAGE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "CALEPINAGE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PORTAIL CLIENT",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PORTAIL CLIENT",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PUBLICITÉ",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PUBLICITÉ",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4454,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "Tâches",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "INTELLIGENCE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "INTELLIGENCE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TIERS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TIERS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4510,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ANALYSE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ANALYSE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TABLEAU DE BORD",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "TABLEAU DE BORD",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DOCUMENTS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DOCUMENTS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4566,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PARAMÈTRES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "PARAMÈTRES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ENTITÉS",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ENTITÉS",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ADMINISTRATION AVANCÉE",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "ADMINISTRATION AVANCÉE",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4622,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DONNÉES",
+     "coche": true,
+     "tag": "BUTTON",
+     "y": 4678,
+     "h": 48,
+     "desactive": false
+    },
+    {
+     "texte": "DONNÉES",
+     "coche": true,
+     "tag": "INPUT",
+     "y": 4678,
+     "h": 48,
+     "desactive": false
+    }
+   ],
+   "defilement": [
+    {
+     "tag": "MAIN",
+     "cls": "layout-content",
+     "h": 5563,
+     "vu": 848
+    }
+   ],
+   "texte": "Gestion des rôles\n\nCréez des rôles personnalisés avec des permissions précises pour votre entreprise.\n\nModifier : Directeur\n148 permissions\nNom du rôle\n\nNom verrouillé (rôle système) — les permissions restent éditables.\n\nPermissions\nLecture seule\nSTOCK\nTout décocher\nVoir\nCréer\nModifier\nSupprimer\nMouvements\nGérer le magasin\nExporter\nCRM (LEADS & CLIENTS)\nTout décocher\nVoir\nCréer\nModifier\nSupprimer\nExporter\nRéassigner\nVENTES (DEVIS/FACTURES/AVOIRS)\nTout décocher\nVoir\nCréer\nModifier\nSupprimer\nValider\nGénérer PDF\nExporter\nRéassigner\nEncaisser (paiements, avoirs, abandon de solde)\nCHANTIERS / INSTALLATIONS\nTout décocher\nVoir\nGérer\nInterventions\nExporter\nAssigner techniciens\nAPRÈS-VENTE (SAV)\nTout décocher\nVoir équipements\nGérer équipements\nVoir tickets\nGérer tickets\nExporter\nRéassigner\nREPORTING\nTout décocher\nVoir\nExporter\nPARAMÈTRES\nTout décocher\nVoir\nModifier\nActiver ou couper un module\nGérer les clés d'API et webhooks\nTraiter les demandes loi 09-08\nRéinitialiser la démo\nUTILISATEURS\nTout décocher\nVoir\nGérer\nRÔLES\nTout décocher\nGérer les rôles\nDONNÉES SENSIBLES\nTout décocher\nVoir prix d'achat & marges\nVoir les coordonnées client (tél/email/adresse/GPS)\nVoir l'indicateur de marge\nVoir les prix de vente\nJOURNAL D'ACTIVITÉ\nTout décocher\nVoir le journal\nDIRECTION\nTout décocher\nPasser outre un gel (octroyé par le Directeur seul)\nVISIBILITÉ DES DONNÉES\nTout cocher\nLimiter à mes enregistrements (pas ceux de mes coéquipiers)\nLimiter à mon équipe\nLimiter à mon sous-arbre\nUX — VUES & CORBEILLE\nTout décocher\nPartager une vue à l'équipe\nDéfinir une vue par défaut de rôle\nConsulter la corbeille\nRestaurer depuis la corbeille\nExécuter une édition en masse\nTÂCHES\nTout décocher\nTâches\nAUTRES\nTout décocher\nvisites_voir\nvisites_creer\nvisites_modifier\nvisites_valider\nsav_probleme_gerer\nsav_nps_voir\nsav_sentiment_ia_voir\nsav_repondre_client_externe\ncompta_saisir\ncompta_valider\ncompta_cloturer\npaie_voir\npaie_gerer\nsalaires_voir\ncout_non_qualite_voir\nadsengine_view\nadsengine_manage\nadsengine_approve\nadsengine_flightplan_manage\nadsengine_autonomy_toggle\nqhse_voir\nqhse_gerer\nprojet_voir\nprojet_gerer\ncontrat_voir\ncontrat_gerer\nlitige_voir\nlitige_gerer\nkb_voir\nkb_gerer\njuridique_voir\njuridique_gerer\ndatarooms_voir\ndatarooms_gerer\njuridique_gerer_mandats\njuridique_approuver_engagement\nrh_voir\nrh_gerer\nfpa_saisir\nfpa_valider\nfpa_consulter_tout\nfpa_administrer\nged_voir\nged_gerer\nged_gouvernance\nao_voir\nao_gerer\nao_rentabilite_voir\ncalepinage_voir\ncalepinage_gerer\ncalepinage_approuver\ncalepinage_releve\nadminops_entites_gerer\nadminops_sandbox_creer\nadminops_config_package_exporter\nadminops_config_package_importer\nadminops_licences_voir\nveille_ao_voir\nveille_ao_gerer\ncpq_regles_gerer\ncpq_prix_contractuels_gerer\ncpq_marge_voir\ncpq_approbation_approuver\nscm_previsions_voir\nscm_previsions_editer\nscm_politiques_stock_editer\nscm_sop_voir\nscm_sop_animer\nscm_fournisseurs_classement_voir\nbtp_voir\nbtp_gerer\nassurances_voir\nassurances_gerer\ndouane_responsable\ntransport_responsable\nbtp_reserve_creer\nbtp_reserve_lever\nbtp_rfi_repondre\nbtp_visa_approuver\nbtp_avenant_approuver\nbtp_dgd_finaliser\napprouver_demande_achat\napprouver_note_frais_direction\nvalider_dossier_fournisseur\nemettre_carte_achat\nfiabilite_voir\nfiabilite_administration\nlocalisation_gerer\nachats_commander\nachats_receptionner\nachats_payer\ncatalogue_prix_modifier\nApplications visibles\nToutes les applications\n\nAucune restriction : ce rôle voit toutes les applications installées pour la société, y compris celles activées plus tard.\n\nSTOCK\nAPRÈS-VENTE\nCRM\nVISITES\nVENTES\nCHANTIERS\nCALEPINAGE\nPORTAIL CLIENT\nPUBLICITÉ\nTâches\nINTELLIGENCE\nTIERS\nANALYSE\nTABLEAU DE BORD\nDOCUMENTS\nPARAMÈTRES\nENTITÉS\nADMINISTRATION AVANCÉE\nDONNÉES\nAnnuler\nMettre à jour\nColonnes\n4/4\nExporter\nNOM\n\t\nTYPE\n\t\nPERMISSIONS\n\t\nUTILISATEURS\n\t\nAdministrateur\tSystème\t145 permissions\t1 utilisateur\n\t\n\nAdmin RH\tSystème\t14 permissions\t0\t\n\nAdmin Ventes\tSystème\t30 permissions\t1 utilisateur\n\t\n\nCommercial\tSystème\t41 permissions\t1 utilisateur\n\t\n\nCommercial responsable\tSystème\t62 permissions\t0\t\n\nCommercial terrain\tSystème\t5 permissions\t0\t\n\nDirecteur\tSystème\t148 permissions\t2 utilisateurs\n\t\n\nMagasinier\tSystème\t6 permissions\t0\t\n\nPortail client\tSystème\t1 permission\t2 utilisateurs\n\t\n\nPortail fournisseur\tSystème\t1 permission\t0\t\n\nPortail partenaire\tSystème\t1 permission\t0\t\n\nResponsable\tSystème\t92 permissions\t2 utilisateurs\n\t\n\nTechnicien\tSystème\t34 permissions\t11 utilisateurs\n\t\n\nTechnicien responsable\tSystème\t57 permissions\t0\t\n\nUtilisateur\tSystème\t12 permissions\t0\t\n\nViewer\tSystème\t19 permissions\t0\t"
+  },
+  "editeur mesure Directeur": {
+   "url": "/admin/roles",
+   "titre": "Gestion des rôles",
+   "taillesTexte": [
+    "10.88px",
+    "11.2px",
+    "11.52px",
+    "12.48px",
+    "12px",
+    "13.12px",
+    "13.68px",
+    "14px",
+    "16.8px",
+    "16px",
+    "20px",
+    "9.6px",
+    "9.92px"
+   ],
+   "nbCibles": 455,
+   "hauteurMin": 1,
+   "hauteurMediane": 18,
+   "ciblesSous40": 449,
+   "debordeX": 0,
+   "hauteurPage": 900
+  },
+  "pages Directeur": 6.181111111111111,
+  "nouveau": "Gestion des rôles\n\nCréez des rôles personnalisés avec des permissions précises pour votre entreprise.\n\nNouveau rôle\n0 permissions\nNom du rôle*\nPermissions\nLecture seule\nSTOCK\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nMouvements\nGérer le magasin\nExporter\nCRM (LEADS & CLIENTS)\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nExporter\nRéassigner\nVENTES (DEVIS/FACTURES/AVOIRS)\nTout cocher\nVoir\nCréer\nModifier\nSupprimer\nValider\nGénérer PDF\nExporter\nRéassigner\nEncaisser (paiements, avoirs, abandon de solde)\nCHANTIERS / INSTALLATIONS\nTout cocher\nVoir\nGérer\nInterventions\nExporter\nAssigner techniciens\nAPRÈS-VENTE (SAV)\nTout cocher\nVoir équipements\nGérer équipements\nVoir tickets\nGérer tickets\nExporter\nRéassigner\nREPORTING\nTout cocher\nVoir\nExporter\nPARAMÈTRES\nTout cocher\nVoir\nModifier\nActiver ou couper un module\nGérer les clés d'API et webhooks\nTraiter les demandes loi 09-08\nRéinitialiser la démo\nUTILISATEURS\nTout cocher\nVoir\nGérer\nRÔLES\nTout cocher\nGérer les rôles\nDONNÉES SENSIBLES\nTout cocher\nVoir prix d'achat & marges\nVoir les coordonnées client (tél/email/adresse/GPS)\nVoir l'indicateur de marge\nVoir les prix de vente\nJOURNAL D'ACTIVITÉ\nTout cocher\nVoir le journal\nDIRECTION\nTout cocher\nPasser outre un gel (octroyé par le Directeur seul)\nVISIBILITÉ DES DONNÉES\nTout cocher\nLimiter à mes enregistrements (pas ceux de mes coéquipiers)\nLimiter à mon équipe\nLimiter à mon sous-arbre\nUX — VUES & CORBEILLE\nTout cocher\nPartager une vue à l'équipe\nDéfinir une vue par défaut de rôle\nConsulter la corbeille\nRestaurer depuis la corbeille\nExécuter une édition en masse\nTÂCHES\nTout cocher\nTâches\nAUTRES\nTout cocher\nvisites_voir\nvisites_creer\nvisites_modifier\nvisites_valider\nsav_probleme_gerer\nsav_nps_voir\nsav_sentiment_ia_voir\nsav_repondre_client_externe\ncompta_saisir\ncompta_valider\ncompta_cloturer\npaie_voir\npaie_gerer\nsalaires_voir\ncout_non_qualite_voir\nadsengine_view\nadsengine_manage\nadsengine_approve\nadsengine_flightplan_manage\nadsengine_autonomy_toggle\nqhse_voir\nqhse_gerer\nprojet_voir\nprojet_gerer\ncontrat_voir\ncontrat_gerer\nlitige_voir\nlitige_gerer\nkb_voir\nkb_gerer\njuridique_voir\njuridique_gerer\ndatarooms_voir\ndatarooms_gerer\njuridique_gerer_mandats\njuridique_approuver_engagement\nrh_voir\nrh_gerer\nfpa_saisir\nfpa_valider\nfpa_consulter_tout\nfpa_administrer\nged_voir\nged_gerer\nged_gouvernance\nao_voir\nao_gerer\nao_rentabilite_voir\ncalepinage_voir\ncalepinage_gerer\ncalepinage_approuver\ncalepinage_releve\nadminops_entites_gerer\nadminops_sandbox_creer\nadminops_config_package_exporter\nadminops_config_package_importer\nadminops_licences_voir\nveille_ao_voir\nveille_ao_gerer\ncpq_regles_gerer\ncpq_prix_contractuels_gerer\ncpq_marge_voir\ncpq_approbation_approuver\nscm_previsions_voir\nscm_previsions_editer\nscm_politiques_stock_editer\nscm_sop_voir\nscm_sop_animer\nscm_fournisseurs_classement_voir\nbtp_voir\nbtp_gerer\nassurances_voir\nassurances_gerer\ndouane_responsable\ntransport_responsable\nbtp_reserve_creer\nbtp_reserve_lever\nbtp_rfi_repondre\nbtp_visa_approuver\nbtp_avenant_approuver\nbtp_dgd_finaliser\napprouver_demande_achat\napprouver_note_frais_direction\nvalider_dossier_fournisseur\nemettre_carte_achat\nfiabilite_voir\nfiabilite_administration\nlocalisation_gerer\nachats_commander\nachats_receptionner\nachats_payer\ncatalogue_prix_modifier\nApplications visibles\nToutes les applications\n\nAucune restriction : ce rôle voit toutes les applications installées pour la société, y compris celles activées plus tard.\n\nSTOCK\nAPRÈS-VENTE\nCRM\nVISITES\nVENTES\nCHANTIERS\nCALEPINAGE\nPORTAIL CLIENT\nPUBLICITÉ\nTâches\nINTELLIGENCE\nTIERS\nANALYSE\nTABLEAU DE BORD\nDOCUMENTS\nPARAMÈTRES\nENTITÉS\nADMINISTRATION AVANCÉE\nDONNÉES\nAnnuler\nCréer le rôle\nColonnes\n4/4\nExporter\nNOM\n\t\nTYPE\n\t\nPERMISSIONS\n\t\nUTILISATEURS\n\t\nAdministrateur\tSystème\t145 permissions\t1 utilisateur\n\t\n\nAdmin RH\tSystème\t14 permissions\t0\t\n\nAdmin Ventes\tSystème\t30 permissions\t1 utilisateur\n\t\n\nCommercial\tSystème\t41 permissions\t1 utilisateur\n\t\n\nCommercial responsable\tSystème\t62 permissions\t0\t\n\nCommercial terrain\tSystème\t5 permissions\t0\t\n\nDirecteur\tSystème\t148 permissions\t2 utilisateurs\n\t\n\nMagasinier\tSystème\t6 permissions\t0\t\n\nPortail client\tSystème\t1 permission\t2 utilisateurs\n\t\n\nPortail fournisseur\tSystème\t1 permission\t0\t\n\nPortail partenaire\tSystème\t1 permission\t0\t\n\nResponsable\tSystème\t92 permissions\t2 utilisateurs\n\t\n\nTechnicien\tSystème\t34 permissions\t11 utilisateurs\n\t\n\nTechnicien responsable\tSystème\t57 permissions\t0\t\n\nUtilisateur\tSystème\t12 permissions\t0\t\n\nViewer\tSystème\t19 permissions\t0\t",
+  "nouveauControles": [
+   "INPUT|text|ex: Comptable, Magasinier…",
+   "BUTTON|button|Lecture seule",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Tout cocher",
+   "BUTTON|button|Toutes les applications",
+   "BUTTON|button|Annuler",
+   "BUTTON|submit|Créer le rôle",
+   "INPUT|text|Recherche globale",
+   "BUTTON|button|Colonnes\n4/4",
+   "BUTTON|submit|Exporter",
+   "BUTTON|button|Trier par Nom",
+   "BUTTON|button|Options de la colonne Nom",
+   "BUTTON|button|Trier par Type",
+   "BUTTON|button|Options de la colonne Type",
+   "BUTTON|button|Trier par Permissions",
+   "BUTTON|button|Options de la colonne Permissions",
+   "BUTTON|button|Trier par Utilisateurs",
+   "BUTTON|button|Options de la colonne Utilisateurs",
+   "BUTTON|submit|1 utilisateur",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|1 utilisateur",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|1 utilisateur",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|2 utilisateurs",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|2 utilisateurs",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|2 utilisateurs",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|11 utilisateurs",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne",
+   "BUTTON|submit|Modifier",
+   "BUTTON|button|Plus d'actions sur la ligne"
+  ]
+ },
+ "notes": []
+}

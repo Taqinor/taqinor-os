@@ -1,0 +1,35 @@
+{
+ "role": "rev_commercial",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "apps": [
+   "Mes applications",
+   "Choisissez une application pour y entrer. Tapez pour filtrer.",
+   "TOUTES LES APPLICATIONS",
+   "STOCK",
+   "APRÈS-VENTE",
+   "4",
+   "4 — Leads actifs",
+   "CRM",
+   "VISITES",
+   "VENTES",
+   "CHANTIERS",
+   "CALEPINAGE",
+   "INTELLIGENCE",
+   "TIERS",
+   "ANALYSE",
+   "TABLEAU DE BORD",
+   "DOCUMENTS"
+  ],
+  "connexion": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil"
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-com-apps-1.png",
+   "url": "/apps"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "badge": "Notifications : 0",
+ "uc": {
+  "unread": 1,
+  "actions": 0,
+  "infos": 1
+ },
+ "reporting": {
+  "total": 0,
+  "activites_en_retard": [],
+  "garanties_expirantes": [],
+  "factures_impayees": [],
+  "contrats_a_renouveler": [],
+  "visites_dues": []
+ },
+ "attention": {
+  "approbations": 0
+ },
+ "text": "Notifications\nTout marquer lu\nActivités\nÉchéances\nFinancier\nAnnonces\nActivité récente\n· 1 info\nNouveau lead assigné\nAssigné à vous · Régler\nNouveau lead assigné\nAssigné à vous · Régler\nNouvelle connexion depuis un appareil inconnu\nRien à signaler ici"
+}

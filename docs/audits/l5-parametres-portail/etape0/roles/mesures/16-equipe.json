@@ -1,0 +1,14 @@
+{
+ "console": [
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED"
+ ],
+ "reseau": [],
+ "mesures": {
+  "url": "parametres",
+  "section": " · Cet onglet dispose de ses propres boutons d’enregistrement dans la section. · Organisation · Organigramme · Fonctions · Départements · Direction, départements, équipes et personnes. Chaque personne a une fonction (qui porte son département et son rôle par défaut) et un rôle (ses permissions). Le manager de chacun est calculé automatiquement à partir de cette structure. · À compléter (18) · Nadia Berrada · fonction manquante · Compléter · Karim Tahiri · fonction manquante · Compléter · Youssef Technicien · fonction manquante · Compléter · Hamza Ouazzani · fonction manquante · Compléter · Directeur · fonction manquante · Compléter · Responsable · fonction manquante · Compléter · Hamza Chef · fonction manquante · Compléter · Commercial · fonction manquante · Compléter · Adminventes · fonction manquante · Compléter · Anas Poseur · fonction manquante · Compléter · Mehdi Poseur · fonction manquante · Compléter · Omar Poseur · fonction manquante · Compléter · Karim Poseur · fonction manquante · Compléter · Rachid Poseur · fonction manquante · Compléter · Ilyas Poseur · fonction manquante · Compléter · Solo Poseur · fonction manquante · Compléter · Youssef Amrani · fonction manquante · Compléter · Admin · fonction manquante · Compléter · + Département · + Équipe · Équipes sans département · Équipe Hamza · Terrain · Chef : · Hamza Chef · sans fonction · Technicien · Anas Poseur · sans fonction · Technicien · Mehdi Poseur · sans fonction · Technicien · Équipe Karim · Terrain · Chef : · Karim Poseur · sans fonction · Technicien · Rachid Poseur · sans fonction · Technicien · Ilyas Poseur · sans fonction · Technicien · Équipe Youssef · Terrain · Chef : · Hamza Ouazzani · sans fonction · Technicien · Omar Poseur · sans fonction · Technicien · La gestion des employés se fait dans Administration → Utilisateurs (menu latéral), et les rôles & permissions dans Administration → Rôles.",
+  "hauteur": 1545,
+  "listes": 0
+ },
+ "notes": []
+}

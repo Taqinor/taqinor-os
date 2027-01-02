@@ -1,0 +1,53 @@
+{
+ "console": [
+  {
+   "url": "/portail/administration",
+   "t": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  }
+ ],
+ "reseau": [
+  {
+   "s": 409,
+   "m": "POST",
+   "u": "/api/django/portail/comptes-portail/4/provisionner-acces/"
+  }
+ ],
+ "etapes": {
+  "clientCree": [
+   "Client créé."
+  ],
+  "optionsClient": {
+   "n": 46,
+   "premiers": [
+    "— Client —",
+    "essai-l5-etape0",
+    "Sans Nouvelle — test",
+    "Opposée — test",
+    "Aït Lahcen",
+    "Nour",
+    "El Amrani",
+    "Al Manar"
+   ],
+   "essai": [
+    "essai-l5-etape0",
+    "essai-l5-etape0"
+   ]
+  },
+  "compteCree": {
+   "toasts": [
+    "Compte portail créé"
+   ],
+   "ligne": "essai-l5-etape0\t—\t••••RDB8\t\n\t—\t01/01/2027 16:21\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer",
+   "msApres": 1816
+  },
+  "provisionSansEmail": {
+   "toasts": [
+    "Ajoutez l'adresse e-mail du client avant d'ouvrir son accès portail : le mot de passe temporaire part par e-mail.",
+    "Ajoutez l'adresse e-mail du client avant d'ouvrir son accès portail : le mot de passe temporaire part par e-mail.",
+    "Ajoutez l'adresse e-mail du client avant d'ouvrir son accès portail : le mot de passe temporaire part par e-mail.",
+    "Compte portail créé"
+   ],
+   "dialogue": []
+  }
+ }
+}

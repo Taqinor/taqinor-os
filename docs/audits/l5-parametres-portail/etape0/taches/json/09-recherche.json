@@ -1,0 +1,80 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-directeur-recherche-01.png",
+   "label": "menu-trois-points",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-recherche-02.png",
+   "label": "recherche-vide",
+   "url": "/taches/recherche"
+  },
+  {
+   "f": "tel-directeur-recherche-03.png",
+   "label": "mot-recur",
+   "url": "/taches/recherche?q=essai-l5-etape0-recur"
+  },
+  {
+   "f": "tel-directeur-recherche-04.png",
+   "label": "rien",
+   "url": "/taches/recherche?q=zzzz-introuvable"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "200 POST /api/django/taches/vu/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "entete": [
+  "Ouvrir le menu",
+  "Accueil — ERP",
+  "Application Tâches — ouvrir le menu de ses sections",
+  "Ouvrir la recherche",
+  "Recherche et commandes ⌘K",
+  "Toutes les apps",
+  "Ouvrir le Copilote",
+  "Notifications : 3",
+  "Langue : FR",
+  "Clair",
+  "Système",
+  "Sombre",
+  "R rev_directeur — Menu utilisateur",
+  "Ouvrir le menu",
+  "Notifications : 3",
+  "Chercher dans mes tâches",
+  "Copilote",
+  "Plus d'actions"
+ ],
+ "menu": "",
+ "urlRech": "http://127.0.0.1:5261/taches/recherche",
+ "vide": "Aller au contenu | Tâches — Recherche | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Recherche | Copilote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "champs": [
+  "Déconnexion",
+  "Ouvrir le menu",
+  "Accueil — ERP",
+  "Ouvrir le Copilote",
+  "Notifications : 3",
+  "Langue : FR",
+  "R rev_directeur — Menu utilisateur",
+  "Ouvrir le menu",
+  "Notifications : 3",
+  "Copilote",
+  "Plus d'actions",
+  "Chercher dans mes tâches",
+  "Ajoutées récemment",
+  "Faites cette semaine",
+  "Faites aussi",
+  "Projet",
+  "Priorité haute",
+  "Plus de filtres"
+ ],
+ "mot": "Aller au contenu | Tâches — Recherche | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Recherche | Copilote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | Ouvertes (1) | essai-l5-etape0-recur | ven. 8 | Répétée | Faites (1) | essai-l5-etape0-recur | aujourd'hui | Répétée | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "rien": "Aller au contenu | Tâches — Recherche | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Recherche | Copilote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | Rien pour « zzzz-introuvable » | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "f /^Faites/": "absent",
+ "f /(En retard|Retard|Échéance dépassée|Dépassées)/": "absent",
+ "f /^Filtres/": "absent"
+}

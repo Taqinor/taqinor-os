@@ -1,0 +1,16 @@
+import { session, go, texte, ECRAN } from './outils.mjs'
+const s = await session('tech', 'tel'); const { page, log, shot, context } = s
+await go(page, '/chantiers?id=73', 2500)
+await shot('chantier-2-fiche')
+const avant = await context.request.get(ECRAN + '/api/django/records/attachments/?model=installations.installation&id=73'); console.log(avant.status(), (await avant.text()).slice(0,200))
+await page.getByRole('button', { name: /^photos/i }).first().click(); await page.waitForTimeout(2000)
+await shot('chantier-3-photos')
+console.log(await page.locator('input[type=file]').evaluateAll((a) => a.map((i) => [i.accept, i.getAttribute('capture'), i.multiple])))
+console.log((await page.getByRole('button').allInnerTexts()).filter((t) => /photo|prendre|ajouter|choisir|importer/i.test(t)))
+console.log((await page.getByRole('dialog').last().innerText().catch(()=>'')).replace(/\n/g,' / ').slice(0,700))
+await page.getByRole('button', { name: /fermer|close|retour/i }).last().click().catch(()=>{}); await page.waitForTimeout(800)
+await page.getByRole('button', { name: /^documents/i }).first().click().catch(async()=>{ await go(page, '/chantiers?id=73', 2000); await page.getByRole('button', { name: /^documents/i }).first().click() }); await page.waitForTimeout(2000)
+await shot('chantier-4-documents')
+console.log((await page.getByRole('dialog').last().innerText().catch(()=>'')).replace(/\n/g,' / ').slice(0,900))
+console.log(log.net)
+await s.done('43-chantier-photos')

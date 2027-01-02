@@ -1,0 +1,71 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "styles": [
+   {
+    "s": "html",
+    "w": 390,
+    "sw": 390,
+    "ovx": "clip",
+    "display": "block"
+   },
+   {
+    "s": "body",
+    "w": 390,
+    "sw": 1024,
+    "ovx": "clip",
+    "display": "block"
+   },
+   {
+    "s": "#root",
+    "w": 390,
+    "sw": 1024,
+    "ovx": "visible",
+    "display": "flex"
+   },
+   {
+    "s": "#root > *",
+    "w": 1024,
+    "sw": 1024,
+    "ovx": "visible",
+    "display": "block"
+   },
+   {
+    "s": "header",
+    "w": 1024,
+    "sw": 1024,
+    "ovx": "visible",
+    "display": "block"
+   },
+   {
+    "s": "main",
+    "w": 1024,
+    "sw": 1024,
+    "ovx": "visible",
+    "display": "flex"
+   }
+  ],
+  "chaine": [
+   "MAIN.mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 w=1024 flex ovx=visible ovy=visible",
+   "DIV.min-h-screen bg-background text-foreground w=1024 block ovx=visible ovy=visible",
+   "DIV. w=390 flex ovx=visible ovy=visible",
+   "BODY. w=390 block ovx=clip ovy=visible",
+   "HTML. w=390 block ovx=clip ovy=visible"
+  ],
+  "apresGlisser": {
+   "scrollX": 0,
+   "bodySL": 0,
+   "docSL": 0,
+   "mainX": 0,
+   "vvx": 0
+  },
+  "apresGlisserMenu": {
+   "scrollX": 0,
+   "navSL": 0,
+   "docSL": 0,
+   "bodySL": 0,
+   "mainX": 0
+  }
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "console": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "reseau": [
+  "409 POST /api/django/users/",
+  "409 DELETE /api/django/users/6179/"
+ ],
+ "mesures": {
+  "groupes": [
+   "STOCK",
+   "CRM (LEADS & CLIENTS)",
+   "VENTES (DEVIS/FACTURES/AVOIRS)",
+   "CHANTIERS / INSTALLATIONS",
+   "APRÈS-VENTE (SAV)",
+   "REPORTING",
+   "PARAMÈTRES",
+   "UTILISATEURS",
+   "RÔLES",
+   "DONNÉES SENSIBLES",
+   "JOURNAL D'ACTIVITÉ",
+   "DIRECTION",
+   "VISIBILITÉ DES DONNÉES",
+   "UX — VUES & CORBEILLE",
+   "TÂCHES",
+   "AUTRES",
+   "Nom du rôle*"
+  ],
+  "formRole": "Applications visibles\nToutes les applications\n\nAucune restriction : ce rôle voit toutes les applications installées pour la société, y compris celles activées plus tard.\n\nSTOCK\nAPRÈS-VENTE\nCRM\nVISITES\nVENTES\nCHANTIERS\nCALEPINAGE\nPORTAIL CLIENT\nPUBLICITÉ\nTâches\nINTELLIGENCE\nTIERS\nANALYSE\nTABLEAU DE BORD\nDOCUMENTS\nPARAMÈTRES\nENTITÉS\nADMINISTRATION AVANCÉE\nDONNÉES\nAnnuler\nCréer le rôle\nColonnes\n4/4\nExporter\nNOM\n\t\nTYPE\n\t\nPERMISSIONS\n\t\nUTILISATEURS\n\t\nAdministrateur\tSystème\t145 permissions\t1 utilisateur\n\t\n\nAdmin RH\tSystème\t14 permissions\t0\t\n\nAdmin Ventes\tSystème\t30 permissions\t1 utilisateur\n\t\n\nCommercial\tSystème\t41 perm",
+  "ligneRole": "essai-l5-etape0\tPersonnalisé\t2 permissions\t0\t",
+  "mdpFaible": "Gestion des utilisateurs\nAnnuler\nNouvel utilisateur\nPrénom\nNom\nNom d'utilisateur*\nEmail\nTéléphone\nMot de passe*\n\nFormat invalide :\nCe mot de passe est trop court. Il doit contenir au minimum 8 caractères.\n\nRôle\nUtilisateur (Système)\nAdministrateur (Système)\nAdmin RH (Système)\nAdmin Ventes (Système)\nCommercial (Système)\nCommercial responsable (Système)\nCommercial terrain (Système)\nDirecteur (Système)\nessai-l5-etape0 (Personnalisé)\nMagasinier (Système)\nPortail client (Système)\nPortail fournisseur (Système)\nPortail partenaire (Système)\nResponsable (Système)\nTechnicien (Système)\nTechnicien responsable (Système)\nUtilisateur (Système)\nViewer (Système)\nSuperviseur direct (optionnel)\n— Aucun —\n— Aucun —\nNadia Berrada\nKarim Tahiri\nYoussef Technicien\nHamza Ouazzani\nDirecteur\nResponsable\nHamza Chef\nCommercial\nAdminventes\nAnas Poseur\nMehdi Poseur\nOmar Poseur\nKarim Poseur\nRachid Poseur\nIlyas Poseur\nSolo Poseur\nYoussef Amrani\nAdmin\nSécurité\nDemander un changement de mot de passe à la première connexion\nAnnuler\nCréer\nColonnes\n4/4\nExporter\n\t\nUTILISATEUR\n\t\nPOSTE\n\t\nEMAIL\n\t\nRÔLE\n\t\nACTIF\n\t\n\n\t\nDA\ndemo_admin\nPropriétaire protégé\n\t—\tdemo_admin@taqinor.local\t\nDirecteur\t\nActif\t\n\n\n\t\nDR\ndemo_resp\n\t—\tdemo_resp@taqinor.local\t\nResponsable\t\nActif\t\n\n\n\t\nDP\ndemo_portail\n\t—\tdemo_portail@taqinor.local\t\nPortail client\t\nActif\t\n\n\n\t\nDT\ndemo_tech\n\t—\tdemo_tech@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nDT\ndemo_tech2\n\t—\tdemo_tech2@taqinor.local\t\nTechnicien\t\nActif\t\n\n\n\t\nRD\nrev_directeur\n\t—\trev_directeur@taqinor.local\t\nDirect",
+  "ligneCompte": "\t\nEL\nessai-l5-etape0\n\t—\t—\t\nessai-l5-etape0\t\nActif\t",
+  "retourCompte": [
+   "Ce mot de passe est trop court. Il doit contenir au minimum 8 caractères.",
+   "Utilisateur créé. Pensez à définir son responsable direct. Paramètres → Équipe"
+  ],
+  "u_url": "/apps",
+  "u_apps": "Mes applications · Choisissez une application pour y entrer. Tapez pour filtrer. · TOUTES LES APPLICATIONS · STOCK · APRÈS-VENTE · CRM · VENTES · CHANTIERS · INTELLIGENCE · TIERS · ANALYSE · TABLEAU DE BORD · DOCUMENTS",
+  "u_corps": "Aller au contenu · TAQINOR Démo · ERP SOLAIRE · ESSAI-L5-ETAPE0 · Choisissez une application pour commencer. · Toutes les apps · Déconnexion · Mes applications · ⌘K · FR · Clair · Système · Sombre · E · essai-l5-etape0 · Mes applications · Choisissez une application pour y entrer. Tapez pour filtrer. · TOUTES LES APPLICATIONS · STOCK · APRÈS-VENTE · CRM · VENTES · CHANTIERS · INTELLIGENCE · TIERS · ANALYSE · TABLEAU DE BORD · DOCUMENTS",
+  "casesCochees": [
+   "STOCK/Voir",
+   "CRM (LEADS & CLIENTS)/Voir",
+   "Nom du rôle*/STOCK",
+   "Nom du rôle*/APRÈS-VENTE",
+   "Nom du rôle*/CRM",
+   "Nom du rôle*/VISITES",
+   "Nom du rôle*/VENTES",
+   "Nom du rôle*/CHANTIERS",
+   "Nom du rôle*/CALEPINAGE",
+   "Nom du rôle*/PORTAIL CLIENT",
+   "Nom du rôle*/PUBLICITÉ",
+   "Nom du rôle*/Tâches",
+   "Nom du rôle*/INTELLIGENCE",
+   "Nom du rôle*/TIERS",
+   "Nom du rôle*/ANALYSE",
+   "Nom du rôle*/TABLEAU DE BORD",
+   "Nom du rôle*/DOCUMENTS",
+   "Nom du rôle*/PARAMÈTRES",
+   "Nom du rôle*/ENTITÉS",
+   "Nom du rôle*/ADMINISTRATION AVANCÉE",
+   "Nom du rôle*/DONNÉES"
+  ],
+  "retourMaj": [],
+  "apres-permissions": {
+   "sansAction": 3,
+   "apresNavigation": null,
+   "apresRechargement": null,
+   "attenteSansAction": 3,
+   "apps": "Mes applications · Choisissez une application pour y entrer. Tapez pour filtrer. · TOUTES LES APPLICATIONS · STOCK · APRÈS-VENTE · CRM · VENTES · CHANTIERS · INTELLIGENCE · TIERS · ANALYSE · TABLEAU DE BORD · DOCUMENTS"
+  },
+  "adminventesRetour": [
+   "Droit « Gérer les utilisateurs » manquant.",
+   "Droit « Gérer les utilisateurs » manquant."
+  ],
+  "adminventesLigne": "\t\nEL\nessai-l5-etape0\n\t—\t—\t\nTechnicien\t\nActif\t",
+  "adminventesReseau": [
+   "403 GET /api/django/adminops/licences/",
+   "403 PATCH /api/django/users/6179/"
+  ],
+  "sortieUrl": "/login",
+  "retourArriere": "/login",
+  "retourArriereTexte": "Taqinor · Connectez-vous à votre espace de gestion · Nom d'utilisateur · Mot de passe · Se connecter → · ← Retour à l'accueil",
+  "adresseApresSortie": "/login?next=%2Fchantiers",
+  "u_urlRetour": "/apps",
+  "supprDialogue": null,
+  "supprRetour": [],
+  "resteCompte": 1,
+  "sessionApresSuppr": {
+   "url": "/stock/aujourdhui",
+   "texte": "Aujourd'hui · Vendredi 1 janvier · chiffres de 17:15 · Aujourd'hui · Produits · Mouvements · Plus · À faire, par urgence · Achats : votre compte n'y a pas accès · Comptages : votre compte n'y a pas accès · Points à vérifier : votre compte n'y a pas accès · À commander · Vous n'avez pas accès aux com",
+   "ms": 3555
+  },
+  "menuRole": [
+   "Modifier",
+   "Supprimer"
+  ]
+ },
+ "notes": [
+  "case introuvable SAV/Voir",
+  "case introuvable APRÈS/Voir",
+  "case introuvable INSTALL/Voir",
+  "changement-role: locator.click: Timeout 30000ms exceeded."
+ ],
+ "temps": {
+  "creerRole": 321,
+  "creerCompte": 1961,
+  "connexion": 4693,
+  "majRole": 1650,
+  "majCompte": 1169,
+  "deconnexion": 136,
+  "reconnexion": 4395
+ },
+ "journalEssai": {
+  "reseau": [
+   "401 GET /api/django/auth/me/",
+   "401 POST /api/django/auth/token/refresh/",
+   "401 GET /api/django/auth/me/",
+   "401 POST /api/django/auth/token/refresh/"
+  ],
+  "console": [
+   "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+   "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+   "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+   "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+ }
+}

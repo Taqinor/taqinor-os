@@ -1,0 +1,18 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "boutonsLigne": [
+   "Sélectionner la ligne 20",
+   "Modifier",
+   "Désactiver",
+   "Plus d'actions sur la ligne"
+  ],
+  "menu": [
+   " Modifier",
+   " Désactiver",
+   " Supprimer"
+  ],
+  "form": "Employé — essai-l5-etape0@example.invalid\nEL\n\nAjouter une photo\n\nPNG, JPEG ou WebP — max 2 Mo\n\nNom d'utilisateur\nEmail\nTéléphone\nPoste (intitulé du métier)\nRôle (permissions)\nPortail client (Système)\n—\nAdministrateur (Système)\nAdmin RH (Système)\nAdmin Ventes (Système)\nCommercial (Système)\nCommercial responsable (Système)\nCommercial terrain (Système)\nDirecteur (Système)\nMagasinier (Système)\nPortail client (Système)\nPortail fournisseur (Système)\nPortail partenaire (Système)\nResponsable (Système)\nTechnicien (Système)\nTechnicien responsable (Système)\nUtilisateur (Système)\nViewer (Système)\nCompte actif\n\nMot de passe : on ne peut pas afficher l'ancien (il est chiffré). Laissez vide pour ne pas le changer, sinon saisissez un nouveau mot de passe.\n\nNouveau mot de passe\nConfirmer\nAnnuler\nEnregistrer"
+ }
+}

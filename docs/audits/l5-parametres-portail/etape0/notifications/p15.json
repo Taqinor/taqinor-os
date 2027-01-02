@@ -1,0 +1,20 @@
+[
+ {
+  "nom": "chantiers-consult",
+  "lien": "/chantiers/consultations",
+  "url": "/apps",
+  "main": "Mes applications | Choisissez une application pour y entrer. Tapez pour filtrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 5 | 5 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | PORTAIL CLIENT | PUBLICITÉ | 3 | 3 — Tâches du jour | Tâches | INTELLIGENCE | TI"
+ },
+ {
+  "nom": "crm-clients",
+  "lien": "/crm/clients",
+  "url": "/apps",
+  "main": "Mes applications | Choisissez une application pour y entrer. Tapez pour filtrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 5 | 5 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | PORTAIL CLIENT | PUBLICITÉ | 3 | 3 — Tâches du jour | Tâches | INTELLIGENCE | TI"
+ },
+ {
+  "nom": "crm-client-q",
+  "lien": "/crm?client=1",
+  "url": "/apps",
+  "main": "Mes applications | Choisissez une application pour y entrer. Tapez pour filtrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 5 | 5 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | PORTAIL CLIENT | PUBLICITÉ | 3 | 3 — Tâches du jour | Tâches | INTELLIGENCE | TI"
+ }
+]

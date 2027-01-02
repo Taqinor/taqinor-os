@@ -1,0 +1,14 @@
+{
+ "avant": [
+  "📋 Appliquer un plan\n1 activité(s) ouverte(s)\nSuivre＋ Planifier une activité\n📅 Relance\n— Relance commerciale\néchéance 2027-01-01 · rev_commercial\n✓ Fait\nReporter\n⏰ Plus tard\n✕"
+ ],
+ "form": " prévue le\nVisite effectuée\nNotes de visite\nAutre rendez-vous (RDV général)\nCompléments\n▾\nNote générale\n\nQualification (site ou appel)\n\nÀ demander à l’appel : Statut d'occupation, Financement envisagé, Horizon du projet, Âge de la toiture (ans).\n\nStatut d'occupation\n—\nPropriétaire\nLocataire\nAutre\nFinancement envisagé\n—\nComptant\nCrédit / financement\nPas encore décidé\nHorizon du projet\n—\nDès que possible\nMoins de 3 mois\n3 à 6 mois\nPlus tard / je me renseigne\nÂge de la toiture (ans)\nConception\n\nPas encore de conception : elle apparaît dès que la fiche est assez remplie.\n\nHistorique\nDevis\nPlaybook\nActivités (1)\nPièces\nVisite\n📋 Appliquer un plan\n1 activité(s) ouverte(s)\nSuivreFermer\nType\n📞 Appel\n✉️ Email\n👥 Réunion\n📅 Relance\n✔️ À faire\nÉchéance\n01/01/2027\nAssigné à\n?\nNon assigné\nRésumé\nCréer\n📅 Relance\n— Relance commerciale\néchéance 2027-01-01 · rev_commercial\n✓ Fait\nReporter\n⏰ Plus tard\n✕",
+ "champs": [
+  "button|button|radix-_r_14_|Vues — vue active : Pipeline 5",
+  "button|button||Touche due\n2",
+  "select|select-one|lf-type-installation|Type d'installation",
+  "select|select-one|lf-type-toiture|Type de toiture",
+  "button|button|radix-_r_3m_-trigger-activites|Activités (1)",
+  "button|button||?\nNon assigné"
+ ]
+}

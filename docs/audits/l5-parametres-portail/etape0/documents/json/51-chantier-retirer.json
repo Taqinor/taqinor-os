@@ -1,0 +1,12 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "DELETE /api/django/records/attachments/163/"
+ ],
+ "steps": [
+  "shot bur-dir-chantier-13-retirer-confirm.png url=/chantiers?id=73",
+  "shot bur-dir-chantier-14-retiree.png url=/chantiers?id=73"
+ ],
+ "m": {}
+}

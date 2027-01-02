@@ -1,0 +1,74 @@
+<!-- Portail client : les liens des clients, vus par l’équipe | 1440 | 900 -->
+<div style="position: absolute; inset: 0;">
+  <header style="position: absolute; left: 16px; right: 16px; top: 16px; height: 56px; border-radius: 16px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07); display: flex; align-items: center; gap: 16px; padding: 0 16px;">
+    <strong style="font-family: 'Archivo'; font-size: 18px;">Portail client</strong>
+    <span style="font-size: 13px; color: #656b8c;">Ce que chaque client a reçu et ouvert</span>
+    <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; height: 40px; width: 280px; border-radius: 12px; background: #f5f4f0; padding: 0 12px; color: #656b8c;">[[i:loupe:16]]<input type="search" aria-label="Chercher un client" placeholder="Chercher un client" style="font-family: inherit; border: 0; background: transparent; height: 40px; flex: 1; font-size: 14px; color: #0c1335;"></label>
+  </header>
+  <nav aria-label="Portail client" style="position: absolute; left: 16px; top: 88px; bottom: 16px; width: 88px; border-radius: 20px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07); display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px;">
+    <a href="#fleches" aria-current="page" style="width: 76px; height: 64px; border-radius: 14px; background: #0c1335; color: #ffffff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700;"><span style="color: #e2b54a; display: flex;">[[i:fleches:22]]</span>Envois</a>
+    <a href="#message" style="width: 76px; height: 64px; border-radius: 14px; color: #4a5072; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700;">[[i:message:22]]Demandes</a>
+    <a href="#personnes" style="width: 76px; height: 64px; border-radius: 14px; color: #4a5072; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700;">[[i:personnes:22]]Comptes</a>
+  </nav>
+  <main style="position: absolute; left: 120px; right: 16px; top: 88px; bottom: 16px; display: flex; gap: 16px;">
+    <section style="background: #ffffff; border-radius: 20px; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); width: 900px; padding: 20px 20px 16px; display: flex; flex-direction: column;">
+      <h1 style="margin: 0; font-family: 'Archivo'; font-weight: 700; font-size: 20px;">Liens des clients</h1>
+      <div style="display: flex; gap: 8px; margin: 14px 0 10px;">
+        <button type="button" aria-pressed="true" style="font-family: inherit; height: 40px; padding: 0 16px; border-radius: 999px; background: #0c1335; color: #ffffff; border: 1px solid #0c1335; font-size: 14px; font-weight: 600;">Tous · 4</button>
+        <button type="button" aria-pressed="false" style="font-family: inherit; height: 40px; padding: 0 16px; border-radius: 999px; background: #ffffff; color: #0c1335; border: 1px solid rgba(12,19,53,0.24); font-size: 14px; font-weight: 600;">Nouveau lien demandé · 1</button>
+        <button type="button" aria-pressed="false" style="font-family: inherit; height: 40px; padding: 0 16px; border-radius: 999px; background: #ffffff; color: #0c1335; border: 1px solid rgba(12,19,53,0.24); font-size: 14px; font-weight: 600;">Pas encore ouverts · 1</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 210px 250px 180px minmax(0,1fr); gap: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700; color: #656b8c;"><span>Client</span><span>Dernier lien</span><span>Préparé</span><span>Côté client</span></div>
+        <a href="#client" style="display: grid; grid-template-columns: 210px 250px 180px minmax(0,1fr); gap: 12px; align-items: center; min-height: 76px; padding: 0 12px; border-top: 1px solid rgba(12,19,53,0.08); border-radius: 12px;  text-decoration: none; color: #0c1335;">
+          <span style="display: flex; flex-direction: column;"><strong style="font-size: 14px;">Villa Chraibi</strong><span style="font-size: 13px; color: #656b8c;">Rabat</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">Suivi de chantier</span><span style="font-size: 13px; color: #656b8c;">2 réserves, 1 panne</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">12 déc.</span><span style="font-size: 13px; color: #656b8c;">par Nadia</span></span>
+          <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 3px;"><span style="background: #fcf1eb; color: #c2410c; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700;">Demande un nouveau lien</span><span style="font-size: 12px; color: #656b8c;">aujourd’hui à 08:52</span></span>
+        </a>
+        <a href="#client" aria-current="true" style="display: grid; grid-template-columns: 210px 250px 180px minmax(0,1fr); gap: 12px; align-items: center; min-height: 76px; padding: 0 12px; border-top: 1px solid rgba(12,19,53,0.08); border-radius: 12px; background: #eceef4; text-decoration: none; color: #0c1335;">
+          <span style="display: flex; flex-direction: column;"><strong style="font-size: 14px;">Riad Fassi</strong><span style="font-size: 13px; color: #656b8c;">Fès</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">Proposition</span><span style="font-size: 13px; color: #656b8c;">DEV-202701-0011</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">2 janv. à 17:20</span><span style="font-size: 13px; color: #656b8c;">par Salma</span></span>
+          <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 3px;"><span style="background: #fbf6e6; color: #5b4a12; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700;">Pas encore ouvert</span><span style="font-size: 12px; color: #656b8c;">depuis le 2 janv.</span></span>
+        </a>
+        <a href="#client" style="display: grid; grid-template-columns: 210px 250px 180px minmax(0,1fr); gap: 12px; align-items: center; min-height: 76px; padding: 0 12px; border-top: 1px solid rgba(12,19,53,0.08); border-radius: 12px;  text-decoration: none; color: #0c1335;">
+          <span style="display: flex; flex-direction: column;"><strong style="font-size: 14px;">Villa Bennani</strong><span style="font-size: 13px; color: #656b8c;">Casablanca</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">Suivi de chantier</span><span style="font-size: 13px; color: #656b8c;">pose le 12 janv.</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">4 janv. à 08:40</span><span style="font-size: 13px; color: #656b8c;">par Salma</span></span>
+          <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 3px;"><span style="background: #e6f2ec; color: #1e7a57; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700;">Ouvert</span><span style="font-size: 12px; color: #656b8c;">aujourd’hui à 08:55</span></span>
+        </a>
+        <a href="#client" style="display: grid; grid-template-columns: 210px 250px 180px minmax(0,1fr); gap: 12px; align-items: center; min-height: 76px; padding: 0 12px; border-top: 1px solid rgba(12,19,53,0.08); border-radius: 12px;  text-decoration: none; color: #0c1335;">
+          <span style="display: flex; flex-direction: column;"><strong style="font-size: 14px;">Boulangerie Nour</strong><span style="font-size: 13px; color: #656b8c;">Salé</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">Facture à payer</span><span style="font-size: 13px; color: #656b8c;">FAC-202612-0031</span></span>
+          <span style="display: flex; flex-direction: column;"><span style="font-size: 14px;">28 déc.</span><span style="font-size: 13px; color: #656b8c;">par Nadia</span></span>
+          <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 3px;"><span style="background: #e6f2ec; color: #1e7a57; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700;">Ouvert 2 fois</span><span style="font-size: 12px; color: #656b8c;">la dernière le 30 déc.</span></span>
+        </a>
+      <p style="margin: auto 0 0; font-size: 13px; color: #656b8c; line-height: 1.5;">« Préparé » veut dire que WhatsApp a été ouvert depuis cet écran. L'envoi lui-même n'est pas constaté.</p>
+    </section>
+    <aside aria-label="Riad Fassi" style="background: #ffffff; border-radius: 20px; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <h2 style="margin: 0; font-family: 'Archivo'; font-weight: 700; font-size: 18px;">Riad Fassi</h2>
+        <span style="font-size: 13px; color: #4a5072;">Mme Leïla Fassi · Fès</span>
+      </div>
+      <div style="border-top: 1px solid rgba(12,19,53,0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px;">
+        <strong>Proposition DEV-202701-0011</strong>
+        <span style="color: #4a5072;">60 700 DH sans batterie · 68 600 DH avec batterie</span>
+        <span style="color: #4a5072;">Préparée le 2 janv. · pas encore ouverte</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <span style="font-size: 13px; color: #656b8c;">Message prêt, à envoyer par vous</span>
+        <p style="margin: 0; background: #f5f4f0; border-radius: 14px; padding: 12px; font-size: 14px; line-height: 1.5;">Bonjour Mme Fassi, votre proposition vous attend. Les deux choix, avec et sans batterie, sont sur cette page : [lien]<br>Salma, TAQINOR</p>
+      </div>
+      <button type="button" style="font-family: inherit; height: 48px; flex: none; border: 0; border-radius: 13px; background: #e2b54a; color: #0c1335; font-size: 16px; font-weight: 700; box-shadow: 0 8px 20px rgba(201,154,43,0.36), inset 0 1px 0 rgba(255,255,255,0.45); display: flex; align-items: center; justify-content: center; gap: 8px;">[[i:message:18]] Renvoyer par WhatsApp</button>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" style="font-family: inherit; flex: 1; height: 44px; border: 1px solid rgba(12,19,53,0.24); border-radius: 12px; background: #ffffff; color: #0c1335; font-size: 14px; font-weight: 600;">Copier le lien</button>
+        <button type="button" style="font-family: inherit; flex: 1; height: 44px; border: 1px solid rgba(12,19,53,0.24); border-radius: 12px; background: #ffffff; color: #0c1335; font-size: 14px; font-weight: 600; color: #c2410c;">Couper le lien</button>
+      </div>
+      <span style="font-size: 12px; color: #656b8c;">Couper le lien demande une confirmation.</span>
+      <div style="margin-top: auto; border-top: 1px solid rgba(12,19,53,0.08); padding-top: 12px; display: flex; align-items: center; gap: 12px;">
+        <span style="flex: 1; display: flex; flex-direction: column; font-size: 14px;"><strong>Espace client</strong><span style="font-size: 13px; color: #656b8c;">Pas encore de compte</span></span>
+        <button type="button" style="font-family: inherit; height: 44px; padding: 0 16px; border: 1px solid rgba(12,19,53,0.24); border-radius: 12px; background: #ffffff; color: #0c1335; font-size: 14px; font-weight: 600;">Inviter</button>
+      </div>
+    </aside>
+  </main>
+</div>

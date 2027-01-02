@@ -1,0 +1,43 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-directeur-filtres-01.png",
+   "label": "faites-semaine",
+   "url": "/taches/recherche?periode=faites_semaine"
+  },
+  {
+   "f": "tel-directeur-filtres-02.png",
+   "label": "plus-de-filtres",
+   "url": "/taches/recherche"
+  },
+  {
+   "f": "tel-directeur-filtres-03.png",
+   "label": "menu-actions",
+   "url": "/taches/aujourdhui"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/taches/vu/"
+ ],
+ "faites": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Recherche | Copilote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | 1 faite depuis lundi | Aujourd'hui (1) | essai-l5-etape0-recur | aujourd'hui | Répétée | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "plus": "",
+ "plusTxt": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Recherche | Copilote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | Aujourd'hui | À revoir | 7 prochains jours | Sans date | En attente | Avec échéance | Plus tard | Tri | Manuel | Priorité | Échéance | Jour | Création | Enregistrer cette vue | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "plusBtns": [],
+ "actions": [
+  "Alléger ma journée",
+  "Faire le bilan",
+  "Réorganiser",
+  "Sélectionner",
+  "En faire mon accueil",
+  "Revue de la semaine",
+  "Mon rythme",
+  "Supprimées",
+  "Réglages"
+ ],
+ "actionsTxt": "Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Aujourd'hui | Copilote | Vendredi 1 janvier | Aujourd'hui | 1 faite | Balaie une ligne vers la gauche pour la reporter, vers la droite pour la cocher. | OK | Prévu | essai-l5-etape0-retard | échéance dépassée le 28/12 | essai-l5-etape0-hier hier | Faites | 1 | Ailleurs dans l'ERP | Apps | Aujourd'hui | À trier | Projets | Agenda | Alléger ma journée | Faire le bilan | Réorganiser | Sélectionner | En faire mon accueil | Revue de la semaine | Mon rythme | Supprimées | Réglages"
+}

@@ -1,0 +1,16 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "ligne": "\t\nDEV-202701-0001\nBROUILLON-105 · Brouillon\nChantier en cours (compo gelée)\t\nessai-l5-etape0\n\t01/01/2027\t31/01/2027\t60 700,00 MAD / 68 600,00 MAD2 options\nReste à payer 68 600,00 MAD · Payé 0,00 MAD · Facturé 0,00 MAD · Prévu (brouillon) 20 580,00 MAD\n\t\nAccepté\nDétails (3)\n\t\nPDF\nFacturer…",
+  "boutons": [
+   "",
+   "BROUILLON-105 · Brouillon",
+   "Reste à payer 68 600,00 MAD · Payé 0,00 MAD · Facturé 0,00 MAD · Prévu (brouillon) 20 580,00 MAD",
+   "Détails (3)",
+   "PDF",
+   "Facturer…",
+   ""
+  ]
+ }
+}

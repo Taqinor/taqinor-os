@@ -1,0 +1,14 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot tel-tech-chantier-2-fiche.png url=/chantiers?id=73",
+  "shot tel-tech-chantier-3-photos.png url=/chantiers?id=73",
+  "shot tel-tech-chantier-4-documents.png url=/chantiers?id=73"
+ ],
+ "m": {}
+}

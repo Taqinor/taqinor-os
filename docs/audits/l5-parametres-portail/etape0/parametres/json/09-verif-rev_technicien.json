@@ -1,0 +1,34 @@
+{
+ "role": "rev_technicien",
+ "vue": "bur",
+ "console": [],
+ "reseau": [],
+ "mesures": {
+  "apps": [
+   "Mes applications",
+   "Choisissez une application pour y entrer. Tapez pour filtrer.",
+   "TOUTES LES APPLICATIONS",
+   "STOCK",
+   "APRÈS-VENTE",
+   "4",
+   "4 — Leads actifs",
+   "CRM",
+   "VISITES",
+   "VENTES",
+   "CHANTIERS",
+   "CALEPINAGE",
+   "INTELLIGENCE",
+   "TIERS",
+   "ANALYSE",
+   "TABLEAU DE BORD",
+   "DOCUMENTS"
+  ]
+ },
+ "notes": [],
+ "captures": [
+  {
+   "nom": "bur-tech-apps-1.png",
+   "url": "/apps"
+  }
+ ]
+}

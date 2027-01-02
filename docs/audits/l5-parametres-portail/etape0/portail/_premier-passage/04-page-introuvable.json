@@ -1,0 +1,279 @@
+{
+ "console": [
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/proposition/essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  }
+ ],
+ "reseau": [
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/attention-summary/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/reporting/notifications/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/core/jobs-status/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/notifications/?unread=0"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/adminops/impersonation/session-active/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/notifications/unread-count/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/entites/entites/mes-entites/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/auth/me/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/core/maintenance-windows/actives/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/parametres/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/core/theme/courant/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/attention-summary/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/auth/token/refresh/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/attention-summary/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/core/jobs-status/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/notifications/?unread=0"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/reporting/notifications/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/notifications/unread-count/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/entites/entites/mes-entites/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/adminops/impersonation/session-active/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/auth/me/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/parametres/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/core/theme/courant/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/core/maintenance-windows/actives/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/notifications/attention-summary/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/auth/token/refresh/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/auth/me/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/auth/token/refresh/"
+  }
+ ],
+ "menu": "Aller au contenu\nTAQINOR ERP\nERP SOLAIRE\nUTILISATEUR\n\nChoisissez une application pour commencer.\n\nToutes les apps\nDéconnexion\nERP\nFR\nU\n\nPage introuvable (404)\n\nLa page demandée n'existe pas ou a été déplacée.\n\nRetour à l'accueil",
+ "apresRetour": "/",
+ "texteRetour": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil"
+}

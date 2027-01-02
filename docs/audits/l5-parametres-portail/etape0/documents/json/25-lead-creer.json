@@ -1,0 +1,12 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/",
+  "POST /api/django/crm/leads/"
+ ],
+ "steps": [
+  "shot bur-com-lead-2-cree.png url=/crm/leads?mesLeads=true"
+ ],
+ "m": {}
+}

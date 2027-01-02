@@ -1,0 +1,15 @@
+import { session, go, texte, ECRAN } from './outils.mjs'
+const s = await session('dir'); const { page, log, shot, context } = s
+await context.grantPermissions(['clipboard-read','clipboard-write'], { origin: ECRAN }).catch(()=>{})
+log.m.load = await go(page, '/ged/retention')
+await shot('partage-1-retention')
+console.log((await texte(page, 900, 'main')).replace(/\n/g,' / '))
+await page.getByRole('tab', { name: /partage/i }).first().click(); await page.waitForTimeout(1200)
+await shot('partage-2-onglet')
+console.log((await texte(page, 900, 'main')).replace(/\n/g,' / '))
+await page.getByRole('button', { name: /nouveau partage/i }).first().click(); await page.waitForTimeout(900)
+await shot('partage-3-dialogue')
+console.log((await texte(page, 1500, '[role=dialog]')).replace(/\n/g,' / '))
+console.log(await page.locator('[role=dialog] input, [role=dialog] select, [role=dialog] textarea').evaluateAll((a) => a.map((i) => ({ tag: i.tagName, type: i.type, ph: i.placeholder }))))
+console.log(log.net)
+await s.done('34-partage')

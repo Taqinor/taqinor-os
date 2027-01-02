@@ -1,0 +1,25 @@
+[
+ {
+  "nom": "chantiers-consult",
+  "lien": "/chantiers/consultations",
+  "url": "/chantiers/consultations",
+  "h": [],
+  "main": "Page introuvable (404) | La page demandée n'existe pas ou a été déplacée. | Retour à l'accueil"
+ },
+ {
+  "nom": "crm-clients",
+  "lien": "/crm/clients",
+  "url": "/crm/clients",
+  "h": [],
+  "main": "Page introuvable (404) | La page demandée n'existe pas ou a été déplacée. | Retour à l'accueil"
+ },
+ {
+  "nom": "crm-client-q",
+  "lien": "/crm?client=1",
+  "url": "/crm?client=1",
+  "h": [
+   "Clients20"
+  ],
+  "main": "Clients20 | Importer | Nouveau client | Tous | Particuliers | Entreprises | Comptes dormants | ⭐ Enregistrer cette vue | Colonnes | 7/7 | Exporter | \t | CLIENT | \t | ICE | \t | EMAIL | \t | TÉLÉPHONE | \t | ADRESSE | \t | VALEUR CLIENT | \t | DEVIS | \t | DE"
+ }
+]

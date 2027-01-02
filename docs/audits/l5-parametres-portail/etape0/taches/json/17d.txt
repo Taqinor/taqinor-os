@@ -1,0 +1,25 @@
+{
+ "detail": {
+  "url": "http://127.0.0.1:5261/crm/leads/2398",
+  "btn": [
+   {
+    "w": 40,
+    "libre": true
+   }
+  ]
+ },
+ "apresFermer": {
+  "url": "http://127.0.0.1:5261/crm/leads",
+  "btn": []
+ },
+ "menuPresent": 1,
+ "menu": "☎ Appeler\nDemander à l'assistant\nEnvoyer un questionnaire\nConvertir en client\nRelancer la cadence\nArrêter la cadence\nArchiver",
+ "ct": [
+  "Lead — Idrissi Mehdi | ✕ | Segment probable : commercial (le lead porte une raison sociale (« Idrissi Toitures »)) — à confirmer | Passer en Commercial | IM | Idrissi Mehdi | Idrissi Toitures · Casablanca | Nouv"
+ ],
+ "palette": [
+  "Lead — Idrissi Mehdi | ✕ | Segment probable : commercial (le lead porte une raison sociale (« Idrissi Toitures »)) — à confirmer | Passer en Commercial | IM | Idrissi Mehdi | Idrissi Toitures · Casablanca | Nouveau | depuis 4 j | ▾ | SCORE | 16 | ☎ +212600000621 | RESPONSABLE | ? | Non assigné | PROCHAINE ACTION | Sans prochaine ",
+  "Recherche rapide | Recherchez leads, clients, devis, factures, chantiers, équipements et tickets, ou lancez une action. | ACTIONS | Chercher « nouvelle tâche » dans mes tâches | ↑ ↓ naviguer | ↵ ouvrir | Échap fermer"
+ ]
+}
+[] [] []

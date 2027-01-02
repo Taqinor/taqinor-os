@@ -1,0 +1,175 @@
+{
+ "console": [
+  "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "reseau": [
+  "403 GET /api/django/adminops/licences/"
+ ],
+ "mesures": {
+  "arriveeUrl": "/apps",
+  "apps": [
+   "STOCK",
+   "APRÈS-VENTE",
+   "CRM",
+   "VISITES",
+   "VENTES",
+   "CHANTIERS",
+   "CALEPINAGE",
+   "PORTAIL CLIENT",
+   "PUBLICITÉ",
+   "INTELLIGENCE",
+   "TIERS",
+   "ANALYSE",
+   "TABLEAU DE BORD",
+   "DOCUMENTS",
+   "PARAMÈTRES",
+   "DONNÉES"
+  ],
+  "bandeau": "TAQINOR Démo · ERP SOLAIRE · RESPONSABLE · Choisissez une application pour commencer. · Toutes les apps · Déconnexion",
+  "menuCompte": "REV_RESPONSABLE · rev_responsable@taqinor.local · Mes préférences · Paramètres · Utilisateurs · Déconnexion",
+  "adresses": [
+   {
+    "a": "/parametres",
+    "url": "/parametres",
+    "ms": 3080,
+    "corps": "Paramètres de l'entreprise · Ces informations apparaissent dans l'en-tête de vos devis et factures PDF. · GÉNÉRAL · Prise en main · Société & identité · Démo & Onboarding · VENTES & DEVIS · Leads · Clients · Devis & Factures · Modèles de documents · Tarificati",
+    "toasts": [],
+    "boutons": [
+     "Prise en main",
+     "Société & identité",
+     "Démo & Onboarding",
+     "Leads",
+     "Clients",
+     "Devis & Factures",
+     "Modèles de documents",
+     "Tarification & ROI"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/parametres?onglet=securite_compte",
+    "url": "/parametres?onglet=securite_compte",
+    "ms": 3515,
+    "corps": "Paramètres de l'entreprise · Ces informations apparaissent dans l'en-tête de vos devis et factures PDF. · GÉNÉRAL · Prise en main · Société & identité · Démo & Onboarding · VENTES & DEVIS · Leads · Clients · Devis & Factures · Modèles de documents · Tarificati",
+    "toasts": [],
+    "boutons": [
+     "Prise en main",
+     "Société & identité",
+     "Démo & Onboarding",
+     "Leads",
+     "Clients",
+     "Devis & Factures",
+     "Modèles de documents",
+     "Tarification & ROI"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/admin/users",
+    "url": "/admin/users",
+    "ms": 2892,
+    "corps": "Gestion des utilisateurs · + Nouvel utilisateur · Colonnes · 4/4 · Exporter · \t · UTILISATEUR · \t · POSTE · \t · EMAIL · \t · RÔLE · \t · ACTIF · \t · \t · DA · demo_admin · Propriétaire protégé · \t—\tdemo_admin@taqinor.local\t · Directeur\t · Actif\t · \t · DR · demo_r",
+    "toasts": [
+     "Vous n'avez pas la permission d'effectuer cette action.",
+     "Vous n'avez pas la permission d'effectuer cette action."
+    ],
+    "boutons": [
+     "+ Nouvel utilisateur",
+     "Colonnes 4/4",
+     "Exporter",
+     "UTILISATEUR",
+     "POSTE",
+     "EMAIL",
+     "RÔLE",
+     "ACTIF"
+    ],
+    "reseau": [
+     "403 GET /api/django/adminops/licences/"
+    ]
+   },
+   {
+    "a": "/admin/roles",
+    "url": "/admin/roles",
+    "ms": 1804,
+    "corps": "Gestion des rôles · Créez des rôles personnalisés avec des permissions précises pour votre entreprise. · Nouveau rôle · Colonnes · 4/4 · Exporter · NOM · \t · TYPE · \t · PERMISSIONS · \t · UTILISATEURS · \t · Administrateur\tSystème\t145 permissions\t1 utilisateur ·",
+    "toasts": [],
+    "boutons": [
+     "Nouveau rôle",
+     "Colonnes 4/4",
+     "Exporter",
+     "NOM",
+     "TYPE",
+     "PERMISSIONS",
+     "UTILISATEURS",
+     "1 utilisateur"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/admin/securite-identite",
+    "url": "/403",
+    "ms": 1665,
+    "corps": "Accès refusé (403) · Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. · Retour à l'accueil",
+    "toasts": [],
+    "boutons": [
+     "Retour à l'accueil"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/admin/gouvernance-acces",
+    "url": "/403",
+    "ms": 1766,
+    "corps": "Accès refusé (403) · Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. · Retour à l'accueil",
+    "toasts": [],
+    "boutons": [
+     "Retour à l'accueil"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/admin/tenants",
+    "url": "/403",
+    "ms": 1576,
+    "corps": "Accès refusé (403) · Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. · Retour à l'accueil",
+    "toasts": [],
+    "boutons": [
+     "Retour à l'accueil"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/admin/impersonation",
+    "url": "/403",
+    "ms": 1807,
+    "corps": "Accès refusé (403) · Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. · Retour à l'accueil",
+    "toasts": [],
+    "boutons": [
+     "Retour à l'accueil"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/admin/demo/nouveau",
+    "url": "/403",
+    "ms": 1928,
+    "corps": "Accès refusé (403) · Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. · Retour à l'accueil",
+    "toasts": [],
+    "boutons": [
+     "Retour à l'accueil"
+    ],
+    "reseau": []
+   },
+   {
+    "a": "/mot-de-passe",
+    "url": "/mot-de-passe",
+    "ms": 1057,
+    "corps": "Choisissez votre mot de passe · Vous pouvez changer votre mot de passe à tout moment. · Mot de passe temporaire · Nouveau mot de passe · Confirmez le nouveau mot de passe · Valider mon mot de passe",
+    "toasts": [],
+    "boutons": [],
+    "reseau": []
+   }
+  ]
+ },
+ "notes": []
+}

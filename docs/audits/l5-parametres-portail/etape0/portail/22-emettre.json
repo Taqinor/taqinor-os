@@ -1,0 +1,23 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "ligne": "\tBROUILLON-105\nAcompte 30 %\nDevis DEV-202701-0001\n5 mention(s) manquante(s)\nIdentifiant fiscal (IF) du vendeur · ICE du vendeur · Registre de commerce (RC) du vendeur · Date de livraison / prestation · Conditions et mode de paiement\nHistorique\n\tessai-l5-etape0\t01/01/2027\t—\t20 580,00 MAD\nPayé 0,00 MAD / Dû 20 580,00 MAD\n\t\nBrouillon\n\t\nÉmettre\nÉditer\nPDF\nActions",
+  "boutons": [
+   "",
+   "5 mention(s) manquante(s)",
+   "Historique",
+   "Émettre",
+   "Éditer",
+   "PDF",
+   "Actions"
+  ],
+  "dialogue": [
+   "Émettre la facture BROUILLON-105 (20 580,00 MAD) ? Un numéro légal lui sera attribué.\nAnnuler\nConfirmer"
+  ],
+  "apres": {
+   "toasts": [],
+   "ligne": "\tFAC-202701-0001\nAcompte 30 %\nDevis DEV-202701-0001\n5 mention(s) manquante(s)\nIdentifiant fiscal (IF) du vendeur · ICE du vendeur · Registre de commerce (RC) du vendeur · Date de livraison / prestation · Conditions et mode de paiement\nHistorique\n\tessai-l5-etape0\t01/01/2027\t31/01/2027\t20 580,00 MAD\nPayé 0,00 MAD / Dû 20 580,00 MAD\n\t\nÉmise\nTélédéclaration : DGI : Non soumise\n\t\nEncaisser\nPayer en ligne\nPDF\nAvoir\nActions"
+  }
+ }
+}

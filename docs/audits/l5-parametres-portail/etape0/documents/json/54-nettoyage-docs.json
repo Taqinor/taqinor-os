@@ -1,0 +1,11 @@
+{
+ "console": [],
+ "net": [],
+ "api": [
+  "POST /api/django/adminops/tracker-usage/"
+ ],
+ "steps": [
+  "shot bur-dir-nettoyage-1-liste.png url=/ged"
+ ],
+ "m": {}
+}

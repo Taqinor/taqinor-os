@@ -1,0 +1,62 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "accueil": {
+   "texte": "Rechercher\nBonjour\n\nBienvenue dans votre espace client.\n\nDevis en attente\n0\nFactures impayées\n1\nÉchéance la plus proche : 31/01/2027\nTickets SAV ouverts\n0\nProchain jalon chantier\nAucun jalon à venir\nMes devis\nConsulter vos propositions et les accepter en ligne.\nMes commandes & factures\nSuivre vos factures et leur règlement.\nMes chantiers\nSuivre l’avancement et les photos de votre installation.\nMes demandes SAV\nOuvrir une demande et suivre son traitement.",
+   "boutons": [
+    "Rechercher",
+    "Mes devis\nConsulter vos propositions et les accepter en ligne.",
+    "Mes commandes & factures\nSuivre vos factures et leur règlement.",
+    "Mes chantiers\nSuivre l’avancement et les photos de votre installation.",
+    "Mes demandes SAV\nOuvrir une demande et suivre son traitement."
+   ]
+  },
+  "devis": {
+   "texte": "Rechercher\nMes devis\n\nDEV-202701-0001\n\n01/01/2027 — valable jusqu’au 31/01/2027\n\nAccepté\n\nTotal TTC : 68 600,00 MAD\n\nVoir le devis (PDF)",
+   "boutons": [
+    "Rechercher",
+    "Voir le devis (PDF)"
+   ]
+  },
+  "factures": {
+   "texte": "Rechercher\nMes commandes & factures\n\nLe paiement en ligne par carte sera bientôt disponible. En attendant, « Payer » vous donne les coordonnées bancaires pour un virement.\n\nFAC-202701-0001\n\nÉmise le 01/01/2027 — échéance 31/01/2027\n\nÉmise\n\nTotal TTC : 20 580,00 MAD — reste dû : 20 580,00 MAD\n\nPayer",
+   "boutons": [
+    "Rechercher",
+    "Payer"
+   ]
+  },
+  "chantiers": {
+   "texte": "Rechercher\nMes chantiers\n\nCHT-202701-0001\n\nVille non renseignée — Créé le 01/01/2027\n\nSigné\nVoir le suivi",
+   "boutons": [
+    "Rechercher",
+    "Voir le suivi"
+   ]
+  },
+  "livraisons": {
+   "texte": "Rechercher\nMes livraisons\n\nAucune livraison\n\nVous n’avez aucune livraison pour le moment.",
+   "boutons": [
+    "Rechercher"
+   ]
+  },
+  "documents": {
+   "texte": "Rechercher\nMes documents\n\nAucun document\n\nAucun document n’est partagé avec vous pour le moment.\n\nDéposer un justificatif\nType de document\nFacture ONEE\nPlan\nAutre justificatif\nLibellé (facultatif)\nFichier\nDéposer",
+   "boutons": [
+    "Rechercher",
+    "Déposer"
+   ]
+  },
+  "consommation": {
+   "texte": "Rechercher\nMa consommation\n\nAucune alerte ouverte\n\nSuivi de production non raccordé\n\nLe suivi de production de votre installation n’est pas encore raccordé.",
+   "boutons": [
+    "Rechercher"
+   ]
+  },
+  "contrats": {
+   "texte": "Rechercher\nMes contrats\n\nAucun contrat\n\nVous n’avez aucun contrat de maintenance pour le moment.",
+   "boutons": [
+    "Rechercher"
+   ]
+  }
+ }
+}
