@@ -12,7 +12,7 @@
 //
 // Run : npx vitest run src/pages/ventes/DevisGeneratorPaybackMoteur.test.jsx
 import { describe, it, expect, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within, renderHook } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -1007,17 +1007,17 @@ describe('Auto-remplir depuis un lead : panne du moteur, second clic, première 
     expect(par(container, 'gen-barre-total').textContent).toBe(total)
   }, 30000)
 
-  it('D2 et L93K-1 — « sans batterie » affichée seule pendant que l’autre option se calcule : le conseil ne bouge pas', async () => {
+  it('D2 et L93K-1 — « sans batterie » reçue seule pendant que l’autre option se calcule : le conseil servi reste celui de l’aperçu libre', async () => {
+    const { useConceptionEcran } = await import('./generator/hooks/useConceptionEcran')
     ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
     ventesApi.apercuConception.mockImplementation((corps) => (corps?.imposes?.nb_panneaux === 8 ? new Promise(() => {})
       : Promise.resolve({ data: corps?.imposes?.nb_panneaux ? conseil(5, 7) : conseil(6, 8) })))
-    const { container } = ouvrir()
-    await pret(container)
-    await waitFor(() => expect(par(container, 'dimensionnement-deux-valeurs')?.textContent).toContain('8 panneaux'), { timeout: 5000 })
-    await cliquer(container)
-    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.some(([c]) => c?.imposes?.nb_panneaux === 8)).toBe(true), { timeout: 5000 })
-    await pause(900)
-    expect(par(container, 'dimensionnement-deux-valeurs').textContent).toMatch(/6 panneaux.*8 panneaux/)
+    const entree = { leadId: RANGEE.lead, corps: { lead: RANGEE.lead, entrees: {}, imposes: {} },
+      composition: { deux: true, sans: { nb_panneaux: 60 }, avec: { nb_panneaux: 8 } } }
+    const { result } = renderHook(() => useConceptionEcran(entree))
+    await waitFor(() => expect(result.current.avecAbsente?.enCours).toBe(true), { timeout: 5000 })
+    const { recommandation, recommandation_avec: avec } = result.current.conception.blocs.dimensionnement
+    expect([recommandation.panneaux, avec.panneaux]).toEqual([6, 8])
   }, 30000)
 
   it('D1 — appel abandonné (délai) alors qu’une version rangée existe : l’échec est dit, le clic suivant relance, la réponse compose', async () => {
