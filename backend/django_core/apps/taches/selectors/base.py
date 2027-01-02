@@ -18,6 +18,7 @@ from apps.taches.models.presence import JetonAcces
 from apps.taches.models.projets import Projet, Section
 from apps.taches.models.rythme import Preference
 from apps.taches.models.taches import Etiquette, EtiquetteTache, Rappel, Tache, VueEnregistree
+from core.recherche_fts import ACCENTS, SANS_ACCENTS
 
 #: Fenêtre où `prochain_jour_travaille` cherche (au-delà : `None`).
 HORIZON_PROCHAIN_JOUR = 366
@@ -148,8 +149,13 @@ def _sans_accents(expression):
     return Func(expression, function='public.f_unaccent', output_field=TextField())
 
 
+def _sans_accents_natif(expression):
+    """Sans extension : `translate()`, native, avec la table de `core.recherche_fts`."""
+    return Func(expression, Value(ACCENTS), Value(SANS_ACCENTS), function='translate', output_field=TextField())
+
+
 def normalise_sql(expression, sans_accents):
-    return _sans_accents(expression) if sans_accents else expression
+    return _sans_accents(expression) if sans_accents else _sans_accents_natif(expression)
 
 
 def _condition_terme(terme, alias, sans_accents):
@@ -164,8 +170,8 @@ def _condition_terme(terme, alias, sans_accents):
 
 def filtrer_q(qs, q, *, assistant=False):
     """Recherche `q` sur des tâches : chaque mot doit se trouver (ET) dans le titre, les notes, le nom
-    du projet ou une étiquette, sans tenir compte des accents si la base le permet (sinon de la casse
-    seulement). `assistant=True` : ni les notes, ni AUCUNE tâche confidentielle (IR17)."""
+    du projet ou une étiquette, sans tenir compte des accents ni de la casse.
+    `assistant=True` : ni les notes, ni AUCUNE tâche confidentielle (IR17)."""
     termes = [terme for terme in (q or '').split() if terme]
     if not termes:
         return qs

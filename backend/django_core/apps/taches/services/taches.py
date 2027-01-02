@@ -1346,7 +1346,7 @@ def _limite(params):
 
 
 def _projets_trouves(user, termes, limite, assistant):
-    """Les projets du compte dont le nom porte TOUS les mots (sans accents si la base le permet) ; jamais un
+    """Les projets du compte dont le nom porte TOUS les mots (sans accents ni casse) ; jamais un
     projet confidentiel pour l'assistant."""
     from apps.stock.selectors import recherche_sans_accents_disponible
     sans_accents = recherche_sans_accents_disponible()
