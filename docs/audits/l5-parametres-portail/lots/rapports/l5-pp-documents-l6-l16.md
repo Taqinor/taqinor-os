@@ -72,6 +72,8 @@ Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, 
 - DT-55 : compare avec la bibliothèque seulement ; les pièces jointes n'ont pas d'empreinte, les vieux documents sans empreinte ne sont pas reconnus.
 - DT-57 : l'arabe se choisit par un bouton ; ce que l'équipe a écrit (message, noms) n'est pas traduit, ni la preuve de signature. Le bouton du champ « Fichier » suit la langue du téléphone.
 - Migrations ajoutées, sans rien retirer : `ged` 0059 et 0060.
+- Contrôles du 02/01/2027 : `ged` 1 345, `documents` 565, `installations` 3 594, `records` + `trash` 365, `roles` 211 tests ; seuls rouges, trois tests qui demandent les vraies migrations, coupées dans la base rapide d'ici (`makemigrations --check` en réglages normaux : aucun changement). Écran : 207 tests du module verts.
+- Fusion avec `origin/main` : seuls les documents générés se croisent (carte de l'ERP, CODEMAP, audit on-delete, schéma) ; les régénérer.
 - Scénarios e2e retouchés (aerr4, adrg2, adrg12, adrg13, adrg15) : pas rejoués ici, il faut la pile complète.
 
 ## Questions pour le fondateur
