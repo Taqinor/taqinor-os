@@ -283,6 +283,18 @@ describe('organiserReponses — pastilles, groupes et « Autre réponse »', () 
     expect(appel.filter((r) => r.id === 'numero_invalide').map((r) => r.label)).toEqual(['Numéro invalide'])
   })
 
+  it('D-SUIVI-28 un signal à appeler offre « Client joint » à la place de « Fait » ; les autres étapes gardent « Fait »', () => {
+    const offertes = (suites, champs = {}) => reponsesDeLEtape(type('generique'), { ...TOUCHE, canal: 'appel', ...champs, suites }).map((r) => r.id)
+    const signal = offertes({ joint: ['etape_infos_devis_sauf_suivi'], non_joint: ['suivi_reprend_ou_devis'] })
+    expect(signal[0]).toBe('joint')
+    expect(signal).not.toContain('fait')
+    // Le reste ne bouge pas : seule la première réponse change.
+    const ordinaire = offertes({ sans_issue: ['suivi_reprend_ou_devis'] })
+    expect(ordinaire[0]).toBe('fait')
+    expect(signal.slice(1)).toEqual(ordinaire.slice(1))
+    expect(offertes(undefined)[0]).toBe('fait')
+  })
+
   it('un groupe d’un seul membre n’est pas groupé : pastille ordinaire, libellé propre', () => {
     const items = sur('devis', { canal: 'appel' })
     // 17/11/2026 — plus de « Ne plus me contacter » sur une tâche : plus d'« Autre réponse ».

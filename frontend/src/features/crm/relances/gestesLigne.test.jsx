@@ -45,6 +45,12 @@ const monter = (etape = {}, props = {}) => render(
 afterEach(() => { window.localStorage.clear(); vi.restoreAllMocks(); Object.values(gestes).forEach((f) => f.mockClear()) })
 
 describe('LigneSuivi — les gestes', () => {
+  it('D-SUIVI-28 un signal à appeler : « Pas joint » et « Il a répondu » sur la ligne, comme tout appel', () => {
+    monter({ libelle: 'Proposition rouverte — appeler', cle: '', cadence: 'generique', canal: 'appel', suites: { joint: [], non_joint: [] } })
+    const noms = within(document.querySelector('.cs-ligne__gestes')).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    expect(noms.slice(0, 4)).toEqual(['Appeler', 'Pas joint', 'Il a répondu', 'Reporter'])
+  })
+
   it('quatre gestes et « ⋯ », sans survol nécessaire', () => {
     monter()
     const noms = within(document.querySelector('.cs-ligne__gestes')).getAllByRole('button')

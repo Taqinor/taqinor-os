@@ -963,6 +963,21 @@ describe('Groupes « Pas joint » et « Plus tard… » — première réponse d
   })
 })
 
+describe('D-SUIVI-28 — un signal à appeler', () => {
+  it.each(['Proposition rouverte — appeler', 'Questionnaire complété — appeler'])('« %s » : « Client joint », sa suite servie, l’issue `joint` envoyée ; jamais « Fait » à vide', async (libelle) => {
+    const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: null }))
+    ouvrirFait({
+      ...ETAPE_APPEL, libelle, cle: '', cadence: 'generique', ordre: 0,
+      suites: { joint: ['etape_infos_devis_sauf_suivi'], non_joint: [], refuse: [] },
+    }, { onFait })
+    expect(screen.queryByRole('button', { name: /^Fait —/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    expect(screen.getByText(/compléter les informations du devis/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id, { outcome: 'joint' }))
+  })
+})
+
 describe('« Autre réponse » — les réponses secondaires, rien de choisi d’avance', () => {
   it('révèle Question de prix, Devis modifié, les deux décisions à plusieurs, Numéro invalide et Ne plus me contacter', () => {
     ouvrirFait(ETAPE_APRES_DEVIS)

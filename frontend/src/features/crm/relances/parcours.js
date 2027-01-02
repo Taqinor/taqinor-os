@@ -148,7 +148,11 @@ export const REFUS_FREIN_DECISION = `Le frein principal du client n’a pas ét�
  *  de chaque réponse ne change pas. */
 export function reponsesDeLEtape(type, etape) {
   const segment = etape?.lead_segment || ''
-  const reponses = (type.reponses || []).map((entree) => reponseComplete(entree, segment))
+  // D-SUIVI-28 — un signal à appeler (« Proposition rouverte », « Questionnaire complété ») est un vrai appel :
+  // le serveur y promet « Client joint » et refuse « Fait » sans issue. Ce qu'il sert décide, jamais le libellé.
+  const exigeIssue = type.id === 'generique' && Boolean(etape?.suites?.joint) && !etape.suites.sans_issue
+  const reponses = (type.reponses || [])
+    .map((entree) => reponseComplete(exigeIssue && entree.modele === 'fait' ? { modele: 'joint' } : entree, segment))
   if (type.reponses_appel && familleCanal(etape?.canal) === 'appel') {
     // Une entrée est un identifiant de modèle ou un objet `{ modele, effet, suite… }`
     // (l'étape générique décrit ses réponses d'appel : guide + garde les lisent).
