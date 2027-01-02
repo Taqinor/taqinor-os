@@ -83,6 +83,7 @@ const notificationsApi = {
   getAnnonces: (params) => api.get('/notifications/annonces/', { params }),
   ciblesAnnonce: () => api.get('/notifications/annonces/cibles/'),
   createAnnonce: (data) => api.post('/notifications/annonces/', data),
+  updateAnnonce: (id, data) => api.patch(`/notifications/annonces/${id}/`, data),
   deleteAnnonce: (id) => api.delete(`/notifications/annonces/${id}/`),
   publierAnnonce: (id) => api.post(`/notifications/annonces/${id}/publier/`),
   accuserLectureAnnonce: (id) =>

@@ -6,6 +6,7 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 """
 import re as _re
 
+from django.db import transaction
 from django.db.models import Func, Q, TextField, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
@@ -797,6 +798,19 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(company=self.request.user.company, auteur=self.request.user)
+
+    def update(self, request, *args, **kwargs):
+        """Seul un brouillon se corrige : une annonce publiée se remplace."""
+        with transaction.atomic():
+            # La ligne est verrouillée : le balayage ne publie pas entre le
+            # contrôle et l'écriture.
+            if Annonce.objects.select_for_update().filter(
+                    pk=self.get_object().pk).values_list(
+                        'publiee', flat=True).first():
+                raise ConflitEtat(
+                    'Une annonce publiée ne se corrige pas : écrivez-en une '
+                    'nouvelle.')
+            return super().update(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         classer_annonce(instance)

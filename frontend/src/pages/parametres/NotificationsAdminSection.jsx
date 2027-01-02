@@ -10,8 +10,7 @@ import {
 import { estFerieFixeMa } from '../../lib/feriesMaroc'
 import toutesLesPages from './toutesLesPages'
 import Chiffres from '../../features/notifications/admin/Chiffres'
-import CiblesAnnonce from '../../features/notifications/admin/CiblesAnnonce'
-import { AUCUNE_CIBLE, cibleEnvoyee, cibleIncomplete } from '../../features/notifications/admin/cibles'
+import AnnoncesPanel from '../../features/notifications/admin/Annonces'
 import SuiviEnvois from '../../features/notifications/admin/SuiviEnvois'
 import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { formatDate } from '../../lib/format'
@@ -314,110 +313,6 @@ function CalendrierPanel() {
                           onClick={() => supprimerFerie(h)}>
                 <Trash2 className="size-4" />
               </IconButton>
-            </li>
-          ))}
-        </ul>
-      )}
-    </CardContent></Card>
-  )
-}
-
-function AnnoncesPanel() {
-  const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
-  const [annonces, setAnnonces] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState({ titre: '', corps: '', lecture_obligatoire: false })
-  const [cible, setCible] = useState(AUCUNE_CIBLE)
-  const recaler = useBrouillonGarde([form, cible], { depuisLeDepart: true })
-  const { erreurs, echouer } = useResultatEnregistrement(form)
-
-  const load = () => {
-    setLoading(true)
-    toutesLesPages((params) => notificationsApi.getAnnonces(params))
-      .then((rows) => setAnnonces(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des annonces impossible.'))
-      .finally(() => setLoading(false))
-  }
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
-  useEffect(() => { load() }, [])
-
-  const creer = async () => {
-    if (!form.titre.trim()) { toast.error('Titre requis.'); return }
-    if (cibleIncomplete(cible)) { toast.error('Choisissez au moins un destinataire.'); return }
-    try {
-      await notificationsApi.createAnnonce({
-        titre: form.titre.trim(), corps: form.corps,
-        ...cibleEnvoyee(cible), lecture_obligatoire: form.lecture_obligatoire,
-      })
-      toast.success('Annonce créée, en brouillon.')
-      setForm({ titre: '', corps: '', lecture_obligatoire: false })
-      setCible(AUCUNE_CIBLE)
-      recaler()
-      load()
-    } catch (e) { echouer(e); toastErreurNonAffichee(e, 'Création impossible.') }
-  }
-  const publier = async (id) => {
-    try { await notificationsApi.publierAnnonce(id); toast.success('Annonce publiée.'); load() }
-    catch (e) { toastErreurNonAffichee(e, 'Publication impossible.') }
-  }
-  const supprimer = async (a) => {
-    if (!await confirmDelete({ title: `Supprimer l'annonce « ${a.titre} » ?` })) return
-    try { await notificationsApi.deleteAnnonce(a.id); load() }
-    catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
-  }
-
-  return (
-    <Card role="group" aria-label="Annonces internes" className="mb-4"><CardContent className="pt-4 sm:pt-5">
-      <h3 className="mb-3 text-lg font-semibold">Annonces internes</h3>
-      <ErreursChamps.Provider value={erreurs}>
-      <div className="mb-4 grid justify-items-start gap-3">
-        <div className="w-full">
-          <Label htmlFor="annonce-titre">Titre</Label>
-          <Input id="annonce-titre" value={form.titre}
-                 onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} />
-          <ErreurChamp champ="titre" />
-        </div>
-        <div className="w-full">
-          <Label htmlFor="annonce-message">Message</Label>
-          <Textarea id="annonce-message" autoResize rows={2} value={form.corps}
-                 onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} />
-          <ErreurChamp champ="corps" />
-        </div>
-        {estAdmin && <CiblesAnnonce valeur={cible} onChange={setCible} />}
-        <label className="flex items-center gap-1.5 min-h-11 text-sm">
-          <Switch checked={form.lecture_obligatoire}
-                  onCheckedChange={(v) => setForm((f) => ({ ...f, lecture_obligatoire: !!v }))} />
-          Lecture obligatoire
-        </label>
-        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
-      </div>
-      </ErreursChamps.Provider>
-      {loading ? <Spinner /> : annonces.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucune annonce.</p>
-      ) : (
-        <ul className="flex flex-col gap-1.5">
-          {annonces.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium">{a.titre}</span>
-                <span className="text-muted-foreground">{a.cible_noms?.join(', ') || a.cible_type_label}</span>
-                <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
-                {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
-                {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
-              </span>
-              <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                {!a.publiee && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => publier(a.id)}>
-                    <Send className="size-3.5" /> Publier
-                  </Button>
-                )}
-                <IconButton size="md" variant="ghost" label={`Supprimer : ${a.titre}`}
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => supprimer(a)}>
-                  <Trash2 className="size-4" />
-                </IconButton>
-              </span>
             </li>
           ))}
         </ul>

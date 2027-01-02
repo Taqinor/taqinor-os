@@ -6,7 +6,7 @@ const LISTES = { role: 'roles', personnes: 'personnes' }
 
 /* NT-53 — à qui va l'annonce : tout le monde, des rôles ou des personnes. Le
    serveur ne propose que des cibles qui ont des destinataires. */
-export default function CiblesAnnonce({ valeur, onChange }) {
+export default function CiblesAnnonce({ id = 'annonce-cible', valeur, onChange }) {
   const [choix, setChoix] = useState(null)
   const [echec, setEchec] = useState(false)
   useEffect(() => {
@@ -24,8 +24,8 @@ export default function CiblesAnnonce({ valeur, onChange }) {
   })
   return (
     <div className="w-full">
-      <Label htmlFor="annonce-cible">Destinataires</Label>
-      <select id="annonce-cible" value={valeur.type}
+      <Label htmlFor={id}>Destinataires</Label>
+      <select id={id} value={valeur.type}
               onChange={(e) => onChange({ type: e.target.value, ids: [] })}
               className="focus-ring mt-1 block min-h-11 w-full rounded-lg border border-input bg-card px-3 text-base sm:w-72 sm:text-sm">
         <option value="tous">Toute la société</option>

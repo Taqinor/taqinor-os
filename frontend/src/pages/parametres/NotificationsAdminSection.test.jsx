@@ -29,6 +29,7 @@ const { apiMock } = vi.hoisted(() => ({
     getAnnonces: vi.fn(() => Promise.resolve({ data: [] })),
     ciblesAnnonce: vi.fn(() => Promise.resolve({ data: { roles: [], personnes: [] } })),
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
+    updateAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     getWhatsAppTemplates: vi.fn(() => Promise.resolve({ data: [] })),
@@ -315,5 +316,30 @@ describe('Suivi des envois', () => {
     afficher(<NotificationsAdminSection />, LECTEUR)
     expect(screen.queryByRole('region', { name: 'Suivi des envois' })).toBeNull()
     expect(apiMock.suivi).not.toHaveBeenCalled()
+  })
+})
+
+describe('Annonces internes : les décisions du Directeur', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
+  const annonce = (plus) => ({
+    id: 7, titre: 'Consignes toiture', corps: 'Harnais.', cible_type: 'tous',
+    cible_type_label: 'Toute la société', publiee: false, lecture_obligatoire: false, ...plus,
+  })
+  const servir = (...lignes) => apiMock.getAnnonces.mockResolvedValueOnce({ data: lignes })
+
+  it('D1 — corrige un brouillon, jamais une annonce publiée', async () => {
+    const user = userEvent.setup()
+    servir(annonce(), annonce({ id: 8, titre: 'Déjà partie', publiee: true }))
+    afficher(<NotificationsAdminSection />)
+    await screen.findByText('Déjà partie')
+    expect(screen.queryByRole('button', { name: 'Modifier : Déjà partie' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Modifier : Consignes toiture' }))
+    const titre = screen.getAllByLabelText('Titre')[1]
+    await user.clear(titre)
+    await user.type(titre, 'Consignes en toiture')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(7, {
+      titre: 'Consignes en toiture', corps: 'Harnais.', lecture_obligatoire: false,
+    }))
   })
 })

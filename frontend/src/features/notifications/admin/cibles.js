@@ -6,3 +6,7 @@ export const cibleEnvoyee = ({ type, ids }) => ({
   cible_roles: type === 'role' ? ids : [],
   cible_personnes: type === 'personnes' ? ids : [],
 })
+export const cibleDe = (a) => ({
+  type: a.cible_type ?? 'tous',
+  ids: (a.cible_type === 'role' ? a.cible_roles : a.cible_type === 'personnes' ? a.cible_personnes : null) ?? [],
+})

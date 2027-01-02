@@ -352,6 +352,33 @@ class AnnonceApiTests(TestCase):
         self.assertEqual(annonce.auteur_id, self.admin.pk)
 
 
+class CorrectionDeBrouillonTests(TestCase):
+    """D1 — un brouillon se corrige, une annonce publiée se remplace."""
+    URL = '/api/django/notifications/annonces/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.company = _make_company('CorrigeCo')
+        self.api = APIClient()
+        self.api.force_authenticate(
+            _make_user(self.company, 'corrige_admin', role_legacy='admin'))
+
+    def test_seul_le_brouillon_se_corrige(self):
+        annonce = Annonce.objects.create(company=self.company, titre='Avant')
+        url = f'{self.URL}{annonce.pk}/'
+        rep = self.api.patch(url, {'titre': 'Après'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.api.post(f'{url}publier/')
+        for verbe, corps in ((self.api.patch, {'titre': 'Trop tard'}),
+                             (self.api.put, {'titre': 'Trop tard'}),
+                             (self.api.patch, {'titre': ''})):
+            rep = verbe(url, corps, format='json')
+            self.assertEqual(rep.status_code, 409, rep.data)
+            self.assertIn('detail', rep.data)
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.titre, 'Après')
+
+
 class AnnonceDatesAncienneRfc3339Tests(TestCase):
     """api-fuzz-full : une date ancienne était rendue avec le décalage
     historique du fuseau local (``-00:30:20``), invalide en RFC 3339."""

@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react'
+import notificationsApi from '../../../api/notificationsApi'
+import { useIsAdmin } from '../../../hooks/useHasPermission'
+import { Card, CardContent, Spinner, toast } from '../../../ui'
+import { useConfirmDialog } from '../../../ui/confirm'
+import { toastErreurNonAffichee } from '../../../lib/toast'
+import toutesLesPages from '../../../pages/parametres/toutesLesPages'
+import FormulaireAnnonce from './FormulaireAnnonce'
+import LigneAnnonce from './LigneAnnonce'
+
+/* XKB5 — annonces internes (Paramètres › Notifications). */
+export default function AnnoncesPanel() {
+  const estAdmin = useIsAdmin()
+  const { confirmDelete } = useConfirmDialog()
+  const [annonces, setAnnonces] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const lire = () => toutesLesPages((params) => notificationsApi.getAnnonces(params))
+    .then((rows) => setAnnonces(rows))
+    .catch((err) => toastErreurNonAffichee(err, 'Chargement des annonces impossible.'))
+    .finally(() => setLoading(false))
+  // Lecture au montage.
+  useEffect(() => { lire() }, [])
+
+  const publier = async (a) => {
+    try { await notificationsApi.publierAnnonce(a.id); toast.success('Annonce publiée.'); lire() }
+    catch (e) { toastErreurNonAffichee(e, 'Publication impossible.') }
+  }
+  const supprimer = async (a) => {
+    if (!await confirmDelete({ title: `Supprimer l'annonce « ${a.titre} » ?` })) return
+    try { await notificationsApi.deleteAnnonce(a.id); lire() }
+    catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
+  }
+
+  return (
+    <Card role="group" aria-label="Annonces internes" className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      <h3 className="mb-3 text-lg font-semibold">Annonces internes</h3>
+      <div className="mb-4">
+        <FormulaireAnnonce estAdmin={estAdmin} onEnregistree={lire} />
+      </div>
+      {loading ? <Spinner /> : annonces.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aucune annonce.</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {annonces.map((a) => (
+            <LigneAnnonce key={a.id} annonce={a} estAdmin={estAdmin}
+                          onPublier={publier} onSupprimer={supprimer} onChangee={lire} />
+          ))}
+        </ul>
+      )}
+    </CardContent></Card>
+  )
+}
