@@ -4,7 +4,6 @@
 // Agrège, à la volée : activités en retard, garanties expirant sous 90 j,
 // factures impayées/en retard. Périmètre société côté serveur.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { Bell, X, SlidersHorizontal } from 'lucide-react'
 // ODY27/ODY7 — visibilité « app installée ∩ rôle » (source unique ODY1) et
@@ -30,14 +29,17 @@ import LigneNotification from './LigneNotification'
 import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
 import useOuvertureSuivie from '../../features/notifications/useOuvertureSuivie'
+import useFocusGarde from '../../features/notifications/useFocusGarde'
 import InvitePush from '../../features/notifications/InvitePush'
 import { clesDe, sonActif, sonner, urgentArrive } from '../../features/notifications/son'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
 import VuesNotification from './VuesNotification'
+import { contenuDeVue } from './vuesAria'
 import Arrivees from './Arrivees'
+import useTitreCompte from './useTitreCompte'
 import {
-  fusionner, lireVues, messageTermine, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
+  annonceArrivee, fusionner, lireVues, messageTermine, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
 } from './clocheVues'
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
@@ -97,11 +99,10 @@ export default function NotificationBell() {
   const navigate = useCrossAppNavigate()
   // ODY27 — source UNIQUE de la visibilité des apps (ODY1), zéro liste locale.
   const { isPathVisible } = useAppVisibility()
-  // VX82 — chaque changement de route peut poser un NOUVEAU titre de page
-  // (`useDocumentTitle` dans la page elle-même) : on réapplique le préfixe
-  // juste après pour qu'il survive à la navigation.
-  const location = useLocation()
   useOuvertureSuivie()
+  // NT-37 — ouverte, la cloche prend le focus ; un geste ou « Fermer » ne le perd jamais.
+  useFocusGarde(ref, '[data-ligne]', '.nb-btn')
+  useEffect(() => { if (open) ref.current?.querySelector('.nb-panel')?.focus() }, [open])
   // VX86 — même hook que le badge nav Sidebar et la carte Dashboard : un seul
   // total cohérent affiché partout.
   const { total: approbationsTotal, loading: approbationsLoading, error: approbationsError, relire: relireApprobations } = useApprobationsCount()
@@ -140,6 +141,7 @@ export default function NotificationBell() {
       .then(([aFaire, info]) => {
         const items = [...lignesDe(aFaire), ...lignesDe(info)]
         if (signaler && sonActif() && urgentArrive(items, dejaRecues.current)) sonner()
+        if (signaler) toastInfo(...annonceArrivee(items, dejaRecues.current))
         dejaRecues.current = clesDe(items)
         const { ouverte, connues } = lecture.current
         const tenu = ouverte && !tout && connues.length > 0
@@ -152,7 +154,7 @@ export default function NotificationBell() {
           signalerNotificationsRecues(items.filter((n) => !n.read && n.link).map((n) => n.link))
         }
       })
-      .catch(() => setFeedError(true))
+      .catch(() => { setFeedError(true); if (signaler) toastInfo(...annonceArrivee([])) })
       .finally(() => setFeedLu(true))
   }
 
@@ -167,7 +169,6 @@ export default function NotificationBell() {
         const n = r.data?.unread ?? 0
         const prev = prevUnreadRef.current
         if (prev !== null && n > prev) {
-          toastInfo('Nouvelle notification')
           refreshFeed(true)
         }
         prevUnreadRef.current = n
@@ -358,19 +359,7 @@ export default function NotificationBell() {
     }
   })
 
-  // VX82 — préfixe `(N)` sur le titre d'onglet quand des notifications sont
-  // non lues (chrome navigateur vivant). La cloche vit dans le header, monté
-  // pour toute la durée de vie du SPA — contrairement à `useDocumentTitle`
-  // (page-scoped, restaure l'ancien titre au démontage), on RETIRE puis
-  // RÉAPPLIQUE juste le préfixe à chaque changement de `total`, sans jamais
-  // toucher au reste du titre — ainsi ça compose sans ordre imposé avec le
-  // titre de page posé par `useDocumentTitle` (peu importe lequel des deux
-  // effets tourne en dernier après une navigation).
-  useEffect(() => {
-    const stripped = document.title.replace(/^\(\d+\+?\)\s*/, '')
-    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${stripped}` : stripped
-     
-  }, [total, location.pathname])
+  useTitreCompte(total)
 
   // APRF43 : un lien de téléchargement servi par Django (`/api/…`) est un
   // chargement complet du navigateur, jamais une route de l'application.
@@ -413,7 +402,7 @@ export default function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="nb-panel" role="dialog" aria-label="Notifications">
+        <div className="nb-panel" role="dialog" aria-label="Notifications" tabIndex={-1}>
           {stalled && (
             <button
               type="button"
@@ -446,7 +435,8 @@ export default function NotificationBell() {
 
           <Arrivees nombre={arrivees.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')).length}
                     onAfficher={afficherArrivees} />
-          <VuesNotification onglets={onglets} vue={vue} onChoisir={setVue} />
+          <VuesNotification id="cloche" onglets={onglets} vue={vue} onChoisir={setVue} />
+          <div {...contenuDeVue('cloche', vue)}>
           {lignes.length > 0 && (
             <label className="nb-filtre">
               <input type="checkbox" checked={nonLuesSeules}
@@ -490,6 +480,7 @@ export default function NotificationBell() {
           {vue === 'info' && annonces.length > 0 && (
             <AnnoncesTab annonces={annonces} onMarquerLu={marquerAnnonceLue} />
           )}
+          </div>
           <button type="button" className="nb-tout-voir" onClick={() => goto('/notifications')}>
             Voir toute la liste
           </button>

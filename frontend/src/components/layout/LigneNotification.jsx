@@ -23,7 +23,8 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
   const phrase = insecable(texteDe(n))
   const fois = Math.max(n.count || 1, n.occurrences || 1)
   return (
-    <div className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
+    <div data-ligne={n.id} role="group" aria-label={n.objet || n.title}
+         className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
       <button type="button" className="nb-ligne-ouvrir" onClick={() => onOuvrir(n)}>
         <span className="nb-ligne-avatar" aria-hidden="true" title={n.auteur_nom || undefined}>
           {n.auteur_nom

@@ -254,3 +254,12 @@
 @media (max-width: 768px) { .nl-carte .nb-section { margin-bottom: 10px; } }
 /* Sans raison devant lui, « Régler » commence au ras du texte. */
 .nb-ligne-pied > .nb-ligne-geste:first-child { padding-left: 0; min-width: 0; }
+
+/* NT-37 — au clavier et en gros caractères (200 %) : la ligne atteinte ne passe
+   pas sous « Voir toute la liste », et rien ne sort de l'écran. */
+.nb-panel { scroll-padding-bottom: 56px; }
+.nb-panel:focus { outline: none; }
+.nb-header, .nb-ligne-tete, .nb-ligne-pied { flex-wrap: wrap; }
+.nb-ligne-objet { flex: 1 1 9em; min-width: 0; }
+.nl-filtres .nb-vues { flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 768px), (pointer: coarse) { .nb-ligne-pied > .nb-ligne-geste:first-child { min-width: 44px; } }

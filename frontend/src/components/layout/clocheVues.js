@@ -2,14 +2,15 @@
 // Les notifications enregistrées portent leur marque côté serveur (`vue_le`) ;
 // les échéances CALCULÉES et les approbations n'ont pas de ligne en base : ce
 // navigateur retient celles que la cloche ouverte a montrées.
+import { cle } from '../../features/notifications/son'
 import { safeGet, safeSet } from '../../lib/safeStorage'
 
-const cle = (compte) => `taqinor:cloche-vues:${compte ?? ''}`
+const cleVues = (compte) => `taqinor:cloche-vues:${compte ?? ''}`
 const RIEN = { cles: [], approbations: 0 }
 
 export function lireVues(compte) {
   try {
-    return { ...RIEN, ...JSON.parse(safeGet(cle(compte)) || '{}') }
+    return { ...RIEN, ...JSON.parse(safeGet(cleVues(compte)) || '{}') }
   } catch {
     return RIEN
   }
@@ -18,7 +19,7 @@ export function lireVues(compte) {
 /** Retient tout ce qui est affiché maintenant, et le rend. */
 export function retenirVues(compte, cles, approbations) {
   const vues = { cles, approbations }
-  safeSet(cle(compte), JSON.stringify(vues))
+  safeSet(cleVues(compte), JSON.stringify(vues))
   return vues
 }
 
@@ -102,3 +103,14 @@ export function texteDe(n) {
 /** « Terminé » range le rappel, pas la tâche : il ne faut pas laisser croire l'inverse. */
 export const messageTermine = (n) => (n.event_type === 'taches_rappel'
   ? 'Rappel rangé. La tâche reste à faire.' : 'Terminé.')
+
+/** Ce que dit l'arrivée, à l'écran et au lecteur d'écran : le dossier et la
+ *  phrase s'il y en a une, leur nombre s'il y en a plusieurs. */
+export function annonceArrivee(recues, connues = new Set()) {
+  const neuves = recues.filter((n) => !n.read && !connues?.has(cle(n)))
+  if (neuves.length > 1) return [`${neuves.length} nouvelles notifications`]
+  const [n] = neuves
+  return n
+    ? ['Nouvelle notification', { description: [n.objet || n.title, texteDe(n)].filter(Boolean).join(' : ') }]
+    : ['Nouvelle notification']
+}

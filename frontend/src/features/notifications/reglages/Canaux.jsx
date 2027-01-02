@@ -21,8 +21,8 @@ const ETATS = {
 function Canal({ titre, texte, children }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="min-w-0 flex-1 basis-40">
-        <p className="font-semibold">{titre}</p>
+      <div className="min-w-0 flex-1 basis-[min(10rem,100%)]">
+        <p className="font-semibold wrap-anywhere">{titre}</p>
         <p className="text-sm text-muted-foreground">{texte}</p>
       </div>
       {children}

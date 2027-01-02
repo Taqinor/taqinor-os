@@ -10,6 +10,7 @@ import GestesNotification from '../../components/layout/GestesNotification'
 import LigneNotification from '../../components/layout/LigneNotification'
 import VuesNotification from '../../components/layout/VuesNotification'
 import { messageTermine, regrouperParFiche } from '../../components/layout/clocheVues'
+import { contenuDeVue } from '../../components/layout/vuesAria'
 import { compterEcheances } from '../../components/layout/echeances'
 import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -23,6 +24,7 @@ import { Segmented } from '../../ui/Segmented'
 import { densiteGardee, garderDensite } from './liste/densite'
 import useClavier from './liste/useClavier'
 import useListe from './liste/useListe'
+import useFocusGarde from './useFocusGarde'
 
 export default function NotificationsPage() {
   useDocumentTitle('Toutes les notifications')
@@ -111,13 +113,15 @@ export default function NotificationsPage() {
     z: annulerDernier,
   })
 
+  useFocusGarde(racine)
+
   const vide = groupes.length === 0 && !(montreCalculees && calculees > 0)
   return (
     <div className="page">
       <PageHeader title="Toutes les notifications" />
       <div className={`nl-carte${densite === 'compact' ? ' nl-compact' : ''}`} ref={racine}>
         <div className="nl-filtres">
-          <VuesNotification vue={vue} onChoisir={setVue} onglets={[
+          <VuesNotification id="liste" vue={vue} onChoisir={setVue} onglets={[
             ['a_faire', 'À faire', compte.a_faire + calculees],
             ['info', 'Pour information', compte.infos],
             ['reportees', 'Reportées', 0],
@@ -137,6 +141,7 @@ export default function NotificationsPage() {
                      onChange={(v) => { setDensite(v); garderDensite(v) }} />
         </div>
         <Arrivees nombre={arrivees.length} onAfficher={afficherArrivees} />
+        <div {...contenuDeVue('liste', vue)}>
         {recherche && vide && etat === 'pret'
           ? <div className="nb-empty">Rien ne correspond à « {recherche} » dans cette vue.</div>
           : (
@@ -147,8 +152,7 @@ export default function NotificationsPage() {
           <section key={titre} aria-label={titre}>
             {!rangee && <h3 className="nb-section">{titre}</h3>}
             {liste.map((n, i) => (
-              <div key={n.id} data-ligne={n.id}>
-                <LigneNotification n={n}
+                <LigneNotification key={n.id} n={n}
                   onOuvrir={(it) => { if (!it.read && !rangee) lire(it, true); if (it.link) aller(it.link) }}
                   onRegler={(it) => naviguer(`/parametres/notifications#${it.event_type}`)}
                   onLu={rangee ? null : (it) => lire(it, true)}
@@ -165,7 +169,6 @@ export default function NotificationsPage() {
                     </div>
                   )}
                 </LigneNotification>
-              </div>
             ))}
           </section>
         ))}
@@ -176,6 +179,7 @@ export default function NotificationsPage() {
           <EcheancesCloche data={echeances} approbations={approbations} isPathVisible={isPathVisible}
                            onOuvrir={aller} onDecidee={relireApprobations} />
         )}
+        </div>
         <p className="nl-clavier">
           Clavier : J et K changer de ligne, E terminé, H reporter, U lu ou non lu, Z annuler
         </p>
