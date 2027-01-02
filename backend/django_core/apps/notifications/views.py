@@ -381,7 +381,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         corps.is_valid(raise_exception=True)
         retour = reporter(notif, corps.validated_data['report'])
         if retour is None:
-            raise serializers.ValidationError(
+            # L'heure qu'il est s'y oppose, pas le corps : 409.
+            raise ConflitEtat(
                 {'report': ["Ce report n'est plus possible aujourd'hui."]})
         return Response({'retour': retour})
 
