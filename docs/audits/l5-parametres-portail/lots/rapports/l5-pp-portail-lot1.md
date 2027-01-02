@@ -66,11 +66,43 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 
 ### Non vérifié
 - Toute la suite Django, les tests de bout en bout et l'ERP complet avec de vraies données.
-- Trois ajouts du bureau testés mais pas regardés à l'écran : la case du lien « Votre dossier » (fiche client), la case « visible par le client » (note de ticket), la ligne « Prochaine nouvelle » (fiche chantier).
 
 ### Vu hors du lot, non touché
 - « Nous vous recontactons très vite » sur la page du devis : Ventes.
 - Restent en français : compte rendu d'intervention, page de l'étiquette d'équipement, `/payer`, page du devis, nom d'un document partagé (écrit par le bureau), bouton « Choisir un fichier » (langue du téléphone).
+
+## La vie d'un client, jouée au navigateur (02/01/2027)
+
+Vrai serveur, vraie base d'essai, cliente inventée (Nadia Alaoui), à 390 et 1440 px. Joué : accès reçu et première connexion ; suivi avant, en route, pendant et après la pose ; autre date proposée ; panne avec photo, puis réponse ; lien mort, nouveau lien demandé, refait par le bureau et rouvert ; facture et devis signé lus en PDF ; virement annoncé avec date, montant et reçu ; modification de devis demandée. Puis les mêmes pages relues en arabe (lecture seulement : les gestes n'ont pas été rejoués en arabe). Aucun débordement, aucune erreur de page. Captures : `captures-vie-client/`.
+
+| N° | Constat | État | SHA |
+|---|---|---|---|
+| VC-1 | Après l'assemblage avec `l5-pp/pr3-lots`, annoncer un virement répondait une erreur 500 : la fonction de notification avait changé de forme | corrigé | b453ae689b |
+| VC-2 | Une panne neuve prévenait deux fois le bureau (« ticket ouvert » et « le client a répondu ») | corrigé | f28d6733af |
+| VC-3 | La même panne signalée de nouveau dans les 24 h, après clôture, rendait le ticket clos : la page disait « enregistrée » et personne n'était prévenu. Elle ouvre maintenant un nouveau ticket | corrigé | 2ffe046215 |
+| VC-4 | Virement annoncé : « À faire » demandait encore de régler la facture, et « Payer par virement » restait proposé, au risque d'un double paiement (capture 2, première colonne) | corrigé | a11108c94d |
+| VC-5 | Un devis sans lien ouvert proposait de le refuser sans dire comment le lire. La page dit « Pour le lire, demandez-nous son lien. » | corrigé | a11108c94d |
+| VC-6 | En arabe : message écrit en français avec son point du mauvais côté, « (Photo jointe) » non traduit, jour séparé de son mois, virgule latine (capture 2, dernière colonne) | corrigé | f28d6733af |
+| VC-7 | Portail à onglets : titre, texte et première carte se touchaient (capture 3). Même coquille pour les portails fournisseur et partenaire | corrigé | c7ed2b369c |
+| VC-8 | L'accueil du portail à onglets dit « Tickets SAV ouverts : 0 » alors que la panne signalée par lien est ouverte : il ne compte que les demandes faites dans le portail | question J | |
+
+Les trois ajouts du bureau ont été regardés sur l'ERP : lien « Votre dossier » (fiche client), lecture par le client (note de ticket), « Prochaine nouvelle » (fiche chantier). Rien à corriger.
+
+### Demandes précises aux propriétaires
+- **Facturation, écran Factures** : la notification mène à la bonne ligne, mais rien n'y dit qu'un virement est annoncé. Montrer sur la ligne « Virement annoncé : 9 072,00 MAD le 31/12/2026 » et le reçu. Données : `AvisVirementPortail` ; le reçu est déjà une pièce jointe de la facture.
+- **Facturation, PDF de facture** : pour une seule ligne, le RIB passe seul en page 2 ; les montants s'écrivent « 9072.00 MAD » au lieu de « 9 072,00 MAD » ; une barre « | » reste devant le RIB en bas de page.
+- **Stock** : l'e-mail d'accès du portail fournisseur (`stock/services.py`) n'a pas été repris par PT-05.
+- **Bureau de la campagne** : `TypesTachesTests.test_quatre_types_en_fin_d_enum` (`apps/notifications/tests.py`) est rouge : il exige les quatre types de tâches en fin de liste, et `chantier_lien_demande` a été ajouté après eux. Le ranger avant, ou changer le test.
+
+### Nouvelle question
+| | Tâche | Question | Options | Conseillé |
+|---|---|---|---|---|
+| J | VC-8 | Le portail à onglets doit-il montrer les pannes signalées par lien ? | 1. oui, dans le compteur et l'onglet SAV ; 2. non, retirer le compteur ; 3. laisser | **1** : sinon le client lit « 0 » alors que sa panne est ouverte. Petit ajout, mais D-PP-1 dit de ne plus développer ce portail |
+
+### Vérifié, et limites
+- Après corrections : Django `apps.portail`, `apps.sav` et lien de suivi 1 866 tests OK ; `vitest` (portail, liens, SAV, chantiers, fiche client, routeur) 4 590 verts. VC-2 à VC-6 rejoués sur le vrai serveur.
+- Base d'essai créée sans rejouer les migrations. Aucun e-mail n'est parti : le message d'accès a été intercepté, puis son mot de passe a servi à la première connexion.
+- Navigateur : Chromium seulement, ni Safari ni vrai téléphone.
 
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
@@ -97,9 +129,7 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 - `ci_guards.py stage-names` (premier envoi) : 2 tests `TestControleBranche` rouges ici, rouges aussi sur `origin/main`.
 
 ## Vu hors du lot, non touché
-- L'e-mail d'accès du portail **fournisseur** (`stock/services.py`) n'a pas été repris par PT-05.
 - Textes arabes de la page d'invitation (PT-09) : pas relus par une personne arabophone ; les refus de mot de passe du serveur restent en français.
-- Portail à onglets : titre, texte et première carte se touchent (l'espacement de la coquille n'atteint pas le contenu des pages).
 - En arabe, 7 onglets sur 11 et le contenu restent en français (PP-E0-18).
 
 ## Questions au fondateur (A à H : répondues le 01/01/2027)

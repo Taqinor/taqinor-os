@@ -160,6 +160,7 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | votre conseillère | <span dir="rtl">مستشارتكم</span> | |
 | votre installateur | <span dir="rtl">شركة التركيب</span> | |
 | Appeler | <span dir="rtl">اتصال</span> | |
+| (Photo jointe) | <span dir="rtl">(مرفقة بصورة)</span> | |
 | Quel jour vous conviendrait pour la pose ? | <span dir="rtl">ما اليوم الذي يناسبكم للتركيب؟</span> | |
 | Envoyer cette date | <span dir="rtl">إرسال هذا التاريخ</span> | |
 | Garder la pose | <span dir="rtl">الإبقاء على موعد التركيب</span> | |
@@ -215,6 +216,7 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Votre devis | <span dir="rtl">عرض السعر</span> | |
 | Vos devis | <span dir="rtl">عروض الأسعار</span> | |
 | Lire et signer | <span dir="rtl">قراءة وتوقيع</span> | |
+| Pour le lire, demandez-nous son lien. | <span dir="rtl">لقراءته، اطلبوا منا رابطه.</span> | |
 | Lire le devis | <span dir="rtl">قراءة العرض</span> | |
 | Demander une modification | <span dir="rtl">طلب تعديل</span> | |
 | Refuser | <span dir="rtl">رفض</span> | |
