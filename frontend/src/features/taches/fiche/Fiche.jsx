@@ -52,7 +52,7 @@ const CHAMP_DE_ERREUR = {
   echeance: 'echeance', echeance_heure: 'echeance', titre: 'titre', notes: 'notes', priorite: 'priorite',
   projet_id: 'projet', essentielle: 'essentielle', essentielles: 'essentielle', libelle: 'checklist', etiquettes: 'etiquettes',
   // critique serveur n° 7 — la boucle de blocage sous « En attente de », une règle de répétition refusée sous « Répéter »
-  bloquee_par_id: 'attente', recurrence: 'repeter', estimation_minutes: 'duree',
+  en_attente_de: 'attente', relancer_le: 'attente', bloquee_par_id: 'attente', recurrence: 'repeter', estimation_minutes: 'duree',
   // R4 couture — le refus d'un rappel (jour hors bornes, heure illisible, plafond de 5 par tâche…) se dit sous le champ du rappel
   jour: 'rappel', heure: 'rappel', ancre: 'rappel', decalage_jours: 'rappel', rappel: 'rappel',
 }

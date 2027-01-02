@@ -612,6 +612,7 @@ class AttendreEntreeSerializer(CorpsTaches):
     en_attente_de = ChaineStricte(max_length=200, error_messages={
         'required': MESSAGE_ATTENTE_VIDE, 'null': MESSAGE_ATTENTE_VIDE, 'blank': MESSAGE_ATTENTE_VIDE,
         'max_length': MESSAGE_ATTENTE_LONGUE})
+    relancer_le = DateBornee(required=False, allow_null=True)
 
 
 #: « `avant_id` ou `apres_id` » (un voisin au moins, non nul) : publié en règle croisée.

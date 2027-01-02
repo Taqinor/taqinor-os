@@ -292,7 +292,13 @@ describe('TCH85 — fiche → Plus', () => {
     await ouvrirPlus(user)
     await user.type(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' }), 'Lydec')
     await user.tab()
-    await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec' }))
+    // TT-78 — la relance part avec elle : dans 3 jours (mardi 17 → vendredi 20), puis la date tapée
+    await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-20' }))
+    const quand = screen.getByLabelText('Quand relancer ?')
+    expect(screen.getByRole('button', { name: 'Dans 3 jours' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(quand, { target: { value: '2026-11-25' } })
+    fireEvent.blur(quand)
+    await waitFor(() => expect(api.attendreTache).toHaveBeenLastCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-25' }))
   })
 
   it('recherche en échec : dite une fois, sous le champ, sans le toast commun', async () => {

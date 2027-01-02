@@ -128,7 +128,7 @@ référence données/API.
 | Après « Garder ces N » | invite « Touche ★ pour ton essentiel » (focus sur Prévu) |
 | À revoir | lot « Tout pour plus tard » ; motifs : `reportee_3_fois` « reportée 3 fois » · `retard_ancien` « prévue le {jj/mm} » ou « échéance dépassée le {jj/mm} » · `activite_passee` « activité ERP du {jj/mm} » |
 | Actions d'une ligne À revoir | Aujourd'hui · Choisir un jour · Plus tard · Abandonner · Découper en sous-tâches (reportée 3 fois) |
-| En attente | « En attente de : {texte} » ; tâche : puce « attend : {titre} » |
+| En attente | « En attente de : {texte} » ; le jour de la relance venu « relancer {qui} » ; tâche : puce « attend : {titre} » |
 | Activité ERP | puce « Activité ERP » ; « Ouvrir » ; case seulement si `peut_cloturer` ; appui long : « Lier une tâche » |
 | Copilote de section | Proposé : « Planifier avec le Copilote » · À revoir : « Revoir avec le Copilote » |
 | Brouillon gardé (navigateur) | carte « Ta saisie de tout à l'heure t'attend. » [Reprendre] (masquée tant que la saisie est ouverte, R3-022) |
@@ -139,7 +139,7 @@ référence données/API.
 | Appui long au doigt (iPhone, R3-063) | une feuille du bas titrée du nom de la tâche, avec les MÊMES actions que le menu ⋯ ; au bureau le menu ⋯ ne change pas |
 | Report depuis une ligne d'Aujourd'hui (R3-021) | la ligne reste à sa place avec la pastille « → ven. 20 » (« → Sans jour ») ; si son échéance EST aujourd'hui, elle reste dans la journée et le toast le dit : « Prévue {jour} — l'échéance reste aujourd'hui » avec le bouton « Repousser l'échéance » à la place d'« Annuler » (il met l'échéance au jour choisi) ; sans jour (« Plus tard », « Sans jour ») : « {geste} — l'échéance reste aujourd'hui · Annuler » |
 | Touche de tâche sur une activité ERP (R3-028) | `d`, `e`, `h`, `m`, `x`, `*` : toast « Une activité ERP s'ouvre dans l'ERP » · « Ouvrir » (l'adresse de l'activité, sinon « Mes activités » de l'ERP, R4-10) |
-| Feuilles de ces actions | « Changer de projet » (sélecteur de projet ; R2-063 : « Déplacer » se lisait « dans le temps ») · « En attente de… » : champ « De qui ou de quoi ? » [En attente] · « Priorité » : Haute · Moyenne · Basse · Aucune · « Supprimer » : « Supprimer « {titre} » ? » [Supprimer] |
+| Feuilles de ces actions | « Changer de projet » (sélecteur de projet ; R2-063 : « Déplacer » se lisait « dans le temps ») · « En attente de… » : champ « De qui ou de quoi ? », puis « Quand relancer ? » [Dans 3 jours] ou une date, [En attente] · « Priorité » : Haute · Moyenne · Basse · Aucune · « Supprimer » : « Supprimer « {titre} » ? » [Supprimer] |
 
 États :
 
@@ -198,7 +198,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Champs visibles | en puces, un toucher ouvre le champ sous la puce : Quand je la fais · Échéance · Projet · Priorité (une puce sans valeur reste vide ; une erreur se lit sous le champ) ; puis Notes (invite « Ajouter une note… », R2-045) et Check-list (« Ajouter un point », compte « {faits}/{n} ») en blocs titrés |
 | Échéance (champ, R2-042) | raccourcis « Choisir l'échéance » : Demain · Vendredi (le prochain) · Fin de mois · Aucune (seulement si une échéance est posée), puis le champ date « Choisir un jour » (écrit à la sortie ou à Entrée, une date entière seulement) ; date partielle ou format refusé par le serveur : « Date incomplète. » sous le champ |
 | Plus | replié, avec l'indice « Répéter, durée, étiquettes, en attente de… » (F5 : un rappel en attente prend la place de l'indice : « Rappel 14:15 », un autre jour « Rappel ven. 20 08:00 », « (+{n}) » s'il y en a d'autres) : Heure · Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Confidentielle · Sous-tâches (champ « Découper en sous-tâches ») |
-| En attente de… | « Quelqu'un ou quelque chose » (champ « De qui ou de quoi ? ») · « Une autre tâche » |
+| En attente de… | « Quelqu'un ou quelque chose » (champ « De qui ou de quoi ? », puis « Quand relancer ? » [Dans 3 jours] ou une date) · « Une autre tâche » |
 | Pied | Reporter à {jour} · **✓ Fait** (vert) ; une tâche faite : « Rouvrir » seul, sans Reporter ; Abandonner · Supprimer sont dans Plus et dans le ⋯ de l'en-tête ; Supprimer demande « Supprimer « {titre} » ? » [Supprimer « {titre} »] [Annuler], avec ses sous-tâches : « 1 sous-tâche sera supprimée aussi. » / « {n} sous-tâches seront supprimées aussi. » |
 | Priorité (champ) | Haute · Moyenne · Basse (même ordre partout) |
 | Découper en sous-tâches | champ « Découper en sous-tâches » (une sous-tâche par ligne ; « Découper en sous-tâches » d'À revoir ouvre la fiche dessus) |

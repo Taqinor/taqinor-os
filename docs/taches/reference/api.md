@@ -1505,7 +1505,10 @@ jour : l'heure d'avant reste (sauf nouveau jour = aujourd'hui et heure déjà pa
 `null` l'efface ; sans jour, elle part. **`terminer/`** (corps facultatif
 `{"proprietaire_attendu":7}`) → `tache_ecrite.json` (`tache_recurrente_ecrite.json` si récurrente).
 **`trancher/`** `{"choix":"garder"}` ou `{"choix":"jour","jour":"2026-11-19"}`. **`attendre/`**
-`{"en_attente_de":"Lydec"}` (400 `{"en_attente_de":["Dis de qui ou de quoi tu attends."]}`) ; l'attente d'une tâche passe
+`{"en_attente_de":"Lydec","relancer_le":"2026-11-19"}` (400 `{"en_attente_de":["Dis de qui ou de quoi tu attends."]}`).
+`relancer_le` = le jour où relancer : il devient `jour_prevu`, heure et moment effacés ; absent, un `jour_prevu` déjà à
+venir est gardé, sinon 400 `{"relancer_le":["Dis quand relancer : choisis une date."]}` (date passée :
+`{"relancer_le":["Choisis aujourd'hui ou un jour à venir."]}`). L'attente d'une tâche passe
 par `PATCH` `{"bloquee_par_id":43}` (statut `a_faire` gardé). **`rappels/`** `{"jour":"2026-11-17","heure":"15:00"}` ou
 `{"ancre":"echeance","decalage_jours":-1,"heure":"18:00"}` → `tache_ecrite.json` avec `rappel`. **`rappels/{id}/repeter/`**
 `{"dans_minutes":60}` ou `{"jour":"2026-11-18","heure":"09:00"}` → `rappel_repeter.json`. **`changement/apercu/`**

@@ -826,7 +826,20 @@ describe('R3-060 — « En attente de… » : un nom tapé n\'est jamais perdu �
     fireEvent.change(screen.getByLabelText('De qui ou de quoi ?'), { target: { value: 'Karim ' } })
     unmount()
     expect(onValider).toHaveBeenCalledTimes(1)
-    expect(onValider).toHaveBeenCalledWith('Karim')
+    expect(onValider).toHaveBeenCalledWith('Karim', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+  })
+
+  it('TT-78 — « Dans 3 jours » proposé : un samedi glisse au lundi ; une date passée ne se valide pas', () => {
+    const onValider = vi.fn()
+    render(<FeuilleAttente item={item} aujourdhui="2026-11-18" onValider={onValider} />)
+    const quand = screen.getByLabelText('Quand relancer ?')
+    expect(quand).toHaveValue('2026-11-23')
+    fireEvent.change(screen.getByLabelText('De qui ou de quoi ?'), { target: { value: 'Karim' } })
+    fireEvent.change(quand, { target: { value: '2026-11-10' } })
+    expect(screen.getByRole('button', { name: 'En attente' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Dans 3 jours' }))
+    fireEvent.click(screen.getByRole('button', { name: 'En attente' }))
+    expect(onValider).toHaveBeenCalledWith('Karim', '2026-11-23')
   })
 
   it('validée par « En attente » : rien de plus à la fermeture ; rien tapé, rien d\'écrit', () => {

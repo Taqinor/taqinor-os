@@ -458,8 +458,11 @@ describe('TCH76 — gestes optimistes', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'En attente de…' }))
     const feuille = await screen.findByRole('dialog', { name: 'En attente de…' })
     await userEvent.type(within(feuille).getByLabelText('De qui ou de quoi ?'), 'Lydec')
+    // TT-78 — relance le jour même : la ligne reste dans la journée, section « En attente »
+    const { jour } = donnees()
+    fireEvent.change(within(feuille).getByLabelText('Quand relancer ?'), { target: { value: jour } })
     await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour }))
     const prevu = () => [...document.querySelectorAll('.section')].find((s) => s.textContent.startsWith('Prévu'))
     expect(prevu().querySelector('[data-ligne="tache:42"]')).toBeNull()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('En attente de : Lydec')
@@ -475,6 +478,22 @@ describe('TCH76 — gestes optimistes', () => {
     expect(document.querySelector('.replies [data-ligne="tache:42"]')).toBeNull()
     // la journée n'est jamais relue ; seule la tâche remise l'est (sa version change à l'annulation, F4 revue #7)
     expect(api.get.mock.calls.filter(([url]) => url === '/taches/aujourdhui/')).toHaveLength(1)
+  })
+
+  it('TT-78 — une relance à venir sort la ligne de la journée, « Annuler » la remet', async () => {
+    servir(donnees())
+    api.post.mockImplementation((url) => Promise.resolve({ data: url.endsWith('/attendre/') ? { ...exempleContrat('taches', 'tache_ecrite'), geste_id: 88 } : {} }))
+    monter()
+    await screen.findByText('Devis Settat')
+    await userEvent.click(screen.getByRole('button', { name: 'Actions pour « Timbres »' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'En attente de…' }))
+    const feuille = await screen.findByRole('dialog', { name: 'En attente de…' })
+    await userEvent.type(within(feuille).getByLabelText('De qui ou de quoi ?'), 'Lydec')
+    await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
+    await waitFor(() => expect(document.querySelector('[data-ligne="tache:42"]')).toBeNull())
+    expect(within(screen.getByRole('button', { name: /^En attente/ })).getByText('1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(document.querySelector('[data-ligne="tache:42"]')).not.toBeNull())
   })
 
   it('F4 revue #7 — Reporter, « Annuler », reporter encore : la requête porte la version RENDUE par le serveur (jamais « Cette tâche a changé »)', async () => {

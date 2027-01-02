@@ -638,3 +638,16 @@ describe('TT-112 — le retard se dit en mots, sans mur rouge', () => {
     expect(dites).toHaveLength(10)
   })
 })
+
+describe('TT-78 — en attente : le jour venu, la ligne dit qui relancer', () => {
+  const enAttente = (jour_prevu) => ({ ...item(), statut: 'en_attente', en_attente_de: 'Lydec', bloquee_par: null, jour_prevu })
+
+  it('avant le jour « En attente de : … », le jour même et après « relancer … »', () => {
+    const { rerender } = monter({ item: enAttente('2026-11-18') })
+    expect(screen.getByText('En attente de : Lydec')).toBeInTheDocument()
+    rerender(<div role="list"><LigneTache item={enAttente(AUJOURDHUI)} aujourdhui={AUJOURDHUI} /></div>)
+    expect(screen.getByText('relancer Lydec')).toBeInTheDocument()
+    rerender(<div role="list"><LigneTache item={enAttente(null)} aujourdhui={AUJOURDHUI} /></div>)
+    expect(screen.getByText('En attente de : Lydec')).toBeInTheDocument()
+  })
+})

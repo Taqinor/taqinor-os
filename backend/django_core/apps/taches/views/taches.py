@@ -336,7 +336,8 @@ class TacheAttendreVue(APIView):
                    responses=ECRITE_OU_ETAT)
     def post(self, request, id):
         donnees = lire_corps(AttendreEntreeSerializer, request.data)
-        return _reponse(request, attendre_tache(request.user, id, donnees['en_attente_de']))
+        return _reponse(request, attendre_tache(request.user, id, donnees['en_attente_de'],
+                                                donnees.get('relancer_le')))
 
 
 class TacheRecuVue(APIView):

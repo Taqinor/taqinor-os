@@ -547,6 +547,8 @@ MESSAGE_ATTENTE_VIDE = 'Dis de qui ou de quoi tu attends.'
 MESSAGE_ATTENTE_LONGUE = '200 caractères au plus.'
 #: Début du message du geste « En attente de : {qui} » (textes.md « Messages servis par le serveur »).
 MESSAGE_ATTENTE = 'En attente de : '
+MESSAGE_RELANCE_REQUISE = 'Dis quand relancer : choisis une date.'
+MESSAGE_RELANCE_PASSEE = "Choisis aujourd'hui ou un jour à venir."
 MESSAGE_PAS_RECURRENTE = 'Cette tâche ne se répète pas.'
 MESSAGE_JOUR_REQUIS = 'Requis.'
 FENETRE_SUPPRESSION_GROUPEE = datetime.timedelta(seconds=5)
@@ -715,18 +717,34 @@ def _attente(valeur):
     return texte
 
 
-def attendre_tache(user, pk, texte):
-    """« En attente de… » quelqu'un ou quelque chose (une autre tâche passe par `PATCH bloquee_par_id`)."""
+def _jour_de_relance(t, relancer_le):
+    """Le jour où relancer : celui donné (aujourd'hui ou après), sinon un jour prévu encore à venir."""
+    aujourdhui = timezone.localdate()
+    if relancer_le is not None:
+        if relancer_le < aujourdhui:
+            raise serializers.ValidationError({'relancer_le': [MESSAGE_RELANCE_PASSEE]})
+        return relancer_le
+    if t.jour_prevu is None or t.jour_prevu <= aujourdhui:
+        raise serializers.ValidationError({'relancer_le': [MESSAGE_RELANCE_REQUISE]})
+    return t.jour_prevu
+
+
+def attendre_tache(user, pk, texte, relancer_le=None):
+    """« En attente de… » quelqu'un ou quelque chose (une autre tâche passe par `PATCH bloquee_par_id`) :
+    qui = `en_attente_de`, quand relancer = `jour_prevu` (l'heure et le moment s'effacent)."""
     texte = _attente(texte)
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut not in OUVERTES:
             raise refus_etat({'statut': [MESSAGE_VALEUR_INCONNUE]})  # tâche close : état
+        ops = []
+        t = planifier(t, acteur=user, jour_prevu=_jour_de_relance(t, relancer_le), heure_debut=None,
+                      compter_report=False, collecte=ops).tache
         avant = {'statut': t.statut, 'en_attente_de': t.en_attente_de}
         t.statut, t.en_attente_de = StatutTache.EN_ATTENTE, texte
         t.save(update_fields=['statut', 'en_attente_de', 'updated_at'])
-        ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
-               if getattr(t, champ) != valeur]
+        ops += [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
+                if getattr(t, champ) != valeur]
         geste = enregistrer_geste(user, 'modification', f'{MESSAGE_ATTENTE}{texte}', ops) if ops else None
     return ResultatEcriture(t, geste)
 

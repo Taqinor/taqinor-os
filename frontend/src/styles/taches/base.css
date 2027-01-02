@@ -1264,6 +1264,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch .puce.icone {
   width: 44px; padding: 0; justify-content: center;
 }
+.tch .puce[aria-pressed="true"],
 .tch .puce[aria-checked="true"] {
   background: var(--tch-accent); color: var(--tch-accent-texte);
 }

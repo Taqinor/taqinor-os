@@ -9,6 +9,7 @@ import {
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { accord, duree, heure, jourCourt } from '../lib/textes'
+import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
 import NomModifiable from '../ui/NomModifiable'
 import { ajouterJours } from '../ui/SelecteurQuand'
@@ -288,11 +289,14 @@ function Etiquettes({ tache, patcher, erreur, annulable, charger }) {
   )
 }
 
-function Attente({ tache, ecrire, patcher, erreur }) {
+function Attente({ tache, aujourdhui, ecrire, patcher, erreur }) {
   const [qui, setQui] = useState(tache.en_attente_de ?? '')
   const [mode, setMode] = useState(tache.bloquee_par ? 'tache' : 'quelquun')
   const [q, setQ] = useState('')
   const [resultats, setResultats] = useState([])
+  const enAttente = tache.statut === 'en_attente'
+  const datable = mode === 'quelquun' && Boolean(qui.trim() || tache.en_attente_de)
+  const relance = useRelance(enAttente ? tache.jour_prevu : null, aujourdhui, datable)
 
   const chercher = async (texte) => {
     setQ(texte)
@@ -306,7 +310,10 @@ function Attente({ tache, ecrire, patcher, erreur }) {
       erreur('attente', frenchError(err))
     }
   }
-  const attendreQui = () => ecrire(() => attendreTache(tache.id, { en_attente_de: qui }), 'attente', undefined, true)
+  const attendreQui = (le) => ecrire(() => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le }),
+    'attente', undefined, true)
+  // TT-78 — la date changée après la personne s'enregistre ; une date vide ou passée ne part pas
+  const dater = (le) => { if (qui.trim() && le >= aujourdhui && le !== tache.jour_prevu) attendreQui(le) }
   const attendreTache2 = async (autre) => {
     setResultats([]); setQ('')
     await patcher({ bloquee_par_id: autre.id }, 'attente')
@@ -322,7 +329,8 @@ function Attente({ tache, ecrire, patcher, erreur }) {
       {mode === 'quelquun' ? (
         <>
           <input type="text" className="champ-discret" aria-label="De qui ou de quoi ?" placeholder="De qui ou de quoi ?" value={qui}
-            onChange={(e) => setQui(e.target.value)} onBlur={() => { if (qui !== (tache.en_attente_de ?? '')) attendreQui() }} />
+            onChange={(e) => setQui(e.target.value)} onBlur={() => { if (qui !== (tache.en_attente_de ?? '')) attendreQui(relance.valeur) }} />
+          {datable ? <ChampRelance id={`attente-quand-${tache.id}`} relance={relance} aujourdhui={aujourdhui} onFin={dater} /> : null}
           {tache.en_attente_de ? (
             <button type="button" className="bouton second" onClick={() => ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)}>Reçu</button>
           ) : null}
@@ -460,7 +468,7 @@ export default function FichePlus({
         {erreurs.duree ? <p className="erreur-champ" role="alert">{erreurs.duree}</p> : null}
       </div>
 
-      <Attente tache={tache} ecrire={ecrire} patcher={patcher} erreur={erreur} />
+      <Attente tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} patcher={patcher} erreur={erreur} />
       {erreurs.attente ? <p className="erreur-champ" role="alert">{erreurs.attente}</p> : null}
 
       <div className="fiche-champ">

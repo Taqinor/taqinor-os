@@ -248,7 +248,10 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance
   if (item.bloquee_par?.titre) {
     puces.push(<span key="bloc"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">attend : {item.bloquee_par.titre}</span></span>)
   } else if (item.en_attente_de) {
-    puces.push(<span key="att"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">En attente de : {item.en_attente_de}</span></span>)
+    puces.push(<span key="att"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">
+      {item.statut === 'en_attente' && item.jour_prevu && item.jour_prevu <= aujourdhui
+        ? `relancer ${item.en_attente_de}` : `En attente de : ${item.en_attente_de}`}
+    </span></span>)
   }
   if (item.confidentielle) puces.push(<span key="conf"><Lock className="i i-14" aria-hidden="true" />Confidentielle</span>)
   // R2-018 — le nom du projet n'est pas répété sous un groupe qui le porte déjà en titre

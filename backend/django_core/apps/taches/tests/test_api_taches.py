@@ -1073,8 +1073,43 @@ class TrancherTests(BaseApi):
 
 
 class AttendreEtRecuTests(BaseApi):
-    def test_attendre_pose_le_statut_et_le_texte(self):
+    def test_attendre_sans_date_ni_jour_a_venir_est_refuse_sous_relancer_le(self):
+        for jour in (None, _j(0), _j(-2)):
+            with self.subTest(jour=jour):
+                tache = fabriques.tache(self.u1, jour_prevu=jour)
+                reponse = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'})
+                self.assertEqual((reponse.status_code, champs(reponse.json())),
+                                 (400, {'relancer_le': ['Dis quand relancer : choisis une date.']}))
+                self.assertEqual(_relue(tache).statut, StatutTache.A_FAIRE)
+
+    def test_attendre_avec_une_date_passee_est_refuse(self):
         tache = fabriques.tache(self.u1)
+        reponse = self._post(f'taches/{tache.pk}/attendre/',
+                             {'en_attente_de': 'Lydec', 'relancer_le': _j(-1).isoformat()})
+        self.assertEqual((reponse.status_code, champs(reponse.json())),
+                         (400, {'relancer_le': ["Choisis aujourd'hui ou un jour à venir."]}))
+
+    def test_attendre_pose_le_jour_de_relance_efface_l_heure_et_s_annule(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(1), heure_debut=datetime.time(9, 30))
+        reponse = self._post(f'taches/{tache.pk}/attendre/',
+                             {'en_attente_de': 'Lydec', 'relancer_le': _j(3).isoformat()})
+        self.assertEqual(reponse.status_code, 200)
+        relue = _relue(tache)
+        self.assertEqual((relue.statut, relue.jour_prevu, relue.heure_debut, relue.moment, relue.reports),
+                         (StatutTache.EN_ATTENTE, _j(3), None, '', 0))
+        annuler_geste(self.u1, reponse.json()['geste_id'])
+        relue = _relue(tache)
+        self.assertEqual((relue.statut, relue.en_attente_de, relue.jour_prevu, relue.heure_debut),
+                         (StatutTache.A_FAIRE, '', _j(1), datetime.time(9, 30)))
+
+    def test_attendre_sans_date_garde_un_jour_deja_prevu_a_venir(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2), heure_debut=datetime.time(9, 30))
+        self.assertEqual(self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'}).status_code, 200)
+        relue = _relue(tache)
+        self.assertEqual((relue.jour_prevu, relue.heure_debut), (_j(2), None))
+
+    def test_attendre_pose_le_statut_et_le_texte(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2))
         reponse = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'})
         self.assertEqual(reponse.status_code, 200)
         relue = _relue(tache)
@@ -1098,7 +1133,7 @@ class AttendreEtRecuTests(BaseApi):
         self.assertEqual((relue.statut, relue.en_attente_de), (StatutTache.A_FAIRE, ''))
 
     def test_annuler_l_attente(self):
-        tache = fabriques.tache(self.u1)
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2))
         geste = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'}).json()['geste_id']
         annuler_geste(self.u1, geste)
         relue = _relue(tache)

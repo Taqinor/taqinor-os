@@ -907,7 +907,9 @@ export default function Aujourdhui() {
     retirer: sortirLigne,
     apresEcriture: (data) => poserProgression(data?.progression),
     // pour plus tard, la tâche quitte la journée ; en attente, elle PASSE dans « En attente » (`majLigne`, R2-013)
-    sortApres: (code, item, valeurs) => code === 'planifier' && Boolean(valeurs.quelque_jour),
+    // TT-78 — une relance à venir la sort aussi de la journée (sauf échéance atteinte : regles.md §4.2)
+    sortApres: (code, item, valeurs) => (code === 'planifier' && Boolean(valeurs.quelque_jour))
+      || (code === 'attente' && valeurs.jour_prevu > donnees?.jour && !(item.echeance && item.echeance <= donnees.jour)),
     actionsPropres,
   })
 
