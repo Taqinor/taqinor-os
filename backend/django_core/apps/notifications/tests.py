@@ -1,8 +1,10 @@
 """Tests du moteur de notifications (N75)."""
+import datetime
 from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings, SimpleTestCase
 from rest_framework.test import APIClient
 from rest_framework.parsers import JSONParser
@@ -11,6 +13,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 
 from .models import (
+from testkit.time import frozen
+
     Annonce,
     Notification,
     NotificationPreference,
@@ -401,6 +405,10 @@ class DigestTaskTests(TestCase):
             for event in (EventType.DIGEST, EventType.WARRANTY_EXPIRING):
                 self.assertEqual(Notification.objects.filter(
                     company=self.company, event_type=event).exists(),
+        # NT-48 — le quotidien ne part que s'il y a du nouveau non lu.
+        Notification.objects.create(
+            company=self.company, recipient=self.manager, title='N',
+            event_type=EventType.STOCK_LOW)
                     attendu, (jour, event))
 
     def _seed_data(self):
@@ -528,6 +536,7 @@ class WebPushTests(TestCase):
                                 ('https://push.example/perdu', False),
                                 ('', False)):
             rep = self.client.post(
+        notify(other_mgr, EventType.STOCK_LOW, 'N')
                 '/api/django/notifications/etat-canaux/',
                 {'endpoint': endpoint}, format='json')
             self.assertEqual(rep.status_code, 200, rep.data)
@@ -537,6 +546,44 @@ class WebPushTests(TestCase):
     def test_subscribe_stores_company_scoped_subscription(self):
         from .models import PushSubscription
         res = self.client.post(
+    def test_le_resume_ne_part_que_sur_du_nouveau(self):
+        """NT-48 — rien de neuf depuis le précédent : rien ne part ; l'objet
+        tient sur un téléphone et l'e-mail a un bouton et son motif."""
+        from .digests import OBJET_EMAIL_MAX, daily_digest
+        self._seed_data()
+        pour_lui = Notification.objects.filter(
+            recipient=self.manager, event_type=EventType.DIGEST)
+        Notification.objects.filter(recipient=self.manager).update(
+            created_at=timezone.make_aware(datetime.datetime(2026, 11, 9, 15)))
+        with frozen('2026-11-10T07:30:00Z'):
+            daily_digest()
+        premier = pour_lui.get()
+        self.assertLessEqual(len(premier.title), OBJET_EMAIL_MAX)
+        self.assertIn('2 à faire', premier.title)
+        with frozen('2026-11-10T10:00:00Z'):
+            daily_digest()
+            self.assertEqual(pour_lui.count(), 1)
+            notify(self.manager, EventType.APPROVAL_REQUESTED, 'Remise de 12 %')
+        NotificationPreference.objects.create(
+            user=self.manager, company=self.company,
+            event_type=EventType.DIGEST, email=True)
+        self.manager.email = 'patron@exemple.test'
+        self.manager.save(update_fields=['email'])
+        with frozen('2026-11-10T11:00:00Z'), \
+                override_settings(PUBLIC_BASE_URL='https://erp.exemple.test'), \
+                mock.patch('apps.notifications.services._is_email_configured',
+                           return_value=True), \
+                self.captureOnCommitCallbacks(execute=True):
+            daily_digest()
+        self.assertIn('1 à faire', pour_lui.first().title)
+        message = mail.outbox[-1]
+        html = message.alternatives[0][0]
+        for texte in (message.body, html):
+            self.assertIn('https://erp.exemple.test/notifications', texte)
+            self.assertIn('Vous recevez «', texte)
+            self.assertNotIn('Remise de 12 %', texte)
+        self.assertEqual(html.count('Ouvrir ma liste'), 1)
+
             '/api/django/notifications/push/subscribe/',
             {'endpoint': 'https://push.example/abc',
              'keys': {'p256dh': 'KEYp256', 'auth': 'KEYauth'}},

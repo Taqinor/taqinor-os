@@ -127,7 +127,7 @@ def _is_email_configured():
         return False
 
 
-def _branded_html(company, sujet, corps):
+def _branded_html(company, sujet, corps, **pied):
     """VX76 — wrapper HTML de marque (logo + en-tête navy + pied) autour du
     corps texte existant. Best-effort : jamais d'exception, jamais de
     changement du corps texte brut conservé en repli MIME."""
@@ -143,12 +143,41 @@ def _branded_html(company, sujet, corps):
             company_email=identite.get('email', ''),
             couleur_principale=identite.get('couleur_principale', ''),
         )
+            **pied,
     except Exception:  # noqa: BLE001 — un email ne casse jamais sur ce point (D-ENF22-BLE001)
         logger.warning("branded html : échec ignoré, comportement dégradé", exc_info=True)
         return ''
 
 
-def _dispatch_email(user, title, body):
+def pied_de_l_email(event_type, link, instance=None):
+    """NT-48 — le bouton, le motif et le réglage d'un e-mail. Sans adresse
+    publique de l'ERP (``PUBLIC_BASE_URL``) ni bouton ni lien : un lien
+    relatif ne s'ouvre pas dans une messagerie."""
+    from django.conf import settings
+    base = (getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
+    type_ = dict(EventType.choices).get(event_type, event_type)
+    motif = instance.get_reason_display() if (
+        instance is not None and instance.reason) else ''
+    pied = {'motif': f'Vous recevez « {type_} »'
+                     + (f' : {motif}.' if motif else '.')}
+    if base:
+        pied['reglage'] = f'{base}/parametres/notifications#{event_type}'
+        if link and str(link).startswith('/'):
+            pied['bouton'] = (
+                'Ouvrir ma liste' if event_type == EventType.DIGEST
+                else 'Ouvrir le dossier', f'{base}{link}')
+    return pied
+
+
+def _pied_en_texte(bouton=None, motif='', reglage=''):
+    lignes = [f'{bouton[0]} : {bouton[1]}'] if bouton else []
+    lignes += [' '.join(filter(None, (
+        motif, reglage and f'Régler ou arrêter cet envoi : {reglage}')))] \
+        if motif else []
+    return ''.join(f'\n\n{ligne}' for ligne in lignes)
+
+
+def _dispatch_email(user, title, body, **pied):
     """Diffuse une notification par email via le backend Django configuré.
 
     NO-OP silencieux si l'email n'est pas configuré ou si l'utilisateur n'a pas
@@ -167,10 +196,11 @@ def _dispatch_email(user, title, body):
         connection = get_connection(fail_silently=True)
         corps = body or title
         msg = EmailMultiAlternatives(
-            subject=title[:300], body=corps,
+            subject=title[:300], body=corps + _pied_en_texte(**pied),
             from_email=from_email, to=[dest], connection=connection,
         )
-        html = _branded_html(getattr(user, 'company', None), title, corps)
+        html = _branded_html(
+            getattr(user, 'company', None), title, corps, **pied)
         if html:
             msg.attach_alternative(html, 'text/html')
         # APAR19 — le VRAI résultat du backend (nombre de messages remis ;
@@ -616,7 +646,9 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
     ne part. Son texte ne montre ni nom de client ni montant (NT-15)."""
     try:
         if canal == 'email':
-            return _dispatch_email(user, str(title), str(body or ''))
+            return _dispatch_email(
+                user, str(title), str(body or ''),
+                **pied_de_l_email(event_type, link, instance))
         if canal == 'whatsapp':
             return _dispatch_whatsapp(user, str(title), str(body or ''))
         return bool(_dispatch_webpush(

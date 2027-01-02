@@ -27,10 +27,12 @@
         <tr>
           <td style="padding:28px 24px; color:#1a1a1a; font-size:14px; line-height:1.6;">
             {{ corps_html|safe }}
+            {% if bouton %}<p style="margin:24px 0 0;"><a href="{{ bouton.1 }}" style="display:inline-block; background-color:{{ couleur_principale|default:'#0b2545' }}; color:#ffffff; padding:12px 20px; border-radius:6px; font-weight:bold; text-decoration:none;">{{ bouton.0 }}</a></p>{% endif %}
           </td>
         </tr>
         <tr>
           <td style="background-color:#f0f1f3; padding:16px 24px; color:#6b7280; font-size:12px; line-height:1.5;">
+            {% if motif %}{{ motif }}{% if reglage %} <a href="{{ reglage }}" style="color:#1d4ed8;">Régler ou arrêter cet envoi</a>{% endif %}<br>{% endif %}
             {{ company_nom|default:"TAQINOR" }}{% if company_adresse %} — {{ company_adresse }}{% endif %}<br>
             {% if company_telephone %}{{ company_telephone }}{% endif %}{% if company_telephone and company_email %} · {% endif %}{% if company_email %}{{ company_email }}{% endif %}
           </td>
