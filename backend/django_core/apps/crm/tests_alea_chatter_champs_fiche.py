@@ -100,3 +100,24 @@ class ChatterChampsFicheTests(TestCase):
                 self.assertTrue(activity.CHAMPS_NON_SUIVIS[champ].strip())
         self.assertFalse(
             set(activity.TRACKED_FIELDS) & set(activity.CHAMPS_NON_SUIVIS))
+
+    def test_la_facture_porte_le_nom_de_l_ecran_selon_la_case(self):
+        """L5F-198 — le journal dit le nom affiché par ``SectionEnergie.jsx``,
+        qui suit la case « L'été est différent de l'hiver ? »."""
+        from apps.crm.selectors import libelle_champ_lead
+
+        def libelles():
+            return dict(self.lead.activites.filter(field__startswith='facture_')
+                        .order_by('pk').values_list('field', 'field_label'))
+
+        self._patch(facture_hiver='900.00')
+        self.assertEqual(libelles(), {
+            'facture_hiver': 'Facture mensuelle (MAD/mois)'})
+        self._patch(ete_differente=True, facture_hiver='950.00',
+                    facture_ete='700.00')
+        self.assertEqual(libelles(), {
+            'facture_hiver': 'Facture Hiver (MAD/mois)',
+            'facture_ete': 'Facture Été (MAD/mois)'})
+        self.lead.refresh_from_db()
+        for champ, libelle in libelles().items():
+            self.assertEqual(libelle_champ_lead(champ, self.lead), libelle)

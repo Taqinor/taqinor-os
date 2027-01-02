@@ -22,7 +22,14 @@ def conception_3d_du_lead(lead):
     if lead is None:
         return vide
     from apps.ventes.selectors import conception_pour_lead
-    return conception_pour_lead(lead, getattr(lead, 'company', None)) or vide
+    from apps.ventes.selectors_conception import conception_en_calcul
+    societe = getattr(lead, 'company', None)
+    servie = conception_pour_lead(lead, societe) or vide
+    # Clé ADDITIVE, absente au repos : ``kwc`` est alors celui d'AVANT le
+    # dernier changement de la fiche, un calcul est en file ou en cours.
+    if conception_en_calcul(societe, lead.pk):
+        servie['calcul_en_cours'] = True
+    return servie
 
 
 # ── QJR598 — UN seul repère toit du lead (D-QJR5-15) ────────────────────────

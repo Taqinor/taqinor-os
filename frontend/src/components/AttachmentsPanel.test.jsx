@@ -59,6 +59,21 @@ describe('AttachmentsPanel (AERR61)', () => {
   })
 })
 
+describe('AttachmentsPanel (L5F-216)', () => {
+  const fichier = (id) => ({ id, filename: `piece-${id}.pdf`, mime: 'application/pdf', size: 10, url: '/x' })
+
+  it.each([
+    [0, 'Pièces jointes'], [1, '1 pièce jointe'], [3, '3 pièces jointes'],
+  ])('%i fichier(s) : le titre est accordé, sans « (s) »', async (n, attendu) => {
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: Array.from({ length: n }, (_, i) => fichier(i + 1)) })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    if (n) await screen.findByText('piece-1.pdf')
+    else await screen.findByText('Aucune pièce jointe.')
+    expect(screen.getByText(attendu)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('(s)')
+  })
+})
+
 describe('AttachmentsPanel (AERR68)', () => {
   it('DT-26 — taille, auteur et date vivent sous le nom, jamais à côté', async () => {
     recordsApi.getAttachments.mockResolvedValueOnce({ data: [{ id: 7, filename: 'facture-electricite-residence.pdf',

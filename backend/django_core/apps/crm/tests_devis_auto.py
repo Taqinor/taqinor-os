@@ -1,6 +1,6 @@
 """
-Tests du gating « devis automatique » (devis_auto.py, champ sérialisé,
-endpoint POST /leads/<id>/devis-auto/) et du mouvement automatique du
+Tests du gating « devis automatique » (devis_auto.py, champ sérialisé)
+et du mouvement automatique du
 funnel quand le STATUT d'un devis change (envoye → QUOTE_SENT,
 accepte → SIGNED) — clés d'étape scalaires, jamais de liste codée en dur
 (STAGES.py canonique, CLAUDE.md règle #2).
@@ -416,10 +416,19 @@ class TestChampsManquants(TestCase):
         self.assertEqual(visite_point_eau_avant_devis(lead),
                          {'requise': False, 'motifs': [], 'motifs_detail': []})
 
+    def test_l5f286_la_ville_de_rattachement_situe_le_lead(self):
+        """Une ville inconnue rattachée à une ville voisine ne reste plus dans
+        « À compléter » ; un rattachement inconnu, si."""
+        for reference, attendu in (
+                ('', ['ville']), ('Marrakech', []), ('Douar Essai', ['ville'])):
+            lead = self._lead(facture_hiver=650, ville='Douar Inconnu Test',
+                              ville_reference=reference)
+            self.assertEqual(champs_manquants(lead), attendu, reference)
+
     def test_type_none_defaults_to_residentiel(self):
-        self.assertEqual(champs_manquants(self._lead()), ['facture hiver'])
+        self.assertEqual(champs_manquants(self._lead()), ['Facture mensuelle (MAD/mois)'])
         self.assertEqual(champs_manquants(self._lead(type_installation='')),
-                         ['facture hiver'])
+                         ['Facture mensuelle (MAD/mois)'])
 
     def test_residentiel_winter_only_when_toggle_off(self):
         lead = self._lead(type_installation='residentiel',
@@ -430,14 +439,14 @@ class TestChampsManquants(TestCase):
     def test_residentiel_summer_required_when_toggle_on(self):
         lead = self._lead(type_installation='residentiel',
                           facture_hiver=650, ete_differente=True)
-        self.assertEqual(champs_manquants(lead), ['facture été'])
+        self.assertEqual(champs_manquants(lead), ['Facture Été (MAD/mois)'])
         lead.facture_ete = 900
         self.assertEqual(champs_manquants(lead), [])
 
     def test_residentiel_both_missing(self):
         lead = self._lead(type_installation='residentiel', ete_differente=True)
         self.assertEqual(champs_manquants(lead),
-                         ['facture hiver', 'facture été'])
+                         ['Facture Hiver (MAD/mois)', 'Facture Été (MAD/mois)'])
 
     def test_industriel_and_commercial_need_conso(self):
         # ALEA47 — kWh seul ≠ prêt : contrat + rythme exigés aussi.
@@ -507,9 +516,9 @@ class TestDevisAutoSerializerField(TestCase):
         row = [r for r in data if r['nom'] == 'PasPrêt'][0]
         self.assertIn('devis_auto', row)
         self.assertFalse(row['devis_auto']['pret'])
-        self.assertEqual(row['devis_auto']['manquants'], ['facture hiver'])
+        self.assertEqual(row['devis_auto']['manquants'], ['Facture mensuelle (MAD/mois)'])
         self.assertEqual(row['devis_auto']['message'],
-                         'Manque : facture hiver')
+                         'Manque : Facture mensuelle (MAD/mois)')
 
     def test_field_when_ready(self):
         lead = Lead.objects.create(
@@ -750,28 +759,17 @@ class TestCatalogueCiAlea50(TestCase):
         self.assertIsInstance(bloc['manquants'], list)
 
 
-class TestDevisAutoEndpoint(TestCase):
-    """Garde serveur POST /crm/leads/<id>/devis-auto/ — sans effet de bord."""
+class TestDevisAutoServi(TestCase):
+    """La règle « prêt pour le devis automatique », lue sur la fiche servie."""
 
     def setUp(self):
         self.company = make_company()
-        self.user = User.objects.create_user(
+        self.api = make_api(User.objects.create_user(
             username='devisauto_ep', password='x',
-            role_legacy='responsable', company=self.company)
-        self.api = make_api(self.user)
-        # Lead agricole : HMT + débit manquants (AGR403 — le CV de la pompe
-        # actuelle ne compte plus).
-        self.lead = Lead.objects.create(
-            company=self.company, nom='Agriculteur',
-            type_installation='agricole', raccordement='triphase')
-
-    def _post(self, lead_id=None, api=None):
-        api = api or self.api
-        lead_id = lead_id or self.lead.id
-        return api.post(f'/api/django/crm/leads/{lead_id}/devis-auto/')
+            role_legacy='responsable', company=self.company))
 
     def test_kwh_contredit_les_factures(self):
-        """ACVI97 — 5 000 kWh pour 300 MAD : plus « prêt », valeur gardée."""
+        """ACVI97 — 5 000 kWh pour 300 MAD : averti, valeur gardée."""
         lead = Lead.objects.create(
             company=self.company, nom='Maison', type_installation='residentiel',
             ville='Rabat', type_surface='toiture', facture_hiver=Decimal('300'))
@@ -779,63 +777,23 @@ class TestDevisAutoEndpoint(TestCase):
         patch = self.api.patch(url, {'conso_mensuelle_kwh': 5000}, format='json')
         self.assertEqual(patch.status_code, 200, patch.data)
         self.assertIn('kwh_factures', patch.data['avertissements'])
-        refus = self._post(lead.id)
-        self.assertEqual(refus.status_code, 409, refus.data)
-        self.assertIn('incohérent', refus.data['detail'])
         # 250 kWh ≈ 372 MAD au barème, ratio 1,24 dans la bande [0,5 ; 2].
         temoin = self.api.patch(url, {'conso_mensuelle_kwh': 250}, format='json')
         self.assertNotIn('avertissements', temoin.data)
-        self.assertEqual(self._post(lead.id).status_code, 200)
 
-    def test_409_with_exact_french_message(self):
-        resp = self._post()
-        # ERR-ENF11-FUZZ-CRM : champs manquants = refus d'état, 409.
-        self.assertEqual(resp.status_code, 409, resp.data)
-        # EXACTEMENT les champs manquants, même message que le sérialiseur.
-        self.assertEqual(resp.data['detail'], MSG_AGRICOLE)
-        ser = self.api.get(f'/api/django/crm/leads/{self.lead.id}/').data
-        self.assertEqual(ser['devis_auto']['message'], resp.data['detail'])
-
-    def test_200_once_fields_filled(self):
-        self.lead.pompe_hmt_m = 80
-        self.lead.pompe_debit_m3h = 12
-        self.lead.save()
-        resp = self._post()
-        self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertTrue(resp.data['ok'])
-        self.assertEqual(resp.data['detail'],
-                         'Lead prêt pour le devis automatique.')
-
-    def test_no_side_effects(self):
-        self._post()
-        self.lead.refresh_from_db()
-        self.assertEqual(self.lead.stage, stages.NEW)
-        self.assertEqual(
-            LeadActivity.objects.filter(lead=self.lead).count(), 0)
-
-    def test_company_scoped_404(self):
-        other = make_company(slug='devisauto-other', nom='Other')
-        intruder = User.objects.create_user(
-            username='devisauto_intruder', password='x',
-            role_legacy='responsable', company=other)
-        resp = self._post(api=make_api(intruder))
-        self.assertEqual(resp.status_code, 404)
-
-    def test_granular_role_user_allowed(self):
-        # Rôle fin façon « Commerciale » : permissions CRM seulement.
-        from apps.roles.models import Role
-        role = Role.objects.create(
-            company=self.company, nom='Commerciale DevisAuto',
-            permissions=['crm_voir', 'crm_creer', 'crm_modifier'],
-        )
-        commerciale = User.objects.create_user(
-            username='devisauto_commerciale', password='x',
-            role=role, company=self.company,
-        )
-        resp = self._post(api=make_api(commerciale))
-        # Autorisée (la règle métier répond 409 « manquants », pas 403).
-        self.assertEqual(resp.status_code, 409, resp.data)
-        self.assertEqual(resp.data['detail'], MSG_AGRICOLE)
+    def test_message_exact_puis_pret(self):
+        """AGR403 — HMT et débit manquants ; le CV de la pompe ne compte plus."""
+        lead = Lead.objects.create(
+            company=self.company, nom='Agriculteur',
+            type_installation='agricole', raccordement='triphase')
+        url = f'/api/django/crm/leads/{lead.id}/'
+        servi = self.api.get(url).data['devis_auto']
+        self.assertEqual((servi['pret'], servi['message']),
+                         (False, MSG_AGRICOLE))
+        Lead.objects.filter(pk=lead.pk).update(
+            pompe_hmt_m=80, pompe_debit_m3h=12)
+        servi = self.api.get(url).data['devis_auto']
+        self.assertEqual((servi['pret'], servi['message']), (True, None))
 
 
 class TestAvancerStagePourDevis(TestCase):

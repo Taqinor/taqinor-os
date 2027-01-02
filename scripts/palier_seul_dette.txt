@@ -23,7 +23,6 @@ backend/django_core/apps/crm/clients_views.py::DealEnregistreViewSet.approuver
 backend/django_core/apps/crm/clients_views.py::DealEnregistreViewSet.rejeter
 backend/django_core/apps/crm/clients_views.py::SalleVenteViewSet.ajouter_item
 backend/django_core/apps/crm/clients_views.py::SalleVenteViewSet.retirer_item
-backend/django_core/apps/crm/devis_views.py::LeadDevisActionsMixin.devis_auto
 backend/django_core/apps/crm/devis_views.py::LeadDevisActionsMixin.whatsapp_devis
 backend/django_core/apps/crm/devis_views.py::LeadDevisActionsMixin.whatsapp_devis_apercu
 backend/django_core/apps/crm/experiences_cadence.py::ExperienceCadenceViewSet.create
@@ -41,7 +40,6 @@ backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.destroy
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.partial_update
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.update
 backend/django_core/apps/crm/site_views.py::WebsiteLeadPayloadViewSet.replay
-backend/django_core/apps/crm/views.py::LeadViewSet.resume_associe
 backend/django_core/apps/crm/views.py::LeadViewSet.synchroniser_client
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.confirmer_whatsapp
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.create

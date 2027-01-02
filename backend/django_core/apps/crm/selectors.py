@@ -12,18 +12,16 @@ from .portee_selectors import (
     lead_ids_du_responsable, lead_ids_anonymises, client_ids_anonymises,
 )
 from .cadence_selectors import (
-    JOURS_OUVRES_JOINDRE, _minutes_ouvrees_de_5_jours, kpi_cadences,
+    kpi_cadences,
     _pct, _a_lheure, _a_lheure_ou_excusee,
-    CHAINE_COMMERCIALE_LIMITE, _chaine_bloc, _chaine_identite,
-    _chaine_devis_partis, chaine_commerciale, _assigne_de_la_visite, SERIE_JOURS_MAX,
-    _serie_jours_sans_retard, _mediane, relances_du_jour, relance_etapes_dues,
+    chaine_commerciale,
+    _mediane, relances_du_jour, relance_etapes_dues,
     file_du_cockpit, STATUT_EN_RETARD, STATUTS_SUIVI, SUIVI_JOURS_MAX,
-    relance_etapes_periode, JOURNAL_TYPES, _JOURNAL_FENETRE, _JOURNAL_PREFIXES,
-    _journal_cause_apres_deux_points, journal_relance, _journal_phrase,
+    relance_etapes_periode, JOURNAL_TYPES,
+    journal_relance,
     prochaine_touche_par_lead, devis_a_cadence_active, leads_chauds_non_contactes,
     devis_expirant_bientot, leads_rappel_demande, ma_file_commercial_items,
-    CADENCES_CLOTURABLES, cadences_echues_a_clore, mesure_cadence, PRIORITE_RANG_FILE,
-    PRIORITE_RANG_DEFAUT, trier_file_du_jour,
+    cadences_echues_a_clore,
 )
 from .leads_selectors import (
     normalize_phone_key, normalize_email_key, normalize_name_key,
@@ -106,29 +104,29 @@ from .fiche_selectors import (
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
-    'ALIAS_DEPRECIE_CV_ACTUELLE', 'ATTRIBUTION_MODELES', 'CADENCES_CLOTURABLES', 'CANAL_RAPPEL_SLA',
-    'CHAINE_COMMERCIALE_LIMITE', 'COLD_AGE_BUCKETS', 'ENTREES_POMPAGE_CIBLES',
-    'FORMULE_VOLUME_DECLARE', 'HEURE_RAPPEL_DU_MATIN', 'JOURNAL_TYPES', 'JOURS_OUVRES_JOINDRE',
+    'ALIAS_DEPRECIE_CV_ACTUELLE', 'ATTRIBUTION_MODELES', 'CANAL_RAPPEL_SLA',
+    'COLD_AGE_BUCKETS', 'ENTREES_POMPAGE_CIBLES',
+    'FORMULE_VOLUME_DECLARE', 'HEURE_RAPPEL_DU_MATIN', 'JOURNAL_TYPES',
     'LEAD_PROVENANCE_EXCLUSIONS', 'LEAD_PROVENANCE_FIELDS',
-    'LEAD_SEGMENT_FIELDS', 'MIN_SAMPLE_COLD_BUCKET', 'MOTIF_CONTACT_REFUSE', 'PRIORITE_RANG_DEFAUT',
-    'PRIORITE_RANG_FILE', 'PROFILS_ACTIVITE', 'REPERE_SOURCE_GPS', 'REPERE_SOURCE_ROOF_POINT',
-    'SEGMENTS_REPLI_KWH_SITE', 'SERIE_JOURS_MAX', 'SITE_PROFILE_FIELDS', 'STATUTS_SUIVI',
+    'LEAD_SEGMENT_FIELDS', 'MIN_SAMPLE_COLD_BUCKET', 'MOTIF_CONTACT_REFUSE',
+    'PROFILS_ACTIVITE', 'REPERE_SOURCE_GPS', 'REPERE_SOURCE_ROOF_POINT',
+    'SEGMENTS_REPLI_KWH_SITE', 'SITE_PROFILE_FIELDS', 'STATUTS_SUIVI',
     'STATUT_EN_RETARD', 'SUIVI_JOURS_MAX', '_ATTRIBUTION_DEMI_VIE_JOURS', '_CI_COLONNE_SOURCE',
     '_CI_DETAIL_SOURCE', '_CI_INFORMATIONS', '_CI_PHASES', '_CI_REGISTRES_MT',
-    '_ENTREES_POMPAGE_INFORMATION', '_ENTREES_POMPAGE_SOURCES', '_JOURNAL_FENETRE',
-    '_JOURNAL_PREFIXES', '_KIND_DEVIS_VERS_CHATTER', '_LEAD_PROVENANCE_MARQUEURS',
+    '_ENTREES_POMPAGE_INFORMATION', '_ENTREES_POMPAGE_SOURCES',
+    '_KIND_DEVIS_VERS_CHATTER', '_LEAD_PROVENANCE_MARQUEURS',
     '_LIBELLE_HEURES_ACTUELLES', '_META_LEAD_ADS_SYSTEM', '_PROGRESSIVE_PROFILING_STANDARD_FIELDS',
     '_RAISON_LU_EN_DIRECT', '_RAISON_POMPAGE_AGR', '_RAISON_PROFIL_APPEL', '_RAISON_PRO_CIQ',
     '_RAISON_QUALIFICATION', '_RAISON_TRANCHE', '_REPERE_TOLERANCE_DEG',
     '_VALEUR_CHATTER_VIDE', '_a_lheure', '_a_lheure_ou_excusee', '_activites_en_retard', '_as_date',
-    '_assigne_de_la_visite', '_attribution_part', '_ca_signe_mois', '_chaine_bloc',
-    '_chaine_devis_partis', '_chaine_identite', '_ci_nombre',
+    '_attribution_part', '_ca_signe_mois',
+    '_ci_nombre',
     '_devis_compte_comme_signe', '_entree_valeur', '_entree_vide',
-    '_journal_cause_apres_deux_points', '_journal_phrase', '_kwh_positif', '_lead_champs_concrets',
+    '_kwh_positif', '_lead_champs_concrets',
     '_lead_provenance_valeurs', '_lignes_pipeline_ouvertes', '_limite_rappel_du_matin',
-    '_mediane', '_metric_count_for_owner', '_minutes_ouvrees_de_5_jours',
+    '_mediane', '_metric_count_for_owner',
     '_objectif_premier_contact', '_pct', '_repartir_attribution', '_repere_anneau',
-    '_repere_dans_anneau', '_repere_nombre', '_repere_pin', '_serie_jours_sans_retard',
+    '_repere_dans_anneau', '_repere_nombre', '_repere_pin',
     '_srm_deduite', '_tous_descendants', '_valeur_ponderee_leads', 'attribution_comparaison_devis',
     'attribution_lead_rows', 'attribution_leads', 'ca_signe_periode', 'cadences_echues_a_clore',
     'certifications_expirantes', 'chaine_commerciale', 'champs_devis_auto_manquants',
@@ -159,7 +157,7 @@ __all__ = [
     'leads_meta_sla_depasse', 'leads_rappel_demande', 'leads_recents_pour_couverture',
     'leads_response_time_rows', 'leads_signes_sans_devis_accepte', 'leads_sla_depasse',
     'leads_source_campagne', 'leads_utilisant_produit', 'leads_ville_rows', 'leads_visibles',
-    'ma_file_commercial_items', 'mesure_cadence', 'meta_lead_match_coverage',
+    'ma_file_commercial_items', 'meta_lead_match_coverage',
     'metrique_pipeline_pondere', 'nb_devis_envoyes_periode', 'new_leads_by_mode_meta',
     'normalize_email_key', 'normalize_name_key', 'normalize_phone_key', 'objection_mining_rows',
     'occupation_jour_pour_devis', 'organic_referral_lead_series', 'partager_oppositions', 'partenaire_peut_soumettre',
@@ -176,7 +174,7 @@ __all__ = [
     'site_profile_for_client',
     'toiture_pour_devis',
     'soumissions_partenaire_portail', 'specialites_partenaire_cles', 'stats_equipe',
-    'telephones_cibles_activites', 'trier_file_du_jour', 'ville_effective', 'visite_point_eau_du_lead',
+    'telephones_cibles_activites', 'ville_effective', 'visite_point_eau_du_lead',
     'arrivee_lead_meta', 'hors_heures_ouvrees', 'lead_porte_note', 'porte_une_opposition',
 ]
 
@@ -223,17 +221,11 @@ def libelle_champ_lead(champ, lead=None):
     """Le nom d'un champ du lead tel que sa fiche l'affiche, ou ``None`` : lu par
     les phrases de la conception (ventes) sans importer ``crm.activity``.
 
-    L5F-198 (fondateur, 27/12/2026) — ``facture_hiver`` suit la case « L'été est
-    différent de l'hiver ? » (``lead.ete_differente``, ``SectionEnergie.jsx``) ;
-    sans ``lead`` : le libellé case non cochée."""
-    from .activity import TRACKED_FIELDS
+    L5F-198 — la règle vit dans ``activity.libelle_du_champ`` : le journal et
+    les phrases disent le même nom."""
+    from .activity import libelle_du_champ
 
-    if champ == 'facture_hiver':
-        return ('Facture Hiver (MAD/mois)' if getattr(lead, 'ete_differente', False)
-                else 'Facture mensuelle (MAD/mois)')
-    if champ == 'facture_ete':
-        return 'Facture Été (MAD/mois)'
-    return TRACKED_FIELDS.get(champ)
+    return libelle_du_champ(champ, lead)
 
 
 def libelle_raison_froid(code):

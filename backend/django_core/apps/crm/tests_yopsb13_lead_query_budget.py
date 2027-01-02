@@ -12,6 +12,8 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.db import connection
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -93,6 +95,43 @@ class LeadListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         with self.assertMaxQueries(15):
             resp = self.api.get(LEADS_URL)
         self.assertEqual(resp.status_code, 200)
+
+
+class ProchaineActiviteDepartageTests(TestCase):
+    """PEM26 — deux activités ouvertes le même jour : la première créée sort
+    toujours, sur la liste comme sur la fiche. Sans départage, PostgreSQL rend
+    la dernière ligne réécrite et la sortie change d'une lecture à l'autre."""
+
+    def test_meme_jour_la_premiere_sort_avant_et_apres_une_ecriture(self):
+        from apps.crm.serializers import LeadSerializer
+        from apps.crm.views import LeadViewSet
+        from apps.records.models import Activity, ActivityType
+
+        company = Company.objects.create(slug='depart-co', nom='Départage')
+        lead = Lead.objects.create(company=company, nom='Essai', stage='NEW')
+        genre = ActivityType.objects.create(company=company, nom='Appel essai')
+        ct = ContentType.objects.get_for_model(Lead)
+        premiere, _seconde = [
+            Activity.objects.create(
+                company=company, content_type=ct, object_id=lead.pk,
+                activity_type=genre, summary=resume,
+                due_date=datetime.date(2027, 1, 4))
+            for resume in ('Première', 'Seconde')]
+
+        def lire():
+            fiche = LeadSerializer(lead, context={}).get_next_activity(lead)
+            return (LeadViewSet._next_activity_map([lead])[lead.pk].pk,
+                    fiche['summary'])
+
+        # Le plan est un choix du planificateur. Par l'index, la ligne réécrite
+        # garde sa place et le défaut se cache ; en lisant la table, il se voit.
+        with connection.cursor() as curseur:
+            curseur.execute('SET LOCAL enable_indexscan = off')
+            curseur.execute('SET LOCAL enable_bitmapscan = off')
+        attendu = (premiere.pk, 'Première')
+        self.assertEqual(lire(), attendu)
+        premiere.save()  # la ligne est réécrite en fin de table
+        self.assertEqual(lire(), attendu)
 
 
 class _BaseCompteurs(TestCase):
@@ -316,6 +355,75 @@ class LeadCompteursFiltresTests(_BaseCompteurs):
         resp = _api(self.direction).get(self.URL, {'owner': 'abc'})
         self.assertEqual(resp.status_code, 400)
         self.assertIn('owner', str(resp.data))
+
+
+class LeadListeParResponsableTests(_BaseCompteurs):
+    """Demande 3 du suivi — ``GET crm/leads/?owner=`` lit le responsable comme
+    ``compteurs`` ; avant, la liste ignorait le paramètre."""
+
+    LISTE = '/api/django/crm/leads/'
+
+    def setUp(self):
+        super().setUp()
+        self._semer(60)
+
+    def test_la_liste_rend_les_fiches_du_responsable(self):
+        for owner in (self.commercial, self.collegue):
+            recu = _api(self.direction).get(
+                self.LISTE, {'owner': owner.pk, 'page_size': 100})
+            self.assertEqual(recu.status_code, 200, recu.data)
+            self.assertEqual(
+                {ligne['id'] for ligne in recu.data['results']},
+                set(Lead.objects.filter(company=self.company, owner=owner,
+                                        is_archived=False)
+                    .values_list('pk', flat=True)))
+            self.assertEqual(
+                recu.data['count'],
+                self._lire(self.direction, owner=owner.pk)['total'])
+
+    def test_sans_responsable_liste_et_compteurs(self):
+        # Essai 5 — ``owner=__sans__`` répondait 400 : vue vide, nombres à 0.
+        recu = _api(self.direction).get(
+            self.LISTE, {'owner': '__sans__', 'page_size': 100})
+        self.assertEqual(recu.status_code, 200, recu.data)
+        orphelins = set(Lead.objects.filter(
+            company=self.company, owner=None, is_archived=False)
+            .values_list('pk', flat=True))
+        self.assertTrue(orphelins)
+        self.assertEqual(
+            {ligne['id'] for ligne in recu.data['results']}, orphelins)
+        self.assertEqual(self._lire(self.direction, owner='__sans__'),
+                         self._attendu(lambda x: x.owner_id is None))
+        # Un commercial ne voit que ses leads : aucun orphelin.
+        siens = _api(self.commercial).get(self.LISTE, {'owner': '__sans__'})
+        self.assertEqual((siens.status_code, siens.data['count']), (200, 0))
+
+    def test_la_fiche_sert_la_prochaine_action_de_la_liste(self):
+        # Essai 5 — relance dépassée sans étape : la liste dit « en retard ».
+        # La fiche reçoit les mêmes champs, donc applique la même règle.
+        hier = aujourd_hui_local() - datetime.timedelta(days=30)
+        lead = Lead.objects.create(
+            company=self.company, nom='Relance sans etape',
+            owner=self.commercial, relance_date=hier)
+        api = _api(self.direction)
+        ligne = next(x for x in api.get(
+            self.LISTE, {'search': 'Relance sans etape'}).data['results']
+            if x['id'] == lead.pk)
+        fiche = api.get(f'{self.LISTE}{lead.pk}/').data
+        champs = ('relance_date', 'next_activity', 'prochaine_touche_at',
+                  'touche_en_retard', 'jours_ouvres_retard', 'stage', 'perdu')
+        self.assertEqual({c: fiche[c] for c in champs},
+                         {c: ligne[c] for c in champs})
+        self.assertEqual(fiche['relance_date'], hier.isoformat())
+        self.assertIsNone(fiche['prochaine_touche_at'])
+
+    def test_la_portee_et_les_bornes_tiennent(self):
+        recu = _api(self.commercial).get(self.LISTE, {'owner': self.collegue.pk})
+        self.assertEqual((recu.status_code, recu.data['count']), (200, 0))
+        for brut in ('0', 'x', str(10 ** 30)):
+            recu = _api(self.direction).get(self.LISTE, {'owner': brut})
+            self.assertEqual((recu.status_code, 'owner' in recu.data),
+                             (400, True), brut)
 
 
 class LeadCompteursPorteeEtBornesTests(_BaseCompteurs):

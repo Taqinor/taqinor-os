@@ -14,6 +14,8 @@
 // fondateur retouche cette cadence dans Paramètres, le repli ordinal
 // ci-dessous (position 1 / 2-5 / 6+) reste correct même si les jours créditent.
 
+import { SEGMENTS_PRO } from './appelGuidance.js'
+
 // ordre (barreau apres_devis) -> jour approximatif du barreau par défaut.
 const JOUR_PAR_ORDRE_APRES_DEVIS_DEFAUT = {
   1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 7, 7: 9, 8: 11, 9: 13, 10: 14,
@@ -153,7 +155,7 @@ export const REGLE_VRAI_CLIENT_PRO =
  *  professionnelles ; tout autre segment → les textes du fondateur, tels
  *  quels. */
 export function guidanceVisite(segment) {
-  if (segment === 'commercial' || segment === 'industriel') {
+  if (SEGMENTS_PRO.includes(segment)) {
     return {
       phases: PHASE_GUIDANCE_PRO,
       signaux: SIGNAUX_ACHAT_PRO,

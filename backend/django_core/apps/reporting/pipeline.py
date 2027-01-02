@@ -138,12 +138,14 @@ def _devis_signes_du_lead(lead):
 def _devis_qui_valent(lead):
     """F6/D2 — les devis qui font la valeur d'un lead : pour un lead SIGNÉ,
     ses devis signés en vigueur et RIEN d'autre (sans devis signé, aucune
-    valeur : ``signes_sans_devis`` les compte) ; sinon son dernier devis en
-    jeu."""
+    valeur : ``signes_sans_devis`` les compte) ; sinon son devis en jeu, LE
+    devis retenu de la fiche et de l'export (L5F-293, ``crm.devis_retenu`` :
+    l'accepté, sinon le plus récent ni refusé ni remplacé)."""
     if lead.stage == stage_mod.SIGNED:
         return _devis_signes_du_lead(lead)
-    en_jeu = [d for d in lead.devis.all() if d.is_active]
-    return [max(en_jeu, key=lambda d: d.id)] if en_jeu else []
+    from apps.crm.devis_selectors import devis_retenu_de
+    retenu = devis_retenu_de(lead)
+    return [retenu] if retenu is not None else []
 
 
 def _ttc_du_devis(devis):
@@ -178,6 +180,24 @@ def _lead_value(lead):
     if memo:
         lead._aprf14_valeur = valeur
     return valeur
+
+
+def _montant_du_devis(devis):
+    """Le total TTC de ``devis`` ; 0 sans devis ou s'il ne se calcule pas."""
+    if devis is None:
+        return Decimal('0')
+    try:
+        return Decimal(str(devis.total_ttc or 0))
+    except Exception:
+        logger.warning("lead value : échec ignoré, comportement dégradé", exc_info=True)
+        return Decimal('0')
+
+
+def _valeur_perdue(lead):
+    """Ce qu'un lead PERDU représentait : son dernier devis, même refusé (un
+    devis refusé n'est jamais « retenu », la perte vaudrait toujours 0)."""
+    return _montant_du_devis(
+        max(lead.devis.all(), key=lambda d: d.id, default=None))
 
 
 def leads_avec_devis_totaux(qs):
@@ -377,7 +397,7 @@ def pipeline(request):
         motif = le.motif_perte or 'Non précisé'
         m = perte_par_motif.setdefault(motif, {'count': 0, 'valeur': Decimal('0')})
         m['count'] += 1
-        m['valeur'] += _lead_value(le)
+        m['valeur'] += _valeur_perdue(le)
 
     return Response({
         'par_etape': par_etape,

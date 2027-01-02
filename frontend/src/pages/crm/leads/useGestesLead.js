@@ -6,7 +6,7 @@ import crmApi from '../../../api/crmApi'
 import { CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
 import { refusEtape } from '../../../features/crm/raisonsFroid'
 import annulerEtape from '../../../features/crm/signesListe/annulerEtape'
-import { toastWithUndo, toastError, toastSuccess } from '../../../lib/toast'
+import { toastError, toastSuccess } from '../../../lib/toast'
 import { SIGNE_INTERCEPT } from './signeIntercept'
 
 export default function useGestesLead({ relire }) {
@@ -71,8 +71,7 @@ export default function useGestesLead({ relire }) {
   // code : `return Promise.resolve()` (faux succès) laissait useOptimisticSave
   // GARDER l'étape optimiste 'SIGNED' + « Enregistré » alors que rien n'était
   // enregistré. On REJETTE avec la sentinelle SIGNE_INTERCEPT : le select
-  // revient honnêtement à l'étape réelle (rollback), et l'onError de
-  // StageMover avale spécifiquement cette sentinelle sans toaster.
+  // revient honnêtement à l'étape réelle (rollback).
   // LB6 — useCallback : passée à CHAQUE carte/ligne via viewProps (bug #4).
   // LB7 — bug recon2-03 #5 : plus de refetch intégral après ce PATCH
   // mono-lead. `updateLead.fulfilled` (crmSlice.js) remplace déjà le lead au
@@ -170,8 +169,7 @@ export default function useGestesLead({ relire }) {
       // revient en « Signé » par le SigneDialog (ré-acceptation, célébrée).
       if (prev === CONVERSION_STAGE) {
         const ref = devisAccepteReference(lead)
-        if (parcRaison) toastSuccess('Lead rangé au Froid.')
-        else toastSuccess(ref
+        toastSuccess(ref
           ? `Étape modifiée — le devis ${ref} est repassé en « Envoyé ».`
           : 'Étape modifiée.')
         return
@@ -190,10 +188,7 @@ export default function useGestesLead({ relire }) {
       // chatter que c'est bien le mouvement inverse exact du dernier
       // changement d'étape de ce lead, dans une fenêtre courte.
       // L5F-274 — après un passage au Froid, `undo` rend aussi la raison d'avant.
-      const proposer = parcRaison
-        ? (onUndo) => annulerEtape({ de: prev, vers: newStage, onUndo })
-        : (onUndo) => toastWithUndo({ message: 'Étape modifiée.', onUndo })
-      proposer(async () => {
+      annulerEtape({ de: prev, vers: newStage, onUndo: async () => {
         dispatch(leadStagePatched({ id: lead.id, stage: prev }))
         try {
           await dispatch(updateLead({
@@ -204,7 +199,7 @@ export default function useGestesLead({ relire }) {
           relire(lead.id)
           toastError("Annulation impossible — vérifiez votre connexion.")
         }
-      })
+      } })
     } catch (err) {
       // ACNC53 — un rejet SANS corps (délai, réseau) ne prouve pas que le serveur
       // n'a rien appliqué (sortie de « Signé » appliquée, réponse expirée) : on

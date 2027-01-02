@@ -11,12 +11,12 @@ import {
   RAISON_WHATSAPP_OPPOSE,
   isStageMoveBackward,
   isPerdu,
-  isSortieSigne,
   tagList,
   tagColor,
   COLD_STAGE,
+  relanceEnRetard,
 } from '../../../../features/crm/stages'
-import { formatDate, formatNumber } from '../../../../lib/format'
+import { formatDate, formatNumber, formatPhoneMA } from '../../../../lib/format'
 import { fuseauMaroc, jourCourtMaroc, todayLocalIso } from '../../../../lib/dateLocale'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 import MarqueOppose from '../../../../features/crm/signesListe/MarqueOppose'
@@ -25,7 +25,7 @@ import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondP
 import TraitsEtape from '../../../../features/crm/signesListe/TraitsEtape'
 import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
 import DateQuoi from './DateQuoi'
-import { dateRelanceEnRetard } from './groupesUrgence'
+import TexteLibre from './TexteLibre'
 import { prochaineActionListe } from './prochaineActionListe'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import InlineEdit from '../../../../components/InlineEdit'
@@ -34,6 +34,7 @@ import ScoreBadge from '../../../../features/crm/ScoreBadge'
 import PerduPopover from '../PerduPopover'
 import { isSigneIntercept } from '../signeIntercept'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import useRegleReglages from '../../../../features/crm/workspace/useRegleReglages'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
@@ -121,7 +122,7 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
         </NomLead>
         <MarqueOppose lead={lead} />
         <MarqueRappel lead={lead} perdu={perdu} />
-        {lead.societe ? (
+        {lead.societe && lead.societe !== fullName(lead) ? (
           <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
         ) : null}
         {/* VX243(a) — confiance au niveau du DOSSIER : QUI a archivé et QUAND
@@ -170,9 +171,6 @@ function StadeEnPlace({
         onSave={async (v) => {
           const enArriere = isStageMoveBackward(lead.stage, v)
           if (enArriere && !(await confirmerRecul(lead, v))) return
-          // Décision fondateur 08/10/2026 — Signé → Froid dés-accepte aussi.
-          if (!enArriere && isSortieSigne(lead.stage, v)
-              && !(await confirmerRecul(lead, v))) return
           // ACVI9 — le Froid exige une raison : demandée avant le PATCH.
           // L5F-308 — et l'écriture part du dialogue : le refus reste sous la raison.
           if (v === COLD_STAGE) {
@@ -236,7 +234,7 @@ export function CelluleTelephone({ lead, armCallNudgeFor }) {
       {lead.telephone ? (
         <span className="lv-tel">
           <a href={`tel:${lead.telephone}`} onClick={() => armCallNudgeFor(lead)}>
-            {lead.telephone}
+            <bdi dir="ltr">{formatPhoneMA(lead.telephone)}</bdi>
           </a>
           <a className="lv-tel-bouton" href={`tel:${lead.telephone}`}
              aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
@@ -251,7 +249,7 @@ export function CelluleTelephone({ lead, armCallNudgeFor }) {
 
 // Cellule de texte simple : la colonne fournit `texte` (colonnesLeads.js).
 export function CelluleTexte({ texte, ...ligne }) {
-  return <td className="m-hide">{texte(ligne)}</td>
+  return <td className="m-hide lv-texte">{texte(ligne)}</td>
 }
 
 export function CelluleFacture({ lead, onInlineSave }) {
@@ -337,7 +335,7 @@ export function CelluleRelance({ lead, onInlineSave }) {
         type="date"
         disabled={!onInlineSave}
         display={lead.relance_date ? (
-          <span className={dateRelanceEnRetard(lead) ? 'lv-relance-late' : undefined}>
+          <span className={relanceEnRetard(lead) ? 'lv-relance-late' : undefined}>
             {formatDate(lead.relance_date)}
           </span>
         ) : null}
@@ -357,7 +355,9 @@ function Quoi({ lead }) {
     <span className={`lv-quoi${rappel ? ' lv-quoi-rappel' : ''}`} title={lead.next_activity?.summary || undefined}>
       {jours && <PastilleRetard jours={jours} />}
       {!rappel && quand}
-      {action && <span className="lv-quoi-action">{jours || rappel ? action : `· ${action}`}</span>}
+      {action && (
+        <span className="lv-quoi-action">{!jours && !rappel && '· '}<TexteLibre texte={action} /></span>
+      )}
       {rappel && quand}
     </span>
   )
@@ -409,6 +409,7 @@ function MenuLead({
   // Au téléphone la croix vit dans « ⋯ » : la popover s'ouvre alors de là.
   const [perduOuvert, setPerduOuvert] = useState(false)
   const perdable = !perdu && Boolean(onMarkPerdu)
+  const regle = useRegleReglages()
   return (
       <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '2px' }}>
       {/* VX223 — « ✗ Perdu » : action à 2 clics sur la ligne à
@@ -452,7 +453,7 @@ function MenuLead({
             disabled: !lead.devis_auto?.pret || Boolean(releveEau) || catalogueCiBloque(lead.devis_auto),
             title: lead.devis_auto?.pret && !releveEau
               ? (catalogueCiBloque(lead.devis_auto)
-                ? raisonCatalogueCi(lead.devis_auto) : 'Devis auto')
+                ? raisonCatalogueCi(lead.devis_auto, regle) : 'Devis auto')
               : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'),
             onClick: () => onAutoQuote(lead),
           },
@@ -571,7 +572,7 @@ export function CelluleActions(ligne) {
 // suit la colonne « Actions » choisie.
 function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
   const { lead, perdu, onOpenLead, armCallNudgeFor } = ligne
-  const nom = fullName(lead) || lead.societe
+  const nom = fullName(lead)
   const contacts = (
     <LiensContact lead={lead} armCallNudgeFor={armCallNudgeFor} taille="size-5" iconeAppel={Phone} />
   )

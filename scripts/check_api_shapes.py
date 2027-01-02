@@ -1615,14 +1615,12 @@ class SerializerReader:
         dans le module du modele (`from .types_evenements import EventType`) au
         lieu d'y etre definie : on suit l'import par le meme resolveur que les
         serialiseurs. Sans cela, sortir une enumeration dans son propre module
-        effacait EN SILENCE ses valeurs du contrat versionne."""
-        if not (isinstance(reference, ast.Attribute) and reference.attr == "choices"
-                and isinstance(reference.value, ast.Name)):
-            return None
-        resolu = self.backend._resolve_class(reference.value.id, module)
-        if resolu is None:
-            return None
-        return declares._valeurs_de_textchoices(resolu[1])
+        effacait EN SILENCE ses valeurs du contrat versionne.
+
+        L5F-057 — meme chose pour `choices=Lead.Canal.choices` : l'enumeration
+        est imbriquee dans une classe importee."""
+        return declares.valeurs_importees(
+            reference, lambda nom: self.backend._resolve_class(nom, module))
 
 
 def mocks_contre_serialiseur(serialiseurs, fichiers=None):

@@ -1,4 +1,4 @@
-"""SPL81 — actions WhatsApp-devis et devis-auto de LeadViewSet
+"""SPL81 — actions WhatsApp-devis de LeadViewSet
 (``LeadDevisActionsMixin``), déplacées de ``views.py`` à corps inchangés
 (move only). Module de ``apps/crm`` possédé par « devis »
 (docs/ownership.yml). Règle n°4 : aucun code du moteur de devis touché ;
@@ -14,7 +14,6 @@ from core.user_display import nom_affiche
 
 from . import activity
 from . import schema_docs as sd
-from .devis_auto import champs_manquants, message_manquants
 from authentication.permissions import IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 from .portee_selectors import MOTIF_CONTACT_REFUSE, peut_contacter
@@ -44,16 +43,14 @@ def _refus_pii_whatsapp(request):
 
 
 class LeadDevisActionsMixin:
-    """SPL81 — partage WhatsApp du devis (aperçu + envoi) et devis
-    automatique depuis la fiche lead.
+    """SPL81 — partage WhatsApp du devis (aperçu + envoi) depuis la fiche lead.
 
     ``get_permissions`` coopératif (patron SPL75) : il ne garde QUE ses
     actions, sinon ``super()`` (la chaîne finit sur ``_RepliIsAdminMixin``).
     """
 
     def get_permissions(self):
-        if self.action in ('devis_auto', 'whatsapp_devis',
-                           'whatsapp_devis_apercu'):
+        if self.action in ('whatsapp_devis', 'whatsapp_devis_apercu'):
             return [IsResponsableOrAdmin()]
         return super().get_permissions()
 
@@ -231,30 +228,3 @@ class LeadDevisActionsMixin:
             'wa_url': build_wa_url(phone, message),
             'phone': phone, 'message': message, 'links': links,
         })
-
-    @extend_schema(request=None, responses=sd.OBJ)
-    @action(detail=True, methods=['post'], url_path='devis-auto',
-            permission_classes=[IsResponsableOrAdmin])
-    def devis_auto(self, request, pk=None):
-        """Garde serveur du devis automatique : le lead a-t-il les champs
-        requis pour son mode ? Aucun effet de bord — la création du devis
-        reste le flux générateur existant. Toute entrée UI appelle cette
-        règle AVANT de lancer le générateur."""
-        lead = self.get_object()
-        manquants = champs_manquants(lead)
-        if manquants:
-            # ERR-ENF11-FUZZ-CRM : la requête est conforme, c'est la fiche du
-            # lead (champs manquants) qui s'oppose — refus d'ÉTAT = 409.
-            return Response({'detail': message_manquants(manquants)},
-                            status=status.HTTP_409_CONFLICT)
-        # ACVI97 — un kWh tapé que les factures contredisent bloque jusqu'à correction.
-        from apps.ventes.selectors_cadence import controle_kwh_declare_du_lead
-        if (lead.type_installation or 'residentiel') == 'residentiel':
-            controle = controle_kwh_declare_du_lead(lead)
-            if controle is not None and not controle['coherent']:
-                return Response(
-                    {'detail': 'kWh déclaré incohérent avec les factures : '
-                               'corriger la fiche.'},
-                    status=status.HTTP_409_CONFLICT)
-        return Response(
-            {'ok': True, 'detail': 'Lead prêt pour le devis automatique.'})

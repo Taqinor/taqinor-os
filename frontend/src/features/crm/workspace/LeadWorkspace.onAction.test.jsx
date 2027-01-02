@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, installerHooksLeadWorkspace, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import crmApi from '../../../api/crmApi'
 import { RAISONS_FROID } from '../raisonsFroid'
+import { QUOTE_SENT_STAGE } from '../stages'
 
 /* LW16-wire — le contrat `onAction` du rail (IdentityRail/StageControl, lane 2)
    gagne deux cas : 'set-field' (édition rapide responsable/relance) et
@@ -102,13 +103,15 @@ describe("LW16-wire — onAction('set-field'/'change-stage')", () => {
       },
     },
   }
-  const FICHE_CHANGEE = 'La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.'
-
-  it('409 de version au changement d\'étape : le même texte', async () => {
-    crmApi.updateLead.mockRejectedValueOnce(VERSION)
+  it('409 de version au changement d\'étape : le bandeau de conflit le dit, sans message volant', async () => {
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: {
+      ...VERSION.response.data, actuel: { id: 1, stage: QUOTE_SENT_STAGE, lock_version: 4 },
+    } } })
     renderEdit()
     fireEvent.click(screen.getByText('change-stage-contacted'))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FICHE_CHANGEE))
+    await screen.findByText('Cette fiche a changé pendant votre saisie.')
+    expect(screen.getByRole('group', { name: 'Étape' })).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   // DEV-202611-0061 (13/11/2026) — choix batterie changé puis « devis
@@ -152,8 +155,8 @@ describe("D-ACAL-154 — onAction('open-devis', 'auto') du rail reprend la taill
     crmApi.getLead.mockImplementation((id) => Promise.resolve({
       data: { id, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, devis_auto: { pret: true, manquants: [] } },
     }))
-    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
     renderEdit()
+    await ouvrirGroupe('devis')
     fireEvent.change(await screen.findByTestId('lw-devis-kwc'), { target: { value: '4.2' } })
     fireEvent.click(screen.getByText('open-devis-auto'))
     expect((await screen.findByTestId('panneau-devis')).getAttribute('data-kwc')).toBe('4.2')
@@ -164,8 +167,8 @@ describe("D-ACAL-154 — onAction('open-devis', 'auto') du rail reprend la taill
     crmApi.getLead.mockImplementation((id) => Promise.resolve({
       data: { id, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, devis_auto: { pret: true, manquants: [] } },
     }))
-    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
     renderEdit()
+    await ouvrirGroupe('devis')
     const champ = await screen.findByTestId('lw-devis-kwc')
     fireEvent.change(champ, { target: { value: '4.2' } })
     fireEvent.blur(champ)
@@ -190,7 +193,7 @@ describe("AERR117 — onAction('relance-arreter') : boîte maison, aucun window.
     crmApi.arreterCadence = vi.fn(() => Promise.resolve({ data: {} }))
     renderEdit()
     fireEvent.click(screen.getByText('relance-arreter'))
-    const champ = await screen.findByLabelText("Motif d'arrêt de la cadence")
+    const champ = await screen.findByLabelText("Motif d'arrêt du suivi")
     fireEvent.change(champ, { target: { value: 'Client injoignable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     await waitFor(() => expect(crmApi.arreterCadence).toHaveBeenCalledWith(1, { motif: 'Client injoignable' }))

@@ -24,6 +24,9 @@ import {
   TRI_OPTIONS,
   sortLeads,
   archivedParam,
+  nomLead,
+  relanceEnRetard,
+  toucheEnRetard,
 } from './stages.js'
 
 // ── Ordre fondateur 2026-09-01 — tri des leads ──────────────────────────────
@@ -130,9 +133,9 @@ test('groupLeadsByStage rend TOUJOURS 6 colonnes, même sans aucun lead', () => 
 
 test('groupLeadsByStage répartit, compte et totalise les devis par colonne', () => {
   const leads = [
-    { id: 1, stage: 'NEW', priorite: 'normale', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00' }] },
+    { id: 1, stage: 'NEW', priorite: 'normale', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00', retenu: true }] },
     { id: 2, stage: 'NEW', priorite: 'haute', date_creation: '2026-05-01', devis: [] },
-    { id: 3, stage: 'SIGNED', priorite: 'basse', date_creation: '2026-06-02', devis: [{ total_ttc: '2500.50' }, { total_ttc: '999.00' }] },
+    { id: 3, stage: 'SIGNED', priorite: 'basse', date_creation: '2026-06-02', devis: [{ total_ttc: '2500.50', retenu: true }, { total_ttc: '999.00' }] },
   ]
   const cols = groupLeadsByStage(leads)
   const byKey = Object.fromEntries(cols.map((c) => [c.key, c]))
@@ -148,8 +151,8 @@ test('groupLeadsByStage répartit, compte et totalise les devis par colonne', ()
 
 test('groupLeadsByStage : un lead PERDU compte dans `count` mais JAMAIS dans totalDevis (mêmes chiffres que la tuile Pipeline)', () => {
   const leads = [
-    { id: 1, stage: 'NEW', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00' }] },
-    { id: 2, stage: 'NEW', perdu: true, date_creation: '2026-06-02', devis: [{ total_ttc: '5000.00' }] },
+    { id: 1, stage: 'NEW', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00', retenu: true }] },
+    { id: 2, stage: 'NEW', perdu: true, date_creation: '2026-06-02', devis: [{ total_ttc: '5000.00', retenu: true }] },
   ]
   const byKey = Object.fromEntries(groupLeadsByStage(leads).map((c) => [c.key, c]))
   assert.equal(byKey.NEW.count, 2)
@@ -181,6 +184,42 @@ test('filterLeads : texte libre, canal, responsable, priorité, tag', () => {
   assert.deepEqual(filterLeads(leads, { tag: 'VIP' }).map((l) => l.id), [1])
   assert.equal(filterLeads(leads, EMPTY_FILTERS).length, 2)
 })
+
+// ── L5F-085 — un cas par filtre : `garde` passe, `ecarte` ne diffère que sur lui.
+const MAROC = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })
+const PAR_FILTRE = {
+  vue: ['retard', { groupe: 'retard' }, { groupe: 'jour' }],
+  q: ['rabat', { nom: 'Rabat' }, { nom: 'Fes' }],
+  canal: ['site_web', { canal: 'site_web' }, { canal: 'walk_in' }],
+  owner: ['sara', { owner_nom: 'sara' }, { owner_nom: 'moi' }],
+  priorite: ['haute', { priorite: 'haute' }, { priorite: 'basse' }],
+  tag: ['VIP', { tags: 'VIP, toit' }, { tags: 'toit' }],
+  stage: ['SIGNED', { stage: 'SIGNED' }, { stage: 'NEW' }],
+  ville: ['FES', { ville: 'Fès' }, { ville: 'Agadir' }],
+  type_installation: ['agricole', { type_installation: 'agricole' }, { type_installation: 'residentiel' }],
+  relance: ['aujourdhui', { relance_date: MAROC }, { relance_date: '2000-01-03' }],
+  perdus: ['seuls', { perdu: true }, { perdu: false }],
+  contact_preference: ['phone_ok', { contact_preference: 'phone_ok' }, { contact_preference: 'whatsapp_only' }],
+  mesLeads: [true, { owner_nom: 'moi' }, { owner_nom: 'sara' }],
+  score: ['chaud', { score_label: 'Chaud' }, { score_label: 'Froid' }],
+  touche: ['retard', { touche_en_retard: true }, { touche_en_retard: false }],
+  tentatives: ['7plus', { nb_tentatives: 7 }, { nb_tentatives: 6 }],
+}
+// Ni l'un ni l'autre ne trie ici : `archived` est lu par le serveur, `tri` est un ordre.
+const SANS_EFFET = ['archived', 'tri']
+const OPTIONS = { myUsername: 'moi', groupeUrgence: (l) => l.groupe ?? '' }
+
+test('L5F-085 : chaque clé de EMPTY_FILTERS a son cas', () => {
+  assert.deepEqual([...Object.keys(PAR_FILTRE), ...SANS_EFFET].sort(), Object.keys(EMPTY_FILTERS).sort())
+})
+for (const [cle, [valeur, garde, ecarte]] of Object.entries(PAR_FILTRE)) {
+  test(`L5F-085 : filtre « ${cle} » seul : il garde l'un, écarte l'autre ; vide, il garde les deux`, () => {
+    const leads = [{ id: 1, stage: 'NEW', ...garde }, { id: 2, stage: 'NEW', ...ecarte }]
+    const ouvert = { ...EMPTY_FILTERS, perdus: 'avec' }
+    assert.deepEqual(filterLeads(leads, { ...ouvert, [cle]: valeur }, OPTIONS).map((l) => l.id), [1])
+    assert.equal(filterLeads(leads, ouvert, OPTIONS).length, 2)
+  })
+}
 
 test("filterLeads : un numéro dans n'importe quel format retrouve le téléphone stocké", () => {
   const leads = [
@@ -424,7 +463,7 @@ test('helpers de carte : tags, initiales, total du dernier devis', () => {
   // C-11 — des lettres seulement (la parenthèse de la fiche d'exemple n'en est pas une).
   assert.equal(initials('Exemple (votre fiche d’essai)'), 'EV')
   assert.equal(initials('z5_(essai)'), 'ZE')
-  assert.equal(latestDevisTotal({ devis: [{ total_ttc: '1234.56' }] }), 1234.56)
+  assert.equal(latestDevisTotal({ devis: [{ total_ttc: '1234.56', retenu: true }] }), 1234.56)
   assert.equal(latestDevisTotal({ devis: [] }), 0)
   assert.equal(latestDevisTotal({}), 0)
 })
@@ -626,14 +665,14 @@ const D = (id, total_ttc, champs = {}) => ({
 })
 
 test('montant de devis : jamais celui d’un devis refusé, même le plus récent', () => {
-  const lead = { devis: [D(2, '90000.00', { statut: 'refuse' }), D(1, '48500.00')] }
+  const lead = { devis: [D(2, '90000.00', { statut: 'refuse' }), D(1, '48500.00', { retenu: true })] }
   assert.equal(latestDevisTotal(lead), 48500)
   assert.equal(devisRetenu(lead).id, 1)
 })
 
 test('montant de devis : jamais celui d’un devis remplacé', () => {
   const lead = {
-    devis: [D(2, '47200.00', { is_active: false, superseded_by: 3 }), D(3, '48500.00')],
+    devis: [D(2, '47200.00', { is_active: false, superseded_by: 3 }), D(3, '48500.00', { retenu: true })],
   }
   assert.equal(latestDevisTotal(lead), 48500)
 })
@@ -652,7 +691,7 @@ test('montant de devis : que des devis refusés ou remplacés = aucun montant', 
 // jamais la somme. L'écran prend ce chiffre tel quel. Lu dans le code du
 // serveur, NON vérifié sur l'ERP d'essai.
 test('montant de devis à deux options : le total servi est repris tel quel', () => {
-  const lead = { devis: [D(1, '48500.00', { option_acceptee: null })] }
+  const lead = { devis: [D(1, '48500.00', { option_acceptee: null, retenu: true })] }
   assert.equal(latestDevisTotal(lead), 48500)
 })
 
@@ -770,4 +809,55 @@ test('L5F-164 : « Dernier contact » — les « Jamais » en tête, puis le plu
   // Sans le champ (inconnu) : à la fin, jamais compté comme « Jamais ».
   assert.deepEqual(sortLeads(leads, 'contact').map((l) => l.id), [5, 3, 4, 1, 2])
   assert.equal(TRI_OPTIONS.find((o) => o.value === 'contact').label, 'Dernier contact (jamais d’abord)')
+})
+
+// ── « Relance en retard » et « aujourd'hui » : une seule règle ──────────────
+// Les cas où les écrans différaient : un lead perdu (rouge dans le tableau, pas
+// dans le calendrier) et un poste hors du fuseau du Maroc (le jour du poste).
+// Règle gardée : un lead perdu n'est jamais en retard, le jour est celui du
+// Maroc, et la date recopiée de la touche ouverte suit le verdict du serveur.
+test('relance en retard : passée oui ; du jour, à venir ou absente non', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T10:00:00Z') })
+  assert.equal(relanceEnRetard({ relance_date: '2027-01-03' }), '2027-01-03')
+  assert.equal(relanceEnRetard({ relance_date: '2027-01-04' }), null)
+  assert.equal(relanceEnRetard({ relance_date: '2027-01-05' }), null)
+  assert.equal(relanceEnRetard({}), null)
+})
+
+test('relance en retard : jamais pour un lead perdu', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T10:00:00Z') })
+  assert.equal(relanceEnRetard({ perdu: true, relance_date: '2026-12-01' }), null)
+  assert.equal(relanceEnRetard({ perdu: true, relance_date: '2026-12-01', touche_en_retard: true }), null)
+})
+
+test('relance en retard : le jour est celui du Maroc, quel que soit le fuseau du poste', (t) => {
+  const avant = process.env.TZ
+  t.after(() => { process.env.TZ = avant ?? 'UTC' })
+  // 23 h 30 le 4 au Maroc ; à Tokyo on est déjà le 5.
+  process.env.TZ = 'Asia/Tokyo'
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T23:30:00Z') })
+  assert.equal(relanceEnRetard({ relance_date: '2027-01-04' }), null)
+  // 00 h 30 le 5 au Maroc ; à Los Angeles on est encore le 4.
+  process.env.TZ = 'America/Los_Angeles'
+  t.mock.timers.setTime(Date.parse('2027-01-05T00:30:00Z'))
+  assert.equal(relanceEnRetard({ relance_date: '2027-01-04' }), '2027-01-04')
+})
+
+test('relance recopiée de la touche ouverte : le serveur dit seul le retard', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T10:00:00Z') })
+  const recopie = { relance_date: '2027-01-02', prochaine_touche_at: '2027-01-02T09:00:00Z' }
+  assert.equal(relanceEnRetard(recopie), null)
+  assert.equal(relanceEnRetard({ ...recopie, touche_en_retard: true }), '2027-01-02')
+  assert.equal(relanceEnRetard({ ...recopie, touche_en_retard: true }, { rappelSeul: true }), null)
+  assert.equal(toucheEnRetard({ touche_en_retard: true, jours_ouvres_retard: 0 }), false)
+})
+
+// ── Nom d'un lead : « Nom Prénom », sinon la société ────────────────────────
+test('nom d’un lead : nom puis prénom, sinon société, sinon vide', () => {
+  assert.equal(nomLead({ nom: 'Alpha', prenom: 'Bêta', societe: 'Gamma SARL' }), 'Alpha Bêta')
+  assert.equal(nomLead({ nom: 'Alpha' }), 'Alpha')
+  assert.equal(nomLead({ nom: '', prenom: 'Bêta' }), 'Bêta')
+  assert.equal(nomLead({ nom: null, prenom: '  ', societe: ' Gamma SARL ' }), 'Gamma SARL')
+  assert.equal(nomLead({}), '')
+  assert.equal(nomLead(null), '')
 })

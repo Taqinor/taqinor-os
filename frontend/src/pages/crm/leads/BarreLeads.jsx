@@ -2,7 +2,8 @@
 // VX45 — ⚡/🔀 (emoji fonctionnels, rendu variable selon l'OS) remplacés par
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { createPortal } from 'react-dom'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
@@ -18,11 +19,12 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
+  LISTES, compterVues, fichesMasquees, garderComptes, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
   rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
-import useCompteursLeads from './useCompteursLeads'
+import { VUES_TRIEES } from './useCompteursLeads'
+import { ComptesServis } from './nombresExacts'
 import { dateDuJourMaroc } from '../../../lib/dateLocale'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
@@ -35,28 +37,21 @@ function dateDuJour() {
   return texte.charAt(0).toUpperCase() + texte.slice(1)
 }
 
-// Vues dont l'ordre suit le tri choisi : seules à porter un pied.
-const VUES_TRIEES = ['liste', 'kanban', 'prevision']
-
 /** L5F-165 — « N fiches masquées : … », « Tout montrer », et le retour. */
 // Au téléphone (`court`), la mention se réduit au nombre et se pose à côté du
 // premier titre du tableau (`hote`) : sans les raisons, faute de place.
 function FichesMasquees({
-  view, filters, setFilters, leads, myUsername, complet, court, hote, lienOwner, lienEquipe,
+  view, filters, setFilters, leads, myUsername, complet, court, hote,
 }) {
   // Les filtres d'avant et ceux de « Tout montrer » : le retour ne s'offre que
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
-  // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
-  const appliques = view === 'prevision' ? { ...filters, vue: '' } : filters
   const local = useMemo(
     () => fichesMasquees(leads, view === 'prevision' ? { ...filters, vue: '' } : filters, { myUsername, complet }),
     [leads, filters, view, myUsername, complet],
   )
   // L5F-299 — le nombre servi l'emporte ; sans lui, celui de l'écran.
-  const servi = useCompteursLeads({
-    filters: appliques, actif: VUES_TRIEES.includes(view), leads, myUsername, lienOwner, lienEquipe,
-  })
+  const servi = useContext(ComptesServis)
   const { tout } = local
   const { raisons } = servi ?? local
   // Sans la vue « À traiter » (adresse `?view=…`), le serveur ne sait pas ôter
@@ -119,12 +114,19 @@ export default function BarreLeads({
   // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
   const [rechercheHote, setRechercheHote] = useState(null)
 
-  const comptes = useMemo(
+  const exacts = useMemo(
     () => compterVues(kpiPool, filters, {
       myUsername: currentUser?.username, complet: !error && listeComplete,
     }),
     [kpiPool, filters, currentUser?.username, error, listeComplete],
   )
+  const gestes = useSelector((s) => s.crm?.leadsGestes)
+  const [memoire, setMemoire] = useState(null)
+  const gardes = garderComptes(memoire, exacts, filters, { gestes, myUsername: currentUser?.username })
+  if (gardes !== memoire) setMemoire(gardes)
+  // L5F-126 — pas encore tout lu : le serveur sait déjà combien il y en a.
+  const servis = useContext(ComptesServis)
+  const comptes = error ? exacts : { ...(listeComplete ? null : servis?.vues), ...gardes.comptes }
   // La liste arrive page après page : tant qu'elle n'est pas entière, l'en-tête
   // le dit, là où rien ne se touche et sans rien déplacer.
   const mentionLecture = lecture && (

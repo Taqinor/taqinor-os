@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 import jumpToField from '../../../features/crm/workspace/jumpToField'
 import { clearPrefetched } from '../../../features/crm/workspace/leadPrefetch'
+import { CHEMIN_SUIVI, vientDuSuivi } from '../../../features/crm/lienSuivi'
+import { lireFileLeads } from '../../../features/crm/fileLeads'
+import { prendreLectureAmorcee } from '../../../features/crm/lectureAmorcee'
+import RouteFallback from '../../../components/RouteFallback'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
 import SigneDialog from './SigneDialog'
-import { Spinner, EmptyState, Button } from '../../../ui'
+import { EmptyState, Button } from '../../../ui'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 
 /* VX22 — Une vraie page lead : route `/crm/leads/:id`.
@@ -20,7 +24,7 @@ import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 
    Cette page est ADRESSABLE : elle charge le lead via `crmApi.getLead(id)`
    (jamais depuis le cache Redux de la liste, qui peut être vide/filtré/absent
-   au premier chargement), rend le même `LeadForm` qu'ailleurs, et `onClose`
+   au premier chargement), rend la même fiche qu'ailleurs, et `onClose`
    ramène vers `/crm/leads` (la liste). Le flux overlay rapide du Kanban reste
    inchangé (LeadsPage garde `?lead=`) — cette page est l'ADRESSE canonique,
    pas un remplacement du panneau rapide. */
@@ -44,7 +48,9 @@ export default function LeadDetailPage() {
     setLectureEchec(false)
     setRefus(false)
     setLead(null)
-    crmApi.getLead(id)
+    // La lecture partie au démarrage de l'appli, si elle existe ; en échec, la page lit elle-même.
+    const amorcee = essai === 0 ? prendreLectureAmorcee(id) : null
+    ;(amorcee ? amorcee.catch(() => crmApi.getLead(id)) : crmApi.getLead(id))
       .then((r) => {
         if (cancelled) return
         clearPrefetched(id)  // une copie préchargée depuis la liste est plus ancienne que cette lecture
@@ -81,7 +87,11 @@ export default function LeadDetailPage() {
     return () => cancelAnimationFrame(trame)
   }, [ficheLue, champ])
 
-  const backToList = () => navigate('/crm/leads')
+  // L5F-268 — ouverte depuis le suivi (`?file=suivi`), la fiche fermée rend la file, pas la liste des leads.
+  const duSuivi = vientDuSuivi(params)
+  const backToList = () => navigate(duSuivi ? CHEMIN_SUIVI : '/crm/leads')
+  // L5F-218 — flèches précédent / suivant : l'ordre de la liste d'où l'on vient (jamais celui d'une autre file).
+  const file = useMemo(() => (duSuivi ? null : lireFileLeads(id)), [duSuivi, id])
   // Recharge la fiche depuis le serveur pour refléter la modification (ex. devis
   // créé inline) — même logique que LeadsPage.onSaved, mais ciblée sur CE lead.
   const recharger = useCallback(
@@ -98,11 +108,8 @@ export default function LeadDetailPage() {
     setSigneLead(fiche)
   }, [])
 
-  if (loading) {
-    return (
-      <p className="page-loading"><Spinner /> Chargement du lead…</p>
-    )
-  }
+  // L5F-245 — le même squelette que le chargement de la route : pas de trou entre lui et la fiche.
+  if (loading) return <RouteFallback />
 
   if (refus) return <RefusDeDroit objet="ce lead" />
 
@@ -121,7 +128,7 @@ export default function LeadDetailPage() {
       <EmptyState
         title="Lead introuvable"
         description="Ce lead n'existe pas ou a été supprimé."
-        action={<Button size="sm" onClick={backToList}>Retour à la liste</Button>}
+        action={<Button size="sm" onClick={backToList}>{duSuivi ? 'Retour au suivi' : 'Retour à la liste'}</Button>}
       />
     )
   }
@@ -143,6 +150,9 @@ export default function LeadDetailPage() {
         variant="page"
         lead={lead}
         ficheLue
+        leadsQueue={file?.leads ?? null}
+        leadsQueueComplete={file?.complete ?? true}
+        onNavigateLead={file ? (cible) => navigate(`/crm/leads/${cible.id}`) : null}
         onClose={backToList}
         onSaved={recharger}
         onSigneRefuse={rouvrirSigne}

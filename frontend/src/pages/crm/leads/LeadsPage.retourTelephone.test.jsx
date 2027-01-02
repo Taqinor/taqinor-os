@@ -28,6 +28,7 @@ import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
+import { ouvrirGroupe } from '../../../test/ouvrirGroupe'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 
 vi.mock('@dnd-kit/core', async (charger) => (await import('../../../test/dndCapte')).dndKitCapte(charger))
@@ -126,7 +127,7 @@ describe('LeadsPage — le Retour du téléphone ferme d\'abord la fiche', () =>
     await waitFor(() => expect(etapeOuverte(router)).toBe(true))
     const etapeReprise = guetterReprise(router)
 
-    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await userEvent.click(within(fiche).getByRole('button', { name: /fermer la fiche/i }))
 
     await sansDialogue()
     await etapeReprise()
@@ -184,8 +185,8 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
     {
       nom: 'le panneau de doublons',
       ouvrir: duMenu(/doublons/i),
-      ouverte: () => document.querySelector('.dbl-overlay'),
-      fermer: () => userEvent.click(document.querySelector('.dbl-overlay .modal-close')),
+      ouverte: () => document.querySelector('.dbl-panel'),
+      fermer: () => userEvent.click(document.querySelector('.dbl-panel .modal-close')),
     },
   ]
 
@@ -298,7 +299,7 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
     crmApi.checkDuplicates.mockImplementation(async () => ({ data: [{ id: 2, nom: 'Bravo', prenom: '' }] }))
     const router = monterAvecHistorique(`${VUE_LISTE_}&lead=1`, dure(20))
     await screen.findByRole('dialog')
-    await userEvent.click(screen.getAllByRole('button').find((b) => /^Contact✓/.test(b.textContent)))
+    await ouvrirGroupe('contact')
     const doublon = await waitFor(() => {
       const lien = document.querySelector('.lw-dup-link')
       expect(lien).not.toBeNull()
@@ -308,7 +309,7 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
     await waitFor(() => expect(etapeOuverte(router)).toBe(true))
     await pause(200)
 
-    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' })[0])
+    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: /fermer la fiche/i })[0])
     await pause(1000)
 
     expect(screen.queryByRole('dialog')).toBeNull()

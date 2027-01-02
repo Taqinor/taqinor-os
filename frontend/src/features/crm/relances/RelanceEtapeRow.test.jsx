@@ -276,7 +276,7 @@ describe('CAD44 RelanceEtapeRow — agir en avance', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Décaler ce rappel' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_APPEL.id, { rappel_le: '2099-03-02', rappel_heure: '09:00' }))
+      ETAPE_APPEL.id, { rappel_le: '2099-03-02' }))
   })
 
   it('le coaching « Proposer la visite » reste proposé sur une touche après-devis à venir', () => {
@@ -760,7 +760,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
     expect(screen.queryByTestId('veille-proposee')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_APPEL.id, { rappel_le: '2026-09-25', rappel_heure: '09:00' }))
+      ETAPE_APPEL.id, { rappel_le: '2026-09-25' }))
   })
 
   it('au-delà de 7 jours, la veille est proposée et part avec mode=veille', async () => {
@@ -772,7 +772,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
       .toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_APPEL.id, { rappel_le: '2026-10-14', rappel_heure: '09:00', mode: 'veille' }))
+      ETAPE_APPEL.id, { rappel_le: '2026-10-14', mode: 'veille' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(
       'Fiche en veille : le suivi reprendra à cette même étape.'))
   })
@@ -824,7 +824,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Décaler ce rappel' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_APPEL.id, { rappel_le: '2026-10-14', rappel_heure: '09:00' }))
+      ETAPE_APPEL.id, { rappel_le: '2026-10-14' }))
   })
 })
 
@@ -1204,6 +1204,7 @@ function armerApiEmbarquee() {
   crmApi.getPanneauAppel = vi.fn(() => Promise.resolve({ data: PANNEAU_APPEL }))
   crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve({ data: { message: 'Texte simulé' } }))
   crmApi.updateLead = vi.fn(() => Promise.resolve({ data: { id: ETAPE_APPEL.lead, score: 51 } }))
+  crmApi.getLead = vi.fn(() => Promise.resolve({ data: {} }))
   crmApi.enregistrerPieceRecue = vi.fn(() => Promise.resolve({ data: { piece: 'facture' } }))
 }
 
@@ -1211,6 +1212,7 @@ function desarmerApiEmbarquee() {
   delete crmApi.getPanneauAppel
   delete crmApi.getRelanceEtapeMessage
   delete crmApi.updateLead
+  delete crmApi.getLead
   delete crmApi.enregistrerPieceRecue
   window.sessionStorage.clear()
 }
@@ -1295,7 +1297,7 @@ describe('GEL RelanceEtapeRow — réglages de la frise', () => {
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: jour } })
     fireEvent.click(bouton('Confirmer'))
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_APPEL.id, { rappel_le: jour, rappel_heure: '09:00' }))
+      ETAPE_APPEL.id, { rappel_le: jour }))
   })
 
   it('onOuvrirMessage : « WhatsApp » remonte la touche, sans écrire', () => {
@@ -1397,7 +1399,7 @@ describe('GEL RelanceEtapeRow — réglages de l’assistant', () => {
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: jour } })
     fireEvent.click(bouton('Confirmer'))
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_CARTE.id, { rappel_le: jour, rappel_heure: '09:00' }))
+      ETAPE_CARTE.id, { rappel_le: jour }))
   })
 
   it('onOuvrirMessage : « WhatsApp » remonte la touche à la carte', () => {

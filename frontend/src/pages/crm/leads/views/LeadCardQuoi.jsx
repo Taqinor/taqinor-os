@@ -8,6 +8,7 @@ import { nbsp } from '../../../../lib/format'
 import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 import { formatDepuis, prochaineAction } from './carteLead'
 import DateQuoi from './DateQuoi'
+import TexteLibre from './TexteLibre'
 import { prochaineActionListe } from './prochaineActionListe'
 
 // VX223 — « focus au prochain ouvert » : la fiche consomme cette clé une fois.
@@ -60,13 +61,15 @@ export default function LeadCardQuoi({
       <span className={`kb-quoi kb-quoi-${etat}${touche}`} title={nbsp(texte)}>
         {jours && <PastilleRetard jours={jours} />}
         {!rappel && quand}
-        {action && <span className="kb-quoi-texte">{jours || rappel ? action : `· ${action}`}</span>}
+        {action && (
+          <span className="kb-quoi-texte">{!jours && !rappel && '· '}<TexteLibre texte={action} /></span>
+        )}
         {rappel && quand}
       </span>
     )
   }
 
-  if (lead.parc_etat) return <span className="kb-quoi"><BadgeParcage lead={lead} /></span>
+  if (lead.parc_etat) return <span className="kb-quoi"><BadgeParcage lead={lead} archive="Sans suite" /></span>
   if (rappelDemande) {
     return (
       <span className="kb-quoi kb-actionline-info" title="Le client a demandé à être rappelé par téléphone">

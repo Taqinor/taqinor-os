@@ -71,20 +71,20 @@
     "devis_auto": {
      "catalogue_ci": null,
      "manquants": [
-      "facture hiver",
+      "Facture mensuelle (MAD/mois)",
       "ville"
      ],
      "manquants_detail": [
       {
        "champ": "facture_hiver",
-       "label": "facture hiver"
+       "label": "Facture mensuelle (MAD/mois)"
       },
       {
        "champ": "ville",
        "label": "ville"
       }
      ],
-     "message": "Manque : facture hiver, ville",
+     "message": "Manque : Facture mensuelle (MAD/mois), ville",
      "mode_pompe": null,
      "pret": false,
      "requis": [
@@ -161,6 +161,7 @@
     "is_deleted": false,
     "jours_irrigation_semaine": null,
     "jours_ouverture": null,
+    "jours_ouvres_retard": 0,
     "langue_preferee": null,
     "lien_maps": "",
     "lock_version": 0,
@@ -372,20 +373,20 @@
     "devis_auto": {
      "catalogue_ci": null,
      "manquants": [
-      "facture hiver",
+      "Facture mensuelle (MAD/mois)",
       "ville"
      ],
      "manquants_detail": [
       {
        "champ": "facture_hiver",
-       "label": "facture hiver"
+       "label": "Facture mensuelle (MAD/mois)"
       },
       {
        "champ": "ville",
        "label": "ville"
       }
      ],
-     "message": "Manque : facture hiver, ville",
+     "message": "Manque : Facture mensuelle (MAD/mois), ville",
      "mode_pompe": null,
      "pret": false,
      "requis": [
@@ -462,6 +463,7 @@
     "is_deleted": false,
     "jours_irrigation_semaine": null,
     "jours_ouverture": null,
+    "jours_ouvres_retard": 0,
     "langue_preferee": null,
     "lien_maps": "",
     "lock_version": 0,
@@ -673,20 +675,20 @@
     "devis_auto": {
      "catalogue_ci": null,
      "manquants": [
-      "facture hiver",
+      "Facture mensuelle (MAD/mois)",
       "ville"
      ],
      "manquants_detail": [
       {
        "champ": "facture_hiver",
-       "label": "facture hiver"
+       "label": "Facture mensuelle (MAD/mois)"
       },
       {
        "champ": "ville",
        "label": "ville"
       }
      ],
-     "message": "Manque : facture hiver, ville",
+     "message": "Manque : Facture mensuelle (MAD/mois), ville",
      "mode_pompe": null,
      "pret": false,
      "requis": [
@@ -763,6 +765,7 @@
     "is_deleted": false,
     "jours_irrigation_semaine": null,
     "jours_ouverture": null,
+    "jours_ouvres_retard": 0,
     "langue_preferee": null,
     "lien_maps": "",
     "lock_version": 0,

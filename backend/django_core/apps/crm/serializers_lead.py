@@ -282,6 +282,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     prochaine_touche_canal = serializers.CharField(
         read_only=True, required=False, allow_null=True)
     touche_en_retard = serializers.SerializerMethodField()
+    jours_ouvres_retard = serializers.SerializerMethodField()
     # MRY20 — nombre de TENTATIVES humaines (appel/WhatsApp/e-mail avec un
     # auteur), annoté par `LeadViewSet.get_queryset`. C'est ce chiffre qui dit
     # si un dossier a été assez travaillé pour être classé — et il vaut 0,
@@ -391,8 +392,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
 
     @extend_schema_field(serializers.DictField())
     def get_devis_auto(self, obj):
-        """Prêt pour le devis automatique ? Même règle que l'endpoint
-        POST /leads/<id>/devis-auto/ (source unique : devis_auto.py)."""
+        """Prêt pour le devis automatique ? (source unique : devis_auto.py)."""
         # QJR600 (contrat ``devis_auto_pret.json``) — la règle SERVIE
         # structurée : ``manquants_detail`` [{champ, label}] (champ = nom du
         # champ Lead, cible de la puce) et ``requis`` (groupes « l'un des »).
@@ -460,7 +460,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                 act = (Activity.objects
                        .filter(content_type=ct, object_id=obj.id, done=False,
                                due_date__isnull=False)
-                       .order_by('due_date').first())
+                       .order_by('due_date', 'pk').first())
             if act is None:
                 return None
             from apps.records.serializers import activity_state
@@ -835,6 +835,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'prochaine_touche_at',
             'prochaine_touche_canal',
             'touche_en_retard',
+            'jours_ouvres_retard',
             'nb_tentatives',
             'dernier_contact_le',
             'repere_toit',
@@ -1326,29 +1327,32 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                 'contour_utilisable': bool(utilisable)}
 
     def get_touche_en_retard(self, obj) -> bool:
-        """MRY5 — une touche de cadence est-elle ÉCHUE sur ce lead ?
+        """MRY5 — une touche de cadence est-elle ÉCHUE sur ce lead ? Vrai ssi
+        ``jours_ouvres_retard`` vaut au moins 1 : une seule règle, jamais
+        « en retard » avec 0 jour."""
+        return self.get_jours_ouvres_retard(obj) >= 1
+
+    def get_jours_ouvres_retard(self, obj) -> int:
+        """L5F-248 — les jours ouvrés de retard de la plus ancienne étape
+        ouverte, comptés comme ``etape_en_retard`` et la file du suivi : hors
+        fermetures de la société et congés du responsable de la fiche.
 
         Lit l'annotation ``plus_ancienne_touche_ouverte`` posée par
-        ``LeadViewSet.get_queryset`` ; ``False`` quand l'annotation est
-        absente — jamais une requête supplémentaire par lead. ALEA32 : en
-        retard ssi cette échéance précède ``seuil_retard`` (la règle unique
-        des filtres) ; le seuil n'est lu que si l'échéance est déjà passée
-        (il ne dépasse jamais aujourd'hui), et une seule fois par requête
-        (mémo du contexte, partagé par toutes les lignes d'une liste)."""
+        ``LeadViewSet.get_queryset`` ; 0 sans elle, jamais une requête par lead :
+        le calendrier est lu une fois (mémo du contexte, partagé par la liste),
+        et seulement si une échéance est déjà passée."""
         echeance = getattr(obj, 'plus_ancienne_touche_ouverte', None)
         if echeance is None:
-            return False
+            return 0
         from core.dates import aujourd_hui_local
         today = aujourd_hui_local()
         if echeance >= today:
-            return False
-        from .controle_suivi import seuil_retard
-        memo = (self.context.setdefault('_alea32_seuil', {})
+            return 0
+        from .controle_suivi import jours_ouvres_depuis
+        memo = (self.context.setdefault('_l5f248_calendrier', {})
                 if isinstance(self.context, dict) else {})
-        cle = (obj.company_id, today)
-        if cle not in memo:
-            memo[cle] = seuil_retard(obj.company_id, today)
-        return echeance < memo[cle]
+        return jours_ouvres_depuis(
+            obj.company_id, echeance, today, memo, obj.owner_id)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_client_nom(self, obj):

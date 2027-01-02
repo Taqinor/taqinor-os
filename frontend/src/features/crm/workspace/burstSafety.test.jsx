@@ -28,7 +28,7 @@ import LeadWorkspace from './LeadWorkspace'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-vi.mock('./ContextRail', () => ({ default: () => null }))
+vi.mock('./TimelineTab', () => ({ default: () => null }))
 // Le rail réel porte le menu « ⋯ » → onAction('archive') (IdentityRail.test.jsx) ;
 // ici un bouton minimal rejoue ce routage pour le scénario 3.
 vi.mock('./IdentityRail', async () => (await import('../../../test/leadWorkspaceMocks'))

@@ -205,7 +205,7 @@ Reporte le bordereau de la conception électrique en lignes du devis. Enregistre
 Lots / multi-sites
 Afficher
 Pièces jointes
-0 pièce(s) jointe(s)
+Pièces jointes
 Glissez un fichier ici ou cliquez pour choisir
 PDF · PNG · JPEG · WEBP — max 10,0 Mo
 Aucune pièce jointe.

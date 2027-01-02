@@ -500,7 +500,7 @@ CHERCHER_LEAD = AgentAction(
 
 PREPARER_TOUCHE = AgentAction(
     key='crm.suivi.preparer_touche',
-    label='Préparer une touche du suivi',
+    label='Préparer une étape du suivi',
     description=(
         "Sert à : préparer UNE touche de la file — le message VALIDÉ du "
         "suivi (texte rendu par le serveur, jamais écrit par toi) ou le "
@@ -525,7 +525,7 @@ PREPARER_TOUCHE = AgentAction(
 
 PROPOSER_REPONSE = AgentAction(
     key='crm.suivi.proposer_reponse',
-    label="Proposer la réponse d'une touche",
+    label="Proposer la réponse d'une étape",
     description=(
         "Sert à : afficher la carte de la réponse que la commerciale vient "
         "de dicter (pas de réponse, rappel jeudi 11 h, refus…) ; le serveur "

@@ -21,6 +21,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -566,3 +567,210 @@ class TestLeadListeBudgetAbsoluRequetes(TestCase):
         for lead_id in self.sans_visite:
             self.assertTrue(par_id[lead_id]['devis_auto'][
                 'visite_point_eau_avant_devis']['requise'])
+
+
+class TestDoublonsBudget(TestCase):
+    """L'atelier des doublons compte devis, activités et relances en lot : sur
+    1 200 fiches en 400 groupes, 4 802 requêtes avant, 5 après."""
+
+    def setUp(self):
+        self.company = Company.objects.create(slug='doublons-budget', nom='D')
+        self.api = _auth(User.objects.create_user(
+            username='doublons_budget', password='x', role_legacy='admin',
+            company=self.company))
+
+    def _groupe(self, n):
+        from apps.crm.models import LeadActivity, RelanceEtape
+        from apps.ventes.models import Devis
+        for rang in range(3):
+            lead = Lead.objects.create(
+                company=self.company, nom=f'Groupe {n}', prenom=f'P{rang}',
+                telephone=f'+21266000{n:04d}')
+            client_obj = Client.objects.create(
+                company=self.company, nom=f'C{n}-{rang}',
+                email=f'dbl-{n}-{rang}@example.invalid')
+            Devis.objects.create(
+                company=self.company, client=client_obj, lead=lead,
+                reference=f'DEV-DBL-{n}-{rang}')
+            LeadActivity.objects.filter(lead=lead).delete()
+            for _ in range(rang):
+                LeadActivity.objects.create(
+                    company=self.company, lead=lead, kind='note', body='x')
+            RelanceEtape.objects.filter(lead=lead).delete()
+            for ordre, statut in enumerate(('a_faire', 'fait')):
+                RelanceEtape.objects.create(
+                    company=self.company, lead=lead, ordre=ordre,
+                    canal='appel', statut=statut, cadence='generique',
+                    libelle='Appeler', cle=f'dbl-{ordre}',
+                    due_date=timezone.localdate())
+
+    def _lire(self):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.api.get('/api/django/crm/leads/doublons/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return len(ctx), resp.data
+
+    def test_budget_constant_et_memes_nombres(self):
+        self._groupe(1)
+        self._lire()
+        un, groupes = self._lire()
+        self.assertEqual(len(groupes), 1)
+        membres = {m['prenom']: m for m in groupes[0]['members']}
+        self.assertEqual(
+            [(membres[f'P{r}']['nb_devis'], membres[f'P{r}']['nb_activites'])
+             for r in range(3)], [(1, 0), (1, 1), (1, 2)])
+        absorbes = [m for m in groupes[0]['members']
+                    if m['id'] != groupes[0]['suggested_survivor_id']]
+        apercu = groupes[0]['merge_preview']
+        self.assertEqual(
+            (apercu['devis'], apercu['activites'], apercu['relances']),
+            (2, sum(m['nb_activites'] for m in absorbes), 2))
+        for n in range(2, 8):
+            self._groupe(n)
+        sept, groupes = self._lire()
+        self.assertEqual(len(groupes), 7)
+        self.assertEqual(sept, un)
+
+
+class TestMesurerLecturesLeads(TestCase):
+    """L5F-064 — la commande de mesure lit, ne nomme personne et n'écrit rien."""
+
+    def setUp(self):
+        self.company = Company.objects.create(slug='mesure-lectures', nom='M')
+        User.objects.create_user(
+            username='mesureur', password='x', role_legacy='admin',
+            company=self.company)
+        Lead.objects.create(company=self.company, nom='Nomsecret',
+                            telephone='+212660000001')
+
+    def _jouer(self, **options):
+        from io import StringIO
+
+        from django.core.management import call_command
+        sortie = StringIO()
+        call_command('mesurer_lectures_leads', utilisateur='mesureur',
+                     essais=1, mots=['Nom'], stdout=sortie, **options)
+        return sortie.getvalue()
+
+    def test_mesure_sans_nommer(self):
+        from unittest import mock
+
+        from apps.crm.management.commands import mesurer_lectures_leads as cmd
+        reel = cmd.lectures
+        with mock.patch.object(cmd, 'lectures', lambda mots: [
+                (n, a, p, 60000) for n, a, p, _ in reel(mots)]):
+            sortie = self._jouer()
+        self.assertIn('1 leads visibles', sortie)
+        self.assertIn('Tous les seuils sont tenus.', sortie)
+        self.assertNotIn('Nomsecret', sortie)
+
+    def test_seuil_depasse_sort_en_erreur(self):
+        from unittest import mock
+
+        from django.core.management.base import CommandError
+
+        from apps.crm.management.commands import mesurer_lectures_leads as cmd
+        with mock.patch.object(cmd, 'SEUIL_RECHERCHE_MS', 0):
+            with self.assertRaisesMessage(CommandError, 'recherche « Nom »'):
+                self._jouer()
+
+
+class TestLecturesDeLaFicheLegeres(TestCase):
+    """Ouvrir une fiche ne ramène ni le dessin du toit ni les pièces techniques
+    des devis, et n'écrit rien. Mesuré avec trois devis de 1,2 Mo : 2,0 s
+    avant, 0,49 s après, pour les lectures de la fiche, hors client-match."""
+
+    ANNEXES = ('historique', 'jalons-devis', 'points-contact', 'duplicates',
+               'client-match', 'visites', 'references-proches')
+
+    def setUp(self):
+        self.company = Company.objects.create(slug='fiche-legere', nom='Fiche')
+        self.admin = User.objects.create_user(
+            username='fiche_legere', password='x', role_legacy='admin',
+            company=self.company)
+        self.api = _auth(self.admin)
+        client_obj = Client.objects.create(
+            company=self.company, nom='Essai', email='fiche@example.invalid')
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Essai', stage='NEW', owner=self.admin,
+            client=client_obj, email='fiche@example.invalid')
+        for n in range(3):
+            Devis.objects.create(
+                company=self.company, reference=f'DEV-LEGER-{n}',
+                client=client_obj, lead=self.lead, taux_tva=Decimal('20'),
+                etude_params={'scenario': 'Avec batterie'},
+                roof_layout={'points': [1, 2, 3]})
+        self.base = f'/api/django/crm/leads/{self.lead.pk}/'
+
+    def _lire(self, url):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, (url, resp.content))
+        return resp, [q['sql'] for q in ctx.captured_queries]
+
+    def test_aucun_bloc_lourd_et_aucune_ecriture(self):
+        from apps.crm.models import QuestionnaireLien
+        urls = [self.base, *(f'{self.base}{nom}/' for nom in self.ANNEXES),
+                '/api/django/crm/leads/?page_size=50']
+        for url in urls:
+            _resp, requetes = self._lire(url)
+            for sql in requetes:
+                colonnes = sql.split(' FROM ')[0]
+                for bloc in ('roof_layout', 'electrical_design',
+                             'pdf_render_meta'):
+                    self.assertNotIn(
+                        f'"ventes_devis"."{bloc}"', colonnes, url)
+                self.assertFalse(
+                    sql.startswith(('INSERT', 'UPDATE', 'DELETE')), (url, sql))
+        # Le lien du questionnaire ne naît que du POST de son dialogue.
+        self.assertFalse(QuestionnaireLien.objects.exists())
+
+    def test_les_annexes_ne_chargent_pas_les_devis_du_lead(self):
+        for nom in self.ANNEXES:
+            _resp, requetes = self._lire(f'{self.base}{nom}/')
+            self.assertFalse(
+                [s for s in requetes if '"ventes_devis"."etude_params"' in s],
+                nom)
+
+    def test_client_match_compte_toujours_les_devis(self):
+        resp, _requetes = self._lire(f'{self.base}client-match/')
+        self.assertEqual(
+            [(c['nb_devis'], c['nb_chantiers']) for c in resp.data], [(3, 0)])
+
+    def test_la_pastille_sert_le_devis_accepte_puis_le_plus_recent(self):
+        from apps.ventes.models import Devis
+        plus_recent = Devis.objects.filter(lead=self.lead).order_by(
+            '-date_creation', '-id').first()
+        servi = self._lire(self.base)[0].data['conception']['devis']
+        self.assertEqual(servi['id'], plus_recent.pk)
+        accepte = Devis.objects.filter(lead=self.lead).order_by(
+            'date_creation', 'id').first()
+        Devis.objects.filter(pk=accepte.pk).update(statut=Devis.Statut.ACCEPTE)
+        from unittest import mock
+        with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
+                        side_effect=lambda d, **_: 7.87 if d.pk == accepte.pk else 14.3), \
+                mock.patch('apps.ventes.selectors_calepinage._kwc_de_la_conception',
+                           return_value=(14.3, True)):
+            conception = self._lire(self.base)[0].data['conception']
+        servi = conception['devis']
+        self.assertEqual((servi['id'], servi['statut']), (accepte.pk, 'accepte'))
+        # Le chiffre signé, pas celui du brouillon ni du recalcul.
+        self.assertEqual((conception['kwc'], servi['kwc']), (7.87, 7.87))
+        self.assertNotIn('estime', conception)
+
+    def test_la_fiche_dit_qu_un_calcul_est_en_cours(self):
+        from unittest import mock
+
+        from apps.ventes.conception import receivers
+        self.assertNotIn(
+            'calcul_en_cours', self._lire(self.base)[0].data['conception'])
+        with mock.patch('apps.ventes.tasks.task_relancer_conception.apply_async'), \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = self.api.patch(
+                self.base, {'facture_hiver': '1800'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertIs(
+            self._lire(self.base)[0].data['conception']['calcul_en_cours'], True)
+        receivers.oublier_relance(self.company.pk, lead_id=self.lead.pk)
+        self.assertNotIn(
+            'calcul_en_cours', self._lire(self.base)[0].data['conception'])

@@ -124,8 +124,7 @@ export function confirmerReporter({
   // jamais un `new Date(...).toISOString()`, qui interprète
   // `${date}T${heure}:00` dans le fuseau du NAVIGATEUR et décale l'heure
   // réellement reportée dès que l'agent n'est pas sur ce fuseau.
-  // Dans la file, sans heure saisie, rien n'est inventé : le serveur choisit l'heure et la rend (`due_at`). La frise
-  // de la fiche envoie encore 09:00 (`RelanceEtapeRow`), demande écrite à la session fiche.
+  // Sans heure saisie, rien n'est inventé, dans la file comme sur la fiche : le serveur choisit l'heure et la rend (`due_at`).
   const payload = { rappel_le: reportDate, ...(reportHeure && { rappel_heure: reportHeure }) }
   const enVeille = modeReport === 'veille'
   if (enVeille) payload.mode = 'veille'

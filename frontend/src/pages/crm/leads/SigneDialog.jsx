@@ -21,10 +21,12 @@ import { ResponsiveDialog } from '../../../ui/ResponsiveDialog'
 import { annoncerAffaireSignee, effacerAffaireSignee } from '../../../ui/dealSignedBus'
 import { toastError } from '../../../lib/toast'
 import { useConfirmDialog } from '../../../ui/confirm'
-import { formatMAD } from '../../../lib/format'
+import { formatKwc, formatMAD } from '../../../lib/format'
 import { STATUT_DEVIS_LABELS } from '../../../features/ventes/devisStatuts'
 import { conflitDevis } from '../../../features/ventes/reviserDevis'
 import { optionsDetail } from './signeOptions.js'
+import { todayLocalIso } from '../../../lib/dateLocale'
+import { nomLeadModale } from './nomLeadModale'
 // CIQ324 — identité d'entreprise facultative à l'acceptation d'un C&I.
 import IdentiteEntrepriseFields from '../../../features/ventes/quote/IdentiteEntrepriseFields'
 import {
@@ -71,22 +73,6 @@ function fmtMAD(value) {
   return formatMAD(value, { decimals: 0 })
 }
 
-// LW5 — date du jour civil en LOCAL, jamais en UTC : `toISOString()` restitue
-// toujours la date UTC, qui décale d'un jour du côté du fuseau local dès que
-// l'heure système passe minuit dans l'un des deux référentiels sans avoir
-// encore passé minuit dans l'autre (au Maroc c'était le cas entre 00h00 et
-// 01h00 locales tant que le pays vivait à UTC+1, jusqu'au 19/09/2026 ; le
-// décret n° 2.26.530 l'a ramené à UTC+0 le 20/09, mais le raisonnement vaut
-// pour TOUT fuseau décalé et ne doit pas dépendre de la loi du moment).
-// Utilisée à la fois pour le défaut du champ date
-// (L121) et pour la comparaison « date future » (confirm ci-dessous) : les
-// deux doivent parler le même référentiel que le sélecteur de date natif,
-// lui-même toujours local. `now` est injectable pour les tests (horloge
-// mockée), jamais autrement appelé qu'avec l'horloge réelle en production.
-function todayLocalStr(now = new Date()) {
-  return now.toLocaleDateString('fr-CA') // « AAAA-MM-JJ », comme <input type="date">
-}
-
 // `onConfirmed` : appelé AU CLIC (ferme le dialogue) ; `onAccepted` : appelé
 // quand le serveur a confirmé l'acceptation (rafraîchir les listes) ;
 // `onFailed` : le serveur a refusé (défaire l'affichage optimiste).
@@ -102,7 +88,7 @@ export default function SigneDialog({ lead, onClose, onConfirmed, onAccepted, on
   // sur le devis) — pas d'état dérivé synchronisé via un effet.
   const [optionChoice, setOptionChoice] = useState(saisieInitiale?.optionChoice ?? '')
   const [nom, setNom] = useState(saisieInitiale?.nom ?? '')
-  const [date, setDate] = useState(() => saisieInitiale?.date ?? todayLocalStr())
+  const [date, setDate] = useState(() => saisieInitiale?.date ?? todayLocalIso())
   // CIQ324 — `null` tant que le vendeur n'a rien tapé : la raison sociale
   // connue du devis choisi sert alors de valeur affichée (jamais d'effet de sync).
   const [entrepriseSaisie, setEntrepriseSaisie] = useState(saisieInitiale?.entrepriseSaisie ?? null)
@@ -197,7 +183,7 @@ export default function SigneDialog({ lead, onClose, onConfirmed, onAccepted, on
     }
     // La date d'acceptation se propage en date de signature du chantier : une
     // date dans le futur demande une confirmation explicite avant d'enregistrer.
-    const today = todayLocalStr()
+    const today = todayLocalIso()
     if (date > today) {
       const ok = await confirmerDialogue({
         title: 'Date d\'acceptation dans le futur',
@@ -267,7 +253,7 @@ export default function SigneDialog({ lead, onClose, onConfirmed, onAccepted, on
     }
   }
 
-  const leadNom = `${lead.nom ?? ''} ${lead.prenom ?? ''}`.trim() || 'ce lead'
+  const leadNom = nomLeadModale(lead)
 
   return (
     // VX182 — shell fait-main remplacé par ResponsiveDialog (Escape + focus-
@@ -386,7 +372,7 @@ export default function SigneDialog({ lead, onClose, onConfirmed, onAccepted, on
                         <span>{label}</span>
                         {det && (
                           <span className="ml-auto text-sm font-medium tabular-nums text-muted-foreground">
-                            {det.kwc != null ? `≈ ${det.kwc} kWc · ` : ''}
+                            {det.kwc != null ? `${formatKwc(det.kwc)} · ` : ''}
                             {fmtMAD(det.ttc)}
                           </span>
                         )}

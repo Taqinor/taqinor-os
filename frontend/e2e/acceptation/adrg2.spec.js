@@ -437,7 +437,7 @@ etape('PF4.4-ADRG17', ['ADRG17'], async ({ page, suivi, testInfo }) => {
     const { c, v } = vus[nomRole]
     const s = await ecranSous(page, suivi, testInfo, nomRole, null, c)
     await s.p.goto(`/crm/leads/${v.lead.id}`)
-    await s.p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await s.p.locator('button[data-groupe="devis"]').click()
     const carte = s.p.getByRole('region', { name: `Vente du devis ${v.devis.reference}` }).getByTestId(`facture-vente-${v.facture.id}`)
     await expect(carte, `${nomRole} : facture au panneau`).toBeVisible({ timeout: 60_000 })
     await expect(carte.getByRole('button', { name: 'PDF', exact: true }), `${nomRole} : PDF`).toBeVisible()
@@ -596,7 +596,7 @@ etape('PF4.4-ADRG20', ['ADRG20'], async ({ page, suivi, testInfo }) => {
     const ecrit = nomRole === 'Commercial'
     // Fiche : sélecteur « Responsable » inerte (aucun choix ouvrable) ; menu ⋯ : écriture selon crm_modifier.
     await s.p.goto(`/crm/leads/${leads[0].id}`)
-    const picker = s.p.locator('.lw-rail-triade .ap-trigger')
+    const picker = s.p.locator('.lw-bandeau-suivi .ap-trigger')
     await expect(picker, `${nomRole} : rail rendu`).toBeVisible({ timeout: 60_000 })
     await expect(picker, `${nomRole} : sélecteur « Responsable » inerte (crm_reassign absent)`).toBeDisabled()
     await s.p.getByRole('button', { name: /Plus d'actions/ }).first().click()

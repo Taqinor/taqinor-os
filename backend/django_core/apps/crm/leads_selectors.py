@@ -343,7 +343,7 @@ def _limite_rappel_du_matin(creation, company):
         jour, HEURE_RAPPEL_DU_MATIN, tzinfo=horaires.CASABLANCA)
 
 
-def kpi_premier_contact(company, *, jours=30, objectif_min=None):
+def kpi_premier_contact(company, *, jours=30, objectif_min=None, user=None):
     """MRY19 — « rappelé en moins de N minutes OUVRÉES » — forme
     `kpi_premier_contact` (contrat MRY25).
 
@@ -375,7 +375,17 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
     if objectif_min is None:
         objectif_min = _objectif_premier_contact(company)
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
-    leads = (Lead.objects
+    # L5F-076 (Reda, 27/12/2026) — ``user`` : seulement les leads que son rôle
+    # lui montre ; ``portee`` le dit à l'écran.
+    visibles, portee = Lead.objects.all(), 'equipe'
+    if user is not None:
+        from authentication.scoping import visible_user_ids
+
+        from .portee_selectors import portee_leads
+        visibles = portee_leads(visibles, user)
+        if visible_user_ids(user) is not None:
+            portee = 'vos_leads'
+    leads = (visibles
              .filter(company=company, is_archived=False,
                      source=Lead.Source.OS_NATIVE,
                      date_creation__gte=depuis)
@@ -426,6 +436,7 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
             'mediane_minutes_calendaires': None,
             'nb_nuit_rappeles_avant_930': None,
             'nb_nuit': 0,
+            'portee': portee,
         }
     sous = sum(1 for m in minutes if m <= objectif_min)
     return {
@@ -437,6 +448,7 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
         'mediane_minutes_calendaires': _mediane(minutes_calendaires),
         'nb_nuit_rappeles_avant_930': nb_nuit_rappeles,
         'nb_nuit': nb_nuit,
+        'portee': portee,
     }
 
 
@@ -681,14 +693,14 @@ def q_lead_compte():
     return ~Q(ne_plus_contacter=True) & ~Q(tags__iregex=motif)
 
 
-def compteurs_leads(leads, company, user, *, owner=None, canal=None,
+def compteurs_leads(leads, company, user, *, canal=None,
                     type_installation=None, ville=None, archived=None):
     """L5F-022 — les nombres exacts de la liste des leads, comptés par le
-    serveur. ``leads`` = le queryset de la liste (société et portée du rôle
-    déjà appliquées) ; ``archived`` se lit comme sur la liste (``all``,
+    serveur. ``leads`` = le queryset de la liste (société, portée du rôle
+    et responsable demandé déjà appliqués) ; ``archived`` se lit comme sur la liste (``all``,
     ``only``, sinon les actifs).
 
-    L5F-024 — ``owner`` (identifiant), ``canal``, ``type_installation`` et
+    L5F-024 — ``canal``, ``type_installation`` et
     ``ville`` (casse ignorée) restreignent TOUS les nombres ; vide = absent.
 
     « En retard » et « aujourd'hui » ne sont pas recalculés ici : ce sont les
@@ -705,12 +717,11 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     from django.db.models import Count, Q
 
     from .cadence_selectors import relances_du_jour
-    from .models import Lead
     from .stages import COLD, SIGNED, STAGES
 
-    base = Lead.objects.filter(pk__in=leads.values('pk'))
-    if owner is not None:
-        base = base.filter(owner_id=owner)
+    # Le queryset lui-même, jamais rejoint à sa propre table : sans statistiques
+    # à jour, PostgreSQL croisait alors chaque lead avec tous les autres.
+    base = leads.order_by()
     if canal:
         base = base.filter(canal=canal)
     if type_installation:

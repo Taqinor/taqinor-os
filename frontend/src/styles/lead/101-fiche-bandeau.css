@@ -1,0 +1,206 @@
+/* L5 CRM fiche — le bandeau de la fiche du lead (rond, nom, enregistrement, rang, menu). Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
+   Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+.lw-bandeau {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--bandeau);
+  margin: var(--marge) var(--marge) 0;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border-radius: var(--r-entete);
+  background: var(--surface);
+  box-shadow: var(--ombre-carte);
+  color: var(--texte-1);
+  font-family: var(--police);
+}
+.lw-bandeau > .sg-rond { flex: none; }
+/* Maquette : le retour à la liste à gauche, « Autres actions » en bouton plein. */
+.lw-bandeau > .lw-retour-liste { flex: none; }
+.lw-bandeau .lw-rail-actions-more { background: var(--surface-3); border-radius: var(--r-bouton); }
+.lw-bandeau-qui { flex: 1; min-width: 0; }
+.lw-bandeau-ligne1 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--t-20);
+  line-height: 24px;
+}
+.lw-bandeau-ligne1 .lw-bandeau-nom {
+  color: var(--texte-1);
+  font-family: var(--police-titre);
+  font-size: var(--t-20);
+  font-weight: var(--graisse-forte);
+  line-height: 24px;
+}
+.lw-bandeau-ville { flex: none; color: var(--texte-2); white-space: nowrap; }
+.lw-bandeau .lw-archived-badge { flex: none; margin-left: 2px; color: var(--texte-1); background: var(--surface-2); }
+.lw-bandeau-ligne2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  margin-inline-start: -14px;
+  /* Rogne les 14 px de gauche (le point d’un début de ligne), pas l’anneau de focus des enfants. */
+  clip-path: inset(-20px -20px -20px 14px);
+  color: var(--texte-2);
+  font-size: var(--t-12);
+  line-height: 24px;
+}
+/* Le « · » précède chaque fait dans sa marge : en tête de ligne il sort du cadre et se rogne. */
+.lw-bandeau-ligne2 > * { position: relative; padding-inline-start: 14px; }
+.lw-bandeau-ligne2 > *::before {
+  content: '·';
+  content: '·' / '';
+  position: absolute;
+  inset-inline-start: 5px;
+}
+.lw-bandeau-fait { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lw-bandeau-suivi { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; white-space: nowrap; }
+.lw-bandeau-suivi .ap-trigger, .lw-bandeau-suivi .sg-resp-nom { color: var(--texte-1); font-size: var(--t-12); }
+.lw-bandeau-sans { color: var(--texte-1); font-weight: var(--graisse-forte); }
+.lw-bandeau-droite { flex: none; display: flex; align-items: center; gap: 8px; }
+.lw-bandeau .lw-nav { gap: 2px; }
+.lw-bandeau .lw-nav-pos { color: var(--texte-2); font-size: var(--t-13); white-space: nowrap; }
+/* Téléphone : deux rangées ; le nom garde la sienne, l'état et le menu restent à droite. */
+@media (max-width: 767px) {
+  .lw-bandeau { flex-wrap: wrap; margin: 8px 8px 0; gap: 4px 10px; padding: 8px; }
+  .lw-bandeau-qui { flex-basis: calc(100% - 60px); }
+  .lw-bandeau-ligne1 { flex-wrap: wrap; }
+  .lw-bandeau-ligne1 .lw-bandeau-nom { white-space: normal; }
+  .lw-bandeau-droite { flex: 1 1 100%; justify-content: flex-end; }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-bandeau-droite button { min-width: var(--cible); min-height: var(--cible); }
+  .lw-bandeau-suivi button { min-height: var(--cible); }
+}
+
+/* L5F-280 — un champ changé ici et ailleurs : une ligne par champ, la phrase entière puis ses deux gestes. */
+.lw-conflit {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lw-conflit-titre {
+  margin: 0;
+  font-weight: var(--graisse-forte);
+}
+.lw-conflit-champ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lw-conflit-phrase {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lw-conflit .lw-banner-actions {
+  flex-wrap: wrap;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-conflit button {
+    min-height: var(--cible);
+  }
+}
+
+/* L5F-236 — l'état de l'enregistrement, à droite du bandeau : des mots, au téléphone aussi. */
+.lw-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-13);
+  color: var(--texte-2);
+  white-space: nowrap;
+}
+.lw-etat--enregistre {
+  color: var(--ok);
+}
+.lw-etat--alerte {
+  color: var(--regler);
+  font-weight: var(--graisse-forte);
+}
+.lw-etat-retry {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--regler);
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-etat-retry {
+    min-height: var(--cible);
+  }
+}
+
+/* L5F-238 — les champs faux : tous nommés, rien de coupé, chacun mène à son champ. */
+.lw-faux {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lw-faux-titre {
+  margin: 0;
+  font-weight: var(--graisse-forte);
+}
+.lw-faux-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lw-faux-champ {
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-faux-champ {
+    min-height: var(--cible);
+  }
+}
+
+/* L5F-185 — « Ouvrir » le doublon reste une cible tenable. */
+.lw-dup-warning .lw-dup-link {
+  min-height: 24px;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-dup-warning .lw-dup-link {
+    min-height: var(--cible);
+  }
+}
+
+/* La puissance affichée n'est plus celle de la facture enregistrée : dit sous le chiffre. */
+.lw-chiffre-perime { display: block; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); white-space: normal; }
+
+/* La fiche ouverte par son adresse, à l'ordinateur : la rangée de l'étoile de la page hôte (marge et filet en style de
+   balise) ne prend plus de place, et l'étoile se range dans le bandeau, entre le retour et le rond. Ces éléments sont
+   hors de .crm-jetons : la marge (16 px) et le bandeau (56 px) sont écrits en pixels. */
+@media (min-width: 768px) {
+  .layout-content:has(.lw-page) { padding: 0; }
+  .route-fade:has(> .lw-page) { position: relative; }
+  .route-fade:has(> .lw-page) > div:not(.lw-page) {
+    position: absolute;
+    top: 24px;
+    left: 68px;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .route-fade > div:not(.lw-page) ~ .lw-page .lw-retour-liste + .sg-rond { margin-inline-start: 48px; }
+}

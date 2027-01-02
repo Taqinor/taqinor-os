@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5725, operations: 8633, components: 4532}
+counts: {paths: 5723, operations: 8631, components: 4533}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1091,7 +1091,6 @@ operations:
 - post /api/django/crm/leads/{id}/archiver/ -> django_crm_leads_archiver_create
 - get /api/django/crm/leads/{id}/client-match/ -> django_crm_leads_client_match_list
 - post /api/django/crm/leads/{id}/convertir-client/ -> django_crm_leads_convertir_client_create
-- post /api/django/crm/leads/{id}/devis-auto/ -> django_crm_leads_devis_auto_create
 - post /api/django/crm/leads/{id}/discussion-ouverte/ -> django_crm_leads_discussion_ouverte_create
 - get /api/django/crm/leads/{id}/duplicates/ -> django_crm_leads_duplicates_list
 - get /api/django/crm/leads/{id}/historique/ -> django_crm_leads_historique_list
@@ -5459,7 +5458,6 @@ operations:
 - post /api/v1/crm/leads/{id}/archiver/ -> v1_crm_leads_archiver_create
 - get /api/v1/crm/leads/{id}/client-match/ -> v1_crm_leads_client_match_list
 - post /api/v1/crm/leads/{id}/convertir-client/ -> v1_crm_leads_convertir_client_create
-- post /api/v1/crm/leads/{id}/devis-auto/ -> v1_crm_leads_devis_auto_create
 - post /api/v1/crm/leads/{id}/discussion-ouverte/ -> v1_crm_leads_discussion_ouverte_create
 - get /api/v1/crm/leads/{id}/duplicates/ -> v1_crm_leads_duplicates_list
 - get /api/v1/crm/leads/{id}/historique/ -> v1_crm_leads_historique_list
@@ -8860,11 +8858,11 @@ query_params:
   get /api/django/crm/forecast-entries/: categorie ordering owner page page_size periode search
   get /api/django/crm/forecast/historique/: owner semaines
   get /api/django/crm/forecast/rollup/: equipe periode
-  get /api/django/crm/leads/: archived entite ordering page page_size search source stage
+  get /api/django/crm/leads/: archived entite ordering owner page page_size search source stage
   get /api/django/crm/leads/check-duplicates/: email exclude ordering page page_size phone search telephone
   get /api/django/crm/leads/compteurs/: archived canal entite owner source stage type_installation ville
-  get /api/django/crm/leads/deleguer/: de vers
-  post /api/django/crm/leads/deleguer/: de vers
+  get /api/django/crm/leads/deleguer/: de lead_ids vers
+  post /api/django/crm/leads/deleguer/: de lead_ids vers
   get /api/django/crm/leads/doublons/: archived ordering page page_size search
   get /api/django/crm/leads/kpi-cadences/: jours
   get /api/django/crm/leads/kpi-premier-contact/: jours
@@ -9764,11 +9762,11 @@ query_params:
   get /api/v1/crm/forecast-entries/: categorie ordering owner page page_size periode search
   get /api/v1/crm/forecast/historique/: owner semaines
   get /api/v1/crm/forecast/rollup/: equipe periode
-  get /api/v1/crm/leads/: archived entite ordering page page_size search source stage
+  get /api/v1/crm/leads/: archived entite ordering owner page page_size search source stage
   get /api/v1/crm/leads/check-duplicates/: email exclude ordering page page_size phone search telephone
   get /api/v1/crm/leads/compteurs/: archived canal entite owner source stage type_installation ville
-  get /api/v1/crm/leads/deleguer/: de vers
-  post /api/v1/crm/leads/deleguer/: de vers
+  get /api/v1/crm/leads/deleguer/: de lead_ids vers
+  post /api/v1/crm/leads/deleguer/: de lead_ids vers
   get /api/v1/crm/leads/doublons/: archived ordering page page_size search
   get /api/v1/crm/leads/kpi-cadences/: jours
   get /api/v1/crm/leads/kpi-premier-contact/: jours
@@ -11372,6 +11370,7 @@ components:
 - CrmJournalRelance
 - CrmKpiCadences
 - CrmKpiPremierContact
+- CrmKpiPremierContactPorteeEnum
 - CrmLeadCompteurs
 - CrmLeadLocataire
 - CrmLeadLocataireIssue

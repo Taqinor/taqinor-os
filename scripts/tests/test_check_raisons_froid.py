@@ -48,7 +48,7 @@ class TestRaisonsFroid(unittest.TestCase):
 
     def test_libelle_modifie_cote_serveur(self):
         self._rouge('trop_cher', modele=self._remplace(
-            MODELE, "'trop_cher', 'Trop cher'", "'trop_cher', 'Trop onéreux'"))
+            MODELE, "'trop_cher', 'Trop cher pour lui'", "'trop_cher', 'Trop onéreux'"))
 
     def test_libelle_modifie_cote_ecran(self):
         self._rouge('budget', ecran=self._remplace(
@@ -71,6 +71,11 @@ class TestRaisonsFroid(unittest.TestCase):
         self.assertEqual(garde.SERVEUR_SEUL, ('plus_tard_date',))
         self.assertEqual(garde.ecarts({'plus_tard_date': 'x'}, {}), [])
         self.assertEqual(len(garde.ecarts({'autre': 'x'}, {})), 1)
+
+    def test_motifs_internes_facultatifs_a_l_ecran(self):
+        for code in garde.INTERNES:
+            self.assertEqual(garde.ecarts({code: 'x'}, {}), [])
+            self.assertEqual(len(garde.ecarts({code: 'x'}, {code: 'y'})), 1)
 
 
 if __name__ == '__main__':

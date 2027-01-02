@@ -35,7 +35,7 @@ describe('VX155 — DealSignedCelebration', () => {
     )
     expect(screen.getByText(/DEV-0042/)).toBeInTheDocument()
     expect(await screen.findByText(/150\s000,00 MAD/, {}, { timeout: 5000 })).toBeInTheDocument()
-    expect(screen.getByText(/7[.,]1 kWc/)).toBeInTheDocument()
+    expect(screen.getByText(/^7,1 kWc · ≈ 9,2 t CO₂/)).toBeInTheDocument()
     expect(screen.getByText(/t CO₂ évitées\/an/)).toBeInTheDocument()
   })
 

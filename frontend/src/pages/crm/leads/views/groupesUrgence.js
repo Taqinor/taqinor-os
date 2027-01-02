@@ -3,10 +3,12 @@
 //
 // « En retard » : la touche de cadence que le SERVEUR dit en retard
 // (`toucheEnRetard`), l'activité planifiée `next_activity.state` = `overdue`, ou
-// un rappel manuel dont la date est passée. « Aujourd'hui » est le jour du Maroc.
-import { COLD_STAGE, SIGNED_STAGE, isPerdu, sortLeads } from '../../../../features/crm/stages'
+// une relance en retard (`relanceEnRetard`, stages.js). « Aujourd'hui » est le
+// jour du Maroc.
+import {
+  COLD_STAGE, SIGNED_STAGE, isPerdu, relanceEnRetard, sortLeads, toucheEnRetard,
+} from '../../../../features/crm/stages'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../../lib/dateLocale'
-import { toucheEnRetard } from './carteLead'
 
 // Dans l'ordre de l'écran.
 export const GROUPES_URGENCE = [
@@ -25,21 +27,6 @@ export const estATraiter = (lead) => (
 
 const jourDuMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant))
 
-/** La date du rappel manuel dépassé, ou null. Tombant le jour de la touche
-    ouverte, `relance_date` est la date que le serveur recopie de cette touche :
-    lui seul dit alors le retard (un jour non ouvré ne compte pas). */
-export function rappelDepasse(lead) {
-  const jour = lead.relance_date
-  if (!jour || jour >= todayLocalIso()) return null
-  const touche = new Date(lead.prochaine_touche_at || NaN)
-  return !Number.isNaN(touche.getTime()) && jourDuMaroc(touche) === jour ? null : jour
-}
-
-/** La date `relance_date` s'écrit-elle en retard (colonne, calendrier) ? */
-export const dateRelanceEnRetard = (lead) => (
-  !!rappelDepasse(lead) || (toucheEnRetard(lead) && lead.relance_date < todayLocalIso())
-)
-
 // Échéances du lead en « AAAA-MM-JJ » ou « AAAA-MM-JJ HH:MM » (heure du Maroc),
 // la plus proche d'abord ; un jour sans heure passe avant les heures du même jour.
 export function echeances(lead) {
@@ -52,7 +39,7 @@ export function echeances(lead) {
 }
 
 export const estEnRetard = (lead) => (
-  toucheEnRetard(lead) || lead.next_activity?.state === 'overdue' || !!rappelDepasse(lead)
+  toucheEnRetard(lead) || lead.next_activity?.state === 'overdue' || !!relanceEnRetard(lead)
 )
 
 /** La clé du groupe du lead, ou null s'il est hors de « À traiter ». */

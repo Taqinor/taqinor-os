@@ -4,18 +4,19 @@ import { NombresExacts } from '../nombresExacts'
 import { VideIncomplet } from './AvisListeIncomplete'
 
 /* État vide d'une vue de leads à DEUX paliers : `totalLeads === 0` (vraiment
-   aucun lead) reçoit le coach illustré (VX40) ; « filtré à 0 » garde l'icône
+   aucun lead) dit « Aucun lead encore » avec le coach illustré (VX40) ; « filtré à 0 » garde l'icône
    et un CTA « Effacer les filtres » réel quand le parent le fournit.
    `actionAucun` : CTA du palier « aucun lead du tout » (création/import). */
 export default function EtatVideVueLeads({
-  totalLeads, onClearFilters, icon, title, descriptionAucun, descriptionFiltre,
-  actionAucun = null,
+  totalLeads, onClearFilters, icon, title = 'Aucun lead', descriptionAucun = 'Créez votre premier lead ou importez votre liste.',
+  descriptionFiltre = 'Aucun lead ne correspond à ces filtres.',
+  actionAucun = null, titreAucun = 'Aucun lead encore',
 }) {
   if (!useContext(NombresExacts)) return <VideIncomplet />
   const aucunDuTout = totalLeads != null && totalLeads === 0
   if (aucunDuTout) {
     return (
-      <EmptyState illustrated title={title} description={descriptionAucun} action={actionAucun} />
+      <EmptyState illustrated title={titreAucun} description={descriptionAucun} action={actionAucun} />
     )
   }
   return (

@@ -17,8 +17,9 @@ vi.mock('../../../api/ventesApi', () => ({
 import ventesApi from '../../../api/ventesApi'
 import CarteConception from './CarteConception'
 import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
-import { relireConceptionLead, ATTENTE_DELAI_MS, ATTENTE_MAX_RELECTURES } from './useConceptionLead'
+import { relireConceptionLead, useConceptionEnRecalcul, ATTENTE_DELAI_MS, ATTENTE_MAX_RELECTURES } from './useConceptionLead'
 import { useBrouillonsConception } from './useBrouillonsConception'
+import lireConception, { devisSigne } from './lectureConception'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
 const clone = (o) => JSON.parse(JSON.stringify(o))
@@ -38,6 +39,44 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
+  it.each([
+    [{ kwc: '5.70', perimee: true }, true],
+    [{ kwc: '5.70', etat: 'en_calcul' }, true],
+    [{ kwc: '5.70' }, false],
+    [null, false],
+  ])('pastille de puissance : la fiche servie %j dit « en recalcul » = %s', (conception, attendu) => {
+    expect(lireConception({ conception }).enRecalcul).toBe(attendu)
+  })
+
+  // Défaut 1 du vérificateur (jumeau de L5F-284) : lead signé, brouillon fait après.
+  it('pastille de puissance : un brouillon postérieur au devis accepté ne donne pas des kWc « devisés »', () => {
+    const conception = { kwc: '5.70', devis: { id: 9, statut: 'brouillon', kwc: '4.56' } }
+    const signe = { conception, devis: [{ id: 9, statut: 'brouillon' }, { id: 4, statut: 'accepte', retenu: true }] }
+    expect(lireConception(signe)).toMatchObject({ conceptionLibelle: 'conçus', kwcTexte: expect.stringMatching(/^5,70?\skWc$/) })
+    // Le devis servi EST le retenu (ou aucun n'est marqué) : rien ne change.
+    const seul = { conception, devis: [{ id: 9, statut: 'brouillon', retenu: true }] }
+    expect(lireConception(seul).conceptionLibelle).toBe('devisés')
+    expect(lireConception({ conception }).conceptionLibelle).toBe('devisés')
+  })
+
+  it.each([[{ kwc: '5.70', perimee: true }, true], [null, false]])('lecture stable %j = %s', (conception, attendu) => {
+    expect(lireConception({ conception }).enRecalcul).toBe(attendu)
+  })
+
+  // Essai à l'écran du 01/01/2027 : facture changée, page rechargée, l'ancienne puissance restait affichée sans rien dire.
+  it.each([
+    ['version périmée servie', { data: { ...clone(CONCEPTION), perimee: true } }, 'oui'],
+    ['calcul en file', { data: { etat: 'en_calcul', code: 'conception_en_calcul' } }, 'oui'],
+    ['version à jour', { data: clone(CONCEPTION) }, 'non'],
+  ])('le signal « recalcul en cours » d’une puissance lue ailleurs : %s', async (_cas, reponse, attendu) => {
+    ventesApi.getConceptionLead.mockResolvedValue(reponse)
+    const Temoin = () => <output data-testid="signal">{useConceptionEnRecalcul(41) ? 'oui' : 'non'}</output>
+    render(<Temoin />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(screen.getByTestId('signal').textContent).toBe(attendu)
+    expect(ventesApi.getConceptionLead).toHaveBeenCalledTimes(1)
+  })
+
   it('R11-31 — refus périmé : l’ancien refus reste, marqué « Recalcul en cours », puis la carte se met à jour seule', async () => {
     vi.useFakeTimers()
     const refus = { ...clone(CONCEPTION), etat: 'refus', perimee: true, refus: { champ: 'ville', message: 'Ville non reconnue.' } }
@@ -88,6 +127,40 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     await screen.findByTestId('carte-conception')
     expect(screen.queryByTestId('carte-conception-retenue-sans')).toBeNull()
     expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
+  })
+
+  // Essai 4, reste de D1 — lead signé : la carte lit la même source que la pastille (`conception.devis` servi), jamais
+  // la conception recalculée depuis (autre puissance, autre montant, autre option).
+  it('lead signé : le devis accepté et sa puissance, rien de la conception recalculée', async () => {
+    const server = {
+      devis: [{ id: 12, statut: 'brouillon' }, { id: 9, statut: 'accepte', retenu: true }],
+      conception: { kwc: '12.15', devis: { id: 9, reference: 'DEV-202701-0009', statut: 'accepte', kwc: 5.72 } },
+    }
+    rendre({ devisSigne: devisSigne(server) })
+    const carte = await screen.findByTestId('carte-conception-signee')
+    expect(sansEspaces(carte.textContent)).toBe('ConceptionDevissignéDEV-202701-0009Puissance5,72kWc')
+    expect(carte.textContent).not.toMatch(/retenue|batterie|MAD/)
+    expect(ventesApi.getConceptionLead).not.toHaveBeenCalled()
+  })
+
+  // Le montant signé est celui du devis accepté lui-même (`devis[].total_ttc` de la fiche, qui suit l'option acceptée).
+  it('lead signé : le montant du devis accepté, jamais celui d’un brouillon plus récent', async () => {
+    const server = {
+      devis: [{ id: 12, statut: 'brouillon', total_ttc: '72000.00' },
+        { id: 9, statut: 'accepte', retenu: true, total_ttc: '42500.00' }],
+      conception: { kwc: '12.15', devis: { id: 9, reference: 'DEV-202701-0009', statut: 'accepte', kwc: 5.72 } },
+    }
+    rendre({ devisSigne: devisSigne(server) })
+    const carte = await screen.findByTestId('carte-conception-signee')
+    expect(sansEspaces(carte.textContent)).toBe('ConceptionDevissignéDEV-202701-0009Puissance5,72kWcMontant42500MAD')
+    expect(carte.textContent).not.toMatch(/72\s?000|retenue|batterie/)
+  })
+
+  it('devis signé : rien d’inventé quand la puissance n’est pas servie, et null sans signature', () => {
+    expect(devisSigne({ devis: [{ id: 9, statut: 'accepte', retenu: true }] })).toEqual({})
+    rendre({ devisSigne: {} })
+    expect(screen.getByTestId('carte-conception-signee').textContent).toBe('ConceptionDevis signé')
+    expect(devisSigne({ devis: [{ id: 12, statut: 'brouillon', retenu: true }], conception: { devis: { id: 12, statut: 'brouillon' } } })).toBeNull()
   })
 
   it('MAJEUR1 — option avec batterie non livrable : jamais « retenue », ni économies ni retour, la raison du devis', async () => {

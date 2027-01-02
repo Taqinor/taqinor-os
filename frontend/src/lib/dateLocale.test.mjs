@@ -2,7 +2,7 @@
 // Run: node --test src/lib/dateLocale.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dateDuJourMaroc, todayLocalIso } from './dateLocale.js'
+import { dateDuJourMaroc, fuseauMaroc, heureMaroc, jourCourtMaroc, todayLocalIso } from './dateLocale.js'
 
 test('23:30 UTC la veille, 2025 : lendemain à Casablanca en dur', () => {
   // ADEV113 — 07/10/2025 : UTC+1 dans toutes les bases tz (avant le décret
@@ -38,7 +38,7 @@ test('00:30 UTC (01:30 à Casablanca) : même jour UTC et local', () => {
   assert.equal(todayLocalIso(new Date('2026-10-08T00:30:00Z')), '2026-10-08')
 })
 
-test('sans argument à 23:30, base de fuseaux du poste en retard (UTC+1) : le jour du serveur', (t) => {
+test('sans argument à 23:30, base de fuseaux du poste en retard (UTC+1) : le jour du serveur', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T23:30:00Z') })
   const Vrai = Intl.DateTimeFormat
   Intl.DateTimeFormat = function DateTimeFormat(langue, options) {
@@ -46,6 +46,8 @@ test('sans argument à 23:30, base de fuseaux du poste en retard (UTC+1) : le jo
     return new Vrai(langue, { ...options, timeZone })
   }
   try {
+    // Un autre poste : le module y est chargé à neuf, sans formateur déjà construit.
+    const { todayLocalIso } = await import('./dateLocale.js?poste-en-retard')
     assert.equal(todayLocalIso(), '2026-12-21')
     // Une date de calendrier posée à minuit sur ce poste reste ce jour-là.
     assert.equal(todayLocalIso(new Date('2026-12-20T23:00:00Z')), '2026-12-21')
@@ -101,4 +103,18 @@ test('à 23:30 au Maroc, un poste à UTC+1 est déjà demain : la date de calend
     if (ancien === undefined) delete process.env.TZ
     else process.env.TZ = ancien
   }
+})
+
+test('L5F-184 : 200 leads lus, un formateur construit par réglage, pas un par lead', () => {
+  const Vrai = Intl.DateTimeFormat
+  let construits = 0
+  Intl.DateTimeFormat = function Compte(...args) { construits += 1; return new Vrai(...args) }
+  try {
+    for (let i = 0; i < 200; i += 1) {
+      const instant = new Date(Date.UTC(2026, 11, 1, 9, i))
+      todayLocalIso(instant, fuseauMaroc(instant)); heureMaroc(instant); jourCourtMaroc(instant); todayLocalIso()
+    }
+  } finally { Intl.DateTimeFormat = Vrai }
+  assert.ok(construits <= 4, `${construits} formateurs construits`)
+  assert.equal(heureMaroc('2026-12-01T09:05:00Z'), '09:05')
 })

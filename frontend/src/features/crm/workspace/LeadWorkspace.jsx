@@ -1,19 +1,15 @@
-import { createElement, useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { createElement, Suspense, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { CHEMIN_SUIVI, lireLienSuivi } from '../lienSuivi'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
-import ventesApi from '../../../api/ventesApi'
-import { toastPromise, useConfirmDialog } from '../../../ui/confirm'
-import { toastWithUndo } from '../../../lib/toast'
+import { createLead } from '../store/crmSlice'
 import {
-  createLead, archiveLead, restoreLead,
-} from '../store/crmSlice'
-import {
-  Button, IconButton, FormActions,
+  Button, FormActions,
   Dialog, DialogContent, DialogTitle,
   Sheet, SheetContent, SheetTitle,
-  SkeletonAvatar, SkeletonLine, SkeletonText, SkeletonCard, FadeSwap,
+  SkeletonLine, SkeletonText, SkeletonCard, FadeSwap, Spinner,
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
@@ -23,40 +19,43 @@ import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
-import { normalizePhoneE164 } from '../../../lib/format'
-import { COLD_STAGE, isStageMoveBackward } from '../stages'
+import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
+import { regleChangementEtape } from './regleEtape'
+import { validerCreation } from './validationCreation'
+import './refusVersionMuet'
 import { useRaisonFroid } from '../useRaisonFroid'
-import { useSaisieCourte } from '../useSaisieCourte'
-import { isSortieSigne } from '../stages'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question que sur le board (elle nomme le
 // lead et les deux étapes) : une seule formulation pour tous les gestes qui
 // font reculer un lead.
 import { useConfirmerRecul } from '../confirmRecul'
 import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
+import useUnMessageDePanne from './useUnMessageDePanne'
 import { schedulePrefetch } from './leadPrefetch'
-import { getField, leadOppose, usersAvecResponsable } from './draftCore'
-import { sectionDuChamp } from './missingFields'
+import { dirtyKeys, getField, leadOppose, usersAvecResponsable } from './draftCore'
+import { contactDuLead, refusWhatsApp } from './contactLead'
 import { jumpToField } from './jumpToField'
-import fieldLabels, { LIBELLES_SECTIONS } from './fieldLabels'
-import { devisIntent } from './devisTabLogique'
+import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
+import useActionsFiche from './useActionsFiche'
+import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
-import BarrePouce from './BarrePouce'
-import ContextRail from './ContextRail'
+import CorpsFiche from './CorpsFiche'
+import BandeauChampsFaux from './BandeauChampsFaux'
+import { numeroCherchable } from './numeroCherchable'
+import BandeauConflit from './BandeauConflit'
+import BandeauFiche from './BandeauFiche'
 import NoteFeuille from './NoteFeuille'
+import BarrePouce from './BarrePouce'
 import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
 import QuestionnaireDialog from './QuestionnaireDialog'
 // Satellites INCHANGÉS de place (blueprint) — importés par le shell.
-import LeadDevisPanel from '../../../pages/crm/leads/LeadDevisPanel'
+import { LeadDevisPanelParesseux, prechargerPanneaux } from './panneauxParesseux'
 import SigneDialog from '../../../pages/crm/leads/SigneDialog'
-import PlanActiviteDialog from '../../../pages/crm/leads/PlanActiviteDialog'
-import ConvertirClientDialog from '../../../pages/crm/leads/ConvertirClientDialog'
-// PV22 — les deux seuls moments où « Concevoir la toiture (3D) » a besoin d'une
-// décision humaine (plusieurs brouillons / refus de dimensionnement serveur).
-import ChoisirDevisPourDesign, { DevisAutoImpossibleDialog } from '../../ventes/ChoisirDevisPourDesign'
+import PlanActiviteDialog from './PlanActiviteDialog'
+import ConvertirClientDialog from './ConvertirClientDialog'
 import { useCreerUnAutre } from '../../../hooks/useCreerUnAutre'
 import SwitchCreerUnAutre from '../../../ui/SwitchCreerUnAutre'
 import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
@@ -64,30 +63,19 @@ import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 // LW10 — Le shell `LeadWorkspace` : UNE fenêtre, deux enveloppes (Dialog quasi
 // plein écran depuis la liste/kanban ; pleine page à /crm/leads/:id), le scroll
 // JUSTE PAR CONSTRUCTION (grille rows auto/1fr, min-height:0, chaque zone son
-// propre overflow). Contrat de props identique à LeadForm — les appelants ne
-// changent pas (bascule en LW13). LW12 complète le mode création.
-
-// Validation e-mail minimale (le formulaire est noValidate) — miroir LeadForm.
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// propre overflow). LW12 complète le mode création.
 
 // VX224/VX92 — « Créer un autre » : persisté par utilisateur (localStorage),
 // défaut OFF. Une session de qualification en rafale = 20-40 leads/j.
 const CREER_UN_AUTRE_KEY = 'taqinor.leadForm.creerUnAutre'
 
-// LW26 — registre MINIMAL « Aller à la section … » de la palette ⌘K : miroir
-// des id/label STABLES du registre de SectionsPane.jsx (id/label seulement —
-// SectionsPane possède la STRUCTURE, cf. « Do NOT touch » de cette lane ;
+// LW26 — registre MINIMAL « Aller à la section … » de la palette ⌘K : les
+// repères STABLES du registre de SectionsPane.jsx (qui possède la STRUCTURE ;
 // les sections CONDITIONNELLES — pompage/origine web — n'y figurent pas,
 // simplification assumée). `[data-nav-id]`/`.lw-section-head` sont des hooks
 // DOM stables (même patron que `.ap-trigger` pour l'AssigneePicker).
-const SECTION_JUMP_TARGETS = [
-  { id: 'contact', label: 'Aller à : Contact' },
-  { id: 'pipeline', label: 'Aller à : Suivi commercial' },
-  { id: 'energie', label: 'Aller à : Profil énergétique' },
-  { id: 'toiture', label: 'Aller à : Toiture & site' },
-  { id: 'visite', label: 'Aller à : Visite technique' },
-  { id: 'divers', label: 'Aller à : Compléments' },
-]
+const SECTION_JUMP_TARGETS = ['contact', 'pipeline', 'energie', 'toiture', 'visite', 'divers']
+  .map((id) => ({ id, label: `Aller à : ${libelleSection(id)}` }))
 
 function goToSection(id) {
   const el = document.querySelector(`.lw-center [data-nav-id="${id}"]`)
@@ -99,48 +87,39 @@ function goToSection(id) {
   el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant.
-// RÈGLE FONDATEUR 08/09/2026 — en erreur, le chip NOMME le champ fautif (déjà
-// résolu par l'appelant via fieldLabels.js → `errorField`) et un clic dessus y
-// saute (déplie + focalise, `jumpToField` — jamais de re-saisie manuelle de la
-// même logique que SectionsPane/DevisTab). « Réessayer » reste TOUJOURS une
-// action distincte et visible : quand aucun champ n'est résolvable (échec
-// réseau/serveur générique — pas de data 400 exploitable), le chip retombe sur
-// son unique bouton historique (texte + comportement inchangés, régression
-// zéro pour ce cas — cf. LeadWorkspace.test.jsx « échec réseau »).
-function SaveChip({ saveState, saveError, errorField, onRetry }) {
-  if (saveState === 'saving') {
-    return <span className="lw-savechip lw-savechip--saving" role="status" aria-live="polite">Enregistrement…</span>
-  }
-  if (saveState === 'saved') {
-    return <span className="lw-savechip lw-savechip--saved" role="status" aria-live="polite">✓ Enregistré</span>
-  }
-  if (saveState === 'error') {
-    if (errorField) {
-      return (
-        <span className="lw-savechip-group" role="alert">
-          <button
-            type="button"
-            className="lw-savechip lw-savechip--error"
-            title={saveError}
-            onClick={() => jumpToField({ section: errorField.section, field: errorField.inputId })}
-          >
-            ⚠ {LIBELLES_SECTIONS[errorField.section]
-              ? `Section « ${LIBELLES_SECTIONS[errorField.section]} » — ` : ''}{saveError}
-          </button>
-          <button type="button" className="lw-savechip-retry" onClick={onRetry}>
-            Réessayer
-          </button>
-        </span>
-      )
-    }
+const MOTS_ETAT = { modifie: 'Modifié', enregistrement: 'Enregistrement…', enregistre: '✓ Enregistré' }
+
+// Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant. Les champs refusés sont nommés par
+// `BandeauChampsFaux` ; ici, l'état, et « Réessayer » après un échec. En conflit, rien à renvoyer : `BandeauConflit`
+// fait choisir, champ par champ.
+// L5F-236 — `etat` vient du moteur (`etatEnregistrement`) ; `lue` : la fiche relue au serveur peut se dire enregistrée.
+function SaveChip({ etat, saveError, lue, onRetry, renvoyable }) {
+  const calme = etat === 'repos' && lue ? 'enregistre' : etat
+  if (MOTS_ETAT[calme]) {
     return (
-      <button type="button" className="lw-savechip lw-savechip--error" onClick={onRetry}>
-        ⚠ Non enregistré — Réessayer
-      </button>
+      <span className={`lw-etat lw-etat--${calme}`} role="status" aria-live="polite">{MOTS_ETAT[calme]}</span>
     )
   }
-  return null
+  if (etat !== 'conflit' && etat !== 'erreur') return null
+  return (
+    <span className="lw-etat lw-etat--alerte" role={etat === 'erreur' ? 'alert' : 'status'}>
+      <span title={saveError ?? undefined}>{etat === 'erreur' ? '⚠ Non enregistré' : '⚠ Conflit à choisir'}</span>
+      {etat === 'erreur' && renvoyable && <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>}
+    </span>
+  )
+}
+
+// Un nom vidé n'est pas parti et n'a rien à renvoyer : « Réessayer » n'y ferait rien.
+function seulNomVide(state, errors) {
+  const fautifs = Object.keys(errors).filter((c) => errors[c])
+  return fautifs.length === 1 && fautifs[0] === 'nom' && !String(getField(state, 'nom') ?? '').trim()
+}
+
+// L5F-280 — un champ en conflit est désigné comme les champs refusés (son groupe s'ouvre, il est marqué).
+function erreursDesChamps(errors, conflits) {
+  const champs = conflits.filter((c) => c.champ !== 'stage').flatMap((c) => c.groupe)
+  if (!champs.length) return errors
+  return { ...Object.fromEntries(champs.map((c) => [c, 'À choisir en haut de la fiche.'])), ...errors }
 }
 
 // Aides de `lireReferentiels`, posées ici (hors du composant) : une liste lue ou non lue tient le bandeau à jour.
@@ -157,7 +136,7 @@ function lireTout(get) {
     .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
 }
 
-export default function LeadWorkspace({
+function Fiche({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
   // Faux tant que la liste n'est pas lue en entier : le total n'est pas écrit.
@@ -170,65 +149,43 @@ export default function LeadWorkspace({
   ficheLue = false,
 }) {
   const dispatch = useDispatch()
-  const navigate = useNavigate()
   const isMobile = useIsMobile()
-  // LW34 — 768-1023 : rail identité + centre en 2 colonnes, rail contexte
-  // sorti de la grille (Sheet à la demande, bouton « Contexte » du bandeau).
-  // Même famille que `isMobile` ci-dessus (useIsMobile générique, requête
-  // dédiée) — le SEUL jeu de seuils du bloc .lw-* reste 768/1024.
-  const isTablet = useIsMobile('(min-width: 768px) and (max-width: 1023px)')
-  // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : l'onglet Historique).
+  // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : le fil du client).
   const peutNoter = useDroitMetier('crm_modifier')
   const noteEnFeuille = isMobile && peutNoter
+  // L5F-240 — la place des chiffres dans la carte « La fiche », au téléphone.
+  const [placeChiffres, setPlaceChiffres] = useState(null)
   const boutonNoteRef = useRef(null)
-  const [contextSheetOpen, setContextSheetOpen] = useState(false)
-  // Critique Fable #8 : à 768-1023 le rail contexte n'est monté QUE dans le
-  // Sheet — « n » / actions ⌘K (lw:open-*) partaient dans le vide. Le shell
-  // ouvre d'abord le Sheet puis RE-DIFFUSE l'événement au frame suivant, une
-  // fois ContextRail monté (son écouteur fait le focus).
-  const isTabletRef = useRef(false)
-  const sheetOpenRef = useRef(false)
-  useEffect(() => { isTabletRef.current = isTablet }, [isTablet])
-  useEffect(() => { sheetOpenRef.current = contextSheetOpen }, [contextSheetOpen])
-  useEffect(() => {
-    const relay = (e) => {
-      if (e.detail && e.detail.relayed) return // jamais re-relayer son propre écho
-      if (!isTabletRef.current || sheetOpenRef.current) return
-      setContextSheetOpen(true)
-      const evt = new CustomEvent(e.type, { detail: { ...(e.detail || {}), relayed: true } })
-      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(evt)))
-    }
-    window.addEventListener('lw:open-onglet', relay)
-    window.addEventListener('lw:show-kwc-cible', relay)
-    window.addEventListener('lw:open-note-composer', relay)
-    window.addEventListener('lw:open-whatsapp-composer', relay)
-    return () => {
-      window.removeEventListener('lw:open-onglet', relay)
-      window.removeEventListener('lw:show-kwc-cible', relay)
-      window.removeEventListener('lw:open-note-composer', relay)
-      window.removeEventListener('lw:open-whatsapp-composer', relay)
-    }
-  }, [])
   const mode = lead ? 'edit' : 'create'
   const currentUserId = useSelector((s) => s.auth?.user?.id)
 
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
   // ALEA18 — un autosave réussi efface l'erreur périmée des champs écrits.
   const onFieldsSaved = useCallback((keys) => { keys.forEach(clearField) }, [clearField])
+  // D3 — un refus s'ajoute à ceux des champs pas encore corrigés.
+  const onFieldErrors = useCallback((data) => setFromResponse(data, { cumul: true }), [setFromResponse])
   const draft = useLeadDraft(lead, {
-    mode, currentUserId, onSaved, onFieldErrors: setFromResponse, onFieldsSaved,
+    mode, currentUserId, onSaved, onFieldErrors, onFieldsSaved, conflitsMontres: true,
   })
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
-  // RÈGLE FONDATEUR 08/09/2026 — quel champ nommer sur le chip d'erreur (SaveChip) :
-  // la PREMIÈRE clé de `errors` qui a une entrée dans fieldLabels.js (celles sans
-  // entrée — `submit`, motif_perte posé par la validation CLIENT de création,
-  // etc. — sont ignorées ici, `find(Boolean)` saute silencieusement les `undefined`).
-  const cleErreur = Object.keys(errors).find((k) => fieldLabels[k])
-  const primaryErrorField = cleErreur
-    ? { ...fieldLabels[cleErreur], section: sectionDuChamp(cleErreur, getField(state, 'type_installation')) }
-    : null
+  useUnMessageDePanne(state.panne, draft.etatEnregistrement)
+  // D5 — un champ revenu à la valeur enregistrée (GPS vidé) n'a plus d'erreur, même si un autre reste refusé.
+  const salesRef = useRef([])
+  useEffect(() => {
+    if (mode !== 'edit') return
+    const sales = dirtyKeys(state)
+    salesRef.current.filter((k) => !sales.includes(k)).forEach(clearField)
+    salesRef.current = sales
+  }, [mode, state, clearField])
+  // L5F-212 — numéros et doublons en direct : une fois pour toute la fiche
+  // (rail, section contact, barre-pouce).
+  const contact = contactDuLead(state)
+  const doublonsEnDirect = useDuplicateCheck(
+    numeroCherchable(getField(state, 'telephone')), getField(state, 'email'),
+    { exclude: state.leadId ?? undefined },
+  )
   // Primitives STABLES hoistées : le compilateur React (lint v7) refuse de
   // préserver un useCallback dont les deps mêlent optional-chaining et objet
   // entier — on ne dépend que de scalaires.
@@ -258,7 +215,8 @@ export default function LeadWorkspace({
     lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
     lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
     if (peutAssignables) {
-      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => r.data.results ?? r.data), setUsers, setRefNonLus, seulement)
+      // Route non paginée (`@api_view`, liste plate) : lue d'un coup, sans « ?page= » que son schéma ne déclare pas.
+      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => (Array.isArray(r.data) ? r.data : [])), setUsers, setRefNonLus, seulement)
     }
   }, [peutAssignables])
   useEffect(() => { lireReferentiels() }, [lireReferentiels])
@@ -270,6 +228,23 @@ export default function LeadWorkspace({
   // intervalle calme et à l'arrivée d'une notification de CE lead (useHistoriqueLead) ; `refreshHistorique` reste le geste
   // des actions de l'utilisateur (note, appel, épingle).
   const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
+  // L5F-216 — le lead qui a une étape de suivi ouverte (dit par le panneau).
+  const [etapeOuverte, setEtapeOuverte] = useState(null)
+  const [etapeAuPanneau, setEtapeAuPanneau] = useState(null)
+  // L5F-285 — au téléphone, la hauteur du panneau d'action n'est connue qu'une fois les étapes
+  // lues : la fiche attend cette lecture (3 s au plus) et s'affiche à sa place définitive.
+  const [etapesLuesDe, setEtapesLuesDe] = useState(null)
+  const attenteEtapes = isMobile && mode === 'edit' && leadId != null && etapesLuesDe !== leadId
+  useEffect(() => {
+    if (!attenteEtapes) return undefined
+    const plafond = setTimeout(() => setEtapesLuesDe(leadId), 3000)
+    return () => clearTimeout(plafond)
+  }, [attenteEtapes, leadId])
+  const noterEtape = useCallback((id, ouverte, etapeId) => {
+    setEtapesLuesDe(id)
+    setEtapeOuverte(ouverte ? id : null)
+    setEtapeAuPanneau(etapeId)
+  }, [])
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -280,116 +255,6 @@ export default function LeadWorkspace({
     if (mode === 'edit' && saveState === 'saved') refreshHistorique()
   }, [mode, saveState, refreshHistorique])
 
-  // ── Satellites (dialogues) ────────────────────────────────────────────────
-  const [devisPanel, setDevisPanel] = useState(null)
-  const [panelDevisId, setPanelDevisId] = useState(null)
-  // EZ5 — puissance cible (kWc) portée par l'intention « Devis automatique »
-  // quand le commercial en a tapé une. Vit à côté du mode (et non DANS lui)
-  // pour que `devisPanel` reste la chaîne que tout le reste compare.
-  const [devisKwc, setDevisKwc] = useState(null)
-  // D-ACAL-154 — la taille visée TAPÉE dans l'onglet Devis (seul endroit qui la
-  // modifie : DevisTab) est portée ici pour que les TROIS entrées « Devis
-  // automatique » (bouton de l'onglet, rail, palette) la lisent. Rattachée à un
-  // lead : valeur d'un autre lead = vide (jamais de fuite d'une fiche à l'autre).
-  const [kwcSaisie, setKwcSaisie] = useState({ leadId: null, valeur: '' })
-  const kwcCible = kwcSaisie.leadId === leadId ? kwcSaisie.valeur : ''
-  const onKwcCibleChange = useCallback(
-    (valeur) => setKwcSaisie({ leadId, valeur }), [leadId])
-  // Une cible refusée (« 1.234,5 ») retient le devis des trois entrées : le
-  // refus est porté ici, l'onglet Devis n'étant pas toujours monté.
-  const [kwcRefusSaisi, setKwcRefusSaisi] = useState({ leadId: null, refus: null })
-  const kwcRefus = kwcRefusSaisi.leadId === leadId ? kwcRefusSaisi.refus : null
-  const onKwcRefusChange = useCallback(
-    (refus) => setKwcRefusSaisi({ leadId, refus }), [leadId])
-  const cibleRefusee = kwcRefus?.pour === kwcCible
-    && state.server?.type_installation !== 'agricole'
-  // ALEA55 — format du PDF demandé sur la carte d'un devis EXISTANT ('onepage' |
-  // null = premium) : un format, jamais un second devis.
-  const [panelPdf, setPanelPdf] = useState(null)
-  const [signeOpen, setSigneOpen] = useState(false)
-  const [planOpen, setPlanOpen] = useState(false)
-  const [convertOpen, setConvertOpen] = useState(false)
-  // LANE Q-C — dialogue « Envoyer un questionnaire » (bouton du rail identité).
-  const [questionnaireOpen, setQuestionnaireOpen] = useState(false)
-  const [archiveBusy, setArchiveBusy] = useState(false)
-  // F4 — bumpé par les raccourcis « ⋯ » du rail identité (onAction
-  // 'relance-cadence'/'relance-arreter' ci-dessous) : transmis à
-  // SectionPipeline via refData, combiné à son compteur local `friseReload`
-  // (ses propres boutons Relancer/Arrêter), pour que CadenceFrise recharge
-  // AUSSI après un geste pris hors de SectionPipeline.
-  const [relanceVersion, setRelanceVersion] = useState(0)
-  // R8-N1 — UN seul point pour « un geste a bougé la cadence / la prochaine touche » : relit la
-  // fiche, recharge la frise ET relit l'historique (le serveur y écrit la ligne ; rien n'est
-  // inventé à l'écran). `refreshHistorique` ne part qu'une fois par geste (une lecture en vol).
-  const apresGesteRelance = useCallback(() => {
-    const relu = draft.refreshServer(leadId)
-    setRelanceVersion((n) => n + 1)
-    refreshHistorique()
-    return relu
-  }, [draft, leadId, refreshHistorique])
-  // MAJEUR2 — en pleine page la fiche reste ouverte après « Signé » : elle se relit (puis `onSaved`) ; en fenêtre
-  // elle est déjà fermée, seule la liste est prévenue.
-  const apresSigne = useCallback(
-    () => (variant === 'page' ? apresGesteRelance() : onSaved?.(undefined, leadId)), [variant, apresGesteRelance, onSaved, leadId])
-  // PV22 — « Concevoir la toiture (3D) » : la liste des brouillons à départager
-  // (plusieurs candidats) et le message SERVEUR quand le dimensionnement
-  // automatique est refusé. `null` = aucun dialogue ouvert.
-  const [choixDesign, setChoixDesign] = useState(null)
-  const [designBloque, setDesignBloque] = useState(null)
-
-  // Ouverture directe sur un mode devis (⚡ d'une carte / liste).
-  const devisIntentRan = useRef(false)
-  useEffect(() => {
-    if (mode === 'edit' && initialDevis && !devisIntentRan.current) {
-      devisIntentRan.current = true
-      setDevisPanel(initialDevis)
-    }
-  }, [mode, initialDevis])
-
-  // Archivage : passe TOUJOURS par leaveGuard (flush d'abord) — l'archivage ne
-  // peut plus structurellement jeter des éditions non sauvées (tue P1#3).
-  // INCIDENT 02/10/2026 — un lead réel, vivant, a été archivé
-  // sans que la commerciale s'en rende compte : aucune question, la fenêtre se
-  // refermait, et le lead quittait pipeline, agenda et relances. Désormais
-  // ARCHIVER est TOUJOURS demandé en nommant le lead (menu « ⋯ » comme ⌘K —
-  // plus aucun raccourci à une touche), puis un toast « Annuler » laisse 10 s
-  // pour revenir en arrière. La RESTAURATION ne cache rien : pas de question.
-  const { confirm: confirmer } = useConfirmDialog()
-  const doArchive = useCallback(async () => {
-    if (!leadId) return
-    if (!leadArchived) {
-      const ok = await confirmer({
-        title: `Archiver « ${leadNom || 'ce lead'} » ?`,
-        description: 'Le lead quitte le pipeline, l’agenda et les relances. '
-          + 'Il reste retrouvable avec le filtre « Archivés » de la liste des '
-          + 'leads, d’où il se restaure.',
-        confirmLabel: 'Archiver',
-        cancelLabel: 'Annuler',
-        destructive: true,
-      })
-      if (!ok) return
-    }
-    leaveGuard(async () => {
-      setArchiveBusy(true)
-      try {
-        if (leadArchived) await dispatch(restoreLead(leadId)).unwrap()
-        else {
-          await dispatch(archiveLead(leadId)).unwrap()
-          toastWithUndo({
-            message: `« ${leadNom || 'Lead'} » archivé.`,
-            description: 'Retrouvable avec le filtre « Archivés » de la liste des leads.',
-            duration: 10000,
-            onUndo: () => {
-              dispatch(restoreLead(leadId)).unwrap().then(() => onSaved?.(undefined, leadId)).catch(() => {})
-            },
-          })
-        }
-        onSaved?.(undefined, leadId)
-        onClose?.()
-      } catch { console.warn('LeadWorkspace (relay) : silencieux') } finally { setArchiveBusy(false) }
-    })
-  }, [leadId, leadArchived, leadNom, confirmer, leaveGuard, dispatch, onSaved, onClose])
-
   /* ORDRE FONDATEUR 2026-08-01 — « les leads doivent pouvoir REVENIR EN
      ARRIÈRE d'étape, avec une confirmation avant ».
      Une AVANCÉE part directement (rien à demander) ; un RECUL pose la question
@@ -398,199 +263,38 @@ export default function LeadWorkspace({
      touche à rien : aucun PATCH, l'étape affichée ne bouge pas. */
   const confirmerRecul = useConfirmerRecul()
   const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
-  // AERR117 — saisie courte maison (plus de `window.prompt`).
-  const { demanderSaisie, dialogueSaisie } = useSaisieCourte()
   const changeStageConfirme = useCallback(async (cible) => {
-    // Décision fondateur 08/10/2026 — quitter « Signé » dés-accepte le devis
-    // côté serveur : la question est posée même vers Froid (pas un recul) ;
-    // un 409 (suite réelle) est affiché par le moteur (texte serveur).
+    // Les questions à poser viennent de la règle pure `regleEtape.js`.
+    const regle = regleChangementEtape(stageCourant, cible)
+    // Un 409 (suite réelle) est affiché par le moteur (texte serveur).
     const fiche = { nom: leadNom, stage: stageCourant, devis: devisLead }
-    if (!isStageMoveBackward(stageCourant, cible) && isSortieSigne(stageCourant, cible)) {
+    if (regle.confirmerSortieSigne) {
       if (!(await confirmerRecul(fiche, cible))) return undefined
-      if (cible !== COLD_STAGE) return changeStage(cible)
+      if (!regle.demanderRaisonFroid) return changeStage(cible)
     }
     // ACVI9 — le Froid exige une raison : demandée avant le PATCH, annulée rien ne part.
-    if (cible === COLD_STAGE) {
+    if (regle.demanderRaisonFroid) {
       // L5F-308 — l'écriture part du dialogue, qui garde le refus sous la raison.
       await demanderRaisonFroid(fiche,
         (parcRaison) => changeStage(cible, { parcRaison, refusSousChamp: true }))
       return undefined
     }
-    if (!isStageMoveBackward(stageCourant, cible)) return changeStage(cible)
+    if (!regle.confirmerRecul) return changeStage(cible)
     const ok = await confirmerRecul(fiche, cible)
     if (!ok) return undefined
     return changeStage(cible, { confirmeRecul: true })
   }, [changeStage, confirmerRecul, demanderRaisonFroid, stageCourant, leadNom, devisLead])
 
-  /* PV22 — « Concevoir la toiture (3D) » NE MÈNE PLUS À UN ÉCRAN VIDE.
-     La conception 3D travaille désormais SUR un devis (PV20/PV21) : le geste
-     résout donc d'abord quel devis calepiner.
-
-     * exactement 1 devis concevable → on l'ouvre, sans rien demander ;
-     * plusieurs                     → on les montre et le commercial choisit
-                                       (on ne devine JAMAIS lequel est le bon) ;
-     * aucun                         → le Copilote en dimensionne un depuis la
-                                       fiche (jamais un brouillon vide) ; s'il
-                                       refuse (422), son message FR est affiché
-                                       tel quel et la seule sortie est le
-                                       générateur complet.
-
-     QJR636 — « concevable » est décidé par le SERVEUR (`?concevable=1`, la
-     table de modifiabilité : brouillon + envoyé, hors agricole et
-     multi-villa) ; aucun filtre de statut ici. */
-  const ouvrirConceptionToiture = useCallback(async () => {
-    if (!leadId) return
-    setChoixDesign(null)
-    setDesignBloque(null)
-
-    let concevables = []
-    try {
-      const res = await ventesApi.getDevis({ lead: leadId, concevable: 1 })
-      const rows = Array.isArray(res?.data) ? res.data : (res?.data?.results ?? [])
-      concevables = rows.filter(Boolean)
-    } catch { concevables = [] }
-
-    if (concevables.length === 1) {
-      navigate(`/ventes/devis/${concevables[0].id}/design`)
-      return
-    }
-    if (concevables.length > 1) {
-      setChoixDesign(concevables)
-      return
-    }
-
-    try {
-      // ACAL1325 — la création peut durer ~50 s : l'écran dit seul le résultat,
-      // jamais le toast global « La connexion a expiré » (comme autoQuote.js).
-      const res = await ventesApi.creerDevisAuto({ lead: leadId }, { suppressErrorToast: true })
-      const nouveau = res?.data?.id
-      if (nouveau) {
-        navigate(`/ventes/devis/${nouveau}/design`)
-        return
-      }
-      setDesignBloque('Devis créé sans identifiant — ouvrez-le depuis la liste des devis.')
-    } catch (err) {
-      if (err?.code === 'ECONNABORTED') {
-        // Délai dépassé : le serveur a pu finir la création (même début de message qu'autoQuote.js).
-        setDesignBloque('Le devis a peut-être été créé : vérifiez la liste des devis avant de réessayer.')
-        return
-      }
-      setDesignBloque(
-        err?.response?.data?.detail
-        || "Impossible de créer un devis pour ce lead — ouvrez le générateur.")
-    }
-  }, [leadId, navigate])
-
-  // Contrat d'action des rails (IdentityRail/ContextRail — autres lanes) :
-  // toutes les sorties/points de mutation passent par ici.
-  const onAction = useCallback((type, payload) => {
-    switch (type) {
-      case 'archive': return doArchive()
-      case 'convert': return setConvertOpen(true)
-      case 'plan': return setPlanOpen(true)
-      case 'signe': return setSigneOpen(true)
-      // LANE Q-C — « Envoyer un questionnaire » (IdentityRail, menu « Plus
-      // d'actions »).
-      case 'questionnaire': return setQuestionnaireOpen(true)
-      // PV22 — le geste résout le devis à calepiner avant de naviguer.
-      // ACAL904 — l'IdentityRail n'émet plus cette action (son entrée « ⋯ »
-      // est remplacée par le bouton « Dessiner le toit ») : la branche reste
-      // servie à qui l'émet encore (LeadWorkspace.toiture3d.test.jsx).
-      case 'toiture-3d':
-        return leaveGuard(() => { ouvrirConceptionToiture() })
-      // EZ5 — le payload reste la CHAÎNE de mode historique ('auto', 'remise',
-      // 'onepage', 'premium', 'edit' — IdentityRail, palette, DevisTab sans
-      // cible) ; il accepte EN PLUS un objet { mode, targetKwc } quand une
-      // puissance cible a été saisie. Aucun appelant existant ne change.
-      // DEV-202611-0061 (13/11/2026) — « Batterie souhaitée » changée puis
-      // « devis automatique » 1 s après : le devis partait AVANT l'autosauvegarde
-      // (debounce 1,5 s) et le serveur lisait l'ancien choix. Le panneau devis
-      // s'ouvre désormais APRÈS le flush de la fiche (leaveGuard, comme
-      // « toiture-3d »).
-      case 'open-devis': {
-        // D-ACAL-154 — un mode nu (rail, palette) reprend la taille tapée, par le
-        // MÊME analyseur que le bouton de l'onglet (devisIntent) ; un objet vient
-        // déjà de l'onglet, avec sa cible.
-        const brut = (payload && typeof payload === 'object') ? payload : devisIntent(payload, kwcCible)
-        const intent = (brut && typeof brut === 'object') ? brut : { mode: brut }
-        // « edit » ouvre le générateur, qui a son propre champ kWc.
-        if (cibleRefusee && intent.mode !== 'edit') {
-          return window.dispatchEvent(new CustomEvent('lw:show-kwc-cible'))
-        }
-        return leaveGuard(() => {
-          setDevisKwc(intent.targetKwc || null)
-          setDevisPanel(intent.mode || 'auto')
-        })
-      }
-      // ALEA55 — `payload` = id du devis, ou { id, pdf: 'onepage' | 'full' | 'final' }
-      // (format choisi ; 'final' = Premium + modalités de paiement + RIB).
-      case 'view-devis': {
-        const cible = (payload && typeof payload === 'object') ? payload : { id: payload }
-        setPanelDevisId(cible.id)
-        setPanelPdf(cible.pdf || null)
-        return setDevisPanel('view')
-      }
-      // QJR534 — « Modifier » une carte devis : ouvre le panneau en phase
-      // `edit` SUR CE devis (existingDevisId), plus un nouveau devis.
-      case 'edit-devis': setPanelDevisId(payload); return setDevisPanel('edit')
-      // LW16-wire — édition rapide du rail (responsable/relance) : un simple
-      // SET_FIELD, débouncé/flushé par le moteur comme toute autre frappe.
-      case 'set-field': return setField(payload.key, payload.value)
-      // LW16-wire — StageControl (transitions non-SIGNED) : passe TOUJOURS par
-      // le moteur `changeStage` (flush-puis-PATCH dédié) ; un recul de funnel
-      // refusé (400) surface un toast — géré à l'INTÉRIEUR de `changeStage`
-      // (useLeadDraft.js).
-      // ORDRE FONDATEUR 2026-08-01 — un recul est désormais possible, sous
-      // confirmation. La QUESTION se pose ici et pas dans StageControl, qui
-      // reste ce que son contrat annonce — un déclencheur qui ne patche jamais.
-      case 'change-stage': return changeStageConfirme(payload)
-      // 'apply-card' : volontairement inerte pour l'instant (hors périmètre).
-      // Un `refresh` générique ne change pas la relance : fiche + historique seulement, aucun bump
-      // de `relanceVersion` (il relirait la frise et les étapes pour rien).
-      case 'refresh': { const relu = draft.refreshServer(leadId); refreshHistorique(); return relu }
-      // MRY15 — raccourcis du menu « ⋯ » du rail identité (contrat
-      // PerduPopover : jamais de crmApi direct dans le rail, il passe
-      // toujours par onAction). Cadence par défaut 'contact' — le choix
-      // complet (contact/après devis/réveil) vit dans la section Suivi
-      // commercial (SectionPipeline), plus visible pour un geste réfléchi.
-      // F4 — bump `relanceVersion` EN PLUS de refreshServer() : ce raccourci
-      // vit hors SectionPipeline, son compteur local `friseReload` ne peut
-      // donc pas le voir — sans ce bump la frise de la fiche (CadenceFrise)
-      // restait figée après un geste pris ICI.
-      // Geste fait ailleurs (recontact d'un lead Froid) : recharge fiche + frise.
-      case 'cadence-refresh': apresGesteRelance(); return undefined
-      case 'relance-cadence': {
-        if (!leadId) return undefined
-        return toastPromise(
-          crmApi.initialiserRelance(leadId, { cadence: 'contact' })
-            .then(() => apresGesteRelance()),
-          {
-            loading: 'Relance de la cadence…',
-            success: 'Cadence relancée.',
-            error: 'Relance de la cadence impossible.',
-          },
-        ).catch(() => {})
-      }
-      case 'relance-arreter': {
-        if (!leadId) return undefined
-        return demanderSaisie('Arrêter la cadence', "Motif d'arrêt de la cadence").then((motif) => {
-          if (!motif) return undefined
-          return toastPromise(
-            crmApi.arreterCadence(leadId, { motif })
-              .then(() => apresGesteRelance()),
-            {
-              loading: 'Arrêt de la cadence…',
-              success: 'Cadence arrêtée.',
-              error: 'Arrêt de la cadence impossible.',
-            },
-          ).catch(() => {})
-        })
-      }
-      case 'close': return leaveGuard(onClose)
-      default: return undefined
-    }
-  }, [doArchive, leaveGuard, onClose, setField, leadId, kwcCible, cibleRefusee,
-    changeStageConfirme, ouvrirConceptionToiture, demanderSaisie, apresGesteRelance, refreshHistorique, draft])
+  const {
+    onAction, apresGesteRelance, apresSigne, relanceVersion, archiveBusy,
+    devisPanel, setDevisPanel, panelDevisId, setPanelDevisId, devisKwc, setDevisKwc,
+    panelPdf, setPanelPdf, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
+    signeOpen, setSigneOpen, planOpen, setPlanOpen, convertOpen, setConvertOpen,
+    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie, relanceMenu,
+  } = useActionsFiche({
+    draft, state, mode, leadId, leadArchived, leadNom, variant, initialDevis,
+    refreshHistorique, changeStageConfirme, onClose, onSaved,
+  })
 
   // ── File de rafale (◀▶ + J/K), gardée par leaveGuard (draft flushé) ───────
   const queueIndex = (leadsQueue && mode === 'edit')
@@ -660,12 +364,16 @@ export default function LeadWorkspace({
   }, [mode, leadId, loadFresh, ficheLue])
   const { showSkeleton } = useDelayedLoading(leadLoading)
 
+  // L5F-246 — préparés après l'affichage, jamais avant l'étape.
+  const ficheAffichee = mode === 'edit' && !!state.server
+  useEffect(() => (ficheAffichee ? prechargerPanneaux() : undefined), [ficheAffichee])
+
   // ── LW26 : actions contextuelles ⌘K tant que CE lead est ouvert ───────────
   // `taqinor:lead-workspace-actions` (posé/retiré au mount/unmount, motif de
   // `taqinor:command-palette` déjà en place) — providers/CommandPalette.jsx
   // les fusionne dans sa propre liste. « Envoyer les devis WhatsApp » et
   // « Épingler une note » n'ont pas ENCORE de surface concrète tant que le
-  // rail contexte (LW19-LW21, ContextRail toujours un placeholder à ce jour)
+  // rail contexte (LW19-LW21, CorpsFiche)
   // n'a pas ses onglets — même patron d'événement `lw:open-*` que le
   // raccourci « n » ci-dessous, DOCUMENTÉ pour cette lane-là (voir rapport).
   const oppose = leadOppose(state)
@@ -731,12 +439,13 @@ export default function LeadWorkspace({
   // (`a` archiver RETIRÉ — incident 02/10/2026, voir doArchive.) `d` focus le
   // picker Responsable de l'IdentityRail (hook DOM stable `.ap-trigger` —
   // fichier d'une autre lane, jamais importé), `n` bascule Historique +
-  // focus composer (événement `lw:open-note-composer`, ContextRail — LW19-21
+  // focus composer (événement `lw:open-note-composer`, CorpsFiche — LW19-21
   // — DOIT écouter ; au téléphone, `NoteFeuille`). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
   const focusedHandlers = useMemo(() => ({
-    d: () => { document.querySelector('.ap-trigger')?.focus() },
+    // L5F-216 — le responsable de CETTE fiche : la liste derrière a aussi des `.ap-trigger`.
+    d: () => { rootRef.current?.querySelector('#lf-owner .ap-trigger')?.focus() },
     n: () => { window.dispatchEvent(new CustomEvent('lw:open-note-composer', { detail: { leadId } })) },
   }), [leadId])
   // `scopeRef` : les touches se taisent dès qu'un satellite (panneau devis,
@@ -748,6 +457,8 @@ export default function LeadWorkspace({
 
   // ── Création : le formulaire rapide (défauts VX93, « créer un autre ») ────
   const [saving, setSaving] = useState(false)
+  // Les bandeaux tardifs se posent sous Énergie, colonne de droite (CorpsFiche).
+  const [emplacementBandeaux, setEmplacementBandeaux] = useState(null)
   const [creerUnAutre, changerCreerUnAutre] = useCreerUnAutre(CREER_UN_AUTRE_KEY, mode === 'create')
   const [savedConfirm, setSavedConfirm] = useState(false)
   const savedConfirmTimer = useRef(null)
@@ -756,23 +467,15 @@ export default function LeadWorkspace({
   const CREATE_FORM_ID = 'lw-create-form'
   const handleCreateSubmit = async (e) => {
     e.preventDefault()
-    // Validation client identique à LeadForm (nom requis, email regex,
-    // perdu→motif requis). SIGNED est structurellement impossible en création
-    // (pas de StageControl, stage=NEW par défaut).
-    const ve = {}
-    if (!String(field('nom') || '').trim()) ve.nom = 'Nom requis'
-    const email = String(field('email') || '').trim()
-    if (email && !EMAIL_RE.test(email)) ve.email = 'Email invalide'
-    if (field('perdu') && !String(field('motif_perte') || '').trim()) {
-      ve.motif_perte = 'Indiquez le motif de perte'
-    }
+    // Validation client : règle pure `validationCreation.js`.
+    const ve = validerCreation(field)
     if (Object.keys(ve).length) { setErrors(ve); return }
     setSaving(true)
     try {
-      await dispatch(createLead(draft.createPayload())).unwrap()
+      const cree = await dispatch(createLead(draft.createPayload())).unwrap()
       rememberVille(field('ville')) // VX93 — mémorise la ville pour le prochain lead
-      onSaved?.()
       if (creerUnAutre) {
+        onSaved?.()
         // Reset COMPLET vers les défauts VX93 frais (owner=moi, ville mémorisée,
         // canal walk_in) — customData INCLUS (parité LW4, purgé par LOAD_LEAD) —
         // puis refocus #lf-nom, au lieu de fermer.
@@ -783,6 +486,9 @@ export default function LeadWorkspace({
         savedConfirmTimer.current = setTimeout(() => setSavedConfirm(false), 2000)
         setTimeout(() => document.getElementById('lf-nom')?.focus(), 0)
       } else {
+        // L5F-184 — la page apprend d'abord la création (elle note le lead créé), PUIS le formulaire se ferme :
+        // c'est à la fermeture qu'elle ouvre la fiche du lead créé. Le lead créé passe aussi en 3e argument.
+        onSaved?.(undefined, undefined, { cree })
         onClose?.()
       }
     } catch (err) {
@@ -800,16 +506,8 @@ export default function LeadWorkspace({
     ? `Lead — ${getField(state, 'nom') || ''} ${getField(state, 'prenom') || ''}`.trim()
     : 'Nouveau lead'
 
-  // LW34 — barre-pouce mobile (Appeler · WhatsApp · Note) : même résolution
-  // téléphone que IdentityRail.jsx (callPhone/waPhone — mêmes deux lignes),
-  // dupliquée ici à dessein : deux dérivations de présentation indépendantes
-  // du même state, pas une logique métier partagée (aucune mutation).
-  const telephoneWs = (getField(state, 'telephone') || '').trim()
-  const whatsappWs = (getField(state, 'whatsapp') || '').trim()
-  const callPhone = telephoneWs || whatsappWs
-  const waPhone = normalizePhoneE164(whatsappWs || telephoneWs)
-  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
-    : (!waPhone ? 'Numéro de téléphone invalide' : null)
+  // LW34 — barre-pouce mobile (Appeler · WhatsApp · Note), mêmes numéros que le rail.
+  const { callPhone, waPhone, raisonNumero } = contact
 
   const bandeauExemple = leadExemple && (
     <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(undefined, leadId); onClose?.() }} />
@@ -817,65 +515,37 @@ export default function LeadWorkspace({
 
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
   const renderBody = (TitleComp) => (
-    <div className="lw-root" ref={rootRef}>
-      <header className="lw-topbar">
-        <div className="lw-topbar-left">
-          {mode === 'edit' && leadsQueue && (
-            <span className="lw-nav">
-              <IconButton
-                label="Lead précédent (touche K)" variant="ghost" size="icon-sm"
-                disabled={!prevInQueue} onClick={() => goToLead(prevInQueue)}
-              >
-                ◀
-              </IconButton>
-              {queueIndex >= 0 && (
-                <span className="lw-nav-pos">{queueIndex + 1}{leadsQueueComplete ? ` / ${leadsQueue.length}` : ''}</span>
-              )}
-              <IconButton
-                label="Lead suivant (touche J)" variant="ghost" size="icon-sm"
-                disabled={!nextInQueue} onClick={() => goToLead(nextInQueue)}
-              >
-                ▶
-              </IconButton>
-            </span>
-          )}
-          {/* createElement explicite : le pipeline compilateur+no-unused-vars
-              perd la référence du paramètre quand il est utilisé comme balise
-              JSX dynamique (faux positif « TitleComp is never used ») —
-              l'appel de fonction direct est, lui, toujours compté. */}
-          {createElement(
-            TitleComp,
-            { className: 'modal-title lw-title' },
-            nomTitre,
-            (mode === 'edit' && lead?.is_archived)
-              ? <span key="arch" className="lw-archived-badge">Archivé</span>
-              : null,
-          )}
-        </div>
-        <div className="lw-topbar-right">
-          {/* LW34 — 768-1023 : le rail contexte quitte la grille (2 colonnes
-              seulement) ; ce bouton l'ouvre en Sheet côté droit (patron
-              LeadDevisPanel). Absent en dehors de ce palier — aucun état mort
-              dans le DOM desktop/mobile. */}
-          {mode === 'edit' && isTablet && (
-            <Button
-              type="button" variant="ghost" size="sm" className="lw-context-toggle"
-              onClick={() => setContextSheetOpen(true)}
-            >
-              Contexte
-            </Button>
-          )}
-          {mode === 'edit' && (
+    <div className="lw-root crm-jetons" ref={rootRef}>
+      {mode === 'edit' ? (
+        <BandeauFiche
+          state={state} users={users} contact={contact} onAction={onAction} archiveBusy={archiveBusy}
+          TitleComp={TitleComp} onFermer={requestClose} pleinePage={variant === 'page'}
+          file={leadsQueue?.length && queueIndex >= 0 ? {
+            rang: queueIndex + 1, total: leadsQueueComplete ? leadsQueue.length : null,
+            precedent: prevInQueue, suivant: nextInQueue, onAller: goToLead,
+          } : null}
+          etat={(
             <SaveChip
-              saveState={saveState}
-              saveError={state.saveError}
-              errorField={primaryErrorField}
+              etat={draft.etatEnregistrement}
+              // L5F-198 — le moteur nomme le champ sans lire la case : le même nom qu'à l'écran.
+              saveError={state.saveError?.replace(
+                fieldLabels.facture_hiver.label, libelleChamp('facture_hiver', getField(state, 'ete_differente')))} lue={!leadLoading && !state.nonRelue}
               onRetry={draft.retry}
+              renvoyable={!seulNomVide(state, errors)}
             />
           )}
-          <button type="button" className="modal-close" onClick={requestClose} aria-label="Fermer">✕</button>
-        </div>
-      </header>
+        />
+      ) : (
+        <header className="lw-topbar">
+          <div className="lw-topbar-left">
+            {/* createElement explicite : une balise JSX dynamique passe pour inutilisée au lint. */}
+            {createElement(TitleComp, { className: 'modal-title lw-title' }, nomTitre)}
+          </div>
+          <div className="lw-topbar-right">
+            <button type="button" className="modal-close" onClick={requestClose} aria-label="Fermer">✕</button>
+          </div>
+        </header>
+      )}
 
       {/* A4-06 — au téléphone le bandeau est dans le corps qui défile (plus bas). */}
       {!(isMobile && mode === 'edit') && bandeauExemple}
@@ -887,18 +557,16 @@ export default function LeadWorkspace({
         </div>
       )}
 
-      {state.stale && (
-        <div role="alert" className="lw-banner lw-banner--warning">
-          <span>
-            Modifié par {state.stale.theirs || 'un autre utilisateur'} pendant votre édition —
-            {' '}vérifiez avant d&apos;enregistrer.
-          </span>
-          <span className="lw-banner-actions">
-            <Button type="button" size="sm" variant="outline" onClick={draft.dismissStale}>Revoir</Button>
-            <Button type="button" size="sm" variant="outline" onClick={draft.saveAnyway}>Enregistrer quand même</Button>
-          </span>
-        </div>
-      )}
+      {/* L5F-280 — un champ changé ici et ailleurs : montré, jamais écrasé. */}
+      <BandeauConflit
+        conflits={draft.conflits} users={users} onPrendre={draft.prendreLaSienne}
+        eteDifferente={!!getField(state, 'ete_differente')}
+        onGarder={(champ) => {
+          // L'étape se rejoue par le même geste que le menu (confirmation de recul comprise).
+          const rejouer = draft.garderLaMienne(champ)
+          if (rejouer?.stage) changeStageConfirme(rejouer.stage)
+        }}
+      />
 
       {/* MAJEUR2 — une fiche qui n'a pas pu être relue ne reste jamais périmée en silence. */}
       {mode === 'edit' && state.nonRelue && (
@@ -922,121 +590,84 @@ export default function LeadWorkspace({
             onSubmit={handleCreateSubmit}
             refData={{
               users, tagOptions, motifOptions,
-              leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested,
+              leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested, doublonsEnDirect,
             }}
           />
         </div>
       ) : (
-        // LW25 — squelette EN FORME de la vraie grille (rail identité :
-        // avatar + 3 lignes ; centre : 2 cartes ; rail contexte : texte),
-        // crossfade via FadeSwap. LW45 — commentaire corrigé : seul le
-        // bandeau (`nomTitre`, header ci-dessus) est VRAIMENT hors de cette
-        // zone body et reste visible pendant le chargement. L'IdentityRail
-        // est lui DANS le FadeSwap (children ci-dessous) — masqué comme le
-        // reste du corps tant que `showSkeleton` est vrai, remplacé par son
-        // propre squelette (avatar + 3 lignes) le temps du GET détail.
-        // Le squelette ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que
-        // l'étape est connue (ligne de la liste), la fiche est lisible et reste à l'écran.
+        // LW25 — squelette en forme de la vraie fiche (étapes et action, puis fil et table).
+        // Il ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que l'étape est
+        // connue (ligne de la liste), la fiche est lisible et reste à l'écran. Le bandeau
+        // est hors de cette zone : il reste visible pendant la lecture. Au téléphone, voir `attenteEtapes`.
         <FadeSwap
-          loading={showSkeleton && !stageCourant}
+          loading={(showSkeleton && !stageCourant) || attenteEtapes}
           className="lw-skeleton-swap"
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">
-              <div className="lw-zone lw-rail-identity lw-skeleton-pane">
-                <SkeletonAvatar />
-                <SkeletonLine />
-                <SkeletonLine />
-                <SkeletonLine />
+              <div className="lw-haut">
+                <div className="lw-piece lw-haut-gauche lw-skeleton-pane">
+                  <SkeletonLine /><SkeletonLine /><SkeletonText lines={3} />
+                </div>
+                <div className="lw-haut-droite lw-skeleton-pane"><SkeletonCard /></div>
               </div>
-              <div className="lw-zone lw-center lw-skeleton-pane lw-skeleton-pane--center">
-                <SkeletonCard />
-                <SkeletonCard />
-              </div>
-              <div className="lw-zone lw-rail-context lw-skeleton-pane">
-                <SkeletonText lines={5} />
+              <div className="lw-bas">
+                <div className="lw-piece lw-bas-gauche lw-skeleton-pane"><SkeletonText lines={8} /></div>
+                <div className="lw-zone lw-bas-droite lw-skeleton-pane">
+                  <div className="lw-piece"><SkeletonCard /></div>
+                  <div className="lw-piece lw-skeleton-pane"><SkeletonText lines={5} /></div>
+                </div>
               </div>
             </div>
           )}
         >
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
-            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
-              onFusion={() => { if (variant !== 'page') onSaved?.() }} />
-            <SectionsPane
-              state={state}
-              setField={setField}
-              errors={errors}
-              mode={mode}
-              focusSection={focusSection}
-              formId={CREATE_FORM_ID}
-              onSubmit={handleCreateSubmit}
-              refData={{
-                users, tagOptions, motifOptions,
-                leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested,
-                // QJ-ARBRE (09/09/2026) — l'arbre « Historique en un coup
-                // d'œil » (SectionPipeline, colonne droite du Suivi
-                // commercial) lit le MÊME historique que TimelineTab —
-                // aucun fetch supplémentaire, même précédence LW30/LW41
-                // (repli chatter_recent du GET lead dans le composant).
-                historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
-                // F4 — voir la déclaration de relanceVersion plus haut.
-                relanceVersion,
-                // MRY32 — la frise de la fiche (CadenceFrise, via
-                // SectionPipeline) fait désormais elle-même Fait/Sauter/
-                // Reporter/WhatsApp sur ses touches compactes : ce callback
-                // lui permet de rafraîchir la FICHE ENTIÈRE (pas seulement
-                // elle-même) — même geste que 'relance-cadence'/'relance-
-                // arreter' ci-dessus (onAction), factorisé ici pour ne pas
-                // dupliquer `draft.refreshServer()` + `setRelanceVersion`.
-                onRelanceChanged: apresGesteRelance,
+            <IdentityRail
+              state={state} onAction={onAction} contact={contact} doublonsEnDirect={doublonsEnDirect}
+              historique={historique} compact={isMobile} onEtape={noterEtape}
+              placeChiffres={isMobile ? placeChiffres : undefined}
+              reloadToken={relanceVersion} onRelanceChanged={apresGesteRelance}
+              onFusion={() => { if (variant !== 'page') onSaved?.() }}
+              emplacementBandeaux={emplacementBandeaux}
+            />
+            <CorpsFiche
+              state={state} users={users} onAction={onAction}
+              historique={historique} historiqueNonLu={historiqueNonLu} refreshHistorique={refreshHistorique}
+              // composer / wa vivent dans le réducteur : le miroir anti-perte couvre aussi la note.
+              dispatch={draft.dispatch} noteEnFeuille={noteEnFeuille}
+              telephone={isMobile} placeChiffres={setPlaceChiffres}
+              kwcCible={kwcCible} onKwcCibleChange={onKwcCibleChange}
+              kwcRefus={kwcRefus} onKwcRefusChange={onKwcRefusChange}
+              poserEmplacementBandeaux={setEmplacementBandeaux}
+              sections={{
+                setField, errors: erreursDesChamps(errors, draft.conflits), focusSection,
+                refData: {
+                  users, tagOptions, motifOptions,
+                  leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined,
+                  suggested: draft.suggested, doublonsEnDirect,
+                  // Le même historique que le fil : aucune lecture de plus.
+                  historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
+                  // F4 — voir la déclaration de relanceVersion plus haut.
+                  relanceVersion, onRelanceChanged: apresGesteRelance,
+                  // La case « Ne plus contacter » passe par la même règle que le menu.
+                  onOpposition: (bloquer) => onAction('opposition', bloquer),
+                  // Une seule fois : sous la prochaine action (fiche d'exemple) ou par « Reporter ».
+                  sansRelance: !!state.server?.exemple || etapeOuverte === leadId,
+                  // N° 9 — la touche montrée par le panneau n'est pas relistée par la frise.
+                  etapeAuPanneau: etapeOuverte === leadId ? etapeAuPanneau : null,
+                },
               }}
             />
-            {/* LW34 — 768-1023 : le rail contexte quitte la grille 2 colonnes,
-                rendu UNE SEULE FOIS (jamais dupliqué — mêmes compteurs
-                Activités/Pièces, même sessionStorage d'onglet) soit ici en
-                ligne (≥1024), soit dans le Sheet ci-dessous (tablette). */}
-            {!isTablet && (
-              <ContextRail
-                state={state}
-                users={users}
-                historique={historique}
-                historiqueNonLu={historiqueNonLu}
-                refreshHistorique={refreshHistorique}
-                onAction={onAction}
-                // Câblage moteur (demande lane 3) : composer/wa vivent dans le
-                // réducteur — le repli local de ContextRail devient inactif et
-                // le miroir sessionStorage anti-perte couvre aussi la note.
-                dispatch={draft.dispatch}
-                noteEnFeuille={noteEnFeuille}
-                kwcCible={kwcCible}
-                onKwcCibleChange={onKwcCibleChange}
-                kwcRefus={kwcRefus}
-                onKwcRefusChange={onKwcRefusChange}
-              />
-            )}
           </div>
         </FadeSwap>
       )}
 
-      {mode === 'edit' && isTablet && (
-        <Sheet open={contextSheetOpen} onOpenChange={setContextSheetOpen}>
-          <SheetContent side="right" className="lw-context-sheet">
-            <SheetTitle className="sr-only">Contexte du lead</SheetTitle>
-            <ContextRail
-              state={state}
-              users={users}
-              historique={historique}
-              historiqueNonLu={historiqueNonLu}
-              refreshHistorique={refreshHistorique}
-              onAction={onAction}
-              dispatch={draft.dispatch}
-              kwcCible={kwcCible}
-              onKwcCibleChange={onKwcCibleChange}
-              kwcRefus={kwcRefus}
-              onKwcRefusChange={onKwcRefusChange}
-            />
-          </SheetContent>
-        </Sheet>
+      {/* SOUS le corps : l'avis arrive pendant la saisie et ne doit pas faire sauter le champ qu'on remplit. */}
+      {mode === 'edit' && (
+        <BandeauChampsFaux
+          errors={errors} type={getField(state, 'type_installation')} rootRef={rootRef}
+          eteDifferente={!!getField(state, 'ete_differente')}
+        />
       )}
 
       {/* Arrive après le premier affichage : SOUS le corps, pour ne pousser ni la note ni le reste. */}
@@ -1047,16 +678,15 @@ export default function LeadWorkspace({
         </div>
       )}
 
-      {/* LW34 — barre-pouce mobile (<768) : les 3 actions rapides du rail
-          identité (☎/🟢 déjà là, plus « Note ») en sticky bas safe-area,
-          toujours atteignables sans défiler le formulaire. La « Note »
-          émet `lw:open-note-composer`, que `NoteFeuille` écoute au téléphone. */}
+      {/* LW34 — barre du pouce du téléphone, sous le corps qui défile. */}
       {mode === 'edit' && isMobile && !leadLoading && raisonNumero && (
         <p className="lw-raison-numero lw-raison-numero--pouce">{raisonNumero}</p>
       )}
       {mode === 'edit' && isMobile && (
-        <BarrePouce leadId={leadId} callPhone={callPhone} waPhone={waPhone} oppose={oppose}
-          leadExemple={leadExemple} boutonNoteRef={boutonNoteRef} />
+        <BarrePouce
+          leadId={leadId} callPhone={callPhone} waPhone={waPhone} refus={refusWhatsApp(state)}
+          exemple={leadExemple} boutonNoteRef={boutonNoteRef} oppose={oppose}
+        />
       )}
 
       {mode === 'create' && (
@@ -1080,21 +710,37 @@ export default function LeadWorkspace({
   )
 
   // ── Satellites montés hors flux (édition uniquement) ─────────────────────
+  const fermerDevis = () => {
+    setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null)
+    draft.refreshServer(leadId)
+  }
   const satellites = mode === 'edit' && (
     <>
       {devisPanel && (
-        <LeadDevisPanel
-          lead={state.server}
-          mode={devisPanel}
-          existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
-          targetKwc={devisKwc}
-          pdfInitial={panelPdf}
-          onDevisChanged={() => draft.refreshServer(leadId)}
-          onClose={() => { setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null); draft.refreshServer(leadId) }}
-        />
+        // Son propre Suspense : celui de la route masquerait toute la fiche.
+        <Suspense fallback={(
+          <Sheet open onOpenChange={(o) => { if (!o) fermerDevis() }}>
+            <SheetContent side="right" aria-describedby={undefined}>
+              <SheetTitle>Ouverture du devis…</SheetTitle>
+              <Spinner />
+            </SheetContent>
+          </Sheet>
+        )}
+        >
+          <LeadDevisPanelParesseux
+            lead={state.server}
+            mode={devisPanel}
+            existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
+            targetKwc={devisKwc}
+            pdfInitial={panelPdf}
+            onDevisChanged={() => draft.refreshServer(leadId)}
+            onClose={fermerDevis}
+          />
+        </Suspense>
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
+      <DialogueQuestionsRelance relance={relanceMenu} />
       {noteEnFeuille && (
         <NoteFeuille
           key={leadId}
@@ -1138,31 +784,6 @@ export default function LeadWorkspace({
         <QuestionnaireDialog
           lead={state.server}
           onClose={() => setQuestionnaireOpen(false)}
-        />
-      )}
-      {/* PV22 — plusieurs devis concevables : le commercial départage. */}
-      {choixDesign && (
-        <ChoisirDevisPourDesign
-          open
-          devis={choixDesign}
-          description="Ce lead a plusieurs devis à calepiner. Choisissez celui dont la toiture doit être calepinée."
-          onChoisir={(d) => {
-            setChoixDesign(null)
-            navigate(`/ventes/devis/${d.id}/design`)
-          }}
-          onClose={() => setChoixDesign(null)}
-        />
-      )}
-      {/* PV22 — le serveur refuse de dimensionner : son message, son geste. */}
-      {designBloque && (
-        <DevisAutoImpossibleDialog
-          open
-          message={designBloque}
-          onGenerateur={() => {
-            setDesignBloque(null)
-            navigate(`/ventes/devis/nouveau?lead=${encodeURIComponent(leadId)}`)
-          }}
-          onClose={() => setDesignBloque(null)}
         />
       )}
     </>
@@ -1219,4 +840,20 @@ export default function LeadWorkspace({
       {satellites}
     </>
   )
+}
+
+/* L5F-268/269 — ouverte depuis le suivi (`?file=suivi`), la fiche ne suit pas l'ordre d'une autre liste : le suivi ne
+   sert pas encore le sien, donc ni flèches ni J/K. Sauf quand le suivi passe SA file (`fileSuivi`, L5F-269).
+   Sur la page Leads (adresse recollée), la fermer revient au suivi, comme la fiche en pleine page. */
+function FicheAdressee(props) {
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const recollee = lireLienSuivi(params) && !props.fileSuivi
+  const fermer = () => { props.onClose?.(); navigate(CHEMIN_SUIVI) }
+  return <Fiche {...props} {...(recollee && { leadsQueue: null })} {...(recollee && pathname === '/crm/leads' && { onClose: fermer })} />
+}
+
+export default function LeadWorkspace(props) {
+  return useInRouterContext() ? <FicheAdressee {...props} /> : <Fiche {...props} />
 }

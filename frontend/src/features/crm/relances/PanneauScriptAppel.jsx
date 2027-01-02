@@ -32,6 +32,7 @@ import { Badge, Button } from '../../../ui'
 import { toastInfo } from '../../../lib/toast'
 import crmApi from '../../../api/crmApi'
 import fieldLabels from '../workspace/fieldLabels'
+import { versionDe } from '../workspace/draftCore'
 import MessageVisiteDialog from './MessageVisiteDialog'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
@@ -42,7 +43,7 @@ import {
   CONSIGNE_CRENEAU, RAMADAN_PAS_DE_SOIR, JOUR_NON_APPELABLE,
   NON_COMPTE_TITRE, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE,
   VISITE_POINT_EAU_TITRE, VISITE_POINT_EAU_CONSIGNE,
-  VISITE_PRO_TITRE, VISITE_PRO_CONSIGNE,
+  VISITE_PRO_TITRE, VISITE_PRO_CONSIGNE, SEGMENTS_PRO,
 } from './appelGuidance'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
@@ -163,7 +164,7 @@ export default function PanneauScriptAppel({
   const [messageVisitePro, setMessageVisitePro] = useState(false)
   useEffect(() => {
     let active = true
-    if (!actif || !leadId || !['industriel', 'commercial'].includes(segmentPanneau)
+    if (!actif || !leadId || !SEGMENTS_PRO.includes(segmentPanneau)
         || typeof crmApi.getLead !== 'function') {
       queueMicrotask(() => { if (active) setVisitePro(null) })
       return () => { active = false }
@@ -233,7 +234,17 @@ export default function PanneauScriptAppel({
       setEcrites((e) => Object.fromEntries(Object.entries(e).filter(([champ]) => champ !== entree.champ)))
     }
     Promise.resolve()
-      .then(() => crmApi.updateLead(leadId, { [entree.champ]: valeur, ...supplement }))
+      // La version lue de la fiche part avec la réponse : changée entre-temps,
+      // le serveur répond 409 et la saisie reste à l'écran.
+      .then(() => crmApi.getLead(leadId))
+      .then(({ data: fiche }) => {
+        const lue = versionDe(fiche)
+        return crmApi.updateLead(leadId, {
+          [entree.champ]: valeur,
+          ...supplement,
+          ...(lue == null ? {} : { lock_version: lue }),
+        })
+      })
       .then((r) => {
         const data = r?.data
         // Le score est recalculé par le serveur à chaque écriture de fiche
@@ -278,6 +289,8 @@ export default function PanneauScriptAppel({
         setErreurs((e) => ({
           ...e,
           [entree.champ]: messageErreurServeur(entree, donnees)
+            || (statutEcriture === 409 && donnees?.detail
+              && `« ${entree.libelle} » non enregistré : ${donnees.detail}`)
             || `« ${entree.libelle} » : la réponse n’a pas pu être enregistrée — réessayez.`,
         }))
       })

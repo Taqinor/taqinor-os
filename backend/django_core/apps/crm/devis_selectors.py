@@ -38,6 +38,14 @@ def lead_du_devis(devis):
         company_id, getattr(devis, 'client_id', None))
 
 
+def devis_retenu_de(lead, devis=None):
+    """L5F-293 — LE devis retenu du lead (``devis_retenu``), pour les autres
+    applications ; la relation ``lead.devis`` préchargée suffit, sans requête.
+    ``devis`` : les devis du lead déjà choisis par l'appelant."""
+    from .devis_retenu import devis_retenu_du_lead
+    return devis_retenu_du_lead(lead, devis)
+
+
 def ville_effective(lead):
     """QJR586 (contrat QJR506 ``lead_ville_effective.json``) — LA « ville de
     calcul » d'un lead : la ville ERP de RATTACHEMENT (``ville_reference``,

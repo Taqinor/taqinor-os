@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Input } from '../../../ui'
 // Lecture « virgule ou point » : celle du panneau d'appel, pas une seconde.
 import { normaliserSaisie } from '../relances/appelGuidance'
+import ValeurLue from './ValeurLue'
+import { decimalLu } from './lectureValeur'
 
 /* Un `type="number"` lit « 60,5 » comme 605 dès que la langue du navigateur
    n'est pas le français : les grandeurs DÉCIMALES se saisissent donc en texte.
@@ -37,7 +39,7 @@ const enCours = (texte) => /^-?[.,]?$|^-?\d{1,3}(\s\d{3})*\s\d{1,2}$/.test(texte
    Une saisie refusée rend au champ sa valeur d'avant la frappe : le « 6 » tapé
    en chemin vers « 6,5 » ne s'enregistre pas. */
 export default function ChampDecimal({
-  value, onValue, invalid, onBlur, entier = false, refus: refusPorte, onRefus, ...props
+  value, onValue, invalid, onBlur, entier = false, lu = false, texteLu, refus: refusPorte, onRefus, ...props
 }) {
   const lire = entier ? lireEntier : lireDecimal
   const [brouillon, setBrouillon] = useState(null)
@@ -72,16 +74,21 @@ export default function ChampDecimal({
     setBrouillon(null)
     onBlur?.(e)
   }
+  const champ = (
+    <Input
+      {...props} type="text" inputMode={entier ? 'numeric' : 'decimal'} dir="ltr"
+      invalid={invalid || !!erreur}
+      value={brouillon ?? value ?? ''} onChange={saisir} onBlur={sortir}
+      // « Entrée » dit le refus ; `data-refus` retient l'envoi de l'écran.
+      onKeyDown={(e) => { if (e.key === 'Enter') signaler(); props.onKeyDown?.(e) }}
+      data-refus={erreur || illisible() ? '' : undefined}
+    />
+  )
   return (
     <>
-      <Input
-        {...props} type="text" inputMode={entier ? 'numeric' : 'decimal'} dir="ltr"
-        invalid={invalid || !!erreur}
-        value={brouillon ?? value ?? ''} onChange={saisir} onBlur={sortir}
-        // « Entrée » dit le refus ; `data-refus` retient l'envoi de l'écran.
-        onKeyDown={(e) => { if (e.key === 'Enter') signaler(); props.onKeyDown?.(e) }}
-        data-refus={erreur || illisible() ? '' : undefined}
-      />
+      {/* `lu` (groupes de la fiche) : au repos la décimale se lit formatée ; le champ
+          garde la valeur telle quelle. Les autres écrans gardent le champ nu. */}
+      {lu ? <ValeurLue texte={texteLu ?? String(decimalLu(value ?? ''))}>{champ}</ValeurLue> : champ}
       {erreur && (
         <span role="alert" className="block text-xs text-destructive">
           « {erreur.texte} » {entier ? ': nombre entier attendu' : 'n’est pas un nombre'}

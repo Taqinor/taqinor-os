@@ -597,7 +597,7 @@
         "champ": "decideur",
         "section": null,
         "libelle": "Qui décide",
-        "question": "Question à l'appel : « Qui décide avec vous de ce projet ? » (vide = pas encore posée). Renseigné à « avec le conjoint / la famille » ou « avec un associé / la direction », il pose l’étiquette « Décision à plusieurs » qui pilote la touche du dimanche en famille. Question ORALE uniquement : jamais dans le questionnaire envoyé au client.",
+        "question": "Question à l'appel : « Qui décide avec vous de ce projet ? » (vide = pas encore posée). Renseigné à « avec le conjoint / la famille » ou « avec un associé / la direction », il pose l’étiquette « Décision à plusieurs » qui pilote l’étape du dimanche en famille. Question ORALE uniquement : jamais dans le questionnaire envoyé au client.",
         "choix": [
           {
             "valeur": "seul",
@@ -770,7 +770,7 @@
       {
         "champ": "facture_hiver",
         "section": null,
-        "libelle": "facture hiver",
+        "libelle": "Facture mensuelle (MAD/mois)",
         "question": "Question à l'appel : « Combien payez-vous d'électricité par mois, à peu près ? Ou combien de kWh, si vous l'avez sous les yeux ? »",
         "choix": null,
         "nature": "nombre"
@@ -1219,7 +1219,7 @@
       {
         "champ": "facture_hiver",
         "section": null,
-        "libelle": "facture hiver",
+        "libelle": "Facture mensuelle (MAD/mois)",
         "question": "Question à l'appel : « Combien de kWh consommez-vous par mois ? Ils sont sur votre facture, avec les heures de pointe, pleines et creuses. »",
         "choix": null,
         "nature": "nombre"
@@ -1645,7 +1645,7 @@
       {
         "champ": "facture_hiver",
         "section": null,
-        "libelle": "facture hiver",
+        "libelle": "Facture mensuelle (MAD/mois)",
         "question": "Question à l'appel : « Combien de kWh consommez-vous par mois ? Ils sont sur votre facture, avec les heures de pointe, pleines et creuses. »",
         "choix": null,
         "nature": "nombre"
@@ -2071,7 +2071,7 @@
       {
         "champ": "facture_hiver",
         "section": null,
-        "libelle": "facture hiver",
+        "libelle": "Facture mensuelle (MAD/mois)",
         "question": "Question à l'appel : « Combien payez-vous d'électricité par mois, à peu près ? Ou combien de kWh, si vous l'avez sous les yeux ? »",
         "choix": null,
         "nature": "nombre"
@@ -2508,7 +2508,7 @@
       {
         "champ": "facture_hiver",
         "section": null,
-        "libelle": "facture hiver",
+        "libelle": "Facture mensuelle (MAD/mois)",
         "question": "Question à l'appel : « Combien payez-vous d'électricité par mois, à peu près ? Ou combien de kWh, si vous l'avez sous les yeux ? »",
         "choix": null,
         "nature": "nombre"

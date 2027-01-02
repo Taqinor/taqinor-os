@@ -117,22 +117,6 @@
  },
  {
   "actions_map": {
-   "post": "devis_auto"
-  },
-  "motif": "^leads/(?P<pk>[^/.]+)/devis-auto/$",
-  "nom": "lead-devis-auto",
-  "vue": "LeadViewSet"
- },
- {
-  "actions_map": {
-   "post": "devis_auto"
-  },
-  "motif": "^leads/(?P<pk>[^/.]+)/devis-auto\\.(?P<format>[a-z0-9]+)/?$",
-  "nom": "lead-devis-auto",
-  "vue": "LeadViewSet"
- },
- {
-  "actions_map": {
    "post": "discussion_ouverte"
   },
   "motif": "^leads/(?P<pk>[^/.]+)/discussion-ouverte/$",

@@ -17,6 +17,8 @@
 
    Module DOM pur (aucun React) : testable et réutilisable des deux côtés. */
 
+export const EVENEMENT_MONTRER = 'lw:montrer-champ'
+
 /**
  * jumpToField — déplie, amène en vue, puis focalise.
  *
@@ -31,15 +33,24 @@ export function jumpToField({ section, field, root } = {}) {
   const ancre = section ? scope.querySelector(`[data-nav-id="${section}"]`) : null
   if (!ancre && !field) return false
 
+  // L5F-240 — la fiche peut tenir la cible repliée dans une ligne (téléphone) : elle l'ouvre d'abord.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(EVENEMENT_MONTRER, { detail: { section, field } }))
+  }
+
   // (1) DÉPLIER — toujours, et avant tout le reste.
-  const entete = ancre?.querySelector('.lw-section-head')
+  const trouver = () => (field && typeof document !== 'undefined'
+    ? (document.getElementById(field) || document.querySelector(`[data-field-anchor="${field}"]`)) : null)
+  // Un champ déjà sous les yeux (carte Énergie, bandeau) n'ouvre rien ; un champ d'un
+  // groupe fermé ouvre la section qui le PORTE.
+  const champ = trouver()
+  const ferme = champ?.closest('[hidden]')
+  const hote = (ferme && champ.closest('[data-nav-id]')) || ancre
+  const entete = (!champ || ferme) ? hote?.querySelector('.lw-section-head') : null
   if (entete && entete.getAttribute('aria-expanded') === 'false') entete.click()
 
-  // (2) Au frame suivant : le corps de la section vient d'être monté, le champ
-  // n'existait pas encore quand on a cliqué.
   const aller = () => {
-    const el = field && typeof document !== 'undefined'
-      ? (document.getElementById(field) || document.querySelector(`[data-field-anchor="${field}"]`)) : null
+    const el = trouver()
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       el.focus()

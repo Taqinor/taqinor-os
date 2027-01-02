@@ -467,7 +467,7 @@ sortie(1)`)
   }
   for (const passe of PASSES) {
     await charger(v, `/crm/leads/${lv.id}`, passe)
-    await expect(v.p.locator('.lw-rail-triade').first(), `${passe}Viewer : fiche du lead rendue`).toBeVisible(V)
+    await expect(v.p.locator('.lw-bandeau-suivi').first(), `${passe}Viewer : fiche du lead rendue`).toBeVisible(V)
     await expect(v.p.getByText(lv.nom).first(), `${passe}Viewer : fiche de SON lead`).toBeVisible(V)
     await calme(v.p)
     verifier(v, `${passe}Viewer fiche lead`)
@@ -499,5 +499,5 @@ sortie(1)`)
     expect(users.length, `Commercial ${quoi} : liste des responsables remplie`).toBeGreaterThan(0)
     expect(refus(c.reseau), `Commercial ${quoi} : aucune réponse refusée`).toEqual([])
   }
-  await expect(c.p.locator('.lw-rail-triade .ap-trigger').first(), 'Commercial : sélecteur « Responsable » de la fiche').toBeVisible(V)
+  await expect(c.p.locator('.lw-bandeau-suivi .ap-trigger').first(), 'Commercial : sélecteur « Responsable » de la fiche').toBeVisible(V)
 })

@@ -177,7 +177,7 @@ def appliquer_champ_automatique(lead, champ, valeur, user=None):
     creer_activite(
         company=lead.company, lead=lead, user=user,
         kind=LeadActivity.Kind.MODIFICATION, field=champ,
-        field_label=_activity.TRACKED_FIELDS.get(champ, champ),
+        field_label=_activity.libelle_du_champ(champ, lead) or champ,
         old_value=_activity._display(lead, champ, ancien),
         new_value=_activity._display(lead, champ, propre))
     if champ == 'relance_date':
@@ -238,6 +238,15 @@ def facture_au_mois(montant, periodicite):
     return quantize_mad(Decimal(str(montant)) / Decimal(mois))
 
 
+#: Libellés écrits dans l'historique avant le 01/01/2027 : toujours lisibles.
+_ANCIENS_LIBELLES_PARCAGE = {
+    'Injoignable': 'injoignable',
+    'Pas maintenant (sans date)': 'pas_maintenant_sans_date',
+    'Trop cher': 'trop_cher',
+    'Acheté ailleurs': 'achete_ailleurs',
+}
+
+
 def _valeur_de_parcage(champ, affichee):
     """La valeur de colonne derrière un affichage de chatter (``_display``).
     Lève ``ValueError`` si elle est illisible : on ne devine jamais un parcage."""
@@ -248,6 +257,8 @@ def _valeur_de_parcage(champ, affichee):
     for cle, libelle in Lead._meta.get_field(champ).choices:
         if affichee in (libelle, cle):
             return cle
+    if champ == 'parc_raison' and affichee in _ANCIENS_LIBELLES_PARCAGE:
+        return _ANCIENS_LIBELLES_PARCAGE[affichee]
     raise ValueError(f'{champ} illisible au chatter : {affichee!r}')
 
 
@@ -291,6 +302,69 @@ def defaire_parcage_du_froid(lead, user=None):
     from .cadence_reperes import MOTIF_PASSE_EN_FROID
     rouvrir_touches_arretees(
         lead, user, motif=MOTIF_PASSE_EN_FROID, depuis=mouvement.created_at)
+
+
+def annuler_passage_au_froid(lead, user):
+    """Demande 6 du suivi (L5S-089) — défait le DERNIER passage au Froid de
+    ``lead``, fait par la fiche, le lot ou le suivi : étape, parcage d'avant et
+    relances arrêtées reviennent, l'historique le dit. Tout ou rien, sous verrou.
+
+    Rend ``True`` si le passage est défait. ``False``, et rien n'est écrit, quand
+    il ne peut pas l'être : la fiche n'est plus au Froid, elle est perdue, elle y
+    est née, ou elle venait de « Signé » (la signature est déjà défaite).
+    L'appelant décide du délai pendant lequel il propose ce geste."""
+    from django.db import transaction
+
+    from . import stages
+    with transaction.atomic():
+        fiche = Lead.objects.select_for_update().get(
+            pk=lead.pk, company_id=lead.company_id)
+        mouvement = (LeadActivity.objects.filter(
+            lead=fiche, kind=LeadActivity.Kind.MODIFICATION, field='stage')
+            .order_by('-created_at', '-id').first())
+        cles = {texte: cle for cle, libelle in stages.STAGE_LABELS.items()
+                for texte in (cle, libelle)}
+        if (mouvement is None or fiche.perdu or fiche.stage != stages.COLD
+                or cles.get(mouvement.new_value) != stages.COLD):
+            return False
+        etape = cles.get(mouvement.old_value)
+        if etape in (None, stages.COLD, stages.SIGNED):
+            return False
+        ancienne = Lead.objects.get(pk=fiche.pk)
+        fiche.stage = etape
+        enregistrer_geste(fiche, user, ['stage'])
+        defaire_parcage_du_froid(fiche, user)
+        _rendre_parcage_du_moteur(fiche, mouvement)
+        journaliser_modification(
+            ancienne, fiche, user, lambda _libelle, effet, *args: effet(*args))
+    lead.refresh_from_db()
+    return True
+
+
+def _rendre_parcage_du_moteur(lead, mouvement):
+    """Le parcage d'avant quand ``parquer_lead`` a tout écrit (lot, suivi) : SA
+    ligne ``parc_raison`` est juste avant celle de l'étape, et ne dit que la
+    raison. L'état s'en déduit ; la date d'une veille n'y est pas, donc une
+    veille n'est pas rendue (aucune date devinée) : le parcage est vidé."""
+    from .fiche_funnel import ETAT_PAR_RAISON
+
+    ligne = (LeadActivity.objects.filter(
+        lead=lead, kind=LeadActivity.Kind.MODIFICATION, pk__lt=mouvement.pk)
+        .order_by('-pk').first())
+    if ligne is None or not ligne.bulk or ligne.field != 'parc_raison':
+        return
+    try:
+        if _valeur_de_parcage('parc_raison', ligne.new_value) != lead.parc_raison:
+            return
+        raison = _valeur_de_parcage('parc_raison', ligne.old_value)
+    except ValueError as exc:
+        logger.warning('Parcage non restauré (lead #%s) : %s', lead.pk, exc)
+        return
+    if ETAT_PAR_RAISON.get(raison) == 'standby':
+        raison = None
+    lead.parc_raison, lead.parc_etat = raison, ETAT_PAR_RAISON.get(raison)
+    lead.parc_jusqu_au = None
+    lead.save(update_fields=['parc_raison', 'parc_etat', 'parc_jusqu_au'])
 
 
 def appliquer_bascules_fiche(old, new_lead, user):
@@ -443,7 +517,7 @@ class ReportToucheEchoue(APIException):
     (écriture du lead + chatter + report) est annulée, RIEN n'est écrit, et la
     réponse le dit explicitement (jamais un 200 sur un état divergent)."""
     status_code = 500
-    default_detail = ('Le report de la prochaine touche a échoué : rien n’a '
+    default_detail = ('Le report de la prochaine étape a échoué : rien n’a '
                       'été enregistré. Réessayez.')
     default_code = 'report_touche_echoue'
 
@@ -474,6 +548,32 @@ def lire_heure_du_rappel(data, validated_data, parse_rappel):
     return brut_heure, quand_rappel
 
 
+#: L5F-067 — les champs d'un geste commercial, écrits par ``enregistrer_geste``.
+GESTES = ('stage', 'owner', 'priorite', 'canal', 'tags', 'perdu',
+          'motif_perte', 'relance_date')
+
+
+def enregistrer_geste(lead, user, champs, *, ecrire=None):
+    """L5F-067 — LA porte d'écriture d'un geste humain sur un lead (étape,
+    responsable, priorité, canal, étiquettes, perdu et son motif, relance),
+    que la fiche, l'action en masse ou l'assistant le demande.
+
+    Signe l'écriture comme la fiche : auteur, date de modification, ``champs``
+    marqués « saisis à la main » (AMET23). Puis enregistre les seules colonnes
+    touchées, ou laisse ``ecrire`` le faire (le PATCH a son sérialiseur)."""
+    from apps.records.provenance import marquer_saisie_humaine
+
+    champs = list(champs)
+    lead.updated_by = user
+    if champs:
+        marquer_saisie_humaine(lead, champs)
+    if ecrire is not None:
+        ecrire()
+        return
+    lead.save(update_fields=[
+        *champs, 'updated_by', 'saisies_humaines', 'date_modification'])
+
+
 def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
     """Ajuste les valeurs validées et rend les colonnes à écrire."""
     vd = serializer.validated_data
@@ -495,6 +595,9 @@ def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
                 and normalize_phone(vd['telephone'])
                 != normalize_phone(old.telephone)):
             vd['whatsapp'] = vd['telephone']
+    # L5F-071 — rouvrir un lead perdu retire son motif, comme l'action en masse.
+    if old.perdu and vd.get('perdu') is False and old.motif_perte:
+        vd.setdefault('motif_perte', None)
     ecrits = set(vd.keys()) | serializer.colonnes_du_marqueur(vd)
     if user.company_id:
         ecrits.add('company')  # forcée côté serveur (TenantMixin)
@@ -535,7 +638,7 @@ def journaliser_modification(old, new_lead, user, best_effort):
 
 def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
     """Reporte la prochaine touche quand le PATCH a déplacé le rappel."""
-    from .cadence_plan import reporter_prochaine_touche
+    from .report_touche import ReportToucheRefuse, reporter_depuis_la_fiche
 
     # MRY10 — UN SEUL système de rappel. Le rival historique
     # (`CallLogPopover`, qui PATCHe `relance_date` seul) reste
@@ -550,13 +653,10 @@ def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
             and new_lead.relance_date
             and new_lead.relance_date != old.relance_date):
         try:
-            reporter_prochaine_touche(
-                new_lead, user,
-                quand_rappel or new_lead.relance_date)
-        except Exception as exc:
-            _fiches_logger.warning(
-                'ALEA30: report de touche échoué sur le lead #%s — '
-                'PATCH annulé', new_lead.pk, exc_info=True)
+            reporter_depuis_la_fiche(
+                new_lead, user, quand_rappel or new_lead.relance_date,
+                annule='PATCH annulé')
+        except ReportToucheRefuse as exc:
             raise ReportToucheEchoue() from exc
 
 
@@ -655,8 +755,8 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
     from django.db import transaction
 
     from . import activity
-    from .cadence_plan import reporter_prochaine_touche
     from .leads_premier_contact import marquer_premier_contact
+    from .report_touche import ReportToucheRefuse, reporter_depuis_la_fiche
     with transaction.atomic():
         act = activity.creer_activite(
             lead=lead,
@@ -671,11 +771,9 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
         marquer_premier_contact(lead)
         if quand is not None:
             try:
-                reporter_prochaine_touche(lead, user, quand)
-            except Exception as exc:
-                _fiches_logger.warning(
-                    'ALEA30: report de touche échoué sur le lead #%s — '
-                    'interaction annulée', lead.pk, exc_info=True)
+                reporter_depuis_la_fiche(
+                    lead, user, quand, annule='interaction annulée')
+            except ReportToucheRefuse as exc:
                 raise ReportToucheEchoue() from exc
     return act
 
@@ -755,9 +853,11 @@ def lead_valider_etape(serializer, attrs, *, undo, confirme_recul):
             # ACVI9 — le Froid passe par ``parquer_lead`` (voir ``update``),
             # raison exigée ; annuler un mouvement ne parque pas.
             from . import stages as stage_mod
+            from .fiche_funnel import REFUS_FROID_FICHE_SIGNEE, refus_mise_au_froid
+            if target == stage_mod.COLD and current == stage_mod.SIGNED:
+                raise ConflitEtat({'stage': [REFUS_FROID_FICHE_SIGNEE]})
             if target == stage_mod.COLD and not (
                     undo and serializer._undo_of_last_stage_change(current, target)):
-                from .fiche_funnel import refus_mise_au_froid
                 raison = (serializer.initial_data or {}).get('parc_raison')
                 refus = refus_mise_au_froid(serializer.instance, raison)
                 if refus:

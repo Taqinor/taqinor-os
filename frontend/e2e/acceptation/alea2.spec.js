@@ -114,7 +114,7 @@ sortie(dict(lead=l.id, co=co.id))`)
   }
   // Fiche après autosave.
   await p.goto(`/crm/leads/${ids.lead}`)
-  await p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click({ timeout: 60_000 })
+  await p.locator('button[data-groupe="devis"]').click({ timeout: 60_000 })
   await expect(p.getByTestId('lw-devis-auto-bloque'), 'fiche : bloqué').toBeDisabled({ timeout: 60_000 })
   // Persistance : relire liste et fiche ⇒ même blocage.
   expect((await lireJson(await ctx.request.get(`${API}/crm/leads/${ids.lead}/`, T), 'fiche')).devis_auto?.catalogue_ci?.pret).toBe(false)

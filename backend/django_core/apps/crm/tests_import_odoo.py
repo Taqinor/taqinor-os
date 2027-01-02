@@ -126,6 +126,16 @@ class TestCsvImport(ImportOdooBase):
         self.assertEqual(gamma.stage, 'QUOTE_SENT')
         self.assertEqual(gamma.telephone, '0612000003')
 
+    def test_import_ne_touche_pas_l_etape_d_une_fiche_signee(self):
+        lead = Lead.objects.create(
+            company=self.company, nom='Signée', stage=stages.SIGNED,
+            external_system='odoo', external_id='900')
+        path = self._file('.json', '[{"id": 900, "contact_name": "Signée", '
+                                   '"stage_id": "Cold", "city": "Rabat"}]')
+        call_command('import_odoo_leads', path, '--company', self.company.slug)
+        lead.refresh_from_db()
+        self.assertEqual((lead.stage, lead.ville), (stages.SIGNED, 'Rabat'))
+
     def test_rerun_same_file_is_idempotent(self):
         path = self._file('.csv', CSV_EXPORT)
         call_command('import_odoo_leads', path, '--company', self.company.slug)

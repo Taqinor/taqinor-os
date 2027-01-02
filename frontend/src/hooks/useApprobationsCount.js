@@ -21,10 +21,26 @@ import notificationsApi from '../api/notificationsApi'
 
 const POLL_MS = 30 * 1000
 
+// L5F-161 — la cloche et le menu sont montés ensemble : ils partagent la lecture en
+// cours au lieu d'en envoyer une chacun. Rien n'est gardé après la réponse.
+let enCours = null
+let montes = 0
+const lireUneFois = () => {
+  if (!enCours) {
+    const lecture = notificationsApi.attentionSummary().finally(() => { if (enCours === lecture) enCours = null })
+    enCours = lecture
+  }
+  return enCours
+}
+
 // Une décision enregistrée, où que ce soit, fait relire CHAQUE compteur monté
-// (menu, cloche, bandeau) : sinon le menu gardait l'ancien nombre 30 s.
+// (menu, cloche, bandeau) : sinon le menu gardait l'ancien nombre 30 s. La lecture
+// en cours date d'avant la décision : elle est lâchée, les compteurs en partagent une neuve.
 const DECISION_EVENT = 'taqinor:approbation-decidee'
-export const signalerDecision = () => window.dispatchEvent(new Event(DECISION_EVENT))
+export const signalerDecision = () => {
+  enCours = null
+  window.dispatchEvent(new Event(DECISION_EVENT))
+}
 
 /**
  * @returns {{ total: number, loading: boolean, error: boolean }}
@@ -42,6 +58,7 @@ export function useApprobationsCount() {
 
   useEffect(() => {
     aliveRef.current = true
+    montes += 1
 
     const load = () => {
       // Ne sonde pas un onglet masqué (économie réseau) ; le prochain sondage
@@ -49,7 +66,7 @@ export function useApprobationsCount() {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       const lecture = ++derniere.current
       const aJour = () => aliveRef.current && lecture === derniere.current
-      notificationsApi.attentionSummary()
+      lireUneFois()
         .then((r) => {
           if (!aJour()) return
           setTotal(r.data?.approbations ?? 0)
@@ -74,6 +91,8 @@ export function useApprobationsCount() {
 
     return () => {
       aliveRef.current = false
+      montes -= 1
+      if (montes === 0) enCours = null // une lecture bloquée ne suit pas l'écran suivant
       clearInterval(iv)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener(DECISION_EVENT, load)

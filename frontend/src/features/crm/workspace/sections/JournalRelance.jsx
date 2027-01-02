@@ -10,9 +10,8 @@
 // (constante serveur `JOURNAL_TYPES`), sa cause de `cause`, son auteur de
 // `par` — l'écran ne devine JAMAIS depuis un texte libre.
 //
-// Distinct de `ArbreHistorique` juste à côté (le chatter CONDENSÉ du client,
-// données déjà chargées par le shell) : ici c'est le PLAN DE RELANCE qui parle,
-// avec ses causes, et c'est une lecture serveur dédiée.
+// Il se lit dans le fil du lead, fermé par défaut (`TimelineTab`) : ici c'est le
+// PLAN DE RELANCE qui parle, avec ses causes, par une lecture serveur dédiée.
 //
 // CAD142 (round 2, 23/09/2026) — les visites ne sont PAS un type de ligne à
 // part : la preuve d'origine du constat était fausse (`planifier_visite` ne
@@ -34,14 +33,14 @@ import { fuseauMaroc } from '../../../../lib/dateLocale'
 // Icône + libellé par NATURE de ligne (les clés sont celles du serveur —
 // `selectors.JOURNAL_TYPES` — jamais un vocabulaire inventé ici).
 const TYPE_RENDER = {
-  touche_faite: { Icon: Check, label: 'Touche faite' },
-  touche_sautee: { Icon: SkipForward, label: 'Touche sautée' },
-  touche_annulee: { Icon: Ban, label: 'Touche retirée du plan' },
+  touche_faite: { Icon: Check, label: 'Étape faite' },
+  touche_sautee: { Icon: SkipForward, label: 'Étape sautée' },
+  touche_annulee: { Icon: Ban, label: 'Étape retirée du plan' },
   annulation: { Icon: Activity, label: 'Annulation' },
   message_ouvert: { Icon: MessageCircle, label: 'Message ouvert' },
   rappel_reporte: { Icon: Clock3, label: 'Rappel reporté' },
-  cadence_demarree: { Icon: Sparkles, label: 'Cadence démarrée' },
-  cadence_arretee: { Icon: XCircle, label: 'Cadence arrêtée' },
+  cadence_demarree: { Icon: Sparkles, label: 'Suivi démarré' },
+  cadence_arretee: { Icon: XCircle, label: 'Suivi arrêté' },
   filet_pose: { Icon: StickyNote, label: 'Étape posée' },
   devis_suivi: { Icon: Send, label: 'Devis envoyé' },
   etape_funnel: { Icon: TrendingUp, label: 'Étape du lead' },

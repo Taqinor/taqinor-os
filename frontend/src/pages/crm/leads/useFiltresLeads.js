@@ -13,95 +13,39 @@ import { useAccountViews } from '../../../hooks/useAccountViews'
 // membres de cette équipe — filtre client-side, aucun endpoint nouveau.
 import { useEquipeMembreIds } from '../../../hooks/useEquipeMembreIds'
 import { buildLeadFacets } from './leadFacets'
-import { ajusterVue, bilanRecherche, cherche, etatRouvert, filtrerLeads } from './vuesLeads'
+import {
+  ajusterVue, bilanRecherche, cherche, etatRouvert, filtrerLeads, responsableNomme,
+} from './vuesLeads'
 // LB22 — URL partageable (blueprint D5/I7) : module PUR encode/decode
 // filtres+vue ↔ URLSearchParams (urlFilters.js) — VALID_VIEWS y vit
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
 import {
-  VALID_VIEWS, hasUrlFilterState, readFiltersFromParams, readViewFromParams,
-  vueOuverture, writeFiltersToParams,
+  FILTERS_KEY, VALID_VIEWS, VIEW_KEY, etatDOuverture, hasUrlFilterState, vueOuverture, writeFiltersToParams,
 } from './urlFilters'
 import useDeepLinkedLead from './useDeepLinkedLead'
-
-const VIEW_KEY = 'taqinor.leads.view'
-const FILTERS_KEY = 'taqinor.leads.filters'
-
-// LB49 — filtres persistés en SESSIONSTORAGE (plus localStorage) : l'état
-// survit aux allers-retours vers d'autres modules DANS la session ; une
-// NOUVELLE connexion repart propre → la vue rang 1 du compte s'applique.
-function loadFilters() {
-  try {
-    const raw = sessionStorage.getItem(FILTERS_KEY)
-    if (!raw) return EMPTY_FILTERS
-    const parsed = JSON.parse(raw)
-    return { ...EMPTY_FILTERS, ...(parsed && typeof parsed === 'object' ? parsed : {}) }
-  } catch {
-    return EMPTY_FILTERS
-  }
-}
 
 export default function useFiltresLeads({ searchParams, leads, currentUser, roleTier, telephone }) {
   // L5F-307 — vue d'ouverture selon la taille, lue une fois à l'arrivée.
   const [ouverture] = useState(() => vueOuverture(telephone))
+  // LB22/LB49 — l'adresse, puis la session, puis le défaut : lu UNE fois, par le même
+  // calcul que la lecture faite au démarrage (L5F-247). Le défaut de connexion (vue
+  // rang 1 du compte) ne s'applique que si ni l'adresse ni la session n'ont décidé.
+  const [depart] = useState(() => etatDOuverture(searchParams, telephone))
+  const initSource = depart.source
   // Vue active, persistée en session.
-  // LB22 — priorité URL > localStorage > défaut (blueprint D5/I7) : une URL
-  // collée (`?view=liste`) gagne toujours sur la vue persistée localement —
-  // `readViewFromParams` renvoie `null` si `?view=` est absente/invalide, on
-  // retombe alors sur la session puis la vue d'ouverture de l'écran.
-  // LB49 — sources d'initialisation mémorisées UNE fois : le défaut de
-  // connexion (vue rang 1 du compte) ne s'applique que si NI l'URL NI la
-  // session n'ont déjà décidé.
-  const [initSource] = useState(() => {
-    let sessionView = false; let sessionFilters = false
-    try {
-      sessionView = sessionStorage.getItem(VIEW_KEY) != null
-      sessionFilters = sessionStorage.getItem(FILTERS_KEY) != null
-    } catch { console.warn('LeadsPage (LeadsPage) : stockage indisponible') }
-    return {
-      url: !!readViewFromParams(searchParams) || hasUrlFilterState(searchParams),
-      session: sessionView || sessionFilters,
-    }
-  })
-  const [view, setView] = useState(() => {
-    const fromUrl = readViewFromParams(searchParams)
-    if (fromUrl) return fromUrl
-    try {
-      const saved = sessionStorage.getItem(VIEW_KEY)
-      return VALID_VIEWS.includes(saved) ? saved : ouverture
-    } catch {
-      return ouverture
-    }
-  })
+  const [view, setView] = useState(depart.view)
   useEffect(() => {
     try { sessionStorage.setItem(VIEW_KEY, view) } catch { console.warn('LeadsPage (LeadsPage) : stockage indisponible') }
   }, [view])
 
-  // Filtres partagés par les quatre vues — persistés en localStorage (comme la
-  // vue active) pour survivre à un rechargement de page.
-  // LB22 — priorité URL > localStorage > défauts (blueprint D5/I7) : une URL
-  // collée (3 filtres + vue) reproduit EXACTEMENT l'écran, même en
-  // navigation privée (aucun localStorage) — quand l'URL porte AU MOINS un
-  // filtre géré, elle est la SEULE source retenue (jamais un mélange avec le
-  // localStorage), le défaut « Mes leads » (VX224) ne s'applique alors pas
-  // (un lien partagé est déjà une intention explicite).
-  const [filters, ecrireFiltres] = useState(() => {
-    if (hasUrlFilterState(searchParams)) {
-      return etatRouvert(readFiltersFromParams(searchParams))
-    }
-    const loaded = loadFilters()
-    // VX224 — « Mes leads » ON par défaut pour le rôle `normal`, UNIQUEMENT
-    // au tout premier chargement (aucun filtre encore persisté) — un choix
-    // déjà fait par l'utilisateur (y compris désactivé) n'est JAMAIS écrasé.
-    let hasPersisted = false
-    try { hasPersisted = sessionStorage.getItem(FILTERS_KEY) != null } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
-    const initiaux = (!hasPersisted && roleTier === 'normal') ? { ...loaded, mesLeads: true } : loaded
-    // L5F-164 — première ouverture seulement : « À traiter », la plus urgente
-    // d'abord. Une adresse, une session ou (plus bas) la vue rang 1 gardent le
-    // leur ; les liens d'équipe ouvrent la liste entière d'une personne.
-    const neuf = !initSource.url && !initSource.session
-      && !searchParams.has('owner') && !searchParams.has('equipe')
-    return neuf ? { ...initiaux, vue: 'a_traiter', tri: 'urgence' } : initiaux
+  // Filtres partagés par les quatre vues, gardés en session. Un filtre dans l'adresse
+  // la rend seule source ; sinon, VX224 : « Mes leads » pour le rôle `normal`, au tout
+  // premier chargement seulement (un choix déjà fait n'est JAMAIS écrasé).
+  const [choisis, ecrireFiltres] = useState(() => {
+    if (hasUrlFilterState(searchParams)) return etatRouvert(depart.filters)
+    return (!depart.filtresGardes && roleTier === 'normal') ? { ...depart.filters, mesLeads: true } : depart.filters
   })
+  const filters = useMemo(() => responsableNomme(choisis, leads), [choisis, leads])
   // Barre, panneau, recherche : tout changement passe par `ajusterVue`.
   const setFilters = useCallback((suivant) => ecrireFiltres(
     (avant) => ajusterVue(avant, typeof suivant === 'function' ? suivant(avant) : suivant),
@@ -128,18 +72,10 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   const facets = useMemo(() => buildLeadFacets(filters, canalOptions), [filters, canalOptions])
   const equipeId = searchParams.get('equipe')
   const equipeMembreIds = useEquipeMembreIds(equipeId)
-  // Cockpit d'équipe (28/10/2026) : `?owner=<id>` ouvre la liste d'UN membre
-  // (même filtre additif client que `?equipe=`).
-  const ownerId = searchParams.get('owner')
-  const parProprietaire = useCallback(
-    (liste) => (ownerId ? liste.filter((l) => String(l.owner) === ownerId) : liste),
-    [ownerId])
-  // Les liens d'une personne ou d'une équipe restreignent la liste…
-  const restreindre = useCallback((liste) => {
-    const base = parProprietaire(liste)
-    if (!equipeId || !equipeMembreIds) return base
-    return base.filter((l) => equipeMembreIds.has(l.owner))
-  }, [equipeId, equipeMembreIds, parProprietaire])
+  // Le lien d'une équipe restreint la liste… (`?owner=` est le filtre Responsable, jamais un second.)
+  const restreindre = useCallback((liste) => (
+    !equipeId || !equipeMembreIds ? liste : liste.filter((l) => equipeMembreIds.has(l.owner))
+  ), [equipeId, equipeMembreIds])
   // … sauf sous une recherche, qui porte sur tous les leads lus.
   const retenus = useCallback((filtres) => {
     const trouves = filtrerLeads(leads, filtres, { myUsername: currentUser?.username })
@@ -159,7 +95,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     () => (enRecherche ? leads : restreindre(leads)),
     [enRecherche, leads, restreindre],
   )
-  const lien = (ownerId && 'owner') || (equipeId && equipeMembreIds && 'equipe') || null
+  const lien = equipeId && equipeMembreIds ? 'equipe' : null
   const recherche = useMemo(
     () => bilanRecherche(leads, deferredFilters, filtered, {
       myUsername: currentUser?.username, restreindre, lien,

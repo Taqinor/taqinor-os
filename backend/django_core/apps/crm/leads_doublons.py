@@ -131,6 +131,13 @@ def _completeness(lead):
     return score
 
 
+def _numeros(lead):
+    """Les numéros normalisés d'un lead, téléphone et WhatsApp confondus : le
+    contrôle avant création (ACRM32) rapproche déjà les deux."""
+    return {normalize_phone(lead.telephone),
+            normalize_phone(getattr(lead, 'whatsapp', None))} - {''}
+
+
 def find_duplicate_clusters(company, include_archived=False, *,
                             queryset=None):
     """Scanne TOUS les leads d'une société et regroupe les doublons probables
@@ -168,22 +175,20 @@ def find_duplicate_clusters(company, include_archived=False, *,
 
     # Indexe par chaque clé ; union des leads partageant une clé non vide.
     for keyer in (
-        lambda lead: ('p', normalize_phone(lead.telephone)),
-        lambda lead: ('e', normalize_email(lead.email)),
-        lambda lead: ('n', normalize_name(lead.nom, lead.prenom, lead.societe)),
+        _numeros,
+        lambda lead: (normalize_email(lead.email),),
+        lambda lead: (normalize_name(lead.nom, lead.prenom, lead.societe),),
         # CAD93 — « même foyer » : deux membres d'un même ménage n'ont ni le
         # même numéro ni le même nom, et recevaient donc chacun onze touches.
         # SUGGESTION seulement : ce scan alimente l'atelier doublons, qu'un
         # humain confirme ; aucune fusion n'est faite d'ici.
-        lambda lead: ('a', cles_foyer(lead)['adresse']),
-        lambda lead: ('g', cles_foyer(lead)['gps']),
+        lambda lead: (cles_foyer(lead)['adresse'],),
+        lambda lead: (cles_foyer(lead)['gps'],),
     ):
         buckets = {}
         for lead in leads:
-            tag, val = keyer(lead)
-            if not val:
-                continue
-            buckets.setdefault((tag, val), []).append(lead.pk)
+            for val in filter(None, keyer(lead)):
+                buckets.setdefault(val, []).append(lead.pk)
         for members in buckets.values():
             first = members[0]
             for other in members[1:]:
@@ -210,27 +215,18 @@ def cluster_match_keys(group):
     'email' et/ou 'nom'. Renvoie une liste ordonnée et stable."""
     out = []
     checks = (
-        ('telephone', lambda le: normalize_phone(le.telephone)),
-        ('email', lambda le: normalize_email(le.email)),
-        ('nom', lambda le: normalize_name(le.nom, le.prenom, le.societe)),
+        ('telephone', _numeros),
+        ('email', lambda le: (normalize_email(le.email),)),
+        ('nom', lambda le: (normalize_name(le.nom, le.prenom, le.societe),)),
         # CAD93 — dire à l'écran POURQUOI deux fiches sont rapprochées : une
         # même adresse n'est pas la même preuve qu'un même numéro, et le
         # commercial doit pouvoir faire la différence avant de fusionner.
-        ('adresse', lambda le: cles_foyer(le)['adresse']),
-        ('gps', lambda le: cles_foyer(le)['gps']),
+        ('adresse', lambda le: (cles_foyer(le)['adresse'],)),
+        ('gps', lambda le: (cles_foyer(le)['gps'],)),
     )
     for label, keyer in checks:
-        seen = {}
-        shared = False
-        for le in group:
-            val = keyer(le)
-            if not val:
-                continue
-            if val in seen:
-                shared = True
-                break
-            seen[val] = True
-        if shared:
+        vues = [val for le in group for val in filter(None, keyer(le))]
+        if len(vues) != len(set(vues)):
             out.append(label)
     return out
 
@@ -307,11 +303,24 @@ def is_strong_identity_match(other, *, phone=None, email=None):
             and normalize_email(other.email) == email)
 
 
-def resume_doublon(lead, *, avec_ville=False):
+def comptes_par_lead(leads, relation, **filtre):
+    """``{lead_id: nombre}`` de la ``relation`` (``devis``, ``activites``,
+    ``relance_etapes``) pour tous les ``leads``, en UNE requête ; un lead sans
+    rien est absent. Mêmes lignes que ``lead.<relation>.filter(...).count()``."""
+    from django.db.models import Count
+    modele = Lead._meta.get_field(relation).related_model
+    return dict(
+        modele._default_manager
+        .filter(lead_id__in=[lead.pk for lead in leads], **filtre)
+        .order_by().values_list('lead_id').annotate(Count('pk')))
+
+
+def resume_doublon(lead, *, avec_ville=False, nb_devis=None):
     """Résumé d'un doublon, commun à ``duplicates/``, ``check-duplicates/`` et
     aux ``members`` de ``doublons/``. Chaque appelant ajoute ses propres clés
     (``match_fort``, ou activités/complétude/date) puis masque la PII.
-    ``avec_ville`` : seul l'atelier sert la ville, entre e-mail et étape."""
+    ``avec_ville`` : seul l'atelier sert la ville, entre e-mail et étape.
+    ``nb_devis`` : le nombre déjà compté en lot, sinon il est lu ici."""
     resume = {
         'id': lead.id, 'nom': lead.nom, 'prenom': lead.prenom,
         'societe': lead.societe, 'telephone': lead.telephone,
@@ -321,7 +330,7 @@ def resume_doublon(lead, *, avec_ville=False):
         resume['ville'] = lead.ville
     resume['stage'] = lead.stage
     resume['is_archived'] = lead.is_archived
-    resume['nb_devis'] = lead.devis.count()
+    resume['nb_devis'] = lead.devis.count() if nb_devis is None else nb_devis
     return resume
 
 

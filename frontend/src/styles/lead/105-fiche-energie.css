@@ -1,0 +1,244 @@
+/* L5 CRM fiche — le bloc Énergie et l'aspect unique d'un champ vide. Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
+   Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+/* L5F-225 — la carte « Énergie » : toujours ouverte, deux colonnes lues de haut en bas. */
+.crm-jetons .lw-energie {
+  background: var(--surface);
+  border-radius: var(--r-carte);
+  box-shadow: var(--ombre-carte);
+  padding: 16px 20px;
+  container-type: inline-size;
+}
+
+.crm-jetons .lw-energie__titre {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: var(--t-18);
+  font-weight: var(--graisse-forte, 600);
+  color: var(--texte-1);
+}
+
+.crm-jetons .lw-energie__titre span {
+  margin-left: 8px;
+  font-family: var(--police);
+  font-size: var(--t-13);
+  font-weight: var(--graisse-normale, 400);
+  color: var(--texte-2);
+}
+
+.crm-jetons .lw-energie__grille {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--lignes, 5), auto);
+  column-gap: 28px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.crm-jetons .lw-energie__ch {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+  min-height: 38px;
+  border-bottom: 1px solid var(--filet);
+  font-size: var(--t-14);
+}
+
+.crm-jetons .lw-energie__ch > label {
+  margin: 0;
+  color: var(--texte-2);
+  font-size: var(--t-14);
+  font-weight: var(--graisse-normale, 400);
+}
+
+/* Une saisie refusée garde sa ligne ouverte : le refus reste lisible. */
+/* La valeur et son contrôle occupent la même case : le contrôle est transparent
+   par-dessus tant qu'on n'y est pas, un seul clic l'ouvre. */
+.crm-jetons .lw-energie__cellule {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 72px;
+  min-height: 24px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.crm-jetons .lw-energie__saisie {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.crm-jetons .lw-energie__saisie :is(input, select) {
+  width: 100%;
+  height: 100%;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__cellule,
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__cellule {
+  flex-basis: 100%;
+}
+
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__lu,
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__lu {
+  display: none;
+}
+
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__saisie,
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__saisie {
+  position: static;
+  opacity: 1;
+  width: 100%;
+}
+
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__saisie :is(input, select),
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__saisie :is(input, select) {
+  height: auto;
+  cursor: auto;
+}
+
+.crm-jetons .lw-energie__valeur {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--graisse-forte, 600);
+  color: var(--texte-1);
+}
+
+.crm-jetons .lw-energie__valeur small {
+  margin-left: 4px;
+  font-size: var(--t-12);
+  font-weight: var(--graisse-normale, 400);
+  color: var(--texte-3);
+}
+
+.crm-jetons .lw-energie__vide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--texte-2);
+}
+
+.crm-jetons .lw-energie__vide svg {
+  color: var(--or-trait);
+}
+
+.crm-jetons .lw-energie__renvoi {
+  min-height: 24px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.crm-jetons .lw-energie__plus,
+.crm-jetons .lw-energie__erreur {
+  flex-basis: 100%;
+  margin: 4px 0;
+}
+
+.crm-jetons .lw-energie__erreur {
+  font-size: var(--t-12);
+  color: var(--regler);
+}
+
+/* L5F-227 — « Il manque pour finir le devis » : un point or et des liens. */
+.crm-jetons .lw-energie__manque {
+  margin: 8px 0 4px;
+  font-size: var(--t-13);
+  color: var(--texte-2);
+}
+
+.crm-jetons .lw-energie__manque::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 1px 0;
+  border-radius: 50%;
+  background: var(--or-trait);
+}
+
+.crm-jetons .lw-energie__lien {
+  min-height: 24px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--texte-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@container (max-width: 380px) {
+  .crm-jetons .lw-energie__grille {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+}
+
+/* Libellé et valeur ne se chevauchent jamais : la case prend la largeur de sa valeur et
+   passe à la ligne si elle n'y tient pas. La première colonne, qui porte les montants, est
+   un peu plus large. */
+.crm-jetons .lw-energie__cellule {
+  flex-basis: auto;
+}
+@media (min-width: 768px) {
+  .crm-jetons .lw-energie {
+    padding-inline: 16px;
+  }
+  .crm-jetons .lw-energie__ch {
+    column-gap: 6px;
+  }
+  /* Pas de largeur plancher : un long libellé et « + Ajouter » tiennent sur une ligne. */
+  .crm-jetons .lw-energie__cellule {
+    min-width: 0;
+  }
+}
+@media (min-width: 768px) {
+  @container (min-width: 381px) {
+    .crm-jetons .lw-energie__grille {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      column-gap: 14px;
+    }
+  }
+}
+@media (min-width: 1024px) and (max-width: 1366px) {
+  @container (min-width: 381px) {
+    .crm-jetons .lw-energie__grille {
+      column-gap: 12px;
+    }
+  }
+  .crm-jetons .lw-energie__ch,
+  .crm-jetons .lw-energie__ch > label {
+    font-size: var(--t-13);
+  }
+}
+
+@media (min-width: 768px) and (max-height: 800px) {
+  .crm-jetons .lw-energie__ch {
+    min-height: 32px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 767px) {
+  .crm-jetons .lw-energie__ch,
+  .crm-jetons .lw-energie__cellule,
+  .crm-jetons .lw-energie__renvoi,
+  .crm-jetons .lw-energie__lien,
+  .crm-jetons .lw-energie__saisie :is(input, select) {
+    min-height: var(--cible);
+  }
+}

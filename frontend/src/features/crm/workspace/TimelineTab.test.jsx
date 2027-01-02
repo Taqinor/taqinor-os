@@ -19,8 +19,9 @@ const { apiGet, apiPost } = vi.hoisted(() => ({
 vi.mock('../../../api/axios', () => ({ default: { get: apiGet, post: apiPost } }))
 
 const {
-  getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction,
+  getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction, getCanaux,
 } = vi.hoisted(() => ({
+  getCanaux: vi.fn(() => Promise.resolve({ data: [] })),
   getLeadPointsContact: vi.fn(() => Promise.resolve({ data: { count: 0, timeline: [] } })),
   createPointContact: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   // CRX37 — jalons devis fusionnés dans la timeline (enrichissement passif).
@@ -29,7 +30,9 @@ const {
   logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../api/crmApi', () => ({
-  default: { getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction },
+  default: {
+    getLeadPointsContact, createPointContact, getLeadJalonsDevis, logInteraction, getCanaux,
+  },
 }))
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
@@ -42,6 +45,8 @@ vi.mock('../../../lib/toast', () => ({
 afterEach(() => { cleanup(); vi.clearAllMocks(); try { localStorage.clear() } catch { /* noop */ } })
 
 const leadState = () => initState({ lead: { id: 7, nom: 'Karim' }, mode: 'edit' })
+// La fiche lue avec un journal vide (`chatter_recent`) : le seul cas où « Aucune activité » est vrai (L5F-287).
+const leadLu = () => initState({ lead: { id: 7, nom: 'Karim', chatter_recent: [] }, mode: 'edit' })
 
 const composerBase = (overrides = {}) => ({ note: '', file: null, ...overrides })
 
@@ -64,18 +69,20 @@ function renderTab(props = {}) {
 }
 
 describe('LW20 — logique pure du filtre (co-localisée, testable sans DOM)', () => {
-  it('matchesTimelineFilter route chaque kind vers le bon filtre', () => {
-    expect(matchesTimelineFilter('note', 'notes')).toBe(true)
-    expect(matchesTimelineFilter('appel', 'notes')).toBe(false)
-    expect(matchesTimelineFilter('appel', 'appels')).toBe(true)
-    expect(matchesTimelineFilter('email', 'appels')).toBe(false)
-    expect(matchesTimelineFilter('email', 'emails')).toBe(true)
-    expect(matchesTimelineFilter('devis_signed', 'devis')).toBe(true)
-    expect(matchesTimelineFilter('creation', 'systeme')).toBe(true)
-    expect(matchesTimelineFilter('modification', 'systeme')).toBe(true)
-    expect(matchesTimelineFilter('note', 'tous')).toBe(true)
+  const note = (body, extra = {}) => ({ kind: 'note', body, user_nom: 'Commercial 1', ...extra })
+
+  it('matchesTimelineFilter route chaque entrée vers le bon filtre', () => {
+    expect(matchesTimelineFilter(note('x'), 'notes')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'appel' }, 'notes')).toBe(false)
+    expect(matchesTimelineFilter({ kind: 'appel' }, 'appels')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'email' }, 'appels')).toBe(false)
+    expect(matchesTimelineFilter({ kind: 'email' }, 'echanges')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'devis_signed' }, 'echanges')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'creation' }, 'echanges')).toBe(true)
+    expect(matchesTimelineFilter({ kind: 'modification' }, 'echanges')).toBe(false)
+    expect(matchesTimelineFilter({ kind: 'modification' }, 'tout')).toBe(true)
   })
-  it('le filtre « Devis » laisse passer chaque action du client sur la page du devis (notes système déjà stockées)', () => {
+  it('chaque action du client sur la page du devis (note système stockée) reste un échange', () => {
     const corps = [
       'Le client a ouvert le devis DEV-TEST-1',
       'Le client a rouvert le devis DEV-TEST-1 — 3ᵉ consultation',
@@ -85,22 +92,23 @@ describe('LW20 — logique pure du filtre (co-localisée, testable sans DOM)', (
       'Le client décline la proposition DEV-TEST-1 — motif : le prix. Aucun statut changé : à vous de relancer, réviser ou refuser.',
       'Ancienne version DEV-TEST-1 (remplacée par DEV-TEST-2) ouverte par le client — la relance porte sur la version en vigueur.',
       "Rappel demandé — opposition loi 09-08 active : la lever sur la fiche après l'appel",
+      'Le client a recontacté (WhatsApp).',
     ]
     for (const body of corps) {
-      expect(matchesTimelineFilter('note', 'devis', body)).toBe(true)
-      expect(matchesTimelineFilter('note', 'tous', body)).toBe(true)
-      expect(matchesTimelineFilter('note', 'notes', body)).toBe(true)
-      expect(matchesTimelineFilter('note', 'appels', body)).toBe(false)
+      const systeme = note(body, { user_nom: null })
+      expect(matchesTimelineFilter(systeme, 'echanges')).toBe(true)
+      expect(matchesTimelineFilter(systeme, 'tout')).toBe(true)
+      expect(matchesTimelineFilter(systeme, 'appels')).toBe(false)
     }
   })
-  it('une note sans rapport avec la page du devis reste cachée sous « Devis »', () => {
-    expect(matchesTimelineFilter('note', 'devis', 'Appel de suivi : client intéressé')).toBe(false)
-    expect(matchesTimelineFilter('note', 'devis', 'Le client a recontacté (WhatsApp).')).toBe(false)
-    expect(matchesTimelineFilter('note', 'devis')).toBe(false)
-    expect(matchesTimelineFilter('appel', 'devis', 'Le client a ouvert le devis DEV-TEST-1')).toBe(false)
+  it('une note du système sans geste du client est automatique : hors « Échanges » et « Notes »', () => {
+    const systeme = note('Conception recalculée : 6 panneaux', { user_nom: null, field: 'conception_version' })
+    expect(matchesTimelineFilter(systeme, 'echanges')).toBe(false)
+    expect(matchesTimelineFilter(systeme, 'notes')).toBe(false)
+    expect(matchesTimelineFilter(systeme, 'tout')).toBe(true)
   })
-  it('TIMELINE_FILTERS liste les 6 filtres attendus', () => {
-    expect(TIMELINE_FILTERS.map((f) => f.key)).toEqual(['tous', 'notes', 'appels', 'emails', 'devis', 'systeme'])
+  it('TIMELINE_FILTERS liste les 4 filtres attendus', () => {
+    expect(TIMELINE_FILTERS.map((f) => f.key)).toEqual(['echanges', 'notes', 'appels', 'tout'])
   })
 })
 
@@ -113,7 +121,7 @@ describe('LW20 — en-tête multi-touch (points-contact/, silencieux)', () => {
       },
     })
     renderTab()
-    expect((await screen.findAllByText(/3 touches/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/3 contacts/)).length).toBeGreaterThan(0)
   })
 
   it('silencieux (aucun bloc) quand count = 0 ou en erreur', async () => {
@@ -134,31 +142,33 @@ describe('LW20 — filtre par type', () => {
     const user = userEvent.setup()
     renderTab({ historique: entries })
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
-    expect(screen.queryByText(/Une note/)).toBeNull()
-    expect(screen.getAllByText('Appel').length).toBeGreaterThan(0)
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
+    // La dernière note reste en haut (L5F-223) : c'est le FIL qui ne la montre plus sous « Appels ».
+    expect(document.querySelector('.lw-fil__suite').textContent).not.toContain('Une note')
+    expect(screen.getByRole('img', { name: 'Appel répondu' })).toBeInTheDocument()
     // Historique du lead : le choix n'est plus écrit en mémoire du navigateur (il cachait les notes du client).
     expect(localStorage.getItem('taqinor.lw.timelineFilter')).toBeNull()
   })
 
-  it('un filtre retenu d’une session précédente est ignoré : on ouvre sur « Tous »', () => {
+  it('un filtre retenu d’une session précédente est ignoré : on ouvre sur « Échanges »', () => {
     localStorage.setItem('taqinor.lw.timelineFilter', 'appels')
     renderTab({ historique: entries })
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Tous' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: /^Échanges/ })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('choisir « Appels » sur le lead A, puis ouvrir le lead B : B commence sur « Tous »', async () => {
+  it('choisir « Appels » sur le lead A, puis ouvrir le lead B : B commence sur « Échanges »', async () => {
     const user = userEvent.setup()
     const { rerender } = renderTab({ historique: entries })
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
-    expect(screen.queryByText(/Une note/)).toBeNull()
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
+    // La dernière note reste en haut (L5F-223) : c'est le FIL qui ne la montre plus sous « Appels ».
+    expect(document.querySelector('.lw-fil__suite').textContent).not.toContain('Une note')
     rerender(
       <TimelineTab state={initState({ lead: { id: 8, nom: 'Autre' }, mode: 'edit' })} historique={entries}
         refreshHistorique={vi.fn()} composer={composerBase()} setComposer={vi.fn()} resetComposer={vi.fn()} />,
     )
     expect(screen.getAllByText(/Une note/).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Tous' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: /^Échanges/ })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -189,7 +199,7 @@ describe('Fondateur 9 — ligne « N éléments masqués par le filtre »', () =
     { id: 4, kind: 'note', body: 'Autre note', user_nom: 'Sami', created_at: t },
   ]
 
-  it('rien à 0 masqué (filtre « Tous »)', () => {
+  it('rien à 0 masqué (filtre « Échanges »)', () => {
     renderTab({ historique: entries })
     expect(screen.queryByTestId('timeline-masques')).toBeNull()
   })
@@ -197,23 +207,24 @@ describe('Fondateur 9 — ligne « N éléments masqués par le filtre »', () =
   it('singulier à 1 masqué, pluriel à 3 masqués', async () => {
     const user = userEvent.setup()
     renderTab({ historique: [entries[0], entries[1]] })
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
     expect(screen.getByTestId('timeline-masques').textContent).toBe('1 élément masqué par le filtre')
     cleanup()
     renderTab({ historique: entries })
-    await user.click(screen.getAllByRole('button', { name: 'Appels' })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Appels/ })[0])
     expect(screen.getByTestId('timeline-masques').textContent).toBe('3 éléments masqués par le filtre')
   })
 })
 
 describe('LW20 — notes épinglées (📌) + épingler/désépingler', () => {
-  it('une note épinglée est rendue en tête avec l\'icône 📌', () => {
+  it('une note épinglée porte le signe de l\'épingle, écrit', () => {
     const entries = [
       { id: 1, kind: 'note', body: 'Note normale', user_nom: 'Sami', pinned: false, created_at: new Date().toISOString() },
       { id: 2, kind: 'note', body: 'Note importante', user_nom: 'Sami', pinned: true, created_at: new Date().toISOString() },
     ]
     renderTab({ historique: entries })
-    expect(screen.getAllByText('📌').length).toBeGreaterThan(0)
+    expect(screen.getByRole('img', { name: 'Note épinglée' })).toBeInTheDocument()
+    expect(document.querySelector('.lw-fil__epingle').textContent).toContain('Note importante')
   })
 
   it('cliquer sur épingler/désépingler appelle le bon endpoint puis refreshHistorique', async () => {
@@ -243,7 +254,7 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
 
   it('taper dans le champ appelle setComposer({note}) — jamais un state local', () => {
     const { setComposer } = renderTab()
-    fireEvent.change(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), {
+    fireEvent.change(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), {
       target: { value: 'Bonjour' },
     })
     expect(setComposer).toHaveBeenCalledWith({ note: 'Bonjour' })
@@ -255,24 +266,24 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
      une NOUVELLE LIGNE, sinon une note multiligne serait impossible à taper.
      L'envoi passe par Ctrl/⌘+Entrée (la convention de tous les composers) et
      par le bouton « Noter », qui n'a jamais bougé. */
-  it("ordre fondateur 2026-08-01 : le champ est un textarea de 3 lignes, jamais une ligne unique", () => {
+  it('L5F-220 : le champ est un textarea d’une ligne qui grandit, jamais une simple entrée', () => {
     renderTab()
-    const champ = screen.getByPlaceholderText('Écrire une note (appel, commentaire…)')
+    const champ = screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer')
     expect(champ.tagName).toBe('TEXTAREA')
-    expect(champ).toHaveAttribute('rows', '3')
+    expect(champ).toHaveAttribute('rows', '1')
     // Les bornes (min/max-height) vivent en CSS, en `em` — pas en JS.
     expect(champ).toHaveClass('chatter-note-input')
   })
 
   it("ordre fondateur 2026-08-01 : Entrée SEULE ne poste rien (elle écrit une nouvelle ligne)", () => {
     renderTab({ composer: composerBase({ note: 'Ligne 1' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter' })
     expect(apiPost).not.toHaveBeenCalled()
   })
 
   it('⌘+Entrée poste aussi (macOS), pas seulement Ctrl+Entrée', async () => {
     renderTab({ composer: composerBase({ note: 'Depuis un Mac' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/crm/leads/7/noter/', { body: 'Depuis un Mac' }))
   })
 
@@ -284,7 +295,7 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
 
   it('Ctrl+Entrée poste la note (composer.note fourni par le moteur) puis vide via resetComposer', async () => {
     const { resetComposer, refreshHistorique } = renderTab({ composer: composerBase({ note: 'Bonjour client' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', ctrlKey: true })
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/crm/leads/7/noter/', { body: 'Bonjour client' }))
     await waitFor(() => expect(resetComposer).toHaveBeenCalled())
     expect(refreshHistorique).toHaveBeenCalled()
@@ -292,14 +303,14 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
 
   it('note vide et sans fichier : Ctrl+Entrée ne poste rien', () => {
     renderTab({ composer: composerBase() })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', ctrlKey: true })
     expect(apiPost).not.toHaveBeenCalled()
   })
 
   it('échec de la note : toast, jamais avalé', async () => {
     apiPost.mockRejectedValueOnce({ response: { data: {} } })
     const { resetComposer } = renderTab({ composer: composerBase({ note: 'Bonjour' }) })
-    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note (appel, commentaire…)'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer'), { key: 'Enter', ctrlKey: true })
     await waitFor(() => expect(toastError).toHaveBeenCalled())
     expect(resetComposer).not.toHaveBeenCalled()
   })
@@ -375,7 +386,7 @@ describe('PACT104 — ajout manuel d’un point de contact (collection racine, a
       lead: 7, canal: 'whatsapp_ctwa', source: 'Campagne WA',
     })))
     await waitFor(() => expect(getLeadPointsContact).toHaveBeenCalledTimes(2))
-    expect((await screen.findAllByText(/1 touche/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/1 contact/)).length).toBeGreaterThan(0)
   })
 
   it('échec de la création : toast, formulaire reste exploitable', async () => {
@@ -390,31 +401,46 @@ describe('PACT104 — ajout manuel d’un point de contact (collection racine, a
   })
 })
 
-describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis défilement', () => {
-  const PLACEHOLDER = 'Écrire une note (appel, commentaire…)'
+describe('L5F-220 — la zone de note tient en UNE ligne, à place fixe', () => {
+  const PLACEHOLDER = 'Écrire une note… Ctrl + Entrée pour l’enregistrer'
 
-  it('la feuille de style livrée, appliquée au composer rendu, pose ses bornes', () => {
+  it('une rangée : champ d’une ligne qui grandit jusqu’à huit, puis défile ; les gestes à sa droite', () => {
     const style = document.createElement('style')
     style.textContent = resolveCss(`${globalThis.process.cwd()}/src/index.css`)
     document.head.appendChild(style)
     try {
       renderTab()
       const champ = screen.getByPlaceholderText(PLACEHOLDER)
+      expect(champ).toHaveAttribute('rows', '1')
       const saisie = getComputedStyle(champ)
-      // Bornes en `em` : elles suivent la police et le zoom.
-      expect(saisie.minHeight).toMatch(/3 \* 1\.45em|4\.35em/)
+      expect(saisie.minHeight).toBe('40px')
       expect(saisie.maxHeight).toMatch(/8 \* 1\.45em|11\.6em/)
       expect(saisie.overflowY).toBe('auto')
       expect(saisie.resize).toBe('none')
-      expect(saisie.width).toBe('100%')
-      // La boîte est une colonne : les boutons ne s'étirent pas avec le champ.
       const boite = getComputedStyle(champ.closest('.chatter-note-box'))
-      expect(boite.flexDirection).toBe('column')
-      expect(boite.alignItems).toBe('stretch')
-      expect(getComputedStyle(document.querySelector('.chatter-note-actions')).display).toBe('flex')
+      expect(boite.flexDirection).toBe('row')
     } finally {
       style.remove()
     }
+  })
+
+  it('dans l’ordre : le champ, la pièce jointe, « Journal d’appel », « Noter »', () => {
+    renderTab()
+    const boite = screen.getByPlaceholderText(PLACEHOLDER).closest('.chatter-note-box')
+    const gestes = [...boite.querySelectorAll('textarea, button')]
+      .map((el) => el.getAttribute('aria-label') || el.textContent.trim() || el.tagName)
+    const rang = (nom) => gestes.indexOf(nom)
+    expect(rang('Écrire une note')).toBe(0)
+    expect(rang('Attacher une pièce jointe à la note')).toBeGreaterThan(0)
+    expect(rang('Journal d’appel')).toBeGreaterThan(rang('Attacher une pièce jointe à la note'))
+    expect(rang('Noter')).toBeGreaterThan(rang('Journal d’appel'))
+    expect(screen.getByTitle('Journaliser un appel')).toHaveTextContent('Journal d’appel')
+  })
+
+  it('« Ajouter un point de contact » est à la fin du fil, jamais entre la note et le fil', () => {
+    renderTab()
+    const ajout = screen.getByRole('button', { name: 'Ajouter un point de contact' })
+    expect(ajout.closest('.lw-fil__suite')).not.toBeNull()
   })
 
   it('la hauteur suit le contenu, mesurée champ remis à « auto », sans borne en JS', () => {
@@ -430,7 +456,8 @@ describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis
       contenu = 40
       rerender(<TimelineTab {...props} composer={composerBase({ note: 'court' })} />)
       expect(champ.style.height).toBe('40px')
-      expect(mesures).toEqual(['auto', 'auto'])
+      // Une mesure par rendu, une de plus quand le champ passe en pleine largeur.
+      expect(mesures).toEqual(['auto', 'auto', 'auto'])
     } finally {
       espion.mockRestore()
     }
@@ -451,7 +478,7 @@ describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () =>
   it('jalons et points de contact non lus : les deux sont nommés, « Réessayer » les relit', async () => {
     getLeadJalonsDevis.mockImplementationOnce(panne)
     getLeadPointsContact.mockImplementationOnce(panne)
-    renderTab()
+    renderTab({ state: leadLu() })
     await waitFor(() => expect(screen.getByRole('status'))
       .toHaveTextContent('Non chargé : jalons des devis, points de contact'))
     expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
@@ -459,13 +486,13 @@ describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () =>
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
     expect(getLeadJalonsDevis).toHaveBeenCalledTimes(2)
     expect(getLeadPointsContact).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
   })
 
   it('un vrai vide garde son texte, sans « Non chargé »', async () => {
-    renderTab()
+    renderTab({ state: leadLu() })
     await waitFor(() => expect(getLeadJalonsDevis).toHaveBeenCalled())
-    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
     expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
   })
 })
@@ -484,7 +511,7 @@ describe('TimelineTab — rien ne s’insère au-dessus de la note', () => {
       data: { count: 2, timeline: [{ date_contact: '2026-01-01T10:00:00Z' }, { date_contact: '2026-01-10T10:00:00Z' }] },
     }))
 
-    const resume = screen.getByText(/2 touches/)
+    const resume = screen.getByText(/2 contacts/)
     expect(avantLaNote()).toEqual(avant)
     expect(note.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

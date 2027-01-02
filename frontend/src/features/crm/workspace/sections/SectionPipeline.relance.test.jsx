@@ -39,7 +39,7 @@ function renderSection(over = {}) {
   )
 }
 
-describe('SectionPipeline — « Relancer / Arrêter la cadence » (MRY15)', () => {
+describe('SectionPipeline — « Relancer / Arrêter le suivi » (MRY15)', () => {
   it('un lead existant (mode édition) affiche les contrôles, absents en création', () => {
     renderSection()
     expect(screen.getByTestId('lf-relance-cadence')).toBeTruthy()
@@ -52,7 +52,7 @@ describe('SectionPipeline — « Relancer / Arrêter la cadence » (MRY15)', () 
     expect(screen.queryByTestId('lf-arreter-cadence')).toBeNull()
   })
 
-  it('« Relancer la cadence » → crmApi.initialiserRelance(leadId, {cadence: "contact"}) puis toast de succès', async () => {
+  it('« Relancer le suivi » → crmApi.initialiserRelance(leadId, {cadence: "contact"}) puis toast de succès', async () => {
     const user = userEvent.setup()
     crmApi.initialiserRelance.mockResolvedValue({ data: [{ id: 1 }, { id: 2 }] })
     renderSection()
@@ -65,7 +65,7 @@ describe('SectionPipeline — « Relancer / Arrêter la cadence » (MRY15)', () 
     expect(crmApi.initialiserRelance).toHaveBeenCalledWith(
       77, { cadence: 'contact' }, { suppressErrorToast: true })
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
-    expect(toast.success.mock.calls[0][0]).toMatch(/relancée/i)
+    expect(toast.success.mock.calls[0][0]).toMatch(/relancé/i)
   })
 
   it('un échec serveur (403/500) sur « Relancer » ne casse pas l\'écran — le bouton redevient cliquable', async () => {
@@ -84,7 +84,7 @@ describe('SectionPipeline — « Relancer / Arrêter la cadence » (MRY15)', () 
     expect(toast.error.mock.calls[0][0]).toMatch(/impossible/i)
   })
 
-  it('« Arrêter la cadence » exige un motif puis appelle crmApi.arreterCadence', async () => {
+  it('« Arrêter le suivi » exige un motif puis appelle crmApi.arreterCadence', async () => {
     const user = userEvent.setup()
     crmApi.arreterCadence.mockResolvedValue({ data: { arretees: 3 } })
     renderSection()
@@ -100,7 +100,7 @@ describe('SectionPipeline — « Relancer / Arrêter la cadence » (MRY15)', () 
     expect(crmApi.arreterCadence).toHaveBeenCalledWith(77, { motif: 'Client injoignable' })
     await waitFor(() => expect(toastPromiseMock).toHaveBeenCalledTimes(1))
     const [, messages] = toastPromiseMock.mock.calls[0]
-    expect(messages.success).toMatch(/arrêtée/i)
+    expect(messages.success).toMatch(/arrêté/i)
   })
 
   it('le bouton « Relancer » est désactivé pendant l\'appel en vol (anti double-clic)', async () => {
@@ -124,6 +124,6 @@ describe('PEM21 (A-14) — cadence sur la fiche d’exemple', () => {
     expect(screen.getByTestId('lf-relance-cadence').disabled).toBe(true)
     expect(screen.getByTestId('lf-arreter-cadence').disabled).toBe(true)
     expect(screen.getByText(
-      'Fiche d’exemple : relancer ou arrêter la cadence ne vaut que sur une vraie fiche.')).toBeTruthy()
+      'Fiche d’exemple : relancer ou arrêter le suivi ne vaut que sur une vraie fiche.')).toBeTruthy()
   })
 })

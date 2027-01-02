@@ -1212,6 +1212,34 @@ class EngineActionSerializer(serializers.ModelSerializer):
         self.assertEqual(choix["kind"], ["pause", "rename"])
         self.assertEqual(choix["status"], ["appliquee", "proposee"])
 
+    def test_choix_d_une_enumeration_imbriquee_dans_une_classe_importee(self):
+        """L5F-057 — `choices=Dossier.Canal.choices`, `Dossier` venant d'un
+        autre module : deplacer le modele ne doit pas effacer ses valeurs."""
+        write(self.base / "apps" / "adsengine" / "dossier.py", """
+from django.db import models
+
+
+class Dossier(models.Model):
+    class Canal(models.TextChoices):
+        SITE = 'site', 'Site'
+        APPEL = 'appel', 'Appel'
+""")
+        write(self.base / "apps" / "adsengine" / "models.py", """
+from django.db import models
+from .dossier import Dossier
+
+
+class EngineAction(models.Model):
+    kind = models.CharField(max_length=32, choices=Dossier.Canal.choices)
+    status = models.CharField(max_length=12, choices=Dossier.Inconnu.choices)
+    reason_fr = models.TextField()
+""")
+        lecteur = self._vues(
+            "    queryset = EngineAction.objects.all()\n"
+            "    serializer_class = EngineActionSerializer\n")
+        _, _, choix = lecteur.contrat_de_route(self.ROUTE)
+        self.assertEqual(choix, {"kind": ["appel", "site"]})
+
     def test_la_route_de_detail_porte_le_meme_contrat(self):
         lecteur = self._vues(
             "    queryset = EngineAction.objects.all()\n"

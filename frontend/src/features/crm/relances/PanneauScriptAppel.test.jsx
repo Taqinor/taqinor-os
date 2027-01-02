@@ -29,6 +29,7 @@ vi.mock('../../../api/crmApi', () => ({
     getPanneauAppel: vi.fn(),
     getRelanceEtapeMessage: vi.fn(),
     updateLead: vi.fn(),
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
     whatsappRelanceEtape: vi.fn(),
     journaliserMessageVisiteOuvert: vi.fn(),
   },
@@ -50,6 +51,9 @@ const QUESTION_OCCUPATION = decouperQuestion(OCCUPATION.question).question
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.sessionStorage.clear() })
 
 function noop() {}
+
+// Les blocs qui remplacent la lecture de la fiche la rendent au lieu de la retirer.
+const LECTURE_FICHE = crmApi.getLead
 
 function ligne(etape = ETAPE_APPEL, props = {}) {
   return render(
@@ -131,6 +135,21 @@ describe('CAD152 — une réponse écrit le champ, par le chemin de la fiche', (
     expect(crmApi.whatsappRelanceEtape).not.toHaveBeenCalled()
     expect(crmApi.journaliserMessageVisiteOuvert).not.toHaveBeenCalled()
     expect(onOuvrirMessage).not.toHaveBeenCalled()
+  })
+
+  it('la réponse part avec la version lue ; fiche changée entre-temps (409) : c’est dit sous le champ', async () => {
+    armer()
+    crmApi.getLead.mockResolvedValueOnce({ data: { lock_version: 7 } })
+    crmApi.updateLead.mockRejectedValue({
+      response: { status: 409, data: { code: 'conflit_version', detail: 'La fiche a été modifiée.' } },
+    })
+    ligne()
+    fireEvent.click(screen.getByRole('button', { name: /Script d’appel/ }))
+    const bandeau = await screen.findByTestId('bandeau-profil-suppose')
+    fireEvent.click(within(bandeau).getByRole('button', { name: OCCUPATION.choix[0].libelle }))
+    expect(await screen.findByText(/non enregistré : La fiche a été modifiée\./)).toBeInTheDocument()
+    expect(crmApi.updateLead).toHaveBeenCalledWith(
+      ETAPE_APPEL.lead, { occupation_jour: OCCUPATION.choix[0].valeur, lock_version: 7 })
   })
 
   it('un refus du serveur s’affiche SOUS le champ, en le nommant', async () => {
@@ -644,7 +663,7 @@ describe('AGR418 — script d’appel agricole en cinq étapes', () => {
       }
       expect(within(bloc).getByRole('button', { name: /Proposer la visite/ })).toBeInTheDocument()
     } finally {
-      delete crmApi.getLead
+      crmApi.getLead = LECTURE_FICHE
     }
   })
 
@@ -672,7 +691,7 @@ describe('AGR418 — script d’appel agricole en cinq étapes', () => {
       await waitFor(() => expect(crmApi.getLead).toHaveBeenCalled())
       expect(screen.queryByTestId('visite-point-eau')).not.toBeInTheDocument()
     } finally {
-      delete crmApi.getLead
+      crmApi.getLead = LECTURE_FICHE
     }
   })
 
@@ -1026,7 +1045,7 @@ describe('CIQ420 — script d’appel pro', () => {
       }
       expect(within(bloc).getByRole('button', { name: /Proposer la visite/ })).toBeInTheDocument()
     } finally {
-      delete crmApi.getLead
+      crmApi.getLead = LECTURE_FICHE
     }
   })
 
@@ -1043,7 +1062,7 @@ describe('CIQ420 — script d’appel pro', () => {
       expect(bloc).toHaveTextContent('Ce client ne veut plus être contacté : pas de message WhatsApp.')
       expect(within(bloc).queryByRole('button', { name: /Proposer la visite/ })).toBeNull()
     } finally {
-      delete crmApi.getLead
+      crmApi.getLead = LECTURE_FICHE
     }
   })
 
@@ -1058,7 +1077,7 @@ describe('CIQ420 — script d’appel pro', () => {
       await waitFor(() => expect(crmApi.getLead).toHaveBeenCalled())
       expect(screen.queryByTestId('visite-avant-devis-pro')).not.toBeInTheDocument()
     } finally {
-      delete crmApi.getLead
+      crmApi.getLead = LECTURE_FICHE
     }
   })
 

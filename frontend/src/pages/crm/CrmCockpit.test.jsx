@@ -178,7 +178,7 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     const donnees = {
       ...servi,
       joints_sans_devis: {
-        ...servi.joints_sans_devis, leads: [{ ...premier, prenom: 'Compte', nom: 'A' }, ...autres],
+        ...servi.joints_sans_devis, leads: [{ ...premier, nom: 'Compte', prenom: 'A' }, ...autres],
       },
     }
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue({ data: donnees })

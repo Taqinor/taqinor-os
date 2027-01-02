@@ -5,24 +5,16 @@ import SectionsPane from './SectionsPane'
 import { nettoyerSectionsPane, sectionsPaneBase } from '../../../test/sectionsPaneSetup'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 
-/* CRX36 — le repli automatique des sections est recalculé au CHANGEMENT DE
-   LEAD, plus seulement au montage du composant.
-
-   Le workspace ne se démonte PAS quand on passe d'un lead à l'autre (c'est
-   tout l'intérêt du shell) : l'initialiseur paresseux de `useState` ne
-   s'exécutait donc qu'une fois par session, et le deuxième lead héritait du
-   repli calculé sur les données du PREMIER — une section vide restait
-   dépliée, une section pleine restait repliée.
-
-   L'oracle du test ne dépend d'AUCUN identifiant de section : on compare
-   l'état d'ouverture obtenu par RE-RENDU (lead A → lead B) à celui d'un
-   MONTAGE NEUF sur le lead B. Avant le correctif, les deux divergeaient. */
+/* CRX36 — ce qui est ouvert est recalculé au CHANGEMENT DE LEAD, plus seulement au montage :
+   le workspace ne se démonte PAS d'un lead à l'autre. Les groupes de « Le reste de la fiche »
+   s'ouvrent tous fermés ; l'ouverture faite sur le lead A ne se reporte pas sur le lead B.
+   L'oracle : l'état obtenu par RE-RENDU est celui d'un MONTAGE NEUF. */
 
 vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
 vi.mock('../useCanaux', () => ({ default: () => ({ labels: {} }) }))
 vi.mock('../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
 vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
+vi.mock('./AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
 
 afterEach(nettoyerSectionsPane)
 
@@ -47,52 +39,44 @@ const leadVide = { id: 2, nom: 'Sans données' }
 
 const etat = (lead) => initState({ lead, mode: 'edit' })
 const sectionsDepliees = () => screen
-  .getAllByRole('button', { expanded: true })
+  .queryAllByRole('button', { expanded: true })
   .map((b) => b.textContent)
   .sort()
 
-describe('CRX36 — repli des sections recalculé au changement de lead', () => {
-  it('les deux profils de lead ne donnent PAS le même repli (oracle du test)', () => {
-    render(<SectionsPane state={etat(leadRempli)} {...base} />)
-    const surRempli = sectionsDepliees()
-    cleanup()
-    render(<SectionsPane state={etat(leadVide)} {...base} />)
-    const surVide = sectionsDepliees()
-    expect(surRempli).not.toEqual(surVide)
+const ouvrirGroupe = (cle) => fireEvent.click(document.querySelector(`button[data-groupe="${cle}"]`))
+
+describe('CRX36 — groupes ouverts recalculés au changement de lead', () => {
+  it('à l’ouverture tous les groupes sont fermés, que le lead soit rempli ou vide', () => {
+    for (const lead of [leadRempli, leadVide]) {
+      render(<SectionsPane state={etat(lead)} {...base} />)
+      expect(sectionsDepliees()).toEqual([])
+      cleanup()
+    }
   })
 
-  it('changer de lead SANS démonter donne le même repli qu’un montage neuf', () => {
-    const { rerender } = render(
-      <SectionsPane state={etat(leadRempli)} {...base} />)
+  it('changer de lead SANS démonter donne le même état qu’un montage neuf', () => {
+    const { rerender } = render(<SectionsPane state={etat(leadRempli)} {...base} />)
+    ouvrirGroupe('contact')
+    expect(sectionsDepliees()).not.toEqual([])
     rerender(<SectionsPane state={etat(leadVide)} {...base} />)
-    const apresChangement = sectionsDepliees()
-
-    cleanup()
-    render(<SectionsPane state={etat(leadVide)} {...base} />)
-    const montageNeuf = sectionsDepliees()
-
-    expect(apresChangement).toEqual(montageNeuf)
+    expect(sectionsDepliees()).toEqual([])
   })
 
-  it('un re-rendu sur le MÊME lead ne rejoue pas le repli automatique', () => {
-    // Replier une section sous les doigts de l'utilisatrice reste pire que ne
-    // rien faire : seul un CHANGEMENT DE LEAD recalcule.
+  it('un re-rendu sur le MÊME lead ne referme rien', () => {
     const state = etat(leadVide)
     const { rerender } = render(<SectionsPane state={state} {...base} />)
+    ouvrirGroupe('contact')
     const avant = sectionsDepliees()
-    // Même leadId, données modifiées en cours de saisie.
-    const enCoursDeSaisie = { ...state, fields: { ...state.fields, ville: 'Rabat' } }
-    rerender(<SectionsPane state={enCoursDeSaisie} {...base} />)
+    expect(avant).not.toEqual([])
+    rerender(<SectionsPane state={{ ...state, fields: { ...state.fields, ville: 'Rabat' } }} {...base} />)
     expect(sectionsDepliees()).toEqual(avant)
   })
 })
 
-/* AGR416 — lead AGRICOLE : trois sections résidentielles repliées, Pompage
-   ouverte. Lead de base = l'exemple du contrat partagé `lead_pompage.json`
-   (importé, jamais inventé) ; on y ajoute les champs RÉSIDENTIELS partiels qui,
-   sur un lead résidentiel, laissent ces sections OUVERTES — de sorte que le
-   repli observé ne vient QUE du segment. */
-describe('AGR416 — repli des sections résidentielles d’un lead agricole', () => {
+/* AGR416 — lead AGRICOLE : le groupe du type d'installation mène par « Pompage » ; les
+   sections résidentielles restent atteignables, jamais supprimées. Lead de base = l'exemple
+   du contrat partagé `lead_pompage.json` (importé, jamais inventé). */
+describe('AGR416 — sections d’un lead agricole', () => {
   const contrat = documentContrat('crm', 'lead_pompage')
   const residentielPartiel = {
     facture_hiver: 900, surface_toiture_m2: 80, equip_piscine: true,
@@ -100,44 +84,30 @@ describe('AGR416 — repli des sections résidentielles d’un lead agricole', (
   const etatPour = (extra) => initState({
     lead: { ...contrat.exemple, ...residentielPartiel, ...extra }, mode: 'edit',
   })
-  const ouvertes = () => sectionsDepliees()
-  const LIBELLES = ['Profil énergétique', "Questionnaire d'appel", 'Toiture & site']
+  const sections = () => [...document.querySelectorAll('.lw-section')].map((n) => n.dataset.navId)
 
-  it('lead agricole : énergie, questionnaire d’appel et toiture repliés, Pompage ouvert', () => {
+  it('lead agricole : Pompage est là, et aucune section résidentielle n’est supprimée', () => {
     render(<SectionsPane state={etatPour({})} {...base} />)
-    const liste = ouvertes()
-    for (const l of LIBELLES) expect(liste.some((t) => t.includes(l))).toBe(false)
-    expect(liste.some((t) => t.includes('Pompage'))).toBe(true)
-    // Repliées, jamais supprimées.
-    for (const l of LIBELLES) {
-      expect(screen.getAllByRole('button', { expanded: false })
-        .some((b) => b.textContent.includes(l))).toBe(true)
-    }
+    expect(sections()).toEqual(expect.arrayContaining(['pompage', 'energie', 'equipements', 'toiture']))
+    expect(document.querySelector('.lw-section[data-nav-id="pompage"] .lw-section-head')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('même lead en résidentiel : ces trois sections restent ouvertes, aucune « Pompage »', () => {
+  it('même lead en résidentiel : les sections résidentielles sont là, aucune « Pompage »', () => {
     render(<SectionsPane state={etatPour({ type_installation: 'residentiel' })} {...base} />)
-    const liste = ouvertes()
-    for (const l of LIBELLES) expect(liste.some((t) => t.includes(l))).toBe(true)
-    expect(screen.queryByText('Pompage')).toBeNull()
-  })
-
-  it('un choix persisté de l’utilisatrice prime sur le repli agricole', () => {
-    localStorage.setItem('taqinor.lw.collapsed', JSON.stringify({ toiture: false }))
-    render(<SectionsPane state={etatPour({})} {...base} />)
-    expect(ouvertes().some((t) => t.includes('Toiture & site'))).toBe(true)
+    expect(sections()).toEqual(expect.arrayContaining(['energie', 'equipements', 'toiture']))
+    expect(sections()).not.toContain('pompage')
   })
 })
 
 /* Le surlignage suit la section affichée. jsdom ne met rien en page : chaque
    test POSE la géométrie (rail collant de 45 px, sections à des hauteurs
    choisies) ; l'ancrage visuel réel reste à vérifier à l'écran. */
-describe('rail des sections — le repère surligné', () => {
+describe('création, rail des sections — le repère surligné', () => {
   const rect = (top, hauteur) => () => ({
     top, bottom: top + hauteur, height: hauteur, left: 0, right: 0, width: 0, x: 0, y: top,
   })
   const monter = () => {
-    const { container } = render(<SectionsPane state={etat(leadVide)} {...base} />)
+    const { container } = render(<SectionsPane state={initState({ lead: null, mode: 'create' })} {...base} mode="create" />)
     const box = container.querySelector('.lw-center')
     const nav = box.querySelector('.lw-secnav')
     nav.getBoundingClientRect = rect(0, 45)

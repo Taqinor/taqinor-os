@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { FormField, Input } from '../../../../ui'
 import { getField } from '../draftCore'
 import { jumpToField } from '../jumpToField'
-import fieldLabels from '../fieldLabels'
+import fieldLabels, { libelleFacture } from '../fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../../ventes/solar'
 import SelectEnum from './SelectEnum'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 
 /* CIQ418 — « Professionnel » : la fiche d'un lead COMMERCIAL ou INDUSTRIEL.
    Contrat partagé `lead_pro.json` (CIQ1, check_api_shapes) : chaque colonne
@@ -194,7 +194,7 @@ const RENVOIS = {
   ],
 }
 
-function Renvois({ liste, segment }) {
+function Renvois({ liste, segment, eteDifferente }) {
   const visibles = liste.filter((r) => !r.segment || r.segment === segment)
   if (!visibles.length) return null
   return (
@@ -209,7 +209,7 @@ function Renvois({ liste, segment }) {
               type="button" className="link-button" data-renvoi={r.cle}
               onClick={() => jumpToField({ section: entree.section, field: entree.inputId })}
             >
-              {r.texte}
+              {r.cle === 'facture_hiver' ? `${libelleFacture(eteDifferente)} déclarée (MAD)` : r.texte}
             </button>
           </span>
         )
@@ -680,7 +680,7 @@ export default function SectionPro({ state, setField, errors = {} }) {
       )}
 
       <Bloc titre="Facture & conso">
-        <Renvois liste={RENVOIS.facture} segment={segment} />
+        <Renvois liste={RENVOIS.facture} segment={segment} eteDifferente={!!getField(state, 'ete_differente')} />
         <TrancheDeclaree ctx={ctx} />
         <ReleveConso ctx={ctx} />
       </Bloc>

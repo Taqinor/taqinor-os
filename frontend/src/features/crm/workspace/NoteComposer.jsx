@@ -16,7 +16,13 @@ import { useCitations } from './useCitations'
 // Zone de saisie d'une note de lead (texte, pièce jointe, dictée, journal d'appel). Rendue dans l'onglet
 // Historique (`TimelineTab`) et, au téléphone, dans la feuille du bas (`NoteFeuille`) : un seul brouillon,
 // celui du moteur, reçu en props.
+// Les formats que le serveur accepte (`records.storage.store_attachment`) : les autres sont refusés dès le choix.
 const NOTE_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
+const formatAccepte = (f) => (f.type
+  ? NOTE_ACCEPT.split(',').includes(f.type)
+  : /\.(pdf|png|jpe?g|webp)$/i.test(f.name))
+const INVITE = 'Écrire une note… Ctrl + Entrée pour l’enregistrer'
+const INVITE_COURTE = 'Écrire une note…'
 
 /** `onEnvoyee` : appelé une fois la note enregistrée par le serveur. */
 export default function NoteComposer({
@@ -47,9 +53,46 @@ export default function NoteComposer({
     const el = noteRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    // L5F-220 — au-delà d'une ligne, le champ prend toute la largeur et les gestes passent dessous.
+    // Il n'en revient que vidé : sinon, élargi, il retiendrait sur une ligne et oscillerait.
+    if (!composer.note) delete el.dataset.longue
+    let haut = el.scrollHeight
+    if (composer.note && el.dataset.longue === undefined && (composer.note.includes('\n') || haut > 48)) {
+      el.dataset.longue = ''
+      haut = el.scrollHeight // remesuré à la nouvelle largeur
+    }
+    el.style.height = `${haut}px`
   }, [composer.note])
 
+  // Champ étroit (fiche à deux colonnes) : l'invite raccourcit au lieu d'être coupée.
+  const [etroit, setEtroit] = useState(false)
+  useLayoutEffect(() => {
+    const el = noteRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const mesurer = () => {
+      if (!el.clientWidth) return // pas encore mis en page : l'invite entière reste
+      const s = getComputedStyle(el)
+      const toile = document.createElement('canvas').getContext('2d')
+      if (!toile) return
+      toile.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+      const place = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+      setEtroit(toile.measureText(INVITE).width > place)
+    }
+    const veille = new ResizeObserver(mesurer)
+    veille.observe(el)
+    document.fonts?.ready.then(mesurer) // la police arrivée change la largeur du texte
+    return () => veille.disconnect()
+  }, [])
+
+  const choisirFichier = (e) => {
+    const fichier = e.target.files?.[0] ?? null
+    if (fichier && !formatAccepte(fichier)) {
+      toastError(`« ${fichier.name} » n’est pas joint : format non supporté (PDF, PNG, JPEG ou WebP uniquement).`)
+      e.target.value = ''
+      return
+    }
+    setComposer({ file: fichier })
+  }
   const citations = useCitations({
     leadId, champRef: noteRef, texte: composer.note || '', onTexte: (note) => setComposer({ note }),
   })
@@ -98,9 +141,9 @@ export default function NoteComposer({
         <textarea
           ref={noteRef}
           className="form-control chatter-note-input"
-          rows={3}
-          placeholder="Écrire une note (appel, commentaire…)"
+          rows={1}
           aria-label="Écrire une note"
+          placeholder={etroit ? INVITE_COURTE : INVITE}
           aria-describedby="chatter-note-aide"
           aria-controls={citations.propositions.length ? citations.listId : undefined}
           aria-activedescendant={citations.activeId}
@@ -118,12 +161,8 @@ export default function NoteComposer({
             }
           }}
         />
-        <CitationsListe citations={citations} />
-        <p id="chatter-note-aide" className="chatter-note-aide">« @ » pour prévenir un collègue</p>
-        {/* ORDRE FONDATEUR 2026-08-02 — « il faut que ça tienne sur TOUTE la
-            ligne » : le champ occupe seul sa rangée (pleine largeur), les
-            actions (dictée · trombone · Noter) vivent sur une rangée dédiée
-            en dessous, alignées à droite sous la fin du texte. */}
+        {/* L5F-220 — une seule ligne : le champ prend la place libre, les gestes (dictée, pièce
+            jointe, journal d'appel, « Noter ») sont à sa droite ; il grandit avec le texte. */}
         <div className="chatter-note-actions">
         {/* EZ15 — dictée inline au BUREAU. Le bouton n'existe pas sur un
             navigateur sans Web Speech (Firefox) : le champ est alors
@@ -142,7 +181,7 @@ export default function NoteComposer({
           accept={NOTE_ACCEPT}
           className="chatter-note-file-input"
           aria-label="Joindre un fichier à la note"
-          onChange={(e) => setComposer({ file: e.target.files?.[0] ?? null })}
+          onChange={choisirFichier}
         />
         <IconButton
           type="button"
@@ -152,18 +191,28 @@ export default function NoteComposer({
         >
           <Paperclip aria-hidden="true" size={16} />
         </IconButton>
-        <Button type="button" variant="outline" disabled={posting} onClick={postNote}>
-          {posting ? '…' : 'Noter'}
-        </Button>
         <CallLogPopover
           leadId={leadId}
           open={callLogOpen}
           onOpenChange={setCallLogOpen}
           onLogged={apresAppel}
           onPartiel={apresAppel}
+          trigger={(
+            <Button
+              type="button" variant="outline" size="sm" className="lw-note-journal"
+              data-call-log-trigger title="Journaliser un appel"
+            >
+              Journal d’appel
+            </Button>
+          )}
         />
+        <Button type="button" variant="outline" className="lw-noter" disabled={posting} onClick={postNote}>
+          {posting ? '…' : 'Noter'}
+        </Button>
         </div>
       </div>
+      <CitationsListe citations={citations} />
+      <p id="chatter-note-aide" className="chatter-note-aide">« @ » pour prévenir un collègue</p>
       {composer.file && (
         <p className="chatter-note-file-preview" data-testid="chatter-note-file-preview">
           <Paperclip size={12} aria-hidden="true" /> {composer.file.name}

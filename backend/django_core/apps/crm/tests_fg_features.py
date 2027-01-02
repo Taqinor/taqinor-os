@@ -712,6 +712,46 @@ class TestL5F278SlaBreachResume(TestCase):
         self.assertLess(resume_60[1], 20 * 1024, mesures)
         self.assertGreater(entier_60[1], 5 * entier_5[1], mesures)
 
+    def test_l5s225_948_fiches_sous_100_ko(self):
+        """L5S-225 — le cas de l'ERP d'essai : 948 fiches hors délai, le total
+        entier, dix lignes, moins de 100 ko (l'appel entier en faisait 6,4 Mo)."""
+        import datetime
+        from django.utils import timezone
+        quand = timezone.now() - datetime.timedelta(hours=48)
+        Lead.objects.bulk_create([
+            Lead(company=self.company, nom=f'Prospect {i:03d}',
+                 stage=stages.NEW, owner=self.commercial) for i in range(948)])
+        Lead.objects.filter(company=self.company).update(date_creation=quand)
+        resp = make_api(self.direction).get(self.RESUME)
+        self.assertEqual(
+            (resp.data['count'], len(resp.data['results'])), (948, 10))
+        self.assertLess(len(resp.content), 100 * 1000)
+
+    def test_l5s223_le_nombre_de_clients_sans_les_telecharger(self):
+        """L5S-223 — ``clients/?page_size=1`` : ``count`` est le nombre de
+        clients de la société, une seule fiche servie."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.crm.models import Client
+        autre = make_company('l5s223-autre', 'L5S223 Autre')
+        Client.objects.create(company=autre, nom='Client étranger')
+        api = make_api(self.direction)
+
+        def lire(jusqu_a):
+            for i in range(Client.objects.filter(
+                    company=self.company).count(), jusqu_a):
+                Client.objects.create(company=self.company, nom=f'Client {i}')
+            with CaptureQueriesContext(connection) as ctx:
+                resp = api.get('/api/django/crm/clients/', {'page_size': 1})
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertEqual(
+                (resp.data['count'], len(resp.data['results'])), (jusqu_a, 1))
+            return len(ctx.captured_queries)
+
+        lire(3)
+        self.assertEqual(lire(3), lire(40))
+
     def test_egal_a_l_appel_entier(self):
         self._leads(14)
         entier = self._lire(self.URL)

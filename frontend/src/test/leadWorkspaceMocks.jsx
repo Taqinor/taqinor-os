@@ -1,6 +1,8 @@
 import { vi, beforeEach, afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
+export { ouvrirGroupe } from './ouvrirGroupe'
+
 /* Neutralisations COMMUNES des suites LeadWorkspace (ENF19) : les enfants qui
    feraient un appel réseau au montage sont remplacés une fois pour toutes.
    Importer ce module (de préférence en PREMIER) enregistre ces `vi.mock` ;
@@ -11,6 +13,8 @@ import { cleanup } from '@testing-library/react'
 const doublons = vi.hoisted(() => ({ current: [] }))
 export const dupMatches = doublons
 vi.mock('../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => doublons.current }))
+// Le seuil des 8 chiffres (L5F-185) a son test dans `SectionsRender.test.jsx` : ici, seuls comptent les doublons rendus.
+vi.mock('../features/crm/doublonsLead', () => ({ useDoublonsLead: () => doublons.current }))
 vi.mock('../features/crm/useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 // ACAL1245 — le sélecteur de responsable est simulé, sauf si une suite pose `assigneeReel.current = true` (vrai composant).
 const assigneeReelHoist = vi.hoisted(() => ({ current: false }))
@@ -20,9 +24,9 @@ vi.mock('../components/AssigneePicker', async (importOriginal) => {
   return { default: (props) => (assigneeReelHoist.current ? <Reel {...props} /> : <div data-testid="assignee" />) }
 })
 vi.mock('../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => null }))
-vi.mock('../pages/crm/leads/ConvertirClientDialog', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/PlanActiviteDialog', () => ({ default: () => null }))
+vi.mock('../features/crm/workspace/ConvertirClientDialog', () => ({ default: () => null }))
 vi.mock('../api/axios', () => ({
   default: { get: vi.fn(() => Promise.resolve({ data: [] })) },
 }))
@@ -56,16 +60,6 @@ export function identityRailMock(boutons = []) {
   }
 }
 
-/** Rail de contexte RÉEL réduit à l'onglet Historique (`TimelineTab` + composer), enfants réseau neutralisés. */
-export async function contextRailTimelineMock() {
-  const { default: TimelineTab } = await import('../features/crm/workspace/TimelineTab')
-  return { default: (p) => (
-    <TimelineTab state={p.state} historique={p.historique} refreshHistorique={p.refreshHistorique}
-      composer={p.state.composer} setComposer={(patch) => p.dispatch({ type: 'SET_COMPOSER', patch })}
-      resetComposer={() => p.dispatch({ type: 'RESET_COMPOSER' })} />
-  ) }
-}
-
 /** `crmApi` pour les suites qui montent les SECTIONS réelles (relance, photo-toit, ville). */
 export function crmApiSections(surcharge = {}) {
   return {
@@ -85,6 +79,7 @@ export function crmApiSections(surcharge = {}) {
       // VT13 — SectionSite monte TraceToitClient, qui lit la photo-toit du lead.
       getLeadPhotoToit: vi.fn(() => Promise.resolve({ data: { visite_id: null, url: null, texture_calage: null } })),
       villeStatut: vi.fn(() => Promise.resolve({ data: { statut: 'connue' } })),
+      getLeadJalonsDevis: vi.fn(() => Promise.resolve({ data: { results: [] } })),
       // F4 — raccourci « ⋯ » du rail (onAction('relance-cadence')).
       initialiserRelance: vi.fn(() => Promise.resolve({ data: [{ id: 1 }] })),
       ...surcharge,
@@ -108,6 +103,8 @@ export function crmApiLeadWorkspace(surcharge = {}) {
       // SectionPipeline lit la cadence du lead (cadence active ?) au montage.
       getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { count: 0, results: [] } })),
       getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {} })),
+      // Le tracé du toit (groupe « Visite technique et toit ») le lit après le montage.
+      getLeadPhotoToit: vi.fn(() => Promise.resolve({ data: { visite_id: null, url: null, texture_calage: null } })),
       whatsappDevis: vi.fn(() => Promise.resolve({ data: {} })),
       logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
       mergeLeads: vi.fn(() => Promise.resolve({ data: {} })),

@@ -39,6 +39,15 @@ describe('useApprobationsCount (VX86/VX207)', () => {
     expect(result.current.error).toBe(false)
   })
 
+  it('L5F-161 : deux consommateurs montés ensemble ne font qu\'une lecture, puis une par sondage', async () => {
+    attentionSummaryMock.mockResolvedValue({ data: { approbations: 3 } })
+    const { result } = renderHook(() => [useApprobationsCount(), useApprobationsCount()])
+    await waitFor(() => expect(result.current.map((r) => r.total)).toEqual([3, 3]))
+    expect(attentionSummaryMock).toHaveBeenCalledTimes(1)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(attentionSummaryMock).toHaveBeenCalledTimes(2))
+  })
+
   it('reste à 0 (jamais un total inventé) quand le résumé est vide', async () => {
     attentionSummaryMock.mockResolvedValue({ data: { approbations: 0 } })
     const { result } = renderHook(() => useApprobationsCount())

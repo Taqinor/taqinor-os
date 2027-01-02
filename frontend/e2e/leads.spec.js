@@ -33,6 +33,7 @@ test('E5: the winter bill on a lead autosaves and reflects', async ({ page }) =>
   // LW13 — la saisie facture inline a disparu : la facture d'hiver est devenue
   // un champ normal (#lf-facture-hiver, section Énergie), AUTOSAUVÉ par le moteur
   // (plus de bouton de sauvegarde manuelle).
+  // L5F-225 — le champ vit dans la ligne « Facture » du bloc « Énergie », toujours visible.
   const bill = modal.locator('#lf-facture-hiver')
   await bill.fill('800')
   await expect(bill).toHaveValue('800')
@@ -43,24 +44,12 @@ test('E5: the winter bill on a lead autosaves and reflects', async ({ page }) =>
   // Réouverture : la valeur est bien persistée.
   await openLead(page, name)
   const reouvert = modalXl(page)
-  // ROUND 5 (draftCore.sectionAutoRepliee) — une section dont le CŒUR est
-  // complet se rouvre REPLIÉE, et un corps replié quitte le DOM
-  // (SectionsPane). Le cœur de « Profil énergétique » est justement
-  // `facture_hiver`, qu'on vient de renseigner : le champ n'est donc plus
-  // monté à la réouverture. On déplie la section par son en-tête (son
-  // affordance publique, `aria-expanded`) avant de relire la valeur — la
-  // preuve reste la MÊME : la facture saisie a bien été persistée côté
-  // serveur et se relit telle quelle.
-  const energie = reouvert.locator('.lw-section[data-nav-id="energie"]')
-  const teteEnergie = energie.locator('.lw-section-head')
-  await expect(teteEnergie).toBeVisible() // le centre est monté avant qu'on lise son état
-  if ((await teteEnergie.getAttribute('aria-expanded')) === 'false') {
-    await teteEnergie.click()
-  }
+  // L5F-225 — « Énergie » est toujours visible, sans section à déplier ; la
+  // preuve reste la même : la facture a été gardée par le serveur.
   // À la réouverture le champ lit l'écho serveur (décimal sérialisé en chaîne
   // « 800.00 ») — pendant la frappe, le texte tapé « 800 » ne snappe JAMAIS
   // (draftCore SET_FIELD garde le texte tapé, critique Fable #1).
-  await expect(energie.locator('#lf-facture-hiver')).toHaveValue(/^800([.,]00)?$/)
+  await expect(reouvert.locator('#lf-facture-hiver')).toHaveValue(/^800([.,]00)?$/)
   await closeLeadModal(page)
 })
 
@@ -76,15 +65,14 @@ test('E6: reassign a lead from a kanban card and from the lead view', async ({ p
   await page.locator('.ap-menu .ap-item', { hasText: SECOND_USER }).click()
   await expect(card.locator('.ap-trigger')).toHaveAttribute('title', new RegExp(SECOND_USER))
 
-  // ── from the lead view (rail identité : picker → autosave) ──
+  // ── from the lead view (bandeau : picker → autosave) ──
   await openLead(page, name)
   const modal = modalXl(page)
   // VX71 — scan axe DYNAMIQUE : le lead EN ÉDITION (dialog ouvert, picker
   // assignee monté) est un état qu'un scan statique de build ne voit jamais.
   await assertNoSeriousA11yViolations(page, { include: '[role="dialog"]' })
-  // LW13 — le responsable vit dans la triade du rail identité (.lw-rail-field),
-  // plus dans un .form-group ; l'édition est AUTOSAUVÉE (aucune sauvegarde manuelle).
-  const respField = modal.locator('.lw-rail-field', { hasText: 'Responsable' })
+  // L5F-215 — le responsable vit dans le bandeau (« suivie par … ») ; l'édition est AUTOSAUVÉE (aucune sauvegarde manuelle).
+  const respField = modal.locator('.lw-bandeau-suivi')
   await respField.locator('.ap-trigger').click()
   await page.locator('.ap-menu .ap-item', { hasText: ADMIN.username }).click()
   await expect(modal.getByText('✓ Enregistré')).toBeVisible()
@@ -92,7 +80,7 @@ test('E6: reassign a lead from a kanban card and from the lead view', async ({ p
 
   await openLead(page, name)
   await expect(
-    modalXl(page).locator('.lw-rail-field', { hasText: 'Responsable' }).locator('.ap-name'),
+    modalXl(page).locator('.lw-bandeau-suivi .ap-trigger'),
   ).toContainText(ADMIN.username)
   await closeLeadModal(page)
 })
@@ -173,6 +161,8 @@ test('E7: move a lead between stages, including into Signé', async ({ page }) =
 test('VX71: lead form validation error state has no serious/critical a11y violation', async ({ page }) => {
   await gotoLeads(page)
   await boutonNouveauLead(page).click()
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const modal = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
   await expect(modal.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
 
@@ -255,4 +245,36 @@ test('LWZ: le menu ⋯ du rail est visible et cliquable dans le Dialog lead', as
   await convert.locator('.modal-close').click()
   await expect(convert).toHaveCount(0)
   await closeLeadModal(page)
+})
+
+// L5F-163 — la liste « Sans responsable » vidait l'écran et toutes les vues, et restait retenue.
+test('« Autres listes » > « Sans responsable » : ses leads, les vues gardent leurs nombres', async ({ page }) => {
+  const erreurs = []
+  page.on('response', (r) => { if (r.status() === 400) erreurs.push(r.url()) })
+  await page.route(/\/crm\/leads\/\?/, async (route) => {
+    const reponse = await route.fetch()
+    const corps = await reponse.json()
+    const orphelins = corps.results.slice(0, 2).map((l, i) => ({
+      ...l, id: 900000 + i, nom: `Orphelin ${i}`, owner: null, owner_nom: null, stage: 'NEW',
+      is_archived: false, perdu: false, ne_plus_contacter: false,
+    }))
+    const results = [...orphelins, ...corps.results]
+    await route.fulfill({ response: reponse, json: { ...corps, results, count: results.length, next: null } })
+  })
+  await page.goto('/crm/leads?view=liste')
+  const ligne = page.locator('tr.lv-row', { hasText: 'Orphelin 0' })
+  await expect(ligne).toBeVisible()
+  const puce = page.getByRole('button', { name: /^À traiter \d/ })
+  const avant = await puce.textContent()
+
+  await page.getByRole('button', { name: /^Autres listes/ }).click()
+  await page.getByRole('menuitem', { name: /^Sans responsable/ }).click()
+  await expect(page).toHaveURL(/owner=__sans__/)
+  for (const revenir of [false, true]) {
+    if (revenir) await page.goto('/crm/leads')
+    await expect(ligne).toBeVisible()
+    await expect(page.locator('tr.lv-row .sg-resp-nom')).toHaveCount(0)
+    await expect(puce).toHaveText(avant)
+  }
+  expect(erreurs).toEqual([])
 })

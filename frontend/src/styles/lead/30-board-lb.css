@@ -217,7 +217,7 @@
   }
 }
 .lv-group-toggle:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 .lv-group-chevron {
@@ -250,7 +250,7 @@
   cursor: pointer;
 }
 .lv-lead-name:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -258,7 +258,7 @@
    quand elle est focus directement (Tab), pas quand le focus est descendu
    sur un contrôle interne. */
 .lv-table tbody tr.lv-row:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 
@@ -283,7 +283,7 @@
    `outline-offset` négatif le ramène À L'INTÉRIEUR du cadre. */
 .kb-board:focus-visible,
 .kb-col:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 
@@ -340,7 +340,7 @@
   }
 }
 .kb-col-collapse-btn:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 1px;
 }
 
@@ -385,8 +385,7 @@
 }
 
 /* ===== LB28 — Prévision (ForecastView) : parité clavier KanbanView =====
-   Équivalent clavier du glisser (<select> mois — l'ex-motif StageMover,
-   supprimé côté étapes le 2026-08-02) + hint de drop en pointillés pour une
+   Équivalent clavier du glisser (<select> mois) + hint de drop en pointillés pour une
    colonne-mois vide (« Non daté » garde son texte neutre — jamais une cible
    valide, cf. handleDragEnd). */
 .fv-ecarte { filter: grayscale(1); opacity: 0.55; }
@@ -562,9 +561,10 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  flex: 0 0 272px;
-  min-width: 220px;
+  flex: 1 1 0;
+  min-width: 150px;
 }
+.lp-skeleton-bande { flex: 0 0 44px; height: 100%; }
 .lp-skeleton-liste {
   height: 100%;
   overflow: hidden;
@@ -1349,10 +1349,38 @@
     height: calc(100% + 20px);
     margin-bottom: -20px;
   }
+  @media (max-height: 1000px) {
+    .lp-page.crm-jetons:is([data-view="kanban"], [data-view="liste"]):not(.lp-page--fullscreen) { height: calc(100% + 30px); } /* 10 px repris en haut */
+  }
   .lp-page.crm-jetons[data-view="kanban"] .lp-view-area {
     margin-top: 0;
     padding-block: 0;
   }
   .lp-page.crm-jetons[data-view="kanban"] .kb-board { padding-top: 0; }
   .lp-page.crm-jetons[data-view="kanban"] .kb-col-header { top: 0; }
+}
+
+/* ── L5F-188 : squelette du tableau, à la forme finale, immobile. ── */
+/* Les hauteurs viennent des règles du tableau lui-même : aucun retrait en plus. */
+.lp-page .lp-view-skeleton-swap .lp-squelette-liste { padding: 0; }
+/* Un squelette ne scintille pas : la boucle dépassait les 300 ms. */
+.lp-page .lp-view-skeleton-swap * { animation: none !important; }
+.lp-squelette-barre {
+  display: block;
+  width: 60%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.lp-squelette-case { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--surface-2); vertical-align: middle; }
+/* « Moins de mouvement » : aucun, pas même un fondu. */
+@media (prefers-reduced-motion: reduce) {
+  .lp-page, .lp-page *, .lp-page *::before, .lp-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Le pied garde sa hauteur quand les outils de la liste y arrivent. */
+@media (min-width: 769px) {
+  .lp-page.crm-jetons[data-view="liste"] > .lp-pied { min-height: 30px; }
 }

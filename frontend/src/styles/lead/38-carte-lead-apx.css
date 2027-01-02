@@ -103,6 +103,10 @@
   bottom: 0;
   width: 10px;
 }
+/* Au doigt, pas de bulle à survoler : le liseré rend sa bande à la case (44 px). */
+@media (hover: none) {
+  .kb-card--lead .kb-card-stagne { pointer-events: none; }
+}
 
 /* ---- L2 ---- */
 .kb-card--lead .kb-card-value {
@@ -123,8 +127,15 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  /* L5F-176 — « Casablanca · Résidentiel · 6,5 kWc » passe à la ligne au lieu d'être coupé. */
+  overflow-wrap: anywhere;
+}
+/* À la souris, la gouttière entre colonnes suffit : la carte prend la largeur de sa colonne, et
+   « Casablanca · Résidentiel · 6,5 kWc » y tient sur une ligne à 204 px. */
+@media (min-width: 769px) and (hover: hover) {
+  .lp-page[data-view] .kb-col-body { padding-inline: 0; }
+  .kb-card--lead .kb-card-lieu { letter-spacing: -0.018em; word-spacing: -1px; }
 }
 
 /* ---- L3 ---- */
@@ -140,8 +151,9 @@
   border-top: 1px solid var(--filet, var(--border));
   font-size: var(--t-13, 0.8125rem);
 }
-@media (max-height: 800px) {
+@media (max-height: 1000px) {
   .kb-card--lead .kb-card-foot { margin-top: 6px; padding-top: 6px; }
+  .kb-card--lead .kb-card-foot .kb-quoi { line-height: 17px; }
 }
 .kb-card--lead .kb-card-foot > .kb-quoi {
   display: flex;
@@ -168,6 +180,7 @@
 .kb-card--lead .kb-card-foot { container: pied / inline-size; }
 @container pied (max-width: 200px) {
   .kb-card--lead .kb-card-foot > .kb-quoi { column-gap: 4px; }
+  .kb-card--lead .kb-quoi > .kb-quoi-texte { font-size: var(--t-12); } /* « Relance commerciale » en entier */
   .kb-card--lead .sg-jr { min-width: 30px; padding: 0 4px; }
   .kb-card--lead .kb-card-devis { width: 16px; margin: 0 -3px; }
 }
@@ -430,7 +443,7 @@
 }
 .lv-lead-cell .lv-lead-societe {
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 1000 auto; /* faute de place, la société se coupe avant le nom */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

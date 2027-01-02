@@ -14,14 +14,8 @@ import { prochaineActionListe } from './prochaineActionListe'
 // d'étape en dur) — renommer une étape reste impossible sans passer par stages.js.
 import { rottingLevel, thresholdsForIndex } from '../../../../features/crm/workspace/rotting'
 
-// LE retard de relance, pour la carte comme pour les groupes : le verdict du
-// SERVEUR, en jours ouvrés. `jours_ouvres_retard` quand il est servi, sinon
-// `touche_en_retard`. L'écran ne le recalcule jamais depuis une date.
-export const toucheEnRetard = (lead) => (
-  typeof lead?.jours_ouvres_retard === 'number'
-    ? lead.jours_ouvres_retard > 0
-    : !!lead?.touche_en_retard
-)
+// Le retard de la touche (verdict du serveur) : la règle vit dans stages.js.
+export { toucheEnRetard } from '../../../../features/crm/stages'
 
 // QX31 — Speed-to-lead : minutes écoulées depuis `date_creation` (timestamp
 // ISO), ou null si absente/invalide. Composant présentation pure (pas de

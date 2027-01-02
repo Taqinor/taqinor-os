@@ -46,9 +46,8 @@ _MARQUEURS_ARABIZI = ('choukran', 'dyalek', "l'parrainage", 'mokafaa',
 # tout module crm qui définit un nom de la fixture du golden de scission.
 _FICHIERS_A_VERIFIER = tuple(dict.fromkeys(
     list(modules_definissant_la_fixture())
-    + [pathlib.Path(__file__).resolve().parent / 'models.py',
-       # SPL92 : Parrainage vit dans models_clients.py — le balayage le suit.
-       pathlib.Path(__file__).resolve().parent / 'models_clients.py']))
+    # SPL92, L5F-057 : ``models.py`` et tous les modules ``models_*`` qui en sortent.
+    + sorted(pathlib.Path(__file__).resolve().parent.glob('models*.py'))))
 
 
 class CatalogueUniqueSourceTests(SimpleTestCase):

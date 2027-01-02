@@ -69,6 +69,10 @@ const TROIS = () => [
   }),
 ]
 
+// L5F-167 — les lignes de l'écran d'abord, les 200 du palier juste après l'affichage.
+const toutPose = (nombre = 200) => waitFor(
+  () => expect(document.querySelectorAll('tr.lv-row')).toHaveLength(nombre), { timeout: 20000 })
+
 const SESSION = { role: 'admin', permissions: [], user: { id: 1 } }
 const magasin = () => configureStore({ reducer: { crm: crmReducer, auth: (etat = SESSION) => etat } })
 
@@ -114,7 +118,9 @@ describe('ListView — colonnes', () => {
     const [ligne] = lignes()
     expect(cellule(ligne, 'Nom')).toHaveTextContent('Bravo')
     expect(cellule(ligne, 'Étape')).toHaveTextContent(STAGE_LABELS[PIPELINE_STAGES[2]])
-    expect(cellule(ligne, 'Téléphone')).toHaveTextContent('0600000002')
+    // L5F-189 : lisible par paires, et jamais inversé dans un texte arabe.
+    expect(cellule(ligne, 'Téléphone')).toHaveTextContent('06 00 00 00 02')
+    expect(cellule(ligne, 'Téléphone').querySelector('bdi')).toHaveAttribute('dir', 'ltr')
     expect(cellule(ligne, 'Ville')).toHaveTextContent('Cèdreville')
     expect(cellule(ligne, 'Canal')).toHaveTextContent(CANAL_LABELS[CANAL])
   })
@@ -352,10 +358,11 @@ describe('ListView — « Tout sélectionner » et groupes repliés', () => {
 })
 
 describe('ListView — « Charger plus »', () => {
-  it('200 lignes, puis le reste au clic', async () => {
+  it('les lignes de l’écran d’abord, 200 juste après, puis le reste au clic', async () => {
     const user = userEvent.setup()
     rendre(Array.from({ length: 205 }, (_, i) => lead(i + 1)))
-    expect(document.querySelectorAll('tr.lv-row')).toHaveLength(200)
+    expect(document.querySelectorAll('tr.lv-row')).toHaveLength(Math.ceil(window.innerHeight / 36))
+    await toutPose()
     await user.click(screen.getByText('Voir les 5 autres sans rien de prévu'))
     expect(document.querySelectorAll('tr.lv-row')).toHaveLength(205)
     expect(screen.queryByText(/Charger plus|Voir les/)).toBeNull()
@@ -437,7 +444,8 @@ describe('ListView — structure du tableau', () => {
     const origine = globalThis.ResizeObserver
     globalThis.ResizeObserver = class {
       constructor(rappel) { this.rappel = rappel }
-      observe(cible) { if (cible.tagName === 'THEAD') remesurer = this.rappel }
+      // Comme le vrai : une première mesure dès l'observation.
+      observe(cible) { if (cible.tagName === 'THEAD') { remesurer = this.rappel; remesurer() } }
       unobserve() {}
       disconnect() {}
     }
@@ -498,8 +506,8 @@ describe('ListView — cellule Lead sur une rangée', () => {
 
 describe('ListView — groupes : tri, montant et stockage', () => {
   const MEME_ETAPE = () => [
-    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000' }] }),
-    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500' }] }),
+    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000', retenu: true }] }),
+    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500', retenu: true }] }),
   ]
 
   it('liste lue en partie : le titre de groupe n’écrit ni nombre ni montant', async () => {
@@ -561,7 +569,9 @@ describe('ListView — plafond d’affichage', () => {
     const reseau = vi.spyOn(globalThis, 'fetch')
     rendre(BEAUCOUP(), { onToggleSelect: vi.fn(), onToggleAll, onRefetch })
     fireEvent.click(screen.getByLabelText('Tout sélectionner'))
+    // Cliqué alors que seules les lignes de l'écran sont posées : tout le palier est pris.
     expect(onToggleAll.mock.calls[0][0]).toHaveLength(200)
+    await toutPose()
     await user.click(screen.getByText('Voir 1 autre sans rien de prévu'))
     expect(montees()).toHaveLength(201)
     expect(onRefetch).not.toHaveBeenCalled()
@@ -575,6 +585,7 @@ describe('ListView — plafond d’affichage', () => {
     localStorage.setItem('taqinor.leads.listGroup', 'stage')
     const user = userEvent.setup()
     rendre(BEAUCOUP())
+    await toutPose()
     expect(document.querySelector('.lv-group-count').textContent).toBe('201')
     expect(montees()).toHaveLength(200)
     await user.click(screen.getByText('Charger plus (1 restant)'))
@@ -626,12 +637,12 @@ describe('ListView — le plafond reste en place quand un lead change', () => {
   // Deux de plus que le palier : les lignes au-delà se comptent sans en monter 400.
   const fiches = Array.from({ length: 202 }, (_, i) => lead(i + 1))
 
-  it('les lignes au-delà de 200 restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', () => {
+  it('les lignes au-delà de 200 restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', async () => {
     colonnesReduites()
     const filtres = { q: '' }
     const vue = render(page({ leads: fiches, filtres }))
     const encore = () => fireEvent.click(screen.getByText(/^(Charger plus \(2 restants\)|Voir les 2 autres)/))
-    expect(montees()).toBe(200)
+    await toutPose()
     encore()
     expect(montees()).toBe(202)
 
@@ -685,6 +696,7 @@ describe('ListView — retour à la ligne de départ', () => {
     vi.useFakeTimers()
     colonnesReduites()
     rendre(FICHES(), { onOpenLead: vi.fn() })
+    act(() => { vi.advanceTimersByTime(40) })
     fireEvent.click(entete('Nom').querySelector('button.lv-th-btn'))
     fireEvent.click(screen.getByText('Charger plus (50 restants)'))
     fireEvent.click(ligne(240))
@@ -1111,12 +1123,12 @@ describe('ListView — « À traiter » sous quatre titres', () => {
     expect(montees()).toBe(1)
   })
 
-  it('le plafond compte les fiches, pas les titres, et chaque groupe annonce son reste', () => {
+  it('le plafond compte les fiches, pas les titres, et chaque groupe annonce son reste', async () => {
     colonnesReduites()
     const fiches = Array.from({ length: 203 }, (_, i) => lead(i + 1, i < 150
       ? { relance_date: '2026-09-01', touche_en_retard: true } : {}))
     render(page({ leads: fiches }))
-    expect(montees()).toBe(200)
+    await toutPose()
     expect(titres()).toEqual(['En retard · 150', 'Rien de prévu · 53'])
     fireEvent.click(screen.getByText('Voir les 3 autres sans rien de prévu'))
     expect(montees()).toBe(203)
@@ -1166,6 +1178,13 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
       .toEqual({ etat: 'retard', date: 'En retard · 7 déc.', rappel: '7 déc.', action: 'Rappeler', jours: null })
     expect(prochaineActionListe(lead({ ...rappel, touche_en_retard: true, jours_ouvres_retard: 15 })))
       .toEqual({ etat: 'retard', date: 'En retard · 7 déc.', rappel: '7 déc.', action: 'Rappeler', jours: 15 })
+  })
+
+  it('retard tombé un jour férié (0 jour ouvré) : sa date, faute de nombre', () => {
+    const ferie = { prochaine_touche_at: '2026-12-25T09:00:00Z', touche_en_retard: true, jours_ouvres_retard: 0,
+      next_activity: { state: 'overdue', summary: 'Relance', due_date: '2026-12-25' } }
+    expect(prochaineActionListe(lead(ferie)))
+      .toMatchObject({ etat: 'retard', date: 'En retard · 25 déc.', rappel: '25 déc.', jours: null })
   })
 
   it("aujourd'hui, avec l'heure du Maroc ; une touche passée non dite en retard s'y range sans heure", () => {
@@ -1289,5 +1308,44 @@ describe('ListView — « Colonnes » au téléphone', () => {
     mockMatchMedia(false)
     rendre()
     expect(entetes()).toEqual(PAR_DEFAUT)
+  })
+})
+
+describe('ListView — noms, numéros et texte arabe', () => {
+  const ligne = () => lignes()[0]
+
+  it('le numéro s’écrit « +212 6 12 34 56 78 », de gauche à droite', () => {
+    rendre([lead(1, { telephone: '212612345678' })])
+    const numero = within(ligne()).getByText('+212 6 12 34 56 78')
+    expect(numero.closest('bdi')).toHaveAttribute('dir', 'ltr')
+    expect(numero.closest('a')).toHaveAttribute('href', 'tel:212612345678')
+  })
+
+  it('un nom de 40 caractères est coupé par la cellule et entier au survol', () => {
+    const long = 'Alphaexemple Betaexemple Gammaexemple Xy'
+    rendre([lead(1, { nom: long })])
+    expect(ligne().querySelector('.lv-lead-name')).toHaveAttribute('title', long)
+    expect(ligne().querySelector('.lv-nom-texte')).toHaveTextContent(long)
+  })
+
+  it('société seule : elle tient lieu de nom, écrite une seule fois', () => {
+    rendre([lead(1, { nom: '', societe: 'Société Exemple' })])
+    expect(noms()).toEqual(['Société Exemple'])
+    expect(within(ligne()).getAllByText('Société Exemple')).toHaveLength(1)
+  })
+
+  it('un numéro dans une note en arabe reste dans son ordre', () => {
+    const note = 'اتصل على 06 12 34 56 78 غدا'
+    rendre([lead(1, { next_activity: { summary: note, due_date: '2099-01-02', state: 'planned' }, relance_date: null })])
+    const action = ligne().querySelector('.lv-quoi-action')
+    expect(action.textContent).toContain(note)
+    expect(action.querySelector('bdi[dir="ltr"]')).toHaveTextContent('06 12 34 56 78')
+  })
+
+  it('lead perdu : la date de relance passée n’est pas écrite en retard', () => {
+    toutMontrer()
+    rendre([lead(1, { perdu: true, relance_date: '2026-01-05' })])
+    expect(ligne().querySelector('.lv-relance-late')).toBeNull()
+    expect(cellule(ligne(), 'Prochaine action')).not.toHaveTextContent('retard')
   })
 })

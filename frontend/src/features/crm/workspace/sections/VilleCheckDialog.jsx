@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import {
   Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
   Spinner,
 } from '../../../../ui'
 import crmApi from '../../../../api/crmApi'
-import MapView from '../../../../components/MapView'
+import { MapViewParesseux } from '../panneauxParesseux'
 
 /* ============================================================================
    VREF (fondateur 07/09/2026) — « Vérifier la ville » : quand la ville tapée
@@ -166,15 +166,18 @@ export default function VilleCheckDialog({
                 Recherche indisponible — cliquez à nouveau sur la carte.
               </p>
             )}
-            <MapView
-              markers={markers}
-              center={position ? [position.lat, position.lng] : undefined}
-              zoom={position ? 9 : undefined}
-              height="300px"
-              fitToMarkers
-              onMarkerClick={(m) => { if (m.id !== 'client') setChoix(m.id) }}
-              onMapClick={chercherDepuis}
-            />
+            {/* Même hauteur que la carte : le dialogue ne saute pas. */}
+            <Suspense fallback={<div className="flex h-[300px] items-center justify-center"><Spinner /></div>}>
+              <MapViewParesseux
+                markers={markers}
+                center={position ? [position.lat, position.lng] : undefined}
+                zoom={position ? 9 : undefined}
+                height="300px"
+                fitToMarkers
+                onMarkerClick={(m) => { if (m.id !== 'client') setChoix(m.id) }}
+                onMapClick={chercherDepuis}
+              />
+            </Suspense>
             {recherche && (
               <p className="text-xs text-muted-foreground" role="status">
                 Recherche des villes proches…

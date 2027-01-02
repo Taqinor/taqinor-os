@@ -149,6 +149,22 @@ describe('ClientList — identité CRM : ligne de contrôle, pastille d’accent
   })
 })
 
+describe('ClientList — « Devis » et « Depuis » ne passent pas sous la colonne figée', () => {
+  it('à la souris, les actions rapides ne réservent plus de place ; e-mail et adresse bornés', () => {
+    const { container } = renderList({ clients: [{
+      ...entrepriseSansIce, email: 'adresse.tres.longue@exemple.invalid', adresse: 'Rue de test 12' }] })
+    const cadre = container.querySelector('[data-row-quick-actions]')
+      .closest('[class*="data-row-quick-actions"]')
+    expect(cadre).not.toBeNull()
+    expect(cadre.className).toContain('[@media(hover:hover)]:[&_[data-row-quick-actions]]:absolute')
+    // À 1366, 8 px de marge au lieu de 12 par côté de cellule.
+    expect(cadre.className).toContain('[@media(max-width:1439px)]:[&_td]:px-2')
+    const email = container.querySelector('a[href^="mailto:"]')
+    expect(email).toHaveClass('truncate')
+    expect(email).toHaveAttribute('title', 'adresse.tres.longue@exemple.invalid')
+  })
+})
+
 describe('ClientList — lien direct vers une fiche (NT-08)', () => {
   it('ouvre le client de ?id= même absent de la liste chargée', async () => {
     const store = configureStore({

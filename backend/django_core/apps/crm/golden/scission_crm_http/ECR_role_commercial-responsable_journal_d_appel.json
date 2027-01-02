@@ -31,7 +31,7 @@
    "user": "user#3"
   },
   {
-   "body": "Étape « Appeler le client — compléter les informations du devis » posée automatiquement à la place du devis — À demander au client avant de chiffrer : facture hiver, ville.",
+   "body": "Étape « Appeler le client — compléter les informations du devis » posée automatiquement à la place du devis — À demander au client avant de chiffrer : Facture mensuelle (MAD/mois), ville.",
    "bulk": false,
    "field": null,
    "kind": "note",

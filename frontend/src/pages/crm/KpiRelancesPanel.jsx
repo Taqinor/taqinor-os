@@ -21,6 +21,9 @@ const PERIODES = [
 ]
 
 // `null` (dénominateur 0, règle « aucun chiffre inventé ») → tiret, jamais 0.
+// L5F-076 — à qui se rapportent les chiffres, dit par le serveur ; code inconnu ou absent : rien.
+const PORTEES = { equipe: 'toute l’équipe', vos_leads: 'vos leads' }
+
 const dash = (v) => (v === null || v === undefined ? '—' : v)
 const pct = (v) => (v === null || v === undefined ? '—' : formatPercent(v, { decimals: 1 }))
 
@@ -70,6 +73,7 @@ export default function KpiRelancesPanel() {
   // donc affichait « 5 » en dur à chaque ouverture d'écran, même pour une
   // société qui a configuré un autre objectif.
   const objectif = contact?.objectif_minutes ?? null
+  const portee = PORTEES[contact?.portee]
 
   return (
     <Card data-testid="kpi-relances-panel">
@@ -79,7 +83,7 @@ export default function KpiRelancesPanel() {
             <Target className="h-4 w-4" /> Premier contact &amp; relances
           </CardTitle>
           <CardDescription>
-            Objectif « rappelé en moins de {objectif ?? '—'} min ouvrées » et bilan des relances.
+            Objectif « rappelé en moins de {objectif ?? '—'} min ouvrées » et bilan des relances{portee && ` · ${portee}`}.
           </CardDescription>
         </div>
         <Select value={jours} onValueChange={setJours}>

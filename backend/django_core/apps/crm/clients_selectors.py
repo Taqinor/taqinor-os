@@ -8,7 +8,7 @@ Note : `client_label` appelle `get_company_client` de CE module ; un
 `mock.patch('apps.crm.selectors.get_company_client')` ne l'intercepte plus
 (grep : aucun test n'attend cet effet).
 """
-from django.db.models import prefetch_related_objects
+from django.db.models import Prefetch, prefetch_related_objects
 from .leads_selectors import (
     normalize_phone_key,
 )
@@ -43,6 +43,8 @@ def clients_correspondants(clients, telephone=None, email=None):
     Téléphone : la base retient les numéros dont les CHIFFRES finissent par la
     clé QW10 (sur-ensemble exact de l'égalité des clés, quelle que soit la
     graphie ou la longueur), puis ``normalize_phone_key`` tranche."""
+    from .models import Client
+
     trouves = []
     cle = normalize_phone_key(telephone)
     if cle:
@@ -57,7 +59,12 @@ def clients_correspondants(clients, telephone=None, email=None):
                     .order_by('pk') if c.pk not in deja]
     # Chaînes seules (aucun modèle ventes/installations importé) ; le
     # préchargement garde le gestionnaire par défaut, comme ``.count()``.
-    prefetch_related_objects(trouves, 'devis', 'installations')
+    # Identifiants seuls : ils ne servent qu'à compter, et un devis entier porte
+    # son dessin de toit et son étude (des centaines de ko).
+    prefetch_related_objects(trouves, *(
+        Prefetch(lien, queryset=Client._meta.get_field(lien)
+                 .related_model._default_manager.only('pk', 'client_id'))
+        for lien in ('devis', 'installations')))
     return trouves
 
 

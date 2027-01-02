@@ -51,6 +51,16 @@ describe('annulerEtape', () => {
     succes.mockRestore()
   })
 
+  // Essai 4 — « Annuler » du PREMIER de deux déplacements répondait 409 : le serveur ne défait que le dernier.
+  it('deux déplacements de suite : le message du premier est retiré, seul le dernier s’annule', () => {
+    const retire = vi.spyOn(toast, 'dismiss')
+    const premier = annulerEtape({ de: NEW_STAGE, vers: CONTACTED_STAGE, onUndo: vi.fn() })
+    const second = annulerEtape({ de: CONTACTED_STAGE, vers: COLD_STAGE, onUndo: vi.fn() })
+    expect(retire).toHaveBeenLastCalledWith(premier)
+    expect(second).not.toBe(premier)
+    retire.mockRestore()
+  })
+
   it('les autres écrans gardent leur message', () => {
     const succes = vi.spyOn(toast, 'success')
     toastWithUndo({ message: 'Ligne supprimée.' })

@@ -72,8 +72,6 @@ EXCLUES = {
     ('LeadViewSet', 'resoudre_gps'): 'géocodeur réseau externe, ne lit '
                                      'aucun lead',
     ('LeadViewSet', 'whatsapp_devis'): 'envoi externe WhatsApp du devis',
-    ('LeadViewSet', 'devis_auto'): 'écriture coûteuse : fabrique un devis '
-                                   'complet côté ventes',
 }
 
 #: ACRM71 — les lectures qui SERVENT un numéro quand leur masque saute →

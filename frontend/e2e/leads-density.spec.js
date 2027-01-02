@@ -204,19 +204,25 @@ for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['t�
     test.use({ viewport })
     for (const vue of ['kanban', 'liste']) {
       test(`${vue} : mention lisible, rien de recouvert, rien ne bouge à la fin`, async ({ page }) => {
-        // La base e2e tient sur une page : on en annonce une deuxième, retenue.
+        // Deux pages, la deuxième retenue, quelle que soit la base : ses leads viennent après ceux
+        // de la première, comme le serveur les range (`ordering`, retards d'abord « Par étape »).
         let finir
         const fin = new Promise((ok) => { finir = ok })
         await page.route(/\/crm\/leads\/\?/, async (route) => {
           const n = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
           if (n > 1) await fin
-          const reponse = await route.fetch()
-          if (!reponse.ok()) { // la page annoncée en trop
-            await route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } })
-            return
-          }
+          const adresse = new URL(route.request().url())
+          adresse.searchParams.set('page', '1')
+          const reponse = await route.fetch({ url: adresse.href })
           const corps = await reponse.json()
-          if (n === 1 && !corps.next) { corps.count += 1; corps.next = 'page=2' }
+          const suivants = corps.results.slice(0, 5).map((l, i) => ({
+            ...l, id: 900000 + i, nom: `Suivant ${i}`, date_creation: '2020-01-01T08:00:00Z',
+            relance_date: null, next_activity: null, prochaine_touche_at: null, touche_en_retard: false,
+          }))
+          Object.assign(corps, {
+            count: corps.results.length + suivants.length, next: n === 1 ? 'page=2' : null,
+            results: n === 1 ? corps.results : suivants,
+          })
           await route.fulfill({ response: reponse, json: corps })
         })
         // « Fiches masquées · Tout montrer » arrive avec ce nombre, à part.
@@ -233,6 +239,9 @@ for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['t�
           const cibles = '.lp-page :is(button, a, input, [role="button"], [role="checkbox"], h1, h2, h3, .kb-col-title, .lv-etat, .kb-card)'
           return [...document.querySelectorAll(cibles)].filter((e) => {
             const c = e.getBoundingClientRect()
+            // Ce qui a défilé hors de la zone de vue ne se voit pas : rien à recouvrir.
+            const zone = e.closest('.lp-view-area')?.getBoundingClientRect()
+            if (zone && (c.top >= zone.bottom || zone.bottom <= r.top)) return false
             return c.width && c.height && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top
           }).map((e) => e.textContent.slice(0, 40) || e.className)
         })
@@ -771,11 +780,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   })
 }
 
-// Lot 2 — un rappel dépassé écrit sa date sous l'action : la rangée garde ses 38 px, et 12 rangées restent entières.
+// Lot 2 — un rappel dépassé écrit sa date sous l'action : la rangée garde ses 38 px, et 13 rangées restent entières.
 test.describe('Liste, 1366×768 : le rappel dépassé ne grandit pas la rangée', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
 
-  test('12 rangées entières, action et date écrites en entier', async ({ page }) => {
+  test('13 rangées entières, action et date écrites en entier', async ({ page }) => {
     await page.route(/\/crm\/leads\/\?/, async (route) => {
       const reponse = await route.fetch()
       const corps = await reponse.json()
@@ -809,6 +818,163 @@ test.describe('Liste, 1366×768 : le rappel dépassé ne grandit pas la rangée'
       }
     })
     // La police et le pied arrivent après la première rangée : on lit la page une fois posée.
-    await expect.poll(mesurer).toEqual({ hauteurs: [38], entieres: 12, coupes: 0 })
+    await expect.poll(mesurer).toEqual({ hauteurs: [38], entieres: 13, coupes: 0 })
+  })
+})
+
+// L5F-167, 171, 178, 179 — ce que l'écran montre sans défiler, sur des fiches inventées servies à la place des vraies.
+for (const cas of [
+  { nom: 'liste 1440×900', vue: 'liste', ecran: { width: 1440, height: 900 }, haut: 225, entiers: 16 },
+  { nom: 'liste 1366×768', vue: 'liste', ecran: { width: 1366, height: 768 }, haut: 225, entiers: 13 },
+  { nom: 'par étape 1440×900', vue: 'kanban', ecran: { width: 1440, height: 900 }, haut: 225, entiers: 5 },
+  { nom: 'par étape 1366×768', vue: 'kanban', ecran: { width: 1366, height: 768 }, haut: 225, entiers: 4 },
+  { nom: 'téléphone 390×844, sans groupe', vue: 'liste', ecran: { width: 390, height: 844 }, doigt: true, sansGroupe: true, haut: 172, entiers: 8 },
+  // Avec un titre de groupe (44 px), la 8e fiche se voit mais « Nouveau lead » couvre ses boutons.
+  { nom: 'téléphone 390×844, groupé', vue: 'liste', ecran: { width: 390, height: 844 }, doigt: true, haut: 216, entiers: 7 },
+]) {
+  test.describe(`Place donnée aux leads : ${cas.nom}`, () => {
+    test.use({ viewport: cas.ecran, hasTouch: Boolean(cas.doigt), isMobile: Boolean(cas.doigt) })
+
+    test('première fiche haute, et le compte de fiches entières', async ({ page }, info) => {
+      await page.route(/\/crm\/leads\/\?/, async (route) => {
+        const reponse = await route.fetch()
+        const corps = await reponse.json()
+        const modele = corps.results?.[0]
+        if (modele) {
+          corps.results = Array.from({ length: 30 }, (_, i) => ({
+            ...modele, id: 900000 + i, nom: `Place ${i}`, prenom: 'Essai', ville: 'Agadir', stage: 'CONTACTED',
+            telephone: '+212600010100', whatsapp: '+212600010100',
+            is_archived: false, perdu: false, relance_date: null,
+            next_activity: cas.vue === 'liste' || i % 2 ? { state: 'planned', summary: 'Relance commerciale', due_date: '2099-12-01' } : null, prochaine_touche_at: null,
+            type_installation: null, taille_souhaitee_kwc: null, societe: '',
+          }))
+          Object.assign(corps, { count: 30, next: null })
+        }
+        await route.fulfill({ response: reponse, json: corps })
+      })
+      // La liste se mesure avec son titre de groupe, l'ordre le plus haut.
+      await ouvrirLeads(page, cas.vue === 'liste' && !cas.sansGroupe ? 'liste&vue=a_traiter&tri=urgence' : cas.vue)
+      const fiches = page.locator(cas.vue === 'liste' ? 'tr.lv-row' : 'article.kb-card')
+      await expect(fiches.first()).toContainText('Place')
+      const mesurer = () => fiches.evaluateAll((els) => {
+        const entier = (el) => {
+          const b = el.getBoundingClientRect()
+          const dessus = document.elementFromPoint(b.left + b.width / 2, b.bottom - 2)
+          return b.bottom <= window.innerHeight && dessus != null && el.contains(dessus)
+        }
+        // Une fiche cachée par « Nouveau lead » n'est pas entière.
+        const fab = [...document.querySelectorAll('.fab-button')].map((e) => e.getBoundingClientRect())
+          .find((b) => b.height > 0)
+        const gene = (el) => fab && [...el.querySelectorAll('button, a')].some((g) => {
+          const b = g.getBoundingClientRect()
+          return b.bottom > fab.top && b.right > fab.left && b.top < fab.bottom
+        })
+        return { haut: Math.round(els[0].getBoundingClientRect().top), entiers: els.filter((e) => entier(e) && !gene(e)).length }
+      })
+      await expect.poll(async () => (await mesurer()).entiers, 'fiches entières').toBeGreaterThanOrEqual(cas.entiers)
+      const m = await mesurer()
+      noter(info, `${cas.nom} — première fiche (px), fiches entières`, `${m.haut}, ${m.entiers}`)
+      expect(m.haut, 'haut de la première fiche').toBeLessThanOrEqual(cas.haut)
+      const actions = page.locator('.kb-quoi-texte, .lv-quoi-action').filter({ hasText: 'Relance commerciale' })
+      await expect(actions.first()).toBeAttached()
+      // Au dixième de pixel : deux pixels de trop suffisaient à écrire « Relance commercia… ».
+      expect(await actions.evaluateAll((els) => els.filter((e) => {
+        const texte = document.createRange()
+        texte.selectNodeContents(e)
+        return texte.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.1
+      }).length), 'actions coupées').toBe(0)
+    })
+  })
+}
+
+// L5F-121 — au doigt, les étapes de « Déplacer vers… » se lisent : aucune ne sort de l'écran.
+for (const width of [358, 390]) {
+  test.describe(`Téléphone ${width} px : « Déplacer vers… »`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('chaque étape est entière à l’écran', async ({ page }) => {
+      await ouvrirLeads(page, 'kanban')
+      await expect(page.locator('article.kb-card').first()).toBeVisible()
+      // Une page qui arrive peut encore déplacer la première carte, et fermer son menu.
+      await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
+      await page.getByRole('button', { name: /^Actions du lead/ }).first().tap()
+      await page.getByRole('menuitem', { name: 'Déplacer vers…' }).tap()
+      for (const nom of Object.values(STAGE_LABELS)) {
+        const etape = page.getByRole('menuitem', { name: new RegExp(`^${nom}`) })
+        await expect(etape).toBeInViewport({ ratio: 1 })
+        expect(await etape.evaluate((e) => e.scrollWidth <= e.clientWidth), nom).toBe(true)
+      }
+    })
+  })
+}
+
+// L5F-176 — ville, type et puissance se lisent en entier sur la carte.
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+  test.describe(`Carte, ${viewport.width} px : rien de coupé`, () => {
+    test.use({ viewport })
+
+    test('« Casablanca · Résidentiel · 6,5 kWc » sur une ligne, nom de 27 caractères entier', async ({ page }) => {
+      await page.route(/\/crm\/leads\/\?/, async (route) => {
+        const reponse = await route.fetch()
+        const corps = await reponse.json()
+        corps.results = (corps.results ?? []).map((l) => ({
+          ...l, nom: 'Benjelloun Essai Abdelkarim', prenom: '', societe: '',
+          ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
+        }))
+        Object.assign(corps, { count: corps.results.length, next: null })
+        await route.fulfill({ response: reponse, json: corps })
+      })
+      await ouvrirLeads(page, 'kanban')
+      const lieu = page.locator('.kb-card-lieu').first()
+      await expect(lieu).toContainText('6,5')
+      expect(await lieu.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientHeight <= 17)).toBe(true)
+      const nom = page.locator('.kb-card-name').first()
+      expect(await nom.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
+    })
+  })
+}
+
+// L5F-168 — les cinq gestes du « ⋯ » et « Plein écran », au clavier seul.
+test.describe('Les cinq gestes au clavier', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  const choisir = async (page, bouton, entree) => {
+    await bouton.focus()
+    await page.keyboard.press('Enter')
+    const choix = page.getByRole('menuitem', { name: entree })
+      .or(page.getByRole('menuitemcheckbox', { name: entree })).first()
+    await expect(choix).toBeVisible()
+    // Le menu déplace son focus un instant APRÈS la touche : attendre chaque pas, sinon on dépasse l'entrée visée.
+    const actif = page.locator('[role^="menuitem"]:focus')
+    await expect(actif).toHaveCount(1)
+    for (let i = 0; i < 12 && !(await choix.evaluate((e) => e === document.activeElement)); i += 1) {
+      const avant = await actif.textContent()
+      await page.keyboard.press('ArrowDown')
+      await expect(actif).not.toHaveText(avant)
+    }
+    await expect(choix).toBeFocused()
+    await page.keyboard.press('Enter')
+  }
+
+  test('saisie express, import, doublons, export, plein écran', async ({ page }) => {
+    await ouvrirLeads(page, 'kanban')
+    await expect(page.locator('article.kb-card').first()).toBeVisible()
+    const plus = page.getByRole('button', { name: /^Autres actions de la liste/ })
+    for (const entree of ['Saisie express', 'Importer', /^Chercher les doublons/]) {
+      await choisir(page, plus, entree)
+      const fenetre = page.getByRole('dialog')
+      await expect(fenetre, String(entree)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(fenetre, String(entree)).toHaveCount(0)
+    }
+    const fichier = page.waitForEvent('download')
+    await choisir(page, plus, 'Exporter')
+    await fichier
+    await choisir(page, page.getByRole('button', { name: /Autres vues/ }), /Plein écran/)
+    await expect(page.locator('.lp-page--fullscreen')).toBeVisible()
+    // Tant que le menu se ferme, Échap est pour lui.
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.lp-page--fullscreen')).toHaveCount(0)
   })
 })

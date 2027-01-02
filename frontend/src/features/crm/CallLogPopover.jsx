@@ -36,6 +36,7 @@ import { DatePicker } from '../../ui/DatePicker'
 import { toastError, toastSuccess } from '../../lib/toast'
 import { suiteJournal } from './relances/suite'
 import PiedPopover from '../../ui/PiedPopover'
+import { versionDe } from './workspace/draftCore'
 
 // Choix d'issue proposés (miroir de LeadActivity.OUTCOMES côté serveur, hors
 // la clé vide '—' qui ne fait pas sens comme choix explicite ici).
@@ -149,19 +150,35 @@ export default function CallLogPopover({
     const reprise = appelJournalise
     let etape = 'journal'
     try {
+      // L5F-234 — l'appel et sa relance partent en UN envoi quand le serveur sait tout prendre : une date seule (ni heure
+      // ni objet). Il refuse (409 sous `relance_date`, rien d'écrit) un lead dont le plan de relance est en cours : la
+      // suite reprend alors en deux temps, et le PATCH reporte la touche.
+      const appel = { kind, outcome, body: note.trim() || undefined }
+      let relancePosee = false
       if (!planificationSeule && !reprise) {
-        await crmApi.logInteraction(leadId, {
-          kind, outcome, body: note.trim() || undefined,
-        })
+        const ensemble = ecrasera && !heureRelance && !objet.trim()
+        try {
+          await crmApi.logInteraction(leadId, ensemble ? { ...appel, relance_date: dateRelance } : appel)
+          relancePosee = ensemble
+        } catch (err) {
+          if (!ensemble || err?.response?.status !== 409 || !err.response.data?.relance_date) throw err
+          await crmApi.logInteraction(leadId, appel)
+        }
         setAppelJournalise(true)
       }
       etape = 'relance'
-      if (ecrasera) {
+      if (ecrasera && !relancePosee) {
         // CAD156 — l'heure part AVEC la date (même PATCH) : le serveur
         // reporte la touche à cette date ET à cette heure.
-        await crmApi.updateLead(leadId, heureRelance
-          ? { relance_date: dateRelance, relance_heure: heureRelance }
-          : { relance_date: dateRelance })
+        // La version est lue APRÈS le journal (qui écrit lui-même la fiche)
+        // et renvoyée : une fiche changée entre-temps répond 409.
+        const { data: fiche } = await crmApi.getLead(leadId)
+        const version = versionDe(fiche)
+        await crmApi.updateLead(leadId, {
+          relance_date: dateRelance,
+          ...(heureRelance ? { relance_heure: heureRelance } : {}),
+          ...(version == null ? {} : { lock_version: version }),
+        })
       }
       // EZ1 — un OBJET transforme la relance en vraie activité datée
       // (`POST /records/activities/`, cible `crm.lead` déjà déclarée dans
@@ -186,8 +203,12 @@ export default function CallLogPopover({
       // sur l'heure s'affiche SOUS le champ Heure, jamais un toast générique.
       const refusHeure = err?.response?.status === 400
         ? err?.response?.data?.relance_heure : null
+      const refusConflit = etape === 'relance' && err?.response?.status === 409
+        ? err.response.data?.detail : null
       if (refusHeure) {
         setErreurHeure(Array.isArray(refusHeure) ? refusHeure.join(' ') : String(refusHeure))
+      } else if (refusConflit) {
+        toastError(`${planificationSeule ? 'Relance' : 'Appel journalisé ; relance'} non planifiée : ${refusConflit}`)
       } else if (!planificationSeule && etape !== 'journal') {
         // AERR103 — dire QUELLE étape a échoué : l'appel, lui, est journalisé.
         toastError(etape === 'relance'

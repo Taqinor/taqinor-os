@@ -27,17 +27,19 @@ import { reviserEtOuvrir } from '../../ventes/reviserDevis'
 // le centre : le même clic donne désormais le même résultat des deux côtés.
 import { jumpToField } from './jumpToField'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
-import { missingFieldTarget, missingChampPourLead } from './missingFields'
+import { manquantsDevis, missingFieldTarget, missingChampPourLead } from './missingFields'
 import { getField, leadOppose } from './draftCore'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
   DEVIS_MINI_TRACK, devisTrackCurrent, waArmed, devisIntent, lectureClientLabel,
-  catalogueCiBloque, raisonCatalogueCi, noteDemandeCatalogueCi,
+  catalogueCiBloque, raisonCatalogueCi, constatCatalogueCi, noteDemandeCatalogueCi,
 } from './devisTabLogique'
+import useRegleReglages from './useRegleReglages'
+import LiensReglagesCi from './LiensReglagesCi'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 // NTCRM19 — badge de consultation de la salle de vente digitale (NTCRM17/18).
 import { estDevisExemple } from '../../../pages/ventes/devisList/devisListHelpers'
-import SalleVenteAnalyticsBadge from '../../../pages/crm/leads/SalleVenteAnalyticsBadge'
+import SalleVenteAnalyticsBadge from './SalleVenteAnalyticsBadge'
 // AGEN12 — les brouillons datés d'avant le dernier calcul de la fiche (conception servie).
 import { AVIS_BROUILLON_AVANT_CALCUL, useBrouillonsConception } from './useBrouillonsConception'
 import ChampDecimal from './ChampDecimal'
@@ -45,8 +47,8 @@ import ChampDecimal from './ChampDecimal'
 // LW21/LW22 — Onglet Devis : la chaîne document en cartes (StatusPill statut
 // devis — JAMAIS le funnel lead, règle #2) + le CTA « Devis automatique » qui
 // dit ce qui manque + la barre d'envoi WhatsApp multi-devis FR/Darija, portée
-// à l'identique (LeadForm.jsx:383-411, 1737-1801) mais avec `wa.selected/
-// langue/preview` vivant sur le MOTEUR (via ContextRail) — la sélection ne
+// à l'identique mais avec `wa.selected/
+// langue/preview` vivant sur le MOTEUR (via CorpsFiche) — la sélection ne
 // peut plus structurellement survivre à un changement de lead (P1#2).
 //
 // L5 (fondateur 21/08/2026) — chaque carte devis expose en plus 3 actions
@@ -124,6 +126,8 @@ function BoutonReviser({ devis, onRefresh }) {
 function BlocCatalogueCi({ devisAuto, leadId }) {
   const [demande, setDemande] = useState('idle') // idle | envoi | ok | erreur
   const postes = devisAuto.catalogue_ci?.manquants ?? []
+  const regle = useRegleReglages()
+  const motif = raisonCatalogueCi(devisAuto, regle)
   const demander = () => {
     if (!leadId || demande === 'envoi') return
     setDemande('envoi')
@@ -139,18 +143,18 @@ function BlocCatalogueCi({ devisAuto, leadId }) {
       <Button
         type="button" variant="default" disabled
         data-testid="lw-devis-auto-bloque"
-        title={raisonCatalogueCi(devisAuto)}
+        title={motif}
       >
         <Zap size={14} aria-hidden="true" /> Devis automatique
       </Button>
-      <p className="gen-hint" role="status">{raisonCatalogueCi(devisAuto)}</p>
+      {/* Une seule phrase « à régler » : à qui règle lui-même, le motif porte les liens. */}
+      <p className="gen-hint" role="status">
+        {regle ? <>{constatCatalogueCi(devisAuto)} — à régler dans <LiensReglagesCi />.</> : motif}
+      </p>
       <ul className="lw-context-missing-list">
         {postes.map((p) => <li key={p}>{p}</li>)}
       </ul>
-      <p className="gen-hint">
-        À régler dans <Link to="/parametres">Paramètres</Link> (prestations) ou{' '}
-        <Link to="/stock">Produits</Link> (articles).
-      </p>
+      {!regle && <p className="gen-hint">Prix attendus dans <LiensReglagesCi />.</p>}
       <Button
         type="button" size="sm" variant="outline"
         data-testid="lw-devis-demander-responsable"
@@ -208,9 +212,6 @@ export default function DevisTab({
   // qui saute à SON champ (`motifs_detail[].champ`, débit ≠ niveau).
   const visitePointEau = agricole ? devisAuto.visite_point_eau_avant_devis : null
   const visiteRequise = !!visitePointEau?.requise
-  const pucesVisite = visiteRequise
-    ? (visitePointEau.motifs_detail ?? []).map(({ champ, libelle }) => ({ champ, label: libelle }))
-    : []
   // QJR602 (D-QJR5-13) — la cible tapée ici part TELLE QUELLE : le devis
   // automatique n'arrondit plus au palier de 5 kWc, plus aucun avis à montrer.
   const [waBusy, setWaBusy] = useState(false)
@@ -230,6 +231,9 @@ export default function DevisTab({
     onRefresh: () => onAction?.('refresh'),
     leadId: state.leadId,
     relanceActuelle: state.server?.relance_date ?? null,
+    // L5F-280 — la relance J+3 passe par le moteur de la fiche : elle part avec la version lue.
+    // Sans moteur (aucun `onAction`), l'envoi relit la fiche et envoie lui-même la version.
+    poserRelance: onAction ? (date) => onAction('set-field', { key: 'relance_date', value: date }) : undefined,
     agricole: state.server?.type_installation === 'agricole',
   })
   // Quel devis a sa boîte d'envoi ouverte (id | null).
@@ -376,7 +380,7 @@ export default function DevisTab({
           </p>
           <ul className="lw-context-missing-list">
             {/* QJR601 — la cible vient du NOM DU CHAMP servi, jamais du libellé. */}
-            {[...(devisAuto.manquants_detail ?? []), ...pucesVisite].map(({ champ, label }) => (
+            {manquantsDevis(state).map(({ champ, label }) => (
               <li key={champ}>
                 <button
                   type="button"
@@ -595,7 +599,8 @@ export default function DevisTab({
               ? 'Aucun numéro de téléphone'
               : !leadPhoneOk
                 ? 'Numéro invalide'
-                : 'Préparer le message WhatsApp pour le(s) devis sélectionné(s)'}
+                : wa.selected.length > 1 ? 'Préparer le message WhatsApp pour les devis sélectionnés'
+                  : 'Préparer le message WhatsApp pour le devis sélectionné'}
             onClick={envoyerWhatsApp}
           >
             {waBusy ? 'Préparation…' : '🟢'} Envoyer par WhatsApp{wa.selected.length > 0 ? ` (${wa.selected.length})` : ''}

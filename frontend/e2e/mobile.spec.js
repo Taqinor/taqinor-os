@@ -552,7 +552,7 @@ test('VNT81: onglet Devis → dialogue d’acompte à 375 px (tiroir bas, cibles
   }
 
   await page.goto(`/crm/leads/${lead.id}`)
-  await page.getByRole('tab', { name: /devis/i }).click()
+  await page.locator('button[data-groupe="devis"]').click()
   const panneau = page.getByTestId('panneau-vente').first()
   await expect(panneau).toBeVisible({ timeout: 20_000 })
   await assertNoHorizontalOverflow(page, `/crm/leads/${lead.id} (onglet Devis)`)

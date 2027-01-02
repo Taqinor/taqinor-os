@@ -105,8 +105,6 @@ NON_APPLICABLES_DETAIL_LEAD = {
     'arreter_relance': 'cadence du seul lead de l’URL, aucun id du corps',
     'initialiser_relance': 'plan du seul lead de l’URL ; l’id de devis lu '
                            'du corps est borné par ventes (garde ADEV41)',
-    'devis_auto': 'crée un devis pour le lead de l’URL (écriture coûteuse '
-                  'ventes), aucun id lead/client du corps',
     'locataire': 'fiche propriétaire saisie sur le lead de l’URL, aucun id',
     'log_interaction': 'interaction du lead de l’URL, aucun id du corps',
     'message_visite_ouvert': 'journalise une ouverture sur le lead de l’URL',

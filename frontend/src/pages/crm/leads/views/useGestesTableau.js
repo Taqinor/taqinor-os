@@ -11,20 +11,18 @@ import { useConfirmDialog } from '../../../../ui/confirm'
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import { CONVERSION_STAGE } from '../../../../features/crm/stages'
 import annulerEtape from '../../../../features/crm/signesListe/annulerEtape'
+import { nomLeadModale } from '../nomLeadModale'
 
 /* EZ14 — champs éditables en place qui gagnent l'undo, et leur genre au
    REGISTRE FERMÉ (lib/mutateWithUndo.js). Un champ absent d'ici s'enregistre
    exactement comme avant : c'est le cas voulu pour `facture_hiver` (un montant)
    et pour tout champ d'argent — jamais d'« Annuler » sur l'argent. */
 const CHAMPS_UNDO = {
-  stage: { kind: 'lead_stage', message: 'Étape modifiée.' },
+  stage: { kind: 'lead_stage' }, // L5F-253 — message : `annulerEtape`
   priorite: { kind: 'lead_priorite', message: 'Priorité modifiée.' },
   tags: { kind: 'lead_tags', message: 'Étiquettes modifiées.' },
   relance_date: { kind: 'lead_relance', message: 'Relance modifiée.' },
 }
-
-// AERR113 — « prénom nom » du lead, pour nommer les confirmations.
-const nomLead = (lead) => `${lead.prenom ?? ''} ${lead.nom ?? ''}`.trim() || 'ce lead'
 
 // Passe-outre du directeur : « Annuler » dans le dialogue commun est un choix,
 // pas un échec — le refus marqué est rendu comme un refus serveur déjà dit
@@ -83,6 +81,9 @@ export default function useGestesTableau({ onInlineSave, onRefetch }) {
       return reponse
     }
     await mutateWithUndo({
+      ...(champ === 'stage' && {
+        annoncer: (onUndo) => annulerEtape({ de: precedent, vers: valeur, onUndo }),
+      }),
       kind: conf.kind,
       message: conf.message,
       apply: () => onInlineSave(lead, champ, valeur, opts),
@@ -97,7 +98,7 @@ export default function useGestesTableau({ onInlineSave, onRefetch }) {
   // plus une variante locale du motif par site d'appel.
   const onArchive = useCallback(async (lead) => {
     // AERR113 — la confirmation NOMME le lead (comme `LeadWorkspace::doArchive`).
-    const nom = nomLead(lead)
+    const nom = nomLeadModale(lead)
     const ok = await confirm({
       title: `Archiver « ${nom} » ?`,
       confirmLabel: 'Archiver',
@@ -134,7 +135,7 @@ export default function useGestesTableau({ onInlineSave, onRefetch }) {
   const onDelete = useCallback(async (lead) => {
     // VX96 — suppression RÉVERSIBLE (corbeille 30 min, toast « Annuler »).
     const ok = await confirm({
-      title: `Supprimer ce lead « ${nomLead(lead)} » ?`,
+      title: `Supprimer ce lead « ${nomLeadModale(lead)} » ?`,
       description: 'Il ira à la corbeille (restaurable 30 min).',
       confirmLabel: 'Supprimer',
       cancelLabel: 'Annuler',

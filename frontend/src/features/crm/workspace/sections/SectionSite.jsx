@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormField, Input } from '../../../../ui'
 import crmApi from '../../../../api/crmApi'
 import { getField } from '../draftCore'
+import NonCharge from '../NonCharge'
 import TraceToitClient from './TraceToitClient'
 // STKCAT10 — LE MÊME sélecteur de structures que le générateur de devis
 // (décision fondateur 16/09/2026) : la fiche lead épingle un PRODUIT du
@@ -12,7 +13,7 @@ import TraceToitClient from './TraceToitClient'
 import StructureSelector from '../../../stock/StructureSelector'
 import { enumOptions } from './enumOptions'
 import { CHOIX_BATTERIE_SOUHAITEE } from '../fieldLabels'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 
 const TYPES_TOITURE = {
   terrasse_beton: 'Terrasse béton', tole_metal: 'Tôle/Métal', tuiles: 'Tuiles',
@@ -41,14 +42,20 @@ function moisFr(valeur) {
 // chiffre n'est calculé ici. Liste vide = on le dit, on ne cite jamais un toit.
 function ReferencesProches({ leadId }) {
   const [refs, setRefs] = useState(null)
+  const [rate, setRate] = useState(false)
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     let vivant = true
     Promise.resolve()
       .then(() => crmApi.getLeadReferencesProches(leadId))
-      .then((r) => { if (vivant) setRefs(r?.data?.references ?? []) })
-      .catch(() => { if (vivant) setRefs([]) })
+      .then((r) => { if (vivant) { setRefs(r?.data?.references ?? []); setRate(false) } })
+      .catch(() => { if (vivant) setRate(true) })
     return () => { vivant = false }
-  }, [leadId])
+  }, [leadId, essai])
+  // L5F-228 — une lecture ratée n'est pas « aucune réalisation ».
+  if (rate) {
+    return <NonCharge quoi="références de pompage proches" onReessayer={() => setEssai((n) => n + 1)} />
+  }
   if (refs === null) return null
   return (
     <div data-testid="references-proches" className="mb-3">
@@ -62,7 +69,7 @@ function ReferencesProches({ leadId }) {
         <ul className="space-y-1.5">
           {refs.map((r) => (
             <li key={r.id} data-testid="reference-proche" className="text-sm">
-              <span className="font-medium">{r.titre}</span>
+              <span className="font-semibold">{r.titre}</span>
               {' — '}{r.ville}
               {r.distance_km != null ? ` (${r.distance_km} km)` : ''}
               {moisFr(r.mise_en_service) ? ` — mise en service ${moisFr(r.mise_en_service)}` : ''}
@@ -93,7 +100,9 @@ function ReferencesProches({ leadId }) {
 // a dessiné sur la carte du site public. `roof_point`/`roof_outline` sont des
 // champs SERVEUR en lecture seule (jamais éditables ici) : on les lit donc sur
 // `state.server` via getField, comme IdentityRail.
-export default function SectionSite({ state, setField, errors = {} }) {
+// L5F-225 — `sansBloc` : surface et batterie sont dans la carte « Énergie du client »
+// de la fiche ; elles ne sont pas rendues deux fois.
+export default function SectionSite({ state, setField, errors = {}, sansBloc = false }) {
   const v = (k) => getField(state, k) ?? ''
   const leadId = state?.server?.id ?? null
   return (
@@ -119,27 +128,31 @@ export default function SectionSite({ state, setField, errors = {} }) {
             {enumOptions(TYPES_TOITURE)}
           </select>
         </FormField>
-        <FormField label="Surface (m²)" htmlFor="lf-surface-toiture" error={errors.surface_toiture_m2}>
-          <ChampDecimal
-            id="lf-surface-toiture" invalid={!!errors.surface_toiture_m2}
-            value={v('surface_toiture_m2')} onValue={(x) => setField('surface_toiture_m2', x)}
-          />
-        </FormField>
+        {!sansBloc && (
+          <FormField label="Surface (m²)" htmlFor="lf-surface-toiture" error={errors.surface_toiture_m2}>
+            <ChampDecimal
+              id="lf-surface-toiture" invalid={!!errors.surface_toiture_m2}
+              value={v('surface_toiture_m2')} onValue={(x) => setField('surface_toiture_m2', x)}
+            />
+          </FormField>
+        )}
         <FormField label="Taille souhaitée (kWc)" htmlFor="lf-taille-souhaitee" error={errors.taille_souhaitee_kwc}>
           <ChampDecimal
             id="lf-taille-souhaitee" invalid={!!errors.taille_souhaitee_kwc}
             value={v('taille_souhaitee_kwc')} onValue={(x) => setField('taille_souhaitee_kwc', x)}
           />
         </FormField>
-        <FormField label="Batterie" htmlFor="lf-batterie" error={errors.batterie_souhaitee}>
-          <select
-            id="lf-batterie" className={errors.batterie_souhaitee ? 'form-select is-invalid' : 'form-select'}
-            aria-invalid={errors.batterie_souhaitee ? true : undefined}
-            value={v('batterie_souhaitee')} onChange={(e) => setField('batterie_souhaitee', e.target.value)}
-          >
-            {enumOptions(BATTERIES)}
-          </select>
-        </FormField>
+        {!sansBloc && (
+          <FormField label="Batterie" htmlFor="lf-batterie" error={errors.batterie_souhaitee}>
+            <select
+              id="lf-batterie" className={errors.batterie_souhaitee ? 'form-select is-invalid' : 'form-select'}
+              aria-invalid={errors.batterie_souhaitee ? true : undefined}
+              value={v('batterie_souhaitee')} onChange={(e) => setField('batterie_souhaitee', e.target.value)}
+            >
+              {enumOptions(BATTERIES)}
+            </select>
+          </FormField>
+        )}
       </div>
       <div className="form-row">
         <FormField label="Orientation" htmlFor="lf-orientation" error={errors.orientation}>

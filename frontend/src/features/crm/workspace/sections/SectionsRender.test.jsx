@@ -23,11 +23,14 @@ expect.extend(axeMatchers)
 /* LW11 — rendu des 6 fichiers de sections. On neutralise les dépendances qui
    feraient un appel réseau au montage (doublons live, canaux, champs perso,
    AppointmentBooker) : ce test vérifie le PORT DES CHAMPS, pas ces satellites. */
-vi.mock('../../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
+const doublons = vi.hoisted(() => ({ cherche: [], rendus: [] }))
+vi.mock('../../../../hooks/useDuplicateCheck', () => ({
+  useDuplicateCheck: (telephone) => { doublons.cherche.push(telephone); return doublons.rendus },
+}))
 vi.mock('../../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 vi.mock('../../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
 vi.mock('../../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
+vi.mock('../AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
 // ALEA55 — la modale de planification (module visites) : seul son ouverture compte ici.
 vi.mock('../../relances/PlanifierVisiteModal', () => ({
   default: ({ open, leadId }) => (open ? <div data-testid="modal-planifier-visite" data-lead={leadId} /> : null),
@@ -47,6 +50,24 @@ describe('LW11 — rendu des sections (port 1:1 des champs)', () => {
     expect(document.querySelector('#lf-ville')).toBeInTheDocument()
     expect(document.querySelector('#lf-email')).toBeInTheDocument()
     expect(document.querySelector('#lf-gps-lat')).toBeInTheDocument()
+  })
+
+  it('L5F-185 — doublon : numéro cherché dès 8 chiffres, « Ouvrir » ouvre la fiche trouvée, la saisie reste libre', () => {
+    const avec = (telephone) => initState({ lead: { id: 3, nom: 'X', telephone }, mode: 'edit' })
+    doublons.rendus = [{ id: 9, nom: 'Bravo' }]
+    try {
+      doublons.cherche.length = 0
+      const { unmount } = render(<SectionContact state={avec('0612345')} {...base} />)
+      expect(doublons.cherche.every((numero) => numero === '')).toBe(true)      // 7 chiffres : pas cherché
+      expect(screen.queryByRole('button', { name: 'Ouvrir Bravo' })).toBeNull()
+      unmount()
+      const onOpenDuplicate = vi.fn()
+      render(<SectionContact state={avec('06 12 34 56')} {...base} refData={{ ...base.refData, onOpenDuplicate }} />)
+      expect(doublons.cherche.at(-1)).toBe('06 12 34 56')                        // 8 chiffres : cherché
+      fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Bravo' }))
+      expect(onOpenDuplicate).toHaveBeenCalledWith(9)
+      expect(document.querySelector('#lf-telephone')).not.toBeDisabled()
+    } finally { doublons.rendus = [] }
   })
 
   it('T4-U1-031 — « Vérifier la ville » / « Modifier le rattachement » vit DANS le champ Ville, jamais sur « Email »', () => {
@@ -408,7 +429,7 @@ describe('LW-QUESTIONNAIRE — registre : section « Réponses du questionnaire 
    (aria-expanded déjà posé par WorkspaceSection) : on vérifie qu'aucune
    régression de balisage ne s'y est glissée. */
 describe('LW35 — SectionsPane (nav de sections) : axe-core, aucune violation critique', () => {
-  it('le centre en édition (nav-chips + sections repliables) n\'a aucune violation axe', async () => {
+  it('le centre en édition (énergie + groupes ouverts) n\'a aucune violation axe', async () => {
     const state = initState({ lead: { id: 1, nom: 'Test' }, mode: 'edit' })
     const { container } = render(
       <SectionsPane
@@ -421,7 +442,7 @@ describe('LW35 — SectionsPane (nav de sections) : axe-core, aucune violation c
         refData={{ users: [], tagOptions: [], motifOptions: [] }}
       />,
     )
-    expect(container.querySelector('.lw-secnav-chip[aria-current="true"]')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tout ouvrir' }))
     const results = await axe(container)
     expect(results).toHaveNoViolations()
   })
@@ -464,14 +485,13 @@ const LEAD_COMPLET = {
 
 describe('ROUND 5 — bandeau « À compléter »', () => {
   it('ABSENT quand rien ne manque : zéro chrome quand tout va bien', () => {
-    const { container } = monter(LEAD_COMPLET)
-    expect(container.querySelector('.lw-todo')).toBeNull()
+    monter(LEAD_COMPLET)
     // Pas non plus de boîte « tout est complet ✓ » : elle occuperait la place
     // à chaque ouverture pour ne rien apprendre (leçon de la « case grise »).
     expect(screen.queryByLabelText('Informations à compléter')).toBeNull()
   })
 
-  it('une chip par manquant du devis, plus la relance attendue par l’ÉTAPE', () => {
+  it('les manquants du devis au-dessus de l’énergie, la relance attendue par l’ÉTAPE dans « À compléter »', () => {
     monter({
       ...LEAD_COMPLET,
       stage: 'FOLLOW_UP',
@@ -479,10 +499,10 @@ describe('ROUND 5 — bandeau « À compléter »', () => {
       relance_date: null,
       devis_auto: { pret: false, manquants: ['facture hiver'], manquants_detail: [{ champ: 'facture_hiver', label: 'facture hiver' }], requis: [['facture_hiver']] },
     })
-    const bandeau = screen.getByLabelText('Informations à compléter')
-    expect(bandeau).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Compléter : facture hiver' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Compléter : Relance non planifiée' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('lw-manque-devis')).getByRole('button', { name: 'facture hiver' })).toBeInTheDocument()
+    const bandeau = within(screen.getByLabelText('Informations à compléter'))
+    expect(bandeau.getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Compléter : Relance non planifiée'])
   })
 
   it('chips exactes en AGRICOLE (pompage) — les libellés serveur trouvent leur champ', () => {
@@ -501,7 +521,7 @@ describe('ROUND 5 — bandeau « À compléter »', () => {
       },
     })
     for (const l of ['pompe (CV)', 'HMT', 'débit souhaité']) {
-      expect(screen.getByRole('button', { name: `Compléter : ${l}` })).toBeInTheDocument()
+      expect(within(screen.getByTestId('lw-manque-devis')).getByRole('button', { name: l })).toBeInTheDocument()
     }
   })
 
@@ -512,85 +532,58 @@ describe('ROUND 5 — bandeau « À compléter »', () => {
       manquants_detail: [{ champ: 'ville', label: 'ville' }], requis: [['facture_hiver'], ['ville', 'gps_lat']],
     }
     const { container, unmount } = monter({ ...LEAD_COMPLET, ville: 'Xyzzyville', devis_auto: nonSituee })
-    const puce = within(screen.getByLabelText('Informations à compléter'))
-      .getByRole('button', { name: 'Compléter : ville' })
-    expect(puce).toHaveTextContent(/^ville$/)
-    // « Contact » porte le manque : ouverte, sans coche, et la puce focalise la ville.
-    expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
-    expect(tete(container, 'contact')).not.toHaveTextContent('✓')
+    const puce = within(screen.getByTestId('lw-manque-devis')).getByRole('button', { name: 'ville' })
+    // « Contact et adresse » est fermé : la puce l'ouvre et met le curseur dans la ville.
+    expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(puce)
     await waitFor(() => expect(document.activeElement?.id).toBe('lf-ville'))
+    expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
     unmount()
     // La ville redevient reconnue : le serveur sert « prêt », la fiche ne réclame plus rien.
-    const { container: apres } = monter({ ...LEAD_COMPLET, ville: 'Casablanca',
+    monter({ ...LEAD_COMPLET, ville: 'Casablanca',
       devis_auto: { ...nonSituee, pret: true, manquants: [], message: null, manquants_detail: [] } })
-    expect(apres.querySelector('.lw-todo')).toBeNull()
-    expect(tete(apres, 'contact')).toHaveTextContent('✓')
+    expect(screen.queryByTestId('lw-manque-devis')).toBeNull()
   })
 
-  it('cliquer une chip DÉPLIE la section cible puis focalise le champ', async () => {
-    const { container } = monter({
-      ...LEAD_COMPLET,
-      facture_hiver: null,
-      devis_auto: { pret: false, manquants: ['facture hiver'], manquants_detail: [{ champ: 'facture_hiver', label: 'facture hiver' }], requis: [['facture_hiver']] },
-    })
-    // « Énergie » porte un manquant : elle ne s'est donc PAS auto-repliée.
-    // On la replie à la main pour vérifier que la chip la rouvre.
-    fireEvent.click(tete(container, 'energie'))
-    expect(document.getElementById('lf-facture-hiver')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Compléter : facture hiver' }))
-    await waitFor(() => expect(document.getElementById('lf-facture-hiver')).toBeInTheDocument())
-    await waitFor(() => expect(document.activeElement?.id).toBe('lf-facture-hiver'))
+  it('cliquer une chip OUVRE le groupe cible puis focalise le champ', async () => {
+    const { container } = monter({ ...LEAD_COMPLET, stage: 'FOLLOW_UP', relance_date: null })
+    expect(tete(container, 'pipeline')).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Compléter : Relance non planifiée' }))
+    await waitFor(() => expect(document.activeElement?.id).toBe('lf-relance-date'))
+    expect(container.querySelector('button[data-groupe="origine"]')).toHaveAttribute('aria-expanded', 'true')
+    expect(tete(container, 'pipeline')).toHaveAttribute('aria-expanded', 'true')
   })
 })
 
-describe('ROUND 5 — repli automatique À L’OUVERTURE (jamais pendant la session)', () => {
-  it('une section COMPLÈTE s’ouvre repliée, avec une coche discrète', () => {
+describe('L5F-231 — groupes fermés à l’ouverture, jamais refermés pendant la session', () => {
+  it('tout est fermé, compté « remplis / total » ; les champs restent montés', () => {
     const { container } = monter(LEAD_COMPLET)
-    // Contact : téléphone + ville renseignés.
-    const contact = tete(container, 'contact')
-    expect(contact).toHaveAttribute('aria-expanded', 'false')
-    expect(contact).toHaveTextContent('✓')
-    expect(document.getElementById('lf-telephone')).toBeNull()
+    const lignes = [...container.querySelectorAll('button[data-groupe]')]
+    expect(lignes.map((l) => l.getAttribute('aria-expanded'))).toEqual(lignes.map(() => 'false'))
+    expect(container.querySelector('button[data-groupe="contact"]')).toHaveTextContent(/\d+ \/ \d+/)
+    expect(document.getElementById('lf-telephone')).not.toBeVisible()
+    expect(document.getElementById('lf-telephone').value).toBe('0600000000')
   })
 
-  it('une section VIDE sans cœur (Visite) s’ouvre repliée ; la zone de TRAVAIL jamais', () => {
-    const { container } = monter(LEAD_COMPLET)
-    expect(tete(container, 'visite')).toHaveAttribute('aria-expanded', 'false')
-    // Le pipeline est l'outil qu'on a en main : il reste ouvert, complet ou non.
-    expect(tete(container, 'pipeline')).toHaveAttribute('aria-expanded', 'true')
+  it('un champ en erreur ouvre son groupe et le marque « à corriger »', () => {
+    const { container } = monter(LEAD_COMPLET, { errors: { telephone: 'Numéro invalide' } })
+    const ligne = container.querySelector('button[data-groupe="contact"]')
+    expect(ligne).toHaveAttribute('aria-expanded', 'true')
+    expect(ligne).toHaveTextContent('à corriger')
+    expect(container.querySelector('button[data-groupe="visite"]')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('une section POINTÉE par le bandeau reste OUVERTE (jamais se contredire)', () => {
-    const { container } = monter({
-      ...LEAD_COMPLET,
-      facture_hiver: 800, // cœur complet…
-      devis_auto: { pret: false, manquants: ['facture hiver'], manquants_detail: [{ champ: 'facture_hiver', label: 'facture hiver' }], requis: [['facture_hiver']] }, // …mais pointée
-    })
-    expect(tete(container, 'energie')).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('RIEN ne se replie pendant la session : remplir le dernier champ ne referme pas la section', () => {
-    // La stabilité est la règle d'or — l'automatisme n'a droit qu'à l'instant
-    // zéro. Ici « Visite » s'ouvre OUVERTE (elle porte une note) ; on vide le
-    // lead en re-rendant avec un état complet : elle doit RESTER ouverte.
-    const { rerender, container } = render(
+  it('RIEN ne se replie pendant la session : remplir le dernier champ ne referme pas le groupe', () => {
+    const rendu = (lead) => (
       <SectionsPane
-        state={initState({ lead: { ...LEAD_COMPLET, telephone: '', ville: '' }, mode: 'edit' })}
-        setField={vi.fn()} errors={{}} mode="edit"
+        state={initState({ lead, mode: 'edit' })} setField={vi.fn()} errors={{}} mode="edit"
         refData={{ users: [], tagOptions: [], motifOptions: [] }}
-      />,
+      />
     )
-    // Contact incomplet → ouverte.
+    const { rerender, container } = render(rendu({ ...LEAD_COMPLET, telephone: '', ville: '' }))
+    fireEvent.click(container.querySelector('button[data-groupe="contact"]'))
     expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
-    rerender(
-      <SectionsPane
-        state={initState({ lead: LEAD_COMPLET, mode: 'edit' })}
-        setField={vi.fn()} errors={{}} mode="edit"
-        refData={{ users: [], tagOptions: [], motifOptions: [] }}
-      />,
-    )
-    // Le cœur est maintenant complet — et pourtant elle reste OUVERTE.
+    rerender(rendu(LEAD_COMPLET))
     expect(tete(container, 'contact')).toHaveAttribute('aria-expanded', 'true')
   })
 
@@ -990,12 +983,11 @@ describe('CIQ418 — SectionPro : chaque colonne du contrat est atteignable', ()
     expect(fieldLabels.facility_type).toBeUndefined()
   })
 
-  it('pro : les sections résidentielles s’ouvrent repliées, « Professionnel » ouverte', () => {
+  it('pro : le groupe du type mène par « Professionnel », avant le profil énergétique', () => {
     const { container } = monterPane(leadCommercial)
-    expect(tete(container, 'pro')).toHaveAttribute('aria-expanded', 'true')
-    for (const id of ['energie', 'toiture']) {
-      expect(tete(container, id), id).toHaveAttribute('aria-expanded', 'false')
-    }
+    const ordre = [...container.querySelectorAll('.lw-section')].map((n) => n.dataset.navId)
+    expect(ordre.indexOf('pro')).toBeGreaterThanOrEqual(0)
+    expect(ordre.indexOf('pro')).toBeLessThan(ordre.indexOf('energie'))
   })
 
   // ALEA53 — le questionnaire d'appel RÉSIDENTIEL (présence en journée, piscine,
@@ -1014,7 +1006,8 @@ describe('CIQ418 — SectionPro : chaque colonne du contrat est atteignable', ()
       expect(phase).toHaveLength(1)
       expect(phase[0].closest('[data-nav-id]').dataset.navId).toBe('pro')
       // …et un renvoi « Saisi ailleurs » dans le profil énergétique.
-      expect(container.querySelector('[data-nav-id="energie"] [data-renvoi="raccordement"]')).not.toBeNull()
+      expect(container.querySelector('[data-nav-id="energie"]')).toContainElement(
+        screen.getByRole('button', { name: 'Raccordement : ouvrir « Professionnel »' }))
     },
   )
 
@@ -1022,6 +1015,7 @@ describe('CIQ418 — SectionPro : chaque colonne du contrat est atteignable', ()
     toutDeplier()
     const { container } = monterPane({ id: 9, nom: 'Villa', type_installation: 'residentiel' })
     expect(document.getElementById('lf-tranche-onee')).toBeInTheDocument()
+    expect(document.querySelectorAll('#lf-raccordement')).toHaveLength(1)
     expect(document.getElementById('lf-raccordement').closest('[data-nav-id]').dataset.navId).toBe('energie')
     expect(container.querySelector('[data-nav-id="equipements"]')).not.toBeNull()
   })
@@ -1059,11 +1053,11 @@ describe('CIQ418 — SectionPro : chaque colonne du contrat est atteignable', ()
   it('un lead résidentiel est rendu à l’identique : aucune section « Professionnel »', () => {
     const { container } = monterPane({ id: 9, nom: 'Résidentiel', type_installation: 'residentiel' })
     expect(container.querySelector('[data-nav-id="pro"]')).toBeNull()
-    const chips = Array.from(container.querySelectorAll('.lw-secnav-chip')).map((b) => b.textContent)
-    expect(chips).toEqual([
+    const titres = [...container.querySelectorAll('.lw-section-title')].map((b) => b.textContent)
+    expect([...titres].sort()).toEqual([
       'Contact', 'Suivi commercial', 'Profil énergétique', "Questionnaire d'appel",
       'Toiture & site', 'Visite technique', 'Compléments',
-    ])
+    ].sort())
   })
 })
 
@@ -1432,25 +1426,32 @@ const INVENTAIRE = {
   industriel: professionnel(['cos-phi', 'cos-phi-source', 'export-ue', 'secteur-industriel']),
 }
 
-// Les champs à l'écran, groupe par groupe, dans l'ordre des groupes.
-function champsParGroupe(lead) {
+// Tous les champs de la page, groupes ouverts, et chaque id qui s'y trouve.
+function champsDeLaPage(lead) {
   const { container } = monter(lead)
+  fireEvent.click(screen.getByRole('button', { name: 'Tout ouvrir' }))
   for (const bouton of container.querySelectorAll('button[aria-expanded="false"]')) fireEvent.click(bouton)
-  return [...container.querySelectorAll('[data-nav-id]')].map((groupe) => {
-    const ids = [
-      ...[...groupe.querySelectorAll('label[for]')].map((e) => e.htmlFor),
-      ...[...groupe.querySelectorAll('input[id], select[id], textarea[id]')].map((e) => e.id),
-      ...[...groupe.querySelectorAll('[data-field-anchor]')].map((e) => e.dataset.fieldAnchor),
-    ].filter((id) => id.startsWith('lf-'))
-    const champs = [...new Set(ids)]
-      .filter((id) => !/-\d+$/.test(id) || !ids.includes(id.replace(/-\d+$/, '')))
-    return [groupe.dataset.navId, champs.map((id) => id.slice(3)).sort()]
-  })
+  // « La facture couvre » accompagne la saisie de la facture.
+  fireEvent.focus(container.querySelector('#lf-facture-hiver'))
+  const ids = [
+    ...[...container.querySelectorAll('label[for]')].map((e) => e.htmlFor),
+    ...[...container.querySelectorAll('input[id], select[id], textarea[id]')].map((e) => e.id),
+    ...[...container.querySelectorAll('[data-field-anchor]')].map((e) => e.dataset.fieldAnchor),
+  ].filter((id) => id.startsWith('lf-'))
+  const champs = [...new Set(ids)]
+    .filter((id) => !/-\d+$/.test(id) || !ids.includes(id.replace(/-\d+$/, '')))
+  return {
+    champs: champs.map((id) => id.slice(3)).sort(),
+    idsPoses: [...container.querySelectorAll('[id]')].map((e) => e.id),
+  }
 }
 
 describe('Inventaire des champs montrés par type d’installation', () => {
-  it.each(Object.keys(INVENTAIRE))('lead %s : chaque groupe montre exactement ses champs', (type) => {
-    const attendu = INVENTAIRE[type].map(([groupe, champs]) => [groupe, [...champs].sort()])
-    expect(champsParGroupe({ ...LEAD_INVENTAIRE, type_installation: type })).toEqual(attendu)
+  it.each(Object.keys(INVENTAIRE))('lead %s : la fiche montre exactement ses champs, aucun id en double', (type) => {
+    // Le responsable se change dans le bandeau (« suivie par … »), seul endroit de la fiche.
+    const attendu = new Set(INVENTAIRE[type].flatMap(([, champs]) => champs).filter((c) => c !== 'owner'))
+    const { champs, idsPoses } = champsDeLaPage({ ...LEAD_INVENTAIRE, type_installation: type })
+    expect(champs).toEqual([...attendu].sort())
+    expect(idsPoses.filter((id, i) => idsPoses.indexOf(id) !== i)).toEqual([])
   })
 })

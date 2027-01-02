@@ -27,6 +27,8 @@ concerne que les devis nés d'une conception (``Devis.conception_source``, ADEV1
 import logging
 import re
 
+from apps.ventes.selectors_listes import BLOCS_LOURDS
+
 logger = logging.getLogger(__name__)
 
 MOTIF_RETOUCHE = 'retouché à la main'
@@ -135,7 +137,7 @@ def brouillons_a_mettre_a_jour(company_id, lead_id, version, en_ecart=()):
     ``version`` (numéro) qui ne la suivent pas seuls (:func:`motif_de_garde`). Lot 69 (AGEN12) — ``en_ecart`` : les
     ids des brouillons d'une autre taille que la conception ; ceux qu'aucune conception n'a fait naître
     (générateur, simulation) n'ont pas de version à comparer, leur taille en décide."""
-    nes = _brouillons_nes_avant(company_id, lead_id, version, en_ecart)
+    nes = _brouillons_nes_avant(company_id, lead_id, version, en_ecart).defer(*BLOCS_LOURDS)
     motifs = [(devis, motif_de_garde(devis)) for devis in nes]
     return [{'devis': devis.pk, 'reference': devis.reference, 'motif': motif} for devis, motif in motifs if motif]
 

@@ -1,40 +1,22 @@
 /* Nouveau fichier car : la saisie de note au téléphone traverse la barre du bas, la fiche, le rail et le brouillon ;
    `LeadWorkspace.test.jsx` et `LeadWorkspace.shortcuts.test.jsx` (regardés) neutralisent le rail, donc la note. */
 import {
-  installerHooksLeadWorkspace, crmApiLeadWorkspace, LEAD_A,
-} from '../../../test/leadWorkspaceMocks'
+  LEAD_A, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest'
 import {
   screen, waitFor, fireEvent, within, act,
 } from '@testing-library/react'
+import { arriverAuTelephone, ecran } from '../../../test/ficheAuTelephone'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 
-vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-vi.mock('../../../api/crmApi', () => crmApiLeadWorkspace())
-
-installerHooksLeadWorkspace()
-
-const TELEPHONE = '(max-width: 767px)'
-const ecran = (telephone) => {
-  window.matchMedia = (media) => ({
-    media,
-    matches: telephone && media === TELEPHONE,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })
-}
-
 const fil = [{ id: 1, kind: 'note', body: 'Premier appel fait', created_at: '2026-03-02T09:00:00Z' }]
 let journal
 beforeEach(() => {
-  ecran(true)
-  sessionStorage.clear()
-  window.history.replaceState({ fiche: 'ouverte' }, '')
+  arriverAuTelephone()
   journal = [...fil]
   api.get.mockImplementation((url) => Promise.resolve({ data: String(url).includes('/historique/') ? journal : [] }))
   api.post = vi.fn((url, corps) => {
@@ -65,13 +47,13 @@ const taper = (texte) => fireEvent.change(champ(), { target: { value: texte } })
 const fermee = () => waitFor(() => expect(feuille()).toBeNull())
 
 describe('Note au téléphone — une feuille fixée en bas, hors du fil de la page', () => {
-  it('le bouton « Note » ouvre la feuille ; la fiche reste sur son onglet et ne défile pas', async () => {
+  it('le bouton « Note » ouvre la feuille ; la fiche garde ses groupes ouverts et ne défile pas', async () => {
     const defile = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
     try {
       await ouvrirFiche()
-      fireEvent.mouseDown(screen.getByRole('tab', { name: /Activités/ }))
+      const ligne = await ouvrirGroupe('origine')
       await ouvrirNote()
-      expect(screen.getByRole('tab', { name: /Activités/, hidden: true })).toHaveAttribute('data-state', 'active')
+      expect(ligne).toHaveAttribute('aria-expanded', 'true')
       expect(defile).not.toHaveBeenCalled()
       expect(within(feuille()).getByRole('button', { name: 'Noter' })).toBeInTheDocument()
       expect(within(feuille()).getByRole('button', { name: 'Fermer' })).toBeInTheDocument()
@@ -118,8 +100,8 @@ describe('Note au téléphone — une feuille fixée en bas, hors du fil de la p
     fireEvent.click(within(feuille()).getByRole('button', { name: 'Noter' }))
     await fermee()
     expect(api.post.mock.calls).toEqual([['/crm/leads/1/noter/', { body: 'Toiture en tuiles' }]])
-    await waitFor(() => expect(document.querySelector('.lw-context-timeline'))
-      .toHaveTextContent('Note : Toiture en tuiles'))
+    await waitFor(() => expect(document.querySelector('.lw-fil__suite'))
+      .toHaveTextContent('Toiture en tuiles'))
     expect(document.querySelector('.lw-context-timeline textarea')).toHaveValue('')
   })
 
@@ -192,11 +174,13 @@ describe('Note — là où rien ne change', () => {
     expect(feuille()).toBeNull()
   })
 
-  it('au téléphone sans le droit d’écrire : l’onglet Historique, jamais une feuille qui refuserait', async () => {
+  it('au téléphone sans le droit d’écrire : le fil du client, jamais une feuille qui refuserait', async () => {
     await ouvrirFiche({}, { role: 'viewer' })
-    fireEvent.mouseDown(screen.getByRole('tab', { name: /Activités/ }))
+    const defile = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
     fireEvent.click(boutonNote())
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('data-state', 'active'))
+    await waitFor(() => expect(defile).toHaveBeenCalled())
+    expect(defile.mock.contexts[0].closest('.lw-context-timeline')).not.toBeNull()
+    defile.mockRestore()
     expect(feuille()).toBeNull()
   })
 })

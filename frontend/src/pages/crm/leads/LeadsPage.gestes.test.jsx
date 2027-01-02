@@ -11,8 +11,9 @@ import {
 } from 'react-router-dom'
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
+  REFUS_FROID_SIGNE,
 } from '../../../features/crm/stages'
-import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import { RAISONS_FROID, RAISONS_PROPOSEES } from '../../../features/crm/raisonsFroid'
 import { DUREE_ANNULER_MS } from '../../../features/crm/signesListe/annulerEtape'
 import {
   LISTE, lead, LEADS, PERMISSIONS, monter, attendreLead, attendreCarte,
@@ -62,7 +63,10 @@ describe('LeadsPage — barre d\'actions en masse', () => {
 
     await userEvent.click(within(barreMasse()).getByRole('combobox', { name: 'Raison de mise au Froid' }))
     const proposees = (await screen.findAllByRole('option')).map((o) => o.textContent)
-    expect(proposees).toEqual(RAISONS_FROID.map(([, libelle]) => libelle))
+    expect(proposees).toEqual(RAISONS_PROPOSEES.map(([, libelle]) => libelle))
+    for (const interne of ['Fiche de test', 'Contact Odoo froid archivé', 'Liste froide : deux appels sans réponse']) {
+      expect(proposees).not.toContain(interne)
+    }
     // Le contrat serveur fait foi : tous ses codes sauf ceux en attente.
     const attendus = Object.entries(documentContrat('crm', 'lead').notes.codes_raison)
       .filter(([, etat]) => etat !== 'standby').map(([code]) => code).sort()
@@ -407,10 +411,15 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    // L5F-182 : un nom et un moyen de contact.
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
 
+    // L5F-184 : la fiche s'ouvre (et se lit) ; on la ferme pour revoir la liste.
+    const fiche = await screen.findByRole('dialog', { name: /Charlie/ }, { timeout: 10000 })
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
     await attendreLead('Charlie')
-    expect(lus()).toEqual([9])
+    expect(lus()).toContain(9)
     expect(pages()).toBe(avant)
   })
 
@@ -460,6 +469,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await confirmer('Fusionner')
+    await waitFor(() => expect(pages()).toBe(avant + 1))
+    await userEvent.click(document.querySelector('.dbl-panel .modal-close'))
     await waitFor(() => expect(rangee('Bravo')).toBeNull())
     expect(rangee('Alpha')).not.toBeNull()
     expect(pages()).toBe(avant + 1)
@@ -498,7 +509,6 @@ describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
   const ecrits = () => crmApi.updateLead.mock.calls
   const annulerDe = async (message) => userEvent.click(
     within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' }))
-  const dialogue = () => screen.findByRole('alertdialog')
   // La file des toasts est globale : chaque cas la vide.
   afterEach(() => { toast.dismiss(); crmApi.updateLead.mockReset(); crmApi.bulkLeads.mockReset() })
 
@@ -552,41 +562,57 @@ describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
     expect(ecrits()).toHaveLength(2)
   })
 
-  it('sortie de « Signé » : confirmation avant, rien n\'est envoyé si on refuse', async () => {
-    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE })])
-    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Annuler' }))
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
-  })
-
-  it('sortie de « Signé » confirmée : « Annuler » ne remet que les autres fiches', async () => {
-    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE }), lead(2, 'Bravo', { stage: E2 })])
-    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
-    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Ramener' }))
-    const message = `Passée de ${STAGE_LABELS[E2]} à ${STAGE_LABELS[COLD_STAGE]}`
-    await screen.findByText(message)
-    expect(screen.getByText(/sortie de « Signé » ne s'annule pas/)).toBeInTheDocument()
-    await annulerDe(message)
+  it('vers le Froid : les fiches signées restent hors de l\'envoi, sans question, et le bilan les compte', async () => {
+    await deplacer(COLD_STAGE, [
+      lead(1, 'Alpha', { stage: CONVERSION_STAGE }), lead(2, 'Bravo', { stage: E2 }), lead(3, 'Charlie', { stage: CONVERSION_STAGE }),
+    ])
+    await waitFor(() => expect(crmApi.bulkLeads.mock.calls.map(([c]) => c.ids)).toEqual([[2]]))
+    expect(await screen.findByText(/· 2 fiches signées écartées : .*Revenez d'abord sur la signature/)).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await annulerDe(`Passée de ${STAGE_LABELS[E2]} à ${STAGE_LABELS[COLD_STAGE]}`)
     await waitFor(() => expect(ecrits()).toEqual([[2, { stage: E2, undo: true }]]))
   })
 
-  it('une seule fiche sortie de « Signé » : aucun « Annuler » après', async () => {
+  it('vers le Froid, toutes signées : rien ne part, le panneau dit pourquoi et quoi faire', async () => {
     await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE })])
-    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Ramener' }))
-    await waitFor(() => expect(crmApi.bulkLeads).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(barreMasse()).toHaveTextContent('1 sélectionné'))
-    expect(screen.queryByText(new RegExp(`à ${STAGE_LABELS[COLD_STAGE]}$`))).toBeNull()
+    expect(await within(barreMasse()).findByText(/1 fiche signée écartée : .*choisissant une autre étape/)).toBeInTheDocument()
+    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
   })
 })
 
 /* ── WhatsApp en masse : des liens à ouvrir à la main, jamais un envoi ───── */
 
 describe('LeadsPage — WhatsApp en masse', () => {
+  it.each([
+    ['aucun modèle', { count: 0, results: [], next: null }, /^Aucun modèle de message/],
+    ['lecture refusée', null, /ne sont pas encore lus/],
+  ])('%s : le panneau le dit au lieu d\'une bande vide', async (_, servis, texte) => {
+    crmApi.getMessageTemplates.mockImplementation(async () => {
+      if (!servis) throw new Error('hors ligne')
+      return { data: servis }
+    })
+    await ouvrirListeEtCocher('Alpha')
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'WhatsApp en masse' }))
+    expect(within(barreMasse()).getByRole('status')).toHaveTextContent(texte)
+    expect(within(barreMasse()).queryByRole('button', { name: 'Préparer les liens' })).toBeNull()
+    if (servis) {
+      expect(within(barreMasse()).getByRole('link', { name: 'Paramètres › Leads' }))
+        .toHaveAttribute('href', '/parametres?onglet=leads')
+    }
+  })
+
   const MODELES = [{ id: 3, nom: 'Relance douce' }, { id: 4, nom: 'Premier contact' }]
   const file = () => screen.getByTestId('lp-wa-queue')
 
   async function preparer(reponse) {
-    crmApi.getMessageTemplates.mockImplementation(async () => ({ data: MODELES }))
+    // Servis page par page : ceux de la page 2 sont proposés aussi.
+    crmApi.getMessageTemplates.mockImplementation(async ({ page = 1 } = {}) => ({
+      data: {
+        count: MODELES.length, results: MODELES.slice(page - 1, page),
+        next: page < MODELES.length ? `?page=${page + 1}` : null,
+      },
+    }))
     crmApi.bulkLeads.mockImplementation(async () => ({ data: reponse }))
     await ouvrirListeEtCocher('Alpha', 'Bravo')
     await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))
@@ -616,7 +642,7 @@ describe('LeadsPage — WhatsApp en masse', () => {
       ],
     })
 
-    const lien = within(file()).getByRole('link', { name: 'Alpha (+212600000001)' })
+    const lien = within(file()).getByRole('link', { name: 'Alpha (+212 6 00 00 00 01)' })
     expect(lien).toHaveAttribute('href', 'https://wa.me/212600000001?text=a')
     expect(lien).toHaveAttribute('target', '_blank')
     expect([...screen.getByTestId('lp-wa-skipped').children].map((li) => li.textContent)).toEqual([
@@ -789,13 +815,16 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     })
   }
 
+  // L5F-253 : le même message que la liste et la fiche.
+  const passee = (de, vers) => `Passée de ${STAGE_LABELS[de]} à ${STAGE_LABELS[vers]}`
+
   it('dépôt en avant : PATCH nu, puis « Annuler » rend l\'étape antérieure avec `undo`', async () => {
     ecrire()
     await deposer(ETAPE_1, ETAPE_2)
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2 }]]))
     expect(carteDans(ETAPE_2)).not.toBeNull()
 
-    await annulerDe('Étape modifiée.')
+    await annulerDe(passee(ETAPE_1, ETAPE_2))
     await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }]))
     expect(carteDans(ETAPE_1)).not.toBeNull()
   })
@@ -831,7 +860,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2 }]]))
     expect(carteDans(ETAPE_2)).not.toBeNull()
 
-    await annulerDe('Étape modifiée.')
+    await annulerDe(passee(ETAPE_1, ETAPE_2))
     await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }]))
     expect(carteDans(ETAPE_1)).not.toBeNull()
   })
@@ -842,7 +871,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2, confirme_recul: true }]]))
 
-    await annulerDe('Étape modifiée.')
+    await annulerDe(passee(ETAPE_3, ETAPE_2))
     await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_3, undo: true }]))
     expect(carteDans(ETAPE_3)).not.toBeNull()
   })
@@ -881,7 +910,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
   ])('« Annuler » après %s : le lead est relu et la carte suit le serveur', async (_, geste) => {
     ecrire()
     await geste()
-    await annulerPuisRelire('Étape modifiée.', crmApi.updateLead)
+    await annulerPuisRelire(passee(ETAPE_1, ETAPE_2), crmApi.updateLead)
     expect(carteDans(ETAPE_1)).toHaveTextContent(RELU)
   })
 
@@ -1014,30 +1043,59 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     }, DUREE_ANNULER_MS + 20000)
   })
 
-  // La sortie de « Signé », même vers le Froid, demande avant et n'offre pas « Annuler » après.
-  const ramener = async () => userEvent.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
-  it.each([
-    ['la sortie de « Signé » vers le Froid', CONVERSION_STAGE, COLD_STAGE, 'Lead rangé au Froid.', async () => {
-      await ramener()
-      await donnerLaRaison()
-    }],
-    ['la sortie de « Signé »', CONVERSION_STAGE, ETAPE_2, 'Étape modifiée.', ramener],
-  ])('%s : aucun « Annuler », le lead est relu et la carte suit le serveur', async (
-    _, depuis, vers, message, confirmer,
-  ) => {
+  // Une fiche signée ne passe pas au Froid : rien ne part ; grisé là où on choisit, dit là où on dépose.
+  it('« Signé » déposé sur le Froid : le refus et quoi faire, sans rien envoyer', async () => {
+    toutMontrer()
+    await deposer(CONVERSION_STAGE, COLD_STAGE)
+    expect((await screen.findAllByText(REFUS_FROID_SIGNE)).length).toBeGreaterThan(0)
+    expect(ecrits()).toEqual([])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByLabelText('Raison de mise au Froid')).toBeNull()
+    expect(carteDans(CONVERSION_STAGE)).not.toBeNull()
+  })
+
+  it('fiche signée dans la liste : « Froid » est grisé et dit pourquoi', async () => {
+    toutMontrer()
+    servir(lead(1, 'Alpha', { stage: CONVERSION_STAGE }))
+    monter({ url: VUE_LISTE_ })
+    const ligne = (await attendreLead('Alpha')).closest('tr')
+    await userEvent.click(within(ligne).getByRole('button', { name: new RegExp(STAGE_LABELS[CONVERSION_STAGE]) }))
+    const froid = within(ligne).getByRole('option', { name: `${STAGE_LABELS[COLD_STAGE]} (pas sur une fiche signée)` })
+    expect(froid).toBeDisabled()
+    expect(within(ligne).getAllByRole('option').filter((o) => !o.disabled)).toHaveLength(PIPELINE_STAGES.length - 2)
+  })
+
+  // Le choix dans la cellule part tout de suite ; au clavier, parcourir n'est pas choisir.
+  it('étape choisie dans la cellule : enregistrée sans Entrée ni clic ailleurs, et dite', async () => {
+    ecrire()
+    monter({ url: '/crm/leads?view=liste' })
+    const ligne = (await attendreLead('Alpha')).closest('tr')
+    await userEvent.click(within(ligne).getByRole('button', { name: STAGE_LABELS[ETAPE_1] }))
+    const choix = within(ligne).getByRole('combobox')
+    fireEvent.keyDown(choix, { key: 'ArrowDown' })
+    fireEvent.change(choix, { target: { value: ETAPE_2 } })
+    expect(ecrits()).toEqual([])
+    fireEvent.pointerDown(choix)
+    fireEvent.change(choix, { target: { value: ETAPE_3 } })
+    await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_3 }]]))
+    expect(await screen.findByText(`Passée de ${STAGE_LABELS[ETAPE_1]} à ${STAGE_LABELS[ETAPE_3]}`)).toBeInTheDocument()
+  })
+
+  // La sortie de « Signé » demande avant et n'offre pas « Annuler » après.
+  it('la sortie de « Signé » : aucun « Annuler », le lead est relu et la carte suit le serveur', async () => {
     toutMontrer()
     crmApi.updateLead.mockImplementation(async (id, corps) => {
       const reponse = poser({ stage: corps.stage })
       poser({ nom: RELU })
       return reponse
     })
-    await deplacerParMenu(depuis, vers)
-    await confirmer()
-    const annonce = (await screen.findByText(message)).closest('li')
+    await deplacerParMenu(CONVERSION_STAGE, ETAPE_2)
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
+    const annonce = (await screen.findByText('Étape modifiée.')).closest('li')
     expect(within(annonce).queryByRole('button', { name: 'Annuler' })).toBeNull()
     expect(await screen.findByText(RELU)).toBeInTheDocument()
-    expect(carteDans(vers)).toHaveTextContent(RELU)
+    expect(carteDans(ETAPE_2)).toHaveTextContent(RELU)
   })
 
   // Échec sans corps de réponse : la carte prend l'étape que le serveur SERT.

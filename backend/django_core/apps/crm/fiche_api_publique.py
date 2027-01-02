@@ -11,8 +11,8 @@ from core.conflit_etat import ConflitEtat
 from . import activity, stages
 from .cadence_plan import demarrer_cadence_contact, sync_relance_activity
 from .fiche_funnel import (
-    SortieSigneBloquee, _bulk_stage_allowed, _emit_stage_changed,
-    desaccepter_devis_du_lead, parquer_lead, refus_mise_au_froid)
+    REFUS_FROID_FICHE_SIGNEE, _bulk_stage_allowed, _emit_stage_changed,
+    parquer_lead, refus_mise_au_froid)
 from .leads_premier_contact import maybe_set_first_contacted_at
 from .leads_score import recompute_lead_score
 from .models import Lead, LeadActivity
@@ -101,9 +101,8 @@ def update_lead_from_public_api(*, company, lead_id, fields,
       ET PATCH unitaire).
 
     Lève ``ValueError`` (traduit en 400 par les vues publiques) sur une étape
-    inconnue, un lead perdu, ou un recul de funnel. APUB11 — sortir de
-    « Signé » dés-accepte les devis acceptés (règle du 08/10) ; un devis à
-    suite réelle (facture émise…) lève ``ConflitEtat`` (409), rien d'écrit.
+    inconnue, un lead perdu, ou un recul de funnel. Un lead « Signé » n'en
+    sort pas par ici : le Froid lève ``ConflitEtat`` (409), rien d'écrit.
     L5F-296 — l'import en masse passe ``ligne_controle=False``.
     """
     lead = Lead.objects.get(company=company, pk=lead_id)
@@ -129,19 +128,14 @@ def update_lead_from_public_api(*, company, lead_id, fields,
     # ACVI9 — le Froid passe par ``parquer_lead``, raison exigée (parité PATCH).
     raison_froid = None
     if stage == stages.COLD and stage != lead.stage:
+        if lead.stage == stages.SIGNED:
+            raise ConflitEtat({'stage': [REFUS_FROID_FICHE_SIGNEE]})
         raison_froid = (fields or {}).get('parc_raison')
         refus = refus_mise_au_froid(lead, raison_froid)
         if refus:
             raise DRFValidationError({'parc_raison': [refus]})
         del clean['stage']
     with transaction.atomic():
-        # APUB11 — règle du 08/10 (lead sorti de « Signé » = dés-acceptation),
-        # comme l'écran : AVANT toute écriture d'étape ; facture émise… → 409.
-        if stage is not None and stage != lead.stage and lead.stage == stages.SIGNED:
-            try:
-                desaccepter_devis_du_lead(lead, None)
-            except SortieSigneBloquee as exc:
-                raise ConflitEtat({'stage': [exc.message]}) from exc
         old = Lead.objects.get(pk=lead.pk)
         changed_fields = []
         for field, value in clean.items():

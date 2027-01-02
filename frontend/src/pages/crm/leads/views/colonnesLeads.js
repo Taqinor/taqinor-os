@@ -40,7 +40,7 @@ export const LIST_COLUMNS = [
     Cellule: CelluleProchaineActivite, tri: comparerProchaineAction,
   },
   {
-    id: 'telephone', header: 'Téléphone', width: 146, classeEntete: 'm-hide',
+    id: 'telephone', header: 'Téléphone', width: 176, classeEntete: 'm-hide',
     Cellule: CelluleTelephone,
     tri: (a, b) =>
       (a.telephone ?? '').localeCompare(b.telephone ?? '', 'fr'),

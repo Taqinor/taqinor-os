@@ -36,6 +36,7 @@ import { initMonitoring, suivreSocieteDuStore } from './lib/monitoring'
 // ERR-JPB-ECRAN-JAMAIS-EMIS — chunk introuvable après un déploiement.
 import { installerRechargementChunk } from './lib/journalProblemes'
 import { sessionEstActive } from './providers/session-bridge'
+import { lireLeadsAuDemarrage } from './pages/crm/leads/lectureAuDemarrage'
 
 // Applique la préférence de thème/densité avant le rendu (aucun flash). Inerte
 // pour les écrans existants (couleurs en dur, aucun `dark:` utilisé).
@@ -45,6 +46,8 @@ installGlobalErrors()
 installerRechargementChunk({ sessionEstActive })
 initMonitoring().catch(() => {})
 suivreSocieteDuStore(store)
+// L5F-247 — avant le premier rendu : rien ne passe devant la première page des leads.
+lireLeadsAuDemarrage()
 
 // VX189(d) — avertisseur DEV-ONLY des Long Animation Frames (jank thread
 // principal). `import()` DYNAMIQUE derrière `import.meta.env.DEV` (jamais un

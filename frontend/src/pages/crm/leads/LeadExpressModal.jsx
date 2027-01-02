@@ -1,12 +1,13 @@
 /**
  * FG35 — Lead express quick capture.
  *
- * Formulaire minimal (nom + téléphone + canal + owner=me) pour saisir un lead
- * rapidement (walk-in, salon, terrain mobile) sans ouvrir le lourd LeadForm.
+ * Formulaire minimal (nom + un moyen de contact + canal + owner=me) pour saisir
+ * un lead rapidement (walk-in, salon, terrain mobile) sans ouvrir le lourd LeadForm.
  *
  * Comportement :
- *   - Vérification inline de doublons après saisie du téléphone (>= 8 chiffres)
- *     via GET /crm/leads/check-duplicates/?phone=… — avertissement non bloquant.
+ *   - L5F-182 : nom ET téléphone ou e-mail, sinon le message est sous le champ.
+ *   - Doublons (L5F-185) : dès 8 chiffres, ou sur l'e-mail, par `useDuplicateCheck`
+ *     (le même que la fiche) — nom, « Ouvrir », jamais bloquant.
  *   - POST vers l'endpoint existant /crm/leads/ (identique au LeadForm).
  *   - Après création : appelle onSaved(lead) et se ferme.
  *   - XSAL8 — « Scanner une carte » (photo) pré-remplit le formulaire via
@@ -20,40 +21,41 @@ import useCanaux from '../../../features/crm/useCanaux'
 import { usePasteClean, parsePastedPhone } from '../../../hooks/usePasteClean'
 import useCardPaste from '../../../features/crm/workspace/useCardPaste'
 import PhoneHint from '../../../components/PhoneHint'
+import { useDoublonsLead } from '../../../features/crm/doublonsLead'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import {
   Button, Dialog, DialogContent, DialogHeader, DialogTitle,
   Form, FormField, FormActions, Input,
 } from '../../../ui'
 import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
-import { creerSoumissionNomRequis } from '../../../lib/soumission'
+import { creerSoumission } from '../../../lib/soumission'
 
-// Dédoublonnage grossier : on retire les non-chiffres pour comparer.
-function normalizePhone(raw) {
-  return (raw || '').replace(/\D/g, '')
-}
 
-// VX240(e) — dernier canal utilisé (localStorage, modifiable), même patron
-// que VX93 (lireLastTva/lireDernierMode) : le canal ne reset plus en dur à
-// 'walk_in' à chaque ouverture (un salon/terrain saisit rafale sur le même
-// canal, retaper à chaque lead coûtait un clic évitable).
-const LEAD_EXPRESS_CANAL_KEY = 'taqinor.leadExpress.lastCanal'
+// L5F-183 — canal vide, ou le dernier CHOISI (jamais « Visite » d'office). Clé
+// neuve : l'ancienne mémoire a pu retenir le `walk_in` posé par défaut.
+const CLE_CANAL = 'l5f.lead.canal'
 const lireLastCanal = () => {
-  try { return window.localStorage.getItem(LEAD_EXPRESS_CANAL_KEY) || 'walk_in' }
-  catch { return 'walk_in' }
-}
-const ecrireLastCanal = (v) => {
-  if (v) ecrireStockage('local', LEAD_EXPRESS_CANAL_KEY, v)
+  try { return window.localStorage.getItem(CLE_CANAL) || '' }
+  catch { return '' }
 }
 
-const CHAMPS_FORMULAIRE = ['nom', 'telephone', 'societe', 'email']
+const CHAMPS_FORMULAIRE = ['nom', 'telephone', 'societe', 'email', 'canal']
+const NOM_REQUIS = 'Nom requis'
+const CONTACT_REQUIS = 'Indiquez un moyen de contact : téléphone ou e-mail.'
+const natureErreur = (msg) =>
+  (msg === NOM_REQUIS || msg === CONTACT_REQUIS ? 'required' : 'format')
 
 const envoyerAuServeur = (payload) => crmApi.createLead(payload)
 
 // `creer` : l'écran qui affiche la liste des leads crée ET la tient à jour.
-export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuServeur }) {
+// `onOuvrirDoublon(lead)` / `onFormulaireComplet()` : facultatifs — sans eux,
+// aucun bouton (jamais de bouton mort).
+export default function LeadExpressModal({
+  onClose, onSaved, creer = envoyerAuServeur, onOuvrirDoublon, onFormulaireComplet,
+}) {
   const formId = useId()
   const nomRef = useRef(null)
+  const telRef = useRef(null)
   const scanInputRef = useRef(null)
 
   const [nom, setNom] = useState('')
@@ -64,10 +66,7 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   // AERR104 — le refus du serveur se range SOUS son champ (400 `{email: […]}`).
-  const { errors, setFromResponse, clearField, clearAll } = useServerFieldErrors()
-  // FG35 — état de la vérification de doublons.
-  // dupState: null (pas encore) | 'checking' | { warning: string|null }
-  const [dupState, setDupState] = useState(null)
+  const { errors, setErrors, setFromResponse, clearField, clearAll } = useServerFieldErrors()
   // XSAL8 — scan de carte de visite : null | 'scanning' | { error } | { ok }
   const [scanState, setScanState] = useState(null)
   // Une fois l'OCR détecté indisponible (clé absente), on masque le bouton
@@ -118,69 +117,66 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
     }
   }
 
-  // Vérification de doublons dès que le numéro est suffisamment long.
-  useEffect(() => {
-    const digits = normalizePhone(telephone)
-    if (digits.length < 8) {
-      // Pas assez de chiffres — on efface tout résultat précédent lors du prochain tick.
-      const id = setTimeout(() => setDupState(null), 0)
-      return () => clearTimeout(id)
-    }
-    let cancelled = false
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- début de la vérification de doublon (opération réseau) (D-ENF22)
-    setDupState('checking')
-    crmApi.checkDuplicates({ phone: telephone })
-      .then((r) => {
-        if (cancelled) return
-        const dups = r.data ?? []
-        if (dups.length > 0) {
-          const names = dups.slice(0, 2).map((d) => d.nom || '?').join(', ')
-          setDupState({
-            warning: `Doublon possible : ${names}${dups.length > 2 ? ` + ${dups.length - 2} autre(s)` : ''}.`,
-          })
-        } else {
-          setDupState({ warning: null })
-        }
-      })
-      .catch(() => { if (!cancelled) setDupState({ warning: null }) })
-    return () => { cancelled = true }
-  }, [telephone])
+  // L5F-185 — sous le seuil, le numéro n'est pas cherché (et la réponse précédente n'est plus affichée).
+  const doublons = useDoublonsLead(telephone, email)
 
-  const dupChecking = dupState === 'checking'
-  const dupWarning = dupState && typeof dupState === 'object' ? dupState.warning : null
-
-  const handleSubmit = creerSoumissionNomRequis({
-    nom, setError, setBusy,
-    envoyer: async () => {
-      clearAll()
-      const payload = {
-        nom: nom.trim(),
-        telephone: telephone.trim() || null,
-        societe: societe.trim() || null,
-        email: email.trim() || null,
-        canal: canal || null,
-        // owner et company sont injectés côté serveur
-      }
-      const res = await creer(payload)
-      ecrireLastCanal(canal)  // VX240(e) — mémorise le canal pour le prochain lead express
-      onSaved?.(res.data)
-      onClose?.()
-    },
-    messageErreur: (err) => {
-      const data = err?.response?.data
-      if (data && typeof data === 'object' && CHAMPS_FORMULAIRE.some((c) => data[c])) {
-        setFromResponse(data)
-        return null  // le message est sous le champ : pas de bandeau générique
-      }
-      return messageGenerique(err)
-    },
-  })
-
-  function messageGenerique(err) {
-    return err?.response?.data?.detail ||
-      (typeof err?.response?.data === 'string' ? err.response.data : null) ||
-      'Erreur lors de la création du lead.'
+  // L5F-182 — « un moyen de contact » manquant : saisir l'un ou l'autre l'efface.
+  const effacerDemandeContact = () => {
+    if (errors.telephone === CONTACT_REQUIS) clearField('telephone')
   }
+
+  const valider = () => {
+    setError(null)
+    clearAll()
+    const manques = {}
+    if (!nom.trim()) manques.nom = NOM_REQUIS
+    if (!telephone.trim() && !email.trim()) manques.telephone = CONTACT_REQUIS
+    if (Object.keys(manques).length === 0) return true
+    setErrors(manques)
+    const premier = manques.nom ? nomRef : telRef
+    premier.current?.focus()
+    return false
+  }
+
+  const envoyer = async () => {
+    const payload = {
+      nom: nom.trim(),
+      telephone: telephone.trim() || null,
+      societe: societe.trim() || null,
+      email: email.trim() || null,
+      canal: canal || null,
+      // owner et company sont injectés côté serveur
+    }
+    const res = await creer(payload)
+    // VX240(e) — mémorise le canal (ou son absence) pour le prochain lead express.
+    ecrireStockage('local', CLE_CANAL, canal)
+    onSaved?.(res.data)
+    onClose?.()
+  }
+
+  // Le refus d'un champ va SOUS ce champ ; ce qui n'a pas de champ
+  // (`detail`, `non_field_errors`) au bandeau. L'enveloppe `error` est ignorée.
+  const surErreur = (err) => {
+    const data = err?.response?.data
+    const sansChamp = data?.detail || [data?.non_field_errors].flat()[0]
+    if (data && typeof data === 'object' && CHAMPS_FORMULAIRE.some((c) => data[c])) {
+      setFromResponse(Object.fromEntries(
+        CHAMPS_FORMULAIRE.filter((c) => data[c]).map((c) => [c, data[c]])))
+      setError(sansChamp || null)
+      return
+    }
+    setError(sansChamp ||
+      (typeof data === 'string' ? data : null) ||
+      'Erreur lors de la création du lead.')
+  }
+
+  const handleSubmit = (e) => creerSoumission(valider, setBusy, envoyer, surErreur)(e)
+
+  // Relie le champ à son message (`FormField` pose l'id `<champ>-error`).
+  const ariaErreur = (champ, idChamp) => ({
+    'aria-invalid': errors[champ] ? true : undefined,
+    'aria-describedby': errors[champ] ? `${formId}-${idChamp}-error` : undefined,
+  })
 
   return (
     // VX118(b) — les 23 références `lem-*` n'avaient AUCUN CSS depuis la
@@ -193,7 +189,7 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
           <DialogTitle id={`${formId}-title`}>⚡ Nouveau lead express</DialogTitle>
         </DialogHeader>
 
-        <Form onSubmit={handleSubmit} className="gap-4">
+        <Form onSubmit={handleSubmit} className="gap-4" noValidate>
           {/* XSAL8 — Scan de carte de visite (photo) : masqué sans clé OCR
               configurée (503 rencontrée une fois → bouton retiré). */}
           {!scanUnavailable && (
@@ -226,7 +222,13 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
             </div>
           )}
 
-          <FormField label="Nom" required htmlFor={`${formId}-nom`} error={errors.nom}>
+          <FormField
+            label="Nom"
+            required
+            htmlFor={`${formId}-nom`}
+            error={errors.nom}
+            errorKind={natureErreur(errors.nom)}
+          >
             <Input
               id={`${formId}-nom`}
               ref={nomRef}
@@ -236,6 +238,7 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
               onChange={(e) => { setNom(e.target.value); clearField('nom') }}
               onPaste={onNomPaste}
               required
+              {...ariaErreur('nom', 'nom')}
               autoComplete="off"
             />
           </FormField>
@@ -261,6 +264,7 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
               placeholder="Société du prospect"
               value={societe}
               onChange={(e) => { setSociete(e.target.value); clearField('societe') }}
+              {...ariaErreur('societe', 'societe')}
               autoComplete="off"
             />
           </FormField>
@@ -269,26 +273,48 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
             label="Téléphone"
             htmlFor={`${formId}-tel`}
             error={errors.telephone}
-            hint={dupChecking ? 'Vérification des doublons…' : undefined}
+            errorKind={natureErreur(errors.telephone)}
           >
             <Input
               id={`${formId}-tel`}
+              ref={telRef}
               type="tel"
               placeholder="06 00 00 00 00"
               value={telephone}
               onChange={(e) => { setTelephone(e.target.value); clearField('telephone') }}
               onPaste={onTelephonePaste}
+              {...ariaErreur('telephone', 'tel')}
               autoComplete="off"
             />
             {/* VX239 — <PhoneHint> extrait de ClientForm : aperçu de la forme
-                normalisée uniquement (le check de doublons existant de cet
-                écran, `dupState` ci-dessous, reste inchangé). */}
+                normalisée uniquement. */}
             <PhoneHint value={telephone} testId="lem-tel-hint" />
           </FormField>
-          {dupWarning && !dupChecking && (
-            <p className="-mt-2 flex items-center gap-1.5 text-xs text-warning" role="alert" aria-live="assertive">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" /> {dupWarning}
-            </p>
+          {doublons.length > 0 && (
+            <div className="-mt-2 flex flex-wrap items-center gap-1.5 text-xs text-warning" role="alert" aria-live="assertive">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Doublon possible :</span>
+              {doublons.slice(0, 3).map((d) => {
+                const qui = `${d.nom || ''} ${d.prenom || ''}`.trim() || `#${d.id}`
+                return (
+                  <span key={d.id} className="inline-flex items-center gap-1">
+                    <span>{qui}{d.is_archived ? ' (archivé)' : ''}</span>
+                    {onOuvrirDoublon && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        aria-label={`Ouvrir ${qui}`}
+                        onClick={() => onOuvrirDoublon(d)}
+                      >
+                        Ouvrir
+                      </Button>
+                    )}
+                  </span>
+                )
+              })}
+              {doublons.length > 3 && <span>+ {doublons.length - 3} autre(s)</span>}
+            </div>
           )}
 
           <FormField label="E-mail" htmlFor={`${formId}-email`} error={errors.email}>
@@ -296,20 +322,25 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
               id={`${formId}-email`}
               type="email"
               placeholder="contact@exemple.com"
-              invalid={!!errors.email}
               value={email}
-              onChange={(e) => { setEmail(e.target.value); clearField('email') }}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                clearField('email')
+                effacerDemandeContact()
+              }}
+              {...ariaErreur('email', 'email')}
               autoComplete="off"
             />
           </FormField>
 
-          <FormField label="Canal" htmlFor={`${formId}-canal`}>
+          <FormField label="Canal" htmlFor={`${formId}-canal`} error={errors.canal}>
             <select
               id={`${formId}-canal`}
               className="h-[var(--control-h)] rounded-md border border-input bg-card px-[var(--control-px)] text-sm"
               value={canal}
-              onChange={(e) => setCanal(e.target.value)}
+              onChange={(e) => { setCanal(e.target.value); clearField('canal') }}
               disabled={!canauxLoaded}
+              {...ariaErreur('canal', 'canal')}
             >
               <option value="">— Choisir —</option>
               {canauxOptions.map((opt) => (
@@ -323,10 +354,15 @@ export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuSe
           )}
 
           <FormActions sticky={false}>
+            {onFormulaireComplet && (
+              <Button type="button" variant="link" onClick={onFormulaireComplet} disabled={busy}>
+                Formulaire complet
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               Annuler
             </Button>
-            <Button type="submit" disabled={busy || !nom.trim()}>
+            <Button type="submit" disabled={busy}>
               {busy ? 'Création…' : 'Créer le lead'}
             </Button>
           </FormActions>

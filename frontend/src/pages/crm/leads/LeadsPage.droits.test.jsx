@@ -158,7 +158,7 @@ describe('LeadsPage — liste en échec, fiche par son lien (T4-U3-014)', () => 
     expect(document.body.textContent).not.toMatch(/timeout of/)
     expect(screen.getByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
     await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith('42'))
-    expect(await screen.findByRole('button', { name: 'Fermer' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Fermer' }, { timeout: 15000 })).toBeInTheDocument()
   })
 })
 

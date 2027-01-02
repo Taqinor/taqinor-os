@@ -11,6 +11,7 @@ import { formatDate, formatNumber } from '../../lib/format'
 import crmApi from '../../api/crmApi'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import CrmInsightsPanel from './leads/CrmInsightsPanel'
+import { nomLead } from '../../features/crm/stages'
 import DormantAccountsWidget from './DormantAccountsWidget'
 import PortfolioWidget from './dashboard/PortfolioWidget'
 import RelancesDuJourWidget from './RelancesDuJourWidget'
@@ -56,7 +57,7 @@ const TUILES_CHAINE = [
  *  lead (même route que les tuiles Clients/Leads actifs ci-dessus). */
 function LigneChaineDossier({ lead, dateChamp, navigate }) {
   const date = lead[dateChamp]
-  const nom = [lead.prenom, lead.nom].filter(Boolean).join(' ') || `Lead ${lead.id}`
+  const nom = nomLead(lead) || `Lead ${lead.id}`
   return (
     <li className="flex flex-wrap items-center gap-1.5 text-sm">
       <a

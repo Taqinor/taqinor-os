@@ -126,6 +126,23 @@ def _valeurs_de_textchoices(classe: ast.ClassDef) -> set:
     return valeurs
 
 
+def valeurs_importees(reference, resoudre) -> set | None:
+    """Valeurs de `EventType.choices` ou `Lead.Canal.choices` (L5F-057), classe importee.
+
+    `resoudre(nom)` rend `(module, ClassDef)` ou None ; None si illisible."""
+    if not (isinstance(reference, ast.Attribute) and reference.attr == "choices"):
+        return None
+    cible, imbriquee = reference.value, None
+    if isinstance(cible, ast.Attribute):
+        cible, imbriquee = cible.value, cible.attr
+    resolu = resoudre(cible.id) if isinstance(cible, ast.Name) else None
+    classe = resolu[1] if resolu else None
+    if classe is not None and imbriquee is not None:
+        classe = next((c for c in classe.body
+                       if isinstance(c, ast.ClassDef) and c.name == imbriquee), None)
+    return _valeurs_de_textchoices(classe) if classe is not None else None
+
+
 def _valeurs_de_liste(noeud, constantes: dict = None) -> set | None:
     """[( 'x', 'Label'), …] ou ['x', …] -> {'x', …} ; None si illisible.
 

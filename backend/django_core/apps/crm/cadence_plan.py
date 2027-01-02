@@ -67,7 +67,7 @@ from .fiche_funnel import (
 from .leads_doublons import find_duplicates_by_contact
 from .models import Lead, LeadActivity, RelanceEtape
 from .portee_selectors import peut_contacter
-from .tasks import REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE
+from .cadence_config import REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE
 from .activity import creer_activite, journal_systeme
 
 logger = logging.getLogger(__name__)

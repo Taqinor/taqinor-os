@@ -178,7 +178,7 @@
 }
 
 .kb-drag-wrap:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 2px;
 }
 
@@ -213,7 +213,7 @@
 }
 
 .kb-card-open:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 2px;
 }
 
@@ -307,12 +307,10 @@
   background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 7%, var(--surface, var(--background)));
 }
 
-.kb-card-perdu .kb-card-sub,
-.kb-card-perdu .kb-tags,
-.kb-card-perdu .kb-card-foot {
-  filter: saturate(0.5);
-  opacity: 0.9;
-}
+/* Le liseré, le fond teinté et le mot « Perdu » le disent : aucun texte pâli. */
+.kb-card.kb-card-perdu .kb-card-value { filter: none; opacity: 1; }
+.kb-card .kb-actionline-perdu { color: var(--retard-texte, var(--destructive)); }
+.kb-card .kb-quick-tel { color: var(--ok-texte, var(--success)); }
 
 .kb-card-head {
   display: flex;
@@ -371,7 +369,7 @@
 }
 
 .kb-flash:focus-visible {
-  outline: 2px solid var(--or-trait, var(--ring));
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: 1px;
 }
 
@@ -646,6 +644,9 @@
   border-radius: var(--r-panneau) var(--r-panneau) 0 0;
   padding: 14px 16px 6px;
 }
+@media (min-width: 769px) and (max-height: 1000px) {
+  .lp-page.crm-jetons[data-view] .kb-col-header { padding-block: 7px 3px; }
+}
 .lp-page.crm-jetons[data-view] .kb-col-title {
   font-family: var(--police-titre);
   font-size: var(--t-16);
@@ -706,7 +707,7 @@
   cursor: pointer;
 }
 .lp-page.crm-jetons[data-view] .kb-col-bande-btn:focus-visible {
-  outline: 2px solid var(--or-trait);
+  outline: 2px solid var(--lien, var(--ring));
   outline-offset: -2px;
 }
 .lp-page.crm-jetons[data-view] .kb-col-bande .kb-col-title {

@@ -989,16 +989,15 @@ class InteractionEtapeEtRelanceTests(TestCase):
                 self.assertEqual(r.data['stage'], attendu.data['stage'])
 
     def test_fiche_signee_garde_ses_protections(self):
-        """Sortir de « Signé » : recul refusé ; vers le Froid, le blocage de
-        la dés-acceptation répond 409 et annule aussi l'interaction."""
-        from apps.crm.fiche_funnel import SortieSigneBloquee
+        """Sortir de « Signé » : recul refusé, Froid refusé (demande 1 du
+        suivi) avant toute dés-acceptation ; l'interaction n'est pas écrite."""
         lead = self._lead(stage=stages.SIGNED)
         self._rien_ecrit(lead, {'stage': stages.QUOTE_SENT}, 409, 'stage')
-        with mock.patch('apps.crm.fiche_funnel.desaccepter_devis_du_lead',
-                        side_effect=SortieSigneBloquee('Facture émise.')) as garde:
+        with mock.patch('apps.crm.fiche_funnel.desaccepter_devis_du_lead') as garde:
             self._rien_ecrit(
-                lead, {'stage': stages.COLD, 'parc_raison': 'concurrent'}, 409)
-        self.assertEqual(garde.call_count, 1)
+                lead, {'stage': stages.COLD, 'parc_raison': 'concurrent'},
+                409, 'stage')
+        garde.assert_not_called()
 
     # ── Condition 2 : la date de relance ──────────────────────────────────
 
