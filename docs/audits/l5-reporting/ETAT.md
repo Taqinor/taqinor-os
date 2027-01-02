@@ -424,3 +424,9 @@ Voir la dernière ligne du journal ci-dessous.
 - 02/01/2027 — journal d'activité : adresse e-mail du client reproduite à l'écran et au classeur ; tâche, correctif essayé et test écrits pour le bureau, aucun code changé.
 - 02/01/2027 — journal d'activité : coordonnées d'un lead masquées par la règle de sa fiche ; correctif du lot 7 refait par-dessus.
 - 02/01/2027 — revue d'écran du bureau : R1, R2, R4 et R7 à R13 corrigés avec tests, R3 mesuré (pipeline 30 % plus rapide que `main`), R5 et R6 décrits pour Reda.
+- 02/01/2027 — `origin/main` (`fc02e14ae5`) fusionné dans la campagne et dans 7e ; seuls `CODEMAP.md` et `openapi-schema.yml` en conflit, régénérés (plus la carte
+  de l'assistant et l'audit `on_delete`). Serveur (`apps.reporting`, `apps.semantic`) : 1 074 verts sur la campagne, 1 102 sur 7e ; écrans : 265 et 278 ;
+  `backend-lint-fast` : 59 gardes vertes sur les deux ; aucune migration manquante. `stage-names` : UN rouge à lever par le BUREAU, `check_test_placement.py`
+  (20 fichiers de test neufs) : il n'accepte que des fichiers cités par une tâche COCHÉE. L5F952 les cite déjà tous ; essai local avec la case cochée : vert.
+  Sans cette case, la PR sera rouge. Deux autres rouges propres à cette machine : `test_nightly_qa_scripts` (`pwsh` absent), `test_ci_guards` (mêmes
+  2 échecs ici sur `origin/main`). Avec l'historique git complet, `check_forme_code.py` et `check_test_placement.py` tournent maintenant en local.
