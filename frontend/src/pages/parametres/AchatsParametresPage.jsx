@@ -55,6 +55,20 @@ const NOMS = {
   relance_bcf_actif: 'Relance des BCF en retard',
 }
 
+// Seuls les champs réellement changés sont jugés ; rien n'est arrondi ni corrigé.
+function refusTolerances(changes) {
+  const refus = {}
+  for (const cle of ['tolerance_prix_pct', 'tolerance_quantite_pct']) {
+    if (cle in changes && !(Number(changes[cle]) >= 0 && Number(changes[cle]) <= 100)) {
+      refus[cle] = ['Le pourcentage doit être entre 0 et 100.']
+    }
+  }
+  if (Number(changes.tolerance_prix_absolu_mad) < 0) {
+    refus.tolerance_prix_absolu_mad = ['Le montant ne peut pas être négatif.']
+  }
+  return Object.keys(refus).length ? refus : null
+}
+
 const depuisServeur = (d = {}) => Object.fromEntries(Object.entries(emptyForm).map(
   ([cle, defaut]) => [cle, typeof defaut === 'boolean' ? !!d[cle] : d[cle] ?? defaut]))
 
@@ -89,11 +103,15 @@ export default function AchatsParametresPage() {
 
   const enregistrer = () => {
     if (!id || !formulaire.modifie) return
-    formulaire.enregistrer((changes) => stockApi.updateAchatsParametres(id, changes)
-      .then((r) => {
-        setForm((f) => depuisServeur({ ...f, ...(r.data ?? {}) }))
-        toast.success('Paramètres achats enregistrés.')
-      }))
+    formulaire.enregistrer((changes) => {
+      const refus = refusTolerances(changes)
+      if (refus) return Promise.reject({ response: { status: 400, data: refus } })
+      return stockApi.updateAchatsParametres(id, changes)
+        .then((r) => {
+          setForm((f) => depuisServeur({ ...f, ...(r.data ?? {}) }))
+          toast.success('Paramètres achats enregistrés.')
+        })
+    })
   }
 
   if (loading) return <PageChargement />

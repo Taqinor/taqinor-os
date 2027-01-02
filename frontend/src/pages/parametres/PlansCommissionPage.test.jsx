@@ -34,6 +34,7 @@ vi.mock('../../api/coreApi', () => ({ default: { utilisateurs: { list: core.list
 
 import PlansCommissionPage from './PlansCommissionPage'
 import config from '../../features/parametres/module.config.jsx'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 beforeEach(() => {
   api.getPlansCommission.mockResolvedValue({
@@ -73,7 +74,7 @@ describe('PlansCommissionPage — WIR282', () => {
   })
 
   it('liste les plans : le plan sans commercial est le défaut société', async () => {
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     await waitFor(() => expect(api.getPlansCommission).toHaveBeenCalled())
     const table = within(await screen.findByTestId('plans-commission-table'))
     expect(table.getAllByTestId('plan-commission-row')).toHaveLength(2)
@@ -86,7 +87,7 @@ describe('PlansCommissionPage — WIR282', () => {
 
   it('crée un plan avec ses paliers (nombres tapés envoyés tels quels)', async () => {
     const user = userEvent.setup()
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     await waitFor(() => expect(core.list).toHaveBeenCalled())
 
     await user.selectOptions(screen.getByLabelText('Commercial'), '12')
@@ -110,7 +111,7 @@ describe('PlansCommissionPage — WIR282', () => {
 
   it('bascule sur MAD/kWc quand la base est « par kWc »', async () => {
     const user = userEvent.setup()
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     await waitFor(() => expect(api.getPlansCommission).toHaveBeenCalled())
 
     await user.selectOptions(screen.getByLabelText('Base de calcul'), 'par_kwc')
@@ -126,7 +127,7 @@ describe('PlansCommissionPage — WIR282', () => {
 
   it('le badge « plan appliqué » vient de resoudre/, jamais d’un calcul local', async () => {
     const user = userEvent.setup()
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     await waitFor(() => expect(core.list).toHaveBeenCalled())
 
     await user.selectOptions(screen.getByLabelText('Plan appliqué à'), '12')
@@ -141,7 +142,7 @@ describe('PlansCommissionPage — WIR282', () => {
   it('sans plan, le badge dit « mode société » (pas de faux plan inventé)', async () => {
     api.resoudrePlanCommission.mockResolvedValue({ data: RESOLUTION_SANS_PLAN })
     const user = userEvent.setup()
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     await waitFor(() => expect(core.list).toHaveBeenCalled())
 
     await user.click(screen.getByRole('button', { name: /Voir le plan appliqué/ }))
@@ -152,7 +153,7 @@ describe('PlansCommissionPage — WIR282', () => {
 
   it('désactive un plan (non-régression : le calcul retombe côté serveur)', async () => {
     const user = userEvent.setup()
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     const table = within(await screen.findByTestId('plans-commission-table'))
     await user.click(table.getAllByRole('button', { name: 'Désactiver' })[0])
     await waitFor(() => expect(api.updatePlanCommission)
@@ -163,12 +164,45 @@ describe('PlansCommissionPage — WIR282', () => {
     api.getPlansCommission.mockRejectedValue({
       response: { status: 403, data: { detail: 'Forbidden' } },
     })
-    render(<PlansCommissionPage />)
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
     expect(await screen.findByTestId('plans-commission-erreur'))
       .toHaveTextContent(/Accès refusé/)
     // Rien d'actif sous un refus : ni liste « vide », ni formulaire.
     expect(screen.queryByText('Nouveau plan')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText('Aucun plan de commission')).toBeNull()
+  })
+
+  it('supprimer demande confirmation : un seul clic ne supprime rien', async () => {
+    const user = userEvent.setup()
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
+    const table = within(await screen.findByTestId('plans-commission-table'))
+    await user.click(table.getAllByRole('button', { name: 'Supprimer' })[0])
+    const boite = within(await screen.findByRole('alertdialog'))
+    expect(api.deletePlanCommission).not.toHaveBeenCalled()
+    await user.click(boite.getByRole('button', { name: /Supprimer/ }))
+    await waitFor(() => expect(api.deletePlanCommission)
+      .toHaveBeenCalledWith(PLAN_DEDIE.id))
+  })
+
+  it('un taux hors 0-100 est refusé sous le champ, rien ne part', async () => {
+    const user = userEvent.setup()
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
+    await user.type(await screen.findByLabelText('Taux (%)'), '250')
+    await user.click(screen.getByRole('button', { name: 'Créer le plan' }))
+    expect(await screen.findByText('Le taux doit être entre 0 et 100 %.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Taux (%)')).toHaveValue(250)
+    expect(api.createPlanCommission).not.toHaveBeenCalled()
+  })
+
+  it('lecture ratée : l’échec et « Réessayer » seuls, jamais la liste vide', async () => {
+    api.getPlansCommission.mockRejectedValueOnce({ response: { status: 500 } })
+    const user = userEvent.setup()
+    render(<PlansCommissionPage />, { wrapper: ConfirmProvider })
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun plan de commission')).toBeNull()
+    expect(screen.queryByText('Nouveau plan')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('plans-commission-table')).toBeInTheDocument()
   })
 })

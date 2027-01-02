@@ -5,6 +5,9 @@ import coreApi from '../../api/coreApi'
 import {
   Card, CardContent, Button, Input, Label, Badge, EmptyState, Spinner, toast,
 } from '../../ui'
+import { useConfirmDialog } from '../../ui/confirm'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
 import toutesLesPages from './toutesLesPages'
 import { comptesProposes } from './comptesEquipe'
 import useBrouillonGarde from './useBrouillonGarde'
@@ -50,6 +53,11 @@ const FORM_VIDE = {
   owner: '', base: 'ca_devis_signe', taux_pct: '', montant_par_kwc: '',
 }
 
+const TAUX_HORS_BORNES = 'Le taux doit être entre 0 et 100 %.'
+// Un taux vide est laissé au serveur (il dit lui-même qu'il est requis).
+const tauxHorsBornes = (v) => v !== '' && v !== null
+  && !(Number(v) >= 0 && Number(v) <= 100)
+
 // Un palier = un seuil d'atteinte d'objectif + le taux accéléré associé.
 const PALIER_VIDE = { seuil_atteinte_pct: '', taux: '' }
 
@@ -77,6 +85,10 @@ export default function PlansCommissionPage() {
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
   const [refuse, setRefuse] = useState(false)
+  const [echec, setEchec] = useState(null)
+  const [refusPalier, setRefusPalier] = useState(null)
+  const [echecs, suivre] = useEchecsLecture()
+  const { confirmDelete } = useConfirmDialog()
   const [busy, setBusy] = useState(false)
 
   const [form, setForm] = useState(FORM_VIDE)
@@ -94,11 +106,13 @@ export default function PlansCommissionPage() {
   const charger = useCallback(() => {
     setLoading(true)
     setErreur(null)
+    setEchec(null)
     toutesLesPages((params) => ventesApi.getPlansCommission(params))
       .then((rows) => setPlans(rows))
       .catch((err) => {
-        setRefuse(err?.response?.status === 403)
-        setErreur(messageErreur(err, 'Plans de commission indisponibles.'))
+        if (err?.response?.status !== 403) { setEchec(err || true); return }
+        setRefuse(true)
+        setErreur(messageErreur(err))
       })
       .finally(() => setLoading(false))
   }, [])
@@ -108,17 +122,18 @@ export default function PlansCommissionPage() {
     charger()
   }, [charger])
 
-  useEffect(() => {
+  const lireComptes = useCallback(() => suivre('users',
     toutesLesPages((p) => coreApi.utilisateurs.list(p))
-      .then((comptes) => setUsers(comptesProposes(comptes)))
-      .catch(() => setUsers([]))
-  }, [])
+      .then((comptes) => setUsers(comptesProposes(comptes)))), [suivre])
+  useEffect(() => { lireComptes() }, [lireComptes])
 
   const set = (cle) => (e) => setForm((p) => ({ ...p, [cle]: e.target.value }))
   const estParKwc = form.base === 'par_kwc'
 
   const ajouterPalier = () => {
     if (palier.seuil_atteinte_pct === '' || palier.taux === '') return
+    if (tauxHorsBornes(palier.taux)) { setRefusPalier(TAUX_HORS_BORNES); return }
+    setRefusPalier(null)
     setPaliers((p) => [...p, {
       seuil_atteinte_pct: Number(palier.seuil_atteinte_pct),
       taux: Number(palier.taux),
@@ -139,6 +154,10 @@ export default function PlansCommissionPage() {
       montant_par_kwc: estParKwc && form.montant_par_kwc !== ''
         ? form.montant_par_kwc : null,
       paliers: paliers.length ? paliers : null,
+    }
+    if (tauxHorsBornes(payload.taux_pct)) {
+      echouer({ response: { status: 400, data: { taux_pct: [TAUX_HORS_BORNES] } } })
+      return
     }
     setBusy(true)
     setErreur(null)
@@ -167,10 +186,20 @@ export default function PlansCommissionPage() {
       .finally(() => setBusy(false))
   }
 
-  const supprimer = (plan) => {
+  const supprimer = async (plan) => {
+    const accord = await confirmDelete({
+      title: plan.owner_nom
+        ? `Supprimer le plan de ${plan.owner_nom} ?`
+        : 'Supprimer le plan par défaut de la société ?',
+      description: 'La suppression est définitive.',
+    })
+    if (!accord) return
     setBusy(true)
     ventesApi.deletePlanCommission(plan.id)
-      .then(() => setPlans((p) => p.filter((x) => x.id !== plan.id)))
+      .then(() => {
+        setPlans((p) => p.filter((x) => x.id !== plan.id))
+        toast.success('Plan de commission supprimé.')
+      })
       .catch((err) => setErreur(messageErreur(err, 'Plan non supprimé.')))
       .finally(() => setBusy(false))
   }
@@ -212,7 +241,10 @@ export default function PlansCommissionPage() {
         </p>
       )}
 
-      {!refuse && <>
+      <EchecLecture erreur={echec} onRetry={charger} />
+      {!echec && <EchecLecture erreur={echecs.users} onRetry={lireComptes} />}
+
+      {!refuse && !echec && <>
       {/* ── Badge « plan appliqué » (résolution SERVEUR) ── */}
       <Card>
         <CardContent className="flex flex-wrap items-end gap-2 p-4">
@@ -378,14 +410,19 @@ export default function PlansCommissionPage() {
                   <Label htmlFor="pc-palier-taux">Taux du palier (%)</Label>
                   <Input id="pc-palier-taux" type="number" step="any"
                          value={palier.taux}
-                         onChange={(e) => setPalier(
-                           (p) => ({ ...p, taux: e.target.value }))} />
+                         onChange={(e) => {
+                           setRefusPalier(null)
+                           setPalier((p) => ({ ...p, taux: e.target.value }))
+                         }} />
                 </div>
                 <Button type="button" size="sm" variant="outline"
                         onClick={ajouterPalier}>
                   Ajouter le palier
                 </Button>
               </div>
+              {refusPalier && (
+                <p role="alert" className="mt-1 text-xs text-destructive">{refusPalier}</p>
+              )}
               <ErreurChamp champ="paliers" />
             </div>
 

@@ -28,8 +28,8 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 /* ============================================================================
    XPLT6 — CRUD des alertes de seuil sur KPI AGRÉGÉS (`reporting/kpi-alertes/`).
    ----------------------------------------------------------------------------
-   Catalogue FERMÉ (miroir de `KpiAlerte.Kpi` côté backend) : DSO, encours
-   échu total, valeur de stock totale. Chaque alerte compare le KPI calculé
+   Catalogue FERMÉ (miroir de `KpiAlerte.Kpi` côté backend) : encours échu
+   total, valeur de stock totale. Chaque alerte compare le KPI calculé
    au seuil configuré (opérateur >, >=, <, <=) et notifie une fois par
    franchissement (job Beat quotidien, `deja_notifie` géré serveur — lecture
    seule ici). Réservé responsable/admin (reflète `IsResponsableOrAdmin`).
@@ -40,7 +40,9 @@ const KPI_LABELS = {
   encours_echu_total: 'Encours client échu total (MAD)',
   valeur_stock_totale: 'Valeur de stock totale (MAD)',
 }
-const KPI_OPTIONS = Object.keys(KPI_LABELS)
+// Proposés à la saisie : les seuls que le serveur accepte (`dso` n'est gardé
+// que pour afficher une ancienne ligne).
+const KPI_OPTIONS = ['encours_echu_total', 'valeur_stock_totale']
 
 // VX236 — la valeur d'une alerte affichait un chiffre sans jamais mener à sa
 // source : chaque KPI pointe vers l'écran qui le calcule réellement (DSO et
@@ -63,7 +65,7 @@ const ROLE_OPTIONS = [
 
 function nouvelleAlerte() {
   return {
-    nom: '', kpi: 'dso', operateur: 'sup', seuil: '',
+    nom: '', kpi: KPI_OPTIONS[0], operateur: 'sup', seuil: '',
     destinataire_role: '', destinataires_utilisateurs: [], actif: true,
   }
 }
@@ -231,7 +233,7 @@ export default function KpiAlertesPage() {
       <div className="page-header">
         <h1 className="page-title">Alertes KPI</h1>
         <div className="page-subtitle">
-          Seuils configurables sur des indicateurs agrégés (DSO, encours échu,
+          Seuils configurables sur des indicateurs agrégés (encours échu,
           valeur de stock) — notification au franchissement.
         </div>
       </div>
@@ -277,7 +279,7 @@ export default function KpiAlertesPage() {
               id="ka-nom" value={form.nom}
               autoFocus
               onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))}
-              placeholder="Ex. DSO trop élevé"
+              placeholder="Ex. Retards trop élevés"
             />
           </Field>
 

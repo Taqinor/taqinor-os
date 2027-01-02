@@ -58,6 +58,20 @@ describe('KpiAlertesPage (XPLT6 — alertes de seuil sur KPI agrégés)', () => 
     expect(await screen.findByText('Nouvelle alerte KPI')).toBeInTheDocument()
   })
 
+  it('ne propose pas le DSO (refusé par le serveur) et crée sur l’encours', async () => {
+    const user = userEvent.setup()
+    renderPage(<KpiAlertesPage />)
+    await screen.findAllByText('DSO trop élevé')
+    await user.click(screen.getByRole('button', { name: /Nouvelle alerte/i }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByRole('combobox', { name: 'Indicateur' }))
+      .toHaveTextContent('Encours client échu total (MAD)')
+    await user.type(within(dialogue).getByLabelText('Seuil'), '100000')
+    await user.click(within(dialogue).getByRole('button', { name: /Créer|Enregistrer/ }))
+    await waitFor(() => expect(reportingApi.createKpiAlerte)
+      .toHaveBeenCalledWith(expect.objectContaining({ kpi: 'encours_echu_total' })))
+  })
+
   // VX236 — la dernière valeur d'une alerte DSO ouvre la balance âgée (source
   // réelle du KPI) au lieu de rester un chiffre affiché sans suite.
   it('VX236 : la dernière valeur (DSO) est un lien vers la balance âgée', async () => {

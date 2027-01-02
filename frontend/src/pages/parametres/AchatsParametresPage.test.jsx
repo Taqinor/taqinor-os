@@ -178,6 +178,31 @@ describe('Achats : bouton au changement, refus sous le champ, deux personnes', (
   })
 })
 
+describe('Achats : tolérances hors bornes', () => {
+  it('refuse -5 et 250 sous le champ, sans rien envoyer', async () => {
+    const user = userEvent.setup()
+    stockApi.getAchatsParametres.mockImplementation(() => Promise.resolve({ data: {
+      id: 9, tolerance_prix_pct: '0.00', tolerance_prix_absolu_mad: '0.00',
+      tolerance_quantite_pct: '0.00' } }))
+    stockApi.updateAchatsParametres.mockClear()
+    renderPage(<AchatsParametresPage />)
+    const pct = await screen.findByLabelText('Écart de prix toléré (%)')
+    await waitFor(() => expect(pct).toHaveValue(0))
+    await user.clear(pct)
+    await user.type(pct, '250')
+    const mad = screen.getByLabelText('Écart de prix toléré (MAD)')
+    await user.clear(mad)
+    await user.type(mad, '-5')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByTestId('erreur-tolerance_prix_pct'))
+      .toHaveTextContent('Le pourcentage doit être entre 0 et 100.')
+    expect(screen.getByTestId('erreur-tolerance_prix_absolu_mad'))
+      .toHaveTextContent('Le montant ne peut pas être négatif.')
+    expect(pct).toHaveValue(250)
+    expect(stockApi.updateAchatsParametres).not.toHaveBeenCalled()
+  })
+})
+
 // TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
 describe('TP-42 AchatsParametresPage en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', async () => {
