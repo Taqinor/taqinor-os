@@ -259,6 +259,16 @@ describe('TCH46 — clavier des listes', () => {
     expect(surAction).toHaveBeenCalledWith(action, expect.objectContaining({ cle: 'tache:b' }))
   })
 
+  it('TT-95 — raccourcis coupés : lettres et « * » se taisent, Espace reste', () => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', '0')
+    const surAction = vi.fn()
+    render(h(Liste, { surAction }))
+    screen.getByText('ligne b').focus()
+    for (const key of ['e', 'x', '*', ' ']) touche(key)
+    expect(surAction.mock.calls.map(([a]) => a)).toEqual(['terminer'])
+    window.localStorage.clear()
+  })
+
   it('Alt+↑/↓ réordonnent, Maj+↓ allonge, Ctrl/⌘ Z annule', () => {
     const surAction = vi.fn()
     render(h(Liste, { surAction }))

@@ -303,7 +303,7 @@ export function Avance({ sansDelai, onSansDelai, erreur = '' }) {
         <div className="es-reglage">
           <span className="txt">
             <b>Raccourcis clavier</b>
-            <small>Les touches à une lettre, sur cet appareil. Entrée, Échap, flèches et Espace restent.</small>
+            <small>Les touches à une lettre, ?, / et *, sur cet appareil. Entrée, Échap, flèches et Espace restent.</small>
           </span>
           <button type="button" className="interrupteur" role="switch" aria-checked={lettres}
             aria-label="Raccourcis clavier" onClick={basculerLettres} />

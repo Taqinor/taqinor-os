@@ -400,12 +400,27 @@ describe('TT-95 — les raccourcis à une lettre se coupent', () => {
     saisies.mockClear()
     await userEvent.keyboard('n')
     expect(saisies).not.toHaveBeenCalled()
-    await userEvent.keyboard('?')
-    const aide = await screen.findByRole('dialog', { name: 'Touches de Tâches' })
-    const touches = [...aide.querySelectorAll('kbd')].map((k) => k.textContent)
-    expect(touches).not.toContain('n')
-    expect(touches).toEqual(expect.arrayContaining(['Échap', 'c t', 'g j', '/']))
     window.removeEventListener('taqinor:taches:saisir', saisies)
+  })
+})
+
+describe('TT-95 — `?`, `/` et `*` se coupent avec les lettres (fondateur 02/01/2027)', () => {
+  afterEach(() => { window.localStorage.clear() })
+
+  it.each([['allumés', '', true], ['coupés', '0', false]])('raccourcis %s', async (_nom, garde, allumes) => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', garde)
+    const erp = vi.fn() // l'écouteur général de l'ERP, posé sur `window` : il ne reçoit jamais ces touches ici
+    window.addEventListener('keydown', erp)
+    monter('/taches/reglages/avance')
+    await screen.findByRole('switch', { name: 'Raccourcis clavier' })
+    await userEvent.keyboard('?')
+    expect(screen.queryAllByRole('dialog', { name: 'Touches de Tâches' })).toHaveLength(allumes ? 1 : 0)
+    if (allumes) await userEvent.keyboard('{Escape}')
+    erp.mockClear()
+    await userEvent.keyboard('/')
+    expect(erp).not.toHaveBeenCalled()
+    expect(screen.queryAllByRole('switch', { name: 'Raccourcis clavier' })).toHaveLength(allumes ? 0 : 1) // `/` quitte pour la Recherche
+    window.removeEventListener('keydown', erp)
   })
 })
 

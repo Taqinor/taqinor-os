@@ -83,7 +83,7 @@ const TOUCHES = [
 
 function AideTouches({ ecran }) {
   const lettres = raccourcisLettre() // TT-95 — coupées : l'aide ne les montre plus
-  const visibles = TOUCHES.filter(([touche, , ecrans]) => (!ecrans || ecrans.includes(ecran)) && (lettres || !/^[a-z]( \/ [a-z])?$/.test(touche)))
+  const visibles = TOUCHES.filter(([touche, , ecrans]) => (!ecrans || ecrans.includes(ecran)) && (lettres || !/^([?/*]|[a-z]( \/ [a-z])?)$/.test(touche)))
   return (
     // focus initial sur la liste : au bureau, la poignée (premier focalisable de la feuille) est masquée et ne prend
     // pas le focus — sans lui, Échap (écouté par la feuille) ne fermait pas l'aide
@@ -451,8 +451,9 @@ export default function CoquilleTaches({
       if ((e.key !== '?' && e.key !== '/') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
       if (e.target?.closest?.(`input, textarea, select, [contenteditable="true"], ${MODALE}`)) return
       if (document.querySelector(MODALE)) return
+      e.stopPropagation() // coupée aussi (TT-95) : sinon l'aide générale de l'ERP s'ouvrait à la place
+      if (lettreCoupee(e)) return
       e.preventDefault()
-      e.stopPropagation()
       if (e.key === '?') { setAideTouches(true); return }
       const champ = document.querySelector('.tch input[type="search"]')
       if (champ) champ.focus()

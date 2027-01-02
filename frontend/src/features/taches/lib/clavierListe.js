@@ -25,12 +25,12 @@ export const SEQUENCE_MS = 1000
 const SIMPLES = { ' ': 'terminer', e: 'renommer', d: 'quand', m: 'deplacer', x: 'selectionner', h: 'heure', '*': 'essentiel' }
 const SEQUENCES = new Set(['g', 'c'])
 
-/* TT-95 — les raccourcis à UNE lettre se coupent (Réglages → Avancé), gardé sur l'appareil, allumés par défaut.
-   Entrée, Échap, les flèches, Espace et Ctrl/⌘ Z restent. */
+/* TT-95 — les raccourcis à UNE lettre, et `?`, `/`, `*` (fondateur 02/01/2027), se coupent (Réglages → Avancé), gardé
+   sur l'appareil, allumés par défaut. Entrée, Échap, les flèches, Espace et Ctrl/⌘ Z restent. */
 const CLE_LETTRES = 'taqinor:taches:raccourcis-lettre'
 export const raccourcisLettre = () => lireTexte(CLE_LETTRES) !== '0'
 export const garderRaccourcisLettre = (allumes) => ecrireTexte(CLE_LETTRES, allumes ? '' : '0')
-export const lettreCoupee = (e) => !e.ctrlKey && !e.metaKey && /^[a-z]$/i.test(e.key) && !raccourcisLettre()
+export const lettreCoupee = (e) => !e.ctrlKey && !e.metaKey && /^[a-z?/*]$/i.test(e.key) && !raccourcisLettre()
 
 /** Vrai si l'événement vient d'un champ de saisie (la frappe y est du texte, jamais un raccourci). */
 export function dansUnChamp(cible) {
