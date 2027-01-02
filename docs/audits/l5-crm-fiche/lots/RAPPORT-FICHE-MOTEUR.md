@@ -1,6 +1,6 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
-**lot suivant moteur prêt : a3c1c1dbd8** — sur cette tête : `npm run lint` code 0 ; `npx vitest run` 1 301 fichiers, 21 228 tests, 0 rouge ; `node --test` 4 680 réussis, 0 échec ; `npm run build` réussi ; huit gardes à 0 (placement des tests compris). Non joué : Playwright, ERP d'essai, serveur. La branche `l5-crm-fiche/fiche` n'est pas touchée.
+**lot suivant moteur prêt : ff3014bb16** — `npm run lint` code 0 sur cette tête. Sur a3c1c1dbd8, la tête d'avant : `npx vitest run` 1 301 fichiers, 21 228 tests, 0 rouge ; `node --test` 4 680 réussis, 0 échec ; `npm run build` réussi ; huit gardes à 0 (placement des tests compris) ; mais le lint y était ROUGE (`process` non défini dans `workspace/fieldLabels.test.jsx`, que j'avais annoncé vert à tort). ff3014bb16 ne change que ce fichier de test, rejoué seul : 56 tests verts ; la suite entière n'est pas rejouée après lui. Non joué : Playwright, ERP d'essai, serveur. La branche `l5-crm-fiche/fiche` n'est pas touchée.
 
 | Tâche | Preuve | sha |
 |---|---|---|
@@ -15,7 +15,7 @@
 | Chantier annulé dans la liste des devis | `features/ventes/devisStatutsUnique.test.mjs` ; ATTEND le serveur (demande 2) | 3e8df4b0bb |
 | Deux puissances après sortie de « Signé » | `workspace/ChiffresDossier.test.jsx` (5 cas) | 9f82898c84 |
 | L5F-223 | `workspace/TimelineTab.fil.test.jsx` (2 cas) | 30e32f57f0 |
-| L5F-211 | table de libellés unique dans `BandeauxIdentite.jsx` ; `workspace/fieldLabels.test.jsx` compare les quatre listes de repères (4 cas) | 2a99fbdd65, a3c1c1dbd8 |
+| L5F-211 | table de libellés unique dans `BandeauxIdentite.jsx` ; `workspace/fieldLabels.test.jsx` compare les quatre listes de repères (4 cas) | 2a99fbdd65, ff3014bb16 |
 | L5F-269 | `workspace/LeadWorkspace.assemblage.test.jsx` (file du suivi) | 2a99fbdd65 |
 | L5F-235, 261, 262 | tenues d'après lecture et tests existants, aucun code changé | — |
 | L5F-210 | NON tenue : le serveur refuse un canal ajouté (demande 3) | — |
