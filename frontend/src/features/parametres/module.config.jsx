@@ -70,16 +70,16 @@ import { REPLI_ROLES } from '../../router/moduleGating'
 
 // Le menu des Paramètres reste à gauche de ces écrans à adresse propre.
 // `CadreReglages` lit ce fichier (droits des routes) : il se charge à la demande.
-const avecMenu = (charger) => lazy(async () => {
+const avecMenu = async (charger) => {
   const [{ default: Page }, { default: Cadre }] = await Promise.all([
     charger(), import('../../pages/parametres/CadreReglages'),
   ])
   return { default: () => <Cadre><Page /></Cadre> }
-})
+}
 
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
 const ParametresEntreprise = lazy(() => import('../../pages/parametres/ParametresEntreprise'))
-const ExportSauvegarde = avecMenu(() => import('../../pages/parametres/ExportSauvegarde'))
+const ExportSauvegarde = lazy(() => avecMenu(() => import('../../pages/parametres/ExportSauvegarde')))
 const NotificationsPreferences = lazy(() => import('../../pages/parametres/NotificationsPreferences'))
 // XPLT6 — CRUD des alertes de seuil sur KPI agrégés (réservé responsable/admin,
 // reflète `IsResponsableOrAdmin` côté backend).
@@ -95,19 +95,19 @@ const Playbooks = lazy(() => import('./Playbooks'))
 // NTOBS5 — Paramètres → Fiabilité → Sauvegardes : lecture seule du statut
 // des sauvegardes/drills déjà produits (YOPSB1/2). Nav ET route ensemble
 // (motif PACT150 : ne jamais répéter l'oubli de menu d'AchatsParametresPage).
-const SauvegardesPage = avecMenu(() => import('../../pages/parametres/SauvegardesPage'))
+const SauvegardesPage = lazy(() => avecMenu(() => import('../../pages/parametres/SauvegardesPage')))
 // NTOBS7 — Paramètres → Fiabilité → Export de réversibilité (complète NTOBS6).
 // Nav ET route ensemble (motif PACT150).
-const ExportReversibilitePage = avecMenu(() => import('../../pages/parametres/ExportReversibilitePage'))
+const ExportReversibilitePage = lazy(() => avecMenu(() => import('../../pages/parametres/ExportReversibilitePage')))
 // NTOBS8 — Paramètres → Fiabilité → Limites & usage. Nav ET route ensemble
 // (motif PACT150).
-const LimitesUsagePage = avecMenu(() => import('../../pages/parametres/LimitesUsagePage'))
+const LimitesUsagePage = lazy(() => avecMenu(() => import('../../pages/parametres/LimitesUsagePage')))
 // NTOBS11 — Paramètres → Fiabilité → État des dépendances. Nav ET route
 // ensemble (motif PACT150).
-const EtatDependancesPage = avecMenu(() => import('../../pages/parametres/EtatDependancesPage'))
+const EtatDependancesPage = lazy(() => avecMenu(() => import('../../pages/parametres/EtatDependancesPage')))
 // NTOBS16 — Paramètres → Fiabilité → SLA (destination du badge Dashboard).
 // Nav ET route ensemble (motif PACT150).
-const SlaReportPage = avecMenu(() => import('../../pages/parametres/SlaReportPage'))
+const SlaReportPage = lazy(() => avecMenu(() => import('../../pages/parametres/SlaReportPage')))
 // NTOBS21 — Paramètres → Fiabilité → Réglages (notifications + badge SLA).
 // Nav ET route ensemble (motif PACT150).
 const ReliabilitySettingsPage = lazy(() => import('../../pages/parametres/ReliabilitySettingsPage'))
@@ -145,22 +145,22 @@ const GammesMarquesPage = lazy(() => import('../../pages/parametres/GammesMarque
 // `/parametres/mrp` est INCHANGÉ.
 // WIR152 — Paramètres → Doublons tiers (`tiers.TiersViewSet.doublons`,
 // ARC20, admin-only côté backend — même gating ici).
-const TiersDoublonsPage = avecMenu(() => import('../../pages/parametres/TiersDoublonsPage'))
+const TiersDoublonsPage = lazy(() => avecMenu(() => import('../../pages/parametres/TiersDoublonsPage')))
 // WIR153 — Paramètres → IA : panneau de diagnostic (provider/modèle LLM actif
 // + tables autorisées de l'agent SQL, GET /sql-agent/schema — jusqu'ici sans
 // appelant côté frontend). Admin-only (écran de configuration sensible).
-const IaDiagnostic = avecMenu(() => import('./IaDiagnostic'))
+const IaDiagnostic = lazy(() => avecMenu(() => import('./IaDiagnostic')))
 // PACT140 — Objets métier personnalisés (XPLT16) : définition sans code d'un
 // objet + de ses champs (mécanisme CustomFieldDef EXISTANT pointé sur
 // `module: custom:<code>`), puis écran GÉNÉRIQUE de ses enregistrements rendu
 // à partir des schémas auto-générés (NTEXT2 vue-liste / NTEXT3 vue-formulaire).
 // Admin-only côté objets/champs (le backend applique `IsAdminRole`).
 // TP-45 — journal des changements de réglages (atteint depuis « Avancé »).
-const JournalChangementsPage = avecMenu(() => import('../../pages/parametres/JournalChangementsPage'))
+const JournalChangementsPage = lazy(() => avecMenu(() => import('../../pages/parametres/JournalChangementsPage')))
 const ObjetsPersonnalisesPage = lazy(() => import('./ObjetsPersonnalisesPage'))
 // WIR270/FG10 — centre de pièces jointes société : l'endpoint transverse
 // `records/attachments/all/` n'avait aucun écran (export client mort).
-const PiecesJointesPage = avecMenu(() => import('../../pages/parametres/PiecesJointesPage'))
+const PiecesJointesPage = lazy(() => avecMenu(() => import('../../pages/parametres/PiecesJointesPage')))
 // WIR282/XSAL6 — plans de commission (moitié front de WIR281). Contrat
 // partagé : apps/ventes/contract_samples/plan_commission.json.
 const PlansCommissionPage = lazy(() => import('../../pages/parametres/PlansCommissionPage'))

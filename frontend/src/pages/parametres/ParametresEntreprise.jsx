@@ -1205,14 +1205,14 @@ export default function ParametresEntreprise() {
           {/* NTDMO27 — onglet « Démo & Onboarding » (regroupement des toggles). */}
           {tab === 'demo_onboarding' && <DemoOnboardingSection />}
           {tab === 'societe'  && <SocieteSection {...ctx} />}
-          {tab === 'leads'    && <LeadsSection {...ctx} />}
+          <SectionGardee actif={tab === 'leads'} vue={vues.leads}><LeadsSection {...ctx} /></SectionGardee>
           <SectionGardee actif={tab === 'clients'} vue={vues.clients}><ClientsSection {...ctx} /></SectionGardee>
-          {tab === 'devis'    && <DevisSection {...ctx} />}
+          <SectionGardee actif={tab === 'devis'} vue={vues.devis}><DevisSection {...ctx} /></SectionGardee>
           {/* D2/N60/N67/N26/N59 — section autonome (textes éditables du devis). */}
           <SectionGardee actif={tab === 'documents'} vue={vues.documents}><DocumentsSection /></SectionGardee>
           {/* N64/N65 — section autonome (barème ONEE + ROI/productible). */}
           <SectionGardee actif={tab === 'tarification'} vue={vues.tarification}><TarificationSection /></SectionGardee>
-          {tab === 'stock' && <StockSection {...ctx} lectureSeule={!canModifier} />}
+          <SectionGardee actif={tab === 'stock'} vue={vues.stock}><StockSection {...ctx} lectureSeule={!canModifier} /></SectionGardee>
           {/* WR5 — opérations stock avancées + export/sauvegarde (admin). */}
           <SectionGardee actif={tab === 'donnees'} vue={vues.donnees}><DonneesSection /></SectionGardee>
           {/* N58 — section autonome (charge & enregistre sa propre config). */}
@@ -1240,7 +1240,7 @@ export default function ParametresEntreprise() {
           <SectionGardee actif={tab === 'email'} vue={vues.email}><EmailSection /></SectionGardee>
           {/* N89 — clés d'API publiques & webhooks signés (section autonome). */}
           <SectionGardee actif={tab === 'api'} vue={vues.api}><ApiWebhooksSection /></SectionGardee>
-          {tab === 'avance'   && <AvanceSection {...ctx} />}
+          <SectionGardee actif={tab === 'avance'} vue={vues.avance}><AvanceSection {...ctx} /></SectionGardee>
           {/* AMET17 — drapeaux de parcours servis par `drapeaux_parcours`. */}
           {tab === 'avance'   && (
             <ParcoursAutomatiquesSection profile={profile} dispatch={dispatch}

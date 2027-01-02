@@ -9,7 +9,7 @@ import { toast } from '../../ui/confirm'
 import ReglesApprobationAchatSection from './ReglesApprobationAchatSection'
 import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
-import { ChampsReglage, BarreReglage } from './FormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
 import { Field } from './peComponents'
 import { frErrDetail } from '../../lib/frErr'
 
@@ -129,10 +129,7 @@ export default function AchatsParametresPage() {
           Réglages illisibles — paramètres achats non lus, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <form noValidate className="flex flex-col gap-4"
-        onSubmit={(e) => { e.preventDefault(); enregistrer() }}>
-        <fieldset disabled={!peutModifier} className="contents">
-        <ChampsReglage formulaire={formulaire}>
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutModifier} desactive={!id || echecLecture}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -276,11 +273,7 @@ export default function AchatsParametresPage() {
             </div>
           </CardContent>
         </Card>
-        </ChampsReglage>
-        </fieldset>
-        <BarreReglage formulaire={formulaire} save={enregistrer}
-          lectureSeule={!peutModifier} desactive={!id || echecLecture} />
-      </form>
+      </FormulairePage>
 
       {/* NTP2P32 — CRUD des règles d'approbation d'achat (seuil/chantier/nb
           approbateurs), écran autonome (ses propres appels API, jamais

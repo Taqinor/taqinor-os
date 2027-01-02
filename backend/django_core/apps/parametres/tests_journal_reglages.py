@@ -7,7 +7,6 @@ de l'après. Une route ajoutée demain sans geste, ou sans trace, est NOMMÉE
 dans l'échec. Les exceptions sont ci-dessous, chacune avec sa raison."""
 import datetime
 import json
-import re
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -286,18 +285,12 @@ class JournalDesReglagesTests(TestCase):
                              {famille} if champs else set())
 
     def test_familles_et_ecrans_sont_ceux_du_menu(self):
-        """Le menu de l'écran (``peConstants.js``) fait foi."""
-        source = (Path(__file__).resolve().parents[4] / 'frontend' / 'src'
-                  / 'pages' / 'parametres' / 'peConstants.js')
-        if not source.exists():
-            self.skipTest('écran absent de ce poste')
-        texte = source.read_text(encoding='utf-8')
-        bloc = texte.split('SETTINGS_GROUPS = [')[1].split(']')[0]
-        self.assertEqual(
-            dict(re.findall(r"key: '(\w+)',\s*label: '([^']+)'", bloc)),
-            FAMILLES)
-        menu = dict(re.findall(
-            r"key: '(\w+)',\s*label: [^\n]+?,\s*group: '(\w+)'", texte))
+        """Contrat partagé ; ``AccueilReglages.test.jsx`` y compare le menu."""
+        contrat = json.loads(
+            (Path(__file__).parent / 'contract_samples' / 'familles_ecrans.json')
+            .read_text(encoding='utf-8'))
+        self.assertEqual(contrat['familles'], FAMILLES)
+        menu = contrat['ecrans']
         for code, (_nom, famille, onglet) in SECTIONS.items():
             if onglet:
                 self.assertEqual(menu[onglet], famille, code)

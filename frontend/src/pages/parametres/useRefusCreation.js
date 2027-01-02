@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { erreursDeReponse } from './valeursAvant'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 
-/* Refus d'un formulaire de création, à dire sous son champ. */
-export default function useRefusCreation() {
+/* Refus d'un formulaire de création, à dire sous son champ. `saisie` : le texte
+   en cours, pour prévenir avant de quitter. */
+export default function useRefusCreation(saisie = '') {
+  useDirtyGuard(Boolean(saisie.trim()))
   const [refus, setRefus] = useState({})
   return {
     refus,

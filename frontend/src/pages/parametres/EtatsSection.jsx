@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronUp, ChevronDown, Trash2 } from 'lucide-react'
+import { AlertCircle, ChevronUp, ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { Badge, Button, EmptyState, IconButton, Spinner } from '../../ui'
 import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -168,5 +168,14 @@ export function ActionsLigneParam({
         </IconButton>
       )}
     </div>
+  )
+}
+
+/** Bouton d'ajout au bout d'une ligne de création. */
+export function BoutonAjouter(props) {
+  return (
+    <Button type="button" {...props}>
+      <Plus className="size-4" aria-hidden="true" /> Ajouter
+    </Button>
   )
 }

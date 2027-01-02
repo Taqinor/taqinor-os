@@ -21,7 +21,6 @@ import toutesLesPages from './toutesLesPages'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import ChampLigne, { RefusSousChamp } from './ChampLigne'
 import useRefusCreation from './useRefusCreation'
-import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Les exigences attachables à un gate (miroir des champs `exige_*` serveur).
 const EXIGENCES = [
@@ -58,8 +57,7 @@ export default function EtapesChantierSection() {
   const relire = (id) => () => toutesLesPages((params) => installationsApi.getStagesChantier(params))
     .then(rows => rows.find(r => r.id === id))
   const ecrire = (id) => (changes) => installationsApi.saveStageChantier(id, changes).then(load)
-  const creation = useRefusCreation()
-  useDirtyGuard(Boolean(newLibelle.trim()))
+  const creation = useRefusCreation(newLibelle)
 
   const addStage = async () => {
     const libelle = newLibelle.trim()

@@ -7,7 +7,7 @@ import { Button, Input, Label, Switch, CarteContenu } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
-import { ChampsReglage, BarreReglage } from './FormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
 import { Field, ErreurChamp } from './peComponents'
 import { frErrDetail } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
@@ -139,10 +139,7 @@ export default function GammesMarquesPage() {
           Réglages illisibles — la lecture a échoué, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <form noValidate className="flex flex-col gap-4"
-        onSubmit={(e) => { e.preventDefault(); enregistrer() }}>
-        <fieldset disabled={!peutModifier} className="contents">
-        <ChampsReglage formulaire={formulaire}>
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutModifier} desactive={echecLecture}>
         <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold">
             <Layers className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -237,13 +234,7 @@ export default function GammesMarquesPage() {
           </TableauLignes>
           <ErreurChamp champ="marques" />
         </CarteContenu>
-        </ChampsReglage>
-        </fieldset>
-        {/* ADRG13 — sans `parametres_modifier` : aucun bouton « Enregistrer ». */}
-        {peutModifier && (
-          <BarreReglage formulaire={formulaire} save={enregistrer} desactive={echecLecture} />
-        )}
-      </form>
+      </FormulairePage>
     </PageReglages>
   )
 }

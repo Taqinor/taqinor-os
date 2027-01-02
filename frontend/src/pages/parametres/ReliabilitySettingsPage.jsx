@@ -12,7 +12,7 @@ import { toast } from '../../ui/confirm'
 import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
-import { ChampsReglage, BarreReglage } from './FormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
 import { Field } from './peComponents'
 import useFormulaireReglages from './useFormulaireReglages'
 import { LectureEchouee } from './SectionEnregistrement'
@@ -108,10 +108,7 @@ export default function ReliabilitySettingsPage() {
     <PageReglages titre="Réglages fiabilité"
       sousTitre="Ce que votre société reçoit et affiche au sujet de la disponibilité du service.">
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <form noValidate className="flex flex-col gap-4"
-        onSubmit={(e) => { e.preventDefault(); enregistrer() }}>
-        <fieldset disabled={!peutAdministrer} className="contents">
-        <ChampsReglage formulaire={formulaire}>
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutAdministrer}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -151,11 +148,7 @@ export default function ReliabilitySettingsPage() {
             </div>
           </CardContent>
         </Card>
-        </ChampsReglage>
-        </fieldset>
-        <BarreReglage formulaire={formulaire} save={enregistrer}
-          lectureSeule={!peutAdministrer} />
-      </form>
+      </FormulairePage>
       )}
     </PageReglages>
   )

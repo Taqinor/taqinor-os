@@ -17,8 +17,9 @@
 // porte ses champs source/date. Un refus (avant envoi ou 400 du serveur, clé =
 // nom du champ) s'affiche SOUS le champ fautif, et un bandeau le nomme.
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { useLectureReglage } from './useFormulaireReglages'
 import parametresApi from '../../api/parametresApi'
 import {
   Card, CardContent, Input, Button, IconButton, Spinner, Switch,
@@ -70,8 +71,6 @@ export default function TarificationSection() {
   // CIQ227 — études commerciales et industrielles (scénarios de sensibilité
   // sourcés + autorisation « crédit-bail »). null = non servis : jamais renvoyés.
   const [ci, setCi] = useState(null)
-  // AERR56 — lecture rejetée : jamais de formulaire de repli enregistrable.
-  const [lectureEchouee, setLectureEchouee] = useState(false)
   const { resultat, reussir, echouer, effacer } =
     useResultatEnregistrement([form, tiers, lot5, pompage, ci])
   const { recaler, modifie, lu } = useBrouillon([form, tiers, lot5, pompage, ci])
@@ -89,18 +88,13 @@ export default function TarificationSection() {
     setCi(c)
   }, [])
 
-  const charger = useCallback(() => {
-    parametresApi.getTariffSettings()
-      .then(r => {
-        setLectureEchouee(false)
-        const d = r.data || {}
-        poser(etatDepuisServeur(d))
-        setVersion(d.version || 1)
-        recaler()
-      })
-      .catch(() => setLectureEchouee(true))
+  const recevoir = useCallback((d) => {
+    poser(etatDepuisServeur(d))
+    setVersion(d.version || 1)
+    recaler()
   }, [recaler, poser])
-  useEffect(() => { charger() }, [charger])
+  // AERR56 — lecture rejetée : jamais de formulaire de repli enregistrable.
+  const { lectureEchouee, charger } = useLectureReglage(parametresApi.getTariffSettings, recevoir)
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
   const setTier = (i, key, val) =>

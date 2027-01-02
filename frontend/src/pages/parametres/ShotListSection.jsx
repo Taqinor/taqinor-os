@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, ChevronUp, ChevronDown, AlertCircle } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
-import toutesLesPages from './toutesLesPages'
+import toutesLesPages, { relecture } from './toutesLesPages'
 import api from '../../api/axios'
 import { apiErrorMessage } from '../../lib/apiError'
 import {
@@ -17,11 +17,10 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { SectionTitle, CarteSection } from './peComponents'
-import { EtatChargementSection, ActionsLigneParam } from './EtatsSection'
+import { EtatChargementSection, ActionsLigneParam, BoutonAjouter } from './EtatsSection'
 import { slugifyCle as slugify, permuterOrdre } from './listeOrdonnee'
 import ChampLigne, { RefusSousChamp } from './ChampLigne'
 import useRefusCreation from './useRefusCreation'
-import useDirtyGuard from '../../ui/useDirtyGuard'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 
 const PHASES = [
@@ -47,10 +46,8 @@ export default function ShotListSection() {
     .catch(() => setLoadError(true))
     .finally(() => setLoading(false))
   useEffect(() => { load() }, [])
-  const relire = (id) => () => toutesLesPages((params) => api.get('/installations/shotlist-slots/', { params }))
-    .then((rows) => rows.find((r) => r.id === id))
-  const creation = useRefusCreation()
-  useDirtyGuard(Boolean(newLibelle.trim()))
+  const relire = relecture((params) => api.get('/installations/shotlist-slots/', { params }))
+  const creation = useRefusCreation(newLibelle)
 
   const add = async () => {
     const libelle = newLibelle.trim()
@@ -151,9 +148,7 @@ export default function ShotListSection() {
               </SelectContent>
             </Select>
           </div>
-          <Button type="button" onClick={add}>
-            <Plus className="size-4" aria-hidden="true" /> Ajouter
-          </Button>
+          <BoutonAjouter onClick={add} />
         </div>
         <RefusSousChamp champ="libelle" phrase={creation.refus.libelle} />
     </CarteSection>

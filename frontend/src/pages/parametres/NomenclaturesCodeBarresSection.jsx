@@ -14,7 +14,6 @@ import {
 import { SectionTitle } from './peComponents'
 import { RefusSousChamp } from './ChampLigne'
 import useRefusCreation from './useRefusCreation'
-import useDirtyGuard from '../../ui/useDirtyGuard'
 import toutesLesPages from './toutesLesPages'
 import usePeutEcrireStock from '../stock/usePeutEcrireStock'
 import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
@@ -50,8 +49,7 @@ function ReglesTable({ nomenclature, onChanged }) {
   const [error, setError] = useState(null)
   const [nouvelle, setNouvelle] = useState({ motif: '', est_regex: false, encode: 'produit', priorite: 100 })
 
-  const creation = useRefusCreation()
-  useDirtyGuard(Boolean(nouvelle.motif.trim()))
+  const creation = useRefusCreation(nouvelle.motif)
 
   const regles = [...(nomenclature.regles ?? [])].sort((a, b) => a.priorite - b.priorite)
 
@@ -139,8 +137,7 @@ export default function NomenclaturesCodeBarresSection() {
   const [nouveauType, setNouveauType] = useState('default')
   const [busy, setBusy] = useState(false)
 
-  const creation = useRefusCreation()
-  useDirtyGuard(Boolean(nouveauNom.trim()))
+  const creation = useRefusCreation(nouveauNom)
 
   const reload = () => {
     toutesLesPages((params) => stockApi.getNomenclaturesCodeBarres(params))

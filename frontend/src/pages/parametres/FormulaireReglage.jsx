@@ -20,3 +20,18 @@ export function BarreReglage({ formulaire, save, ...props }) {
       changements={changements} onAnnuler={annuler} {...props} />
   )
 }
+
+/** Le formulaire entier d'une page de réglages : champs inertes sans le droit
+    d'écrire, puis la barre. */
+export function FormulairePage({ formulaire, save, peutModifier, desactive, children }) {
+  return (
+    <form noValidate className="flex flex-col gap-4"
+      onSubmit={(e) => { e.preventDefault(); save() }}>
+      <fieldset disabled={!peutModifier} className="contents">
+        <ChampsReglage formulaire={formulaire}>{children}</ChampsReglage>
+      </fieldset>
+      <BarreReglage formulaire={formulaire} save={save}
+        lectureSeule={!peutModifier} desactive={desactive} />
+    </form>
+  )
+}

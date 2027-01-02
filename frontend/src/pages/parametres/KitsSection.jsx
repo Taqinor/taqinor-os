@@ -24,7 +24,6 @@ import { EtatChargementSection } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import ChampLigne, { RefusSousChamp } from './ChampLigne'
 import useRefusCreation from './useRefusCreation'
-import useDirtyGuard from '../../ui/useDirtyGuard'
 
 const NONE = '__none__'
 
@@ -56,8 +55,7 @@ export default function KitsSection() {
       .catch(() => {})
   }, [])
 
-  const creation = useRefusCreation()
-  useDirtyGuard(Boolean(newKit.trim()))
+  const creation = useRefusCreation(newKit)
 
   const typeLabel = (cle) => types.find((t) => t.cle === cle)?.libelle ?? cle
   const outilNom = (id) => outils.find((o) => o.id === id)?.nom ?? `#${id}`

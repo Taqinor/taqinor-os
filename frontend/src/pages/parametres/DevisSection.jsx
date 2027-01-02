@@ -9,7 +9,7 @@ import {
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
-import { SectionTitle, Field, ChampMontant } from './peComponents'
+import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
 import {
   JALONS_SOCIETE, jalonsDuMode, sommeJalons,
@@ -17,7 +17,8 @@ import {
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
 import EchecLecture from './EchecLecture'
-import { useResultatEnregistrement } from './enregistrement'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { ChampsReglage } from './FormulaireReglage'
 import { EtatEnregistrement } from './SectionEnregistrement'
 
 /* WIR225/QG9 — Le « % de variation par défaut » des variantes de devis vivait
@@ -105,8 +106,17 @@ export default function DevisSection({
   const erreurEcheancier = messageServeur(profileError, 'payment_terms')
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
-  const [variantePctSaving, setVariantePctSaving] = useState(false)
-  const retourVariante = useResultatEnregistrement(variantePct)
+  const lireVariante = () => ventesApi.getVarianteConfig().then((r) => {
+    // Le serveur renvoie une chaîne décimale (« 17.50 ») : affichée telle
+    // quelle, sans arrondi (AERR74) — « 20.00 » reste « 20 ».
+    const n = parseFloat(r?.data?.variante_pct)
+    return { variante_pct: Number.isFinite(n) ? String(n) : '' }
+  })
+  const variante = useFormulaireReglage({ variante_pct: variantePct }, {
+    lire: lireVariante, poser: (v) => setVariantePct(v.variante_pct),
+    noms: { variante_pct: '% de variation par défaut des variantes' },
+  })
+  const { recaler: recalerVariante } = variante
 
   // CCAT101 — lien profond `#prestations-ci` (depuis le catalogue stock) :
   // amène le bloc « Prestations C&I » à l'écran au montage.
@@ -118,33 +128,18 @@ export default function DevisSection({
   useEffect(() => {
     if (accesMontant !== 'visible') return undefined
     let vivant = true
-    ventesApi.getVarianteConfig()
-      .then((r) => {
+    lireVariante()
+      .then((lu) => {
         if (!vivant) return
-        const pct = r?.data?.variante_pct
-        if (pct == null) return
-        // Le serveur renvoie une chaîne décimale (« 17.50 ») : affichée telle
-        // quelle, sans arrondi (AERR74) — « 20.00 » reste « 20 ».
-        const n = parseFloat(pct)
-        if (Number.isFinite(n)) setVariantePct(String(n))
+        setVariantePct(lu.variante_pct)
+        recalerVariante()
       })
       .catch(() => { /* silencieux : le champ reste vide, rien n'est cassé */ })
     return () => { vivant = false }
-  }, [accesMontant])
+  }, [accesMontant, recalerVariante])
 
-  const enregistrerVariantePct = async () => {
-    setVariantePctSaving(true)
-    try {
-      await ventesApi.setVarianteConfig(variantePct)
-      retourVariante.reussir()
-    } catch (err) {
-      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : elle est reprise
-      // telle quelle dans la phrase.
-      retourVariante.echouer(err)
-    } finally {
-      setVariantePctSaving(false)
-    }
-  }
+  const enregistrerVariantePct = () => variante.enregistrer(
+    () => ventesApi.setVarianteConfig(variantePct))
 
   return (
     <>
@@ -225,15 +220,16 @@ export default function DevisSection({
                        readOnly={!peutReglerVariante}
                        aria-readonly={!peutReglerVariante}
                        onChange={e => setVariantePct(e.target.value)} />
-                {peutReglerVariante && (
+                {peutReglerVariante && variante.modifie && (
                   <Button type="button" size="sm" variant="outline"
-                          loading={variantePctSaving}
+                          loading={variante.enCours}
                           onClick={enregistrerVariantePct}>
                     Enregistrer
                   </Button>
                 )}
-                <EtatEnregistrement resultat={retourVariante.resultat} />
+                <EtatEnregistrement resultat={variante.resultat} />
               </div>
+              <ChampsReglage formulaire={variante}><ErreurChamp champ="variante_pct" /></ChampsReglage>
               <p className="text-[11px] text-muted-foreground">
                 Les trois variantes générées sont réduite (−p %), standard et
                 augmentée (+p %). La modale de création part de cette valeur.

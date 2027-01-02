@@ -6,3 +6,7 @@ export default function toutesLesPages(lire, extra = {}) {
   return fetchAllPages((page) => lire({ ...extra, page }).then((r) => r.data), { concurrency: 3 })
     .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])))
 }
+
+/** Relire UNE ligne d'une liste avant de l'écrire : `relecture(lire)(id)()`. */
+export const relecture = (lire) => (id) => () =>
+  toutesLesPages(lire).then((rows) => rows.find((r) => r.id === id))

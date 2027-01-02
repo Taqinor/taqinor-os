@@ -8,8 +8,9 @@
 // Section autonome (comme StatutsSection) : charge ses propres réglages, édite
 // en local, enregistre via parametresApi.updateDocumentTemplates.
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { useLectureReglage } from './useFormulaireReglages'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from '../../ui'
 import { SectionTitle, CarteSection, ErreurChamp } from './peComponents'
@@ -174,8 +175,6 @@ export default function DocumentsSection() {
   const [cgvPro, setCgvPro] = useState(null)
   const [version, setVersion] = useState(1)
   const peutModifier = useCanModifierParametres() // TP-42
-  // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
-  const [lectureEchouee, setLectureEchouee] = useState(false)
 
   const poser = useCallback((d) => {
     const etat = etatDepuisServeur(d)
@@ -190,19 +189,14 @@ export default function DocumentsSection() {
     form && corpsEnvoye({ form, bullets, cgvPro }), { lire, poser, noms: NOMS })
   const { recaler } = reglage
 
-  const charger = useCallback(() => {
-    parametresApi.getDocumentTemplates()
-      .then(r => {
-        setLectureEchouee(false)
-        const d = r.data || {}
-        setDefauts(d.textes_par_defaut || {})
-        poser(d)
-        setVersion(d.version || 1)
-        recaler()
-      })
-      .catch(() => setLectureEchouee(true))
+  const recevoir = useCallback((d) => {
+    setDefauts(d.textes_par_defaut || {})
+    poser(d)
+    setVersion(d.version || 1)
+    recaler()
   }, [recaler, poser])
-  useEffect(() => { charger() }, [charger])
+  // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
+  const { lectureEchouee, charger } = useLectureReglage(parametresApi.getDocumentTemplates, recevoir)
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 

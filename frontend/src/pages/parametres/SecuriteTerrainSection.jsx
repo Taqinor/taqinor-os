@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Plus, Trash2, ChevronUp, ChevronDown, AlertCircle } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
-import toutesLesPages from './toutesLesPages'
+import toutesLesPages, { relecture } from './toutesLesPages'
 import api from '../../api/axios'
 import { apiErrorMessage } from '../../lib/apiError'
 import parametresApi from '../../api/parametresApi'
@@ -20,13 +20,12 @@ import {
 } from '../../ui'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { SectionTitle, CarteSection } from './peComponents'
-import { EtatChargementSection, ActionsLigneParam } from './EtatsSection'
+import { EtatChargementSection, ActionsLigneParam, BoutonAjouter } from './EtatsSection'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import { slugifyCle as slugify, permuterOrdre } from './listeOrdonnee'
 import ChampLigne, { RefusSousChamp } from './ChampLigne'
 import useRefusCreation from './useRefusCreation'
-import useDirtyGuard from '../../ui/useDirtyGuard'
 
 
 export default function SecuriteTerrainSection() {
@@ -55,10 +54,8 @@ export default function SecuriteTerrainSection() {
     setLoadError(false)
   }).catch((e) => setLoadError(e?.response?.status === 403 ? 'refus' : true)).finally(() => setLoading(false))
   useEffect(() => { load() }, [])
-  const relireConsigne = (id) => () => toutesLesPages((params) => api.get('/installations/consignes-securite/', { params }))
-    .then((rows) => rows.find((r) => r.id === id))
-  const creation = useRefusCreation()
-  useDirtyGuard(Boolean(newLibelle.trim()))
+  const relireConsigne = relecture((params) => api.get('/installations/consignes-securite/', { params }))
+  const creation = useRefusCreation(newLibelle)
 
   const add = async () => {
     const libelle = newLibelle.trim()
@@ -154,9 +151,7 @@ export default function SecuriteTerrainSection() {
                 placeholder="Nouvelle consigne (ex. Harnais antichute si > 2 m)"
                 value={newLibelle} onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-              <Button type="button" onClick={add}>
-                <Plus className="size-4" aria-hidden="true" /> Ajouter
-              </Button>
+              <BoutonAjouter onClick={add} />
             </div>
           )}
           <RefusSousChamp champ="libelle" phrase={creation.refus.libelle} />

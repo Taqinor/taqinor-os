@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import parametresApi from '../../api/parametresApi'
 import { jourParle } from './jourParle'
+import { SETTINGS_GROUPS, TOUS_LES_ONGLETS } from './peConstants'
+import contratFamilles from '../../../../backend/django_core/apps/parametres/contract_samples/familles_ecrans.json'
 import { champsChanges, listerChangements } from './ecrituresConcurrentes'
 
 const chercher = (mot) => fireEvent.change(
@@ -69,5 +71,12 @@ describe('valeurs comparées et dates dites', () => {
     expect(jourParle('2027-01-01T17:05:00Z', maintenant)).toBe('hier à 17:05')
     expect(jourParle('2026-12-31T11:20:00Z', maintenant)).toBe('jeudi 31 décembre 2026 à 11:20')
     expect(jourParle('')).toBe('')
+  })
+})
+
+describe('familles du menu', () => {
+  it('le menu et le journal disent les mêmes (contrat partagé)', () => {
+    expect(Object.fromEntries(SETTINGS_GROUPS.map((g) => [g.key, g.label]))).toEqual(contratFamilles.familles)
+    expect(Object.fromEntries(TOUS_LES_ONGLETS.map((t) => [t.key, t.group]))).toEqual(contratFamilles.ecrans)
   })
 })

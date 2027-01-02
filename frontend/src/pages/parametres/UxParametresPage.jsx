@@ -6,12 +6,12 @@ import { Settings2 } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import {
-  Card, CardContent, Input, MultiSelect, Switch,
+  Card, CarteContenu, Input, MultiSelect, Switch,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
-import { ChampsReglage, BarreReglage } from './FormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
 import { Field } from './peComponents'
 import { frErrDetail } from '../../lib/frErr'
 import toutesLesPages from './toutesLesPages'
@@ -103,12 +103,8 @@ export default function UxParametresPage() {
       }>
 
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <form noValidate className="flex flex-col gap-4"
-        onSubmit={(e) => { e.preventDefault(); enregistrer() }}>
-        <fieldset disabled={!peutModifier} className="contents">
-        <ChampsReglage formulaire={formulaire}>
-        <Card>
-          <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutModifier}>
+        <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <Settings2 className="size-4 text-muted-foreground" aria-hidden="true" />
               Vues sauvegardées
@@ -152,11 +148,9 @@ export default function UxParametresPage() {
               />
               </Field>
             </div>
-          </CardContent>
-        </Card>
+          </CarteContenu>
 
-        <Card>
-          <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
+        <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="text-sm font-semibold">Favoris</h2>
             <div className="max-w-xs">
               <Field label="Nombre maximum de favoris par utilisateur" htmlFor="ux-max-favoris" champ="max_favoris_par_utilisateur">
@@ -167,11 +161,9 @@ export default function UxParametresPage() {
               />
               </Field>
             </div>
-          </CardContent>
-        </Card>
+          </CarteContenu>
 
-        <Card>
-          <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
+        <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="text-sm font-semibold">Interactions</h2>
             <div className="max-w-xs">
               <Field label="Délai avant aperçu au survol (ms)" htmlFor="ux-hover" champ="duree_hover_peek_ms">
@@ -191,14 +183,8 @@ export default function UxParametresPage() {
               />
               </Field>
             </div>
-          </CardContent>
-        </Card>
-
-        </ChampsReglage>
-        </fieldset>
-        <BarreReglage formulaire={formulaire} save={enregistrer}
-          lectureSeule={!peutModifier} />
-      </form>
+          </CarteContenu>
+      </FormulairePage>
       )}
     </PageReglages>
   )
