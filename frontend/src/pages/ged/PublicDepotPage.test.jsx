@@ -238,6 +238,20 @@ describe('ASEC77 PublicPartagePage', () => {
     expect(livrer).not.toHaveBeenCalled()
   })
 
+  it('lien coupé pendant que la page est ouverte — le geste le dit, aucun fichier ne part, la page se ferme', async () => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: GARDE })
+    gedApi.ouvrirPartagePublic.mockRejectedValueOnce({
+      response: { status: 404, data: { detail: 'Ce lien de partage est introuvable ou a été révoqué.' } } })
+    renderPartage('/ged/partage/tok-1')
+    await userEvent.type(await screen.findByLabelText(/Mot de passe/i), 's3cret')
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('a été révoqué')
+    expect(screen.getByText(/Demandez un nouveau lien/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Télécharger' })).toBeNull()
+    expect(screen.queryByLabelText(/Mot de passe/i)).toBeNull()
+    expect(livrer).not.toHaveBeenCalled()
+  })
+
   it('affiche un message honnête sur un lien expiré', async () => {
     gedApi.getPartagePublic.mockRejectedValue({
       response: { status: 410, data: { detail: "Ce lien de partage a expiré ou n'est plus disponible." } },

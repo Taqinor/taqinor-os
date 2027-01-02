@@ -65,7 +65,16 @@ def gardes_d_un_lien_client(action):
     return [HasPermissionOrLegacy('ged_gerer')(), AuteurOuResponsable()]
 
 
-class PartageEcritureMixin:
+class FinDeLienMixin:
+    """Vider la date d'un lien (partage ou dépôt) le rend à trente jours,
+    jamais éternel : même règle qu'à la création (D-PP-12)."""
+
+    def perform_update(self, serializer):
+        recu = serializer.validated_data
+        serializer.save(**({'expires_at': fin_de_lien(recu['expires_at'])} if 'expires_at' in recu else {}))
+
+
+class PartageEcritureMixin(FinDeLienMixin):
     """Partage public : document visible (404) puis écriture (403).
     company + created_by posés côté serveur (jamais du corps) ; le document
     est validé company-scopé dans le serializer (`validate_document`)."""
@@ -82,7 +91,7 @@ class PartageEcritureMixin:
         exiger_ecriture(serializer.validated_data.get(
             'document', serializer.instance.document),
             self.request.user, visible=True)
-        serializer.save()
+        super().perform_update(serializer)
 
 
 class PlanificationEcritureMixin:

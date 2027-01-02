@@ -49,7 +49,7 @@ from apps.records.serializers import CibleIntrouvable, resolve_target
 from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
-    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
+    ACTIONS_ECRITURE_ASEC59, FinDeLienMixin, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
     gardes_d_un_lien_client)
 from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
@@ -3736,7 +3736,7 @@ class QuotaStockageViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[oa.Q_FOLDER]))
-class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class DepotPublicViewSet(FinDeLienMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """XGED7 — Gestion (côté propriétaire) des liens de dépôt public.
 
     `company`/`created_by`/`token` posés côté serveur. L'accès public au dépôt
@@ -4681,7 +4681,7 @@ def _partage_echec_mdp(partage):
     request=oa.PUBLIC_PARTAGE_CORPS,
     parameters=oa.PUBLIC_PARTAGE_PARAMETRES,
     responses={(200, '*/*'): OpenApiTypes.BINARY, 403: oa.PUBLIC_ERREUR,
-               410: oa.PUBLIC_ERREUR})
+               410: oa.PUBLIC_ERREUR, 503: oa.PUBLIC_ERREUR})
 @api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])
