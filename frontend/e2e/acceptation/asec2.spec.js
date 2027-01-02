@@ -70,7 +70,10 @@ etape('P63.2', ['ASEC63'], async ({ page, context, suivi, testInfo }) => {
     expect(Number(relue.montant_paye), 'rien écrit').toBe(0)
     await page.goto(`/ventes/factures?q=${encodeURIComponent(f.reference)}`)
     await expect(page.getByText(f.reference).first()).toBeVisible({ timeout: 60_000 })
-    for (const nomGeste of ['Encaisser', 'Payer en ligne']) await expect(page.getByRole('button', { name: nomGeste }), `${nom} : pas de « ${nomGeste} »`).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Encaisser' }), `${nom} : pas de « Encaisser »`).toHaveCount(0)
+    await page.locator(`#facture-row-${f.id}`).getByTitle("Plus d'actions").click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Payer en ligne' }), `${nom} : pas de « Payer en ligne »`).toHaveCount(0)
     await c.dispose()
   }
   suivi.verifie(5)

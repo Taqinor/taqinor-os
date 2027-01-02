@@ -134,8 +134,9 @@ function porte() {
   }
 }
 const toast = (p, texte) => p.locator('[data-sonner-toast]').filter({ hasText: texte })
-const valeurMad = (texte) => Number(String(texte).replace(/\D/g, '')) / 100
-const tuile = (p, libelle) => p.getByText(libelle, { exact: true }).first().locator('xpath=../..').locator('.num')
+/** « N factures, reste à payer X » : le total de l'en-tête de la liste. */
+const resteAffiche = async (p) => Number((await p.getByTestId('factures-total').locator('strong').innerText())
+  .replace(/[^\d,]/g, '').replace(',', '.'))
 const kpis = async (api) => lireJson(await api.get(`${API}/ventes/factures/kpis/`, T), 'kpis')
 
 // ═══ PF12.3 — AERR1 : Ventes → Factures, encaisser pendant que la relecture de la liste est tenue puis coupée ═══
@@ -278,7 +279,7 @@ etape('PF12.3-AERR2-ecran', ['AERR2'], async ({ page, suivi, testInfo }) => {
   for (const d of [b2, e3]) await expect(ligne(d)).toBeVisible()
 })
 
-// ═══ PF12.3 — AERR3 : tuiles d'argent relues après l'encaissement groupé, sans recharger ═══
+// ═══ PF12.3 — AERR3 : total à payer relu après l'encaissement groupé, sans recharger ═══
 etape('PF12.3-AERR3-ecran', ['AERR3'], async ({ page, suivi, testInfo }) => {
   sondeFausse('C-AERR-003')
   const admin = page.context().request
@@ -289,13 +290,8 @@ etape('PF12.3-AERR3-ecran', ['AERR3'], async ({ page, suivi, testInfo }) => {
   const f = await factureDe(api, admin, `${m}f`, { emettre: true })
   const g2 = await factureDe(api, admin, `${m}g`, { emettre: true })
   expect([f.statut, f.ttc, g2.statut, g2.ttc], 'Given : deux factures émises de 12 000 MAD impayées').toEqual(['emise', 12000, 'emise', 12000])
-  const KPIS = /\/api\/django\/ventes\/factures\/kpis\/$/
-  const lireTuiles = async () => ({
-    encaisse: valeurMad(await tuile(p, 'Encaissé ce mois').innerText()),
-    du: valeurMad(await tuile(p, 'Total dû').innerText()),
-    retard: valeurMad(await tuile(p, 'En retard').innerText()),
-  })
-  const servies = (k) => ({ encaisse: Number(k.encaisse_mois), du: Number(k.total_du), retard: Number(k.total_en_retard) })
+  const LISTE = /\/api\/django\/ventes\/factures\/\?/
+  const avis = p.getByTestId('factures-pas-a-jour')
   const encaisserGroupe = async (fa) => {
     await p.getByRole('checkbox', { name: `Sélectionner la facture ${fa.reference}` }).click()
     await p.getByRole('region', { name: 'Actions factures en masse' }).getByRole('button', { name: 'Encaissement groupé' }).click()
@@ -308,32 +304,28 @@ etape('PF12.3-AERR3-ecran', ['AERR3'], async ({ page, suivi, testInfo }) => {
   }
   await p.goto('/ventes/factures')
   await expect(p.locator(`#facture-row-${f.id}`)).toBeVisible({ timeout: 90_000 })
-  const k0 = servies(await kpis(api))
-  await expect.poll(lireTuiles, { timeout: 30_000, message: 'tuiles au montage = serveur' }).toEqual(k0)
+  const r0 = await resteAffiche(p)
+  const k0 = Number((await kpis(api)).encaisse_mois)
 
-  const relue = p.waitForResponse((x) => KPIS.test(x.url()) && x.request().method() === 'GET', T)
   await encaisserGroupe(f)
-  await relue
-  const k1 = servies(await kpis(api))
-  expect(k1.encaisse, 'serveur : encaissé ce mois + 12 000').toBe(k0.encaisse + 12000)
-  await expect.poll(lireTuiles, { timeout: 30_000, message: 'après le geste, SANS recharger : tuiles = nouvelles valeurs servies' }).toEqual(k1)
-  await expect(p.getByText('Indicateurs pas à jour — la relecture a échoué.')).toHaveCount(0)
+  expect(Number((await kpis(api)).encaisse_mois), 'serveur : encaissé ce mois + 12 000').toBe(k0 + 12000)
+  await expect.poll(() => resteAffiche(p), { timeout: 30_000, message: 'après le geste, SANS recharger : reste à payer − 12 000' }).toBeCloseTo(r0 - 12000, 2)
+  await expect(avis).toHaveCount(0)
 
-  // Relecture des tuiles ratée : anciennes valeurs + mention « pas à jour ».
-  suivi.attendre(KPIS, 'reseau')
-  await p.route(KPIS, (route) => route.abort('failed'))
+  // Relecture de la liste ratée : ancien total + « Liste pas à jour ».
+  suivi.attendre(LISTE, 'reseau')
+  await p.route(LISTE, (route) => route.abort('failed'))
   await encaisserGroupe(g2)
-  await expect(p.getByText('Indicateurs pas à jour — la relecture a échoué.'), 'mention « pas à jour »').toBeVisible({ timeout: 30_000 })
-  const k2 = servies(await kpis(api))
-  expect(k2.encaisse, 'serveur : 2ᵉ encaissement compté').toBe(k1.encaisse + 12000)
-  expect(await lireTuiles(), 'échec de relecture : les anciennes valeurs restent').toEqual(k1)
+  await expect(avis, 'avis « Liste pas à jour »').toBeVisible({ timeout: 30_000 })
+  expect(Number((await kpis(api)).encaisse_mois), 'serveur : 2ᵉ encaissement compté').toBe(k0 + 24000)
+  expect(await resteAffiche(p), 'échec de relecture : l’ancien total reste').toBeCloseTo(r0 - 12000, 2)
   // Persistance : recharger ⇒ le serveur fait foi.
   expect((await factureLue(api, f.id)).statut, 'persistance : facture soldée').toBe('payee')
-  await p.unroute(KPIS)
+  await p.unroute(LISTE)
   await p.reload()
   await expect(p.locator(`#facture-row-${f.id}`)).toBeVisible({ timeout: 90_000 })
-  await expect.poll(lireTuiles, { timeout: 30_000, message: 'rechargé : tuiles = serveur' }).toEqual(k2)
-  await expect(p.getByText('Indicateurs pas à jour — la relecture a échoué.')).toHaveCount(0)
+  await expect.poll(() => resteAffiche(p), { timeout: 30_000, message: 'rechargé : total = serveur' }).toBeCloseTo(r0 - 24000, 2)
+  await expect(avis).toHaveCount(0)
 })
 
 // ═══ PF12.3 — AERR4 : Ventes → Relances, lecture coupée puis deux bascules rapides de file ═══
@@ -477,40 +469,35 @@ etape('PF12.1-AERR6-ecran', ['AERR6'], async ({ page, suivi, testInfo }) => {
   await p.route(PATCH, (route) => (route.request().method() === 'PATCH' && corpsRefus
     ? route.fulfill({ status: 400, contentType: 'application/json', body: J(corpsRefus) })
     : route.continue()))
+  const champ = p.getByLabel('Nouvelle échéance')
   const ouvrir = async () => {
     await p.goto(`/ventes/factures?id=${f.id}`)
-    await expect(p.locator('#fc-echeance'), 'formulaire de la facture émise ouvert').toBeVisible({ timeout: 90_000 })
-    await expect(p.locator('#fc-echeance')).toHaveValue(avant)
+    await p.getByRole('button', { name: `Modifier l’échéance de la facture ${f.reference}` }).click({ timeout: 90_000 })
+    await expect(champ).toHaveValue(avant)
   }
-  const mettreAJour = async (corps) => {
+  const enregistrer = async (corps) => {
     corpsRefus = corps
     const rep = p.waitForResponse((x) => x.request().method() === 'PATCH' && PATCH.test(x.url()), T)
-    await p.getByRole('button', { name: 'Mettre à jour' }).click()
+    await p.getByTestId('facture-panneau').getByRole('button', { name: 'Enregistrer', exact: true }).click()
     expect((await rep).status()).toBe(400)
   }
-  const sousEcheance = async () => {
-    await expect(p.locator('#fc-echeance-error'), 'message sous « Date d\'échéance »').toContainText('Période verrouillée.', { timeout: 30_000 })
-    await expect(p.locator('#fc-echeance'), 'champ marqué').toHaveAttribute('aria-invalid', 'true')
-    await expect(p.locator('#fc-echeance'), 'saisie gardée, formulaire ouvert').toHaveValue(nouvelle)
+  const refusAffiche = async () => {
+    await expect(toast(p, 'Période verrouillée.').first(), 'motif du serveur affiché').toBeVisible({ timeout: 30_000 })
+    await expect(champ, 'saisie gardée, champ ouvert').toHaveValue(nouvelle)
   }
   await ouvrir()
-  await p.locator('#fc-echeance').fill(nouvelle)
-  await mettreAJour({ date_echeance: ['Période verrouillée.'] })
-  await sousEcheance()
-  // Clé hors formulaire : au bandeau, avec le nom du champ.
-  await mettreAJour({ reference_externe: ['Refusée par le serveur.'] })
-  await expect(p.getByRole('alert').filter({ hasText: 'reference_externe : Refusée par le serveur.' }), 'bandeau nommant le champ').toBeVisible({ timeout: 30_000 })
-  await expect(p.locator('#fc-echeance')).toHaveValue(nouvelle)
+  await champ.fill(nouvelle)
+  await enregistrer({ date_echeance: ['Période verrouillée.'] })
+  await refusAffiche()
   // Persistance : rien n'a été écrit ; recharger et réaffirmer.
   expect((await factureLue(api, f.id)).date_echeance, 'persistance : échéance inchangée en base').toBe(avant)
   corpsRefus = null
-  // « Annuler » du formulaire (ferme sans question ; la garde de sortie tombe avec lui) puis recharger.
-  await p.getByRole('dialog').filter({ has: p.locator('#fc-echeance') }).getByRole('button', { name: 'Annuler', exact: true }).click()
-  await expect(p.locator('#fc-echeance')).toHaveCount(0)
+  await p.getByTestId('facture-panneau').getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(champ).toHaveCount(0)
   await ouvrir()
-  await p.locator('#fc-echeance').fill(nouvelle)
-  await mettreAJour({ date_echeance: ['Période verrouillée.'] })
-  await sousEcheance()
+  await champ.fill(nouvelle)
+  await enregistrer({ date_echeance: ['Période verrouillée.'] })
+  await refusAffiche()
 })
 
 // ═══ PF12.4 — AERR7 : actions de masse sur les factures, confirmation qui dit le nombre et les références ═══

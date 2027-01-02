@@ -112,7 +112,7 @@ async function pdf(request, chemin) {
 /** Ligne de la facture dans /ventes/factures. */
 async function ligneFacture(page, f) {
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(f.reference)
+  await page.getByPlaceholder('Référence ou client').fill(f.reference)
   const ligne = page.locator(`#facture-row-${f.id}`).first()
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   return ligne
@@ -295,7 +295,8 @@ etape('P4.5', ['AARG38'], async ({ page, testInfo }) => {
   expect(f2((await lireFacture(r, f.id)).avoirs_total || 0), 'rien écrit').toBe('0.00')
   // Écran : un avoir partiel d'une quantité.
   const ligne = await ligneFacture(page, f)
-  await ligne.getByRole('button', { name: 'Avoir', exact: true }).click()
+  await ligne.getByTitle("Plus d'actions").click()
+  await page.getByRole('menuitem', { name: 'Créer un avoir' }).click()
   const dialogue = page.getByRole('dialog').filter({ hasText: `Créer un avoir — ${f.reference}` })
   await expect(dialogue).toBeVisible({ timeout: 30_000 })
   await dialogue.locator('input[type="number"]').first().fill('1')
@@ -340,7 +341,8 @@ etape('P4.6', ['AARG39'], async ({ page, testInfo }) => {
   expect(corps.code).toBe('directive_acompte_requise')
   expect((await lireFacture(r, f2p.id)).statut, 'rien annulé').not.toBe('annulee')
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(f.reference)
+  await page.getByPlaceholder('Référence ou client').fill(f.reference)
+  await page.getByRole('tab', { name: /^Annulées/ }).click()
   await expect(page.locator(`#facture-row-${f.id}`).first()).toBeVisible({ timeout: 60_000 })
 })
 
@@ -384,13 +386,14 @@ etape('P5.2', ['AARG49'], async ({ page, testInfo }) => {
   // PATCH qui renvoie les valeurs relues : 200.
   const meme = await r.patch(`${API}/ventes/factures/${brouillon.id}/`, { ...T, data: { libelle: relue.libelle, date_livraison: relue.date_livraison } })
   expect(meme.status(), await meme.text()).toBe(200)
-  // Le formulaire d'une émise (FactureForm) : s'ouvre et s'enregistre (PUT/PATCH des valeurs relues : pas de 409).
+  // La fiche d'une émise : l'échéance, seul champ encore modifiable, s'ouvre et s'enregistre (pas de 409).
   await page.goto(`/ventes/factures?id=${relue.id}`)
-  const form = page.getByRole('dialog').filter({ hasText: `Éditer — ${relue.reference}` })
-  await expect(form).toBeVisible({ timeout: 30_000 })
+  const fiche = page.getByTestId('facture-panneau')
+  await expect(fiche).toBeVisible({ timeout: 30_000 })
+  await fiche.getByRole('button', { name: `Modifier l’échéance de la facture ${relue.reference}` }).click()
   const [repForm] = await Promise.all([
     page.waitForResponse((x) => ['PUT', 'PATCH'].includes(x.request().method()) && new RegExp(`/ventes/factures/${relue.id}/$`).test(new URL(x.url()).pathname), T),
-    form.locator('button[type="submit"]').click(),
+    fiche.getByRole('button', { name: 'Enregistrer', exact: true }).click(),
   ])
   expect(repForm.status(), await repForm.text()).toBe(200)
   const apresForm = await lireFacture(r, relue.id)
@@ -601,7 +604,8 @@ etape('P8.1', ['AARG16'], async ({ page, testInfo }) => {
   const avant = listeDe(await lireJson(await r.get(`${API}/ventes/factures/?devis=${dA.id}`, T), 'factures de A'))
   const brouillonAuto = avant.find((x) => x.statut === 'brouillon')
   await page.goto('/ventes/factures')
-  await page.getByRole('button', { name: 'Consolider des devis' }).click()
+  await page.getByRole('button', { name: 'Exporter' }).click()
+  await page.getByRole('menuitem', { name: 'Consolider des devis' }).click()
   const dlg = page.getByRole('dialog').filter({ hasText: 'Consolider des devis' })
   await expect(dlg).toBeVisible({ timeout: 30_000 })
   await dlg.getByRole('checkbox', { name: `Sélectionner le devis ${dA.reference}` }).click()

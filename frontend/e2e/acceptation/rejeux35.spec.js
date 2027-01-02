@@ -219,7 +219,7 @@ def fac(ref, devis, ttc):
 sortie(dict(F=fac('FAC-SD-F-${m}', None, '12000.00'), G=fac('FAC-SD-G-${m}', d, '8000.00')))`)
   await lireJson(await r.post(`${API}/ventes/factures/${ids.F}/enregistrer-paiement/`, { ...T, data: { montant: '5000.00', date_paiement: new Date().toISOString().slice(0, 10), mode: 'virement', reference: `VIR-${m}` } }), 'paiement F')
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(m)
+  await page.getByPlaceholder('Référence ou client').fill(m)
   const ligne = page.locator(`#facture-row-${ids.F}`).first()
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   await ligne.getByTitle("Plus d'actions").click()

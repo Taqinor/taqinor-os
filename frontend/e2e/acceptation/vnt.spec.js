@@ -177,10 +177,10 @@ async function creerLaFacture(page, dialogue, devisId) {
 }
 
 /** Liste des factures (/ventes/factures : ventes/module.config.jsx:156) filtrée par la recherche
- *  (placeholder « Référence, client… » : FactureList.jsx:979) → ligne `#facture-row-<id>` (FactureRow.jsx:132). */
+ *  (placeholder « Référence ou client » : FactureList.jsx:979) → ligne `#facture-row-<id>` (FactureRow.jsx:132). */
 async function ligneFacture(page, f) {
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(f.reference)
+  await page.getByPlaceholder('Référence ou client').fill(f.reference)
   const ligne = page.locator(`#facture-row-${f.id}`)
   await expect(ligne).toBeVisible({ timeout: 30_000 })
   return ligne
@@ -395,8 +395,8 @@ etape('P1.5', [...plage(10, 14), 'VNT46'], async ({ page, suivi, testInfo }) => 
 
     // Persistance : après rechargement la facture reste tracée (jamais supprimée), annulée.
     await page.reload()
-    await page.getByPlaceholder('Référence, client').fill(f.reference)
-    // À CONFIRMER : la liste montre les annulées par défaut
+    await page.getByPlaceholder('Référence ou client').fill(f.reference)
+    await page.getByRole('tab', { name: /^Annulées/ }).click()
     await expect(page.locator(`#facture-row-${f.id}`)).toContainText(/Annulée/i, { timeout: 30_000 })
     suivi.verifie(5)
   })
@@ -442,7 +442,7 @@ etape('P1.6', ['VNT33', 'VNT34', 'VNT46'], async ({ page, suivi, testInfo }) => 
 
     // Persistance : disparu après rechargement ET côté API ; la vente reste libre.
     await page.reload()
-    await page.getByPlaceholder('Référence, client').fill(f.reference)
+    await page.getByPlaceholder('Référence ou client').fill(f.reference)
     await expect(page.locator(`#facture-row-${f.id}`)).toHaveCount(0)
     expect((await page.request.get(`${API}/ventes/factures/${f.id}/`, { timeout: 120_000 })).status()).toBe(404)
     expect(f2((await apercu(page.request, r.devisId)).vente.reste_a_facturer_ttc)).toBe('49000.00')
@@ -1133,7 +1133,9 @@ etape('P4.1', ['VNT97', 'VNT98', 'VNT100', 'VNT102', 'VNT104', 'VNT105'], async 
     expect(f.statut).toBe('emise')
     const ligne = await ligneFacture(page, f)
     await expect(ligne).toContainText(f.reference)
-    await ligne.getByRole('button', { name: /PDF/ }).first().waitFor()
+    await ouvrirActions(ligne)
+    await expect(page.getByRole('menuitem', { name: /PDF/ }).first()).toBeVisible()
+    await page.keyboard.press('Escape')
     const { texte } = await pdfFacture(page.request, f.id)
     expect(texte).toMatch(/15000\.00 MAD/)
     // Encaissement (module encaissement découpé, VNT98).
@@ -1159,7 +1161,8 @@ etape('P4.1', ['VNT97', 'VNT98', 'VNT100', 'VNT102', 'VNT104', 'VNT105'], async 
     expect(avoirs).toHaveLength(1)
     expect(f2(avoirs[0].total_ttc)).toBe('15000.00')
     await page.reload()
-    await page.getByPlaceholder('Référence, client').fill(f.reference)
+    await page.getByPlaceholder('Référence ou client').fill(f.reference)
+    await page.getByRole('tab', { name: /^Annulées/ }).click()
     await expect(page.locator(`#facture-row-${f.id}`)).toContainText(/Annulée/i, { timeout: 30_000 })
     suivi.verifie(5)
   })

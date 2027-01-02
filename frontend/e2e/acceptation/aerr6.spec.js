@@ -142,7 +142,7 @@ etape('PF12.3-AERR133', ['AERR133'], async ({ page, suivi, testInfo }) => {
       boutons: [...el.querySelectorAll('button')].map((b) => b.textContent.trim()).filter(Boolean),
     })).catch((e) => ({ erreur: String(e).slice(0, 200) }))
     console.log(`[AERR133] ligne ${f.reference} avant « Actions » : ${J(etat)}`)
-    const bouton = ligne(f).locator('button', { hasText: 'Actions' })
+    const bouton = ligne(f).getByTitle("Plus d'actions")
     if (etat.pointeurs === 'none') {
       // DÉFAUT ANTÉRIEUR, hors des Files d'AERR133 (FactureRow.jsx : « Note de débit » ouvre la boîte sans refermer le
       // menu de la ligne) : la boîte refermée, la page reste inerte au pointeur (body pointer-events:none, aria-hidden).

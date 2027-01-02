@@ -344,10 +344,11 @@ c = Client.objects.get(pk=${clientId}); sortie([c.is_anonymized, c.nom, c.ice])`
   expect(client[1], 'le client vivant ne porte plus le nom d\'origine').not.toBe(nomClient)
   // (ÉCRAN 2/3) : /ventes/factures → « Avoir » sur la facture → « Avoir partiel » (créer un avoir).
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(facture.reference)
+  await page.getByPlaceholder('Référence ou client').fill(facture.reference)
   const ligneFact = page.locator(`#facture-row-${facture.id}`).first()
   await expect(ligneFact, 'facture listée').toBeVisible({ timeout: 60_000 })
-  await ligneFact.getByRole('button', { name: 'Avoir', exact: true }).click()
+  await ligneFact.getByTitle("Plus d'actions").click()
+  await page.getByRole('menuitem', { name: 'Créer un avoir' }).click()
   const dialogue = page.getByRole('dialog').filter({ hasText: `Créer un avoir — ${facture.reference}` })
   await expect(dialogue).toBeVisible({ timeout: 30_000 })
   await dialogue.locator('input[type="number"]').first().fill('1')

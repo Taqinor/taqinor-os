@@ -143,7 +143,7 @@ sortie(1)`)
       const ligne = p.locator(`#facture-row-${f.id}`)
       await expect(ligne, `${passe} : facture ${f.reference} affichée`).toBeVisible({ timeout: 90_000 })
       // Menu de la ligne : « Aperçu du PDF ».
-      const actions = ligne.getByRole('button', { name: /Actions/ })
+      const actions = ligne.getByTitle("Plus d'actions")
       if (await actions.count()) {
         await actions.click()
         const apercu = p.getByRole('menuitem', { name: /Aperçu du PDF/ })

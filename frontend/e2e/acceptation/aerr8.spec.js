@@ -805,10 +805,11 @@ async function factureDe(admin, m) {
   const rep = await lireJson(await admin.post(`${API}/ventes/devis/${d.id}/facturer/`, { ...T, data: { nature: 'complete', emettre: true, remplacer_brouillons: true } }), 'facturer')
   return { id: rep.facture.id, reference: rep.facture.reference, statut: rep.facture.statut }
 }
-const valeurMad = (texte) => Number(String(texte).replace(/\D/g, '')) / 100
-const tuile = (p, libelle) => p.getByText(libelle, { exact: true }).first().locator('xpath=../..').locator('.num')
+/** « N factures, reste à payer X » : le total de l'en-tête de la liste. */
+const resteAffiche = async (p) => Number((await p.getByTestId('factures-total').locator('strong').innerText())
+  .replace(/[^\d,]/g, '').replace(',', '.'))
 
-// ═══ PF12.3 — AERR161 : note de débit créée ⇒ « Total dû » relu sans recharger ; relecture rejetée ⇒ « pas à jour » ═══
+// ═══ PF12.3 — AERR161 : note de débit créée ⇒ reste à payer relu sans recharger ; relecture rejetée ⇒ « pas à jour » ═══
 etape('PF12.3-AERR161', ['AERR161'], async ({ page, suivi, testInfo }) => {
   const admin = page.context().request
   const m = marque()
@@ -816,17 +817,17 @@ etape('PF12.3-AERR161', ['AERR161'], async ({ page, suivi, testInfo }) => {
   expect(f.statut, 'Given : facture émise').toBe('emise')
   const ad = await compteRole('aerr161ad', 'Administrateur')
   const { p } = await ecran(page, suivi, testInfo, ad.nom)
-  const KPIS = /\/api\/django\/ventes\/factures\/kpis\/$/
+  const LISTE = /\/api\/django\/ventes\/factures\/\?/
   const kpis = async () => lireJson(await p.request.get(`${API}/ventes/factures/kpis/`, T), 'kpis')
-  const lireDu = async () => valeurMad(await tuile(p, 'Total dû').innerText())
-  const AVIS = 'Indicateurs pas à jour — la relecture a échoué.'
-  const lectures = compter(p, 'GET', KPIS)
+  const lireDu = () => resteAffiche(p)
+  const avis = p.getByTestId('factures-pas-a-jour')
+  const lectures = compter(p, 'GET', LISTE)
   await p.goto('/ventes/factures')
   const ligne = p.locator(`#facture-row-${f.id}`)
   await expect(ligne).toBeVisible({ timeout: 90_000 })
   const du0 = Number((await kpis()).total_du)
-  await expect.poll(lireDu, { timeout: 30_000, message: 'tuile au montage = serveur' }).toBe(du0)
-  await ligne.locator('button', { hasText: 'Actions' }).click()
+  const reste0 = await lireDu()
+  await ligne.getByTitle("Plus d'actions").click()
   await p.getByRole('menuitem', { name: 'Note de débit' }).click()
   const boite = p.getByRole('dialog').filter({ hasText: `Notes de débit — ${f.reference}` })
   await expect(boite).toBeVisible({ timeout: 30_000 })
@@ -838,32 +839,32 @@ etape('PF12.3-AERR161', ['AERR161'], async ({ page, suivi, testInfo }) => {
     await boite.getByRole('button', { name: 'Créer la note de débit' }).click()
     expect((await rep).status(), 'note de débit créée').toBeLessThan(300)
   }
-  // 1) Note de 200 HT : les tuiles sont relues, « Total dû » change sans recharger.
+  // 1) Note de 200 HT : la liste est relue, le reste à payer change sans recharger.
   const n0 = lectures.length
   await creer('200', `AERR161 révision ${m}`)
-  await expect.poll(() => lectures.length, { timeout: 30_000, message: 'getFacturesKpis rappelé' }).toBeGreaterThan(n0)
+  await expect.poll(() => lectures.length, { timeout: 30_000, message: 'liste relue' }).toBeGreaterThan(n0)
   const du1 = Number((await kpis()).total_du)
   expect(du1, 'serveur : total dû + 240 (200 HT + TVA)').toBeCloseTo(du0 + 240, 2)
-  await expect.poll(lireDu, { timeout: 30_000, message: 'SANS recharger : « Total dû » = nouvelle valeur servie' }).toBe(du1)
-  await expect(p.getByText(AVIS)).toHaveCount(0)
+  await expect.poll(lireDu, { timeout: 30_000, message: 'SANS recharger : reste à payer + 240' }).toBeCloseTo(reste0 + 240, 2)
+  await expect(avis).toHaveCount(0)
   await cliche(p, 'PF12.3-AERR161', 'releu')
-  // 2) Relecture des tuiles rejetée : anciennes valeurs + « Indicateurs pas à jour ».
-  suivi.attendre(KPIS, 'reseau')
-  await p.route(KPIS, (route) => route.abort('failed'))
+  // 2) Relecture de la liste rejetée : ancien total + « Liste pas à jour ».
+  suivi.attendre(LISTE, 'reseau')
+  await p.route(LISTE, (route) => route.abort('failed'))
   await creer('100', `AERR161 frais ${m}`)
-  await expect(p.getByText(AVIS), '« Indicateurs pas à jour »').toBeVisible({ timeout: 30_000 })
-  expect(await lireDu(), 'relecture rejetée : l\'ancienne valeur reste').toBe(du1)
+  await expect(avis, '« Liste pas à jour »').toBeVisible({ timeout: 30_000 })
+  expect(await lireDu(), 'relecture rejetée : l\'ancienne valeur reste').toBeCloseTo(reste0 + 240, 2)
   const du2 = Number((await kpis()).total_du)
   expect(du2, 'serveur : 2ᵉ note comptée').toBeCloseTo(du1 + 120, 2)
-  await p.unroute(KPIS)
+  await p.unroute(LISTE)
   // Persistance : recharger ⇒ le serveur fait foi.
   await boite.getByRole('button', { name: 'Fermer' }).click()
   await expect(boite).toBeHidden({ timeout: 30_000 })
   if (await p.getByRole('menu').isVisible()) await p.keyboard.press('Escape')
   await p.reload()
   await expect(ligne).toBeVisible({ timeout: 90_000 })
-  await expect.poll(lireDu, { timeout: 30_000, message: 'rechargé : « Total dû » = serveur' }).toBe(du2)
-  await expect(p.getByText(AVIS)).toHaveCount(0)
+  await expect.poll(lireDu, { timeout: 30_000, message: 'rechargé : reste à payer + 360' }).toBeCloseTo(reste0 + 360, 2)
+  await expect(avis).toHaveCount(0)
 })
 
 // ══════════════════════════════ CRM — AERR167, AERR156, AERR163, AERR165, AERR166 ══════════════════════════════
