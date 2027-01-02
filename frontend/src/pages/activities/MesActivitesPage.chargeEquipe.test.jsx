@@ -32,12 +32,13 @@ function paginer(params = {}) {
 }
 
 const creations = vi.hoisted(() => ({ fn: () => Promise.resolve({ data: {} }) }))
+const file = vi.hoisted(() => ({ items: [] }))
 const mine = vi.hoisted(() => ({ value: { en_retard: [], aujourdhui: [], a_venir: [] } }))
 
 vi.mock('../../api/recordsApi', () => ({
   default: {
     getMyActivities: () => Promise.resolve({ data: mine.value }),
-    getMaFile: () => Promise.resolve({ data: { items: [], total: 0, resume: {} } }),
+    getMaFile: () => Promise.resolve({ data: { items: file.items ?? [], total: file.items?.length ?? 0, resume: {} } }),
     getActivities: (model, id, extra) => Promise.resolve({ data: paginer(extra) }),
     createActivity: (corps) => creations.fn(corps),
     getDoneActivities: () => Promise.resolve({ data: { faites: [] } }),
@@ -230,11 +231,32 @@ describe('Ma file — identité CRM', () => {
     mine.value = { aujourdhui: [], a_venir: [], en_retard: [
       { id: 1, summary: 'Une', due_date: '2020-01-01' }, { id: 2, summary: 'Deux', due_date: '2020-01-01' }] }
     const { container } = rendre()
-    expect(await screen.findByText('2 en retard')).toBeInTheDocument()
+    expect(await screen.findByText('2 activités en retard')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2, name: 'Ma file' })).toHaveLength(1)
     expect(container.querySelectorAll('h1, h2')).toHaveLength(1)
     expect(container.querySelector('[style*="--module-accent-azur"]')).not.toBeNull()
     const pastille = container.querySelector('.lp-controlbar.crm-controlbar .crm-accent-dot')
     expect(pastille).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('une approbation dit qui demande et combien, et les retards disent de quoi ils parlent', async () => {
+    mine.value = { aujourdhui: [], a_venir: [], en_retard: [{ id: 1, summary: 'Une', due_date: '2020-01-01' }] }
+    file.items = [{ kind: 'approbation', title: 'Pince ampèremétrique', urgency: 'overdue',
+      source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' },
+    { kind: 'approbation', title: 'Câble', urgency: 'today', source: 'demande_libre', source_id: 5,
+      demandeur: 'lina', montant: null, detail: 'Montant (MAD) : 1.250' },
+    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' },
+    { kind: 'relance', title: 'Relancer Alaoui', urgency: 'overdue', link: '/a' },
+    { kind: 'relance', title: 'Relancer Bennis', urgency: 'overdue', link: '/b' },
+    { kind: 'ticket_transfere', title: 'Ticket T1', urgency: 'overdue' },
+    { kind: 'rappel', title: 'Rappeler Idrissi', urgency: 'high' }]
+    rendre()
+    expect(await screen.findByText(
+      '1 activité en retard · 2 approbations dont 1 en retard · 2 leads dont la date de relance est passée'
+      + ' · 1 chantier à la pose en retard · 1 ticket SAV ouvert avant aujourd’hui')).toBeInTheDocument()
+    expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
+    expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
+    expect(screen.getByText('1250.00 DH')).toBeInTheDocument()
+    file.items = []
   })
 })
