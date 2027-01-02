@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
@@ -6,9 +6,11 @@ import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 import jumpToField from '../../../features/crm/workspace/jumpToField'
 import { clearPrefetched } from '../../../features/crm/workspace/leadPrefetch'
 import { CHEMIN_SUIVI, vientDuSuivi } from '../../../features/crm/lienSuivi'
+import { lireFileLeads } from '../../../features/crm/fileLeads'
+import RouteFallback from '../../../components/RouteFallback'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
 import SigneDialog from './SigneDialog'
-import { Spinner, EmptyState, Button } from '../../../ui'
+import { EmptyState, Button } from '../../../ui'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 
 /* VX22 — Une vraie page lead : route `/crm/leads/:id`.
@@ -85,6 +87,8 @@ export default function LeadDetailPage() {
   // L5F-268 — ouverte depuis le suivi (`?file=suivi`), la fiche fermée rend la file, pas la liste des leads.
   const duSuivi = vientDuSuivi(params)
   const backToList = () => navigate(duSuivi ? CHEMIN_SUIVI : '/crm/leads')
+  // L5F-218 — flèches précédent / suivant : l'ordre de la liste d'où l'on vient (jamais celui d'une autre file).
+  const file = useMemo(() => (duSuivi ? null : lireFileLeads(id)), [duSuivi, id])
   // Recharge la fiche depuis le serveur pour refléter la modification (ex. devis
   // créé inline) — même logique que LeadsPage.onSaved, mais ciblée sur CE lead.
   const recharger = useCallback(
@@ -101,11 +105,8 @@ export default function LeadDetailPage() {
     setSigneLead(fiche)
   }, [])
 
-  if (loading) {
-    return (
-      <p className="page-loading"><Spinner /> Chargement du lead…</p>
-    )
-  }
+  // L5F-245 — le même squelette que le chargement de la route : pas de trou entre lui et la fiche.
+  if (loading) return <RouteFallback />
 
   if (refus) return <RefusDeDroit objet="ce lead" />
 
@@ -146,6 +147,9 @@ export default function LeadDetailPage() {
         variant="page"
         lead={lead}
         ficheLue
+        leadsQueue={file?.leads ?? null}
+        leadsQueueComplete={file?.complete ?? true}
+        onNavigateLead={file ? (cible) => navigate(`/crm/leads/${cible.id}`) : null}
         onClose={backToList}
         onSaved={recharger}
         onSigneRefuse={rouvrirSigne}
