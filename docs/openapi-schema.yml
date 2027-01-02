@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5629, operations: 8519, components: 4411}
+counts: {paths: 5629, operations: 8519, components: 4413}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -14141,6 +14141,7 @@ components:
 - TachesEchAgenda
 - TachesEchAgendaExterne
 - TachesEchAgenda_Capacite
+- TachesEchAgenda_FeriesManquants_Element
 - TachesEchAgenda_Jours_Element
 - TachesEchAgenda_Jours_Element_Charge
 - TachesEchAgenda_Jours_Element_Externes_Element
@@ -14280,6 +14281,7 @@ components:
 - TachesEchReglages
 - TachesEchReglagesSociete
 - TachesEchReglages_FenetreSociete
+- TachesEchReglages_FeriesManquants_Element
 - TachesEchReglages_PausesSollicitations_Element
 - TachesEchReglages_Sollicitations
 - TachesEchRevueDecision
