@@ -25,6 +25,16 @@ const COMPOSE = 'composé depuis les fiches des produits du devis'
 // Une durée écrite à la main contredit la date de fin réelle du devis.
 const dureeFixe = (texte) => /validité.*\d+\s*jours/i.test(texte)
 
+// M-9 — tous les textes ne sont pas sur tous les devis (mesuré sur les PDF
+// réels) : chaque carte dit où le sien s'imprime.
+function OuImprime({ children }) {
+  return (
+    <p className="text-[12px] text-muted-foreground">
+      <strong className="font-medium text-foreground">Où c’est imprimé :</strong> {children}
+    </p>
+  )
+}
+
 // CIQ313 — CGV commerciales et industrielles (`cgv_par_mode`), à côté des CGV
 // standard. Aucun texte suggéré : rédaction par un juriste, saisie manuelle.
 const MODES_CGV_PRO = [
@@ -127,7 +137,6 @@ export default function DocumentsSection() {
           cgv_titre: d.cgv_titre || '',
           garantie_titre: d.garantie_titre || '',
           garantie_detail: d.garantie_detail || '',
-          garantie_perf_label: d.garantie_perf_label || '',
           bpa_titre: d.bpa_titre || '',
           bpa_mention: d.bpa_mention || '',
           acceptance_stamp: d.acceptance_stamp || '',
@@ -205,6 +214,10 @@ export default function DocumentsSection() {
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Validité de l’offre"
             icon={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />
+          <OuImprime>
+            le badge, sur le devis résidentiel avec étude seulement ; le format une page, sur
+            tous les devis d’une page.
+          </OuImprime>
           <TextField label="Badge (page 1)" hint={indice('validite_badge_p1')}
             value={form.validite_badge_p1} onChange={v => set('validite_badge_p1', v)} />
           <TextField label="Format une page" hint={indice('validite_onepage')}
@@ -215,6 +228,7 @@ export default function DocumentsSection() {
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Conditions générales du devis"
             icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>} />
+          <OuImprime>tous les devis, sauf un marché qui a ses propres conditions plus bas.</OuImprime>
           <TextField label="Titre" hint={indice('cgv_titre')}
             value={form.cgv_titre} onChange={v => set('cgv_titre', v)} />
           <div>
@@ -261,18 +275,24 @@ export default function DocumentsSection() {
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Garanties"
             icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>} />
+          <OuImprime>
+            le devis résidentiel avec étude seulement. Les autres devis reprennent les garanties
+            des fiches produits.
+          </OuImprime>
           <TextField label="Titre" hint={indice('garantie_titre')}
             value={form.garantie_titre} onChange={v => set('garantie_titre', v)} />
           <TextField label="Détail" hint={indice('garantie_detail')} multiline
             value={form.garantie_detail} onChange={v => set('garantie_detail', v)} />
-          <TextField label="Libellé performance" hint={indice('garantie_perf_label')}
-            value={form.garantie_perf_label} onChange={v => set('garantie_perf_label', v)} />
       </CarteSection>
 
       {/* Bon pour accord + tampon d'acceptation */}
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Signature & acceptation"
             icon={<><path d="M12 19l7-7 3 3-7 7-3-3z" /><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /><path d="M2 2l7.586 7.586" /></>} />
+          <OuImprime>
+            les devis commerciaux et industriels de plusieurs pages, et le devis résidentiel avec
+            étude. Le tampon, sur le devis résidentiel avec étude seulement.
+          </OuImprime>
           <TextField label="Titre « Bon pour accord »" hint={indice('bpa_titre')}
             value={form.bpa_titre} onChange={v => set('bpa_titre', v)} />
           <TextField label="Mention manuscrite" hint={indice('bpa_mention')} multiline

@@ -123,7 +123,8 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             }
           </div>
 
-          <div className="min-w-0 flex-1">
+          {/* M-12 — largeur plancher : la pastille passe dessous à 390 px. */}
+          <div className="min-w-[11rem] flex-1">
             <h3 className="font-display text-[1.05rem] font-extrabold tracking-tight" style={{ color: accent }}>
               {form.nom || 'Nom de votre entreprise'}
             </h3>

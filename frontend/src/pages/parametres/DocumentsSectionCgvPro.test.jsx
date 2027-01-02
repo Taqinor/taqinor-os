@@ -183,6 +183,12 @@ describe('Puces et indices : ceux que le devis imprime vraiment', () => {
     expect(screen.queryByText(/durée de validité fixe/)).toBeNull()
   })
 
+  it('M-9 : chaque carte dit sur quels devis son texte s’imprime', async () => {
+    await ouvrir()
+    expect(screen.getAllByText('Où c’est imprimé :')).toHaveLength(4)
+    expect(screen.queryByLabelText(/Libellé performance/)).toBeNull()
+  })
+
   it('une durée fixe déjà enregistrée est signalée', async () => {
     await ouvrir({ cgv_bullets: ['Validité de l’offre : 30 jours'] })
     expect(screen.getByText(/durée de validité fixe/)).toBeInTheDocument()

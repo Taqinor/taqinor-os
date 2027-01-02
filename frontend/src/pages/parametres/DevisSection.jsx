@@ -489,9 +489,9 @@ export default function DevisSection({
                 Export DGI (facturation électronique)
               </div>
               <p className="mb-2 text-[11.5px] text-muted-foreground">
-                Interrupteur maître de la capacité DGI locale (export UBL 2.1 +
-                validateur de conformité). Désactivé par défaut : tant qu'il
-                l'est, la capacité reste totalement invisible et ne change rien.
+                Ajoute, sur vos factures, l’export au format électronique demandé par
+                les impôts (UBL 2.1), avec un contrôle du fichier. Rien n’est transmis
+                aux impôts. Désactivé : aucun bouton n’apparaît.
               </p>
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <Switch name="dgi_export_actif"
