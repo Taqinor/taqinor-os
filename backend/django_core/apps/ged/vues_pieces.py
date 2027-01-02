@@ -7,7 +7,7 @@ from rest_framework.response import Response
 
 from apps.records.openapi import cible_requete_ou_400
 from apps.records.serializers import resolve_target
-from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
+from authentication.permissions import HasPermissionOrLegacy, IsAnyRole, IsResponsableOrAdmin
 
 from . import openapi as oa
 from .a_classer import a_classer, ne_concerne_aucune_fiche
@@ -78,7 +78,7 @@ def documents_a_classer(request):
 
 @extend_schema(methods=['POST', 'DELETE'], request=None, responses={204: None})
 @api_view(['POST', 'DELETE'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([IsResponsableOrAdmin, HasPermissionOrLegacy('ged_gerer')])
 def aucune_fiche(request, pk):
     """« Ne concerne aucune fiche » : POST le dit, DELETE l'annule."""
     document = Document.objects.filter(pk=pk, company=request.user.company).first()

@@ -5,7 +5,7 @@
 
 | Demande | État |
 |---|---|
-| Contrôle CI rouge sur « Ne concerne aucune fiche » | Réparé : le document se cherche dans la société de la personne. Un **seul** contrôle était rouge ; les listes `backend-lint-fast` et `stage-names` passent |
+| Deux contrôles CI rouges sur « Ne concerne aucune fiche » | Réparés : le document se cherche dans la société de la personne, et le geste exige le droit « Classer et modifier les documents », comme le bouton à l'écran. Testé |
 | « Fichiers encore acceptés » après un dépôt | Réparé et testé : le nombre baisse après chaque envoi, y compris après « Réessayer », et le choix se ferme à 0 |
 | Garanties, étapes 1 et 2 | Part de Documents construite et testée ; demande au SAV : [demande-sav-garanties.md](demande-sav-garanties.md) |
 | Sous-traitants | Proposition : [documents-proposition-sous-traitants.md](documents-proposition-sous-traitants.md) |

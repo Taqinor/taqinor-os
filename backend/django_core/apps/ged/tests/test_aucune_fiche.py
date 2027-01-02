@@ -50,6 +50,14 @@ class AucuneFicheTests(SocieteAvecTousLesRoles):
         lien.delete()
         self.assertEqual(self.a_classer(), [self.statuts.pk])
 
+    def test_sans_le_droit_de_gerer_les_documents_c_est_refuse(self):
+        qui = self.compte('Commercial responsable')
+        self.assertEqual(self.api(qui).post(self.url).status_code, 204)
+        qui.role.permissions = [p for p in qui.role.permissions if p != 'ged_gerer']
+        qui.role.save()
+        self.assertEqual(self.api(qui).delete(self.url).status_code, 403)
+        self.assertEqual(self.donnees(), {'numero': 'RC-1', 'aucune_fiche': True})
+
     def test_qui_ne_relie_pas_ne_le_dit_pas(self):
         lecteur, responsable = self.compte('Viewer'), self.compte('Commercial responsable')
         self.assertEqual(self.api(lecteur).post(self.url).status_code, 403)
