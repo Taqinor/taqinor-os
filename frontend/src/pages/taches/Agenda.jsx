@@ -380,7 +380,7 @@ function teteJour(j, aujourdhui, capacite) {
 /** Passe visuelle n° 59 — un jour de la Semaine (iPhone) montre `max` lignes (passé : 1, sinon 3) ; le reste se dit
  *  « +{n} » au bout de la dernière (maquette agenda-semaine.html `.ag-sj-l .plus`, comme le Mois). Passe visuelle n° 8 —
  *  la visite de l'ERP (Toute la journée) ouvre la liste : icône de lieu, sans heure. */
-function LignesDuJour({ lignes, max }) {
+function LignesDuJour({ lignes, max, onOuvrir }) {
   const montrees = lignes.slice(0, max)
   const reste = lignes.length - montrees.length
   return montrees.map((t, rang) => {
@@ -406,12 +406,13 @@ function LignesDuJour({ lignes, max }) {
       )
     }
     return (
-      <span key={t.id} className={t.statut === 'fait' ? 'ag-sj-l faite' : 'ag-sj-l'}>
+      <button key={t.id} type="button" className={t.statut === 'fait' ? 'ag-sj-l tache faite' : 'ag-sj-l tache'}
+        onClick={() => { retenirApercu(t); onOuvrir(t) }}>
         <span className="h">{t.heure_debut ? t.heure_debut.slice(0, 5) : ''}</span>
         <i className="point" data-p={t.projet?.couleur || undefined} aria-hidden="true" />
         <span className="t">{t.titre}</span>
         {plus}
-      </span>
+      </button>
     )
   })
 }
@@ -434,14 +435,16 @@ function lignesSemaine(j) {
   ]
 }
 
-function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
+function SemaineListe({ jours, aujourdhui, capacite, onChoisir, onOuvrir }) {
   return (
     <div className="ag-sem chiffres mobile-seul">
       {jours.map((j) => {
         const taches = [...(j.blocs ?? []), ...(j.sans_heure ?? [])]
         return (
-          <button key={j.jour} type="button" className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
-            aria-current={j.jour === aujourdhui ? 'date' : undefined} onClick={() => onChoisir(j.jour)}>
+          <div key={j.jour} className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
+            aria-current={j.jour === aujourdhui ? 'date' : undefined}>
+            {/* TT-56 — le jour entier est un bouton posé DESSOUS les lignes de tâche (jamais un bouton dans un bouton) */}
+            <button type="button" className="ag-sj-jour" aria-label={jourLong(j.jour)} onClick={() => onChoisir(j.jour)} />
             <span className="ag-sj-date">
               <small>{ABR_JOURS[new Date(versUtc(j.jour)).getUTCDay()]}</small>
               <b>{Number(j.jour.slice(8, 10))}</b>
@@ -452,10 +455,10 @@ function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
               </span>
               {/* un jour passé dit ce qui y a été fait (« {n} faites ») : ses lignes sont ses faites */}
               {j.jour < aujourdhui
-                ? <LignesDuJour lignes={taches.filter((t) => t.statut === 'fait')} max={1} />
-                : <LignesDuJour lignes={lignesSemaine(j)} max={3} />}
+                ? <LignesDuJour lignes={taches.filter((t) => t.statut === 'fait')} max={1} onOuvrir={onOuvrir} />
+                : <LignesDuJour lignes={lignesSemaine(j)} max={3} onOuvrir={onOuvrir} />}
             </span>
-          </button>
+          </div>
         )
       })}
     </div>
@@ -553,7 +556,7 @@ function VueSemaine({
           projetsOuverts aide="Touche une tâche, puis un jour." action={<BoutonPlanifier onClick={onPlanifier} />}
         />
       </div>
-      <SemaineListe jours={jours} aujourdhui={aujourdhui} capacite={capacite} onChoisir={onChoisir} />
+      <SemaineListe jours={jours} aujourdhui={aujourdhui} capacite={capacite} onChoisir={onChoisir} onOuvrir={gestes.ouvrir} />
     </>
   )
 }

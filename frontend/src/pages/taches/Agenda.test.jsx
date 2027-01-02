@@ -246,6 +246,18 @@ describe('TCH104 — vues et navigation', () => {
     expect(screen.getByTestId('adresse').textContent).toContain('placer=1')
   })
 
+  it('TT-56 — Semaine sur iPhone : toucher une tâche ouvre sa fiche ; toucher le jour ouvre toujours le jour', async () => {
+    const { container } = monter('/taches/agenda?vue=semaine')
+    await waitFor(() => expect(container.querySelector('.ag-sem .ag-sj[aria-current="date"]')).not.toBeNull())
+    const mardi = container.querySelector('.ag-sem .ag-sj[aria-current="date"]')
+    fireEvent.click(within(mardi).getByText('Devis Settat'))
+    const id = agenda().jours[0].blocs[0].id
+    expect(screen.getByTestId('adresse').textContent).toContain(`tache=${id}`)
+    expect(screen.getByTestId('adresse').textContent).toContain('vue=semaine')
+    fireEvent.click(within(mardi).getByRole('button', { name: 'Mardi 17 novembre' }))
+    expect(screen.getByTestId('adresse').textContent).toContain('vue=jour')
+  })
+
   it('Passe visuelle n° 8 — Semaine sur iPhone : la visite de l\'ERP (Toute la journée) ouvre la liste du jour, sans heure, hors du compte', async () => {
     const { container } = monter('/taches/agenda?vue=semaine')
     await waitFor(() => expect(container.querySelector('.ag-sem .ag-sj[aria-current="date"]')).not.toBeNull())

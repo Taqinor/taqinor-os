@@ -223,8 +223,10 @@
 .tch .ag-sem { padding: 4px 8px 0; display: flex; flex-direction: column; gap: 2px; }
 .tch .ag-sj {
   display: grid; grid-template-columns: 52px 1fr; column-gap: 6px; padding: 7px 10px 7px 2px;
-  border-radius: 14px; text-align: left; width: 100%; min-height: 44px;
+  border-radius: 14px; text-align: left; width: 100%; min-height: 44px; position: relative;
 }
+.tch .ag-sj-jour { position: absolute; inset: 0; width: 100%; border-radius: inherit; }
+.tch .ag-sj button.ag-sj-l { position: relative; width: 100%; min-height: 44px; margin-top: 0; text-align: left; }
 .tch .ag-sj-date { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .tch .ag-sj-date small { font-size: var(--tch-taille-meta); font-weight: 400; color: var(--tch-texte-doux); line-height: 1rem; }
 .tch .ag-sj-date b {
