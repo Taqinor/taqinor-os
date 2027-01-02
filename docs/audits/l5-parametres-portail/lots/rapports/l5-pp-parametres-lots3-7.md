@@ -62,6 +62,60 @@ TP-02, champs « Jalon » : aucun ne dépasse à 390, 360 et 320 px sur cette br
 
 **Gardes rouges hors de nos fichiers** : Notifications (`HeuresNotification` : clé `company`, suppression en cascade, `envois.py::relayer` sans filtre de société active), Documents (`LierDialog.jsx` lit la page 1, deux blocs recopiés, 11 dettes périmées dans `palier_seul_dette.txt`), Portail (`invitation_verifier.json`). À l'assemblage : carte de l'assistant, empreinte CODEMAP, fichiers de test neufs à citer.
 
+## Deux parcours joués dans la vraie application (02/01/2027)
+
+Un Directeur monte une société vide, puis un Directeur et un Commercial responsable vivent une semaine de petits changements, à 1440 et 390 px. 36 constats (M et S ; M-3 retiré), dont six vus par les deux. Après correction, l'application a été reconstruite et les gestes rejoués.
+
+**Corrigés, chacun avec son test ou son rejeu**
+
+| n° | gravité | ce qui n'allait pas | commit | avant |
+|---|---|---|---|---|
+| M-0 | bloquant | Modifier une puce des conditions imprimait « 30 jours » à côté de la vraie date de validité | 1c2d2bd3b9 | [vue](captures-semaine/M-00.jpg) |
+| S-8 | bloquant | Messages & relances à deux : la seconde personne effaçait la première sans le dire | c8bdb3c5cb | [vue](captures-semaine/S-08.jpg) |
+| M-8, S-13 | gênant | Six onglets se quittaient sans avertir, saisie perdue | c8bdb3c5cb | [vue](captures-semaine/M-08.jpg) |
+| M-1 | gênant | Un RIB de 7 chiffres était accepté | 1c8e1f80a5 | [vue](captures-semaine/M-01.jpg) |
+| S-1 | gênant | L’alerte « RIB changé » ouvrait la page du mot de passe | be9935a5b1 | [vue](captures-semaine/S-01.jpg) |
+| S-2 | gênant | La recherche menait à un champ resté replié | 5354109739 | [vue](captures-semaine/S-02.jpg) |
+| S-3 | gênant | Commercial responsable : ajouts proposés dans Stock puis refusés | 5a587f47d8 | [vue](captures-semaine/S-03.jpg) |
+| S-4 | gênant | Quatre onglets laissaient taper sans pouvoir enregistrer | 5a587f47d8 | [vue](captures-semaine/S-04.jpg) |
+| S-5 | gênant | Onglets montrés puis refusés, comme une panne | 5a587f47d8 | [vue](captures-semaine/S-05.jpg) |
+| M-4 | gênant | Refus écrits avec des noms techniques | d4c95ee853 | [vue](captures-semaine/M-04.jpg) |
+| S-9, M-10 | gênant | Journal : ni quelle personne, ni quel rôle ; listes et codes bruts | d4c95ee853, 06f24d1fad | [vue](captures-semaine/M-10.jpg) |
+| M-9 | gênant | Textes saisis absents du devis résidentiel. Mesuré sur 28 PDF : chaque carte dit où son texte s’imprime ; « Libellé performance », imprimé nulle part, est retiré de l’écran | a74a0b5e2b | [vue](captures-semaine/M-09.jpg) |
+| M-12, S-18 | gênant | Carte de la société illisible à 390 px | a74a0b5e2b | [vue](captures-semaine/M-12.jpg) |
+| M-13, S-17 | gênant | Noms de statuts coupés à 390 px | a74a0b5e2b | [vue](captures-semaine/M-13.jpg) |
+| M-17 | gênant | Une automatisation demandait d’écrire du JSON : étape, statut, personne et texte se choisissent | d4fd036e43 | [vue](captures-semaine/M-17.jpg) |
+| M-2 | mineur | Faux bouton « Aperçu PDF » | 5354109739 | [vue](captures-semaine/M-02.jpg) |
+| M-7 | mineur | « Aucun membre » alors que le chef est coché | 06f24d1fad | [vue](captures-semaine/M-07.jpg) |
+| M-15 | mineur | Noms de variables du serveur dans Email et Devis | a74a0b5e2b | [vue](captures-semaine/M-15.jpg) |
+| M-18 | mineur | Notifications : « Admin / Responsable / Normal » pris pour des rôles ; carrés vides | d4fd036e43 | [vue](captures-semaine/M-18.jpg) |
+| S-10 | mineur | Renommer un statut écrivait sept lignes au journal | d4c95ee853 | [vue](captures-semaine/S-09.jpg) |
+| S-11 | mineur | Un fichier étranger passait pour une configuration identique | d4c95ee853 | [vue](captures-semaine/S-11.jpg) |
+| S-12 | mineur | Codes dans l’aperçu d’import | d4c95ee853 | [vue](captures-semaine/S-12.jpg) |
+| S-15 | mineur | « Network Error » en anglais | d4fd036e43 | [vue](captures-semaine/S-15.jpg) |
+| S-16 | mineur | La même erreur affichée deux fois | d4fd036e43 | [vue](captures-semaine/S-16.jpg) |
+| sans n° | mineur | Une accolade orpheline s’imprimait telle quelle sur le devis : refusée, avec les mots possibles | a74a0b5e2b | [vue](captures-semaine/apres-1440.jpg) |
+
+**Rejoué en direct aux deux tailles** ([1440](captures-semaine/apres-1440.jpg), [390](captures-semaine/apres-390.jpg)) : M-1, S-1, S-2, M-8 et S-13 (six onglets et le bouton Retour), M-9, accolade, M-12, M-13, M-15, M-17, M-18, S-15, S-16, menu et champs figés du Commercial responsable, journal sans code. À 1440 seulement : S-8. À 390 seulement : M-7. **Tenus par leurs tests seulement** : M-0, M-4, S-10, S-11, S-12. Sans test propre : M-12, M-13, M-15 (vus à l'écran).
+
+**À faire par la session Rôles**
+
+- M-5 : prénom et nom saisis à la création n'apparaissent ni dans la liste ni dans la fiche ([vue](captures-semaine/M-05.jpg)). `UsersManagement.jsx`.
+- M-6, S-6 : une centaine de droits en codes sous « Autres », et aucun message après « Mettre à jour » ([vue](captures-semaine/M-06.jpg)). `RolesManagement.jsx`, `features/admin/permissionModules`.
+- M-14 : colonne « Permissions » coupée à 390 px ([vue](captures-semaine/M-14.jpg)).
+- M-11 : équipes, départements et fonctions s'enregistrent sans ligne au journal. Les trois types d'équipe passent par `authentication/equipes_structure.py` : une seule écriture là suffit.
+
+**Fichiers communs à toute l'application, non touchés**
+
+- M-16, S-7 : cases de 18 × 44 px au téléphone ([vue](captures-semaine/M-16.jpg)). Cause probable : `styles/deploy/01-base.css` impose 44 px de haut à tout `button`, donc aux cases ; exclure `[role=checkbox]` et `[role=switch]`.
+- S-14 : le bandeau « les changements seront synchronisés au retour de la connexion » est faux hors des écrans de terrain ([vue](captures-semaine/S-14.jpg)). `ui/OfflineState.jsx`. Texte proposé : « Hors ligne. Gardez la page ouverte et enregistrez de nouveau au retour de la connexion. »
+
+**À la session Ventes** : badge de validité, garanties et « Bon pour accord » ne s'impriment pas sur le devis résidentiel de trois pages. « Libellé performance » n'est lu par aucun rendu.
+
+**Laissé tel quel** : le journal montre le RIB entier (le Directeur doit pouvoir le vérifier) ; une règle d'automatisation écrit deux lignes au journal, c'est voulu (NTEXT36).
+
+**À vérifier en production** : M-0 a pu laisser « 30 jours » ou un délai fixe dans les conditions enregistrées. Paramètres → Modèles de documents le signale désormais.
+
 ## Tâches faites
 
 | tâche | commit |
@@ -125,6 +179,8 @@ Déjà rouges sur `pr3-lots` seul, pas à nous :
 - Le test de TP-48 ne voit pas un e-mail écrit en dur dans une vue existante.
 
 ## Questions au fondateur
+
+Toutes ont reçu leur réponse (D-PP-36 à 48, plus haut), sauf Q0, transmise à la session Ventes (`demande-ventes-gel-reglages-envoi.md`). Les deux parcours n'en ouvrent aucune nouvelle.
 
 | n° | question | choix | conseil |
 |---|---|---|---|
