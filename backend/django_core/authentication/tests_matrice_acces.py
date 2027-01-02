@@ -238,6 +238,137 @@ class MatriceAccesTests(_Societe):
                 self.assertEqual((fiche.status_code, fiche.data['totp_enabled']), (200, vu))
 
 
+@override_settings(COMPTE_SANS_ROLE_REFUSE=True)
+class CompteSansRoleTests(_Societe):
+    """REP-3 (décidé le 02/01/2027) — un compte de l'équipe sans rôle ne voit
+    rien, quel que soit son ancien palier ; les autres sortes de comptes
+    continuent. Le réglage est allumé partout sauf sous les essais."""
+
+    def _sans_role(self, username='ancien', palier='admin', **plus):
+        return User.objects.create_user(
+            username=username, password=MDP, company=self.co, role_legacy=palier, **plus)
+
+    def _lecture(self, api, adresse='stock/produits/'):
+        return api.get(A + adresse)
+
+    def test_toutes_les_adresses_connues_refusent(self):
+        """Chaque route de l'application protégée par la connexion de l'équipe,
+        liste comme fiche, dans chacun de ses verbes de lecture ou d'écriture."""
+        import re
+
+        from django.urls import Resolver404, resolve
+        from drf_spectacular.generators import EndpointEnumerator
+
+        from authentication.cookie_auth import CookieJWTAuthentication
+        from authentication.permissions import VUES_ADMISES_SANS_ROLE
+        api = self._entrer(self._sans_role())
+        ouvertes, essayees = [], 0
+        for chemin, _regex, verbe, vue in EndpointEnumerator().get_api_endpoints():
+            classe = vue.cls
+            classes = vue.initkwargs.get('authentication_classes', classe.authentication_classes)
+            if (CookieJWTAuthentication not in classes
+                    or f'{classe.__module__}.{classe.__qualname__}' in VUES_ADMISES_SANS_ROLE):
+                continue
+            adresse = re.sub(r'{[^}]+}', '1', chemin)
+            try:
+                if getattr(resolve(adresse).func, 'cls', None) is not classe:
+                    continue  # « 1 » mène à une autre vue, essayée sous son adresse
+            except Resolver404:
+                continue  # « 1 » n'est pas une valeur admise ici
+            resp = getattr(api, verbe.lower())(adresse, {}, format='json')
+            essayees += 1
+            code = resp.data.get('code') if isinstance(getattr(resp, 'data', None), dict) else None
+            if (resp.status_code, code) != (403, 'compte_sans_role'):
+                ouvertes.append((verbe, chemin, resp.status_code, code))
+        self.assertGreater(essayees, 1000)
+        self.assertEqual(ouvertes, [])
+
+    def test_chaque_ancien_palier_est_refuse(self):
+        for palier in ('normal', 'responsable', 'admin'):
+            with self.subTest(palier=palier):
+                api = self._entrer(self._sans_role(f'ancien-{palier}', palier))
+                for adresse in ('stock/produits/', 'ventes/devis/', 'users/', 'auth/sessions/'):
+                    resp = self._lecture(api, adresse)
+                    self.assertEqual((resp.status_code, resp.data['code']), (403, 'compte_sans_role'))
+
+    def test_il_sait_qui_il_est_et_peut_sortir(self):
+        api = self._entrer(self._sans_role())
+        moi = api.get(f'{A}auth/me/')
+        self.assertEqual((moi.status_code, moi.data['role'], moi.data['permissions']), (200, None, []))
+        self.assertEqual(api.post(f'{A}auth/token/refresh/').status_code, 200)
+        self.assertEqual(api.post(f'{A}auth/change-password/', {
+            'current_password': MDP, 'new_password': 'Panneaux-du-toit-2028'},
+            format='json').status_code, 200)
+        api = APIClient()
+        api.post(f'{A}token/', {'username': 'ancien', 'password': 'Panneaux-du-toit-2028'}, format='json')
+        self.assertEqual(api.post(f'{A}auth/logout/').status_code, 200)
+
+    def test_un_role_donne_ouvre_aussitot_un_role_retire_ferme(self):
+        compte = self._sans_role()
+        api = self._entrer(compte)
+        for role, attendu in ((self.libre, 200), (None, 403), (self.libre, 200)):
+            User.objects.filter(pk=compte.pk).update(role=role)
+            self.assertEqual(self._lecture(api).status_code, attendu)
+
+    def test_les_comptes_du_portail_continuent(self):
+        """Client, fournisseur, partenaire : avec leur rôle du portail, ou sans."""
+        for portee in ('portail_client', 'portail_fournisseur', 'portail_partenaire'):
+            for role in (self._role(portee, ['portail_client_acces']), None):
+                with self.subTest(portee=portee, role=bool(role)):
+                    compte = User.objects.create_user(
+                        username=f'{portee}-{bool(role)}', password=MDP, company=self.co,
+                        role=role, portee=portee)
+                    resp = self._entrer(compte).get(f'{A}identity/trusted-devices/')
+                    self.assertEqual(resp.status_code, 200, resp.data)
+
+    def test_le_super_administrateur_continue(self):
+        for societe in (self.co, None):
+            with self.subTest(societe=societe):
+                compte = User.objects.create_superuser(
+                    username=f'super-{bool(societe)}', password=MDP, company=societe)
+                self.assertEqual(self._entrer(compte).get(f'{A}companies/').status_code, 200)
+
+    def test_le_support_garde_ses_seuls_ecrans(self):
+        api = self._entrer(self._sans_role('support', 'normal', is_taqinor_support=True))
+        self.assertEqual(api.get(f'{A}adminops/impersonation/').status_code, 200)
+        resp = self._lecture(api)
+        # Pas le code qui arrête son écran : il a le sien.
+        self.assertEqual((resp.status_code, resp.data.get('code')), (403, None))
+
+    def test_un_role_dans_une_seconde_societe(self):
+        """Sans rôle chez soi : rien, mais on peut passer là où on en a un."""
+        from authentication.models import AppartenanceSociete
+        compte = self._sans_role()
+        AppartenanceSociete.objects.create(
+            user=compte, company=self.ailleurs, role=self._role('Là-bas', ['stock_voir'], self.ailleurs))
+        api = self._entrer(compte)
+        self.assertEqual(self._lecture(api).status_code, 403)
+        self.assertEqual(api.post(
+            f'{A}auth/switch-company/', {'company_id': self.ailleurs.pk}, format='json').status_code, 200)
+        self.assertEqual(self._lecture(api).status_code, 200)
+
+    def test_un_compte_cree_ou_dont_on_retire_le_role_en_garde_un(self):
+        api = self._entrer(self.patron)
+        cree = api.post(f'{A}users/', {
+            'username': 'neuf', 'password': MDP, 'email': 'n@x.ma'}, format='json')
+        retire = api.patch(f'{A}users/{self.cible.pk}/', {'role': None}, format='json')
+        for resp, code in ((cree, 201), (retire, 200)):
+            self.assertEqual((resp.status_code, resp.data['role_nom']), (code, 'Utilisateur'))
+
+    def test_allume_hors_des_essais_et_sans_variable_d_environnement(self):
+        import os
+        import subprocess
+        import sys
+
+        from django.conf import settings
+        sortie = subprocess.run(
+            [sys.executable, '-c', 'from django.conf import settings; print(settings.COMPTE_SANS_ROLE_REFUSE)'],
+            capture_output=True, text=True, cwd=settings.BASE_DIR, timeout=120,
+            env={c: v for c, v in os.environ.items() if c != 'PYTEST_CURRENT_TEST'}
+            | {'COMPTE_SANS_ROLE_REFUSE': '0'})
+        self.assertEqual(sortie.stdout.strip().splitlines()[-1:], ['True'], sortie.stderr[-500:])
+
+
 class JetonsEtLiensTests(_Societe):
     """Durée, usage unique et fin de chaque jeton ou lien remis à une personne."""
 

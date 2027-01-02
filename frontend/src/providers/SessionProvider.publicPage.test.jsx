@@ -331,6 +331,19 @@ describe('société suspendue pendant le travail', () => {
     expect(screen.queryByText(TITRE_MODALE)).toBeNull()
   })
 
+  it("sans rôle : l'écran dit à qui en demander un, garde la page et sait réessayer (REP-3)", async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma' } }))
+    monterAvecStore()
+    api.defaults.adapter = refuser({ code: 'compte_sans_role', detail: 'x' })
+    await expect(api.get('/crm/leads/')).rejects.toBeTruthy()
+    expect(await screen.findByText("Votre compte n'a pas encore de rôle")).toBeTruthy()
+    expect(screen.getByText(/Demandez-en un à un administrateur/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Votre compte est toujours sans rôle.')).toBeTruthy()
+    expect(screen.getByText('contenu public')).toBeTruthy()
+  })
+
   it("un refus de droit ordinaire n'arrête rien", async () => {
     store.dispatch(setCredentials({ user: { username: 'salma' } }))
     monterAvecStore()

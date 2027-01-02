@@ -570,6 +570,12 @@ describe('Login — application rouverte après la fin de l’accès', () => {
     expect(screen.getByText(/L'accès de votre société est suspendu/)).toBeInTheDocument()
   })
 
+  it('dit que le compte n’a pas encore de rôle (REP-3)', () => {
+    signalerArret(refus('compte_sans_role'))
+    renderLogin()
+    expect(screen.getByText(/Votre compte n'a pas encore de rôle/)).toBeInTheDocument()
+  })
+
   it('une séance simplement finie ne dit rien, et une connexion réussie efface la phrase', async () => {
     signalerArret(refus('token_not_valid'))
     const { unmount } = renderLogin()

@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 class IsTaqinorSupport(BasePermission):
     """Réservé au staff support de l'éditeur (NTADM22). Superuser = support."""
     message = "Réservé au staff support de l'éditeur."
+    admet_support_sans_role = True  # REP-3
 
     def has_permission(self, request, view):
         user = request.user

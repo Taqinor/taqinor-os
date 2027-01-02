@@ -19,17 +19,26 @@ const TEXTES = {
     suite: "Vous ne pouvez plus rien lire ni enregistrer ici. Si c'est une erreur, prévenez la personne "
       + 'qui gère votre accès.',
   },
+  compte_sans_role: { // REP-3
+    titre: "Votre compte n'a pas encore de rôle",
+    suite: 'Demandez-en un à un administrateur. Dès qu\'il vous est donné, appuyez sur « Réessayer ».',
+  },
+}
+const ENCORE = {
+  societe_suspendue: "L'accès est toujours suspendu.",
+  compte_sans_role: 'Votre compte est toujours sans rôle.',
 }
 
 /* La société est suspendue, ou le compte fermé, pendant que quelqu'un
    travaille : l'écran s'arrête et dit pourquoi. Une société rouverte laisse
-   repartir sur place ; un compte fermé n'a plus de séance à reprendre. */
+   repartir sur place, un rôle donné aussi (page rechargée : tout le menu change) ;
+   un compte fermé n'a plus de séance à reprendre. */
 export function AccesArrete() {
   const [raison, setRaison] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [reponse, setReponse] = useState('')
   const dispatch = useDispatch()
-  const suspendue = raison === 'societe_suspendue'
+  const reversible = raison in ENCORE
 
   useEffect(() => {
     const arreter = (e) => setRaison(e.detail)
@@ -40,7 +49,11 @@ export function AccesArrete() {
     }
   }, [])
 
-  const reprendre = () => { noterAccesRouvert(); setRaison(null) }
+  const reprendre = () => {
+    if (raison === 'compte_sans_role') { window.location.reload(); return }
+    noterAccesRouvert()
+    setRaison(null)
+  }
 
   const reessayer = async () => {
     setOccupe(true)
@@ -49,7 +62,7 @@ export function AccesArrete() {
       await api.get('/notifications/notifications/unread-count/', { suppressErrorToast: true })
       reprendre()
     } catch (err) {
-      if (raisonDArret(err)) setReponse("L'accès est toujours suspendu.")
+      if (raisonDArret(err)) setReponse(ENCORE[raisonDArret(err)] ?? '')
       else if (err?.response) reprendre() // un autre refus : la société, elle, est rouverte
       else setReponse('Le serveur ne répond pas. Vérifiez votre connexion internet.')
     } finally { setOccupe(false) }
@@ -69,12 +82,12 @@ export function AccesArrete() {
           <DialogTitle>{TEXTES[raison].titre}</DialogTitle>
           <DialogDescription>{TEXTES[raison].suite}</DialogDescription>
         </DialogHeader>
-        {suspendue && <p role="status" className="min-h-5 text-sm text-foreground">{reponse}</p>}
+        {reversible && <p role="status" className="min-h-5 text-sm text-foreground">{reponse}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant={suspendue ? 'ghost' : 'default'} className="min-h-11" disabled={occupe} onClick={sortir}>
-            {suspendue ? 'Se déconnecter' : 'Aller à la page de connexion'}
+          <Button type="button" variant={reversible ? 'ghost' : 'default'} className="min-h-11" disabled={occupe} onClick={sortir}>
+            {reversible ? 'Se déconnecter' : 'Aller à la page de connexion'}
           </Button>
-          {suspendue && (
+          {reversible && (
             <Button type="button" className="min-h-11" disabled={occupe} onClick={reessayer}>Réessayer</Button>
           )}
         </div>
