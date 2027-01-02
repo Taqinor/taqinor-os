@@ -69,7 +69,7 @@ const TROIS = () => [
   }),
 ]
 
-// L5F-167 — 50 lignes d'abord, les 200 du palier juste après l'affichage.
+// L5F-167 — les lignes de l'écran d'abord, les 200 du palier juste après l'affichage.
 const toutPose = (nombre = 200) => waitFor(
   () => expect(document.querySelectorAll('tr.lv-row')).toHaveLength(nombre), { timeout: 20000 })
 
@@ -358,10 +358,10 @@ describe('ListView — « Tout sélectionner » et groupes repliés', () => {
 })
 
 describe('ListView — « Charger plus »', () => {
-  it('50 lignes posées d’abord, 200 juste après, puis le reste au clic', async () => {
+  it('les lignes de l’écran d’abord, 200 juste après, puis le reste au clic', async () => {
     const user = userEvent.setup()
     rendre(Array.from({ length: 205 }, (_, i) => lead(i + 1)))
-    expect(document.querySelectorAll('tr.lv-row')).toHaveLength(50)
+    expect(document.querySelectorAll('tr.lv-row')).toHaveLength(Math.ceil(window.innerHeight / 36))
     await toutPose()
     await user.click(screen.getByText('Voir les 5 autres sans rien de prévu'))
     expect(document.querySelectorAll('tr.lv-row')).toHaveLength(205)
@@ -444,7 +444,8 @@ describe('ListView — structure du tableau', () => {
     const origine = globalThis.ResizeObserver
     globalThis.ResizeObserver = class {
       constructor(rappel) { this.rappel = rappel }
-      observe(cible) { if (cible.tagName === 'THEAD') remesurer = this.rappel }
+      // Comme le vrai : une première mesure dès l'observation.
+      observe(cible) { if (cible.tagName === 'THEAD') { remesurer = this.rappel; remesurer() } }
       unobserve() {}
       disconnect() {}
     }
@@ -567,9 +568,10 @@ describe('ListView — plafond d’affichage', () => {
     const onRefetch = vi.fn()
     const reseau = vi.spyOn(globalThis, 'fetch')
     rendre(BEAUCOUP(), { onToggleSelect: vi.fn(), onToggleAll, onRefetch })
-    await toutPose()
     fireEvent.click(screen.getByLabelText('Tout sélectionner'))
+    // Cliqué alors que seules les lignes de l'écran sont posées : tout le palier est pris.
     expect(onToggleAll.mock.calls[0][0]).toHaveLength(200)
+    await toutPose()
     await user.click(screen.getByText('Voir 1 autre sans rien de prévu'))
     expect(montees()).toHaveLength(201)
     expect(onRefetch).not.toHaveBeenCalled()

@@ -494,6 +494,39 @@ function checkModulePreloads(distDir) {
   return { violations, preloadCount: preloads.length }
 }
 
+// L5F-247 — la liste ci-dessus ne lit que les `<link>` : un morceau lourd IMPORTÉ par l'entrée y
+// échappait, et toutes les pages chargeaient `roof-tool` (696 Ko). On suit donc les imports
+// statiques, depuis l'entrée et depuis la liste des leads.
+const INTERDITS_AU_CHARGEMENT = {
+  entree: ['pdfjs-dist', 'roof-tool', 'ao-studio', 'generateCategoricalChart'],
+  'LeadsPage-': ['roof-tool', 'ao-studio', 'LeadWorkspace-', 'DevisGenerator-'],
+}
+function checkImportsStatiques(distDir, jsFiles) {
+  const indexPath = path.join(distDir, 'index.html')
+  const entree = existsSync(indexPath)
+    && readFileSync(indexPath, 'utf8').match(/<script[^>]*type="module"[^>]*src="[^"]*\/([^"/]+\.js)"/)?.[1]
+  const violations = []
+  for (const [depart, interdits] of Object.entries(INTERDITS_AU_CHARGEMENT)) {
+    const premier = depart === 'entree' ? entree : jsFiles.find((f) => f.startsWith(depart))
+    if (!premier || !jsFiles.includes(premier)) continue
+    const venuDe = new Map([[premier, null]])
+    for (const fichier of venuDe.keys()) {
+      const code = readFileSync(path.join(distDir, 'assets', fichier), 'utf8')
+      for (const [, cible] of code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g)) {
+        if (jsFiles.includes(cible) && !venuDe.has(cible)) venuDe.set(cible, fichier)
+      }
+    }
+    for (const fichier of venuDe.keys()) {
+      const lourd = interdits.find((n) => fichier.startsWith(n))
+      if (lourd) {
+        violations.push(`  - chargement: ${premier} importe "${fichier}" (par ${venuDe.get(fichier)}) avant `
+          + 'd’afficher quoi que ce soit — le charger par `import()`.')
+      }
+    }
+  }
+  return violations
+}
+
 function parseArgs(argv) {
   const out = { dist: 'dist' }
   for (const arg of argv) {
@@ -565,6 +598,7 @@ export function checkBundleBudget(distDir) {
   }
   const { violations: preloadViolations, preloadCount } = checkModulePreloads(distDir)
   violations.push(...preloadViolations)
+  violations.push(...checkImportsStatiques(distDir, jsFiles))
 
   return { violations, totalKb, perFile, chunkCount, preloadCount }
 }

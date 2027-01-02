@@ -913,12 +913,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   test.describe(`Carte, ${viewport.width} px : rien de coupé`, () => {
     test.use({ viewport })
 
-    test('« Casablanca · Résidentiel · 6,5 kWc » entier', async ({ page }) => {
+    test('« Casablanca · Résidentiel · 6,5 kWc » sur une ligne, nom de 27 caractères entier', async ({ page }) => {
       await page.route(/\/crm\/leads\/\?/, async (route) => {
         const reponse = await route.fetch()
         const corps = await reponse.json()
         corps.results = (corps.results ?? []).map((l) => ({
-          ...l, ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
+          ...l, nom: 'Benjelloun Essai Abdelkarim', prenom: '', societe: '',
+          ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
         }))
         Object.assign(corps, { count: corps.results.length, next: null })
         await route.fulfill({ response: reponse, json: corps })
@@ -926,7 +927,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       await ouvrirLeads(page, 'kanban')
       const lieu = page.locator('.kb-card-lieu').first()
       await expect(lieu).toContainText('6,5')
-      expect(await lieu.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true)
+      expect(await lieu.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientHeight <= 17)).toBe(true)
+      const nom = page.locator('.kb-card-name').first()
+      expect(await nom.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
     })
   })
 }

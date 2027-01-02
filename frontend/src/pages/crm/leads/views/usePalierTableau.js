@@ -11,9 +11,9 @@ import { LIST_RETOUR_KEY, REPERE_MS, lireSession, ligneVisible } from './memoire
    d'être. 200 monte tout jusqu'à 200 leads — la très grande majorité des
    pipelines — et borne le pire cas. */
 const LIST_RENDER_CAP = 200
-// L5F-167 — les lignes posées tout de suite : plus que le plus grand écran n'en montre. Les autres
+// L5F-167 — les lignes posées tout de suite : celles que l'écran montre (38 px l'une). Les autres
 // suivent juste après l'affichage : les 200 d'un coup retardaient la bascule depuis « Par étape ».
-const LIGNES_IMMEDIATES = 50
+const lignesImmediates = () => Math.max(20, Math.ceil(window.innerHeight / 36))
 
 export default function usePalierTableau({
   sort, tri, listGroup, filtres, crees, sorted, ordonnes, sections,
@@ -38,8 +38,9 @@ export default function usePalierTableau({
     })
     return () => { cancelAnimationFrame(image); clearTimeout(apres) }
   }, [pose])
-  const entier = pose || sorted.length <= LIGNES_IMMEDIATES
-  const limiteRendu = entier ? palierChoisi : LIGNES_IMMEDIATES
+  const [premieres] = useState(lignesImmediates)
+  const entier = pose || sorted.length <= premieres
+  const limiteRendu = entier ? palierChoisi : premieres
   // Un retour commence au montage ou à la fermeture de la fiche, et ne sert qu'une fois.
   const retourAttendu = useRef(true)
   const finirRetour = () => {
@@ -120,5 +121,5 @@ export default function usePalierTableau({
     const t = setTimeout(() => setRepereId(null), REPERE_MS)
     return () => clearTimeout(t)
   }, [repereId])
-  return { limiteRendu, rendus, restants, montees, chargerPlus, voirPlus, repereId }
+  return { limiteRendu, palier: palierChoisi, rendus, restants, montees, chargerPlus, voirPlus, repereId }
 }
