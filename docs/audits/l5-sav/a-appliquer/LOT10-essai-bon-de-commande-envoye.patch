@@ -1,0 +1,19 @@
+--- a/frontend/e2e/acceptation/asav.spec.js
++++ b/frontend/e2e/acceptation/asav.spec.js
+@@ -457,6 +457,16 @@
+     t.contrats.push(c.id)
+     expect(c.expire, 'contrat échu au-delà de la grâce').toBe(true)
+     const client = { id: inst.client }
++    // « Matériel commandé » exige un bon de commande fournisseur envoyé (ACHT1531).
++    const fournisseur = await lireJson(await page.request.post(`${API_DJANGO}/stock/fournisseurs/`, {
++      data: { nom: uniq('ACC Fournisseur SAV') },
++    }), 'fournisseur')
++    const besoin = await lireJson(await page.request.post(`${INST}/chantiers/${inst.id}/commander-besoin/`, {
++      data: { fournisseur: fournisseur.id },
++    }), 'bon de commande du chantier')
++    for (const bon of besoin.bons_commande) {
++      await lireJson(await page.request.post(`${API_DJANGO}/stock/bons-commande-fournisseur/${bon.id}/envoyer/`), 'bon envoyé')
++    }
+     for (const statut of ['materiel_commande', 'planifie', 'en_cours', 'installe', 'receptionne']) {
+       const pas = await page.request.patch(`${INST}/chantiers/${inst.id}/`, { data: { statut } })
+       if (!pas.ok()) nonCouvert(`passage « ${statut} » refusé (${pas.status()} ${(await pas.text()).slice(0, 200)})`)

@@ -1,0 +1,35 @@
+diff --git a/frontend/e2e/acceptation/asav.spec.js b/frontend/e2e/acceptation/asav.spec.js
+index 519bba202b..e6c23aa2b5 100644
+--- a/frontend/e2e/acceptation/asav.spec.js
++++ b/frontend/e2e/acceptation/asav.spec.js
+@@ -55,9 +55,9 @@ async function creerClient(request, t, tag = 'ACC SAV') {
+   return c
+ }
+ 
+-async function creerProduit(request, t, { garantieMois = 8, prix = '5000.00' } = {}) {
++async function creerProduit(request, t, { garantieMois = 8, prix = '5000.00', nom = 'ACC Onduleur' } = {}) {
+   const p = await lireJson(await request.post(`${API_DJANGO}/stock/produits/`, {
+-    data: { nom: uniq('ACC Onduleur'), prix_vente: prix, garantie_mois: garantieMois },
++    data: { nom: uniq(nom), prix_vente: prix, garantie_mois: garantieMois },
+   }), 'produit')
+   t.produits.push(p.id)
+   return p
+@@ -133,6 +133,8 @@ async function chantierAvecInterventionTerminee(request, tech, t, client) {
+ // Lead → devis d'une ligne → accepté → chantier (patron `chantiers.spec.js`).
+ async function chantierDepuisDevis(request, t) {
+   const produit = await creerProduit(request, t, { prix: '1000.00' })
++  // Sans panneau, le devis annonce une économie nulle : `audit_coherence` le signale (P121.1).
++  const panneau = await creerProduit(request, t, { prix: '1100.00', nom: 'ACC Panneau 550W' })
+   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
+     data: {
+       nom: uniq('ACC SAV Reception'), ville: 'Casablanca', telephone: telephoneMobileUnique(),
+@@ -147,6 +149,9 @@ async function chantierDepuisDevis(request, t) {
+       lignes: [{
+         produit: produit.id, designation: `Onduleur réseau ${produit.nom}`, quantite: '2.00', prix_unitaire: '1000.00',
+         remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre: 0,
++      }, {
++        produit: panneau.id, designation: panneau.nom, quantite: '6.00', prix_unitaire: '1100.00',
++        remise: '0.00', taux_tva: '10.00', type_ligne: 'produit', ordre: 1,
+       }],
+     },
+   }), 'lignes du devis')
