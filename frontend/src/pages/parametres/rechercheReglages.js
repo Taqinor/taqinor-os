@@ -9,7 +9,7 @@
 // Les gardes : `rechercheReglages.test.js` (40 recherches, et chaque endroit
 // existe bien dans les écrans).
 import { idBloc, sansAccents } from './ancres'
-import { TOUS_LES_ONGLETS } from './peConstants'
+import { TOUS_LES_ONGLETS, PRESTATIONS_CI, DOC_TYPES } from './peConstants'
 
 const bloc = (titre) => `#${idBloc(titre)}`
 const libre = (aria) => `[aria-label="${aria}"]`
@@ -134,6 +134,11 @@ export const SETTINGS_SEARCH_INDEX = [
     ['#pe-repere-gasoil_litre-valeur', 'Prix du litre de gasoil', 'gasoil, diesel, carburant'],
     ['#prestations-ci', 'Prestations commerce et industrie', 'études et ingénierie, pose, raccordement, transport, prix au kwc, industriel'],
     ['#pe-bande-ci-min_ht', 'Bande de prix au kWc (commerce et industrie)', 'contrôle du prix, prix au kwc, source et date de la bande de prix'],
+    // Un bloc replié par prestation et par pièce : la recherche l'ouvre.
+    ...PRESTATIONS_CI.map(([cle, libelle]) => [
+      `#pe-ci-${cle}-fixe_ht`, `Forfait : ${libelle}`, 'forfait commerce et industrie']),
+    ...DOC_TYPES.map(([cle, libelle]) => [
+      `#pe-prefixe-${cle}`, `Préfixe : ${libelle}`, 'largeur du numéro, réinitialisation']),
   ] },
   { tab: 'documents', mots: 'modèles de documents, textes du devis', reglages: [
     [bloc('Conditions générales du devis'), 'Conditions générales du devis', 'cgv, conditions de vente, texte du devis'],

@@ -23,6 +23,8 @@ vi.mock('../../api/stockApi', () => ({ default: { getPretDevisCi } }))
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import DevisSection from './DevisSection'
+import { searchSettings } from './rechercheReglages'
+import viserChamp from './viserChamp'
 import { formDevisBase } from '../../test/fixtures/devisSectionForm'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import ventesApi from '../../api/ventesApi'
@@ -283,6 +285,24 @@ describe('Contrôle du prix au kWc et numérotation repliés', () => {
     expect(screen.getByTestId('erreur-bande_prix_kwc_ci')).toHaveTextContent('minimum dépasse')
     expect(resume('pe-prefixe-avoir').closest('details').open).toBe(true)
     expect(resume('pe-prefixe-devis').closest('details').open).toBe(false)
+  })
+})
+
+describe('La recherche des réglages ouvre le bloc qui range le champ', () => {
+  it.each([
+    ['pompage', 'gasoil', 'pe-repere-gasoil_litre-valeur'],
+    ['pompage (heures)', 'heures de pompage', 'pe-pump-hours'],
+    ['prestation', 'forfait pose des modules', 'pe-ci-pose_modules-fixe_ht'],
+    ['contrôle du prix', 'bande de prix au kwc', 'pe-bande-ci-min_ht'],
+    ['numérotation', 'préfixe facture', 'pe-prefixe-facture'],
+  ])('%s', (_bloc, recherche, id) => {
+    rendre()
+    const { champs } = searchSettings(recherche).find(r => r.tab === 'devis')
+    expect(champs[0]).toBe(`#${id}`)
+    const vise = document.getElementById(id)
+    expect(vise.closest('details').open).toBe(false)
+    viserChamp(champs[0])
+    expect(vise.closest('details').open).toBe(true)
   })
 })
 
