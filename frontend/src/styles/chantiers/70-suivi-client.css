@@ -30,8 +30,6 @@
    pleine, coupée en haut et en bas, sans défilement horizontal) ; jamais dans l'aperçu. */
 .chantiers-v2.ch-suivi { box-shadow: 0 0 0 100vmax var(--ch-fond); clip-path: inset(0 -100vmax); }
 .chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { box-shadow: none; clip-path: none; }
-/* PT-11 — dans l'espace client (« Mes chantiers »), la page de suivi est une carte
-   parmi d'autres : sa hauteur est celle de son contenu, son fond s'arrête à ses bords. */
 /* … et aucun bloc ne rétrécit pour tenir dans l'écran */
 .chantiers-v2.ch-suivi > * { flex-shrink: 0; }
 .chantiers-v2 .ch-suivi__entete {
@@ -495,6 +493,8 @@
 }
 .chantiers-v2 .ch-suivi__lien-mort-note > svg { flex: none; }
 .chantiers-v2 .ch-suivi__lien-mort-note + .ch-suivi__lien-mort-suite { margin-bottom: auto; }
+/* PT-11 — dans l'espace client (« Mes chantiers »), la page de suivi est une carte
+   parmi d'autres : sa hauteur est celle de son contenu, son fond s'arrête à ses bords. */
 .ch-suivi-espace .chantiers-v2.ch-suivi { min-height: 0; max-width: 560px; padding: 0; background: transparent; box-shadow: none; clip-path: none; }
 .ch-suivi-espace .chantiers-v2 .ch-suivi__contact { position: static; flex-wrap: wrap; margin: 0; border-radius: 16px; }
 @media (max-width: 430px) { .ch-suivi-espace .chantiers-v2 .ch-suivi__qui { flex: 1 0 100%; } }

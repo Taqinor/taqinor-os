@@ -165,6 +165,13 @@ describe('Login — champs reliés et clavier', () => {
     expect(screen.getByText(/La personne qui gère Taqinor dans votre\s+entreprise vous envoie une invitation/))
       .toBeInTheDocument()
   })
+
+  it('PT-10 — un client sans accès lit de contacter le bureau, sans délai promis', () => {
+    renderLogin()
+    const phrase = screen.getByText(/Vous êtes client et votre accès ne marche plus/)
+    expect(phrase).toHaveTextContent('Contactez-nous, nous vous en renvoyons un.')
+    expect(phrase).not.toHaveTextContent(/heure|jour|minute|rapidement|vite/)
+  })
 })
 
 // TR-13 — le refus est dit sous le champ, avec ce qu'il faut faire.
