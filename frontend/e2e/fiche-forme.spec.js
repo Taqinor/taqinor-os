@@ -695,9 +695,15 @@ test.describe('la fiche par son adresse au téléphone', () => {
   })
 
   test('la carte « La fiche » ne bouge plus après son premier affichage', async ({ page }) => {
-    // Les étapes arrivent après la fiche : la réponse est la vraie, seulement retardée.
+    const images = (n) => page.evaluate((total) => new Promise((fin) => {
+      let reste = total
+      const suivante = () => { reste -= 1; if (reste > 0) requestAnimationFrame(suivante); else fin() }
+      requestAnimationFrame(suivante)
+    }), n)
+    // Les étapes arrivent après la fiche : la réponse est la vraie, rendue une fois la carte montée.
     await page.route(/\/crm\/relance-etapes\/\?.*lead=/, async (route) => {
-      await new Promise((fin) => { setTimeout(fin, 1200) })
+      await page.locator('.lw-body--edit .lw-bas').first().waitFor({ state: 'attached' })
+      await images(10)
       await route.continue()
     })
     // Un relevé à chaque image où la carte se voit (jamais sous la couche d’attente).
@@ -713,7 +719,7 @@ test.describe('la fiche par son adresse au téléphone', () => {
     await page.goto(`/crm/leads/${leadId}`)
     await expect(page.locator(`${CORPS} .lw-action .cs-action__titre`)).toBeVisible()
     await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
-    await page.evaluate(() => new Promise((fin) => { setTimeout(fin, 500) }))
+    await images(30)
     expect(await page.evaluate(() => [...window.__carte])).toHaveLength(1)
   })
 
