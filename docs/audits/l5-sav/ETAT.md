@@ -6,12 +6,13 @@
 Branche : `l5-sav/campagne`, à jour sur origin. **Aucune PR ouverte** (règle : une seule à la fois pour toute la
 campagne ; la 1823 a été fermée par le poste, qui la rouvre à son tour). **Rien n'est fusionné ni déployé.**
 
-### Les deux lots de la branche
+### Les trois lots de la branche
 
 | Lot | Jusqu'au commit | Contenu | Peut partir ? |
 |---|---|---|---|
 | 1 | `4130c8f3f8` | Corrections prouvées par les tests, sans nouvel écran | Oui, quand vient le tour du SAV, si la CI est verte |
-| 2 | la suite | Nouveaux écrans et routes | **Non : le poste le prouve d'abord à l'écran** |
+| 2 | `5afefd5722` | Nouveaux écrans et routes | **Non : le poste le prouve d'abord à l'écran** |
+| 3 | la suite | Ce que les 22 réponses débloquent ; migration `0078` (champs facultatifs, rien de modifié ni supprimé) | **Non : même preuve à l'écran, le lot 2 d'abord** |
 
 Pour livrer le lot 1 seul : partir de `4130c8f3f8`. Avant la PR du lot 2, appliquer les correctifs ci-dessous.
 
@@ -39,6 +40,26 @@ interdit ; « Ma file » ouvre le bon ticket ; commentaires faux corrigés.
 | Équipement | Historique de l'appareil et état de supervision | XS-F15, F26 |
 | Pages publiques | Lien mort, appareil retiré et panne réseau distingués ; nom de la société lu du serveur | XS-F18, B5, B6, S9 |
 | Serveur | Garantie du rapport jugée à l'ouverture ; devis de réparation avec les pièces ; compte de portail refusé comme technicien | XS-F13, F12 |
+
+### Lot 3 : ce que chaque réponse a construit
+
+| Réponse | À l'écran | Éteint ou vide tant que |
+|---|---|---|
+| D1, D18 | Brouillon WhatsApp proposé (demande reçue, rouverte, rendez-vous posé, déplacé, annulé) ; repris depuis « Suivi client » s'il était retenu la nuit | Reda n'a pas écrit les textes : Paramètres SAV, « Messages au client » |
+| D2 | Page publique : étapes datées, raison d'une attente, prochaine date, téléphone ; lien éteint 90 jours après la clôture ; QR : type d'appareil seul | |
+| D3, D17 | « Qui paie ? » en trois lignes, décidé par un responsable avec un motif ; deux dates de garantie | |
+| D4 | Retour au fabricant : étapes, pièces attendues, échéances, relance | les papiers du distributeur ne sont pas saisis |
+| D5 | « On attend » et « Revoir le » ; le délai court toujours, sauf quand on attend le client | |
+| D6 | Fiche d'entretien courte, par type | les points ne sont pas écrits avec le technicien |
+| D7, D8 | Le technicien saisit relevés et arrêts ; il lit contrats et retours sans prix ni bouton d'écriture | |
+| D9 | Alarme « résolue » à la main, case proposée à la clôture (décochée) | |
+| D10 | Ligne « main-d'œuvre, à chiffrer » avec le temps relevé | |
+| D11 | Brouillon de clôture gardé sur le téléphone | |
+| D12 | Paliers d'escalade parqués derrière un interrupteur éteint | |
+| D13, D14 | Notés seulement, rien à construire | |
+| D15, D16 | Une panne après la pose n'est plus une récidive ; affectation automatique des seules demandes de clients | |
+| D19 | Appareil emporté puis rendu : deux reçus PDF, jours comptés ; aucun mot sur la loi | |
+| D21, D22 | « Réglé à distance » dès « Nouveau » ; le technicien voit les appareils des chantiers de ses tickets | |
 
 ### Mesuré sur un vrai ERP (Django + écrans, base de démonstration, dans le conteneur)
 
@@ -68,7 +89,7 @@ interdit ; « Ma file » ouvre le bon ticket ; commentaires faux corrigés.
 | Branche fusionnée à blanc avec `main` du soir (53 commits de plus) | sans conflit ; serveur 1 330 sur 1 330, écrans 404 sur 404, `lint-imports` 23 tenues |
 | CI GitHub | **jamais rendue en entier** : pas de PR ouverte |
 
-Base de test : tables créées depuis les modèles, sans jouer les migrations. Le SAV n'ajoute aucune migration.
+Base de test : tables créées depuis les modèles, sans jouer les migrations. La migration `0078` du lot 3 n'est donc pas jouée par ces tests.
 
 ### Essais complets dans un navigateur (serveur réel, correctifs appliqués)
 Joués sur `main` et sur le lot 2 : `ux-bulk-edit-undo`, `asav`, `asav2`, `asav5`, `apub2`, `adrg3`, `aerr5` ; et, pour les
@@ -97,26 +118,37 @@ ses pièces soient enregistrées ; elles partent maintenant d'abord, et un éche
 - La date de tournée posée en lot ne laisse pas de ligne dans l'historique (l'action d'un seul ticket non plus).
 - Les comptes s'affichent par leur identifiant, comme partout dans l'ERP.
 - « Qui détient l'accès » à la supervision : aucune donnée en base, donc non affiché.
-- « Réglé à distance » n'apparaît pas sur un ticket « Nouveau » : D21.
-- Un technicien sans le chantier ne voit que l'appareil déjà lié : D22.
 - Le serveur ne vérifie pas que l'appareil choisi appartient au chantier choisi (l'écran, si).
+
+### Limites connues du lot 3
+- Brouillon de clôture : photos et pièces ne survivent pas à un rechargement, le reste si.
+- Un ticket créé par l'API publique n'est pas affecté automatiquement.
+- Contrat sans quota : la couverture reste « à confirmer », exprès, alors que le modèle dit « illimité ».
+- La trace d'une alarme résolue à la clôture n'est que dans l'historique du ticket.
+- **À trancher** : un technicien limité à son équipe lit tous les contrats et retours de la société (sans prix), alors
+  que la fiche de l'appareil du même chantier lui est fermée. D8 ne dit pas la portée ; laissé ouvert.
 
 ### Ce qui attend le poste, dans l'ordre
 1. Lot 1 : rouvrir la PR à son tour, laisser la CI juger.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), appliquer les correctifs, puis PR.
-3. Poser les 22 décisions en une fois : `decisions-a-poser.md`, images dans `maquettes/Choix.html`.
+3. Lot 3 : rejouer à l'écran les gestes du tableau « Lot 3 », la migration `0078` sur une vraie base, puis PR.
 4. Déposer ces lignes dans le plan de leur propriétaire (les claims sont refusées à une session cloud, erreur 403) :
    - CRM : la recherche de client ne cherche que par nom et ICE ; ajouter le téléphone (06…, +212…, avec espaces).
    - Records (`views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
    - Chantiers : pas de filtre `?client=` sur la liste des chantiers ; signature sur place dans `pages/interventions`.
    - Système de design : bordures des jetons à 1,3 à 1,6 pour 1 sur blanc, sous le 3 pour 1 demandé (XS-B2).
+   - Ventes : `create_devis_pour_ticket` laisse tomber une ligne sans produit (main-d'œuvre) ; facturer ligne par ligne,
+     pour suivre les trois lignes de couverture quand elles diffèrent.
+   - Chantiers : un filtre `types=` au sélecteur des interventions (pose et dépannage le même jour).
+   - Reporting : `resolution_a_distance` est calculé par le SAV et affiché nulle part.
    - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
-5. Branche `l5-sav/a-prouver` : n'en garder que l'affectation automatique, après D16. Le reste est dans le lot 2.
+5. Branche `l5-sav/a-prouver` : tout est repris dans les lots 2 et 3, elle peut être effacée par le poste.
 
 ### Ce qui attend le fondateur
-- Les 22 décisions, recommandation en premier. Les écrans qui en dépendent sont dessinés, pas construits.
+- Écrire ses cinq textes « Messages au client » (rien ne part avant).
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
+- Les points de la fiche d'entretien, avec son technicien (D6).
 
 ### Relancer l'ERP dans un conteneur (marche le 01/01/2027)
 Postgres avec `vector`, Redis (`config set save ""`, sinon il écrit `dump.rdb` dans le dépôt), un stockage S3 de
