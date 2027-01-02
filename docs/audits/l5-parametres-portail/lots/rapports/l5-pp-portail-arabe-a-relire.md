@@ -282,3 +282,6 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Avant la signature de votre devis DEV-…. | <span dir="rtl">قبل توقيع عرض السعر DEV-….</span> | |
 | À régler | <span dir="rtl">للأداء</span> | |
 | Votre lien reste valable. | <span dir="rtl">رابطكم ما زال صالحًا.</span> | |
+| Votre installation | <span dir="rtl">تركيبكم</span> | |
+| Suivre votre chantier | <span dir="rtl">تتبع ورشتكم</span> | |
+| Suivre ou signaler une panne | <span dir="rtl">تتبع التركيب أو الإبلاغ عن عطل</span> | |

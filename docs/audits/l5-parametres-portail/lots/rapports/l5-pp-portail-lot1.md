@@ -2,6 +2,19 @@
 
 Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune dépendance. Migrations : voir « Après les réponses ».
 
+## Questions au fondateur encore ouvertes (regroupées, 02/01/2027)
+| | Question | Options | Conseillé |
+|---|---|---|---|
+| I | Le bureau peut-il choisir la raison d'une date dépassée (météo, matériel, client absent) ? | 1. non, la phrase neutre suffit (fait) ; 2. oui, liste courte | **1** pour commencer |
+| J | Le portail à onglets doit-il montrer les pannes signalées par lien ? | 1. oui, dans le compteur et l'onglet SAV ; 2. non, retirer le compteur ; 3. laisser | **1** : sinon le client lit « 0 » alors que sa panne est ouverte |
+| K | Un contact du client qui ne doit pas voir les montants : que lui donne-t-on ? | 1. seulement le lien de suivi ; 2. un rôle « sans montants » dans le portail à onglets | **1** : il existe déjà |
+| L | Chantier annulé, facture non réglée : que voit le client ? | 1. la facture reste due jusqu'à l'avoir, et le bureau est prévenu ; 2. elle disparaît tout de suite | **1** : seule une décision du bureau change ce qui est dû |
+| M | Qui voit « Liens envoyés » ? | 1. responsables et Directeur (fait) ; 2. aussi la commerciale, pour ses clients | **2**, sans les liens « Votre dossier » (D-PP-20) |
+| N | Un client réglé en arabe reçoit-il ses messages en arabe ? | 1. oui, relus avec les pages arabes puis allumés ensemble ; 2. non | **1** : sinon un message français ouvre une page arabe |
+| O | Une seule page de suivi pour le client ? | 1. oui, celle de l'ERP, ouverte aussi par le devis signé ; 2. garder les deux | **1** : c'est là qu'il signale une panne. « Votre dossier » y mène déjà (PAR-4) |
+
+Aucune question nouvelle à ce tour.
+
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
 | PT-15 et lien refait par le bureau | fait | a761489487 | 3 tests `test_pt15_*` (`installations/tests_suivi_client_lien.py`) ; ancienne règle remise : 1 rouge |
@@ -430,6 +443,89 @@ J à N attendent toujours. Tâches décidées de mon lot : aucune restante (le r
 ### Vérifié, et limites
 - Django `apps.portail` : 600 tests OK. `core` : 6 rouges, les mêmes sans ma modification (pas de Redis sur ce poste, générateurs d'application). Schéma de l'API et `backend-lint-fast` : OK après N2.
 - Chromium seulement, aucun vrai message envoyé, aucun téléphone réel. L'arabe attend sa relecture (huit phrases ajoutées).
+
+## Profondeur : ce que le client ne comprenait pas, accessibilité, poids, sécurité (02/01/2027)
+
+Quatre commits : `d748354d23` (SEC), `7c7de7249d` (PAR-4, PAR-5), `9bbbd66aef` (A11Y-11 à 14), `a2f131b9bb` (POI-1).
+
+### 1. « Ce qu'un client ne comprenait pas seul »
+| Constat du parcours | Suite |
+|---|---|
+| « Votre dossier » ne menait ni au suivi ni à l'endroit où signaler une panne | **corrigé, PAR-4** : bloc « Votre installation », une ligne par chantier (lieu dit s'il y en a plusieurs) ; « Suivre votre chantier », puis « Suivre ou signaler une panne » une fois l'installation en service. Seul un lien déjà remis et encore ouvert est servi : aucun n'est créé, un lien coupé ne revient pas. Capture 23 |
+| Virement annoncé : l'étiquette « À régler » contredisait « Virement en vérification » | **corrigé, PAR-5** (capture 23) |
+| Devis : « Et après ? » encore annoncé après la signature, « Demander une modification » après la signature, restes de français en arabe, créneaux perdus, faux « n'a pas abouti » | page de la proposition : **demandes à Ventes** ci-dessous |
+| Deux pages de suivi | question O |
+| Page de la panne | **demande à SAV** |
+| Suivi arrêté à « Réception avec vous » sans PV signé | voulu (`suivi_client.py`) |
+| Dates et « Choisir un fichier » dans la langue du téléphone | rien à faire : c'est le navigateur |
+
+PAR-4 suit D-CHL5-47 : le dossier mène au suivi, jamais l'inverse. Il appelle `suivi_client._jeton_servi`, que `whatsapp_client.py` appelle déjà ; **demande à Chantiers** : lui donner un nom public.
+
+### 2. Accessibilité
+Contrôlé au navigateur : dossier (lecture, paiement, virement, devis), lien mort et demande envoyée, invitation ouverte et morte, connexion, 13 pages à onglets ; clair, sombre, arabe (pages par lien et invitation), doigt, texte à 200 %, clavier seul. Après correction : axe sans constat, aucune cible sous 44 px, aucun texte coupé à 200 %.
+
+| Règle | Avant | Maintenant | Test (`accessibilite.test.jsx`) |
+|---|---|---|---|
+| 44 px au doigt (A11Y-11) | champs et boutons de 40 px (onglets, invitation, connexion au compte), « Voir le devis (PDF) » 32 px, fichier 23 px, téléphone de la société plus petit sur tablette | 44 px ou plus partout | `A11Y-11` |
+| Clavier après un geste (A11Y-12) | retour en haut de page après : inviter, révoquer, déposer, envoyer une demande, ouvrir un suivi ou une preuve, signer un devis | le clavier va à la réponse, au contenu ouvert ou à la carte du devis signé | trois tests `A11Y-12` |
+| Contraste | « c'est envoyé » en vert clair, sous 4,5:1 sur fond blanc | vert foncé de la charte | `A11Y-12`, premier |
+| Noms au lecteur d'écran (A11Y-13) | « Accepter », « Payer », « Refuser », « Révoquer » répétés sans dire quoi | chaque bouton est décrit par sa référence, son chantier ou l'e-mail ; l'équipe, les contrats et les livraisons sont de vraies listes | deux tests `A11Y-13` |
+| Texte à 200 % (A11Y-14) | « J'ai effectué le virement » et les références sortaient de la carte ; le RIB tenait sur quatre lignes (capture 24) | tout passe à la ligne, « Copier » va sous sa valeur | `A11Y-14` |
+
+En arabe, les noms lus à l'écran sont en arabe ; restent en lettres latines les noms propres, références, montants et « WhatsApp ».
+
+### 3. Poids et vitesse (version de production, 50 Ko/s, 400 ms, sans cache)
+| Page | Avant ce tour | Maintenant | Avec la demande à `vite.config.js` |
+|---|---|---|---|
+| Votre dossier | 1 625 Ko, 119 fichiers, texte à 36,9 s | 1 618 Ko, 119 fichiers | 923 Ko, 119 fichiers, **23,0 s** |
+| Lien mort | 1 624 Ko, 119, 36,9 s | 1 617 Ko, 119 | 921 Ko, 119, 23,0 s |
+| Invitation | 1 608 Ko, 113 | 1 608 Ko, 113 | 913 Ko, 113 |
+| Suivi | 1 628 Ko, 119 | 1 620 Ko, 119 | 925 Ko, 119 |
+
+- **Fait, POI-1** : les phrases arabes (7 Ko) ne se téléchargent que pour qui les demande ; en attendant, ou si elles n'arrivent pas, la page est en français (`PageBilingue.test.jsx`).
+- **Ma part est petite** : la page « Votre dossier » pèse 6 Ko. Le reste est le socle de l'ERP, chargé avant toute page : outil de toiture 696 Ko, feuille de style 211 Ko, tableaux, icônes, journal des problèmes.
+- **Images** : aucune au premier chargement hors le logo de la société (borné à 160 x 32). Les vignettes du suivi passent déjà par un aperçu réduit ; les photos ne se chargent qu'en approchant ou à l'appui.
+
+### 4. Sécurité : chaque route publique de mon module
+Règles communes aux routes « dossier » : jeton de 256 bits tiré au hasard, 30 jours (D-PP-12), un seul ouvert par client. Lien coupé, expiré, client effacé ou société fermée : 404 partout. Plafond par adresse, compté avant même de regarder le jeton. Réponse jamais gardée ni indexée. Tests communs, tous dans `test_securite_liens.py` :
+**[durée, coupure]** `test_coupe_expire_anonymise_ou_societe_fermee_tout_se_ferme` ; **[plafond]** `test_chaque_route_a_son_plafond_meme_pour_un_jeton_devine` ; **[réponse]** `test_aucune_reponse_n_est_gardee_ni_indexee` ; **[journal]** `test_le_jeton_ne_s_ecrit_dans_aucun_journal`.
+
+| Route (`/api/django/public/portail/…`) | Ce que le jeton ouvre | Durée, et après la coupure | Plafond | Ce qui est noté |
+|---|---|---|---|---|
+| `dossier/<jeton>/` | nom, à faire, chantiers, devis, factures, documents, garanties de CE client : `test_le_client_lit_ses_factures_et_annonce_son_virement`, `test_par4_le_dossier_mene_au_suivi_deja_remis_et_a_lui_seul` | [durée, coupure] ; `test_un_lien_ferme_ou_expire_n_ouvre_plus_rien` | 60/min [plafond] | première et dernière ouverture : `test_lien_document_virement_et_reponse_au_devis` |
+| `…/factures/<id>/pdf/` | le PDF d'une facture du client, jamais d'un autre : `test_le_client_lit_ses_factures_et_annonce_son_virement` | [durée, coupure] | 10/min [plafond] | document ouvert : même test que ci-dessus |
+| `…/factures/<id>/virement-effectue/` | un avis au bureau, jamais un paiement : `test_avis_avec_recu_tache_du_bureau_et_facture_toujours_due` | [durée, coupure] | 10/min [plafond] ; un avis à la fois : `test_un_seul_avis_a_la_fois_puis_le_bureau_traite` | date, montant, reçu, tâche du bureau |
+| `…/devis/<id>/reponse/` | une demande ou un refus, sans changer le statut : `test_modification_puis_refus_notes_et_annonces_sans_changer_le_statut` | [durée, coupure] | 10/min [plafond] | la réponse, au devis et à l'activité du client |
+| `…/documents/<type>/<id>/` | un document du client : `test_chaque_fichier_s_ouvre_et_jamais_celui_d_un_autre_client` | [durée, coupure] | 20/min [plafond] | document ouvert |
+| `…/nouveau-lien/` | rien : même réponse, dossier connu ou non (`test_la_reponse_ne_dit_jamais_si_le_dossier_existe`) | fait pour un lien mort ; client effacé : `test_un_client_anonymise_ne_cree_rien` | 10/min [plafond] ; une tâche à la fois : `test_un_lien_expire_redemande_puis_refait` | une tâche au bureau |
+| `invitations/verifier/` | société, langue : ni e-mail ni rôle | 7 jours ; coupure : `InvitationCoupeeTests` (4 tests) | 60/h [plafond] | rien |
+| `invitations/accepter/` | un compte du même client, une seule fois : `test_accepter_cree_un_2e_compte_lie_au_meme_client`, `test_deux_envois_a_la_fois_un_seul_compte` | idem ; `test_accepter_invitation_expiree_echoue`, `test_accepter_invitation_revoquee_echoue` | 20/h [plafond] | compte créé, invitation acceptée |
+| `theme/` | pas de jeton : la marque du domaine, rien d'autre (`test_la_charge_utile_ne_porte_que_la_marque`) | société fermée : `test_le_domaine_d_une_societe_fermee_ne_mene_a_rien` | 60/min [plafond] | rien |
+| `portail/fournisseurs/candidature/` | pas de jeton : un fournisseur en attente (`test_le_corps_ne_peut_pas_s_auto_valider`) | société fermée : même test que `theme/` | 10/h : `test_onzieme_candidature_de_l_heure_refusee` (neuf) | la candidature, en attente |
+
+`test_chaque_route_publique_est_dans_le_tableau` rougit si une route publique s'ajoute sans passer par ces contrôles.
+
+Trous trouvés et fermés (rouges avant, verts après) :
+- **SEC-1** : l'accès du client coupé, son invitation restait ouverte et créait un compte ;
+- **SEC-2** : le jeton d'invitation était dans l'adresse envoyée au serveur, donc dans ses journaux ; il est maintenant après « # ». Les liens déjà partis marchent encore ;
+- **SEC-3** : deux envois simultanés de la même invitation : le second reçoit maintenant la réponse « lien plus valable » (il n'y a jamais eu deux comptes) ;
+- **SEC-4** : client effacé à sa demande, son compte du portail restait actif ;
+- **SEC-5** : la demande d'un nouveau lien répondait sans interdire la mise en mémoire ; une société fermée montrait encore sa marque.
+
+À savoir : le jeton est en clair en base (le bureau doit pouvoir recopier le lien), comme celui du suivi ; l'e-mail d'un collaborateur reste sur son compte fermé après l'effacement du client.
+
+### 5. Demandes précises aux propriétaires
+- **Serveur (nginx, Caddy), la plus importante** : le jeton de « Votre dossier » s'écrit **en clair** dans les journaux d'accès. Dans `frontend/nginx.conf` (lignes 13 et 18), `backend/nginx/nginx.conf` (lignes 113 et 126) et les deux lignes `regexp` de `backend/caddy/Caddyfile`, ajouter `dossier` au groupe `(?:intervention-rapport|intervention|photo-client)`. Mesuré en rejouant les deux motifs nginx : `/intervention/…` est masqué ; `/dossier/…` et `/api/django/public/portail/dossier/…` ne le sont pas. Même constat pour `/suivi/`, `/acte/`, `/payer/`, `/pre-visite/`, `/proposition/`, `/rdv/` et `/e/`, chez leurs propriétaires. Gardes : `scripts/tests/test_nginx_cache_control.py`, `test_caddyfile_adep103_relais.py`.
+- **`frontend/vite.config.js`** : la ligne déjà proposée au tour précédent (`manualChunks`, chunk `demarrage`). Remesurée : 1 618 → 923 Ko, 36,9 → 23,0 s, pour **toutes** les pages de l'ERP.
+- **Socle (`components/ShellGlobal.jsx`, `main.jsx`)** : une page ouverte par lien charge 119 fichiers, presque tous du socle, et installe en plus l'application hors ligne (890 fichiers). Ne pas monter `PwaPrompts` sur ces pages.
+- **Ventes, `apps/web/src/pages/proposition/[...token].astro`** : après la signature, retirer « Demander une modification » et mettre « Et après ? » au passé ; traduire les restes de français ; rendre le créneau perdu ; ne plus dire « n'a pas abouti » quand la signature est passée.
+- **SAV, `TicketSuiviPage.jsx`** : le titre de l'onglet du navigateur est « Votre espace en ligne » ; dire « Votre demande ».
+- **Chantiers, `suivi_client.py`** : nom public pour `_jeton_servi` (PAR-4).
+
+### 6. Vérifié, et limites
+- Django `apps.portail` : 612 tests OK, plus le nouveau. `vitest` (portail, liens, pages publiques, SAV, routeur) : 661 verts. Les 59 gardes de `backend-lint-fast`, la forme du code, le schéma de l'API, les formes de réponse et le budget de la version de production : OK.
+- **Tâches décidées de mon lot : il n'en reste pas.**
+- Chromium seulement, ni vrai lecteur d'écran ni vrai téléphone : les noms et le focus sont lus dans le navigateur, pas entendus. L'espace à onglets reste en français (D-PP-28). Trois phrases arabes ajoutées à la liste de relecture.
 
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
