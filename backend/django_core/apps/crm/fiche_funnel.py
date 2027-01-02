@@ -581,8 +581,11 @@ def _corps_whatsapp_en_masse(lead, tpl, corps_direct=''):
 def avancer_stage_lead_vers(lead, user, stage_cible):
     """XMKT19 — avance ``lead`` vers ``stage_cible`` (clé canonique
     STAGES.py, jamais hardcodée par l'appelant). Refuse un recul (même règle
-    que le bulk edit, ``_bulk_stage_allowed``). Renvoie True si appliqué.
+    que le bulk edit, ``_bulk_stage_allowed``) et Signé → Froid. Renvoie True
+    si appliqué.
     """
+    if (lead.stage, stage_cible) == (stages.SIGNED, stages.COLD):
+        return False
     if not _bulk_stage_allowed(lead.stage, stage_cible):
         return False
     ancien = lead.stage
@@ -734,10 +737,18 @@ def refus_lead_jamais_contacte(nombre=None):
 
 #: Demande 1 du suivi (01/01/2027) — la mise au Froid d'une fiche signée
 #: dés-accepterait son devis et annulerait son chantier sans le dire. Refusée
-#: depuis la fiche ; le lot et l'API publique gardent la règle du 08/10/2026.
+#: sur TOUS les chemins depuis le 02/01/2027 : fiche, lot, API publique, moteur.
 REFUS_FROID_FICHE_SIGNEE = (
     "Cette fiche est signée : elle ne passe pas au Froid. Revenez d'abord sur "
     "la signature en choisissant une autre étape.")
+
+
+def refus_fiches_signees(nombre):
+    """La phrase d'un LOT : combien de fiches signées sont écartées, et pourquoi."""
+    debut = ('1 fiche signée est écartée : elle ne passe' if nombre == 1 else
+             f'{nombre} fiches signées sont écartées : elles ne passent')
+    return (f"{debut} pas au Froid. Revenez d'abord sur la signature en "
+            'choisissant une autre étape.')
 
 
 def refus_mise_au_froid(lead, raison):
@@ -781,6 +792,8 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
         raise ValueError(f'Raison de parcage inconnue : {raison!r}.')
     if etat == 'standby' and jusqu_au is None:
         raise ValueError('Un parcage en standby exige une date de reprise.')
+    if etat != 'standby' and lead.stage == stages.SIGNED:
+        raise ParcRefuse(REFUS_FROID_FICHE_SIGNEE)
     jusqu_au = jusqu_au if etat == 'standby' else None
     ancienne = lead.parc_raison
     # CADV72 — rejouer le MÊME parcage sur un lead déjà rangé n'écrit aucune

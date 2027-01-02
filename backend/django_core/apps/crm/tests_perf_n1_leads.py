@@ -630,6 +630,18 @@ class TestLecturesDeLaFicheLegeres(TestCase):
         self.assertEqual(
             [(c['nb_devis'], c['nb_chantiers']) for c in resp.data], [(3, 0)])
 
+    def test_la_pastille_sert_le_devis_accepte_puis_le_plus_recent(self):
+        from apps.ventes.models import Devis
+        plus_recent = Devis.objects.filter(lead=self.lead).order_by(
+            '-date_creation', '-id').first()
+        servi = self._lire(self.base)[0].data['conception']['devis']
+        self.assertEqual(servi['id'], plus_recent.pk)
+        accepte = Devis.objects.filter(lead=self.lead).order_by(
+            'date_creation', 'id').first()
+        Devis.objects.filter(pk=accepte.pk).update(statut=Devis.Statut.ACCEPTE)
+        servi = self._lire(self.base)[0].data['conception']['devis']
+        self.assertEqual((servi['id'], servi['statut']), (accepte.pk, 'accepte'))
+
     def test_la_fiche_dit_qu_un_calcul_est_en_cours(self):
         from unittest import mock
 
