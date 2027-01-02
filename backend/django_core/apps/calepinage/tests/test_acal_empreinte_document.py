@@ -102,7 +102,7 @@ class EmpreinteDocumentPureTest(SimpleTestCase):
             'activeAreaId', 'scene',
             'zones[].geometry.solarAccess.computedAt',
             'consumption.source.saisi_le',
-            'plafondsNumerotation'})  # suite ACAL1720
+            'plafondsNumerotation', 'memoireNumerotation'})  # suite ACAL1720, D-ACAL-427
 
     def test_volatiles_hors_empreinte(self):
         self.assertEqual(empreinte_document(D0),

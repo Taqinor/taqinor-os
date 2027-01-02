@@ -307,6 +307,73 @@ class PlafondsNumerotationTest(SimpleTestCase):
         self.assertNotEqual(empreinte_document(change), empreinte_document(sans))
 
 
+class MemoireNumerotationTest(SimpleTestCase):
+    """ACAL1720 (D-ACAL-427) — `memoireNumerotation` : par pan câblé à la main, emplacement → numéro des places
+    quittées. Même statut que `plafondsNumerotation` : validée par la porte réelle, hors des empreintes, gardée
+    quand un document en remplace un autre."""
+
+    @staticmethod
+    def _doc(numeros, memoire=None):
+        document = {'version': 2, 'zones': [{'id': 'P', 'geometry': {'panels': [
+            {'cx': i * 1.2, 'cy': 0.0, 'n': n} for i, n in enumerate(numeros)]}}]}
+        if memoire is not None:
+            document['memoireNumerotation'] = {'P': memoire}
+        return document
+
+    def _avec_memoire(self, memoire):
+        document = document_numerote()
+        document['memoireNumerotation'] = {document['zones'][0]['id']: memoire}
+        return document
+
+    def test_la_memoire_passe_la_porte_et_un_numero_faux_nomme_le_champ(self):
+        valider_document(self._avec_memoire({'40:30': 13, '250:30': 14}))
+        pan = document_numerote()['zones'][0]['id']
+        for valeur in (0, 1.5, '13'):
+            with self.subTest(valeur=valeur):
+                with self.assertRaises(ImportLayoutRefuse) as capture:
+                    valider_document(self._avec_memoire({'40:30': valeur}))
+                self.assertEqual(capture.exception.champ, f'memoireNumerotation.{pan}.40:30')
+
+    def test_la_memoire_ne_bouge_aucune_empreinte(self):
+        from apps.calepinage.services.layout import empreinte_document
+        from apps.ventes.domain.geometrie import layout_hash
+
+        sans, avec = document_numerote(), self._avec_memoire({'40:30': 13})
+        self.assertEqual(layout_hash(avec), layout_hash(sans))
+        self.assertEqual(empreinte_document(avec), empreinte_document(sans))
+
+    def test_paysage_portrait_paysage_la_version_restauree_garde_les_numeros_des_places_quittees(self):
+        """Portrait 1…3, puis Paysage (13, 14 ; les places Portrait en mémoire) : restaurer la version Portrait ne
+        perd pas les numéros des places Paysage, qui retrouveront 13 et 14 à leur retour."""
+        from apps.calepinage.services.layout import avec_plafonds_gardes
+
+        portrait = self._doc([1, 2, 3])
+        paysage = self._doc([13, 14], memoire={'0:0': 1, '120:0': 2, '240:0': 3})
+        rendu = avec_plafonds_gardes(paysage, portrait)
+        # 1, 2, 3 sont de nouveau posés : ils sortent de la mémoire. Rien d'autre n'y était.
+        self.assertNotIn('memoireNumerotation', rendu)
+        self.assertEqual(rendu['plafondsNumerotation'], {'P': 14})
+        # La mémoire du document remplacé suit quand ses numéros ne sont pas posés dans l'entrant…
+        courant = self._doc([1, 2, 3], memoire={'40:30': 13, '250:30': 14})
+        rendu = avec_plafonds_gardes(courant, self._doc([1, 2]))
+        self.assertEqual(rendu['memoireNumerotation'], {'P': {'40:30': 13, '250:30': 14}})
+        # … et celle de l'entrant est gardée ; à place égale, le document remplacé (le plus récent) fait foi.
+        entrant = self._doc([1, 2], memoire={'40:30': 21, '900:0': 22})
+        rendu = avec_plafonds_gardes(courant, entrant)
+        self.assertEqual(rendu['memoireNumerotation'], {'P': {'40:30': 13, '250:30': 14, '900:0': 22}})
+        self.assertEqual(entrant['memoireNumerotation'], {'P': {'40:30': 21, '900:0': 22}})  # jamais modifié
+
+    def test_un_pan_disparu_ou_une_memoire_illisible_ne_suit_pas(self):
+        from apps.calepinage.services.layout import avec_plafonds_gardes
+
+        courant = self._doc([1, 2, 3], memoire={'40:30': 13})
+        courant['memoireNumerotation'].update({'Q': {'0:0': 5}, 'R': 'x'})
+        rendu = avec_plafonds_gardes(courant, self._doc([1, 2]))
+        self.assertEqual(rendu['memoireNumerotation'], {'P': {'40:30': 13}})
+        entrant = self._doc([1, 2, 3])
+        self.assertIs(avec_plafonds_gardes(self._doc([1, 2, 3]), entrant), entrant)
+
+
 class PlafondsGardesAuRemplacementTest(SimpleTestCase):
     """Revue lot 8 (suite ACAL1720) — ``layout.avec_plafonds_gardes`` : un
     document qui en REMPLACE un autre (version restaurée, variante retenue)

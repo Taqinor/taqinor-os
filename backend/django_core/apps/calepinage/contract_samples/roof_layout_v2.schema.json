@@ -290,6 +290,18 @@
         "minimum": 1
       },
       "x-hors-exemple": true
+    },
+    "memoireNumerotation": {
+      "description": "ACAL1720 (D-ACAL-427) — par identifiant de pan CÂBLÉ À LA MAIN, emplacement (`roofPro11/numerotation.ts::cleEmplacement`, centimètres `x:y`) → numéro de module (`panels[].n`) des places QUITTÉES : une place qui retrouve sa pose d'avant retrouve son numéro (Paysage → Portrait → Paysage), même après enregistrement et réouverture. Écrite par l'atelier, retirée quand elle est vide. OPTIONNELLE. Tenue de compte, pas une conception : même statut que `plafondsNumerotation` (volatile de l'empreinte « document », hors `CLES_IMPRIMEES`), gardée quand un document en remplace un autre (`services/layout.py::avec_plafonds_gardes`).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "x-hors-exemple": true
     }
   },
   "$defs": {
