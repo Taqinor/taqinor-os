@@ -90,7 +90,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
 | `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
-| `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure | remind [me] [date] at heure | `rappel` (§1.6) |
+| `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure ; [avec un] rappel / rappelle-moi N min (heures) avant (N en chiffres ou en lettres) ; « rappelle-moi » en fin de ligne ; « rappelle-moi de … » en tête | remind [me] [date] at heure ; remind me en fin de ligne | `rappel` (§1.6) |
 
 Ambiguïtés tranchées : « 5/6 » = 5 juin (jamais 6 mai, même en anglais : choix Maroc) ; « 2h » = durée, « à 2h » =
 heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pour 15h » = échéance J 15:00, « pour 9h » à
@@ -143,6 +143,11 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 5. `rappel` : avec sa propre date → `{jour, heure}` absolu ; sans date et `jour_prevu` posé → `{ancre:"jour_prevu",
    decalage_jours:0, heure}` ; sans date ni jour prévu → jour = J si heure à venir, sinon J+1, absolu, ET
    `jour_prevu` = ce jour (A14-M6).
+   **Rappel relatif** (« … avant », « rappelle-moi » seul en fin de ligne ou « rappelle-moi de X » en tête, délai nul) :
+   il faut une heure de tâche (`heure_debut`) ; `{ancre:"jour_prevu", decalage_jours, heure}` = heure de la tâche moins
+   le délai (`decalage_jours` −1 si l'on passe minuit ; 6 jours au plus). Jamais une durée. Sans heure de tâche, ou à la
+   porte `capture`, rien n'est lu : tous les mots restent dans le titre. « rappelle-moi [jour] à 11h de X » : le « de »
+   part avec le rappel.
 6. Projet, étape, étiquettes (§1.9). Priorité absente → 0.
 7. `triee_le` : posé par `creer_taches()` dès qu'un projet, un jour (`jour_prevu`) ou « Plus tard » est reconnu,
    par toute porte (invariant 1). Une échéance seule ne range PAS la tâche (elle reste À trier).
@@ -328,6 +333,20 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D14 | Appeler Ali rappelle-moi à 9h du soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
 | D15 | Call Ali tomorrow remind me at 9h du soir | Call Ali | 18/11 | | | | 0 | rappel 21:00 sur le jour prévu |
 | D16 | Rapport pour 9h ce soir | Rapport | | | 17/11 21:00 | | 0 | |
+| R1 | Rappeler Mehdi demain à 10h rappel 15 min avant | Rappeler Mehdi | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:45 |
+| R2 | Livrer demain 9h rappelle-moi 1h avant | Livrer | 18/11 | 09:00 · matin | | | 0 | rappel 0, 08:00 |
+| R3 | Appeler demain à 10h rappelle-moi 30 min avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:30 |
+| R4 | Appeler demain 10h avec un rappel une heure avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:00 |
+| R5 | Appeler demain à 10h rappel 15 minutes avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:45 |
+| R6 | Rappeler Mehdi Idrissi demain à 10h rappelle-moi | Rappeler Mehdi Idrissi | 18/11 | 10:00 · matin | | | 0 | rappel 0, 10:00 |
+| R7 | Rappelle-moi de rappeler Karim demain à 9h | rappeler Karim | 18/11 | 09:00 · matin | | | 0 | rappel 0, 09:00 |
+| R8 | rappelle-moi d'appeler Karim demain à 9h | appeler Karim | 18/11 | 09:00 · matin | | | 0 | rappel 0, 09:00 |
+| R9 | Vol demain à minuit rappel 1h avant | Vol | 18/11 | 00:00 · matin | | | 0 | rappel −1, 23:00 |
+| R10 | Rappelle-moi aujourd'hui à 11h de rappeler X | rappeler X | | | | | 0 | rappel 17/11 11:00 |
+| R11 | Appeler demain rappel 15 min avant | Appeler rappel 15 min avant | 18/11 | | | | 0 | sans heure : rien inventé |
+| R12 | Appeler demain rappelle-moi | Appeler rappelle-moi | 18/11 | | | | 0 | |
+| R13 | Rappelle-moi de payer demain | Rappelle-moi de payer | 18/11 | | | | 0 | |
+| R14 | *capture* Lait demain 9h rappel 1h avant | Lait rappel 1h avant | 18/11 | 09:00 · matin | | | 0 | |
 | D17 | Appeler Ali rappelle-moi à 9h ce soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
 | D7 | Anniversaire Karim chaque année le 15 mars | Anniversaire Karim | 15/03/2027 | | | | 0 | annuel, départ dit |
 | D7a | Rapport chaque lundi à partir du 4 janvier | Rapport | 04/01/2027 | | | | 0 | hebdo lundi |

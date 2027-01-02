@@ -256,6 +256,32 @@ LIGNES = [
 ]
 
 
+def _relatif(ident, saisie, titre, heure_tache, rappel, moment='matin', jour=18, decalage=0):
+    return (ident, saisie, titre, {'jour_prevu': j(jour), 'heure_debut': heure_tache, 'moment': moment,
+            'rappel': {'ancre': 'jour_prevu', 'decalage_jours': decalage, 'heure': rappel}})
+
+
+# C2, C3, F4 — rappels relatifs à l'heure de la tâche (jamais une durée, rien ne reste dans le titre).
+LIGNES += [
+    _relatif('R1', 'Rappeler Mehdi demain à 10h rappel 15 min avant', 'Rappeler Mehdi', '10:00', '09:45'),
+    _relatif('R2', 'Livrer demain 9h rappelle-moi 1h avant', 'Livrer', '09:00', '08:00'),
+    _relatif('R3', 'Appeler demain à 10h rappelle-moi 30 min avant', 'Appeler', '10:00', '09:30'),
+    _relatif('R4', 'Appeler demain 10h avec un rappel une heure avant', 'Appeler', '10:00', '09:00'),
+    _relatif('R5', 'Appeler demain à 10h rappel 15 minutes avant', 'Appeler', '10:00', '09:45'),
+    _relatif('R6', 'Rappeler Mehdi Idrissi demain à 10h rappelle-moi', 'Rappeler Mehdi Idrissi', '10:00', '10:00'),
+    _relatif('R7', 'Rappelle-moi de rappeler Karim demain à 9h', 'rappeler Karim', '09:00', '09:00'),
+    _relatif('R8', "rappelle-moi d'appeler Karim demain à 9h", 'appeler Karim', '09:00', '09:00'),
+    _relatif('R9', 'Vol demain à minuit rappel 1h avant', 'Vol', '00:00', '23:00', decalage=-1),
+    ('R10', "Rappelle-moi aujourd'hui à 11h de rappeler X", 'rappeler X',
+     {'rappel': {'jour': j(17), 'heure': '11:00'}}),
+    ('R11', 'Appeler demain rappel 15 min avant', 'Appeler rappel 15 min avant', {'jour_prevu': j(18)}),
+    ('R12', 'Appeler demain rappelle-moi', 'Appeler rappelle-moi', {'jour_prevu': j(18)}),
+    ('R13', 'Rappelle-moi de payer demain', 'Rappelle-moi de payer', {'jour_prevu': j(18)}),
+    ('R14', 'Lait demain 9h rappel 1h avant', 'Lait rappel 1h avant',
+     {'jour_prevu': j(18), 'heure_debut': '09:00', 'moment': 'matin'}, (), None, 'capture'),
+]
+
+
 def _rendre(ligne):
     ident, saisie, titre, champs = ligne[:4]
     alertes = ligne[4] if len(ligne) > 4 else ()
@@ -454,6 +480,12 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(a.champs['rappel'], {'jour': j(18), 'heure': '09:00'})
         self.assertNotIn('jour_prevu', a.champs)
         self.assertEqual(a.titre, 'Appeler Karim')
+
+    def test_la_puce_d_un_rappel_relatif_dit_l_heure_calculee(self):
+        puces = [x['libelle'] for x in lire('Appeler demain à 10h rappel 15 min avant').jetons]
+        self.assertIn('Rappel 09:45', puces)
+        veille = lire('Vol demain à minuit rappel 1h avant').jetons[-1]['libelle']
+        self.assertEqual(veille, 'Rappel mar. 17 nov. 23:00')
 
     def test_rappel_sans_jour_pose_le_jour_prevu(self):
         a = lire('Appeler rappel 9h')
