@@ -406,7 +406,7 @@ jamais un titre de tâche ni un nom de projet — la liste part aussi vers l'ass
 
 | Geste | Message |
 |---|---|
-| Tâche | « Faite » (récurrente : « Faite · prochaine {jour} ») · « Sautée » · « Rouverte » · « Reçue » · « En attente de : {qui} » · « Modifiée » · « Supprimée » · « Restaurée » (« Restaurée dans À trier ») · « Abandonnée » · « Sans jour » · « Essentielle » · « Plus essentielle » (R3-008) |
+| Tâche | « Faite » (récurrente : « Faite · prochaine {jour} ») · « Sautée » · « Rouverte » · « Reçue » (relance encore à venir : « Reçue · à faire aujourd'hui ») · « En attente de : {qui} » · « Modifiée » · « Supprimée » · « Restaurée » (« Restaurée dans À trier ») · « Abandonnée » · « Sans jour » · « Essentielle » · « Plus essentielle » (R3-008) |
 | Check-list | « Ajoutée » · « Modifiée » · « Retirée » |
 | Lot (`n` = 1 : singulier) | « {n} déplacées » · « {n} priorisées » · « {n} étiquetées » · « {n} faites » · « {n} supprimées » · « {n} gardées sans projet » · « {n} prévues {jour} » · « {n} pour plus tard » |
 | Projet | « Projet créé » · « Projet supprimé » · « Projet terminé » · « Projet rouvert » · « Dates décalées » · « Revue enregistrée » (avec une pause : « Revue : {projet} en pause », R3-008) · « Étape ajoutée » · « Étape modifiée » · « Étape supprimée » |

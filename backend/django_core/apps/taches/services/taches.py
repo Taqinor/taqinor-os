@@ -750,16 +750,22 @@ def attendre_tache(user, pk, texte, relancer_le=None):
 
 
 def recevoir_tache(user, pk):
-    """« Reçu » : la tâche en attente redevient à faire (`en_attente_de` vidé)."""
+    """« Reçu » : la tâche en attente redevient à faire (`en_attente_de` vidé), dès aujourd'hui si sa relance
+    était encore à venir (TT-78) — sinon elle resterait cachée jusque-là."""
+    aujourdhui = timezone.localdate()
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut != StatutTache.EN_ATTENTE:
             return ResultatEcriture(t)
+        ops, libelle = [], 'Reçue'
+        if t.en_attente_de and t.jour_prevu is not None and t.jour_prevu > aujourdhui:
+            t = planifier(t, acteur=user, jour_prevu=aujourdhui, compter_report=False, collecte=ops).tache
+            libelle = "Reçue · à faire aujourd'hui"
         avant = {'statut': t.statut, 'en_attente_de': t.en_attente_de}
         t.statut, t.en_attente_de = StatutTache.A_FAIRE, ''
         t.save(update_fields=['statut', 'en_attente_de', 'updated_at'])
-        ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()]
-        geste = enregistrer_geste(user, 'modification', 'Reçue', ops)
+        ops += [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()]
+        geste = enregistrer_geste(user, 'modification', libelle, ops)
     return ResultatEcriture(t, geste)
 
 

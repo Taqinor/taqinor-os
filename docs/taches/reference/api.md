@@ -1380,7 +1380,7 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 | POST | `/api/django/taches/taches/{id}/trancher/` | `aujourdhui`/`garder`/`jour`/`un_jour`/`abandonner` | S | — | N | À revoir, Abandonner | s3, MAJ-5 |
 | POST | `/api/django/taches/taches/{id}/sauter/` | sauter une occurrence | S | — | N | fiche récurrente | s2 |
 | POST | `/api/django/taches/taches/{id}/attendre/` | En attente de… | S | — | N | appui long | s2 |
-| POST | `/api/django/taches/taches/{id}/recu/` | reçu | S | — | N | fiche | s2 |
+| POST | `/api/django/taches/taches/{id}/recu/` | reçu (relance encore à venir : le jour prévu revient à aujourd'hui) | S | — | N | fiche | s2 |
 | POST | `/api/django/taches/taches/{id}/reordonner/` | `{"liste","avant_id","apres_id"}` | S | — | N | Réorganiser, `Alt+↑/↓` | s3, M13 |
 | POST | `/api/django/taches/taches/{id}/restaurer/` | restaurer | S | — | N | Supprimées récemment | s2 |
 | POST | `/api/django/taches/taches/{id}/rappels/` | poser un rappel | S | — | — | Quand → Rappel, Copilote | s3, A17-T4 |
