@@ -7,7 +7,7 @@
 //
 // Chaque test repart d'un compte effacé (`reinitialiser`) et crée ses propres tâches (titres uniques).
 import { test, expect } from '@playwright/test'
-import { creerTaches, jourServeur, lireTache, ouvrirEcran, reinitialiser, titreUnique } from './taches-aides'
+import { creerTaches, jourServeur, jourTravaille, lireTache, ouvrirEcran, reinitialiser, titreUnique } from './taches-aides'
 
 const IPHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const BUREAU = { viewport: { width: 1440, height: 900 } }
@@ -56,9 +56,9 @@ test.describe('Tâches — l\'Agenda au bureau', () => {
 
   test('R2-110 — vue Jour : en-tête court, la grille commence haut (07:00 sous 360 px, 575 px avant)', async ({ page }) => {
     await reinitialiser(page)
-    const jour = await jourServeur(page)
+    const jour = await jourTravaille(page)
     await creerTaches(page, [titreUnique('Relire le contrat')], { jour_prevu: jour })
-    await ouvrirEcran(page, '/taches/agenda?vue=jour', 'agenda')
+    await ouvrirEcran(page, `/taches/agenda?vue=jour&jour=${jour}`, 'agenda')
     const sept = page.locator('.agenda-heures > div').first()
     await expect(sept).toHaveText('07:00')
     const boite = await sept.boundingBox()
