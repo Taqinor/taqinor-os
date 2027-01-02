@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cwd } from 'node:process'
+import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import {
@@ -15,6 +16,7 @@ import {
 import fieldLabels from '../workspace/fieldLabels'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import PanneauScriptAppel from './PanneauScriptAppel'
+import suiviApi from './suiviApi'
 import * as guidance from './appelGuidance'
 import {
   BANDEAU_PROFIL_SUPPOSE, MENTION_D7, CONSIGNE_ISSUE, ISSUE_EN_AVANCE,
@@ -1238,5 +1240,42 @@ describe('L5S-153/154/156 — l’appel sous la ligne de la file', () => {
     await monter()
     expect(oui()).toHaveAttribute('aria-pressed', 'false')
     expect(coches()).toHaveLength(0)
+  })
+})
+
+describe('L5S-190 — une ouverture du script = un envoi', () => {
+  const bascule = () => screen.getByRole('button', { name: /Script d’appel/ })
+  const CLE = { lead: ETAPE_APPEL.lead, script_cle: ETAPE_APPEL.template_cle }
+  const ouverte = () => render(
+    <StrictMode>
+      <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />
+    </StrictMode>,
+  )
+
+  it('une ouverture, un envoi ; deux ouvertures, deux envois — même en mode strict', async () => {
+    armer()
+    const envoi = vi.spyOn(suiviApi, 'noterOuvertureScript').mockResolvedValue({ data: {} })
+    ouverte()
+    expect(envoi).not.toHaveBeenCalled()
+    fireEvent.click(bascule())
+    await waitFor(() => expect(envoi).toHaveBeenCalledTimes(1))
+    await screen.findByText(QUESTION_OCCUPATION)
+    expect(envoi.mock.calls).toEqual([[CLE]])
+    fireEvent.click(bascule())
+    await new Promise((fini) => { setTimeout(fini, 10) })
+    fireEvent.click(bascule())
+    await waitFor(() => expect(envoi).toHaveBeenCalledTimes(2))
+    envoi.mockRestore()
+  })
+
+  it('un échec ne montre rien et ne casse rien', async () => {
+    armer()
+    const envoi = vi.spyOn(suiviApi, 'noterOuvertureScript').mockRejectedValue(new Error('réseau'))
+    ligne()
+    fireEvent.click(bascule())
+    await waitFor(() => expect(envoi).toHaveBeenCalledTimes(1))
+    await screen.findByText(QUESTION_OCCUPATION)
+    expect(screen.queryByRole('alert')).toBeNull()
+    envoi.mockRestore()
   })
 })
