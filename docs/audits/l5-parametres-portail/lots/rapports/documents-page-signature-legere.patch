@@ -1,0 +1,197 @@
+diff --git a/frontend/nginx.conf b/frontend/nginx.conf
+index fc61db8cfd..f9f9617cf1 100644
+--- a/frontend/nginx.conf
++++ b/frontend/nginx.conf
+@@ -98,13 +98,13 @@ server {
+     # description neutres, rien a remplacer. Meme liste que src/features/lien/entree/adresses.js
+     # (gardee par test_nginx_cache_control.py). Un lien abime (segment en trop) aussi : la page dit
+     # qu'il est incomplet, au lieu de « Se connecter ». Le jeton est dans l'adresse : pas de journal d'erreurs.
+-    location ~ "^/(dossier|suivi|e|payer|acte|pre-visite|rdv)/[^/]|^/portail/invitation/accepter/?$" {
++    location ~ "^/(dossier|suivi|e|payer|acte|pre-visite|rdv|ged/(signature|signataire))/[^/]|^/portail/invitation/accepter/?$" {
+         error_log /dev/null;
+         rewrite ^ /client.html break;
+         add_header Cache-Control "no-cache";
+     }
+ 
+-    # Les autres liens envoyes hors de l'ERP (partenaire, signature, depot, portail
++    # Les autres liens envoyes hors de l'ERP (partenaire, depot, partage, portail
+     # connecte...) : index.html, meme principe, texte valable pour un client comme pour un partenaire.
+     location ~ ^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/ {
+         rewrite ^ /index.html break;
+diff --git a/frontend/src/features/ged/advanced/shared.js b/frontend/src/features/ged/advanced/shared.js
+index bc752df3d7..85ba3dd34b 100644
+--- a/frontend/src/features/ged/advanced/shared.js
++++ b/frontend/src/features/ged/advanced/shared.js
+@@ -13,6 +13,7 @@ import { statusPill } from '../../../ui/module'
+ import { toast } from '../../../ui'
+ import { fetchAllPages } from '../../../utils/fetchAllPages'
+ import { toastSiMuet } from '../listesGed'
++import { errMessage } from '../messageErreur'
+ 
+ /** ADOC31 — lit une liste GED paginée EN ENTIER (StandardPagination : 50 par
+  *  défaut, 200 max) et renvoie une réponse `{ data: [...] }` (même forme
+@@ -24,19 +25,7 @@ export async function toutesLesPages(appel, params = {}) {
+   return { data: Array.isArray(res) ? res : (res?.results ?? []) }
+ }
+ 
+-/** Extrait un message d'erreur serveur lisible (jamais de JSON brut). */
+-export function errMessage(err, fallback = 'Une erreur est survenue — réessayez.') {
+-  const data = err?.response?.data
+-  if (typeof data === 'string' && data) return data
+-  if (data?.detail) return data.detail
+-  // Première erreur de champ (ex. { document: 'Document inconnu.' }).
+-  if (data && typeof data === 'object') {
+-    const first = Object.values(data)[0]
+-    if (Array.isArray(first) && first.length) return String(first[0])
+-    if (typeof first === 'string' && first) return first
+-  }
+-  return err?.detail ?? fallback
+-}
++export { errMessage }
+ 
+ /** Réponse DRF paginée ou tableau brut -> tableau. */
+ export function unpage(data) {
+diff --git a/frontend/src/features/ged/messageErreur.js b/frontend/src/features/ged/messageErreur.js
+new file mode 100644
+index 0000000000..7878643018
+--- /dev/null
++++ b/frontend/src/features/ged/messageErreur.js
+@@ -0,0 +1,13 @@
++/** Extrait un message d'erreur serveur lisible (jamais de JSON brut). */
++export function errMessage(err, fallback = 'Une erreur est survenue — réessayez.') {
++  const data = err?.response?.data
++  if (typeof data === 'string' && data) return data
++  if (data?.detail) return data.detail
++  // Première erreur de champ (ex. { document: 'Document inconnu.' }).
++  if (data && typeof data === 'object') {
++    const first = Object.values(data)[0]
++    if (Array.isArray(first) && first.length) return String(first[0])
++    if (typeof first === 'string' && first) return first
++  }
++  return err?.detail ?? fallback
++}
+diff --git a/frontend/src/features/lien/entree/AppliClient.jsx b/frontend/src/features/lien/entree/AppliClient.jsx
+index e12d313adb..218c975721 100644
+--- a/frontend/src/features/lien/entree/AppliClient.jsx
++++ b/frontend/src/features/lien/entree/AppliClient.jsx
+@@ -15,13 +15,18 @@ const PAGES = {
+   '/acte/:token': lazy(() => import('../../../pages/installations/contrats/ActePublicPage')),
+   '/pre-visite/:token': lazy(() => import('../../../pages/visites/PreVisitePublicPage')),
+   '/rdv/:token': lazy(() => import('../../../pages/crm/PublicBookingPage')),
++  '/ged/signature/:token': lazy(() => import('../../../pages/ged/PublicSignaturePage')),
++  '/ged/signataire/:token': lazy(() => import('../../../pages/ged/PublicSignaturePage')),
+   '/portail/invitation/accepter': lazy(() => import('../../portail/PortailInvitationAccepter')),
+ }
+ 
++// Un destinataire d'un circuit a son propre jeton : même page, autre adresse du serveur.
++const REGLAGES = { '/ged/signataire/:token': { mode: 'signataire' } }
++
+ const routeur = createBrowserRouter([
+   ...ADRESSES_CLIENT.map((path) => {
+     const Page = PAGES[path]
+-    return { path, element: <RouteErrorBoundary key={path}><Suspense fallback={<Attente />}><Page /></Suspense></RouteErrorBoundary> }
++    return { path, element: <RouteErrorBoundary key={path}><Suspense fallback={<Attente />}><Page {...REGLAGES[path]} /></Suspense></RouteErrorBoundary> }
+   }),
+   { path: '*', element: <HorsDuClient /> },
+ ])
+diff --git a/frontend/src/features/lien/entree/AppliClient.test.jsx b/frontend/src/features/lien/entree/AppliClient.test.jsx
+index 5367221fb5..55e5c18092 100644
+--- a/frontend/src/features/lien/entree/AppliClient.test.jsx
++++ b/frontend/src/features/lien/entree/AppliClient.test.jsx
+@@ -17,6 +17,7 @@ vi.mock('../../../pages/ventes/factureList/PagePaiementPublic', () => ({ default
+ vi.mock('../../../pages/installations/contrats/ActePublicPage', () => ({ default: () => 'pages/installations/contrats/ActePublicPage.jsx' }))
+ vi.mock('../../../pages/visites/PreVisitePublicPage', () => ({ default: () => 'pages/visites/PreVisitePublicPage.jsx' }))
+ vi.mock('../../../pages/crm/PublicBookingPage', () => ({ default: () => 'pages/crm/PublicBookingPage.jsx' }))
++vi.mock('../../../pages/ged/PublicSignaturePage', () => ({ default: ({ mode }) => <><p>pages/ged/PublicSignaturePage.jsx</p><p>{`mode ${mode}`}</p></> }))
+ vi.mock('../../portail/PortailInvitationAccepter', () => ({ default: () => 'features/portail/PortailInvitationAccepter.jsx' }))
+ 
+ const src = (f) => join(cwd(), 'src', f)
+@@ -29,6 +30,7 @@ describe('POI-2 — entrée des liens client', () => {
+     const { default: AppliClient } = await import('./AppliClient')
+     render(<AppliClient />)
+     expect(await screen.findByText(page)).toBeInTheDocument()
++    if (adresse.startsWith('/ged/')) expect(screen.getByText(adresse.includes('signataire') ? 'mode signataire' : /^mode undefined$/)).toBeInTheDocument()
+   })
+ 
+   it('chaque page est dans la feuille de styles du client', () => {
+diff --git a/frontend/src/features/lien/entree/adresses.js b/frontend/src/features/lien/entree/adresses.js
+index 111b75fe71..837ca883be 100644
+--- a/frontend/src/features/lien/entree/adresses.js
++++ b/frontend/src/features/lien/entree/adresses.js
+@@ -11,6 +11,8 @@ export const PAGES_CLIENT = {
+   '/acte/:token': 'pages/installations/contrats/ActePublicPage.jsx',
+   '/pre-visite/:token': 'pages/visites/PreVisitePublicPage.jsx',
+   '/rdv/:token': 'pages/crm/PublicBookingPage.jsx',
++  '/ged/signature/:token': 'pages/ged/PublicSignaturePage.jsx',
++  '/ged/signataire/:token': 'pages/ged/PublicSignaturePage.jsx',
+   '/portail/invitation/accepter': 'features/portail/PortailInvitationAccepter.jsx',
+ }
+ export const ADRESSES_CLIENT = Object.keys(PAGES_CLIENT)
+diff --git a/frontend/src/features/lien/entree/client.css b/frontend/src/features/lien/entree/client.css
+index 104bbcff29..1b0427ec84 100644
+--- a/frontend/src/features/lien/entree/client.css
++++ b/frontend/src/features/lien/entree/client.css
+@@ -13,6 +13,9 @@
+ @source "../../../pages/ventes/factureList/PagePaiementPublic.jsx";
+ @source "../../../pages/visites/PreVisitePublicPage.jsx";
+ @source "../../../pages/crm/PublicBookingPage.jsx";
++@source "../../../pages/ged/PublicSignaturePage.jsx";
++@source "../../../pages/ged/PagePublique.jsx";
++@source "../../ged/public/**/*.{js,jsx}";
+ @source "../../../components/RouteErrorBoundary.jsx";
+ @source "../../../components/EcranHorsLigne.jsx";
+ @source "../../../ui/*.jsx";
+diff --git a/frontend/src/pages/ged/PagePublique.jsx b/frontend/src/pages/ged/PagePublique.jsx
+index 79a84948b1..b6646a29ef 100644
+--- a/frontend/src/pages/ged/PagePublique.jsx
++++ b/frontend/src/pages/ged/PagePublique.jsx
+@@ -4,7 +4,7 @@ import { Languages, MessageSquare, TriangleAlert } from 'lucide-react'
+ import NoIndex from '../../components/NoIndex'
+ import { FRANCAIS, LanguePubliqueContext, useTextes } from '../../features/ged/public/langue'
+ import { waHref } from '../../lib/contactLinks'
+-import { Button } from '../../ui'
++import { Button } from '../../ui/Button'
+ 
+ export function PanneReseau({ onReessayer, occupe = false, children }) {
+   const t = useTextes()
+diff --git a/frontend/src/pages/ged/PublicSignaturePage.jsx b/frontend/src/pages/ged/PublicSignaturePage.jsx
+index e11540ac29..ce3a80ca2c 100644
+--- a/frontend/src/pages/ged/PublicSignaturePage.jsx
++++ b/frontend/src/pages/ged/PublicSignaturePage.jsx
+@@ -20,8 +20,8 @@ import { useCallback, useEffect, useState } from 'react'
+ import { useParams } from 'react-router-dom'
+ import { FileText } from 'lucide-react'
+ import gedApi from '../../api/gedApi'
+-import { Button } from '../../ui'
+-import { errMessage } from '../../features/ged/advanced/shared.js'
++import { Button } from '../../ui/Button'
++import { errMessage } from '../../features/ged/messageErreur.js'
+ import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
+ import useEstTelephone from '../../hooks/useEstTelephone'
+ import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
+diff --git a/frontend/vite.config.js b/frontend/vite.config.js
+index 40cda00295..50bbcaf441 100644
+--- a/frontend/vite.config.js
++++ b/frontend/vite.config.js
+@@ -105,7 +105,7 @@ function roofBuilderTsPlugin() {
+ // POI-2 — ce que les pages des liens client (client.html) prennent de Radix et des icônes ; le reste
+ // n'est chargé que par l'application. Plafond tenu par scripts/check_bundle_budget.mjs.
+ const RADIX_SOCLE = /[\\/]node_modules[\\/]@radix-ui[\\/](primitive|react-(compose-refs|context|dialog|dismissable-layer|focus-guards|focus-scope|id|label|portal|presence|primitive|slot|use-[a-z-]+))[\\/]/
+-const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|eraser|file-text|info|key-round|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
++const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|eraser|file-text|info|key-round|languages|message-square|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
+ 
+ // POI-2 — client.html : pas de manifeste (un client n'installe pas l'ERP sur son téléphone), et le morceau de
+ // la page demandée part en même temps que l'entrée, au lieu d'attendre qu'elle soit lue.
+diff --git a/scripts/tests/test_nginx_cache_control.py b/scripts/tests/test_nginx_cache_control.py
+index 41dc1d8483..71c1b562fd 100644
+--- a/scripts/tests/test_nginx_cache_control.py
++++ b/scripts/tests/test_nginx_cache_control.py
+@@ -354,7 +354,7 @@ class FrontPagesClientTests(unittest.TestCase):
+     HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
+ 
+     MOTIF = "^/intervention(-rapport)?/"
+-    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv)/[^/]|^/portail/invitation/accepter/?$"
++    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv|ged/(signature|signataire))/[^/]|^/portail/invitation/accepter/?$"
+     AUTRES = ("^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi"
+               "|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/")
+ 

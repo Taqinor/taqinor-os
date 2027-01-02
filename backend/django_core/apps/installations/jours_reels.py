@@ -15,7 +15,8 @@ SAUF si le journal la montre saisie AVANT le clic (``_jours_estampilles``).
 
 La MÊME règle vaut pour toutes les étapes dites au client
 (``dates_dites_au_client``) : date réelle, sinon date prévue dite « prévue »,
-sinon aucune ; un jour prévu qui est passé n'est jamais redit (D-PP-57). Le bureau, lui, garde le passage noté au journal (frise)."""
+sinon aucune ; un jour prévu qui est passé n'est jamais redit (D-PP-57).
+Le bureau, lui, garde le passage noté au journal (frise)."""
 from copy import copy
 from datetime import date
 

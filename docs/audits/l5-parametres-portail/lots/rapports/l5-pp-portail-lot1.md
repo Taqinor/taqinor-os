@@ -3,13 +3,7 @@
 Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune dépendance. Migrations : voir « Après les réponses ».
 
 ## Questions au fondateur
-I à O : **répondues le 02/01/2027**, construites (section « Réponses I à O »). R : répondue, rien à changer.
-
-| | Encore ouverte | Options | Conseillé |
-|---|---|---|---|
-| P | Le client annonce un virement plus grand que la facture, puis ne peut plus corriger. | 1. il corrige tant que le bureau n'a pas vérifié ; 2. refuser au-dessus du reste dû ; 3. laisser | **1** |
-| Q | Un collègue invité par quelqu'un dont le compte est ensuite désactivé : l'invitation reste valable. | 1. oui, le client la voit et peut la retirer ; 2. non, elle se ferme | **1** |
-| S | La commerciale lit « Liens envoyés ». Peut-elle aussi renvoyer le lien de suivi à ses clients ? Aujourd'hui non : une demande de nouveau lien attend un responsable. | 1. oui, envoyer et copier, jamais couper ; 2. non, lecture seule (fait) | **1** : le client attend moins |
+I à S : **toutes répondues le 02/01/2027** et construites (sections « Réponses I à O » et « Réponses P, Q, S »). Aucune question ouverte.
 
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
@@ -806,3 +800,19 @@ Déjà tranchées, pas à reposer : durée du lien (D-PP-9), virement seul avec 
 | G | PT-39, 51 | Quel délai de réponse afficher, et qui le tient ? | 1. aucun délai ; 2. « un jour ouvré » | **1 tant que personne ne s'engage à le tenir**, puis 2 |
 | H | PT-41, 42 | Jusqu'où va l'arabe ? | 1. les pages par lien seulement ; 2. aussi tout l'espace à onglets | **1**, relu par une personne arabophone avant la mise en ligne |
 | I | PT-13 | Le bureau peut-il choisir la raison d'une date dépassée (météo, matériel, client absent) ? | 1. non, la phrase neutre suffit ; 2. oui, liste courte (un champ de plus en base) | **1** pour commencer |
+
+## Réponses P, Q, S et revue de la demande ouverte (02/01/2027)
+
+| | SHA | Ce que la personne voit | Preuve |
+|---|---|---|---|
+| S | 254934d3db | La commerciale envoie et copie le lien de suivi de ses clients. Couper, le lien d'un autre client et « Votre dossier » lui restent refusés par le serveur | `test_m_…` (`test_bur_roles.py`), `LiensEnvoyesAdmin.test.jsx` ; rejoué à 1440 px |
+| P | c2cb9577d9 | « Corriger mon annonce » : date, montant, reçu. Le même avis et la même tâche, qui garde ce que le client avait dit ; le bureau est prévenu une fois. Dès que le bureau a vérifié : refusé, et dit | `test_p_…` (`test_pt25_virement_effectue.py`), `VirementEffectue.test.jsx` ; rejoué à 390 px |
+| Q | 2ddcbdcc79 | Rien ne change : l'invitation vaut encore, le client la voit et la retire | 2 tests `test_q_…` (`test_securite_liens.py`) |
+| C3 | d0c59d8579 | Un jour prévu passé n'est redit sur aucune étape, ni dans l'espace à onglets. Après la pose, l'étape en cours dit « La nouvelle date est à fixer avec vous. » ; une étape à venir ou « Matériel commandé » reste sans date | `test_c3_…` : 7 étapes, date figée au 02/01/2027 ; `SuiviClient.test.jsx` |
+| D1 | 70d08f20fd | « Inviter un collègue » : e-mail marqué obligatoire. C'est le seul champ e-mail obligatoire non marqué de mes écrans ; si la revue visait une autre page, la nommer | `PortailClientEquipe.test.jsx` |
+| Lien abîmé | 5d928509eb | « Ce lien est incomplet » partout. Sous nginx, seul `/intervention` le faisait déjà ; les sept autres familles de liens finissaient sur la connexion | vrai nginx 1.24 et `vite preview`, mêmes réponses sur 11 liens et 5 adresses du bureau |
+| Signature (Documents) | patch | Prêt, pas allumé : il faut trois imports dans les fichiers de Documents | `reponse-documents-page-signature.md` |
+
+- **Hors de mes dossiers** : `installations/suivi_client.py`, `jours_reels.py` et leurs tests (C3, date servie par ces deux seuls endroits), `SuiviClient.jsx`, `frontend/nginx.conf` et son essai (demandés).
+- **Arabe à relire** : cinq phrases neuves ou changées, dans la liste.
+- **Pas vérifié** : nginx dans son image Docker (essai fait avec nginx 1.24 installé, appel à Django coupé).

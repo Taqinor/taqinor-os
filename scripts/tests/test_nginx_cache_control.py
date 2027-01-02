@@ -420,7 +420,8 @@ class FrontPagesClientTests(unittest.TestCase):
                 if uri != adresse:  # lien abîmé : même page, qui le dit (comme `vite preview`)
                     premier = next(m for m in motifs if re.search(m, uri + "/abc"))
                     self.assertEqual(self._html_servi(premier)[0], "/client.html")
-        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage/abc", "/ged/signatures", "/dossiers/4", "/equipements/4"):
+        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage/abc", "/ged/signatures",
+                    "/dossiers/4", "/equipements/4"):
             self.assertNotRegex(uri, self.LIENS)
 
 

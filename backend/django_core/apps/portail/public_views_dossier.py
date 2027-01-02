@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from core.conflit_etat import ConflitEtat
 
-from . import activite, avis_virement, demande_dossier, lien_dossier, services
+from . import activite, avis_virement, demande_dossier, lien_dossier
 from .public_views import ThemePortailPublicThrottle
 from .views_avis_virement import VirementEffectueReponse, VirementEffectueRequete
 

@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: cb716b4c64c37b2703e46b63817ebbb1b2b0704d28dd2160837ec17fdf202312
+Structure fingerprint: af51e437cc5a8258b17e53c8a55464f49f9cc089b0c8efa42f33fe317ca5a345
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -538,7 +538,7 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 | `adminops` | `/admin/sante`, `/admin/sandbox`, `/admin/config-packages`, `/admin/adoption`, `/admin/diagnostic`, `/admin/licences`, `/admin/reglages-admin` |
 | `entites` | `/parametres/entites`, `/admin/groupe` |
 | `offlinesync` | `/mobile/commercial`, `/mobile/cockpit`, `/mobile/equipe-terrain`, `/mobile/equipe-commerciale`, `/synchro/conflits` |
-| `portail` | `/portail/administration`, `/portail/liens-envoyes` (commerciale : ses clients, en lecture) |
+| `portail` | `/portail/administration`, `/portail/liens-envoyes` (commerciale : ses clients, envoyer et copier le lien de suivi, jamais couper) |
 | `core` | `/donnees/explorateur`, `/parametres/fiabilite-reglages` |
 | `tiers` | `/tiers` |
 | `ia` | `/ia` |
