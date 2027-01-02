@@ -633,13 +633,13 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
     from . import envois
     from .liens import lien_a_ouvrir
-    from .regroupement import deja_sonne
+    from .regroupement import deja_sonne, email_de_trop
     if not envois.reserver(instance, [
             c for c in ('push', 'email') if prefs.get(c)]):
         return {}
     link = lien_a_ouvrir(user, event_type, link) or None
     resultats = {}
-    for canal in ('email', 'whatsapp', 'push'):
+    for canal in ('push', 'email', 'whatsapp'):
         if not prefs.get(canal):
             if canal != 'whatsapp':
                 resultats[canal] = (envois.NON_ENVOYE, envois.COUPE)
@@ -649,6 +649,9 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
             continue
         if canal == 'push' and deja_sonne(instance):
             resultats[canal] = (envois.PARTI, envois.DEJA_SONNE)
+            continue
+        if canal == 'email' and email_de_trop(instance, resultats):
+            resultats[canal] = (envois.PARTI, envois.EN_RAFALE)
             continue
         resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
             canal, user, event_type, title, body, link, instance,
@@ -697,7 +700,9 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
         if canal == 'whatsapp':
             return _dispatch_whatsapp(user, title, body)
         return bool(_dispatch_webpush(
-            user, *push_discret(event_type, title, body), link=link,
+            user, *push_discret(
+                event_type, title, body,
+                rappel=bool(getattr(instance, 'rappels', 0))), link=link,
             approval_action=approval_action, badge=badge,
             notification=instance))
     except Exception as exc:  # pragma: no cover - défensif

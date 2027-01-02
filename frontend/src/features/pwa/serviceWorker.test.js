@@ -80,6 +80,14 @@ describe('sw.js — une rafale d’alertes pareilles (SEM-09)', () => {
     expect(affichees[0].title).toBe('Lead non contacté · 5')
   })
 
+  it('quatre citations sur le même prospect sonnent une fois et ouvrent ce prospect (SEM-20)', async () => {
+    const citee = (id) => ({ ...alerte(id), title: 'Votre nom est cité', link: '/crm/leads?lead=35' })
+    await recevoir(...[1, 2, 3, 4].map(citee))
+    expect(affichees.map((n) => n.title)).toEqual(['Votre nom est cité · 4'])
+    expect(affichees[0].data).toMatchObject({ link: '/crm/leads?lead=35', ids: [1, 2, 3, 4] })
+    expect(showNotification.mock.calls.filter(([, o]) => !o.silent)).toHaveLength(1)
+  })
+
   it('un autre type et une approbation à boutons restent à part', async () => {
     const approbation = { ...alerte(7), approval: { approveToken: 'a', rejectToken: 'r' } }
     await recevoir(alerte(1), { ...alerte(2), title: 'Ticket confié' }, approbation)

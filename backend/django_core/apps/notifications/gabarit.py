@@ -129,12 +129,14 @@ PUSH_EN_CLAIR = frozenset({
 PUSH_TEXTE = 'Ouvrez la notification pour voir le dossier.'
 
 
-def push_discret(event_type, title, body):
+def push_discret(event_type, title, body, rappel=False):
     """NT-15 — (titre, texte) du push. Un écran verrouillé se lit par-dessus
-    l'épaule : ni nom de client, ni montant, le type d'événement suffit."""
+    l'épaule : ni nom de client, ni montant, le type d'événement suffit.
+    SEM-22 — deux jours après, « Nouveau lead assigné » n'est plus nouveau."""
     if event_type in PUSH_EN_CLAIR:
         return str(title), str(body or '')
-    return str(EventType(event_type).label), PUSH_TEXTE
+    libelle = str(EventType(event_type).label)
+    return f'Rappel : {libelle}' if rappel else libelle, PUSH_TEXTE
 
 
 def cle_d_approbation(action):

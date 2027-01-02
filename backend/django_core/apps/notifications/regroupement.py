@@ -35,6 +35,8 @@ RETOUCHES = frozenset({
     EventType.SAV_TICKET_ASSIGNE,
 })
 ATTENTE = datetime.timedelta(minutes=1)
+#: Deux e-mails du même type à moins de cela : le second n'apprend rien.
+RAFALE = datetime.timedelta(minutes=5)
 #: Ce que deux écrans disent du même geste, sous le même titre : la première
 #: ligne suffit.
 MEME_FAIT = frozenset({EventType.DA_DECIDEE})
@@ -94,6 +96,21 @@ def deja_sonne(ligne):
                            ligne.created_at + ATTENTE),
     ).exists() and resolve_prefs(
         ligne.recipient, EventType.LEAD_NEW)['push']
+
+
+def email_de_trop(ligne, resultats):
+    """SEM-21 — cinq prospects qui attendent à la même minute : un e-mail, pas
+    cinq ; chacun a déjà été annoncé à son arrivée. Seulement si le push de
+    CETTE ligne est parti : sans téléphone activé, chaque e-mail part."""
+    from . import envois
+    if ligne is None or resultats.get('push', ('',))[0] != envois.PARTI \
+            or ligne.event_type not in SANS_CONTACT:
+        return False
+    return Notification.objects.filter(
+        recipient=ligne.recipient_id, event_type=ligne.event_type,
+        created_at__gte=ligne.created_at - RAFALE,
+        envois__email__etat=envois.PARTI, envois__email__motif='',
+    ).exclude(pk=ligne.pk).exists()
 
 
 def est_retouche(event_type, title, dossier):

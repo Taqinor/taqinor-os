@@ -938,6 +938,41 @@ class RetouchesTests(SocleRoles):
             resume_directeur.en_attente(self.directeur, self.company).count(),
             0)
 
+    def attendent(self, combien, push):
+        """``combien`` prospects sans premier contact à la même minute ; les
+        objets des e-mails partis."""
+        with mock.patch('apps.notifications.services._dispatch_webpush',
+                        return_value=push), mock.patch(
+                            'apps.notifications.services._dispatch_email',
+                            return_value=True) as email, \
+                self.captureOnCommitCallbacks(execute=True):
+            for n in range(combien):
+                notify(self.commercial, EventType.PREMIER_CONTACT_DEPASSE,
+                       f'Prospect {n} attend', link=f'/crm/leads?lead={n + 1}',
+                       company=self.company)
+        return [a.args[1] for a in email.call_args_list]
+
+    def test_des_prospects_qui_attendent_ensemble_un_seul_email(self):
+        """SEM-21 — le téléphone a sonné : un e-mail ; les lignes restent."""
+        self.assertEqual(self.attendent(4, push=1), ['Prospect 0 attend'])
+        lignes = self.recues(
+            self.commercial, EventType.PREMIER_CONTACT_DEPASSE)
+        self.assertEqual(lignes.filter(terminee_le__isnull=True).count(), 4)
+        lignes.update(
+            created_at=timezone.now() - datetime.timedelta(minutes=6))
+        self.assertEqual(self.attendent(1, push=1), ['Prospect 0 attend'])
+
+    def test_sans_telephone_chaque_email_part(self):
+        self.assertEqual(len(self.attendent(3, push=0)), 3)
+
+    def test_le_push_d_un_rappel_se_dit_rappel(self):
+        """SEM-22 — jamais « nouveau » deux jours après."""
+        from apps.notifications.gabarit import push_discret
+        titres = [push_discret(EventType.LEAD_ASSIGNED, 'x', 'y', rappel=r)[0]
+                  for r in (False, True)]
+        self.assertEqual(
+            titres, ['Nouveau lead assigné', 'Rappel : Nouveau lead assigné'])
+
     def test_une_activite_assignee_garde_son_texte_et_part_tout_de_suite(self):
         lead = Lead.objects.create(
             company=self.company, nom='Essai', owner=self.commercial)
