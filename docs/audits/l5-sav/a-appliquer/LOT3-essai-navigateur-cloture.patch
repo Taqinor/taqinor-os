@@ -24,7 +24,7 @@ index ae8e63b617..1a38827569 100644
 -    await assistant.getByRole('button', { name: 'Clôture rapide' }).click()
 +    await assistant.getByRole('button', { name: 'Clôturer le ticket' }).click()
      expect((await rep).status(), 'écran : Clôturer ⇒ 409').toBe(409)
-+    await assistant.getByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }).click()
++    await page.getByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }).click()
      await expect(page.getByTestId('cloture-sans-facture'), 'refus affiché : forçage motivé proposé').toBeVisible({ timeout: 30_000 })
      if (corps.detail) await expect(page.getByRole('alert').filter({ hasText: corps.detail }).first()).toBeVisible()
      // Persistance : rechargement ⇒ la fiche affiche toujours « Résolu », sans facture.
