@@ -6,6 +6,7 @@ import { formatDate } from '../../../lib/format'
 import { usePagePublique } from '../../../pages/installations/usePagePublique'
 import { Button } from '../../../ui'
 import AFaire from './AFaire'
+import DevisDossier from './DevisDossier'
 import DocumentsDossier from './DocumentsDossier'
 import FacturesDossier from './FacturesDossier'
 
@@ -41,6 +42,7 @@ export default function DossierClientPage() {
               {data.client_nom && <p className="text-sm">{data.client_nom}</p>}
             </header>
             <AFaire taches={data.a_faire ?? []} />
+            <DevisDossier token={token} devis={data.devis ?? []} />
             <FacturesDossier token={token} factures={data.factures ?? []} />
             <DocumentsDossier token={token} documents={data.documents ?? []} garanties={data.garanties ?? []} />
             <footer className="border-t border-border pt-4 text-xs text-muted-foreground">

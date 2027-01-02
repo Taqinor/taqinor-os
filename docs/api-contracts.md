@@ -453,7 +453,7 @@
 - frontend/src/api/portailApi.js :: lienAcces -> /api/django/portail/comptes-portail/<>/lien-acces
     detail:texte, lien:inconnu, token_acces:inconnu
 - frontend/src/api/portailApi.js :: lire -> /api/django/public/portail/dossier/<>
-    a_faire:inconnu, client_nom:inconnu, documents:inconnu, expire_le:inconnu, factures:inconnu, garanties:inconnu, societe:objet
+    a_faire:inconnu, client_nom:inconnu, devis:liste, documents:inconnu, expire_le:inconnu, factures:inconnu, garanties:inconnu, societe:objet
 - frontend/src/api/portailApi.js :: payer -> /api/django/portail/mes-factures/<>/payer
     detail:texte, montant:texte, paiement_en_ligne_actif:booleen, paiement_id:inconnu, reference:inconnu, statut:inconnu, virement:inconnu
 - frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
@@ -464,6 +464,8 @@
     detail:texte, token_apercu:inconnu
 - frontend/src/api/portailApi.js :: renvoyerIdentifiants -> /api/django/portail/comptes-portail/<>/renvoyer-identifiants
     detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu
+- frontend/src/api/portailApi.js :: repondreDevis -> /api/django/public/portail/dossier/<>/devis/<>/reponse
+    reponse:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference
     langue:inconnu, langues_disponibles:inconnu
 - frontend/src/api/portailApi.js :: verifier -> /api/django/public/portail/invitations/verifier

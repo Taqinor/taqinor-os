@@ -6,7 +6,7 @@ import logging
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -168,3 +168,42 @@ class DossierVirementView(_PageDuLien):
             f'Facture {facture.reference} : à vérifier en banque. Elle reste due.')
         return Response({'virement_annonce': avis_virement.servi(avis)},
                         status=status.HTTP_201_CREATED)
+
+
+class ReponseDevisRequete(serializers.Serializer):
+    type = serializers.ChoiceField(choices=('modifier', 'refuser'))
+    # Seulement pour un refus : les motifs de la page de la proposition.
+    motif = serializers.CharField(required=False, allow_blank=True, default='')
+    texte = serializers.CharField(required=False, allow_blank=True, default='', max_length=2000)
+
+
+class DossierReponseDevisView(_PageDuLien):
+    """PT-33 — « Demander une modification » ou « Refuser », avec ses mots. La
+    réponse est notée et le responsable prévenu ; aucun statut ne change."""
+    throttle_classes = [DossierGesteThrottle]
+
+    @extend_schema(request=ReponseDevisRequete, responses={201: OpenApiTypes.OBJECT})
+    def post(self, request, token, devis_id):
+        from apps.ventes.selectors import devis_du_client_portail_obj
+        from apps.ventes.selectors_portail import devis_du_dossier_client
+        from apps.ventes.services import repondre_devis_client
+
+        def ligne():
+            return next((d for d in devis_du_dossier_client(self.lien.company, self.lien.client_id)
+                         if d['id'] == devis_id), None)
+        avant = ligne()
+        if avant is None:
+            raise NotFound('Introuvable.')
+        corps = ReponseDevisRequete(data=request.data)
+        corps.is_valid(raise_exception=True)
+        demande = corps.validated_data
+        if not avant['repondable']:
+            raise ConflitEtat({'detail': "Ce devis n'attend plus de réponse."})
+        if avant['reponse'] and avant['reponse']['type'] == demande['type']:
+            raise ConflitEtat({'detail': 'Votre réponse nous est déjà parvenue.'})
+        erreur = repondre_devis_client(
+            devis_du_client_portail_obj(self.lien.company, self.lien.client_id, devis_id),
+            type_reponse=demande['type'], motif=demande['motif'], texte=demande['texte'].strip())
+        if erreur:
+            raise ValidationError(erreur)
+        return Response({'reponse': ligne()['reponse']}, status=status.HTTP_201_CREATED)

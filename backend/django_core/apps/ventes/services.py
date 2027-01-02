@@ -512,6 +512,24 @@ entrees_dimensionnement_du_devis = _etudes.entrees_dimensionnement_du_devis
 log_supplier_email = _partage.log_supplier_email
 
 
+def repondre_devis_client(devis, *, type_reponse, motif='', texte=''):
+    """PT-33 — point d'entrée cross-app (``portail``) : le client refuse ce devis
+    ou en demande une modification (``domain/declin_client``). Rend ``{champ:
+    message}`` quand il manque un mot, sinon ``None``. Aucun statut changé."""
+    from apps.ventes.domain import declin_client
+    if type_reponse == 'refuser':
+        if motif not in declin_client.MOTIFS_DECLIN:
+            return {'motif': 'Choisissez une raison.'}
+        if not declin_client.motif_valide(motif, texte):
+            return {'texte': 'Dites-nous pourquoi en quelques mots.'}
+        declin_client.enregistrer_declin(devis, motif=motif, texte=texte)
+        return None
+    if not texte:
+        return {'texte': 'Dites-nous ce que vous voulez changer.'}
+    declin_client.demander_modification(devis, texte)
+    return None
+
+
 def consigner_correction_apres_envoi(devis, *, user=None, objet='',
                                      resume=''):
     """QJR590 — point d'entrée cross-app (``crm``) de la TRACE « corrigé après

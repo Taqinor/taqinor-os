@@ -64,6 +64,30 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(docs).toHaveTextContent('Garantie de pose : 2 ans')
   })
 
+  it('PT-33 : demander une modification, ou refuser avec une raison', async () => {
+    api.get.mockResolvedValue(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const devis = await screen.findByRole('region', { name: 'Votre devis' })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Demander une modification' }))
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: { texte: ['Dites-nous ce que vous voulez changer.'] } } })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
+    expect(await within(devis).findByRole('alert')).toHaveTextContent('ce que vous voulez changer')
+    fireEvent.change(within(devis).getByRole('textbox'), { target: { value: 'Six panneaux, pas huit' } })
+    api.post.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client', 'exemple_reponse_devis'))
+    await new Promise((r) => { setTimeout(r, 450) })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
+    expect(await within(devis).findByText(/demandé une modification le 02\/01\/2027/)).toBeInTheDocument()
+    expect(api.post).toHaveBeenLastCalledWith('/public/portail/dossier/tok/devis/12/reponse/',
+      { type: 'modifier', motif: '', texte: 'Six panneaux, pas huit' }, expect.anything())
+
+    fireEvent.click(within(devis).getByRole('button', { name: 'Refuser' }))
+    fireEvent.click(within(devis).getByRole('radio', { name: 'Le prix' }))
+    api.post.mockResolvedValueOnce({ data: { reponse: { type: 'refuser', le: '2027-01-02' } } })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Refuser ce devis' }))
+    expect(await within(devis).findByText(/refusé ce devis le/)).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1)[1]).toEqual({ type: 'refuser', motif: 'prix', texte: '' })
+  })
+
   it('un lien mort le dit, sans rien révéler', async () => {
     api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
     ouvrir()

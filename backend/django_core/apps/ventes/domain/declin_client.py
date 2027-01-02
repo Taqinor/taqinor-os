@@ -45,7 +45,7 @@ def enregistrer_declin(devis, *, motif, texte=''):
     from apps.ventes import activity
     note = note_declin(devis, motif, texte)
     try:
-        activity.log_devis_note(devis, None, note)
+        activity.log_devis_note(devis, None, note, reponse_client='refuser')
     except Exception:  # noqa: BLE001 — best-effort, journalisé (D-ENF22-BLE001)
         logger.warning('ADEV98 : note devis non posée (%s)', devis.reference, exc_info=True)
     lead = getattr(devis, 'lead', None)
@@ -59,7 +59,23 @@ def enregistrer_declin(devis, *, motif, texte=''):
     _notifier_declin(devis, lead, note)
 
 
-def _notifier_declin(devis, lead, note):
+def demander_modification(devis, texte):
+    """PT-33 — le client demande une modification avec ses mots : note au devis,
+    puis la demande de contact « révision » du lead (QJ27 : note et responsable
+    prévenu), ou le créateur du devis sans lead. Aucun statut changé."""
+    from apps.ventes import activity
+    note = (f'Le client demande une modification de {devis.reference} : « {texte[:2000]} ». '
+            'Aucun statut changé : à vous de corriger ou de réviser le devis.')
+    activity.log_devis_note(devis, None, note, reponse_client='modifier')
+    lead = getattr(devis, 'lead', None)
+    if lead is not None:
+        from apps.crm.services import notify_client_contact_request
+        notify_client_contact_request(devis.reference, lead, canal='revision', message=texte)
+    else:
+        _notifier_declin(devis, None, note, titre='Le client demande une modification')
+
+
+def _notifier_declin(devis, lead, note, titre='Le client décline la proposition'):
     try:
         from apps.crm.services import (
             lead_notification_recipients, user_and_superior_recipients,
@@ -72,7 +88,7 @@ def _notifier_declin(devis, lead, note):
             return
         notify_many(
             destinataires, 'client_contact_request',
-            f'Le client décline la proposition — {devis.reference}',
+            f'{titre} — {devis.reference}',
             body=note,
             link=(f'/crm/leads?lead={lead.pk}' if lead is not None
                   else f'/ventes/devis?devis={devis.pk}'),

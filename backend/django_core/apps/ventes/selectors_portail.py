@@ -8,6 +8,9 @@ aucun import de ``.selectors`` en tête (cycle).
 """
 import logging
 
+from django.utils.dateparse import parse_datetime
+from django.utils.timezone import localtime
+
 logger = logging.getLogger(__name__)
 
 
@@ -522,7 +525,8 @@ def devis_du_dossier_client(company, client_id):
     montant : ``a_signer`` est le verdict d'acceptation du portail, ``url`` la
     page de la proposition si un lien ouvert existe DÉJÀ (aucun n'est créé
     ici ; son code de lecture éventuel reste demandé là-bas), sinon ``None``."""
-    from .models import Devis, ShareLink
+    from .activity import CHAMP_REPONSE_CLIENT
+    from .models import Devis, DevisActivity, ShareLink
     from .utils.client_links import proposition_url
     if company is None or not client_id:
         return []
@@ -532,12 +536,31 @@ def devis_du_dossier_client(company, client_id):
     for lien in (ShareLink.objects.filter(company=company, devis__in=devis)
                  .order_by('expires_at', 'created_at')):
         if lien.is_valid:
-            liens[lien.devis_id] = lien.token
+            liens[lien.devis_id] = lien
+    reponses = {}
+    for a in (DevisActivity.objects.filter(devis__in=devis, field=CHAMP_REPONSE_CLIENT)
+              .order_by('created_at', 'pk')):
+        reponses[a.devis_id] = a
+
+    def reponse(d):
+        # Un devis corrigé depuis la réponse attend une nouvelle réponse.
+        note = reponses.get(d.pk)
+        corrige = parse_datetime(_date_correction_apres_envoi(d) or '')
+        if note is None or (corrige and corrige > note.created_at):
+            return None
+        return {'type': note.new_value, 'le': localtime(note.created_at).date().isoformat()}
+
+    def ouvert(d):
+        # Un lien de proposition qui exige un code de lecture garde ses réponses chez lui.
+        return (d.statut in (Devis.Statut.ENVOYE, Devis.Statut.EXPIRE)
+                and not (d.pk in liens and liens[d.pk].otp_lecture))
     return [{
         'id': d.pk, 'reference': d.reference, 'statut': d.statut,
         'statut_display': d.get_statut_display(),
         'a_signer': _acceptable_portail(d),
-        'url': proposition_url(liens[d.pk]) if d.pk in liens else None,
+        'url': proposition_url(liens[d.pk].token) if d.pk in liens else None,
+        # PT-33 — modifier / refuser : permis, et la réponse déjà donnée.
+        'repondable': ouvert(d), 'reponse': reponse(d),
     } for d in devis]
 
 

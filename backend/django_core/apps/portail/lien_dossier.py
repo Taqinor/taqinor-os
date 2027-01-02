@@ -78,7 +78,7 @@ def a_faire(lignes_devis, lignes_factures):
     Un virement déjà annoncé n'attend plus que le bureau."""
     return [
         {'type': 'signer_devis', 'id': d['id'], 'reference': d['reference'], 'url': d['url']}
-        for d in lignes_devis if d['a_signer']
+        for d in lignes_devis if d['a_signer'] and not d['reponse']
     ] + [
         {'type': 'regler_facture', 'id': f['id'], 'reference': f['reference'],
          'montant': f['montant_exigible'], 'date_echeance': f['date_echeance']}
@@ -123,13 +123,15 @@ def dossier(lien):
     from apps.ventes.selectors_portail import devis_du_dossier_client
     identite = company_identity(lien.company)
     lignes_factures = factures(lien)
+    lignes_devis = devis_du_dossier_client(lien.company, lien.client_id)
     return {
         'societe': {'nom': identite.get('nom') or lien.company.nom,
                     'telephone': identite.get('telephone') or None},
         'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
         'expire_le': lien.expire_le,
-        'a_faire': a_faire(
-            devis_du_dossier_client(lien.company, lien.client_id), lignes_factures),
+        'a_faire': a_faire(lignes_devis, lignes_factures),
+        # PT-33 — les devis encore ouverts ; le signé est dans ``documents``.
+        'devis': [d for d in lignes_devis if d['statut'] in ('envoye', 'expire')],
         'factures': lignes_factures,
         'documents': documents(lien),
         'garanties': garanties(lien),
