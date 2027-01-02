@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import reportingApi from '../../../api/reportingApi'
 import { getApiError } from '../../../lib/apiError'
-import { Button, Checkbox, FormField, Input, Textarea } from '../../../ui'
+import { Button, Checkbox, FormField, Input } from '../../../ui'
 import { ResponsiveDialog } from '../../../ui/ResponsiveDialog'
 import { toast } from '../../../ui/confirm'
 import useDroitMetier from '../../sav/useDroitMetier'
 import { CANAUX, SCHEDULES, TARGET_KINDS } from '../envoisProgrammesChoix'
-import { HEURE_PAR_DEFAUT, dateHeure, periodeTexte } from './formatsEnvoi'
+import { CONTACT, HEURE_PAR_DEFAUT, dateHeure, periodeTexte } from './formatsEnvoi'
 import { etatInitial, useApercu, useListesCibles, versPayload } from './useFormulaireEnvoi'
 
 /* D16 — panneau « Programmer un envoi » : le rapport se choisit par son NOM. */
@@ -94,50 +94,43 @@ function ChampsRythme({ form, maj, erreurs }) {
 }
 
 function ChampsDestinataires({ form, maj, erreurs, collegues }) {
-  if (form.canal === 'whatsapp') {
-    return (
-      <FormField
-        label="Numéros WhatsApp"
-        htmlFor="ep-whatsapp"
-        hint="Séparés par une virgule ou un retour à la ligne."
-        error={erreurs.destinataires_whatsapp}
-        fullWidth
-      >
-        <Textarea
-          id="ep-whatsapp"
-          invalid={!!erreurs.destinataires_whatsapp}
-          value={form.destinataires_whatsapp}
-          onChange={(e) => maj('destinataires_whatsapp')(e.target.value)}
-        />
-      </FormField>
-    )
-  }
-  const basculer = (email) => maj('coches')(form.coches.some((c) => c.toLowerCase() === email.toLowerCase())
-    ? form.coches.filter((c) => c.toLowerCase() !== email.toLowerCase())
-    : [...form.coches, email])
+  const whatsapp = form.canal === 'whatsapp'
+  const { champ, cle } = CONTACT[form.canal]
+  const { coches, retirees } = form[form.canal]
+  const erreur = whatsapp ? erreurs.destinataires_whatsapp : erreurs.recipients
+  const coche = (contact) => coches.some((c) => cle(c) === cle(contact))
+  const basculer = (contact) => maj(form.canal)({
+    retirees,
+    coches: coche(contact) ? coches.filter((c) => cle(c) !== cle(contact)) : [...coches, contact],
+  })
+  const joignables = collegues.filter((c) => c[champ])
   return (
     <fieldset className="flex flex-col gap-2 sm:col-span-2">
       <legend className="text-sm font-medium">Destinataires</legend>
       <p className="text-xs text-muted-foreground">
-        Les collègues qui ont un compte actif avec une adresse. Chacun ne reçoit que ce que son rôle peut voir.
+        {whatsapp
+          ? 'Les collègues qui ont un compte actif avec un numéro. Chacun reçoit son propre lien, qui montre ce que son rôle peut voir.'
+          : 'Les collègues qui ont un compte actif avec une adresse. Chacun ne reçoit que ce que son rôle peut voir.'}
       </p>
       <div className="max-h-40 overflow-y-auto">
-        {collegues.map((c) => (
+        {joignables.map((c) => (
           <label key={c.id} className="flex min-h-7 items-center gap-2 text-sm">
-            <Checkbox
-              checked={form.coches.some((a) => a.toLowerCase() === c.email.toLowerCase())}
-              onCheckedChange={() => basculer(c.email)}
-            />
+            <Checkbox checked={coche(c[champ])} onCheckedChange={() => basculer(c[champ])} />
             <span className="min-w-0 break-words">{c.nom}</span>
           </label>
         ))}
+        {joignables.length === 0 && (
+          <p className="text-sm">
+            {whatsapp ? "Aucun collègue n'a de numéro sur son compte." : "Aucun collègue n'a d'adresse sur son compte."}
+          </p>
+        )}
       </div>
-      {form.retirees.length > 0 && (
+      {retirees.length > 0 && (
         <p className="break-words text-sm text-destructive">
-          {`Sans compte actif, ne reçoit plus rien et sera retiré à l'enregistrement : ${form.retirees.join(', ')}.`}
+          {`Sans compte actif, ne reçoit plus rien et sera retiré à l'enregistrement : ${retirees.join(', ')}.`}
         </p>
       )}
-      {erreurs.recipients && <p role="alert" className="text-sm text-destructive">{erreurs.recipients}</p>}
+      {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
     </fieldset>
   )
 }

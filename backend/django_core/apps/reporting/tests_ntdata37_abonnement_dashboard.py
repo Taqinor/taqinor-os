@@ -54,7 +54,8 @@ class AbonnementDashboardTests(TestCase):
         cls.user = User.objects.create_user(
             username='ntdata37_u', password='x', company=cls.company,
             role_legacy='admin')
-        comptes_internes(cls.company, 'direction@taqinor.ma', 'direction@exemple.ma', 'x@exemple.ma', 'x@libre.ma')
+        cls.lecteurs = comptes_internes(
+            cls.company, 'direction@taqinor.ma', 'direction@exemple.ma', 'x@exemple.ma', 'x@libre.ma')
 
     def setUp(self):
         data_explorer.register_dataset(
@@ -138,8 +139,9 @@ class AbonnementDashboardTests(TestCase):
                 'echec', 'Propriétaire du rapport désactivé : envoi suspendu.')])
             rapport.refresh_from_db()
             self.assertIsNone(rapport.last_sent_at)
-            resp = self.client.get('/api/django/reporting/rapports-partages/'
-                                   f'{make_report_token(rapport)}/')
+            resp = self.client.get(
+                '/api/django/reporting/rapports-partages/'
+                f'{make_report_token(rapport, self.lecteurs)}/')
             self.assertEqual(resp.status_code, 404)
             self.assertEqual(resp.json()['detail'], 'Rapport indisponible.')
             self.user.is_active = True
@@ -418,8 +420,9 @@ class AbonnementDashboardTests(TestCase):
                  .values_list('statut', 'erreur')),
             [('echec', "Le propriétaire n'a pas le droit d'export du stock : "
                        'envoi suspendu.')])
-        lien = self.client.get('/api/django/reporting/rapports-partages/'
-                               f'{make_report_token(rapport)}/')
+        lien = self.client.get(
+            '/api/django/reporting/rapports-partages/'
+            f'{make_report_token(rapport, self.lecteurs)}/')
         self.assertEqual(lien.status_code, 404)
 
         stock = '/api/django/reporting/reports/stock/'
@@ -474,8 +477,9 @@ class AbonnementDashboardTests(TestCase):
                      .values_list('statut', 'erreur')),
                 [('echec', "Le propriétaire n'a pas le droit de lecture du "
                            f'module {module} : envoi suspendu.')])
-            lien = self.client.get('/api/django/reporting/rapports-partages/'
-                                   f'{make_report_token(rapport)}/')
+            lien = self.client.get(
+                '/api/django/reporting/rapports-partages/'
+                f'{make_report_token(rapport, self.lecteurs)}/')
             self.assertEqual(lien.status_code, 404)
         self.assertEqual(SavedReport.objects.filter(pk__in=[r_ventes.pk, r_service.pk]).count(), 2)
 

@@ -28,7 +28,8 @@ from .models import (
 )
 from .rapport_abonnements import destinataires_emails
 from .scheduled_reports import (
-    _casablanca_now, _is_email_configured, adresses_sans_compte, diffuser,
+    _casablanca_now, _is_email_configured, adresses_sans_compte,
+    destinataires_du_canal, diffuser, partager_destinataires, partager_numeros,
 )
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -243,26 +244,30 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
         self._refuser_adresses_sans_compte(attrs, instance)  # après les droits
         return attrs
 
-
     def _refuser_adresses_sans_compte(self, attrs, instance):
-        """Un destinataire est un compte interne actif de la société. Une liste
-        inchangée ne bloque pas le reste : l'envoi, lui, contrôle toujours."""
-        saisie = attrs.get('recipients')
-        if not saisie or saisie == getattr(instance, 'recipients', None):
-            return
+        """Un destinataire (adresse ou numéro) est un compte interne actif de la
+        société. Une liste inchangée ne bloque pas le reste : l'envoi, lui,
+        contrôle toujours."""
         company = getattr(getattr(self.context.get('request'), 'user', None),
                           'company', None)
-        refusees = adresses_sans_compte(
-            company, SavedReport(recipients=saisie).recipient_list())
-        if not refusees:
+        erreurs = {}
+        for champ, partager, ou in (
+                ('recipients', partager_destinataires, 'à cette adresse'),
+                ('destinataires_whatsapp', partager_numeros, 'avec ce numéro')):
+            saisie = attrs.get(champ)
+            if not saisie or saisie == getattr(instance, champ, None):
+                continue
+            refuses = adresses_sans_compte(
+                company, SavedReport._split_destinataires(saisie), partager)
+            if refuses:
+                erreurs[champ] = [f'Aucun compte actif de votre société {ou} : '
+                                  + ', '.join(refuses) + '.']
+        if not erreurs:
             return
         # ENF51 — requête conforme au schéma, c'est le compte qui manque :
         # 404 à la création, 409 sur un envoi existant, corps au champ.
         from rest_framework.exceptions import NotFound
         from core.champs_stricts import _id_corps_inconnu_409
-        erreurs = {'recipients': [
-            'Aucun compte actif de votre société à cette adresse : '
-            + ', '.join(refusees) + '.']}
         raise _id_corps_inconnu_409(erreurs) if instance else NotFound(erreurs)
 
 
@@ -348,7 +353,7 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
                               'patientez 30 secondes.')
         debut = EnvoiRapport.objects.filter(saved_report=rapport).order_by(
             '-id').values_list('id', flat=True).first() or 0
-        diffuser(rapport, _casablanca_now(), rapport.recipient_list(),
+        diffuser(rapport, _casablanca_now(), destinataires_du_canal(rapport),
                  manuel=True)
         lignes = EnvoiRapport.objects.filter(
             company_id=rapport.company_id, saved_report=rapport,
@@ -381,17 +386,18 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
         'SavedReportDestinataire', {
             'id': serializers.IntegerField(),
             'nom': serializers.CharField(),
-            'email': serializers.EmailField()}, many=True))
+            'email': serializers.EmailField(allow_blank=True),
+            'telephone': serializers.CharField(allow_blank=True)}, many=True))
     @action(detail=False, methods=['get'], url_path='destinataires')
     def destinataires(self, request):
-        """D16 — collègues internes de la société qui ont une adresse."""
+        """D16 — collègues internes qui ont une adresse ou un numéro."""
         collegues = get_user_model().objects.filter(
             company=request.user.company, is_active=True,
-            portee='interne').exclude(email='').order_by('first_name', 'email')
+            portee='interne').order_by('first_name', 'email')
         return Response([{
-            'id': u.pk, 'nom': u.get_full_name().strip() or u.email,
-            'email': u.email,
-        } for u in collegues] if request.user.company else [])
+            'id': u.pk, 'nom': u.get_full_name().strip() or u.email or u.username,
+            'email': u.email, 'telephone': u.phone_number or '',
+        } for u in collegues if u.email or u.phone_number] if request.user.company else [])
 
     @extend_schema(request=None, responses=AncienEnvoi(many=True))
     @action(detail=False, methods=['get'], url_path='anciens')

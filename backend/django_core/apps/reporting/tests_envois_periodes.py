@@ -24,8 +24,11 @@ from apps.reporting.models import (
 from apps.reporting.rapport_abonnements import executer_abonnement
 from apps.roles.models import Role
 from authentication.models import Company
+from core.models import SavedQuery
 from testkit.time import frozen
-from apps.reporting.tests_f25_droits_destinataire import comptes_internes
+from apps.reporting.tests_f25_droits_destinataire import (
+    comptes_internes, texte_xlsx,
+)
 
 User = get_user_model()
 CASA = ZoneInfo('Africa/Casablanca')
@@ -259,12 +262,122 @@ class EnvoisTests(TestCase):
             statut='envoye', periode_du=date(2026, 12, 28),
             periode_au=date(2027, 1, 3))
         self._piste(date(2026, 11, 2))
-        url = CHEMIN_PARTAGE.format(token=make_report_token(rapport))
+        url = CHEMIN_PARTAGE.format(token=make_report_token(rapport, [self.patron]))
         self.assertEqual(APIClient().get(url).status_code, 404)
         self._piste(date(2026, 12, 30))
         reponse = APIClient().get(url)
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse['X-Rapport'], 'Ventes')
+
+    def _whatsapp(self, rapport, quand=LUNDI, accepte=True):
+        """``(envois, {numéro: lien})`` d'un passage, canal armé."""
+        recus = {}
+
+        def envoi(company, *, recipient, body, **_):
+            recus[recipient] = body.rsplit(' : ', 1)[1]
+            return {'provider': 'bsp' if accepte else 'manual'}
+        with mock.patch('apps.notifications.services.whatsapp_bsp_actif',
+                        return_value=True), mock.patch(
+                'apps.notifications.services.send_whatsapp_campaign_message',
+                envoi):
+            return self._passer(quand), recus
+
+    def _historique(self, rapport):
+        return {e.destinataires: (e.statut, e.erreur)
+                for e in EnvoiRapport.objects.filter(saved_report=rapport)}
+
+    def test_whatsapp_chaque_lien_s_ouvre_avec_les_droits_du_lecteur(self):
+        droits = ['crm_voir', 'crm_export', 'ventes_voir', 'reporting_voir',
+                  'reporting_export', 'records_scope_soi']
+        borne = self._compte('borne', droits, phone_number='0612345678')
+        User.objects.filter(pk=self.patron.pk).update(phone_number='0611111111')
+        autre = self._compte('autre', droits)
+        for nom, owner in (('A lui', borne), ('A autrui', autre)):
+            piste = Lead.objects.create(
+                company=self.company, nom=nom, owner=owner)
+            Lead.objects.filter(pk=piste.pk).update(date_creation=datetime(
+                2026, 12, 30, 12, tzinfo=CASA))
+        requete = SavedQuery.objects.create(
+            company=self.company, titre='Pistes', dataset='crm_leads',
+            spec={'select': ['nom']})
+        rapport = self._rapport(
+            canal='whatsapp', target_kind='query', cible_id=requete.pk,
+            recipients='', destinataires_whatsapp='+212 6 12 34 56 78, 0611111111')
+        envois, liens = self._whatsapp(rapport)
+        self.assertEqual(envois, 1)
+        self.assertEqual(self._historique(rapport), {
+            '+212 6 12 34 56 78': ('envoye', ''), '0611111111': ('envoye', '')})
+        ouvre = {n: APIClient().get(lien) for n, lien in liens.items()}
+        sien = texte_xlsx(ouvre['+212 6 12 34 56 78'].content)
+        self.assertIn('A lui', sien)
+        self.assertNotIn('A autrui', sien)
+        self.assertIn('A autrui', texte_xlsx(ouvre['0611111111'].content))
+        # Droits relus à l'OUVERTURE : export retiré, puis compte désactivé.
+        lien = liens['+212 6 12 34 56 78']
+        borne.role.permissions = ['crm_voir', 'reporting_voir']
+        borne.role.save()
+        self.assertEqual(APIClient().get(lien).status_code, 404)
+        borne.role.permissions = droits
+        borne.role.save()
+        self.assertEqual(APIClient().get(lien).status_code, 200)
+        User.objects.filter(pk=borne.pk).update(is_active=False)
+        self.assertEqual(APIClient().get(lien).status_code, 404)
+
+    def test_whatsapp_numero_sans_compte_ne_recoit_rien(self):
+        self._piste(date(2026, 12, 30))
+        self._compte('parti', ['reporting_voir'], phone_number='0622222222',
+                     is_active=False)
+        self._compte('lecteur', ['reporting_voir', 'ventes_voir', 'crm_voir'],
+                     role_legacy='responsable', phone_number='0633333333')
+        User.objects.create_user(
+            username='d16_voisin', password='x', phone_number='0644444444',
+            company=Company.objects.create(nom='Voisine'))
+        rapport = self._rapport(
+            canal='whatsapp', recipients='', destinataires_whatsapp=(
+                '+33612345678, 0622222222, 0633333333, 0644444444'))
+        self.assertEqual(self._whatsapp(rapport), (0, {}))
+        lu = self._historique(rapport)
+        self.assertEqual(lu['+33612345678'], ('echec', sr.MOTIF_NUMERO_INCONNU))
+        self.assertEqual(lu['0644444444'], ('echec', sr.MOTIF_NUMERO_INCONNU))
+        self.assertEqual(lu['0622222222'], ('echec', sr.MOTIF_DESACTIVE))
+        self.assertEqual(lu['0633333333'][0], 'echec')
+        self.assertEqual(Notification.objects.filter(
+            recipient=self.patron).count(), 1)
+
+    def test_whatsapp_numero_refuse_a_l_enregistrement(self):
+        self._compte('tel', ['reporting_voir'], phone_number='0612345678')
+        client = self._client(self.patron)
+        corps = {'name': 'V', 'target_kind': 'sales', 'schedule': 'weekly',
+                 'canal': 'whatsapp'}
+        refus = client.post(BASE, {
+            **corps, 'destinataires_whatsapp': '0612345678, +212699999999'},
+            format='json')
+        self.assertEqual(refus.status_code, 404, refus.data)
+        self.assertEqual(
+            str(refus.data['destinataires_whatsapp'][0]),
+            'Aucun compte actif de votre société avec ce numéro : +212699999999.')
+        cree = client.post(BASE, {
+            **corps, 'destinataires_whatsapp': '+212612345678'}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.data)
+        change = client.patch(
+            f"{BASE}{cree.data['id']}/",
+            {'destinataires_whatsapp': '+212699999999'}, format='json')
+        self.assertEqual(change.status_code, 409, change.data)
+        self.assertIn('0612345678', [
+            c['telephone'] for c in client.get(f'{BASE}destinataires/').data])
+
+    def test_whatsapp_refus_du_fournisseur_et_rapport_vide(self):
+        User.objects.filter(pk=self.patron.pk).update(phone_number='0611111111')
+        rapport = self._rapport(canal='whatsapp', recipients='',
+                                destinataires_whatsapp='0611111111')
+        self.assertEqual(self._whatsapp(rapport), (0, {}))
+        self.assertEqual(self._historique(rapport)['0611111111'],
+                         ('rien_a_envoyer', sr.MOTIF_RIEN))
+        EnvoiRapport.objects.all().delete()
+        self._piste(date(2026, 12, 30))
+        self.assertEqual(self._whatsapp(rapport, accepte=False)[0], 0)
+        self.assertEqual(self._historique(rapport)['0611111111'],
+                         ('echec', sr.MOTIF_WHATSAPP))
 
     def test_modifier_reserve_au_proprietaire_ou_admin(self):
         autre = self._compte('soi', [

@@ -65,6 +65,9 @@ MOTIF_FILTRE = ('Ce rapport est filtré sur un champ que le destinataire ne '
 MOTIF_DESACTIVE = 'Compte désactivé : rien envoyé.'
 MOTIF_INCONNUE = ("Cette adresse n'est pas celle d'un compte actif de la "
                   'société : rien envoyé.')
+MOTIF_NUMERO_INCONNU = ("Ce numéro n'est pas celui d'un compte actif de la "
+                        'société : rien envoyé.')
+MOTIF_WHATSAPP = 'Envoi refusé par le fournisseur WhatsApp.'
 MOTIF_PORTAIL = ('Compte portail : ce rapport est réservé aux comptes '
                  'internes.')
 MOTIF_TABLEAU = ("Aucun bloc de ce tableau de bord n'est ouvert à la fois au "
@@ -119,6 +122,31 @@ def partager_destinataires(company, adresses):
                    .filter(adresse_cle__in=set(cles.values()) - {''})
                    .select_related('role').order_by('pk')):
         comptes.setdefault(compte.adresse_cle, []).append(compte)
+    return _partager(cles, comptes)
+
+
+def cle_numero(numero):
+    """« 06 12 34 56 78 » et « +212612345678 » sont le même numéro."""
+    from apps.crm.selectors import normalize_phone_key
+    return normalize_phone_key(numero)
+
+
+def partager_numeros(company, numeros):
+    """Jumeau de :func:`partager_destinataires` pour les numéros WhatsApp."""
+    from django.contrib.auth import get_user_model
+
+    cles = {n: cle_numero(n) for n in numeros}
+    cherchees, comptes = set(cles.values()) - {''}, {}
+    for compte in (get_user_model().objects.filter(company=company)
+                   .exclude(phone_number=None).exclude(phone_number='')
+                   .select_related('role').order_by('pk')):
+        cle = cle_numero(compte.phone_number)
+        if cle in cherchees:
+            comptes.setdefault(cle, []).append(compte)
+    return _partager(cles, comptes)
+
+
+def _partager(cles, comptes):
     inconnues, internes, desactives, vues = [], [], [], set()
     for adresse, cle in cles.items():
         if cle not in comptes:
@@ -135,10 +163,10 @@ def partager_destinataires(company, adresses):
     return inconnues, internes, desactives
 
 
-def adresses_sans_compte(company, adresses):
-    """Les adresses qui ne peuvent rien recevoir : aucun compte interne actif
-    de la société. Contrôlé à l'enregistrement, puis de nouveau à l'envoi."""
-    inconnues, internes, desactives = partager_destinataires(company, adresses)
+def adresses_sans_compte(company, adresses, partager=partager_destinataires):
+    """Les adresses (ou numéros) qui ne peuvent rien recevoir : aucun compte
+    interne actif de la société. Contrôlé à l'enregistrement, puis à l'envoi."""
+    inconnues, internes, desactives = partager(company, adresses)
     return inconnues + desactives + [
         adresse for adresse, comptes in internes
         if any(c.portee != c.PORTEE_INTERNE for c in comptes)]
@@ -702,8 +730,8 @@ def rendre_rapport(report, lecteurs=()):
     plutôt que d'envoyer une pièce jointe vide.
 
     F25 — ``lecteurs`` (comptes internes destinataires) borne AUSSI le rendu à
-    leurs droits, ou lève :class:`DestinataireRefuse`. Sans eux : les droits du
-    propriétaire (lien public).
+    leurs droits, ou lève :class:`DestinataireRefuse`. Un envoi et un lien les
+    donnent toujours.
     """
     from .models import SavedReport
 
@@ -804,8 +832,10 @@ def journaliser_envoi(report, canal, destinataires, statut, erreur=''):
 
 def _envoyer_un_lot(report, adresses, lecteurs):
     """Un rendu, un message, une ligne d'historique. Vrai si le message part."""
+    from .diffusion_views import envoyer_lien
     from .envois_periodes import peut_exporter_fichier
 
+    whatsapp = report.canal == 'whatsapp'
     erreur, statut = '', ''
     try:
         content, title, filename, content_type = (
@@ -814,6 +844,9 @@ def _envoyer_un_lot(report, adresses, lecteurs):
             erreur = MOTIF_RENDU
         elif not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
             erreur = MOTIF_SANS_EXPORT
+        elif whatsapp:  # le lien, jamais la pièce jointe
+            if not envoyer_lien(report, adresses[0], lecteurs):
+                erreur = MOTIF_WHATSAPP
         else:
             # Toute la liste : l'appel historique, inchangé.
             groupe = ({} if adresses == report.recipient_list()
@@ -829,7 +862,7 @@ def _envoyer_un_lot(report, adresses, lecteurs):
         logger.warning('email_saved_reports: échec sur un destinataire du '
                        'rapport %s', report.pk, exc_info=True)
         erreur = MOTIF_RENDU
-    journaliser_envoi(report, 'email', adresses,
+    journaliser_envoi(report, report.canal, adresses,
                       statut or ('echec' if erreur else 'envoye'), erreur)
     return not erreur
 
@@ -843,19 +876,21 @@ def _horodater(report, now):
 
 def _envoyer_a_chacun(report, destinataires, now):
     """F25 — chaque compte interne à part, avec SES droits ; jamais une adresse
-    sans compte actif. Vrai si au moins un message est parti ;
+    ni un numéro sans compte actif. Vrai si au moins un message est parti ;
     ``last_sent_at`` est posé dès le premier."""
-    inconnues, internes, desactives = partager_destinataires(
-        report.company, destinataires)
+    whatsapp = report.canal == 'whatsapp'
+    partager = partager_numeros if whatsapp else partager_destinataires
+    inconnues, internes, desactives = partager(report.company, destinataires)
     parti = False
     for adresse, comptes in internes:
         if _envoyer_un_lot(report, [adresse], comptes) and not parti:
             parti = True
             _horodater(report, now)
     for adresse in desactives:
-        journaliser_envoi(report, 'email', [adresse], 'echec', MOTIF_DESACTIVE)
+        journaliser_envoi(report, report.canal, [adresse], 'echec', MOTIF_DESACTIVE)
     for adresse in inconnues:
-        journaliser_envoi(report, 'email', [adresse], 'echec', MOTIF_INCONNUE)
+        journaliser_envoi(report, report.canal, [adresse], 'echec',
+                          MOTIF_NUMERO_INCONNU if whatsapp else MOTIF_INCONNUE)
     return parti
 
 
@@ -912,20 +947,26 @@ def _lignes_de_l_envoi(report, now):
     ).exclude(erreur__startswith=MARQUE_MANUEL).values_list('canal', 'destinataires', 'envoye_le'))
 
 
+def destinataires_du_canal(report):
+    return (report.whatsapp_list() if report.canal == 'whatsapp'
+            else report.recipient_list())
+
+
 def _adresses_restantes(report, now):
     """Destinataires (une fois chacun) sans ligne d'historique pour cet envoi : chaque adresse a
     la sienne, un envoi interrompu reprend donc aux suivantes, sans doublon
     (ni la casse ni le nom affiché ne comptent, comme au partage des lots)."""
     lignes = _lignes_de_l_envoi(report, now)
-    if any(canal != 'email' or not adresses for canal, adresses, _ in lignes):
-        return []  # lien WhatsApp ou « aucun destinataire » : une ligne clôt l'envoi
+    if any(canal != report.canal or not adresses for canal, adresses, _ in lignes):
+        return []  # autre canal ou « aucun destinataire » : une ligne clôt l'envoi
+    cle = cle_numero if report.canal == 'whatsapp' else cle_adresse
     if lignes and report.updated_at > min(heure for *_, heure in lignes):
         return []  # liste modifiée depuis : la nouvelle sert au prochain envoi
-    vues = {cle_adresse(a) for _, adresses, _ in lignes for a in adresses.split(', ')}
+    vues = {cle(a) for _, adresses, _ in lignes for a in adresses.split(', ')}
     restantes = []
-    for adresse in report.recipient_list():
-        if cle_adresse(adresse) not in vues:
-            vues.add(cle_adresse(adresse))
+    for adresse in destinataires_du_canal(report):
+        if cle(adresse) not in vues:
+            vues.add(cle(adresse))
             restantes.append(adresse)
     return restantes
 
@@ -998,13 +1039,12 @@ def _diffuser_sur_le_canal(report, now, adresses):
     cause = (CAUSE_PROPRIETAIRE_INACTIF if _proprietaire_inactif(report)
              else _motif_du_genre(report))
     if cause:  # ADRG156 / ADRG158 / ADRG159 / D23 — avant tout canal
-        journaliser_envoi(report, canal, report.whatsapp_list() if canal == 'whatsapp'
-                          else report.recipient_list(), 'echec', cause)
+        journaliser_envoi(report, canal, destinataires_du_canal(report), 'echec', cause)
         return False
     # NTDATA39 — canal WhatsApp : un LIEN tokenisé, jamais la pièce jointe, et
     # un NO-OP TOTAL tant que le canal n'est pas armé.
     if canal == 'whatsapp':
-        return _diffuser_par_whatsapp(report, now)
+        return _diffuser_par_whatsapp(report, now, adresses)
     destinataires = report.recipient_list()
     if not destinataires:
         journaliser_envoi(report, 'email', destinataires, 'sans_destinataire',
@@ -1020,18 +1060,19 @@ def _diffuser_sur_le_canal(report, now, adresses):
     return _envoyer_a_chacun(report, adresses, now)
 
 
-def _diffuser_par_whatsapp(report, now):
-    from .diffusion_views import diffuser_whatsapp
+def _diffuser_par_whatsapp(report, now, numeros):
+    from apps.notifications.services import whatsapp_bsp_actif
 
-    envoyes, detail = diffuser_whatsapp(report)
-    numeros = report.whatsapp_list()
-    if envoyes:
-        _horodater(report, now)
-        journaliser_envoi(report, 'whatsapp', numeros, 'envoye')
-        return True
-    journaliser_envoi(report, 'whatsapp', numeros,
-                      'non_configure' if numeros else 'sans_destinataire', detail)
-    return False
+    if not report.whatsapp_list():
+        journaliser_envoi(report, 'whatsapp', [], 'sans_destinataire',
+                          'Aucun numéro WhatsApp configuré.')
+        return False
+    if not whatsapp_bsp_actif():
+        journaliser_envoi(report, 'whatsapp', report.whatsapp_list(), 'non_configure',
+                          'Canal WhatsApp non configuré (WHATSAPP_BSP_ENABLED + '
+                          'credentials) — aucun envoi.')
+        return False
+    return _envoyer_a_chacun(report, numeros, now)
 
 
 @shared_task(name='reporting.email_saved_reports')

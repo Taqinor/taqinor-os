@@ -34,10 +34,21 @@ export const dateHeure = (iso) => (iso ? formatDateTime(iso) : '')
 export const adressesDe = (texte) => String(texte ?? '')
   .split(/[,;\n]/).map((a) => a.trim()).filter(Boolean)
 
+/** Même numéro, écrit « 06 12 34 56 78 » ou « +212612345678 ». */
+export const cleNumero = (numero) => String(numero ?? '').replace(/\D/g, '')
+  .replace(/^00/, '').replace(/^212/, '').replace(/^0+/, '')
+
+/** Comment un collègue est désigné sur ce canal : adresse ou numéro. */
+export const CONTACT = {
+  email: { champ: 'email', cle: (a) => a.toLowerCase() },
+  whatsapp: { champ: 'telephone', cle: cleNumero },
+}
+
 export function destinatairesTexte(rapport, collegues) {
   const whatsapp = rapport.canal === 'whatsapp'
-  const noms = new Map(collegues.map((c) => [c.email.toLowerCase(), c.nom]))
+  const { champ, cle } = CONTACT[whatsapp ? 'whatsapp' : 'email']
+  const noms = new Map(collegues.filter((c) => c[champ]).map((c) => [cle(c[champ]), c.nom]))
   const liste = adressesDe(whatsapp ? rapport.destinataires_whatsapp : rapport.recipients)
-    .map((a) => noms.get(a.toLowerCase()) ?? a)
+    .map((a) => noms.get(cle(a)) ?? a)
   return liste.join(', ') || 'Aucun destinataire'
 }

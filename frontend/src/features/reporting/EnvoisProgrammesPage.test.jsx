@@ -40,8 +40,8 @@ const ECHEC = { ...ENVOI, statut: 'echec', statut_label: 'Échec' }
 
 const page = (results) => ({ data: { count: results.length, next: null, previous: null, results } })
 const COLLEGUES = [
-  { id: 1, nom: 'Direction Test', email: 'direction@exemple.ma' },
-  { id: 2, nom: 'Nadia Test', email: 'nadia@exemple.ma' },
+  { id: 1, nom: 'Direction Test', email: 'direction@exemple.ma', telephone: '' },
+  { id: 2, nom: 'Nadia Test', email: 'nadia@exemple.ma', telephone: '0612345678' },
 ]
 
 const preparerMocks = () => {
@@ -240,17 +240,31 @@ describe('EnvoisProgrammesPage (D16)', () => {
     expect(screen.getByTestId('envoi-form-carte')).toBeInTheDocument()
   })
 
-  it('canal WhatsApp : saisit les numéros, pas les adresses', async () => {
+  it('canal WhatsApp : seuls les collègues qui ont un numéro, et un numéro inconnu est retiré', async () => {
+    reportingApi.listSavedReports.mockResolvedValue(page([{
+      ...RAPPORT, canal: 'whatsapp', recipients: '', destinataires_whatsapp: '+212 6 12 34 56 78, +33612345678',
+    }]))
+    render(<EnvoisProgrammesPage />)
+    expect(await screen.findByTestId(`envoi-programme-${RAPPORT.id}`)).toHaveTextContent('Nadia Test, +33612345678')
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier Ventes du lundi' }))
+    expect(screen.getByRole('checkbox', { name: 'Nadia Test' })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: 'Direction Test' })).not.toBeInTheDocument()
+    expect(screen.getByText(/sera retiré à l'enregistrement : \+33612345678/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(reportingApi.updateSavedReport).toHaveBeenCalledTimes(1))
+    expect(reportingApi.updateSavedReport.mock.calls[0][1].destinataires_whatsapp).toBe('+212 6 12 34 56 78')
+  })
+
+  it('canal WhatsApp : coche un collègue, son numéro part', async () => {
     await ouvrirPanneau()
     await userEvent.selectOptions(screen.getByLabelText(/Rapport à envoyer/), 'dashboard:31')
     await userEvent.selectOptions(screen.getByLabelText('Canal'), 'whatsapp')
-    expect(screen.queryByRole('checkbox', { name: 'Nadia Test' })).not.toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText('Numéros WhatsApp'), '+212600000000')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Nadia Test' }))
     await programmer()
 
     await waitFor(() => expect(reportingApi.createSavedReport).toHaveBeenCalled())
     expect(reportingApi.createSavedReport.mock.calls[0][0]).toMatchObject({
-      canal: 'whatsapp', cible_id: 31, destinataires_whatsapp: '+212600000000',
+      canal: 'whatsapp', cible_id: 31, recipients: '', destinataires_whatsapp: '0612345678',
     })
   })
 

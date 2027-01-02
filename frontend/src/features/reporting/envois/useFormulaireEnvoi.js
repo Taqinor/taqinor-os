@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import reportingApi from '../../../api/reportingApi'
 import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import { KINDS_AVEC_CIBLE } from '../envoisProgrammesChoix'
-import { adressesDe } from './formatsEnvoi'
+import { CONTACT, adressesDe } from './formatsEnvoi'
 
 /* D16 — état du panneau « Programmer un envoi » : listes par NOM, réglages,
    aperçu du premier envoi (calculé par le serveur, jamais ici). */
@@ -37,9 +37,19 @@ export function useListesCibles() {
   return listes
 }
 
+// Par canal : les collègues cochés, et ce qui n'a pas de compte actif (plus
+// servi, retiré à l'enregistrement).
+function partager(texte, collegues, canal) {
+  const { champ, cle } = CONTACT[canal]
+  const connus = new Set(collegues.filter((c) => c[champ]).map((c) => cle(c[champ])))
+  const liste = adressesDe(texte)
+  return {
+    coches: liste.filter((a) => connus.has(cle(a))),
+    retirees: liste.filter((a) => !connus.has(cle(a))),
+  }
+}
+
 export function etatInitial(rapport, collegues) {
-  const connus = new Set(collegues.map((c) => c.email.toLowerCase()))
-  const adresses = adressesDe(rapport?.recipients)
   return {
     name: rapport?.name ?? '',
     choix: !rapport ? '' : (rapport.cible_id == null
@@ -48,10 +58,8 @@ export function etatInitial(rapport, collegues) {
     heure_envoi: rapport?.heure_envoi == null ? '' : String(rapport.heure_envoi),
     jour_du_mois: String(rapport?.jour_du_mois ?? 1),
     canal: rapport?.canal ?? 'email',
-    coches: adresses.filter((a) => connus.has(a.toLowerCase())),
-    // Adresses sans compte actif : plus servies, retirées à l'enregistrement.
-    retirees: adresses.filter((a) => !connus.has(a.toLowerCase())),
-    destinataires_whatsapp: rapport?.destinataires_whatsapp ?? '',
+    email: partager(rapport?.recipients, collegues, 'email'),
+    whatsapp: partager(rapport?.destinataires_whatsapp, collegues, 'whatsapp'),
   }
 }
 
@@ -68,8 +76,8 @@ export function versPayload(form) {
     heure_envoi: form.heure_envoi === '' ? null : Number(form.heure_envoi),
     jour_du_mois: Number(form.jour_du_mois),
     canal: form.canal,
-    recipients: form.coches.join(', '),
-    destinataires_whatsapp: form.destinataires_whatsapp,
+    recipients: form.email.coches.join(', '),
+    destinataires_whatsapp: form.whatsapp.coches.join(', '),
   }
 }
 

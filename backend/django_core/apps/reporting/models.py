@@ -100,7 +100,8 @@ class SavedReport(models.Model):
     # Destinataires : une ou plusieurs adresses (séparées par virgule/point-virgule
     # ou retour à la ligne). Vide → aucun envoi (NO-OP).
     recipients = models.TextField(blank=True, default='')
-    # Numéros WhatsApp du canal `whatsapp` (même séparateurs que `recipients`).
+    # Numéros WhatsApp du canal `whatsapp` (même séparateurs que `recipients`) :
+    # ceux de comptes internes actifs de la société, contrôlés à l'envoi.
     # Séparés des emails : un numéro n'est pas une adresse, les mélanger dans
     # un seul champ enverrait n'importe quoi à n'importe qui.
     destinataires_whatsapp = models.TextField(

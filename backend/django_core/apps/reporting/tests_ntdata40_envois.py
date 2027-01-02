@@ -167,6 +167,8 @@ class JournalDiffusionTests(TestCase):
                                 destinataires_whatsapp='+212600000000')
         with mock.patch('apps.notifications.services.whatsapp_bsp_actif',
                         return_value=True):
+            comptes_internes(self.company, 'tel@example.com',
+                             phone_number='0600000000')
             with mock.patch('apps.notifications.services.'
                             'send_whatsapp_campaign_message',
                             return_value={'provider': 'bsp'}):

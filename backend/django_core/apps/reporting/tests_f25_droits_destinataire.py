@@ -33,11 +33,11 @@ COMMERCIAL = ['crm_voir', 'crm_modifier', 'crm_export', 'ventes_voir',
               'reporting_voir', 'reporting_export', 'records_scope_soi']
 
 
-def comptes_internes(company, *adresses):
+def comptes_internes(company, *adresses, **champs):
     """Un compte interne actif, à tous les droits, par adresse."""
     return [User.objects.create_user(
         username=adresse, password='x', company=company, role_legacy='admin',
-        email=adresse) for adresse in adresses]
+        email=adresse, **champs) for adresse in adresses]
 
 
 def texte_xlsx(contenu):
