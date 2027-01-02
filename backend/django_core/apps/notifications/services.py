@@ -523,12 +523,33 @@ def resolve_recipients_reason(company, event_type):
         return ''
 
 
+def _comptes_des_regles(rules, internes):
+    """Le filtre des comptes visés par des règles de routage actives."""
+    from django.db.models import Q
+    personnes, metiers, niveaux = set(), set(), []
+    for rule in rules:
+        if rule.target_user_id:
+            personnes.add(rule.target_user_id)
+        elif rule.target_company_role_id:
+            metiers.add(rule.target_company_role_id)
+        elif rule.target_role:
+            niveaux.append(rule.target_role)
+    q = Q(pk__in=personnes) | Q(role_id__in=metiers)
+    if niveaux:
+        # APAR20/21 — un niveau vise les comptes internes, par PALIER (Role).
+        q |= Q(pk__in=[
+            u.pk for u in internes.select_related('role')
+            if palier_utilisateur(u) in niveaux])
+    return q
+
+
 def resolve_recipients(company, event_type):
     """FG4 — Résout la liste des destinataires pour un événement et une société.
 
     Si des `NotificationRoutingRule` actives existent pour cet événement et
     cette société, on les consulte pour construire la liste des destinataires :
       - règle avec `target_user` → cet utilisateur directement ;
+      - règle avec `target_company_role` → les porteurs de ce rôle ;
       - règle avec `target_role` → tous les utilisateurs INTERNES actifs de
         la société de ce PALIER (APAR21 : ``menu_tier`` dérivé du Role,
         ``role_legacy`` seulement en repli).
@@ -537,6 +558,10 @@ def resolve_recipients(company, event_type):
     responsables » par défaut — voir ``destinataires_par_defaut``. Un appelant
     qui connaît la personne liée à l'objet la prévient directement.
 
+    Seuls les comptes internes qui peuvent se connecter sont retenus. Une
+    personne ou un rôle nommé qui ne laisse personne ayant le droit de voir ce
+    type rend la main au destinataire par défaut.
+
     Retourne un QuerySet d'utilisateurs (peut être vide). Best-effort :
     toute erreur renvoie un QuerySet vide plutôt que de propager l'exception."""
     try:
@@ -544,8 +569,7 @@ def resolve_recipients(company, event_type):
         User = get_user_model()
 
         rules = list(NotificationRoutingRule.objects.filter(
-            company=company, event_type=event_type, enabled=True
-        ).select_related('target_user'))
+            company=company, event_type=event_type, enabled=True))
 
         from .selectors import (
             sans_acces_termine, utilisateurs_internes_actifs)
@@ -557,26 +581,14 @@ def resolve_recipients(company, event_type):
         if not rules:
             return par_defaut()
 
-        # Construire l'ensemble des PKs destinataires depuis les règles actives.
-        user_pks = set()
-        role_targets = []
-        for rule in rules:
-            if rule.target_user_id:
-                user_pks.add(rule.target_user_id)
-            elif rule.target_role:
-                role_targets.append(rule.target_role)
-
-        from django.db.models import Q
-        q = Q(pk__in=user_pks)
-        if role_targets:
-            # APAR20 — la branche RÔLE ne vise que les comptes internes ;
-            # APAR21 — par PALIER (Role), plus par `role_legacy`.
-            q |= Q(pk__in=[
-                u.pk for u in internes.select_related('role')
-                if palier_utilisateur(u) in role_targets])
-        choisis = User.objects.filter(q, company=company)
-        presents = sans_acces_termine(choisis.filter(is_active=True))
-        # Une règle dont la seule personne n'a plus d'accès : les responsables.
+        choisis = User.objects.filter(
+            _comptes_des_regles(rules, internes), company=company)
+        presents = internes.filter(pk__in=choisis.values('pk'))
+        if any(r.target_user_id or r.target_company_role_id for r in rules):
+            from .droits import peut_voir
+            if not any(peut_voir(u, event_type) for u in presents):
+                return par_defaut()
+        # La seule personne visée n'a plus d'accès : le défaut reprend.
         return par_defaut() if choisis.exists() and not presents.exists() \
             else presents
     except Exception as exc:  # pragma: no cover - défensif

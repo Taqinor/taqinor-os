@@ -169,6 +169,31 @@ describe('AERR143 — un refus dit une fois', () => {
   })
 })
 
+describe('« Qui reçoit quoi » vise un rôle ou une personne', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('la liste nomme la cible, et l’ajout envoie la personne choisie', async () => {
+    const user = userEvent.setup()
+    apiMock.getPreferences.mockResolvedValueOnce({
+      data: [{ event_type: 'digest', event_label: 'Résumé', routable: true }] })
+    apiMock.ciblesAnnonce.mockResolvedValueOnce({
+      data: { roles: [{ id: 3, nom: 'Pose', nombre: 2 }], personnes: [{ id: 8, nom: 'Salma' }] } })
+    apiMock.getRoutingRules.mockResolvedValueOnce({
+      data: [{ id: 5, event_type: 'digest', event_label: 'Résumé', target_company_role: 3, cible_nom: 'Rôle Pose', enabled: true }] })
+    apiMock.saveRoutingRule.mockResolvedValueOnce({ data: {} })
+    afficher(<NotificationsAdminSection />)
+    await screen.findByText('→ Rôle Pose')
+    await screen.findByRole('option', { name: 'Salma' })
+    await user.click(screen.getByRole('combobox', { name: 'Notification' }))
+    await user.click(await screen.findByRole('option', { name: 'Résumé' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Destinataires de la règle' }), 'Salma')
+    const carte = screen.getByRole('group', { name: 'Qui reçoit quoi' })
+    await user.click(within(carte).getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(apiMock.saveRoutingRule).toHaveBeenCalledWith(
+      null, { event_type: 'digest', target_user: 8, enabled: true }))
+  })
+})
+
 describe('AERR147 — suppressions confirmées', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
 

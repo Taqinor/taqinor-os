@@ -163,7 +163,8 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
     """FG4 — Serializer des règles de routage (admin seulement)."""
     # ENF17 — l'utilisateur ciblé d'une AUTRE société = id absent ; ENF11 —
     # id absent (inconnu OU d'une autre société, même réponse) = 404.
-    same_company_fields = ('target_user',)
+    same_company_fields = ('target_user', 'target_company_role')
+    cible_nom = serializers.SerializerMethodField()
     event_label = serializers.CharField(
         source='get_event_type_display', read_only=True)
     # CI #997 fuzz : une règle ciblant un utilisateur n'a pas de rôle — le
@@ -177,9 +178,17 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
         fields = [
             'id', 'event_type', 'event_label',
             'target_role', 'target_role_label', 'target_user',
-            'enabled', 'created_at',
+            'target_company_role', 'cible_nom', 'enabled', 'created_at',
         ]
         read_only_fields = ['id', 'event_label', 'target_role_label', 'created_at']
+
+    def get_cible_nom(self, regle) -> str:
+        """La personne ou le rôle visé ; vide pour un niveau d'accès."""
+        if regle.target_user_id:
+            return nom_de(regle.target_user)
+        if regle.target_company_role_id:
+            return f'Rôle {regle.target_company_role.nom}'
+        return ''
 
     def validate_event_type(self, value):
         # APAR21 — seule la liste UNIQUE des événements routables est
@@ -197,25 +206,33 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
         # PATCH ``{}`` d'une règle valide était refusé) ; une règle qui perdrait
         # toute cible est un refus d'état (409).
         instance = self.instance
-        role = data.get('target_role', getattr(instance, 'target_role', None))
-        cible = data.get('target_user', getattr(instance, 'target_user', None))
-        if not role and not cible:
+        role, cible, metier = (
+            data.get(champ, getattr(instance, champ, None)) for champ in
+            ('target_role', 'target_user', 'target_company_role'))
+        if metier and (role or cible):
+            raise serializers.ValidationError(
+                'Choisissez un seul destinataire pour la règle.')
+        if data.get('target_user') and data['target_user'].portee != 'interne':
+            raise serializers.ValidationError(
+                {'target_user': 'Choisissez une personne de votre équipe.'})
+        if not (role or cible or metier):
             message = 'Une règle de routage doit cibler soit un rôle, soit un utilisateur.'
             if instance is not None:
                 from core.conflit_etat import ConflitEtat
                 raise ConflitEtat(message)
             raise serializers.ValidationError(message)
-        self._refuser_un_double(data, role, cible)
+        self._refuser_un_double(data, role, cible, metier)
         return data
 
-    def _refuser_un_double(self, data, role, cible):
+    def _refuser_un_double(self, data, role, cible, metier):
         """Deux règles pareilles : en supprimer une laisserait croire le
         groupe retiré alors qu'il reste prévenu."""
         request = self.context.get('request')
         type_ = data.get('event_type', getattr(self.instance, 'event_type', None))
         if request is not None and NotificationRoutingRule.objects.filter(
                 company=request.user.company, event_type=type_,
-                target_role=role, target_user=cible).exclude(
+                target_role=role, target_user=cible,
+                target_company_role=metier).exclude(
                     pk=getattr(self.instance, 'pk', None)).exists():
             raise ConflitEtat('Cette règle existe déjà.')
 

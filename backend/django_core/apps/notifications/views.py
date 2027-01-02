@@ -153,6 +153,8 @@ class RegleRoutageEcritureSerializer(serializers.Serializer):
     target_user = serializers.IntegerField(
         required=False, allow_null=True,
         help_text='Utilisateur ciblé — ou ``target_role``.')
+    target_company_role = serializers.IntegerField(
+        required=False, allow_null=True)
     enabled = serializers.BooleanField(required=False)
 
 
@@ -175,6 +177,8 @@ class _RegleRoutageCiblePubliee(OpenApiSerializerExtension):
              'required': ['target_role']},
             {'properties': {'target_user': {'type': 'integer'}},
              'required': ['target_user']},
+            {'properties': {'target_company_role': {'type': 'integer'}},
+             'required': ['target_company_role']},
         ]}
 
 
@@ -530,7 +534,8 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
         return [IsAdminRole()]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().select_related(
+            'target_user', 'target_company_role')
         event_type = self.request.query_params.get('event_type')
         if event_type:
             qs = qs.filter(event_type=event_type)

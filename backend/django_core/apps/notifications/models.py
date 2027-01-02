@@ -302,7 +302,7 @@ class NotificationRoutingRule(models.Model):
     event_type = models.CharField(
         max_length=40, choices=EventType.choices,
         verbose_name='Type d\'événement')
-    # Ciblage par rôle OU par utilisateur (au moins l'un des deux doit être renseigné).
+    # La cible : un niveau d'accès, un rôle de la société ou une personne.
     target_role = models.CharField(
         max_length=20, choices=ROLE_CHOICES,
         null=True, blank=True, verbose_name='Rôle cible')
@@ -310,6 +310,12 @@ class NotificationRoutingRule(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: composition (utilisateur)
         null=True, blank=True, related_name='notification_routing_rules',
         verbose_name='Utilisateur cible')
+    # on_delete: composition — un rôle ne se supprime que sans porteur ; sa
+    # règle part avec lui et le destinataire par défaut reprend.
+    target_company_role = models.ForeignKey(
+        'roles.Role', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='notification_routing_rules',
+        verbose_name='Rôle de la société')
     enabled = models.BooleanField(default=True, verbose_name='Actif')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -324,11 +330,15 @@ class NotificationRoutingRule(models.Model):
     def __str__(self):
         if self.target_user_id:
             return f'{self.get_event_type_display()} → user:{self.target_user_id}'
+        if self.target_company_role_id:
+            return (f'{self.get_event_type_display()} → '
+                    f'role_id:{self.target_company_role_id}')
         return f'{self.get_event_type_display()} → role:{self.target_role}'
 
     def clean(self):
         from django.core.exceptions import ValidationError
-        if not self.target_role and not self.target_user_id:
+        if not (self.target_role or self.target_user_id
+                or self.target_company_role_id):
             raise ValidationError(
                 'Une règle de routage doit cibler soit un rôle, soit un utilisateur.')
 

@@ -1508,7 +1508,8 @@ class Enf11NotificationsSchemaTests(SimpleTestCase):
                     corps['content']['application/json']['schema'])
                 self.assertEqual(
                     sorted(tuple(b['required']) for b in schema['anyOf']),
-                    [('target_role',), ('target_user',)])
+                    [('target_company_role',), ('target_role',),
+                     ('target_user',)])
                 self.assertIs(corps.get('required'), True)
         corps = self._operation('patch', 'routing-rules/{id}/')['requestBody']
         self.assertNotIn('anyOf', self._composant(
