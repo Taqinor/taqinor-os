@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
-import useDirtyGuard from '../../ui/useDirtyGuard'
+import useDirtyGuard, { isAnyFormDirty } from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
 import DerniereModification from './DerniereModification'
@@ -83,6 +83,7 @@ import ExportsPlanifiesSection from './ExportsPlanifiesSection'
 // EZ16 — message d'erreur FRANÇAIS, jamais du JSON brut.
 import { frenchError } from '../../lib/frenchError'
 import { slugifyCode } from '../../lib/champsPerso'
+import { champsChanges, champsEnConflit, confirmerConflits } from './ecrituresConcurrentes'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
@@ -95,6 +96,9 @@ const TABS_ECRITURE_PARAMETRES = [
   // Mode présentation et remise à zéro de la démo écrivent sur la société.
   'demo_onboarding',
 ]
+
+const NOMS_NIVEAU = { nom: 'Nom', delai_jours: 'Jours', message: 'Message' }
+const NOMS_MESSAGE = { corps_fr: 'Français', corps_darija: 'Darija' }
 
 // ── Conteneur de la page Paramètres (D1) ───────────────────────────────────────
 // Toute la logique (état du formulaire, chargements, handlers) vit ici, dans un
@@ -387,8 +391,9 @@ export default function ParametresEntreprise() {
   }
   const slugify = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
+  const lireNiveaux = () => toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
   const loadNiveaux = () => {
-    suivre('niveaux', toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
+    suivre('niveaux', lireNiveaux()
       .then(lus => { setNiveaux(lus); setNiveauxLus(lus) }))
   }
   const loadTags = () => suivre('tags', toutesLesPages((params) => crmApi.getTags(params))
@@ -477,10 +482,16 @@ export default function ParametresEntreprise() {
     setMessages(ms => ms.map(m => (m.cle === cle ? { ...m, [key]: val } : m)))
   const saveMessage = async (m) => {
     try {
-      await parametresApi.saveMessage({
-        cle: m.cle, corps_fr: m.corps_fr, corps_darija: m.corps_darija,
-      })
-      setMessagesLus(ms => ms.map(x => (x.cle === m.cle ? m : x)))
+      const lu = messagesLus.find(x => x.cle === m.cle)
+      const changes = champsChanges(lu, m, Object.keys(NOMS_MESSAGE))
+      const actuel = (await parametresApi.getMessages()).data.find(x => x.cle === m.cle)
+      const conflits = champsEnConflit(changes, lu, actuel)
+        .map(c => ({ quoi: NOMS_MESSAGE[c], serveur: actuel[c] }))
+      if (!(await confirmerConflits(conflits, confirmerAction))) return
+      await parametresApi.saveMessage({ cle: m.cle, ...changes })
+      const garde = x => (x.cle === m.cle ? { ...x, ...actuel, ...changes } : x)
+      setMessages(ms => ms.map(garde))
+      setMessagesLus(ms => ms.map(garde))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
@@ -564,12 +575,25 @@ export default function ParametresEntreprise() {
     // (allSettled, donc une ligne en échec ne rejette pas les autres déjà
     // enregistrées) et toute défaillance est remontée en français.
     setNiveauxError('')
+    const lu = (n) => niveauxLus.find(l => l.id === n.id)
+    const changes = (n) => champsChanges(lu(n), {
+      ...n, delai_jours: Number(n.delai_jours) || 0, message: n.message || '',
+    }, ['nom', 'delai_jours', 'message'])
+    const aEnvoyer = niveaux.filter(n => Object.keys(changes(n)).length > 0)
+    let serveur
+    try { serveur = await lireNiveaux() } catch {
+      setNiveauxError('Échec de l’enregistrement des niveaux. Réessayez.')
+      return
+    }
+    const conflits = aEnvoyer.flatMap(n => {
+      const actuel = serveur.find(x => x.id === n.id)
+      return champsEnConflit(changes(n), lu(n), actuel)
+        .map(c => ({ quoi: `${NOMS_NIVEAU[c]} du niveau ${n.ordre}`, serveur: actuel[c] }))
+    })
+    if (!(await confirmerConflits(conflits, confirmerAction))) return
     const results = await Promise.allSettled(
-      niveaux.map(n => ventesApi.saveNiveauRelance(n.id, {
-        nom: n.nom, delai_jours: Number(n.delai_jours) || 0,
-        ordre: n.ordre, message: n.message || '',
-      })))
-    const failed = niveaux.filter((n, i) => results[i].status === 'rejected')
+      aEnvoyer.map(n => ventesApi.saveNiveauRelance(n.id, changes(n))))
+    const failed = aEnvoyer.filter((n, i) => results[i].status === 'rejected')
     if (failed.length > 0) {
       // TP-39 — relire effacerait la saisie refusée : seuls les niveaux acceptés
       // deviennent la référence, les autres restent « non enregistrés ».
@@ -577,7 +601,7 @@ export default function ParametresEntreprise() {
         niveaux.find(n => n.id === l.id && !failed.includes(n)) ?? l))
       const noms = failed.map(n => `« ${n.nom} »`).join(', ')
       setNiveauxError(
-        failed.length === niveaux.length
+        failed.length === aEnvoyer.length
           ? 'Échec de l’enregistrement des niveaux. Réessayez.'
           : `Niveau(x) non enregistré(s) : ${noms}. Les autres ont bien été sauvegardés.`)
       return
@@ -613,7 +637,9 @@ export default function ParametresEntreprise() {
   const [initialSnapshot, setInitialSnapshot] = useState(null)
   const dirty = initialSnapshot != null
     && isDirty(initialSnapshot, form)
-  useNavigationGuard(dirty)
+  // M-8 — chaque onglet déclare sa saisie au registre : quitter la page avertit
+  // pour tous, pas seulement pour le formulaire principal.
+  useNavigationGuard(isAnyFormDirty)
   // TP-08 — fermeture ou rechargement : le formulaire, et les saisies des
   // blocs dont l'état vit ici (messages, niveaux, champ personnalisé ouvert).
   useDirtyGuard(dirty
