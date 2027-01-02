@@ -1,6 +1,7 @@
 import { FileText } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import { useT } from '../../lien/langueLien'
+import PhraseRef from '../../lien/PhraseRef'
 import { formatDate } from '../../../lib/format'
 
 /* PT-30 — les documents du client sous un nom clair, et la durée de ses garanties. Les
@@ -22,7 +23,7 @@ export default function DocumentsDossier({ token, documents, garanties }) {
                   href={portailApi.dossier.documentUrl(token, d.type, d.id)}>
                   <span className="ch-suivi__doc-picto"><FileText size={17} aria-hidden="true" /></span>
                   <span className="ch-suivi__doc-nom break-words">
-                    {t(d.nom)}
+                    <PhraseRef>{t(d.nom)}</PhraseRef>
                     {d.lieu && <span className="block font-normal">{t(`Chantier ${d.lieu}`)}</span>}
                   </span>
                   {d.date && <span className="ch-suivi__lead shrink-0">{formatDate(d.date)}</span>}

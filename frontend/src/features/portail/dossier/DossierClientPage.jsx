@@ -9,6 +9,7 @@ import { usePagePublique } from '../../../pages/installations/usePagePublique'
 import PageBilingue from '../../lien/PageBilingue'
 import { useT } from '../../lien/langueLien'
 import LienMort from '../../lien/LienMort'
+import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../installations/client/horsLigne'
 import PiedContact from '../../installations/client/PiedContact'
 import AFaire from './AFaire'
 import DevisDossier from './DevisDossier'
@@ -20,7 +21,8 @@ import FacturesDossier from './FacturesDossier'
 // MAQ-2 — au doigt : chaque bouton de la page fait 48 px et se lit en 15 px.
 const CIBLES = 'w-full [--control-h-sm:3rem] [&_[class*=control-h-sm]]:text-[0.9375rem]'
 
-const lire = (token) => portailApi.dossier.lire(token)
+// RES-7 — sans réponse, c'est la connexion du téléphone : la page ne s'accuse pas.
+const lire = avecHorsLigne((token) => portailApi.dossier.lire(token))
 
 export default function DossierClientPage() {
   return <PageBilingue><PageDuLien /></PageBilingue>
@@ -29,7 +31,7 @@ export default function DossierClientPage() {
 function PageDuLien() {
   const t = useT()
   const { token } = useParams()
-  const { etat, data, panne } = usePagePublique(lire, token)
+  const { etat, data, panne, erreur } = usePagePublique(lire, token)
   // Ce que le client vient de faire ne lui est plus demandé, sans recharger la page.
   const [faites, setFaites] = useState([])
   const fait = (type, id) => setFaites((avant) => [...avant, `${type}-${id}`])
@@ -43,8 +45,10 @@ function PageDuLien() {
         {etat === 'loading' && <p role="status">{t('Chargement…')}</p>}
         {etat === 'invalide' && panne && (
           <div role="alert" className="ch-suivi__carte mt-4">
-            <h1 className="ch-suivi__h2">{t('Un souci de notre côté')}</h1>
-            <p>{t('Votre lien reste valable. Réessayez dans un instant.')}</p>
+            <h1 className="ch-suivi__h2">{t(estHorsLigne(erreur) ? TITRE_HORS_LIGNE : 'Un souci de notre côté')}</h1>
+            {estHorsLigne(erreur)
+              ? <p>{t(PHRASE_HORS_LIGNE)} {t('Votre lien reste valable.')}</p>
+              : <p>{t('Votre lien reste valable. Réessayez dans un instant.')}</p>}
             <button type="button" className="ch-suivi__reessayer" onClick={() => window.location.reload()}>{t('Réessayer')}</button>
           </div>
         )}

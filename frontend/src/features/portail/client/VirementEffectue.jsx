@@ -27,7 +27,7 @@ export function VirementAnnonce({ annonce }) {
 export default function VirementEffectue({ facture, principal = false, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
   const t = useT()
   const [{ date, montant }, changer, vider, repris] = useBrouillon(`virement:${facture.reference}`, {
-    date: todayLocalIso(), montant: facture.montant_exigible ?? facture.montant_du })
+    date: todayLocalIso(), montant: String(facture.montant_exigible ?? facture.montant_du).replace('.', ',') })
   const [ouvert, setOuvert] = useState(repris)
   const zone = useSuivreFocus(ouvert)
   const [recu, setRecu] = useState(null)

@@ -14,7 +14,7 @@ function Ligne({ nom, montant, fort = false }) {
   return (
     <div className={`flex flex-wrap justify-between gap-x-3 ${fort ? 'font-semibold' : ''}`}>
       <dt>{t(nom)}</dt>
-      <dd className="whitespace-nowrap tabular-nums"><bdi>{formatMAD(montant)}</bdi></dd>
+      <dd className="ms-auto whitespace-nowrap tabular-nums"><bdi>{formatMAD(montant)}</bdi></dd>
     </div>
   )
 }
@@ -35,7 +35,7 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
               ? `, à régler avant le ${formatDate(f.date_echeance)}` : ''}`)}
           </p>
         </div>
-        <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{t(f.statut_display)}</Badge>
+        <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{t(f.payable && f.statut === 'emise' ? 'À régler' : f.statut_display)}</Badge>
       </div>
       {f.payable && (
         <p>

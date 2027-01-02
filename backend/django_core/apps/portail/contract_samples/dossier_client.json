@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/public/portail/dossier/<token>/",
-  "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. PT-28 — `a_faire` : devis acceptable (`url` nulle sans lien de proposition ouvert) et facture à régler sans virement annoncé, vide s'il n'y a rien. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. PT-33 — `devis` : devis encore ouverts ; `POST devis/<id>/reponse/` `{type: modifier|refuser, motif, texte}` (motif : prix, delai, concurrent, projet_reporte, autre) rend `exemple_reponse_devis` ; 400 `{champ: message}`, 409 réponse déjà donnée. PT-30 — `documents` : devis signés, reçus, documents partagés ; `GET documents/<type>/<id>/` rend le fichier. `garanties` : durées saisies sur chaque chantier ; `lieu` (sa ville, ou son adresse) seulement si le client a plusieurs chantiers ; de même sur une facture et un devis signé rattachés à l'un d'eux. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. MAQ-1 — `POST nouveau-lien/` (sans corps) rend toujours 200 `{detail}`, jeton connu ou non. 404 ailleurs : lien inconnu, fermé, expiré, ou client anonymisé ; retirer l'accès du client ferme aussi ce lien. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
+  "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. PT-28 — `a_faire` : devis acceptable (`url` nulle sans lien de proposition ouvert) et facture à régler sans virement annoncé, vide s'il n'y a rien. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. PAR-1 — devis envoyé pas encore signable : `visite` `{etat: a_demander|demandee|planifiee|faite, date_prevue, heure_debut}` (null sinon), et `a_faire` porte `demander_visite` quand elle reste à demander. PT-33 — `devis` : devis encore ouverts ; `POST devis/<id>/reponse/` `{type: modifier|refuser, motif, texte}` (motif : prix, delai, concurrent, projet_reporte, autre) rend `exemple_reponse_devis` ; 400 `{champ: message}`, 409 réponse déjà donnée. PT-30 — `documents` : devis signés, reçus, documents partagés ; `GET documents/<type>/<id>/` rend le fichier. `garanties` : durées saisies sur chaque chantier ; `lieu` (sa ville, ou son adresse) seulement si le client a plusieurs chantiers ; de même sur une facture et un devis signé rattachés à l'un d'eux. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. MAQ-1 — `POST nouveau-lien/` (sans corps) rend toujours 200 `{detail}`, jeton connu ou non. 404 ailleurs : lien inconnu, fermé, expiré, ou client anonymisé ; retirer l'accès du client ferme aussi ce lien. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
   "exemple": {
     "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000", "adresse": "12, rue des Exemples, Casablanca"},
     "client_nom": "Nadia Alaoui",
@@ -11,7 +11,7 @@
     ],
     "devis": [
       {"id": 12, "reference": "DEV-2026-12-0012", "statut": "envoye", "statut_display": "Envoyé", "a_signer": true,
-       "url": "https://exemple.test/proposition/jeton", "repondable": true, "reponse": null}
+       "url": "https://exemple.test/proposition/jeton", "repondable": true, "reponse": null, "visite": null}
     ],
     "factures": [
       {
@@ -38,6 +38,10 @@
     "garanties": [
       {"chantier": "CHT-2026-11-0004", "lieu": null, "garanties": [{"cle": "installation", "libelle": "Garantie de pose", "duree_mois": 24}]}
     ]
+  },
+  "exemple_visite": {
+    "tache": {"type": "demander_visite", "id": 12, "reference": "DEV-2026-12-0012", "url": "https://exemple.test/proposition/jeton#signer"},
+    "visite": {"etat": "planifiee", "date_prevue": "2027-01-12", "heure_debut": "09:30"}
   },
   "exemple_reponse_devis": {"reponse": {"type": "modifier", "le": "2027-01-02"}},
   "exemple_lien": {"url": "https://exemple.test/dossier/jeton", "expire_le": "2027-02-01T09:00:00Z"}

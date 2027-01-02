@@ -192,6 +192,7 @@ const EXACTES = {
   'Merci pour votre retour !': 'شكرًا على رأيكم!',
   // Votre dossier
   'Votre dossier': 'ملفكم',
+  'Votre lien reste valable.': 'رابطكم ما زال صالحًا.',
   'Votre lien reste valable. Réessayez dans un instant.': 'رابطكم ما زال صالحًا. أعيدوا المحاولة بعد لحظات.',
   "Répondez au message qui vous l'a apporté : nous vous en renvoyons un.":
     'ردوا على الرسالة التي وصلكم فيها: سنرسل إليكم رابطًا جديدًا.',
@@ -201,6 +202,11 @@ const EXACTES = {
   "Rien pour le moment. Vous n'avez aucune action à faire.": 'لا شيء حاليًا. ليس مطلوبًا منكم أي إجراء.',
   'Votre devis': 'عرض السعر',
   'Vos devis': 'عروض الأسعار',
+  'Demander votre visite gratuite': 'طلب زيارتكم المجانية',
+  'La signature se fait sur le devis final, après une visite technique gratuite.': 'يتم التوقيع على عرض السعر النهائي، بعد زيارة تقنية مجانية.',
+  'Visite technique demandée : nous vous contactons pour fixer le jour.': 'تم طلب الزيارة التقنية: سنتصل بكم لتحديد اليوم.',
+  'Visite technique faite : votre devis final est en préparation.': 'تمت الزيارة التقنية: عرض السعر النهائي قيد الإعداد.',
+  'À régler': 'للأداء',
   'Lire et signer': 'قراءة وتوقيع',
   'Pour le lire, demandez-nous son lien.': 'لقراءته، اطلبوا منا رابطه.',
   'Lire le devis': 'قراءة العرض',
@@ -343,6 +349,8 @@ const MOTIFS = [
   ['(\\d) étoiles?', (v, n) => `${n} من 5`],
   // Votre dossier
   ['Il reste ouvert jusqu\'au (.+)\\.', (v, d) => `يبقى مفتوحًا إلى غاية ${isoler(d)}.`],
+  ['Avant la signature de votre devis (.+)\\.', (v, r) => `قبل توقيع عرض السعر ${isoler(r)}.`],
+  ['Visite technique prévue le (\\S+)(?: à (\\S+))?\\.', (v, d, h) => `الزيارة التقنية مقررة يوم ${isoler(d)}${h ? ` على الساعة ${isoler(h)}` : ''}.`],
   ['Lire et signer le devis (.+)', (v, r) => `قراءة وتوقيع عرض السعر ${isoler(r)}`],
   ['Le devis (.+) est prêt à signer : demandez-nous son lien\\.', (v, r) => `عرض السعر ${isoler(r)} جاهز للتوقيع: اطلبوا منا رابطه.`],
   ['Régler la facture (.+)', (v, r) => `أداء الفاتورة ${isoler(r)}`],

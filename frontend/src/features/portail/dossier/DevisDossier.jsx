@@ -21,6 +21,14 @@ const DIT = {
   refuser: 'Vous avez refusé ce devis',
 }
 
+/* PAR-1 — « visite d'abord, signature après » : pourquoi le devis ne se signe pas encore. */
+const phraseVisite = ({ etat, date_prevue: jour, heure_debut: heure }) => ({
+  a_demander: 'La signature se fait sur le devis final, après une visite technique gratuite.',
+  demandee: 'Visite technique demandée : nous vous contactons pour fixer le jour.',
+  planifiee: `Visite technique prévue le ${formatDate(jour)}${heure ? ` à ${heure}` : ''}.`,
+  faite: 'Visite technique faite : votre devis final est en préparation.',
+}[etat])
+
 const cleDe = (devis, type) => `devis:${devis.reference}:${type}`
 
 function Reponse({ devis, type, envoyer, onFermer }) {
@@ -94,6 +102,7 @@ function UnDevis({ token, devis: d, onRepondu }) {
       <p className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
       {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
+      {d.visite && !reponse && <p className="text-sm">{t(phraseVisite(d.visite))}</p>}
       {reponse && (
         <p role="status" data-suite={type ? undefined : ''} tabIndex={-1} className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           {t(`${DIT[reponse.type]} le ${formatDate(reponse.le)}. Notre équipe l’a reçu.`)}

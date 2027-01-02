@@ -125,12 +125,37 @@ def factures(lien, lieux):
     } for f in lignes]
 
 
+def visite_du_devis(lien, devis):
+    """PAR-1 — « visite d'abord, signature après » : où en est la visite d'un devis envoyé
+    que le client ne peut pas encore signer. ``None`` : devis signable, répondu ou expiré,
+    ou visite dont le jour est passé sans que rien ne dise qu'elle a eu lieu."""
+    from apps.crm.cadence_selectors import etat_visite_client
+    from apps.ventes.selectors import date_validite_effective
+    from apps.ventes.selectors_portail import devis_du_client_portail_obj
+    if devis['statut'] != 'envoye' or devis['a_signer'] or devis['reponse'] or not devis['url']:
+        return None
+    objet = devis_du_client_portail_obj(lien.company, lien.client_id, devis['id'])
+    fin, aujourd_hui = date_validite_effective(objet), timezone.localdate()
+    if objet is None or (fin and fin < aujourd_hui):
+        return None
+    visite = (etat_visite_client(objet.lead) if objet.lead_id
+              else {'etat': 'a_demander', 'date_prevue': None, 'heure_debut': None})
+    jour = visite['date_prevue'] and str(visite['date_prevue'])[:10]
+    if jour and jour < aujourd_hui.isoformat():
+        return None
+    return {'etat': visite['etat'], 'date_prevue': jour,
+            'heure_debut': visite['heure_debut'] and str(visite['heure_debut'])[:5]}
+
+
 def a_faire(lignes_devis, lignes_factures):
-    """PT-28 — ce qui attend le client : un devis à signer, une facture à régler.
-    Un virement déjà annoncé n'attend plus que le bureau."""
+    """PT-28 — ce qui attend le client : un devis à signer, une visite à demander (PAR-1),
+    une facture à régler. Un virement déjà annoncé n'attend plus que le bureau."""
     return [
         {'type': 'signer_devis', 'id': d['id'], 'reference': d['reference'], 'url': d['url']}
         for d in lignes_devis if d['a_signer'] and not d['reponse']
+    ] + [
+        {'type': 'demander_visite', 'id': d['id'], 'reference': d['reference'], 'url': d['url'] + '#signer'}
+        for d in lignes_devis if (d.get('visite') or {}).get('etat') == 'a_demander'
     ] + [
         {'type': 'regler_facture', 'id': f['id'], 'reference': f['reference'],
          'montant': f['montant_exigible'], 'date_echeance': f['date_echeance']}
@@ -178,7 +203,8 @@ def dossier(lien):
     from apps.ventes.selectors_portail import devis_du_dossier_client
     lieux_devis, lieux_factures = lieux_des_ventes(lien)
     lignes_factures = factures(lien, lieux_factures)
-    lignes_devis = devis_du_dossier_client(lien.company, lien.client_id)
+    lignes_devis = [{**d, 'visite': visite_du_devis(lien, d)}
+                    for d in devis_du_dossier_client(lien.company, lien.client_id)]
     return {
         'societe': coordonnees_client(lien.company),
         'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),

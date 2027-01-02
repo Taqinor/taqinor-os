@@ -22,7 +22,7 @@ describe('PT-24 — « Votre dossier »', () => {
   it('une facture payée en partie : total, reçu, reste, PDF, et le virement s’annonce par le lien', async () => {
     api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
     ouvrir()
-    const facture = (await screen.findByText('FAC-2026-12-0041')).closest('li')
+    const facture = (await screen.findByText('FAC-2026-12-0041', { selector: 'p' })).closest('li')
     const dit = facture.textContent.replace(/[\u202f\u00a0]/g, ' ')
     expect(dit).toMatch(/Total.*84 000/)
     expect(dit).toMatch(/Reçu le 12\/12\/2026 \(virement\).*50 000/)
@@ -56,6 +56,21 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(await screen.findByText(/aucune action à faire/)).toBeInTheDocument()
   })
 
+  it('PAR-1 : « visite d’abord » se dit, et la visite à demander passe devant', async () => {
+    const corps = exempleContrat('portail', 'dossier_client')
+    const { tache, visite } = exempleContrat('portail', 'dossier_client', 'exemple_visite')
+    const avec = (a_faire, v) => api.get.mockResolvedValueOnce({
+      data: { ...corps, a_faire, devis: [{ ...corps.devis[0], a_signer: false, visite: v }] } })
+    avec([tache], { etat: 'a_demander', date_prevue: null, heure_debut: null })
+    ouvrir()
+    expect(await screen.findByRole('link', { name: 'Demander votre visite gratuite' })).toHaveAttribute('href', tache.url)
+    expect(screen.getByText(/devis final, après une visite technique gratuite/)).toBeInTheDocument()
+    cleanup()
+    avec([], visite)
+    ouvrir()
+    expect(await screen.findByText('Visite technique prévue le 12/01/2027 à 09:30.')).toBeInTheDocument()
+  })
+
   it('PT-30 : devis signé, reçu et attestation rangés sous un nom clair, avec les garanties', async () => {
     api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
     ouvrir()
@@ -64,6 +79,8 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(within(docs).getAllByRole('link').map((a) => a.getAttribute('href')))
       .toEqual([`${base}/devis-signe/9/`, `${base}/recu/88/`, `${base}/partage/77/`])
     expect(docs).toHaveTextContent('Attestation de conformité')
+    // PAR-3 — une référence ne se coupe jamais au tiret.
+    expect(within(docs).getByText('DEV-2026-10-0009')).toHaveClass('whitespace-nowrap')
     expect(docs).toHaveTextContent('Garantie de pose : 2 ans')
   })
 
@@ -97,7 +114,7 @@ describe('PT-24 — « Votre dossier »', () => {
     api.get.mockResolvedValueOnce({ data: { ...d,
       factures: [{ ...d.factures[0], lieu: 'Tanger' }], documents: [{ ...d.documents[0], lieu: 'Rabat' }] } })
     ouvrir()
-    expect((await screen.findByText('FAC-2026-12-0041')).closest('li')).toHaveTextContent('Chantier Tanger')
+    expect((await screen.findByText('FAC-2026-12-0041', { selector: 'p' })).closest('li')).toHaveTextContent('Chantier Tanger')
     expect(screen.getByRole('link', { name: /Devis signé DEV-2026-10-0009/ })).toHaveTextContent('Chantier Rabat')
   })
 
@@ -118,7 +135,7 @@ describe('PT-24 — « Votre dossier »', () => {
     fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
     expect(await within(devis).findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     expect(within(devis).getByRole('textbox')).toHaveValue('Moins cher')
-    const facture = screen.getByText('FAC-2026-12-0041').closest('li')
+    const facture = screen.getByText('FAC-2026-12-0041', { selector: 'p' }).closest('li')
     fireEvent.click(within(facture).getByRole('button', { name: /^J’ai effectué le virement de la facture / }))
     fireEvent.change(within(facture).getByLabelText(/Montant viré/), { target: { value: '123' } })
     api.post.mockRejectedValueOnce(new Error('Network Error'))
@@ -129,6 +146,12 @@ describe('PT-24 — « Votre dossier »', () => {
     api.get.mockRejectedValueOnce({ response: { status: 429 } })
     ouvrir()
     expect(await screen.findByRole('alert')).toHaveTextContent('Votre lien reste valable')
+    // RES-7 — sans réponse du tout, la page parle de la connexion, pas d'un souci chez nous.
+    cleanup()
+    api.get.mockRejectedValueOnce(new Error('Network Error'))
+    ouvrir()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Vérifiez votre connexion internet.*Votre lien reste valable\./)
+    expect(screen.queryByText('Un souci de notre côté')).toBeNull()
   })
 
   it('MAQ-1 : un lien mort propose d’en demander un nouveau, sans rien révéler', async () => {
@@ -136,6 +159,9 @@ describe('PT-24 — « Votre dossier »', () => {
     ouvrir()
     expect(await screen.findByRole('heading', { level: 1, name: "Ce lien n'est plus valide" })).toBeInTheDocument()
     api.post.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(screen.getByRole('button', { name: 'Demander un nouveau lien' }))
+    expect(await screen.findByText(/ne compter/)).toBeInTheDocument() // sans réponse : on ne sait pas
+    api.post.mockRejectedValueOnce({ response: { status: 503 } })
     fireEvent.click(screen.getByRole('button', { name: 'Demander un nouveau lien' }))
     expect(await screen.findByText(/n'est pas partie/)).toBeInTheDocument()
     api.post.mockResolvedValueOnce({ data: {} })
@@ -149,7 +175,7 @@ describe('PT-24 — « Votre dossier »', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: ecrire } })
     api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
     const { container } = ouvrir()
-    const facture = (await screen.findByText('FAC-2026-12-0041')).closest('li')
+    const facture = (await screen.findByText('FAC-2026-12-0041', { selector: 'p' })).closest('li')
     expect(container.querySelectorAll('.ch-suivi__confirmer')).toHaveLength(1)
     expect(within(facture).getAllByText('Reste à payer')).toHaveLength(1)
     fireEvent.click(within(facture).getByRole('button', { name: 'Payer par virement' }))
