@@ -69,6 +69,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 
+from core import passe_outre
 from core.models import (
     WorkflowInstance,
     WorkflowStepInstance,
@@ -505,6 +506,24 @@ def _relire_sous_verrou(instance, step):
     return instance, cible
 
 
+MOTIF_PAS_SON_TOUR = (
+    "Ce n'est pas encore le tour de cette étape : la précédente attend "
+    'toujours sa décision.')
+
+
+def est_son_tour(step, instance=None):
+    """L'étape courante de son instance, ou un membre de son groupe parallèle
+    (NTWFL10). Le moteur crée TOUTES les étapes ``en_attente`` au démarrage :
+    le statut seul ne dit pas que c'est leur tour."""
+    instance = instance or step.instance
+    if step.ordre == instance.etape_courante:
+        return True
+    groupe = step.step_def.groupe_parallele if step.step_def_id else ''
+    return bool(groupe) and instance.step_instances.filter(
+        ordre=instance.etape_courante,
+        step_def__groupe_parallele=groupe).exists()
+
+
 @transaction.atomic
 def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
     """Approuve l'étape courante puis avance séquentiellement.
@@ -526,6 +545,8 @@ def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
         raise ValueError("Aucune étape en attente à approuver.")
     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
         raise ValueError("Aucune étape en attente à approuver.")
+    if not est_son_tour(cible, instance):
+        raise ValueError(MOTIF_PAS_SON_TOUR)
     if _formulaire_incomplet(cible):
         raise ValueError(
             "Le formulaire de cette étape doit être complété avant "
@@ -561,6 +582,8 @@ def rejeter_etape(instance, user=None, commentaire='', now=None, step=None):
         raise ValueError("Aucune étape en attente à rejeter.")
     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
         raise ValueError("Aucune étape en attente à rejeter.")
+    if not est_son_tour(cible, instance):
+        raise ValueError(MOTIF_PAS_SON_TOUR)
     cible.statut = WorkflowStepInstance.STATUT_REJETE
     cible.assignee = user
     cible.decided_le = moment
@@ -862,6 +885,16 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
                 'step_id': step.pk,
                 'motif': "Le processus de cet élément n'est plus en cours.",
             })
+            continue
+        if not est_son_tour(step):
+            exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
+            continue
+        # H7 — la sienne se décide seule, avec un motif écrit.
+        if (user is not None and step.instance.demandeur_id == user.pk
+                and passe_outre.est_directeur(user)):
+            exclusions.append({
+                'step_id': step.pk,
+                'motif': 'À décider seule, avec un motif.'})
             continue
         if decide_sa_propre_demande(user, step.instance.demandeur):  # APAR76
             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PROPRE_DEMANDE})

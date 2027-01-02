@@ -573,9 +573,12 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         if company is not None:
             try:
                 from apps.reporting import approbations as appro
-                appro_items = []
-                for source in appro._SOURCE_LOADERS:
-                    appro_items.extend(appro._SOURCE_LOADERS[source](company))
+                from apps.reporting import approbations_droits
+                appro_items = [
+                    appro._ligne(source, objet) for source, objet, droit
+                    in approbations_droits.examiner(
+                        approbations_droits.Decideur(request.user))
+                    if droit.peut]
                 appro._enrichir_urgence(appro_items, company)
                 # VX210(b) — masque les items SNOOZÉS depuis « Ma file »
                 # (`SnoozedItem`, jamais retiré de l'inbox dédiée
