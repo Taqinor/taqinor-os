@@ -131,25 +131,3 @@ def message_arabe_du_suivi(chantier, url):
     if not messages_arabe.en_arabe(client):
         return None
     return messages_arabe.message_lien_suivi(nom_affiche_client(client.prenom, client.nom), url)
-
-
-# ── « Ce que vous nous avez envoyé » ────────────────────────────────────────
-
-def documents_deposes_par_le_client(company, client_id):
-    """Les dépôts du client lui-même (tracés « via portail »), jamais ceux saisis par le bureau.
-    Ni traitement ni commentaire interne."""
-    from django.contrib.contenttypes.models import ContentType
-
-    from apps.audit.models import AuditLog
-
-    from .models import DocumentClientPortail
-
-    documents = list(DocumentClientPortail.objects.filter(
-        company=company, client_id=client_id).order_by('-date_depot', '-id'))
-    du_client = set(AuditLog.objects.filter(
-        company=company, via_portail=True, action=AuditLog.Action.CREATE,
-        content_type=ContentType.objects.get_for_model(DocumentClientPortail),
-        object_id__in=[str(d.pk) for d in documents]).values_list('object_id', flat=True))
-    return [{'id': d.pk, 'nom': d.libelle or d.fichier_filename or 'Document',
-             'type': d.get_type_document_display(), 'date': d.date_depot.isoformat()}
-            for d in documents if str(d.pk) in du_client]
