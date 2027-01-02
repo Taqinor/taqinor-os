@@ -1126,3 +1126,26 @@ test.describe('le haut d’un lead signé à 1440×900', () => {
     expect(await page.evaluate(() => [...window.__mesureHaut.vues])).toHaveLength(1)
   })
 })
+
+// L5F-241 — la barre du pouce a quatre boutons : elle tient dans l'écran, sans texte coupé, à 390 comme à 358.
+for (const largeur of [390, 358]) {
+  test.describe(`la barre du pouce à ${largeur} de large`, () => {
+    test.use({ viewport: { width: largeur, height: 844 } })
+
+    test('quatre boutons de 52 px dans l’écran, aucun texte coupé', async ({ page }) => {
+      await ouvrirFiche(page)
+      const boutons = page.locator('.lw-thumbbar-btn')
+      await expect(boutons).toHaveCount(4)
+      const mesures = await boutons.evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect()
+        return { gauche: r.left, droite: r.right, haut: r.height, coupe: el.scrollWidth > el.clientWidth + 1 }
+      }))
+      for (const m of mesures) {
+        expect(m.gauche).toBeGreaterThanOrEqual(8)
+        expect(m.droite).toBeLessThanOrEqual(largeur - 8)
+        expect(m.haut).toBeGreaterThanOrEqual(52)
+        expect(m.coupe).toBe(false)
+      }
+    })
+  })
+}

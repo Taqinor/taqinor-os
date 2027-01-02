@@ -204,6 +204,17 @@
   background: var(--or) linear-gradient(180deg, color-mix(in srgb, var(--or) 82%, var(--surface)), var(--or));
   color: var(--panneau-nuit);
 }
+/* Quatre boutons (Note, WhatsApp, Pièces, Appeler) : chacun peut rétrécir, la barre ne dépasse jamais de l'écran. */
+.lw-root.crm-jetons .lw-thumbbar-btn { min-width: 0; white-space: nowrap; }
+@media (max-width: 400px) {
+  .lw-root.crm-jetons .lw-thumbbar { gap: 6px; padding-inline: 10px; }
+  .lw-root.crm-jetons .lw-thumbbar-btn { gap: 4px; padding: 0 4px; font-size: var(--t-13); }
+  .lw-root.crm-jetons .lw-thumbbar-btn.lw-pouce--appeler { flex-grow: 1.2; }
+}
+/* Sous 376 px, seul « Appeler » garde son pictogramme : les trois autres se lisent par leur mot. */
+@media (max-width: 375px) {
+  .lw-root.crm-jetons .lw-thumbbar-btn:not(.lw-pouce--appeler) > svg { display: none; }
+}
 @media (hover: hover) {
   .lw-root.crm-jetons .lw-thumbbar-btn:hover:not(:disabled) { filter: brightness(0.97); }
 }
