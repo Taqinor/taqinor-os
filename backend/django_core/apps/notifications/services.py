@@ -571,8 +571,7 @@ def resolve_recipients(company, event_type):
         rules = list(NotificationRoutingRule.objects.filter(
             company=company, event_type=event_type, enabled=True))
 
-        from .selectors import (
-            sans_acces_termine, utilisateurs_internes_actifs)
+        from .selectors import utilisateurs_internes_actifs
         internes = utilisateurs_internes_actifs(company)
 
         def par_defaut():

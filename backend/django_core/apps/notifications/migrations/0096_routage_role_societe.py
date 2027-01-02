@@ -13,6 +13,10 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='notificationroutingrule',
             name='target_company_role',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='notification_routing_rules', to='roles.role', verbose_name='Rôle de la société'),
+            field=models.ForeignKey(
+                blank=True, null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name='notification_routing_rules',
+                to='roles.role', verbose_name='Rôle de la société'),
         ),
     ]
