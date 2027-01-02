@@ -128,7 +128,7 @@ export default function VoletPieces({ model, id, onChange }) {
           <Link2 className="size-4" aria-hidden="true" /> Lier un document existant
         </Button>
       )}
-      <PiecesDemandees model={model} id={id} />
+      <PiecesDemandees model={model} id={id} pieces={pieces} />
       {pieces.length > 0 && <Filtres pieces={pieces} filtre={filtre} onFiltre={setFiltre} />}
       {etat === 'lecture' && <p role="status" className="text-sm text-muted-foreground">Chargement des pièces…</p>}
       {etat === 'panne' && (

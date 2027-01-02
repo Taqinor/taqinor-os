@@ -304,6 +304,8 @@ const gedApi = {
   // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
   getPieces: (params) => api.get('/ged/pieces/', { params }),
   // DT-50 — pièces attendues par une fiche : { model, id } ; créer ajoute { libelle, echeance }.
+  // DT-49 — ce qu'un chantier attend : [{ libelle, presente }].
+  getPiecesAttendues: (params) => api.get('/ged/pieces/attendues/', { params }),
   getPiecesDemandees: (params) => api.get('/ged/pieces/demandes/', { params }),
   demanderPiece: (data) => api.post('/ged/pieces/demandes/', data),
   annulerDemandePiece: (id) => api.post(`/ged/pieces/demandes/${id}/annuler/`),

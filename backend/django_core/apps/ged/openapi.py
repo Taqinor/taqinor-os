@@ -420,6 +420,12 @@ class DemandeDePiece(s.Serializer):
     peut_annuler = s.BooleanField()
 
 
+class PieceAttendue(s.Serializer):
+    """DT-49 — une pièce que le chantier attend, et si elle est là."""
+    libelle = s.CharField()
+    presente = s.BooleanField()
+
+
 class CibleObligatoire(s.Serializer):
     """DT-35 — la fiche dont on veut les pièces : les deux sont exigés."""
     model = CibleModelField(help_text='Cible « app.modele ».')

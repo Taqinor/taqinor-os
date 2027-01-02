@@ -19,7 +19,7 @@ from apps.ged import selectors, services
 from apps.ged import views as vues
 from apps.ged.models import (
     DepotPublic,
-    Cabinet, Coffre, Document, DocumentVersion, Folder, JournalAcces, PartageGed,
+    Cabinet, Coffre, Document, DocumentVersion, ExigenceDossier, Folder, JournalAcces, PartageGed,
 )
 from authentication.models import Company
 
@@ -799,6 +799,44 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(self.demandes(directeur), [])
         self.assertEqual(self.deposer_par_lien(ligne['adresse'], 'cin.jpg'), 404)
         self.assertEqual(autre.post(chemin).status_code, 409)
+
+    def attendues(self, fiche, modele='installations.installation'):
+        rep = auth(self.chef).get(f'{BASE}pieces/attendues/', {'model': modele, 'id': fiche.pk})
+        self.assertEqual(rep.status_code, 200, rep.data)
+        return {p['libelle']: p['presente'] for p in rep.data}
+
+    def exiger(self, co, *libelles, **champs):
+        armoire, _ = Cabinet.objects.get_or_create(company=co, nom='Chantiers')
+        for libelle in libelles:
+            ExigenceDossier.objects.create(company=co, cabinet=armoire, libelle=libelle, **champs)
+
+    def test_dt49_le_chantier_nomme_les_pieces_qui_manquent(self):
+        self.assertEqual(self.attendues(self.chantier), {})  # aucune liste tenue : rien n'est dit
+        self.exiger(self.co, 'Photos du toit', 'Toit', 'Schéma signé')
+        self.exiger(self.co, 'Facultative', obligatoire=False)
+        self.exiger(self.autre, 'Ailleurs')
+        classement, _ = Cabinet.objects.get_or_create(company=self.co, nom='Documents clients')
+        for nom, libelle in (('Chantiers', 'Plan de pose'), ('Contrats', 'Autre dossier')):
+            ExigenceDossier.objects.create(company=self.co, libelle=libelle, folder=Folder.objects.create(
+                company=self.co, cabinet=classement, nom=nom))
+        self.assertEqual(self.attendues(self.chantier), {
+            'Photos du toit': False, 'Plan de pose': False, 'Schéma signé': False, 'Toit': True})
+        self.assertEqual(self.attendues(self.client_crm, 'crm.client'), {})
+        document = self.classer('Schema signe v2.pdf', self.co)
+        auth(self.chef).post(f'{BASE}liens/', {
+            'document': document.pk, 'model': 'installations.installation', 'id': self.chantier.pk}, format='json')
+        self.assertTrue(self.attendues(self.chantier)['Schéma signé'])
+        Document.objects.filter(pk=document.pk).update(supprime_le=timezone.now())
+        self.assertFalse(self.attendues(self.chantier)['Schéma signé'])
+
+    def test_dt49_une_piece_recue_par_le_lien_compte_quel_que_soit_son_nom(self):
+        self.exiger(self.co, 'Photos du toit')
+        fiche = {'model': 'installations.installation', 'id': self.chantier.pk}
+        demande = auth(self.chef).post(f'{BASE}pieces/demandes/', {**fiche, 'libelle': 'Photos du toit'}, format='json')
+        self.assertEqual(self.attendues(self.chantier), {'Photos du toit': False})
+        self.assertEqual(self.deposer_par_lien(demande.data['adresse'], 'IMG_1.jpg'), 201)
+        self.assertEqual(self.attendues(self.chantier), {'Photos du toit': True})
+        self.assertEqual(auth(self.voisin).get(f'{BASE}pieces/attendues/', fiche).status_code, 404)
 
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)
