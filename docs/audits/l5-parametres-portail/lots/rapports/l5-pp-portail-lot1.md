@@ -733,6 +733,8 @@ const sansFenetre = { ...suivi(null), prochain_passage: { ...CONTRAT.exemple.pro
 | Q | Un collègue invité par quelqu'un dont le compte est ensuite désactivé, seul : l'invitation reste valable. Normal ? | 1. oui, le client la voit et peut la retirer ; 2. non, elle se ferme | **1** |
 | R | La page d'invitation montre déjà son arabe, jamais relu (avant la règle D-PP-28). | 1. cacher le bouton jusqu'à la relecture ; 2. laisser | **1**, par cohérence |
 
+**R, réponse du fondateur (02/01/2027) : laisser le bouton visible.** Aucun code à changer ; la relecture de cette page reste à faire.
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.
