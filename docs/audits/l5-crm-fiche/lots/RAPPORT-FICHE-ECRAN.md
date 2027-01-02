@@ -16,6 +16,19 @@ build 0. Playwright et passage complet des gardes : en cours.
 Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c487 et suivants).
 
 **Demandes nouvelles, hors de mes fichiers** :
+- **Contrôles finis sur c48502f449 (02/01, 01:20 UTC)** : Playwright (6 specs) : 71 passés, 6 échecs, 2 sautés. Rejoués
+  seuls : `fiche-forme` « la zone de note tient sur une ligne » (1440 et 1366) et `leads.spec.js` LB34 PASSENT (échecs
+  de charge, 2 navigateurs en parallèle pendant d'autres travaux). Restent rouges, rejoués seuls :
+  - **Liste** : `e2e/leads-density.spec.js:206` « lecture en cours … kanban : … rien ne bouge à la fin », à 1440 et au
+    téléphone : « hauteurs du premier lead » reçoit `[267, 0]` (et `[307, 0]`) au lieu d'une seule hauteur : la première
+    carte disparaît un instant à la fin de la lecture. La variante « liste » passe. Fichiers de la liste.
+  - **Liste** : LB33 (budget de temps, voir plus bas).
+  `python scripts/ci_guards.py stage-names`, dernière ligne : `- Tests runner de gardes + inverse branchement
+  (ADEP12/21) (ADEP21)  (code 1)`. Rouges de ce passage : `check_fetchallpages_taille_page` (à moi : CORRIGÉ en
+  9d9cf35b98, garde verte) ; `check_routes_appelees`, `check_forme_code`, `check_test_placement` (demandes ci-dessous) ;
+  **`check_frontend_errors` (EZ16) : `frontend/src/features/crm/store/crmSlice.js` — `chercherLeadsServeur` : catch vide,
+  l'erreur du serveur est avalée (liste ou moteur)** ; ADEP21 et QAH11 (`pwsh` absent) non jugeables ici ;
+  `check_stages.py` ne finit pas sur cette machine (arrêté à 1065 s).
 - **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
   `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
 - **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de
