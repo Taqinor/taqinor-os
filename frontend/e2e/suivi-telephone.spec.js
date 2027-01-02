@@ -375,7 +375,11 @@ base.describe('suivi : les mesures au téléphone', () => {
           const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
           await ligne.locator('.cs-ligne__phrase').click()
           await ligne.getByRole('button', { name: /Script d/ }).click()
-          await ligne.getByTestId('issues-appel').getByRole('button', { name: issue }).click()
+          // Le bouton de l'issue est attendu par son rôle avant le toucher (WebKit le rend un instant plus tard).
+          const bouton = ligne.getByTestId('issues-appel').getByRole('button', { name: issue })
+          await expect(bouton).toBeVisible()
+          await expect(bouton).toBeEnabled()
+          await bouton.click()
           const champs = ligne.locator('.cs-ligne__dessous :is(input, textarea, select)')
           await expect(champs.first()).toBeVisible()
           // Le script se replie, le formulaire se place : deux mesures de suite identiques.
@@ -569,7 +573,8 @@ base.describe('suivi : les mesures au téléphone', () => {
   base('B-2 une note de 500 signes d’un seul tenant se lit entière sans faire déborder la ligne @webkit', async ({ page }) => {
     const { etapes } = await monter(page, '/crm/relances')
     const note = `Lien envoyé : ${'x'.repeat(480)} fin.`
-    Object.assign(etapes[0], { note, nb_reports: 1, phrase: { code: 'note', texte: `Note du report : « ${note.slice(0, 68)}… »` } })
+    // Un devis passe devant dans la phrase : la note se lit quand même, entière.
+    Object.assign(etapes[0], { note, nb_reports: 1, note_personne: { texte: note, report: true }, phrase: { code: 'devis', texte: 'Devis envoyé, jamais ouvert : renvoyez-lui le lien.' } })
     await page.reload()
     await expect(lignes(page)).toHaveCount(10)
     const ligne = page.locator(`.cs-file li[data-ligne="${etapes[0].id}"]`)

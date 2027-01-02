@@ -1372,8 +1372,8 @@ export async function simulerSuivi(page, { tenir = false, refuser = null } = {})
     if (geste && methode !== 'GET') {
       const { rappel_le: le, rappel_heure: heure, note = '' } = route.request().postDataJSON() ?? {}
       Object.assign(geste, u.pathname.endsWith('/reporter/')
-        // Comme le serveur (`file_suivi.py::_phrase_de`) : la note d'un report est citée par la phrase, coupée à 68 signes.
-        ? { due_date: le, due_at: `${le}T${heure ?? '09:00'}:00Z`, note, overdue: false, jours_ouvres_retard: 0, nb_reports: 1, ...(note && { phrase: { code: 'note', texte: `Note du report : « ${note.length > 68 ? `${note.slice(0, 67)}…` : note} »` } }) }
+        // Comme le serveur : la note d'un report est servie entière dans `note_personne`.
+        ? { due_date: le, due_at: `${le}T${heure ?? '09:00'}:00Z`, note, overdue: false, jours_ouvres_retard: 0, nb_reports: 1, note_personne: note ? { texte: note, report: true } : null }
         : { statut: 'fait', statut_libelle: 'Fait', traite_le: new Date().toISOString(), annulation: { possible: true, motif: '', jusqu_a: null } })
     }
     // Après un appel traité, le serveur nomme l'étape qui suit : ici, le message de la même fiche.
