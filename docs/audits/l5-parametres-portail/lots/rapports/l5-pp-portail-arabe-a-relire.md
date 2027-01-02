@@ -286,6 +286,27 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Suivre votre chantier | <span dir="rtl">تتبع ورشتكم</span> | |
 | Suivre ou signaler une panne | <span dir="rtl">تتبع التركيب أو الإبلاغ عن عطل</span> | |
 
+## Messages envoyés au client (question N, 02/01/2027) : éteints, jamais relus
+
+Ils partent en arabe aux clients dont la fiche dit « arabe », dès que `ARABE_RELU` vaut `True` dans
+`backend/django_core/apps/portail/messages_arabe.py`. Il s'allume avec celui des pages (un test refuse l'un sans l'autre). Corrections à reporter dans ce même fichier.
+
+| Français | Arabe | Correction |
+|---|---|---|
+| Bonjour Nadia Alaoui, voici votre dossier : vos devis, vos factures et vos documents. Il s'ouvre sans mot de passe : (adresse) | <span dir="rtl">مرحبًا ⁨Nadia Alaoui⁩، إليكم ملفكم: عروض الأسعار والفواتير والوثائق. يُفتح دون كلمة مرور: (adresse)</span> | |
+| Bonjour Nadia Alaoui, voici votre page de suivi pour votre installation solaire : (adresse) | <span dir="rtl">مرحبًا ⁨Nadia Alaoui⁩، إليكم صفحة تتبع تركيب نظامكم الشمسي: (adresse)</span> | |
+| Votre accès à l'espace client Soleil Atlas (objet) | <span dir="rtl">حسابكم في فضاء الزبون: ⁨Soleil Atlas⁩</span> | |
+| Votre accès à l'espace client de Soleil Atlas est ouvert. | <span dir="rtl">تم فتح حسابكم في فضاء الزبون لدى ⁨Soleil Atlas⁩.</span> | |
+| Connectez-vous ici : (adresse) | <span dir="rtl">سجلوا الدخول من هنا: (adresse)</span> | |
+| Identifiant : … | <span dir="rtl">اسم المستخدم: …</span> | |
+| Mot de passe temporaire : … | <span dir="rtl">كلمة المرور المؤقتة: …</span> | |
+| Il vous sera demandé de le changer à la première connexion. | <span dir="rtl">سيُطلب منكم تغييرها عند أول دخول.</span> | |
+| Invitation à l'espace client Soleil Atlas (objet) | <span dir="rtl">دعوة إلى فضاء الزبون: ⁨Soleil Atlas⁩</span> | |
+| Un accès à l'espace client de Nadia Alaoui chez Soleil Atlas vous est ouvert. | <span dir="rtl">تمت دعوتكم إلى فضاء الزبون الخاص بـ ⁨Nadia Alaoui⁩ لدى ⁨Soleil Atlas⁩.</span> | |
+| Ouvrez ce lien pour choisir votre mot de passe : | <span dir="rtl">افتحوا هذا الرابط لاختيار كلمة المرور:</span> | |
+| Ce lien expire le 09/01/2027 à 10:00. | <span dir="rtl">ينتهي هذا الرابط يوم ⁨09/01/2027⁩ على الساعة ⁨10:00⁩.</span> | |
+| Pour revenir plus tard, avec cette adresse e-mail : (adresse) | <span dir="rtl">للعودة لاحقًا، بعنوان البريد الإلكتروني هذا: (adresse)</span> | |
+
 ## Page d'invitation : déjà visible des clients, jamais relue
 
 Elle existait sur `main` avant la règle D-PP-28 : son bouton « AR » est affiché. À relire **en premier**. Corrections à reporter dans

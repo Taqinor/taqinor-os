@@ -282,12 +282,13 @@ def _envoyer_identifiants_portail(
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         adresse = adresse or adresse_portail(portee_libelle)
-        from .courriels import a_l_espace, corps_identifiants, nom_du_client
+        from .courriels import corps_identifiants, en_arabe, nom_du_client, sujet_identifiants
+        ar = en_arabe(company, user.portail_client_id)
         return bool(send_mail(
-            subject=f'Votre accès {a_l_espace(portee_libelle)} {societe}',
+            subject=sujet_identifiants(portee_libelle, societe, ar),
             message=corps_identifiants(
                 nom_du_client(company, user.portail_client_id), portee_libelle,
-                societe, adresse, user.username, mot_de_passe),
+                societe, adresse, user.username, mot_de_passe, ar),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[user.email],
             fail_silently=False,
@@ -789,16 +790,17 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
         from django.core.mail import send_mail
 
         from .branding import marque_portail
-        from .courriels import corps_invitation, nom_du_client
+        from .courriels import corps_invitation, en_arabe, nom_du_client, sujet_invitation
+        ar = en_arabe(company, invitation.compte_portail_client.client_id)
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         lien = (f'{base}/portail/invitation/accepter'
                 f'#token={invitation.token_invitation}')  # SEC-2 : jamais envoyé au serveur ni journalisé
         return bool(send_mail(
-            subject=f"Invitation à l'espace client {societe}",
+            subject=sujet_invitation(societe, ar),
             message=corps_invitation(
                 nom_du_client(company, invitation.compte_portail_client.client_id),
-                societe, lien, f'{base}{PAGE_PORTAIL["client"]}', invitation.expire_le),
+                societe, lien, f'{base}{PAGE_PORTAIL["client"]}', invitation.expire_le, ar),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[invitation.email],
             fail_silently=False,

@@ -56,12 +56,13 @@ class LienDossierClientView(APIView):
     def _servi(request, lien):
         from apps.ventes.services import public_url
 
-        from .courriels import message_lien_dossier, nom_du_client
+        from .courriels import en_arabe, message_lien_dossier, nom_du_client
         if not lien:
             return {'url': None, 'message': None, 'expire_le': None}
         url = public_url(f'/dossier/{lien.token}', request)
         return {'url': url, 'expire_le': lien.expire_le,
-                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url)}
+                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url,
+                                                en_arabe(lien.company, lien.client_id))}
 
     @extend_schema(responses=_LIEN)
     def get(self, request, client_id):
