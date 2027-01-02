@@ -164,6 +164,22 @@ describe('WIR70 GedDocumentInsights', () => {
     }))
   })
 
+  it.each([['Annuler', 0], ['Réserver', 1]])('le premier droit ferme le document aux autres : dit avant, avec les noms (%s)', async (choix, ajouts) => {
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole('tab', { name: /Accès/ }))
+    await screen.findByText('Nora')
+    await user.click(screen.getByRole('combobox', { name: /Choisir un utilisateur/ }))
+    await user.click(await screen.findByRole('option', { name: 'sami' }))
+    const avant = H.createAcl.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+    const avis = await screen.findByRole('alertdialog', { name: 'Réserver ce document ?' })
+    expect(avis).toHaveTextContent('Ne le verront plus : Nora.')
+    await user.click(within(avis).getByRole('button', { name: choix }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(H.createAcl.mock.calls.length - avant).toBe(ajouts)
+  })
+
   it('ADRG80 — sans ged_gouvernance : ni « Ajouter » ni « Retirer ce droit »', async () => {
     const user = userEvent.setup()
     renderPanel({ role: 'responsable', role_nom: 'Commercial', permissions: ['ged_voir', 'ged_gerer'] })

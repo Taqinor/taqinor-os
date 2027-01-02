@@ -60,7 +60,7 @@ export default function GedDocumentInsights({ document, onClose }) {
   const [timeline, setTimeline] = useState(null)
   const [acl, setAcl] = useState(null)
   const [entries, setEntries] = useState(null)
-  const { confirmDelete } = useConfirmDialog()
+  const { confirm, confirmDelete } = useConfirmDialog()
   const [users, setUsers] = useState([])
   const [roles, setRoles] = useState([])
   const [favori, setFavori] = useState(!!document?.favori)
@@ -111,6 +111,14 @@ export default function GedDocumentInsights({ document, onClose }) {
       toast.error('Choisissez un utilisateur ou un rôle.')
       return
     }
+    // Sans règle, tout lecteur du module voit le document ; le premier droit le ferme aux autres.
+    const parRole = draft.principalType === 'role'
+    const sansRegle = (acl ?? []).filter((l) => l.voit && !l.niveau && (parRole || String(l.id) !== draft.principalId))
+    if (sansRegle.length && !await confirm({
+      title: 'Réserver ce document ?',
+      description: `Aujourd’hui il est ouvert à tous ceux qui lisent les documents. Avec ce droit, il se ferme ${parRole ? 'à ceux qui n’ont pas ce rôle' : 'aux autres'}, sauf aux administrateurs. ${parRole ? 'Le voient aujourd’hui' : 'Ne le verront plus'} : ${sansRegle.map((l) => l.label).join(', ')}.`,
+      confirmLabel: 'Réserver',
+    })) return
     try {
       await gedApi.createAcl({
         document: document.id,
