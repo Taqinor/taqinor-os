@@ -4,7 +4,15 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 06:05 UTC) — PRÊTE POUR ESSAI 4 : code de 281d1fc293 (les commits suivants ne touchent que ce rapport)
+## Message à l'orchestrateur (02/01/2027) — tête pour essai 4 : d11f74faf6 (code de 281d1fc293), corrections du troisième vérificateur en cours
+
+`taches-prouvees-fiche-3.md` lu en entier. Deux lanes en cours sur tes six points : J : « Froid… » retiré du menu d'étape
+d'un lead signé (ordinateur et téléphone), nom de l'option écrit seulement si le serveur le donne, L5F-210 (source unique
+des canaux), L5F-211 (deux copies dans `relances/`), `ApercuFil` (nombres isolés), tests de L5F-269 ; K : L5F-244 au
+téléphone sans masque pour « Appeler », diagnostic des deux rouges `leads-density:206`. La tête change à chaque fusion ;
+elle est réécrite ici à chaque poussée stable.
+
+### Message précédent (02/01, 06:05 UTC) — contrôles de 281d1fc293
 
 **Contrôles joués sur 281d1fc293** (liste 749ab398bb, moteur acb7bef99c, serveur 4fa448310c, main 3ce938e915) :
 - `npx vitest run` entier : **1276 fichiers, 20 742 passés, 0 échec** ; `npm run lint` 0 ; `node --test` 4675 passés,
