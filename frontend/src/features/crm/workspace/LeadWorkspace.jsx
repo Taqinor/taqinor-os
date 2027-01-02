@@ -1,4 +1,4 @@
-import { createElement, useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { createElement, Suspense, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { lireLienSuivi } from '../lienSuivi'
@@ -9,7 +9,7 @@ import {
   Button, FormActions,
   Dialog, DialogContent, DialogTitle,
   Sheet, SheetContent, SheetTitle,
-  SkeletonLine, SkeletonText, SkeletonCard, FadeSwap,
+  SkeletonLine, SkeletonText, SkeletonCard, FadeSwap, Spinner,
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
@@ -52,7 +52,7 @@ import NonCharge from './NonCharge'
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
 import QuestionnaireDialog from './QuestionnaireDialog'
 // Satellites INCHANGÉS de place (blueprint) — importés par le shell.
-import LeadDevisPanel from '../../../pages/crm/leads/LeadDevisPanel'
+import { LeadDevisPanelParesseux, prechargerPanneaux } from './panneauxParesseux'
 import SigneDialog from '../../../pages/crm/leads/SigneDialog'
 import PlanActiviteDialog from './PlanActiviteDialog'
 import ConvertirClientDialog from './ConvertirClientDialog'
@@ -363,6 +363,10 @@ function Fiche({
     return () => { cancelled = true }
   }, [mode, leadId, loadFresh, ficheLue])
   const { showSkeleton } = useDelayedLoading(leadLoading)
+
+  // L5F-246 — préparés après l'affichage, jamais avant l'étape.
+  const ficheAffichee = mode === 'edit' && !!state.server
+  useEffect(() => (ficheAffichee ? prechargerPanneaux() : undefined), [ficheAffichee])
 
   // ── LW26 : actions contextuelles ⌘K tant que CE lead est ouvert ───────────
   // `taqinor:lead-workspace-actions` (posé/retiré au mount/unmount, motif de
@@ -706,18 +710,33 @@ function Fiche({
   )
 
   // ── Satellites montés hors flux (édition uniquement) ─────────────────────
+  const fermerDevis = () => {
+    setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null)
+    draft.refreshServer(leadId)
+  }
   const satellites = mode === 'edit' && (
     <>
       {devisPanel && (
-        <LeadDevisPanel
-          lead={state.server}
-          mode={devisPanel}
-          existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
-          targetKwc={devisKwc}
-          pdfInitial={panelPdf}
-          onDevisChanged={() => draft.refreshServer(leadId)}
-          onClose={() => { setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null); draft.refreshServer(leadId) }}
-        />
+        // Son propre Suspense : celui de la route masquerait toute la fiche.
+        <Suspense fallback={(
+          <Sheet open onOpenChange={(o) => { if (!o) fermerDevis() }}>
+            <SheetContent side="right" aria-describedby={undefined}>
+              <SheetTitle>Ouverture du devis…</SheetTitle>
+              <Spinner />
+            </SheetContent>
+          </Sheet>
+        )}
+        >
+          <LeadDevisPanelParesseux
+            lead={state.server}
+            mode={devisPanel}
+            existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
+            targetKwc={devisKwc}
+            pdfInitial={panelPdf}
+            onDevisChanged={() => draft.refreshServer(leadId)}
+            onClose={fermerDevis}
+          />
+        </Suspense>
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
