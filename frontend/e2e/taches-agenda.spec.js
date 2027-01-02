@@ -68,7 +68,8 @@ test.describe('Tâches — l\'Agenda sur iPhone (tactile)', () => {
     const cdp = await page.context().newCDPSession(page)
     const doigt = [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }]
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: doigt })
-    await page.waitForTimeout(700)
+    // le bandeau paraît quand l'appui long est reconnu, doigt encore posé : c'est lui qu'on attend avant de lever
+    await expect(page.getByText(`Touche un créneau pour déplacer ${titre}`)).toBeVisible()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect(page.getByText(`Touche un créneau pour déplacer ${titre}`)).toBeVisible()
     await page.getByRole('button', { name: 'Placer à 13:00' }).tap()

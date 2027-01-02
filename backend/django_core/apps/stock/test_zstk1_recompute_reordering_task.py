@@ -112,7 +112,7 @@ class TestRecomputeReordering(Zstk1Base):
             prix_vente=Decimal('1'), quantite_stock=1, seuil_alerte=5)
         self.assertEqual(self._jour(cable, 1, 11), 2)
         ouverte = self._lignes().get(terminee_le__isnull=True)
-        self.assertIn('2 références', ouverte.title)
+        self.assertIn('2 référence(s)', ouverte.title)
 
     def test_un_aller_retour_autour_du_seuil_n_envoie_rien(self):
         cable, self.depart = self._produit_sous_seuil(), date(2026, 11, 2)

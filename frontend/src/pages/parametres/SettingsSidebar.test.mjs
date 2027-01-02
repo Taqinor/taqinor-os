@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const read = (f) => readFileSync(join(HERE, f), 'utf8')
 const CONST = read('peConstants.js')
+const RECHERCHE = read('rechercheReglages.js')
 const PAGE = read('ParametresEntreprise.jsx')
 const SIDEBAR = read('SettingsSidebar.jsx')
 
@@ -72,10 +73,10 @@ test('groupTabs conserve tous les onglets, en ordre de SETTINGS_GROUPS, sans en 
 })
 
 test('searchSettings et son index restent intacts (la recherche saute au bon endroit)', () => {
-  assert.match(CONST, /export function searchSettings\(query\)/)
-  assert.match(CONST, /export const SETTINGS_SEARCH_INDEX = \[/)
+  assert.match(RECHERCHE, /export function searchSettings\(query\)/)
+  assert.match(RECHERCHE, /export const SETTINGS_SEARCH_INDEX = \[/)
   // toujours la même garde ≥ 2 caractères.
-  assert.match(CONST, /if \(q\.length < 2\) return \[\]/)
+  assert.match(RECHERCHE, /if \(cherches\.join\(''\)\.length < 2\) return \[\]/)
 })
 
 test('la page rend SettingsSidebar et n\'utilise plus TabsList plat', () => {

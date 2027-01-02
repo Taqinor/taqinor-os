@@ -574,7 +574,7 @@ class RetraitDirecteurRouteTests(TestCase):
             return formulaire(donnees, instance=compte).errors.as_text()
         sorties = ({'is_active': False}, {'role': self.roles['Commercial'].pk},
                    {'role': self.roles['Administrateur'].pk}, {'role': '', 'role_legacy': 'normal'},
-                   {'company': ailleurs.pk})
+                   {'company': ailleurs.pk, 'role': ''})  # TR-49 : le rôle ne suit pas
         for champs in sorties:
             with self.subTest(champs=champs):
                 self.assertIn('dernier Directeur', erreurs(self.directeur, **champs))

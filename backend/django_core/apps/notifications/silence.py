@@ -28,6 +28,9 @@ TOUT_DE_SUITE = 5
 #: L'adresse entière est jugée, hôte suivi aussitôt d'une barre : ni port, ni
 #: compte, ni barre inverse qu'un autre lecteur comprendrait autrement.
 _ADRESSE = re.compile(r'https://([a-z0-9-]+(?:\.[a-z0-9-]+)+)/[\x21-\x7e]*')
+#: La règle d'``adresse_push``, écrite pour le schéma publié de l'API.
+MOTIF_ADRESSE_PUSH = (
+    r'^https://(?:[a-z0-9-]+\.)+[a-z0-9-]*[a-z-][a-z0-9-]*/[\x21-\x7e]*$')
 _HOTES = re.compile(
     r'fcm\.googleapis\.com|android\.googleapis\.com|jmt17\.google\.com'
     r'|[a-z0-9-]+\.push\.services\.mozilla\.com'
