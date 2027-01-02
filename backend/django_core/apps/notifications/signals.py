@@ -38,6 +38,7 @@ from django.db.models.signals import post_save, pre_save
 
 from core.audit_registry import current_user
 from core.events import abonne_best_effort
+from core.formats_fr import formater_montant_court
 from core.numbering import est_reference_exemple
 
 from . import traitees
@@ -516,7 +517,8 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
             # `prix_achat`) + objet — pour ne plus approuver « à l'aveugle »
             # depuis l'email seul (jamais de bouton « Approuver » par lien
             # email — pas de mutation non-authentifiée).
-            montant = f'\nMontant estimé : {instance.montant_estime} DH.'
+            montant = ('\nMontant estimé : '
+                       f'{formater_montant_court(instance.montant_estime)}.')
             for approver in _managers(company, EventType.APPROVAL_REQUESTED):
                 # ALEC13 — le montant (prix d'achat estimés) aux seuls
                 # destinataires qui voient les prix d'achat (règle d'ACHT16).

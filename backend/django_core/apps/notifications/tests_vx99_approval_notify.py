@@ -82,7 +82,9 @@ class DemandeAchatNotifyTests(TestCase):
         self.assertIn('DA-ALEC13', corps[cr.pk])
         self.assertIn('Onduleurs', corps[cr.pk])
         self.assertNotIn('Montant estimé', corps[cr.pk])
-        self.assertIn('Montant estimé : 1640.00 DH.', corps[directeur.pk])
+        # SEM-04 — écrit comme un montant, jamais « 1640.0000 DH ».
+        self.assertIn('Montant estimé : 1 640 DH.',
+                      ' '.join(corps[directeur.pk].split()))
 
     def test_approval_decision_notifies_requester(self):
         from apps.installations.models import DemandeAchat
