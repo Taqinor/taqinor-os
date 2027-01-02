@@ -155,8 +155,8 @@ class EffacementTests(_Base):
         self.assertFalse(SuggestionTache.objects.filter(pk=suggestion.pk).exists())
 
     def test_devis_du_sujet_efface_toutes_les_taches(self):
-        """ATCH62 — le libellé d'un lien vers un devis porte le nom du client : il part avec le lead ou le client, que la
-        tâche soit ouverte, faite ou en corbeille ; le devis d'un autre et l'autre société restent."""
+        """ATCH62 — le libellé d'un lien vers un devis porte le nom du client : il part avec le lead ou le client, que
+        la tâche soit ouverte, faite ou en corbeille ; le devis d'un autre et l'autre société restent."""
         Client, Lead, Devis = (registre.get_model(m) for m in ('crm.Client', 'crm.Lead', 'ventes.Devis'))
         client = Client.objects.create(company=self.a, nom='Benali', telephone='0600000001')
         autre = Client.objects.create(company=self.a, nom='Alami', telephone='0600000002')
