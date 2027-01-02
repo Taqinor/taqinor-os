@@ -76,7 +76,7 @@ describe('F10 — date passée', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByText(refus.exemple_date_passee.date_confirmee_fournisseur[0])).toBeTruthy()
     expect(toastSpy.success).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText(/Date de livraison/), { target: { value: '2099-01-20' } })
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: '2099-01-20' } })
     expect(screen.queryByText(refus.exemple_date_passee.date_confirmee_fournisseur[0])).toBeNull()
   })
 })
