@@ -26,7 +26,8 @@
         "type": "Facture ONEE",
         "date": "2026-10-03T09:00:00+00:00"
       }
-    ]
+    ],
+    "peut_ecrire": true
   },
   "exemple_sans_version": {
     "results": [

@@ -216,7 +216,10 @@ class RelevePdfTests(TestCase):
 
         with mock.patch('core.pdf.render_pdf', side_effect=_faux_rendu):
             self.api.get(URL_PDF)
-        self.assertIn(f'{attendu} MAD', capture['html'])
+        # Écrit en français, le jour aussi.
+        self.assertIn(f"{attendu.replace('.', ',')} MAD", capture['html'])
+        self.assertIn('10\u00a0000,00 MAD', capture['html'])
+        self.assertRegex(capture['html'], r'<td>\d\d/\d\d/\d{4}</td>')
         self.assertIn(self.partenaire.nom, capture['html'])
 
     def test_le_devis_est_nomme_par_sa_reference_et_le_taux_en_francais(self):

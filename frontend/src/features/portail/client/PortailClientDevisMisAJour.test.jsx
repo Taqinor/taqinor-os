@@ -74,6 +74,14 @@ describe('PortailClientDevis — PT-33 « Demander une modification »', () => {
 })
 
 describe('PortailClientDevis — refusé puis accepté', () => {
+  it('un devis que le client a refusé ne promet plus de visite', async () => {
+    const attente = exempleContrat('portail', 'mes_devis_liste').results.find((l) => l.motif_non_acceptable === 'visite_avant_signature')
+    portailApi.devis.liste.mockResolvedValue({ data: { results: [{ ...attente, reponse: { type: 'refuser', le: '2027-01-02' } }] } })
+    renderPage()
+    expect(await screen.findByText(/Vous avez refusé ce devis/)).toBeInTheDocument()
+    expect(screen.queryByTestId(`devis-visite-avant-signature-${attente.id}`)).toBeNull()
+  })
+
   it('la carte d’un devis accepté ne dit plus « vous avez refusé »', async () => {
     const accepte = exempleContrat('portail', 'mes_devis_liste').results.find((l) => l.statut === 'accepte')
     portailApi.devis.liste.mockResolvedValue({ data: { results: [{ ...accepte, reponse: { type: 'refuser', le: '2027-01-02' } }] } })

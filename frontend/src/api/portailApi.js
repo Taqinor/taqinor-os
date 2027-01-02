@@ -172,7 +172,7 @@ const portailApi = {
       liste: (params) => api.get('/portail/mes-bons-commande/', { params }),
       detail: (id) => api.get(`/portail/mes-bons-commande/${id}/`),
       confirmer: (id, payload) =>
-        api.post(`/portail/mes-bons-commande/${id}/confirmer/`, payload),
+        api.post(`/portail/mes-bons-commande/${id}/confirmer/`, payload, { suppressErrorToast: true }),
     },
   },
   partenaire: {

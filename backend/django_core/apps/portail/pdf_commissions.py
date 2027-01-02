@@ -21,8 +21,16 @@ def _esc(valeur):
 
 
 def _mad(valeur):
-    """Montant MAD tel qu'il sort du sélecteur (aucun recalcul ici)."""
-    return f'{_esc(valeur)} MAD'
+    """« 80 000,00 MAD » : le montant du sélecteur, écrit en français (aucun recalcul ici)."""
+    if valeur in (None, ''):
+        return '—'
+    return f"{Decimal(str(valeur)):,.2f} MAD".replace(',', '\u00a0').replace('.', ',')
+
+
+def _jour(valeur):
+    """« 02/01/2027 » depuis une date ou son écriture ISO."""
+    annee, mois, jour = str(valeur)[:10].split('-')
+    return f'{jour}/{mois}/{annee}'
 
 
 def _taux(valeur):
@@ -35,11 +43,11 @@ def _taux(valeur):
 def _periode(releve):
     debut, fin = releve.get('debut'), releve.get('fin')
     if debut and fin:
-        return f'Période du {_esc(debut)} au {_esc(fin)}'
+        return f'Période du {_jour(debut)} au {_jour(fin)}'
     if debut:
-        return f'Période à partir du {_esc(debut)}'
+        return f'Période à partir du {_jour(debut)}'
     if fin:
-        return f"Période jusqu'au {_esc(fin)}"
+        return f"Période jusqu'au {_jour(fin)}"
     return 'Depuis l’ouverture de votre partenariat'
 
 
@@ -56,7 +64,7 @@ def render_releve_commissions_pdf(releve, societe=''):
     lignes = releve.get('lignes') or []
     corps = ''.join(f'''
           <tr>
-            <td>{_esc((ligne.get('date_creation') or '')[:10])}</td>
+            <td>{_jour(ligne['date_creation']) if ligne.get('date_creation') else '—'}</td>
             <td>{_esc(ligne.get('devis_reference') or '—')}</td>
             <td class="n">{_mad(ligne.get('base_ht'))}</td>
             <td class="n">{_taux(ligne.get('taux'))}</td>

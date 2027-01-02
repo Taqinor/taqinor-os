@@ -62,6 +62,14 @@ describe('PortailClientFactures — AUD137', () => {
       .toEqual(['/facture/101.pdf', '/facture/100.pdf'])
   })
 
+  it('en lecture seule, aucun bouton « Payer » : une phrase, et la facture se lit', async () => {
+    portailApi.factures.liste.mockResolvedValue({ data: { ...exempleContrat('portail', 'mes_factures_liste'), peut_ecrire: false } })
+    renderPage()
+    expect(await screen.findByText(/Vous pouvez seulement consulter/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /payer/i })).toBeNull()
+    expect(screen.getAllByRole('link', { name: /^Voir la facture/ })).toHaveLength(2)
+  })
+
   it('PT-26 — « Payer » montre comment payer, dans la carte de la facture', async () => {
     portailApi.factures.liste.mockResolvedValue(
       reponseContrat('portail', 'mes_factures_liste'))

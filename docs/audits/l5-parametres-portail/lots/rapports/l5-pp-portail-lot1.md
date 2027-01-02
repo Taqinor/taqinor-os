@@ -950,3 +950,41 @@ Une seule fonction, `pannes_ouvertes_du_bureau` de `sav/signalement_client.py`, 
 prenait une société et des clients ; elle prend la personne, et applique la règle de lecture de l'écran SAV (`scope_queryset` sur le technicien et le
 créateur). Aucun modèle, aucune route, aucun écran SAV touché. **Cela pouvait être une demande** : je l'ai corrigée moi-même parce que la fonction
 venait de ce lot. Je n'y touche plus ; la question U est construite sans elle.
+
+### Une question pour le fondateur
+| | Question | Recommandation | En attendant |
+|---|---|---|---|
+| W | « Votre dossier » montre un devis sans lien ouvert avec « demandez-nous son lien » à côté de « Refuser », sans montant. Donner à lire le devis directement ? | Oui : c'est la page de ce client, et elle ouvre déjà ses factures | Rien n'est changé : la page a été décidée sans montant de devis (D-PP-24) |
+
+### Le parcours d'un client tout neuf, à 390 px : où il hésite
+Joué sur l'application construite : invitation, première connexion, devis, virement annoncé puis corrigé, documents, panne, lien coupé puis renvoyé.
+Aucun débordement ni erreur de la page.
+
+| Écran | Ce qui arrêtait le client | Fait |
+|---|---|---|
+| Lien coupé | « Demander un nouveau lien » répondait que le bureau était prévenu ; il ne l'était pas | La demande arrive au bureau. La réponse reste la même que pour un lien inconnu |
+| Espace client, partenaire, fournisseur | Un appui sur « AR » donnait une page à moitié arabe, et elle le restait | Bouton caché tant que l'arabe n'est pas relu ; un compte resté sur « AR » revient en français |
+| Factures | Aucune facture à ouvrir | « Voir la facture (PDF) » |
+| Devis | Aucun moyen de demander un changement | « Demander une modification » et « Refuser », comme dans « Votre dossier » |
+| Documents | Le fichier envoyé ne se revoyait nulle part | « Ce que vous nous avez envoyé » |
+| Accueil | « Aucun jalon à venir » alors que la pose était annoncée | Même annonce que « Mes chantiers » |
+| Service après-vente | Un collègue en lecture seule écrivait, puis était refusé | Une phrase à la place du formulaire |
+| Mon équipe | Un e-mail non parti s'affichait en vert, sans renvoi ; les droits n'étaient pas expliqués | Message d'erreur, « Renvoyer l'invitation », une phrase par droit |
+| Formulaires par lien | Le message rouge restait après correction | Il disparaît à la saisie |
+| Consommation | « 28765.4 », « 2 alertes » sans explication | Nombres français ; ce que veut dire une alerte et quoi faire |
+| Connexion, mot de passe oublié | « Contactez-nous » sans numéro | Demande : `demandes-revue-ecrans-0201.md` |
+
+### Les écrans les plus faibles du bureau, des partenaires et des fournisseurs
+- **Relevé du partenaire : le total comptait les commissions annulées** (124 750 MAD au lieu de 87 250 dans l'essai), à l'écran et dans le PDF. Corrigé ;
+  les devis y sont nommés par leur référence.
+- Demandes de ticket : le texte du client ne se lisait nulle part et le refus sortait du téléphone. Corrigé, montants masqués à qui n'y a pas droit.
+- Liens envoyés, Activité, Comptes : chercher un client par son nom ne trouvait rien. Corrigé. Paiements et Acceptations nomment le client.
+- Comptes : un responsable voyait des boutons que le serveur lui refuse. Ils ne sont plus proposés.
+- Un fournisseur ne peut plus promettre une date passée depuis son espace. Par son lien public, c'est une demande au Stock.
+
+### Relectures
+Deux relecteurs neufs. Le premier a trouvé six défauts dans U et V, le second quatre dans la suite ; tous ceux de mes fichiers sont corrigés avec un test.
+Restent hors de mes fichiers : la route du chantier qui refait un lien coupé sans le dire (`demande-chantiers-lien-coupe.md`), la liste des techniciens qui
+propose des comptes de clients (`demande-sav-technicien-comptes-clients.md`), l'aperçu WhatsApp trop large au téléphone
+(`demande-apercu-whatsapp-telephone.md`) et les cinq points de `demandes-revue-ecrans-0201.md`.
+Une demande de dépannage prise en charge sans ticket reste « Prise en charge » chez la commerciale : aucun geste du bureau ne la clôt aujourd'hui.

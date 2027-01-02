@@ -51,6 +51,23 @@ describe('PortailClientDocuments — ADOC135', () => {
       .toBe(`/api/django/portail/mes-documents/${doc.id}/telecharger/`)
   })
 
+  it('une panne du serveur se dit en français, jamais « [object Object] »', async () => {
+    portailApi.documents.liste.mockResolvedValue(reponseContrat('portail', 'mes_documents'))
+    portailApi.documents.deposer.mockRejectedValue({ response: { status: 500, data: { error: { code: 'server_error' } } } })
+    renderPage()
+    await screen.findByText('Déposer un justificatif')
+    choisirFichier()
+    fireEvent.click(screen.getByRole('button', { name: 'Déposer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Votre fichier n’est pas parti. Réessayez, ou contactez-nous.')
+  })
+
+  it('en lecture seule, une phrase à la place du formulaire', async () => {
+    portailApi.documents.liste.mockResolvedValue({ data: { ...exempleContrat('portail', 'mes_documents'), peut_ecrire: false } })
+    renderPage()
+    expect(await screen.findByText(/Vous pouvez seulement consulter/)).toBeInTheDocument()
+    expect(screen.queryByText('Déposer un justificatif')).toBeNull()
+  })
+
   it('C10 — montre ce que le client a envoyé : nom, type, date', async () => {
     portailApi.documents.liste.mockResolvedValue(reponseContrat('portail', 'mes_documents'))
     const [envoi] = exempleContrat('portail', 'mes_documents').envoyes

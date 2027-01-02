@@ -157,7 +157,7 @@ export default function PortailFournisseurBcf() {
                   <FormField label="Date de livraison que vous confirmez"
                              required error={champErreur}>
                     <Input type="date" value={date} min={new Date().toLocaleDateString('en-CA')}
-                           onChange={(e) => setDate(e.target.value)} />
+                           onChange={(e) => { setDate(e.target.value); setChampErreur(null) }} />
                   </FormField>
                   <FormField label="Votre numéro d’accusé (facultatif)">
                     <Input value={numero}

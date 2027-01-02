@@ -33,6 +33,7 @@ const TON_STATUT = {
 
 export default function PortailClientFactures() {
   const [rows, setRows] = useState([])
+  const [peutEcrire, setPeutEcrire] = useState(true)
   const [enLigneActif, setEnLigneActif] = useState(false)
   const [loading, setLoading] = useState(true)
   useElementCherche(!loading)
@@ -46,6 +47,7 @@ export default function PortailClientFactures() {
       .then((r) => {
         setRows(r.data?.results ?? [])
         setEnLigneActif(!!r.data?.paiement_en_ligne_actif)
+        setPeutEcrire(r.data?.peut_ecrire !== false)
         setErreur(false)
       })
       .catch(() => setErreur(true))
@@ -95,7 +97,13 @@ export default function PortailClientFactures() {
         </h1>
       </div>
 
-      {!enLigneActif && (
+      {!peutEcrire && (
+        <p className="text-sm text-muted-foreground">
+          Vous pouvez seulement consulter. Pour payer, adressez-vous à la personne qui vous a invité.
+        </p>
+      )}
+
+      {!enLigneActif && peutEcrire && (
         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           Vos factures se règlent par virement : « Payer » affiche le montant,
           la référence et nos coordonnées bancaires.
@@ -140,7 +148,7 @@ export default function PortailClientFactures() {
                 onAnnonce={(annonce) => setRows((avant) => avant.map((r) => (r.id === f.id ? { ...r, virement_annonce: annonce } : r)))} />}
               {f.statut !== 'annulee' && (
                 <div className="flex flex-wrap gap-2">
-                  {f.payable && !f.virement_annonce && (
+                  {peutEcrire && f.payable && !f.virement_annonce && (
                     <Button size="sm" loading={envoi === f.id} aria-describedby={`facture-${f.id}-ref`}
                             onClick={() => payer(f)}>
                       Payer

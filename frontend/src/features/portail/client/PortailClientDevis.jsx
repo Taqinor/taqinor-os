@@ -95,6 +95,12 @@ export default function PortailClientDevis() {
     Promise.resolve().then(charger)
   }, [])
 
+  const repondre = async (devis, corps) => {
+    const { reponse } = (await portailApi.devis.repondre(devis.id, corps)).data
+    setRows((avant) => avant.map((d) => (d.id === devis.id ? { ...d, reponse } : d)))
+    return reponse
+  }
+
   const ouvrirSignature = (devis) => {
     setASigner(devis)
     setNom('')
@@ -207,7 +213,7 @@ export default function PortailClientDevis() {
                 </Badge>
               </div>
               <PrixDuDevis devis={d} />
-              <RepondreDevis devis={d} envoyer={(corps) => portailApi.devis.repondre(d.id, corps).then((r) => r.data.reponse)}>
+              <RepondreDevis devis={d} envoyer={(corps) => repondre(d, corps)}>
                 <Button asChild variant="outline" size="sm">
                   <a href={portailApi.devis.pdfUrl(d.id)}
                      aria-label={`Voir le devis (PDF) ${d.reference}`}
@@ -223,7 +229,7 @@ export default function PortailClientDevis() {
               </RepondreDevis>
               {/* T2-05 (contrat mes_devis_liste.json) — à la place du bouton : le
                   serveur dit POURQUOI (règle `signature_ouverte`), jamais recopiée ici. */}
-              {!d.acceptable && d.motif_non_acceptable === 'visite_avant_signature' && (
+              {!d.acceptable && d.reponse?.type !== 'refuser' && d.motif_non_acceptable === 'visite_avant_signature' && (
                 <p className="text-sm text-muted-foreground" data-testid={`devis-visite-avant-signature-${d.id}`}>
                   {MOTIF_VISITE_AVANT_SIGNATURE}
                 </p>

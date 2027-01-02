@@ -90,10 +90,15 @@ class ReponseDevisTests(TestCase):
         with patch('apps.portail.services.peut_ecrire_portail_client', return_value=False):
             self.assertEqual(api.post(url, corps, format='json').status_code, 403)
             self.assertFalse(api.get('/api/django/portail/mes-devis/').json()['results'][0]['repondable'])
+        accueil = '/api/django/portail/client/tableau-de-bord/'
+        self.assertEqual(api.get(accueil).json()['devis_en_attente'], 1)
         r = api.post(url, corps, format='json')
         self.assertEqual(r.status_code, 201, r.content)
         ligne = api.get('/api/django/portail/mes-devis/').json()['results'][0]
         self.assertEqual((ligne['repondable'], ligne['reponse']), (True, r.json()['reponse']))
         self.assertEqual(self._ligne()['reponse'], r.json()['reponse'])
+        # Refusé, il n'attend plus rien du client.
+        api.post(url, {'type': 'refuser', 'motif': 'prix'}, format='json')
+        self.assertEqual(api.get(accueil).json()['devis_en_attente'], 0)
         ailleurs = f'/api/django/portail/mes-devis/{autre.pk}/reponse/'
         self.assertEqual(api.post(ailleurs, corps, format='json').status_code, 404)

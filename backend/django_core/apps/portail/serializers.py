@@ -468,6 +468,7 @@ class MesDevisPortailListeSerializer(serializers.Serializer):
 class MesFacturesPortailListeSerializer(serializers.Serializer):
     results = MesFacturesPortailLigneSerializer(many=True)
     paiement_en_ligne_actif = serializers.BooleanField()
+    peut_ecrire = serializers.BooleanField()
 
 
 class MarquePortailSerializer(serializers.Serializer):

@@ -47,9 +47,14 @@
         "virement_annonce": null
       }
     ],
-    "paiement_en_ligne_actif": false
+    "paiement_en_ligne_actif": false,
+    "peut_ecrire": true
   },
-  "exemple_virement_annonce": {"date": "2026-08-20", "montant": "12000.00", "recu_joint": false},
+  "exemple_virement_annonce": {
+    "date": "2026-08-20",
+    "montant": "12000.00",
+    "recu_joint": false
+  },
   "notes": {
     "virement_annonce": "PT-25 — `null`, ou l'avis de virement du client que le bureau n'a pas encore vérifié (`exemple_virement_annonce`) : la facture reste due et « payable ».",
     "payable": "AUD137 — faux pour ANNULEE et PAYEE : c'est le seul champ que l'écran doit lire pour décider d'afficher « reste dû » et le bouton « Payer » (jamais recalculé côté client depuis `statut`).",

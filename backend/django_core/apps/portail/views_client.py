@@ -52,7 +52,9 @@ from .serializers import (
     MesFacturesPortailListeSerializer,
     PayerFacturePortailReponseSerializer,
 )
-from .espace_client import RenvoiInvitationMixin, documents_deposes_par_le_client, pose_annoncee
+from .espace_client import (
+    RenvoiInvitationMixin, devis_refuses_par_le_client, documents_deposes_par_le_client, pose_annoncee,
+)
 from .reponse_devis import ReponseDevisMixin
 from .views_avis_virement import AvisVirementMixin
 import logging
@@ -212,6 +214,7 @@ def tableau_de_bord_client(request):
 
     company, client_id = _scope(request)
     resume = resume_portail_client(company, client_id)
+    resume['devis_en_attente'] -= devis_refuses_par_le_client(company, client_id)
     resume['tickets_ouverts'] = MesDemandesSavPortailViewSet()._mes_demandes(request).filter(
         statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count() + sum(
             p['ouverte'] for p in pannes_par_lien(*_scope(request), request.user))
@@ -754,6 +757,7 @@ class MesFacturesPortailViewSet(AvisVirementMixin, viewsets.ViewSet):
         return Response({
             'results': self._lignes(request),
             'paiement_en_ligne_actif': services.cmi_actif(),
+            'peut_ecrire': services.peut_ecrire_portail_client(request.user),
         })
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL],
@@ -1729,6 +1733,7 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         name='MesDocumentsPortail',
         fields={'results': serializers.ListField(
             child=MesDocumentsPortailLigneSerializer()),
+            'peut_ecrire': serializers.BooleanField(),
             'envoyes': inline_serializer(
                 name='MesDocumentsPortailEnvoi', many=True,
                 fields={'id': serializers.IntegerField(), 'nom': serializers.CharField(),
@@ -1739,7 +1744,8 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         company, client_id = _scope(request)
         docs = documents_partages_client_portail(company, client_id)
         return Response({'results': [self._ligne(d) for d in docs],
-                         'envoyes': documents_deposes_par_le_client(company, client_id)})
+                         'envoyes': documents_deposes_par_le_client(company, client_id),
+                         'peut_ecrire': services.peut_ecrire_portail_client(request.user)})
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL])
     def retrieve(self, request, pk=None):
@@ -1792,6 +1798,8 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         ``DocumentClientPortailSerializer``/``DocumentClientPortail``
         EXISTANTS (FG231) tels quels. ``client_id``/``company`` forcés côté
         serveur, jamais lus du corps."""
+        from apps.audit.models import AuditLog
+
         from .serializers import DocumentClientPortailSerializer
 
         # NTPRT6 — un membre d'équipe « lecture seule » ne peut PAS déposer
@@ -1816,12 +1824,10 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
                 return Response(DocumentClientPortailSerializer(deja).data,
                                 status=status.HTTP_201_CREATED)
             document = serializer.save(company=company, client_id=client_id)
-
-        # NTPRT7 — journal d'activité EXISTANT, flag via_portail=True.
-        from apps.audit.models import AuditLog
-        _auditer_portail(
-            AuditLog.Action.CREATE, request, instance=document,
-            detail='Justificatif déposé depuis le portail client')
+            # NTPRT7 — dans la transaction : un fichier gardé est toujours tracé, donc relu par le client.
+            _auditer_portail(
+                AuditLog.Action.CREATE, request, instance=document,
+                detail='Justificatif déposé depuis le portail client')
         services.notifier_demande_client(
             company, client_id, 'justificatif déposé', document.libelle or '',
             'documents-client')

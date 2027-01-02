@@ -7,7 +7,7 @@ import {
 import EchecChargement from './EchecChargement'
 import { RetourGeste } from './SuiteDuGeste'
 import { formatDate } from '../../../lib/format'
-import { photoReduite, SANS_REPONSE } from '../../lien/envoi'
+import { messageDe, photoReduite, refusDe } from '../../lien/envoi'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
@@ -31,6 +31,7 @@ const TYPES_DEPOT = [
 export default function PortailClientDocuments() {
   const [rows, setRows] = useState([])
   const [envoyes, setEnvoyes] = useState([])
+  const [peutEcrire, setPeutEcrire] = useState(true)
   const [loading, setLoading] = useState(true)
   useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
@@ -43,7 +44,9 @@ export default function PortailClientDocuments() {
 
   const charger = () => {
     portailApi.documents.liste()
-      .then((r) => { setRows(r.data?.results ?? []); setEnvoyes(r.data?.envoyes ?? []); setErreur(false) })
+      .then((r) => {
+        setRows(r.data?.results ?? []); setEnvoyes(r.data?.envoyes ?? [])
+        setPeutEcrire(r.data?.peut_ecrire !== false); setErreur(false) })
       .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }
@@ -71,10 +74,8 @@ export default function PortailClientDocuments() {
       form.reset?.()
       charger()
     } catch (err) {
-      const d = err?.response ? err.response.data : { detail: SANS_REPONSE }
-      setErreurDepot(d?.detail
-        || (d && Object.values(d).flat().join(' '))
-        || "Le dépôt n'a pas abouti.")
+      const refus = refusDe(err, ['fichier', 'type_document', 'libelle'], 'Votre fichier n’est pas parti. Réessayez, ou contactez-nous.')
+      setErreurDepot(['detail', 'fichier', 'type_document', 'libelle'].map((c) => messageDe(refus, c)).find(Boolean))
     } finally {
       setEnvoi(false)
     }
@@ -149,6 +150,11 @@ export default function PortailClientDocuments() {
         </section>
       )}
 
+      {!peutEcrire ? (
+        <p className="text-sm text-muted-foreground">
+          Vous pouvez seulement consulter. Pour envoyer un document, adressez-vous à la personne qui vous a invité.
+        </p>
+      ) : (
       <Card className="p-4">
         <form onSubmit={deposer} className="flex flex-col gap-3">
           <h2 className="font-medium">Déposer un justificatif</h2>
@@ -176,6 +182,7 @@ export default function PortailClientDocuments() {
           </Button>
         </form>
       </Card>
+      )}
     </>
   )
 }

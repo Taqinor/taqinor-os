@@ -199,6 +199,8 @@ export default function PortailClientSav() {
           description="Vous n’avez encore ouvert aucune demande SAV."
         />
       ) : rows.length === 0 ? null : (
+        <>
+        {pannes.length > 0 && <h2 className="font-medium">Demandées depuis cet espace</h2>}
         <ul className="flex flex-col gap-3">
           {rows.map((d) => {
             const fil = fils[d.id]
@@ -255,6 +257,7 @@ export default function PortailClientSav() {
             )
           })}
         </ul>
+        </>
       )}
     </>
   )

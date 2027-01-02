@@ -35,6 +35,13 @@ def pose_annoncee(company, client_id, chantier_id=None):
     return None
 
 
+def devis_refuses_par_le_client(company, client_id):
+    """Les devis envoyés que le client a déjà refusés : ils n'attendent plus rien de lui."""
+    from apps.ventes.selectors_portail import devis_du_dossier_client
+    return sum(d['statut'] == 'envoye' and (d['reponse'] or {}).get('type') == 'refuser'
+               for d in devis_du_dossier_client(company, client_id))
+
+
 def documents_deposes_par_le_client(company, client_id):
     """Les dépôts du client lui-même (tracés « via portail »), jamais ceux saisis par le bureau.
     Ni traitement ni commentaire interne."""
