@@ -48,6 +48,8 @@ const ouverte = (t) => t.statut !== 'fait' && t.statut !== 'annule'
    (ordre de création = numéro croissant), les RECENTES_MAX premières. La ligne d'une tâche ne porte pas sa date de
    création (forme ITEM) : la fenêtre « 7 jours » demandera ce champ au serveur ; aucune date n'est devinée ici. */
 const RECENTES_MAX = 10
+// une de plus est demandée au serveur : elle dit, sans la montrer, que la liste est coupée
+const RESULTATS_MAX = 25
 
 /* R2-124 — « Faites cette semaine » (le Journal de Things) : `GET taches/?periode=faites_semaine` sert les faites depuis
    lundi, la plus récente d'abord ; l'écran les groupe par jour de `fait_le` (heure murale servie : la date est la
@@ -324,7 +326,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
           ? { total: r.data.total, activites: Array.isArray(r.data.activites_closes) ? r.data.activites_closes : [] }
           : null,
       }))
-      : rechercher({ q: mots, limite: 25 }, silence).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
+      : rechercher({ q: mots, limite: RESULTATS_MAX + 1 }, silence).then((r) => ({
+        projets: r.data?.projets ?? [], taches: (r.data?.taches ?? []).slice(0, RESULTATS_MAX), deborde: r.data?.taches?.length > RESULTATS_MAX,
+      })))
     lecture
       .then((suite) => {
         if (courant) { setResultat(suite); setLu(true); setErreur(''); setEchecLecture(false); setDerniere(new Date().toTimeString().slice(0, 5)) }
@@ -361,16 +365,17 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       .finally(() => setEtiquettesLues(true))
   }, [replie, etiquettesLues])
 
-  // Les vues enregistrées (`vues/`, ≤ 30, `{"results"}`) : lues une fois, à l'ouverture des filtres repliés.
+  // Les vues enregistrées (`vues/`, ≤ 30, `{"results"}`) : lues une fois, à l'arrivée : leurs puces
+  // restent à l'écran (repliées avec les filtres, une vue enregistrée ne se retrouvait pas).
   const [vuesLues, setVuesLues] = useState(false)
   useEffect(() => {
-    if (!replie || vuesLues) return
-    listerVues()
+    if (vuesLues) return
+    listerVues({ suppressErrorToast: true })
       // liste fermée, plafonnée par le serveur (30 vues au plus, non paginée) : jamais de page suivante
       .then((r) => { const { results } = r.data; setVues(results ?? []) })
       .catch((err) => setErreurVue(frenchError(err)))
       .finally(() => setVuesLues(true))
-  }, [replie, vuesLues])
+  }, [vuesLues])
 
   const filtresAEnregistrer = filtresDeLEcran({ q: saisie, faites, haute, reserve, projetId, etiquetteId, puces, tri, semaine, recentes })
   const rouvrirVue = (vue) => {
@@ -552,6 +557,16 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
         <button type="button" className="puce vide" aria-expanded={replie} onClick={() => setReplie((v) => !v)}>Plus de filtres</button>
       </div>
 
+      {vues.length > 0 ? (
+        <div className="puces es-filtres" role="group" aria-label="Mes vues">
+          {vues.map((vue) => (
+            <NomModifiable key={vue.id} nom={vue.nom} max={60} onRenommer={(nom) => renommerVue(vue.id, nom)} onSupprimer={() => oublierVue(vue.id)}>
+              <button type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>
+            </NomModifiable>
+          ))}
+        </div>
+      ) : null}
+
       {replie ? (
         <div className="recherche-replies">
           <div className="puces" aria-label="Plus de filtres">
@@ -576,15 +591,6 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
               {TRIS.map(([cle, libelle]) => <option key={cle} value={cle}>{libelle}</option>)}
             </select>
           </label>
-          {vues.length > 0 ? (
-            <div className="puces" role="group" aria-label="Mes vues">
-              {vues.map((vue) => (
-                <NomModifiable key={vue.id} nom={vue.nom} max={60} onRenommer={(nom) => renommerVue(vue.id, nom)} onSupprimer={() => oublierVue(vue.id)}>
-                  <button type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>
-                </NomModifiable>
-              ))}
-            </div>
-          ) : null}
           <div className="recherche-vue">
             <input
               type="text"
@@ -617,6 +623,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
 
       {/* passe visuelle n° 46 (recherche.html) : le mot cherché surligné, la méta de statut de chaque résultat */}
       {approches ? <p className="es-sous es-approche" role="status">{`Rien de tel pour « ${mots} » : voici ce qui s'en approche.`}</p> : null}
+      {actif && !approches && resultat.deborde ? <p className="es-sous" role="status">{`Seulement les ${RESULTATS_MAX} premières tâches trouvées : précise ta recherche.`}</p> : null}
       {semaine && totalSemaine > 0 ? <p className="es-sous" role="status">{`${accord(totalSemaine, 'faite')} ${SEMAINES[semaine].fin}`}</p> : null}
       <div ref={racine} className="es-resultats">
         {semaine ? joursFaits.map((groupe) => (

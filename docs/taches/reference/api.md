@@ -28,6 +28,16 @@ aucun marqueur).
   `version_envoyee()` sous `select_for_update()` dans `planifier(version=…)`. Le front garde la saisie en cours et
   propose « Garder la mienne » (renvoi avec `actuel.lock_version`) ou « Prendre l'autre » (A16-N8). Services partagés
   (lot, rituels, alléger, retour) : `select_for_update()` sans version.
+- **Écran périmé** (deux écrans du même compte) : `trancher/` et `attendre/` acceptent `lock_version` (facultatif),
+  `taches/lot/` accepte `versions` `{"<id>": lock_version}` (ligne changée → refus `modifiee`, ou `close`). Une tâche
+  close ailleurs n'est jamais rouverte ni re-datée : 409 `deja_close` « Déjà faite sur un autre écran. » (ou « Déjà
+  abandonnée… » ; `actuel`, `lock_version`). Le même geste rejoué (`terminer/`, `sauter/`, `recu/`, abandonner une
+  abandonnée) : 200 sans effet, avertissement `{"code":"deja_close","message":…}`. Abandonner une tâche FAITE demande
+  sa `lock_version` courante.
+- **Activités ERP** (`records/activities/`, deux personnes) : écriture sous verrou de ligne. `PATCH` et `snooze/` sur une
+  activité faite : 409 `{detail:"Déjà faite par Karim à 10:42.", code:"deja_faite"}`. `done/` rejoué : 200 + `message`
+  (même phrase) ; avec `next` : 409, aucune seconde suite. `PATCH` accepte `echeance_attendue` (date affichée,
+  facultative) : changée ailleurs → 409 `deja_modifiee`. `snooze/` remplaçant un report encore à venir : 200 + `message`.
 - **Autres 409** (toujours un `code`) : `nom_pris`, `proposition_expiree`, `autre_compte`, `deja_lie`,
   `effacement_occupe` (`tout-effacer/` : une ligne du compte était verrouillée par une autre écriture plus de
   5 s — `lock_timeout` posé dans la transaction —, ou la suppression a dépassé le `statement_timeout` : la
@@ -737,6 +747,7 @@ la nuit mais ne sont plus montrés (aucun « x des y gardées », R3-001) ; `cha
 
 ## 2. `GET /api/django/taches/aujourdhui/?jour=&tout=` — LE contrat de la journée
 
+`obligations[].en_retard_depuis` (date, facultatif) : intervention prévue un jour passé et pas finie.
 Clés dans l'ORDRE VERTICAL (spec-7 r3 §4) : `progression` ; `carte_du_moment` ; `essentiel` ; `obligations` (bande
 « Toute la journée » : visites, poses, interventions, sans heure ; ligne « Suivi des relances ») ; `rendez_vous`
 (agendas externes, à leur heure, lecture seule) mêlés par le front à `journee` (« Prévu ») ; `ce_soir` ; `propose` ;
@@ -1955,7 +1966,7 @@ heure ; Planifier ma semaine ; `lier-activite/`, `supprimees/` ; jeton : sociét
 
 **`lot.json`** — POST taches/lot/ · consommateurs : sélection, « Tout pour plus tard »
 ```json
-{"appliquees":[41],"refusees":[{"id":42,"raison":"introuvable"}],"geste_id":78}
+{"appliquees":[41],"refusees":[{"id":42,"raison":"introuvable"}],"geste_id":78,"versions":{"41":5}}
 ```
 
 **`mes_donnees.json`** — GET mes-donnees/ · consommateurs : Réglages → Mes données
@@ -2275,7 +2286,7 @@ jour »), compté en UNE requête pour toutes les cartes ; 0 quand il n'y en a p
   vide quand une `raison` est servie ; `erreurs.json` aligné (409 `deja_lie` « Cette activité a déjà sa tâche. »,
   `proposition_expiree` « Cette proposition a expiré. », `autre_compte`, `nom_pris` sans clé `nom`).
 - **Plafonds** : `recherche/` `limite` 25 par défaut, 100 au plus ; `supprimees/` et `gestes/` 200 lignes au plus ;
-  `taches/lot/` 200 ids au plus, raisons de refus `introuvable`, `sous_tache`, `close`.
+  `taches/lot/` 200 ids au plus, raisons de refus `introuvable`, `sous_tache`, `close`, `modifiee`.
 
 ## Révision 3.1
 

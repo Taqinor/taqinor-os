@@ -11,6 +11,7 @@ import CaseRonde from '../../features/taches/ui/CaseRonde'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
+import { annulerEtRecaler, versionDe, versionsVues } from '../../features/taches/lib/versions'
 import { surCtrlClic, useAppuiLong } from '../../features/taches/lib/portesSelection'
 import { choixDe, useLotDeListe } from '../../features/taches/lib/selectionLot'
 import ModeSelection from '../../features/taches/ui/ModeSelection'
@@ -216,22 +217,31 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
     setSource((liste) => liste.filter((l) => l.id !== tache.id))
     if (!enReserve) ajusterBadgeATrier(-1) // R2-024 : la carte quitte la boîte, la pastille la suit tout de suite
     if (versReserve) setReserveLignes((liste) => (liste.some((l) => l.id === tache.id) ? liste : [...liste, { ...tache, quelque_jour: true }]))
-    const remettre = () => {
+    const remettre = (version = tache.lock_version) => {
       if (!enReserve) ajusterBadgeATrier(1)
       if (versReserve) setReserveLignes((liste) => liste.filter((l) => l.id !== tache.id))
       setSource((liste) => {
         if (liste.some((l) => l.id === tache.id)) return liste
         const suite = [...liste]
-        suite.splice(Math.max(index, 0), 0, tache)
+        suite.splice(Math.max(index, 0), 0, { ...tache, lock_version: version })
         return suite
       })
     }
     try {
-      const { data } = await traiterLot({ ids: [tache.id], action, valeurs })
-      if ((data?.refusees ?? []).some((r) => r.id === tache.id)) { remettre(); setErreur('Cette tâche a changé : elle est restée dans la liste.'); return }
+      const { data } = await traiterLot({ ids: [tache.id], action, valeurs, ...versionsVues([tache]) })
+      if ((data?.refusees ?? []).some((r) => r.id === tache.id)) {
+        remettre()
+        setErreur('Cette tâche a changé : elle est restée dans la liste.')
+        await lire() // CONC — la liste se relit
+        return
+      }
       proposerAnnuler({
         message,
-        onAnnuler: data?.geste_id ? async () => { await annulerGeste(data.geste_id); remettre(); relirePastille() } : undefined,
+        onAnnuler: data?.geste_id ? async () => {
+          const retour = await annulerEtRecaler(data.geste_id, [tache.id])
+          remettre(versionDe(retour, tache.id, tache.lock_version))
+          relirePastille()
+        } : undefined,
       })
     } catch (err) {
       remettre()
@@ -239,7 +249,7 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
     } finally {
       relirePastille()
     }
-  }, [lignes, reserveLignes, relirePastille])
+  }, [lignes, reserveLignes, relirePastille, lire])
 
   // TT-103 — le lot : les lignes traitées partent, « Annuler » les relit toutes
   const lot = useLotDeListe({

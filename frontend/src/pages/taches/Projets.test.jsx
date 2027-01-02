@@ -99,6 +99,16 @@ describe('TCH88 — Projets : rendu du contrat', () => {
     expect(screen.getByText('Projet de la semaine')).toBeInTheDocument()
   })
 
+  it('une liste collée crée un projet : il s\'affiche sans recharger la page', async () => {
+    api.listerProjets.mockResolvedValue(vide)
+    monter()
+    expect(await screen.findByText('Aucun projet')).toBeInTheDocument()
+    const cree = { ...projets().results[0], id: 77, nom: 'Salon de Settat' }
+    api.listerProjets.mockImplementation(({ statut }) => Promise.resolve(statut === 'actif' ? { data: { ...vide.data, results: [cree] } } : vide))
+    act(() => { window.dispatchEvent(new CustomEvent('taqinor:taches:creees', { detail: { creees: [] } })) })
+    expect(await screen.findByText('Salon de Settat')).toBeInTheDocument()
+  })
+
   it('aucun projet : « Aucun projet » et « Coller mes listes » ouvre la saisie', async () => {
     api.listerProjets.mockResolvedValue(vide)
     const ouvrir = vi.fn()

@@ -77,7 +77,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` de semaine | lundi…dimanche [prochain], le lundi | monday…sunday, next monday, on monday | prochaine date de ce jour, **J exclu** (dit un lundi : J+7) |
 | `jour` période | semaine prochaine ; ce week-end, ce weekend ; fin de semaine | next week ; this weekend ; end of week | lundi suivant (J exclu) ; J si J est samedi ou dimanche, sinon samedi suivant ; vendredi de la semaine courante (J si J est vendredi), samedi/dimanche → vendredi suivant |
 | `jour` décalage | dans N jour(s) / semaine(s) / mois (N ≥ 1 ; N en chiffres, ou en lettres de un à trente : « dans quinze jours », « dans vingt et un jours », « dans une semaine » — R3-047) | in N day(s) / week(s) / month(s) | J+N ; J+7N ; même quantième N mois plus tard, borné à la fin du mois |
-| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J ; avec année passée : gardée + alerte `date_passee` |
+| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J, l'année dite sur la puce si ce n'est pas celle de J ; avec année passée : gardée + alerte `date_passee` |
 | `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
 | `jour` nom du jour + numéro | lundi 11, le lundi 11, lundi 11 à 10h | monday 11 | le prochain 11 (numéro 1 à 31) ; jour de semaine discordant : le numéro gagne, `deux_jour` ; pas un numéro s'il est suivi d'une unité ou d'un nom (« lundi 18 panneaux », « lundi 18h », « vendredi 15 min ») |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
@@ -147,7 +147,9 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
    **Rappel relatif** (« … avant », « rappelle-moi » seul en fin de ligne ou « rappelle-moi de X » en tête, délai nul) :
    il faut une heure de tâche (`heure_debut`) ; `{ancre:"jour_prevu", decalage_jours, heure}` = heure de la tâche moins
    le délai (`decalage_jours` −1 si l'on passe minuit ; 6 jours au plus). Jamais une durée. Sans heure de tâche, ou à la
-   porte `capture`, rien n'est lu : tous les mots restent dans le titre. « rappelle-moi [jour] à 11h de X » : le « de »
+   porte `capture`, rien n'est lu : tous les mots restent dans le titre. En jours (« la veille [à 18h] », « N jours avant », 1 à 6) : l'heure dite,
+   sinon celle de la tâche, sinon 09:00 (celle que propose la fiche), avant le jour prévu ou, à défaut, l'échéance ; sans
+   aucun jour, rien n'est lu. « rappelle-moi [jour] à 11h de X » : le « de »
    part avec le rappel.
 6. Projet, étape, étiquettes (§1.9). Priorité absente → 0.
 7. `triee_le` : posé par `creer_taches()` dès qu'un projet, un jour (`jour_prevu`) ou « Plus tard » est reconnu,
@@ -206,7 +208,8 @@ Réponse de la capture : `dans` = `journee` si un jour est posé (quel qu'il soi
 5. **Première ligne = projet (A14-M9)**, PAR collage (`textes[i]` → l'élément de `projets_communs[]` d'index
    `collage = i`, champ `collage` sur chaque ligne de l'aperçu) : la première ligne retenue est proposée comme projet
    commun de son collage (`source = "premiere_ligne"`, `priorite` 2) si (a) elle n'est pas un titre de groupe, (b) elle n'avait ni puce
-   ni case, (c) aucun jeton n'y est reconnu, (d) ≤ 60 caractères, (e) au moins deux lignes la suivent. Projet
+   ni case, (c) aucun jeton n'y est reconnu, (d) ≤ 60 caractères, (e) au moins deux lignes la suivent, (f) elle n'est pas une tâche comme les
+   autres : sans puce en dessous, elle et la suivante commencent toutes deux par un verbe (liste fermée, `_VERBES_DE_TACHE`). Projet
    existant par `cle_nom` → `nouveau:false`, sinon « Nouveau projet : … ». Un tap la rend tâche.
 6. **Retrait** : ligne plus en retrait que la précédente (≥ 2 espaces de plus) → point de check-list de la dernière
    ligne non en retrait (bascule « En faire des sous-tâches »).
@@ -1106,7 +1109,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   en congé (`NOTIFICATIONS_TOUJOURS_IMMEDIATES`) ; groupés par minute ; dus = `jour < J` ou (`jour = J` ∧ `heure ≤`
   maintenant) ; retard > 2 h → `manque`, jamais envoyé ; tâche close, abandonnée ou supprimée → `annule` ; ≤ 5 en
   attente par tâche, ≤ 100 par utilisateur ; posé hors fenêtre → avertissement `hors_fenetre` (par le Copilote :
-  carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule`.
+  carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule` ; déjà envoyé et tâche reportée plus loin → un
+  nouveau rappel, même heure.
 - **Question du premier rappel (A17-T4)** : à la pose d'un rappel tant que `titres_notifications_demande_le` est nul,
   la réponse porte `question_titres: true` ; l'écran demande « Montrer le titre sur l'écran verrouillé ? » ; la
   réponse passe par `PATCH reglages/` (`titres_notifications`, qui pose `titres_notifications_demande_le`) ; sans

@@ -105,7 +105,7 @@ describe('TCH86 — écran À trier', () => {
       expect(geste).not.toHaveClass('puce')
     }
     await user.click(within(seconde).getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' }))
-    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [42], action: 'terminer', valeurs: {} })
+    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [42], action: 'terminer', valeurs: {}, versions: { 42: 4 } })
     expect(screen.queryByText('Timbres')).toBeNull()
     expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Faite')
   })
@@ -124,7 +124,7 @@ describe('TCH86 — écran À trier', () => {
     await screen.findByText('Timbres')
     await user.click(within(lignes()[1]).getByRole('button', { name: 'Aujourd\'hui' }))
     expect(screen.queryByText('Timbres')).toBeNull()
-    expect(api.traiterLot).toHaveBeenCalledWith({ ids: [42], action: 'planifier', valeurs: { jour_prevu: AUJOURD } })
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: [42], action: 'planifier', valeurs: { jour_prevu: AUJOURD }, versions: { 42: 4 } })
     const toast = await screen.findByRole('group', { name: 'Geste effectué' })
     expect(toast).toHaveTextContent('Mise à aujourd\'hui')
     await user.click(within(toast).getByRole('button', { name: 'Annuler' }))
@@ -137,13 +137,13 @@ describe('TCH86 — écran À trier', () => {
     monter()
     await screen.findByText('Appeler Karim')
     await user.click(within(lignes()[0]).getByRole('button', { name: 'Demain' }))
-    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [41], action: 'planifier', valeurs: { jour_prevu: '2026-11-18' } })
+    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [41], action: 'planifier', valeurs: { jour_prevu: '2026-11-18' }, versions: { 41: 4 } })
     await user.click(within(lignes()[0]).getByRole('button', { name: /Autres gestes pour/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Plus tard' }))
-    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [42], action: 'planifier', valeurs: { quelque_jour: true } })
+    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [42], action: 'planifier', valeurs: { quelque_jour: true }, versions: { 42: 4 } })
     await user.click(within(lignes()[0]).getByRole('button', { name: /Autres gestes pour/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
-    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [43], action: 'supprimer', valeurs: {} })
+    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [43], action: 'supprimer', valeurs: {}, versions: { 43: 4 } })
   })
 
   it('une ligne refusée par le serveur reste dans la liste, avec sa phrase', async () => {
@@ -173,7 +173,7 @@ describe('TCH86 — écran À trier', () => {
     await screen.findByText('Appeler Karim')
     await user.click(within(lignes()[0]).getByRole('button', { name: 'Projet…' }))
     await user.click(await screen.findByRole('option', { name: 'Ventes' }))
-    await waitFor(() => expect(api.traiterLot).toHaveBeenCalledWith({ ids: [41], action: 'deplacer', valeurs: { projet_id: projet.id } }))
+    await waitFor(() => expect(api.traiterLot).toHaveBeenCalledWith({ ids: [41], action: 'deplacer', valeurs: { projet_id: projet.id }, versions: { 41: 4 } }))
     expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Déplacée dans « Ventes »')
   })
 
@@ -198,7 +198,7 @@ describe('TCH86 — écran À trier', () => {
     // la feuille porte le titre de toute feuille « Quand » (R3-067, comme celle d'une ligne)
     const feuille = await screen.findByRole('dialog', { name: 'Quand ?' })
     await user.click(await within(feuille).findByRole('radio', { name: /Demain/ }))
-    await waitFor(() => expect(api.traiterLot).toHaveBeenCalledWith({ ids: [41], action: 'planifier', valeurs: { jour_prevu: '2026-11-18' } }))
+    await waitFor(() => expect(api.traiterLot).toHaveBeenCalledWith({ ids: [41], action: 'planifier', valeurs: { jour_prevu: '2026-11-18' }, versions: { 41: 4 } }))
   })
 
   it('Tout convertir : une conversion, le refus est dit, le compteur baisse', async () => {
@@ -296,7 +296,7 @@ describe('TCH86 — écran À trier', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Trier une par une' }))
     const carte = await screen.findByRole('group', { name: 'Trier : Appeler Karim' })
     await user.click(within(carte).getByRole('button', { name: 'Demain' }))
-    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [41], action: 'planifier', valeurs: { jour_prevu: '2026-11-18' } })
+    expect(api.traiterLot).toHaveBeenLastCalledWith({ ids: [41], action: 'planifier', valeurs: { jour_prevu: '2026-11-18' }, versions: { 41: 4 } })
     const suivante = await screen.findByRole('group', { name: 'Trier : Timbres' })
     await user.click(within(suivante).getByRole('button', { name: 'Suivant' }))
     expect(api.traiterLot).toHaveBeenCalledTimes(1)
@@ -512,7 +512,8 @@ describe('TT-103 — choisir plusieurs tâches dans À trier', () => {
     await user.click(screen.getByRole('button', { name: 'Déplacer' }))
     await user.click(await screen.findByRole('option', { name: 'Ventes' }))
     expect(api.traiterLot).toHaveBeenCalledTimes(1)
-    expect(api.traiterLot).toHaveBeenCalledWith({ ids: DIX.map((t) => t.id), action: 'deplacer', valeurs: { projet_id: projet.id } })
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: DIX.map((t) => t.id), action: 'deplacer', valeurs: { projet_id: projet.id },
+      versions: Object.fromEntries(DIX.map((t) => [t.id, t.lock_version])) })
     expect(screen.queryByText('Tâche 1')).not.toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledTimes(1))

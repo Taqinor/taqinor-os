@@ -61,7 +61,8 @@ function Points({ jour }) {
       {montrees.map((t) => <i key={`t${t.id}`} data-p={t.projet?.couleur || undefined} />)}
       {erp.length ? <i className="erp" /> : null}
       {echeancesDuJour(jour).length ? <i className="ech" /> : null}
-      {reste > 0 ? <em {...dessine(`+${reste}`)} /> : null}
+      {/* au-delà de 99, le nombre déborderait sur le jour voisin : le nom lu de la case garde le compte exact */}
+      {reste > 0 ? <em {...dessine(reste > 99 ? '99+' : `+${reste}`)} /> : null}
     </span>
   )
 }

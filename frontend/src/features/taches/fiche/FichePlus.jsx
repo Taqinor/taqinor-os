@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Hourglass, X } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
 import {
@@ -9,6 +9,7 @@ import {
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { accord, duree, grouperRappels, heure, jourCourt } from '../lib/textes'
+import { versionVue } from '../lib/versions'
 import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
 import NomModifiable from '../ui/NomModifiable'
@@ -304,7 +305,23 @@ function Etiquettes({ tache, patcher, erreur, annulable, charger }) {
   )
 }
 
-function Attente({ tache, aujourdhui, ecrire, annulable, patcher, erreur }) {
+/** TT-78 — en haut de la fiche : qui on attend, et « Reçu » (sous « Plus », rien ne disait qu'on attendait quelqu'un). */
+export function AttenteEnTete({ tache, aujourdhui, ecrire, annulable }) {
+  if (!tache.en_attente_de && !tache.bloquee_par) return null
+  const recevoir = async () => {
+    const r = await ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)
+    if (r) annulable(tache.jour_prevu > aujourdhui ? "Reçue · à faire aujourd'hui" : 'Reçue', r.geste)
+  }
+  return (
+    <p className="fiche-lien fiche-attente">
+      <Hourglass className="i i-16" aria-hidden="true" />
+      <span>{tache.en_attente_de ? `En attente de : ${tache.en_attente_de}` : `attend : ${tache.bloquee_par.titre}`}</span>
+      {tache.en_attente_de ? <button type="button" className="bouton second" onClick={recevoir}>Reçu</button> : null}
+    </p>
+  )
+}
+
+function Attente({ tache, aujourdhui, ecrire, patcher, erreur }) {
   const servi = tache.en_attente_de ?? ''
   const [qui, setQui] = useState(servi)
   const [vu, setVu] = useState(servi)
@@ -328,12 +345,8 @@ function Attente({ tache, aujourdhui, ecrire, annulable, patcher, erreur }) {
       erreur('attente', frenchError(err))
     }
   }
-  const attendreQui = (le) => ecrire(() => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le }),
+  const attendreQui = (le) => ecrire((lock) => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le, ...versionVue({ lock_version: lock }) }),
     'attente', undefined, true)
-  const recevoir = async () => {
-    const r = await ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)
-    if (r) annulable(tache.jour_prevu > aujourdhui ? "Reçue · à faire aujourd'hui" : 'Reçue', r.geste)
-  }
   // TT-78 — la date changée après la personne s'enregistre ; une date vide ou passée ne part pas
   const dater = (le) => { if (qui.trim() && le >= aujourdhui && le !== tache.jour_prevu) attendreQui(le) }
   const attendreTache2 = async (autre) => {
@@ -353,9 +366,6 @@ function Attente({ tache, aujourdhui, ecrire, annulable, patcher, erreur }) {
           <input type="text" className="champ-discret" aria-label="De qui ou de quoi ?" placeholder="De qui ou de quoi ?" value={qui}
             onChange={(e) => setQui(e.target.value)} onBlur={() => { if (qui !== (tache.en_attente_de ?? '')) attendreQui(relance.valeur) }} />
           {datable ? <ChampRelance id={`attente-quand-${tache.id}`} relance={relance} aujourdhui={aujourdhui} onFin={dater} /> : null}
-          {tache.en_attente_de ? (
-            <button type="button" className="bouton second" onClick={recevoir}>Reçu</button>
-          ) : null}
         </>
       ) : (
         <>
@@ -454,7 +464,7 @@ export default function FichePlus({
   const minutes = duree2 ?? (tache.estimation_minutes ?? '')
 
   const abandonner = async () => {
-    const r = await ecrire(() => trancherTache(tache.id, { choix: 'abandonner' }), 'general', undefined, true)
+    const r = await ecrire((lock) => trancherTache(tache.id, { choix: 'abandonner', ...versionVue({ lock_version: lock }) }), 'general', undefined, true)
     if (r) { annulable('Abandonnée', r.data?.geste_id); onFermer?.() }
   }
   const enregistrerDuree = () => {
@@ -490,7 +500,7 @@ export default function FichePlus({
         {erreurs.duree ? <p className="erreur-champ" role="alert">{erreurs.duree}</p> : null}
       </div>
 
-      <Attente tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} annulable={annulable} patcher={patcher} erreur={erreur} />
+      <Attente tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} patcher={patcher} erreur={erreur} />
       {erreurs.attente ? <p className="erreur-champ" role="alert">{erreurs.attente}</p> : null}
 
       <div className="fiche-champ">

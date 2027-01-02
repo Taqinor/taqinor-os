@@ -293,12 +293,20 @@ _RAPPEL_NU = re.compile(
     r"^\s*(?:rappelle-moi|remind\s+me)\s+(?:de\s+(?!\d)|d'(?!ici))(?=\w)"
     r"|(?<!\w)(?:rappelle-moi|remind\s+me)(?=[\s.!?]*$)")
 _SUITE_DE = re.compile(r"\s+(?:de\s+(?!\d)|d'(?!ici))(?=\w)")
+# « rappelle-moi la veille [à 18h] », « rappel 2 jours avant » : des jours entiers avant celui de la tâche.
+_RAPPEL_JOURS = re.compile(
+    r'(?<!\w)(?:avec\s+(?:un\s+)?)?(?:rappelle-moi|rappel|remind\s+me|remind)\s+'
+    r'(?:(?P<veille>la\s+veille|the\s+day\s+before)|'
+    rf'(?P<n>\d|{_ALT_NOMBRES_LETTRES})\s*(?:jours?|days?)\s+(?:avant|before))(?!\w)')
 DELAI_RAPPEL_MAX = 6 * 24 * 60  # au-delà, l'ancre (−7 jours) ne le porte plus
+HEURE_RAPPEL_JOURS = '09:00'  # ni la tâche ni le rappel n'a d'heure : celle que la fiche propose
 
 
 @dataclass(frozen=True)
 class RappelRelatif:
     minutes: int = 0
+    jours: int = 0
+    heure: str = ''
 
 
 def _est_relatif(c):
@@ -314,6 +322,18 @@ def _rappels_relatifs(masque):
         delai = _nombre_ecrit(m.group('n')) * (60 if en_heures else 1) + int(m.group('mm') or 0)
         if delai <= DELAI_RAPPEL_MAX:
             lus.append(Candidat(m.start(), m.end(), 'rappel', (None, RappelRelatif(delai))))
+    return lus
+
+
+def _rappels_en_jours(masque, bases):
+    lus, heures = [], [c for c in bases if c.type == 'heure']
+    for m in _RAPPEL_JOURS.finditer(masque):
+        jours = 1 if m.group('veille') else _nombre_ecrit(m.group('n'))
+        if not 1 <= jours <= 6:
+            continue
+        heure = _heure_apres(masque, m.end(), heures)
+        lus.append(Candidat(m.start(), heure.fin if heure else m.end(), 'rappel',
+                            (None, RappelRelatif(jours=jours, heure=_hhmm(heure.valeur.en_time()) if heure else ''))))
     return lus
 
 
@@ -341,7 +361,7 @@ def _rappel_depuis(m, masque, bases):
 def composer_rappels(masque, bases):
     """« rappel / rappelle-moi / remind [me] » + [jour] + heure, ou + délai « avant » → un jeton `rappel`."""
     trouves = (_rappel_depuis(m, masque, bases) for m in _DECLENCHEUR_RAPPEL.finditer(masque))
-    dits = [c for c in trouves if c is not None] + _rappels_relatifs(masque)
+    dits = [c for c in trouves if c is not None] + _rappels_relatifs(masque) + _rappels_en_jours(masque, bases)
     if dits:
         return dits
     return [Candidat(m.start(), m.end(), 'rappel', (None, RappelRelatif())) for m in _RAPPEL_NU.finditer(masque)]
@@ -466,11 +486,17 @@ def _composes(masque, texte, bases, ctx):
     return retirer_ignores(composer_echeances(masque, bases) + rappels, ctx.ignorer, texte)
 
 
+def _sans_repere(c, retenus, ctx):
+    """Un rappel relatif sans rien à quoi s'accrocher : une heure de tâche, ou un jour s'il se compte en jours."""
+    reperes = {'jour', 'heure', 'echeance', 'recurrence'} if c.valeur[1].jours else {'heure'}
+    return ctx.porte == 'capture' or not any(r.type in reperes for r in retenus)
+
+
 def _choisir(bases, composes, ctx):
-    """`choisir` ; un rappel relatif sans heure de tâche n'est pas inventé : ses mots restent tous dans le titre."""
+    """`choisir` ; un rappel relatif sans repère n'est pas inventé : ses mots restent tous dans le titre."""
     retenus, doubles = choisir(bases + composes)
-    refuses = [c for c in retenus if _est_relatif(c)]
-    if not refuses or (ctx.porte != 'capture' and any(c.type == 'heure' for c in retenus)):
+    refuses = [c for c in retenus if _est_relatif(c) and _sans_repere(c, retenus, ctx)]
+    if not refuses:
         return retenus, doubles
     return choisir([c for c in bases + composes
                     if not any(c.debut < r.fin and r.debut < c.fin for r in refuses)])
@@ -593,8 +619,16 @@ def _poser_priorite(champs, alertes, par_type, ctx):
     champs['priorite'] = priorite.valeur if priorite is not None else 0
 
 
-def _poser_rappel_relatif(champs, delai):
-    """L'heure de la tâche moins le délai, ancré au jour de la tâche (la veille si l'on passe minuit)."""
+def _poser_rappel_relatif(champs, relatif):
+    """L'heure de la tâche moins le délai, ancré au jour de la tâche (la veille si l'on passe minuit) ; en jours :
+    l'heure dite, sinon celle de la tâche, sinon 09:00, avant le jour prévu ou, à défaut, l'échéance."""
+    delai = relatif.minutes
+    if relatif.jours:
+        ancre = next((a for a in ('jour_prevu', 'echeance') if a in champs), None)
+        if ancre:
+            heure = relatif.heure or champs.get('heure_debut') or HEURE_RAPPEL_JOURS
+            champs['rappel'] = {'ancre': ancre, 'decalage_jours': -relatif.jours, 'heure': heure}
+        return
     if 'jour_prevu' not in champs or 'heure_debut' not in champs:
         return
     base = date.fromisoformat(champs['jour_prevu'])
@@ -608,7 +642,7 @@ def _montrer_rappel(c, champs):
     if not _est_relatif(c) or rappel is None:
         return c
     decalage = rappel['decalage_jours']
-    jour = date.fromisoformat(champs['jour_prevu']) + timedelta(days=decalage) if decalage else None
+    jour = date.fromisoformat(champs[rappel['ancre']]) + timedelta(days=decalage) if decalage else None
     t = time.fromisoformat(rappel['heure'])
     return replace(c, valeur=(jour, HeureLue(t.hour, t.minute)))
 
@@ -620,7 +654,7 @@ def _poser_rappel(champs, alertes, par_type, ctx):
         return
     jour, heure = rappel.valeur
     if isinstance(heure, RappelRelatif):
-        _poser_rappel_relatif(champs, heure.minutes)
+        _poser_rappel_relatif(champs, heure)
         return
     t = _hhmm(heure.en_time())
     if jour is None and 'jour_prevu' in champs:
@@ -729,11 +763,11 @@ def _valeur_echeance(valeur):
             'heure': _hhmm(heure.en_time()) if heure else None}
 
 
-def _libelle_echeance(valeur):
+def _libelle_echeance(valeur, aujourdhui):
     jour, heure = valeur
     morceaux = ['échéance']
     if jour is not None:
-        morceaux.append(libelle_jour(jour))
+        morceaux.append(libelle_jour(jour, aujourdhui))
     if heure is not None:
         morceaux.append(('· ' if jour is not None else '') + _hhmm(heure.en_time()))
     return ' '.join(morceaux)
@@ -744,9 +778,9 @@ def _valeur_rappel(valeur):
     return {'jour': jour.isoformat() if jour else None, 'heure': _hhmm(heure.en_time())}
 
 
-def _libelle_rappel(valeur):
+def _libelle_rappel(valeur, aujourdhui):
     jour, heure = valeur
-    return ' '.join(['Rappel'] + ([libelle_jour(jour)] if jour else []) + [_hhmm(heure.en_time())])
+    return ' '.join(['Rappel'] + ([libelle_jour(jour, aujourdhui)] if jour else []) + [_hhmm(heure.en_time())])
 
 
 _VALEURS_PUBLIQUES = {
@@ -760,10 +794,10 @@ _VALEURS_PUBLIQUES = {
 _LIBELLES_CALCULES = {'echeance': _libelle_echeance, 'rappel': _libelle_rappel}
 
 
-def jeton_public(c, texte):
+def jeton_public(c, texte, aujourdhui):
     """Jeton tel que l'API le montre : type, source, positions, valeur sérialisable, libellé."""
     valeur = _VALEURS_PUBLIQUES.get(c.type, lambda v: v)(c.valeur)
-    libelle = _LIBELLES_CALCULES.get(c.type, lambda v: c.libelle)(c.valeur)
+    libelle = _LIBELLES_CALCULES.get(c.type, lambda v, j: c.libelle)(c.valeur, aujourdhui)
     return {'type': c.type, 'source': texte[c.debut:c.fin], 'debut': c.debut, 'fin': c.fin,
             'valeur': valeur, 'libelle': libelle}
 
@@ -820,7 +854,7 @@ def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=
     retenus, champs, alertes = assembler(retenus, ctx, texte)
     titre = titre_de(texte, retenus)
     return Analyse(
-        titre=titre, jetons=tuple(jeton_public(c, texte) for c in retenus), champs=champs,
+        titre=titre, jetons=tuple(jeton_public(c, texte, ctx.aujourdhui) for c in retenus), champs=champs,
         alertes=_sans_doublons(alertes_lecture + alertes), erreurs=_erreurs_titre(titre))
 
 

@@ -8,7 +8,7 @@ import logging
 from collections.abc import Mapping
 from datetime import timedelta
 
-from django.db import models
+from django.db import models, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -50,6 +50,10 @@ from .serializers import (
     ChatterActivitySerializer, CommentSerializer, FollowerSerializer,
     TaggedItemSerializer, TagSerializer, CibleIntrouvable, module_refuse,
     resolve_target,
+)
+from .services import (
+    phrase_deja_faite, refuser_si_deplacee, refuser_si_faite,
+    verrouiller_activite,
 )
 from .storage import delete_attachment, fetch_attachment, store_attachment
 import re as _re
@@ -124,6 +128,7 @@ _ACTIVITE_FAITE = _S('ActiviteFaite', {
     'next': ActivitySerializer(allow_null=True),
     'chained': ActivitySerializer(allow_null=True),
     'suggestion': drf.DictField(allow_null=True),
+    'message': drf.CharField(required=False),
 })
 
 _SNOOZE_CORPS = _S('ActiviteSnoozeCorps', {
@@ -713,18 +718,23 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             _ACTIVITE_FAITE_CORPS, request.data).get('next')
         chained = None
         suggestion = None
-        first_close = not act.done
-        # ASEC6 — AVANT toute écriture : l'enchaînement et la suite demandée ne
-        # désignent qu'un type de la société de l'activité (400 sinon, rien
-        # n'est modifié, aucun libellé étranger renvoyé ; id inexistant = 400).
-        refus = _refus_types_hors_societe(act, suite, first_close)
-        if refus is not None:
-            return refus
+        # CONC — sous verrou : une seule première clôture, même à deux.
+        with transaction.atomic():
+            first_close = not verrouiller_activite(act).done
+            # ASEC6 — AVANT toute écriture : l'enchaînement et la suite
+            # demandée ne désignent qu'un type de la société de l'activité (400
+            # sinon, rien n'est modifié ; id inexistant = 400).
+            refus = _refus_types_hors_societe(act, suite, first_close)
+            if refus is not None:
+                return refus
+            if not first_close and suite and suite.get('activity_type'):
+                refuser_si_faite(act)  # jamais une seconde suite
+            if first_close:
+                act.done = True
+                act.done_at = timezone.now()
+                act.done_by = request.user
+                act.save(update_fields=['done', 'done_at', 'done_by'])
         if first_close:
-            act.done = True
-            act.done_at = timezone.now()
-            act.done_by = request.user
-            act.save(update_fields=['done', 'done_at', 'done_by'])
             _log_done_to_chatter(act, request.user)
             # ZSAL1 — enchaînement du type d'activité, UNIQUEMENT à la
             # PREMIÈRE clôture (re-clôturer une activité déjà faite ne
@@ -756,6 +766,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             'chained': ActivitySerializer(
                 chained, context={'request': request}).data if chained else None,
             'suggestion': suggestion,
+            **({} if first_close else {'message': phrase_deja_faite(act)}),
         })
 
     @extend_schema(request=_SNOOZE_CORPS, responses=ActivitySerializer)
@@ -788,8 +799,16 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # ``snoozed_until`` : date ISO ou ``null`` — ``""``, ``0`` ou ``false``
         # annulaient le report en silence alors que le schéma les refuse.
         d = _corps_valide(_SNOOZE_CORPS, request.data).get('snoozed_until')
-        snooze_activity(act, d, trigger)
-        return Response(ActivitySerializer(act, context={'request': request}).data)
+        with transaction.atomic():
+            refuser_si_faite(verrouiller_activite(act))
+            avant = act.snoozed_until
+            snooze_activity(act, d, trigger)
+        corps = ActivitySerializer(act, context={'request': request}).data
+        # CONC — un report encore à venir remplacé par un autre est DIT.
+        if d and avant and avant != d and avant > timezone.localdate():
+            corps = {**corps,
+                     'message': f'Remplace le report au {avant:%d/%m/%Y}.'}
+        return Response(corps)
 
     @extend_schema(request=_SNOOZE_APPRO_CORPS, responses=_OK)
     @action(detail=False, methods=['post'], url_path='snooze-approbation',
@@ -842,10 +861,16 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # travail ne doit jamais tomber entre deux personnes en silence) :
         # notifie le NOUVEAU propriétaire avec un `link` profond, une fois la
         # sauvegarde confirmée. Best-effort — n'échoue jamais la requête.
-        instance = serializer.instance
-        old_assigned_id = instance.assigned_to_id if instance else None
-        avant = {c: getattr(instance, c) for c in CHAMPS_ACTIVITE}
-        act = serializer.save()
+        # CONC — relue sous verrou : ni réouverture ni écrasement en silence.
+        saisie = serializer.validated_data
+        with transaction.atomic():
+            instance = verrouiller_activite(serializer.instance)
+            refuser_si_faite(instance)
+            if 'echeance_attendue' in saisie:
+                refuser_si_deplacee(instance, saisie.pop('echeance_attendue'))
+            old_assigned_id = instance.assigned_to_id
+            avant = {c: getattr(instance, c) for c in CHAMPS_ACTIVITE}
+            act = serializer.save()
         journaliser_retouches(act, avant, self.request.user)
         new_assigned_id = act.assigned_to_id
         if new_assigned_id and new_assigned_id != old_assigned_id:

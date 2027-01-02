@@ -293,12 +293,12 @@ describe('TCH85 — fiche → Plus', () => {
     await user.type(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' }), 'Lydec')
     await user.tab()
     // TT-78 — la relance part avec elle : dans 3 jours (mardi 17 → vendredi 20), puis la date tapée
-    await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-20' }))
+    await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-20', lock_version: 4 }))
     const quand = screen.getByLabelText('Quand relancer ?')
     expect(screen.getByRole('button', { name: 'Dans 3 jours' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(quand, { target: { value: '2026-11-25' } })
     fireEvent.blur(quand)
-    await waitFor(() => expect(api.attendreTache).toHaveBeenLastCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-25' }))
+    await waitFor(() => expect(api.attendreTache).toHaveBeenLastCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-25', lock_version: 4 }))
   })
 
   it('« Reçu » avant la relance : le nom quitte le champ, le message dit le jour et propose d\'annuler', async () => {
@@ -306,6 +306,7 @@ describe('TCH85 — fiche → Plus', () => {
     api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'en_attente', en_attente_de: 'Lydec', jour_prevu: '2026-11-20' } })
     api.recevoirTache.mockResolvedValue({ data: { tache: { ...tache, statut: 'a_faire', en_attente_de: '' }, geste_id: 9 } })
     monter()
+    expect(await screen.findByText('En attente de : Lydec')).toBeInTheDocument() // dit en haut, sans ouvrir « Plus »
     await ouvrirPlus(user)
     expect(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' })).toHaveValue('Lydec')
     api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'a_faire', en_attente_de: '', jour_prevu: '2026-11-17' } })
@@ -393,7 +394,7 @@ describe('TCH85 — fiche → Plus', () => {
     const { onFermer } = monter()
     await ouvrirPlus(user)
     await user.click(screen.getByRole('button', { name: 'Abandonner' }))
-    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner' }))
+    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner', lock_version: 4 }))
     expect(onFermer).toHaveBeenCalled()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Abandonnée')
   })

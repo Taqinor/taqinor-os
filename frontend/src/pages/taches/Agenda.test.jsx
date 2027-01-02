@@ -566,6 +566,16 @@ describe('TCH104 — vues et navigation', () => {
     expect(mardi.querySelector('.pts')).not.toBeNull() // les points de l'iPhone sont toujours là
   })
 
+  it('états extrêmes — 300 tâches un même jour : la case du Mois dit « 99+ » (rien sur le jour voisin), son nom lu garde le compte', async () => {
+    const d = agenda()
+    const base = d.jours[0].sans_heure[0]
+    for (let i = 0; i < 300; i += 1) d.jours[0].sans_heure.push({ ...base, id: 9000 + i, titre: `Tâche ${i}` })
+    lireAgenda.mockResolvedValue({ data: d })
+    monter('/taches/agenda?vue=mois')
+    const mardi = await screen.findByRole('gridcell', { name: /^Mardi 17 novembre.*30\d tâches/ })
+    expect(mardi.querySelector('.pts em')).toHaveAttribute('data-texte', '99+')
+  })
+
   it('couture L7 — Mois : le seul TEXTE d\'une case est son numéro (axe 4.14 « label-content-name-mismatch ») ; titres, « +n » et « · échéance » sont dessinés', async () => {
     const d = agenda()
     const base = d.jours[0].sans_heure[0]
@@ -835,11 +845,20 @@ describe('F15 — jours fériés non saisis', () => {
     const d = agenda()
     d.feries_manquants = [{ annee: 2027, manque: 'tous' }, { annee: 2028, manque: 'tous' }]
     lireAgenda.mockResolvedValue({ data: d })
-    monter()
+    monter('/taches/agenda?vue=semaine')
     expect(await screen.findByText(/Aucun jour férié saisi pour 2027 et 2028 : Tâches les compte comme des jours travaillés\./))
       .toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
       .toHaveAttribute('href', '/parametres?onglet=notifications')
+  })
+
+  it('pas en vue Jour : la grille y commence haut (R2-110)', async () => {
+    const d = agenda()
+    d.feries_manquants = [{ annee: 2027, manque: 'tous' }]
+    lireAgenda.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByRole('tab', { name: 'Mercredi 18 novembre' })
+    expect(screen.queryByRole('link', { name: 'Saisir les jours fériés' })).toBeNull()
   })
 
   it('rien quand la liste servie est vide (les autres comptes)', async () => {

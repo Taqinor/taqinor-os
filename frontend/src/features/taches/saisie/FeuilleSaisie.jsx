@@ -832,7 +832,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
             </div>
           </>
         )}
-        {enLigne ? null : <p className="aide-champ" role="status">Hors ligne : elle partira dès le retour du réseau.</p>}
+        {enLigne ? null : <p className="aide-champ" role="status">Hors ligne : elle partira dès le retour du réseau. Une date écrite dans la phrase sera lue à ce moment-là.</p>}
       </div>
     </FeuilleACrans>
   )

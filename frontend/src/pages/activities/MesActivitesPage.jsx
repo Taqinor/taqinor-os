@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useTachesActives } from '../../features/taches/presence/useTachesActives'
@@ -36,7 +36,8 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import CartesTelephone from './CartesTelephone'
 import FaitesSemaine from './FaitesSemaine'
 import ActiviteOuverte from './ActiviteOuverte'
-import { toastWithUndo } from '../../lib/toast'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
+import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
 // QJR635 — LE constructeur wa.me partagé (normalise « 06… » → 2126…).
@@ -180,7 +181,7 @@ function resumeEcran(file, data) {
 }
 
 // Colonnes de la « File de travail » (bureau : tableau ; téléphone : cartes, TT-49).
-const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
+const colonnesFile = ({ navigate, peutOuvrir, reporterApprobation, tactile }) => [
   {
     key: 'urgence',
     header: '',
@@ -198,7 +199,7 @@ const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
       return (
         // VX217(a) — aperçu sans naviguer (déjà les données de
         // l'item : client/montant/échéance quand présents).
-        <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
+        <AttentionPeek item={it} onOpen={(x) => x.link && peutOuvrir(x.link) && navigate(x.link)}>
           <span className="inline-flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>{it.title}</span>
@@ -247,7 +248,7 @@ const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
             ⏰
           </Button>
         )}
-        {it.link && (
+        {it.link && peutOuvrir(it.link) && (
           <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(it.link)}>
             <ExternalLinkIcon /> Ouvrir
           </Button>
@@ -264,8 +265,19 @@ const reportsRapides = () => [
   ['Dans 1 semaine', addDaysIso(7)],
 ]
 
+// CONC — écran périmé : le toast global a déjà dit le refus (409), un 404 se dit ici ; la ligne se relit.
+function echecGeste(e, relire, setErreur) {
+  const statut = e?.response?.status
+  if (statut !== 409 && statut !== 404) { setErreur('Action impossible — réessayez.'); return }
+  if (statut === 404) toastError('Supprimée sur un autre écran.')
+  relire()
+}
+
+// « Déjà faite par … » ou « Remplace le report … » : la phrase servie, dite calmement.
+const direMessage = (res) => { if (res?.data?.message) toastInfo(res.data.message) }
+
 // Colonnes de « Mes activités » (bureau : tableau ; téléphone : cartes, TT-49).
-const colonnesActivites = ({ navigate, tactile, report, markDone }) => [
+const colonnesActivites = ({ navigate, peutOuvrir, tactile, report, markDone }) => [
   { key: 'type', zone: 'info', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
   { key: 'summary', zone: 'titre', header: 'Résumé', cell: (a) => a.summary || '—' },
   { key: 'due_date', zone: 'info', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => jourEcheanceSociete(a.due_date) },
@@ -275,7 +287,7 @@ const colonnesActivites = ({ navigate, tactile, report, markDone }) => [
     header: 'Enregistrement',
     cell: (a) => {
       const link = targetLink(a)
-      return link ? (
+      return link && peutOuvrir(link) ? (
         <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(link)}>
           <ExternalLinkIcon /> {a.target_label || 'Ouvrir'}
         </Button>
@@ -388,6 +400,7 @@ export default function MesActivitesPage() {
   // VX211 — persona (ordre des `kind`) déduite de `state.auth.role_nom` ;
   // départage « Victoires rapides d'abord » opt-in, persisté localStorage.
   const roleNom = useSelector((s) => s.auth.role_nom)
+  const peutOuvrir = usePeutOuvrirLien()
   const [quickWinsFirst, setQuickWinsFirst] = useState(getQuickWinsPref)
   const toggleQuickWins = () => {
     setQuickWinsFirst((v) => {
@@ -449,13 +462,15 @@ export default function MesActivitesPage() {
     setActionError(null)
     try {
       const res = await recordsApi.markActivityDone(a.id)
+      // CONC — déjà faite ailleurs : ni suite, ni « Annuler » (il rouvrirait le geste de l'autre).
+      if (res?.data?.message) { direMessage(res); reloadAll(); return }
       // ZSAL1 — le serveur ne CRÉE rien en mode « suggérer » : il renvoie juste
       // la proposition, à confirmer explicitement par l'utilisateur ici.
       setSuggestion(res?.data?.suggestion
         ? { ...res.data.suggestion, source: a } : null)
       reloadAll()
       toastWithUndo({ message: 'Faite', onUndo: () => annulerFait(a, res?.data?.chained) })
-    } catch { setActionError('Action impossible — réessayez.') }
+    } catch (e) { echecGeste(e, reloadAll, setActionError) }
   }
 
   // TT-50 — la suite créée d'office est retirée, sinon refaire en créerait une seconde.
@@ -540,10 +555,10 @@ export default function MesActivitesPage() {
     }
     setActionError(null)
     try {
-      await recordsApi.updateActivity(a.id, { due_date: jour })
+      await recordsApi.updateActivity(a.id, { due_date: jour, echeance_attendue: a.due_date ?? null })
       cancelResched()
       reloadAll()
-    } catch { setActionError('Action impossible — réessayez.') }
+    } catch (e) { cancelResched(); echecGeste(e, reloadAll, setActionError) }
   }
 
   const report = {
@@ -611,7 +626,7 @@ export default function MesActivitesPage() {
         <p className="form-error mb-3" role="alert">{actionError}</p>
       )}
 
-      <ActiviteOuverte version={versionFaites} liste={Liste} columns={colonnesActivites({ navigate, tactile, report, markDone })} />
+      <ActiviteOuverte version={versionFaites} liste={Liste} columns={colonnesActivites({ navigate, peutOuvrir, tactile, report, markDone })} />
 
       {/* VX83 — quick-add « + À faire » : promesse XKB4 rendue concrète. Une
           file où l'on ne peut pas s'ajouter une tâche est une demi-file. */}
@@ -633,6 +648,12 @@ export default function MesActivitesPage() {
                 loading={todoBusy} disabled={todoBusy || !todoText.trim()}>
           Ajouter
         </Button>
+        {peutTaches && (
+          <p className="basis-full text-sm text-muted-foreground">
+            Vos tâches personnelles sont dans{' '}
+            <Link to="/taches/aujourdhui" className="inline-flex min-h-11 items-center font-medium text-primary underline">Tâches</Link>.
+          </p>
+        )}
       </form>
 
       {/* ZSAL1 — proposition d'activité de suivi à la clôture d'une activité
@@ -687,7 +708,7 @@ export default function MesActivitesPage() {
             <Liste
               aria-label="Ma file"
               getRowKey={(it, i) => `${it.kind}-${it.activity_id ?? it.notification_id ?? it.source_id ?? it.link ?? i}`}
-              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile })}
+              columns={colonnesFile({ navigate, peutOuvrir, reporterApprobation: snoozeApprobationItem, tactile })}
               rows={lignesFile}
             />
           </CardContent>
@@ -768,7 +789,7 @@ export default function MesActivitesPage() {
                   <Liste
                     aria-label={label}
                     getRowKey={(a) => a.id}
-                    columns={colonnesActivites({ navigate, tactile, report, markDone })}
+                    columns={colonnesActivites({ navigate, peutOuvrir, tactile, report, markDone })}
                     rows={groupes[key]}
                   />
                 </CardContent>

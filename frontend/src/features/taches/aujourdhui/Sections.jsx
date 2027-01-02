@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, ChevronUp, ClipboardPaste, CalendarDays, Map
 import LigneTache from '../ui/LigneTache'
 import { proposerAnnuler } from '../lib/gestes'
 import { LigneOs } from '../ui/ChargementTardif'
-import { accord, heure, jourNomme } from '../lib/textes'
+import { accord, heure, jourNomme, texteRetard } from '../lib/textes'
 
 /* ============================================================================
    TCH76 — Les sections d'Aujourd'hui, dans l'ORDRE VERTICAL de regles.md §4.1 :
@@ -90,7 +90,7 @@ export function BandesJournee({ donnees, ouvrir }) {
         >
           <MapPin className="i i-16" aria-hidden="true" />
           <b>{o.titre}</b>
-          <small>Toute la journée</small>
+          <small className={o.en_retard_depuis ? 'alerte' : undefined}>{o.en_retard_depuis ? texteRetard(o.en_retard_depuis) : 'Toute la journée'}</small>
         </button>
       ))}
       {entiers.map((r) => (

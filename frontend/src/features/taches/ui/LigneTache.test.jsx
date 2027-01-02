@@ -195,7 +195,12 @@ describe('TCH44 — case ronde : optimiste, retour arrière si échec', () => {
   it('sélection : la case se nomme « Sélectionner : titre » et la ligne est aria-selected', async () => {
     const onBasculer = vi.fn()
     const user = userEvent.setup()
-    monter({ selection: { actif: true, selectionnee: false, onBasculer } })
+    const onOuvrir = vi.fn()
+    const { container } = monter({ selection: { actif: true, selectionnee: false, onBasculer }, onOuvrir })
+    await userEvent.click(container.querySelector('.ligne-corps-bouton')) // le nom coche aussi, sans ouvrir la fiche
+    expect(onOuvrir).not.toHaveBeenCalled()
+    expect(onBasculer).toHaveBeenCalledTimes(1)
+    onBasculer.mockClear()
     await user.click(screen.getByRole('checkbox', { name: 'Sélectionner : Devis Settat' }))
     expect(onBasculer).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('listitem')).toHaveAttribute('aria-selected', 'false')

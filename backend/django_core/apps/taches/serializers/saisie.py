@@ -603,6 +603,7 @@ class PlanifierEntreeSerializer(ProprietaireEntreeSerializer):
 class TrancherEntreeSerializer(CorpsTaches):
     choix = _choix(CHOIX_TRANCHER)
     jour = DateBornee(required=False, allow_null=True)
+    lock_version = EntierStrict(required=False, min_value=0)
 
     regles_croisees = ((valeur('choix', *(c for c in CHOIX_TRANCHER if c != 'jour')), present('jour', DATE)),)
 
@@ -613,6 +614,7 @@ class AttendreEntreeSerializer(CorpsTaches):
         'required': MESSAGE_ATTENTE_VIDE, 'null': MESSAGE_ATTENTE_VIDE, 'blank': MESSAGE_ATTENTE_VIDE,
         'max_length': MESSAGE_ATTENTE_LONGUE})
     relancer_le = DateBornee(required=False, allow_null=True)
+    lock_version = EntierStrict(required=False, min_value=0)
 
 
 #: « `avant_id` ou `apres_id` » (un voisin au moins, non nul) : publié en règle croisée.
@@ -722,6 +724,7 @@ class LotEntreeSerializer(CorpsTaches):
                                                 'max_length': MESSAGE_LOT_LONG})
     action = _choix(ACTIONS_LOT)
     valeurs = serializers.DictField(required=False)
+    versions = serializers.DictField(required=False, child=EntierStrict(min_value=0))
 
     regles_croisees = ((
         _action('deplacer', {'anyOf': [{'required': ['projet_id']}, {'required': ['par_tache']}]}),

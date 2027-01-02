@@ -11,11 +11,12 @@ import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { annulerEtRecaler } from '../../features/taches/lib/versions'
 import {
-  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme,
+  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard,
 } from '../../features/taches/lib/textes'
 import GrilleAgenda from '../../features/taches/ui/GrilleAgenda'
 import LigneTache from '../../features/taches/ui/LigneTache'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
@@ -250,17 +251,19 @@ function BandeJours({ dates, parJour, jour, aujourdhui, onChoisir }) {
 }
 
 function PuceJournee({ element }) {
-  if (element.url) {
+  const peutOuvrir = usePeutOuvrirLien()
+  const texte = element.en_retard_depuis ? `${element.titre} · ${texteRetard(element.en_retard_depuis)}` : element.titre
+  if (element.url && peutOuvrir(element.url)) {
     return (
       <a className="ag-tj-item erp" href={element.url}>
         <MapPin className="i i-16" aria-hidden="true" />
-        <span>{element.titre}</span>
+        <span>{texte}</span>
       </a>
     )
   }
   return (
     <span className="ag-tj-item erp ag-externe">
-      <span>{element.titre}</span>
+      <span>{texte}</span>
       <span className="ag-agenda">{element.agenda}</span>
     </span>
   )
@@ -998,7 +1001,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit}
       contexteSaisie={vue === 'jour' ? { jour_prevu: jour } : null}>
       {/* R2-110 — les vues et la navigation sont UNE barre : une seule ligne au bureau, la grille remonte */}
-      <AvisFeries feries={donnees?.feries_manquants} />
+      {/* F15 — pas en vue Jour : la grille y commence haut (R2-110) ; les autres vues et Réglages le disent */}
+      {vue === 'jour' ? null : <AvisFeries feries={donnees?.feries_manquants} />}
       <div className="ag-barre-haute">
         <div className="ag-vues">
           <SegmenteVues vue={vue} onVue={(cle) => changer({ vue: cle })} />

@@ -387,6 +387,15 @@ class ObligationsTests(TestCase):
         self.assertEqual(len(interventions), 1)
         self.assertEqual(interventions[0]['url'], f'/chantiers?id={chantier.pk}')
 
+    def test_intervention_passee_et_pas_finie_dit_depuis_quand(self):
+        # semaine simulée : une pose du vendredi se montrait chaque jour « Toute la journée », comme prévue ce jour-là
+        from apps.installations.models import Installation, Intervention
+        chantier = Installation.objects.create(company=self.societe, reference='INS-T-0043')
+        Intervention.objects.create(company=self.societe, installation=chantier, type_intervention='pose',
+                                    technicien=self.admin, date_prevue=J - datetime.timedelta(days=3))
+        ligne, = [x for x in sel.obligations_du_jour(self.admin, J).lignes if x['famille'] == 'intervention']
+        self.assertEqual(ligne['en_retard_depuis'], (J - datetime.timedelta(days=3)).isoformat())
+
     def test_famille_en_echec_absente_les_autres_servies(self):
         from unittest import mock
         touche(self.societe, lead(self.societe, self.admin), J)

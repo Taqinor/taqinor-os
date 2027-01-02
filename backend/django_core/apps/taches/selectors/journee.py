@@ -675,7 +675,11 @@ def _interventions(user, jour):
     """Interventions du jour (ou en retard) de `user` (`installations.selectors.affectations_pour`) ;
     le titre est celui que l'ERP donne à la ligne."""
     from apps.installations.selectors import affectations_pour
-    return [_obligation(FamilleObligation.INTERVENTION, None, item['title'], jour, item.get('link'))
+
+    def retard(due):
+        return {'en_retard_depuis': due.isoformat()} if due and due < jour else {}
+    return [_obligation(FamilleObligation.INTERVENTION, None, item['title'], jour, item.get('link'),
+                        **retard(item.get('due')))
             for item in affectations_pour(user) if item.get('kind') == KIND_INTERVENTION]
 
 

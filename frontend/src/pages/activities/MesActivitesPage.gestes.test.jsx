@@ -133,7 +133,7 @@ describe('TT-49 — au téléphone, les trois gestes sans défiler de côté', (
     fireEvent.click(c.getByRole('button', { name: /Reporter/ }))
     expect(c.queryByLabelText('Nouvelle échéance')).toBeNull()
     fireEvent.click(c.getByRole('button', { name: nom }))
-    await waitFor(() => expect(serveur.api.updateActivity).toHaveBeenCalledWith(5, { due_date: jour }))
+    await waitFor(() => expect(serveur.api.updateActivity).toHaveBeenCalledWith(5, { due_date: jour, echeance_attendue: '2026-12-28' }))
   })
 })
 
@@ -223,5 +223,38 @@ describe('TT-64 — « ?activite= » met l’activité demandée en avant', () =
     serveur.api.getActivity = vi.fn(() => Promise.reject(new Error('404')))
     rendre('/activites?activite=9')
     expect(await screen.findByText('Cette activité n’est plus disponible.')).toBeInTheDocument()
+  })
+})
+
+describe('CONC — l’autre a déjà agi : le refus est dit une fois, la ligne se relit', () => {
+  const ouverte = { id: 5, summary: 'Câbles', due_date: '2027-01-02' }
+  const faiteAilleurs = (statut) => () => {
+    serveur.mine = vide()
+    return Promise.reject(Object.assign(new Error('http'), { response: { status: statut, data: {} } }))
+  }
+
+  it('« Fait » déjà fait ailleurs : la phrase servie, sans « Annuler » qui rouvrirait', async () => {
+    serveur.mine = { ...vide(), aujourdhui: [ouverte] }
+    serveur.api.markActivityDone = vi.fn(() => {
+      serveur.mine = vide()
+      return Promise.resolve({ data: { message: 'Déjà faite par Karim à 10:42.' } })
+    })
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
+    expect(await screen.findByText('Déjà faite par Karim à 10:42.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Câbles')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it.each([
+    [409, null], [404, 'Supprimée sur un autre écran.'],
+  ])('refus %i : pas de phrase générique, la ligne se relit', async (statut, phrase) => {
+    serveur.mine = { ...vide(), aujourdhui: [ouverte] }
+    serveur.api.markActivityDone = vi.fn(faiteAilleurs(statut))
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
+    await waitFor(() => expect(screen.queryByText('Câbles')).toBeNull())
+    expect(screen.queryByText('Action impossible — réessayez.')).toBeNull()
+    if (phrase) expect(await screen.findAllByText(phrase)).toHaveLength(1)
   })
 })

@@ -381,6 +381,15 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(projet['libelle'], 'Nouveau projet : SiteWeb')
         self.assertEqual(projet['valeur']['priorite'], 2)
 
+    def test_une_date_de_l_autre_annee_dit_son_annee(self):
+        # « 02/01 » relu en novembre 2026 part en 2027 : la puce le dit ; cette année, l'année se tait
+        def puces(texte):
+            return [j['libelle'] for j in lire(texte).jetons]
+        self.assertEqual(puces('Appeler Tazi 02/01'), ['sam. 2 janv. 2027'])
+        self.assertEqual(puces('Appeler Tazi 2 janvier'), ['sam. 2 janv. 2027'])
+        self.assertEqual(puces('Appeler Tazi 02/12'), ['mer. 2 déc.'])
+        self.assertEqual(puces('Payer Tazi avant le 02/01'), ['échéance sam. 2 janv. 2027'])
+
     def test_ignorer_remet_le_jeton_dans_le_titre(self):
         a = lire('Appeler Karim demain', ignorer=[{'type': 'jour', 'source': 'demain'}])
         self.assertEqual((a.titre, a.champs, a.jetons),
@@ -496,6 +505,24 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(a.titre, '')
         self.assertEqual(
             a.erreurs, {'titre': ['Le titre est vide une fois la date et le projet retirés.']})
+
+    def test_rappel_en_jours_avant(self):
+        # semaine simulée (F4) : « la veille » et « 2 jours avant » restaient dans le titre, sans rappel
+        for texte, jours, heure, titre, ancre in (
+            ('Déposer le dossier vendredi rappelle-moi la veille', -1, '09:00', 'Déposer le dossier', 'jour_prevu'),
+            ('Envoyer le contrat vendredi 16h rappel 2 jours avant', -2, '16:00', 'Envoyer le contrat', 'jour_prevu'),
+            ('Envoyer le contrat vendredi 16h rappel la veille à 18h', -1, '18:00', 'Envoyer le contrat', 'jour_prevu'),
+            ('Payer la CNSS avant le 30/11 rappelle-moi trois jours avant', -3, '09:00', 'Payer la CNSS', 'echeance'),
+        ):
+            with self.subTest(texte):
+                a = lire(texte)
+                self.assertEqual(a.champs['rappel'], {'ancre': ancre, 'decalage_jours': jours, 'heure': heure})
+                self.assertEqual(a.titre, titre)
+        self.assertIn('Rappel jeu. 19 nov. 09:00',
+                      [x['libelle'] for x in lire('Déposer le dossier vendredi rappelle-moi la veille').jetons])
+        sans_jour = lire('Déposer le dossier rappelle-moi la veille')
+        self.assertNotIn('rappel', sans_jour.champs)
+        self.assertEqual(sans_jour.titre, 'Déposer le dossier rappelle-moi la veille')
 
     def test_rappel_avec_sa_propre_date_est_absolu(self):
         a = lire('Appeler Karim rappel demain 9h')
@@ -873,6 +900,17 @@ class CollageTests(unittest.TestCase):
         for nom, texte in cas.items():
             with self.subTest(nom):
                 self.assertEqual(coller(texte)['projets_communs'], [])
+
+    def test_une_liste_de_taches_sans_titre_ne_perd_pas_sa_premiere(self):
+        # semaine simulée : « Demander le devis… » devenait le NOM d'un projet et n'était plus une tâche
+        apercu = coller('Demander le devis assurance\nTrier les factures\nAppeler la mairie')
+        self.assertEqual(apercu['projets_communs'], [])
+        self.assertEqual(titres(apercu), ['Demander le devis assurance', 'Trier les factures', 'Appeler la mairie'])
+        for texte in ('Chantier Benali\nAppeler Karim\nTrier les factures',
+                      'Préparer le salon\n- Commander le stand\n- Payer la salle',
+                      'Préparer le salon\nStand\nKakémonos'):
+            with self.subTest(texte):
+                self.assertEqual(len(coller(texte)['projets_communs']), 1)
 
     def test_premiere_ligne_de_60_caracteres_reste_un_projet(self):
         apercu = coller('C' * 60 + '\nLait\nPain')

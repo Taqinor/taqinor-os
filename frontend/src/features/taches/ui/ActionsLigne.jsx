@@ -9,7 +9,8 @@ import { frenchError } from '../../../lib/frenchError'
 import { MESSAGE_EN_FILE, enfilerReport } from '../horsligne/captureQueue'
 import { estEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { annulerEtRecaler, versionDe } from '../lib/versions'
+import { signalerEcrite } from '../lib/fiche'
+import { annulerEtRecaler, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
 import { corpsQuand, quandAffiche, aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
 import SelecteurQuand, { ajouterJours } from './SelecteurQuand'
 
@@ -174,7 +175,9 @@ export function useActionsLigne({
 
   const echec = useCallback((err, defaire) => {
     defaire()
-    annoncer(frenchError(err))
+    const perime = refusPerime(err)
+    annoncer(perime ?? frenchError(err))
+    if (perime) signalerEcrite() // CONC — l'écran se relit
   }, [])
 
   const planifier = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
@@ -212,9 +215,9 @@ export function useActionsLigne({
         })
         return
       }
-      annoncer(frenchError(err))
+      echec(err, () => {})
     }
-  }, [poser, annuler, aujourdhui])
+  }, [poser, annuler, echec, aujourdhui])
   useEffect(() => { relancer.current = planifier }, [planifier])
 
   const reporter = useCallback((item) => {
@@ -225,13 +228,21 @@ export function useActionsLigne({
   const parLot = useCallback(async (item, action, valeurs, champs, message) => {
     const defaire = poser(action, item, champs, valeurs)
     try {
-      const { data } = await traiterLot({ ids: [item.id], action, valeurs })
+      const { data } = await traiterLot({ ids: [item.id], action, valeurs, ...versionsVues([item]) })
       const refus = (data?.refusees ?? []).find((r) => r.id === item.id)
-      if (refus) { defaire(); annoncer('Cette tâche a changé : rien n\'a été modifié.'); return }
+      if (refus) {
+        defaire()
+        annoncer(refus.raison === 'introuvable' ? 'Supprimée sur un autre écran.' : 'Cette tâche a changé : rien n\'a été modifié.')
+        signalerEcrite()
+        return
+      }
       proposerAnnuler({
         message,
         onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined,
       })
+      // la version d'après : sans elle, le geste suivant sur cette ligne serait refusé à tort
+      const version = data?.versions?.[item.id]
+      if (version != null) rappels.current.maj(item.id, { lock_version: version })
     } catch (err) {
       echec(err, defaire)
     }
@@ -262,7 +273,7 @@ export function useActionsLigne({
       statut: 'en_attente', en_attente_de: texte, jour_prevu: relancerLe, moment: '', heure_debut: null, quelque_jour: false,
     })
     try {
-      const { data } = await attendreTache(item.id, { en_attente_de: texte, relancer_le: relancerLe })
+      const { data } = await attendreTache(item.id, { en_attente_de: texte, relancer_le: relancerLe, ...versionVue(item) })
       if (data?.tache?.lock_version != null) rappels.current.maj(item.id, { lock_version: data.tache.lock_version })
       rappels.current.apresEcriture?.(data)
       proposerAnnuler({

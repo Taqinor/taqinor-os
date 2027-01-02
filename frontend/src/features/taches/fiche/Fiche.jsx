@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
   Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
@@ -17,13 +17,14 @@ import {
 import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
 } from '../lib/fiche'
+import { refusPerime, versionVue } from '../lib/versions'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
   phraseAbandon, phraseCloseParErp, phraseRappel,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
-import FichePlus from './FichePlus'
+import FichePlus, { AttenteEnTete } from './FichePlus'
 import Joindre from './Joindre'
 import CaseRonde from '../ui/CaseRonde'
 import Etoile from '../ui/Etoile'
@@ -317,6 +318,28 @@ const garderLaPlusRecente = (lue) => (avant) => (
 /** TT-44 — le jour servi vaut tant que le départ du compte (aujourd'hui, ou le jour prévu s'il est après) ne change pas. */
 const departReport = (jourPrevu, aujourdhui) => (jourPrevu && jourPrevu > aujourdhui ? jourPrevu : aujourdhui)
 
+/** Le titre ENTIER, quelle que soit sa longueur : le champ grandit avec le texte. Entrée valide, jamais de retour à la ligne. */
+function ChampTitre({ valeur, invalide, onTaper, onQuitter }) {
+  const champ = useRef(null)
+  useLayoutEffect(() => {
+    const ajuster = () => {
+      if (!champ.current) return
+      champ.current.style.height = 'auto'
+      champ.current.style.height = `${champ.current.scrollHeight}px`
+    }
+    ajuster()
+    window.addEventListener('resize', ajuster)
+    return () => window.removeEventListener('resize', ajuster)
+  }, [valeur])
+  return (
+    <textarea
+      ref={champ} rows={1} className="fiche-titre-champ" dir="auto" aria-label="Titre" aria-invalid={invalide || undefined}
+      value={valeur} onChange={(e) => onTaper(e.target.value.replace(/[\r\n]+/g, ' '))} onBlur={onQuitter}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+    />
+  )
+}
+
 export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), section, focus }) {
   // R3-061 — la fiche s'ouvre sur l'aperçu de la ligne (titre, Quand, projet, priorité, ★, version) : lisible et
   // modifiable à la première image ; notes, check-list et « Plus » ont leur place réservée jusqu'à la lecture
@@ -439,7 +462,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
           const repli = Object.keys(parChamp).length === 0 ? frenchError(err) : undefined
           setErreurs((e) => ({ ...e, ...parChamp, [champ]: parChamp[champ] ?? repli ?? e[champ] }))
         } else {
-          erreur(champ, frenchError(err))
+          const perime = refusPerime(err) // CONC — close ou supprimée ailleurs : dit ici, et tout se relit
+          erreur(champ, perime ?? frenchError(err))
+          if (perime) { signalerEcrite(); if (classee.statut !== 404) await charger() }
         }
         return null
       } finally {
@@ -489,7 +514,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const rouvrir = async () => { await ecrire(() => rouvrirTache(id), 'general') }
   // ⋯ de l'en-tête (textes.md §2.4 « Pied » : Abandonner · Supprimer) — les MÊMES gestes que dans « Plus »
   const abandonner = async () => {
-    const r = await ecrire(() => trancherTache(id, { choix: 'abandonner' }), 'general', undefined, true)
+    const r = await ecrire((lock) => trancherTache(id, { choix: 'abandonner', ...versionVue({ lock_version: lock }) }), 'general', undefined, true)
     if (r) { annulable('Abandonnée', r.data?.geste_id); onFermer?.() }
   }
   const demanderSuppression = () => { setPlusOuvert(true); setSupprimerDemande((n) => n + 1) }
@@ -690,19 +715,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             ) : null}
 
             {/* UN seul titre : celui de la fiche, en grand (la barre de la feuille n'en répète aucun, saisie.css) */}
-            <input
-              type="text"
-              className="fiche-titre-champ"
-              dir="auto"
-              aria-label="Titre"
-              aria-invalid={erreurs.titre ? true : undefined}
-              value={titre}
-              onChange={(e) => taper('titre', e.target.value)}
-              onBlur={() => enregistrerTexte('titre')}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-            />
+            <ChampTitre valeur={titre} invalide={Boolean(erreurs.titre)} onTaper={(texte) => taper('titre', texte)}
+              onQuitter={() => enregistrerTexte('titre')} />
             <Erreur message={erreurs.titre} />
             <Lien lien={tache.lien} />
+            <AttenteEnTete tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} annulable={annulable} />
             {tache.lien && <Joindre lien={tache.lien} />}
 
             {/* Quand je la fais · Échéance · Projet · Priorité : des PUCES (ecran-fiche.html) ; un toucher ouvre le champ dessous */}
