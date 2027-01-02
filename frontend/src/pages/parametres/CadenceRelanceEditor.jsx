@@ -150,12 +150,23 @@ function ErreurChamp({ id, message }) {
   )
 }
 
-// La ligne fermée : « J+2 à 16:00 » ; la veille d'une visite compte à rebours.
+// « 150 min » se dit « 2 h 30 ».
+function dureeEnMots(minutes) {
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60]
+  if (!h) return `${m} min`
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+}
+
+// La ligne fermée : « 2 jours après, à 16:00 » ; la veille d'une visite compte
+// à rebours.
 function quand(row) {
-  const jours = row.cle === 'confirmation' ? `J-${row.delai_jours}` : `J+${row.delai_jours}`
-  const plus = row.delai_minutes ? ` + ${row.delai_minutes} min` : ''
-  const heure = row.heure_cible ? ` à ${row.heure_cible.slice(0, 5)}` : ''
-  return `${jours}${plus}${heure}`
+  const n = Number(row.delai_jours) || 0
+  const minutes = Number(row.delai_minutes) || 0
+  const heure = row.heure_cible ? `, à ${row.heure_cible.slice(0, 5)}` : ''
+  if (row.cle === 'confirmation') return `${n === 1 ? 'La veille' : `${n} jours avant`}${heure}`
+  if (!n) return `${minutes ? `${dureeEnMots(minutes)} après` : 'Tout de suite'}${heure}`
+  const plus = minutes ? ` et ${dureeEnMots(minutes)}` : ''
+  return `${n === 1 ? 'Le lendemain' : `${n} jours après`}${plus}${heure}`
 }
 
 // Une relance repliée. Un refus sur l'un de ses champs l'ouvre.

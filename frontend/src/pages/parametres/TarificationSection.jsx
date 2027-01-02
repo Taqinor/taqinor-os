@@ -251,12 +251,10 @@ export default function TarificationSection() {
   return (
     <>
       <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
-        Réglez le <strong>barème ONEE</strong> et les hypothèses de
-        <strong> rentabilité</strong> utilisées pour estimer les économies d’un
-        projet. Les prix du barème sont déjà <strong>TTC</strong> (jamais de TVA
-        ajoutée). Facturation <strong>progressive</strong> jusqu’au seuil,
-        <strong> sélective</strong> au-delà (mois entier au tarif de la tranche
-        atteinte). <span className="whitespace-nowrap">Révision : v{version}.</span>
+        Ces prix servent à calculer les économies du client. Ils sont
+        <strong> TTC</strong>. Jusqu’au seuil, chaque tranche se paie à son prix ;
+        au-delà, tout le mois se paie au prix de la tranche
+        atteinte. <span className="whitespace-nowrap">Révision : v{version}.</span>
       </div>
 
       {/* Barème ONEE résidentiel */}
@@ -278,7 +276,7 @@ export default function TarificationSection() {
             {tiers.map((t, i) => (
               <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="flex items-center gap-2">
                 <Input className="flex-1" type="number" step="any"
-                  placeholder="∞ (palier ouvert)"
+                  placeholder="Sans limite"
                   aria-label={`Borne palier ${i + 1}`}
                   value={t.max_kwh} onChange={e => setTier(i, 'max_kwh', e.target.value)} />
                 <Input className="flex-1" type="number" step="any"
