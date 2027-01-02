@@ -1512,7 +1512,7 @@ class BadgePushTests(TestCase):
         import json as json_module
         capture = {}
 
-        def faux_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+        def faux_webpush(subscription_info, data, vapid_private_key, vapid_claims, **_):
             capture['data'] = json_module.loads(data)
 
         with mock.patch('pywebpush.webpush', side_effect=faux_webpush):

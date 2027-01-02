@@ -85,7 +85,7 @@ class DispatchWebpushApprovalPayloadTests(TestCase):
         import json as json_module
         captured = {}
 
-        def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+        def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims, **_):
             captured['data'] = json_module.loads(data)
 
         with mock.patch('pywebpush.webpush', side_effect=fake_webpush):
@@ -117,7 +117,7 @@ class DispatchWebpushApprovalPayloadTests(TestCase):
         import json as json_module
         captured = {}
 
-        def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+        def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims, **_):
             captured['data'] = json_module.loads(data)
 
         with mock.patch('pywebpush.webpush', side_effect=fake_webpush):
