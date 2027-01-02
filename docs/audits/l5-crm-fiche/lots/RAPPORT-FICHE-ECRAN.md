@@ -4,12 +4,30 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 05:10 UTC) — PAS ENCORE « prête pour essai 4 » : suite complète en cours sur 281d1fc293
+## Message à l'orchestrateur (02/01/2027, 06:05 UTC) — PRÊTE POUR ESSAI 4 : code de 281d1fc293 (les commits suivants ne touchent que ce rapport)
 
-**Ce qui bloque** : rien d'autre que la suite complète, relancée sur **281d1fc293** après refusion de tout (liste
-749ab398bb avec sa correction Signé → Froid, moteur acb7bef99c avec L5F-245, 218 et 269, serveur 4fa448310c, main
-3ce938e915). Conflit résolu : `features/crm/RaisonFroidDialog.jsx` (raisons proposées de la liste + refus immédiat
-d'un lead signé). Le verdict s'écrit ici dès son résultat.
+**Contrôles joués sur 281d1fc293** (liste 749ab398bb, moteur acb7bef99c, serveur 4fa448310c, main 3ce938e915) :
+- `npx vitest run` entier : **1276 fichiers, 20 742 passés, 0 échec** ; `npm run lint` 0 ; `node --test` 4675 passés,
+  0 échec ; build 0.
+- Playwright (6 specs, un navigateur) : **98 passés, 3 rouges, 2 sautés**. `fiche-forme` entier vert. APX8
+  (`leads-density:749`) passe rejoué seul (1440 et 1366). **Restent rouges, rejoués seuls, fichiers de la LISTE** :
+  `e2e/leads-density.spec.js:206` « lecture en cours … kanban … rien ne bouge à la fin », à 1440 et au téléphone
+  (la variante « liste » passe). LB33 passe cette fois.
+- Gardes jouées une par une, toutes vertes (rc 0) : `check_liste_page1`, `check_fetchallpages_taille_page`,
+  `check_frontend_query_params`, `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`,
+  `check_test_determinism`, `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`,
+  `check_ancres_taches`, `check_test_placement`, `check_forme_code`, `check_duplicats_litteraux`,
+  `check_money_monodevise`, empreintes CODEMAP, `check_openapi_schema`.
+- **Non joué ici** : `python scripts/ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette
+  machine ; ADEP21 et QAH11 exigent `pwsh`) ; la suite serveur CRM ; le comptage des requêtes à l'ouverture après fusion.
+
+**Refusion** : conflit résolu dans `features/crm/RaisonFroidDialog.jsx` (raisons proposées de la liste + refus immédiat
+d'un lead signé). Le moteur a livré L5F-245, 218 et 269 ; la liste a livré Signé → Froid et retiré son fichier de test
+non déclaré.
+
+**Restes connus, non corrigés, à juger à l'essai 4** : L5F-210 et L5F-234 (demandes au serveur plus bas) ; texte du
+journal WhatsApp (serveur) ; deux « (s) » de `PlanActiviteDialog.jsx` tenus par un test de la liste ; à 390 le panneau
+« Prochaine action » d'un lead signé grandit encore (310 → 346) ; reste de D5 dans l'infobulle (moteur) ; L5F-213.
 
 **Suite précédente, sur 2a86087df1 (avant cette refusion)** : vitest 20 710 passés, 15 rouges : 14 du générateur de
 devis (CORRIGÉS en ee53535f2f : le titre accordé des pièces jointes, composant partagé, changeait 13 instantanés et une
