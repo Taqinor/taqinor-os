@@ -120,6 +120,8 @@ class EssentielCorps(CorpsTaches):
 class AllegerCorps(CorpsTaches):
     jour = DateBornee()
     garder = serializers.ListField(child=EntierStrict(min_value=1), max_length=PLAFOND_LIGNES)
+    proposees = serializers.ListField(child=EntierStrict(min_value=1), max_length=PLAFOND_LIGNES, required=False,
+                                      default=list)
 
 
 @extend_schema_serializer(component_name='TachesJourneeChoixBilan')
@@ -400,7 +402,7 @@ class AllegerVue(IdempotentCreateMixin, APIView):
     def _alleger(self, request):
         corps_ = valide(AllegerCorps, request.data)
         return Response(services.alleger(request.user, corps_['jour'], maintenant(), garder=corps_['garder'],
-                                         assistant=est_assistant(request)))
+                                         proposees=corps_['proposees'], assistant=est_assistant(request)))
 
 
 class ClotureVue(APIView):

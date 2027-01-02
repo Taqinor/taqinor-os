@@ -280,9 +280,13 @@ def _carte_bilan_hier(ctx, propose):
 def _carte_garder(ctx, propose):
     if ctx.plan is not None and (ctx.plan.planifie_le is not None or ctx.plan.cloture_le is not None):
         return None  # déjà gardé, ou bilan fait : la journée ne se remplit plus
-    if not propose.pour_objectif:
-        return None
-    return _carte(CarteDuMoment.GARDER, donnees={'n': len(propose.pour_objectif), 'objectif': ctx.objectif['nb']})
+    if not propose.pour_objectif or ctx.jour not in ctx.journee.travailles:
+        return None  # un jour non travaillé montre la liste, sans bouton ni objectif (accord du 02/01/2027)
+    donnees = {'n': len(propose.pour_objectif), 'objectif': ctx.objectif['nb']}
+    if propose.charge.get('surcharge'):  # « 8 h pour 2 h de libre » : la carte propose d'abord d'alléger
+        donnees['trop'] = {'minutes': propose.charge['minutes_estimees'],
+                           'disponible_minutes': classement.temps_disponible(ctx.capacite[0], ctx.rendez_vous_minutes)}
+    return _carte(CarteDuMoment.GARDER, donnees=donnees)
 
 
 def _soir(ctx):
@@ -779,23 +783,37 @@ def marquer_essentielle(user, tache_id, essentielle, maintenant):
 
 # --- « Alléger ma journée » (regles.md « Alléger ma journée », TCH58) ------------------------------
 
-def _a_renvoyer(user, jour, garder):
-    """Tâches ouvertes à `jour_prevu` = J, sans échéance ≤ J, que l'on ne garde pas."""
-    return list(taches_de(user).select_for_update().filter(statut=StatutTache.A_FAIRE, jour_prevu=jour)
+def _a_renvoyer(user, jour, garder, proposees=()):
+    """Tâches ouvertes à `jour_prevu` = J (ou passé, parmi les `proposees` du matin), sans échéance ≤ J, non gardées."""
+    return list(taches_de(user).select_for_update().filter(statut=StatutTache.A_FAIRE)
+                .filter(Q(jour_prevu=jour) | Q(pk__in=proposees, jour_prevu__lt=jour))
                 .exclude(pk__in=garder).filter(Q(echeance__isnull=True) | Q(echeance__gt=jour)))
 
 
-def alleger(user, jour, maintenant, *, garder, assistant=False):
+def _garder_du_matin(user, jour, maintenant, plan, cree, taches, ops):
+    """Alléger le matin : ce qu'on garde de Proposé est prévu aujourd'hui et le plan est validé, comme « Garder »."""
+    _poser_au_jour(user, taches, jour, ops)
+    _valider_plan(plan, cree, maintenant,
+                  objectif_du_jour(sel.reglages_de(user), jour, sel.preferences_de(user))['nb'], ops)
+    _lignes_du_plan(user, plan, list(dict.fromkeys(sel.gardes_ouverts(sel.lire_journee(user, jour)))), set(), ops)
+
+
+def alleger(user, jour, maintenant, *, garder, proposees=(), assistant=False):
     """POST journee/alleger/ : le reste retourne à ses projets SANS report (`compter_report=False`),
     ses lignes de plan (essentielles comprises) sont retirées, `allege_le` posé → Proposé replié et
-    vide jusqu'au lendemain. Un seul geste « allegement » annulable."""
+    vide jusqu'au lendemain. Un seul geste « allegement » annulable.
+
+    `proposees` (le matin, « 8 h pour 2 h de libre ») : les lignes de Proposé montrées dans la feuille. Gardées, elles
+    sont prévues aujourd'hui et le plan est validé ; non gardées, celles qui avaient glissé retournent à leur projet."""
     with transaction.atomic():
-        _taches_du_compte(user, garder)
+        taches = _taches_du_compte(user, set(garder) | set(proposees))
         ops = []
         plan, cree = _plan_verrouille(user, jour, ops)
-        renvoyees = _a_renvoyer(user, jour, garder)
+        renvoyees = _a_renvoyer(user, jour, garder, proposees)
         for tache in renvoyees:
             planifier(tache, acteur=user, jour_prevu=None, compter_report=False, collecte=ops)
+        if proposees:
+            _garder_du_matin(user, jour, maintenant, plan, cree, {pk: taches[pk] for pk in garder}, ops)
         ids = {t.pk for t in renvoyees}
         for ligne in plan.ligneplanjour_set.filter(tache_id__in=ids):
             ops.append(op_suppression_dure('ligne_plan_jour', ligne, valeurs_ligne(ligne)))

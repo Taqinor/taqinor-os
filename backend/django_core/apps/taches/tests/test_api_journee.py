@@ -568,6 +568,24 @@ class CarteDuMomentTests(_Base):
         self.tache()
         self.assertEqual(self.carte(), {'type': 'garder', 'proposition': None, 'donnees': {'n': 1, 'objectif': 5}})
 
+    def test_trop_pour_le_temps_libre_la_carte_le_dit(self):
+        """Mardi 12 : « 8 h pour 2 h de libre » (accord du fondateur, point 4)."""
+        for _ in range(3):
+            self.tache(jour_prevu=jours(-1), estimation_minutes=120)
+        donnees = self.carte()['donnees']
+        self.assertEqual(donnees['trop']['minutes'], 360)
+        self.assertLess(donnees['trop']['disponible_minutes'], 360)
+
+    def test_un_jour_non_travaille_montre_la_liste_sans_carte(self):
+        """Dimanche et férié (accord du fondateur, point 2) : Proposé est servi, « Garder ces N » non."""
+        from apps.taches.services import journee as services
+        dimanche = J + datetime.timedelta(days=6 - J.weekday())
+        self.tache(jour_prevu=dimanche - datetime.timedelta(days=1))
+        rendu = services.aujourdhui(self.u, dimanche, timezone.localtime(a(dimanche, 9)))
+        self.assertFalse(rendu['jour_ouvre'])
+        self.assertEqual(len(rendu['propose']['pour_objectif']), 1)
+        self.assertIsNone(rendu['carte_du_moment'])
+
     def test_bilan_fait_on_ne_propose_plus_de_remplir_la_journee(self):
         self.tache()
         fabriques.plan(self.u, J, cloture_le=a(J, 17, 30))
@@ -1127,6 +1145,26 @@ class AllegerTests(_Base):
         self.assertIsNotNone(self.plan.allege_le)
         self.assertTrue(rendu['aujourdhui']['propose']['replie'])
         self.assertEqual(rendu['aujourdhui']['propose']['pour_objectif'], [])
+
+    def test_le_matin_garder_deux_glissees_renvoyer_le_reste(self):
+        from apps.taches.services import journee as services
+        from apps.taches.services.gestes import annuler_geste
+        gardee, glissee = (self.tache(jour_prevu=jours(-1), reports=1) for _ in range(2))
+        sans_jour, due = self.tache(), self.tache(jour_prevu=jours(-1), echeance=jours(-1))
+        proposees = [t.pk for t in (gardee, glissee, sans_jour, due)]
+        rendu = services.alleger(self.u, J, maintenant_a(9, 0), garder=[gardee.pk], proposees=proposees)
+        self.assertEqual(rendu['renvoyees'], [glissee.pk])
+        for t in (gardee, glissee, sans_jour, due):
+            t.refresh_from_db()
+        self.assertEqual((gardee.jour_prevu, glissee.jour_prevu, glissee.reports), (J, None, 1))
+        self.assertEqual((sans_jour.jour_prevu, due.jour_prevu), (None, jours(-1)))  # une échéance n'est jamais effacée
+        self.assertIsNotNone(rendu['aujourdhui']['plan']['planifie_le'])  # validé : la carte ne revient pas
+        self.assertIsNone(rendu['aujourdhui']['carte_du_moment'])
+        self.assertTrue(rendu['aujourdhui']['propose']['replie'])
+        annuler_geste(self.u, rendu['geste_id'])
+        for t in (gardee, glissee):
+            t.refresh_from_db()
+            self.assertEqual((t.jour_prevu, t.reports), (jours(-1), 1))
 
     def test_annuler_remet_tout(self):
         from apps.taches.services.gestes import annuler_geste

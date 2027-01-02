@@ -367,6 +367,8 @@ geste (« 1 h 45 »), par pas de 15 min, Échap abandonne, puis « Durée : 1 h 
 Titre « Alléger ma journée » ; aide « Coche ce que tu gardes aujourd'hui. Le reste retourne à ses projets, sans
 compter de report ; Proposé revient demain. Les tâches à échéance aujourd'hui restent. » ; rien de coché d'avance ;
 **Garder ces {n}** (n = 1 : « Garder celle-ci » ; rien de coché : « Garder ces 0 », grisé). Hors ligne : grisé.
+Le matin : aide « Coche ce que tu gardes ; le reste attend dans ses projets, sans report. » · « Coché : {h} pour {libre} de
+libre » ; message « {n} prévues aujourd'hui · Annuler ».
 
 ### 2.11 Mon rythme
 
@@ -531,7 +533,7 @@ répondu, écarté ou suivi, aucun autre ne s'affiche jusqu'au lendemain, même 
 | `retour` | §4.2 |
 | brouillon (navigateur) | « Ta saisie de tout à l'heure t'attend. » [Reprendre] |
 | `bilan_hier` | « Bilan d'hier pas fait : possible jusqu'à midi. » [Faire le bilan d'hier] [Passer] |
-| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») ; {n} > {objectif}, ou objectif déjà couvert par les tâches prévues : « ton objectif du jour : {objectif} tâches » [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
+| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») ; au-delà : « {k} pour ton objectif, {m} qui pressent » ; objectif déjà couvert : « {n} qui pressent, en plus de ton objectif » ; sans objectif : « les plus utiles maintenant » [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) · trop pour le temps libre : « {h} pour {libre} de libre » [Alléger ma journée] [Garder ces {n}] |
 | `alleger` | « {faites} faite(s) sur {objectif} à {heure} » + « · {x} de trop » quand la charge du jour déborde (R4-05 : le compte VIVANT de la page) [Alléger ma journée] [Pas maintenant] ; rangée compacte (R4-06) ; « Pas maintenant » tient la journée sur l'appareil (R4-03) |
 | `faire_bilan` | « Ta journée se termine. » [Faire le bilan] |
 | `rythme` | la PROPOSITION (§4.2) |

@@ -507,7 +507,7 @@ activité ERP : `priorite = pmax = 0` ; `n` = jours travaillés d avec J < d ≤
 | — | 52 · 53 | Salon · Jeudi | `quelque_jour` · prévue 19/11 | — | absentes |
 
 Ordres à l'écran : **Prévu** = 12, 101, 15, 42, 43, 44 ; **À revoir** = 40, 50 (`cle_tri`) ; **Proposé**, objectif 5,
-aucune faite, 6 gardées ouvertes : N = 0, mais ce qui presse est toujours montré (IR21) : 41, 7, 20, 21 ; tour : rien.
+aucune faite, 6 gardées ouvertes : N = 0, mais ce qui presse est toujours montré (IR21) : 7, 41, 20, 21 ; tour : rien.
 
 ### 3.4 `proposer_plan(items, J, travailles, objectif, faites, gardees_ouvertes, exclure, inclure, plan) -> PlanPropose`
 
@@ -551,10 +551,10 @@ sans projet triées S1, S2 — 30 tâches. Faites 0, gardées 0 ; N = l'objectif
 
 | N | `pour_objectif` (raison) |
 |---|---|
-| 2 | R1 (`retard`), R2 (`echeance_passee`), A1 (`echeance_proche`) — ce qui presse dépasse N et reste entier |
-| 3 | R1, R2, A1 |
-| 5 | R1, R2, A1, V1 (`prochaine_action`), M2 (`prochaine_action`) |
-| 8 | R1, R2, A1, V1, M2, D3, A2, S1 (tous `prochaine_action`) |
+| 2 | R2 (`echeance_passee`), R1 (`retard`), A1 (`echeance_proche`) — ce qui presse dépasse N et reste entier |
+| 3 | R2, R1, A1 |
+| 5 | R2, R1, A1, V1 (`prochaine_action`), M2 (`prochaine_action`) |
+| 8 | R2, R1, A1, V1, M2, D3, A2, S1 (tous `prochaine_action`) |
 | 13 | … + V2, M3, D4, A3, S2 (`action_suivante`) |
 
 À revoir : R4 (`reportee_3_fois`), R3 (`retard_ancien`). Absentes : Salon (en pause), D1 (pour plus tard), D2 (bloquée), M1
@@ -620,7 +620,7 @@ a une tâche ouverte (A11) : à défaut de toute ligne, Proposé montre au moins
    `echeance_aujourdhui` (R3-002, choix C-13 — rien ne disparaît puis ne revient ; « Repousser l'échéance » =
    `PATCH echeance`).
 5. `jour_prevu < J − 7` ∨ `echeance < J − 7` → `a_decider`, motif `retard_ancien`.
-6. Ce qui presse (`retard`, `echeance_passee`, `echeance_proche`, §3.4) → `propose`, en tête, avec sa `raison`.
+6. Ce qui presse (`echeance_passee`, `retard`, `echeance_proche`, §3.4) → `propose`, en tête, avec sa `raison`.
 7. Candidate du tour des projets (§3.4) → `propose` (`pour_objectif` ou suite dépliée).
 8. Sinon absente (prévue plus tard — visible dans la suite dépliée et l'agenda —, Plus tard, À trier, bloquée…).
 
@@ -675,6 +675,12 @@ sans échéance ≤ J retournent à leurs projets (`jour_prevu` nul) par `planif
 lignes de plan (essentielles comprises) sont retirées ; activités ERP, obligations et tâches à échéance ≤ J restent.
 `PlanJour.allege_le` est posé (remis à nul par l'annulation du geste) : jusqu'au lendemain, Proposé est **replié et
 vide** (`replie: true`, `places = 0`, A16-N6).
+
+**Le matin** (fondateur, 02/01/2027) : ouvert depuis la carte `garder` qui dit « 8 h pour 2 h de libre », la feuille liste
+aussi les tâches de Proposé (`proposees`), celles dont l'échéance est atteinte cochées d'avance, et compare le total
+coché au temps libre. Gardées : prévues aujourd'hui et plan validé, comme « Garder ces N ». Non gardées : celles qui
+avaient glissé (`jour_prevu` < J, sans échéance ≤ J) retournent à leur projet, sans report ; une échéance n'est jamais
+effacée. Un seul geste, annulable.
 
 ### 4.6 Bilan du soir (`journee/cloture/`, `journee/cloturer/`)
 
@@ -761,7 +767,7 @@ saisie gardé) juste après `retour`, et l'astuce de geste avant la révélation
 | `retour` | carte `retour` du jour non répondue (§4.8) | PROPOSITION |
 | `bilan_hier` | avant 12:00, hier a des restes et le `cloture_le` d'hier est nul | `{"jour"}` |
 | `faire_bilan` | à partir de `heure_soir`, `cloture_le` nul, plan validé ou ≥ 1 faite — R4-02 : il passe AVANT `garder` et `alleger` (le soir d'un jour en retard est celui où il sert le plus) | `{}` |
-| `garder` | rien n'est encore gardé (`planifie_le` nul), le bilan n'est pas fait (`cloture_le` nul) et `pour_objectif` non vide | `{"n","objectif"}` |
+| `garder` | jour travaillé, rien n'est encore gardé (`planifie_le` nul), le bilan n'est pas fait (`cloture_le` nul) et `pour_objectif` non vide ; un jour NON travaillé montre Proposé sans carte, sans « Garder ces N » et sans « sur {objectif} » (fondateur, 02/01/2027) | `{"n","objectif"}`, plus `"trop":{"minutes","disponible_minutes"}` quand la charge proposée dépasse le temps libre : la carte propose alors d'abord « Alléger ma journée » (§4.5) |
 | `alleger` | R4-04 — entre `relance_jour` et `heure_soir` (jamais le soir : le bilan prend la place) ; objectif DIT (`nb` non nul et `source` ≠ `defaut` : jamais le premier jour ni sur l'objectif par défaut, on ne lit pas « 0 sur 5 ») ; ni `allege_le` ni `cloture_le` (jamais après « Bilan enregistré ») ; au moins une tâche qu'Alléger peut renvoyer (gardée ouverte prévue aujourd'hui sans échéance ≤ aujourd'hui, §4.5) ; et la journée est en retard (`faites` < objectif / 2, le seuil de la dérive, §7) OU trop pleine (`progression.charge.deborde_minutes` > 0, §4.9) | `{"faites","prevues"}` |
 | `rythme` | une PROPOSITION ouverte (`proposition_palier`, `derive_tenir`, `garde_taille`, ou un `constat` qui pose une QUESTION — jamais C5) et aucun conseil répondu aujourd'hui | PROPOSITION |
 | `pause` | une carte `pause` non répondue (type de sollicitation mis en pause) et aucun conseil répondu aujourd'hui | PROPOSITION |
@@ -1417,7 +1423,7 @@ Mon rythme montre les 10 derniers jours travaillés (§6.2) ; textes des maquett
 1. Primauté A1-A18, `critique-finale.md`, `verif-plan-a-blanc.md`, référence rév. 3 ; noms revérifiés par script.
 2. §0.1 : types d'entrée des modules purs (`ItemPur`, `LignePure`, `PlanPur`, `EtatRythme`, `JourCompte`,
    `RendezVousPur`, `Fenetre`, `Analyse`, `PlanPropose`) et fonctions de `saisie/dates_pures.py`.
-3. §3 : Proposé = ce qui presse (retard ≤ 7 j, échéance passée ≤ 7 j, échéance dans 2 jours travaillés) puis tour des
+3. §3 : Proposé = ce qui presse (échéance passée ≤ 7 j, retard ≤ 7 j, échéance dans 2 jours travaillés) puis tour des
    projets par prochaine action ; raisons par ligne ; suite par projet ; où s'applique `cle_tri`.
 4. Nouveau jeu de Proposé (30 tâches, 5 projets + sans projet, N = 2, 3, 5, 8, 13, monopole) ; `cle_tri` 300/300 inchangé.
 5. À revoir = reportées 3 fois, retards de plus de 7 jours, activités ERP en retard.

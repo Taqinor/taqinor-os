@@ -736,7 +736,7 @@ premier rappel tant que `titres_notifications_demande_le` est nul (A17-T4) ; ave
 `jour_non_travaille`, `hors_fenetre`, `rappel_passe` (le jour posé met un rappel ancré dans le passé : il est
 annulé), `echeance_aujourdhui` (R3-002 : « L'échéance reste aujourd'hui. », la tâche
 reportée reste dans la journée). CARTE_DU_MOMENT : une seule, choisie par le serveur (`retour`, `rythme`, `pause`,
-`revelation` portent une PROPOSITION ; `bilan_hier` `{"jour"}` ; `garder` `{"n","objectif"}` ; `alleger` `{"faites",
+`revelation` portent une PROPOSITION ; `bilan_hier` `{"jour"}` ; `garder` `{"n","objectif"}` (+ `trop` `{"minutes","disponible_minutes"}`) ; `alleger` `{"faites",
 "prevues"}` ; `faire_bilan` `{}`). OBJECTIF : `zone` `[bas, haut]` en `tenir`, `nb:null` en `libre`. PROGRESSION :
 l'écran montre « faites sur OBJECTIF » ; `essentiel_faites`/`essentiel_prevues` = les ★ de la section Essentiel
 SERVIE (ouvertes, ou faites aujourd'hui), comptées une fois (R3-001) ; `plan_tenues`/`plan_lignes` restent servis pour
@@ -1541,7 +1541,7 @@ par `records.services.cloturer_a_faire_personnel`). **`suggestions/{id}/accepter
 `journee_proposition.json`. **`journee/planifier/`** `{"jour":"2026-11-17","mode":"express","lignes":[{"type":"tache","id":30},{"type":"activite","id":101}],"essentielles":[20],"triage":[]}`
 (`triage` facultatif, jamais exigé, A17-T2) → `journee_ecrite.json` ; 400 `{"essentielles":["3 au plus."]}`.
 **`journee/essentiel/`** `{"tache_id":20,"essentielle":true}` → `tache_ecrite.json`. **`journee/alleger/`**
-`{"jour":"2026-11-17","garder":[20,42]}` → `journee_ecrite.json` (`renvoyees` rempli ; `allege_le` posé, sans report).
+`{"jour":"2026-11-17","garder":[20,42]}` (le matin, `"proposees":[…]` facultatif : les lignes de Proposé montrées) → `journee_ecrite.json` (`renvoyees` rempli ; `allege_le` posé, sans report).
 **`journee/priorites/`** `?jour=2026-11-17` → `priorites.json` : TOUTES les tâches ouvertes du préfiltre, classées
 comme Proposé (inv. 34 étendu au pool entier), chacune avec `raison` ; gestes de la carte : Essentiel →
 `journee/essentiel/`, Aujourd'hui → `planifier/` (J), « Reporter à {jour} » → `planifier/` (`plus_tard`), « Garder
@@ -1790,7 +1790,7 @@ l'échafaudage, deux beats, `NOTIFICATIONS_TOUJOURS_IMMEDIATES`), `celery.py` ·
   gelée, mêmes noms que les champs de `ReglagesRythme` §2.10 de `donnees.md` + `objectif` en vigueur ; PAS de champ `objectif_dit` : une seule source, `palier` + `palier_source='dit'`, I17 de `donnees.md` — `regles.md` l'applique déjà, `objectif_dit` y reste un nom de fonction), `JourCompte`
   (`jour`, `statut_jour`, `compte`, `essentiels_choisis`, `essentiels_faits`, `plan_prevues`, `plan_faites`) ; signatures
   de `cle_tri`, `placer`, `tuile_pure` sur ces types.
-- `regles.md` §3.4 : `proposer_plan` = ce qui presse (`retard` ≤ 7 j, `echeance_passee` ≤ 7 j, `echeance_proche`) puis
+- `regles.md` §3.4 : `proposer_plan` = ce qui presse (`echeance_passee` ≤ 7 j, `retard` ≤ 7 j, `echeance_proche`) puis
   tour des projets par prochaine action (inv. 34 de `donnees.md`) ; `rang_projet` entre dans l'ordre ; nouveau jeu de
   test (collage de listes « Moyenne » sans date : les projets alternent).
 - `regles.md` §4.1-§4.2 : À revoir = `reportee_3_fois`, `retard_ancien` (> 7 j), `activite_passee` seulement ; les

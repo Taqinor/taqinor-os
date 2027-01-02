@@ -153,6 +153,8 @@ CAS_JOURNEE = (
         lambda m, x: ('journee/essentiel/', {'tache_id': x.T.pk, 'essentielle': True})),
     Cas('POST', 'journee/alleger/', 'garder', ('T',),
         lambda m, x: ('journee/alleger/', {'jour': _iso(m.jour), 'garder': [x.T.pk]})),
+    Cas('POST', 'journee/alleger/', 'proposees', ('T',),
+        lambda m, x: ('journee/alleger/', {'jour': _iso(m.jour), 'garder': [], 'proposees': [x.T.pk]})),
     Cas('POST', 'journee/cloturer/', 'choix', ('T',),
         lambda m, x: ('journee/cloturer/', {'jour': _iso(m.jour), 'choix': [{'id': x.T.pk, 'choix': 'abandonner'}]})),
     Cas('GET', 'agenda/', '?projet', ('P',), lambda m, x: (f'agenda/?projet={x.P.pk}', None)),

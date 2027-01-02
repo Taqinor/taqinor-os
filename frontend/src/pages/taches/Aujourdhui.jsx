@@ -897,16 +897,18 @@ export default function Aujourdhui() {
     }
   }, [garde, setDonnees, charger])
 
-  const alleger = useCallback(async (ids) => {
+  const alleger = useCallback(async (ids, proposees = []) => {
     try { garde() } catch { return }
     try {
-      const { data } = await client.alleger({ jour: donnees.jour, garder: ids })
+      const { data } = await client.alleger({ jour: donnees.jour, garder: ids, ...(proposees.length ? { proposees } : {}) })
       setDonnees(data.aujourdhui)
       setFeuille(null)
       setParams((actuels) => { const suite = new URLSearchParams(actuels); suite.delete('ouvrir'); return suite }, { replace: true })
       const n = data.renvoyees?.length ?? 0
       proposerAnnuler({
-        message: `${n} ${n >= 2 ? 'retournées' : 'retournée'} aux projets`,
+        message: proposees.length && ids.length
+          ? accord(ids.length, "prévue aujourd'hui", "prévues aujourd'hui")
+          : `${n} ${n >= 2 ? 'retournées' : 'retournée'} aux projets`,
         onAnnuler: async () => { await client.annulerGeste(data.geste_id); await charger() },
       })
     } catch (err) {
@@ -1129,7 +1131,7 @@ export default function Aujourdhui() {
         setFeuille(null)
         setParams((actuels) => { const suite = new URLSearchParams(actuels); suite.delete('ouvrir'); return suite }, { replace: true })
       },
-      children: <FeuilleAlleger donnees={donnees} enLigne={enLigne} onGarder={alleger} />,
+      children: <FeuilleAlleger donnees={donnees} enLigne={enLigne} matin={Boolean(feuille?.matin)} onGarder={alleger} />,
     }
   } else if (feuille?.type === 'lier') {
     laFeuille = {
@@ -1215,7 +1217,7 @@ export default function Aujourdhui() {
           avecAstuce={aDesTaches(donnees)}
           onRepondre={repondre}
           onGarder={() => garder(donnees.propose?.pour_objectif ?? [])}
-          onAlleger={() => ouvrirFeuille('alleger')}
+          onAlleger={(options) => ouvrirFeuille('alleger', options)}
           onBilan={(jourBilan) => ouvrirFeuille('bilan', { jour: jourBilan })}
           bilanFait={Boolean(donnees.plan?.cloture_le)}
           onNaviguer={navigate}
