@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { avecLangue, useT } from '../../lien/langueLien'
+import { messageDe as message, photoReduite, refusDe } from '../../lien/envoi'
+import { brouillonEnAttente, useBrouillon } from '../../lien/useBrouillon'
 import installationsApi from '../../../api/installationsApi'
 
 /* PT-35 (D-PP-24) — une panne signalée par le client depuis son lien de suivi, avec une
    photo facultative. Elle devient une demande du service après-vente, qu'il suit et où il
    répond sur sa propre page (`/suivi/<jeton>`). Aucun délai n'est promis (D-PP-27). */
-const message = (erreurs, champ) => [erreurs?.[champ]].flat()[0] || null
-
 /* Un texte et une photo : le même formulaire pour signaler et pour répondre. Un refus du
-   serveur est dit sous son champ et rien de ce qui a été écrit n'est perdu. */
-export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler = null }) {
+   serveur est dit sous son champ et rien de ce qui a été écrit n'est perdu (`brouillon` :
+   la clé qui le garde quand la page se recharge). */
+export function EnvoiAvecPhoto({ question, champ, bouton, brouillon, onEnvoyer, onAnnuler = null }) {
   const t = useT()
-  const [texte, setTexte] = useState('')
+  const [{ texte }, changer, vider] = useBrouillon(brouillon, { texte: '' })
   const [photo, setPhoto] = useState(null)
   const [cle, setCle] = useState(0) // vide le champ fichier après un envoi réussi
   const [erreurs, setErreurs] = useState(null)
@@ -27,19 +28,13 @@ export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler =
     try {
       const corps = new FormData()
       corps.append(champ, texte.trim())
-      if (photo) corps.append('photo', photo)
+      if (photo) corps.append('photo', await photoReduite(photo))
       await onEnvoyer(corps)
-      setTexte('')
+      vider()
       setPhoto(null)
       setCle((c) => c + 1)
     } catch (e) {
-      const statut = e?.response?.status
-      const recues = statut && statut < 500 ? e.response.data : null
-      setErreurs([champ, 'photo', 'detail'].some((c) => message(recues, c)) && statut !== 429 ? recues : {
-        echec: true,
-        detail: statut === 429 ? "Trop d'essais à la suite. Réessayez dans une minute."
-          : "Votre message n'est pas parti. Vérifiez votre connexion, puis réessayez.",
-      })
+      setErreurs(refusDe(e, [champ, 'photo'], 'Un souci de notre côté, réessayez dans un instant.'))
     } finally {
       setEnvoi(false)
     }
@@ -53,7 +48,7 @@ export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler =
       <label className="ch-suivi__proposer-champ">
         <span>{t(question)}</span>
         <textarea rows={4} maxLength={4000} value={texte} {...lie(champ)}
-          onChange={(ev) => setTexte(ev.target.value)} />
+          onChange={(ev) => changer({ texte: ev.target.value })} />
       </label>
       {sous(champ)}
       <label className="ch-suivi__proposer-champ">
@@ -66,7 +61,7 @@ export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler =
       <div className="ch-suivi__gestes">
         <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>{t(envoi ? 'Envoi…' : erreurs?.echec ? 'Réessayer' : bouton)}</button>
         {onAnnuler && (
-          <button type="button" className="ch-suivi__autre" disabled={envoi} onClick={onAnnuler}>{t('Annuler')}</button>
+          <button type="button" className="ch-suivi__autre" disabled={envoi} onClick={() => { vider(); onAnnuler() }}>{t('Annuler')}</button>
         )}
       </div>
     </form>
@@ -75,7 +70,8 @@ export function EnvoiAvecPhoto({ question, champ, bouton, onEnvoyer, onAnnuler =
 
 export default function PanneClient({ token, suivi }) {
   const t = useT()
-  const [ouvert, setOuvert] = useState(false)
+  const brouillon = `panne:${token}`
+  const [ouvert, setOuvert] = useState(() => brouillonEnAttente(brouillon))
   const [envoyee, setEnvoyee] = useState(null)
   const pannes = (Array.isArray(suivi?.pannes) ? suivi.pannes : []).filter((p) => p?.jeton)
   if (suivi?.panne_signalable !== true && pannes.length === 0) return null
@@ -106,7 +102,7 @@ export default function PanneClient({ token, suivi }) {
         </ul>
       )}
       {suivi?.panne_signalable === true && !envoyee && (ouvert ? (
-        <EnvoiAvecPhoto champ="description" question="Que se passe-t-il ?" bouton="Envoyer"
+        <EnvoiAvecPhoto champ="description" question="Que se passe-t-il ?" bouton="Envoyer" brouillon={brouillon}
           onEnvoyer={signaler} onAnnuler={() => setOuvert(false)} />
       ) : (
         <button type="button" className="ch-suivi__reessayer" onClick={() => setOuvert(true)}>

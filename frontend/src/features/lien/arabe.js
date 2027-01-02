@@ -155,8 +155,8 @@ const EXACTES = {
   'Que se passe-t-il ?': 'ماذا يحدث؟',
   'Une photo (facultatif)': 'صورة (اختياري)',
   'Écrivez quelques mots.': 'اكتبوا بضع كلمات.',
-  "Votre message n'est pas parti. Vérifiez votre connexion, puis réessayez.":
-    'لم تُرسل رسالتكم. تحققوا من اتصالكم ثم أعيدوا المحاولة.',
+  "Aucune réponse : nous ne savons pas si votre envoi est arrivé. Réessayez, il ne comptera qu'une fois.":
+    'لم نتلق أي رد: لا نعرف هل وصل إرسالكم. أعيدوا المحاولة، ولن يُحتسب إلا مرة واحدة.',
   'Suivi de votre ticket': 'متابعة طلبكم',
   'Ce lien de suivi est invalide ou introuvable.': 'رابط المتابعة هذا غير صالح أو غير موجود.',
   'Lien invalide ou expiré.': 'رابط غير صالح أو منتهي الصلاحية.',

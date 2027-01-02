@@ -14,9 +14,11 @@ import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 import CoordonneesSociete from '../../features/lien/CoordonneesSociete'
+import { useBrouillon } from '../../features/lien/useBrouillon'
 import NoIndex from '../../components/NoIndex'
 import PageBilingue from '../../features/lien/PageBilingue'
 import { useT } from '../../features/lien/langueLien'
+import { ENVOI_FICHIER } from '../../features/lien/envoi'
 import { EnvoiAvecPhoto } from '../../features/installations/client/PanneClient'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
@@ -41,9 +43,8 @@ function PageDuLien() {
   const [status, setStatus] = useState('loading') // loading | valid | invalid | panne
   const [ticket, setTicket] = useState(null)
 
-  const [note, setNote] = useState(0)
-  const [commentaire, setCommentaire] = useState('')
-  const [sousNotes, setSousNotes] = useState({})
+  const [{ note, commentaire, sousNotes }, changer, vider] = useBrouillon(`avis:${token}`,
+    { note: 0, commentaire: '', sousNotes: {} })
   const [csatState, setCsatState] = useState('idle') // idle | sending | sent | error
   const [csatError, setCsatError] = useState(null)
 
@@ -65,7 +66,7 @@ function PageDuLien() {
   }, [token])
 
   const repondre = async (corps) => {
-    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, { suppressErrorToast: true })
+    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, ENVOI_FICHIER)
     setTicket((avant) => ({ ...avant, messages: r.data.messages }))
   }
 
@@ -81,7 +82,8 @@ function PageDuLien() {
           Object.entries(sousNotes).filter(([, v]) => Number(v) >= 1))
         if (Object.keys(remplies).length) corps.sous_notes = remplies
       }
-      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps)
+      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps, { suppressErrorToast: true })
+      vider()
       setCsatState('sent')
     } catch (err) {
       const detail = err?.response?.data?.detail
@@ -144,7 +146,7 @@ function PageDuLien() {
           )}
           {ticket.peut_repondre === true && (
             <div className="chantiers-v2">
-              <EnvoiAvecPhoto champ="texte" question="Votre message" bouton="Envoyer" onEnvoyer={repondre} />
+              <EnvoiAvecPhoto champ="texte" question="Votre message" bouton="Envoyer" brouillon={`reponse:${token}`} onEnvoyer={repondre} />
             </div>
           )}
 
@@ -159,7 +161,7 @@ function PageDuLien() {
                     type="button"
                     aria-label={t(`${n} étoile${n > 1 ? 's' : ''}`)}
                     aria-pressed={note === n}
-                    onClick={() => setNote(n)}
+                    onClick={() => changer({ note: n })}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
                   >
                     <Star
@@ -176,9 +178,9 @@ function PageDuLien() {
                   <select
                     aria-label={`${t(libelle)} (${t('optionnel')})`}
                     value={sousNotes[cle] ?? ''}
-                    onChange={(e) => setSousNotes((prev) => ({
-                      ...prev, [cle]: e.target.value ? Number(e.target.value) : undefined,
-                    }))}
+                    onChange={(e) => changer({ sousNotes: {
+                      ...sousNotes, [cle]: e.target.value ? Number(e.target.value) : undefined,
+                    } })}
                   >
                     <option value="">—</option>
                     {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -188,7 +190,7 @@ function PageDuLien() {
               <Textarea
                 placeholder={t('Commentaire (optionnel)')}
                 value={commentaire}
-                onChange={(e) => setCommentaire(e.target.value)}
+                onChange={(e) => changer({ commentaire: e.target.value })}
                 rows={3}
               />
               {csatError && <p role="alert" className="page-error">{t(csatError)}</p>}

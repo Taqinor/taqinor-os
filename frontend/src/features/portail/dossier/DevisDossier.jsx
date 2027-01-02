@@ -2,6 +2,8 @@ import { useState } from 'react'
 import portailApi from '../../../api/portailApi'
 import { formatDate } from '../../../lib/format'
 import { useT } from '../../lien/langueLien'
+import { messageDe as message, refusDe } from '../../lien/envoi'
+import { brouillonEnAttente, useBrouillon } from '../../lien/useBrouillon'
 import { Button, Textarea } from '../../../ui'
 
 /* PT-33 — un devis encore ouvert : le lire, demander une modification, ou le refuser avec
@@ -17,12 +19,12 @@ const DIT = {
   modifier: 'Vous avez demandé une modification',
   refuser: 'Vous avez refusé ce devis',
 }
-const message = (erreurs, champ) => [erreurs?.[champ]].flat()[0] || null
+
+const cleDe = (devis, type) => `devis:${devis.reference}:${type}`
 
 function Reponse({ devis, type, envoyer, onFermer }) {
   const t = useT()
-  const [motif, setMotif] = useState('')
-  const [texte, setTexte] = useState('')
+  const [{ motif, texte }, changer, vider] = useBrouillon(cleDe(devis, type), { motif: '', texte: '' })
   const [erreurs, setErreurs] = useState(null)
   const [envoi, setEnvoi] = useState(false)
   const refus = type === 'refuser'
@@ -34,10 +36,9 @@ function Reponse({ devis, type, envoyer, onFermer }) {
     setErreurs(null)
     try {
       await envoyer({ type, motif, texte })
+      vider()
     } catch (err) {
-      const recues = err?.response?.status < 500 ? err.response.data : null
-      setErreurs(['motif', 'texte', 'detail'].some((c) => message(recues, c)) ? recues
-        : { echec: true, detail: 'Votre réponse n’est pas partie. Réessayez, ou contactez-nous.' })
+      setErreurs(refusDe(err, ['motif', 'texte'], 'Votre réponse n’est pas partie. Réessayez, ou contactez-nous.'))
       setEnvoi(false)
     }
   }
@@ -54,7 +55,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
           {MOTIFS.map(([cle, libelle]) => (
             <label key={cle} className="flex min-h-11 items-center gap-2 sm:min-h-8">
               <input type="radio" name={`motif-${devis.id}`} value={cle} checked={motif === cle}
-                onChange={() => setMotif(cle)} />
+                onChange={() => changer({ motif: cle })} />
               {t(libelle)}
             </label>
           ))}
@@ -63,13 +64,13 @@ function Reponse({ devis, type, envoyer, onFermer }) {
       )}
       <label className="flex flex-col gap-1">
         {t(!refus ? 'Que voulez-vous changer ?' : motif === 'autre' ? 'Dites-nous pourquoi' : 'Un mot de plus (facultatif)')}
-        <Textarea rows={3} maxLength={2000} value={texte} onChange={(e) => setTexte(e.target.value)} {...lie('texte')} />
+        <Textarea rows={3} maxLength={2000} value={texte} onChange={(e) => changer({ texte: e.target.value })} {...lie('texte')} />
       </label>
       {sous('texte')}
       {sous('detail')}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : refus ? 'Refuser ce devis' : 'Envoyer ma demande')}</Button>
-        <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={onFermer}>{t('Annuler')}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => { vider(); onFermer() }}>{t('Annuler')}</Button>
       </div>
     </form>
   )
@@ -78,7 +79,8 @@ function Reponse({ devis, type, envoyer, onFermer }) {
 function UnDevis({ token, devis: d, onRepondu }) {
   const t = useT()
   const [reponse, setReponse] = useState(d.reponse)
-  const [type, setType] = useState(null)
+  const [type, setType] = useState(() => (d.repondable
+    && ['modifier', 'refuser'].find((ty) => d.reponse?.type !== ty && brouillonEnAttente(cleDe(d, ty)))) || null)
   const envoyer = async (corps) => {
     const r = await portailApi.dossier.repondreDevis(token, d.id, corps)
     setReponse(r.data.reponse)

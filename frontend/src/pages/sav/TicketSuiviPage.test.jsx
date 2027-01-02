@@ -82,7 +82,7 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     fireEvent.click(screen.getByRole('button', { name: '5 étoiles' }))
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/public/sav/ticket/tok-2/satisfaction/', { note: 5, commentaire: undefined }))
+      '/public/sav/ticket/tok-2/satisfaction/', { note: 5, commentaire: undefined }, { suppressErrorToast: true }))
     expect(await screen.findByText('Merci pour votre retour !')).toBeInTheDocument()
   })
 

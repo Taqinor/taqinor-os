@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { useBrouillon } from '../../lien/useBrouillon'
 import { useT } from '../../lien/langueLien'
 import PhotoEnGrand from './PhotoEnGrand'
 import CoordonneesSociete from '../../lien/CoordonneesSociete'
@@ -254,8 +255,8 @@ function motsDuRefus(e) {
 function ConfirmationDate({ confirmation, onRepondre }) {
   const t = useT()
   const [reponse, setReponse] = useState(null)
-  const [ouvert, setOuvert] = useState(false)
-  const [proposee, setProposee] = useState('')
+  const [{ proposee }, changer, vider, repris] = useBrouillon(`pose:${globalThis.location?.pathname}:${confirmation.date}`, { proposee: '' })
+  const [ouvert, setOuvert] = useState(repris)
   const [envoi, setEnvoi] = useState(false)
   const [refus, setRefus] = useState(null)
   const c = reponse && ETATS_CONFIRMATION.has(reponse.etat) ? reponse : confirmation
@@ -268,7 +269,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
     setRefus(null)
     try {
       const suite = await onRepondre(corps)
-      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); setProposee('') }
+      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); vider() }
     } catch (e) {
       setRefus(motsDuRefus(e))
     } finally {
@@ -301,14 +302,14 @@ function ConfirmationDate({ confirmation, onRepondre }) {
           <label className="ch-suivi__proposer-champ">
             <span>{t('Quel jour vous conviendrait pour la pose ?')}</span>
             <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
-              onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
+              onChange={(ev) => { changer({ proposee: ev.target.value }); setRefus(null) }} />
           </label>
           <div className="ch-suivi__gestes">
             <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>
               {t(envoi ? 'Envoi…' : 'Envoyer cette date')}
             </button>
             <button type="button" className="ch-suivi__autre" disabled={envoi}
-              onClick={() => { setOuvert(false); setRefus(null) }}>{t('Annuler')}</button>
+              onClick={() => { vider(); setOuvert(false); setRefus(null) }}>{t('Annuler')}</button>
           </div>
         </form>
       ) : (
