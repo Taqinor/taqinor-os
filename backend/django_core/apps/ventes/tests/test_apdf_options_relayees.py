@@ -146,6 +146,61 @@ class DevisFinalSansVisiteTests(TestCase):
         self.devis.refresh_from_db()
         self.assertNotEqual((self.devis.etude_params or {}).get('devis_final'), True)
 
+    def _lignes_postees(self):
+        from apps.stock.models import Produit
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau mono 450W', sku='ADNV33-PV',
+            prix_vente=1500, quantite_stock=50)
+        return [{'produit': produit.pk, 'designation': produit.nom,
+                 'quantite': '12', 'prix_unitaire': '1500'}]
+
+    def _replace(self):
+        return self.api.post(
+            self.url + 'replace-lines/',
+            {'lignes': self._lignes_postees(),
+             'etude_params': {'devis_final': True}}, format='json')
+
+    def test_replace_lines_refuse(self):
+        self._refus(self._replace())
+        self.devis.refresh_from_db()
+        self.assertNotEqual((self.devis.etude_params or {}).get('devis_final'), True)
+        self.assertEqual(self.devis.lignes.count(), 2)
+
+    def test_atomic_refuse(self):
+        from apps.ventes.models import Devis
+        avant = Devis.objects.filter(company=self.company).count()
+        self._refus(self.api.post(
+            '/api/django/ventes/devis/atomic/',
+            {'lead': self.lead.pk, 'taux_tva': '20',
+             'mode_installation': 'industriel',
+             'lignes': self._lignes_postees(),
+             'etude_params': {'devis_final': True}}, format='json'))
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+
+    def test_auto_refuse(self):
+        """ADNV33, jumeau — ``POST devis/auto/`` fusionne aussi les clés d'étude."""
+        from apps.ventes.models import Devis
+        avant = Devis.objects.filter(company=self.company).count()
+        self._refus(self.api.post(
+            '/api/django/ventes/devis/auto/',
+            {'lead': self.lead.pk, 'etude_params': {'devis_final': True}},
+            format='json'))
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+
+    def test_replace_lines_visite_effectuee_passe(self):
+        self.lead.visite_effectuee = True
+        self.lead.save(update_fields=['visite_effectuee'])
+        resp = self._replace()
+        self.assertEqual(resp.status_code, 200, resp.content[:300])
+        self.devis.refresh_from_db()
+        self.assertTrue(self.devis.etude_params.get('devis_final'))
+
+    def test_replace_lines_case_deja_rangee_renvoyee_sans_refus(self):
+        self.devis.etude_params = {'devis_final': True}
+        self.devis.save(update_fields=['etude_params'])
+        resp = self._replace()
+        self.assertEqual(resp.status_code, 200, resp.content[:300])
+
     def test_visite_effectuee_la_case_passe(self):
         self.lead.visite_effectuee = True
         self.lead.save(update_fields=['visite_effectuee'])

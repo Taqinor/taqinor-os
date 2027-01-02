@@ -136,13 +136,14 @@ STATUTS_EFFECTIFS = ('brouillon', 'envoye', 'accepte', 'refuse', 'expire')
 
 
 def filtrer_liste_devis(qs, company, *, q=None, statut_effectif=None,
-                        actifs=False, auteurs=None):
+                        actifs=False, auteurs=None, recherche=False):
     """Recherche (référence ou nom du client), statut effectif, versions
     remplacées masquées, auteurs — les mêmes règles que l'écran appliquait
     aux devis chargés, appliquées en SQL.
 
     P95-04 — une RECHERCHE rend aussi le devis accepté dont la révision n'est
-    pas encore acceptée : il reste la vente en vigueur (D-ADEV-1)."""
+    pas encore acceptée : il reste la vente en vigueur (D-ADEV-1).
+    ``recherche`` : l'appelant cherche par son propre texte (assistant)."""
     from django.db.models import Q
     from django.utils import timezone
 
@@ -160,7 +161,7 @@ def filtrer_liste_devis(qs, company, *, q=None, statut_effectif=None,
             qs = qs.filter(statut=statut_effectif)
     if actifs:
         visibles = Q(is_active=True)
-        if q:
+        if q or recherche:
             from .selectors import devis_signes_en_vigueur
             visibles |= Q(pk__in=devis_signes_en_vigueur(company).filter(
                 superseded_by__isnull=False).values('pk'))

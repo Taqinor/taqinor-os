@@ -776,6 +776,8 @@ CatalogueAssistantResponse = _ser('CatalogueAssistantResponse', {
     'limite': s.IntegerField(),
     'statut': s.ChoiceField(choices=['', 'unique', 'ambigu', 'aucun']),
     'raison': s.CharField(allow_blank=True),
+    'nombre': s.IntegerField(allow_null=True),
+    'prix_ttc_total': s.CharField(allow_null=True),
     'lignes': s.ListField(child=_ser('CatalogueAssistantLigne', {
         'produit_id': s.IntegerField(),
         'nom': s.CharField(),
