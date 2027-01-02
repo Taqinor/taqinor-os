@@ -421,7 +421,7 @@ def _refuser_sans_role(user, vue, nom):
     if user.is_taqinor_support:
         # Le support TAQINOR n'a pas de rôle dans une société : ses seuls écrans.
         if any(getattr(p, 'admet_support_sans_role', False)
-               for p in (vue, *vue.get_permissions())):
+               for p in (vue, *vue.permission_classes)):  # jamais get_permissions : il peut lire request.user
             return
         raise PermissionDenied('Réservé aux personnes de cette société.')
     raise PermissionDenied({

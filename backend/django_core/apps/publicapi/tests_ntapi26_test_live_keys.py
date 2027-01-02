@@ -182,7 +182,7 @@ class Ntapi26TestLiveKeysTests(TestCase):
         call_command('init_roles', verbosity=0)
         perso = Role.objects.create(
             company=self.co, nom='Intégrateur APUB52',
-            permissions=['users_voir', 'integrations_gerer', 'crm_voir'])
+            permissions=['users_voir', 'integrations_gerer', 'crm_voir', 'client_pii_voir'])
         api = _session_client(User.objects.create_user(
             username='apub52-perso', password='x', company=self.co, role=perso))
         corps = {'label': 'h', 'target_url': 'https://example.test/hook',

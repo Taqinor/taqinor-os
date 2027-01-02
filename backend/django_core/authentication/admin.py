@@ -260,7 +260,7 @@ class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
         super().save_model(request, obj, form, change)
         if change:
             from .adresse_courriel import adresse_changee
-            adresse_changee(request.user, obj, ancienne)
+            adresse_changee(getattr(request, 'user', None), obj, ancienne)
         if change and not obj.is_active:
             from .selectors import revoke_user_sessions
             revoke_user_sessions(obj)

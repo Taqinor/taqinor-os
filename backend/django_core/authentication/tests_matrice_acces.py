@@ -334,6 +334,33 @@ class CompteSansRoleTests(_Societe):
         resp = self._lecture(api)
         # Pas le code qui arrête son écran : il a le sien.
         self.assertEqual((resp.status_code, resp.data.get('code')), (403, None))
+        # Une vue dont les gardes lisent le compte refuse aussi, sans planter.
+        self.assertEqual(self._lecture(api, 'ventes/factures/').status_code, 403)
+
+    def test_un_compte_sans_role_ne_remplace_pas_le_dernier_directeur(self):
+        self._sans_role()
+        User.objects.filter(pk=self.second.pk).update(role=self.libre)
+        api = self._entrer(self.patron)
+        for corps in ({'role': self.libre.pk}, {'acces_jusquau': '2099-01-31'}):
+            resp = api.patch(f'{A}users/{self.patron.pk}/', corps, format='json')
+            self.assertEqual(resp.status_code, 409, resp.data)
+        # Ni pour la fermeture des comptes dormants : le vrai Directeur reste.
+        from .role_tiers import sans_le_dernier_directeur
+        ancien = User.objects.get(username='ancien')
+        self.patron.derniere_activite, ancien.derniere_activite = None, timezone.now()
+        self.assertEqual(sans_le_dernier_directeur(self.co.pk, [self.patron, ancien]),
+                         ([ancien], self.patron))
+
+    def test_un_administrateur_donne_un_role_a_un_ancien_admin(self):
+        """Son panneau dit « demandez-en un à un administrateur » ; le rôle de
+        Directeur reste au Directeur."""
+        ancien = self._sans_role()
+        gerant = self._compte('gerant', [
+            c for c in DIRECTEUR_PERMISSIONS if c != 'passe_outre_directeur'], nom='Gérant')
+        api = self._entrer(gerant)
+        for role, attendu in ((self.patron.role, 403), (self.libre, 200)):
+            resp = api.patch(f'{A}users/{ancien.pk}/', {'role': role.pk}, format='json')
+            self.assertEqual(resp.status_code, attendu, resp.data)
 
     def test_un_role_dans_une_seconde_societe(self):
         """Sans rôle chez soi : rien, mais on peut passer là où on en a un."""
@@ -341,7 +368,12 @@ class CompteSansRoleTests(_Societe):
         compte = self._sans_role()
         AppartenanceSociete.objects.create(
             user=compte, company=self.ailleurs, role=self._role('Là-bas', ['stock_voir'], self.ailleurs))
+        fermee = Company.objects.create(nom='Sans rôle non plus', slug='sans-role-non-plus')
+        AppartenanceSociete.objects.create(user=compte, company=fermee)
         api = self._entrer(compte)
+        # Le panneau n'offre que les sociétés où la bascule aboutit.
+        self.assertEqual([x['id'] for x in api.get(f'{A}auth/me/').data['societes_operables']],
+                         [self.co.pk, self.ailleurs.pk])
         self.assertEqual(self._lecture(api).status_code, 403)
         self.assertEqual(api.post(
             f'{A}auth/switch-company/', {'company_id': self.ailleurs.pk}, format='json').status_code, 200)

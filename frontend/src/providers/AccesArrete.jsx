@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from '../ui/Dialog'
 import { Button } from '../ui/Button'
 import api from '../api/axios'
+import { landingApresBasculeSociete, rechargerVers } from '../lib/apps/landing'
 import { logoutUser } from '../features/auth/store/authSlice'
 import { ACCES_ARRETE_EVENT, noterAccesRouvert, raisonDArret } from './session-bridge'
 
@@ -39,6 +40,10 @@ export function AccesArrete() {
   const [reponse, setReponse] = useState('')
   const dispatch = useDispatch()
   const reversible = raison in ENCORE
+  // Le sélecteur de société est derrière ce panneau : sans rôle ici, on peut en avoir un ailleurs.
+  const user = useSelector((s) => s.auth?.user)
+  const ailleurs = raison === 'compte_sans_role'
+    ? (user?.societes_operables ?? []).filter((s) => s.id !== user?.active_company_id) : []
 
   useEffect(() => {
     const arreter = (e) => setRaison(e.detail)
@@ -68,6 +73,18 @@ export function AccesArrete() {
     } finally { setOccupe(false) }
   }
 
+  const ouvrirSociete = async (societe) => {
+    setOccupe(true)
+    setReponse('')
+    try {
+      await api.post('/auth/switch-company/', { company_id: societe.id }, { suppressErrorToast: true })
+      rechargerVers(landingApresBasculeSociete())
+    } catch {
+      setReponse(`« ${societe.nom} » n'a pas pu s'ouvrir. Réessayez.`)
+      setOccupe(false)
+    }
+  }
+
   const sortir = async () => {
     setOccupe(true)
     await dispatch(logoutUser())
@@ -82,6 +99,16 @@ export function AccesArrete() {
           <DialogTitle>{TEXTES[raison].titre}</DialogTitle>
           <DialogDescription>{TEXTES[raison].suite}</DialogDescription>
         </DialogHeader>
+        {ailleurs.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-foreground">Vous travaillez aussi dans une autre société :</p>
+            {ailleurs.map((s) => (
+              <Button key={s.id} type="button" variant="outline" className="min-h-11" disabled={occupe} onClick={() => ouvrirSociete(s)}>
+                Ouvrir {s.nom}
+              </Button>
+            ))}
+          </div>
+        )}
         {reversible && <p role="status" className="min-h-5 text-sm text-foreground">{reponse}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant={reversible ? 'ghost' : 'default'} className="min-h-11" disabled={occupe} onClick={sortir}>

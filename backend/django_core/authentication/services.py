@@ -189,9 +189,9 @@ REFUS_DECONNEXION_DIRECTEUR = (
 def est_compte_de_directeur(cible):
     """D-CHL5-73 — ``cible`` est-il le compte d'un Directeur ? Celui dont le rôle
     est suspendu par un accès d'urgence le reste : la révocation le lui rendra."""
-    from core.passe_outre import est_directeur
     from apps.identity.selectors import retrouvera_role_directeur
-    return est_directeur(cible) or retrouvera_role_directeur(cible)
+    from .role_tiers import est_directeur_en_fonction
+    return est_directeur_en_fonction(cible) or retrouvera_role_directeur(cible)
 
 
 def _exiger_directeur_ou_soi(acteur, cible, refus):

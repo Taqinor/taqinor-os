@@ -336,6 +336,26 @@ class AdresseChangeeTests(TestCase):
         if avis is not None:
             self.assertNotIn('neuve', avis.body)
 
+    def test_l_identifiant_change_avec_l_adresse_ne_la_revele_pas(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self._api(self.admin).patch(f'/api/django/users/{self.cible.pk}/', {
+                'email': 'neuve@y.ma', 'username': 'neuve@y.ma'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        a_l_ancienne = [m for m in mail.outbox if m.to == ['commercial@x.ma']]
+        self.assertEqual(len(a_l_ancienne), 1)
+        self.assertNotIn('neuve', a_l_ancienne[0].subject + a_l_ancienne[0].body)
+
+    def test_celui_qui_change_la_sienne_n_y_lit_pas_la_nouvelle(self):
+        User.objects.filter(pk=self.admin.pk).update(
+            email='avant@x.ma', username='neuf@x.ma', first_name='', last_name='')
+        self.admin.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self._api(self.admin).patch(
+                f'/api/django/users/{self.admin.pk}/', {'email': 'neuf@x.ma'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        (courriel,) = [m for m in mail.outbox if m.to == ['avant@x.ma']]
+        self.assertNotIn('neuf', courriel.body)
+
     def test_un_avertissement_qui_ne_part_pas_est_ecrit(self):
         with mock.patch('authentication.lien_mot_de_passe.courriel_possible', return_value=False):
             self._changer(self.admin)
