@@ -226,7 +226,7 @@ export function Exceptions({ exceptions, seuils, navigate }) {
       <h3 className="text-sm font-semibold">À traiter en priorité</h3>
       {presentes.length === 0 ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Forme glyphe="●" className="text-success" />
+          <Forme glyphe="●" className="text-success-text" />
           Aucune exception
         </p>
       ) : (

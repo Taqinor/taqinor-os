@@ -18,7 +18,7 @@ import useBordsDefilement from '../useBordsDefilement'
 const nombre = (v) => formatNumber(v, { decimals: Number.isInteger(v) ? 0 : 1 })
 
 function classesPct(pct) {
-  if (pct >= 100) return { barre: 'bg-success', texte: 'text-success' }
+  if (pct >= 100) return { barre: 'bg-success', texte: 'text-success-text' }
   if (pct >= 70) return { barre: 'bg-warning', texte: 'text-warning-text' }
   return { barre: 'bg-destructive', texte: 'text-destructive' }
 }

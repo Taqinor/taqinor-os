@@ -11,7 +11,7 @@ import { LienLead } from './DetailControle'
 
 // L'ÉTAT d'un jour de la frise : la forme + le mot de la légende.
 const ETATS_JOUR = {
-  vert: { glyphe: '●', texte: 'text-success', mot: 'tout traité le jour même' },
+  vert: { glyphe: '●', texte: 'text-success-text', mot: 'tout traité le jour même' },
   orange: { glyphe: '◆', texte: 'text-warning-text', mot: 'traité en retard ou sauté' },
   // Le retard se compte en JOURS OUVRÉS (contrat `notes.retard`) : « rouge » = il reste
   // une étape ouverte ET en retard ; « en cours » = il en reste, mais aucune n'est
