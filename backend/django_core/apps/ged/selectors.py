@@ -14,7 +14,7 @@ from .models import (
     DocumentVersion, Folder, JournalAcces, LegalHold, PartageGed,
     PolitiqueRetention, RegleAclMetadonnee,
 )
-from core.scoping import visible_user_ids
+from core.scoping import portee_memorisee, visible_user_ids
 from core.user_display import nom_affiche
 
 import logging
@@ -147,6 +147,7 @@ def _sans_les_fiches_fermees(qs, user):
     return qs.filter(a_lui | ~sans_fiche_lisible(liens, user, 'document'))
 
 
+@portee_memorisee()
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -424,6 +425,7 @@ def statut_hors_corbeille(user, pk):
     return 409 if existe else 404
 
 
+@portee_memorisee()
 def documents_corbeille(user):
     """GED26 — Documents EN CORBEILLE visibles de l'utilisateur (vue corbeille).
 

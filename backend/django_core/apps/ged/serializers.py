@@ -1035,7 +1035,7 @@ class DemandeSignatureDocumentSerializer(courriel_parti.CourrielPartiMixin, Cham
             obj.signataires.all(), many=True, context=self.context).data
 
     def get_lien_signature(self, obj) -> str | None:
-        if obj.signataires.exists():
+        if obj.signataires.all():  # déjà lus par la liste
             return None
         return services.url_publique_signature(
             obj.token, 'demande', request=self.context.get('request')) or None

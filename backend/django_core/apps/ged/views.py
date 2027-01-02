@@ -47,7 +47,7 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
+from . import liste_documents, openapi as oa, pieces_comptables, selectors, services, signature_terminee
 from .signature_verrou import une_reponse_a_la_fois
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
@@ -508,40 +508,9 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
 
     def get_queryset(self):
         # GED8 — base : documents visibles selon l'ACL coffre-fort.
-        # ADOC35 — `favori_utilisateur` annoté (Exists, sans N+1).
-        from django.db.models import (
-            Count, Exists, IntegerField, OuterRef, Subquery, Value,
-        )
-        from django.db.models.functions import Coalesce
-        from .models import DocumentVersion
-        # APRF36 — dernière version / nombre de versions par sous-requête
-        # (plus de lecture par ligne) ; tags préchargés ; FK utilisateur jointes.
-        versions = DocumentVersion.objects.filter(
-            document_id=OuterRef('pk')).order_by('-version')
-        nb_versions = (DocumentVersion.objects
-                       .filter(document_id=OuterRef('pk'))
-                       .order_by().values('document_id')
-                       .annotate(n=Count('pk')).values('n'))
-        qs = (selectors.documents_visible_to_user(self.request.user)
-              .select_related('folder', 'coffre', 'created_by', 'locked_by',
-                              'supprime_par', 'proprietaire',
-                              'verrou_avertissement_par')
-              .annotate(favori_utilisateur=Exists(FavoriGed.objects.filter(
-                  utilisateur_id=self.request.user.pk,
-                  document_id=OuterRef('pk')))))
-        if self.action == 'list':
-            # APRF36 — précharge/annotations réservées à la LISTE : une action
-            # de détail qui modifie le document puis le sérialise (tagger,
-            # nouvelle version…) relirait sinon un cache périmé.
-            qs = (qs.prefetch_related('tag_assignments__tag')
-                  .annotate(
-                      nb_versions_annote=Coalesce(
-                          Subquery(nb_versions, output_field=IntegerField()),
-                          Value(0)),
-                      derniere_version_annotee=Subquery(
-                          versions.values('version')[:1]),
-                      derniere_mime_annotee=Subquery(
-                          versions.values('mime')[:1])))
+        # APRF36 — lectures groupées réservées à la LISTE (`liste_documents`).
+        lire = liste_documents.des_documents if self.action == 'list' else liste_documents.un_document
+        qs = lire(selectors.documents_visible_to_user(self.request.user), self.request.user)
         params = self.request.query_params
         folder = _id_filtre(params, 'folder')
         if folder is not None:
@@ -1113,8 +1082,8 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         (ACL coffre-fort + société) dont le tsvector matche la requête, classés
         par pertinence. Réutilise `selectors.search_documents`."""
         query = request.query_params.get('q', '')
-        qs = selectors.search_documents(request.user, query).select_related(
-            'folder', 'coffre', 'created_by')
+        qs = liste_documents.des_documents(
+            selectors.search_documents(request.user, query), request.user)
         page = self.paginate_queryset(qs)
         if page is not None:
             data = DocumentSerializer(
@@ -1438,9 +1407,8 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         `GET …/documents/corbeille/`. Renvoie uniquement les documents mis en
         corbeille (`supprime_le` renseigné), bornés à la société et à l'ACL
         coffre-fort (GED8) de l'utilisateur. Paginé comme la liste standard."""
-        qs = (selectors.documents_corbeille(request.user)
-              .select_related('folder', 'coffre', 'created_by', 'supprime_par')
-              .order_by('-supprime_le', 'nom'))
+        qs = liste_documents.des_documents(
+            selectors.documents_corbeille(request.user), request.user).order_by('-supprime_le', 'nom')
         page = self.paginate_queryset(qs)
         if page is not None:
             ser = DocumentSerializer(
@@ -3201,6 +3169,8 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         # ADOC37 — demandes des seuls documents visibles de l'appelant.
         qs = qs.filter(
             document_id__in=selectors.document_ids_visibles(self.request.user))
+        if self.action == 'list':
+            qs = qs.prefetch_related('signataires__role_signataire')
         document = self.request.query_params.get('document')
         if document:
             qs = qs.filter(document_id=document)

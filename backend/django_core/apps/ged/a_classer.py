@@ -8,6 +8,7 @@ from collections import Counter
 from django.db.models import Q
 
 from core.recherche_fts import sans_accents
+from core.scoping import portee_memorisee
 
 from . import selectors
 from .models import DocumentLien
@@ -84,6 +85,7 @@ def _nom(fiche):
     return fiche['libelle'] if not nom or nom in fiche['libelle'] else f"{fiche['libelle']}, {nom}"
 
 
+@portee_memorisee()
 def a_classer(user):
     """``(total, lignes)`` ; chaque ligne porte ses ``propositions``."""
     tous = sans_fiche(user)

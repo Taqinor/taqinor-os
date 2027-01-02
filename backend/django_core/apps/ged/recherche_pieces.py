@@ -4,6 +4,8 @@ lead. Mêmes portes que le volet d'une fiche (``pieces_fiche``).
 """
 from django.db.models import OuterRef, Q, Subquery, prefetch_related_objects
 
+from core.scoping import portee_memorisee
+
 from . import selectors
 from .models import DocumentVersion
 from .pieces_fiche import (
@@ -72,6 +74,7 @@ def _filtrer(pieces, documents, user, *, client=None, type=None, depuis=None, ju
     return pieces, documents
 
 
+@portee_memorisee()
 def rechercher(user, q='', **filtres):
     """``(total, lignes)`` : les ``LIMITE`` plus récentes, même forme que le volet."""
     pieces, documents = pieces_lisibles(user), selectors.documents_visible_to_user(user)
@@ -94,6 +97,10 @@ def rechercher(user, q='', **filtres):
 class ClientDesDocumentsMixin:
     """DT-44 — la liste des documents dit le client de chacun, lu en une fois
     pour la page, et seulement s'il tient à une fiche que l'on peut ouvrir."""
+
+    @portee_memorisee()
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
 
     def paginate_queryset(self, queryset):
         page = super().paginate_queryset(queryset)
