@@ -9,7 +9,9 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/crmApiVide')).crmApiVide())
+vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toastError: vi.fn() }))
 
+import { toastError } from '../../../lib/toast'
 import crmApi from '../../../api/crmApi'
 import {
   COLD_STAGE, PIPELINE_STAGES, SIGNED_STAGE, STAGE_LABELS,
@@ -710,4 +712,54 @@ describe('plus de 300 leads : celui qu’on vient de créer est à l’écran to
     if (vue === 'liste') expect(screen.getByRole('link', { name: 'Toute Neuve' }).closest('tr')).toHaveClass('lv-row-repere')
     else expect(defiles.some((t) => t.includes('Toute Neuve'))).toBe(true)
   }, 60000)
+})
+
+// L5F-163 — `?owner=` : un nom, « Sans responsable », ou l'identifiant d'un lien du cockpit.
+describe('le filtre Responsable, une fois écrit dans l’adresse', () => {
+  const LEADS = [
+    lead(1, 'Alpha', { owner: 7, owner_nom: 'sara' }),
+    lead(2, 'Orphelin', { owner: null, owner_nom: null }),
+  ]
+  const servis = () => crmApi.getLeads.mockResolvedValue(
+    { data: { ...LISTE, count: 2, results: LEADS, next: null } })
+  const puce = () => rangee().getByRole('button', { name: /^À traiter/ }).textContent
+  const ecrite = (valeur) => waitFor(() => expect(params().get('owner')).toBe(valeur))
+
+  it('« Autres listes » > « Sans responsable » : ses leads, et « À traiter » garde son nombre', async () => {
+    servis()
+    await ouvrir()
+    await waitFor(() => expect(puce()).toMatch(/2$/))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres listes/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Sans responsable/ }))
+    await ecrite('__sans__')
+    await montre('Orphelin')
+    expect(screen.queryByText('Alpha')).toBeNull()
+    expect(puce()).toMatch(/2$/)
+    expect(crmApi.leadCompteurs.mock.calls.some(([p]) => p?.owner === '__sans__')).toBe(false)
+  })
+
+  it.each([['nom', 'sara'], ['identifiant', '7']])('un lien par %s montre les leads de la personne', async (_cas, valeur) => {
+    servis()
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: `/crm/leads?view=liste&owner=${valeur}` })
+    await montre('Alpha')
+    await ecrite('sara')
+    await montre('Alpha')
+    expect(screen.queryByText('Orphelin')).toBeNull()
+  })
+
+  it('un filtre refusé par le serveur est retiré, dit en clair et oublié', async () => {
+    servis()
+    crmApi.leadCompteurs.mockReset().mockImplementation(async (p) => {
+      if (!p.owner) return { data: [] }
+      throw Object.assign(new Error('400'), { response: { status: 400, data: { owner: ['Un nombre entier est attendu.'] } } })
+    })
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: '/crm/leads?view=liste&owner=99999999999999999999' })
+    await montre('Orphelin')
+    await montre('Alpha')
+    await ecrite(null)
+    expect(toastError).toHaveBeenCalledWith('Filtre « Responsable » non reconnu : il a été retiré.')
+    expect(JSON.parse(sessionStorage.getItem('taqinor.leads.filters')).owner).toBe('')
+  })
 })

@@ -553,7 +553,7 @@
   .lv-tl .lv-etat { gap: 4px; }
   .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
   .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
-  table .lv-tl span.sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
+  table .lv-tl span.sg-jr { min-width: 36px; height: 18px; padding: 0 6px; background: var(--retard-fond); }
   table .lv-tl .sg-jr.sg-jr-fort { background: var(--retard-fort-fond); }
   .lv-tl-ou {
     display: flex;
@@ -574,8 +574,8 @@
     align-items: flex-end;
     min-width: 44px;
     min-height: 44px;
-    margin: -22px 0 -6px;
-    padding: 0 0 6px;
+    margin: -27px 0 -1px; /* dans sa fiche, même quand l'action prend deux lignes */
+    padding: 0 0 1px;
     border: 0;
     background: none;
     color: inherit;

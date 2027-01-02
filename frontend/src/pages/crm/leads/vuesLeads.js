@@ -39,6 +39,14 @@ export const cherche = (filters) => Boolean((filters.q ?? '').trim())
 
 // Un nom de personne choisi comme responsable ; « Sans responsable » est une
 // liste, pas une personne.
+/** `?owner=` a trois formes : un nom, « Sans responsable », ou l'identifiant des liens du cockpit,
+    remplacé par le nom dès qu'un lead lu le porte. */
+export function responsableNomme(filters, leads) {
+  if (!/^\d+$/.test(filters.owner ?? '')) return filters
+  const nom = (leads ?? []).find((l) => String(l.owner) === filters.owner)?.owner_nom
+  return nom ? { ...filters, owner: nom } : filters
+}
+
 const parPersonne = (filters) => Boolean(filters.owner) && filters.owner !== SANS_RESPONSABLE
 
 /** Les filtres que l'écran applique : une recherche porte sur tous les leads
@@ -239,7 +247,7 @@ export function fichesMasquees(leads, filters, { myUsername, complet } = {}) {
 /**
  * Ce qu'une recherche doit DIRE, à partir des leads qu'elle affiche (`affiches`).
  * `suspendus` : ce qu'elle laisse de côté ; `hors` : les trouvés que l'écran sans
- * recherche ne montrerait pas (`restreindre` = liens de personne ou d'équipe) ;
+ * recherche ne montrerait pas (`restreindre` = lien d'équipe) ;
  * `ecartes` : ceux qui répondent mais que les filtres choisis retiennent encore.
  */
 export function bilanRecherche(leads, filters, affiches, { myUsername, restreindre, lien } = {}) {
@@ -251,7 +259,7 @@ export function bilanRecherche(leads, filters, affiches, { myUsername, restreind
   const suspendus = [
     filters.vue && `à « ${libelleVue(filters.vue)} »`,
     filters.mesLeads && 'à « Mes leads »',
-    (parPersonne(filters) || lien === 'owner') && 'au responsable choisi',
+    parPersonne(filters) && 'au responsable choisi',
     lien === 'equipe' && 'à l’équipe choisie',
   ].filter(Boolean)
   return {

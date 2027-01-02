@@ -246,3 +246,35 @@ test('LWZ: le menu ⋯ du rail est visible et cliquable dans le Dialog lead', as
   await expect(convert).toHaveCount(0)
   await closeLeadModal(page)
 })
+
+// L5F-163 — la liste « Sans responsable » vidait l'écran et toutes les vues, et restait retenue.
+test('« Autres listes » > « Sans responsable » : ses leads, les vues gardent leurs nombres', async ({ page }) => {
+  const erreurs = []
+  page.on('response', (r) => { if (r.status() === 400) erreurs.push(r.url()) })
+  await page.route(/\/crm\/leads\/\?/, async (route) => {
+    const reponse = await route.fetch()
+    const corps = await reponse.json()
+    const orphelins = corps.results.slice(0, 2).map((l, i) => ({
+      ...l, id: 900000 + i, nom: `Orphelin ${i}`, owner: null, owner_nom: null, stage: 'NEW',
+      is_archived: false, perdu: false, ne_plus_contacter: false,
+    }))
+    const results = [...orphelins, ...corps.results]
+    await route.fulfill({ response: reponse, json: { ...corps, results, count: results.length, next: null } })
+  })
+  await page.goto('/crm/leads?view=liste')
+  const ligne = page.locator('tr.lv-row', { hasText: 'Orphelin 0' })
+  await expect(ligne).toBeVisible()
+  const puce = page.getByRole('button', { name: /^À traiter \d/ })
+  const avant = await puce.textContent()
+
+  await page.getByRole('button', { name: /^Autres listes/ }).click()
+  await page.getByRole('menuitem', { name: /^Sans responsable/ }).click()
+  await expect(page).toHaveURL(/owner=__sans__/)
+  for (const revenir of [false, true]) {
+    if (revenir) await page.goto('/crm/leads')
+    await expect(ligne).toBeVisible()
+    await expect(page.locator('tr.lv-row .sg-resp-nom')).toHaveCount(0)
+    await expect(puce).toHaveText(avant)
+  }
+  expect(erreurs).toEqual([])
+})

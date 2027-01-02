@@ -28,7 +28,7 @@ import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { toast } from '../../../ui/Toaster'
-import { toastSuccess } from '../../../lib/toast'
+import { toastError, toastSuccess } from '../../../lib/toast'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import useRetourCouche from './useRetourCouche'
 import ModalesLeads from './ModalesLeads'
@@ -354,7 +354,13 @@ export default function LeadsPage() {
   // L5F-126/247 — tant que la liste arrive : les nombres du serveur, et la recherche faite par lui.
   const servis = useCompteursLeads({
     view, filters, leads, myUsername: currentUser?.username,
-    lienOwner: searchParams.get('owner'), lienEquipe: searchParams.get('equipe'),
+    lienEquipe: searchParams.get('equipe'),
+    // L5F-163 — un filtre refusé est retiré (écran, adresse, session) et dit en clair.
+    onRefus: (cles) => {
+      const noms = cles.map((cle) => facets.find((f) => f.key === cle)?.dim ?? cle).join(', ')
+      setFilters((f) => ({ ...f, ...Object.fromEntries(cles.map((cle) => [cle, EMPTY_FILTERS[cle]])) }))
+      toastError(`Filtre « ${noms} » non reconnu : il a été retiré.`)
+    },
   })
   const rechercheEnCours = useRechercheServeur(filters)
 

@@ -13,7 +13,9 @@ import { useAccountViews } from '../../../hooks/useAccountViews'
 // membres de cette équipe — filtre client-side, aucun endpoint nouveau.
 import { useEquipeMembreIds } from '../../../hooks/useEquipeMembreIds'
 import { buildLeadFacets } from './leadFacets'
-import { ajusterVue, bilanRecherche, cherche, etatRouvert, filtrerLeads } from './vuesLeads'
+import {
+  ajusterVue, bilanRecherche, cherche, etatRouvert, filtrerLeads, responsableNomme,
+} from './vuesLeads'
 // LB22 — URL partageable (blueprint D5/I7) : module PUR encode/decode
 // filtres+vue ↔ URLSearchParams (urlFilters.js) — VALID_VIEWS y vit
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
@@ -39,10 +41,11 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   // Filtres partagés par les quatre vues, gardés en session. Un filtre dans l'adresse
   // la rend seule source ; sinon, VX224 : « Mes leads » pour le rôle `normal`, au tout
   // premier chargement seulement (un choix déjà fait n'est JAMAIS écrasé).
-  const [filters, ecrireFiltres] = useState(() => {
+  const [choisis, ecrireFiltres] = useState(() => {
     if (hasUrlFilterState(searchParams)) return etatRouvert(depart.filters)
     return (!depart.filtresGardes && roleTier === 'normal') ? { ...depart.filters, mesLeads: true } : depart.filters
   })
+  const filters = useMemo(() => responsableNomme(choisis, leads), [choisis, leads])
   // Barre, panneau, recherche : tout changement passe par `ajusterVue`.
   const setFilters = useCallback((suivant) => ecrireFiltres(
     (avant) => ajusterVue(avant, typeof suivant === 'function' ? suivant(avant) : suivant),
@@ -69,18 +72,10 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   const facets = useMemo(() => buildLeadFacets(filters, canalOptions), [filters, canalOptions])
   const equipeId = searchParams.get('equipe')
   const equipeMembreIds = useEquipeMembreIds(equipeId)
-  // Cockpit d'équipe (28/10/2026) : `?owner=<id>` ouvre la liste d'UN membre
-  // (même filtre additif client que `?equipe=`).
-  const ownerId = searchParams.get('owner')
-  const parProprietaire = useCallback(
-    (liste) => (ownerId ? liste.filter((l) => String(l.owner) === ownerId) : liste),
-    [ownerId])
-  // Les liens d'une personne ou d'une équipe restreignent la liste…
-  const restreindre = useCallback((liste) => {
-    const base = parProprietaire(liste)
-    if (!equipeId || !equipeMembreIds) return base
-    return base.filter((l) => equipeMembreIds.has(l.owner))
-  }, [equipeId, equipeMembreIds, parProprietaire])
+  // Le lien d'une équipe restreint la liste… (`?owner=` est le filtre Responsable, jamais un second.)
+  const restreindre = useCallback((liste) => (
+    !equipeId || !equipeMembreIds ? liste : liste.filter((l) => equipeMembreIds.has(l.owner))
+  ), [equipeId, equipeMembreIds])
   // … sauf sous une recherche, qui porte sur tous les leads lus.
   const retenus = useCallback((filtres) => {
     const trouves = filtrerLeads(leads, filtres, { myUsername: currentUser?.username })
@@ -100,7 +95,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     () => (enRecherche ? leads : restreindre(leads)),
     [enRecherche, leads, restreindre],
   )
-  const lien = (ownerId && 'owner') || (equipeId && equipeMembreIds && 'equipe') || null
+  const lien = equipeId && equipeMembreIds ? 'equipe' : null
   const recherche = useMemo(
     () => bilanRecherche(leads, deferredFilters, filtered, {
       myUsername: currentUser?.username, restreindre, lien,
