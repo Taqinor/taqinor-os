@@ -1495,6 +1495,21 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
     await waitFor(() => expect(screen.queryByTestId('fiche-a-cote')).toBeNull())
   })
 
+  it('L5S-189 numéro corrigé dans la fiche : « Appeler » revient, sur le numéro neuf', async () => {
+    const sans = { ...APPEL, lead_telephone: '', lead_whatsapp: '' }
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([sans]))
+    await monterAvecFiche()
+    const action = () => within(screen.getByRole('region', { name: 'Prochaine action', hidden: true }))
+    const appeler = () => action().queryByRole('button', { name: 'Appeler', hidden: true })
+    expect(appeler()).toBeNull()
+    fireEvent.click(lien(sans))
+    const ecrire = await screen.findByRole('button', { name: 'Écrire dans la fiche' })
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...sans, lead_telephone: '+212611000011' }]))
+    fireEvent.click(ecrire)
+    await waitFor(() => expect(appeler()).toBeInTheDocument())
+    expect(action().getByText('06 11 00 00 11')).toBeInTheDocument()
+  })
+
   it('L5S-159 un geste dans la fiche change SA ligne seule, sans relire la file', async () => {
     await monterAvecFiche()
     fireEvent.click(lien(APPEL))
