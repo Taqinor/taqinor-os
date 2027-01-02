@@ -22,7 +22,7 @@ export function VirementAnnonce({ annonce }) {
 
 const message = (erreurs, champ) => [erreurs?.[champ]].flat()[0] || null
 
-export default function VirementEffectue({ facture, onAnnonce }) {
+export default function VirementEffectue({ facture, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
   const [ouvert, setOuvert] = useState(false)
   const [date, setDate] = useState(() => todayLocalIso())
   const [montant, setMontant] = useState(facture.montant_exigible ?? facture.montant_du)
@@ -36,7 +36,7 @@ export default function VirementEffectue({ facture, onAnnonce }) {
     setEnvoi(true)
     setErreurs(null)
     try {
-      const r = await portailApi.factures.annoncerVirement(
+      const r = await annoncer(
         facture.id, { date, montant: String(montant).replace(/\s/g, '').replace(',', '.'), recu })
       onAnnonce(r.data.virement_annonce)
     } catch (err) {

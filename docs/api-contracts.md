@@ -442,8 +442,6 @@
     detail:texte, domaine:inconnu, results:inconnu
 - frontend/src/api/parametresApi.js :: saveTranslationOverrides -> /api/django/parametres/traductions/bulk
     detail:texte, overrides:inconnu
-- frontend/src/api/portailApi.js :: annoncerVirement -> /api/django/portail/mes-factures/<>/virement-effectue
-    virement_annonce:inconnu
 - frontend/src/api/portailApi.js :: consommation -> /api/django/portail/client/ma-consommation
     alertes_ouvertes:nombre, points:inconnu, provider_configure:inconnu, window_days:inconnu
 - frontend/src/api/portailApi.js :: demander -> /api/django/portail/mes-contrats-maintenance/<>/demander
@@ -454,6 +452,8 @@
     langue:inconnu, langues_disponibles:inconnu
 - frontend/src/api/portailApi.js :: lienAcces -> /api/django/portail/comptes-portail/<>/lien-acces
     detail:texte, lien:inconnu, token_acces:inconnu
+- frontend/src/api/portailApi.js :: lire -> /api/django/public/portail/dossier/<>
+    client_nom:inconnu, expire_le:inconnu, factures:inconnu, societe:objet
 - frontend/src/api/portailApi.js :: payer -> /api/django/portail/mes-factures/<>/payer
     detail:texte, montant:texte, paiement_en_ligne_actif:booleen, paiement_id:inconnu, reference:inconnu, statut:inconnu, virement:inconnu
 - frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces

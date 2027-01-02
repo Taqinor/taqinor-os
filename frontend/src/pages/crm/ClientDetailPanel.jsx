@@ -12,6 +12,7 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { Table } from '../reporting/Table'
 import ClientRgpdActions from './ClientRgpdActions'
+import LienDossierClient from '../../features/portail/admin/LienDossierClient'
 import OwnerChain from '../../components/OwnerChain'
 import VisitesResumeBloc from '../../features/visites/VisitesResumeBloc'
 // WIR16/NTCRM11 — Plan de compte (SWOT + objectifs + potentiel + timeline des
@@ -223,6 +224,7 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
                   chantier={{ id: data.chantiers[0].id, nom: data.chantiers[0].reference }}
                 />
               )}
+              <LienDossierClient clientId={client.id} />
               {data && (
                 <>
                   <DocTable

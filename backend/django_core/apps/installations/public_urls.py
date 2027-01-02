@@ -28,10 +28,10 @@ urlpatterns = [
     path('intervention/<str:token>/date-de-pose/',
          DatePosePubliqueView.as_view(),
          name='installations-public-date-de-pose'),
-    # PT-18 — lien mort : le client demande un nouveau lien, sans rien saisir.
     # PT-35 — une panne signalée par le client, photo facultative.
     path('intervention/<str:token>/panne/', PannePubliqueView.as_view(),
          name='installations-public-panne'),
+    # PT-18 — lien mort : le client demande un nouveau lien, sans rien saisir.
     path('intervention/<str:token>/nouveau-lien/',
          DemandeLienPubliqueView.as_view(),
          name='installations-public-nouveau-lien'),

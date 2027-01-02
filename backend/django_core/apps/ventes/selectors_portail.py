@@ -470,3 +470,48 @@ def pdf_recu_acompte(devis_id, company):
     from .utils.pdf import generate_recu_pdf
     octets = generate_recu_pdf(acompte)
     return octets, f"Recu_acompte_{acompte.numero_recu or 'client'}.pdf"
+
+
+# ── PT-24 (D-PP-24) — la facture sur la page « Votre dossier » ─────────────
+
+def pdf_facture_portail(facture):
+    """``(octets, nom de fichier)`` du PDF de cette facture, le même que celui
+    de son lien public (à jour, sinon l'exemplaire déjà stocké)."""
+    from .utils.filenames import document_filename
+    from .utils.pdf import cle_facture_pdf_a_jour, download_pdf
+    try:
+        cle = cle_facture_pdf_a_jour(facture)
+    except Exception:
+        if not facture.fichier_pdf:
+            raise
+        logger.warning('PT-24 : facture %s servie telle que stockée', facture.reference, exc_info=True)
+        cle = facture.fichier_pdf
+    return download_pdf(cle), document_filename(
+        'Facture', facture.reference, client=facture.client, company=facture.company)
+
+
+def reglements_du_client_portail(company, client_id):
+    """``{facture_id: [{'date', 'montant', 'mode'}]}`` : les règlements COMPTÉS,
+    posés sur la facture ou ventilés depuis une avance, du plus ancien au plus
+    récent. Un règlement rejeté ou annulé n'y figure pas."""
+    from .models import AffectationPaiement, Paiement
+    if company is None or not client_id:
+        return {}
+    lignes = {}
+
+    def ajouter(facture_id, paiement, montant):
+        lignes.setdefault(facture_id, []).append({
+            'date': paiement.date_paiement, 'montant': f'{montant:.2f}',
+            'mode': paiement.get_mode_display()})
+
+    comptes = Paiement.objects.filter(company=company).exclude(
+        statut__in=Paiement.STATUTS_NON_COMPTES)
+    for p in comptes.filter(facture__client_id=client_id, facture__company=company):
+        ajouter(p.facture_id, p, p.montant)
+    for a in (AffectationPaiement.objects
+              .filter(facture__company=company, facture__client_id=client_id,
+                      paiement__in=comptes)
+              .select_related('paiement')):
+        if a.paiement.facture_id != a.facture_id:
+            ajouter(a.facture_id, a.paiement, a.montant)
+    return {cle: sorted(v, key=lambda r: r['date']) for cle, v in lignes.items()}

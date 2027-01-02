@@ -45,6 +45,7 @@ from .views_client import (
     recherche_portail_client,
     tableau_de_bord_client,
 )
+from .views_lien_dossier import LienDossierClientView
 from .views_externes import (
     MesBcfPortailFournisseurViewSet,
     MesCommissionsPortailPartenaireViewSet,
@@ -120,6 +121,9 @@ router.register(r'mes-contrats-maintenance',
 urlpatterns = [
     # NTPRT9 — tableau de bord du portail CLIENT (garde de portée EXACTE,
     # symétrique de NTPRT20/NTPRT27 ci-dessous).
+    # PT-24 — le bureau ouvre, relit ou ferme le lien « Votre dossier » d'un client.
+    path('clients/<int:client_id>/lien-dossier/', LienDossierClientView.as_view(),
+         name='portail-lien-dossier'),
     path('client/tableau-de-bord/', tableau_de_bord_client,
          name='portail-client-tableau-de-bord'),
     # NTPRT15 — « Ma consommation » : série de production + alertes de

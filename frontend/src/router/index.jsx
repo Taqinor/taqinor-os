@@ -111,6 +111,7 @@ const LexiquePage = lazy(() => import('../pages/aide/LexiquePage'))
 const AnnoncesPage = lazy(() => import('../features/notifications/AnnoncesPage'))
 // NTPRT8 — shell + écrans du PORTAIL CLIENT authentifié (hors shell ERP).
 const PortalClientLayout = lazy(() => import('../features/portail/client/PortalClientLayout'))
+const DossierClientPage = lazy(() => import('../features/portail/dossier/DossierClientPage'))
 const PortailClientAccueil = lazy(() => import('../features/portail/client/PortailClientAccueil'))
 const PortailClientDevis = lazy(() => import('../features/portail/client/PortailClientDevis'))
 const PortailClientFactures = lazy(() => import('../features/portail/client/PortailClientFactures'))
@@ -495,6 +496,8 @@ const router = createBrowserRouter([
   { path: '/rdv/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PublicBookingPage /></Suspense></RouteErrorBoundary> },
   // AFAC26 — page client « Payer » (URL absolue du lien de paiement, AFAC21).
   { path: '/payer/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PagePaiementPublic /></Suspense></RouteErrorBoundary> },
+  // PT-24 — « Votre dossier », la page par lien du client (sans login, sans layout ERP).
+  { path: '/dossier/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><DossierClientPage /></Suspense></RouteErrorBoundary> },
   // Lien d'un acte du dossier contractuel (message WhatsApp) : lire et signer, sans login ni layout ERP.
   { path: '/acte/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><ActePublicPage /></Suspense></RouteErrorBoundary> },
   // ASTK219 — kiosque de quai public (sans login, sans layout ERP).

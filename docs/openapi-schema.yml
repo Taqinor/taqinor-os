@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5583, operations: 8473, components: 4378}
+counts: {paths: 5588, operations: 8482, components: 4379}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2654,6 +2654,9 @@ operations:
 - get /api/django/portail/client/mes-donnees/export/ -> django_portail_client_mes_donnees_export_retrieve
 - get /api/django/portail/client/recherche/ -> django_portail_client_recherche_retrieve
 - get /api/django/portail/client/tableau-de-bord/ -> django_portail_client_tableau_de_bord_retrieve
+- delete /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_destroy
+- get /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_retrieve
+- post /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_create
 - get /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_list
 - post /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_create
 - get /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_retrieve
@@ -2748,6 +2751,9 @@ operations:
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
+- get /api/django/public/portail/dossier/{token}/ -> django_public_portail_dossier_retrieve
+- get /api/django/public/portail/dossier/{token}/factures/{facture_id}/pdf/ -> django_public_portail_dossier_factures_pdf_retrieve
+- post /api/django/public/portail/dossier/{token}/factures/{facture_id}/virement-effectue/ -> django_public_portail_dossier_factures_virement_effectue_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
 - post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
@@ -6939,6 +6945,9 @@ operations:
 - get /api/v1/portail/client/mes-donnees/export/ -> v1_portail_client_mes_donnees_export_retrieve
 - get /api/v1/portail/client/recherche/ -> v1_portail_client_recherche_retrieve
 - get /api/v1/portail/client/tableau-de-bord/ -> v1_portail_client_tableau_de_bord_retrieve
+- delete /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_destroy
+- get /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_retrieve
+- post /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_create
 - get /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_list
 - post /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_create
 - get /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_retrieve
@@ -12023,6 +12032,7 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienDossierClient
 - LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest

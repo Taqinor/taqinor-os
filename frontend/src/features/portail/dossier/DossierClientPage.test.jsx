@@ -1,0 +1,63 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+
+vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useIsAdminOrResponsable: vi.fn(() => true) }))
+
+import api from '../../../api/axios'
+import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import LienDossierClient from '../admin/LienDossierClient'
+import DossierClientPage from './DossierClientPage'
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const ouvrir = () => render(
+  <MemoryRouter initialEntries={['/dossier/tok']}>
+    <Routes><Route path="/dossier/:token" element={<DossierClientPage />} /></Routes>
+  </MemoryRouter>)
+
+describe('PT-24 — « Votre dossier »', () => {
+  it('une facture payée en partie : total, reçu, reste, PDF, et le virement s’annonce par le lien', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const facture = (await screen.findByText('FAC-2026-12-0041')).closest('li')
+    const dit = facture.textContent.replace(/[\u202f\u00a0]/g, ' ')
+    expect(dit).toMatch(/Total.*84 000/)
+    expect(dit).toMatch(/Reçu le 12\/12\/2026 \(virement\).*50 000/)
+    expect(dit).toMatch(/Reste à payer.*34 000/)
+    expect(within(facture).getByRole('link', { name: /Ouvrir le PDF/ }))
+      .toHaveAttribute('href', '/api/django/public/portail/dossier/tok/factures/41/pdf/')
+    fireEvent.click(within(facture).getByRole('button', { name: 'Payer par virement' }))
+    expect(facture).toHaveTextContent('000 000 0000000000000000 00')
+
+    api.post.mockResolvedValueOnce(reponseContrat('portail', 'mes_factures_virement'))
+    fireEvent.click(within(facture).getByRole('button', { name: 'J’ai effectué le virement' }))
+    fireEvent.click(within(facture).getByRole('button', { name: 'Prévenir le bureau' }))
+    expect(await within(facture).findByText('Virement en vérification')).toBeInTheDocument()
+    expect(api.post.mock.calls[0][0]).toBe('/public/portail/dossier/tok/factures/41/virement-effectue/')
+    expect(within(screen.getByText('FAC-2026-11-0030').closest('li')).queryByRole('button')).toBeNull()
+  })
+
+  it('un lien mort le dit, sans rien révéler', async () => {
+    api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
+    ouvrir()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce lien n’est plus valide')
+  })
+
+  it('au bureau : un responsable crée puis ferme le lien ; les autres ne le voient pas', async () => {
+    api.get.mockResolvedValue({ data: { url: null, expire_le: null } })
+    render(<LienDossierClient clientId={7} />)
+    api.post.mockResolvedValueOnce({ data: exempleContrat('portail', 'dossier_client', 'exemple_lien') })
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer le lien' }))
+    expect(await screen.findByLabelText('Lien à envoyer au client')).toHaveValue('https://exemple.test/dossier/jeton')
+    api.delete.mockResolvedValueOnce({})
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer le lien' }))
+    expect(await screen.findByRole('button', { name: 'Créer le lien' })).toBeInTheDocument()
+    cleanup()
+    useIsAdminOrResponsable.mockReturnValueOnce(false)
+    const { container } = render(<LienDossierClient clientId={7} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})

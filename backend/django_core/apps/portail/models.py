@@ -344,6 +344,36 @@ class AvisVirementPortail(models.Model):
         return f'Virement annoncé {self.montant} ({self.date_virement})'
 
 
+class LienDossierClient(models.Model):
+    """PT-24 (D-PP-24) — le lien « Votre dossier » d'un client, sans compte.
+
+    Le jeton EST l'autorisation : long, imprévisible, 30 jours, refermé par le
+    bureau. Distinct du lien de suivi, qui ne montre aucun montant (D-CHL5-47)."""
+    company = models.ForeignKey(
+        'authentication.Company',
+        on_delete=models.CASCADE,  # on_delete: donnée propre à la société — supprimée avec elle (multi-tenant)
+        related_name='liens_dossier_client', verbose_name='Société')
+    client = models.ForeignKey(
+        'crm.Client',
+        on_delete=models.CASCADE,  # on_delete: lien sans objet si la fiche du client disparaît
+        db_constraint=False, related_name='liens_dossier', verbose_name='Client')
+    token = models.CharField(max_length=64, unique=True, editable=False, verbose_name='Jeton')
+    expire_le = models.DateTimeField(verbose_name='Expire le')
+    revoque_le = models.DateTimeField(null=True, blank=True, verbose_name='Fermé le')
+    cree_par = models.ForeignKey(
+        'authentication.CustomUser', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Créé par')
+    date_creation = models.DateTimeField(auto_now_add=True, verbose_name='Créé le')
+
+    class Meta:
+        verbose_name = 'Lien « Votre dossier »'
+        verbose_name_plural = 'Liens « Votre dossier »'
+        ordering = ['-date_creation']
+
+    def __str__(self):
+        return f'Votre dossier — client #{self.client_id}'
+
+
 # ── FG231 — Dépôt de documents / factures ONEE par le client ───────────────
 
 class DocumentClientPortail(models.Model):

@@ -13,6 +13,14 @@ import api from './axios'
    (CLAUDE.md règle #4), jamais par un rendu spécifique au portail.
    ========================================================================== */
 
+const corpsVirement = ({ date, montant, recu }) => {
+  const corps = new FormData()
+  corps.append('date', date)
+  corps.append('montant', montant)
+  if (recu) corps.append('recu', recu)
+  return corps
+}
+
 const portailApi = {
   // NTPRT19 — marque du portail pour le domaine appelant. PUBLIC (sans
   // session) : la page de login doit pouvoir se brander avant toute auth. La
@@ -80,18 +88,24 @@ const portailApi = {
     // Règle #4 — chemin canonique du PDF client, ouvert au propriétaire.
     pdfUrl: (id) => `/api/django/ventes/devis/${id}/proposal/`,
   },
+  // PT-24 — « Votre dossier », la page par lien du client (contrat dossier_client.json).
+  dossier: {
+    lire: (token) => api.get(`/public/portail/dossier/${token}/`, { suppressErrorToast: true }),
+    facturePdfUrl: (token, id) => `/api/django/public/portail/dossier/${token}/factures/${id}/pdf/`,
+    annoncerVirement: (token, id, avis) =>
+      api.post(`/public/portail/dossier/${token}/factures/${id}/virement-effectue/`, corpsVirement(avis), { suppressErrorToast: true }),
+    // Au bureau : relire, ouvrir ou fermer le lien d'un client.
+    lien: (clientId) => api.get(`/portail/clients/${clientId}/lien-dossier/`, { suppressErrorToast: true }),
+    ouvrirLien: (clientId) => api.post(`/portail/clients/${clientId}/lien-dossier/`, {}),
+    fermerLien: (clientId) => api.delete(`/portail/clients/${clientId}/lien-dossier/`),
+  },
   factures: {
     liste: () => api.get('/portail/mes-factures/'),
     detail: (id) => api.get(`/portail/mes-factures/${id}/`),
     payer: (id) => api.post(`/portail/mes-factures/${id}/payer/`, {}),
     // PT-25 — `{date, montant, recu?}` (contrat mes_factures_virement.json) : un avis, jamais un paiement.
-    annoncerVirement: (id, { date, montant, recu }) => {
-      const corps = new FormData()
-      corps.append('date', date)
-      corps.append('montant', montant)
-      if (recu) corps.append('recu', recu)
-      return api.post(`/portail/mes-factures/${id}/virement-effectue/`, corps)
-    },
+    annoncerVirement: (id, avis) =>
+      api.post(`/portail/mes-factures/${id}/virement-effectue/`, corpsVirement(avis)),
   },
   // WIR216 — « Mes livraisons » : lecture seule, scopée serveur au client
   // connecté (jamais cout_transport ni prix d'achat, voir selectors

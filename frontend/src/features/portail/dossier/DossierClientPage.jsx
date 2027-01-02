@@ -1,0 +1,53 @@
+import { useParams } from 'react-router-dom'
+import portailApi from '../../../api/portailApi'
+import NoIndex from '../../../components/NoIndex'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { formatDate } from '../../../lib/format'
+import { usePagePublique } from '../../../pages/installations/usePagePublique'
+import { Button } from '../../../ui'
+import FacturesDossier from './FacturesDossier'
+
+/* PT-24 (D-PP-24) — « Votre dossier » : la page par lien du client, sans compte ni mot de
+   passe. Le jeton est l'autorisation ; la page ne montre que ce que le serveur sert. */
+const lire = (token) => portailApi.dossier.lire(token)
+
+export default function DossierClientPage() {
+  const { token } = useParams()
+  const { etat, data, panne } = usePagePublique(lire, token)
+  useDocumentTitle(['Votre dossier', data?.societe?.nom].filter(Boolean).join(' · '))
+
+  return (
+    <div className="ui-root min-h-dvh w-full bg-background text-foreground">
+      <NoIndex />
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6">
+        {etat === 'loading' && <p role="status">Chargement…</p>}
+        {etat === 'invalide' && (
+          <div role="alert" className="flex flex-col items-start gap-3">
+            <h1 className="text-xl font-semibold">{panne ? 'Un souci de notre côté' : 'Ce lien n’est plus valide'}</h1>
+            <p className="text-sm">
+              {panne ? 'Votre lien reste valable. Réessayez dans un instant.'
+                : 'Répondez au message qui vous l’a apporté : nous vous en renvoyons un.'}
+            </p>
+            {panne && <Button onClick={() => window.location.reload()}>Réessayer</Button>}
+          </div>
+        )}
+        {etat === 'ok' && (
+          <>
+            <header>
+              <p className="text-sm text-muted-foreground">{data.societe?.nom}</p>
+              <h1 className="text-xl font-semibold">Votre dossier</h1>
+              {data.client_nom && <p className="text-sm">{data.client_nom}</p>}
+            </header>
+            <FacturesDossier token={token} factures={data.factures ?? []} />
+            <footer className="border-t border-border pt-4 text-xs text-muted-foreground">
+              Ce lien vous est réservé : ne le transmettez pas. Il reste ouvert jusqu’au {formatDate(data.expire_le)}.
+              {data.societe?.telephone && (
+                <> Une question ? <a className="inline-flex min-h-11 items-center underline sm:min-h-0" href={`tel:${data.societe.telephone}`}>{data.societe.telephone}</a></>
+              )}
+            </footer>
+          </>
+        )}
+      </main>
+    </div>
+  )
+}

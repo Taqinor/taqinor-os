@@ -1,0 +1,87 @@
+"""PT-24 (D-PP-24) — « Votre dossier » : la page par lien du client, sans compte.
+
+Un seul lien ouvert par client, 30 jours (la durée des liens de partage,
+D-PP-12). Tout ce que la page lit vient des sélecteurs du portail, bornés à la
+société et au client DU LIEN : rien n'est jamais pris dans la requête."""
+import secrets
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import LienDossierClient
+
+DUREE_JOURS = 30
+
+
+def _ouverts(company, client_id):
+    return LienDossierClient.objects.filter(
+        company=company, client_id=client_id, revoque_le__isnull=True,
+        expire_le__gt=timezone.now())
+
+
+def lien_ouvert(company, client_id):
+    return _ouverts(company, client_id).first()
+
+
+def ouvrir(company, client, user):
+    """Le lien ouvert du client, prolongé à 30 jours ; créé s'il n'en a pas."""
+    with transaction.atomic():
+        type(client).objects.select_for_update().filter(pk=client.pk).values('pk').first()
+        lien = lien_ouvert(company, client.pk)
+        if lien is None:
+            lien = LienDossierClient(
+                company=company, client=client, token=secrets.token_urlsafe(32), cree_par=user)
+        lien.expire_le = timezone.now() + timedelta(days=DUREE_JOURS)
+        lien.save()
+        return lien
+
+
+def fermer(company, client_id):
+    return _ouverts(company, client_id).update(revoque_le=timezone.now())
+
+
+def resoudre(token):
+    """Le lien de ce jeton s'il ouvre encore quelque chose, sinon ``None``."""
+    if not token:
+        return None
+    return (LienDossierClient.objects.select_related('company', 'client')
+            .filter(token=token, revoque_le__isnull=True, expire_le__gt=timezone.now(),
+                    company__actif=True).first())
+
+
+def factures(lien):
+    """Les factures du client : total, règlements reçus, reste, virement annoncé."""
+    from apps.ventes.selectors import facture_du_client_portail, factures_du_client_portail
+    from apps.ventes.selectors_portail import (
+        reglements_du_client_portail, virement_facture_portail,
+    )
+
+    from . import avis_virement
+    lignes = factures_du_client_portail(lien.company, lien.client_id)
+    annonces = avis_virement.avis_en_cours(
+        lien.company, [(f['id'], f['montant_du']) for f in lignes if f['payable']])
+    recus = reglements_du_client_portail(lien.company, lien.client_id)
+    return [{
+        **{cle: f[cle] for cle in ('id', 'reference', 'statut', 'statut_display',
+                                   'date_emission', 'date_echeance', 'montant_ttc',
+                                   'montant_du', 'montant_exigible', 'payable')},
+        'reglements': recus.get(f['id'], []),
+        'virement': virement_facture_portail(facture_du_client_portail(
+            lien.company, lien.client_id, f['id'])) if f['payable'] else None,
+        'virement_annonce': avis_virement.servi(annonces.get(f['id'])),
+    } for f in lignes]
+
+
+def dossier(lien):
+    """Ce que la page montre (contrat ``dossier_client.json``)."""
+    from apps.installations.nom_client import nom_affiche_client
+    from apps.parametres.selectors import company_identity
+    identite = company_identity(lien.company)
+    return {
+        'societe': {'nom': identite.get('nom') or lien.company.nom,
+                    'telephone': identite.get('telephone') or None},
+        'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
+        'expire_le': lien.expire_le,
+        'factures': factures(lien),
+    }

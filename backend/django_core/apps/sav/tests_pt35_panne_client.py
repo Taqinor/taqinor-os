@@ -72,7 +72,8 @@ class PanneClientTests(TestCase):
         self.assertEqual(Notification.objects.filter(recipient=self.chef).count(), avant + 1)
         vu = self.api.get(page).json()
         self.assertEqual([(m['texte'], m['du_client']) for m in vu['messages']],
-                         [('Voyant rouge\n(Photo jointe)', True), ('Coupez le disjoncteur.', False), ("C'est fait.\n(Photo jointe)", True)])
+                         [('Voyant rouge\n(Photo jointe)', True), ('Coupez le disjoncteur.', False),
+                          ("C'est fait.\n(Photo jointe)", True)])
         self.assertEqual(vu['messages'], rep.json()['messages'])
         self.assertEqual(Ticket.objects.count(), 1)
         self.assertEqual(Attachment.objects.filter(object_id=ticket.pk).count(), 2)
