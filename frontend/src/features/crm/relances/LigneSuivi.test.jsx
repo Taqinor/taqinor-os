@@ -214,10 +214,10 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
       vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: [] })
       monterDisposition(large)
       expect(dores()).toEqual([repos])
-      for (const [geste, attendu] of [['Noter', ['Écrire la note']], ['Confier', ['Confier la fiche']], ['Classer', []]]) {
+      for (const [geste, attendu, code] of [['Noter (une note libre)', ['Écrire la note'], 'noter'], ['Confier', ['Confier la fiche'], 'confier'], ['Classer', [], 'classer']]) {
         gesteDe(1, geste)
         expect(dores()).toEqual(attendu)
-        fireEvent.click(within(screen.getByTestId(`panneau-${geste.toLowerCase()}`)).getByRole('button', { name: 'Annuler' }))
+        fireEvent.click(within(screen.getByTestId(`panneau-${code}`)).getByRole('button', { name: 'Annuler' }))
         await waitFor(() => expect(dores()).toEqual([repos]))
       }
     })
@@ -263,7 +263,7 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     fireEvent.click(phrase(1))
     const seul = dores()
     expect(seul).toHaveLength(1)
-    gesteDe(2, 'Noter')
+    gesteDe(2, 'Noter (une note libre)')
     expect(dores()).toEqual(['Écrire la note'])
     // Agir dans la première la reprend : son « Confirmer » est le seul doré.
     fireEvent.click(within(document.querySelector('[data-ligne="1"]')).getByRole('button', { name: 'Reporter' }))
@@ -492,11 +492,11 @@ describe('LigneSuivi — le focus', () => {
     fireEvent.click(plus())
     const noms = within(menu()).getAllByRole('button').map((b) => b.textContent.trim())
     expect(noms).toContain('Sauter')
-    expect(noms).not.toContain('Passer')
+    expect(noms.filter((n) => n.startsWith('Passer'))).toEqual([])
     fireEvent.click(ligne().querySelector('.cs-ligne__phrase'))
     const barre = await waitFor(() => within(ligne().querySelector('[data-dessous]')).getByRole('button', { name: 'Sauter' }))
     expect(barre).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Passer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Passer/ })).toBeNull()
   })
 
   it('L5S-282 « Reporter » puis « Annuler » du panneau : le focus revient au bouton « Reporter »', async () => {
@@ -765,7 +765,7 @@ describe('L5S-176/177 — la ligne au téléphone', () => {
     fireEvent.click(plus)
     const feuille = screen.getByRole('dialog', { name: `Plus de gestes pour ${ETAPE.lead_nom}` })
     expect(feuille).toHaveClass('cs-plus__feuille')
-    expect(within(feuille).getByRole('button', { name: 'Noter' })).toBeInTheDocument()
+    expect(within(feuille).getByRole('button', { name: 'Noter (une note libre)' })).toBeInTheDocument()
     expect(ligne()).not.toContainElement(feuille)
     fireEvent.keyDown(feuille, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -776,7 +776,7 @@ describe('L5S-176/177 — la ligne au téléphone', () => {
     mockMatchMedia(true)
     monter()
     fireEvent.click(screen.getByRole('button', { name: /^Plus de gestes pour/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Noter' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Noter (une note libre)' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(ligne().querySelector('.cs-ligne__hors')).toBeInTheDocument()
   })

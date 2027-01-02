@@ -312,7 +312,7 @@ describe('DispositionSuivi — L5S-134 de 1279 à 1280 px', () => {
     const disposition = () => document.querySelector('.cs-suivi').dataset.disposition
     const marquee = () => [...document.querySelectorAll('[aria-current="true"]')].map((l) => l.dataset.ligne)
     fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Deux' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Noter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Noter (une note libre)' }))
     const saisie = document.querySelector('[data-ligne="2"] textarea')
     fireEvent.change(saisie, { target: { value: 'Rappeler après la facture' } })
     expect(disposition()).toBe('etroite')
