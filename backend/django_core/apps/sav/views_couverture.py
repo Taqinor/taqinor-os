@@ -18,8 +18,9 @@ from core.champs_stricts import ChaineStricte
 from core.parseurs import PARSEURS_JSON
 
 from .couverture import (
-    A_CONFIRMER, COUVERT, LIGNES, PAYANT, ajouter_decision,
-    avertissement_facture, couverture_equipement, couverture_ticket)
+    A_CONFIRMER, COUVERT, LIGNES, PAYANT, avertissement_facture,
+    couverture_equipement, couverture_ticket)
+from .couverture_journal import ajouter_decision
 from .garantie_fabricant import deux_garanties, saisir_garantie_fabricant
 from .models import Equipement, Ticket
 

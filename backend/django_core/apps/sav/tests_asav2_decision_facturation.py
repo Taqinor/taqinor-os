@@ -116,7 +116,7 @@ class DecisionFacturationTests(TestCase):
     def test_ligne_decidee_jamais_contredite(self):
         """D3 — une ligne décidée par un responsable arrête la facture ou le
         devis automatique qui la contredirait ; accord ou silence : inchangé."""
-        from apps.sav.couverture import ajouter_decision
+        from apps.sav.couverture_journal import ajouter_decision
 
         def cas(ref, porte, ligne, verdict, **kw):
             ticket = self._ticket(ref, **kw)
