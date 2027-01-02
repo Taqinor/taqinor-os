@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5710, operations: 8618, components: 4518}
+counts: {paths: 5725, operations: 8633, components: 4532}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1491,6 +1491,7 @@ operations:
 - post /api/django/ged/demandes-signature/{id}/annuler/ -> django_ged_demandes_signature_annuler_create
 - post /api/django/ged/demandes-signature/{id}/marquer-signe/ -> django_ged_demandes_signature_marquer_signe_create
 - get /api/django/ged/demandes-signature/{id}/pdf-signe/ -> django_ged_demandes_signature_pdf_signe_retrieve
+- get /api/django/ged/demandes-signature/{id}/preuve/ -> django_ged_demandes_signature_preuve_retrieve
 - post /api/django/ged/demandes-signature/{id}/prolonger/ -> django_ged_demandes_signature_prolonger_create
 - get /api/django/ged/depot/{token}/ -> django_ged_depot_retrieve
 - post /api/django/ged/depot/{token}/ -> django_ged_depot_create
@@ -1600,6 +1601,7 @@ operations:
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
 - get /api/django/ged/pieces/ -> django_ged_pieces_list
 - get /api/django/ged/pieces/a-classer/ -> django_ged_pieces_a_classer_retrieve
+- get /api/django/ged/pieces/attendues/ -> django_ged_pieces_attendues_list
 - get /api/django/ged/pieces/deja-la/ -> django_ged_pieces_deja_la_retrieve
 - get /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_list
 - post /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_create
@@ -2543,6 +2545,7 @@ operations:
 - get /api/django/notifications/routing-rules/{id}/ -> django_notifications_routing_rules_retrieve
 - patch /api/django/notifications/routing-rules/{id}/ -> django_notifications_routing_rules_partial_update
 - put /api/django/notifications/routing-rules/{id}/ -> django_notifications_routing_rules_update
+- get /api/django/notifications/suivi/ -> django_notifications_suivi_retrieve
 - get /api/django/notifications/whatsapp-templates/ -> django_notifications_whatsapp_templates_list
 - post /api/django/notifications/whatsapp-templates/ -> django_notifications_whatsapp_templates_create
 - delete /api/django/notifications/whatsapp-templates/{id}/ -> django_notifications_whatsapp_templates_destroy
@@ -2688,6 +2691,7 @@ operations:
 - post /api/django/parametres/upload-signature/ -> django_parametres_upload_signature_create
 - get /api/django/portail/acceptations-devis-portail/ -> django_portail_acceptations_devis_portail_list
 - get /api/django/portail/acceptations-devis-portail/{id}/ -> django_portail_acceptations_devis_portail_retrieve
+- get /api/django/portail/activite-clients/ -> django_portail_activite_clients_list
 - get /api/django/portail/client/ma-consommation/ -> django_portail_client_ma_consommation_retrieve
 - get /api/django/portail/client/mes-donnees/export/ -> django_portail_client_mes_donnees_export_retrieve
 - get /api/django/portail/client/recherche/ -> django_portail_client_recherche_retrieve
@@ -2697,6 +2701,7 @@ operations:
 - post /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_create
 - get /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_list
 - post /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_create
+- post /api/django/portail/comptes-portail/ouvrir-acces/ -> django_portail_comptes_portail_ouvrir_acces_create
 - get /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_retrieve
 - patch /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_partial_update
 - put /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_update
@@ -2798,6 +2803,7 @@ operations:
 - get /api/django/public/portail/dossier/{token}/documents/{type_document}/{document_id}/ -> django_public_portail_dossier_documents_retrieve
 - get /api/django/public/portail/dossier/{token}/factures/{facture_id}/pdf/ -> django_public_portail_dossier_factures_pdf_retrieve
 - post /api/django/public/portail/dossier/{token}/factures/{facture_id}/virement-effectue/ -> django_public_portail_dossier_factures_virement_effectue_create
+- post /api/django/public/portail/dossier/{token}/nouveau-lien/ -> django_public_portail_dossier_nouveau_lien_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
 - post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
@@ -3926,6 +3932,8 @@ operations:
 - delete /api/django/users/{id}/invitation/ -> django_users_invitation_destroy
 - post /api/django/users/{id}/invitation/ -> django_users_invitation_create
 - post /api/django/users/{id}/invitation/lien/ -> django_users_invitation_lien_create
+- get /api/django/users/{id}/journal/ -> django_users_journal_retrieve
+- get /api/django/users/{id}/journal/export/ -> django_users_journal_export_retrieve
 - post /api/django/users/{id}/reinitialiser-mot-de-passe/ -> django_users_reinitialiser_mot_de_passe_create
 - post /api/django/users/{id}/retirer-double-verification/ -> django_users_retirer_double_verification_create
 - get /api/django/uxviews/favoris/ -> django_uxviews_favoris_list
@@ -5851,6 +5859,7 @@ operations:
 - post /api/v1/ged/demandes-signature/{id}/annuler/ -> v1_ged_demandes_signature_annuler_create
 - post /api/v1/ged/demandes-signature/{id}/marquer-signe/ -> v1_ged_demandes_signature_marquer_signe_create
 - get /api/v1/ged/demandes-signature/{id}/pdf-signe/ -> v1_ged_demandes_signature_pdf_signe_retrieve
+- get /api/v1/ged/demandes-signature/{id}/preuve/ -> v1_ged_demandes_signature_preuve_retrieve
 - post /api/v1/ged/demandes-signature/{id}/prolonger/ -> v1_ged_demandes_signature_prolonger_create
 - get /api/v1/ged/depot/{token}/ -> v1_ged_depot_retrieve
 - post /api/v1/ged/depot/{token}/ -> v1_ged_depot_create
@@ -5960,6 +5969,7 @@ operations:
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
 - get /api/v1/ged/pieces/ -> v1_ged_pieces_list
 - get /api/v1/ged/pieces/a-classer/ -> v1_ged_pieces_a_classer_retrieve
+- get /api/v1/ged/pieces/attendues/ -> v1_ged_pieces_attendues_list
 - get /api/v1/ged/pieces/deja-la/ -> v1_ged_pieces_deja_la_retrieve
 - get /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_list
 - post /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_create
@@ -6903,6 +6913,7 @@ operations:
 - get /api/v1/notifications/routing-rules/{id}/ -> v1_notifications_routing_rules_retrieve
 - patch /api/v1/notifications/routing-rules/{id}/ -> v1_notifications_routing_rules_partial_update
 - put /api/v1/notifications/routing-rules/{id}/ -> v1_notifications_routing_rules_update
+- get /api/v1/notifications/suivi/ -> v1_notifications_suivi_retrieve
 - get /api/v1/notifications/whatsapp-templates/ -> v1_notifications_whatsapp_templates_list
 - post /api/v1/notifications/whatsapp-templates/ -> v1_notifications_whatsapp_templates_create
 - delete /api/v1/notifications/whatsapp-templates/{id}/ -> v1_notifications_whatsapp_templates_destroy
@@ -7048,6 +7059,7 @@ operations:
 - post /api/v1/parametres/upload-signature/ -> v1_parametres_upload_signature_create
 - get /api/v1/portail/acceptations-devis-portail/ -> v1_portail_acceptations_devis_portail_list
 - get /api/v1/portail/acceptations-devis-portail/{id}/ -> v1_portail_acceptations_devis_portail_retrieve
+- get /api/v1/portail/activite-clients/ -> v1_portail_activite_clients_list
 - get /api/v1/portail/client/ma-consommation/ -> v1_portail_client_ma_consommation_retrieve
 - get /api/v1/portail/client/mes-donnees/export/ -> v1_portail_client_mes_donnees_export_retrieve
 - get /api/v1/portail/client/recherche/ -> v1_portail_client_recherche_retrieve
@@ -7057,6 +7069,7 @@ operations:
 - post /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_create
 - get /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_list
 - post /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_create
+- post /api/v1/portail/comptes-portail/ouvrir-acces/ -> v1_portail_comptes_portail_ouvrir_acces_create
 - get /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_retrieve
 - patch /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_partial_update
 - put /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_update
@@ -8229,6 +8242,8 @@ operations:
 - delete /api/v1/users/{id}/invitation/ -> v1_users_invitation_destroy
 - post /api/v1/users/{id}/invitation/ -> v1_users_invitation_create
 - post /api/v1/users/{id}/invitation/lien/ -> v1_users_invitation_lien_create
+- get /api/v1/users/{id}/journal/ -> v1_users_journal_retrieve
+- get /api/v1/users/{id}/journal/export/ -> v1_users_journal_export_retrieve
 - post /api/v1/users/{id}/reinitialiser-mot-de-passe/ -> v1_users_reinitialiser_mot_de_passe_create
 - post /api/v1/users/{id}/retirer-double-verification/ -> v1_users_retirer_double_verification_create
 - get /api/v1/uxviews/favoris/ -> v1_uxviews_favoris_list
@@ -8962,6 +8977,7 @@ query_params:
   get /api/django/ged/modeles-document/: actif ordering page page_size search
   get /api/django/ged/partages/: actif document ordering page page_size
   get /api/django/ged/pieces/: id model
+  get /api/django/ged/pieces/attendues/: id model
   get /api/django/ged/pieces/deja-la/: empreinte
   get /api/django/ged/pieces/demandes/: id model
   get /api/django/ged/pieces/recherche/: client depuis jusqua q tag type
@@ -9152,6 +9168,7 @@ query_params:
   get /api/django/notifications/messages-accueil/: ordering page page_size search
   get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
+  get /api/django/notifications/suivi/: avant filtre
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
   get /api/django/onboarding/prise-en-main/referents/: employe role
@@ -9451,6 +9468,7 @@ query_params:
   get /api/django/trash/corbeille/export-xlsx/: depuis jusqua ordering restaures type
   get /api/django/users/: ordering page page_size search
   get /api/django/users/avatar-image/: key
+  get /api/django/users/{id}/journal/: debut
   get /api/django/uxviews/favoris/: ordering page page_size search
   post /api/django/uxviews/favoris/{id}/reordonner/: ordering search
   get /api/django/uxviews/saved-views/: ecran ordering page page_size search
@@ -9863,6 +9881,7 @@ query_params:
   get /api/v1/ged/modeles-document/: actif ordering page page_size search
   get /api/v1/ged/partages/: actif document ordering page page_size
   get /api/v1/ged/pieces/: id model
+  get /api/v1/ged/pieces/attendues/: id model
   get /api/v1/ged/pieces/deja-la/: empreinte
   get /api/v1/ged/pieces/demandes/: id model
   get /api/v1/ged/pieces/recherche/: client depuis jusqua q tag type
@@ -10053,6 +10072,7 @@ query_params:
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
   get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
+  get /api/v1/notifications/suivi/: avant filtre
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
   get /api/v1/onboarding/prise-en-main/referents/: employe role
@@ -10350,6 +10370,7 @@ query_params:
   get /api/v1/trash/corbeille/export-xlsx/: depuis jusqua ordering restaures type
   get /api/v1/users/: ordering page page_size search
   get /api/v1/users/avatar-image/: key
+  get /api/v1/users/{id}/journal/: debut
   get /api/v1/uxviews/favoris/: ordering page page_size search
   post /api/v1/uxviews/favoris/{id}/reordonner/: ordering search
   get /api/v1/uxviews/saved-views/: ecran ordering page page_size search
@@ -11702,6 +11723,7 @@ components:
 - DossierImportRequest
 - DossierLien
 - DossierNoterRequestRequest
+- DossierNouveauLien
 - DossierOnboardingFournisseur
 - DossierOnboardingFournisseurRequest
 - DossierOnboardingFournisseurStatutEnum
@@ -11762,6 +11784,7 @@ components:
 - EnvoiRapport
 - EnvoiRapportStatutEnum
 - EnvoiResume
+- EnvoiSuivi
 - EnvoiWhatsapp
 - EnvoisClients
 - EnvoyerEmailCorpsRequest
@@ -12101,6 +12124,8 @@ components:
 - GeofenceAlert
 - GesteChargerCorpsRequest
 - GesteChargerLigneRequest
+- GesteClientBureau
+- GesteEnum
 - GesteLieu
 - GesteRendreCorpsRequest
 - GesteRendreLigneEtatEnum
@@ -12211,6 +12236,8 @@ components:
 - JournalAuditPersonne
 - JournalAuditSection
 - JournalAuditSections
+- JournalDuCompte
+- JournalDuCompteLigne
 - KbArticle
 - KbArticleRequest
 - KindActiviteEnum
@@ -12260,6 +12287,7 @@ components:
 - LeadTag
 - LeadTagRequest
 - LeadgenAbonnement
+- LectureRequest
 - LegalHold
 - LettrerGrIrRequeteRequest
 - LeverReserveRequeteRequest
@@ -13392,6 +13420,7 @@ components:
 - PickListLigneRequest
 - PickListRequest
 - PickListStatutEnum
+- PieceAttendue
 - PieceConsommee
 - PieceDeposee
 - PieceDuDossierDeRemise
@@ -13467,6 +13496,7 @@ components:
 - PortailCreerTicketReponse
 - PortailFournisseurTableauDeBord
 - PortailFournisseurToken
+- PortailOuvrirAccesRequestRequest
 - PortailPartenaireTableauDeBord
 - PortailRapprocherRequestRequest
 - PortailRefusDemandeRequestRequest
@@ -14312,6 +14342,11 @@ components:
 - SubventionDossierStatutEnum
 - SuggererCreneauRequeteRequest
 - SuiteAbimeEnum
+- SuiviCloche
+- SuiviDesEnvois
+- SuiviEmail
+- SuiviPush
+- SuiviReprise
 - SupprimerLigneConsommationRequeteRequest
 - SupprimerMemoRequeteRequest
 - SupprimerPhotoRequeteRequest
