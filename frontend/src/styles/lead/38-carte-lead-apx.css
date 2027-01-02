@@ -127,8 +127,9 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  /* L5F-176 — « Casablanca · Résidentiel · 6,5 kWc » passe à la ligne au lieu d'être coupé. */
+  overflow-wrap: anywhere;
 }
 
 /* ---- L3 ---- */

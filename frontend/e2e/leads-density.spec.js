@@ -840,6 +840,7 @@ for (const cas of [
             telephone: '+212600010100', whatsapp: '+212600010100',
             is_archived: false, perdu: false, relance_date: null,
             next_activity: cas.vue === 'liste' || i % 2 ? { state: 'planned', summary: 'Relance commerciale', due_date: '2099-12-01' } : null, prochaine_touche_at: null,
+            type_installation: null, taille_souhaitee_kwc: null, societe: '',
           }))
           Object.assign(corps, { count: 30, next: null })
         }
@@ -897,3 +898,66 @@ for (const width of [358, 390]) {
     })
   })
 }
+
+// L5F-176 — ville, type et puissance se lisent en entier sur la carte.
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+  test.describe(`Carte, ${viewport.width} px : rien de coupé`, () => {
+    test.use({ viewport })
+
+    test('« Casablanca · Résidentiel · 6,5 kWc » entier', async ({ page }) => {
+      await page.route(/\/crm\/leads\/\?/, async (route) => {
+        const reponse = await route.fetch()
+        const corps = await reponse.json()
+        corps.results = (corps.results ?? []).map((l) => ({
+          ...l, ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
+        }))
+        Object.assign(corps, { count: corps.results.length, next: null })
+        await route.fulfill({ response: reponse, json: corps })
+      })
+      await ouvrirLeads(page, 'kanban')
+      const lieu = page.locator('.kb-card-lieu').first()
+      await expect(lieu).toContainText('6,5')
+      expect(await lieu.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true)
+    })
+  })
+}
+
+// L5F-168 — les cinq gestes du « ⋯ » et « Plein écran », au clavier seul.
+test.describe('Les cinq gestes au clavier', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  const choisir = async (page, bouton, entree) => {
+    await bouton.focus()
+    await page.keyboard.press('Enter')
+    const choix = page.getByRole('menuitem', { name: entree })
+      .or(page.getByRole('menuitemcheckbox', { name: entree })).first()
+    await expect(choix).toBeVisible()
+    for (let i = 0; i < 12 && !(await choix.evaluate((e) => e === document.activeElement)); i += 1) {
+      await page.keyboard.press('ArrowDown')
+    }
+    await expect(choix).toBeFocused()
+    await page.keyboard.press('Enter')
+  }
+
+  test('saisie express, import, doublons, export, plein écran', async ({ page }) => {
+    await ouvrirLeads(page, 'kanban')
+    await expect(page.locator('article.kb-card').first()).toBeVisible()
+    const plus = page.getByRole('button', { name: /^Autres actions de la liste/ })
+    for (const entree of ['Saisie express', 'Importer', /^Chercher les doublons/]) {
+      await choisir(page, plus, entree)
+      const fenetre = page.getByRole('dialog')
+      await expect(fenetre, String(entree)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(fenetre, String(entree)).toHaveCount(0)
+    }
+    const fichier = page.waitForEvent('download')
+    await choisir(page, plus, 'Exporter')
+    await fichier
+    await choisir(page, page.getByRole('button', { name: /Autres vues/ }), /Plein écran/)
+    await expect(page.locator('.lp-page--fullscreen')).toBeVisible()
+    // Tant que le menu se ferme, Échap est pour lui.
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.lp-page--fullscreen')).toHaveCount(0)
+  })
+})
