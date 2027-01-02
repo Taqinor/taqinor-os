@@ -58,7 +58,7 @@ afterEach(() => { delete window.matchMedia })
 describe('Ce que vos clients reçoivent', () => {
   it('montre une ligne par envoi du serveur, avec son état', async () => {
     monter()
-    await screen.findByText('Ce que vos clients reçoivent')
+    await screen.findByTestId('envoi-livraison')
     expect(screen.getAllByTestId(/^envoi-/)).toHaveLength(EXEMPLE.envois.length)
     expect((await ligne('rappel_rendez_vous')).getByRole('switch')).toBeChecked()
     expect((await ligne('releve_mensuel')).getByText('Coupé')).toBeInTheDocument()
@@ -67,7 +67,7 @@ describe('Ce que vos clients reçoivent', () => {
 
   it('un interrupteur par message que le serveur sait couper, jamais sur le code de signature', async () => {
     monter()
-    await screen.findByText('Ce que vos clients reçoivent')
+    await screen.findByTestId('envoi-livraison')
     expect(screen.getAllByRole('switch')).toHaveLength(EXEMPLE.envois.filter(e => e.interrupteur).length)
     const code = await ligne('code_signature_devis')
     expect(code.queryByRole('switch')).toBeNull()
@@ -105,7 +105,7 @@ describe('Ce que vos clients reçoivent', () => {
   it('sans le droit de modifier, les interrupteurs se lisent seulement', async () => {
     droit.modifier = false
     monter()
-    await screen.findByText('Ce que vos clients reçoivent')
+    await screen.findByTestId('envoi-livraison')
     screen.getAllByRole('switch').forEach(b => expect(b).toBeDisabled())
   })
 
@@ -140,7 +140,7 @@ describe('Ce que vos clients reçoivent', () => {
     parametresApi.getEnvoisClients.mockRejectedValueOnce(new Error('panne'))
     monter()
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Ce que vos clients reçoivent')).toBeInTheDocument()
+    expect(await screen.findByTestId('envoi-livraison')).toBeInTheDocument()
   })
 })
 

@@ -34,7 +34,7 @@ function DerniersChangements() {
   if (!permis) return null
   return (
     <Card data-testid="derniers-changements">
-      <CardContent className="flex flex-col pt-4">
+      <CardContent className="flex flex-col pt-4 sm:pt-5">
         <h3 className="border-b border-border pb-2 text-sm font-semibold text-foreground">Derniers changements</h3>
         <EchecLecture erreur={erreur} onRetry={() => setEssai(n => n + 1)} />
         {!erreur && lignes.length === 0 && (
@@ -43,13 +43,13 @@ function DerniersChangements() {
         {lignes.map(l => (
           <div key={l.id} className="border-b border-border py-2">
             <p className="text-[13px] font-medium text-foreground">{l.reglage}</p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-xs text-muted-foreground first-letter:uppercase">
               {[l.qui, jourParle(l.timestamp)].filter(Boolean).join(', ')}
               {l.apres && ` : ${l.apres}`}
             </p>
           </div>
         ))}
-        <Link to="/parametres/journal" className="inline-flex items-center pt-2 text-[13px] font-medium text-primary underline max-md:min-h-11">
+        <Link to="/parametres/journal" className="inline-flex items-center pt-2 text-[13px] font-medium text-foreground underline max-md:min-h-11">
           Voir tout le journal
         </Link>
       </CardContent>
@@ -81,7 +81,7 @@ function Resultat({ r, premier, onOuvrir }) {
 export default function AccueilReglages({ search, setSearch, resultats, onOuvrir, profile, peutRegler }) {
   const cherche = search.trim().length >= 2
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
       <Card>
         <CardContent className="pt-4 sm:pt-5">
           <h2 className="mb-3 font-display text-xl font-bold tracking-tight text-foreground">Quel réglage cherchez-vous ?</h2>

@@ -40,7 +40,7 @@ import {
 import SettingsSidebar from './SettingsSidebar'
 import { useMenuReglages } from './menuReglages'
 import AccueilReglages from './AccueilReglages'
-import { ValeursAvant } from './valeursAvant'
+import { ErreursChamps, ValeursAvant, erreursDeReponse } from './valeursAvant'
 import { estUnReglage, lireReglage } from './valeursReglages'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import OnboardingSection from './OnboardingSection'
@@ -982,6 +982,8 @@ export default function ParametresEntreprise() {
     ? listerChangements(initialSnapshot, form, libelles)
       .map(c => (SANS_VALEUR.includes(c.cle) ? { ...c, avant: null, apres: null } : c))
     : []
+  // Ces deux champs disent déjà leur refus eux-mêmes, à côté de leur détail.
+  const { payment_terms: _pt, [CHAMP_ECART_RECETTE]: _er, ...erreursProfil } = erreursDeReponse(error)
   const valeursAvant = Object.fromEntries(changements.map(c => [c.cle, c.avant]))
 
   // Tout l'état + tous les handlers passés tels quels aux sections. Chaque
@@ -1171,6 +1173,7 @@ export default function ParametresEntreprise() {
               : 'Lecture seule : votre rôle ne porte pas le droit « Modifier les paramètres ».'}
           </p>
         )}
+        <ErreursChamps.Provider value={erreursProfil}>
         <ValeursAvant.Provider value={valeursAvant}>
         <form noValidate onSubmit={handleSave} className="flex flex-col gap-[1.1rem]">
           {/* APAR38 — `fieldset disabled` : tous les contrôles d'écriture de
@@ -1259,6 +1262,7 @@ export default function ParametresEntreprise() {
           </fieldset>
         </form>
         </ValeursAvant.Provider>
+        </ErreursChamps.Provider>
         {/* N96 — hors du <form> : Chrome n'envoie pas un formulaire imbriqué (la
             page se rechargeait), et chacun change son mot de passe. */}
         {tab === 'securite_compte' && <SecuriteCompteSection />}

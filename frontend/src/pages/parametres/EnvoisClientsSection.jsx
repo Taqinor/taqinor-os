@@ -6,7 +6,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { Send } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { Badge, Button, Input, Switch } from '../../ui'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
@@ -14,7 +13,7 @@ import { toast } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
-import { CarteSection, ChargementCarte, Field, SectionTitle } from './peComponents'
+import { CarteSection, ChargementCarte, Field } from './peComponents'
 import EchecLecture from './EchecLecture'
 import { ApercuEmail } from './EmailApercu'
 import useBrouillonGarde from './useBrouillonGarde'
@@ -123,7 +122,9 @@ function ApercuEnvoi({ modeles }) {
       )}
       <div>
         <ApercuEmail key={modele.cle} modele={modele}
-          intro="Ce que le client reçoit. Le nom, la référence et les liens sont des exemples." />
+          intro={modele.corps_modifiable === false
+            ? 'Le sujet que le client reçoit. Le texte suit celui du message WhatsApp du même rappel.'
+            : 'Ce que le client reçoit. Le nom, la référence et les liens sont des exemples.'} />
       </div>
     </div>
   )
@@ -156,7 +157,7 @@ function DetailEnvoi({ envoi, modeles, children }) {
   )
 }
 
-function LigneEnvoi({ envoi, choisi, onChoisir, onRegle, children }) {
+function LigneEnvoi({ envoi, emailBranche, choisi, onChoisir, onRegle, children }) {
   const etat = ETATS[envoi.etat] ?? { libelle: 'État inconnu', tone: 'neutral' }
   return (
     <li data-testid={`envoi-${envoi.cle}`}
@@ -171,11 +172,13 @@ function LigneEnvoi({ envoi, choisi, onChoisir, onRegle, children }) {
           </button>
           {envoi.etat !== 'en_marche' && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-foreground">
-              <Badge tone={etat.tone}>{etat.libelle}</Badge> {envoi.raison}
+              <Badge tone={etat.tone}>{etat.libelle}</Badge>
+              {/* « L'envoi n'est pas branché » est dit une fois, en haut de la page. */}
+              {(emailBranche || envoi.etat !== 'impossible' || envoi.canal !== 'E-mail') && envoi.raison}
             </p>
           )}
         </div>
-        <span className="w-36 shrink-0 text-xs text-muted-foreground max-sm:hidden">{envoi.destinataire}</span>
+        <span className="w-28 shrink-0 text-xs text-muted-foreground max-sm:hidden">{envoi.destinataire}</span>
         <div className="flex w-20 shrink-0 justify-center text-center text-xs text-muted-foreground">
           {envoi.interrupteur
             ? <InterrupteurEnvoi envoi={envoi} onRegle={onRegle} /> : sansInterrupteur(envoi)}
@@ -219,26 +222,30 @@ export default function EnvoisClientsSection() {
   )
 
   return (
-    <div className={large ? 'grid grid-cols-[minmax(0,1fr)_19rem] items-start gap-4' : ''}>
+    <div className={large ? 'grid grid-cols-[minmax(0,1fr)_17.5rem] items-start gap-4' : ''}>
       <CarteSection>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <SectionTitle label="Ce que vos clients reçoivent" icon={<Send className="size-4" />} />
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           <Badge tone={branche ? 'success' : 'warning'}>
             {branche ? 'Envoi des e-mails en marche' : 'Envoi des e-mails non branché'}
           </Badge>
         </div>
+        {!branche && (
+          <p className="mb-2 text-sm text-foreground">
+            Aucun e-mail ne part aujourd’hui : l’envoi se branche sur le serveur, pas ici.
+          </p>
+        )}
         <p className="mb-3 text-sm text-muted-foreground">
           L’application peut envoyer ces {envois.length} messages d’elle-même.
           En marche aujourd’hui : {enMarche}. Coupez ceux que vous ne voulez pas.
         </p>
         <div aria-hidden="true" className="flex gap-3 px-2 pb-1.5 text-xs font-semibold text-muted-foreground max-sm:hidden">
           <span className="flex-1">Message, et quand</span>
-          <span className="w-36 shrink-0">À qui</span>
+          <span className="w-28 shrink-0">À qui</span>
           <span className="w-20 shrink-0 text-center">En marche</span>
         </div>
         <ul className="m-0 list-none p-0">
           {envois.map(envoi => (
-            <LigneEnvoi key={envoi.cle} envoi={envoi} onRegle={setDonnees} choisi={choisi?.cle === envoi.cle}
+            <LigneEnvoi key={envoi.cle} envoi={envoi} emailBranche={branche} onRegle={setDonnees} choisi={choisi?.cle === envoi.cle}
                         onChoisir={() => setCleChoisie(!large && choisi?.cle === envoi.cle ? null : envoi.cle)}>
               {!large && choisi?.cle === envoi.cle && detail}
             </LigneEnvoi>

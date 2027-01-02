@@ -180,10 +180,12 @@ export const SAVE_MODEL_BY_TAB = {
   leads: 'form',
   devis: 'form',
   avance: 'form',
+  envois: 'tout_de_suite',
 }
 export const SAVE_MODEL_HINTS = {
   form:    'Le bouton « Enregistrer » apparaît en bas de l’écran dès que vous modifiez un réglage.',
-  section: 'Cet onglet s’enregistre section par section, dans la page elle-même.',
+  section: 'Chaque bloc de cet écran s’enregistre à part, avec son propre bouton.',
+  tout_de_suite: 'Un interrupteur s’enregistre dès que vous le touchez.',
   guide:   'Onglet d’assistance — aucun réglage à enregistrer ici.',
 }
 export function saveModelForTab(tab) {

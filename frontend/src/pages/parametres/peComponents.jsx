@@ -2,7 +2,7 @@
 // Restylées sur le système de design (@/ui — Groupe G) tout en conservant
 // EXACTEMENT le même rendu fonctionnel, les mêmes libellés et le même
 // comportement (J48). Aucun réglage, aucun appel API n'est ajouté ni retiré.
-import { Children, useContext, useEffect, useRef, useState } from 'react'
+import { Children, cloneElement, isValidElement, useContext, useEffect, useId, useRef, useState } from 'react'
 import { Trash2, Pencil, Plus, X, ImageOff, UploadCloud } from 'lucide-react'
 import {
   Card, CardContent, Label, Input, Button, IconButton, Spinner, EmptyState,
@@ -12,7 +12,7 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 import { PhraseLectureSeule } from './SectionEnregistrement'
-import { ValeursAvant } from './valeursAvant'
+import { ErreursChamps, ValeursAvant } from './valeursAvant'
 
 // ── SVG helper ────────────────────────────────────────────────────────────────
 // Conservé : les icônes de titre de section sont passées en tracés SVG bruts
@@ -109,13 +109,29 @@ function ModifieAvant({ champ }) {
   )
 }
 
+/** Le refus du serveur pour `champ`, sous son contrôle. */
+export function ErreurChamp({ champ, id }) {
+  const phrase = useContext(ErreursChamps)?.[champ]
+  if (!phrase) return null
+  return <p id={id} role="alert" data-testid={`erreur-${champ}`} className="text-xs text-destructive">{phrase}</p>
+}
+
 // TP-26 — `aide` : l'explication SOUS le champ, pour garder un libellé court.
-export function Field({ label, required, htmlFor, aide, children }) {
+// `champ` : le nom du réglage côté serveur ; à défaut, le `name` du contrôle.
+export function Field({ label, required, htmlFor, aide, champ, children }) {
+  const erreurs = useContext(ErreursChamps)
+  const idErreur = useId()
+  const nom = champ ?? Children.toArray(children).find(c => c?.props?.name)?.props.name
+  const refuse = Boolean(nom && erreurs?.[nom])
+  // Le contrôle refusé le dit aussi à un lecteur d'écran.
+  const relie = refuse && isValidElement(children)
+    ? cloneElement(children, { 'aria-invalid': true, 'aria-describedby': idErreur }) : children
   return (
     <div className="flex flex-col gap-1.5">
       {label && <Label htmlFor={htmlFor} required={required}>{label}</Label>}
-      {children}
-      <ModifieAvant champ={Children.toArray(children).find(c => c?.props?.name)?.props.name} />
+      {relie}
+      {refuse && <ErreurChamp champ={nom} id={idErreur} />}
+      <ModifieAvant champ={nom} />
       {aide && <p className="text-[11px] text-muted-foreground">{aide}</p>}
     </div>
   )

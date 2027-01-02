@@ -22,6 +22,8 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
   const boutonRef = useRef(null)
   const panneauId = useId()
   const courante = groups.flatMap(g => g.tabs).find(t => t.key === activeTab)?.label
+    // Un écran ouvert d'ailleurs que de ce menu (l'export, par exemple).
+    ?? 'Menu des réglages'
   // Fermée = bureau ou rien à faire : ni focus ni défilement.
   const refermer = () => {
     if (!ouvert) return

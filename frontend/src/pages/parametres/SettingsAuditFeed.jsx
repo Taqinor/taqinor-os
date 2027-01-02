@@ -12,7 +12,7 @@ import { jourParle } from './jourParle'
 import { Button, EmptyState, Spinner } from '../../ui'
 import EchecLecture from './EchecLecture'
 
-const COLONNES = 'grid gap-1 sm:grid-cols-[9rem_8rem_1fr_1fr] sm:gap-3'
+const COLONNES = 'grid gap-1 sm:grid-cols-[7.5rem_6.5rem_minmax(0,1.4fr)_minmax(0,1fr)] sm:gap-3'
 
 function AvantApres({ row }) {
   if (row.note) return <span className="text-muted-foreground">{row.note}</span>
@@ -107,7 +107,7 @@ export default function SettingsAuditFeed({
               })}
               className={`${COLONNES} rounded-md border px-3 py-2 text-left text-[13px] ${
                 choisie === row.id ? 'border-primary' : 'border-border'}`}>
-              <span className="text-muted-foreground">{jourParle(row.timestamp)}</span>
+              <span className="block text-muted-foreground first-letter:uppercase">{jourParle(row.timestamp)}</span>
               <span className="text-foreground">{row.qui || row.user_nom || '—'}</span>
               <span>
                 <strong className="block font-medium text-foreground">

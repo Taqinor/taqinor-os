@@ -49,7 +49,7 @@ export function PhrasePortee({ section, className = '' }) {
 export function BarreEnregistrement({ children }) {
   return (
     <div data-testid="barre-enregistrement"
-      className="sticky bottom-[-2.5rem] max-[768px]:bottom-[calc(-4.5rem-max(0.9rem,env(safe-area-inset-bottom)))] z-[var(--z-sticky)] flex flex-wrap items-center gap-2 border-t border-border bg-background py-2">
+      className="sticky bottom-[-2.5rem] max-[768px]:bottom-[calc(-4.5rem-max(0.9rem,env(safe-area-inset-bottom)))] z-[var(--z-sticky)] flex flex-wrap items-center gap-2 border-t border-border bg-background px-1 py-2 max-sm:[&>button]:flex-1">
       {children}
     </div>
   )
@@ -67,7 +67,7 @@ export function ResumeChangements({ changements = [] }) {
   if (!n) return null
   const nomme = changements.find(c => c.nom)
   return (
-    <div data-testid="resume-changements" className="min-w-0 flex-1 basis-52 text-sm">
+    <div data-testid="resume-changements" className="min-w-0 flex-1 basis-52 text-sm max-sm:basis-full">
       <p className="font-medium text-foreground">
         {n === 1 ? '1 changement pas encore enregistré' : `${n} changements pas encore enregistrés`}
       </p>
