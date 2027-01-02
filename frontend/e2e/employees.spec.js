@@ -29,8 +29,9 @@ test('E8: create + edit an employee, upload a photo, reach password reset', asyn
   const row = page.locator('tr', { hasText: username })
   await expect(row).toBeVisible()
 
-  // Edit.
-  await row.getByRole('button', { name: 'Modifier' }).click()
+  // Edit — sur une invitation, la ligne montre « Renvoyer » et « Copier » ; le reste est dans son menu.
+  await row.getByRole('button', { name: "Plus d'actions sur la ligne" }).click()
+  await page.getByRole('menuitem', { name: 'Modifier' }).click()
   const modal = page.getByRole('dialog', { name: /^Employé — / })
   await expect(modal.getByRole('heading', { name: new RegExp(`Employé — ${username}`) })).toBeVisible()
 
