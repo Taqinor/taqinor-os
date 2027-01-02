@@ -19,8 +19,8 @@ puis accueil). RIEN de ce code n'est sur `main`.
 | 7e envois, créances, « Mes rapports » (D12, D16, D23) | `l5-reporting/lot7e-envois` : à fusionner dans la campagne dès l'accord de Reda sur la migration `0030` (deux dates facultatives sur l'historique des envois, deux valeurs de listes de choix ; rien de supprimé) |
 
 **Preuves du lot 7, jouées EN LOCAL.** Serveur, sur la tête de 7e (campagne comprise), tout `apps.reporting` et les tests des autres apps
-qui s'en servent : 2 091 joués, 2 échecs : `semantic test_ca_net_d_avoirs` (suite voulue de D3, tâche L5F953 chez son propriétaire :
-**la CI sera rouge tant qu'elle n'est pas faite**) et `adsengine test_backlog_drop_asset` (exige MinIO, absent ici). Écrans : 200 tests
+qui s'en servent : 2 091 joués, 2 échecs : `semantic test_ca_net_d_avoirs` (aligné depuis, le 02/01/2027, voir
+« Test d'un autre module aligné ») et `adsengine test_backlog_drop_asset` (exige MinIO, absent ici). Écrans : 200 tests
 verts. Couches : 23 contrats tenus. Gardes : aucun rouge de plus que `main` ici. Regard du matin, « Mes chiffres » et paquet vus à 1440 et 390, clair et sombre,
 sur l'échantillon du contrat : aucun débordement, aucun défaut d'accessibilité. Envoi programmé créé puis lancé dans le navigateur
 sur une base de démonstration : période et motif justes ; aucun courrier réel (pas de clé d'envoi).
@@ -28,6 +28,12 @@ sur une base de démonstration : période et motif justes ; aucun courrier réel
 **Fusion de `origin/main` le 02/01/2027** (`e9e648d01f`) : conflits seulement dans deux fichiers générés (empreinte CODEMAP, compteur du
 schéma d'API), régénérés. Rejoué ensuite sur la tête de 7e : 2 091 tests serveur, les deux mêmes échecs ; 241 tests d'écran verts ; couches et
 gardes comme avant ; les huit écrans ouverts dans le navigateur sur la base de démonstration, aucune erreur de console ni réponse 4xx/5xx.
+
+**Test d'un autre module aligné (02/01/2027, demande du bureau).** Fichier : `backend/django_core/apps/semantic/tests_ntdata11_seed.py`,
+`test_ca_net_d_avoirs`. Valeur changée : `ca_attente` du tableau de bord, 8 000 → 9 600, plus une assertion « base TTC ». Pourquoi :
+c'est « En attente », pas le CA. D3 en fait l'encours de la balance âgée, TTC : facture de 12 000 TTC moins avoir de 2 400 TTC =
+9 600 ; l'ancien 8 000 était le même reste en HT. Le CA net d'avoirs HT (`ca_ht`) reste attendu à 8 000. Aucun code produit de
+`apps.semantic` n'est touché. Reste à faire dans L5F953 : les libellés (cockpit mobile, manuel du copilote).
 
 **Gestes à jouer à l'écran par le bureau** (ERP d'essai, 1440 et 390 px, clair et sombre ; une capture par point ; les points 10 à 14
 exigent la branche 7e). « Joué ici » = vu sur la base de démonstration, presque vide : le bureau les rejoue sur la copie anonymisée.
@@ -177,3 +183,4 @@ Voir la dernière ligne du journal ci-dessous.
 - 01/01/2027 — décisions D1 à D23 reçues par le bureau ; lot 7 construit, relu par un agent neuf, corrigé ; 7e tenu sur sa branche.
 - 02/01/2027 — `origin/main` fusionné dans la campagne et dans 7e, tests rejoués ; gestes d'écran écrits pour le bureau. Le bureau rapporte l'accord de Reda
   sur la migration `0030` ; la fusion de 7e attend encore sa confirmation dans cette session.
+- 02/01/2027 — test `semantic test_ca_net_d_avoirs` aligné sur D3 (encours TTC).
