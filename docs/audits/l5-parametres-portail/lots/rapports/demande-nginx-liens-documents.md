@@ -12,6 +12,8 @@ Motif à ajouter aux côtés de celui des chantiers, pour l'adresse **et** le Re
 ((?:/|%2[Ff])ged(?:/|%2[Ff])(?:public|partage|depot|signature|signataire)(?:/|%2[Ff]))[A-Za-z0-9_-]{16,}
 ```
 
+Dans une `map` de nginx, ce motif se met **entre guillemets** : il contient des accolades.
+
 | Fichier | Endroit |
 |---|---|
 | `backend/nginx/nginx.conf` | les `map` qui donnent `$requete_sans_lien` et `$referent_sans_lien` |
