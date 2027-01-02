@@ -439,10 +439,15 @@ def _poser_jour(champs, alertes, par_type, ctx):
         champs['jour_prevu'] = jour.valeur.isoformat()
 
 
+def _nuit_qui_suit(heure, moment):
+    """« ce soir à 1h » : de 0 à 4 h après « soir », c'est la nuit qui suit (sauf am/pm écrit)."""
+    return moment is not None and moment[0] == 'soir' and heure.h <= 4 and not heure.explicite
+
+
 def _heure_avec_moment(heure, moment):
     """« ce soir 9h » : un moment après-midi/soir ajoute 12 h à une heure 1-11 (§1.4)."""
     if (moment is not None and moment[0] in ('apres_midi', 'soir') and 1 <= heure.h <= 11
-            and not heure.explicite):
+            and not heure.explicite and not _nuit_qui_suit(heure, moment)):
         return heure.en_time(12)
     return heure.en_time()
 
@@ -468,7 +473,11 @@ def _poser_heure_moment(champs, alertes, par_type, ctx):
     t = _heure_avec_moment(heure.valeur, cle_moment)
     champs['heure_debut'] = _hhmm(t)
     champs['moment'] = moment_de(t)
-    if 'jour_prevu' not in champs:
+    if _nuit_qui_suit(heure.valeur, cle_moment) and 'recurrence' not in champs:
+        pose = champs.get('jour_prevu')
+        jour = date.fromisoformat(pose) if pose else ctx.aujourdhui
+        champs['jour_prevu'] = (jour + timedelta(days=1)).isoformat()
+    elif 'jour_prevu' not in champs:
         champs['jour_prevu'] = _jour_de_l_heure(t, cle_moment, ctx, alertes).isoformat()
     elif champs['jour_prevu'] == ctx.aujourdhui.isoformat() and _passee(t, ctx):
         alertes.append(AlerteSaisie.HEURE_PASSEE.value)

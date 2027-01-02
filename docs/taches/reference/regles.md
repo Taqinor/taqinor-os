@@ -105,7 +105,8 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
   « du » quitte le titre avec lui (« à 8h du soir » → 20:00).
 - **midi / noon** : lus seulement après « à / at » ou juste après un jeton `jour`.
 - **Heure et moment** : un moment `apres_midi` ou `soir` (posé par la phrase) ajoute 12 h à une heure 1-11
-  (« ce soir 9h » → 21:00). L'heure prime ensuite : `moment` = dérivé de l'heure (< 12 h `matin`, < 18 h
+  (« ce soir 9h » → 21:00). Sauf après `soir` une heure de 0 à 4 h sans am/pm : c'est la nuit qui suit, sans
+  +12 h (§1.6.2). L'heure prime ensuite : `moment` = dérivé de l'heure (< 12 h `matin`, < 18 h
   `apres_midi`, sinon `soir`, invariant 15) même si la phrase disait autre chose.
 - **Frontières** : `#`, `/`, `%`, `!` n'ouvrent un jeton qu'en début de mot ; `!!`/`!!!` ne doivent pas être suivis
   d'un `!`.
@@ -129,6 +130,8 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 2. `heure` sans jour : J si heure > maintenant (strictement), sinon J+1 + alerte `heure_passee` ; si le moment
    commence par ce/cet/this/tonight : J, et `heure_passee` si l'heure est passée. Avec un jour venu d'une
    récurrence ou d'un jeton : le jour ne bouge pas ; `heure_passee` si jour = J et heure ≤ maintenant.
+   Nuit qui suit (moment `soir`, heure 0-4 sans am/pm) : jour dit (ou J) + 1, sans `heure_passee`
+   (« ce soir à 1h » → demain 01:00) ; avec une récurrence, son jour ne bouge pas.
 3. `echeance` avec heure seule : même règle que 2 (J ou J+1). `echeance_heure` n'existe jamais sans `echeance`.
 4. `moment` dérivé de l'heure quand une heure est posée (§1.4).
 5. `rappel` : avec sa propre date → `{jour, heure}` absolu ; sans date et `jour_prevu` posé → `{ancre:"jour_prevu",
@@ -311,6 +314,9 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D4 | Pay rent on the 1st of every month | Pay rent | 01/12 | | | | 0 | mensuel J=1 |
 | D5 | Rappeler Karim à 8h du soir | Rappeler Karim | 17/11 | 20:00 · soir | | | 0 | « du soir » collé à l'heure |
 | D6 | Dîner 9h du soir | Dîner | 17/11 | 21:00 · soir | | | 0 | |
+| D8 | Sauvegarde ce soir à 1h | Sauvegarde | 18/11 | 01:00 · matin | | | 0 | la nuit qui suit, sans `heure_passee` |
+| D9 | Sauvegarde ce soir à 0h30 | Sauvegarde | 18/11 | 00:30 · matin | | | 0 | |
+| D9a | Sauvegarde lundi soir à 1h | Sauvegarde | 24/11 | 01:00 · matin | | | 0 | la nuit de lundi à mardi |
 
 Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**, puis les phrases ajoutées depuis (R6, D).
 

@@ -212,6 +212,13 @@ LIGNES = [
      {'jour_prevu': j(17), 'heure_debut': '20:00', 'moment': 'soir'}),
     ('D6', 'Dîner 9h du soir', 'Dîner',
      {'jour_prevu': j(17), 'heure_debut': '21:00', 'moment': 'soir'}),
+    # ATCH36 — une heure de 0 à 4 h après « soir » est la nuit qui suit
+    ('D8', 'Sauvegarde ce soir à 1h', 'Sauvegarde',
+     {'jour_prevu': j(18), 'heure_debut': '01:00', 'moment': 'matin'}),
+    ('D9', 'Sauvegarde ce soir à 0h30', 'Sauvegarde',
+     {'jour_prevu': j(18), 'heure_debut': '00:30', 'moment': 'matin'}),
+    ('D9a', 'Sauvegarde lundi soir à 1h', 'Sauvegarde',
+     {'jour_prevu': j(24), 'heure_debut': '01:00', 'moment': 'matin'}),
 ]
 
 
