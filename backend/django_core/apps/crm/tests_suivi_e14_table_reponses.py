@@ -1022,6 +1022,29 @@ class AppelFermeAvecIssueTests(_Effets):
                     [e.cle for e in lead.relance_etapes.filter(
                         statut=_A_FAIRE)], ['infos_devis'])
 
+    def test_annuler_client_joint_sur_un_signal_defait_tout(self):
+        """D-SUIVI-28 — le signal redevient à faire sans issue, la suite née
+        du geste disparaît, l'étape de la fiche revient ; l'issue reste exigée."""
+        for libelle in TOUCHES_SIGNAL.values():
+            with self.subTest(libelle=libelle):
+                lead, etape = self._signal(libelle)
+                Lead.objects.filter(pk=lead.pk).update(stage=stages.NEW)
+                avant = list(lead.relance_etapes.order_by('pk').values_list(
+                    'pk', 'cle', 'statut', 'outcome', 'due_at'))
+                resp = self._post(etape, 'fait', {'outcome': 'joint'})
+                self.assertEqual(resp.status_code, 200, resp.data)
+                lead.refresh_from_db()
+                self.assertEqual(lead.stage, stages.CONTACTED)
+                resp = self._post(etape, 'annuler')
+                self.assertEqual(resp.status_code, 200, resp.data)
+                lead.refresh_from_db()
+                self.assertEqual(lead.stage, stages.NEW)
+                self.assertEqual(avant, list(
+                    lead.relance_etapes.order_by('pk').values_list(
+                        'pk', 'cle', 'statut', 'outcome', 'due_at')))
+                self._assert_refusee_sans_issue(
+                    etape, self._post(etape, 'fait'))
+
     def test_le_signal_ecrit_et_les_taches_restent_libres(self):
         """D-SUIVI-28 — un signal posé en WhatsApp n'est pas un appel ; les
         tâches (devis, devis modifié) gardent leur « Fait » sans issue."""
