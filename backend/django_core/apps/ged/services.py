@@ -1356,8 +1356,8 @@ def assembler_photos_pdf(images_bytes):
             if img.mode != 'RGB':
                 img = img.convert('RGB')
             pages.append(img)
-    except UnidentifiedImageError as exc:
-        raise ValueError("Une des photos est illisible (format non supporté).") from exc
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+        raise ValueError("Une des photos est illisible ou trop grande.") from exc
 
     buf = io.BytesIO()
     first, rest = pages[0], pages[1:]
@@ -1445,28 +1445,6 @@ def parser_csv_metadonnees(csv_text):
     return lignes
 
 
-def _zip_entries(zip_bytes):
-    """GED32 — Dictionnaire {nom_entrée: octets} d'un ZIP (stdlib `zipfile`).
-
-    Ignore les répertoires. Renvoie {} si `zip_bytes` est vide/invalide (jamais
-    d'erreur — un import sans zip reste possible)."""
-    import io
-    import zipfile
-
-    entries = {}
-    if not zip_bytes:
-        return entries
-    try:
-        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-            for info in zf.infolist():
-                if info.is_dir():
-                    continue
-                entries[info.filename] = zf.read(info.filename)
-    except (zipfile.BadZipFile, OSError):
-        return {}
-    return entries
-
-
 def importer_en_masse(*, company, folder, lignes, zip_bytes=None,
                       created_by=None, valider_custom=None):
     """GED32 — Import en masse de documents depuis des métadonnées (+ZIP optionnel).
@@ -1486,7 +1464,8 @@ def importer_en_masse(*, company, folder, lignes, zip_bytes=None,
 
     Renvoie `{'documents': [...], 'erreurs': [{'ligne', 'detail'}], 'crees': n}`.
     """
-    entries = _zip_entries(zip_bytes)
+    from .fichiers_zip import FichiersZip
+    entries = FichiersZip(zip_bytes)
     documents = []
     erreurs = []
     for idx, ligne in enumerate(lignes or [], start=1):
@@ -1515,7 +1494,11 @@ def importer_en_masse(*, company, folder, lignes, zip_bytes=None,
                     'ligne': idx,
                     'detail': f"Fichier « {fichier} » absent du ZIP."})
                 continue
-            contenu_bytes = entries[fichier]
+            try:
+                contenu_bytes = entries.lire(fichier)
+            except ValueError as exc:
+                erreurs.append({'ligne': idx, 'detail': str(exc)})
+                continue
             mime = _guess_mime(fichier)
         document = create_document(
             company=company, folder=folder, nom=nom,
