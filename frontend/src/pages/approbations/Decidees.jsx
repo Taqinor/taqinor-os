@@ -3,7 +3,7 @@ import { Badge, Card, EmptyState, Spinner } from '../../ui'
 import { formatMAD } from '../../lib/format'
 import useVue from './useVue'
 import { EchecChargement } from './commun'
-import { aUnMontant, cleDe, jourEnMots, nomDe, titreDe } from './mots'
+import { aUnMontant, cleDe, ecritDe, jourEnMots, nomDe, titreDe } from './mots'
 
 /* Onglet « Décidées » : les décisions déjà prises (`?vue=decidees`, 60 jours
    côté serveur), dans l'ordre servi. Lecture seule. */
@@ -57,6 +57,7 @@ export default function Decidees() {
                 <span className="flex min-w-0 flex-1 basis-48 flex-col">
                   <span className="font-semibold">{titreDe(r)}</span>
                   <span className="text-sm text-muted-foreground">{detail}</span>
+                  {ecritDe(r) && <span className="text-sm">{ecritDe(r)}</span>}
                 </span>
                 {aUnMontant(r) && (
                   <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{formatMAD(r.montant)}</span>

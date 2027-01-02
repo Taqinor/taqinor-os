@@ -127,7 +127,8 @@ export default function Fiche({
     <Sheet open onOpenChange={(o) => { if (!o) onFermer() }}>
       <SheetContent
         side={mobile ? 'bottom' : 'right'}
-        className="gap-3 pb-0"
+        // « Fermer » mesure 24 px : sa zone de toucher passe à 44 px.
+        className="gap-3 pb-0 [&>[aria-label=Fermer]]:after:absolute [&>[aria-label=Fermer]]:after:-inset-2.5 [&>[aria-label=Fermer]]:after:content-['']"
         // La ligne vient d'être approuvée : le focus va à « Annuler ».
         onCloseAutoFocus={(e) => {
           const annuler = document.querySelector('[data-annuler]')

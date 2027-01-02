@@ -668,6 +668,17 @@
   white-space: nowrap;
 }
 
+@media (max-width: 768px) {
+  /* « 388 en retard (équipe) » passe sur deux lignes au lieu d'être coupé ; la
+     place est réservée sur la seule tuile qui peut les porter. */
+  .home-menu-tile-compte { white-space: normal; }
+  .home-menu-cell[data-app="crm"] .home-menu-tile-compte { min-height: 2rem; }
+  /* L'étoile et la poignée : zone de toucher élargie vers l'extérieur, sans
+     prendre l'icône, qui ouvre l'application. */
+  .home-menu-tile-pin::after,
+  .home-menu-tile-grip::after { content: ''; position: absolute; inset-block: 0; inset-inline: -0.4rem; }
+}
+
 /* L5 E10 — masquer / remettre la bande. */
 .home-menu-bande-masquer { min-height: 44px; color: var(--portal-fg-soft); }
 .home-menu-bande-remettre { min-height: 44px; margin-top: 4px; color: var(--portal-fg-soft); }

@@ -449,6 +449,13 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
         if debut and fin and fin < debut:
             raise ConflitEtat({  # ENF11 (nocturne 15/10) : règle croisée = 409
                 'date_fin': 'La date de fin précède la date de début.'})
+        # Même famille : deux champs qui se contredisent.
+        absent = (self.instance.delegant if self.instance
+                  else attrs.get('delegant') or self.context['request'].user)
+        if 'suppleant' in attrs and attrs['suppleant'] == absent:
+            raise ConflitEtat({
+                'suppleant': 'Le suppléant est une autre personne que celle '
+                             "qu'il remplace."})
         return attrs
 
     def update(self, instance, validated_data):

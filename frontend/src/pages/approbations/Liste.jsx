@@ -12,6 +12,8 @@ import {
    absente (ancien serveur) : la ligne reste décidable, le serveur tranche. */
 
 const decidable = (r) => r.peut_decider !== false
+// Ce que le serveur refuserait en lot ne se coche pas : il dit pourquoi.
+const cochable = (r) => decidable(r) && !r.motif_hors_lot
 
 function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
   const cle = cleDe(r)
@@ -24,7 +26,9 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
           <Checkbox
             className={`mt-0.5 ${CASE_TACTILE}`}
             aria-label={`Choisir ${titre}`}
-            checked={cochee}
+            checked={cochee && cochable(r)}
+            disabled={!cochable(r)}
+            title={r.motif_hors_lot || undefined}
             onCheckedChange={(v) => onCocher(v === true)}
           />
         ) : <span aria-hidden="true" className="size-4.5 shrink-0" />}
@@ -84,6 +88,9 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
         ) : r.motif_blocage ? (
           <p className="w-full text-sm text-muted-foreground md:w-auto md:max-w-xs">{r.motif_blocage}</p>
         ) : null}
+        {decidable(r) && r.motif_hors_lot && r.motif_hors_lot !== r.detail && (
+          <p className="w-full text-sm text-muted-foreground">{r.motif_hors_lot}</p>
+        )}
         {raison && <p role="alert" className="w-full text-sm text-destructive">{raison}</p>}
       </div>
     </Card>
@@ -94,7 +101,7 @@ export default function Liste({
   lignes, groupes, cochees, onCocher, actionsLot, occupee, onDecider, onOuvrir,
   attentes, onAnnuler, raisons,
 }) {
-  const choisissables = lignes.filter((r) => decidable(r) && !attentes[cleDe(r)])
+  const choisissables = lignes.filter((r) => cochable(r) && !attentes[cleDe(r)])
   const choisies = choisissables.filter((r) => cochees.has(cleDe(r)))
   const tout = choisissables.length > 0 && choisies.length === choisissables.length
 

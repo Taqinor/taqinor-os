@@ -140,3 +140,24 @@ class Wfl16InboxMasseTests(TestCase):
             'source': 'workflow', 'id': 999999, 'ok': False,
             'detail': 'Introuvable.',
         }])
+
+    def test_la_boite_dit_ce_qui_ne_passe_pas_en_lot(self):
+        """La propre demande du Directeur porte son motif ; celle d'un autre
+        n'en porte pas — la case « Tout cocher » s'y fie."""
+        from apps.roles.models import Role
+        directeur = User.objects.create_user(
+            username='wfl16_dir', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Directeur', est_systeme=True,
+                permissions=['roles_gerer', 'passe_outre_directeur']))
+        wf = _definition(self.company, 'wfl16-inbox-lot')
+        for cible, demandeur in zip(self.cibles, (directeur, self.user)):
+            core_workflow.demarrer_workflow(
+                wf, cible, self.company, user=demandeur, now=NOW)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}')
+        items = api.get(URL_MASSE.replace('decider-en-masse/', '')).data['items']
+        self.assertEqual(
+            {i['ma_demande']: i['motif_hors_lot'] for i in items},
+            {True: 'À décider seule, avec un motif.', False: None})

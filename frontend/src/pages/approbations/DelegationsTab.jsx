@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Trash2, UserCog } from 'lucide-react'
 import automationApi from '../../api/automationApi'
@@ -33,7 +33,9 @@ export default function DelegationsTab() {
   const palier = useSelector((s) => s.auth.role)
   const [delegations, setDelegations] = useState([])
   const [users, setUsers] = useState([])
-  const [choixRefuse, setChoixRefuse] = useState(false)
+  // La liste des comptes (`/users/`) est réservée à ces deux paliers : les
+  // autres ne la demandent pas, l'écran ne provoque aucun refus.
+  const peutChoisir = ['admin', 'responsable'].includes(palier)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [echec, setEchec] = useState(false)
@@ -42,32 +44,27 @@ export default function DelegationsTab() {
   const [periode, setPeriode] = useState({ du: '', au: '' })
   const { errors, setFromResponse, clearAll } = useServerFieldErrors()
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true)
     // Toutes les pages (fetchAllPages), jamais la seule page 1.
     return Promise.all([
       fetchAllPages((page, extra) => automationApi.getDelegations({ page, ...extra }).then((r) => r.data)),
-      // `/users/` est réservé aux responsables et administrateurs : son refus
-      // (403) ne doit pas masquer la liste des délégations.
-      fetchAllPages((page, extra) => api.get('/users/', { params: { page, ...extra } }).then((r) => r.data))
-        .catch((err) => {
-          if (err?.response?.status === 403) return null
-          throw err
-        }),
+      peutChoisir
+        ? fetchAllPages((page, extra) => api.get('/users/', { params: { page, ...extra } }).then((r) => r.data))
+        : [],
     ])
       .then(([delegRows, userRows]) => {
         setDelegations(delegRows?.results ?? delegRows ?? [])
         setUsers(userRows?.results ?? userRows ?? [])
-        setChoixRefuse(userRows === null)
         setEchec(false)
       })
       .catch(() => setEchec(true))
       .finally(() => setLoading(false))
-  }
+  }, [peutChoisir])
 
   // Chargement initial — le setState a lieu dans les callbacks async.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial : setState dans le callback async, jamais synchrone (D-ENF22)
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [load])
 
   const create = async (e) => {
     e.preventDefault()
@@ -98,7 +95,7 @@ export default function DelegationsTab() {
         return
       }
       toast.error(err?.response?.data?.detail
-        || err?.response?.data?.suppleant?.[0]
+        || [refus?.suppleant].flat()[0]
         || err?.response?.data?.non_field_errors?.[0]
         || 'Création impossible.')
     } finally {
@@ -162,9 +159,10 @@ export default function DelegationsTab() {
   return (
     <div className="flex flex-col gap-5">
       <Card className="p-4 sm:p-5">
-        {choixRefuse ? (
+        {!peutChoisir ? (
           <p className="text-sm text-muted-foreground">
-            Le choix d’un suppléant n’est pas disponible pour ce compte.
+            Seuls les responsables et les administrateurs choisissent un suppléant. Si une personne
+            vous choisit, sa délégation s’affiche ici.
           </p>
         ) : (
           <Form onSubmit={create} className="gap-4">
@@ -173,7 +171,7 @@ export default function DelegationsTab() {
                 <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
                   <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u) => (
+                    {users.filter((u) => u.id !== currentUserId).map((u) => (
                       <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
                     ))}
                   </SelectContent>
@@ -209,7 +207,9 @@ export default function DelegationsTab() {
         <EmptyState
           icon={UserCog}
           title="Aucune délégation"
-          description="Créez une délégation pour qu'un suppléant traite vos demandes pendant votre absence."
+          description={peutChoisir
+            ? 'Créez une délégation pour qu’un suppléant traite vos demandes pendant votre absence.'
+            : 'Personne ne vous a choisi comme suppléant.'}
         />
       ) : (
         <div className="flex flex-col gap-5">

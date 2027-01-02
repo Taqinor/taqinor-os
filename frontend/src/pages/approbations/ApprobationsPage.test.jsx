@@ -407,10 +407,21 @@ describe('ApprobationsPage — L5 L2-1 qui peut révoquer une délégation', () 
 })
 
 describe('ApprobationsPage — L5 L2-2 liste des comptes refusée (palier limité)', () => {
-  const INDISPONIBLE = 'Le choix d’un suppléant n’est pas disponible pour ce compte.'
+  const INDISPONIBLE = /^Seuls les responsables et les administrateurs choisissent un suppléant/
+
+  it('palier limité : la liste des comptes n’est jamais demandée, un seul message', async () => {
+    // Le bandeau « Vous remplacez… » les lit aussi.
+    automationApi.getDelegations.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [] })
+    api.get.mockClear()
+    renderAt('/approbations', '/approbations', { user: { id: 1 }, role: 'normal', permissions: [] })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    expect(await screen.findByText('Personne ne vous a choisi comme suppléant.')).toBeInTheDocument()
+    expect(screen.getByText(INDISPONIBLE)).toBeInTheDocument()
+    expect(screen.queryByText(/Créez une délégation/)).toBeNull()
+    expect(api.get.mock.calls.filter(([url]) => url === '/users/')).toEqual([])
+  })
 
   it('la liste des délégations s’affiche, le formulaire le dit simplement', async () => {
-    api.get.mockRejectedValueOnce({ response: { status: 403 } })
     renderAt('/approbations', '/approbations', { user: { id: 1 }, role: 'normal', permissions: [] })
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
@@ -746,6 +757,16 @@ describe('ApprobationsPage — L5 H4/H6 quatre onglets et boutons selon le droit
     expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({ vue: 'mes_demandes' })
   })
 
+  it('un montant illisible (« 1.250 ») se relit tel qu’il a été écrit, dans les deux vues', async () => {
+    const ecrite = ligne({ montant: null, detail: 'Montant (MAD) : 1.250', etat: 'approuvee', decide_par: 'Karim' })
+    serveurAvecVues({ mes_demandes: [ecrite], decidees: [ecrite] })
+    renderAt('/approbations')
+    for (const onglet of ['Mes demandes', 'Décidées']) {
+      await userEvent.click(await screen.findByRole('tab', { name: onglet }))
+      expect(await screen.findByText('Montant (MAD) : 1.250')).toBeInTheDocument()
+    }
+  })
+
   it('« Décidées » : décision, auteur, au nom de qui', async () => {
     serveurAvecVues({ decidees: [ligne({ etat: 'approuvee', decide_par: 'Karim',
       decide_le: '2026-12-31T10:00:00Z', au_nom_de: { id: 2, nom: 'Reda' } })] })
@@ -888,6 +909,30 @@ describe('ApprobationsPage — L5 H8 délai d’annulation', () => {
     expect(screen.getByTestId('approbation-ligne-installations-7'))
       .toHaveTextContent('à décider seule, avec un motif')
     erreur.mockRestore()
+  })
+
+  it('« Tout cocher » laisse ce qui ne passe pas en lot, avec la raison, et compte juste', async () => {
+    await ouvrir([...LIGNES, { source: 'demande_libre', id: 4, libelle: 'Mon achat',
+      passe_outre: true, motif_hors_lot: 'À décider seule, avec un motif.' }])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    expect(screen.getByRole('checkbox', { name: 'Choisir Mon achat' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Choisir Mon achat' })).not.toBeChecked()
+    expect(screen.getByTestId('approbation-ligne-demande_libre-4'))
+      .toHaveTextContent('À décider seule, avec un motif.')
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver les 2' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Approuver 2 demandes ?')
+  })
+
+  it('une décision enregistrée fait relire le nombre du menu, pas avant', async () => {
+    const relu = vi.fn()
+    window.addEventListener('taqinor:approbation-decidee', relu)
+    await ouvrir()
+    approuver('automation-1')
+    await passer(7000)
+    expect(relu).not.toHaveBeenCalled()
+    await passer(1000)
+    expect(relu).toHaveBeenCalled()
+    window.removeEventListener('taqinor:approbation-decidee', relu)
   })
 
   it('ma propre demande (Directeur) part sans délai : le passe-outre se demande tout de suite', async () => {

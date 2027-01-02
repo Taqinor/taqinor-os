@@ -78,3 +78,9 @@ test('AVIS48 — la règle du plancher tactile de 44 px est dans un bloc @layer 
   assert.ok(enveloppes.includes('@layer base'), `règle hors @layer base : ${enveloppes.join(' > ')}`)
   assert.ok(enveloppes.some((p) => p.startsWith('@media') && p.includes('pointer: coarse')), 'doit rester sous @media (pointer: coarse)')
 })
+
+// L5 m2 — à 390 px, « 388 en retard (équipe) » était coupé au bord droit.
+test('accueil au téléphone : le mot sous une tuile passe à la ligne', () => {
+  const css = readFileSync(join(HERE, 'deploy', '31-menu-apps.css'), 'utf8')
+  assert.match(css, /@media \(max-width: 768px\) \{[^@]*\.home-menu-tile-compte \{ white-space: normal; \}/)
+})

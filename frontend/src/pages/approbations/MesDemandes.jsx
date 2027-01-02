@@ -13,7 +13,7 @@ import { formatMAD } from '../../lib/format'
 import useVue from './useVue'
 import { EchecChargement } from './commun'
 import {
-  SOURCE_LABELS, CASE_TACTILE, CHAMPS_COMMUNS, CIBLE_TELEPHONE, aUnMontant, cleDe, jourEnMots, nomDe, titreDe,
+  SOURCE_LABELS, CASE_TACTILE, CHAMPS_COMMUNS, CIBLE_TELEPHONE, aUnMontant, cleDe, ecritDe, jourEnMots, nomDe, titreDe,
 } from './mots'
 
 /* Onglet « Mes demandes » : où en est chacune de MES demandes (`?vue=mes_demandes`),
@@ -364,6 +364,7 @@ export default function MesDemandes() {
                       {[SOURCE_LABELS[r.source] || r.source, jourEnMots(r.cree_le) && `demandé ${jourEnMots(r.cree_le)}`]
                         .filter(Boolean).join(' · ')}
                     </span>
+                    {ecritDe(r) && <span className="text-sm">{ecritDe(r)}</span>}
                   </span>
                   {aUnMontant(r) && (
                     <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{formatMAD(r.montant)}</span>

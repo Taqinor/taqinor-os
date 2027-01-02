@@ -31,6 +31,9 @@ export const cleDe = (r) => `${r.source}-${r.id}`
 export const titreDe = (r) => r.libelle || `#${r.id}`
 export const aUnMontant = (r) => r.montant !== null && r.montant !== undefined && r.montant !== ''
 
+// Ce que le demandeur a écrit : un montant illisible (« 1.250 ») y reste en toutes lettres.
+export const ecritDe = (r) => (r.source === 'demande_libre' && r.detail) || ''
+
 // Le contrat sert `au_nom_de` en `{id, nom}` et `decide_par` en nom : les deux formes se lisent.
 export const nomDe = (v) => (typeof v === 'string' ? v : v?.nom) || ''
 

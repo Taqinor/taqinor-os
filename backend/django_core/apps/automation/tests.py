@@ -1193,6 +1193,9 @@ class ApprovalDelegationTests(TestCase):
             'date_fin': (now + timedelta(days=1)).isoformat(),
         }, format='json')
         self.assertEqual(resp.status_code, 409, resp.content)
+        resp = api.post('/api/django/automation/approval-delegations/', {  # soi-même
+            'suppleant': self.employe.pk, 'date_debut': now.isoformat(), 'date_fin': now.isoformat()}, format='json')
+        self.assertEqual((resp.status_code, 'suppleant' in resp.data), (409, True), resp.data)
         resp = api.post('/api/django/automation/approval-delegations/', {
             'delegant': self.employe.pk, 'suppleant': self.suppleant.pk,
             'date_debut': (now - timedelta(days=1)).isoformat(),
@@ -1210,15 +1213,13 @@ class ApprovalDelegationTests(TestCase):
             'date_debut': (now - timedelta(days=1)).isoformat(),
             'date_fin': (now + timedelta(days=1)).isoformat(),
         }, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
-        deleg = ApprovalDelegation.objects.get(pk=resp.data['id'])
-        # Le délégant est forcé côté serveur = l'employé lui-même.
-        self.assertEqual(deleg.delegant, self.employe)
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertFalse(ApprovalDelegation.objects.exists())
 
     def test_creation_sans_delegant_pose_l_appelant(self):
         """AERR153 — « Déléguer » n'envoie pas `delegant` : 201, délégant =
         l'appelant (employé comme administrateur) ; un administrateur qui en envoie
-        un garde ce délégant, un employé reste ramené à lui-même."""
+        un garde ce délégant."""
         now = timezone.now()
         corps = {
             'suppleant': self.suppleant.pk,

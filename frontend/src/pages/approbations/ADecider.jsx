@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Inbox, SlidersHorizontal, XCircle } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
+import { signalerDecision } from '../../hooks/useApprobationsCount'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import {
   Button, EmptyState, Input, Select, SelectTrigger, SelectValue, SelectContent,
@@ -101,6 +102,7 @@ export default function ADecider({ onCompte, onRetrait }) {
   // AVANT l'appel réseau (hors effet, aucun souci de setState synchrone).
   const reload = () => {
     setLoading(true)
+    signalerDecision() // le menu et la cloche relisent leur nombre
     const lecture = ++derniereLecture.current
     const aJour = () => lecture === derniereLecture.current
     const filtres = filtresCourants.current

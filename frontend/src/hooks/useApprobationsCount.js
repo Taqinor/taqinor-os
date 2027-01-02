@@ -16,10 +16,15 @@
 // n'existe pas encore dans ce dépôt : ce hook implémente sa propre garde
 // visibilité minimale et pourra migrer sur VX56 telle quelle plus tard sans
 // changer sa forme de retour.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import notificationsApi from '../api/notificationsApi'
 
 const POLL_MS = 30 * 1000
+
+// Une décision enregistrée, où que ce soit, fait relire CHAQUE compteur monté
+// (menu, cloche, bandeau) : sinon le menu gardait l'ancien nombre 30 s.
+const DECISION_EVENT = 'taqinor:approbation-decidee'
+export const signalerDecision = () => window.dispatchEvent(new Event(DECISION_EVENT))
 
 /**
  * @returns {{ total: number, loading: boolean, error: boolean }}
@@ -33,7 +38,7 @@ export function useApprobationsCount() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const aliveRef = useRef(true)
-  const relireRef = useRef(() => {})
+  const derniere = useRef(0) // seule la dernière lecture lancée s'applique
 
   useEffect(() => {
     aliveRef.current = true
@@ -42,14 +47,16 @@ export function useApprobationsCount() {
       // Ne sonde pas un onglet masqué (économie réseau) ; le prochain sondage
       // visible ou le retour au premier plan rattrapera l'état réel.
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const lecture = ++derniere.current
+      const aJour = () => aliveRef.current && lecture === derniere.current
       notificationsApi.attentionSummary()
         .then((r) => {
-          if (!aliveRef.current) return
+          if (!aJour()) return
           setTotal(r.data?.approbations ?? 0)
           setError(false)
         })
         .catch(() => {
-          if (!aliveRef.current) return
+          if (!aJour()) return
           setError(true)
         })
         .finally(() => {
@@ -57,24 +64,24 @@ export function useApprobationsCount() {
         })
     }
 
-    relireRef.current = load
     load()
     const iv = setInterval(load, POLL_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') load()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener(DECISION_EVENT, load)
 
     return () => {
       aliveRef.current = false
       clearInterval(iv)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(DECISION_EVENT, load)
     }
   }, [])
 
   // NT-21 — une décision prise dans la cloche se voit sans attendre le sondage.
-  const relire = useCallback(() => relireRef.current(), [])
-  return { total, loading, error, relire }
+  return { total, loading, error, relire: signalerDecision }
 }
 
 export default useApprobationsCount

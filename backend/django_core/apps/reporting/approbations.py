@@ -159,6 +159,7 @@ def _ligne_installations(da):
     }
 
 
+MOTIF_SA_DEMANDE_SEULE = 'À décider seule, avec un motif.'
 MOTIF_FORMULAIRE = (
     "Le formulaire de cette étape est à compléter avant de l'approuver.")
 
@@ -248,6 +249,19 @@ def masquer_achats(lignes, user):
     return lignes
 
 
+def _motif_hors_lot(source, objet, droit):
+    """Pourquoi cette demande ne s'approuve jamais en lot, ou ``None`` : la
+    case ne se coche pas, le total annoncé est celui qui sera décidé."""
+    from core.workflow import (
+        _formulaire_incomplet as etape_au_formulaire_incomplet)
+
+    if droit.passe_outre:
+        return MOTIF_SA_DEMANDE_SEULE
+    if source == 'workflow' and etape_au_formulaire_incomplet(objet):
+        return MOTIF_FORMULAIRE
+    return None
+
+
 def _lignes_a_decider(user, sources, voit_tout):
     """Ce que ``user`` peut décider ; tout ce qui attend pour le Directeur,
     chaque demande qu'il ne peut pas décider portant son motif."""
@@ -267,6 +281,7 @@ def _lignes_a_decider(user, sources, voit_tout):
             'passe_outre': droit.passe_outre,
             'ma_demande': ma_demande,
             'au_nom_de': _au_nom_de(droit.au_nom_de),
+            'motif_hors_lot': _motif_hors_lot(source, objet, droit),
             # Seule une demande libre se renvoie à son demandeur, et jamais
             # à soi-même.
             'complement_possible': (source == 'demande_libre' and droit.peut
@@ -554,9 +569,6 @@ def approbations_en_attente(request):
                       if vue == VUE_A_DECIDER else None),
         'sla_jours': ApprobationSlaConfig.sla_jours_pour(company),
         'vue': vue, 'voit_tout': voit_tout})
-
-
-MOTIF_SA_DEMANDE_SEULE = 'À décider seule, avec un motif.'
 
 
 def _droit_avec_accord(source, objet, user, request):
