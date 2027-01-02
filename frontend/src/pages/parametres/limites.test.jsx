@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import contrat from '../../../../backend/django_core/apps/parametres/contract_samples/tables/bornes_reglages.json'
 import { Input } from '../../ui'
 import {
-  LIMITES, LIMITES_CONDITION_PAIEMENT, LIMITES_TARIF, LIMITES_TAUX_TVA,
+  LIMITES, LIMITES_CONDITION_PAIEMENT, LIMITES_TARIF, LIMITES_TAUX_TVA, PLAGES_TARIF,
 } from './limites'
 import { Field } from './peComponents'
 import { SeuilsEtReglagesCiFields } from './AvanceSection'
@@ -24,6 +24,15 @@ describe('les limites dites à l’écran', () => {
     ['taux_tva', LIMITES_TAUX_TVA], ['condition_paiement', LIMITES_CONDITION_PAIEMENT],
   ])('%s : celles du serveur', (ecran, limites) => {
     expect(limites).toEqual(servies(ecran))
+  })
+
+  it('tarif : les plages refusées avant envoi sont celles du serveur', () => {
+    for (const [champ, [mini, maxi]] of Object.entries(PLAGES_TARIF)) {
+      const servi = contrat.tarif[champ]
+      if (!servi) continue
+      expect([champ, mini]).toEqual([champ, servi.mini])
+      if (servi.maxi !== null) expect([champ, maxi]).toEqual([champ, servi.maxi])
+    }
   })
 
   it.each(Object.entries(LIMITES))('%s : limite sous le champ, puis refus sous le champ', (champ, limite) => {

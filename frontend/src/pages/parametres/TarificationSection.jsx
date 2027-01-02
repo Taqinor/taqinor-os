@@ -31,7 +31,7 @@ import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionE
 import { toast } from '../../ui/confirm'
 // VX233 — feed d'audit extrait, verrouillé sur la section « tarification ».
 import SettingsAuditFeed from './SettingsAuditFeed'
-import { LIMITES_TARIF } from './limites'
+import { LIMITES_TARIF, PLAGES_TARIF } from './limites'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { useBrouillon } from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
@@ -202,6 +202,7 @@ export default function TarificationSection() {
       ...(lot5 ? erreursAvantEnvoi(lot5) : {}),
       ...(pompage ? erreursPompageAvantEnvoi(pompage) : {}),
       ...(ci ? erreursCiAvantEnvoi(ci) : {}),
+      ...erreursPlages({ ...form, ...lot5 }),
       ...erreursRedevance(form.redevance_compteur_mad_mois),
     }
     if (Object.keys(refus).length) {
@@ -872,6 +873,22 @@ function erreursRedevance(valeur) {
       'Redevance compteur : saisissez un montant supérieur ou égal à 0.' }
   }
   return {}
+}
+
+/** Nombre hors de la plage du serveur : dit la limite, sous le champ. */
+function erreursPlages(valeurs) {
+  const refus = {}
+  for (const [champ, [mini, maxi]] of Object.entries(PLAGES_TARIF)) {
+    const brut = String(valeurs[champ] ?? '').trim()
+    const n = Number(brut)
+    if (brut === '' || !Number.isFinite(n)) continue
+    if ((mini === null || n >= mini) && n <= maxi) continue
+    // « 0 ou plus. » ne dit pas le maximum : on le nomme.
+    const limite = n > maxi && !/ à |au plus/.test(LIMITES_TARIF[champ] || '')
+      ? `Maximum : ${maxi.toLocaleString('fr-FR')}.` : LIMITES_TARIF[champ]
+    refus[champ] = `Valeur refusée. ${limite}`
+  }
+  return refus
 }
 
 /** Le refus tel qu'une personne le lit : sans le nom technique du champ
