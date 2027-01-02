@@ -214,7 +214,7 @@ export default function MesActivitesPage() {
   // vide sans casser l'écran d'activités classique juste en dessous).
   const loadMaFile = () => {
     recordsApi.getMaFile()
-      .then(r => setMaFile(r.data ?? { items: [], total: 0, resume: {} }))
+      .then(r => setMaFile({ items: [], total: 0, resume: {}, ...r.data, lue: true }))
       .catch(() => setMaFile({ items: [], total: 0, resume: {} }))
   }
 
@@ -338,6 +338,11 @@ export default function MesActivitesPage() {
 
   // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
   const resume = maFile.resume || {}
+  // TT-48 — la file doit avoir été LUE et ne rien porter de dû pour annoncer que tout est à jour.
+  const resteDu = maFile.items.some((it) => it.urgency !== 'upcoming')
+  const texteVide = resteDu
+    ? 'Vos éléments en retard ou du jour sont dans la « File de travail » ci-dessus.'
+    : maFile.lue ? voice.emptyQueue : undefined
 
   // VX211 — ordre par persona (rôle) + départage optionnel « Victoires
   // rapides d'abord ». JAMAIS un filtre : tous les items de `maFile.items`
@@ -580,7 +585,7 @@ export default function MesActivitesPage() {
         <EmptyState
           icon={PartyPopper}
           title="Aucune activité planifiée"
-          description={voice.emptyQueue}
+          description={texteVide}
           className="mt-1"
         />
       ) : (
