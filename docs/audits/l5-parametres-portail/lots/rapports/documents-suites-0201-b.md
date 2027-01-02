@@ -43,18 +43,18 @@ dates et l'alerte à 30 jours. C'est le propriétaire du Stock qui les construir
 | Partage de plusieurs documents avec mot de passe | La personne voit la liste avant de télécharger |
 | Volet des pièces d'une fiche | Renommer, partager plusieurs documents d'un coup, pièce demandée avec le fichier reçu ; la marque interne d'une photo de terrain ne se lit plus |
 | Qui a accès à un document | Dit ce que chaque personne voit vraiment, compte fermé ou terminé compris |
-| Pièces attendues | La liste suit les dossiers que la personne lit ; une relance n'est annoncée que si quelqu'un a été prévenu |
+| Pièces attendues | La liste et l'état d'un dossier suivent les droits de la personne sur ce dossier ; une relance n'est annoncée que si quelqu'un a été prévenu |
 | Approbations | « Approuver » seulement quand le serveur l'accepte ; un modèle se crée à l'écran, avec ses champs entre crochets |
 | Rangement automatique | Mots simples ; une règle existante se modifie |
 | Numériser et téléverser | Photos protégées au départ, fichiers refusés nommés avec leur raison, rien hors de l'écran à 390 px |
 | Accès à un document | Le premier droit posé ferme le document aux autres : l'écran le dit avant, avec leurs noms |
-| Étiquettes, règles | « Étiquette » et « armoire » partout dans ces écrans ; une étiquette n'existe plus en double au même niveau ; cartes lisibles et boutons de 44 px |
+| Étiquettes, règles | Une règle choisit son étiquette dans une liste, et exige une valeur (vide, elle visait tous les documents) ; « Étiquette » et « armoire » partout dans ces écrans ; une étiquette n'existe plus en double au même niveau ; cartes lisibles et boutons de 44 px |
 | Générer un document | Chaque champ est exigé ; l'écran dit où le PDF est rangé et l'ouvre |
 | Demander une pièce | À une personne de la société, que l'application prévient, ou à un contact externe |
 | Accueil au téléphone | Les dossiers se voient à l'arrivée ; favoris et récents tiennent sur une ligne |
 | Liste des documents | Badge « Ne pas modifier », « Annuler » après un rattachement, outils non branchés masqués, documents du même nom distingués par leur dossier |
 
-Relectures : une adverse sur le nettoyage des modèles, une du code du tour, trois rejeux à l'écran ; tous leurs constats retenus sont corrigés.
+Relectures : une adverse sur le nettoyage des modèles, deux du code, trois rejeux à l'écran ; tous leurs constats retenus sont corrigés.
 
 ## Hors de mes fichiers
 
@@ -62,8 +62,6 @@ Relectures : une adverse sur le nettoyage des modèles, une du code du tour, tro
 - **Interface commune** : le bandeau « Hors ligne » (`ui/OfflineState.jsx`) promet que « les changements seront synchronisés » ; sur une page
   publique de dépôt ou de signature, rien ne se synchronise. Et quand un lot entier est refusé, le message commun répète l'avis de l'écran.
 - **Portail** : un de ses tests (`test_txt_messages_client.py`) lit le code source, ce que la garde refuse.
-- **Comptes** : la liste `/users/` ne dit pas qu'un compte est un compte de portail ; il apparaît donc dans « Demander à ». Le serveur, lui, ne
-  le compte jamais comme prévenu. Un champ `portee` dans cette liste suffirait à le masquer.
 - **Pièces jointes communes** (`records/storage.py`) : un fichier vide est refusé comme « format non supporté » ; « fichier vide » serait juste.
 - **Arabe** : 144 phrases à relire, dont 3 ajoutées après le premier envoi du fichier : [arabe-a-relire-documents.md](arabe-a-relire-documents.md).
 
