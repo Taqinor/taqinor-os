@@ -78,7 +78,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .checklist import lignes_checklist
+from .checklist import reponse_checklist
 from .infos_publiques import de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien, reponse_lien_ferme
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
@@ -3804,17 +3804,7 @@ class DemandeDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet
         """XGED8 — Checklist requis/présent/manquant d'un dossier.
 
         `GET …/demandes-document/checklist/?folder=<id>`."""
-        folder_id = request.query_params.get('folder')
-        if not folder_id:
-            return Response(
-                {'folder': 'Le dossier est requis.'},
-                status=status.HTTP_400_BAD_REQUEST)
-        folder = Folder.objects.filter(
-            company=request.user.company, pk=_pk(folder_id, 'folder')).first()
-        if folder is None or not selectors.folder_lisible(folder, request.user):
-            return Response(
-                {'folder': 'Dossier inconnu.'}, status=status.HTTP_404_NOT_FOUND)
-        return Response(lignes_checklist(folder, self.get_serializer_context()))
+        return reponse_checklist(request, self.get_serializer_context())
 
 
 @extend_schema_view(list=extend_schema(parameters=[
