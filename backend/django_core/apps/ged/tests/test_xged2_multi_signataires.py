@@ -270,8 +270,8 @@ class RelancesTests(XGed2Base):
         self.assertEqual(alice.nb_relances, 1)
 
     def test_rappels_coupes_par_la_societe(self):
-        """TP-48 — coupés : aucun rappel, ni compteur ni date ; une autre
-        société n'est pas touchée."""
+        """TP-48 — coupés : aucun rappel ; remis, ils repartent."""
+        from apps.ged import tasks
         demande = services.creer_demande_multi_signataires(
             self.doc_a, destinataires=self._destinataires(),
             company=self.co_a, relance_cadence_jours=3)
@@ -284,10 +284,11 @@ class RelancesTests(XGed2Base):
         profil.save()
         with mock.patch('apps.ged.services._send_signataire_email',
                         return_value=True) as envoi:
-            self.assertEqual(services.relancer_signataires_dus(self.co_a), [])
+            self.assertEqual(tasks._relancer(self.co_a), 0)
             envoi.assert_not_called()
-        alice.refresh_from_db()
-        self.assertEqual(alice.nb_relances, 0)
+            profil.envois_client_coupes = []
+            profil.save()
+            self.assertEqual(tasks._relancer(self.co_a), 1)
 
     def test_relance_not_due_yet(self):
         demande = services.creer_demande_multi_signataires(

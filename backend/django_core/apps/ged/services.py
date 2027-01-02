@@ -4089,11 +4089,8 @@ def relancer_signataires_dus(company, *, now=None):
     from datetime import timedelta
 
     from django.utils import timezone
-    from apps.parametres.selectors import envoi_client_coupe
     from .models import SIGNATAIRE_NOTIFIE, SIGNATURE_EN_ATTENTE, SignataireDemande
 
-    if envoi_client_coupe(company, 'document_a_signer'):  # TP-48
-        return []
     now = now or timezone.now()
     candidats = (SignataireDemande.objects
                  .filter(company=company, statut=SIGNATAIRE_NOTIFIE,

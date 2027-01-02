@@ -6513,11 +6513,8 @@ def _notifier_client_jalon_atteint(installation, jalon, user=None):
     client = getattr(installation, 'client', None)
     if client is None:
         return
-    from apps.parametres.selectors import envoi_client_coupe
-    if envoi_client_coupe(installation.company, 'etape_chantier'):  # TP-54
-        return
     from .whatsapp_client import refuser_envoi
-    if refuser_envoi(installation, user, f'Avis « {jalon.libelle} atteint »'):
+    if refuser_envoi(installation, user, f'Avis « {jalon.libelle} atteint »', envoi='etape_chantier'):
         return
     try:
         corps = (

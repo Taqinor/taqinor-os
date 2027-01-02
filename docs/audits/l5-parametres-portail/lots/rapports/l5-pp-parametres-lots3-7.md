@@ -42,7 +42,7 @@ Reste hors lot : « Placeholders » est aussi écrit dans `SavParametresPage.jsx
 
 TP-02, champs « Jalon » : aucun ne dépasse à 390, 360 et 320 px sur cette branche (réglé par a23bc552).
 
-**Interrupteurs des messages** (« Ce que vos clients reçoivent »). Huit messages se coupent : relance de facture impayée, relevé du mois, rappel de rendez-vous, confirmation de devis accepté, livraison, étape de chantier, rappels de signature, accusé WhatsApp de publicité. Chaque code d'envoi lit `selectors.envoi_client_coupe` ; un test échoue si un interrupteur n'est lu nulle part.
+**Interrupteurs des messages** (« Ce que vos clients reçoivent »). Huit messages se coupent : relance de facture impayée, relevé du mois, rappel de rendez-vous, confirmation de devis accepté, livraison, étape de chantier, rappels de signature, accusé WhatsApp de publicité. Chaque code d'envoi lit `selectors.envoi_client_coupe` ; chaque interrupteur a son essai qui coupe et vérifie que rien ne part ; un test échoue s'il en manque un.
 - Sans interrupteur sur cette page : rappel avant la date limite (0 jour le coupe), suivi SAV (réglages du SAV), code de lecture d'un devis et code de document (choisis pour chaque lien ou demande), lien de mot de passe (demandé par le client ; son envoi est dans `authentication/`, hors de notre périmètre).
 - Rendez-vous ou livraison coupés : l'équipe ne reçoit plus non plus le brouillon WhatsApp.
 - Relance coupée : niveau et date gardés. Remise en marche, chaque facture en retard reçoit son prochain niveau au passage suivant. Les niveaux « appel », « courrier » et « WhatsApp » donnent toujours une tâche à l'équipe.
