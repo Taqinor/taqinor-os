@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Check, Star } from 'lucide-react'
+import { CalendarDays, Check, Star } from 'lucide-react'
 import { retenirApercu } from '../lib/fiche'
+import { heureMaroc } from '../../../lib/dateLocale'
 import { heure } from '../lib/textes'
 
 /* ============================================================================
@@ -23,6 +24,7 @@ import { heure } from '../lib/textes'
    ========================================================================== */
 
 const DUREE_DEFAUT = 30
+const JOURNEE = 24 * 60
 const VOIES_VISIBLES = 2
 const COURT = 30
 const deux = (n) => String(n).padStart(2, '0')
@@ -36,19 +38,31 @@ const enHeure = (minutes) => `${deux(Math.floor(minutes / 60) % 24)}:${deux(minu
 /** L'heure murale d'un instant ISO servi avec son décalage (« 2026-11-17T11:00:00+01:00 » → 660). */
 const minutesDeLInstant = (iso) => enMinutes(String(iso ?? '').slice(11, 16))
 
+/** Un élément commencé la veille (ou avant) : `jour.suites`, et les rendez-vous dont le début est un autre jour. Il ne recule
+ *  jamais le haut de la grille — « Toute la journée » le dit déjà (« {titre} · jusqu'à 02:00 ») — et n'y est dessiné que s'il y
+ *  déborde encore. */
 function evenements(jour) {
-  const taches = (jour.blocs ?? []).filter((t) => enMinutes(t.heure_debut) !== null).map((t) => {
+  const enBloc = (t, suite) => {
     const debut = enMinutes(t.heure_debut)
+    const fin = debut + (t.estimation_minutes || DUREE_DEFAUT)
     return {
-      cle: `tache:${t.id}`, type: 'tache', item: t, debut,
-      fin: debut + (t.estimation_minutes || DUREE_DEFAUT), sansDuree: !t.estimation_minutes,
+      cle: `tache:${t.id}`, type: 'tache', item: t, sansDuree: !t.estimation_minutes, suite, plage: `${enHeure(debut)} – ${enHeure(fin)}`,
+      debut: suite ? 0 : debut, fin: suite ? fin - JOURNEE : fin,
     }
-  })
+  }
+  const taches = [
+    ...(jour.blocs ?? []).filter((t) => enMinutes(t.heure_debut) !== null).map((t) => enBloc(t, false)),
+    ...(jour.suites ?? []).map((t) => enBloc(t, true)),
+  ]
   const externes = (jour.externes ?? []).filter((e) => !e.journee_entiere).map((e) => {
-    const debut = minutesDeLInstant(e.debut) ?? 0
-    const fin = minutesDeLInstant(e.fin)
-    return { cle: `externe:${e.cle}`, type: 'externe', item: e, debut, fin: fin > debut ? fin : debut + DUREE_DEFAUT }
-  })
+    const suite = String(e.debut).slice(0, 10) < jour.jour
+    const debut = suite ? 0 : minutesDeLInstant(e.debut) ?? 0
+    const fin = String(e.fin).slice(0, 10) > jour.jour ? JOURNEE : minutesDeLInstant(e.fin)
+    return {
+      cle: `externe:${e.cle}`, type: 'externe', item: e, suite, debut, fin: fin > debut ? fin : debut + DUREE_DEFAUT,
+      plage: `${String(e.debut).slice(11, 16)}–${String(e.fin).slice(11, 16)}`,
+    }
+  }).filter((ev) => !(ev.suite && ev.fin === JOURNEE)) // un jour entier au milieu d'un long rendez-vous : « Toute la journée » seul
   return [...taches, ...externes].sort((a, b) => a.debut - b.debut || b.fin - a.fin)
 }
 
@@ -67,8 +81,10 @@ function disposer(liste) {
     courant.membres.push({ ...ev, voie })
   }
   return groupes.flatMap((g, rang) => {
-    const caches = g.membres.filter((ev) => ev.voie >= VOIES_VISIBLES).length
-    return g.membres.map((ev) => ({ ...ev, voies: g.voies.length, groupe: rang, caches }))
+    const caches = g.membres.filter((ev) => ev.voie >= VOIES_VISIBLES)
+    // « +{n} » se dit UNE fois par groupe, au bas du dernier bloc de la seconde voie (tâche ou rendez-vous)
+    const porteur = caches.length ? g.membres.filter((ev) => ev.voie === VOIES_VISIBLES - 1).at(-1) : null
+    return g.membres.map((ev) => ({ ...ev, voies: g.voies.length, groupe: rang, caches: ev === porteur ? caches : [] }))
   })
 }
 
@@ -96,17 +112,51 @@ const classesBloc = (ev) => [
   ev.voies >= 2 ? 'en-voies' : '',
 ]
 
-function BlocTache({ ev, style, choisi, deplacable = false, onCocher, onOuvrir, onDeplacer }) {
+/** TT-62 — glisser un bloc À LA SOURIS (jamais au doigt ni au clavier, qui gardent « Déplacer » et la fiche). La tâche saisie
+ *  est retenue hors de React, sans rendu (même raison que R3-120), avec l'écart entre le pointeur et le haut du bloc. La
+ *  COLONNE reçoit le dépôt — sur un vide comme sur un bloc — et pose le haut du bloc au quart d'heure le plus proche. */
+const PAS_GLISSER = 15
+const aLaSouris = () => Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches)
+
+function glisserBloc(saisie, item) {
+  return {
+    draggable: true,
+    onDragStart: (e) => {
+      e.dataTransfer?.setData('text/plain', item.titre) // Firefox n'amorce aucun glisser sans donnée
+      saisie.current = { item, ecart: e.clientY - e.currentTarget.getBoundingClientRect().top }
+    },
+    onDragEnd: () => { saisie.current = null },
+  }
+}
+
+function depotDeBloc(saisie, jour, debut, fin, onPoser) {
+  return {
+    onDragOver: (e) => { if (saisie.current) e.preventDefault() },
+    onDropCapture: (e) => {
+      if (!saisie.current) return // une tâche venue de « À placer » : le créneau s'en charge
+      e.preventDefault()
+      e.stopPropagation()
+      const { item, ecart } = saisie.current
+      saisie.current = null
+      const colonne = e.currentTarget
+      colonne.querySelectorAll('[data-survol]').forEach((c) => { delete c.dataset.survol })
+      const boite = colonne.getBoundingClientRect()
+      const brut = debut * 60 + ((e.clientY - ecart - boite.top) / boite.height) * (fin - debut) * 60
+      const m = Math.min(fin * 60 - PAS_GLISSER, Math.max(debut * 60, Math.round(brut / PAS_GLISSER) * PAS_GLISSER))
+      if (jour === item.jour_prevu && m === enMinutes(item.heure_debut)) return // lâché à sa place
+      onPoser(item, jour, enHeure(m))
+    },
+  }
+}
+
+function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCocher, onOuvrir, onDeplacer }) {
   const { item } = ev
   const fait = item.statut === 'fait'
-  const plage = ev.sansDuree
-    ? `${heure(item.heure_debut)} · durée non estimée`
-    : `${enHeure(ev.debut)} – ${enHeure(ev.fin)}`
-  const plus = ev.voie === VOIES_VISIBLES - 1 && ev.caches > 0
+  const plage = ev.sansDuree ? `${heure(item.heure_debut)} · durée non estimée` : ev.plage
   const classes = ['bloc', ...classesBloc(ev), fait ? 'fait-bloc' : '', choisi ? 'choisi' : '',
-    item.essentielle ? 'essentielle' : '', plus ? 'a-plus' : '', deplacable ? 'deplacable' : ''].filter(Boolean).join(' ')
+    item.essentielle ? 'essentielle' : '', ev.caches.length ? 'a-plus' : '', deplacable ? 'deplacable' : ''].filter(Boolean).join(' ')
   return (
-    <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id}>
+    <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id} {...glisser}>
       <button
         type="button"
         className="ag-bc"
@@ -129,7 +179,6 @@ function BlocTache({ ev, style, choisi, deplacable = false, onCocher, onOuvrir, 
         <small className="chiffres">{plage}</small>
       </button>
       {item.essentielle ? <Star className="i i-14 etoile" role="img" aria-label="Essentielle" /> : null}
-      {plus ? <span className="ag-plus chiffres">+{ev.caches}</span> : null}
     </div>
   )
 }
@@ -137,22 +186,51 @@ function BlocTache({ ev, style, choisi, deplacable = false, onCocher, onOuvrir, 
 /** R2-112 — l'adresse d'un rendez-vous (si l'agenda en sert une) ne devient un lien que si elle est http(s). */
 const adresseSure = (url) => (/^https?:\/\//i.test(String(url ?? '')) ? url : null)
 
-function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
-  const { item } = ev
-  const plage = `${enHeure(ev.debut)}–${enHeure(ev.fin)}`
-  const adresse = adresseSure(item.url)
-  const classes = ['bloc', 'erp', 'ag-externe', ...classesBloc(ev)].filter(Boolean).join(' ')
-  // R3-133 — la bulle s'ouvre sous le bloc ; si elle déborderait du bas de l'écran (rendez-vous de fin de journée), elle se
-  // RETOURNE vers le haut (son bas sur le bas du bloc). Mesure du rendu réel, avant la peinture ; la classe est posée sur le
-  // nœud (React ne la touche pas : `className` ne change pas).
-  const bulle = useRef(null)
+/** R3-133 — la bulle s'ouvre sous le bloc ; si elle déborderait du bas de l'écran (fin de journée), elle se RETOURNE vers le
+ *  haut (son bas sur le bas du bloc). Mesure du rendu réel, avant la peinture ; la classe est posée sur le nœud (React ne la
+ *  touche pas : `className` ne change pas). */
+function Bulle({ style, versGauche, children, ...reste }) {
+  const noeud = useRef(null)
   useLayoutEffect(() => {
-    const b = bulle.current
-    if (!ouvert || !b) return
-    b.classList.remove('vers-haut')
+    const b = noeud.current
     const r = b.getBoundingClientRect()
     if (r.bottom > window.innerHeight - 8 && r.height <= r.top) b.classList.add('vers-haut')
-  }, [ouvert])
+  }, [])
+  return (
+    <div ref={noeud} className={versGauche ? 'ag-bulle vers-gauche' : 'ag-bulle'} style={{ top: style.top, '--h-bloc': style.height }} {...reste}>
+      {children}
+    </div>
+  )
+}
+
+/** « +{n} » — les éléments d'un chevauchement au-delà de deux voies : un bouton, qui les liste (toucher une tâche l'ouvre). */
+function Reste({ ev, style, ouvert, versGauche, onBasculer, onOuvrir }) {
+  return (
+    <>
+      <div className="ag-plus-cadre" style={style}>
+        <button type="button" className="ag-plus chiffres" aria-expanded={ouvert} aria-label={`+${ev.caches.length} de plus`} onClick={onBasculer}>
+          {`+${ev.caches.length}`}
+        </button>
+      </div>
+      {ouvert ? (
+        <Bulle style={style} versGauche={versGauche} role="group" aria-label={`+${ev.caches.length} de plus`}>
+          {ev.caches.map((cache) => {
+            const texte = `${cache.plage} · ${cache.item.titre}`
+            if (cache.type === 'externe') return <p key={cache.cle}>{texte}</p>
+            return (
+              <button key={cache.cle} type="button" onClick={() => { retenirApercu(cache.item); onOuvrir?.(cache.item) }}>{texte}</button>
+            )
+          })}
+        </Bulle>
+      ) : null}
+    </>
+  )
+}
+
+function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
+  const { item, plage } = ev
+  const adresse = adresseSure(item.url)
+  const classes = ['bloc', 'erp', 'ag-externe', ...classesBloc(ev)].filter(Boolean).join(' ')
   return (
     <>
       <button
@@ -163,12 +241,13 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
         aria-label={`${item.titre} · ${plage} · ${item.agenda}`}
         onClick={onBasculer}
       >
-        <b>{item.titre}</b>
+        {/* TT-113 — le calendrier dit « rendez-vous » sans la couleur (en Semaine, la case des tâches est masquée) */}
+        <b><CalendarDays className="i i-14 ag-rdv" aria-hidden="true" />{item.titre}</b>
         <small className="chiffres">{plage}</small>
         <span className="ag-agenda">{item.agenda}</span>
       </button>
       {ouvert ? (
-        <p ref={bulle} className={versGauche ? 'ag-bulle vers-gauche' : 'ag-bulle'} role="status" style={{ top: style.top, '--h-bloc': style.height }}>
+        <Bulle style={style} versGauche={versGauche} role="status">
           {`${item.titre} · ${plage} · ${item.agenda}`}
           {adresse ? (
             <>
@@ -176,10 +255,19 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
               <a href={adresse} target="_blank" rel="noopener noreferrer">Ouvrir dans ton agenda d&apos;origine</a>
             </>
           ) : null}
-        </p>
+        </Bulle>
       ) : null}
     </>
   )
+}
+
+/** TT-106 — les bornes (heures pleines) de la grille : `debut`–`fin`, élargies seulement si un bloc ou un rendez-vous en sort. */
+function bornes(jours, debut, fin) {
+  const tout = jours.flatMap(evenements)
+  return [
+    Math.min(debut, ...tout.filter((ev) => !ev.suite).map((ev) => Math.floor(ev.debut / 60))),
+    Math.min(24, Math.max(fin, ...tout.map((ev) => Math.ceil(ev.fin / 60)))),
+  ]
 }
 
 /** R2-107 — les heures (en minutes) où un créneau vide est offert : toutes, ou (`libres`) seulement celles qui ne
@@ -232,9 +320,15 @@ function Creneaux({ jour, debut, heures, pas, plusieurs, placement, onDepot, arr
   })
 }
 
+/** TT-85 — minutes depuis minuit à Casablanca, jamais à l'horloge de l'appareil (un téléphone resté en UTC+1). */
+const minutesMaroc = (instant) => {
+  const [h, min] = heureMaroc(instant).split(':').map(Number)
+  return h * 60 + min
+}
+
 function Maintenant({ maintenant, debut, fin }) {
   if (!maintenant) return null
-  const m = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const m = minutesMaroc(maintenant)
   if (m < debut * 60 || m > fin * 60) return null
   return (
     <div className="maintenant" style={{ top: `calc(var(--tch-heure-h) * ${(m - debut * 60) / 60})` }}>
@@ -247,7 +341,7 @@ function Maintenant({ maintenant, debut, fin }) {
  *  (comme Apple Calendrier) : posée à gauche de la colonne d'aujourd'hui elle tombait sur la colonne de la veille, par-dessus
  *  un bloc. La Semaine masque donc `.maintenant-heure` (agenda.css) ; le Jour garde la sienne. */
 function EtiquetteMaintenant({ maintenant, debut, fin }) {
-  const m = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const m = minutesMaroc(maintenant)
   if (m < debut * 60 || m > fin * 60) return null
   return (
     <span className="maintenant-gouttiere chiffres" style={{ top: `calc(var(--tch-heure-h) * ${(m - debut * 60) / 60})` }}>{enHeure(m)}</span>
@@ -256,34 +350,43 @@ function EtiquetteMaintenant({ maintenant, debut, fin }) {
 
 function Colonne({ jour, nomJour, props, versGauche = false }) {
   const { aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer } = props
+  const { saisie, onGlisserBloc } = props
   const heures = props.heuresParJour[jour.jour]
   const [ouvert, setOuvert] = useState(null)
   const repos = !jour.ouvre || jour.ferie
+  const disposes = disposer(evenements(jour).filter((ev) => ev.fin > debut * 60)).filter((ev) => ev.voie < VOIES_VISIBLES)
+  const basculer = (cle) => setOuvert((actuel) => (actuel === cle ? null : cle))
   return (
     <div
       className={['agenda-grille', 'ag-colonne', props.plusieurs ? 'semaine-col' : '', repos ? 'repos-col' : ''].filter(Boolean).join(' ')}
       style={{ height: `calc(var(--tch-heure-h) * ${fin - debut})` }}
       data-jour={jour.jour}
+      {...(onGlisserBloc ? depotDeBloc(saisie, jour.jour, debut, fin, onGlisserBloc) : null)}
     >
       <Creneaux
         jour={jour} debut={debut} heures={heures} pas={pas} plusieurs={props.plusieurs ? nomJour : ''}
         placement={placement} onDepot={onDepot} arret={props.arret} onArret={props.onArret} onCreneau={onCreneau}
       />
-      {disposer(evenements(jour)).filter((ev) => ev.voie < VOIES_VISIBLES).map((ev) => {
+      {disposes.map((ev) => {
         const style = position(ev, debut, fin)
         if (ev.type === 'externe') {
           return (
             <BlocExterne
               key={ev.cle} ev={ev} style={style} ouvert={ouvert === ev.cle} versGauche={versGauche}
-              onBasculer={() => setOuvert((actuel) => (actuel === ev.cle ? null : ev.cle))}
+              onBasculer={() => basculer(ev.cle)}
             />
           )
         }
         return (
           <BlocTache key={ev.cle} ev={ev} style={style} choisi={choisi === ev.item.id}
+            glisser={onGlisserBloc && !ev.suite && ev.item.statut !== 'fait' && aLaSouris() ? glisserBloc(saisie, ev.item) : null}
             deplacable={Boolean(placement && onDeplacer)} onCocher={onCocher} onOuvrir={onOuvrir} onDeplacer={onDeplacer} />
         )
       })}
+      {disposes.filter((ev) => ev.caches.length).map((ev) => (
+        <Reste key={`reste:${ev.cle}`} ev={ev} style={position(ev, debut, fin)} ouvert={ouvert === `reste:${ev.cle}`} versGauche={versGauche}
+          onBasculer={() => basculer(`reste:${ev.cle}`)} onOuvrir={onOuvrir} />
+      ))}
       {jour.jour === aujourdhui ? <Maintenant maintenant={maintenant} debut={debut} fin={fin} /> : null}
     </div>
   )
@@ -317,6 +420,7 @@ const colonnesSemaine = (jours) => ['56px', ...jours.map((j) => (jourEtroit(j) ?
  * `placement` : `{ onPoser(jour, 'HH:MM') }` pendant « Placer à une heure » (TCH105), sinon nul ;
  * `onDepot(jour, 'HH:MM')` : le dépôt d'une tâche glissée depuis « À placer » (R3-120), accepté sans état « placement » ;
  * `ligneJournee` : la rangée « Toute la journée » de la Semaine, posée sous la tête des jours, dans la grille ;
+ * `onGlisserBloc(item, jour, 'HH:MM')` : un bloc glissé à la souris vers une autre heure (TT-62) ;
  * `creneauxLibres` : n'offrir aucun créneau sous un bloc ou un rendez-vous (R2-107 ; l'Agenda le demande).
  */
 /** R2-107 — au clavier la grille est UN seul arrêt de Tab (créneau d'arrêt, `tabIndex=0`) ; ↑ ↓ passent d'un créneau à
@@ -344,41 +448,37 @@ function surTouche(e) {
   suivant.focus()
 }
 
-/** Défile le cadre de `delta` px (instantané). À part : le lint des hooks refuse qu'un hook modifie un nœud lu de son argument. */
+/** Défile la grille de `delta` px (instantané). À part : le lint des hooks refuse qu'un hook modifie un nœud lu de son argument. */
 function decaler(cadre, delta) { cadre.scrollTop += delta }
 
-/** R4-40 — au bureau, la grille s'ouvre PRÈS DE MAINTENANT : la page défile (une fois, au montage) pour que la ligne
- *  « maintenant » tombe à 40 % de la hauteur visible, si elle n'était pas déjà confortablement en vue. Sur 720 px de haut
- *  la grille ne montrait que 07:00-10:00 : l'après-midi demandait de défiler à chaque ouverture. Ni sur iPhone (la page y
- *  porte sa propre barre), ni une semaine sans « aujourd'hui » (pas de ligne). Le défilement est instantané. */
+/** R4-40 / TT-61 — au bureau, la grille s'ouvre PRÈS DE MAINTENANT : ELLE défile (une fois, au montage), dans son propre
+ *  cadre (agenda.css), pour que la ligne « maintenant » tombe à 40 % de sa hauteur — la page ne bouge pas : titre et
+ *  « Jour / Semaine / Mois » restent à l'écran. Ni sur iPhone (la page défile), ni sans « aujourd'hui » (pas de ligne). */
 function useOuvrirPresDeMaintenant(racine) {
   useLayoutEffect(() => {
     const grille = racine.current
     const ligne = grille?.querySelector('.maintenant')
     if (!ligne || !window.matchMedia?.('(min-width: 769px)').matches) return
-    let defilant = grille.parentElement
-    while (defilant && !(defilant.scrollHeight > defilant.clientHeight && /auto|scroll/.test(getComputedStyle(defilant).overflowY))) {
-      defilant = defilant.parentElement
-    }
-    if (!defilant) return
-    const cadre = defilant.getBoundingClientRect()
+    const cadre = grille.getBoundingClientRect()
     const r = ligne.getBoundingClientRect()
     const enteteGrille = grille.querySelector('.semaine-tete')?.firstElementChild?.getBoundingClientRect().height ?? 0
     const haut = cadre.top + enteteGrille + 24
     const bas = cadre.bottom - 96
     if (r.top >= haut && r.top <= bas) return // déjà en vue : on ne bouge rien
-    decaler(defilant, r.top - (cadre.top + (cadre.height - enteteGrille) * 0.4 + enteteGrille))
+    decaler(grille, r.top - (cadre.top + (cadre.height - enteteGrille) * 0.4 + enteteGrille))
   }, [racine])
 }
 
 export default function GrilleAgenda({
-  jours, aujourdhui, maintenant = null, debut = 7, fin = 21, pas = 30, nomsJours = {},
+  jours, aujourdhui, maintenant = null, debut: debutVoulu = 7, fin: finVoulue = 21, pas = 30, nomsJours = {},
   placement = null, onDepot = undefined, choisi = null, ligneJournee = null, creneauxLibres = false, onCreneau, onCocher, onOuvrir,
-  onDeplacer = undefined,
+  onDeplacer = undefined, onGlisserBloc = undefined,
 }) {
   const racine = useRef(null)
+  const saisie = useRef(null) // TT-62 — le bloc en cours de glisser (d'une colonne à l'autre en Semaine)
   useOuvrirPresDeMaintenant(racine)
   const plusieurs = jours.length > 1
+  const [debut, fin] = bornes(jours, debutVoulu, finVoulue)
   const heures = []
   for (let h = debut; h < fin; h += 1) heures.push(h)
   const heuresParJour = Object.fromEntries(jours.map((j) => [j.jour, heuresOffertes(j, debut, fin, pas, creneauxLibres)]))
@@ -388,7 +488,7 @@ export default function GrilleAgenda({
   const arret = dernier && heuresParJour[dernier.jour]?.includes(dernier.m) ? dernier : premier
   const props = {
     aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer, plusieurs,
-    heuresParJour, arret, onArret: setDernier,
+    heuresParJour, arret, onArret: setDernier, saisie, onGlisserBloc,
   }
   return (
     <div ref={racine} className={plusieurs ? 'semaine grille-agenda chiffres' : 'agenda grille-agenda chiffres'}

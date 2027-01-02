@@ -271,7 +271,8 @@ class PlanificationVue(IdempotentCreateMixin, APIView):
                 request.user, id, donnees, version=version, assistant=assistant))
             _, ctx = _etat(request)
             return Response(_json(formes_projets.planification_rendue(request.user, resultat, ctx)), status=201)
-        return self._avec_idempotence(request, creer, suffixe=f'u{request.user.pk}')
+        # L'id de l'objet est dans le suffixe : l'empreinte ne lit que le corps, pas l'adresse.
+        return self._avec_idempotence(request, creer, suffixe=f'{id}.u{request.user.pk}')
 
 
 class DecalerVue(IdempotentCreateMixin, APIView):
@@ -295,7 +296,7 @@ class DecalerVue(IdempotentCreateMixin, APIView):
                 return Response(_json({'delta_jours': [refus.refus], 'changements': refus.changements,
                                        'avant_aujourdhui': refus.avant_aujourdhui}), status=400)
             return Response(_json(formes_projets.decalage_rendu(changements, geste)))
-        return self._avec_idempotence(request, decaler, suffixe=f'u{request.user.pk}')
+        return self._avec_idempotence(request, decaler, suffixe=f'{id}.u{request.user.pk}')
 
 
 class ProjetTerminerVue(APIView):
@@ -351,7 +352,7 @@ class DupliquerVue(IdempotentCreateMixin, APIView):
         def dupliquer():
             return _reponse_instance(request, ecriture.dupliquer_projet(
                 request.user, id, donnees['nom'], donnees.get('date_debut'), apercu=donnees['apercu']))
-        return self._avec_idempotence(request, dupliquer, suffixe=f'u{request.user.pk}')
+        return self._avec_idempotence(request, dupliquer, suffixe=f'{id}.u{request.user.pk}')
 
 
 class EnregistrerModeleVue(IdempotentCreateMixin, APIView):
@@ -372,7 +373,7 @@ class EnregistrerModeleVue(IdempotentCreateMixin, APIView):
             modele = ecriture.enregistrer_modele(request.user, id, donnees['nom'],
                                                  inclure_notes=donnees['inclure_notes'])
             return Response(_json(_forme_modele(request, modele)), status=201)
-        return self._avec_idempotence(request, enregistrer, suffixe=f'u{request.user.pk}')
+        return self._avec_idempotence(request, enregistrer, suffixe=f'{id}.u{request.user.pk}')
 
 
 class SectionsVue(APIView):
@@ -477,7 +478,7 @@ class ModeleInstancierVue(IdempotentCreateMixin, APIView):
         def instancier():
             return _reponse_instance(request, ecriture.instancier_modele(
                 request.user, id, donnees['nom'], donnees.get('date_lancement'), apercu=donnees['apercu']))
-        return self._avec_idempotence(request, instancier, suffixe=f'u{request.user.pk}')
+        return self._avec_idempotence(request, instancier, suffixe=f'{id}.u{request.user.pk}')
 
 
 class RevueProjetsVue(APIView):

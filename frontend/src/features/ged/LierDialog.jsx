@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { useEntitySearch } from '../../lib/search/entityRoutes'
-import { Button, Input, toast } from '../../ui'
+import { Button, Input } from '../../ui'
 import { Fenetre } from './Fenetre'
-import { toastSiMuet, toutesLesPages } from './listesGed'
+import { toutesLesPages } from './listesGed'
+import useLier from './useLier'
 
 // Type rendu par la recherche → fiche qui accepte un document.
 const FICHES = {
@@ -59,23 +60,6 @@ export function ChoixDeFiche({ onChoisir, occupe, seulement, placeholder = 'Nom 
       ))}
     </>
   )
-}
-
-/** Pose le lien ; `fini(fiche)` seulement s'il est posé. */
-function useLier(fini) {
-  const [envoi, setEnvoi] = useState(false)
-  const lier = async (document, model, fiche) => {
-    setEnvoi(true)
-    try {
-      await gedApi.createLien({ document: document.id, model, id: fiche.id })
-      toast.success(`« ${document.nom} » est lié à ${fiche.label}.`)
-      fini()
-    } catch (err) {
-      toastSiMuet(err, 'Le document n’a pas pu être lié.')
-      setEnvoi(false)
-    }
-  }
-  return [lier, envoi]
 }
 
 export default function LierDialog({ document: doc, onClose }) {

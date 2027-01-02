@@ -1,7 +1,7 @@
 import logging
 
 from django.db import transaction
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -67,7 +67,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             if company is not None and not getattr(
                     company, 'est_operationnel', True):
                 raise serializers.ValidationError(
-                    {'detail': "Ce compte société est suspendu. Contactez "
+                    {'detail': "L'accès de votre société est suspendu. Contactez "
                                "l'administrateur."},
                     code='tenant_suspendu',
                 )
@@ -105,17 +105,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             request = self.context.get('request')
             if request is None:
                 return False
-            company = getattr(user, 'company', None)
-            if company is None:
-                return False
-            from apps.parametres.models_company import CompanyProfile
-            profile = (
-                CompanyProfile.objects
-                .filter(company=company)
-                .only('allow_device_trust')
-                .first()
-            )
-            if not (profile and profile.allow_device_trust):
+            from .device import confiance_ouverte
+            if not confiance_ouverte(user):
                 return False
             token = request.COOKIES.get('device_trust_id')
             if not token:
@@ -341,6 +332,35 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         source='fonction.departement_id', read_only=True, allow_null=True)
     departement_nom = serializers.CharField(
         source='fonction.departement.nom', read_only=True, allow_null=True)
+    # TR-24 — invitation pas encore acceptée (dates d'envoi et d'expiration).
+    invitation = serializers.SerializerMethodField()
+    # TR-73 — pourquoi le rôle change : écrit au journal, jamais sur le compte.
+    motif_role = ChaineStricte(
+        write_only=True, required=False, allow_blank=True, max_length=200)
+    # TR-68 — null pour qui lit les comptes sans les gérer.
+    totp_enabled = serializers.SerializerMethodField()
+    # TR-36 — fin du blocage après trop d'essais, ou null.
+    bloque_jusqua = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.BooleanField(allow_null=True))
+    def get_totp_enabled(self, obj):
+        from .services import gere_les_comptes
+        request = self.context.get('request')
+        return obj.totp_enabled if gere_les_comptes(getattr(request, 'user', None)) else None
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_bloque_jusqua(self, obj):
+        from .password_policy import bloque_jusqua
+        return bloque_jusqua(obj)
+
+    @extend_schema_field(inline_serializer('InvitationEnAttente', {
+        'envoyee_le': serializers.DateTimeField(),
+        'expire_le': serializers.DateTimeField(),
+        'expiree': serializers.BooleanField(),
+    }, allow_null=True))
+    def get_invitation(self, obj):
+        from .invitations import invitation_en_attente
+        return invitation_en_attente(obj)
 
     class Meta:
         model = CustomUser
@@ -372,7 +392,8 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             # False → aucun compte forcé tant qu'un admin ne l'active pas.
             # ``password_changed_at`` est calculé côté serveur (lecture seule).
             'must_change_password', 'password_changed_at',
-            'password', 'date_joined', 'last_login',
+            'password', 'date_joined', 'last_login', 'invitation',
+            'bloque_jusqua', 'totp_enabled', 'acces_jusquau', 'motif_role',
             'company_id', 'company_nom',
             'company_est_demo', 'company_mode_presentation_actif',
             'company_essai_expire', 'company_date_creation',
@@ -386,7 +407,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             'portail_partenaire_id',
         )
         read_only_fields = (
-            'id', 'date_joined', 'last_login',
+            'id', 'date_joined', 'last_login', 'totp_enabled',
             'company_id', 'company_nom',
             'company_est_demo', 'company_mode_presentation_actif',
             'company_essai_expire', 'company_date_creation',
@@ -468,6 +489,13 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         actor = getattr(request, 'user', None)
         if self.instance is not None and actor is not None:  # D-CHL5-89
             exiger_retrait_directeur(actor, self.instance, value)
+        if self.instance is not None and self.instance.est_externe:
+            from apps.roles.selectors import role_change_pour_externe
+            if role_change_pour_externe(self.instance, value):
+                raise serializers.ValidationError(
+                    "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                    "partenaire : il ne reçoit pas un rôle de l'équipe. Invitez "
+                    'la personne comme collègue.')
         if value is None:
             return value
         company = getattr(actor, 'company', None)
@@ -525,6 +553,14 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 getattr(request, 'user', None), self.instance, desactive=True)
         return value
 
+    def validate_acces_jusquau(self, value):
+        """TR-76 — poser ou déplacer une fin d'accès, c'est désactiver à terme."""
+        request = self.context.get('request')
+        if self.instance is not None and request is not None:
+            from .services import exiger_fin_acces
+            exiger_fin_acces(getattr(request, 'user', None), self.instance, value)
+        return value
+
     def validate_fonction(self, value):
         """Organigramme — la fonction est une fonction ACTIVE de la société
         de l'acteur. Un id d'ailleurs ou archivé reçoit la réponse d'un id
@@ -533,6 +569,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             return value
         request = self.context.get('request')
         company = getattr(getattr(request, 'user', None), 'company', None)
+        if self.instance is not None and self.instance.est_externe:
+            raise serializers.ValidationError(
+                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                "partenaire : il n'a pas de fonction dans l'équipe.")
         garde = self.instance is not None \
             and self.instance.fonction_id == value.pk
         if (company is not None and value.company_id != company.id) \
@@ -595,6 +635,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         if company is not None and value.company_id != company.id:
             raise serializers.ValidationError(
                 'Superviseur hors de votre entreprise.')
+        if value.est_externe and value.pk != getattr(self.instance, 'supervisor_id', None):
+            raise serializers.ValidationError(
+                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                "partenaire : il ne dirige personne dans l'équipe.")
         # api-fuzz full 24/10 — soi-même / cycle : le corps est conforme (un
         # id de compte), c'est la CHAÎNE de supervision en base qui s'y
         # oppose — refus d'état, 409 (plus 400).
@@ -631,6 +675,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         modification passe par l'action dédiée ``reinitialiser-mot-de-passe``
         (jamais par l'update générique)."""
         attrs = super().validate(attrs)
+        self._motif_role = attrs.pop('motif_role', '').strip()
         self._appliquer_fonction(attrs)
         if self.instance is not None:
             if 'password' in attrs:
@@ -639,6 +684,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                                  "dédiée, jamais par une modification."],
                 })
             return attrs
+        self._exiger_mot_de_passe(attrs)
+        return attrs
+
+    def _exiger_mot_de_passe(self, attrs):
         password = attrs.get('password')
         if not password:
             raise serializers.ValidationError(
@@ -659,10 +708,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             # en conflit -> 409, comme ``RegisterSerializer`` (CI #1001 fuzz).
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat({'password': errors})
-        return attrs
 
     def create(self, validated_data):
-        password = validated_data.pop('password')
+        # Une invitation n'a pas de mot de passe : ``None`` n'en accepte aucun.
+        password = validated_data.pop('password', None)
         user = CustomUser(**validated_data)
         # role_legacy suit le palier du Role assigné (sinon il resterait au
         # défaut 'normal' et l'admin/responsable hériterait du menu limité).
@@ -684,6 +733,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
         actif_avant = instance.is_active
+        role_avant, fin_avant = instance.role_id, instance.acces_jusquau
         # Sans rôle avant ni après : rien ne change, le palier hérité reste.
         role_change = 'role' in validated_data and (
             instance.role_id is not None or validated_data['role'] is not None)
@@ -705,7 +755,19 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 # geste : elles ne se rouvrent pas à la réactivation (TR-03).
                 from .selectors import revoke_user_sessions
                 revoke_user_sessions(instance)
+        self._tracer(instance, role_avant, fin_avant)
         return instance
+
+    def _tracer(self, instance, role_avant, fin_avant):
+        """TR-73, TR-76 — le motif d'un changement de rôle et la fin d'accès."""
+        from .journal_comptes import tracer
+        acteur = getattr(self.context.get('request'), 'user', None)
+        if self._motif_role and instance.role_id != role_avant:
+            tracer(acteur, instance, f'Motif du changement de rôle de {instance.username}',
+                   self._motif_role, champ='motif_role')
+        if instance.acces_jusquau != fin_avant:
+            tracer(acteur, instance, "Accès jusqu'au", instance.acces_jusquau or 'sans fin',
+                   champ='acces_jusquau', avant=fin_avant)
 
 
 class UserModificationSerializer(UserSerializer):
@@ -752,12 +814,20 @@ class MeSerializer(UserSerializer):
     accompagne = serializers.SerializerMethodField()
     cockpit_equipe_visible = serializers.SerializerMethodField()
     attribution_leads_visible = serializers.SerializerMethodField()
+    # Une personne connectée n'attend plus d'invitation et n'est pas bloquée ;
+    # sa double vérification a sa propre page (Sécurité du compte).
+    invitation = bloque_jusqua = totp_enabled = None
 
     class Meta(UserSerializer.Meta):
         _calculees = ('mobile_home_route_suggeree', 'accompagne',
                       'cockpit_equipe_visible', 'attribution_leads_visible')
-        fields = UserSerializer.Meta.fields + _calculees
-        read_only_fields = UserSerializer.Meta.read_only_fields + _calculees
+        fields = tuple(f for f in UserSerializer.Meta.fields
+                       if f not in ('invitation', 'bloque_jusqua', 'totp_enabled',
+                                    'acces_jusquau', 'motif_role')
+                       ) + _calculees
+        read_only_fields = tuple(
+            f for f in UserSerializer.Meta.read_only_fields
+            if f != 'totp_enabled') + _calculees
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):

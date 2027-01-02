@@ -87,6 +87,21 @@ class Aud407InitRolesLaisseUneTraceTests(TestCase):
             company=self.company, section='roles').count()
         self.assertEqual(apres, avant)
 
+    def test_un_role_de_la_societe_ne_bouge_pas(self):
+        """TR-55 — un droit retiré d'un rôle créé par la société ne revient pas
+        au déploiement : ni ses droits, ni ses limites, ni son journal."""
+        role = Role.objects.create(
+            company=self.company, nom='Commercial de nuit', perimetre='ventes',
+            permissions=['crm_voir', 'ventes_voir'])
+        role.permissions = ['crm_voir']
+        role.save()
+        avant = Role.objects.filter(pk=role.pk).values().get()
+        for _ in range(2):
+            call_command('init_roles', verbosity=0)
+        self.assertEqual(Role.objects.filter(pk=role.pk).values().get(), avant)
+        self.assertFalse(SettingsAuditLog.objects.filter(
+            company=self.company, field='role:Commercial de nuit').exists())
+
     def test_creation_initiale_ne_trace_rien(self):
         """Semer un rôle absent n'écrase rien : rien à tracer."""
         call_command('init_roles', verbosity=0)

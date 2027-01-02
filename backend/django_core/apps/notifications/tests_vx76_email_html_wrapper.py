@@ -59,3 +59,6 @@ class Vx76NotifyHtmlWrapperTests(TestCase):
         self.assertEqual(len(html_alts), 1)
         self.assertIn('VX76 Notif Co', html_alts[0])
         self.assertIn('Rappel demandé', html_alts[0])
+        # Aucune note interne du gabarit, et la largeur d'un téléphone.
+        self.assertNotIn('{#', html_alts[0])
+        self.assertNotIn('width="600"', html_alts[0])

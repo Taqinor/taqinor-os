@@ -2,6 +2,9 @@
    passe en plein écran sur le fond du module ; bandeau, puis une rangée
    « étape + prochaine action » (430 px), puis « fil » + colonne de 430 px.
    Jetons --ch- seulement ; aucune couleur ni z-index en dur. */
+/* TT-75 — l'animation d'entrée finie, son `transform` s'en va : gardé, il ferait de la fiche (qui défile) le repère des
+   feuilles `position: fixed` posées dedans, et la saisie d'une tâche partait avec le défilement au téléphone. */
+.chantiers-v2.ch-fiche-dialogue[data-state='open'] { animation-fill-mode: backwards; }
 .chantiers-v2.ch-fiche-dialogue {
   inset: 0;
   width: auto;
@@ -88,6 +91,12 @@
 .chantiers-v2 .ch-photos-client__liste > li[data-etat='retiree'] img { opacity: 0.45; }
 .chantiers-v2 button.ch-client__bouton { border: 0; font-family: inherit; cursor: pointer; }
 .chantiers-v2 .ch-client__bouton:disabled { opacity: 0.55; cursor: not-allowed; }
+.chantiers-v2 .ch-nouvelle { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ch-filet); font-size: 13px; line-height: 1.4; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-nouvelle p { margin: 0; }
+.chantiers-v2 .ch-nouvelle [role="alert"] { color: var(--ch-refus-texte); }
+.chantiers-v2 .ch-nouvelle button { min-height: var(--ch-cible); margin-right: 14px; padding: 0; border: 0; background: none; color: var(--ch-texte-1); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .ch-nouvelle label { display: grid; gap: 4px; margin: 6px 0; }
+.chantiers-v2 .ch-nouvelle input { min-height: var(--ch-cible); max-width: 220px; padding: 0 10px; border: 1px solid var(--ch-filet); border-radius: 10px; background: var(--ch-fond); color: var(--ch-texte-1); font-size: 16px; }
 .chantiers-v2 .ch-client__motif { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photo-refusee { max-width: 92px; font-size: 12px; line-height: 1.3; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photos-client__etat { font-size: 12px; color: var(--ch-texte-2); }

@@ -23,6 +23,9 @@ from core.conflit_etat import ConflitEtat
 from core.permissions import ScopedPermission
 from core.viewsets import CompanyScopedModelViewSet
 
+from .export_fichier import (
+    PARAM_SORTIE, export_xlsx, plafond_atteint, sortie_demandee,
+)
 from .models import RapportDefinition
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
@@ -213,7 +216,8 @@ class RapportDefinitionViewSet(CompanyScopedModelViewSet):
 
     @extend_schema(
         parameters=[OpenApiParameter('format', OpenApiTypes.STR, required=False,
-                                     enum=['csv', 'xlsx'])],
+                                     enum=['csv', 'xlsx']),
+                    PARAM_SORTIE],
         responses={409: OpenApiResponse(description='Dataset stocké inconnu.'),
                    (200, 'text/csv'): OpenApiTypes.STR,
                    (200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'): OpenApiTypes.BINARY})
@@ -231,6 +235,9 @@ class RapportDefinitionViewSet(CompanyScopedModelViewSet):
         de rendu. Un rapport croisé sort avec ses totaux de ligne et de
         colonne ; un rapport plat avec ses en-têtes de champ.
 
+        Le CSV est une sortie « données » : une ligne d'en-têtes, les lignes,
+        et un plafond atteint se dit dans le NOM. L'Excel suit ``?sortie=``.
+
         GARDE PRIX D'ACHAT : toute colonne sous permission du dataset
         (``gated_fields``, AANA25) ou trahissant un prix d'achat / une marge
         est RETIRÉE du fichier (jamais d'export client-facing d'une donnée de
@@ -247,6 +254,7 @@ class RapportDefinitionViewSet(CompanyScopedModelViewSet):
             _lignes_pivot, _lignes_plates, executer_definition,
         )
 
+        sortie_demandee(request)  # sortie inconnue = 400, avant tout calcul
         obj = self.get_object()
         fmt = (request.query_params.get('format') or 'csv').strip().lower()
         if fmt not in ('csv', 'xlsx'):
@@ -272,28 +280,22 @@ class RapportDefinitionViewSet(CompanyScopedModelViewSet):
         entetes, lignes = _sans_colonnes_interdites(
             entetes, lignes, obj.dataset)
 
+        limite = plafond_atteint(obj.spec, len(rows))
         base = obj.titre or obj.dataset or 'rapport'
         nom = ''.join(
             c for c in base if c.isalnum() or c in ('-', '_')) or 'rapport'
 
         if fmt == 'xlsx':
             try:
-                from apps.records.xlsx import workbook_bytes
-                contenu = workbook_bytes(
-                    entetes, lignes, sheet_title=base[:31])
+                return export_xlsx(
+                    f'{nom}.xlsx', entetes, lignes, base[:31], request=request,
+                    coupure=(limite, None) if limite else None)
             except Exception:  # pragma: no cover - dépend d'openpyxl
                 logger.warning("export : échec ignoré, comportement dégradé", exc_info=True)
                 return Response(
                     {'detail': "Export xlsx indisponible sur ce serveur : "
                                "réessayez au format csv."},
                     status=status.HTTP_503_SERVICE_UNAVAILABLE)
-            reponse = HttpResponse(
-                contenu,
-                content_type='application/vnd.openxmlformats-officedocument'
-                             '.spreadsheetml.sheet')
-            reponse['Content-Disposition'] = (
-                f'attachment; filename="{nom}.xlsx"')
-            return reponse
 
         tampon = io.StringIO()
         from apps.records.xlsx import EcrivainCsvNeutralise
@@ -304,7 +306,9 @@ class RapportDefinitionViewSet(CompanyScopedModelViewSet):
         reponse = HttpResponse(
             tampon.getvalue().encode('utf-8-sig'),
             content_type='text/csv; charset=utf-8')
-        reponse['Content-Disposition'] = f'attachment; filename="{nom}.csv"'
+        coupe = f'_limite-{limite}' if limite else ''
+        reponse['Content-Disposition'] = (
+            f'attachment; filename="{nom}{coupe}.csv"')
         return reponse
 
 

@@ -113,6 +113,25 @@ class RapportExportTests(TestCase):
         self.assertIn('spreadsheetml', res['Content-Type'])
         self.assertTrue(res.content[:2] == b'PK')  # un .xlsx est un ZIP
 
+    def test_sortie_donnees_sans_ligne_de_coupure(self):
+        from openpyxl import load_workbook
+        obj = self._definition(spec={'select': ['route'], 'limit': 2})
+        url = f'{URL}{obj.id}/export/?format='
+
+        res = self.api.get(url + 'xlsx&sortie=donnees')
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('_limite-2_donnees.xlsx', res['Content-Disposition'])
+        feuille = load_workbook(io.BytesIO(res.content)).active
+        self.assertEqual(feuille.max_row, 3)
+        self.assertEqual(feuille['A1'].value, 'route')
+
+        res = self.api.get(url + 'csv')
+        self.assertIn('_limite-2.csv', res['Content-Disposition'])
+        self.assertEqual(len(_lignes_csv(res)), 3)
+
+        res = self.api.get(url + 'xlsx&sortie=autre')
+        self.assertEqual(res.status_code, 400)
+
     def test_unknown_format_is_refused(self):
         obj = self._definition()
         res = self.api.get(f'{URL}{obj.id}/export/?format=pdf')

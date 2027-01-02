@@ -14,8 +14,10 @@ import { toast, useConfirmDialog } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { toutesLesPages, useChargementGed } from './shared.js'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
+import { avecLesAutres, libelleOuvertures } from '../libellesDetails'
 import { toastSiMuet } from '../listesGed'
-import { useDroitGed, usePeutEnvoyerUnLien } from '../droits'
+import { usePeutCouperUnLien, usePeutEnvoyerUnLien } from '../droits'
 import { copierAdresse } from '../dureeLien'
 import { FenetreDateDeFin } from '../LienPublic'
 
@@ -24,9 +26,9 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 function depuisPartage(p) {
   return {
-    id: `partage-${p.id}`, cle: p.id, type: 'partage', titre: p.document_nom || 'Document',
-    nature: "Partage d'un fichier", auteur: p.created_by_nom, fin: p.expires_at, creeLe: p.created_at,
-    passe: p.telechargements ? `Ouvert ${p.telechargements} fois` : 'Jamais ouvert',
+    id: `partage-${p.id}`, cle: p.id, type: 'partage', titre: [p.document_nom || 'Document', avecLesAutres(p)].filter(Boolean).join(' '),
+    nature: "Partage d'un fichier", auteur: p.created_by_nom, auteurId: p.created_by, fin: p.expires_at, creeLe: p.created_at,
+    passe: libelleOuvertures(p),
     adresse: p.token ? `/ged/partage/${p.token}` : null,
   }
 }
@@ -34,7 +36,7 @@ function depuisPartage(p) {
 function depuisDepot(d) {
   return {
     id: `depot-${d.id}`, cle: d.id, type: 'depot', titre: `Dossier « ${d.folder_nom || '—'} »`,
-    nature: 'Dépôt de fichiers', auteur: d.created_by_nom, fin: d.expires_at, creeLe: d.created_at,
+    nature: 'Dépôt de fichiers', auteur: d.created_by_nom, auteurId: d.created_by, fin: d.expires_at, creeLe: d.created_at,
     passe: d.depots_effectues
       ? `${pluriel(d.depots_effectues, 'fichier')} ${d.depots_effectues > 1 ? 'reçus' : 'reçu'}`
       : 'Aucun fichier reçu',
@@ -72,7 +74,7 @@ function Ouvert({ lien }) {
   )
 }
 
-function Gestes({ lien, onCopier, onCouper, onDate }) {
+function Gestes({ lien, onCopier, onCouper, onDate, peutCouper }) {
   return (
     <span className="flex flex-wrap justify-end gap-2">
       {lien.adresse && (
@@ -85,7 +87,7 @@ function Gestes({ lien, onCopier, onCouper, onDate }) {
           <CalendarClock className="size-4" aria-hidden="true" /> {lien.fin ? 'Changer la date' : 'Donner une date'}
         </Button>
       )}
-      {onCouper && (
+      {peutCouper(lien.auteurId) && (
         <Button size="sm" variant="outline" aria-label={`Couper le lien : ${lien.titre}`} onClick={() => onCouper(lien)}>
           <X className="size-4" aria-hidden="true" /> Couper
         </Button>
@@ -101,7 +103,7 @@ async function copier(lien) {
   else toast.message(`Copie impossible ici. Adresse : ${url}`)
 }
 
-function colonnes(onCouper, onDate) {
+function colonnes(peutCouper, onCouper, onDate) {
   return [
     { id: 'titre', header: 'Ce qui est ouvert', accessor: (l) => l.titre, cell: (_, l) => <Ouvert lien={l} /> },
     { id: 'auteur', header: 'Créé par', accessor: (l) => l.auteur || '—', width: 140 },
@@ -109,7 +111,7 @@ function colonnes(onCouper, onDate) {
     { id: 'fin', header: 'Se termine le', accessor: (l) => l.fin || '', width: 200, cell: (_, l) => <Fin fin={l.fin} /> },
     {
       id: 'gestes', header: '', accessor: () => '', sortable: false, width: 330,
-      cell: (_, l) => <Gestes lien={l} onCopier={copier} onCouper={onCouper} onDate={onDate} />,
+      cell: (_, l) => <Gestes lien={l} onCopier={copier} onCouper={onCouper} onDate={onDate} peutCouper={peutCouper} />,
     },
   ]
 }
@@ -118,7 +120,7 @@ export default function LiensOuvertsPage() {
   const [liens, setLiens] = useState([])
   const [filtre, setFiltre] = useState('tous')
   const [aDater, setADater] = useState(null)
-  const peutCouper = useDroitGed('ged_gerer')
+  const peutCouper = usePeutCouperUnLien()
   const peutDater = usePeutEnvoyerUnLien()
   const { confirm } = useConfirmDialog()
 
@@ -151,6 +153,7 @@ export default function LiensOuvertsPage() {
 
   return (
     <ListShell
+      className={CARTES_AU_DOIGT}
       title={loading || error ? 'Liens ouverts' : `Liens ouverts · ${liens.length}`}
       subtitle="Tout ce qu'une personne sans compte peut ouvrir ou envoyer aujourd'hui."
       filters={(
@@ -160,7 +163,7 @@ export default function LiensOuvertsPage() {
           { value: 'depot', label: `Dépôts de fichiers · ${compte('depot')}` },
         ]} />
       )}
-      columns={peutCouper ? colonnes(couper, peutDater ? setADater : null) : colonnes()}
+      columns={colonnes(peutCouper, couper, peutDater ? setADater : null)}
       rows={visibles}
       loading={loading}
       error={error}

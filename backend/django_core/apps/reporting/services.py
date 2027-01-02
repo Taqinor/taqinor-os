@@ -79,6 +79,26 @@ def leads_de_la_fenetre(co, start=None, end=None):
     return list(qs.only('id', 'owner_id', 'stage', 'perdu'))
 
 
+def delai_contact_signature(lead, signe_le):
+    """D3 — LE délai de signature du reporting : jours entre le PREMIER CONTACT
+    du lead (``first_contacted_at``, jour local) et la signature du devis.
+    ``None`` : non mesurable (aucun premier contact noté, ou noté après la
+    signature). Jamais la date de création du lead à sa place."""
+    from django.utils import timezone
+    contact = getattr(lead, 'first_contacted_at', None)
+    if contact is None or signe_le is None:
+        return None
+    jours = (signe_le - timezone.localtime(contact).date()).days
+    return jours if jours >= 0 else None
+
+
+def q_au_compte_de(ids):
+    """D9 — à qui compte un devis : le responsable de son lead, sinon son
+    auteur. Chaque devis compte pour UNE personne."""
+    from django.db.models import Q
+    return Q(lead__owner__in=ids) | Q(created_by__in=ids, lead__owner__isnull=True)
+
+
 def portee_du_role(user):
     """ALEC22 (D-ALEC-2 = portee_du_role) — ids des utilisateurs dont ``user``
     lit les chiffres ; ``None`` = portée « tout » (Direction, hérité) : inchangé."""

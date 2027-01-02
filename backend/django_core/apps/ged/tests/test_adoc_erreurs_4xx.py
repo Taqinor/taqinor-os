@@ -520,6 +520,24 @@ class Enf11FuzzGedCorpsTests(TestCase):
             resp = self._post('demandes-signature/', {**base, **modif})
             self.assertEqual(resp.status_code, 400, (modif, resp.content))
 
+    def test_demande_signature_simple_creee_et_document_manquant_nomme(self):
+        """F6 — la demande simple se crée avec l'identifiant en nombre ; sans
+        document, le refus dit ce qui manque au lieu de « entier valide »."""
+        base = {'signataire_nom': 'Ali', 'signataire_email': 'ali@example.com'}
+        resp = self._post(
+            'demandes-signature/', {**base, 'document': self.doc.pk})
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.data['document'], self.doc.pk)
+        for corps, attendu in (
+                (base, 'Le document à signer est requis.'),
+                ({**base, 'document': None},
+                 'Le document à signer est requis.'),
+                ({**base, 'document': ''},
+                 'Choisissez le document à signer dans la liste.')):
+            resp = self._post('demandes-signature/', corps)
+            self.assertEqual(resp.status_code, 400, resp.content)
+            self.assertEqual(str(resp.data['document'][0]), attendu)
+
     def test_legal_hold_corps_strict(self):
         for corps in ({'document': self.doc.pk, 'motif': None},
                       {'document': str(self.doc.pk)},

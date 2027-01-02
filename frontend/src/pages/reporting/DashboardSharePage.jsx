@@ -3,12 +3,13 @@ import { Copy, Link2, Plus, Ban, Users } from 'lucide-react'
 import coreApi from '../../api/coreApi'
 import fetchAllPages, { lireToutesLesPages } from '../../utils/fetchAllPages'
 import {
-  Badge, Button, DataTable, EmptyState, Select, SelectTrigger, SelectValue,
+  Badge, Button, DataTable, EmptyState, StatusPill, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { TableauNu } from '../../ui/TableauDefilant'
+import { PageHeader } from '../../ui/PageHeader'
 
 /* ============================================================================
    XPLT10 — Partage de dashboard : lien public tokenisé (créer/révoquer).
@@ -69,7 +70,7 @@ export default function DashboardSharePage() {
 
   const dashboardTitle = useMemo(() => {
     const map = new Map(dashboards.map((d) => [d.id, d]))
-    return (id) => map.get(id)?.titre || `Dashboard #${id}`
+    return (id) => map.get(id)?.titre || `Tableau de bord #${id}`
   }, [dashboards])
 
   const nomMembre = useMemo(() => {
@@ -80,6 +81,10 @@ export default function DashboardSharePage() {
   // AERR130 — relecture en échec : liens et partages restent, avis + Réessayer.
   const [liensEnEchec, setLiensEnEchec] = useState(false)
   const [internesEnEchec, setInternesEnEchec] = useState(false)
+  // « Réessayer » relance les lectures du bloc (pas seulement la liste).
+  const [essaiLiens, setEssaiLiens] = useState(0)
+  const [essaiInternes, setEssaiInternes] = useState(0)
+  const [internesLus, setInternesLus] = useState(false)
   const reload = () => fetchAllPages((page, { page_size: pageSize } = {}) =>
     coreApi.dashboardsPartages.list({ page, page_size: pageSize }).then((r) => r.data))
     .then((rows) => { setPartages(Array.isArray(rows) ? rows : (rows?.results ?? [])); setLiensEnEchec(false) })
@@ -97,11 +102,12 @@ export default function DashboardSharePage() {
         if (!active) return
         setDashboards(d.data?.results ?? d.data ?? [])
         setPartages(p)
+        setLiensEnEchec(false)
       })
       .catch(() => { if (active) setLiensEnEchec(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [essaiLiens])
 
   const creerLien = () => {
     if (!selectedDashboard) return
@@ -137,10 +143,12 @@ export default function DashboardSharePage() {
         if (!active) return
         setInternes(i)
         setMembres(u)
+        setInternesEnEchec(false)
       })
       .catch(() => { if (active) setInternesEnEchec(true) })
+      .finally(() => { if (active) setInternesLus(true) })
     return () => { active = false }
-  }, [])
+  }, [essaiInternes])
 
   const partagerEnInterne = (event) => {
     event.preventDefault()
@@ -184,7 +192,7 @@ export default function DashboardSharePage() {
 
   const columns = [
     {
-      id: 'dashboard', header: 'Dashboard',
+      id: 'dashboard', header: 'Tableau de bord',
       accessor: (r) => dashboardTitle(r.dashboard),
     },
     {
@@ -202,7 +210,9 @@ export default function DashboardSharePage() {
     {
       id: 'statut', header: 'Statut', width: 120,
       accessor: (r) => (r.actif ? 'Actif' : 'Révoqué'),
-      cell: (v, r) => <Badge tone={r.actif ? 'success' : 'neutral'}>{r.actif ? 'Actif' : 'Révoqué'}</Badge>,
+      cell: (v, r) => (
+        <StatusPill tone={r.actif ? 'success' : 'neutral'} label={r.actif ? 'Actif' : 'Révoqué'} />
+      ),
     },
     {
       id: 'actions', header: '', width: 120, align: 'right',
@@ -219,18 +229,16 @@ export default function DashboardSharePage() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">Partage de tableaux de bord</h1>
-        <div className="page-subtitle">
-          Liens publics tokenisés, lecture seule, sans login — révocables à tout moment.
-        </div>
-      </div>
+      <PageHeader
+        title="Partage de tableaux de bord"
+        subtitle="Liens publics en lecture seule, ouverts sans connexion et révocables à tout moment."
+      />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">Dashboard</span>
+          <span className="text-xs font-medium text-muted-foreground">Tableau de bord</span>
           <Select value={selectedDashboard} onValueChange={setSelectedDashboard}>
-            <SelectTrigger className="w-64" aria-label="Choisir un dashboard"><SelectValue placeholder="Choisir un dashboard…" /></SelectTrigger>
+            <SelectTrigger className="w-64" aria-label="Choisir un tableau de bord"><SelectValue placeholder="Choisir un tableau de bord…" /></SelectTrigger>
             <SelectContent>
               {dashboards.map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.titre}</SelectItem>)}
             </SelectContent>
@@ -244,7 +252,7 @@ export default function DashboardSharePage() {
       {liensEnEchec && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           Liens pas à jour — le serveur n’a pas répondu.{' '}
-          <Button size="sm" variant="outline" onClick={reload}>Réessayer</Button>
+          <Button size="sm" variant="outline" onClick={() => setEssaiLiens((n) => n + 1)}>Réessayer</Button>
         </p>
       )}
       {loading ? (
@@ -253,7 +261,7 @@ export default function DashboardSharePage() {
         <EmptyState
           icon={Link2}
           title="Aucun lien de partage"
-          description="Créez un lien public pour partager un dashboard en lecture seule."
+          description="Créez un lien public pour partager un tableau de bord en lecture seule."
           className="my-6"
         />
       )) : (
@@ -271,7 +279,7 @@ export default function DashboardSharePage() {
         <h2 className="text-lg font-semibold">Partage interne</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Donner l’accès à des personnes ou à des rôles précis, en lecture ou en
-          édition — sans lien public et sans rendre le dashboard visible à toute
+          édition — sans lien public et sans rendre le tableau de bord visible à toute
           la société.
         </p>
 
@@ -281,15 +289,15 @@ export default function DashboardSharePage() {
         >
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground" htmlFor="interne-dashboard">
-              Dashboard à partager
+              Tableau de bord à partager
             </label>
             <select
               id="interne-dashboard"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
               value={formInterne.dashboard}
               onChange={(e) => setFormInterne({ ...formInterne, dashboard: e.target.value })}
             >
-              <option value="">Choisir un dashboard…</option>
+              <option value="">Choisir un tableau de bord…</option>
               {dashboards.map((d) => (
                 <option key={d.id} value={String(d.id)}>{d.titre}</option>
               ))}
@@ -302,7 +310,7 @@ export default function DashboardSharePage() {
             </label>
             <select
               id="interne-cible"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
               value={formInterne.cible}
               onChange={(e) => setFormInterne({
                 ...formInterne, cible: e.target.value, utilisateur: '', role: '',
@@ -320,7 +328,7 @@ export default function DashboardSharePage() {
               </label>
               <select
                 id="interne-utilisateur"
-                className="h-9 rounded-md border bg-background px-2 text-sm"
+                className="h-9 rounded-md border border-border bg-background px-2 text-sm"
                 value={formInterne.utilisateur}
                 onChange={(e) => setFormInterne({ ...formInterne, utilisateur: e.target.value })}
               >
@@ -337,7 +345,7 @@ export default function DashboardSharePage() {
               </label>
               <select
                 id="interne-role"
-                className="h-9 rounded-md border bg-background px-2 text-sm"
+                className="h-9 rounded-md border border-border bg-background px-2 text-sm"
                 value={formInterne.role}
                 onChange={(e) => setFormInterne({ ...formInterne, role: e.target.value })}
               >
@@ -355,7 +363,7 @@ export default function DashboardSharePage() {
             </label>
             <select
               id="interne-niveau"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
               value={formInterne.niveau}
               onChange={(e) => setFormInterne({ ...formInterne, niveau: e.target.value })}
             >
@@ -373,14 +381,14 @@ export default function DashboardSharePage() {
         {internesEnEchec && (
           <p role="status" className="mb-3 text-sm text-muted-foreground">
             Partages internes pas à jour.{' '}
-            <Button size="sm" variant="outline" onClick={reloadInternes}>Réessayer</Button>
+            <Button size="sm" variant="outline" onClick={() => setEssaiInternes((n) => n + 1)}>Réessayer</Button>
           </p>
         )}
-        {internes.length === 0 ? (!internesEnEchec && (
+        {!internesLus ? <ChargementPage /> : internes.length === 0 ? (!internesEnEchec && (
           <EmptyState
             icon={Users}
             title="Aucun partage interne"
-            description="Personne n’a encore reçu d’accès nommé à un dashboard."
+            description="Personne n’a encore reçu d’accès nommé à un tableau de bord."
             className="my-6"
           />
         )) : (
@@ -388,7 +396,7 @@ export default function DashboardSharePage() {
             tete={(
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-2">Dashboard</th>
+                  <th className="py-2">Tableau de bord</th>
                   <th className="py-2">Destinataire</th>
                   <th className="py-2">Niveau</th>
                   <th className="py-2" />

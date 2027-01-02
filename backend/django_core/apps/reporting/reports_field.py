@@ -18,7 +18,7 @@ chargement du module — aucune arête d'import statique cross-app depuis
 `reporting`). Filtrable période/technicien/équipe. Réservé responsable/admin.
 Export `?export=xlsx` (tableau récapitulatif par technicien).
 """
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import PARAM_SORTIE, export_xlsx, valider_sortie
 from .query_params import DATE_OU_VIDE, IDENTIFIANT, date_param, id_param
 from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
@@ -69,6 +69,7 @@ _REPORTS_FIELD_FIELD_SERVICE_REPORT_REPONSE = inline_serializer('ReportsFieldFie
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', DATE_OU_VIDE, required=False),
         OpenApiParameter('to', DATE_OU_VIDE, required=False),
         OpenApiParameter('technicien', IDENTIFIANT, required=False),
@@ -80,6 +81,7 @@ _REPORTS_FIELD_FIELD_SERVICE_REPORT_REPONSE = inline_serializer('ReportsFieldFie
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('installations'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def field_service_report(request):
     """XFSM16 — Rapport analytics field service (`reports/field/`).
 
@@ -258,10 +260,12 @@ def field_service_report(request):
              p['trajet_moyen_min'], p['duree_sur_site_moyenne_min']]
             for p in par_technicien_out
         ]
-        return build_xlsx_response(
+        return export_xlsx(
             'rapport-field-service.xlsx',
             ['Technicien', 'Total tickets', '% FTF', 'MTTR (j)',
              '% récidive', 'Trajet moyen (min)', 'Durée sur site moy. (min)'],
-            rows, sheet_title='Field Service')
+            rows, 'Field Service', debut=start, fin=end, filtres={
+                'Technicien n°': technicien_id, 'Équipe n°': equipe_id},
+            request=request)
 
     return Response(result)

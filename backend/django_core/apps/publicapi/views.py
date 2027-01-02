@@ -307,7 +307,7 @@ class ApiUsagePlanView(APIView):
     ASEC44 — le plan (palier, quotas) est une donnée de la PLATEFORME :
     l'admin du tenant le LIT, seul un superuser plateforme le modifie
     (``PATCH`` → 403 sinon, rien n'est écrit)."""
-    permission_classes = [IsAdminOrResponsableTier]
+    permission_classes = [IsAdminOrResponsableTier, HasPermissionOrLegacy('integrations_gerer')]
     parser_classes = PARSEURS_JSON
 
     @extend_schema(responses=_PLAN_AVEC_USAGE)

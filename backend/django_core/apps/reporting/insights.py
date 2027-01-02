@@ -21,14 +21,14 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from authentication.permissions import IsAdminRole, IsResponsableOrAdmin
-from .gardes_lecture import lecture_source  # ADRG70
+from .gardes_lecture import VoitPrixVente, lecture_source  # ADRG70
 from .services import borner_portee  # ALEC22 — portée du rôle
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.audit.views import CanViewActivityLog  # ADRG69
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.texte_libre import masque, sans_montant
 from .query_params import DATE_OU_VIDE, date_param, entier_param
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import PARAM_SORTIE, export_xlsx, valider_sortie
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -47,10 +47,11 @@ def _co(user):
     return None
 
 
-def _maybe_xlsx(request, filename, headers, rows, title):
+def _maybe_xlsx(request, filename, headers, rows, title, **filtrage):
     """Renvoie une réponse .xlsx si ?export=xlsx, sinon None."""
     if request.query_params.get('export') == 'xlsx':
-        return build_xlsx_response(filename, headers, rows, sheet_title=title)
+        return export_xlsx(filename, headers, rows, title, request=request,
+                           **filtrage)
     return None
 
 
@@ -60,6 +61,21 @@ def _qdate(value):
         return date.fromisoformat((value or '').strip())
     except (ValueError, TypeError):
         return None
+
+
+def _filtres_cohortes(request, start, end):
+    """Fenêtre et regroupement à écrire quand la route a reçu des filtres."""
+    recu = _qdate(request.query_params.get('from')) or _qdate(
+        request.query_params.get('to'))
+    return {
+        'debut': start if recu else None, 'fin': end if recu else None,
+        'filtres': {'Regroupement': request.query_params.get('group_by')},
+    }
+
+
+def _nombre(valeur):
+    """Montant servi en texte -> nombre pour le .xlsx (None reste vide)."""
+    return Decimal(valeur) if isinstance(valeur, str) and valeur else valeur
 
 
 # Facteur mensuel-équivalent par périodicité de contrat. On lit la table
@@ -86,13 +102,16 @@ _INSIGHTS_RECURRING_REVENUE_REPONSE = inline_serializer('InsightsRecurringRevenu
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('export', OpenApiTypes.STR, required=False),
     ],
     responses={(200, 'application/json'): _INSIGHTS_RECURRING_REVENUE_REPONSE,
                (200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'): OpenApiTypes.BINARY})
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('sav'),
+                     VoitPrixVente,  # D-ACAL-165 — prix des contrats
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def recurring_revenue(request):
     """N49 — revenu récurrent des contrats de maintenance actifs.
 
@@ -142,8 +161,10 @@ def recurring_revenue(request):
 
     upcoming.sort(key=lambda r: r['prochaine_visite'] or '')
 
-    rows = [[c['client'], c['periodicite_label'], c['prix'],
-             c['prochaine_visite'] or '', c['monthly_equivalent']]
+    rows = [[c['client'], c['periodicite_label'], Decimal(c['prix']),
+             date.fromisoformat(c['prochaine_visite'])
+             if c['prochaine_visite'] else None,
+             Decimal(c['monthly_equivalent'])]
             for c in contracts]
     x = _maybe_xlsx(
         request, 'revenu-recurrent.xlsx',
@@ -198,8 +219,12 @@ def _avant_apres(ligne, user):
     ligne de COÛT est retirée sans le droit (c'est un prix, pas un texte)."""
     if getattr(ligne, 'field', None) == 'cout' and masque(user):
         return '', ''
-    return (sans_montant(ligne.old_value, user, ligne, 'old_value'),
-            sans_montant(ligne.new_value, user, ligne, 'new_value'))
+    avant, apres = ligne.old_value, ligne.new_value
+    if hasattr(ligne, 'lead_id'):  # CRX19 — coordonnées : règle de la fiche lead
+        from apps.crm.serializers_journal import masquer_valeurs_chatter
+        avant, apres = masquer_valeurs_chatter(ligne.field, avant, apres, user)
+    return (sans_montant(avant, user, ligne, 'old_value'),
+            sans_montant(apres, user, ligne, 'new_value'))
 
 
 def _activity_summary(act, user=None):
@@ -238,6 +263,7 @@ _INSIGHTS_AUDIT_LOG_REPONSE = inline_serializer('InsightsAuditLogReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('limit', OpenApiTypes.INT, required=False),
         OpenApiParameter('since', DATE_OU_VIDE, required=False),
         OpenApiParameter('type', OpenApiTypes.STR, required=False),
@@ -247,6 +273,7 @@ _INSIGHTS_AUDIT_LOG_REPONSE = inline_serializer('InsightsAuditLogReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, CanViewActivityLog,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def audit_log(request):
     """N70 + N95 — journal d'activité unifié, company-scopé, trié par date.
 
@@ -286,18 +313,30 @@ def audit_log(request):
         return getattr(user_obj, 'username', None) == user_filter
 
     items = []
+    # F8 — le fichier annonce qu'un plafond a écarté des lignes.
+    export = request.query_params.get('export') == 'xlsx'
+    coupe = False
 
     def act_date(act):
         # Le chatter porte created_at ; SettingsAuditLog porte timestamp.
         return getattr(act, 'created_at', None) or getattr(act, 'timestamp')
 
+    def _au_dela(qs):
+        """Une entrée de la période demandée reste au-delà de la borne."""
+        if not export:
+            return False
+        return any(not (since and act_date(act).date() < since)
+                   for act in qs[limit:limit + 1])
+
     # Chacune des sources : (clé type, queryset, accès objet→ref, accès→id).
     # N83 — `ref_fn` donne le libellé affiché, `id_fn` la PK de l'objet lié pour
     # le lien profond du Journal (object_type + object_id côté front).
     def _collect(type_key, qs, ref_fn, id_fn):
+        nonlocal coupe
         if type_filter and type_filter != type_key:
             return
-        for act in qs:
+        coupe = coupe or _au_dela(qs)
+        for act in qs[:limit]:
             if since and act_date(act).date() < since:
                 continue
             user_obj = getattr(act, 'user', None)
@@ -320,31 +359,33 @@ def audit_log(request):
     # PEM24 — le chatter ne filtre pas l'exemple : écarté AVANT la borne.
     _collect('lead',
              LeadActivity.objects.filter(**co).exclude(lead__exemple=True)
-             .select_related('user', 'lead')[:limit],
+             .select_related('user', 'lead'),
              lambda a: str(a.lead) if a.lead_id else '—',
              lambda a: a.lead_id)
     _collect('devis',
              DevisActivity.objects.filter(**co)
              .exclude(devis__reference__startswith=PREFIXE_EXEMPLE)
-             .select_related('user', 'devis')[:limit],
+             .select_related('user', 'devis'),
              lambda a: a.devis.reference if a.devis_id else '—',
              lambda a: a.devis_id)
     _collect('chantier',
              InstallationActivity.objects.filter(**co)
-             .select_related('user', 'installation')[:limit],
+             .select_related('user', 'installation'),
              lambda a: a.installation.reference if a.installation_id else '—',
              lambda a: a.installation_id)
     _collect('sav',
              TicketActivity.objects.filter(**co)
-             .select_related('user', 'ticket')[:limit],
+             .select_related('user', 'ticket'),
              lambda a: a.ticket.reference if a.ticket_id else '—',
              lambda a: a.ticket_id)
 
     # SettingsAuditLog : même format de changement que le chatter (L16) via le
     # helper unique `_field_change`. Pas de cible profonde (réglage de société).
     if not type_filter or type_filter == 'parametres':
-        for log in (SettingsAuditLog.objects.filter(**co)
-                    .select_related('user')[:limit]):
+        reglages = (SettingsAuditLog.objects.filter(**co)
+                    .select_related('user'))
+        coupe = coupe or _au_dela(reglages)
+        for log in reglages[:limit]:
             if since and log.timestamp.date() < since:
                 continue
             if not _user_match(log.user):
@@ -362,14 +403,18 @@ def audit_log(request):
             })
 
     items.sort(key=lambda it: it['date'], reverse=True)
+    coupe = coupe or len(items) > limit
     items = items[:limit]
 
-    rows = [[it['date'], it['user'], it['type_label'], it['object_ref'],
-             it['summary']] for it in items]
+    rows = [[datetime.fromisoformat(it['date']), it['user'], it['type_label'],
+             it['object_ref'], it['summary']] for it in items]
     x = _maybe_xlsx(
         request, 'journal-activite.xlsx',
         ['Date', 'Utilisateur', 'Type', 'Référence', 'Action'],
-        rows, 'Journal')
+        rows, 'Journal', debut=since, filtres={
+            'Type': _TYPE_LABELS.get(type_filter, type_filter),
+            'Utilisateur': user_filter},
+        coupure=(limit, None) if export and coupe else None)
     if x:
         return x
 
@@ -385,9 +430,11 @@ def _marge_devis(devis):
     AANA80 — CA HT = ``option_totaux(devis)['ht']`` (= ``Devis.total_ht`` :
     option retenue, remises, ×N villas, palier) ; coût = ``prix_achat`` ×
     quantité VENDUE (``lignes_vendues`` : option retenue × villas).
-    Renvoie ``{'ca_ht', 'cout', 'marge'}`` ; ``marge`` ne somme que les lignes
-    dont le prix d'achat est CONNU (une ligne sans coût connu ne fabrique pas
-    de marge). Utilise ``devis.lignes`` (prefetch conseillé, avec ``produit``).
+    Renvoie ``{'ca_ht', 'cout', 'marge', 'cout_manquant'}`` ; ``marge`` ne
+    somme que les lignes dont le prix d'achat est CONNU (une ligne sans coût
+    connu ne fabrique pas de marge). D5 — ``cout_manquant`` : aucune ligne
+    vendue, une ligne chiffrée sans produit, ou un produit au prix d'achat
+    vide ou nul. Utilise ``devis.lignes`` (prefetch conseillé, avec ``produit``).
     """
     from apps.ventes.utils.options import lignes_vendues, option_totaux
     # AANA80 — CA = total HT du devis (option retenue, ×N villas, palier) ;
@@ -400,7 +447,11 @@ def _marge_devis(devis):
     cout = sum((Decimal(li.produit.prix_achat) * q for li, q in connues), Decimal('0'))
     brut_connu = sum((Decimal(str(li.total_ht)) for li, _q in connues), Decimal('0'))
     marge = (ca_ht * brut_connu / brut if brut else Decimal('0')) - cout
-    return {'ca_ht': ca_ht, 'cout': cout, 'marge': marge}
+    cout_manquant = not vendues or any(
+        not li.produit.prix_achat if li.produit is not None else li.total_ht
+        for li, _q in vendues)
+    return {'ca_ht': ca_ht, 'cout': cout, 'marge': marge,
+            'cout_manquant': cout_manquant}
 
 
 def _facture_ht_vente(devis):
@@ -414,21 +465,58 @@ def _facture_ht_vente(devis):
         devis, emises=True)), Decimal('0')) if devis else Decimal('0')
 
 
+COUT_MANQUANT = 'coût manquant'
+
+
+def _cout_complet(chantier):
+    """D5 — coût matière du chantier, ou ``None`` s'il n'est pas connu en
+    entier (pas de devis, prix d'achat non saisi) : jamais une marge inventée.
+    """
+    if not chantier.devis_id:
+        return None
+    lecture = _marge_devis(chantier.devis)
+    return None if lecture['cout_manquant'] else lecture['cout']
+
+
+def _ligne_chantier(chantier, invoiced, cost):
+    """Une ligne du coût de revient ; coût, marge et % valent ``None`` quand
+    le coût est manquant."""
+    margin = None if cost is None else invoiced - cost
+    return {
+        'ref': chantier.reference,
+        'client': str(chantier.client) if chantier.client_id else '—',
+        'invoiced_ht': str(invoiced),
+        'cout_manquant': cost is None,
+        'cost_estimate': None if cost is None else str(cost),   # INTERNE
+        'margin': None if cost is None else str(margin),        # INTERNE
+        'margin_pct': None if cost is None else round(          # INTERNE
+            float(margin / invoiced * 100) if invoiced else 0.0, 1),
+    }
+
+
+def _xlsx_cout(ligne, cle):
+    return COUT_MANQUANT if ligne[cle] is None else Decimal(ligne[cle])
+
+
 _INSIGHTS_JOB_COSTING_REPONSE = inline_serializer('InsightsJobCostingReponse', {
     'internal': drf_serializers.JSONField(allow_null=True),
     'total_invoiced_ht': drf_serializers.JSONField(allow_null=True),
     'total_cost_estimate': drf_serializers.JSONField(allow_null=True),
     'total_margin': drf_serializers.JSONField(allow_null=True),
+    'nb_cout_manquant': drf_serializers.IntegerField(),
     'chantiers': drf_serializers.JSONField(allow_null=True),
     'margin_by_month': drf_serializers.JSONField(allow_null=True),
+    'en_cours': drf_serializers.JSONField(),
 })
 
 
 @extend_schema(
+    parameters=[PARAM_SORTIE],
     responses={200: _INSIGHTS_JOB_COSTING_REPONSE})
 @api_view(['GET'])
 @permission_classes([IsAdminRole,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def job_costing(request):
     """N78 — coût de revient & marge par chantier (ADMIN UNIQUEMENT).
 
@@ -441,6 +529,10 @@ def job_costing(request):
     devis (factures ÉMISES de toute la chaîne de versions, façade
     ``apps.ventes.selectors.factures_de_la_vente``) : un acompte re-pointé sur
     la V2 reste au chantier de la V1, un brouillon n'est jamais facturé.
+
+    D5 — chantiers annulés exclus ; un chantier au coût incomplet n'a pas de
+    marge, sort des totaux et du récap mensuel, et y est compté
+    (``nb_cout_manquant``).
     """
     co = _co(request.user)
     if co is None:
@@ -448,7 +540,7 @@ def job_costing(request):
     from apps.installations.models import Installation
 
     chantiers = (Installation.objects
-                 .filter(**co)
+                 .filter(**co, annule=False)
                  .select_related('client', 'devis')
                  .prefetch_related('devis__lignes__produit',
                                    'devis__factures__lignes',
@@ -457,42 +549,41 @@ def job_costing(request):
 
     rows = []
     monthly = defaultdict(lambda: {'invoiced': Decimal('0'),
-                                   'cost': Decimal('0')})
+                                   'cost': Decimal('0'),
+                                   'complets': 0, 'manquants': 0})
     total_invoiced = Decimal('0')
     total_cost = Decimal('0')
+    en_cours = {'invoiced': Decimal('0'), 'cost': Decimal('0'),
+                'nombre': 0, 'complets': 0, 'manquants': 0}
 
     for ch in chantiers:
         invoiced = _facture_ht_vente(ch.devis)
-        cost = (_marge_devis(ch.devis)['cout'] if ch.devis_id
-                else Decimal('0'))
-        margin = invoiced - cost
-        margin_pct = (float(margin / invoiced * 100)
-                      if invoiced else 0.0)
-        total_invoiced += invoiced
-        total_cost += cost
-        # Mois de rattachement : réception/clôture/signature/création.
-        ref_date = (ch.date_reception or ch.date_cloture
-                    or ch.date_signature
-                    or (ch.date_creation.date() if ch.date_creation else None))
-        if ref_date:
-            key = ref_date.strftime('%Y-%m')
-            monthly[key]['invoiced'] += invoiced
-            monthly[key]['cost'] += cost
-        rows.append({
-            'ref': ch.reference,
-            'client': str(ch.client) if ch.client_id else '—',
-            'invoiced_ht': str(invoiced),
-            'cost_estimate': str(cost),   # INTERNE
-            'margin': str(margin),        # INTERNE
-            'margin_pct': round(margin_pct, 1),  # INTERNE
-        })
+        cost = _cout_complet(ch)
+        if cost is not None:
+            total_invoiced += invoiced
+            total_cost += cost
+        # D22 — mois de FIN du chantier ; un chantier pas fini n'est dans
+        # aucun mois, il est compté à part (mois + en cours = total).
+        fin = fin_du_chantier(ch)
+        if fin is None:
+            en_cours['nombre'] += 1
+        mois = monthly[fin.strftime('%Y-%m')] if fin else en_cours
+        if cost is None:
+            mois['manquants'] += 1
+        else:
+            mois['complets'] += 1
+            mois['invoiced'] += invoiced
+            mois['cost'] += cost
+        rows.append(_ligne_chantier(ch, invoiced, cost))
 
     margin_by_month = [
         {
             'mois': k,
             'invoiced': str(v['invoiced']),
             'cost': str(v['cost']),
-            'margin': str(v['invoiced'] - v['cost']),
+            'margin': (str(v['invoiced'] - v['cost'])
+                       if v['complets'] else None),
+            'nb_cout_manquant': v['manquants'],
         }
         for k, v in sorted(monthly.items())
     ]
@@ -502,8 +593,9 @@ def job_costing(request):
     # Export interne (clairement marqué interne) — toléré pour l'admin, mais
     # JAMAIS un export client. On garde le prix d'achat hors de ce fichier en
     # n'exportant que les colonnes facturé/coût/marge agrégées par chantier.
-    rows_xlsx = [[r['ref'], r['client'], r['invoiced_ht'],
-                  r['cost_estimate'], r['margin'], r['margin_pct']]
+    rows_xlsx = [[r['ref'], r['client'], Decimal(r['invoiced_ht']),
+                  _xlsx_cout(r, 'cost_estimate'), _xlsx_cout(r, 'margin'),
+                  COUT_MANQUANT if r['cout_manquant'] else r['margin_pct']]
                  for r in rows]
     x = _maybe_xlsx(
         request, 'cout-revient-INTERNE.xlsx',
@@ -518,12 +610,26 @@ def job_costing(request):
         'total_invoiced_ht': str(total_invoiced),
         'total_cost_estimate': str(total_cost),
         'total_margin': str(total_margin),
+        'nb_cout_manquant': sum(1 for r in rows if r['cout_manquant']),
         'chantiers': rows,
         'margin_by_month': margin_by_month,
+        'en_cours': {
+            'nombre': en_cours['nombre'],
+            'invoiced': str(en_cours['invoiced']),
+            'cost': str(en_cours['cost']),
+            'margin': str(en_cours['invoiced'] - en_cours['cost']),
+            'nb_cout_manquant': en_cours['manquants'],
+        },
     })
 
 
 # ── N80 — analytics métier ──
+def fin_du_chantier(chantier):
+    """D22 — la fin d'un chantier : réception, sinon clôture ; ``None`` : pas
+    fini. Jamais sa date de signature à la place."""
+    return chantier.date_reception or chantier.date_cloture
+
+
 def _days_between(d1, d2):
     """Jours entre deux dates (None si l'une manque)."""
     if not d1 or not d2:
@@ -537,22 +643,27 @@ _INSIGHTS_ANALYTICS_REPONSE = inline_serializer('InsightsAnalyticsReponse', {
     'avg_days_signature_to_commissioning': drf_serializers.JSONField(allow_null=True),
     'signature_to_commissioning_count': drf_serializers.JSONField(allow_null=True),
     'kwc_by_month': drf_serializers.JSONField(allow_null=True),
+    'lead_to_signature_non_mesures': drf_serializers.IntegerField(),
+    'kwc_en_cours': drf_serializers.JSONField(),
 })
 
 
 @extend_schema(
+    parameters=[PARAM_SORTIE],
     responses={200: _INSIGHTS_ANALYTICS_REPONSE})
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def analytics(request):
     """N80 — analytics lecture seule.
 
-    - délai moyen lead→signature (Lead.date_creation → date d'acceptation du
-      devis accepté lié au lead) ;
+    - délai moyen premier contact → signature (D3 : ``first_contacted_at`` →
+      date d'acceptation du devis signé lié au lead) ;
     - délai moyen signature→mise en service (date d'acceptation → chantier
       réceptionné/clôturé) ;
-    - kWc installés par mois (somme de Installation.puissance_installee_kwc).
+    - kWc installés par mois de FIN de chantier ; ceux des chantiers pas finis
+      sont comptés à part (D22).
     """
     co = _co(request.user)
     if co is None:
@@ -562,40 +673,36 @@ def analytics(request):
     # ── lead → signature : devis acceptés portant un lead ──
     # AANA19 — devis signés = acceptés ACTIFS (helper unique du reporting).
     from apps.reporting.pipeline import _devis_signes
+    from apps.reporting.services import delai_contact_signature
     devis_acceptes = (borner_portee(_devis_signes(co), request.user, 'devis')  # ALEC22
                       .exclude(lead__isnull=True)
                       .select_related('lead'))
-    lead_to_sign_days = []
-    for d in devis_acceptes:
-        signed = d.date_acceptation
-        created = d.lead.date_creation.date() if (
-            d.lead_id and d.lead.date_creation) else None
-        days = _days_between(created, signed)
-        if days is not None and days >= 0:
-            lead_to_sign_days.append(days)
+    delais = [delai_contact_signature(d.lead, d.date_acceptation)
+              for d in devis_acceptes]
+    lead_to_sign_days = [j for j in delais if j is not None]
 
     # ── signature → mise en service : chantiers réceptionnés/clôturés issus
     #    d'un devis accepté (date d'acceptation → date de réception/clôture) ──
-    chantiers = (borner_portee(Installation.objects.filter(**co), request.user, 'chantiers')
-                 .select_related('devis'))
+    chantiers = (borner_portee(Installation.objects.filter(annule=False, **co),  # D5
+                               request.user, 'chantiers').select_related('devis'))
     sign_to_commission_days = []
     kwc_par_mois = defaultdict(Decimal)
+    kwc_en_cours = {'nombre': 0, 'kwc': Decimal('0')}
     for ch in chantiers:
-        commission = ch.date_reception or ch.date_cloture
+        commission = fin_du_chantier(ch)
         sign = ch.date_signature
         if sign is None and ch.devis_id and ch.devis:
             sign = ch.devis.date_acceptation
         days = _days_between(sign, commission)
         if days is not None and days >= 0:
             sign_to_commission_days.append(days)
-        # kWc installés par mois : on impute à la date de réception (sinon
-        # clôture, sinon signature) — un système est « installé » à sa pose.
+        # D22 — « installé » = chantier fini ; les autres sont comptés à part.
         kwc = ch.puissance_installee_kwc
-        if kwc:
-            ref_date = (ch.date_reception or ch.date_cloture
-                        or ch.date_signature)
-            if ref_date:
-                kwc_par_mois[ref_date.strftime('%Y-%m')] += Decimal(kwc)
+        if kwc and commission:
+            kwc_par_mois[commission.strftime('%Y-%m')] += Decimal(kwc)
+        elif kwc:
+            kwc_en_cours['nombre'] += 1
+            kwc_en_cours['kwc'] += Decimal(kwc)
 
     def _avg(xs):
         return round(sum(xs) / len(xs), 1) if xs else None
@@ -605,7 +712,7 @@ def analytics(request):
         for k, v in sorted(kwc_par_mois.items())
     ]
 
-    rows = [[s['mois'], s['kwc']] for s in kwc_series]
+    rows = [[s['mois'], Decimal(s['kwc'])] for s in kwc_series]
     x = _maybe_xlsx(
         request, 'analytics-kwc.xlsx',
         ['Mois', 'kWc installés'], rows, 'kWc par mois')
@@ -615,9 +722,11 @@ def analytics(request):
     return Response({
         'avg_days_lead_to_signature': _avg(lead_to_sign_days),
         'lead_to_signature_count': len(lead_to_sign_days),
+        'lead_to_signature_non_mesures': len(delais) - len(lead_to_sign_days),
         'avg_days_signature_to_commissioning': _avg(sign_to_commission_days),
         'signature_to_commissioning_count': len(sign_to_commission_days),
         'kwc_by_month': kwc_series,
+        'kwc_en_cours': {**kwc_en_cours, 'kwc': str(kwc_en_cours['kwc'])},
     })
 
 
@@ -633,6 +742,7 @@ _INSIGHTS_COMMISSIONS_REPONSE = inline_serializer('InsightsCommissionsReponse', 
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
     ],
@@ -640,6 +750,7 @@ _INSIGHTS_COMMISSIONS_REPONSE = inline_serializer('InsightsCommissionsReponse', 
 @api_view(['GET'])
 @permission_classes([IsAdminRole,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def commissions(request):
     """N99/XSAL6 — commissions commerciales (ADMIN UNIQUEMENT, donnée sensible).
 
@@ -777,8 +888,8 @@ def commissions(request):
         request, 'commissions.xlsx',
         ['Commercial', 'Devis signés', base_label, 'Commission'],
         [[r['commercial'], r['count'], r['base'], r['commission']]
-         for r in out],
-        'Commissions')
+         for r in rows],
+        'Commissions', debut=start, fin=end)
     if x:
         return x
 
@@ -798,6 +909,7 @@ _INSIGHTS_SALES_LEADERBOARD_REPONSE = inline_serializer('InsightsSalesLeaderboar
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
     ],
@@ -805,6 +917,7 @@ _INSIGHTS_SALES_LEADERBOARD_REPONSE = inline_serializer('InsightsSalesLeaderboar
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def sales_leaderboard(request):
     """FG93 — Classement commerciaux (CA signé, taux de victoire, deal moyen,
     kWc par responsable).
@@ -842,10 +955,11 @@ def sales_leaderboard(request):
     x = _maybe_xlsx(
         request, 'classement-commerciaux.xlsx',
         ['Commercial', 'CA HT signé', 'Devis signés', 'Deal moyen HT', 'kWc', 'Taux victoire %'],
-        [[r['commercial'], r['ca_ht'], r['nb_devis_signes'],
-          r['avg_deal_ht'], r['kwc'], r['win_rate_pct'] or '—']
+        [[r['commercial'], _nombre(r['ca_ht']), r['nb_devis_signes'],
+          _nombre(r['avg_deal_ht']), _nombre(r['kwc']),
+          '—' if r['win_rate_pct'] is None else r['win_rate_pct']]
          for r in rows],
-        'Classement commerciaux')
+        'Classement commerciaux', debut=start, fin=end)
     if x:
         return x
 
@@ -870,6 +984,7 @@ _INSIGHTS_CF_GROUP_BY_REPONSE = inline_serializer('InsightsCfGroupByReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('module', _TEXTE_NON_VIDE, required=True),
         OpenApiParameter('code', _TEXTE_NON_VIDE, required=True),
         OpenApiParameter(
@@ -880,6 +995,7 @@ _INSIGHTS_CF_GROUP_BY_REPONSE = inline_serializer('InsightsCfGroupByReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def cf_group_by(request):
     """FG94 — Agrégation (group-by) sur un champ personnalisé.
 
@@ -983,6 +1099,7 @@ _INSIGHTS_COHORTS_REPONSE = inline_serializer('InsightsCohortsReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
         OpenApiParameter('group_by', OpenApiTypes.STR, required=False),
@@ -991,6 +1108,7 @@ _INSIGHTS_COHORTS_REPONSE = inline_serializer('InsightsCohortsReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('crm'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def cohorts(request):
     """FG98 — Cohortes de leads par mois d'acquisition.
 
@@ -1000,9 +1118,11 @@ def cohorts(request):
 
     Retourne pour chaque mois d'acquisition :
       - nb_leads           : leads entrants dans la cohorte
-      - nb_signes          : signés à terme (toute date de signature)
-      - taux_signature     : %
-      - avg_days_to_sign   : durée moyenne lead→SIGNED (en jours)
+      - devis_envoyes      : devis envoyés à ces leads (toute date d'envoi)
+      - devis_signes       : ceux d'entre eux qui sont signés en vigueur
+      - taux_signature     : devis signés ÷ devis envoyés, % (D3) ; ``None``
+        sans envoi
+      - avg_days_to_sign   : premier contact → signature, en jours (D3)
 
     Les données sont company-scopées côté serveur.
     """
@@ -1020,10 +1140,10 @@ def cohorts(request):
     # peut diverger d'un jour autour de minuit).
     from core.dates import aujourd_hui_local, maintenant_local
     today = aujourd_hui_local()
-    if not start:
-        start = (today.replace(day=1) - timedelta(days=365)).replace(day=1)
     if not end:
         end = today
+    if not start:  # douze mois jusqu'à la fin demandée, jamais après elle
+        start = (end.replace(day=1) - timedelta(days=365)).replace(day=1)
 
     qs = borner_portee(Lead.objects.filter(
         **co, is_archived=False,
@@ -1036,14 +1156,29 @@ def cohorts(request):
 
     # Buckets par mois d'acquisition.
     cohort_map: dict = defaultdict(lambda: {
-        'leads': [], 'actifs': 0, 'signes': 0, 'durees': []
+        'leads': 0, 'envoyes': 0, 'signes': 0, 'durees': []
     })
-    # AANA21 / D-AANA-1 — « signé » = SIGNED non perdu ; le taux de la cohorte
-    # est LE taux de gain partagé (gagnés ÷ leads non perdus).
-    from apps.reporting.services import est_lead_gagne
+    # D3 — le taux est celui de « Mes chiffres » : signés ÷ envoyés, sur les
+    # DEVIS des leads de la cohorte ; un lead ne compte pas comme un devis.
+    from apps.reporting.services import delai_contact_signature
+    from apps.ventes.selectors import (
+        devis_envoyes_periode, devis_signes_en_vigueur)
+    leads = list(qs.only(
+        'id', 'company', 'date_creation', 'canal', 'first_contacted_at'))
+    ids = [lead.pk for lead in leads]
+    signatures = defaultdict(dict)
+    for lead_id, pk, signe_le in devis_signes_en_vigueur(
+            co.get('company'), lead_ids=ids).values_list(
+                'lead_id', 'pk', 'date_acceptation'):
+        signatures[lead_id][pk] = signe_le
+    envois = defaultdict(set)
+    for societe in {lead.company_id for lead in leads}:
+        for lead_id, pk in devis_envoyes_periode(
+                societe, en_vigueur=True).filter(
+                    lead_id__in=ids).values_list('lead_id', 'pk'):
+            envois[lead_id].add(pk)
 
-    for lead in qs.only('id', 'stage', 'perdu', 'date_creation', 'canal',
-                        'date_modification').iterator():
+    for lead in leads:
         # CRX26/AUD836 — le mois de cohorte se lit dans le fuseau MÉTIER : un
         # `.strftime()` direct sur le datetime chargé (UTC, tel que renvoyé
         # par le driver DB) peut le ranger dans le mois PRÉCÉDENT autour de
@@ -1055,32 +1190,27 @@ def cohorts(request):
             canal = getattr(lead, 'canal', '') or ''
             dim_key = f'{month_key}/{canal or "—"}'
 
-        cohort_map[dim_key]['leads'].append(lead.id)
-        if not lead.perdu:
-            cohort_map[dim_key]['actifs'] += 1
-        if est_lead_gagne(lead):
-            cohort_map[dim_key]['signes'] += 1
-            # Proxy : date_modification ≈ date de signature (auto_now).
-            if lead.date_modification and lead.date_creation:
-                sig_date = lead.date_modification.date()
-                created_date = lead.date_creation.date()
-                delta = (sig_date - created_date).days
-                if delta >= 0:
-                    cohort_map[dim_key]['durees'].append(delta)
+        bucket = cohort_map[dim_key]
+        bucket['leads'] += 1
+        bucket['envoyes'] += len(envois[lead.pk])
+        bucket['signes'] += len(envois[lead.pk] & signatures[lead.pk].keys())
+        bucket['durees'] += [
+            jours for jours in (delai_contact_signature(lead, signe_le)
+                                for signe_le in signatures[lead.pk].values())
+            if jours is not None]
 
     result = []
     for key in sorted(cohort_map.keys()):
         bucket = cohort_map[key]
-        nb = len(bucket['leads'])
-        signes = bucket['signes']
+        signes, envoyes = bucket['signes'], bucket['envoyes']
         durees = bucket['durees']
-        actifs = bucket['actifs']
-        taux = round(signes / actifs * 100, 1) if actifs > 0 else 0.0
+        taux = round(signes / envoyes * 100, 1) if envoyes else None
         avg_days = round(sum(durees) / len(durees), 1) if durees else None
         entry = {
             'cohorte': key,
-            'nb_leads': nb,
-            'nb_signes': signes,
+            'nb_leads': bucket['leads'],
+            'devis_envoyes': envoyes,
+            'devis_signes': signes,
             'taux_signature': taux,
             'avg_days_to_sign': avg_days,
         }
@@ -1088,11 +1218,12 @@ def cohorts(request):
 
     x = _maybe_xlsx(
         request, 'cohortes.xlsx',
-        ['Cohorte', 'Leads', 'Signés', 'Taux (%)', 'Délai moyen (j)'],
-        [[r['cohorte'], r['nb_leads'], r['nb_signes'],
-          r['taux_signature'], r['avg_days_to_sign'] or '']
+        ['Cohorte', 'Leads', 'Devis envoyés', 'Dont signés',
+         'Taux de signature (%)', 'Premier contact → signature (j)'],
+        [[r['cohorte'], r['nb_leads'], r['devis_envoyes'], r['devis_signes'],
+          r['taux_signature'], r['avg_days_to_sign']]
          for r in result],
-        'Cohortes')
+        'Cohortes', **_filtres_cohortes(request, start, end))
     if x:
         return x
 
@@ -1115,11 +1246,13 @@ _INSIGHTS_PROFITABILITY_REPONSE = inline_serializer('InsightsProfitabilityRepons
     'total_cost_estimate': drf_serializers.JSONField(allow_null=True),
     'total_margin': drf_serializers.JSONField(allow_null=True),
     'rows': drf_serializers.JSONField(allow_null=True),
+    'nb_cout_manquant': drf_serializers.IntegerField(),
 })
 
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
         OpenApiParameter('segment', OpenApiTypes.STR, required=False,
@@ -1129,6 +1262,7 @@ _INSIGHTS_PROFITABILITY_REPONSE = inline_serializer('InsightsProfitabilityRepons
 @api_view(['GET'])
 @permission_classes([IsAdminRole,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def profitability(request):
     """FG99 — Rentabilité agrégée par segment (ADMIN uniquement).
 
@@ -1147,6 +1281,10 @@ def profitability(request):
       - cost_estimate   : coût matière estimé (HT achat × qté)  [INTERNE]
       - margin          : marge brute  [INTERNE]
       - margin_pct      : taux de marge  [INTERNE]
+      - nb_cout_manquant : chantiers écartés des montants (D5)
+
+    D5 — chantiers annulés exclus ; CA, coût et marge ne somment que les
+    chantiers au coût complet.
     """
     co = _co(request.user)
     if co is None:
@@ -1164,17 +1302,20 @@ def profitability(request):
     start = _qdate(request.query_params.get('from'))
     end = _qdate(request.query_params.get('to'))
 
-    chantiers_qs = Installation.objects.filter(**co).select_related(
-        'devis', 'lead').prefetch_related('devis__lignes__produit',
-                                          'devis__factures__lignes',
-                                          'devis__factures__avoirs__lignes')
+    chantiers_qs = (Installation.objects
+                    .filter(**co, annule=False)
+                    .select_related('devis', 'lead')
+                    .prefetch_related('devis__lignes__produit',
+                                      'devis__factures__lignes',
+                                      'devis__factures__avoirs__lignes'))
     if start:
         chantiers_qs = chantiers_qs.filter(date_creation__date__gte=start)
     if end:
         chantiers_qs = chantiers_qs.filter(date_creation__date__lte=end)
 
     buckets: dict = defaultdict(lambda: {
-        'count': 0, 'revenue': Decimal('0'), 'cost': Decimal('0')
+        'count': 0, 'revenue': Decimal('0'), 'cost': Decimal('0'),
+        'manquants': 0,
     })
 
     for ch in chantiers_qs:
@@ -1183,11 +1324,12 @@ def profitability(request):
         else:  # canal
             key = (ch.lead.canal if ch.lead_id and ch.lead else '') or '—'
 
-        invoiced = _facture_ht_vente(ch.devis)
-        cost = (_marge_devis(ch.devis)['cout'] if ch.devis_id
-                else Decimal('0'))
+        cost = _cout_complet(ch)
         buckets[key]['count'] += 1
-        buckets[key]['revenue'] += invoiced
+        if cost is None:
+            buckets[key]['manquants'] += 1
+            continue
+        buckets[key]['revenue'] += _facture_ht_vente(ch.devis)
         buckets[key]['cost'] += cost
 
     rows = []
@@ -1196,29 +1338,37 @@ def profitability(request):
         margin = b['revenue'] - b['cost']
         margin_pct = (float(margin / b['revenue'] * 100)
                       if b['revenue'] else 0.0)
+        aucun_complet = b['manquants'] == b['count']
         rows.append({
             'segment_value': key,
             'count': b['count'],
+            'nb_cout_manquant': b['manquants'],
             'revenue_ht': str(b['revenue']),
-            'cost_estimate': str(b['cost']),    # INTERNE
-            'margin': str(margin),              # INTERNE
-            'margin_pct': round(margin_pct, 1),  # INTERNE
+            'cost_estimate': None if aucun_complet else str(b['cost']),  # INTERNE
+            'margin': None if aucun_complet else str(margin),            # INTERNE
+            'margin_pct': (None if aucun_complet                         # INTERNE
+                           else round(margin_pct, 1)),
         })
-    rows.sort(key=lambda r: r['revenue_ht'], reverse=True)
+    rows.sort(key=lambda r: Decimal(r['revenue_ht']), reverse=True)
 
     x = _maybe_xlsx(
         request, 'rentabilite-INTERNE.xlsx',
         ['Segment', 'Chantiers', 'CA facturé HT',
-         'Coût estimé (interne)', 'Marge (interne)', 'Marge %'],
-        [[r['segment_value'], r['count'], r['revenue_ht'],
-          r['cost_estimate'], r['margin'], r['margin_pct']]
+         'Coût estimé (interne)', 'Marge (interne)', 'Marge %',
+         'Chantiers au coût manquant (écartés)'],
+        [[r['segment_value'], r['count'], Decimal(r['revenue_ht']),
+          _xlsx_cout(r, 'cost_estimate'), _xlsx_cout(r, 'margin'),
+          COUT_MANQUANT if r['margin'] is None else r['margin_pct'],
+          r['nb_cout_manquant']]
          for r in rows],
-        'Rentabilité par segment (interne)')
+        'Rentabilité par segment (interne)', debut=start, fin=end,
+        filtres={'Segment': request.query_params.get('segment')})
     if x:
         return x
 
     total_rev = sum((Decimal(r['revenue_ht']) for r in rows), Decimal('0'))
-    total_cost = sum((Decimal(r['cost_estimate']) for r in rows), Decimal('0'))
+    total_cost = sum((Decimal(r['cost_estimate'] or 0) for r in rows),
+                     Decimal('0'))
 
     return Response({
         'internal': True,
@@ -1228,5 +1378,6 @@ def profitability(request):
         'total_revenue_ht': str(total_rev),
         'total_cost_estimate': str(total_cost),
         'total_margin': str(total_rev - total_cost),
+        'nb_cout_manquant': sum(r['nb_cout_manquant'] for r in rows),
         'rows': rows,
     })

@@ -46,6 +46,7 @@ from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import ElementChecklist, Etiquette, EtiquetteTache, RegleRecurrence, Tache
 from apps.taches.moteur.gabarits import format_jour
 from apps.taches.moteur.recurrence import premiere_occurrence
+from apps.taches.saisie.collage import MAX_NOUVEAUX_PROJETS, MESSAGE_TROP_DE_PROJETS
 from apps.taches.saisie.normalisation import cle_nom
 from apps.taches.selectors.base import etiquettes_de, projets_de, sections_de, taches_de
 from apps.taches.services import revelations
@@ -541,6 +542,8 @@ def creer_taches(user, lignes, *, source, porte, client_id=None, lien=None, pare
             ReglagesRythme.objects.get_or_create(company_id=user.company_id, proprietaire=user)
         for rang, ligne in enumerate(lignes):
             _par_ligne(ctx, rang, ligne, _client_id(ligne, client_id, rang, len(lignes)))
+            if len(ctx.projets_crees) > MAX_NOUVEAUX_PROJETS:  # refus de l'ENVOI, pas d'une ligne : rien n'est écrit
+                raise serializers.ValidationError({'texte': [MESSAGE_TROP_DE_PROJETS]})
         if ctx.creees:
             revelations.apres_creation(user, ctx.creees, ctx.projets_crees, porte=porte)
         geste = _geste(ctx)

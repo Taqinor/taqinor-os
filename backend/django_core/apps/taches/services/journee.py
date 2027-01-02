@@ -275,8 +275,8 @@ def _carte_bilan_hier(ctx, propose):
 
 
 def _carte_garder(ctx, propose):
-    if ctx.plan is not None and ctx.plan.planifie_le is not None:
-        return None
+    if ctx.plan is not None and (ctx.plan.planifie_le is not None or ctx.plan.cloture_le is not None):
+        return None  # déjà gardé, ou bilan fait : la journée ne se remplit plus
     if not propose.pour_objectif:
         return None
     return _carte(CarteDuMoment.GARDER, donnees={'n': len(propose.pour_objectif), 'objectif': ctx.objectif['nb']})
@@ -990,10 +990,13 @@ def clore_jour_precedent(company_id, jour):
     """Nuit du `jour` : clôt le `PlanJour` de la veille (statut du jour, compteurs) de chaque compte
     actif qui a des `ReglagesRythme` (invariant 29), sans toucher aux tâches (regles.md « Passage à
     minuit »). Rejouer la nuit ne change rien de plus. Appelée par `nocturne.executer` (TCH37)."""
+    from apps.taches.auth_jeton import _poser_societe
     hier = jour - datetime.timedelta(days=1)
     reglages = (ReglagesRythme.objects.filter(company_id=company_id, proprietaire__is_active=True)
-                .select_related('proprietaire', 'proprietaire__company'))
+                .select_related('company', 'proprietaire'))
     for ligne in reglages:
+        if not _poser_societe(ligne.proprietaire, ligne):  # D-PP-31 : la société où il travaille
+            continue
         # Revue F2 #2 : un compte en échec (savepoint défait) n'arrête pas les autres ; journal sans donnée
         # personnelle (id du compte et classe de l'erreur).
         try:

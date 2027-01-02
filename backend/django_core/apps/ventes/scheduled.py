@@ -421,7 +421,8 @@ def relance_reminders():
         *RELATIONS_MONTANT_DU)
 
     from .recouvrement import ensure_default_followup_levels
-    societes_pourvues = set()
+    from apps.parametres.selectors import envoi_client_coupe
+    societes_pourvues, societes_coupees = set(), set()
 
     for facture in factures:
         if (facture.company_id, facture.client_id) in clients_manuels:
@@ -439,12 +440,14 @@ def relance_reminders():
         if facture.company_id not in societes_pourvues:
             ensure_default_followup_levels(facture.company)
             societes_pourvues.add(facture.company_id)
+            if envoi_client_coupe(facture.company, 'facture_impayee'):
+                societes_coupees.add(facture.company_id)
         # AFAC46 — UN tri des niveaux (``ordre``, ``delai_jours``), partagé
         # avec l'aperçu, la liste et les relances manuelles.
         from .domain.recouvrement import niveaux_cadence, prochain_niveau
         levels = niveaux_cadence(facture.company)
         if not levels:
-            if sans_envoi:
+            if sans_envoi or facture.company_id in societes_coupees:  # TP-53
                 continue  # AMSG29 — rien ne partirait : niveau intact
             # Aucun niveau configuré : envoi générique unique, puis stop.
             log = send_relance_email(
@@ -471,6 +474,9 @@ def relance_reminders():
             facture.save(update_fields=['prochaine_relance'])
             continue
         idx = levels.index(niveau)
+        if niveau.canal == FollowupLevel.Canal.EMAIL and (
+                facture.company_id in societes_coupees):
+            continue  # TP-53 — coupé : niveau et date gardés, rien consommé
         if sans_envoi and niveau.canal == FollowupLevel.Canal.EMAIL:
             continue  # AMSG29 — e-mail qui ne partirait pas : rien consommé
 
@@ -725,10 +731,13 @@ def releve_mensuel_reminders():
     ).exclude(email__isnull=True).exclude(email='')
 
     from apps.notifications.calendar_utils import feries_entre
+    from apps.parametres.selectors import envoi_client_coupe
     feries = {}  # AMSG101 — jour férié de la société : aucun relevé (rattrapé)
     for client in clients:
         if client.company_id not in feries:
-            feries[client.company_id] = bool(feries_entre(client.company, today, today))
+            feries[client.company_id] = bool(
+                feries_entre(client.company, today, today)
+                or envoi_client_coupe(client.company, 'releve_mensuel'))  # TP-48
         if feries[client.company_id]:
             continue
         # Idempotence : un seul envoi par client et par mois.

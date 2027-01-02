@@ -32,6 +32,24 @@ const DOCUMENT = exempleContrat('installations', 'chantier_suivi_client', 'exemp
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+describe('SuiviClient — PT-12', () => {
+  it('VC-11 — le lieu du chantier est dit quand le serveur le sert, sinon rien', () => {
+    const { rerender } = render(<SuiviClient suivi={{ ...SUIVI, lieu: 'Tanger' }} />)
+    expect(screen.getByText('Votre installation solaire · Tanger')).toBeInTheDocument()
+    rerender(<SuiviClient suivi={SUIVI} />)
+    expect(screen.getByText('Votre installation solaire')).toBeInTheDocument()
+  })
+
+  it('« Prochaine nouvelle le … » : la date servie, à venir ; sans date ou passée, aucune ligne', () => {
+    const { rerender } = render(<SuiviClient suivi={{ ...SUIVI, prochaine_nouvelle: '2099-12-16' }} />)
+    expect(screen.getByText(/^Prochaine nouvelle le mercredi 16.décembre\.$/)).toBeInTheDocument()
+    for (const date of [null, '2020-12-16']) {
+      rerender(<SuiviClient suivi={{ ...SUIVI, prochaine_nouvelle: date }} />)
+      expect(screen.queryByText(/Prochaine nouvelle/)).toBeNull()
+    }
+  })
+})
+
 describe('SuiviClient — ACHT1371', () => {
   it('sept étapes en mots du client ; aucun montant hors documents servis', () => {
     const { container } = render(<SuiviClient suivi={SUIVI} />)

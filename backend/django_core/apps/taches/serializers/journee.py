@@ -11,6 +11,7 @@ from datetime import timedelta
 from apps.taches.choix import RaisonPropose, SectionJournee
 from apps.taches.confidentialite import ASSISTANT, ECRAN, est_confidentielle, nom_pour
 from apps.taches.models.taches import Tache
+from apps.taches.selectors.liens import libelle_de_cible
 from apps.taches.moteur import classement
 from apps.taches.moteur.gabarits import CONSTANTES, format_jour
 from apps.taches.serializers.formes import (
@@ -47,10 +48,11 @@ def nom_du_projet(objet, usage, reglages):
 
 def texte_raison(code, item, nom_projet, J):
     """Raison d'une ligne de Proposé (`RaisonPropose`, textes.md §2.2)."""
-    if code == RaisonPropose.RETARD:
+    if code == RaisonPropose.RETARD and not (item.echeance and item.echeance < J):
         hier = J - timedelta(days=1)
         return 'prévue hier' if item.jour_prevu == hier else f'prévue {format_jour(item.jour_prevu, J)}'
-    if code == RaisonPropose.ECHEANCE_PASSEE:
+    # C23 : une échéance dépassée se dit, même quand la ligne est classée en retard de jour
+    if code in (RaisonPropose.RETARD, RaisonPropose.ECHEANCE_PASSEE):
         return f'échéance dépassée le {_jj_mm(item.echeance)}'
     if code == RaisonPropose.ECHEANCE_PROCHE:
         return f'échéance {format_jour(item.echeance, J)}'
@@ -68,6 +70,8 @@ def _fait_date(code, valeur, J):
         return f'échéance dépassée le {_jj_mm(valeur)}'
     if code == 'activite_du_jour':
         return 'activité ERP du jour'
+    if code == 'activite_passee':
+        return 'prévue hier' if valeur == J - timedelta(days=1) else f'prévue {format_jour(valeur, J)}'
     if code == 'echeance_proche':
         echeance, n = valeur
         return (f'échéance {format_jour(echeance, J)} '
@@ -129,6 +133,16 @@ class Rendu:
         self.peut_cloturer = bool(peut_cloturer)
         self.agendas = dict(agendas or {})
         self.calculs = {}
+        self._libelles = {}
+
+    def _libelle_lie(self, activite):
+        """Le nom de la fiche liée d'une activité ERP, vu par le compte ('' sinon) ; une lecture par fiche."""
+        if activite.content_type_id is None or activite.object_id is None:
+            return ''
+        cle = (f'{activite.content_type.app_label}.{activite.content_type.model}', activite.object_id)
+        if cle not in self._libelles:
+            self._libelles[cle] = libelle_de_cible(self.journee.user, *cle) or ''
+        return self._libelles[cle]
 
     def nom_projet(self, cle):
         objet = self.journee.objets.get(cle)
@@ -144,6 +158,8 @@ class Rendu:
                   'peut_cloturer': True if cle[0] == TACHE else self.peut_cloturer}
         if placement is not None and placement.section == SectionJournee.A_DECIDER:
             calcul['motif'] = placement.code
+        if cle[0] == ACTIVITE and not self.assistant:
+            calcul['lien_libelle'] = self._libelle_lie(journee.objets[cle])
         if raison is not None:
             calcul['raison'] = {'code': str(raison),
                                 'texte': texte_raison(raison, item, self.nom_projet(cle), journee.jour)}

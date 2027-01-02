@@ -21,6 +21,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from authentication.journal_comptes import tracer, tracer_acces
 from authentication.models import CustomUser
 from authentication.selectors import revoke_user_sessions
 from core.openapi_operations import mots_operation
@@ -83,6 +84,8 @@ def _authenticate(request, company_slug):
     if token.company.slug != company_slug:
         # Slug ne correspond pas à la société du jeton : on ne révèle rien.
         return None, _error('Société inconnue.', status.HTTP_404_NOT_FOUND)
+    if not token.company.est_operationnel:
+        return None, _error('Société suspendue.', status.HTTP_403_FORBIDDEN)
     ScimToken.objects.filter(pk=token.pk).update(last_used_at=timezone.now())
     return token.company, None
 
@@ -297,6 +300,8 @@ class ScimUserDetailView(APIView):
                 revoke_user_sessions(user)
         if fields:
             user.save(update_fields=list(set(fields)))
+        if 'active' in body and was_active != active:
+            tracer_acces(user, active, "Compte actif, changé par l'annuaire de la société", acteur=None)
         return Response(scim_user_repr(user, request),
                         content_type='application/scim+json')
 
@@ -368,10 +373,11 @@ def _apply_membership(mapping, op, member_ids):
             company=mapping.company, pk=mid).first()
         if user is None:
             continue
-        if op == 'add':
-            apply_role_to_user(user, mapping.role_id)
-        elif op == 'remove':
-            remove_role_from_user(user, mapping.role_id)
+        avant = user.role.nom if user.role else '—'
+        geste = {'add': apply_role_to_user, 'remove': remove_role_from_user}.get(op)
+        if geste is not None and geste(user, mapping.role_id):
+            tracer(None, user, "Rôle changé par l'annuaire de la société",
+                   user.role.nom, champ='role', avant=avant)
 
 
 @extend_schema_view(

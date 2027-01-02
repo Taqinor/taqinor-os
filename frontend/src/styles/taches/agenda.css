@@ -10,7 +10,7 @@
 }
 /* couture r2 — l'invitation « Ajoute ton agenda… » tient sur une ligne serrée : la grille de la vue Jour commence
    toujours haut (R2-110), avec ou sans agenda externe */
-.tch .bandeau.ag-invitation { min-height: 0; margin-top: 8px; padding: 0 4px 0 14px; font-size: var(--tch-taille-texte); }
+.tch .bandeau.ag-invitation { min-height: 0; margin-top: 8px; padding: 4px 4px 4px 14px; font-size: var(--tch-taille-texte); }
 .tch .ag-vues { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px var(--tch-gouttiere) 0; }
 /* base 280 px : les 4 segments gardent chacun ≥ 44 px de large ; « Planifier ma semaine » passe à la ligne sur iPhone */
 .tch .ag-vues .segmente { flex: 1 1 280px; max-width: 360px; margin: 0; min-width: 0; }
@@ -42,11 +42,12 @@
 }
 .tch .ag-tj-items { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 0 var(--tch-gouttiere); }
 .tch .ag-tj-item {
-  position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px;
-  padding: 0 12px 0 10px; border-radius: var(--tch-rayon-bloc); background: var(--tch-bloc-fond);
+  position: relative; flex: 0 1 auto; max-width: 100%; display: inline-flex; align-items: center; gap: 7px; min-height: 36px;
+  padding: 6px 12px 6px 10px; border-radius: var(--tch-rayon-bloc); background: var(--tch-bloc-fond);
   color: var(--tch-bloc-texte); box-shadow: inset 3px 0 0 var(--tch-point); font-size: var(--tch-taille-meta);
-  font-weight: 600; white-space: nowrap; text-decoration: none;
+  font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-decoration: none;
 }
+.tch .ag-tj-item > :is(i, svg) { flex: none; }
 .tch .ag-tj-item.erp { background: var(--tch-bloc-erp); color: var(--tch-texte); box-shadow: none; }
 .tch .ag-tj-item.erp svg { color: var(--tch-texte-doux); }
 /* Passe visuelle n° 36 — Semaine au bureau : « Toute la journée » est une rangée DE la grille (`subgrid`), sous la
@@ -136,10 +137,11 @@
    encore quelle colonne est quel jour. Fond de surface pour que les blocs passent dessous sans transparaître ; rang par jeton
    (au-dessus des blocs et de l'heure courante, sous le panneau « À placer » et les bulles). */
 .tch .semaine .semaine-tete > div { position: sticky; top: 0; z-index: calc(var(--z-base) + 4); background: var(--tch-surface); }
-/* Chromium colle sous le REMBOURRAGE du scrolleur : celui de l'ERP (`.layout-content`, 2 rem, deploy/02-coquille.css) laissait
-   l'en-tête à 32 px sous le bord du cadre, la grille défilant dans l'interstice. On le rejoint (iPhone : rembourrage nul, 0). */
+/* TT-61 — au bureau la grille a SON défilement : l'ouverture près de « maintenant » ne pousse jamais le titre ni
+   « Jour / Semaine / Mois » hors de l'écran. Le remplissage du Jour garde « 07:00 » entier (libellé remonté de 0,5em). */
 @media (min-width: 769px) {
-  .tch .semaine .semaine-tete > div { top: -2rem; }
+  .tch .grille-agenda { max-height: max(320px, calc(100dvh - 18rem)); overflow-y: auto; }
+  .tch .agenda.grille-agenda { padding-top: 0.5rem; }
 }
 .tch .ag-ferie { display: block; font-size: var(--tch-taille-meta); font-weight: 400; color: var(--tch-texte-doux); }
 
@@ -168,6 +170,7 @@
 .tch .ag-colonne .bloc:not([data-p]):not(.erp) {
   --tch-bloc-fond: var(--tch-panneau); --tch-bloc-texte: var(--tch-texte); --tch-point: var(--tch-texte-doux);
 }
+.tch .ag-colonne .bloc.deplacable, .tch .ag-colonne .bloc[draggable] { cursor: grab; }
 .tch .ag-colonne .bloc.court { align-items: center; }
 /* R2-113 — un bloc de ≤ 30 min (ou à côté d'un autre) est étroit : son titre tient sur UNE ligne et finit par « … ». La règle
    du module (base.css `.bloc.court b { display: inline }`) le laissait en ligne, où `text-overflow` ne s'applique pas : le
@@ -195,9 +198,12 @@
 .tch .ag-bc svg { width: 12px; height: 12px; stroke-width: 3; opacity: 0; }
 .tch .ag-bc[aria-checked="true"] { background: var(--tch-fait); border-color: var(--tch-fait); color: var(--tch-fait-texte); }
 .tch .ag-bc[aria-checked="true"] svg { opacity: 1; }
+.tch .ag-plus-cadre { position: absolute; left: 0; right: 0; pointer-events: none; z-index: calc(var(--z-base) + 2); }
 .tch .ag-plus {
-  position: absolute; right: 4px; bottom: 2px; font-size: var(--tch-taille-meta); font-weight: 700; color: var(--tch-texte-doux);
+  position: absolute; right: 4px; bottom: 2px; padding: 0 2px; pointer-events: auto; font-size: var(--tch-taille-meta); font-weight: 700; color: var(--tch-texte-doux);
 }
+.tch .ag-plus::after { content: ""; position: absolute; inset: -12px -8px; }
+.tch svg.i.ag-rdv { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 .tch .ag-externe { text-align: left; cursor: default; }
 .tch button.ag-externe { cursor: pointer; }
 .tch .ag-agenda {
@@ -214,6 +220,8 @@
 .tch .ag-bulle.vers-gauche { left: auto; right: 8px; }
 /* R3-133 — près du bas de l'écran la bulle se retourne : son bas sur le bas du bloc (`--h-bloc`, posée par GrilleAgenda) */
 .tch .ag-bulle.vers-haut { transform: translateY(calc(-100% + var(--h-bloc, 30px))); }
+.tch .ag-bulle p { margin: 0; padding: 12px 0; }
+.tch .ag-bulle button { display: block; width: 100%; min-height: 44px; text-align: left; font: inherit; color: inherit; }
 .tch .ag-bulle a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .tch .ag-externe-ligne {
   display: flex; align-items: center; gap: 6px; margin: 6px var(--tch-gouttiere) 0; font-size: var(--tch-taille-meta);
@@ -223,8 +231,10 @@
 .tch .ag-sem { padding: 4px 8px 0; display: flex; flex-direction: column; gap: 2px; }
 .tch .ag-sj {
   display: grid; grid-template-columns: 52px 1fr; column-gap: 6px; padding: 7px 10px 7px 2px;
-  border-radius: 14px; text-align: left; width: 100%; min-height: 44px;
+  border-radius: 14px; text-align: left; width: 100%; min-height: 44px; position: relative;
 }
+.tch .ag-sj-jour { position: absolute; inset: 0; width: 100%; border-radius: inherit; }
+.tch .ag-sj button.ag-sj-l { position: relative; width: 100%; min-height: 44px; margin-top: 0; text-align: left; }
 .tch .ag-sj-date { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .tch .ag-sj-date small { font-size: var(--tch-taille-meta); font-weight: 400; color: var(--tch-texte-doux); line-height: 1rem; }
 .tch .ag-sj-date b {
@@ -264,6 +274,7 @@
 .tch .ag-mj-ech { font-size: var(--tch-taille-meta); line-height: 1rem; font-weight: 400; color: var(--tch-texte-doux); }
 .tch .ag-mj .pts em { font-style: normal; font-size: var(--tch-taille-meta); line-height: 8px; font-weight: 600; color: var(--tch-texte-doux); }
 .tch .ag-mj .pts.ferie { height: 12px; font-size: var(--tch-taille-meta); line-height: 12px; font-weight: 400; color: var(--tch-texte-doux); }
+.tch .ag-mj .pts.ferie.garni { display: none; }
 /* couture L7 — titres, « +n », « · échéance » et « Férié » d'une case du Mois sont DESSINÉS (`data-texte`, VueMois.jsx) :
    le seul texte de la case est son numéro, un mot de son nom lu (axe-core 4.14, label-content-name-mismatch) */
 .tch .ag-mj [data-texte]::before { content: attr(data-texte); }
@@ -282,6 +293,7 @@
   }
   .tch .ag-mj b { align-self: flex-start; width: 28px; height: 28px; font-size: var(--tch-taille-meta); }
   .tch .ag-mj .pts:not(.ferie) { display: none; }
+  .tch .ag-mj .pts.ferie.garni { display: flex; }
   .tch .ag-mj .pts.ferie { align-self: flex-start; }
   .tch .ag-mj-titres { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
   .tch .ag-mj-titres > span { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--tch-taille-meta); line-height: 1rem; }

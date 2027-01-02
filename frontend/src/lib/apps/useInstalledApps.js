@@ -43,6 +43,7 @@ import {
 } from '../../router/moduleGating'
 // SOL11 — miroir des `sku`/libellés des manifestes backend : sert le TRI
 // « solaire d'abord » et la section « Extensions ».
+import { roleOuvreApp } from './droitsDesApps'
 import { libelleManifeste, rangDe, skuDe } from './appSkus'
 
 const EMPTY_PERMISSIONS = []
@@ -145,7 +146,8 @@ export function buildInstalledApps(
     // masquée pour CE rôle (ODY26) — après le gating société, avant le gating
     // rôle/permission par écran : une app retirée au rôle ne doit apparaître
     // NI en grille, NI en nav, NI au lanceur (toutes consomment ce hook).
-    .filter((c) => !autorisees || autorisees.has(c.key))
+    // TR-58 — sans liste choisie, le rôle doit porter un droit de l'application.
+    .filter((c) => (autorisees ? autorisees.has(c.key) : roleOuvreApp(c.key, permissions)))
     .map((c) => {
       const firstVisible = c.nav.items.find((it) => isItemVisible(it, role, permissions, roleNom))
       if (!firstVisible) return null // rôle/permissions insuffisants pour TOUS les écrans de l'app

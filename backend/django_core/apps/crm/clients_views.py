@@ -57,7 +57,7 @@ from .services import COOKIE_APPAREIL, domaine_cookies_equipe, enregistrer_appar
 from . import activity
 from . import schema_docs as sd
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAnyRole, IsResponsableOrAdmin, IsAdminRole, LectureDuModule,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole, IsResponsableOrAdmin, IsAdminRole, LectureDuModule,
 )
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 import logging
@@ -1822,7 +1822,7 @@ class PlaybookViewSet(CompanyScopedModelViewSet):
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return _garde_ecriture(self)  # ADRG4
+        return [IsAdminOrResponsableTier(), *_garde_ecriture(self)]  # ADRG4 + palier de /parametres/playbooks
 
 
 class _PlaybookEnfantViewSetMixin:
@@ -1900,7 +1900,7 @@ class PlaybookEtapeViewSet(_PlaybookEnfantViewSetMixin,
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return _garde_ecriture(self)  # ADRG4
+        return [IsAdminOrResponsableTier(), *_garde_ecriture(self)]  # ADRG4 + palier de /parametres/playbooks
 
     def base_queryset(self):
         return PlaybookEtape.objects.select_related(
@@ -1921,7 +1921,7 @@ class PlaybookTacheViewSet(_PlaybookEnfantViewSetMixin,
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return _garde_ecriture(self)  # ADRG4
+        return [IsAdminOrResponsableTier(), *_garde_ecriture(self)]  # ADRG4 + palier de /parametres/playbooks
 
     def base_queryset(self):
         return PlaybookTache.objects.select_related('etape__playbook')
