@@ -7,18 +7,31 @@ import SigneEtat from './SigneEtat'
 /* L5S-208 — bloc « Prochaine action » (maquette du suivi), partagé avec la fiche
    du lead. Il n'appelle aucune API et ne calcule rien : tout vient de l'appelant,
    et ce qui manque n'est pas écrit (aucun faux bouton, patron des Chantiers).
-   Il porte la classe des jetons du CRM : il se pose dans n'importe quel écran.
-   Le nom du client est écrit par l'appelant, dans un `bdi`, à l'intérieur de `titre`.
+   Il porte ses deux classes, `crm-jetons cs-action` : il se pose dans n'importe quel écran.
 
-   numero { affiche, tel, aCorriger } · retard { jours, texte, signe }
-   gestePrincipal { code, libelle, icone (élément), onClick, href, occupe, dore }
-   gestesSecondaires [{ code, libelle, suite, onClick, href, inactif }], six au plus
-   `children` remplace les gestes (l'issue d'un appel).
+   PROPRIÉTÉS (toutes facultatives)
+   titre             nœud ; absent : « Rien de prévu ». Le nom du client y est écrit par l'appelant, dans un `bdi`.
+   surtitre          texte, « Prochaine action » par défaut ; c'est aussi le nom de la région.
+   niveauTitre       2 par défaut : le niveau du titre (`h2`, `h3`…).
+   raison            texte, écrit tel quel.
+   retard            { jours, texte, signe } ; signe : 'regler' ou 'surveiller'.
+   numero            { affiche, tel, aCorriger } ; lien d'appel au téléphone, « Copier » à l'ordinateur.
+   gestePrincipal    { code, libelle, icone (élément), onClick, href, occupe, dore } ; doré sauf `dore: false`.
+   gestesSecondaires [{ code, libelle, suite, onClick, href, inactif }], six au plus ; `suite` se lit sous les gestes.
+   refus             texte, écrit AVANT les gestes et annoncé.
+   children          remplace les gestes (l'issue d'un appel).
+   nePlusContacter   voir les états.
+   chargement        voir les états.
 
-   L5S-209 — états : sans titre, « Rien de prévu » ; `nePlusContacter` retire tout
-   geste d'appel ou de message (reconnu à son `code` ou à son `href`) et le lien du
-   numéro ; `chargement` garde la hauteur du bloc plein. `numero.aCorriger` retire
-   les gestes d'APPEL (les messages restent) sans promouvoir aucun autre geste. */
+   ÉTATS (L5S-209)
+   rien de prévu        sans `titre` : il le dit, sans bouton inventé.
+   ne plus contacter    `nePlusContacter` retire tout geste d'appel ou de message (reconnu à son `code` ou à son
+                        `href`), même envoyé par l'appelant, et le lien du numéro.
+   enregistrement       `gestePrincipal.occupe` : bouton grisé, annoncé occupé.
+   refus                `refus`.
+   numéro à corriger    `numero.aCorriger` barre le numéro et retire les gestes d'APPEL ; les messages restent, aucun
+                        autre geste n'est promu.
+   chargement           `chargement` garde la hauteur du bloc plein (trois gestes, sans phrase de suite). */
 const MAX_SECONDAIRES = 6
 const CODES_CONTACT = new Set(['appeler', 'rappeler', 'whatsapp', 'sms', 'email', 'message', 'ecrire'])
 const CODES_APPEL = new Set(['appeler', 'rappeler'])
