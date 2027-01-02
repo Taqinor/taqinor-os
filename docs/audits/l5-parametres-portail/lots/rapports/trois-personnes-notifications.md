@@ -78,7 +78,7 @@ Les recommandations du tableau datent d'avant sa réponse ; il a tout pris, F8 c
 
 ## F8 : ce qui change pour un prospect du vendredi soir
 
-Le calendrier par défaut est du lundi au vendredi, de 8 h 30 à **20 h**. Les heures réelles de la société n'ont pas été lues.
+Le calendrier par défaut est du lundi au vendredi, de 8 h 30 à **20 h**. C'est celui qui s'applique : le bureau n'a lu aucune ligne de jours de travail en production (02/01/2027). L'heure de fin, elle, est « Fin des appels » dans le profil de la société : à vérifier là.
 
 | Le prospect arrive | Avant | Maintenant |
 |---|---|---|

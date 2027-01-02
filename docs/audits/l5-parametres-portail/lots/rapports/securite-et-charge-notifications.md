@@ -1,23 +1,10 @@
 # Notifications : sécurité, charge et garde contestée (02/01/2027)
 
-Commit 111538ce63f, et le suivant pour le récapitulatif. Relecture hostile faite par un relecteur à part, en lecture seule, chaque constat prouvé par une requête. Cinq constats, tous vrais, tous corrigés ; chaque test est rouge sur le code d'avant.
+Commit 111538ce63f, et le suivant pour le récapitulatif. Relecture hostile faite par un relecteur à part, en lecture seule, chaque constat prouvé. Chaque test est rouge sur le code d'avant.
 
 ## 1. Sécurité
 
-| # | Constat et requête | Correction | Test |
-|---|---|---|---|
-| S1, élevée | Tout compte interne faisait appeler au serveur l'adresse de son choix : `POST push/subscribe/` avec `endpoint: http://127.0.0.1:…`, puis `POST essai/`. Le serveur envoyait la requête et suivait les redirections ; « parti » ou « échec » permettait de sonder le réseau interne | Enregistrement : `https` et nom d'hôte seulement, sans port, compte ni adresse IP (400). Envoi : services push connus seulement (Chrome, Firefox, Safari, Edge : liste relue contre `pushpad/known-push-services`), aussi pour les lignes déjà enregistrées | `test_le_serveur_n_appelle_que_les_services_push_connus` |
-| S2, élevée, jamais poussé | Trouvé dans mon travail en cours : l'état « service muet » pouvait être provoqué par un compte d'une autre société | S1, et un certificat refusé n'est pas un silence | `test_un_certificat_refuse_n_est_pas_un_silence` |
-| S3, moyenne | Accès terminé la veille : le bouton « Approuver » d'un push de moins de 24 h approuvait encore un achat (`POST /reporting/approbations-en-attente/decider-push/` : 200) | Le jeton n'est plus lu si le compte ne peut plus se connecter (`approval_tokens.py`, notre fichier ; Reporting n'a rien à changer) | `test_acces_termine_n_approuve_plus_rien` |
-| S4, moyenne | Droit retiré dans la nuit : l'e-mail « Facture en retard », nom du client compris, partait quand même le matin ; de même à la reprise d'un envoi raté, jusqu'à 4 jours | Le droit est relu avant chaque envoi retenu, repris ou en file | `test_un_droit_retire_arrete_ce_qui_attendait` |
-| S5, faible | Un motif de refus de 40 000 caractères retenait la requête 20 s | Texte coupé à 2 000 signes avant la mise en forme | `test_un_texte_sans_fin_n_est_relu_qu_au_debut` |
-
-**Ce qui tient, testé** : notification d'un collègue ou d'une autre société (404 sur la lecture et cinq gestes) ; cibles d'annonce, de routage et d'accueil d'une autre société refusées ; brouillon d'annonce invisible ; publication réservée à l'administration ; suivi, chiffres et défauts par rôle fermés aux rôles simples (403) ; webhook sans signature (403) ; jeton rejoué, d'une autre société, d'un compte inactif ou sans droit refusé ; HTML, accolades et sauts de ligne sans effet dans l'e-mail. **Par lecture seulement** : récapitulatifs et balayages séparés par société, cloche sans HTML brut. Il n'y a pas de lien de désinscription à jeton : le lien de réglage ouvre les réglages après connexion.
-
-**Laissé, à savoir**
-- Une ligne déjà reçue dans la cloche reste lisible après le retrait du droit ; rien ne part plus au-dehors.
-- Qui connaît l'adresse push d'un appareil peut la reprendre à son compte : c'est ainsi qu'un poste partagé change de main.
-- Pas de plafond d'appareils par compte.
+Cinq constats (S1 à S5), tous corrigés dans 111538ce63f, un test chacun. **Détail donné au bureau** : ce dépôt est public et le correctif n'est pas encore en ligne.
 
 ## 2. Charge : un geste, deux cents personnes
 
