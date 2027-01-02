@@ -31,8 +31,7 @@ Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `o
 ## Contrôles
 - Écran réel (base d'essai), 1280 ou 1440 et 390 px, clair et sombre : cloche, liste, réglages, annonces, e-mail. Aucun défilement horizontal, 0 erreur axe ; quatre champs de l'onglet du Directeur ont reçu leur nom.
 - L'e-mail affichait en tête une note interne du gabarit (tous les e-mails à l'habillage commun, depuis VX76) et débordait sur un téléphone : corrigé, f01ff6f3aca.
-- `apps.notifications` en entier : 647 tests, 1 rouge, dû à ce poste (`test_makemigrations…`, base sans migrations ; `makemigrations --check` rejoué à part : aucun changement). Vitest cloche, notifications, réglages : 69 OK.
-- Pas lancé : les parcours e2e `apar`, `asup3`, `aerr4`, `tch2` (relus et passés à eslint seulement) ; un vrai push sur un vrai téléphone.
+- `apps.notifications` en entier : 647 tests, 1 rouge, dû à ce poste (`test_makemigrations…`, base sans migrations ; `makemigrations --check` rejoué à part : aucun changement). Vitest cloche, notifications, réglages : 69 OK. Pas lancé : les parcours e2e `apar`, `asup3`, `aerr4`, `tch2` (relus et passés à eslint seulement) ; un vrai push sur un vrai téléphone.
 ## Hors du lot, à transmettre
 - **Ventes** : `test_qj1bis_reouvertures…note_et_notifie` rougit, car NT-24 réunit les répétitions en une ligne : compter `Sum('occurrences')`, pas les lignes. `ventes/coherence/notification.py:107` et `reporting` (`controle_integrite.py:86`, `kpi_alertes.py:633`) envoient encore sous le type « récapitulatif ».
 - **GED** : 11 lignes à retirer de `palier_seul_dette.txt` (dette périmée) ; dix écrans hors du menu ; deux alertes de sécurité sans lien. **Autres** : `Toaster.test.jsx`, `tachesApi.js:268`, `SettingsAuditFeed.jsx:42`, z-index de `27-parametres-pe.css`.

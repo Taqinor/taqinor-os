@@ -40,7 +40,11 @@ class MesHeuresSerializer(serializers.Serializer):
 @extend_schema(
     methods=['PUT'], request=MesHeuresSerializer,
     responses={
-        200: MesHeuresSerializer, 400: OpenApiTypes.OBJECT,
+        200: MesHeuresSerializer,
+        400: inline_serializer('MesHeuresIllisibles', {
+            champ: serializers.ListField(
+                child=serializers.CharField(), required=False)
+            for champ in ('debut', 'fin', 'non_field_errors')}),
         409: inline_serializer(
             'MesHeuresRefusees', {'detail': serializers.CharField()})})
 @api_view(['GET', 'PUT'])
