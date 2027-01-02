@@ -83,7 +83,7 @@ def _juger(calepinage, sans_reseau):
         'verdict_automatique': _verdict(conception), 'verdict_cablage': _verdict(cablee),
         'tension_chaud_automatique_v': round(min(c.vmp_chaud_v for c in automatiques), 1),
         'tension_chaud_cablage_v': round(basse, 1),
-        'plancher_onduleur_v': onduleur.mppt_v_min, 'demarrage_v': onduleur.tension_demarrage_v,
+        'plancher_onduleur_v': onduleur.mppt_v_min, 'demarrage_v': onduleur.v_demarrage_v or '',
         'controle_demarrage': ('non calcule' if not onduleur.v_demarrage_v
                                else 'alerte' if basse < onduleur.v_demarrage_v - 1e-9 else 'conforme'),
     }

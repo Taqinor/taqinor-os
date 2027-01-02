@@ -13,7 +13,7 @@ import { messageRefus } from '../commun/refusServeur'
 import Pourquoi from '../commun/Pourquoi'
 import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
-import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
+import { estIndeterminee, nomDuSeuilBas, phraseChaine, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
 import {
   grouperMotifs, libelleCode, libelleStatut, motifsRefusants, statutAbstention, statutRefuse, tonStatut,
@@ -296,7 +296,7 @@ function TableauTensions({ chaines }) {
           const lignes = [
             ['Voc à froid / limite', indeterminee ? phraseChaine(c).replace(/^Chaîne \d+ : /, '') : `${volts(c.voc_froid_v)} / ${volts(c.voc_froid_limite_v)} — ${etat(c.voc_froid_conforme)}`],
             ['Température', c.temperature_froide_c == null ? '—' : `${formatNumber(c.temperature_froide_c, { maxDecimals: 2 })} °C`],
-            ['Vmp à chaud / démarrage', indeterminee ? '—' : `${volts(c.vmp_chaud_v)} / ${volts(c.demarrage_v)} — ${etat(c.vmp_chaud_conforme)}`],
+            [`Vmp à chaud / ${nomDuSeuilBas(c)}`, indeterminee ? '—' : `${volts(c.vmp_chaud_v)} / ${volts(c.demarrage_v)} — ${etat(c.vmp_chaud_conforme)}`],
             ['Isc', c.isc_a == null ? '—' : `${formatNumber(c.isc_a, { maxDecimals: 2 })} A`],
           ]
           return (
