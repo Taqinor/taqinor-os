@@ -39,13 +39,13 @@
   gap: 4px;
   margin: -0.4rem 0 0.6rem;
   font-size: var(--t-13, 13px);
-  color: var(--muted-foreground, #5a6488);
+  color: var(--muted-foreground);
 }
 
 .chatter-note-file-clear {
   border: none;
   background: transparent;
-  color: var(--muted-foreground, #64748b);
+  color: var(--muted-foreground);
   cursor: pointer;
   font-size: var(--t-12, 12px);
   padding: 0 2px;
