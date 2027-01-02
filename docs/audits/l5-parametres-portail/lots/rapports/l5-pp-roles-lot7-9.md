@@ -27,7 +27,8 @@ Aucun droit élargi, aucun code HTTP changé ; seuls des codes de raison s'ajout
 
 ## Vérifié
 - Serveur, `authentication`, `accessreview`, `identity`, `roles` : deux rouges, connus avec les réglages rapides d'ici (`test_html_variant_lists_six_screens`, `test_makemigrations_roles_sans_changement`).
-- Écran : @@VITEST@@
+- Écran : les 20 417 tests vitest et les 4 581 tests node ; trois essais suivaient l'ancienne fenêtre, corrigés puis rejoués verts. Construction de production passée.
+- Gardes `scripts/check_*.py` : quatre rouges trouvés et corrigés (taille de page, horloge, source relue, placement : trois fichiers justifiés dans `tests-neufs.md`).
 - e2e : la fiche au téléphone passe ; `employees.spec` s'arrête à l'envoi de la photo (pas de stockage de fichiers ici).
 - Non joué : reste de la suite e2e, envoi réel d'un courriel (écrit dans un fichier), `nginx -t`.
 
