@@ -4,7 +4,27 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 15:50 UTC) — conflit résolu : e8c20b1211
+## Message à l'orchestrateur (02/01/2027, 16:55 UTC) — conflit résolu : f283704a19 (second conflit, main 6534524df2)
+
+`main` a encore avancé (6534524df2) et remis la PR en conflit à 16:30 UTC. `origin/main` fusionné (fusion simple).
+Quatre conflits :
+- `docs/CODEMAP.md` : empreinte régénérée (`--check` OK).
+- `docs/openapi-schema.yml` : régénéré ; `--strict` : « a jour du code (8631 operations) », 0 avertissement.
+- `frontend/scripts/check_bundle_budget.mjs` : **les deux gardés** — notre contrôle des imports statiques de l'entrée
+  (L5F-247, `checkImportsStatiques`) ET celui de main pour le premier écran des liens client (POI-2, `checkClientFirstLoad`).
+- `frontend/src/build-tools/check_bundle_budget.test.mjs` : les tests des deux côtés gardés (13 passés, 0 échec).
+
+Contrôles courts sur f283704a19 : `npm run lint` 0 ; `npm run build` 0 et `VITE_E2E=1 npm run build` 0 ;
+`npm run check-bundle-budget` : « OK — budget respecté » ; `check_api_contract.py` : « OK : 2578 appel(s) ».
+Non rejoué : vitest entier, Playwright, gardes, tests serveur. La base locale de la pile était arrêtée : la migration
+nouvelle de main n'a PAS été appliquée ici (le schéma se génère sans base).
+
+**CI de la tête d'avant (4b7e02b1ad), perdue par cette poussée** : deux rouges, aucun reproduit hors CI, détaillés dans le
+commentaire de la PR — `LeadsPage.vueATraiter.test.jsx` « chercher pendant la lecture » (attente de 5 s expirée, fichier à
+82 s ; 3 passages verts sur 3 ici) et `[mobile-safari] e2e/mobile.spec.js:371` MB6 à l'étape Paramètres (non rejouable ici,
+pas de WebKit). Les deux étaient verts en CI sur 216c8cc8e5. S'ils rougissent de nouveau sur cette tête : réels.
+
+### Message précédent (15:50 UTC) — conflit résolu : e8c20b1211
 
 `origin/main` e5f14b91ef fusionné dans `l5-crm-fiche/fiche` (fusion simple, ni rebase ni force-push). Trois conflits :
 - `docs/CODEMAP.md` : empreinte régénérée (`codemap_fingerprint.py --check` OK).
