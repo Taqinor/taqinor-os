@@ -11,7 +11,13 @@ basse de chacun, le plancher de la plage de travail de l'onduleur et sa tension 
 * ``production_change`` : les longueurs de chaîne dessinées ne sont pas celles de l'automatique, que l'étape de
   tension de la simulation lit aujourd'hui (``etapes/mppt.py``). La commande ne simule rien : elle dit QUE la
   production changerait, pas de combien ;
-* ``sous_le_demarrage`` : la chaîne dessinée la plus basse reste sous la tension de démarrage de l'onduleur.
+* ``controle_demarrage`` (D-ACAL-422) : ce que dira le sixième contrôle servi, « tension de démarrage de
+  l'onduleur », lu sur le câblage dessiné : ``alerte`` (la chaîne la plus basse reste sous la tension de démarrage
+  publiée : le devis ne sera plus « prêt à envoyer »), ``conforme``, ou ``non calcule`` (tension de démarrage absente
+  de la fiche de l'onduleur). Un dossier en ``alerte`` est toujours listé.
+
+La simulation garde son calcul (D-ACAL-423) : ``production_change`` reste une information, aucune production
+affichée ne bouge à la mise en ligne.
 
 Rien n'est écrit : une requête d'écriture est REFUSÉE pendant la lecture et le calepinage le dit ; aucune tâche en
 file. Un devis signé ne change jamais : il n'est pas listé. Un calepinage en erreur est listé avec son motif.
@@ -34,7 +40,7 @@ from .lister_devis_deux_productions import MOTIF_ECRITURE_REFUSEE, _GardeLecture
 logger = logging.getLogger(__name__)
 
 COLONNES = ('societe', 'calepinage', 'devis', 'reference', 'statut_devis', 'chaines_automatiques', 'chaines_cablees',
-            'verdict_automatique', 'verdict_cablage', 'verdict_change', 'production_change', 'sous_le_demarrage',
+            'verdict_automatique', 'verdict_cablage', 'verdict_change', 'production_change', 'controle_demarrage',
             'tension_chaud_automatique_v', 'tension_chaud_cablage_v', 'plancher_onduleur_v', 'demarrage_v', 'motif')
 
 
@@ -78,11 +84,13 @@ def _juger(calepinage, sans_reseau):
         'tension_chaud_automatique_v': round(min(c.vmp_chaud_v for c in automatiques), 1),
         'tension_chaud_cablage_v': round(basse, 1),
         'plancher_onduleur_v': onduleur.mppt_v_min, 'demarrage_v': onduleur.tension_demarrage_v,
-        'sous_le_demarrage': 'oui' if onduleur.tension_demarrage_v and basse < onduleur.tension_demarrage_v else 'non',
+        'controle_demarrage': ('non calcule' if not onduleur.v_demarrage_v
+                               else 'alerte' if basse < onduleur.v_demarrage_v - 1e-9 else 'conforme'),
     }
     ligne['verdict_change'] = 'oui' if ligne['verdict_automatique'] != ligne['verdict_cablage'] else 'non'
     ligne['production_change'] = 'oui' if _longueurs(automatiques) != _longueurs(dessinees) else 'non'
-    return ligne if 'oui' in (ligne['verdict_change'], ligne['production_change']) else None
+    touche = 'oui' in (ligne['verdict_change'], ligne['production_change']) or ligne['controle_demarrage'] == 'alerte'
+    return ligne if touche else None
 
 
 class Command(BaseCommand):

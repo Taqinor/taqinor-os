@@ -710,10 +710,10 @@ class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
         lignes, fin = self._lister(self.AIR, commande='lister_calepinages_cablage_a_la_main', **demarre)
         self.assertEqual([{cle: li[cle] for cle in (
             'calepinage', 'chaines_automatiques', 'chaines_cablees', 'verdict_automatique', 'verdict_cablage',
-            'verdict_change', 'production_change', 'sous_le_demarrage', 'demarrage_v', 'motif')} for li in lignes], [{
+            'verdict_change', 'production_change', 'controle_demarrage', 'demarrage_v', 'motif')} for li in lignes], [{
                 'calepinage': str(touche.pk), 'chaines_automatiques': '8', 'chaines_cablees': '4+4',
                 'verdict_automatique': 'conforme', 'verdict_cablage': 'alerte', 'verdict_change': 'oui',
-                'production_change': 'oui', 'sous_le_demarrage': 'oui', 'demarrage_v': '200.0', 'motif': ''}])
+                'production_change': 'oui', 'controle_demarrage': 'alerte', 'demarrage_v': '200.0', 'motif': ''}])
         self.assertIn('4 calepinage(s) lu(s), 1 câblé(s) à la main changerai(en)t', fin)
 
     def _servi(self, calepinage, **onduleur):
