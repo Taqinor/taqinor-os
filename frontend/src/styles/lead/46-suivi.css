@@ -642,7 +642,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-attente__jour { display: flex; align-items: center; height: 20px; }
 .cs-attente__jour i { width: 190px; }
 .cs-attente__groupe { height: 30px; }
-@media (max-width: 767px) { .cs-attente__groupe { height: 70px; align-items: flex-end; padding-bottom: 6px; } }
+@media (max-width: 767px) { .cs-attente__groupe { height: 44px; align-items: flex-end; padding-bottom: 6px; } }
 @media (prefers-reduced-motion: no-preference) { .cs-attente i, .cs-attente__jour i { animation: cs-pouls 1.6s ease-in-out infinite; } }
 @keyframes cs-pouls { 50% { opacity: 0.5; } }
 @media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 104px; } .cs-attente .cs-attente__geste { width: 90px; } }
@@ -890,7 +890,14 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
      se met à côté du compte quand elle y tient, et la phrase d'effet garde ses deux lignes, serrées. */
   .cs-suivi-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: -2px; }
   .cs-suivi-pile { gap: 8px; }
-  .cs-suivi[data-disposition='etroite'] .cs-ligne__effet { padding-bottom: 2px; }
+  .cs-suivi[data-disposition='etroite'] .cs-ligne__effet { padding-bottom: 0; }
+  /* L5S-176 — au cockpit aussi : la phrase d'ordre tient sur 18 px ; l'avis, qui porte un bouton, garde ses 44 px et
+     passe par-dessus le premier titre, sans rien faire descendre. Pliée, la ligne montre deux lignes de nom au plus
+     (quarante lettres y tiennent entières) ; la toucher montre le reste. */
+  .cs-suivi[data-disposition='etroite'] .cs-ordre { height: 18px; overflow: visible; }
+  .cs-suivi[data-disposition='etroite'] .cs-ordre:has(.cs-ordre__avis) { position: relative; z-index: 1; height: 44px; margin: 4px 0 -30px; }
+  .cs-suivi[data-disposition='etroite'] .cs-file__filtres .cs-filtres { margin-bottom: 0; }
+  .cs-suivi[data-disposition='etroite'] .cs-ligne__texte:has(> .cs-ligne__phrase[aria-expanded='false']) .cs-ligne__nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 0; }
   .cs-coque #suivi-liste { margin-top: 0; }
   .cs-coque .cs-suivi-pile > #suivi-liste > div { padding-top: 0; }
