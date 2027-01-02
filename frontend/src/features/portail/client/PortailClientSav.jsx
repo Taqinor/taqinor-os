@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Input, Spinner, Textarea,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatDate, formatDateTime } from '../../../lib/format'
 import { SANS_REPONSE } from '../../lien/envoi'
 import { useBrouillon } from '../../lien/useBrouillon'
@@ -102,10 +103,7 @@ export default function PortailClientSav() {
   // AERR128 — une relecture ratée après un geste garde la page et son message.
   if (erreur && rows.length === 0 && !messageCreation) {
     return (
-      <EmptyState
-        title="Demandes indisponibles"
-        description="Vos demandes n’ont pas pu être chargées. Réessayez plus tard."
-      />
+      <EchecChargement title="Demandes indisponibles" quoi="Vos demandes n’ont pas pu être chargées." />
     )
   }
 

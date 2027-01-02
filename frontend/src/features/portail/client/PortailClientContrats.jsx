@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Spinner, Textarea,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { SANS_REPONSE } from '../../lien/envoi'
 import { formatDate, formatMAD } from '../../../lib/format'
@@ -82,10 +83,7 @@ export default function PortailClientContrats() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Contrats indisponibles"
-        description="Vos contrats n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Contrats indisponibles" quoi="Vos contrats n’ont pas pu être chargés." />
     )
   }
 

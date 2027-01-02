@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Spinner, toast,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatMAD, formatDate } from '../../../lib/format'
 import VirementEffectue, { VirementAnnonce } from './VirementEffectue'
 import CommentPayer from './CommentPayer'
@@ -80,10 +81,7 @@ export default function PortailClientFactures() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Factures indisponibles"
-        description="Vos factures n’ont pas pu être chargées. Réessayez plus tard."
-      />
+      <EchecChargement title="Factures indisponibles" quoi="Vos factures n’ont pas pu être chargées." />
     )
   }
 

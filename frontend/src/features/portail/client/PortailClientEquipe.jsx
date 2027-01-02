@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 
@@ -108,10 +109,7 @@ export default function PortailClientEquipe() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Équipe indisponible"
-        description="Votre équipe n’a pas pu être chargée. Réessayez plus tard."
-      />
+      <EchecChargement title="Équipe indisponible" quoi="Votre équipe n’a pas pu être chargée." />
     )
   }
 

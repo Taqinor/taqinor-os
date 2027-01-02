@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, Checkbox, Dialog, DialogContent, DialogFooter,
   DialogHeader, DialogTitle, EmptyState, Input, Label, Spinner, toast,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatMAD, formatDate } from '../../../lib/format'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
@@ -154,10 +155,7 @@ export default function PortailClientDevis() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Devis indisponibles"
-        description="Vos devis n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Devis indisponibles" quoi="Vos devis n’ont pas pu être chargés." />
     )
   }
 

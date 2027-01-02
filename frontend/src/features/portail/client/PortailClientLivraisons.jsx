@@ -5,6 +5,7 @@ import EnteteCarteStatut from '../EnteteCarteStatut'
 import {
   Button, Card, EmptyState, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatDate, formatDateTime } from '../../../lib/format'
 
 /* ============================================================================
@@ -135,10 +136,7 @@ export default function PortailClientLivraisons() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Livraisons indisponibles"
-        description="Vos livraisons n’ont pas pu être chargées. Réessayez plus tard."
-      />
+      <EchecChargement title="Livraisons indisponibles" quoi="Vos livraisons n’ont pas pu être chargées." />
     )
   }
 

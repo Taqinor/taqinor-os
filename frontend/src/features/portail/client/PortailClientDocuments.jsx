@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatDate } from '../../../lib/format'
 import { photoReduite, SANS_REPONSE } from '../../lien/envoi'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
@@ -87,10 +88,7 @@ export default function PortailClientDocuments() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Documents indisponibles"
-        description="Vos documents n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Documents indisponibles" quoi="Vos documents n’ont pas pu être chargés." />
     )
   }
 

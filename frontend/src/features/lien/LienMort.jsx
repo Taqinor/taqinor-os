@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, Clock, ShieldCheck } from 'lucide-react'
+import { SANS_REPONSE } from './envoi'
 import { useT } from './langueLien'
 import { useSuivreFocus } from './useSuivreFocus'
 
@@ -7,12 +8,12 @@ import { useSuivreFocus } from './useSuivreFocus'
    nouveau lien. Rien à saisir, et rien ne dit si le dossier est reconnu (D-CHL5-16). */
 export default function LienMort({ demander }) {
   const t = useT()
-  const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec
+  const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec | muet
   const zone = useSuivreFocus(envoi === 'envoyee')
   const Icone = envoi === 'envoyee' ? Check : Clock
   const appuyer = () => {
     setEnvoi('encours')
-    return demander().then(() => setEnvoi('envoyee'), () => setEnvoi('echec'))
+    return demander().then(() => setEnvoi('envoyee'), (err) => setEnvoi(err?.response ? 'echec' : 'muet'))
   }
   return (
     <>
@@ -32,6 +33,7 @@ export default function LienMort({ demander }) {
             <button type="button" className="ch-suivi__confirmer" disabled={envoi === 'encours'} onClick={appuyer}>
               {t(envoi === 'encours' ? 'Envoi…' : 'Demander un nouveau lien')}
             </button>
+            {envoi === 'muet' && <p role="alert">{t(SANS_REPONSE)}</p>}
             {envoi === 'echec' && <p role="alert">{t("Votre demande n'est pas partie. Réessayez dans un instant.")}</p>}
             <p className="ch-suivi__lien-mort-suite">
               {t('Si votre dossier est reconnu, la personne qui le suit reçoit la demande et vous renvoie un lien.')}

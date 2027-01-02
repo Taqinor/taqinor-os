@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Input, Label, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatDate } from '../../../lib/format'
 import SuiviClient from '../../installations/client/SuiviClient'
 
@@ -335,10 +336,7 @@ export default function PortailClientChantiers() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Chantiers indisponibles"
-        description="Vos chantiers n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Chantiers indisponibles" quoi="Vos chantiers n’ont pas pu être chargés." />
     )
   }
 
