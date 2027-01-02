@@ -1,6 +1,6 @@
 # Rôles et connexion : qui obtient quoi, et l'essai qui le prouve
 
-Branche `l5-pp/roles-lot2`, `l5-pp/pr3-lots` fusionnée. Couvre les routes et contrôles ajoutés ou changés depuis `origin/main`.
+Branche `l5-pp/roles-lot2`, `main` fusionnée le 02/01/2027. Couvre les routes et contrôles ajoutés ou changés depuis `origin/main`.
 
 **Lire les tableaux.** Chaque essai se connecte par la vraie route, change l'état du compte, puis rejoue avec les jetons qu'il avait déjà. Module sans nom : `authentication/tests_matrice_acces.py`. La table `MATRICE` de ce module porte les mêmes lignes et les mêmes codes que le tableau 1 : une colonne = un essai, une case fausse = cet essai rouge.
 
@@ -128,19 +128,82 @@ Module `tests_matrice_acces.py`, classe `JetonsEtLiensTests`, sauf mention.
 | Demande de lien | même réponse pour ces huit cas | `test_la_demande_de_lien_ne_dit_rien_du_compte` |
 | Inviter une adresse connue ailleurs | accepté comme une autre, le compte d'ailleurs n'est pas nommé | `test_inviter_une_adresse_d_une_autre_societe_ne_le_dit_pas` |
 
-## 7. Défauts trouvés en écrivant ces tableaux, corrigés
+## 7. Comptes client, fournisseur et partenaire
 
-1. Société suspendue : « qui ouvre un droit » donnait encore le nom des administrateurs. Refusé.
-2. L'appareil retenu survivait au changement de mot de passe, à « fermer ses appareils » et à la désactivation. Oublié.
-3. Un lien redevenait valable si un compte fermé par l'annuaire, le portail ou l'inactivité était rouvert. Fermé.
-4. Une clé d'API marchait après le dernier jour d'accès de son auteur. Coupée.
-5. Un simple lecteur voyait quels collègues n'ont pas la double vérification. Masqué.
-6. Un compte verrouillé répondait plus vite qu'un identifiant inconnu. Même calcul.
-7. La liste des accès d'urgence s'arrêtait à 100 : les plus anciens ne se lisaient plus. Lue en entier, page par page (`apps/identity/tests/test_break_glass.py` `test_la_liste_se_lit_en_entier_page_par_page`).
+Module `authentication/tests_portail_connexion.py` (classe `PortailFaceAuBureauTests`). Chaque essai joue les trois sortes de compte l'une après l'autre : la case vaut pour les trois.
 
-## 8. À trancher, et limites connues
+| Question | Client | Fournisseur | Partenaire | Essai |
+|---|---|---|---|---|
+| Atteindre une route du bureau (les 28 du tableau 1 et 14 autres : leads, devis, journal, réinitialisation, photos, carte de l'API…) | 403, sauf les lignes « tout compte » du tableau 1 | idem | idem | `test_aucune_route_du_bureau` |
+| Idem, avec le rôle Directeur ou l'ancien palier administrateur écrit directement en base | mêmes 403 | idem | idem | `test_un_role_du_bureau_pose_dessus_n_ouvre_rien` |
+| Idem, toutes les vues du serveur et toutes leurs gardes | aucune de plus | (j) | (j) | `tests/test_asec51_portail_defaut.py` `test_un_role_du_bureau_n_ouvre_aucune_vue_de_plus` |
+| Recevoir un rôle du bureau ou un accès d'urgence depuis l'écran | 400 | 400 | 400 | `test_l_ecran_refuse_de_donner_un_role_du_bureau` |
+| Entrer dans l'espace d'une autre sorte de compte | 403 | 403 | 403 | `test_le_portail_d_un_autre_reste_ferme` |
+| Réinitialiser le mot de passe d'un collègue, ou changer son adresse pour en recevoir le lien | 403 | 403 | 403 | `test_le_mot_de_passe_de_l_equipe_reste_hors_de_portee` (glisser le nom d'un collègue dans son propre lien ou son propre changement est aussi sans effet) |
+| Garder sa séance après la fermeture par le bureau : page, profil, renouvellement | 401, 401, 401 | idem | idem | `test_fermer_l_acces_ferme_la_seance_et_rien_ne_la_rouvre` |
+| Retrouver, à la réouverture, l'ancienne séance, l'appareil retenu ou un lien déjà reçu | 401, oublié, 404 | idem | idem | même essai |
+| Garder sa séance, accès terminé / société suspendue | 401 / 403 (c) | idem | idem | `test_acces_termine_ou_societe_suspendue` |
+| Membre retiré par le client lui-même | 401, lien fini | sans objet | sans objet | `test_un_collegue_du_client_retire_de_l_equipe` |
+| Nouveaux identifiants envoyés par le bureau | ancienne séance, ancien mot de passe et ancien lien finis | sans objet | sans objet | `test_de_nouveaux_identifiants_ferment_les_anciens` |
+
+(j) La règle est la même propriété du modèle pour les trois (`CustomUser.est_externe`) ; ce balayage ne joue que le client.
+
+Geste du bureau : client, `PATCH portail/comptes-portail/<id>/` ; fournisseur, `POST stock/fournisseurs/<id>/revoquer-acces/` ; partenaire, aucune route propre, le compte se désactive depuis l'écran Utilisateurs.
+
+Routes communes laissées ouvertes à un compte portail, toutes sur son propre compte ou sans donnée : profil, langue, calendrier, mot de passe, double vérification, séances, appareils retenus, déconnexion, couleurs du portail ; la liste fermée est `VUES_PORTAIL_ADMISES` du même module `test_asec51`. Y restent cinq routes de mesure et de tableau de bord de Reporting et `adsengine/status/` : autres sessions, non touchées.
+
+## 8. Journal : qui, sur qui, quand
+
+Une ligne porte l'auteur, la personne visée (`user:<identifiant>:<geste>`), la société et la date. Module `authentication/tests_journal_gestes.py` (classe `JournalDesGestesTests`), sauf mention ; **neuf** = la ligne manquait avant cette branche ou ne disait pas le geste.
+
+| Geste | Auteur écrit | Essai |
+|---|---|---|
+| Rôle changé, et son motif | le gérant | `test_les_gestes_d_un_gerant` |
+| Compte désactivé ou réactivé, fin d'accès | le gérant | même essai |
+| Mot de passe réinitialisé par un autre | le gérant | même essai |
+| Compte débloqué, appareils fermés, double vérification retirée | le gérant | même essai |
+| Invitation envoyée, renvoyée, lien copié, acceptée | le gérant ; la personne | `tests_asec10_users_gerer.py` `test_le_journal_garde_les_gestes_jamais_le_jeton` |
+| Accès d'urgence donné, puis fini à l'échéance | qui l'a donné ; vide à l'échéance | `test_acces_d_urgence_donne_puis_retire` (journal d'activité) |
+| Rôle retiré à la revue des accès — **neuf** | qui a revu | `apps/accessreview/tests/test_campaigns.py` `test_attester_revoke_removes_role` |
+| Rôle changé par la fonction | qui a modifié la fonction | `apps/roles/tests.py` `test_fonction_sans_role_puis_role_propage_et_journalise` |
+| Accès d'un client ou d'un fournisseur fermé, rouvert ; nouveaux identifiants — **neuf** | le gérant | `test_acces_du_portail_ferme_et_rouvert_par_le_bureau` |
+| Membre retiré par le client — **neuf** | le client | `test_membre_retire_par_le_client` |
+| Son propre mot de passe — **neuf** ; par un lien | la personne | `test_mon_mot_de_passe`, `test_mon_mot_de_passe_par_un_lien` |
+| Sa propre double vérification, posée ou retirée — **neuf** | la personne | `test_ma_double_verification` |
+| Un de ses appareils fermé, les autres fermés, un appareil retenu oublié — **neuf** | la personne | `test_mes_appareils` |
+| Compte fermé, rouvert ou changé de rôle par l'annuaire — **neuf** | vide, le libellé dit « annuaire » | `test_l_annuaire_de_la_societe` |
+| Compte fermé, sans connexion depuis N jours — **neuf** | vide, le libellé le dit | `test_la_fermeture_des_comptes_dormants` |
+| Propriétaire rétabli depuis le serveur — **neuf** | vide, le libellé le dit | `test_le_proprietaire_retabli_depuis_le_serveur` |
+
+Jamais un secret : ces essais relisent les deux journaux et y cherchent le mot de passe, son empreinte, le jeton du lien, le secret et les codes de secours, l'empreinte de l'appareil, le jeton d'annuaire. Un journal en panne n'arrête pas le geste et laisse une erreur au serveur : `test_une_ligne_perdue_ne_bloque_pas_le_geste`.
+
+## 9. Défauts trouvés en écrivant ces tableaux, corrigés
+
+Chaque attaque a été rejouée telle quelle sur le code d'avant (`9f5692ba60`) et sur cette branche. **V** = la victime ou le compte visé, **G** = un gérant. Adresses sous `/api/django/`, sauf `/api/public/`.
+
+| N° | Requête qui passait | Avant | Maintenant | Essai qui la refuse |
+|---|---|---|---|---|
+| 1 | V se connecte ; la société passe à « suspendu » ; V : `GET auth/qui-ouvre/` | 200, nom de l'administrateur | 403 `societe_suspendue` | `MatriceAccesTests.test_societe_suspendue_apres_la_connexion` |
+| 2 | Société avec appareils retenus permis, V en double vérification, cookie `device_trust_id` volé. G : `POST users/<V>/reinitialiser-mot-de-passe/`, puis `POST users/<V>/fermer-appareils/`. Voleur, avec le nouveau mot de passe et le cookie, sans `otp` : `POST token/` | 200, connecté sans code | 401 `otp_required` | `JetonsEtLiensTests.test_un_appareil_retenu_dure_trente_jours_et_finit_avec_le_mot_de_passe` |
+| 3 | V demande un lien d'oubli. L'annuaire ferme puis rouvre V : `PATCH identity/scim/v2/<société>/Users/<V>` `{"active": false}`, puis `true`. Ancien lien : `POST auth/mot-de-passe-oublie/choisir/` `{"jeton", "mot_de_passe"}` | 200, mot de passe changé | 404 `lien_expire` | `JetonsEtLiensTests.test_ce_qui_ferme_un_lien_de_mot_de_passe`, geste `ferme_hors_de_l_ecran` |
+| 4 | V crée une clé `read:leads` ; son dernier jour d'accès passe. `GET /api/public/v1/leads/` avec `Authorization: Api-Key <clé>` ; `GET /api/public/v1/exports/leads.csv?token=<clé>` | 200 et 200 | 401 et 401 | `apps/publicapi/tests_aana_cles_test.py` `test_la_fin_d_acces_de_l_auteur_coupe_sa_cle` |
+| 5 | Un compte au palier responsable, avec `users_voir` sans `users_gerer` : `GET users/<V>/` | `"totp_enabled": false` | `null` | `MatriceAccesTests.test_la_double_verification_d_autrui_se_lit_avec_le_droit_de_gerer` |
+| 6 | 25 fois `POST token/` avec un mauvais mot de passe pour V, puis comparer la durée à celle d'un identifiant inconnu | au 25e, aucun calcul de mot de passe : réponse plus rapide | un calcul à chaque fois | `DebitEtDiscretionTests.test_un_compte_verrouille_repond_dans_le_meme_temps` |
+| 7 | 103 accès d'urgence donnés ; l'administrateur : `GET identity/break-glass/` | 100 lus, les 3 premiers invisibles | 103, page par page | `apps/identity/tests/test_break_glass.py` `test_la_liste_se_lit_en_entier_page_par_page` |
+| 8 | V est le compte d'un client. G, Directeur : `PATCH users/<V>/` `{"role": <Directeur>}`. V se connecte : `GET users/`, `GET crm/leads/`, `POST users/<collègue>/reinitialiser-mot-de-passe/` | 200 partout, mot de passe du collègue changé | 400, puis 403 partout | `tests_portail_connexion.py` : `test_l_ecran_refuse_de_donner_un_role_du_bureau`, `test_un_role_du_bureau_pose_dessus_n_ouvre_rien` |
+
+Le n° 8 demande une erreur ou une complicité au bureau : un client seul n'y arrivait pas. Trouvés avec lui, et fermés :
+
+- neuf pages communes du bureau répondaient à un compte portail ordinaire, dont la carte de toute l'API (`GET /api/schema/`), les annonces internes et l'état des services : `test_aucune_route_du_bureau` ;
+- dix routes (travaux prévus, fiabilité, état des services, équipes) lisaient le nom ou les codes du rôle sans regarder la sorte de compte : `test_un_role_du_bureau_n_ouvre_aucune_vue_de_plus` ;
+- fermer l'accès d'un client, retirer un membre ou renvoyer ses identifiants laissait un ancien lien de mot de passe valable.
+
+Rejouer un essai, depuis `backend/django_core` : `python manage.py test authentication.tests_portail_connexion` (même forme pour les autres modules).
+
+## 10. À trancher, et limites connues
 
 - **À trancher** : la clé d'API d'une personne dont le rôle est réduit reste active, avec ses portées d'origine. La couper arrêterait les outils branchés dessus.
 - Inviter n'a pas de limite propre : il faut déjà être gérant connecté.
 - Le numéro ajouté à un identifiant (`salma.b2`) laisse deviner que `salma.b` existe quelque part ; les identifiants sont uniques pour toutes les sociétés.
 - Les durées réelles n'ont pas été mesurées sur le serveur : l'essai compte les calculs, il ne chronomètre pas.
+- Un compte client portant déjà un rôle du bureau en production perdrait ses droits du bureau au déploiement. Non vérifié ici : aucune lecture de la production depuis cette session.
