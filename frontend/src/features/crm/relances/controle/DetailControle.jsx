@@ -174,12 +174,15 @@ function LigneException({ liste, ligne, navigate, children }) {
   )
 }
 
+const LIEN_RESTE = 'font-medium text-primary-text underline-offset-2 hover:underline'
+
 function BlocException({
   liste, bloc, seuils, ouvert, onBasculer, navigate, aide = null,
 }) {
   const id = useId()
   const lignes = bloc.lignes ?? []
   const reste = bloc.total - lignes.length
+  const phraseReste = `et ${nombre(reste)} ${pl(reste, 'autre', 'autres')}`
   return (
     <div data-testid={`controle-exception-${liste.cle}`}>
       <h4 className="text-sm font-semibold">
@@ -214,9 +217,9 @@ function BlocException({
           )}
           {reste > 0 && (
             <p className="text-xs text-muted-foreground" data-testid={`controle-reste-${liste.cle}`}>
-              <Link to={liste.suite?.to ?? '/crm/relances'} className="font-medium text-primary-text underline-offset-2 hover:underline">
-                et {nombre(reste)} {pl(reste, 'autre', 'autres')}
-              </Link>
+              {liste.suite
+                ? <Link to={liste.suite.to} className={LIEN_RESTE}>{phraseReste}</Link>
+                : <Link to="/crm/relances" className={LIEN_RESTE}>{phraseReste}</Link>}
               {' '}— à retrouver dans {liste.suite?.nom ?? 'le suivi des relances'}.
             </p>
           )}
