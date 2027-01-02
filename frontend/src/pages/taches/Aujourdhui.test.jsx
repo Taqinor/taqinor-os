@@ -258,6 +258,18 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
       await waitFor(() => expect(progression()).toHaveTextContent(new RegExp(`^${avant + 1}\\b`)))
     })
 
+    it('ouverte sans réseau, rien de gardé pour ce jour : « S\'affichera au retour du réseau. », puis la journée se lit seule', async () => {
+      fixerEnLigne(false)
+      servir(() => Promise.reject(new Error('Network Error')))
+      monterConnecte()
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      servir(donnees())
+      await act(async () => { fixerEnLigne(true); window.dispatchEvent(new Event('online')) })
+      expect(await screen.findByText('Devis Settat')).toBeInTheDocument()
+      expect(screen.queryByText("S'affichera au retour du réseau.")).toBeNull()
+    })
+
     it('app rouverte sans réseau : la journée gardée porte encore ce qui attend dans la file (coche comptée, « → … »)', async () => {
       const { ecrireJournee } = await import('../../features/taches/horsligne/cacheJournee')
       const { enfilerCoche, enfilerReport } = await import('../../features/taches/horsligne/captureQueue')

@@ -5,7 +5,7 @@ import { EVENEMENT_ENVOI, lireBrouillon } from '../../features/taches/saisie/Feu
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import Sections, {
-  BandeauPasAJour, EtatVide, PHRASE_HORS_LIGNE, Squelette,
+  AfficheAuRetour, BandeauPasAJour, EtatVide, PHRASE_HORS_LIGNE, Squelette,
 } from '../../features/taches/aujourdhui/Sections'
 import { FeuilleLier, useLierActivite } from '../../features/taches/aujourdhui/LignesErp'
 import Replies, { useARevoir } from '../../features/taches/aujourdhui/Replies'
@@ -20,7 +20,7 @@ import SelecteurQuand, { QUAND_VIDE } from '../../features/taches/ui/SelecteurQu
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } from '../../features/taches/lib/gestes'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
-import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
+import { useCompteTaches, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
@@ -177,6 +177,9 @@ function useAujourdhui(tout, userId, societe) {
       document.removeEventListener('visibilitychange', relire)
     }
   }, [charger])
+
+  // au retour du réseau : ce qui attend dans la file part d'abord (son rejeu relit l'écran) ; sans file, on relit ici
+  useRetourReseau(() => { fileTaches().pending().then((ops) => { if (!ops?.length) charger() }, charger) })
 
   return { donnees, setDonnees, erreur, derniere, squelette: squelette && !donnees, enLigne, charger }
 }
@@ -1177,7 +1180,8 @@ export default function Aujourdhui() {
   const barreSelection = barreJournee(modes, donnees, () => setFeuille({ type: 'jour_lot' }))
   // R4-09 — hors ligne, la coquille dit déjà « Hors ligne · dernière synchro à … » : un seul message, jamais aussi
   // « Pas à jour · Réessayer » (réessayer sans réseau ne peut rien) ; le bandeau revient pour un échec EN ligne
-  const bandeau = erreur && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={charger} /> : null
+  const bandeau = erreur && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={charger} />
+    : erreur && !donnees ? <AfficheAuRetour /> : null // rien de gardé pour ce jour sur cet appareil
 
   const contenu = (
     <>
