@@ -170,9 +170,9 @@ export const SETTINGS_SEARCH_INDEX = [
   { tab: 'shotlist', mots: 'documentation terrain, shot list, photos à prendre, photo de chantier' },
   { tab: 'donnees', mots: 'données', reglages: [
     [bloc('Sessions d’inventaire'), 'Sessions d’inventaire', 'inventaire, comptage'],
-    [bloc('Explosion de kit (nomenclature)'), 'Explosion de kit', 'kit, nomenclature'],
+    [bloc('Contenu d’un kit'), 'Contenu d’un kit', 'kit, nomenclature, explosion de kit, versions du kit'],
     [bloc('Fiches techniques'), 'Fiches techniques', 'fiche technique, datasheet'],
-    [bloc('Remplacement de composant (nomenclatures)'), 'Remplacement de composant', 'remplacer un produit'],
+    [bloc('Remplacer un produit dans les kits'), 'Remplacer un produit dans les kits', 'remplacement de composant, nomenclature'],
     [bloc('Export & sauvegarde'), 'Export et sauvegarde', 'export, sauvegarde'],
   ] },
   { tab: 'automatisations', mots: 'automatisations, règles automatiques', reglages: [

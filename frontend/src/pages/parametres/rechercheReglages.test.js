@@ -130,7 +130,7 @@ describe('recherche des réglages : rien d’oublié, rien de mort', () => {
   const sources = Object.values(import.meta.glob(
     ['./*.jsx', './*.js', '../../features/parametres/*.js', '!./*.test.*', '!./rechercheReglages.js'],
     { query: '?raw', import: 'default', eager: true })).join('\n')
-  const titres = new Set([...sources.matchAll(/(?:<SectionTitle[\s\S]{0,120}?label=|ancre\()(?:"([^"]+)"|'([^']+)'|\{sobre \? '[^']+' : '([^']+)'\})/gs)]
+  const titres = new Set([...sources.matchAll(/(?:<SectionTitle[\s\S]{0,120}?label=|<Pli titre=|ancre\()(?:"([^"]+)"|'([^']+)'|\{sobre \? '[^']+' : '([^']+)'\})/gs)]
     .map(m => idBloc(m[1] ?? m[2] ?? m[3])))
 
   it.each(TOUS_LES_ONGLETS.map(t => t.key))('la section « %s » se trouve par son propre nom', (cle) => {

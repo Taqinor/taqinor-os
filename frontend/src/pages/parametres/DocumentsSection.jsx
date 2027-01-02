@@ -13,10 +13,11 @@ import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import { useLectureReglage } from './useFormulaireReglages'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from '../../ui'
-import { SectionTitle, CarteSection, ErreurChamp } from './peComponents'
+import { CarteSection, ErreurChamp } from './peComponents'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
 import { useFormulaireReglage } from './useFormulaireReglage'
 import { ErreursChamps } from './valeursAvant'
+import Pli from './Pli'
 
 // Ce que le devis imprime quand un champ reste vide, servi par le moteur
 // (`textes_par_defaut`) : jamais recopié ici. Un texte vide est composé par le
@@ -35,6 +36,18 @@ function OuImprime({ children }) {
     </p>
   )
 }
+
+// Une condition se lit en entier : la case grandit avec son texte. Une puce
+// reste un seul paragraphe, la touche Entrée n'y ajoute pas de ligne.
+function CasePuce({ value, onChange, ...props }) {
+  return (
+    <Textarea {...props} value={value} rows={Math.max(1, Math.ceil(value.length / 36))}
+      className="min-h-11 flex-1 resize-none [field-sizing:content]"
+      onChange={(e) => onChange(e.target.value.replace(/\s*\n+\s*/g, ' '))} />
+  )
+}
+
+const enMotsModifies = (n) => (n ? `${n} texte${n > 1 ? 's' : ''} à vous` : 'Textes d’origine')
 
 // CIQ313 — CGV commerciales et industrielles (`cgv_par_mode`), à côté des CGV
 // standard. Aucun texte suggéré : rédaction par un juriste, saisie manuelle.
@@ -63,14 +76,14 @@ function EditeurCgvPro({ mode, libelle, variante, onChange }) {
         placeholder="Titre (facultatif)"
         onChange={e => onChange({ ...variante, titre: e.target.value })} />
       <p className="text-[11px] text-muted-foreground">
-        Marqueurs admis : <code>{'{echeancier}'}</code>, <code>{'{retenue}'}</code>{' '}
+        Mots possibles : <code>{'{echeancier}'}</code>, <code>{'{retenue}'}</code>{' '}
         et <code>{'{tva_note}'}</code>, remplis automatiquement sur le PDF.
       </p>
       <div className="flex flex-col gap-1.5">
         {bullets.map((b, i) => (
           <div key={i} className="flex items-center gap-1.5">
-            <Input className="flex-1" value={b} aria-label={`Puce ${i + 1} — ${libelle}`}
-              onChange={e => setBullet(i, e.target.value)} />
+            <CasePuce value={b} aria-label={`Puce ${i + 1} — ${libelle}`}
+              onChange={v => setBullet(i, v)} />
             <IconButton size="sm" variant="ghost"
               label={`Supprimer la puce ${i + 1} — ${libelle}`}
               onClick={() => onChange({ ...variante, bullets: bullets.filter((_, j) => j !== i) })}>
@@ -86,7 +99,7 @@ function EditeurCgvPro({ mode, libelle, variante, onChange }) {
       </Button>
       {vide && (
         <p className="text-[11px] text-muted-foreground" data-testid={`cgv-pro-${mode}-vide`}>
-          Variante vide : reprend les CGV standard.
+          Vide : ce sont les conditions générales du devis qui s’impriment.
         </p>
       )}
     </div>
@@ -223,6 +236,16 @@ export default function DocumentsSection() {
     })
   }
 
+  // La ligne fermée dit si les textes sont d'origine ; un refus ouvre le bloc.
+  const personnalise = {
+    cgv_bullets: Boolean(bullets),
+    cgv_par_mode: Object.values(cgvPro ?? {}).some(v => v.titre.trim() || v.bullets.some(b => b.trim())),
+  }
+  const etatDe = (cles) => ({
+    valeurs: enMotsModifies(cles.filter(c => personnalise[c] ?? Boolean(form[c]?.trim())).length),
+    ouvre: cles.some(c => reglage.erreurs?.[c]), signal: reglage.erreurs,
+  })
+
   if (lectureEchouee) return <LectureEchouee onRetry={charger} />
   if (form === null) {
     return <ChargementSection />
@@ -238,9 +261,9 @@ export default function DocumentsSection() {
       </div>
 
       {/* Validité de l'offre */}
-      <CarteSection role="group" aria-label="Validité de l’offre" className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Validité de l’offre"
-            icon={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />
+      <CarteSection role="group" aria-label="Validité de l’offre" className="py-2">
+          <Pli titre="Validité de l’offre" {...etatDe(['validite_badge_p1', 'validite_onepage'])}>
+          <div className="space-y-3">
           <OuImprime>
             le badge, sur le devis résidentiel avec étude seulement ; le format une page, sur
             tous les devis d’une page.
@@ -249,19 +272,21 @@ export default function DocumentsSection() {
             champ="validite_badge_p1" value={form.validite_badge_p1} onChange={v => set('validite_badge_p1', v)} />
           <TextField label="Format une page" hint={indice('validite_onepage')}
             champ="validite_onepage" value={form.validite_onepage} onChange={v => set('validite_onepage', v)} />
+          </div>
+          </Pli>
       </CarteSection>
 
       {/* Conditions générales */}
-      <CarteSection role="group" aria-label="Conditions générales du devis" className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Conditions générales du devis"
-            icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>} />
+      <CarteSection role="group" aria-label="Conditions générales du devis" className="py-2">
+          <Pli titre="Conditions générales du devis" {...etatDe(['cgv_titre', 'cgv_bullets'])}>
+          <div className="space-y-3">
           <OuImprime>tous les devis, sauf un marché qui a ses propres conditions plus bas.</OuImprime>
           <TextField label="Titre" hint={indice('cgv_titre')}
             champ="cgv_titre" value={form.cgv_titre} onChange={v => set('cgv_titre', v)} />
           <div>
             <span className="mb-1 block text-[12.5px] font-medium text-foreground">Puces</span>
             <p className="mb-2 text-[11px] text-muted-foreground">
-              Les marqueurs <code>{'{acompte}'}</code>, <code>{'{materiel}'}</code>,
+              Les mots <code>{'{acompte}'}</code>, <code>{'{materiel}'}</code>,
               {' '}<code>{'{solde}'}</code> et <code>{'{tva_note}'}</code> sont remplis
               automatiquement sur le PDF. <code>{'{validite_offre}'}</code> affiche la
               date de fin de validité du devis.
@@ -269,9 +294,8 @@ export default function DocumentsSection() {
             <div className="flex flex-col gap-1.5">
               {editedBullets.map((b, i) => (
                 <div key={i} className="flex items-center gap-1.5">
-                  <Input className="flex-1" value={b}
-                    aria-label={`Puce ${i + 1}`}
-                    onChange={e => setBullet(i, e.target.value)} />
+                  <CasePuce value={b} aria-label={`Puce ${i + 1}`}
+                    onChange={v => setBullet(i, v)} />
                   <IconButton size="sm" variant="ghost" label={`Supprimer la puce ${i + 1}`}
                     onClick={() => removeBullet(i)}>
                     <Trash2 className="size-3.5" aria-hidden="true" />
@@ -297,12 +321,14 @@ export default function DocumentsSection() {
             </div>
             <ErreurChamp champ="cgv_bullets" />
           </div>
+          </div>
+          </Pli>
       </CarteSection>
 
       {/* Garanties */}
-      <CarteSection role="group" aria-label="Garanties" className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Garanties"
-            icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>} />
+      <CarteSection role="group" aria-label="Garanties" className="py-2">
+          <Pli titre="Garanties" {...etatDe(['garantie_titre', 'garantie_detail'])}>
+          <div className="space-y-3">
           <OuImprime>
             le devis résidentiel avec étude seulement. Les autres devis reprennent les garanties
             des fiches produits.
@@ -311,12 +337,14 @@ export default function DocumentsSection() {
             champ="garantie_titre" value={form.garantie_titre} onChange={v => set('garantie_titre', v)} />
           <TextField label="Détail" hint={indice('garantie_detail')} multiline
             champ="garantie_detail" value={form.garantie_detail} onChange={v => set('garantie_detail', v)} />
+          </div>
+          </Pli>
       </CarteSection>
 
       {/* Bon pour accord + tampon d'acceptation */}
-      <CarteSection role="group" aria-label="Signature & acceptation" className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Signature & acceptation"
-            icon={<><path d="M12 19l7-7 3 3-7 7-3-3z" /><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /><path d="M2 2l7.586 7.586" /></>} />
+      <CarteSection role="group" aria-label="Signature & acceptation" className="py-2">
+          <Pli titre="Signature & acceptation" {...etatDe(['bpa_titre', 'bpa_mention', 'acceptance_stamp'])}>
+          <div className="space-y-3">
           <OuImprime>
             les devis commerciaux et industriels de plusieurs pages, et le devis résidentiel avec
             étude. Le tampon, sur le devis résidentiel avec étude seulement.
@@ -330,22 +358,26 @@ export default function DocumentsSection() {
             champ="acceptance_stamp" value={form.acceptance_stamp} onChange={v => set('acceptance_stamp', v)} />
           <p className="text-[11px] text-muted-foreground">
             Le tampon n’apparaît que lorsqu’un devis est accepté (nom + date saisis).
-            Les marqueurs <code>{'{date}'}</code> et <code>{'{nom}'}</code> sont remplis automatiquement.
+            Les mots <code>{'{date}'}</code> et <code>{'{nom}'}</code> sont remplis automatiquement.
           </p>
+          </div>
+          </Pli>
       </CarteSection>
 
       {/* CIQ313 — CGV commerciales et industrielles (même écran) */}
       {cgvPro && (
-        <CarteSection className="space-y-4 pt-4 sm:pt-5" data-testid="cgv-pro">
-            <SectionTitle label="Conditions générales commerciales et industrielles"
-              icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>} />
+        <CarteSection className="py-2" data-testid="cgv-pro">
+          <Pli titre="Conditions générales commerciales et industrielles" {...etatDe(['cgv_par_mode'])}>
+          <div className="space-y-3">
             {MODES_CGV_PRO.map(([mode, libelle]) => (
               <EditeurCgvPro key={mode} mode={mode} libelle={libelle}
                 variante={cgvPro[mode]}
                 onChange={v => setCgvPro(c => ({ ...c, [mode]: v }))} />
             ))}
             <ErreurChamp champ="cgv_par_mode" />
-        </CarteSection>
+          </div>
+          </Pli>
+      </CarteSection>
       )}
 
       {peutModifier && <BoutonEnregistrer save={save} saving={reglage.enCours} resultat={reglage.resultat}

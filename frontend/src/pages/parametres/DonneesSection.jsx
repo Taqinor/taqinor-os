@@ -23,6 +23,7 @@ import {
 } from '../../ui'
 import BoutonSupprimerIcone from '../../ui/BoutonSupprimerIcone'
 import { SectionTitle, ErreurChamp } from './peComponents'
+import Pli from './Pli'
 import { useConfirmDialog } from '../../ui/confirm'
 import { frErrChamps } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
@@ -123,9 +124,8 @@ function InventaireSessions() {
       <SectionTitle label="Sessions d'inventaire"
         icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} />
       <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-        Comptages physiques du stock. La validation d&apos;une session émet les
-        ajustements de stock pour chaque écart ; l&apos;annulation n&apos;est
-        possible que sur un brouillon. Donnée interne.
+        Les comptages du stock. Valider une session corrige le stock pour chaque
+        écart. Seul un brouillon s&apos;annule.
       </p>
 
       {error && (
@@ -251,7 +251,7 @@ function KitExplosion() {
         setDispo(d.data)
       } catch (e) { console.warn('Disponibilité du kit indisponible', e) } // cosmétique : la fiche s'affiche sans disponibilité
     } catch (e) {
-      setError(frErr(e, "L'explosion du kit a échoué."))
+      setError(frErr(e, "Le contenu du kit n'a pas pu être lu."))
     } finally { setBusy(false) }
   }
 
@@ -259,11 +259,11 @@ function KitExplosion() {
 
   return (
     <CarteContenu contenu="pt-4 sm:pt-5">
-      <SectionTitle label="Explosion de kit (nomenclature)"
+      <SectionTitle label="Contenu d’un kit"
         icon={<><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /></>} />
       <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-        Décompose un kit en ses lignes composant (prix de vente / TVA / marque
-        lus sur chaque produit). Le prix d&apos;achat n&apos;est jamais exposé.
+        Voir les produits d&apos;un kit, avec leur prix de vente, leur TVA et leur
+        marque. Le prix d&apos;achat n&apos;est jamais montré.
       </p>
 
       <EchecLecture erreur={echec} onRetry={lireKits} />
@@ -291,23 +291,23 @@ function KitExplosion() {
                  placeholder="Quantité" value={quantite}
                  onChange={(e) => setQuantite(e.target.value)} />
         </div>
-        <Button type="button" loading={busy} onClick={exploser}>Exploser</Button>
+        <Button type="button" loading={busy} onClick={exploser}>Voir le contenu</Button>
       </div>
 
       {/* WIR268/XMFG18 — duplication (facteur d'échelle) + historique des
           révisions de nomenclature (jamais aucun prix). */}
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <div className="w-48">
-          <Label htmlFor="kit-facteur">Facteur d&apos;échelle (dupliquer, optionnel)</Label>
+          <Label htmlFor="kit-facteur">Copier en multipliant par</Label>
           <Input id="kit-facteur" type="number" min="0" step="any" inputMode="decimal"
                  placeholder="ex. 1.67" value={facteurEchelle}
                  onChange={(e) => setFacteurEchelle(e.target.value)} />
         </div>
         <Button type="button" variant="outline" disabled={!kitId} loading={dupliquant} onClick={dupliquer}>
-          Dupliquer
+          Copier le kit
         </Button>
         <Button type="button" variant="outline" disabled={!kitId} loading={revisionsBusy} onClick={voirRevisions}>
-          Historique des révisions
+          Versions du kit
         </Button>
       </div>
 
@@ -317,13 +317,13 @@ function KitExplosion() {
 
       {revisions !== null && (
         revisions.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Ce kit n&apos;a aucune révision enregistrée.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Ce kit n&apos;a pas encore changé.</p>
         ) : (
           <TableauLignes enveloppe="mt-2 pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[26rem] text-sm"
             tete={(
               <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Révision</th>
+                  <th className="px-3 py-2 text-left font-semibold">Version</th>
                   <th className="px-3 py-2 text-left font-semibold">Date</th>
                   <th className="px-3 py-2 text-left font-semibold">Utilisateur</th>
                 </tr>
@@ -623,9 +623,8 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
       <SectionTitle label="Fiches techniques"
         icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} />
       <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-        Paramètres électriques/dimensionnels (module, onduleur ou batterie)
-        et PDF constructeur, rattachés à un produit. Un produit a au plus
-        une fiche.
+        Les valeurs électriques d&apos;un panneau, d&apos;un onduleur ou d&apos;une
+        batterie, et le PDF du fabricant. Une seule fiche par produit.
       </p>
 
       {error && (
@@ -682,17 +681,16 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
 
       {/* Ajout / édition d'une fiche */}
       {!peutEcrire && <div className="mt-3"><PhraseLectureSeule /></div>}
-      {peutEcrire && !echec && <div className="mt-3 flex flex-col gap-2 rounded-lg border border-border p-3">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold">
-            {editingId ? 'Modifier la fiche' : 'Nouvelle fiche'}
-          </span>
-          {editingId && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => quitter(resetForm)}>
-              <X className="size-4" aria-hidden="true" /> Annuler
-            </Button>
-          )}
-        </div>
+      {peutEcrire && !echec && <div className="mt-3 rounded-lg border border-border px-3">
+        <Pli niveau="h4" ancrage={{}} titre={editingId ? 'Modifier la fiche' : 'Nouvelle fiche'}
+             valeurs="Produit, valeurs électriques, PDF" ouvre={Boolean(editingId)} signal={editingId}
+             aEnregistrer={modifie}>
+        <div className="flex flex-col gap-2">
+        {editingId && (
+          <Button type="button" size="sm" variant="ghost" className="self-end" onClick={() => quitter(resetForm)}>
+            <X className="size-4" aria-hidden="true" /> Annuler
+          </Button>
+        )}
         <ErreursChamps.Provider value={refus.erreurs}>
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="min-w-48">
@@ -776,7 +774,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
 
         <div className="flex flex-col gap-1.5">
           <FileUpload accept="application/pdf" onFiles={(files) => setPdfFile(files[0] || null)}
-                      hint="Fiche PDF constructeur (optionnel)" />
+                      hint="PDF du fabricant (facultatif)" />
           {pdfFile && (
             <p className="text-xs text-muted-foreground">Fichier sélectionné : {pdfFile.name}</p>
           )}
@@ -795,6 +793,8 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
             </Button>
           </div>
         )}
+        </div>
+        </Pli>
       </div>}
     </CarteContenu>
   )
@@ -853,13 +853,12 @@ function RemplacementComposant() {
 
   return (
     <CarteContenu contenu="pt-4 sm:pt-5">
-      <SectionTitle label="Remplacement de composant (nomenclatures)"
+      <SectionTitle label="Remplacer un produit dans les kits"
         icon={<><path d="M16 3h5v5" /><path d="M8 3H3v5" /><path d="M21 3l-7 7" /><path d="M3 3l7 7" /><path d="M16 21h5v-5" /><path d="M8 21H3v-5" /><path d="M21 21l-7-7" /><path d="M3 21l7-7" /></>} />
       <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-        Remplace un produit par un autre dans toutes les nomenclatures
-        (kits stock et kits de pré-assemblage). Prévisualisez d&apos;abord les
-        kits touchés, puis remplacez : tout change en une fois et chaque kit
-        modifié garde une révision de sa composition.
+        Remplace un produit par un autre dans tous les kits. Regardez d&apos;abord
+        les kits touchés, puis remplacez : tout change en une fois, et chaque kit
+        garde son ancienne version.
       </p>
 
       <EchecLecture erreur={echec} onRetry={chargerProduits} />
@@ -886,13 +885,13 @@ function RemplacementComposant() {
             </SelectContent>
           </Select>
         </div>
-        <div className="w-32">
+        <div className="w-56">
           <Input type="number" step="any" inputMode="decimal" min="0"
-                 placeholder="Ratio qté (opt.)" value={ratio}
+                 placeholder="Quantité × (facultatif)" value={ratio}
                  onChange={(e) => { setRatio(e.target.value); setPreview(null) }} />
         </div>
         <Button type="button" loading={busy} variant="outline" onClick={previsualiser}>
-          Prévisualiser
+          Voir les kits touchés
         </Button>
       </div>}
 
@@ -903,7 +902,7 @@ function RemplacementComposant() {
       {preview && (
         lignes(preview).length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
-            Aucune nomenclature n&apos;utilise ce produit.
+            Aucun kit n&apos;utilise ce produit.
           </p>
         ) : (
           <div className="mt-3">
@@ -911,8 +910,8 @@ function RemplacementComposant() {
               tete={(
                 <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 text-left font-semibold">Kit impacté</th>
-                    <th className="px-3 py-2 text-left font-semibold">Module</th>
+                    <th className="px-3 py-2 text-left font-semibold">Kit touché</th>
+                    <th className="px-3 py-2 text-left font-semibold">Sorte</th>
                     <th className="px-3 py-2 text-right font-semibold">Qté avant</th>
                     <th className="px-3 py-2 text-right font-semibold">Qté après</th>
                   </tr>
@@ -929,7 +928,7 @@ function RemplacementComposant() {
             </TableauLignes>
             <div className="mt-2 flex items-center gap-2">
               <Button type="button" loading={busy} onClick={confirmer}>
-                Remplacer le composant dans {preview.nb_total} kit{preview.nb_total > 1 ? 's' : ''}
+                Remplacer dans {preview.nb_total} kit{preview.nb_total > 1 ? 's' : ''}
               </Button>
               <Button type="button" variant="outline" onClick={() => setPreview(null)}>Annuler</Button>
             </div>
@@ -939,7 +938,7 @@ function RemplacementComposant() {
 
       {done && (
         <div className="mt-3 rounded-lg border border-border bg-muted/40 p-2 text-sm">
-          Remplacement appliqué à {done.nb_total} nomenclature{done.nb_total > 1 ? 's' : ''}
+          Remplacement appliqué à {done.nb_total} kit{done.nb_total > 1 ? 's' : ''}
           {' '}(« {done.produit_ancien} » → « {done.produit_nouveau} »).
         </div>
       )}

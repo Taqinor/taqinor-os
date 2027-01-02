@@ -110,7 +110,7 @@ describe('WR5 — explosion de kit', () => {
     // Attendre le chargement des kits.
     await waitFor(() => { expect(stockApi.getKits).toHaveBeenCalled() })
     // Sélectionner le kit (le Select radix expose un combobox).
-    const btn = screen.getByRole('button', { name: 'Exploser' })
+    const btn = screen.getByRole('button', { name: 'Voir le contenu' })
     fireEvent.click(btn)
     // Sans kit choisi → message d'erreur.
     expect(await screen.findByText(/Choisissez un kit/)).toBeVisible()
@@ -132,8 +132,8 @@ describe('WIR268/XMFG18 — duplication de kit (facteur d\'échelle) + révision
     renderSection()
     await choisirKit()
 
-    await userEvent.type(screen.getByLabelText(/Facteur d'échelle/), '1.67')
-    await userEvent.click(screen.getByRole('button', { name: 'Dupliquer' }))
+    await userEvent.type(screen.getByLabelText('Copier en multipliant par'), '1.67')
+    await userEvent.click(screen.getByRole('button', { name: 'Copier le kit' }))
 
     await waitFor(() => expect(stockApi.dupliquerKit).toHaveBeenCalledWith('5', 1.67))
     expect(await screen.findByText(/Kit résidentiel \(copie\)/)).toBeInTheDocument()
@@ -144,18 +144,18 @@ describe('WIR268/XMFG18 — duplication de kit (facteur d\'échelle) + révision
     renderSection()
     await choisirKit()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Dupliquer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Copier le kit' }))
     await waitFor(() => expect(stockApi.dupliquerKit).toHaveBeenCalledWith('5', undefined))
   })
 
-  it('« Historique des révisions » liste les révisions du kit', async () => {
+  it('« Versions du kit » liste les révisions du kit', async () => {
     stockApi.getKitRevisions.mockResolvedValue({
       data: [{ id: 1, numero: 2, user_nom: 'Reda Kasri', date_creation: '2026-07-10T09:00:00Z' }],
     })
     renderSection()
     await choisirKit()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Historique des révisions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Versions du kit' }))
     await waitFor(() => expect(stockApi.getKitRevisions).toHaveBeenCalledWith('5'))
     expect(await screen.findByText('Reda Kasri')).toBeInTheDocument()
   })
@@ -165,8 +165,8 @@ describe('WIR268/XMFG18 — duplication de kit (facteur d\'échelle) + révision
     renderSection()
     await choisirKit()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Historique des révisions' }))
-    expect(await screen.findByText(/aucune révision enregistrée/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Versions du kit' }))
+    expect(await screen.findByText(/pas encore changé/)).toBeInTheDocument()
   })
 })
 
@@ -199,6 +199,7 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     renderSection()
     await waitFor(() => { expect(stockApi.getProduits).toHaveBeenCalled() })
 
+    await user.click(screen.getByText('Nouvelle fiche'))
     await ouvrirEtChoisir(user, 'Type de fiche', 'Onduleur')
 
     expect(screen.getByPlaceholderText('Nombre de MPPT')).toBeVisible()
@@ -214,6 +215,7 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     renderSection()
     await waitFor(() => { expect(stockApi.getProduits).toHaveBeenCalled() })
 
+    await user.click(screen.getByText('Nouvelle fiche'))
     await ouvrirEtChoisir(user, 'Type de fiche', 'Batterie')
 
     expect(screen.getByPlaceholderText('Capacité nominale (kWh)')).toBeVisible()
@@ -227,6 +229,7 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     renderSection()
     await waitFor(() => { expect(stockApi.getProduits).toHaveBeenCalled() })
 
+    await user.click(screen.getByText('Nouvelle fiche'))
     await ouvrirEtChoisir(user, 'Type de fiche', 'Module (panneau)')
 
     expect(screen.getByPlaceholderText('Longueur (mm)')).toBeVisible()
@@ -422,7 +425,7 @@ describe('TP-43 — les gestes à risque nomment leur acte et sont à part', () 
     const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(apres(screen.getByText('Export & sauvegarde'), titre)).toBe(true)
     expect(apres(screen.getByText('Fiches techniques'), titre)).toBe(true)
-    const bouton = screen.getByRole('button', { name: 'Prévisualiser' })
+    const bouton = screen.getByRole('button', { name: 'Voir les kits touchés' })
     expect(apres(titre, bouton)).toBe(true)
 
     for (const [vide, choix] of [['— Produit remplacé —', 'Panneau X'], ['— Produit de remplacement —', 'Panneau Y']]) {
@@ -430,7 +433,7 @@ describe('TP-43 — les gestes à risque nomment leur acte et sont à part', () 
       await user.click(await screen.findByRole('option', { name: choix }))
     }
     await user.click(bouton)
-    expect(await screen.findByRole('button', { name: 'Remplacer le composant dans 2 kits' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Remplacer dans 2 kits' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Confirmer/ })).not.toBeInTheDocument()
   })
 })

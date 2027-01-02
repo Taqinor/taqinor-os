@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* CIQ313 — Paramètres › Documents : « CGV commerciales » et « CGV
@@ -50,9 +50,9 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     expect(screen.getByTestId('cgv-pro-industriel')).toBeInTheDocument()
     expect(screen.queryAllByLabelText(/^Puce \d+ — CGV/)).toHaveLength(0)
     expect(screen.getByTestId('cgv-pro-commercial-vide'))
-      .toHaveTextContent('reprend les CGV standard')
+      .toHaveTextContent('les conditions générales du devis qui s’impriment')
     expect(screen.getByTestId('cgv-pro-industriel-vide'))
-      .toHaveTextContent('reprend les CGV standard')
+      .toHaveTextContent('les conditions générales du devis qui s’impriment')
     expect(screen.getAllByText(/\{echeancier\}/).length).toBeGreaterThan(0)
   })
 
@@ -152,6 +152,34 @@ const DEFAUTS = {
   cgv_bullets: ['{validite_offre}', 'Acompte à la commande : {acompte}%'],
 }
 const puces = () => screen.getAllByLabelText(/^Puce \d+$/).map(c => c.value)
+
+describe('blocs repliés : la ligne fermée dit ce qui est à vous', () => {
+  it('les blocs arrivent fermés et un refus ouvre le sien', async () => {
+    getDocumentTemplates.mockResolvedValue({ data: {
+      cgv_titre: '', garantie_titre: 'Nos garanties', cgv_bullets: null, version: 1 } })
+    updateDocumentTemplates.mockRejectedValueOnce({ response: { status: 400, data: { cgv_titre: ['Titre trop long.'] } } })
+    const user = userEvent.setup()
+    afficher(<DocumentsSection />)
+    const bloc = (nom) => screen.getByRole('group', { name: nom }).querySelector('details')
+    await screen.findByRole('group', { name: 'Garanties' })
+    expect(bloc('Garanties').open).toBe(false)
+    expect(bloc('Garanties')).toHaveTextContent('1 texte à vous')
+    expect(bloc('Conditions générales du devis')).toHaveTextContent('Textes d’origine')
+    await user.type(within(bloc('Conditions générales du devis')).getByLabelText(/^Titre/), 'Long')
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
+    await waitFor(() => expect(bloc('Conditions générales du devis').open).toBe(true))
+  })
+
+  it('une puce longue se lit en entier et reste un seul paragraphe', async () => {
+    getDocumentTemplates.mockResolvedValue({ data: { cgv_bullets: ['Un'], version: 1 } })
+    const user = userEvent.setup()
+    afficher(<DocumentsSection />)
+    const puce = await screen.findByLabelText('Puce 1')
+    expect(puce.tagName).toBe('TEXTAREA')
+    await user.type(puce, '{Enter}deux')
+    expect(puce).toHaveValue('Un deux')
+  })
+})
 
 describe('Puces et indices : ceux que le devis imprime vraiment', () => {
   const ouvrir = async (data = {}) => {
