@@ -124,10 +124,10 @@ class TestEmployeeAdmin(TestCase):
         # générique le refuse : tests_asec3_reinit_mdp).
         resp = self.api.post(
             f'/api/django/users/{self.employee.id}/reinitialiser-mot-de-passe/',
-            {'password': 'brandnew123'}, format='json')
+            {'password': 'brandnew-12345'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.employee.refresh_from_db()
-        self.assertTrue(self.employee.check_password('brandnew123'))
+        self.assertTrue(self.employee.check_password('brandnew-12345'))
         # Le mot de passe n'est jamais renvoyé en clair.
         self.assertNotIn('password', resp.data)
 

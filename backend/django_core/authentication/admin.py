@@ -141,8 +141,28 @@ class RoleDuCompteMixin:
         return donnees
 
 
-class CompteAddForm(RoleDuCompteMixin, UserAdmin.add_form):
+class MotDePasseEquipeMixin:
+    """La politique de l'application (longueur de l'équipe comprise), pas
+    seulement les validateurs de Django."""
+
+    def clean(self):
+        from .password_policy import validate_new_password
+        donnees = super().clean() or self.cleaned_data
+        nouveau = donnees.get('password1')
+        if nouveau and not self.errors:
+            compte = getattr(self, 'user', None) or self.instance
+            for erreur in validate_new_password(
+                    nouveau, donnees.get('company') or compte.company, user=compte):
+                self.add_error('password1', erreur)
+        return donnees
+
+
+class CompteAddForm(MotDePasseEquipeMixin, RoleDuCompteMixin, UserAdmin.add_form):
     """Création d'un compte dans /admin/."""
+
+
+class CompteMotDePasseForm(MotDePasseEquipeMixin, UserAdmin.change_password_form):
+    """Changer un mot de passe dans /admin/."""
 
 
 class CompteChangeForm(RoleDuCompteMixin, UserChangeForm):
@@ -189,6 +209,7 @@ class CompteChangeForm(RoleDuCompteMixin, UserChangeForm):
 class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
     form = CompteChangeForm
     add_form = CompteAddForm
+    change_password_form = CompteMotDePasseForm
 
     list_display = (
         'username', 'email', 'company', 'role_display',

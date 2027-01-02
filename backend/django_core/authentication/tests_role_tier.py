@@ -172,7 +172,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_create_user_via_api_with_admin_role_sets_admin_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/users/', {
-            'username': 'newadmin', 'password': 'secretpass1',
+            'username': 'newadmin', 'password': 'secretpass-123',
             'email': 'n@n.com', 'role': self.admin_role.id}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         created = User.objects.get(username='newadmin')
@@ -182,7 +182,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_register_view_with_admin_role_sets_admin_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/register/', {
-            'username': 'regadmin', 'password': 'secretpass1',
+            'username': 'regadmin', 'password': 'secretpass-123',
             'email': 'r@r.com', 'role': self.admin_role.id}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         created = User.objects.get(username='regadmin')
@@ -191,7 +191,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_create_user_with_responsable_role_sets_responsable_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/users/', {
-            'username': 'newresp', 'password': 'secretpass1',
+            'username': 'newresp', 'password': 'secretpass-123',
             'email': 'rr@n.com', 'role': self.resp_role.id}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         created = User.objects.get(username='newresp')
@@ -200,7 +200,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_create_user_with_commercial_role_stays_normal_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/users/', {
-            'username': 'newcom', 'password': 'secretpass1',
+            'username': 'newcom', 'password': 'secretpass-123',
             'email': 'co@n.com', 'role': self.commercial_role.id},
             format='json')
         self.assertEqual(resp.status_code, 201, resp.data)

@@ -2,7 +2,7 @@
 
 La politique vit sur ``parametres.CompanyProfile`` (longueur min., complexité,
 verrouillage après N échecs, expiration). Tous les défauts sont INERTES :
-``min_length=8`` (= Django), ``require_complexity=False``, ``lockout=0`` (off),
+``min_length=8`` (= Django ; l'équipe a son plancher, ``LONGUEUR_EQUIPE``), ``require_complexity=False``, ``lockout=0`` (off),
 ``expiry=0`` (jamais). Tant qu'une société n'édite rien, la connexion et le
 changement de mot de passe se comportent EXACTEMENT comme avant.
 
@@ -37,11 +37,18 @@ def _trop_court(minimum):
     return f'Le mot de passe doit comporter au moins {minimum} caractères.'
 
 
-def longueur_minimale(company):
-    """La plus longue des deux longueurs demandées : Django et la société."""
+#: Décidé le 02/01/2027 — plancher des comptes de l'équipe, aucun signe imposé.
+#: Vaut au prochain changement : un mot de passe déjà posé continue de servir.
+LONGUEUR_EQUIPE = 12
+
+
+def longueur_minimale(company, user=None):
+    """La plus longue des longueurs demandées : Django, la société et, sauf pour
+    un client, un fournisseur ou un partenaire, le plancher de l'équipe."""
     from django.contrib.auth.password_validation import get_default_password_validators
     django = [getattr(v, 'min_length', 0) for v in get_default_password_validators()]
-    return max([*django, getattr(get_policy(company), 'password_min_length', 0) or 0])
+    equipe = 0 if getattr(user, 'est_externe', False) else LONGUEUR_EQUIPE
+    return max([*django, equipe, getattr(get_policy(company), 'password_min_length', 0) or 0])
 
 
 def validate_password_policy(password, company):
@@ -83,8 +90,8 @@ def validate_new_password(password, company, user=None):
     4e divergence ne puisse plus s'installer.
 
     ``company`` peut être ``None`` (signup public : la société n'existe pas
-    encore) → seuls les validateurs Django s'appliquent, ce qui suffit à
-    refuser un mot de passe d'un caractère.
+    encore) → seuls les validateurs Django et le plancher de l'équipe
+    s'appliquent.
 
     Retourne une LISTE de messages (vide si conforme) ; ne lève jamais, pour
     que chaque appelant rende sa propre 400 dans son format.
@@ -100,7 +107,7 @@ def validate_new_password(password, company, user=None):
         return ['Le mot de passe doit être une chaîne de caractères.']
     # Trop court : une seule phrase, la même pour les deux règles de longueur ;
     # un mot de passe court est presque toujours aussi « trop courant ».
-    minimum = longueur_minimale(company)
+    minimum = longueur_minimale(company, user)
     if len(password) < minimum:
         return [_trop_court(minimum)]
     errors = []

@@ -380,8 +380,8 @@ class JetonsEtLiensTests(_Societe):
                 (desactive, 'inconnu', 'inconnu'), (desactive_puis_rouvert, 'expire', 'expire'),
                 (ferme_hors_de_l_ecran, 'expire', 'expire'),
                 (acces_termine, 'inconnu', 'inconnu'),
-                # Le rôle a changé : l'invitation est finie pour tout nouveau rôle.
-                (devenu_directeur, 'inconnu', 'expire'),
+                # Le rôle a changé : tout lien parti avant est fini.
+                (devenu_directeur, 'expire', 'expire'),
                 (societe_suspendue, 'inconnu', 'inconnu')):
             for nature, etat in ((LienMotDePasse.OUBLI, oubli),
                                  (LienMotDePasse.INVITATION, invitation)):

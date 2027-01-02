@@ -455,7 +455,7 @@ describe('Mot de passe oublié', () => {
   })
 
   it('le lien ouvre le choix, puis ramène à la connexion', async () => {
-    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma', longueur_minimale: 12 } })
     ouvrir('/nouveau-mot-de-passe#jeton-recu')
     expect(await screen.findByText('salma')).toBeInTheDocument()
     expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/nouveau-mot-de-passe$/)
@@ -463,7 +463,7 @@ describe('Mot de passe oublié', () => {
     taper('Nouveau mot de passe', '123')
     appuyer('Enregistrer')
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Il est trop court.'))
-    expect(screen.getByLabelText('Nouveau mot de passe')).toHaveAccessibleDescription(/autres appareils seront déconnectés\. Il est trop court/)
+    expect(screen.getByLabelText('Nouveau mot de passe')).toHaveAccessibleDescription(/^Au moins 12 caractères, sans signe obligatoire\. Vos autres appareils seront déconnectés\. Il est trop court/)
     taper('Nouveau mot de passe', 'Toiture-solaire-2027')
     appuyer('Enregistrer')
     expect(await screen.findByText(/Votre nouveau mot de passe est enregistré/)).toBeInTheDocument()

@@ -168,10 +168,11 @@ def _compte_du_lien_servi(lien):
 
 
 def _compte_change(lien):
-    """L'adresse ou le rôle du compte n'est plus celui du lien (un lien créé
-    avant que l'adresse soit gardée n'en porte aucune)."""
-    if lien.nature == LienMotDePasse.INVITATION \
-            and lien.role_id != lien.user.role_id:
+    """L'adresse ou le rôle du compte n'est plus celui du lien : une personne
+    devenue Directeur redemande le sien (un lien créé avant que l'adresse soit
+    gardée n'en porte aucune, ni de rôle)."""
+    if lien.role_id != lien.user.role_id and (
+            lien.nature == LienMotDePasse.INVITATION or lien.adresse):
         return True
     return bool(lien.adresse) and lien.adresse != lien.user.email
 
@@ -191,16 +192,18 @@ def _etat(lien):
 
 
 def etat_du_lien(jeton):
-    """TR-17 — ``(état, identifiant, invitation ou non)`` ; l'identifiant n'est
-    rendu qu'au porteur d'un vrai lien, pour lui en renvoyer un sans rien
+    """TR-17 — ``(état, identifiant, invitation ou non, longueur minimale du mot
+    de passe)`` ; l'identifiant n'est rendu qu'au porteur d'un vrai lien, pour lui en renvoyer un sans rien
     retaper."""
+    from .password_policy import longueur_minimale
     lien = LienMotDePasse.objects.select_related('user__company').filter(
         token_hash=_empreinte(jeton)).first()
     etat = _etat(lien)
     if etat == INCONNU:
-        return etat, '', False
+        return etat, '', False, 0
     return (etat, lien.user.username,
-            lien.nature == LienMotDePasse.INVITATION)
+            lien.nature == LienMotDePasse.INVITATION,
+            longueur_minimale(lien.user.company, lien.user))
 
 
 def choisir_mot_de_passe(jeton, nouveau, ip=None):

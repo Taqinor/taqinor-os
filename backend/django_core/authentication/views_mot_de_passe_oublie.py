@@ -98,14 +98,16 @@ class EtatDuLienView(_VuePublique):
                 liens.VALIDE, liens.EXPIRE, liens.UTILISE, liens.INCONNU]),
             'identifiant': serializers.CharField(allow_blank=True),
             'invitation': serializers.BooleanField(),
+            'longueur_minimale': serializers.IntegerField(),
         }))
     def post(self, request):
         corps = LienRequete(data=request.data)
         corps.is_valid(raise_exception=True)
-        etat, identifiant, invitation = liens.etat_du_lien(
+        etat, identifiant, invitation, longueur = liens.etat_du_lien(
             corps.validated_data['jeton'])
         return Response({'etat': etat, 'identifiant': identifiant,
-                         'invitation': invitation})
+                         'invitation': invitation,
+                         'longueur_minimale': longueur})
 
 
 class ChoisirMotDePasseView(_VuePublique):

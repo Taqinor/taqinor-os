@@ -407,7 +407,7 @@ class MotDePasseOublieTests(TestCase):
         self.assertEqual([m.to for m in mail.outbox], [['dir@taqinor.ma']])
         self.assertEqual(self._choisir(self._jeton()).status_code, 200)
         directeur.refresh_from_db()
-        self.assertTrue(directeur.check_password(NOUVEAU))
+        self.assertTrue(directeur.check_password(self.NOUVEAU))
 
     def test_le_lien_part_de_l_adresse_publique_jamais_de_l_hote_envoye(self):
         self.api.post(_OUBLI, {'identifiant': 'salma'}, format='json', HTTP_HOST='testserver')
@@ -460,21 +460,43 @@ class MotDePasseOublieTests(TestCase):
         from apps.parametres.models import CompanyProfile
         from authentication.password_policy import validate_new_password
         self.assertEqual(
-            validate_new_password('123', self.co),
-            ['Le mot de passe doit comporter au moins 8 caractères.'])
-        profil, _ = CompanyProfile.objects.get_or_create(company=self.co)
-        profil.password_min_length = 12
-        profil.save()
-        self.assertEqual(
             validate_new_password('Toiture-27', self.co),
             ['Le mot de passe doit comporter au moins 12 caractères.'])
+        profil, _ = CompanyProfile.objects.get_or_create(company=self.co)
+        profil.password_min_length = 14
+        profil.save()
+        self.assertEqual(
+            validate_new_password('Toiture-27-a', self.co),
+            ['Le mot de passe doit comporter au moins 14 caractères.'])
+
+    def test_douze_caracteres_pour_l_equipe_au_prochain_changement(self):
+        """Décision du 02/01/2027 — aucun signe imposé ; un mot de passe déjà posé
+        sert toujours ; un client, un fournisseur ou un partenaire garde 8."""
+        from authentication.password_policy import validate_new_password
+        self.assertEqual(self._connexion('Ancien-123').status_code, 200)
+        self.assertEqual(validate_new_password('toituresolaire', self.co, user=self.salma), [])
+        self.assertTrue(validate_new_password('toiturebleu', self.co, user=self.salma))
+        client = User(username='cli', company=self.co, portee=User.PORTEE_PORTAIL_CLIENT)
+        self.assertEqual(validate_new_password('toiture-9', self.co, user=client), [])
+        self._demander()
+        jeton = self._jeton()
+        self.assertEqual(self._etat(jeton)['longueur_minimale'], 12)
+        self.assertEqual(self._choisir(jeton, 'Toiture-9').status_code, 400)
+        self.assertEqual(self._choisir(jeton, 'toituresolaire').status_code, 200)
+
+    def test_admin_django_suit_la_meme_longueur(self):
+        from authentication.admin import CompteMotDePasseForm
+        for valeur, accepte in (('toiturebleu', False), ('toituresolaire', True)):
+            form = CompteMotDePasseForm(self.salma, {
+                'password1': valeur, 'password2': valeur, 'usable_password': 'true'})
+            self.assertIs(form.is_valid(), accepte, form.errors)
 
     def test_le_lien_change_le_mot_de_passe_une_seule_fois(self):
         seance = UserSession.objects.create(
             company=self.co, user=self.salma, jti='vieux-telephone')
         self._demander()
         jeton = self._jeton()
-        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma', 'invitation': False})
+        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma', 'invitation': False, 'longueur_minimale': 12})
         self.assertEqual(self._choisir(jeton).status_code, 200)
 
         self.assertEqual(self._connexion('Ancien-123').status_code, 401)
@@ -500,7 +522,7 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         LienMotDePasse.objects.update(expire_le=timezone.now())
         self.assertEqual(self._etat(self._jeton()),
-                         {'etat': 'expire', 'identifiant': 'salma', 'invitation': False})
+                         {'etat': 'expire', 'identifiant': 'salma', 'invitation': False, 'longueur_minimale': 12})
         refus = self._choisir(self._jeton())
         self.assertEqual((refus.status_code, refus.data['code']), (404, 'lien_expire'))
         self.assertEqual(refus.data['detail'], 'Ce lien a expiré.')
@@ -514,7 +536,7 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         User.objects.filter(pk=self.salma.pk).update(is_active=False)
         for jeton in ('n-importe-quoi', self._jeton()):
-            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': '', 'invitation': False})
+            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': '', 'invitation': False, 'longueur_minimale': 0})
             self.assertEqual(self._choisir(jeton).status_code, 404)
 
     def test_la_double_verification_reste_demandee(self):

@@ -887,7 +887,7 @@
 - frontend/src/features/auth/motDePasseOublieApi.js :: demander -> /api/django/auth/mot-de-passe-oublie
     accepte:inconnu, detail:inconnu, renvoyer_dans_s:inconnu
 - frontend/src/features/auth/motDePasseOublieApi.js :: etat -> /api/django/auth/mot-de-passe-oublie/lien
-    etat:inconnu, identifiant:inconnu, invitation:inconnu
+    etat:inconnu, identifiant:inconnu, invitation:inconnu, longueur_minimale:inconnu
 - frontend/src/features/crm/relances/suiviApi.js :: absences -> /api/django/crm/relance-etapes/absences
     absences:inconnu
 - frontend/src/features/crm/relances/suiviApi.js :: declarerAbsence -> /api/django/crm/relance-etapes/absences
