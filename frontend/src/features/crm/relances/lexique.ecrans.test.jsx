@@ -230,6 +230,26 @@ describe('lexique du suivi — chaque exemple des contrats lus (L5S-273)', () =>
     }
   })
 
+  // Le panneau n'ouvre qu'une étape à la fois : chaque question est servie seule.
+  it('le panneau d’appel : chaque question que le serveur peut poser', async () => {
+    // La question garde l'exemple d'où elle vient : son segment décide de l'ordre posé.
+    const questions = new Map(clesExemple(CONTRAT_APPEL)
+      .flatMap((nom) => (CONTRAT_APPEL[nom].champs_a_poser || []).map((e) => [e.question, [nom, e]])))
+    const montees = new Set()
+    for (const [nom, entree] of questions.values()) {
+      await appelOuvert({}, nom, { champs_a_poser: [entree], prefill: {} })
+      if (screen.queryByTestId(`question-appel-${entree.champ}`)) montees.add(entree.champ)
+      // Une question réservée au rappel ou à un cas ne se monte pas ici : ses
+      // deux moitiés servies sont lues telles quelles.
+      else expect(Object.values(decouperQuestion(entree.question || entree.libelle))
+        .filter((t) => emploieMotInterdit(t) && !TEXTES_DE_SOURCE.has(t)),
+        `question ${entree.champ}`).toEqual([])
+      sansMotInterdit(`question ${entree.champ}`)
+    }
+    expect(montees).toContain('decideur')
+    expect(montees.size).toBeGreaterThan(20)
+  }, 30000)
+
   it('le dialogue de message : chaque exemple, et l’aide du clavier', async () => {
     for (const nom of clesExemple(documentContrat('crm', 'relance_etape_message'))) {
       cleanup()
@@ -252,9 +272,10 @@ const ETAPE_APPEL = exempleContrat('crm', 'relance_etape_v2').results.find((t) =
 const rien = () => {}
 
 /** La ligne d'un appel, son script ouvert et servi. */
-async function appelOuvert(props = {}, variante = 'exemple') {
+async function appelOuvert(props = {}, variante = 'exemple', surcharge = {}) {
   cleanup()
-  crmApi.getPanneauAppel.mockResolvedValue({ data: exempleContrat('crm', 'panneau_appel', variante) })
+  crmApi.getPanneauAppel.mockResolvedValue(
+    { data: { ...exempleContrat('crm', 'panneau_appel', variante), ...surcharge } })
   crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve(reponseContrat('crm', 'relance_etape_message')))
   render(<RelanceEtapeRow etape={ETAPE_APPEL} onFait={rien} onSauter={rien} onReporter={rien}
     onOuvrirMessage={rien} {...props} />)
