@@ -1,8 +1,8 @@
 diff --git a/backend/django_core/apps/ventes/selectors_portail.py b/backend/django_core/apps/ventes/selectors_portail.py
-index 19cbac6b7e..ff6d4e2ce1 100644
+index 19cbac6b7e..91ab812d9b 100644
 --- a/backend/django_core/apps/ventes/selectors_portail.py
 +++ b/backend/django_core/apps/ventes/selectors_portail.py
-@@ -444,25 +444,52 @@ def pdf_devis_signe(devis_id, company):
+@@ -444,25 +444,54 @@ def pdf_devis_signe(devis_id, company):
      from .public_views import _octets_pdf_signe
      octets = _octets_pdf_signe(devis)
      if octets is None:
@@ -36,7 +36,9 @@ index 19cbac6b7e..ff6d4e2ce1 100644
 +    if devis is None:
 +        return None
 +    liens = list(ShareLink.objects.filter(company=company, devis=devis).order_by('-expires_at', '-created_at'))
-+    lien = next((x for x in liens if x.is_valid), liens[0] if liens else None)
++    # L'ouvert, sinon le dernier CRÉÉ : un ancien lien à longue échéance ne décide plus.
++    lien = next((x for x in liens if x.is_valid),
++                max(liens, key=lambda x: (x.created_at, x.pk), default=None))
 +    if not _pdf_lisible(lien):
 +        return None
 +    from .public_views import _octets_pdf_signe, _opts_pdf_public
@@ -71,7 +73,7 @@ index 19cbac6b7e..ff6d4e2ce1 100644
  def pdf_recu_acompte(devis_id, company):
      """``(octets, nom de fichier)`` du reçu existant (``generate_recu_pdf``)
      du premier acompte de la vente, ou ``None`` sans acompte encaissé."""
-@@ -520,6 +547,13 @@ def reglements_du_client_portail(company, client_id):
+@@ -520,6 +549,13 @@ def reglements_du_client_portail(company, client_id):
      return {cle: sorted(v, key=lambda r: r['date']) for cle, v in lignes.items()}
  
  
@@ -85,7 +87,7 @@ index 19cbac6b7e..ff6d4e2ce1 100644
  def devis_du_dossier_client(company, client_id):
      """PT-28 (D-PP-24) — les devis du client pour « Votre dossier », SANS aucun
      montant : ``a_signer`` est le verdict d'acceptation du portail, ``url`` la
-@@ -532,9 +566,10 @@ def devis_du_dossier_client(company, client_id):
+@@ -532,9 +568,12 @@ def devis_du_dossier_client(company, client_id):
          return []
      devis = list(Devis.objects.filter(company=company, client_id=client_id, is_active=True)
                   .exclude(statut=Devis.Statut.BROUILLON).order_by('-date_creation')[:50])
@@ -93,11 +95,13 @@ index 19cbac6b7e..ff6d4e2ce1 100644
 +    liens, derniers = {}, {}
      for lien in (ShareLink.objects.filter(company=company, devis__in=devis)
                   .order_by('expires_at', 'created_at')):
-+        derniers[lien.devis_id] = lien
++        vu = derniers.get(lien.devis_id)
++        if vu is None or (lien.created_at, lien.pk) > (vu.created_at, vu.pk):
++            derniers[lien.devis_id] = lien
          if lien.is_valid:
              liens[lien.devis_id] = lien
      reponses = {}
-@@ -559,6 +594,8 @@ def devis_du_dossier_client(company, client_id):
+@@ -559,6 +598,8 @@ def devis_du_dossier_client(company, client_id):
          'statut_display': d.get_statut_display(),
          'a_signer': _acceptable_portail(d),
          'url': proposition_url(liens[d.pk].token) if d.pk in liens else None,
@@ -108,10 +112,10 @@ index 19cbac6b7e..ff6d4e2ce1 100644
      } for d in devis]
 diff --git a/backend/django_core/apps/ventes/tests/test_pdf_devis_du_client.py b/backend/django_core/apps/ventes/tests/test_pdf_devis_du_client.py
 new file mode 100644
-index 0000000000..af4b94178d
+index 0000000000..fd7a13ad8e
 --- /dev/null
 +++ b/backend/django_core/apps/ventes/tests/test_pdf_devis_du_client.py
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,87 @@
 +"""D-PP-24 (W) — le PDF d'un devis envoyé, lu par son client hors du lien de proposition."""
 +from unittest.mock import patch
 +
@@ -155,7 +159,30 @@ index 0000000000..af4b94178d
 +        self.assertIsNone(self._pdf(autre.pk))
 +        Devis.objects.filter(pk=self.devis.pk).update(statut='brouillon')
 +        self.assertIsNone(self._pdf())
++        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye', is_active=False)  # remplacé
++        self.assertIsNone(self._pdf())
++        autre_societe = Company.objects.create(nom='W2', slug='w2-pdf')
++        self.assertIsNone(sel.pdf_devis_du_client(autre_societe, self.client_.pk, self.devis.pk))
 +        self.moteur.assert_not_called()
++
++    def test_accepte_sert_l_exemplaire_signe(self):
++        Devis.objects.filter(pk=self.devis.pk).update(statut='accepte')
++        with patch('apps.ventes.public_views._octets_pdf_signe', return_value=b'%PDF-signe'):
++            self.assertEqual(self._pdf()[0], b'%PDF-signe')
++            ShareLink.objects.create(company=self.company, devis=self.devis, sections={'pdf': False},
++                                     expires_at='2099-01-01T00:00:00Z')
++            self.assertIsNone(self._pdf())
++        self.moteur.assert_not_called()
++
++    def test_sans_lien_ouvert_le_dernier_cree_decide(self):
++        ancien, neuf = (ShareLink.objects.create(company=self.company, devis=self.devis, expires_at=e)
++                        for e in ('2026-06-01T00:00:00Z', '2026-05-01T00:00:00Z'))
++        for protege, lisible in ((ancien, True), (neuf, False)):
++            with self.subTest(lisible=lisible):
++                ShareLink.objects.update(otp_lecture=False)
++                ShareLink.objects.filter(pk=protege.pk).update(otp_lecture=True)
++                self.assertIs(self._dit_lisible(), lisible)
++                self.assertIs(self._pdf() is not None, lisible)
 +
 +    def test_les_protections_du_lien_valent_ici_ouvert_ou_expire(self):
 +        lien = ShareLink.for_devis(self.devis)

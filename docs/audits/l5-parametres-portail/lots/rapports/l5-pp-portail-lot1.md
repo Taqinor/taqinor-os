@@ -995,3 +995,14 @@ Restent hors de mes fichiers : la route du chantier qui refait un lien coupé sa
 propose des comptes de clients (`demande-sav-technicien-comptes-clients.md`), l'aperçu WhatsApp trop large au téléphone
 (`demande-apercu-whatsapp-telephone.md`) et les cinq points de `demandes-revue-ecrans-0201.md`.
 Une demande de dépannage prise en charge sans ticket reste « Prise en charge » chez la commerciale : aucun geste du bureau ne la clôt aujourd'hui.
+
+## Tour E (02/01/2027) : W, lire son devis depuis « Votre dossier »
+Réponse du fondateur, reçue par le bureau : oui. Un devis envoyé sans lien ouvert montre « Lire le devis » et ouvre le document officiel.
+- **Un seul document** : le moteur `/proposal`, ou l'exemplaire signé d'un devis accepté. Lire ne change aucun statut, ne crée aucun lien.
+- **Refusés** : devis d'un autre client, brouillon, client anonymisé, lien de dossier coupé ou expiré. Un test par règle.
+- **Protections gardées** : si le lien du devis demande un code, retire le PDF ou a été coupé par le bureau, la page redit
+  « Pour le lire, demandez-nous son lien. ». Son filigrane et ses sections retirées suivent le document.
+- **Éteint jusqu'à Ventes** : la fonction manquante est écrite et testée dans `demande-ventes-lire-le-devis.patch`, non appliquée ici.
+- **Rejeu en direct, correctif appliqué** : trois devis ouverts depuis la page à 390 px, trois pages chacun, ni prix d'achat ni marge,
+  statuts inchangés. Un relecteur neuf : rien de bloquant ; corrigé, sans lien ouvert c'est le dernier lien créé qui décide. Deux choix laissés
+  à Ventes sont dans la demande (filigrane sans lien, ouverture non comptée). Capture : `captures-parcours-0201/15-lire-le-devis.jpg` (page entière, puis le PDF).
