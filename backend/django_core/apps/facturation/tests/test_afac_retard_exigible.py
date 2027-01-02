@@ -320,9 +320,9 @@ class EcartBalanceAgeeTests(TestCase):
 
     def test_ecart_egal_a_la_difference_des_deux_ecrans(self):
         self._portefeuille()
-        ecart = {k: Decimal(v) for k, v in self.api.get(f'/api/django/ventes/balance-agee/ecart/').data.items()}
-        balance = sum(Decimal(c['total']) for c in self.api.get(f'/api/django/ventes/balance-agee/').data)
-        lignes = self.api.get(f'/api/django/ventes/factures/?page_size=100').data['results']
+        ecart = {k: Decimal(v) for k, v in self.api.get('/api/django/ventes/balance-agee/ecart/').data.items()}
+        balance = sum(Decimal(c['total']) for c in self.api.get('/api/django/ventes/balance-agee/').data)
+        lignes = self.api.get('/api/django/ventes/factures/?page_size=100').data['results']
         liste = sum(Decimal(f['montant_exigible']) for f in lignes
                     if f['statut'] not in ('brouillon', 'annulee', 'payee'))
         self.assertEqual(ecart['reste_a_payer'], liste)
@@ -335,5 +335,5 @@ class EcartBalanceAgeeTests(TestCase):
         self.assertEqual(ecart['contestees'], Decimal('18000'))
 
     def test_sans_facture_tout_est_a_zero(self):
-        data = self.api.get(f'/api/django/ventes/balance-agee/ecart/').data
+        data = self.api.get('/api/django/ventes/balance-agee/ecart/').data
         self.assertEqual({Decimal(v) for v in data.values()}, {Decimal('0')})

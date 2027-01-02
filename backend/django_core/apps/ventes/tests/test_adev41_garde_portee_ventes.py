@@ -141,6 +141,7 @@ ROUTES_EXEMPTEES = {
     'assistant-relance-whatsapp': 'relance WhatsApp d’une FACTURE (assistant) — portée facturation.',
     'relances-list': 'relances de FACTURES — portée facturation.',
     'balance-agee': 'balance âgée des factures — portée facturation.',
+    'balance-agee-ecart': 'écart balance âgée / liste des factures — portée facturation.',
     'client-releve': 'relevé client (factures) — portée facturation.',
     'client-releve-pdf': 'relevé client PDF — portée facturation.',
     'client-score-comportement': 'score de paiement client — facturation.',
