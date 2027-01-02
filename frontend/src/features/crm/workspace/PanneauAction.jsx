@@ -115,6 +115,7 @@ function Anneaux() {
  * @param {string} [prenom] @param {string} [nom]  le titre nomme le prénom, à défaut le nom.
  * @param {string} [telephone] @param {string} [whatsapp]
  * @param {boolean} [nePlusContacter]
+ * @param {boolean} [signe]  devis accepté : le titre est le libellé du plan, plus « Rappeler ».
  * @param {string|null} [refus]  lead perdu ou archivé (`refusWhatsApp`) : ni WhatsApp ni Message préparé.
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
  * @param {boolean} [compact]  téléphone : « Appeler » et « WhatsApp » sont dans la barre du pouce.
@@ -125,6 +126,7 @@ function Anneaux() {
  */
 function Panneau({
   lien = null, leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
+  signe = false,
   reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged, onEtape,
 }) {
   const [relecture, setRelecture] = useState(0)
@@ -175,7 +177,7 @@ function Panneau({
   const appelDeVoix = etape?.canal === 'appel'
 
   let titre = null
-  if (appelDeVoix) titre = <>Rappeler <bdi>{prenom || nom}</bdi></>
+  if (appelDeVoix && !signe) titre = <>Rappeler <bdi>{prenom || nom}</bdi></>
   else if (etape) titre = etape.libelle
 
   const quand = retardAction(etape)
