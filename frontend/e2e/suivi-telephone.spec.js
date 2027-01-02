@@ -305,8 +305,15 @@ base.describe('suivi : les mesures au téléphone', () => {
         const bandeau = page.getByTestId('bandeau-geste')
         await expect(bandeau).toBeVisible()
         await posee(page)
-        // Le repli de la ligne faite (0,2 s), puis la place rendue à la suivante.
-        await page.waitForTimeout(500)
+        // Le repli de la ligne faite, puis la place rendue à la suivante : une autre ligne est marquée, et plus rien ne bouge.
+        await expect(page.locator('.cs-file li[data-marquee]')).not.toHaveAttribute('data-ligne', id)
+        await expect.poll(() => page.evaluate(() => new Promise((fini) => {
+          const haut = () => document.querySelector('.cs-file li[data-marquee]').getBoundingClientRect().top
+          const avant = haut()
+          let images = 0
+          const voir = () => { images += 1; if (images < 12) requestAnimationFrame(voir); else fini(Math.abs(haut() - avant)) }
+          requestAnimationFrame(voir)
+        }))).toBe(0)
         await expect(bandeau.getByRole('button', { name: 'Annuler', exact: true })).toBeInViewport({ ratio: 1 })
         const couvre = await page.evaluate(() => {
           const b = document.querySelector('.cs-dernier').getBoundingClientRect()
