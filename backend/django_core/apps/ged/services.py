@@ -3186,7 +3186,7 @@ def demander_signature(document, *, signataire_nom, signataire_email,
         created_by=created_by,
     )
     if notifier:
-        notifier_demande_signature(demande, request=request)
+        demande.email_envoye = notifier_demande_signature(demande, request=request)
     return demande
 
 
@@ -3646,7 +3646,7 @@ def creer_demande_multi_signataires(document, *, destinataires, company,
             role=dest.get('role', ROLE_SIGNATAIRE),
             role_signataire=role_signataire,
         )
-    notifier_prochains_signataires(demande, request=request)
+    demande.courriels = {s.pk: s.email_envoye for s in notifier_prochains_signataires(demande, request=request)}
     return demande
 
 
@@ -3687,7 +3687,7 @@ def notifier_prochains_signataires(demande, *, request=None):
         signataire.statut = SIGNATAIRE_NOTIFIE
         signataire.notifie_le = now
         signataire.save(update_fields=['statut', 'notifie_le', 'updated_at'])
-        _send_signataire_email(signataire, demande, request=request)
+        signataire.email_envoye = _send_signataire_email(signataire, demande, request=request)
         notifies.append(signataire)
     return notifies
 
@@ -6460,7 +6460,7 @@ def creer_lot_envoi_signature(*, company, modele, destinataires, libelle='',
             nb_envoyes += 1
             resultats.append({
                 'ligne': index, 'nom': nom, 'email': email, 'ok': True,
-                'document_id': new_doc.pk, 'demande_id': demande.pk,
+                'document_id': new_doc.pk, 'demande_id': demande.pk, 'email_envoye': demande.email_envoye,
             })
         except Exception as exc:  # noqa: BLE001 — rapporté par ligne, jamais bloquant. (D-ENF22-BLE001)
             logger.warning("ged.creer_lot_envoi_signature : exception ignorée", exc_info=True)

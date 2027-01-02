@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   CheckCircle2, XCircle, FileSignature, FilePlus2, Send, ClipboardCheck,
   Users, Plus, Trash2, XSquare, Mail, BarChart3, Kanban as KanbanIcon,
-  Download, Clock,
+  Download, Clock, Link2,
 } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
@@ -20,6 +20,8 @@ import { StatutApprobation, StatutSignature, errMessage, toutesLesPages } from '
 import { ChampDocument, ChampCommentaire } from './ChampsGed.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
 import { SuiviSignature } from './SuiviSignature.jsx'
+import LiensASigner, { LiensASignerDialog } from './LiensASigner.jsx'
+import { bilanDuLot, liensDe } from './liensSignature'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 
@@ -57,6 +59,7 @@ export default function ApprobationPage() {
   const [analytique, setAnalytique] = useState(null) // XGED26 — KPIs approbation/signature
   const [kanban, setKanban] = useState(null)         // ZGED3 — tableau de bord par statut
   const [prolongerFor, setProlongerFor] = useState(null) // WIR204 — prolonger l'échéance
+  const [lienDe, setLienDe] = useState(null) // demande dont on renvoie le lien
   const { confirm } = useConfirmDialog()
 
   const load = async () => {
@@ -148,7 +151,7 @@ export default function ApprobationPage() {
     { id: 'libelle', header: 'Lot', accessor: (r) => r.libelle || `Lot #${r.id}` },
     { id: 'modele', header: 'Modèle', accessor: (r) => r.modele_nom || '—', width: 160 },
     { id: 'total', header: 'Total', width: 80, align: 'right', accessor: (r) => r.total },
-    { id: 'envoyes', header: 'Envoyés', width: 90, align: 'right', accessor: (r) => r.nb_envoyes },
+    { id: 'envoyes', header: 'Demandes', width: 100, align: 'right', accessor: (r) => r.nb_envoyes },
     { id: 'vus', header: 'Vus', width: 80, align: 'right', accessor: (r) => r.nb_vus },
     { id: 'signes', header: 'Signés', width: 90, align: 'right', accessor: (r) => r.nb_signes },
     { id: 'refuses', header: 'Refusés', width: 90, align: 'right', accessor: (r) => r.nb_refuses },
@@ -171,6 +174,7 @@ export default function ApprobationPage() {
   ])
 
   const signatureActions = (r) => (r.statut === 'en_attente' ? [
+    ...(liensDe(r).length ? [{ id: 'lien', label: 'Lien à envoyer', icon: Link2, onClick: () => setLienDe(r) }] : []),
     { id: 'signe', label: 'Marquer comme signée', icon: ClipboardCheck, onClick: () => markSigned(r) },
     // ZGED14 — prolonge l'échéance (versant émetteur des relances).
     { id: 'prolonger', label: 'Prolonger l’échéance', icon: Clock, onClick: () => setProlongerFor(r) },
@@ -439,6 +443,7 @@ export default function ApprobationPage() {
           onDone={() => { setShowEnvoiMasse(false); load() }}
         />
       )}
+      {lienDe && <LiensASignerDialog demande={lienDe} titre="Lien à envoyer" onClose={() => setLienDe(null)} />}
       {prolongerFor && (
         <ProlongerSignatureDialog
           demande={prolongerFor}
@@ -567,9 +572,7 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
   const [saving, setSaving] = useState(false)
-  // ADOC63 — lien ABSOLU de la cérémonie renvoyé par le serveur
-  // (`lien_signature`) : l'émetteur peut le copier après création.
-  const [lien, setLien] = useState('')
+  const [creee, setCreee] = useState(null)
 
   const submit = async () => {
     if (!documentId) { toast.error('Sélectionnez un document.'); return }
@@ -580,37 +583,12 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
         document: Number(documentId), signataire_nom: nom.trim(), signataire_email: email.trim(),
       })
       toast.success('Demande de signature créée.')
-      if (res?.data?.lien_signature) setLien(res.data.lien_signature)
+      if (liensDe(res.data).length) setCreee(res.data)
       else onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
-  const copier = async () => {
-    try {
-      await navigator.clipboard.writeText(lien)
-      toast.success('Lien de signature copié.')
-    } catch {
-      toast.error('Copie impossible : sélectionnez le lien et copiez-le.')
-    }
-  }
-
-  if (lien) {
-    return (
-      <Dialog open onOpenChange={(o) => !o && onDone()}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Demande de signature créée</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Le signataire a reçu ce lien par email. Vous pouvez aussi le lui transmettre.
-          </p>
-          <Input readOnly value={lien} aria-label="Lien de signature" />
-          <DialogFooter>
-            <Button variant="outline" onClick={copier}>Copier le lien de signature</Button>
-            <Button onClick={onDone}>Terminer</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    )
-  }
+  if (creee) return <LiensASignerDialog demande={creee} titre="Demande de signature créée" onClose={onDone} />
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -833,7 +811,10 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
             </div>
           </div>
         ) : (
-          <ChampsSignatureEditor demande={demande} />
+          <>
+            <LiensASigner demande={demande} />
+            <ChampsSignatureEditor demande={demande} />
+          </>
         )}
 
         <DialogFooter>
@@ -987,8 +968,9 @@ function EnvoiMasseDialog({ modeles, onClose, onDone }) {
         clientIds: source === 'clients' ? clientIds : undefined,
       })
       const lot = res.data
-      toast.success(
-        `Lot créé : ${lot?.nb_envoyes ?? 0}/${lot?.total ?? 0} demande(s) envoyée(s).`)
+      const [reussi, bilan] = bilanDuLot(lot)
+      if (reussi) toast.success(bilan)
+      else toast.error(bilan)
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }

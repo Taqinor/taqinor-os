@@ -26,7 +26,7 @@ from .models import (
 from core.user_display import NomDuCompte
 from .auteur_document import AuteurDuDocument
 from .partage_plusieurs import AutresDocumentsMixin
-from . import services
+from . import courriel_parti, services
 from .corps_requete import (
     EmailSignataire, GroupeConditionsField, SectionsModeleField, arbre_canonique,
     erreurs_groupe_conditions)
@@ -963,7 +963,7 @@ class LegalHoldSerializer(ChampsStrictsSansDecimalMixin,
         ]
 
 
-class DemandeSignatureDocumentSerializer(ChampsStrictsSansDecimalMixin,
+class DemandeSignatureDocumentSerializer(courriel_parti.CourrielPartiMixin, ChampsStrictsSansDecimalMixin,
                                          SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     """GED30 — Demande de signature électronique (point d'intégration + stub no-op).
 
@@ -1000,7 +1000,7 @@ class DemandeSignatureDocumentSerializer(ChampsStrictsSansDecimalMixin,
             # XGED1 — lien public + preuves de cérémonie : TOUS en lecture
             # seule via l'API (posés côté serveur uniquement, jamais mutés par
             # une requête authentifiée après coup).
-            'token', 'lien_signature', 'expires_at', 'consentement_explicite',
+            'token', 'lien_signature', 'email_envoye', 'expires_at', 'consentement_explicite',
             'adresse_ip', 'user_agent', 'hash_contenu',
             'signature_texte', 'signature_tracee',
             'motif_refus', 'refuse_le',
@@ -1295,7 +1295,7 @@ class RoleSignataireSerializer(ChampsStrictsSansDecimalMixin,
         read_only_fields = ['created_by', 'created_at', 'updated_at']
 
 
-class SignataireDemandeSerializer(ChampsStrictsSansDecimalMixin,
+class SignataireDemandeSerializer(courriel_parti.CourrielPartiMixin, ChampsStrictsSansDecimalMixin,
                                   serializers.ModelSerializer):
     """XGED2 — Destinataire (signataire/copie/approbateur) d'une demande de
     signature multi-parties. LECTURE SEULE via l'API — créé/muté uniquement
@@ -1321,7 +1321,7 @@ class SignataireDemandeSerializer(ChampsStrictsSansDecimalMixin,
             'id', 'demande', 'nom', 'email', 'telephone', 'ordre', 'role',
             'role_signataire', 'role_signataire_nom', 'role_couleur',
             'role_auth_extra', 'statut', 'notifie_le', 'derniere_relance_le',
-            'nb_relances', 'date_action', 'motif_refus', 'lien_signature',
+            'nb_relances', 'date_action', 'motif_refus', 'lien_signature', 'email_envoye',
             # ADOC65 — preuves de SA signature (lecture seule).
             'consentement_explicite', 'adresse_ip', 'user_agent',
             'signature_texte', 'signature_tracee', 'hash_contenu',
