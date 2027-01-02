@@ -144,9 +144,8 @@ Non vérifié dans le code : l'historique « un rappel vous a été envoyé » d
 | ASTK355 (nouvelle, plan transverse) | un bon de commande au-dessus du seuil ne peut être approuvé depuis aucun écran ; OUVERTE |
 | ADEP110 (correctif prêt : `e8-bascule-societe.patch`), ADEP111 | OUVERTES |
 | ADEV116, ATCH11 | OUVERTES, hors de ce lot (`tri.md`) |
-**Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
-commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
-(`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
-jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
-encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
-**Après décision** : tout est construit (tableau ci-dessus).
+**LISTE COMPLÈTE : `taches-ecrites.md`** (109 tâches, 95 écrites le 02/01/2027 ; id, plan, état, preuve ; rien n'est coché ici).
+Corrigé en l'écrivant : A8 (lignes en échec d'un lot gardées cochées) EST construit et testé, ce fichier disait le contraire ;
+la reprise d'application est déjà propre à chaque compte, seule l'application d'arrivée choisie ne l'est pas.
+**Pas construit** : 15 lignes de la liste, dont le bouton de menu couvert au téléphone (N2), les favoris du compte précédent
+après une connexion par lien direct, un seul rappel par jour (A13), l'objet nommé sur la ligne, ASTK355 et ADEP111.

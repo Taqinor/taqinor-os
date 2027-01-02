@@ -293,7 +293,7 @@ index 6b9a06d19b..6c6d5fce51 100644
              return objet.assignee, objet.decided_le, objet.motif, objet.au_nom_de
          if source == 'automation':
 diff --git a/backend/django_core/apps/reporting/tests_ody10_badges.py b/backend/django_core/apps/reporting/tests_ody10_badges.py
-index 26e56accfa..00006cdd6a 100644
+index 26e56accfa..de617caa99 100644
 --- a/backend/django_core/apps/reporting/tests_ody10_badges.py
 +++ b/backend/django_core/apps/reporting/tests_ody10_badges.py
 @@ -707,6 +707,7 @@ class TestDroitEgalDecision(RolesBase):
@@ -314,7 +314,7 @@ index 26e56accfa..00006cdd6a 100644
                  self.assertEqual(
                      Counter(it['source'] for it in confiees), attendu)
                  for it in confiees:
-@@ -1223,6 +1227,55 @@ class TestDroitEgalDecision(RolesBase):
+@@ -1223,6 +1227,62 @@ class TestDroitEgalDecision(RolesBase):
                  self.assertFalse(self._passe_outre_au_journal().exists())
                  transaction.set_rollback(True)
  
@@ -345,6 +345,9 @@ index 26e56accfa..00006cdd6a 100644
 +    def test_directeur_sur_son_achat_en_separation_stricte(self):
 +        """ACHT2037 — 409 sans accord, 200 avec ; un responsable reste
 +        refusé, sans qu'un passe-outre lui soit proposé."""
++        from apps.installations.services import (
++            ApprobationAchatError, verifier_separation_taches_achat,
++        )
 +        from apps.stock.models import AchatsParametres
 +        AchatsParametres.objects.update_or_create(
 +            company=self.company, defaults={'sod_stricte': True})
@@ -362,6 +365,10 @@ index 26e56accfa..00006cdd6a 100644
 +            else:
 +                self.assertNotIn('passe_outre', seule.data)
 +                self.assertNotEqual(ecrite.status_code, 200)
++                # La règle elle-même, sans compter sur la boîte.
++                with self.assertRaises(ApprobationAchatError):
++                    verifier_separation_taches_achat(
++                        DemandeAchat.objects.get(pk=pk), compte, True)
 +        self.assertEqual(DemandeAchat.objects.filter(
 +            statut='approuvee').count(), 1)
 +        self.assertIn(
@@ -370,7 +377,7 @@ index 26e56accfa..00006cdd6a 100644
      def test_directeur_sur_son_propre_achat(self):
          """Un motif écrit et sa ligne au journal, comme les autres sources ;
          la demande d'achat d'un autre se décide sans rien de plus."""
-@@ -1391,6 +1444,31 @@ class TestMesDemandes(VuesBase):
+@@ -1391,6 +1451,31 @@ class TestMesDemandes(VuesBase):
              'Document libre': [],
              'Document désigné': [self.comptes['Commercial'].username]})
  
@@ -402,7 +409,7 @@ index 26e56accfa..00006cdd6a 100644
      def test_un_circuit_fini_reste_dans_mes_demandes(self):
          moi = self.comptes['Commercial']
          for decision, etat in (
-@@ -1486,7 +1564,8 @@ class TestDecidees(VuesBase):
+@@ -1486,7 +1571,8 @@ class TestDecidees(VuesBase):
      """L5 (H4) — « Décidées » : 60 jours de décisions, les siennes et celles
      prises en son nom ; toutes pour le Directeur."""
  
@@ -412,7 +419,7 @@ index 26e56accfa..00006cdd6a 100644
  
      def _decider_tout(self, compte, decision='approuver'):
          """``compte`` décide une demande neuve de chaque source suivie."""
-@@ -1511,10 +1590,12 @@ class TestDecidees(VuesBase):
+@@ -1511,10 +1597,12 @@ class TestDecidees(VuesBase):
          lignes = self._decidees(self.resp_user)
          self.assertEqual(set(lignes), siennes)
          for it in lignes.values():
@@ -426,7 +433,7 @@ index 26e56accfa..00006cdd6a 100644
                   False, False, []), it)
          toutes = self._decidees(directeur)
          self.assertEqual(set(toutes), refusees | siennes)
-@@ -1538,6 +1619,7 @@ class TestDecidees(VuesBase):
+@@ -1538,6 +1626,7 @@ class TestDecidees(VuesBase):
                      (ApprovalRequest, 'decided_at'),
                      (ApprovalDecision, 'date_creation'),
                      (AutomationApproval, 'decided_at'),
@@ -434,7 +441,7 @@ index 26e56accfa..00006cdd6a 100644
                      (DemandeApprobation, 'decision_le'),
                      (WorkflowStepInstance, 'decided_le')):
                  modele.objects.exclude(**{champ: None}).update(**{champ: le})
-@@ -1556,14 +1638,16 @@ class TestDecidees(VuesBase):
+@@ -1556,14 +1645,16 @@ class TestDecidees(VuesBase):
                  suppleant, it['source'], it['id']).status_code, 200)
              confiees.add((it['source'], it['id']))
          self.assertEqual({s for s, _ in confiees},
