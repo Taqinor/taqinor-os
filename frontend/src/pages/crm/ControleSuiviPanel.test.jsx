@@ -598,7 +598,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       taches_en_attente: ['Tâches en attente depuis 2 jours ouvrés ou plus', '1'],
       // La liste des reportées les montre TOUTES (dès le premier report) : pas de seuil au titre.
       reports: ['Reportées', '1'],
-      premier_contact_hors_delai: ['Premier contact hors délai (24 h)', '1'],
+      premier_contact_hors_delai: ['Premier contact hors délai (24 h, jours non ouvrés retirés)', '1'],
     }
     Object.entries(attendu).forEach(([cle, [titre, total]]) => {
       const entete = within(bloc(cle)).getByRole('button', { expanded: true })
@@ -1013,7 +1013,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       expect(titreDe('taches_en_attente')).toHaveTextContent('Tâches en attente depuis 7 jours ouvrés ou plus')
       // Le seuil des reports ne porte plus sur la liste (elle les montre toutes) mais sur le niveau.
       expect(titreDe('reports')).toHaveTextContent(/^Reportées\s*1$/)
-      expect(titreDe('premier_contact_hors_delai')).toHaveTextContent('Premier contact hors délai (48 h)')
+      expect(titreDe('premier_contact_hors_delai')).toHaveTextContent('Premier contact hors délai (48 h, jours non ouvrés retirés)')
       expect(titreDe('en_retard')).toHaveTextContent('En retard')
       expect(screen.getByTestId('controle-seuils')).toHaveTextContent('Alerte dès 5 jours ouvrés de retard.')
       // Aucun des nombres de l'exemple ne survit dans les libellés.
@@ -1035,7 +1035,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       expect(section).not.toHaveTextContent('1 jours')
       expect(section).not.toHaveTextContent('1 jour ouvrés')
       expect(section).not.toHaveTextContent('fois ou plus')
-      expect(section).toHaveTextContent('Premier contact hors délai (1,5 h)')
+      expect(section).toHaveTextContent('Premier contact hors délai (1,5 h, jours non ouvrés retirés)')
       expect(screen.getByTestId('controle-seuils')).toHaveTextContent('Alerte dès 1 jour ouvré de retard.')
     })
 
@@ -1065,7 +1065,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       const titreDe = (cle) => within(bloc(cle)).getByRole('button', { expanded: true })
       expect(titreDe('taches_en_attente')).toHaveTextContent('Tâches en attente depuis 9 jours ouvrés ou plus')
       expect(titreDe('reports')).toHaveTextContent(/^Reportées\s*1$/)
-      expect(titreDe('premier_contact_hors_delai')).toHaveTextContent('Premier contact hors délai (12 h)')
+      expect(titreDe('premier_contact_hors_delai')).toHaveTextContent('Premier contact hors délai (12 h, jours non ouvrés retirés)')
     })
   })
 })

@@ -105,8 +105,9 @@ const LISTES = [
     cle: 'premier_contact_hors_delai',
     titre: (seuils) => {
       const heures = seuil(seuils, 'premier_contact_heures')
+      // L5S-226 — la règle est dans le nom : la carte « SLA premier contact » compte, elle, toutes les heures.
       return heures === null ? 'Premier contact hors délai'
-        : `Premier contact hors délai (${decimal(heures)} h)`
+        : `Premier contact hors délai (${decimal(heures)} h, jours non ouvrés retirés)`
     },
     tone: 'danger',
     // Attente sur l'horloge du délai : « 27,5 h » sous 48 h, sinon « 4 jours ouvrés ».

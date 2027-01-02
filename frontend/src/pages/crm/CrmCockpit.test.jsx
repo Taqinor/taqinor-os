@@ -539,6 +539,20 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
       expect(screen.getAllByText('Données indisponibles — réessayez.')).toHaveLength(1)
     },
   )
+
+  // L5S-226 — deux nombres, deux règles (`_premier_contact_hors_delai` retire les jours non ouvrés, `sla-breach` compte
+  // toutes les heures) : sur la même page, chacun dit la sienne.
+  it('L5S-226 « premier contact » : le contrôle et la carte SLA nomment chacun leur règle', async () => {
+    const { default: Insights, resetInsightsCache } = await vi.importActual('./leads/CrmInsightsPanel')
+    const { titreDeListe } = await vi.importActual('../../features/crm/relances/controle/DetailControle')
+    resetInsightsCache()
+    crmApi.getSlaBreach.mockImplementation(() => Promise.resolve({ data: { sla_hours: 24, count: 948, ids: [], results: [] } }))
+    render(<Provider store={makeStore()}><MemoryRouter><Insights /></MemoryRouter></Provider>)
+    const carte = (await screen.findByText(/non contactés depuis plus de 24 h/)).textContent
+    const controle = titreDeListe('premier_contact_hors_delai', { premier_contact_heures: 24 })
+    expect(controle).toBe('Premier contact hors délai (24 h, jours non ouvrés retirés)')
+    expect(carte).not.toMatch(/jours non ouvrés/)
+  })
 })
 
 describe('CrmCockpit — L5S-224 (un compteur attend au lieu d’afficher zéro)', () => {
