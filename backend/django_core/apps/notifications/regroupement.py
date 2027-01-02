@@ -44,6 +44,9 @@ MEME_FAIT = frozenset({EventType.DA_DECIDEE})
 #: « À faire » garde une ligne périmée par jour.
 RAPPELS_DU_JOUR = frozenset({
     EventType.ANNONCE_READ_REMINDER, EventType.RELANCE_DUE,
+    # SEM-24 — trois « Message de 15 h » en trois jours, tous ouverts.
+    EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_RELANCE,
+    EventType.TACHES_BILAN_SOIR,
 })
 #: SEM-11 — le même prospect sans premier contact, à 5 puis à 30 minutes, puis
 #: chaque jour : la dernière alerte remplace les précédentes.

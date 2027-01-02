@@ -32,6 +32,10 @@ SUIVIS = frozenset({
 RAPPELEE, MONTEE = 1, 2
 #: Où mène le rappel quotidien des relances, sans prospect désigné.
 COCKPIT = '/crm/cockpit'
+#: SEM-25 — « Une tâche à 11 h », « Rappel visite » : l'heure est passée. La
+#: tâche reste dans Tâches, la visite dans Visites. Une visite réservée par un
+#: client porte le même type et reste, elle, à traiter : d'où le titre.
+RAPPEL_VISITE = 'Rappel visite'
 
 
 def _ouvertes(company):
@@ -49,8 +53,11 @@ def terminer_rappels_perimes(company, maintenant):
     jour = timezone.localtime(maintenant).replace(
         hour=0, minute=0, second=0, microsecond=0)
     return terminer(Notification.objects.filter(
-        company=company, event_type=E.RELANCE_DUE, dossier='',
-        link=COCKPIT, created_at__lt=jour, terminee_le__isnull=True,
+        Q(event_type=E.RELANCE_DUE, dossier='', link=COCKPIT)
+        | Q(event_type=E.TACHES_RAPPEL)
+        | Q(event_type=E.APPOINTMENT_REMINDER,
+            title__startswith=RAPPEL_VISITE),
+        company=company, created_at__lt=jour, terminee_le__isnull=True,
         programmee_pour__isnull=True))
 
 

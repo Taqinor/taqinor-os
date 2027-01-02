@@ -1132,6 +1132,39 @@ class RappelDuJourTests(SocleRoles):
                 terminee_le__isnull=True).values_list('title', flat=True)),
             ['Jour', 'Prospect', 'Reportée'])
 
+    def ouvertes(self, user):
+        return sorted(self.recues(user).filter(
+            terminee_le__isnull=True).values_list('title', flat=True))
+
+    def test_les_messages_de_taches_du_jour_remplacent_ceux_de_la_veille(self):
+        """SEM-24 — le Directeur gardait un « Message de 15 h » par jour."""
+        for jour in ('lundi', 'mardi'):
+            for type_ in (EventType.TACHES_PLAN_DU_JOUR,
+                          EventType.TACHES_RELANCE):
+                notify(self.directeur, type_, f'{type_.label} {jour}',
+                       company=self.company, link='/taches/aujourdhui',
+                       respect_quiet_hours=False)
+        self.assertEqual(self.ouvertes(self.directeur), sorted(
+            f'{type_.label} mardi' for type_ in (
+                EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_RELANCE)))
+
+    def test_un_rappel_dont_l_heure_est_passee_se_termine_le_lendemain(self):
+        """SEM-25 — « Une tâche à 11 h » d'hier, « Rappel visite » d'hier ;
+        la visite qu'un client vient de réserver reste à traiter."""
+        for type_, titre in (
+                (EventType.TACHES_RAPPEL, 'Rappel'),
+                (EventType.APPOINTMENT_REMINDER, 'Rappel visite — Essai'),
+                (EventType.APPOINTMENT_REMINDER, 'Visite réservée — Essai')):
+            notify(self.commercial, type_, titre, company=self.company,
+                   link='/crm/leads?lead=7')
+        maintenant = timezone.now()
+        terminer_rappels_perimes(self.company, maintenant)
+        self.assertEqual(len(self.ouvertes(self.commercial)), 3)
+        terminer_rappels_perimes(
+            self.company, maintenant + datetime.timedelta(days=1))
+        self.assertEqual(
+            self.ouvertes(self.commercial), ['Visite réservée — Essai'])
+
     def test_un_prospect_sans_contact_n_a_qu_une_alerte_par_personne(self):
         """SEM-11 — 5 minutes, 30 minutes, puis chaque jour : une ligne."""
         for event_type in (EventType.PREMIER_CONTACT_DEPASSE,
