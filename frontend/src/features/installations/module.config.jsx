@@ -123,7 +123,8 @@ const config = {
       { to: '/atelier',              label: 'Atelier',          k: 'nav.atelier',    icon: navIcon(Wrench), ...LECTURE_MODULE },
       { to: '/atelier/kits',         label: 'Paramétrage des kits', icon: navIcon(Wrench), ...LECTURE_KITS },
       { to: '/production',           label: 'Production',       k: 'nav.production', icon: navIcon(BarChart3),   roles: ['normal','responsable','admin'] },
-      { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
+      // TR-11 — le serveur refuse l'outillage sans code du module : l'entrée suit le même code de lecture.
+      { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  ...LECTURE_MODULE },
       // ACHT1311 — l'écran du matin du gérant (entrée « Aujourd'hui » du rail).
       { to: '/chantiers/aujourdhui', label: "Aujourd'hui", icon: navIcon(CalendarClock), ...LECTURE_CHANTIERS },
       // fin-ecrans — le technicien et le commercial y lisent leur liste à charger, le serveur réduit la réponse (D-CHL5-10).

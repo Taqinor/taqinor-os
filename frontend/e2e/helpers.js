@@ -126,7 +126,7 @@ export async function uiLogin(page, { username, password } = ADMIN) {
   await page.goto('/login')
   await page.getByPlaceholder('Entrez votre identifiant').fill(username)
   await page.locator('input[type="password"]').fill(password)
-  await page.getByRole('button', { name: 'Se connecter →' }).click()
+  await page.getByRole('button', { name: 'Se connecter' }).click()
 }
 
 /** CAD177 — connexion UI À FROID qui doit aboutir sur `/apps`, même quand le

@@ -231,6 +231,17 @@ def reset_failed_login(user, ip=None):
         pass
 
 
+def lever_verrou(user, ip=None):
+    """TR-15 — la personne a prouvé son adresse et choisi un nouveau mot de
+    passe : le verrou du compte et celui du couple (compte, IP) tombent."""
+    try:
+        from django.core.cache import cache
+        cache.delete(_cle_plancher(user, ip, 'verrou'))
+    except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+        logger.warning("password_policy : cache indisponible, verrou non levé", exc_info=True)
+    reset_failed_login(user, ip)
+
+
 def password_expired(user):
     """True si le mot de passe a dépassé la fenêtre d'expiration de la société.
 

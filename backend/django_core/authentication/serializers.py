@@ -37,6 +37,12 @@ class CompanySerializer(serializers.ModelSerializer):
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    # TR-13 — la même phrase claire pour un identifiant inconnu, un mauvais mot
+    # de passe ou un compte verrouillé (ASEC14) ; le texte d'origine parlait
+    # d'un « compte actif » introuvable.
+    default_error_messages = {
+        'no_active_account': 'Identifiant ou mot de passe incorrect.'}
+
     # Double authentification (2FA TOTP) — opt-in (N96). Champ optionnel : il
     # n'est EXIGÉ que si l'utilisateur a activé le 2FA. Un compte sans 2FA se
     # connecte exactement comme avant (le champ est ignoré).

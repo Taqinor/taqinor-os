@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5569, operations: 8457, components: 4362}
+counts: {paths: 5573, operations: 8461, components: 4369}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,6 +483,9 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
+- post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
+- post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
+- post /api/django/auth/mot-de-passe-oublie/lien/ -> django_auth_mot_de_passe_oublie_lien_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
 - post /api/django/auth/sessions/{id}/revoke/ -> django_auth_sessions_revoke_create
@@ -1083,7 +1086,6 @@ operations:
 - post /api/django/crm/leads/{id}/archiver/ -> django_crm_leads_archiver_create
 - get /api/django/crm/leads/{id}/client-match/ -> django_crm_leads_client_match_list
 - post /api/django/crm/leads/{id}/convertir-client/ -> django_crm_leads_convertir_client_create
-- post /api/django/crm/leads/{id}/devis-auto/ -> django_crm_leads_devis_auto_create
 - post /api/django/crm/leads/{id}/discussion-ouverte/ -> django_crm_leads_discussion_ouverte_create
 - get /api/django/crm/leads/{id}/duplicates/ -> django_crm_leads_duplicates_list
 - get /api/django/crm/leads/{id}/historique/ -> django_crm_leads_historique_list
@@ -4758,6 +4760,9 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
+- post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
+- post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
+- post /api/v1/auth/mot-de-passe-oublie/lien/ -> v1_auth_mot_de_passe_oublie_lien_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
 - post /api/v1/auth/sessions/{id}/revoke/ -> v1_auth_sessions_revoke_create
@@ -5358,7 +5363,6 @@ operations:
 - post /api/v1/crm/leads/{id}/archiver/ -> v1_crm_leads_archiver_create
 - get /api/v1/crm/leads/{id}/client-match/ -> v1_crm_leads_client_match_list
 - post /api/v1/crm/leads/{id}/convertir-client/ -> v1_crm_leads_convertir_client_create
-- post /api/v1/crm/leads/{id}/devis-auto/ -> v1_crm_leads_devis_auto_create
 - post /api/v1/crm/leads/{id}/discussion-ouverte/ -> v1_crm_leads_discussion_ouverte_create
 - get /api/v1/crm/leads/{id}/duplicates/ -> v1_crm_leads_duplicates_list
 - get /api/v1/crm/leads/{id}/historique/ -> v1_crm_leads_historique_list
@@ -10924,6 +10928,8 @@ components:
 - ChecklistTemplate
 - ChecklistTemplateRequest
 - ChoisirKitRequeteRequest
+- ChoisirMotDePasseReponse
+- ChoisirMotDePasseRequeteRequest
 - ChoixEnum
 - ChoixPhotosRequeteRequest
 - CibleTypeEnum
@@ -11252,6 +11258,8 @@ components:
 - DemandeInfoRequest
 - DemandeInscription
 - DemandeInscriptionStatutEnum
+- DemandeLienReponse
+- DemandeLienRequeteRequest
 - DemandeSignatureDocument
 - DemandeSignatureDocumentRoutageEnum
 - DemandeSignatureDocumentStatutEnum
@@ -11558,6 +11566,8 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
+- EtatDuLienReponse
+- EtatDuLienReponseEtatEnum
 - EtatEssaiRecetteEnum
 - EtatEtapeDemarrageEnum
 - EtatStockEnum
@@ -12003,6 +12013,7 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
