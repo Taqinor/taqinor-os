@@ -51,8 +51,8 @@ import QuestionnaireDialog from './QuestionnaireDialog'
 // Satellites INCHANGÉS de place (blueprint) — importés par le shell.
 import LeadDevisPanel from '../../../pages/crm/leads/LeadDevisPanel'
 import SigneDialog from '../../../pages/crm/leads/SigneDialog'
-import PlanActiviteDialog from '../../../pages/crm/leads/PlanActiviteDialog'
-import ConvertirClientDialog from '../../../pages/crm/leads/ConvertirClientDialog'
+import PlanActiviteDialog from './PlanActiviteDialog'
+import ConvertirClientDialog from './ConvertirClientDialog'
 import { useCreerUnAutre } from '../../../hooks/useCreerUnAutre'
 import SwitchCreerUnAutre from '../../../ui/SwitchCreerUnAutre'
 import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
@@ -202,7 +202,8 @@ export default function LeadWorkspace({
     lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
     lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
     if (peutAssignables) {
-      lireListe('responsables', () => lireTout(crmApi.getAssignableUsers), setUsers, setRefNonLus, seulement)
+      // Route non paginée : lue d'un coup, sans « ?page= » (que son schéma ne déclare pas).
+      lireListe('responsables', () => fetchAllPages(() => crmApi.getAssignableUsers().then((r) => r.data)).then((rows) => (Array.isArray(rows) ? rows : [])), setUsers, setRefNonLus, seulement)
     }
   }, [peutAssignables])
   useEffect(() => { lireReferentiels() }, [lireReferentiels])

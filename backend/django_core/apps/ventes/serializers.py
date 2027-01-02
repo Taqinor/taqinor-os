@@ -964,12 +964,12 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             return {
                 'nb_options': 2,
                 'sans': {
-                    'ttc': ts.get('ttc'),
+                    'ttc': ts.get('ttc'), 'kwc': data.get('puissance_kwc_sans') or data.get('puissance_kwc'),
                     'ht_net': ts.get('ht_net'),
                     'remise': ts.get('remise'),
                 },
                 'avec': {
-                    'ttc': ta.get('ttc'),
+                    'ttc': ta.get('ttc'), 'kwc': data.get('puissance_kwc_avec') or data.get('puissance_kwc'),
                     'ht_net': ta.get('ht_net'),
                     'remise': ta.get('remise'),
                 },
@@ -1004,10 +1004,10 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
 
             return {
                 'nb_options': 2,
-                'sans': {'ttc': _f(repli['sans'].get('ttc')),
+                'sans': {'ttc': _f(repli['sans'].get('ttc')), 'kwc': None,
                          'ht_net': _f(repli['sans'].get('ht')),
                          'remise': _f(repli['sans'].get('remise'))},
-                'avec': {'ttc': _f(repli['avec'].get('ttc')),
+                'avec': {'ttc': _f(repli['avec'].get('ttc')), 'kwc': None,
                          'ht_net': _f(repli['avec'].get('ht')),
                          'remise': _f(repli['avec'].get('remise'))},
                 'roi': None if self.parent is not None else {

@@ -18,7 +18,7 @@ vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => []
 vi.mock('../useCanaux', () => ({ default: () => ({ labels: {} }) }))
 vi.mock('../../../components/AssigneePicker', () => ({ default: () => null }))
 vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('./AppointmentBooker', () => ({ default: () => null }))
 vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({
   default: (p) => (
@@ -31,8 +31,8 @@ vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 vi.mock('./QuestionnaireDialog', () => ({ default: () => <div data-testid="dlg-questionnaire" /> }))
 
-vi.mock('../../../pages/crm/leads/ConvertirClientDialog', () => ({ default: () => <div data-testid="dlg-convertir" /> }))
-vi.mock('../../../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => <div data-testid="dlg-plan" /> }))
+vi.mock('./ConvertirClientDialog', () => ({ default: () => <div data-testid="dlg-convertir" /> }))
+vi.mock('./PlanActiviteDialog', () => ({ default: () => <div data-testid="dlg-plan" /> }))
 
 const BOUTONS = vi.hoisted(() => [
   [['questionnaire'], 'questionnaire'],

@@ -505,6 +505,12 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
                                     {'pdf_mode': 'onepage'})
             for champ in self.CHAMPS_RETOUR:
                 self.assertEqual(carte['roi'][champ], data.get(champ), champ)
+            # La puissance de CHAQUE option, celle du document : l'écran n'a
+            # plus à additionner les panneaux des deux.
+            for option in ('sans', 'avec'):
+                self.assertEqual(
+                    carte[option]['kwc'],
+                    data[f'puissance_kwc_{option}'] or data['puissance_kwc'])
         for ligne in deux:
             carte = ligne['comparaison_options']
             self.assertIsNotNone(carte['sans']['ttc'])

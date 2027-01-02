@@ -30,7 +30,7 @@ vi.mock('../../../../hooks/useDuplicateCheck', () => ({
 vi.mock('../../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 vi.mock('../../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
 vi.mock('../../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
+vi.mock('../AppointmentBooker', () => ({ default: () => <div data-testid="booker" /> }))
 // ALEA55 — la modale de planification (module visites) : seul son ouverture compte ici.
 vi.mock('../../relances/PlanifierVisiteModal', () => ({
   default: ({ open, leadId }) => (open ? <div data-testid="modal-planifier-visite" data-lead={leadId} /> : null),

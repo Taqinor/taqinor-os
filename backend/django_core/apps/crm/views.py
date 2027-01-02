@@ -104,8 +104,9 @@ def _droits_de_lecture(vue):
 
 
 def _droits_resume_associe(vue):
-    """AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou admin)."""
-    return [IsResponsableOrAdmin()]
+    """AGR534 — les droits DÉCLARÉS sur l'@action : responsable ou admin ET
+    « Modifier » (``crm_modifier``) — le geste écrit une ligne d'historique."""
+    return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
 
 
 def _droits_locataire(vue):
@@ -234,6 +235,12 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             })
         return Response(serializer.data)
 
+    #: Lectures annexes de la fiche qui ne lisent ni les devis du lead ni les
+    #: annotations de la liste : elles ne les chargent pas.
+    LECTURES_SANS_DEVIS = frozenset({
+        'historique', 'jalons_devis', 'points_contact', 'duplicates',
+        'client_match', 'visites', 'references_proches'})
+
     def get_queryset(self):
         # PEM21 — société puis portée, sauf quand SA fiche d'exemple est ouverte.
         qs = self.portee_des_leads(super().get_queryset)
@@ -255,6 +262,8 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             elif archived != 'all':
                 qs = qs.filter(is_archived=False)
             qs = self._annoter_dernier_contact(qs, self.request.user.company)
+        elif self.action in self.LECTURES_SANS_DEVIS:
+            return qs.prefetch_related(None)
         from .cadence_selectors import annoter_prochaine_touche
         qs = self._annoter_nb_tentatives(annoter_prochaine_touche(qs))
         # CAD133 (correctif de budget) — le score d'une ligne lit désormais

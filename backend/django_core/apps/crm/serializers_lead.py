@@ -392,8 +392,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
 
     @extend_schema_field(serializers.DictField())
     def get_devis_auto(self, obj):
-        """Prêt pour le devis automatique ? Même règle que l'endpoint
-        POST /leads/<id>/devis-auto/ (source unique : devis_auto.py)."""
+        """Prêt pour le devis automatique ? (source unique : devis_auto.py)."""
         # QJR600 (contrat ``devis_auto_pret.json``) — la règle SERVIE
         # structurée : ``manquants_detail`` [{champ, label}] (champ = nom du
         # champ Lead, cible de la puce) et ``requis`` (groupes « l'un des »).

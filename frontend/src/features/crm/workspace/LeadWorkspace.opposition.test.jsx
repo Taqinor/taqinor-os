@@ -1,5 +1,6 @@
 /* « Ne plus contacter » annule la relance prévue : la fiche le demande, le dit, laisse revenir en arrière. */
 import '../../../test/ficheSansDevis'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { describe, it, expect, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -19,7 +20,10 @@ const FICHE = {
   id: 1, nom: 'El Exemple', prenom: 'Yasmine', stage: 'CONTACTED', is_archived: false,
   telephone: '0612345678', ne_plus_contacter: false, lock_version: 1,
 }
-const ETAPE = { id: 7, statut: 'a_faire', canal: 'appel', libelle: 'Deuxième appel', due_date: '2099-01-12' }
+const ETAPE = {
+  ...exempleContrat('crm', 'relance_etape_v2').results[0],
+  id: 7, statut: 'a_faire', canal: 'appel', libelle: 'Deuxième appel', due_date: '2099-01-12',
+}
 
 async function ouvrir(surcharge = {}) {
   const lead = { ...FICHE, ...surcharge }

@@ -87,12 +87,12 @@ def conception_pour_lead(lead, company):
     from .models import Devis
     tous = Devis.objects.filter(lead_id=lead_id, company=company)
     devis = (tous.filter(roof_layout__isnull=False)
-             .order_by('-date_creation', '-id').first())
+             .only('roof_image').order_by('-date_creation', '-id').first())
 
-    # ACAL2021 — la pastille lit la CONCEPTION courante (moteur unique) : plus le
-    # kWc du dernier devis ni du calepinage. R2-10 — le LIEN vers le calepinage
-    # et le devis le plus récent restent servis (devis ou non).
-    dernier = tous.order_by('-date_creation', '-id').first()
+    # ACAL2021 — la pastille lit la CONCEPTION courante (moteur unique), plus le kWc du dernier devis ni du
+    # calepinage. R2-10 — le LIEN vers le calepinage et le devis le plus récent restent servis (devis ou non).
+    dernier = (tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta')
+               .order_by('-date_creation', '-id').first())
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
     calepinage = ouvert['calepinage'] if ouvert else None
     kwc, estime = _kwc_de_la_conception(company, lead_id)

@@ -39,7 +39,7 @@ import LiensReglagesCi from './LiensReglagesCi'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 // NTCRM19 — badge de consultation de la salle de vente digitale (NTCRM17/18).
 import { estDevisExemple } from '../../../pages/ventes/devisList/devisListHelpers'
-import SalleVenteAnalyticsBadge from '../../../pages/crm/leads/SalleVenteAnalyticsBadge'
+import SalleVenteAnalyticsBadge from './SalleVenteAnalyticsBadge'
 // AGEN12 — les brouillons datés d'avant le dernier calcul de la fiche (conception servie).
 import { AVIS_BROUILLON_AVANT_CALCUL, useBrouillonsConception } from './useBrouillonsConception'
 import ChampDecimal from './ChampDecimal'

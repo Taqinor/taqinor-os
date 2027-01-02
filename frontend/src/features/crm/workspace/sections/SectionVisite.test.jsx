@@ -13,7 +13,7 @@ import { formatDate } from '../../../../lib/format'
 import { documentContrat } from '../../../../test/fixtures/contractSamples'
 import SectionVisite from './SectionVisite'
 
-vi.mock('../../../../pages/crm/leads/AppointmentBooker', () => ({
+vi.mock('../AppointmentBooker', () => ({
   default: () => <div data-testid="booker" />,
 }))
 vi.mock('../../relances/PlanifierVisiteModal', () => ({

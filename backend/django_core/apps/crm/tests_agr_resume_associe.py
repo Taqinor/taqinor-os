@@ -171,6 +171,29 @@ class ResumeAssocieTests(TestCase):
             {'devis_id': self.devis.pk, 'accord_client': True}, format='json')
         self.assertEqual(resp.status_code, 403)
 
+    def test_403_sans_le_droit_modifier(self):
+        """ADRG79 — un autre droit d'écriture du CRM ne suffit pas."""
+        self._envoyer()
+        corps = {'devis_id': self.devis.pk, 'accord_client': True}
+        for codes, attendu in (
+                (['crm_voir', 'crm_creer', 'client_pii_voir'], 403),
+                (['crm_voir', 'crm_modifier', 'client_pii_voir'], 200)):
+            role = Role.objects.create(
+                company=self.company, nom=f'AGR534 {codes[1]}',
+                permissions=codes)
+            agent = User.objects.create_user(
+                username=f'agr534-{codes[1]}', password='x', role=role,
+                company=self.company)
+            Lead.objects.filter(pk=self.lead.pk).update(owner=agent)
+            avant = LeadActivity.objects.filter(lead=self.lead).count()
+            resp = _api(agent).post(
+                f'/api/django/crm/leads/{self.lead.pk}/resume-associe/',
+                corps, format='json')
+            self.assertEqual(resp.status_code, attendu, resp.data)
+            self.assertEqual(
+                LeadActivity.objects.filter(lead=self.lead).count() - avant,
+                int(attendu == 200))
+
     def test_fuzz_1176_corps_tableau_ou_langue_non_texte_400(self):
         """api-fuzz PR #1176 — corps ``[null, null]`` (``.get`` levait : 500)
         puis ``langue`` non texte (``.strip()`` levait) : 400, rien journalisé."""

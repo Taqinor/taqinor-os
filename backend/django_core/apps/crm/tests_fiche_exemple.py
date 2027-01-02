@@ -359,7 +359,6 @@ class CreationTests(SocleExemple):
                 ('patch', fiche, {'nom': 'Client réel'}),
                 ('patch', fiche, {'telephone': '0600000000'}),
                 ('patch', fiche, {'owner': self.referent.pk}),
-                ('post', f'{fiche}devis-auto/', {}),
                 ('post', f'{fiche}archiver/', {})):
             with self.subTest(chemin=chemin, corps=corps):
                 rep = getattr(self.api, methode)(chemin, corps, format='json')
