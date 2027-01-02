@@ -312,6 +312,55 @@ Questions J à M : toujours en attente. **Tâches décidées de mon lot : il n'e
 - `backend-lint-fast` : 59 gardes OK ; `check_openapi_schema.py` et `check_openapi_shapes.py` OK.
 - Chromium seulement. Aucun e-mail réel envoyé.
 
+## Maquettes, cinq clients réels, virement suivi jusqu'au bout (02/01/2027, fin)
+
+### 1. Un virement annoncé : qui sait, où, quel geste, ce que voit le client
+1. **Le client** annonce 1 000 MAD sur « Votre dossier ». Sa facture dit « Virement en vérification » et reste due.
+2. **Prévenus** : les responsables et le Directeur, et une tâche sur la facture pour son auteur. Chez un responsable, la cloche attend l'ouverture suivante (annoncé un samedi : lundi 8 h 30). Chez le Directeur, l'annonce va dans le résumé de 7 h 30 (D-PP-7).
+3. **Où** : l'onglet « Paiements de facture », en tête « À vérifier en banque », tout de suite ; puis la cloche (capture 15 : j'ai avancé l'heure de livraison à la main pour la voir).
+4. **Le geste** : un appui ouvre Ventes sur la bonne facture, encadrée ; « Encaisser ».
+5. **Après** : la ligne passe à « Traité » ; le client lit « Reste à payer 29 000,00 MAD » et « Reçu le 02/01/2027 (virement) 1 000,00 MAD » (capture 16). Règlement enregistré par l'appel de l'écran, pas en remplissant la fenêtre « Encaisser ».
+
+Page de suivi en arabe : capture 11, déjà livrée.
+
+### 2. Écrans contre maquettes (390 px, puis 1440 px)
+| N° | Écran | Écart | Suite |
+|---|---|---|---|
+| 1 | Votre dossier | Lien mort sans issue | **MAQ-1** : « Demander un nouveau lien » ; le bureau est prévenu, « Copier » en donne un neuf |
+| 2 | Votre dossier, devis, documents | Ancien habillage | **MAQ-2** : page crème, carte « À faire », boutons de 48 px, barre de contact |
+| 3 | Payer | Rien à copier | **MAQ-3** : « Copier » pour le bénéficiaire, le RIB, le montant, la référence |
+| 4 | Liens envoyés | Ni filtre ni compte | **MAQ-4** : Tous, Nouveau lien demandé, Pas encore ouverts, chacun avec son nombre |
+| 5 | Liens envoyés | Un client par ligne et message sur le côté | Gardé : une ligne par lien, car on coupe UN lien ; le message s'ouvre par « Envoyer » |
+| 6 | Papiers | Trois onglets | Gardé sur une page : D-PP-1, le portail à onglets n'évolue pas |
+| 7 | Partout | « MAD » au lieu de « DH » | Gardé : format commun de l'ERP |
+| 8 | Suivi | Bouton de langue absent | Caché jusqu'à la relecture (D-PP-28) |
+| 9 | Connexion, suivi, lien de suivi mort | Aucun à corriger | |
+| 10 | Réponse au devis, signaler une panne | Pas de maquette | Comparés au reste : même habillage, rien ne dépasse, aucune cible sous 44 px au téléphone (capture 13) |
+
+### 3. Cinq clients joués au navigateur, et leurs tests (`test_cas_clients_reels.py`)
+| Cas | Résultat |
+|---|---|
+| CAS-1 Deux installations | **Corrigé** : les factures et devis signés ne disaient pas pour quel chantier. Ils disent « Chantier Tanger ». Une facture sans devis rattaché, un reçu et un document partagé ne le disent pas. Chaque suivi reste à son chantier |
+| CAS-2 Aucune facture | « Aucune facture pour le moment » ; devis, garantie et suivi présents |
+| CAS-3 Chantier clos | Le suivi s'éteint après la grâce, le dossier garde papiers et garanties. Tant que le dossier 82-21 n'est pas fini, le suivi reste à l'étape 6 sur 7 : voulu (D-PP-9) |
+| CAS-4 Lien expiré | Page, PDF, document et virement refusés ; demande, puis lien neuf du bureau ouvert par le client |
+| CAS-5 Deuxième téléphone | Même dossier. Un second avis différent est refusé en clair ; un seul est gardé |
+| PT-52 | Proposition, suivi et dossier répondent sans identifiant |
+
+### Demandes précises aux propriétaires
+- **Notifications**, `traitees.py:133` `facture_reglee` : ajouter `E.PORTAIL_DEMANDE_CLIENT` à l'ensemble classé. Preuve : règlement enregistré, et la cloche garde « virement annoncé » à faire. Ce signal ne part que pour une facture soldée : prévoir aussi le règlement partiel.
+- **Notifications**, `traitees.py:23` `_CLES` : même manque pour « nouveau lien demandé », qui n'a pas de clé de dossier.
+- **Facturation**, `PagePaiementPublic.jsx` (`/payer/…`) : il manque le titulaire, les boutons « Copier », le PDF et « J'ai effectué le virement ». Modèle : `features/portail/dossier/CommentPayer.jsx`.
+- **SAV**, `TicketSuiviPage.jsx` (`/suivi/…`) : ancien habillage bleuté ; reprendre les classes `chantiers-v2 ch-suivi`.
+- **Chantiers**, `InterventionSuiviPublicPage.jsx:121` : copie locale de `LienMort` ; utiliser `features/lien/LienMort.jsx`.
+
+Noté : une modification hors de mes dossiers devient une demande ici. Aucune ce tour-ci. Aucune nouvelle question ; J à N attendent. Tâches décidées de mon lot : aucune restante.
+
+### Vérifié, et limites
+- Django `apps.portail` et `apps.notifications` : 1 288 tests, 1 rouge, `test_makemigrations_notifications_sans_changement`, rouge sur mon poste seulement et sans rapport avec ces commits. Ventes et Facturation : pas de suite rejouée, aucun de leurs fichiers touché.
+- `vitest` portail, liens et pages client des chantiers : 291 verts. `backend-lint-fast`, schéma et formes de l'API : OK.
+- Chromium seulement. Aucun vrai message envoyé. L'arabe attend sa relecture (trois mots ajoutés à la liste).
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.

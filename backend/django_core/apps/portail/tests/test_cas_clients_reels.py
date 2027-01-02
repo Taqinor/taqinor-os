@@ -1,5 +1,6 @@
 """CAS-1 à CAS-5 — cinq clients réels joués de bout en bout par leurs liens : deux
-installations, aucune facture, chantier clos, lien expiré, deuxième téléphone."""
+installations, aucune facture, chantier clos, lien expiré, deuxième téléphone ; et PT-52, aucun de ces liens ne
+demande d'identifiant."""
 from datetime import date, timedelta
 
 from django.core.cache import cache
@@ -12,7 +13,8 @@ from apps.installations.models import Installation, Intervention
 from apps.portail import lien_dossier
 from apps.portail.models import AvisVirementPortail
 from apps.portail.tests.test_ntprt11_mes_factures import make_client, make_company, make_facture
-from apps.ventes.models import Devis
+from apps.ventes.models import Devis, ShareLink
+from apps.ventes.tests.test_l_niv_niveau import make_devis
 
 
 class CasClientsReelsTests(TestCase):
@@ -98,3 +100,12 @@ class CasClientsReelsTests(TestCase):
         self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('déjà annoncé', r.json()['detail'])
         self.assertEqual(AvisVirementPortail.objects.count(), 1)
+
+    def test_pt52_proposition_suivi_et_facture_s_ouvrent_sans_connexion(self):
+        devis = make_devis(self.company, None, self.client_a, 'DEV-PT52-0001')
+        proposition = f'/api/django/public/proposal/{ShareLink.for_devis(devis).token}/data/'
+        suivi = self._suivi(self._chantier('Salé'), timezone.localdate() + timedelta(days=3))
+        facture = make_facture(self.company, self.client_a)
+        for url in (proposition, suivi, self.dossier):
+            self._lire(APIClient(), url)
+        self.assertEqual(self._lire(APIClient())['factures'][0]['id'], facture.pk)

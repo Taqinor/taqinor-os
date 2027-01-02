@@ -271,3 +271,6 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Aucun document pour le moment. | <span dir="rtl">لا توجد وثائق حاليًا.</span> | |
 | Vos garanties | <span dir="rtl">ضماناتكم</span> | |
 | Reçu de paiement, avance | <span dir="rtl">وصل أداء، تسبيق</span> | |
+| Copier | <span dir="rtl">نسخ</span> | |
+| Copié | <span dir="rtl">تم النسخ</span> | |
+| Copie impossible | <span dir="rtl">تعذر النسخ</span> | |
