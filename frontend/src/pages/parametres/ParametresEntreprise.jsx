@@ -10,7 +10,6 @@ import viserChamp from './viserChamp'
 import DerniereModification from './DerniereModification'
 import { PhrasePortee, BarreEnregistrement, ResumeChangements } from './SectionEnregistrement'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-import { isDirty } from '../../ui/form-utils'
 import {
   fetchProfile, saveProfile,
   clearSaveSuccess,
@@ -35,7 +34,7 @@ import {
   DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
   searchSettings, saveModelForTab, SAVE_MODEL_HINTS,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
-  CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
+  CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload, jalonsDuMode,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
 import { useMenuReglages } from './menuReglages'
@@ -121,6 +120,14 @@ const NOMS_MESSAGE = { corps_fr: 'Français', corps_darija: 'Darija' }
 // constantes sont partagées via ./peComponents et ./peConstants.
 // AERR72 — une section AUTONOME déjà visitée reste montée (masquée) : changer
 // d'onglet n'efface plus la saisie non enregistrée de son brouillon local.
+// Éditer un échéancier le passe de l'ancienne forme à la liste : retaper la
+// valeur d'origine n'est pas un changement.
+const comparable = (f) => ({
+  ...f,
+  payment_terms: Object.fromEntries(Object.entries(f.payment_terms || {})
+    .map(([mode, termes]) => [mode, jalonsDuMode(termes)])),
+})
+
 function SectionGardee({ actif, vue, children }) {
   return (actif || vue) ? <div hidden={!actif}>{children}</div> : null
 }
@@ -657,7 +664,7 @@ export default function ParametresEntreprise() {
   // le profil — la garde s'éteint alors naturellement, saisie sauvegardée).
   const [initialSnapshot, setInitialSnapshot] = useState(null)
   const dirty = initialSnapshot != null
-    && isDirty(initialSnapshot, form)
+    && listerChangements(comparable(initialSnapshot), comparable(form)).length > 0
   // M-8 — chaque onglet déclare sa saisie au registre : quitter la page avertit
   // pour tous, pas seulement pour le formulaire principal.
   useNavigationGuard(isAnyFormDirty)
@@ -998,7 +1005,7 @@ export default function ParametresEntreprise() {
     && (dirty || saving || saved)
 
   const changements = aEnregistrer && dirty && initialSnapshot
-    ? listerChangements(initialSnapshot, form, libelles)
+    ? listerChangements(comparable(initialSnapshot), comparable(form), libelles)
       .map(c => (SANS_VALEUR.includes(c.cle) ? { ...c, avant: null, apres: null } : c))
     : []
   // Ces deux champs disent déjà leur refus eux-mêmes, à côté de leur détail.

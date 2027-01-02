@@ -78,7 +78,7 @@ describe('ReliabilitySettingsPage — NTOBS21', () => {
     await screen.findByDisplayValue('Casablanca')
     await user.click(screen.getByLabelText('Prévenir des quotas'))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
-    await waitFor(() => expect(toastError).toHaveBeenCalled())
+    expect(await screen.findByText(/Permission refusée/)).toBeInTheDocument()
   })
 })
 

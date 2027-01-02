@@ -13,7 +13,6 @@ import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
 import { FormulairePage } from './FormulaireReglage'
 import { Field } from './peComponents'
-import { frErrDetail } from '../../lib/frErr'
 import toutesLesPages from './toutesLesPages'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { LectureEchouee } from './SectionEnregistrement'
@@ -84,10 +83,6 @@ export default function UxParametresPage() {
       .then((r) => {
         setForm((f) => depuisServeur({ ...f, ...r.data }))
         toast.success('Réglages UX enregistrés.')
-      })
-      .catch((e) => {
-        toast.error(frErrDetail(e, "L'enregistrement a échoué."))
-        throw e
       }))
   }
 

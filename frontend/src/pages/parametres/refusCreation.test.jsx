@@ -22,7 +22,7 @@ vi.mock('../../api/coreApi', () => ({ default: { confidentialite: {
   registreTraitements: { list: vide, create: refus('code') },
   dsrRequests: { list: vide },
 } } }))
-vi.mock('../../api/axios', () => ({ default: { get: vide } }))
+vi.mock('../../api/axios', () => ({ default: { get: vide, post: refus('code') } }))
 vi.mock('../../api/customFieldsApi', () => ({ default: { saveDef: refus('libelle') } }))
 vi.mock('../../api/automationApi', () => ({ default: {
   getRules: vide, getRuns: vide, getApprovals: vide, getTemplates: vide,
@@ -42,6 +42,8 @@ import ConfidentialiteSection from './ConfidentialiteSection'
 import AutomatisationsSection from './AutomatisationsSection'
 import ApiWebhooksSection from './ApiWebhooksSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import ObjetsPersonnalisesPage from '../../features/parametres/ObjetsPersonnalisesPage'
+import { isAnyFormDirty } from '../../ui/useDirtyGuard'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const saisir = (champ, valeur) => fireEvent.change(champ, { target: { value: valeur } })
@@ -70,6 +72,14 @@ describe('refus d’une création sous son champ', () => {
   const monter = (ecran) => renderAvecAuth(ecran, ADMIN, { routeur: false, theme: true })
   const saisirDans = async (texte, valeur) => saisir(await screen.findByPlaceholderText(texte), valeur)
   const cliquer = (name) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('objets personnalisés, et la saisie en cours retient le départ', async () => {
+    renderAvecAuth(<ObjetsPersonnalisesPage />, ADMIN, { theme: true })
+    await saisirDans('Libellé de l\'objet (ex. Registre de clés)', 'Registre')
+    expect(isAnyFormDirty()).toBe(true)
+    cliquer(/Créer l'objet/)
+    await attendreRefus('code', 'Registre')
+  })
 
   it('réalisations', async () => {
     monter(<RealisationsSection />)

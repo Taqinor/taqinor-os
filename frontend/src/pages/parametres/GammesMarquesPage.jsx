@@ -9,7 +9,6 @@ import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
 import { FormulairePage } from './FormulaireReglage'
 import { Field, ErreurChamp } from './peComponents'
-import { frErrDetail } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useCanModifierParametres from '../../features/parametres/useCanModifierParametres'
 
@@ -116,10 +115,6 @@ export default function GammesMarquesPage() {
         setId(data.id ?? null)
         setForm((f) => depuisServeur({ ...f, ...data }))
         toast.success('Réglages « Gammes & marques » enregistrés.')
-      })
-      .catch((e) => {
-        toast.error(frErrDetail(e, "L'enregistrement a échoué."))
-        throw e
       }))
   }
 

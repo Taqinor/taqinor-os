@@ -11,7 +11,6 @@ import { PageChargement, PageReglages } from './EtatsSection'
 import { useFormulaireReglage } from './useFormulaireReglage'
 import { FormulairePage } from './FormulaireReglage'
 import { Field } from './peComponents'
-import { frErrDetail } from '../../lib/frErr'
 
 /* ============================================================================
    WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -94,10 +93,6 @@ export default function AchatsParametresPage() {
       .then((r) => {
         setForm((f) => depuisServeur({ ...f, ...(r.data ?? {}) }))
         toast.success('Paramètres achats enregistrés.')
-      })
-      .catch((e) => {
-        toast.error(frErrDetail(e, "L'enregistrement a échoué."))
-        throw e
       }))
   }
 

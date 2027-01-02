@@ -95,10 +95,6 @@ export default function ReliabilitySettingsPage() {
       .then((r) => {
         setForm((f) => depuisServeur({ ...f, ...r.data }))
         toast.success('Réglages de fiabilité enregistrés.')
-      })
-      .catch((e) => {
-        toast.error(frErr(e, "L'enregistrement a échoué."))
-        throw e
       }))
   }
 
