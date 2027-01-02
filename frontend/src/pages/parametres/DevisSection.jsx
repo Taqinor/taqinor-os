@@ -13,9 +13,10 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
 import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
+import PompageAgricole from './PompageAgricole'
 import {
   JALONS_SOCIETE, jalonsDuMode, sommeJalons,
-  DOC_TYPES, REGLAGES_POMPAGE, REPERES_ENERGIE, joursDepuisReleve,
+  DOC_TYPES,
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
 import EchecLecture from './EchecLecture'
@@ -59,7 +60,6 @@ export default function DevisSection({
   const peutReglerVariante = useCanModifierParametres()
 
   // AGR209 — repères énergie {cle: {valeur, source, releve_le}} (vide = '').
-  const reperes = form.reperes_energie_agricole || {}
   const setRepere = (cle, cleChamp, valeur) => setForm(p => ({
     ...p,
     reperes_energie_agricole: {
@@ -263,72 +263,9 @@ export default function DevisSection({
               <Input id="pe-validity" type="number" step="any" name="quote_validity_days"
                      value={form.quote_validity_days} onChange={set} />
             </Field>
-            <Field label="Heures de repli / jour si l'irradiation du site est indisponible (agricole)"
-                   htmlFor="pe-pump-hours">
-              <Input id="pe-pump-hours" type="number" step="any" name="agricole_pump_hours"
-                     value={form.agricole_pump_hours} onChange={set} />
-            </Field>
           </div>
-          {/* AGR108 — réglages pompage société SANS défaut (AGR107) : un
-              champ vide reste vide et part `null` ; l'indication sourcée est
-              affichée À CÔTÉ, jamais pré-remplie. */}
-          <div className="pe-grid-2 mt-2.5" data-testid="reglages-pompage">
-            {REGLAGES_POMPAGE.map(({ champ, libelle, indication }) => (
-              <Field key={champ} label={libelle} htmlFor={`pe-${champ}`}>
-                <Input id={`pe-${champ}`} type="number" step="any" name={champ}
-                       value={form[champ] ?? ''} onChange={set} />
-                <p className="text-[11px] text-muted-foreground">{indication}</p>
-              </Field>
-            ))}
-          </div>
-          {/* AGR209 — REPÈRES énergie agricole datés et sourcés (ex-réglages
-              « bonbonne » Q4). Une indication montrée À CÔTÉ du champ du
-              générateur, seulement si elle a une source ; aucun moteur ne la
-              lit comme prix : le prix retenu est celui DÉCLARÉ par le client.
-              Aucun défaut, aucun repli numérique ; « relevé il y a N jours »
-              sans seuil. */}
-          <div className="mt-2.5 flex flex-col gap-2" data-testid="reperes-energie">
-            <p className="text-[11px] text-muted-foreground">
-              Indication datée montrée à côté du champ du générateur ; le prix
-              retenu est celui DÉCLARÉ par le client. Un repère sans source
-              n&apos;est pas affiché au générateur.
-            </p>
-            {REPERES_ENERGIE.map(({ cle, libelle, interne }) => {
-              const r = reperes[cle] || {}
-              const jours = joursDepuisReleve(r.releve_le)
-              return (
-                <div key={cle} role="group" aria-label={`Repère : ${libelle}`} className="pe-grid-2" data-testid={`repere-${cle}`}>
-                  <Field label={libelle} htmlFor={`pe-repere-${cle}-valeur`}>
-                    <Input id={`pe-repere-${cle}-valeur`} type="number" step="any"
-                           value={r.valeur ?? ''}
-                           onChange={e => setRepere(cle, 'valeur', e.target.value)} />
-                    {interne && (
-                      <p className="text-[11px] text-muted-foreground">
-                        Interne, jamais sur un devis.
-                      </p>
-                    )}
-                  </Field>
-                  <div className="pe-grid-2">
-                    <Field label="Source" htmlFor={`pe-repere-${cle}-source`}>
-                      <Input id={`pe-repere-${cle}-source`}
-                             value={r.source ?? ''}
-                             onChange={e => setRepere(cle, 'source', e.target.value)} />
-                    </Field>
-                    <Field label="Relevé le" htmlFor={`pe-repere-${cle}-date`}>
-                      <Input id={`pe-repere-${cle}-date`} type="date"
-                             value={r.releve_le ?? ''}
-                             onChange={e => setRepere(cle, 'releve_le', e.target.value)} />
-                      {jours !== null && (
-                        <p className="text-[11px] text-muted-foreground">
-                          relevé il y a {jours} jour{jours > 1 ? 's' : ''}
-                        </p>
-                      )}
-                    </Field>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <PompageAgricole form={form} set={set} setRepere={setRepere}
+                           lu={formLu} profileError={profileError} />
           {accesMontant === 'reserve' && (
             <div id="prestations-ci" tabIndex={-1} className="mt-4 grid gap-2.5">
               <ChampMontant label="Prestations commerce et industrie" />

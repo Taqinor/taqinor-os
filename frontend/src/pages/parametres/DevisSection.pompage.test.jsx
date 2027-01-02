@@ -32,11 +32,11 @@ function withStore(ui) {
 
 const baseForm = formDevisBase()
 
-function rendre(form = baseForm, set = vi.fn()) {
+function rendre(form = baseForm, set = vi.fn(), props = {}) {
   render(withStore(
     <DevisSection form={form} set={set} setForm={vi.fn()} setPT={vi.fn()}
                   setPrefix={vi.fn()} setNumbering={vi.fn()}
-                  numberingPreview={() => 'DEV-1'} canManageSensitive />,
+                  numberingPreview={() => 'DEV-1'} canManageSensitive {...props} />,
   ))
   return set
 }
@@ -94,5 +94,33 @@ describe('AGR108 — réglages pompage sans défaut', () => {
       agricole_salissure_supp_pct: '5.00',
     })
     expect(payloadReglagesPompage(rouvert)).toEqual(serveur)
+  })
+})
+
+describe('Pompage agricole replié', () => {
+  const bloc = () => screen.getByTestId('reglages-pompage').closest('details')
+
+  it('fermé, sa ligne dit les valeurs en cours', () => {
+    rendre({
+      ...baseForm, agricole_part_debit_forage_pct: '85',
+      reperes_energie_agricole: { gasoil_litre: { valeur: '12.5', source: 'Station' } },
+    })
+    expect(bloc().open).toBe(false)
+    expect(bloc().querySelector('summary'))
+      .toHaveTextContent('Pompage agricoleRepli 7 h par jour, débit 85 %, gasoil 12.5 DH')
+  })
+
+  it('« À enregistrer » sur la ligne fermée après un changement', () => {
+    rendre({ ...baseForm, agricole_salissure_supp_pct: '5' }, vi.fn(), { formLu: baseForm })
+    expect(bloc().querySelector('summary')).toHaveTextContent('À enregistrer')
+  })
+
+  it('un refus du serveur ouvre le bloc et se dit', () => {
+    rendre(baseForm, vi.fn(), {
+      profileError: { reperes_energie_agricole: ['gasoil_litre : valeur invalide.'] },
+    })
+    expect(bloc().open).toBe(true)
+    expect(screen.getByTestId('erreur-reperes_energie_agricole'))
+      .toHaveTextContent('valeur invalide')
   })
 })
