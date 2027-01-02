@@ -1,8 +1,41 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
+**correction devis accepté poussée : fbf86f1d29**
+
 **correction option poussée : 4a1cb3744b**
 
 **Une capture HTTP touchée** : `GET_leads_panneau-appel.json`, une seule phrase, changée à la main (« l’étape du dimanche » au lieu de « la touche »).
+
+## Lead signé : le devis accepté partout (essai 4, bloquant 2)
+
+**Cause.** `GET ventes/conception/<lead>/` servait la dernière conception calculée, chiffrée sur le brouillon le plus récent.
+
+**Règle unique.** Le devis vient de `crm.devis_selectors.devis_retenu_de`. Ses chiffres sont lus par `ventes/conception/devis_accepte.py::conception_servie_du_lead`, et le
+kWc par `_devis_servi`, déjà lu par la fiche. Le montant reste `Devis.total_ttc`, qui suit déjà l'option acceptée.
+
+| Route lue par la fiche | État | Test (`ventes/tests/test_qjr410_chiffres_document.py`) |
+| --- | --- | --- |
+| `GET ventes/conception/<lead>/` (carte « Conception », chiffres du dossier) | **corrigée** | `test_la_route_conception_sert_le_devis_accepte_et_son_option` |
+| `GET crm/leads/<id>/` (`conception.kwc`, `conception.devis.kwc`, `devis[].total_ttc`) | déjà juste, figée | `test_la_fiche_et_la_liste_servent_le_devis_accepte_et_son_option` |
+| `GET crm/leads/` (`devis[].total_ttc`) | déjà juste, figée | le même |
+| `GET ventes/devis/?lead=` (`total_ttc`) | déjà juste, figée | `test_la_liste_des_devis_du_lead_sert_le_montant_de_l_option_acceptee` |
+
+**Ce que la route sert pour un lead signé.** `valeurs` ne porte que l'option acceptée, source `devis`. Le retour est calculé sur son montant. `declencheur.raison` dit « Chiffres du
+devis accepté <référence>, sans batterie. ». Clé ajoutée : `devis_accepte {id, reference, option, kwc, total_ttc}`. Les suppositions, la pose et « recalcul en cours » ne sont
+plus servis : ils parlaient d'une autre installation. Une valeur que le devis ne porte pas vaut `null`. La version rangée, le PDF et les statuts ne changent pas.
+
+**Attente de test changée, à savoir.** `test_r27_6_devis_accepte_…` figeait l'inverse : facture corrigée après la signature, la fiche affichait l'économie recalculée. Pour un devis
+accepté, elle garde maintenant celle du devis. Un devis envoyé garde l'ancienne règle.
+
+**Restes.** Un lead signé sans aucune conception rangée répond toujours « aucune » (le haut de fiche, lui, est juste). L'éditeur de devis lit la même route : sur un
+nouveau brouillon d'un lead signé, il part des chiffres du devis accepté jusqu'à son premier aperçu (lu dans le code, pas essayé à l'écran).
+
+## Liste froide, `?page=` : rien à faire tenir avec `main`
+
+Le sélecteur de `main` est `etat_liste_froide(company, user)` : il n'accepte pas `page` et ne sert ni `dossiers_total` ni `page_suivante`. La version paginée est sur `suivi/ecran-d`
+(L5S-167). Passer `page` casserait la route, le déclarer seul au schéma serait faux : aucun code écrit. Quand leur branche sera sur `main`, il restera dans
+`crm/cadence_lead_views.py::liste_froide` à lire `request.query_params.get('page')`, à le convertir en entier (leur sélecteur ramène tout autre type à la page 1), à le passer au
+sélecteur et à le déclarer au schéma.
 
 ## Deux demandes du suivi (02/01/2027)
 
