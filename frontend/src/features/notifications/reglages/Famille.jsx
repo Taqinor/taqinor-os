@@ -26,7 +26,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
           </span>
         </button>
         <Segmented options={niveaux} value={niveau} onChange={choisir} aria-label={nom}
-                   className="max-sm:w-full [&>button]:min-h-11 max-sm:[&>button]:flex-1 [&>button]:justify-center" />
+                   className="max-sm:w-full [&>[aria-checked=true]]:bg-foreground [&>[aria-checked=true]]:text-background [&>button]:min-h-11 max-sm:[&>button]:flex-1 [&>button]:justify-center" />
       </div>
       {ouverte && (
         <ul id={detail} className="mt-2 rounded-lg bg-muted/40 px-3">

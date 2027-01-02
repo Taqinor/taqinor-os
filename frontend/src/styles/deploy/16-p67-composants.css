@@ -376,12 +376,6 @@
     width: auto; max-width: 100%;
   }
 }
-/* VX217(b) — actions de GROUPE sur un item plié (VX208 dédoublonnage). */
-.nb-group-actions {
-  display: flex; justify-content: flex-end; gap: 6px;
-  padding: 2px 10px 6px;
-}
-
 /* N75 — page Préférences de notifications (événement × canaux). */
 .np-loading { display: flex; align-items: center; gap: 8px; padding: 16px; color: #64748b; }
 .np-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }

@@ -20,7 +20,7 @@ const ETATS = {
 
 function Canal({ titre, texte, children }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
       <div className="min-w-0 flex-1 basis-40">
         <p className="font-semibold">{titre}</p>
         <p className="text-sm text-muted-foreground">{texte}</p>
@@ -47,7 +47,7 @@ function Essai({ canal, adresse, nom }) {
   }
   return (
     <div className="basis-full">
-      <Button variant="ghost" className="min-h-11 px-0" aria-label={`M’envoyer un essai ${nom}`}
+      <Button variant="ghost" className="min-h-11 px-0 text-info" aria-label={`M’envoyer un essai ${nom}`}
               disabled={occupe} onClick={envoyer}>
         M’envoyer un essai
       </Button>
