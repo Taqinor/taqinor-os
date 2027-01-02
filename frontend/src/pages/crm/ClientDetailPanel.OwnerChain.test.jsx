@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen, cleanup, waitFor } from '@testing-library/react'
 
+vi.mock('../../components/VoletPieces', () => ({ default: () => null }))
 vi.mock('../../api/axios', () => ({
   default: { get: vi.fn() },
 }))

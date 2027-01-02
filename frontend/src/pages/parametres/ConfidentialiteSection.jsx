@@ -1,8 +1,8 @@
 // XPLT23 — Onglet « Confidentialité » de la page Paramètres (loi 09-08 / CNDP).
 //
 // Blocs autonomes :
-//  1. Registre des traitements CNDP (`core.RegistreTraitement`) — CRUD complet
-//     + export CSV (déclaration à la CNDP).
+//  1. Registre des traitements CNDP (`core.RegistreTraitement`) — lecture et
+//     ajout seulement (AUD809, append-only) + export CSV (déclaration à la CNDP).
 //  2. Demandes de personnes concernées (`core.DataSubjectRequest`) — soumission
 //     (accès / effacement / rectification) + suivi + exécution (« traiter »,
 //     déléguée aux fournisseurs DSR enregistrés côté serveur : `core.dsr`).
@@ -55,8 +55,6 @@ const sourcesEnEchec = (resultat) => Object.entries(resultat ?? {})
 
 // ── Bloc 1 : registre des traitements CNDP ───────────────────────────────────
 function RegistreTraitements() {
-  // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
-  const { confirmDelete: confirmerSuppression } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -87,19 +85,6 @@ function RegistreTraitements() {
     finally { setBusy(false) }
   }
 
-  const toggleActif = async (row) => {
-    try {
-      await coreApi.confidentialite.registreTraitements.update(row.id, { actif: !row.actif })
-      load()
-    } catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
-  }
-
-  const delRow = async (row) => {
-    if (!(await confirmerSuppression({ title: `Supprimer le traitement « ${row.code} » ?` }))) return
-    try { await coreApi.confidentialite.registreTraitements.remove(row.id); load() }
-    catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
-  }
-
   const exportCsv = async () => {
     try {
       const res = await coreApi.confidentialite.registreTraitements.exportCsv()
@@ -126,6 +111,8 @@ function RegistreTraitements() {
           Déclaration des traitements de données personnelles auprès de la CNDP
           (loi 09-08) : une ligne par finalité (ex. « gestion des prospects »,
           « paie »). Le CSV exporté sert de base à la déclaration officielle.
+          Une ligne enregistrée ne se modifie plus et ne se supprime plus : le
+          registre garde la preuve de ce qui a été déclaré.
         </p>
 
         <div className="flex flex-col gap-2">
@@ -139,18 +126,7 @@ function RegistreTraitements() {
                 <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
                   row.actif ? '' : 'opacity-50'].join(' ')}>{row.code}</span>
                 <span className="text-xs text-muted-foreground">{row.finalite}</span>
-                <div className="ml-auto flex items-center gap-1">
-                  <Button type="button" size="sm"
-                    variant={row.actif ? 'success' : 'secondary'}
-                    onClick={() => toggleActif(row)}>
-                    {row.actif ? 'Actif' : 'Inactif'}
-                  </Button>
-                  <IconButton size="sm" variant="outline" label="Supprimer le traitement"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => delRow(row)}>
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </IconButton>
-                </div>
+                {!row.actif && <Badge tone="muted" className="ml-auto">Inactif</Badge>}
               </div>
               {row.base_legale && (
                 <p className="mt-1 text-xs text-muted-foreground">Base légale : {row.base_legale}</p>

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -360,6 +360,64 @@ describe('CalendarPage : le glisser suit le droit servi pour chaque évènement'
     fireEvent.dragStart(screen.getByText('Pose — à moi'))
     fireEvent.drop(caseDu14)
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+  })
+})
+
+describe('TT-64 — CalendarPage : toucher une activité ouvre cette activité', () => {
+  it('l’adresse porte son identifiant', async () => {
+    const date = `${new Date().toISOString().slice(0, 8)}15`
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [
+      { id: 'activite-41', type: 'activite', type_label: 'Activité', title: 'Rappeler Samira', date, obj_id: 41, link_type: 'activite', link_id: 41 },
+    ] } })
+    const user = userEvent.setup()
+    rendre()
+    await user.click(await screen.findByText('Rappeler Samira'))
+    expect(navigateMock).toHaveBeenCalledWith('/activites?activite=41')
+  })
+})
+
+describe('TT-63 — CalendarPage : vues Jour et Semaine', () => {
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const ev = (title, type) => ({
+    id: title, type, type_label: 'Visite', title, date: ymd(new Date()),
+    debut: `${ymd(new Date())}T14:30:00+01:00`, journee_entiere: false, url: '/visites/3',
+  })
+  const telephone = () => vi.stubGlobal('matchMedia', (q) => ({
+    matches: q === '(max-width: 767px)', media: q, addEventListener() {}, removeEventListener() {},
+    addListener() {}, removeListener() {},
+  }))
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('au téléphone : la vue Jour d’abord, heure et titre entiers, lue sur le seul jour, même filtre', async () => {
+    telephone()
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [ev('Visite — toiture de la villa Benali', 'visite')] } })
+    const user = userEvent.setup()
+    rendre()
+    const puce = await screen.findByRole('button', { name: /Visite — toiture de la villa Benali/ })
+    expect(puce).toHaveTextContent('14:30')
+    expect(screen.getByRole('radio', { name: 'Jour' })).toHaveAttribute('aria-checked', 'true')
+    expect(reportingApi.getCalendar).toHaveBeenLastCalledWith({ from: ymd(new Date()), to: ymd(new Date()) })
+    await user.click(puce)
+    expect(navigateMock).toHaveBeenCalledWith('/visites/3')
+    await user.click(screen.getByRole('button', { name: 'Visites' }))
+    expect(screen.getByText('Rien de prévu.')).toBeInTheDocument()
+  })
+
+  it('au bureau : le mois d’abord, puis la semaine du lundi au dimanche', async () => {
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [ev('Pose Sara', 'visite')] } })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByText('Pose Sara')
+    expect(screen.getByRole('radio', { name: 'Mois' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('radio', { name: 'Semaine' }))
+    const j = new Date()
+    const lundi = new Date(j.getFullYear(), j.getMonth(), j.getDate() - ((j.getDay() + 6) % 7))
+    const dimanche = new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + 6)
+    await waitFor(() => expect(reportingApi.getCalendar)
+      .toHaveBeenLastCalledWith({ from: ymd(lundi), to: ymd(dimanche) }))
+    expect(screen.getAllByRole('region')).toHaveLength(7)
+    expect(screen.getByRole('button', { name: /Pose Sara/ })).toHaveTextContent('14:30')
   })
 })
 

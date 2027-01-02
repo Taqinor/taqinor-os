@@ -1164,6 +1164,9 @@ class LienSansCompteTests(SimpleTestCase):
                 mock.patch('apps.installations.periode_pose.periode_de_pose', return_value=periode), \
                 mock.patch('apps.installations.confirmation_pose.confirmation_client'), \
                 mock.patch('apps.installations.photos_client.nouvelles_du_chantier', return_value=[]), \
+                mock.patch('apps.sav.signalement_client.pannes_du_client', return_value=[]), \
+                mock.patch('apps.installations.lieu_du_chantier.lieux_du_client', return_value={}), \
+                mock.patch('apps.installations.prochaine_nouvelle.date_au_client', return_value=None), \
                 mock.patch('apps.ventes.selectors_portail.documents_du_chantier') as vente:
             servi = suivi_client.suivi_client(mock.MagicMock())
         self.assertEqual(servi['documents'], rendu)

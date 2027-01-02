@@ -73,7 +73,7 @@ def que_des_regles_metier(erreurs):
         getattr(f, 'code', None) == CODE_REGLE_METIER for f in feuilles)
 
 
-def message_de_conflit(erreurs):
+def message_de_conflit(erreurs, nommer=None):
     """Texte du 409 : chaque refus, précédé du NOM du champ quand le message ne
     le porte pas déjà (l'écran n'a plus l'erreur par champ du 400)."""
     if not isinstance(erreurs, dict):
@@ -82,23 +82,32 @@ def message_de_conflit(erreurs):
     for champ, valeur in erreurs.items():
         for feuille in _feuilles(valeur):
             texte = str(feuille)
-            morceaux.append(texte if champ in texte else f'{champ} : {texte}')
+            if nommer:
+                morceaux.append(f'{nommer(champ)} : {texte}')
+            else:
+                morceaux.append(
+                    texte if champ in texte else f'{champ} : {texte}')
     return ' '.join(morceaux)
 
 
-def valider_ou_conflit(serializer):
+def valider_ou_conflit(serializer, nommer=None):
     """``serializer.is_valid(raise_exception=True)`` où un refus fait UNIQUEMENT
     de règles métier répond 409, pas 400.
 
     Le corps du 409 garde la forme que lisent les écrans de Paramètres : les
     refus PAR CHAMP à la racine (``{champ: [message]}``, comme un 400 de
-    validation) ET ``detail`` — le texte unique qui les joint, champ nommé."""
+    validation) ET ``detail`` — le texte unique qui les joint, champ nommé.
+
+    ``nommer(champ)`` donne le nom montré à la place du nom technique ; le 400
+    porte alors aussi ce ``detail``."""
     if serializer.is_valid():
         return
     erreurs = serializer.errors
     if not que_des_regles_metier(erreurs):
+        if nommer:
+            erreurs = {'detail': message_de_conflit(erreurs, nommer), **erreurs}
         raise serializers.ValidationError(erreurs)
-    corps = {'detail': message_de_conflit(erreurs)}
+    corps = {'detail': message_de_conflit(erreurs, nommer)}
     if isinstance(erreurs, dict):
         for champ, valeur in erreurs.items():
             corps[champ] = [str(f) for f in _feuilles(valeur)]

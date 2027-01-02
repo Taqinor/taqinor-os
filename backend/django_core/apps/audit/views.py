@@ -21,10 +21,10 @@ from django.utils.dateparse import parse_datetime
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, viewsets, filters
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from authentication.permissions import IsAdminRole
+from authentication.permissions import IsAdminRole, IsAuthenticatedInterne
 from core.champs_stricts import entier_ou_400
 from core.exemple_ouverture import journal_sans_exemple
 
@@ -402,7 +402,7 @@ def portal_access_events(request):
         'count': serializers.IntegerField(),
         'results': AuditLogSerializer(many=True)}))
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticatedInterne])
 def object_history(request, content_type, object_id):
     """Historique (AuditLog) d'UN objet, record-scopé.
 

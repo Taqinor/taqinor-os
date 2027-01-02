@@ -22,7 +22,7 @@ from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier,
 )
 
 from .models import SettingsAuditLog
@@ -121,7 +121,7 @@ class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [IsAdminOrResponsableTier()]
         # APAR5 — écriture des réglages société : palier ET droit
         # `parametres_modifier` (même couple qu'ASEC31) — Admin RH,
         # Technicien/Commercial responsable n'y écrivent plus.

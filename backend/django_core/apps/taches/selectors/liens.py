@@ -11,6 +11,8 @@ Trois fonctions, une seule vérité :
 
 Visibilité et libellé passent par les SEULES portes publiques des apps cibles
 (`apps.crm.selectors_libelles.libelles_crm`, `apps.ventes.selectors_libelles.libelles_ventes`,
+`apps.installations.selectors_libelles.libelles_installations` — et, pour un chantier, la portée de
+sa fiche : `apps.installations.selectors_portee.chantiers_du_compte`,
 patron `agent/views.py` « libellés des objets nommés ») : aucun modèle d'une autre app n'est lu ici.
 Appelants : TCH14 (forme LIEN), TCH36 (création), TCH49, TCH75, TCH102.
 """
@@ -31,6 +33,7 @@ _PORTES = {
     CibleLiable.LEAD.value: ('crm', 'lead'),
     CibleLiable.CLIENT.value: ('crm', 'client'),
     CibleLiable.DEVIS.value: ('ventes', 'devis'),
+    CibleLiable.CHANTIER.value: ('installations', 'chantier'),
 }
 
 
@@ -66,8 +69,27 @@ def _par_la_porte(user, app, cle, pk):
     if app == 'crm':
         from apps.crm.selectors_libelles import libelles_crm
         return libelles_crm(user, **{cle: pk})
+    if app == 'installations':
+        from apps.installations.selectors_libelles import libelles_installations
+        return libelles_installations(user, **{cle: pk}) or {cle: _chantier_de_la_fiche(user, pk)}
     from apps.ventes.selectors_libelles import libelles_ventes
     return libelles_ventes(user, **{cle: pk})
+
+
+def _chantier_de_la_fiche(user, pk):
+    """Libellé d'un chantier que sa FICHE montre au compte sans qu'il en soit responsable (il y pose) :
+    `chantiers_du_compte`, la portée des lectures de sa vue ; société et droit de lire inchangés."""
+    from authentication.permissions import peut_lire_module
+
+    from apps.installations.selectors import installation_qs_for_remise
+    from apps.installations.selectors_libelles import _chantier_en_clair
+    from apps.installations.selectors_portee import chantiers_du_compte
+
+    if getattr(user, 'company_id', None) is None or not peut_lire_module(user, 'installations'):
+        return None
+    qs = installation_qs_for_remise().prefetch_related(None).filter(company_id=user.company_id, pk=pk)
+    chantier = chantiers_du_compte(qs, user).first()
+    return None if chantier is None else _chantier_en_clair(chantier)
 
 
 def libelle_de_cible(user, cible, id):

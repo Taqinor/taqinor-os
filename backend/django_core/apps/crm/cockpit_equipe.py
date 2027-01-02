@@ -320,6 +320,15 @@ def _attentes(equipe):
     return [a for a in attentes if not dispatch._deja_decide(a)]
 
 
+#: L5S-226 — ce que compte ``relances_en_retard``, dit en clair : le contrôle
+#: du suivi compte le même retard sur les seules fiches visibles du lecteur
+#: (``controle_listes.REGLE_EN_RETARD``).
+REGLE_RETARDS = (
+    'Même règle que le contrôle du suivi, comptée sur toutes les fiches dont '
+    'chaque membre est responsable, sans le filtre de périmètre ni de '
+    'segment du contrôle.')
+
+
 def _suivi(mesures, sous, retard, rappels, jamais, attente):
     return {'premier_contact_5min_pct': (round(100.0 * sous / mesures, 1)
                                          if mesures else None),
@@ -485,9 +494,10 @@ def cockpit(user, request):
         'membres': lignes,
         'equipe_totaux': {
             'objectifs': objectifs,
-            'suivi': _suivi(mesures, sous, sum(retard.values()),
-                            sum(rappels.values()),
-                            sum(v[1] for v in ouverts.values()), len(attentes)),
+            'suivi': {**_suivi(
+                mesures, sous, sum(retard.values()), sum(rappels.values()),
+                sum(v[1] for v in ouverts.values()), len(attentes)),
+                'regle_retards': REGLE_RETARDS},
             'pipeline': pipeline,
             'jour': {cle: sum(jour[cle] for jour in journees.values())
                      for cle in ('faites_aujourdhui', 'restantes',

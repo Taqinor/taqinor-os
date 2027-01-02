@@ -271,6 +271,7 @@ class DerniereToucheApiTests(TestCase):
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.relance_date, DATE_CHOISIE)
         self.assertEqual(self.lead.stage, stages.FOLLOW_UP)
+        self._assert_promis(rappel)
 
     # ── la dernière touche ──
 
@@ -335,3 +336,25 @@ class DerniereToucheApiTests(TestCase):
         self.assertEqual(suivante.due_date, DATE_CHOISIE)
         self.assertFalse(self.lead.relance_etapes.filter(
             q_etape(CLE_RAPPEL_CONVENU, CLE_DEVIS)).exists())
+        # D-SUIVI-34 — « À rappeler le… » est une promesse au client : la
+        # date convenue est écrite sur l'étape qui la porte, et l'heure
+        # passée la range dans « Le client nous attend ».
+        self._assert_promis(suivante)
+
+    def _assert_promis(self, etape):
+        from apps.crm import file_suivi as fs
+        self.assertEqual(etape.rappel_convenu_le, DATE_CHOISIE)
+        self.assertTrue(fs.est_un_rappel_promis(etape))
+        heure = datetime.time.fromisoformat(HEURE_CHOISIE)
+        with frozen(datetime.datetime.combine(
+                DATE_CHOISIE, heure, tzinfo=horaires.CASABLANCA)
+                + datetime.timedelta(minutes=1)):
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=(
+                f'Bearer {AccessToken.for_user(self.acteur)}'))
+            lue = api.get('/api/django/crm/relance-etapes/',
+                          {'scope': 'all'}).data
+        ligne = next(li for li in lue['results'] if li['id'] == etape.pk)
+        self.assertEqual(ligne['groupe'], fs.CLIENT_ATTEND)
+        self.assertEqual(ligne['promis_le'], ligne['due_at'])
+        self.assertIn('promis au client', ligne['phrase']['texte'])

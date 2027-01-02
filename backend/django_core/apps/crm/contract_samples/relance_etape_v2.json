@@ -94,7 +94,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -203,7 +203,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -310,7 +310,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -383,7 +383,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -495,7 +495,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -598,7 +598,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -705,7 +705,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -811,7 +811,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -962,7 +962,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -1073,7 +1073,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -1202,11 +1202,15 @@
   "ajout_l5s074_pages": {
     "pourquoi": "Servir la file par pages, à la demande : sans `limite`, la réponse reste celle d'avant.",
     "requete": "GET /api/django/crm/relance-etapes/?scope=all&limite=50&curseur=<curseur_suivant>&canal=<appel|message|tache|email>",
-    "regle": "`count` et le bloc `file` sont ceux de la file entière ; `canal` choisit les lignes avant la coupe ; `limite` (1 à 200) coupe ; `curseur_suivant` vaut null à la dernière page. `curseur` et `limite` ne valent qu'avec `scope=all` sans `lead`. Un paramètre illisible est refusé (400) en le nommant.",
+    "regle": "`count` et le bloc `file` sont ceux de la file entière ; `canal` choisit les lignes avant la coupe ; `limite` (1 à 200) coupe ; `curseur_suivant` vaut null à la dernière page. L5S-227 — par pages (`limite` donné), la ligne ne porte plus `suites` mais `suites_ref` ; chaque jeu de suites est servi une fois dans `suites_par_type`, sous cette référence : le type d'étape, suivi de « ~2 », « ~3 »… quand deux étapes du même type n'ont pas les mêmes suites ; `suites_ref` vaut null quand l'étape n'annonce rien (`suites` vaudrait `{}`). `curseur` et `limite` ne valent qu'avec `scope=all` sans `lead`. Un paramètre illisible est refusé (400) en le nommant.",
     "exemple": {
       "count": 393,
       "results": [],
-      "curseur_suivant": "WzIsIDczOTgzNCwgMCwgMTc5ODYxNzYwMC4wLCAxMl0="
+      "curseur_suivant": "WzIsIDczOTgzNCwgMCwgMTc5ODYxNzYwMC4wLCAxMl0=",
+      "suites_par_type": {
+        "contact_appel": {"joint": ["contact_arretee", "etape_devis_demain"], "non_joint": ["touche_suivante"], "sauter": ["touche_suivante"]},
+        "contact_appel~2": {"joint": ["contact_arretee", "etape_devis_demain"], "non_joint": ["suivi_au_froid"], "sauter": ["suivi_au_froid"]}
+      }
     }
   },
   "ajout_l5s076_depuis_la_derniere_lecture": {

@@ -45,6 +45,9 @@ from .views_client import (
     recherche_portail_client,
     tableau_de_bord_client,
 )
+from .views_lien_dossier import (
+    CouperLienSuiviView, LienDossierClientView, LiensEnvoyesView, VirementsAnnoncesView,
+)
 from .views_externes import (
     MesBcfPortailFournisseurViewSet,
     MesCommissionsPortailPartenaireViewSet,
@@ -120,6 +123,15 @@ router.register(r'mes-contrats-maintenance',
 urlpatterns = [
     # NTPRT9 — tableau de bord du portail CLIENT (garde de portée EXACTE,
     # symétrique de NTPRT20/NTPRT27 ci-dessous).
+    # PT-24 — le bureau ouvre, relit ou ferme le lien « Votre dossier » d'un client.
+    path('clients/<int:client_id>/lien-dossier/', LienDossierClientView.as_view(),
+         name='portail-lien-dossier'),
+    # PT-44 — tous les liens remis aux clients, et la coupure d'un lien de suivi.
+    path('liens-envoyes/', LiensEnvoyesView.as_view(), name='portail-liens-envoyes'),
+    path('liens-envoyes/suivi/<int:intervention_id>/', CouperLienSuiviView.as_view(),
+         name='portail-couper-lien-suivi'),
+    # BUR-5 — les virements que les clients disent avoir faits.
+    path('virements-annonces/', VirementsAnnoncesView.as_view(), name='portail-virements-annonces'),
     path('client/tableau-de-bord/', tableau_de_bord_client,
          name='portail-client-tableau-de-bord'),
     # NTPRT15 — « Ma consommation » : série de production + alertes de

@@ -417,9 +417,20 @@ def _rappel_convenu(g):
     SUIVI E25 — la DERNIÈRE touche du suivi de proposition aussi : plus jamais
     « Préparer et envoyer le devis » (déjà parti) à la date."""
     from .cadence_reponses import repondre_rappel_convenu
-    etape, _rappel = repondre_rappel_convenu(
+    etape, rappel = repondre_rappel_convenu(
         g.etape, g.user, g.quand, note=g.note, body=g.body)
+    _promettre(rappel)
     return etape
+
+
+def _promettre(rappel):
+    """D-SUIVI-34 — le créneau convenu est une promesse au client : sa date
+    est écrite sur l'appel « rappel convenu » qui vient d'être posé."""
+    from . import horaires
+    if rappel is not None:
+        rappel.rappel_convenu_le = rappel.due_at.astimezone(
+            horaires.CASABLANCA).date()
+        rappel.save(update_fields=['rappel_convenu_le'])
 
 
 def _est_rappel_du_dernier_reveil(g):
@@ -434,9 +445,10 @@ def _rappel_hors_du_froid(g):
     « Rappeler le client — rappel convenu » est posée à la date et à
     l'heure choisies."""
     from .cadence_reponses import repondre_rappel_convenu
-    etape, _rappel = repondre_rappel_convenu(
+    etape, rappel = repondre_rappel_convenu(
         g.etape, g.user, g.quand, note=g.note, body=g.body,
         sortir_du_froid=True)
+    _promettre(rappel)
     return etape
 
 
@@ -497,9 +509,11 @@ def _cas_general(g):
         # touche qui lui succède (« touche suivante à la date ») : un
         # placement, jamais un report compté (seul un geste qui GARDE
         # l'étape en est un — branche CAD3/E3 plus haut, action
-        # ``reporter``).
+        # ``reporter``). D-SUIVI-34 — « À rappeler le… » est une date
+        # donnée au client : l'étape qui la porte est un rappel promis.
         reporter_prochaine_touche(etape.lead, g.user, g.quand,
-                                  compter_report=False)
+                                  compter_report=False,
+                                  promis=g.outcome == 'rappel')
     return etape
 
 

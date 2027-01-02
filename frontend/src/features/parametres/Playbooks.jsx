@@ -79,7 +79,7 @@ export default function Playbooks() {
       <div>
         <h2 className="text-lg font-semibold">Playbooks</h2>
         <p className="text-sm text-muted-foreground">
-          Tâches guidées par étape du pipeline (STAGES.py).
+          Les tâches proposées au commercial à chaque étape du parcours d’un lead.
         </p>
       </div>
 

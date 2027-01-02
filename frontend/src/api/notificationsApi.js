@@ -5,8 +5,9 @@ import api from './axios'
 // l'utilisateur courant (portée côté serveur).
 const notificationsApi = {
   // ── Mes notifications in-app ──
-  list: (params) => api.get('/notifications/notifications/', { params }),
-  unreadCount: () => api.get('/notifications/notifications/unread-count/'),
+  // `options.suppressErrorToast` : la cloche et la page disent elles-mêmes la panne.
+  list: (params, options) => api.get('/notifications/notifications/', { params, ...options }),
+  unreadCount: () => api.get('/notifications/notifications/unread-count/', { suppressErrorToast: true }),
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
@@ -34,6 +35,12 @@ const notificationsApi = {
 
   // NT-43 — { etat: 'parti' | 'echec' | 'non_envoye', motif }.
   essai: (canal, endpoint = '') => api.post('/notifications/essai/', { canal, endpoint }),
+
+  // NT-44 — [{ event_type, event_label, domaine, volume, suivies, coupees }], 30 jours.
+  chiffres: () => api.get('/notifications/chiffres/'),
+  // NT-45 — { roles: [{ id, nom }], types } ; `types` a la forme des préférences.
+  defautsRole: (role = '') => api.get('/notifications/defauts-role/', { params: role ? { role } : {} }),
+  reglerDefautsRole: (role, reglages) => api.post('/notifications/defauts-role/', { role, reglages }),
 
   // VX207 — décompte canonique unique d'attention (cloche/badge sidebar/
   // en-tête Ma file convergent tous sur ce seul endpoint) :
@@ -69,6 +76,7 @@ const notificationsApi = {
   calendarCheck: (params) => api.get('/notifications/calendar/check/', { params }),
   // XKB5/XKB6 — annonces internes (créer/publier/cibler + accusé de lecture).
   getAnnonces: (params) => api.get('/notifications/annonces/', { params }),
+  ciblesAnnonce: () => api.get('/notifications/annonces/cibles/'),
   createAnnonce: (data) => api.post('/notifications/annonces/', data),
   deleteAnnonce: (id) => api.delete(`/notifications/annonces/${id}/`),
   publierAnnonce: (id) => api.post(`/notifications/annonces/${id}/publier/`),
