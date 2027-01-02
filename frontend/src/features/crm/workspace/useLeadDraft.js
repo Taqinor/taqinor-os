@@ -443,12 +443,14 @@ export function useLeadDraft(lead, {
     flush({ geste: true })
     return null
   }, [dispatch, flush])
-  // « Prendre la sienne » : la valeur du serveur s'affiche, la saisie est retirée. Aucune requête.
+  // « Prendre la sienne » : la saisie est retirée et la fiche est RELUE. La valeur montrée est celle d'aujourd'hui, pas
+  // celle du moment du refus : l'autre personne a pu la changer encore pendant que la fenêtre restait ouverte.
   const prendreLaSienne = useCallback((champ) => {
     if (!stateRef.current.conflits?.[champ]) return
     dispatch({ type: 'TRANCHER_CONFLIT', champ, garder: false })
     if (champ !== 'stage') onFieldsSavedRef.current?.([champ])
-  }, [dispatch])
+    relire(stateRef.current.leadId, { suppressErrorToast: true }).catch(() => {})
+  }, [dispatch, relire])
 
   // ── leaveGuard : flush-puis-agir pour TOUTES les sorties (blueprint D2#5) ──
   const leaveGuard = useCallback(async (action) => {

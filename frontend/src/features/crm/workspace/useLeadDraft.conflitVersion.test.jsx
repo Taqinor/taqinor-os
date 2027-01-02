@@ -195,16 +195,39 @@ describe('L5F-280 — refus de version : le tri, champ par champ', () => {
     expect(h.result.current.field('ville')).toBe('Rabat')
   })
 
-  it('« Prendre la sienne » : aucune requête, sa valeur s’affiche, le champ n’est plus modifié', async () => {
+  it('« Prendre la sienne » : aucune écriture, la fiche est relue une fois, sa valeur s’affiche, le champ n’est plus modifié', async () => {
     const h = await enConflit()
     await geste(h, 'prendreLaSienne', 'ville')
     await attendre(10 * DELAI_MS)
     expect(recus).toHaveLength(1)
-    expect(crmApi.getLead).not.toHaveBeenCalled()
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
     expect(h.result.current.field('ville')).toBe('Agadir')
     expect(h.result.current.dirty).toBe(false)
     expect(conflits(h)).toEqual([])
     expect(sessionStorage.getItem(CLE)).toBeNull()
+  })
+
+  // Essai 5 — fenêtre de conflit laissée ouverte, l'autre personne change ENCORE le champ : « Prendre la sienne »
+  // montrait sa valeur d'avant, avec « ✓ Enregistré », jusqu'au rechargement.
+  it('« Prendre la sienne » après un second changement ailleurs : sa valeur d’aujourd’hui, pas celle du refus', async () => {
+    const h = await enConflit()
+    ailleurs({ ville: 'Tanger' })
+    await geste(h, 'prendreLaSienne', 'ville')
+    await attendre(DELAI_MS)
+    expect(h.result.current.field('ville')).toBe('Tanger')
+    expect(h.result.current.state.server.ville).toBe('Tanger')
+    expect(h.result.current.dirty).toBe(false)
+    expect(conflits(h)).toEqual([])
+    expect(recus).toHaveLength(1) // rien d'écrit
+  })
+
+  it('« Prendre la sienne » quand la relecture échoue : la valeur du refus reste, sans message ni plantage', async () => {
+    const h = await enConflit()
+    crmApi.getLead.mockRejectedValueOnce(new Error('Network Error'))
+    await geste(h, 'prendreLaSienne', 'ville')
+    await attendre(DELAI_MS)
+    expect(h.result.current.field('ville')).toBe('Agadir')
+    expect(conflits(h)).toEqual([])
   })
 
   it('retaper dans un champ en conflit ne l’envoie pas ; le conflit suit la nouvelle saisie', async () => {
