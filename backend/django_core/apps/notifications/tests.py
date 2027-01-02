@@ -883,7 +883,7 @@ class SweepTaskTests(TestCase):
             company=self.company, nom='Onduleur SW', prix_vente=0)
         Equipement.objects.create(
             company=self.company, produit=produit, installation=chantier,
-            statut=Equipement.Statut.EN_SERVICE,
+            statut=Equipement.Statut.EN_SERVICE, numero_serie='1999-05-17',
             date_fin_garantie=date.today() + timedelta(days=30))
 
         count = _sweep_warranty_expiring(self.company)
@@ -892,6 +892,8 @@ class SweepTaskTests(TestCase):
             recipient=self.manager, event_type=EventType.WARRANTY_EXPIRING).first()
         self.assertIsNotNone(n)
         self.assertIn('30 jours', n.body)
+        # D2 — un numéro de série en forme de date reste un numéro.
+        self.assertIn('(n° série : 1999-05-17)', n.body)
 
     def test_sweep_warranty_ignores_expired_or_far_equipment(self):
         """Équipement dont la garantie est déjà expirée → pas de notification."""

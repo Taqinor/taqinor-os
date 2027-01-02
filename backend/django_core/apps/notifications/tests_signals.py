@@ -10,7 +10,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -742,6 +742,50 @@ class AccesTermineTests(SocleRoles):
             envoyer.append(notifier_portail_client(
                 self.company, client.pk, EventType.PORTAIL_TICKET_MAJ, 'T'))
         self.assertEqual(envoyer, [1, 0])
+
+
+class EcritureMaisonTests(SimpleTestCase):
+    """D2 — l'écriture de la maison ne change jamais un numéro ni un lien."""
+
+    def dire(self, texte, event_type=EventType.WARRANTY_EXPIRING):
+        from apps.notifications.gabarit import au_format
+        return au_format(event_type, texte)[0].replace('\u202f', ' ').replace(
+            '\xa0', ' ')
+
+    def test_numeros_et_liens_restent_tels_quels(self):
+        for texte in (
+                '(n° série : 2024-05-17)', 'N° de série 1234-56-78',
+                '1234-56-78', 'Motif : lot 2026-03-15',
+                'Motif : lot 2026-03-15 défectueux', '?q=12.5%25',
+                'https://x.ma/?q=12.5%25', '/crm/leads?jour=2026-01-05',
+                'Référence client 2026-01-05', 'Référence 2026-99-99',
+                'Numéro 2026-02-30', 'Il a écrit "payé le 2026-01-05"',
+                '« dit « 2026-01-05 » encore 2026-01-05 »',
+                'Solde 1250.505 DH', 'FAC-2026-12-31'):
+            self.assertEqual(self.dire(texte), texte)
+
+    def test_vraies_dates_et_montants_sont_ecrits(self):
+        for recu, lu in (
+                ('Prévue le 2026-01-05.', 'Prévue le 05/01/2026.'),
+                ('Lot reçu le 2026-01-05', 'Lot reçu le 05/01/2026'),
+                ('Réf. FAC-12, échéance 2026-01-05',
+                 'Réf. FAC-12, échéance 05/01/2026'),
+                ('2026-01-05 : pose', '05/01/2026 : pose'),
+                ('Reste 1250.50 DH', 'Reste 1 250,50 DH'),
+                ('Reste 250.00 DH', 'Reste 250 DH'),
+                ('Remise de 12.5 %', 'Remise de 12,5 %')):
+            self.assertEqual(self.dire(recu), lu)
+
+    def test_l_emetteur_marque_une_valeur_litterale(self):
+        from apps.notifications.gabarit import champs_de_ligne, litteral
+        marque = litteral('2026-01-05')
+        for event_type in (EventType.WARRANTY_EXPIRING,
+                           EventType.CHAT_MENTION):
+            self.assertEqual(
+                self.dire(f'Plaque {marque}.', event_type),
+                'Plaque 2026-01-05.')
+        self.assertEqual(
+            champs_de_ligne(marque, '', None)['objet'], '2026-01-05')
 
 
 class ResumeDuDirecteurTests(SocleRoles):

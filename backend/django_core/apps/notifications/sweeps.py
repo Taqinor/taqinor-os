@@ -23,7 +23,7 @@ from authentication.selectors import peut_se_connecter
 
 from .calendar_utils import is_jour_ouvre
 from .etats import mettre_a_jour, reserver_emission as _reserver_emission
-from .gabarit import jours, le_jour, objet_de
+from .gabarit import jours, le_jour, litteral, objet_de
 from .traitees import dossier_du_lien
 from .types_evenements import EventType
 from .services import notify, resolve_recipients
@@ -130,7 +130,7 @@ def _sweep_warranty_expiring(company):
                 title = 'Garantie bientôt expirée'
                 body = (
                     f"L'équipement « {produit_nom} » "
-                    f"(n° série : {eq.numero_serie or '—'}) "
+                    f"(n° série : {litteral(eq.numero_serie or '—')}) "
                     f"voit sa garantie expirer {quand}."
                 )
                 # WIR176 — `/sav/equipements/<pk>` n'existe pas côté front
