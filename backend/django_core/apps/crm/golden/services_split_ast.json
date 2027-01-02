@@ -3326,7 +3326,7 @@
    "debut": 2232,
    "fin": 2384,
    "genre": "def",
-   "sha256": "a340f24fcda5b7bfa381b8d768da59a35a7846061852017ab723b11564ece27a"
+   "sha256": "e10fadd58a5a8342b6c54cd4c135a232ed7832c59daf2a713b79f98f6c39e498"
   },
   "appliquer_champ_automatique": {
    "cible": "fiche_ecritures",

@@ -83,6 +83,20 @@ def passages_au_froid_avant(company, portee_ids, owner, today):
     return notes.values('lead_id').distinct().count()
 
 
+def avec_regle_premier_contact(controle):
+    """L5S-226 — pose la RÈGLE, en clair, à côté du nombre de premiers contacts
+    hors délai : la carte « SLA premier contact » voisine compte autrement
+    (heures d'horloge sans rien retirer, fiches reprises de l'ancien CRM
+    comprises). ``None`` sans délai (désactivé, ou hors rôle)."""
+    delai = controle['seuils']['premier_contact_heures']
+    controle['exceptions']['premier_contact_hors_delai']['regle'] = (
+        f'Fiches à l’étape « {stages.STAGE_LABELS[stages.NEW]} », jamais '
+        f'contactées, qui attendent depuis {delai} h ou plus. Les jours non '
+        'ouvrés de la société ne comptent pas ; les fiches reprises de '
+        'l’ancien CRM non plus.' if delai else None)
+    return controle
+
+
 def _deja_decidees():
     """Vrai pour une fiche dont la suite est DÉCIDÉE (L5S-050) : signée, au
     Froid (raison écrite ou non), ou en Standby — parquée jusqu'à une date, et

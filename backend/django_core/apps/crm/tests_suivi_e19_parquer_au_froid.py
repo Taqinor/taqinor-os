@@ -708,6 +708,81 @@ class LigneDuControleAuFroidTests(TestCase):
         self.assertEqual(self._lignes(), [])
 
 
+class PortesVersLeFroidTests(TestCase):
+    """Une fiche peut-elle encore ENTRER au Froid sans raison ? Chaque porte
+    est jouée ; les portes ouvertes vivent dans des fichiers de la fiche."""
+
+    setUp = ParquerAuFroidTests.setUp
+    _appels = ParquerAuFroidTests._appels
+
+    def _public(self, methode, suffixe='', corps=None):
+        _, brute = ApiKey.issue(
+            company=self.company, label='e19', scopes=[SCOPE_WRITE_LEADS])
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Api-Key {brute}')
+        return getattr(api, methode)(
+            f'/api/public/v1/leads-write/{suffixe}', corps, format='json')
+
+    def _etat(self, **filtre):
+        return Lead.objects.values_list('stage', 'parc_raison').get(
+            company=self.company, **filtre)
+
+    def test_modifier_sans_raison_est_refuse_partout(self):
+        froid = {'stage': stages.COLD}
+        pk = self.lead.pk
+        lot = self.api.post('/api/django/crm/leads/bulk/', {
+            'ids': [pk], 'action': 'set_stage', **froid}, format='json')
+        self.assertIn(lot.status_code, (200, 400, 409), lot.content)
+        unitaire = self._public('patch', f'{pk}/', froid)
+        self.assertEqual(unitaire.status_code, 400, unitaire.content)
+        with self.assertRaises(Exception) as refus:
+            _process_lead_row(self.company, 'upsert', 'telephone', {
+                'nom': self.lead.nom, 'telephone': self.lead.telephone,
+                **froid})
+        self.assertIn('parc_raison', str(refus.exception))
+        self.assertEqual(self._etat(pk=pk), (stages.CONTACTED, None))
+
+    def test_un_fichier_importe_ne_choisit_jamais_l_etape(self):
+        from apps.dataimport.services import champs_autorises
+        self.assertNotIn('stage', champs_autorises('leads'))
+
+    def test_la_fusion_ne_refroidit_jamais_une_fiche_active(self):
+        from apps.crm.leads_fusion import merge_leads
+        froide = Lead.objects.create(
+            company=self.company, nom='Froide', stage=stages.COLD)
+        merge_leads(self.lead, [froide], self.acteur)
+        self.assertEqual(self._etat(pk=self.lead.pk),
+                         (stages.CONTACTED, None))
+
+    def test_portes_ouvertes_creer_directement_au_froid(self):
+        """PORTES OUVERTES, demandées à la fiche : créer une fiche au Froid
+        (écran, API publique, lot de l'API publique) ne demande aucune raison.
+        Le jour où elles se ferment, ce test rougit : le retourner."""
+        corps = {'stage': stages.COLD}
+        ecran = self.api.post('/api/django/crm/leads/', {
+            'nom': 'Par l’écran', **corps}, format='json')
+        self.assertEqual(ecran.status_code, 201, ecran.content)
+        publique = self._public('post', corps={'nom': 'Par l’API', **corps})
+        self.assertEqual(publique.status_code, 201, publique.content)
+        _process_lead_row(self.company, 'insert', '', {
+            'nom': 'Par le lot', **corps})
+        for nom in ('Par l’écran', 'Par l’API', 'Par le lot'):
+            with self.subTest(porte=nom):
+                self.assertEqual(self._etat(nom=nom), (stages.COLD, None))
+
+    def test_porte_ouverte_annuler_une_sortie_du_froid(self):
+        """Sortie du Froid par le suivi (parcage vidé), puis « Annuler » de la
+        fiche : retour au Froid, sans la raison d'avant."""
+        from apps.crm.fiche_funnel import parquer_lead, reprendre_lead
+        parquer_lead(self.lead, 'budget', None, self.acteur)
+        reprendre_lead(self.lead, self.acteur, stages.CONTACTED)
+        res = self.api.patch(
+            f'/api/django/crm/leads/{self.lead.pk}/',
+            {'stage': stages.COLD, 'undo': True}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(self._etat(pk=self.lead.pk), (stages.COLD, None))
+
+
 #: L5F-296 — liste FERMÉE des appelants de ``parquer_lead`` (chemins sous
 #: ``apps/``). Seuls les « geste » passent ``ligne_controle=True``.
 APPELANTS_PARQUER_LEAD = {

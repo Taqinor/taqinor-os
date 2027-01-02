@@ -958,6 +958,76 @@ class AnnulerReportTests(_BaseControle):
                 if statut == 403:
                     self.assertEqual(self._annuler(jeton).status_code, 200)
 
+    # ── L5S-266 : « Annuler » un geste rend la note du report d'avant ──
+
+    def _geste_annule(self, outcome='non_joint'):
+        """« Fait » (avec sa propre note) puis « Annuler » ; rend la note."""
+        for action, corps in (('fait', {'outcome': outcome, 'note': 'Du geste'}),
+                              ('annuler', {})):
+            resp = self.api.post(f'{URL_ETAPES}{self.etape.pk}/{action}/',
+                                 corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.statut, RelanceEtape.Statut.A_FAIRE)
+        return self.etape.note
+
+    def test_la_note_du_report_revient_avec_l_etape(self):
+        note = 'Rappeler après « la fête » (note : 15 h) reportée.'
+        for mode in ('decaler', 'veille'):
+            with self.subTest(mode=mode):
+                self._reporter(mode=mode, note=note)
+                self.assertEqual(self._geste_annule(), note)
+
+    def test_un_report_sans_note_garde_celle_d_avant(self):
+        self._reporter(note='Première')
+        self._reporter(note='', rappel_le=_jour(6).isoformat())
+        self.assertEqual(self._geste_annule(), 'Première')
+
+    def test_un_report_annule_ne_rend_pas_sa_note(self):
+        self._annuler(self._reporter(note='Annulée'))
+        self.assertEqual(self._geste_annule(), '')
+
+    def test_sans_report_la_note_du_geste_ne_reste_pas(self):
+        self.assertEqual(self._geste_annule(), '')
+
+    def test_le_report_d_une_ancienne_etape_du_meme_nom_ne_compte_pas(self):
+        self._reporter(note='Ancienne')
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(
+            created_at=GEL + datetime.timedelta(minutes=1), note='')
+        self.assertEqual(self._geste_annule(), '')
+
+    def test_l_etape_retiree_par_le_geste_retrouve_aussi_la_sienne(self):
+        premiere, self.etape = self.etape, self.suite
+        RelanceEtape.objects.filter(pk=self.suite.pk).update(
+            libelle='Deuxième appel')
+        # Nées avant le geste : il ne les a pas fait naître.
+        RelanceEtape.objects.filter(lead=self.lead).update(
+            created_at=GEL - datetime.timedelta(hours=1))
+        self._reporter(note='De la suite')
+        self.etape = premiere
+        self._geste_annule('joint')
+        self.suite.refresh_from_db()
+        self.assertEqual((self.suite.statut, self.suite.note),
+                         (RelanceEtape.Statut.A_FAIRE, 'De la suite'))
+
+    def test_une_fiche_anonymisee_rend_une_note_caviardee(self):
+        """Rien n'est recopié ailleurs que dans l'historique, que
+        l'anonymisation caviarde : le numéro ne revient pas par « Annuler »."""
+        from apps.crm.cadence_touche import _notes_de_report
+        from apps.crm.dsr_provider import anonymiser_lead
+
+        numero = '+212600000266'
+        Lead.objects.filter(pk=self.lead.pk).update(telephone=numero)
+        self.lead.refresh_from_db()
+        self._reporter(note=f'Essayer {numero} demain')
+        self.etape.refresh_from_db()
+        self.assertEqual(_notes_de_report(self.lead, GEL)(self.etape),
+                         f'Essayer {numero} demain')
+        anonymiser_lead(self.company, self.lead, motif='essai')
+        rendue = _notes_de_report(self.lead, GEL)(self.etape)
+        self.assertNotIn(numero, rendue)
+        self.assertIn('demain', rendue)
+
     def test_une_veille_longue_ne_s_annule_pas(self):
         self.assertIsNone(self._reporter(
             mode='veille', rappel_le=_jour(61).isoformat()))

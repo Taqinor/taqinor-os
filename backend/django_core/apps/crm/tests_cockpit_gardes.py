@@ -760,6 +760,43 @@ class TableRolesRoutesTests(_Base):
         return self._appeler(
             role, 'get', 'relance-etapes/controle/' + requete, {})
 
+    def test_froid_avant_regle_par_role_et_par_societe(self):
+        """D-SUIVI-29 — la direction et le « Commercial responsable » lisent
+        les fiches de toute leur société, un chef d'équipe celles de son
+        équipe, un commercial les siennes ; l'autre société, les siennes."""
+        directeur, commercial, voisin = (
+            self.comptes[r] for r in ('directeur', 'commercial',
+                                      'autre_societe'))
+        self.comptes['responsable'] = self._compte(
+            self.company, 'Commercial responsable', directeur)
+        self.comptes['chef'] = User.objects.create_user(
+            username=f'essai-chef-froid-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom="Chef d'équipe essai froid",
+                permissions=[*COMMERCIAL_RESP_PERMISSIONS, SCOPE_SUBTREE]))
+        User.objects.filter(pk=commercial.pk).update(
+            supervisor=self.comptes['chef'])
+        du_directeur = self._fiche(
+            self.company, directeur, 20, stage=stages.COLD).pk
+        ailleurs = self._fiche(
+            voisin.company, voisin, 21, stage=stages.COLD).pk
+        du_commercial = self.ids['froid']
+        toutes = {du_commercial, du_directeur}
+        for role, attendues in (
+                ('directeur', toutes), ('responsable', toutes),
+                ('chef', {du_commercial}), ('commercial', {du_commercial}),
+                ('autre_societe', {ailleurs})):
+            with self.subTest(role=role):
+                servi = self._controle(role, '?liste=froid_avant_regle')
+                self.assertEqual(servi.status_code, 200, servi.data)
+                bloc = servi.data['exceptions']['froid_avant_regle']
+                for lignes, total in (
+                        (bloc['lignes'], bloc['total']),
+                        (servi.data['liste']['lignes'],
+                         servi.data['liste']['total'])):
+                    self.assertEqual({li['lead'] for li in lignes}, attendues)
+                    self.assertEqual(total, len(attendues))
+
     def test_sans_droit_ni_fiche_le_controle_est_vide_et_le_dit(self):
         """L5S-043 — 200 (jamais 403), aucune ligne, aucun nom, la raison ;
         les paramètres ne sont pas lus (aucun responsable devinable)."""
@@ -1415,3 +1452,28 @@ class PremierContactDeuxChiffresTests(_Base):
         carte, controle = self._deux_listes(lundi)
         self.assertEqual(carte, {vendredi, samedi})
         self.assertEqual(controle, {vendredi})
+
+    def test_la_regle_du_controle_est_servie_en_clair(self):
+        """La phrase dit les deux écarts avec la carte : les jours fermés et
+        les fiches reprises de l'ancien CRM ; sans délai, aucune phrase."""
+        reprise = self._nouveau(GEL - datetime.timedelta(hours=30),
+                                source=Lead.Source.ODOO_IMPORT_TEST)
+        self.assertEqual(self._deux_listes(GEL), ({reprise}, set()))
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+
+        def regle():
+            with frozen(GEL):
+                return api.get(f'{URL}controle/').data['exceptions'][
+                    'premier_contact_hors_delai']['regle']
+
+        CompanyProfile.objects.filter(company=self.company).update(
+            lead_sla_hours=24)
+        self.assertEqual(regle(), CONTRAT_CONTROLE['exemple']['exceptions'][
+            'premier_contact_hors_delai']['regle'])
+        CompanyProfile.objects.filter(company=self.company).update(
+            lead_sla_hours=48)
+        self.assertIn('depuis 48 h ou plus', regle())
+        CompanyProfile.objects.filter(company=self.company).update(
+            lead_sla_hours=0)
+        self.assertIsNone(regle())

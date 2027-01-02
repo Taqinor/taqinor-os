@@ -5,6 +5,7 @@ module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
 import datetime
 import logging
+import re
 
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -29,7 +30,10 @@ from .cadence_plan import (
 from .cadence_reperes import (
     ATTRIBUT_RAPPEL_CONVENU,
     CHAMP_RAPPEL_POSE,
+    FIN_NOTE_REPORT,
     OUTCOME_VISITE_ACCEPTEE,
+    PREFIXE_NOTE_REPORT,
+    PREFIXE_NOTE_VEILLE,
     VERBE_TOUCHE_SAUTEE,
     _ATTRIBUT_KIND_TOUCHE,
     _ATTRIBUT_TOUCHE_CLOSE,
@@ -737,13 +741,65 @@ def motif_non_annulable(etape, effets=None, demandeur=None):
     return _motif_du_lead(lead) or _motif_des_effets(lead, effets)
 
 
+#: L5S-266 — les lignes d'historique qui posent la note d'un report (« Reporter »,
+#: « Mettre en veille ») sur une étape, et celle qui annule ce report.
+_LIGNES_DE_REPORT = re.compile(
+    rf'{PREFIXE_NOTE_REPORT}[^—]* — touche « (?P<report>.*?) »'
+    rf'(?: \(note : (?P<note_report>.*)\))?{re.escape(FIN_NOTE_REPORT)}'
+    rf'|{PREFIXE_NOTE_VEILLE}jusqu’au .*? l’étape « (?P<veille>.*?) », '
+    r'aucune étape ne part d’ici là\.(?: Note : (?P<note_veille>.*))?'
+    r'|Report annulé par .*? : « (?P<annule>.*) » revient au .*', re.DOTALL)
+
+
+def _libelle_d_historique(etape):
+    return (etape.libelle or '').strip() or etape.get_canal_display()
+
+
+def _notes_de_report(lead, jusqu_a):
+    """L5S-266 — ``note(etape)`` : la note du dernier report encore valable de
+    cette étape à ``jusqu_a``, ``''`` sans report annoté. Le geste qu'on annule
+    l'a écrasée sur l'étape ; elle est RELUE dans la ligne d'historique du
+    report, jamais recopiée ailleurs : une fiche anonymisée rend la note
+    caviardée. UNE requête."""
+    from django.db.models import Q
+
+    piles = {}
+    for corps, le in (lead.activites.filter(
+            Q(body__startswith=PREFIXE_NOTE_REPORT)
+            | Q(body__startswith=PREFIXE_NOTE_VEILLE)
+            | Q(body__startswith='Report annulé par '),
+            kind=LeadActivity.Kind.NOTE, created_at__lte=jusqu_a)
+            .order_by('created_at', 'pk').values_list('body', 'created_at')):
+        lue = _LIGNES_DE_REPORT.fullmatch(corps or '')
+        if lue is None:
+            continue
+        if lue['annule'] is not None:
+            pile = piles.get(lue['annule'].strip())
+            if pile:
+                pile.pop()
+            continue
+        pile = piles.setdefault(
+            (lue['report'] or lue['veille'] or '').strip(), [])
+        note = lue['note_report'] or lue['note_veille']
+        # Un report sans note laisse celle d'avant sur l'étape.
+        pile.append((le, note) if note else (pile[-1] if pile else (le, '')))
+
+    def note_de(etape):
+        pile = piles.get(_libelle_d_historique(etape))
+        # Une étape plus ancienne du même nom a ses propres reports.
+        return pile[-1][1] if pile and pile[-1][0] >= etape.created_at else ''
+
+    return note_de
+
+
 def annuler_touche_relance(etape, user):
     """RLC1 — Annule une touche « Fait »/« Sautée » traitée par erreur.
 
     La touche redevient ``a_faire`` à SON échéance d'origine (``due_at``/
     ``due_date`` n'ont jamais bougé — seuls statut, note et traçabilité de
     clôture et l'issue saisie sont retirés), et les effets automatiques de son issue sont défaits
-    dans la mesure où le code les prouve défaisables :
+    dans la mesure où le code les prouve défaisables (L5S-266 : la note d'un
+    report d'avant le geste revient sur son étape) :
 
       * les touches ANNULÉES par l'arrêt de cadence que cette issue a
         déclenché (récepteur MRY9, ``traite_par`` NULL + motif en note)
@@ -808,14 +864,21 @@ def annuler_touche_relance(etape, user):
         # Les touches retirées du plan par l'ARRÊT de cadence déclenché par
         # cette issue : elles n'ont jamais été traitées par un humain
         # (`traite_par` NULL), leur motif vit en note — les deux repartent.
-        restaurees = lead.relance_etapes.filter(
+        # L5S-266 — la note d'un report d'avant le geste, elle, revient.
+        note_de_report = _notes_de_report(lead, etape.traite_le)
+        restaurees = list(lead.relance_etapes.filter(
             statut=RelanceEtape.Statut.ANNULEE,
             traite_le__gte=debut, traite_le__lte=fin,
-        ).exclude(q_chaine_retiree()).update(
-            statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
-        libelle = (etape.libelle or '').strip() or etape.get_canal_display()
+        ).exclude(q_chaine_retiree()))
+        for retiree in restaurees:
+            retiree.statut = RelanceEtape.Statut.A_FAIRE
+            retiree.note = note_de_report(retiree)
+            retiree.traite_le = None
+        RelanceEtape.objects.bulk_update(
+            restaurees, ['statut', 'note', 'traite_le'])
+        libelle = _libelle_d_historique(etape)
         etape.statut = RelanceEtape.Statut.A_FAIRE
-        etape.note = ''
+        etape.note = note_de_report(etape)
         etape.outcome = ''
         etape.traite_par = None
         etape.traite_le = None
@@ -833,7 +896,7 @@ def annuler_touche_relance(etape, user):
             f'à faire au {etape.due_date:%d/%m/%Y}.']
         if restaurees:
             morceaux.append(
-                f'{restaurees} étape(s) remise(s) à faire '
+                f'{len(restaurees)} étape(s) remise(s) à faire '
                 "(arrêt du suivi défait).")
         if supprimees:
             morceaux.append(
