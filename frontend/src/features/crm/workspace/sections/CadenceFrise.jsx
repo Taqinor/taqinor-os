@@ -327,7 +327,7 @@ export default function CadenceFrise({
         >
           {montrerPassees
             ? 'Masquer les touches passées'
-            : `Afficher les ${passees.length} touche(s) passée(s)`}
+            : passees.length > 1 ? `Afficher les ${passees.length} touches passées` : 'Afficher la touche passée'}
         </button>
       )}
       <ol className="flex flex-col gap-1" data-testid="cadence-frise" aria-label="Frise de cadence">

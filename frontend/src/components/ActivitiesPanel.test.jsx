@@ -50,6 +50,25 @@ describe('ActivitiesPanel (VX204)', () => {
   })
 })
 
+describe('ActivitiesPanel (L5F-216)', () => {
+  const activite = (id, extra = {}) => ({ id, done: false, state: 'planned', activity_type_nom: 'Appel', ...extra })
+
+  it.each([
+    [0, 'Aucune activité ouverte'], [1, '1 activité ouverte'], [2, '2 activités ouvertes'],
+  ])('%i activité(s) : le nombre est accordé en toutes lettres', async (n, attendu) => {
+    recordsApi.getActivities.mockResolvedValueOnce({ data: Array.from({ length: n }, (_, i) => activite(i + 1)) })
+    render(<ActivitiesPanel model="crm.lead" id={1} />)
+    expect(await screen.findByText(attendu)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('(s)')
+  })
+
+  it('l’échéance s’écrit en clair, jamais en 2027-01-01', async () => {
+    recordsApi.getActivities.mockResolvedValueOnce({ data: [activite(1, { due_date: '2027-01-01' })] })
+    render(<ActivitiesPanel model="crm.lead" id={1} />)
+    expect(await screen.findByText('échéance 1 janvier 2027')).toBeInTheDocument()
+  })
+})
+
 describe('ActivitiesPanel (AERR68)', () => {
   it('Supprimer puis Annuler : aucune suppression, la boîte nomme l’activité', async () => {
     recordsApi.deleteActivity.mockClear()

@@ -779,6 +779,7 @@ describe('LW22 — WhatsApp multi-devis', () => {
     const apercu = exempleContrat('crm', 'whatsapp_devis_apercu')
     whatsappDevisApercu.mockResolvedValue({ data: apercu })
     const btn = screen.getByRole('button', { name: /Envoyer par WhatsApp/ })
+    expect(btn).toHaveAttribute('title', 'Préparer le message WhatsApp pour le devis sélectionné')
     expect(btn).toBeEnabled()
     await user.click(btn)
     // QJR538 — l'aperçu passe par l'action SANS EFFET ; le commit n'est pas appelé.

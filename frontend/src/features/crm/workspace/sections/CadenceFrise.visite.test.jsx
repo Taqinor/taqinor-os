@@ -157,7 +157,7 @@ describe('VISCAD1 CadenceFrise — visites mêlées à la frise', () => {
     // Repliée par défaut : ni la ligne visite, ni son texte ne sont visibles
     // avant d'ouvrir l'historique.
     expect(screen.queryByTestId('cadence-frise-visite')).toBeNull()
-    const toggle = screen.getByRole('button', { name: /touche\(s\) passée\(s\)/ })
+    const toggle = screen.getByRole('button', { name: /(la touche|touches) passée/ })
     toggle.click()
     expect(await screen.findByTestId('cadence-frise-visite')).toBeInTheDocument()
   })

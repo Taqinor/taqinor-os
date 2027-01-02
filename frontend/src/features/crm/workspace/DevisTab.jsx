@@ -597,7 +597,8 @@ export default function DevisTab({
               ? 'Aucun numéro de téléphone'
               : !leadPhoneOk
                 ? 'Numéro invalide'
-                : 'Préparer le message WhatsApp pour le(s) devis sélectionné(s)'}
+                : wa.selected.length > 1 ? 'Préparer le message WhatsApp pour les devis sélectionnés'
+                  : 'Préparer le message WhatsApp pour le devis sélectionné'}
             onClick={envoyerWhatsApp}
           >
             {waBusy ? 'Préparation…' : '🟢'} Envoyer par WhatsApp{wa.selected.length > 0 ? ` (${wa.selected.length})` : ''}

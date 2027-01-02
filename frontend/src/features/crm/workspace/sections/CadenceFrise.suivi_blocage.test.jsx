@@ -124,7 +124,7 @@ describe('SUIVI-BLOCAGE — frise de la fiche', () => {
     render(<Fiche seulementActionnable appelOuvert onEtapes={onEtapes} />)
     await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
     expect(screen.getAllByTestId('cadence-frise-etape')).toHaveLength(1)
-    expect(screen.queryByText(/touche\(s\) passée\(s\)/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/(la touche|touches) passée/)).not.toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /Saisir l’issue de l’appel/ })).toBeInTheDocument()
     await waitFor(() => expect(onEtapes).toHaveBeenCalled())
     expect(onEtapes.mock.calls.at(-1)[0].map((e) => e.id)).toEqual([2])

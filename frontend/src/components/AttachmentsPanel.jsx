@@ -95,7 +95,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
         // Un seul fichier : message précis inchangé (comportement historique).
         setError(lastDetail ?? "Échec de l'envoi.")
       } else if (failures.length) {
-        setError(`${failures.length}/${list.length} fichier(s) non envoyés : ${failures.join(', ')}.`)
+        setError(`${failures.length > 1 ? `${failures.length} fichiers non envoyés` : '1 fichier non envoyé'} sur ${list.length} : ${failures.join(', ')}.`)
       }
     } finally {
       setBusy(false); setProgress(undefined); setUploadStep(null)
@@ -112,7 +112,9 @@ export default function AttachmentsPanel({ model, id, onChange }) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-sm font-medium text-foreground">
         <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
-        {items.length} pièce(s) jointe(s)
+        {/* Zéro : la liste dit déjà « Aucune pièce jointe. ». */}
+        {items.length === 0 ? 'Pièces jointes'
+          : `${items.length} ${items.length > 1 ? 'pièces jointes' : 'pièce jointe'}`}
       </div>
 
       <FileUpload
