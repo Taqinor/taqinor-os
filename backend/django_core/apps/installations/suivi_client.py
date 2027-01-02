@@ -57,7 +57,8 @@ LIBELLE_DEVIS = 'Devis accepté'
 
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
-        'conseiller', 'dossier_reseau', 'prochaine_nouvelle')
+        'conseiller', 'dossier_reseau', 'prochaine_nouvelle',
+        'pannes', 'panne_signalable')
 
 #: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
 NOUVELLE_D_ETAPE = {
@@ -488,8 +489,17 @@ def _equipe_montree(installation, pose, debut):
     return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
 
 
+def panne_signalable(installation):
+    """PT-35 — une panne se signale une fois l'installation mise en service."""
+    return Installation.canonical_statut(installation.statut) in (
+        Installation.Statut.INSTALLE, Installation.Statut.RECEPTIONNE,
+        Installation.Statut.CLOTURE)
+
+
 def suivi_client(installation):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
+    from apps.sav.signalement_client import pannes_du_client
+
     from .alerte_pose_depassee import raison_au_client
     from .confirmation_pose import confirmation_client
     from .dossier_reseau import dossier_du_client
@@ -544,5 +554,7 @@ def suivi_client(installation):
         'conseiller': _conseiller(installation),
         'dossier_reseau': dossier_du_client(installation),  # PT-14
         'prochaine_nouvelle': _iso(date_au_client(installation)),  # PT-12
+        'pannes': pannes_du_client(installation),  # PT-35
+        'panne_signalable': panne_signalable(installation),
     }
     return {cle: data[cle] for cle in CLES}

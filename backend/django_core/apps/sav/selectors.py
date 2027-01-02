@@ -956,11 +956,14 @@ def fil_client_du_ticket(company, client_id, ticket_id):
     # ASAV34 — l'auteur affiché au client est le nom d'intervenant (nom
     # complet, sinon la raison sociale), jamais l'identifiant de connexion.
     from apps.parametres.selectors import nom_intervenant
+
+    from .signalement_client import CHAMP_CLIENT
     return [{
         'id': entree.id,
         'body': entree.body or '',
         'created_at': entree.created_at,
-        'auteur': nom_intervenant(entree.user, company),
+        'auteur': ('Vous' if entree.field == CHAMP_CLIENT
+                   else nom_intervenant(entree.user, company)),
     } for entree in entrees]
 
 

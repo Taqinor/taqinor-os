@@ -17,6 +17,7 @@ import { dateHeureMaroc, formatNumber } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
+import PanneClient from '../../features/installations/client/PanneClient'
 import { titreOnglet } from '../../features/installations/client/titreOnglet'
 import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
 
@@ -90,7 +91,9 @@ export default function InterventionSuiviPublicPage() {
     return (
       <SuiviClient suivi={data.suivi_client}
         arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
-        onRepondre={repondre} />
+        onRepondre={repondre}>
+        <PanneClient token={token} suivi={data.suivi_client} />
+      </SuiviClient>
     )
   }
 

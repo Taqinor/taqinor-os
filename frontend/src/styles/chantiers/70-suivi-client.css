@@ -498,3 +498,18 @@
 .ch-suivi-espace .chantiers-v2.ch-suivi { min-height: 0; max-width: 560px; padding: 0; background: transparent; box-shadow: none; clip-path: none; }
 .ch-suivi-espace .chantiers-v2 .ch-suivi__contact { position: static; flex-wrap: wrap; margin: 0; border-radius: 16px; }
 @media (max-width: 430px) { .ch-suivi-espace .chantiers-v2 .ch-suivi__qui { flex: 1 0 100%; } }
+
+/* PT-35 — signaler une panne, et y répondre */
+.chantiers-v2 .ch-suivi__proposer-champ > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 14px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font: 500 16px/1.4 'Hanken Grotesk', system-ui, sans-serif;
+  resize: vertical;
+}
+.chantiers-v2 .ch-suivi__proposer-champ > input[type='file'] { height: auto; padding: 12px; font-size: 14px; }
+.chantiers-v2 .ch-suivi__panne { display: flex; flex-direction: column; gap: 10px; }

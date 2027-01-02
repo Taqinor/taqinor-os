@@ -131,7 +131,9 @@
       "telephone": "+212600000000"
     },
     "dossier_reseau": null,
-    "prochaine_nouvelle": "2026-12-16"
+    "prochaine_nouvelle": "2026-12-16",
+    "pannes": [],
+    "panne_signalable": false
   },
   "exemple_confirmation_confirmee": {
     "etat": "confirmee",

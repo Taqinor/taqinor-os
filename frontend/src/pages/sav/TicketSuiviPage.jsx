@@ -3,7 +3,8 @@
  * Route /suivi/:token — autonome (pas de layout ERP). Affiche uniquement le
  * statut public (référence, statut, date_modification) et, une fois le
  * ticket résolu/clôturé, propose l'enquête de satisfaction (CSAT, une seule
- * réponse par ticket). Jamais de prix, chatter ou information client —
+ * réponse par ticket). PT-35 : le fil du client (ses messages, ceux que le SAV
+ * lui adresse) et sa réponse. Jamais de prix, d'historique interne —
  * garanti côté serveur (voir apps/sav/public_views.py).
  */
 import { useEffect, useState } from 'react'
@@ -13,6 +14,7 @@ import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 import NoIndex from '../../components/NoIndex'
+import { EnvoiAvecPhoto } from '../../features/installations/client/PanneClient'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
@@ -52,6 +54,11 @@ export default function TicketSuiviPage() {
       })
     return () => { alive = false }
   }, [token])
+
+  const repondre = async (corps) => {
+    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, { suppressErrorToast: true })
+    setTicket((t) => ({ ...t, messages: r.data.messages }))
+  }
 
   const submitCsat = async (e) => {
     e.preventDefault()
@@ -102,6 +109,24 @@ export default function TicketSuiviPage() {
               Dernière mise à jour :{' '}
               {formatDateTime(ticket.date_modification)}
             </p>
+          )}
+
+          {ticket.messages?.length > 0 && (
+            <ol aria-label="Messages" className="flex flex-col gap-2">
+              {ticket.messages.map((m) => (
+                <li key={`${m.le}|${m.texte}`} className="rounded-lg border border-border p-3 text-sm">
+                  <span className="block text-muted-foreground">
+                    {m.du_client ? 'Vous' : m.auteur || 'Notre équipe'} · {formatDateTime(m.le)}
+                  </span>
+                  <span style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.texte}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {ticket.peut_repondre === true && (
+            <div className="chantiers-v2">
+              <EnvoiAvecPhoto champ="texte" question="Votre message" bouton="Envoyer" onEnvoyer={repondre} />
+            </div>
           )}
 
           {!ticket.annule && !ticket.fusionne_dans_reference

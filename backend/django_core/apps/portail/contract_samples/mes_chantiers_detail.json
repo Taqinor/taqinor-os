@@ -176,7 +176,9 @@
         "telephone": "+212600000000"
       },
       "dossier_reseau": null,
-      "prochaine_nouvelle": "2026-12-16"
+      "prochaine_nouvelle": "2026-12-16",
+    "pannes": [],
+    "panne_signalable": false
     }
   },
   "recette_pompage_regles": "AGR612 — additif : `recette_pompage` = le sous-objet `vue_portail` du contrat installations `recette_pompage.json` (sélecteur `installations.selectors.recette_pompage_portail`), `null` quand le chantier n'a pas de fiche de recette pompage. Jamais l'instrument, le technicien, un prix ni `prix_achat`.",
