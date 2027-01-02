@@ -2,7 +2,7 @@
 
 Pile de revue : écran `http://127.0.0.1:5251`, API `http://127.0.0.1:8041`, code `e778715c7` (tête de `origin/l5-ventes/lot2-defauts`), copie anonymisée. Santé de l'API : 200. Date du système : 01/01/2027. Les images sont dans `captures/`.
 
-Bilan : 11 tâches vues, 5 pas jouées, aucune fausse dans ce qui a été joué. Le rejeu a été arrêté sur demande du coordinateur avant ADNV2, ADNV6, ADNV37 et ADNV40.
+Bilan après deux passes : 15 tâches vues, 1 pas jouée (ATCH60, aucun écran), aucune fausse dans ce qui a été joué. La première passe s'est arrêtée avant ADNV2, ADNV6, ADNV37 et ADNV40 ; elles sont jouées dans la « Deuxième passe » en fin de fichier.
 
 ## Résultats par tâche
 
@@ -17,10 +17,10 @@ Bilan : 11 tâches vues, 5 pas jouées, aucune fausse dans ce qui a été joué.
 | ADNV36 | vu (API) | réponses API (dessous) |
 | ADNV5 | vu (API) | réponses API (dessous) |
 | ADNV33 | vu (API) | réponses API (dessous) |
-| ADNV2 | pas joué | |
-| ADNV6 | pas joué | état préparatoire seulement (dessous) |
-| ADNV37 | pas joué | |
-| ADNV40 | pas joué | |
+| ADNV2 | vu (API) | deuxième passe, réponses de `devis/auto` (dessous) |
+| ADNV6 | vu | `captures/adnv6-apercu-resynchro.png`, `captures/adnv6-devis-apres.png` |
+| ADNV37 | vu (API) | deuxième passe, réponses API (dessous) |
+| ADNV40 | vu | `captures/adnv40-passer-outre.png`, `captures/adnv40-apres-retour.png` |
 | ATCH60 | pas joué | aucun écran (note du lot) |
 
 ## Détail des preuves
@@ -82,8 +82,6 @@ Lead moyenne tension sans visite, drapeau envoyé dans `etude_params` : `replace
 
 ## Pas joué, et pourquoi
 
-- **ADNV2, ADNV37, ADNV40** : non commencés, rejeu arrêté sur demande du coordinateur.
-- **ADNV6** : seul l'état de départ a été préparé (devis à onduleur hybride et 10 kWh imposés, DEV-202701-0007, rattaché au calepinage 2395). Le geste (remplacer l'hybride, supprimer la batterie, resynchroniser) n'a pas été joué.
 - **ATCH60** : aucun écran.
 - **Assistant** (ADNV31, 34, 35, 36, 37) : le service IA est éteint sur cette pile ; les points d'accès ont été appelés directement.
 - **Phrase de départ « 5,12 kWh » et commercial à 9 × 5 kWh** : voir les limites d'ADNV39.
@@ -108,3 +106,27 @@ Lead moyenne tension sans visite, drapeau envoyé dans `etude_params` : `replace
 - 2806 : panneaux à 950, ligne Transport 3 000, recomposé à 1 puis version restaurée, batterie « avec » remplacée par 3 × 5 kWh.
 - Devis créés : 3007 à 3010 et 3012 à 3014 (DEV-202701-0001 à 0007). Leads créés : 4085, 4086.
 - Calepinage 2395 créé et rattaché à 3014 avec une dérogation électrique (motif « Rejeu ADNV6 »). Tentatives refusées sur 2385 et 2386 (une simulation a pu être lancée sur 2385, non vérifié).
+
+## Deuxième passe (02/01/2027)
+
+Même pile, code `0f9fc1a32`. Seules les quatre tâches restantes ont été jouées.
+
+| Tâche | Résultat | Preuve |
+|---|---|---|
+| ADNV2 | vu (API) | Article de rôle « rack_batterie_ht » sans rôle : `devis/auto` les_deux → 201, DEV-202701-0009, une seule option (onduleurs réseau, 1 243 500 TTC), alerte interne `OPTION_BATTERIE_PRIX_A_RENSEIGNER` « Option « avec batterie » non proposée — prix à renseigner : Rack et câblage de puissance... ». Rôle rétabli, nouveau lead : DEV-202701-0010, sans 1 243 500 et avec 2 461 000, avec boîtier × 2 et rack × 2. |
+| ADNV6 | vu | DEV-202701-0007 (composition imposée hybride 10 kW, 2 × 5 kWh ; ligne batterie déjà absente au départ) : hybride remplacé à l'écran par « Onduleur réseau 10kW », enregistré, puis « Resynchroniser le devis ». L'aperçu propose un hybride 5 kW et 1 × Dyness 5 kWh (48 500 → 54 800), donc la composition imposée n'est plus suivie. Après confirmation : mêmes lignes, total 54 800. `captures/adnv6-apercu-resynchro.png`, `captures/adnv6-devis-apres.png`. La confirmation a d'abord été refusée (409, terre à justifier) puis passée outre avec motif. |
+| ADNV37 | vu (API) | Compte limité à l'entité A (droits ventes), factures FAC-202611-0006 sur A et FAC-202611-0005 sur B. `assistant/factures/?q=` : celle de B → `total` 0, celle de A → `total` 1. `relance-whatsapp` sur la facture B → 404 « Facture introuvable. » ; sur la facture A → 200 avec le texte. |
+| ADNV40 | vu | Devis 0007 accepté, compte Directeur : « Revenir à cette version » → `replace-lines` 409 → « Passer outre en tant que directeur ? » → `replace-lines` 200 avec l'en-tête `x-taqinor-passe-outre`. Le devis reste accepté, 54 800 → 48 500, lignes réseau sans batterie. `captures/adnv40-passer-outre.png`, `captures/adnv40-apres-retour.png`. |
+
+Préparation d'ADNV2 : la copie n'avait ni boîtier ni rack haute tension au catalogue, et les fiches 2800 (batterie) et 2876 (hybride 30 kW) n'avaient pas les champs de série et de parallèle. Les prix du boîtier et du rack sont inventés pour le rejeu. La preuve est la réponse de l'API : l'alerte n'est pas montrée par une capture.
+
+Données modifiées pendant cette passe :
+- DEV-202701-0007 : onduleur remplacé, resynchronisé, accepté, puis version restaurée (48 500). Calepinage 2395 : scénario « avec batterie ».
+- Fiches techniques 2800 et 2876 complétées ; produits 23215 et 23216 créés (restent en place).
+- Leads 4087 à 4089 ; devis 3015 à 3017 (DEV-202701-0008 à 0010). DEV-202701-0009 a ensuite été mis à jour tout seul au catalogue (historique : « panneaux 371 → avec 455 / sans 371 (champ modifié : Catalogue) ») : il porte maintenant les deux options.
+- Entités 1 et 2 et rôle 3368 créés. Rôle du compte `anon_tech` et entité des factures 122 et 127 remis à leur état antérieur (entité vide supposée, non lue avant).
+
+Autres remarques (hors des quatre tâches) :
+- Après « Revenir à cette version » sur le devis accepté, l'écran affiche encore « Calepinage de ce devis à jour » et « Option avec batterie » alors que le devis restauré n'a plus de batterie, et que l'option acceptée était « avec batterie ».
+- L'historique des versions ne montre pas de ligne nouvelle pour l'état restauré (48 500) ; la plus récente (54 800) est l'état d'avant le retour.
+- Cette pile a répondu lentement en fin de passe (connexion 12 à 23 s, message « Le serveur met plus de temps que prévu à répondre » dans l'éditeur). Non attribué au lot.
