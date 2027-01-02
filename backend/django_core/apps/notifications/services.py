@@ -655,7 +655,9 @@ def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
         user, ligne['company'], ligne['event_type'], ligne['title'],
         ligne['body'], ligne['link'] or None, prefs,
         skip_email=ligne['sans_email'])
-    envois.garder(resultats, essais, recipient=user, **ligne)
+    reprise = envois.reprise_masquee(resultats, essais)
+    if reprise:
+        Notification.objects.create(recipient=user, **ligne, **reprise)
 
 
 def canaux_de(user, event_type):

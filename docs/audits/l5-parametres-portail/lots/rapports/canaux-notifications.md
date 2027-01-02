@@ -42,8 +42,8 @@ minutes, le client en redemande un.
 | Cloche coupée pour ce type | Une ligne masquée garde les reprises (1 h, 4 h), puis disparaît | RAE `test_cloche_coupee_la_reprise_reste_invisible`, `test_cloche_coupee_la_reprise_s_arrete` |
 | Serveur arrêté ou file perdue avant l'envoi | L'envoi dû est rattrapé après 15 min ; l'original, s'il arrive ensuite, ne part pas | RAE `test_un_envoi_jamais_parti_est_rattrape_sans_doublon` |
 | Serveur arrêté pendant l'envoi | Le message a pu partir : il n'est pas renvoyé, la ligne reste dans la cloche avec « envoi interrompu » | RAE `test_un_envoi_interrompu_ne_repart_pas` |
-| Service d'envoi muet | 10 secondes au plus par appareil ou e-mail, puis échec et reprise | Lu dans le code (`ATTENTE_RESEAU`), sans test |
-| Appareil désinscrit | Son abonnement est retiré | `tests.WebPushTests` |
+| Service d'envoi muet | 10 secondes au plus par appareil ou e-mail, puis échec et reprise | RAE `test_un_service_muet_est_abandonne_apres_dix_secondes` |
+| Appareil désinscrit | Son abonnement est retiré ; sans autre appareil, aucune reprise | RAE `test_un_appareil_desinscrit_est_retire_et_ne_se_reprend_pas` |
 
 **Avant ce passage** : une information ou un e-mail de sécurité raté n'était jamais retenté ; l'e-mail de sécurité raté ne
 laissait aucune trace ; un envoi perdu entre l'écriture et le départ ne repartait pas ; cloche coupée, une nuit interrompue

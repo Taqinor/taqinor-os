@@ -101,17 +101,19 @@ def reserver(ligne, canaux):
         pk=ligne.pk, envois={}).update(envois=pris))
 
 
-def garder(resultats, essais=0, **colonnes):
-    """Cloche coupée et aucun canal n'a porté la notification : une ligne
-    masquée en garde la reprise, sinon rien n'en resterait nulle part."""
+def reprise_masquee(resultats, essais=0):
+    """Cloche coupée et aucun canal n'a porté la notification : les colonnes
+    de la ligne masquée qui en garde la reprise ; ``None`` s'il n'y en a pas
+    à prévoir."""
     etats = [v[0] for v in resultats.values()]
     if PARTI in etats or ECHEC not in etats or essais >= len(PAUSES):
         return None
     maintenant = timezone.now()
-    return Notification.objects.create(
-        **colonnes, programmee_pour=maintenant + PAUSES[essais],
-        envois={'relais': {'etat': ECHEC, 'motif': '', 'essais': essais + 1,
-                           'le': maintenant.isoformat()}})
+    return {
+        'programmee_pour': maintenant + PAUSES[essais],
+        'envois': {'relais': {
+            'etat': ECHEC, 'motif': '', 'essais': essais + 1,
+            'le': maintenant.isoformat()}}}
 
 
 def _coupes(ligne):

@@ -358,3 +358,24 @@ class RepriseApresEchecTests(TestCase):
         self.push.side_effect = None
         self.assertEqual([self.passer(m) for m in (16, 17)], [1, 0])
         self.assertEqual((self.push.call_count, mail.outbox), (2, []))
+
+    def test_un_appareil_desinscrit_est_retire_et_ne_se_reprend_pas(self):
+        from pywebpush import WebPushException
+        self.regler(EventType.DEVIS_OPENED)
+        self.push.side_effect = WebPushException(
+            'parti', response=mock.Mock(status_code=410, text=''))
+        ligne = self.prevenir(EventType.DEVIS_OPENED)
+        self.assertFalse(PushSubscription.objects.exists())
+        ligne.refresh_from_db()
+        self.assertEqual(
+            (ligne.envois['push']['etat'], ligne.envois['push']['motif']),
+            ('non_envoye', 'aucun appareil activé'))
+        self.assertEqual(self.passer(16), 0)
+
+    def test_un_service_muet_est_abandonne_apres_dix_secondes(self):
+        connexion = self._remplacer('django.core.mail.get_connection')
+        self.regler(EventType.DEVIS_OPENED, email=True)
+        self.prevenir(EventType.DEVIS_OPENED)
+        self.assertEqual(
+            (self.push.call_args.kwargs['timeout'],
+             connexion.call_args.kwargs['timeout']), (10, 10))
