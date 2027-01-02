@@ -180,7 +180,7 @@ describe('Réglages d’argent selon le profil (D-CHL5-67, D-CHL5-69)', () => {
 
   it('Commercial responsable : remise et seuil lisibles, prix cible « réservé » et jamais renvoyé', async () => {
     updateProfile.mockResolvedValue({ data: PROFIL })
-    await ouvrir({ role_nom: 'Commercial responsable', permissions: COMMERCIAL }, 'Avancé',
+    await ouvrir({ role_nom: 'Commercial responsable', permissions: COMMERCIAL }, 'Calculs, chantiers et champs',
       { remise_max_pct: '12', discount_approval_threshold: '8' })
     expect(await screen.findByLabelText(AVANCE[2])).toHaveValue(12)
     expect(screen.getByLabelText(AVANCE[0])).toHaveValue(8)
@@ -192,7 +192,7 @@ describe('Réglages d’argent selon le profil (D-CHL5-67, D-CHL5-69)', () => {
   })
   it('Technicien responsable : « réservé » partout, variantes et prestations comprises', async () => {
     const auth = { role_nom: 'Technicien responsable', permissions: ['parametres_voir', 'installation_gerer'] }
-    await ouvrir(auth, 'Avancé')
+    await ouvrir(auth, 'Calculs, chantiers et champs')
     await screen.findByText(AVANCE[0])
     for (const l of AVANCE) expect(bloc(l)).toBe(`${l}réservé`)
     cleanup()
@@ -204,7 +204,7 @@ describe('Réglages d’argent selon le profil (D-CHL5-67, D-CHL5-69)', () => {
   })
   it('Technicien : les lignes n’existent pas', async () => {
     const auth = { role_nom: 'Technicien', permissions: ['parametres_voir', 'installation_gerer'] }
-    await ouvrir(auth, 'Avancé')
+    await ouvrir(auth, 'Calculs, chantiers et champs')
     await screen.findByText('Logique de devis (avancé)')
     for (const l of AVANCE) expect(screen.queryByText(l)).toBeNull()
     expect(screen.queryByText(/exige l'approbation/)).toBeNull()

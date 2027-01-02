@@ -59,7 +59,7 @@ describe('APAR39 — valeurs tapées telles quelles', () => {
 
   it('tarif ONEE 0 : part 0, jamais 1.75', async () => {
     const { container } = rendreParametresEntreprise()
-    const onee = await ouvrirOnglet(container, 'Avancé', 'onee_tarif_kwh')
+    const onee = await ouvrirOnglet(container, 'Calculs, chantiers et champs', 'onee_tarif_kwh')
     fireEvent.change(onee, { target: { name: 'onee_tarif_kwh', value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
