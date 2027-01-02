@@ -18,7 +18,6 @@ vi.mock('../../../api/portailApi', () => ({
         provisionnerAcces: vi.fn(),
         renvoyerIdentifiants: vi.fn(),
         lienAcces: vi.fn(),
-        regenererJeton: vi.fn(),
       },
     },
   },
@@ -58,18 +57,19 @@ describe('ComptesPortailAdmin — PACT96', () => {
   // complet ne s'obtient que par une action serveur journalisée.
   // Le fixture garde volontairement un `token_acces` (charge utile périmée ou
   // hostile) pour prouver que l'écran ne le rend JAMAIS, même s'il lui arrive.
-  it('affiche la liste des comptes avec email, aperçu du jeton et statut actif', async () => {
+  it('affiche la liste des comptes avec email, accès ouvert, sans aucun code technique', async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({
       data: enveloppe([{
         id: 1, client: 12, client_nom: 'Omar Tazi', email: 'client@exemple.ma',
-        token_acces: 'tok-abc123', token_apercu: '••••c123',
+        identifiant: 'client@exemple.ma', token_acces: 'tok-abc123', token_apercu: '••••c123',
         actif: true, derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z',
       }]),
     })
     renderPage(<ComptesPortailAdmin />)
     await waitFor(() => expect(
       screen.getAllByText('client@exemple.ma').length).toBeGreaterThan(0))
-    expect(screen.getAllByText('••••c123').length).toBeGreaterThan(0)
+    expect(screen.queryByText('••••c123')).toBeNull()
+    expect(screen.getAllByText('Ouvert').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Omar Tazi').length).toBeGreaterThan(0)
     // Statut actif : la bascule est rendue et cochée.
     expect(screen.getAllByRole('switch')[0]).toBeChecked()
@@ -84,23 +84,39 @@ describe('ComptesPortailAdmin — PACT96', () => {
     expect((await screen.findAllByText('Aucun compte portail')).length).toBeGreaterThan(0)
   })
 
-  it('crée un compte pour le client choisi', async () => {
+  it('PT-47 — ouvre l’accès du client choisi dans la foulée, après confirmation', async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({ data: enveloppe([]) })
-    crmApi.getClients.mockResolvedValue({ data: [{ id: 5, nom: 'ACME Solaire' }] })
-    portailApi.admin.comptes.creer.mockResolvedValue({ data: {} })
+    crmApi.getClients.mockResolvedValue({ data: [{ id: 5, nom: 'Alaoui', prenom: 'Nadia', email: 'n@x.ma' }, { id: 6, nom: 'Alaoui', prenom: 'Omar', telephone: '+212600000000' }] })
+    portailApi.admin.comptes.creer.mockResolvedValue({ data: { id: 31, client: 5, client_nom: 'ACME Solaire', actif: true, identifiant: '' } })
+    portailApi.admin.comptes.provisionnerAcces.mockResolvedValue({ data: { username: 'acme', email_envoye: true, detail: 'Accès portail créé.' } })
     const user = userEvent.setup()
     renderPage(<ComptesPortailAdmin />)
     await user.click(await screen.findByRole('combobox', { name: 'Client' }))
-    await user.click(await screen.findByRole('option', { name: 'ACME Solaire' }))
-    await user.click(screen.getAllByRole('button', { name: /Créer un compte/ })[0])
+    expect(await screen.findByRole('option', { name: 'Omar Alaoui — +212600000000' })).toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: 'Nadia Alaoui — n@x.ma' }))
+    await user.click(screen.getAllByRole('button', { name: 'Ouvrir un accès' })[0])
     await waitFor(() => expect(portailApi.admin.comptes.creer)
       .toHaveBeenCalledWith({ client: '5' }))
+    await confirmer('Ouvrir l’accès')
+    await waitFor(() => expect(portailApi.admin.comptes.provisionnerAcces).toHaveBeenCalledWith(31))
+  })
+
+  it('PT-47 — une ligne sans identifiant dit « Pas encore ouvert », sans interrupteur allumé', async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({
+      data: enveloppe([{ id: 3, client: 9, email: 'a@b.ma', identifiant: '', actif: true }]),
+    })
+    renderPage(<ComptesPortailAdmin />)
+    expect((await screen.findAllByText('Pas encore ouvert')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Ouvrir l'accès/ }).length).toBeGreaterThan(0)
+    // PT-48 — aucun mot de la machine.
+    expect(document.body.textContent).not.toMatch(/jeton|serveur|hérité|provisionn/i)
   })
 
   it('révoque un compte actif via la bascule (jamais de filtrage client)', async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 3, client: 9, email: 'a@b.ma', token_acces: 'tok-xyz',
+        id: 3, client: 9, email: 'a@b.ma', identifiant: 'a@b.ma', token_acces: 'tok-xyz',
         actif: true, derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z',
       }]),
     })
@@ -115,7 +131,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
 
   it('PT-20 — un premier appui sur « Révoquer » ne change rien : la confirmation nomme la personne', async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({
-      data: enveloppe([{ id: 3, client: 9, client_nom: 'Omar Tazi', email: 'a@b.ma', actif: true }]),
+      data: enveloppe([{ id: 3, client: 9, client_nom: 'Omar Tazi', email: 'a@b.ma', identifiant: 'a@b.ma', actif: true }]),
     })
     renderPage(<ComptesPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('a@b.ma').length).toBeGreaterThan(0))
@@ -138,29 +154,12 @@ describe('ComptesPortailAdmin — PACT96', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('PT-21 — « Régénérer » dit son effet et attend un second appui', async () => {
-    portailApi.admin.comptes.liste.mockResolvedValue({
-      data: enveloppe([{ id: 6, client: 9, client_nom: 'Omar Tazi', email: 'a@b.ma', actif: true }]),
-    })
-    portailApi.admin.comptes.regenererJeton.mockResolvedValue({ data: {} })
-    renderPage(<ComptesPortailAdmin />)
-    await waitFor(() => expect(screen.getAllByText('a@b.ma').length).toBeGreaterThan(0))
-    fireEvent.click(screen.getAllByRole('button', { name: /Régénérer le jeton de a@b\.ma/ })[0])
-    const dialogue = await screen.findByRole('alertdialog')
-    expect(dialogue).toHaveTextContent('Omar Tazi')
-    expect(dialogue).toHaveTextContent(/L'ancien jeton cesse aussitôt de fonctionner/)
-    expect(dialogue).toHaveTextContent(/continue de se connecter avec son identifiant et son mot de passe/)
-    expect(portailApi.admin.comptes.regenererJeton).not.toHaveBeenCalled()
-    await confirmer('Régénérer')
-    await waitFor(() => expect(portailApi.admin.comptes.regenererJeton).toHaveBeenCalledWith(6))
-  })
-
   it("ADRG97 — hors administrateur, l'interrupteur d'un compte révoqué est grisé", async () => {
     etatAdmin.admin = false
     portailApi.admin.comptes.liste.mockResolvedValue({
       data: enveloppe([
         { id: 4, client: 14, email: 'revoque@exemple.ma', actif: false },
-        { id: 5, client: 15, email: 'actif@exemple.ma', actif: true },
+        { id: 5, client: 15, email: 'actif@exemple.ma', identifiant: 'actif@exemple.ma', actif: true },
       ]),
     })
     renderPage(<ComptesPortailAdmin />)
@@ -183,7 +182,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
     })
     renderPage(<ComptesPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('c@d.ma').length).toBeGreaterThan(0))
-    fireEvent.click(screen.getAllByRole('button', { name: /Provisionner l'accès/ })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /Ouvrir l'accès/ })[0])
     await confirmer('Ouvrir l’accès')
     await waitFor(() => expect(portailApi.admin.comptes.provisionnerAcces).toHaveBeenCalledWith(7))
     expect(await screen.findByText('Accès portail créé — mot de passe temporaire envoyé par email.')).toBeTruthy()
@@ -203,7 +202,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
     } })
     const succes = vi.spyOn(toast, 'success')
     renderPage(<ComptesPortailAdmin />)
-    fireEvent.click((await screen.findAllByRole('button', { name: /Provisionner l'accès/ }))[0])
+    fireEvent.click((await screen.findAllByRole('button', { name: /Ouvrir l'accès/ }))[0])
     await confirmer('Ouvrir l’accès')
     const echec = await screen.findByRole('alert')
     expect(echec.textContent).toContain('identifiants non envoyés')
@@ -234,7 +233,7 @@ describe("ZB-3 — aucun lien n'ouvre l'accès : l'écran dit comment le client 
     await waitFor(() => expect(screen.getAllByText('e@f.ma').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /Copier le lien/ })).toBeNull()
     expect(document.body.textContent).toContain(
-      'lui envoie par e-mail son identifiant et un mot de passe')
+      'il reçoit par e-mail son identifiant et un mot de passe temporaire')
     expect(document.body.textContent).not.toContain('invalide l\'ancien lien')
     await user.click(screen.getAllByRole('button', {
       name: "Copier l'adresse de connexion pour e@f.ma",
@@ -293,7 +292,7 @@ describe('ADOC32 — toutes les pages des comptes portail', () => {
     portailApi.admin.comptes.liste.mockImplementation(pagine(57, (n) => {
       const id = 58 - n
       return {
-        id, client: 100 + id, email: `c${id}@x.ma`, token_apercu: '••••0000',
+        id, client: 100 + id, email: `c${id}@x.ma`, identifiant: `c${id}@x.ma`,
         actif: !revoques.has(id), derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z',
       }
     }))

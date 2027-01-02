@@ -102,10 +102,8 @@ export default function PaiementsFacturePortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Intentions de paiement en ligne (virement ou carte CMI) initiées
-        depuis le portail client. « Rapprocher » confirme la réception d'un
-        virement et marque le paiement Payé — la seule action que le serveur
-        propose.
+        Les paiements que les clients ont annoncés depuis leur espace. Quand
+        un virement est arrivé en banque, « Rapprocher » le marque Payé.
       </p>
 
       <div className="flex items-center gap-2">
@@ -129,7 +127,7 @@ export default function PaiementsFacturePortailAdmin() {
                            erreur="Les paiements n'ont pas pu être chargés. Réessayez.">
         {rows.length === 0 ? (
           <EmptyState icon={Banknote} title="Aucun paiement"
-                      description="Aucune intention de paiement pour ce filtre." />
+                      description="Aucun paiement pour ce filtre." />
         ) : (
           <DataTable data={rows} columns={columns} getRowId={(r) => r.id}
                      searchable={false} exportName="paiements-facture-portail"

@@ -41,9 +41,8 @@ export default function PortailAdminPage() {
             Portail client — Administration
           </h1>
           <p className="text-sm text-muted-foreground">
-            Comptes d'accès, preuves d'acceptation de devis, paiements en
-            ligne, documents client, jalons de chantier et demandes de ticket
-            SAV reçus depuis le portail self-service client.
+            Ouvrez ou retirez l'accès d'un client à son espace, et traitez ce
+            qu'il y fait : devis signés, paiements, documents, demandes.
           </p>
         </header>
 

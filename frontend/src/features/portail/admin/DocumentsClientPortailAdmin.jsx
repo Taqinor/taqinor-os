@@ -80,7 +80,7 @@ export default function DocumentsClientPortailAdmin() {
         </a>
       ) : '—'),
     },
-    { id: 'ged', header: 'GED', width: 90, accessor: (r) => (r.document_ged ? 'Classé' : '—') },
+    { id: 'ged', header: 'Documents', width: 90, accessor: (r) => (r.document_ged ? 'Classé' : '—') },
     {
       id: 'traite', header: 'Statut', width: 110, sortable: false,
       cell: (_v, row) => (
@@ -104,10 +104,9 @@ export default function DocumentsClientPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Documents déposés par le client depuis le portail (factures ONEE,
-        plans…), intégrés automatiquement en GED. « Marquer traité » signale
-        qu'un document a été intégré à l'étude — le dépôt lui-même reste hors
-        périmètre de cet écran (aucun formulaire de dépôt côté ERP).
+        Les documents que les clients ont envoyés depuis leur espace (factures
+        d'électricité, plans…). Ils sont déjà rangés dans Documents. « Marquer
+        traité » quand vous en avez tenu compte dans l'étude.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}

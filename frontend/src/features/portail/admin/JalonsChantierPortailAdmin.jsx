@@ -84,7 +84,7 @@ export default function JalonsChantierPortailAdmin() {
     description: 'Il disparaît aussi de l’espace du client. Cette suppression est définitive.',
   })) && agir(
     row, () => portailApi.admin.jalonsChantier.supprimer(row.id),
-    'Jalon hérité supprimé', 'Suppression impossible.')
+    'Jalon supprimé', 'Suppression impossible.')
 
   const enregistrer = async (row) => {
     if (!edit?.libelle?.trim()) return
@@ -109,7 +109,6 @@ export default function JalonsChantierPortailAdmin() {
                onChange={(e) => setEdit((s) => ({ ...s, libelle: e.target.value }))} />
       ) : row.libelle),
     },
-    { id: 'ordre', header: 'Ordre', width: 70, accessor: (r) => r.ordre },
     {
       id: 'atteint', header: 'Statut', width: 130, sortable: false,
       cell: (_v, row) => (enEdition(row) ? (
@@ -130,8 +129,8 @@ export default function JalonsChantierPortailAdmin() {
       ) : dateDuJalon(row)),
     },
     {
-      id: 'origine', header: 'Origine', width: 110, sortable: false,
-      accessor: (r) => (r.cle_phase ? 'Chantier' : 'Hérité'),
+      id: 'origine', header: 'Origine', width: 150, sortable: false,
+      accessor: (r) => (r.cle_phase ? 'Suivi du chantier' : 'Saisi à la main'),
     },
     {
       id: 'actions', header: '', width: 320, pinned: 'right', sortable: false, searchable: false, hideable: false,
@@ -181,11 +180,10 @@ export default function JalonsChantierPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Timeline d'avancement vue par le client, synchronisée depuis le
-        chantier. Les jalons ne se créent pas ici : « Corriger » rectifie un
-        libellé, une date ou le statut (correction tracée au Journal) ;
-        seuls les jalons hérités, saisis à la main avant la synchronisation,
-        peuvent être supprimés.
+        Les étapes que le client voit avancer dans son espace. Elles suivent
+        le chantier toutes seules : corrigez ici un nom, une date ou un statut
+        faux (le changement est noté au Journal). Seule une étape saisie à la
+        main peut être supprimée.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}
