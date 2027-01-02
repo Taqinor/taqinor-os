@@ -12,8 +12,11 @@ Vraies vues de gestion (JWT), vraie authentification par clé, vraie base.
 Run :
     python manage.py test apps.publicapi.tests_aana_cles_test -v2
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -165,6 +168,30 @@ class CleDUnCompteDesactiveTest(TestCase):
         self.assertEqual(APIClient().post(
             '/api/public/v1/oauth/token/', corps, format='json').status_code,
             401)
+
+    def test_la_fin_d_acces_de_l_auteur_coupe_sa_cle(self):
+        """TR-76 — le dernier jour passé vaut désactivation, ici aussi."""
+        _, brute = self._cle(self.parti)
+        url = f'/api/public/v1/exports/leads.csv?token={brute}'
+        hier = timezone.localdate() - timedelta(days=1)
+        for fin, attendu in ((timezone.localdate(), 200), (hier, 401)):
+            User.objects.filter(pk=self.parti.pk).update(acces_jusquau=fin)
+            with self.subTest(attendu=attendu):
+                self.assertEqual(_cle_api(brute).get(
+                    '/api/public/v1/leads/').status_code, attendu)
+                self.assertEqual(APIClient().get(url).status_code, attendu)
+
+    def test_un_role_reduit_ou_un_mot_de_passe_change_laisse_la_cle(self):
+        """La clé est celle de la société : elle garde les portées de sa
+        création, jamais plus ; un administrateur la révoque à la main."""
+        _, brute = self._cle(self.parti)
+        self.parti.role_legacy = 'normal'
+        self.parti.set_password('Toiture-solaire-2028')
+        self.parti.save()
+        self.assertEqual(
+            _cle_api(brute).get('/api/public/v1/leads/').status_code, 200)
+        self.assertIn(
+            _session(self.parti).get(URL_CLES).status_code, (401, 403))
 
     def _statut(self, statut):
         self.co.statut, self.co.actif = statut, statut == Company.STATUT_ACTIF
