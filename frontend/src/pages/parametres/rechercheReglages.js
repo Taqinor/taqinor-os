@@ -191,7 +191,7 @@ export const SETTINGS_SEARCH_INDEX = [
     [bloc('Services optionnels (OCR / transcription / IA photo)'), 'Services optionnels (OCR, IA photo)', 'ocr, transcription, ia, lecture automatique'],
   ] },
   { tab: 'securite_compte', mots: 'sécurité du compte, connexion', reglages: [
-    [libre('Mot de passe actuel'), 'Mot de passe', 'changer mon mot de passe, mdp'],
+    ['#mdp-actuel', 'Mot de passe', 'changer mon mot de passe, mdp'],
     [bloc('Double vérification'), 'Double vérification', '2fa, double authentification, double facteur, code à 6 chiffres'],
     [bloc('Mes appareils'), 'Mes appareils', 'appareils connectés, sessions ouvertes'],
   ] },

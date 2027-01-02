@@ -311,7 +311,7 @@ export default function DevisSection({
             })}
           </div>
           {accesMontant === 'reserve' && (
-            <div id="prestations-ci" className="mt-4 grid gap-2.5">
+            <div id="prestations-ci" tabIndex={-1} className="mt-4 grid gap-2.5">
               <ChampMontant label="Prestations commerce et industrie" />
               <ChampMontant label="Contrôle interne du prix au kWc (commerce et industrie)" />
             </div>
@@ -320,7 +320,7 @@ export default function DevisSection({
           {/* CIQ106 — « Prestations C&I » : une ligne par prestation (fixe,
               par kWc, par panneau, source, date). Champ vide = « prix à
               renseigner », aucune valeur suggérée ; saisie libre step="any". */}
-          <div id="prestations-ci" className="mb-1 mt-4 text-xs font-semibold text-foreground">
+          <div id="prestations-ci" tabIndex={-1} className="mb-1 mt-4 text-xs font-semibold text-foreground">
             Prestations commerce et industrie
           </div>
           <p className="mb-2 text-[11px] text-muted-foreground">
