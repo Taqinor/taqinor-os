@@ -29,6 +29,10 @@ import {
 
 const formatDateHeure = (iso) => formatDateTime(iso)
 
+// Question K (fondateur, 02/01/2027) — aucun accès « sans montants » : le lien de suivi suffit.
+const MONTANTS = "L'espace client montre les montants des devis et des factures, aussi aux collègues que le client y invite. "
+  + 'Pour un contact qui ne doit pas les voir, envoyez seulement le lien de suivi du chantier.'
+
 // La personne telle que les confirmations la nomment.
 const nommer = (row) => [row.client_nom, row.email].filter(Boolean).join(' — ') || 'ce client'
 
@@ -170,7 +174,7 @@ export default function ComptesPortailAdmin() {
 
   const confirmerOuverture = (row) => confirm({
     title: `Ouvrir l'accès de ${nommer(row)} ?`,
-    description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche.',
+    description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche. ' + MONTANTS,
     confirmLabel: 'Ouvrir l’accès',
     destructive: false,
   })
@@ -304,6 +308,7 @@ export default function ComptesPortailAdmin() {
         identifiant et un mot de passe temporaire. Si l'e-mail ne part pas,
         l'écran le dit et propose de le renvoyer. L'interrupteur « Accès »
         ferme tout de suite l'espace du client, même s'il est connecté.
+        {` ${MONTANTS}`}
         {!estAdmin && ' Ouvrir ou rouvrir un accès, renvoyer les identifiants et copier l\'adresse sont réservés à un administrateur ; vous pouvez fermer un accès.'}
       </p>
 

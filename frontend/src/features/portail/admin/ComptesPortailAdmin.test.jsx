@@ -82,6 +82,8 @@ describe('ComptesPortailAdmin — PACT96', () => {
     await user.click(screen.getAllByRole('button', { name: 'Ouvrir un accès' })[0])
     // F2 — la question est posée, rien n'est encore écrit.
     await screen.findByText(/Ouvrir l'accès de Nadia Alaoui — n@x.ma/)
+    // Question K — dit sur l'écran et dans la question : qui ne doit pas voir les montants reçoit le lien de suivi.
+    expect(screen.getAllByText(/montre les montants .* seulement le lien de suivi du chantier\./)).toHaveLength(2)
     expect(portailApi.admin.comptes.ouvrirAcces).not.toHaveBeenCalled()
     await confirmer('Ouvrir l’accès')
     // N2 — l'attente se voit, et un second appui ne peut rien envoyer.
