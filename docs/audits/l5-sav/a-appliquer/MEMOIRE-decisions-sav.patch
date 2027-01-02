@@ -33,13 +33,13 @@ index 0000000000..0cfe8e1816
 +  (rouverte, rendez-vous posé, déplacé, annulé) ne sont pas écrits : réglage vide = rien n'est proposé.**
 +- **Page de suivi (D2)** : étapes, date, raison d'une attente, notre téléphone ; lien mort 90 jours après la clôture ;
 +  page du QR = type d'appareil seulement ; rien de promis sur la garantie.
-+- **Qui paie (D3)** : matériel, main-d'œuvre, déplacement calculés ; un responsable lève « à confirmer », avec un motif.
++- **Qui paie (D3)** : matériel, main-d'œuvre, déplacement calculés ; un responsable lève « à confirmer », avec un motif ; d'ici là, ni facture ni devis (02/01).
 +- **Attente (D5)** : motif et date de retour ; le délai court toujours, sauf quand on attend le client.
 +- **Deux dates de garantie (D17)** : envers le client, par le fabricant ; inconnue = « à confirmer ».
 +- **Délais par marque (D4)** : réglage vide, rempli avec les papiers de son distributeur ; rien de prérempli du web.
 +- **Affectation automatique (D16)** : seulement les demandes d'un client (bureau, QR, e-mail, WhatsApp).
-+- **Technicien (D7, D8, D22)** : saisit relevés et arrêts ; lit contrats et retours sans les prix ; lit les appareils des
-+  chantiers de ses tickets.
++- **Technicien (D7, D8, D22)** : saisit relevés et arrêts ; lit sans les prix les contrats et retours de SON ÉQUIPE (02/01)
++  et les appareils des chantiers de ses tickets.
 +- **Reste (D6, D9 à D15, D19, D21)** : fiche d'entretien courte ; alarme résolue à la main ; main-d'œuvre « à chiffrer » ;
 +  brouillon gardé sur le téléphone ; paliers d'escalade parqués ; pas de commission liée aux tickets ; engagement SAV
 +  mesuré trois mois avant d'être affiché ; une panne après la pose n'est pas une récidive ; reçu daté à la prise et au

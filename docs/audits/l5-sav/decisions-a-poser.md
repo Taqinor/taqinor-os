@@ -54,6 +54,12 @@ ClotureTel, Equipement, D2, D17) et a transmis ses réponses ; elles n'ont pas �
 | D22 | (1) Oui, en lecture, pour les chantiers des tickets qui lui sont affectés |
 | D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D19, D21 | (1) pour les douze, « Yes, all twelve ». La question lui disait que D19 touche la loi 31-08, art. 73, à confirmer par un professionnel ; l'ERP ne dit rien de la loi |
 
+### Précisions répondues par Reda le 02/01/2027, dans la fenêtre du poste
+| Sujet | Réponse | Ce qui en découle |
+|---|---|---|
+| D3, portée du « à confirmer » | « Yes, refuse until decided (Recommended) » | Ni facture automatique ni devis de réparation tant qu'une ligne est « à confirmer », pour personne |
+| D7, D8, D22, portée du technicien | « Readings yes, contracts of his team only (Recommended) » | Il saisit relevés et arrêts sur l'appareil de son ticket ; il ne lit que les contrats et retours fabricant des chantiers de son équipe, toujours sans prix |
+
 ## Ce que le fondateur seul peut fournir
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).
 - Le texte des quatre autres messages : demande rouverte, rendez-vous posé, déplacé, annulé (D18).
