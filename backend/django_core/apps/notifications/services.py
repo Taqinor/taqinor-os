@@ -200,20 +200,22 @@ def _dispatch_email(user, title, body, **pied):
     """Diffuse une notification par email via le backend Django configuré.
 
     NO-OP silencieux si l'email n'est pas configuré ou si l'utilisateur n'a pas
-    d'adresse. Best-effort : jamais d'exception remontée.
+    d'adresse. Best-effort : jamais d'exception remontée. ``None`` : la demande
+    était transmise quand la réponse a manqué, l'e-mail a pu partir.
 
     VX76 — le corps texte reste le corps MIME principal (repli ``text/plain``
     inchangé) ; une alternative ``text/html`` brandée (wrapper logo/en-tête
     navy/pied) est ajoutée quand le rendu réussit — additif, jamais cassant."""
     dest = (getattr(user, 'email', '') or '').strip()
-    if not dest or not _is_email_configured():
+    from .silence import a_pu_partir, est_muet, noter_panne
+    if not dest or not _is_email_configured() or est_muet('email'):
         return False
     try:
         from django.conf import settings
         from django.core.mail import EmailMultiAlternatives, get_connection
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@erp.local'
         connection = get_connection(
-            fail_silently=True, timeout=ATTENTE_RESEAU)
+            fail_silently=False, timeout=ATTENTE_RESEAU)
         objet, corps = pour_l_email(title, body)
         msg = EmailMultiAlternatives(
             subject=objet, body=corps + _pied_en_texte(**pied),
@@ -226,10 +228,12 @@ def _dispatch_email(user, title, body, **pied):
             msg.attach_alternative(html, 'text/html')
         # APAR19 — le VRAI résultat du backend (nombre de messages remis ;
         # 0 quand l'envoi échoue en ``fail_silently``), plus un True d'office.
-        return bool(msg.send(fail_silently=True))
-    except Exception as exc:  # pragma: no cover - dépend du backend réel
-        logger.warning('Notification email échouée vers %s : %s', dest, exc)
-        return False
+        return bool(msg.send())
+    except Exception as exc:  # noqa: BLE001 — l'appelant lit le résultat (D-ENF22-BLE001)
+        logger.warning('Notification email échouée (compte %s) : %s',
+                       getattr(user, 'pk', None), type(exc).__name__)
+        noter_panne('email', exc)
+        return None if a_pu_partir(exc) else False
 
 
 def _whatsapp_link(user, title, body):
@@ -341,6 +345,8 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
     signé COURT-VÉCU par action (24 h, ``approval_tokens`` — jamais un jeton
     générique réutilisable pour une autre décision) : le service worker peut
     poster la décision directement depuis la notification, sans ouvrir l'app."""
+    from .silence import (
+        adresse_push, adresse_push_connue, est_muet, noter_panne)
     if not _is_webpush_configured():
         return 0
     try:
@@ -348,7 +354,7 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
         subs = PushSubscription.objects.filter(user=user)
         if essai:  # NT-43 — l'essai ne vise que l'appareil qui le demande
             subs = subs.filter(endpoint=essai)
-        subs = list(subs)
+        subs = [s for s in subs if adresse_push_connue(s.endpoint)]
     except Exception as exc:  # pragma: no cover - défensif
         logger.warning('Chargement des abonnements push échoué : %s', exc)
         return 0
@@ -415,6 +421,9 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
 
     sent = 0
     for sub in subs:
+        service = adresse_push(sub.endpoint)
+        if est_muet(service):
+            continue
         try:
             webpush(
                 subscription_info=sub.as_subscription_info(),
@@ -434,8 +443,9 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
                     logger.warning("dispatch webpush : échec ignoré, comportement dégradé", exc_info=True)
             else:
                 logger.warning('Web push échoué (sub %s) : %s', sub.pk, exc)
-        except Exception as exc:  # pragma: no cover - défensif
+        except Exception as exc:  # noqa: BLE001 — un appareil n'arrête pas les autres (D-ENF22-BLE001)
             logger.warning('Web push échoué (sub %s) : %s', sub.pk, exc)
+            noter_panne(service, exc)
     return sent
 
 
@@ -582,15 +592,17 @@ def notify_many(recipients, event_type, title, body='', link=None, company=None,
     Appelle `notify()` pour chaque utilisateur. Best-effort par destinataire :
     une erreur sur l'un n'interrompt pas les suivants. `reason` (VX212(a)) —
     transmise telle quelle à chaque `notify()`, comme `objet`/`phrase`."""
+    from .silence import en_nombre
     created = []
-    for user in recipients:
-        try:
-            n = notify(user, event_type, title, body=body, link=link,
-                       company=company, reason=reason, **ligne)
-            if n is not None:
-                created.append(n)
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('notify_many: notification échouée vers %s : %s', user, exc)
+    with en_nombre():
+        for user in recipients:
+            try:
+                n = notify(user, event_type, title, body=body, link=link,
+                           company=company, reason=reason, **ligne)
+                if n is not None:
+                    created.append(n)
+            except Exception as exc:  # pragma: no cover - défensif
+                logger.warning('notify_many: notification échouée vers %s : %s', user, exc)
     return created
 
 
@@ -881,7 +893,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
                 instance=created)
 
     emise(created, ligne_cloche)
-    if attendre(created):  # NT-28
+    if attendre(created, not (approval_action or badge) and prefs):  # NT-28
         return created
     # Diffusions hors-app : best-effort, chacune isolée. APAR18 — DIFFÉRÉES
     # au commit de la transaction de l'émetteur : une notification émise dans
@@ -946,12 +958,13 @@ def _livrer_differee(pk, maintenant):
              .filter(pk=pk, programmee_pour__isnull=False).first())
     if ligne is None:
         return False
-    from .droits import compte_dans
+    from .droits import compte_dans, peut_voir
     from .envois import A_TOUTE_HEURE
     company, event_type = ligne.company, ligne.event_type
     user = compte_dans(ligne.recipient, company)
     from .module_gating import event_module_disabled
-    if event_module_disabled(event_type, company):
+    if event_module_disabled(event_type, company) or not peut_voir(
+            user, event_type, ligne.link):  # le droit a pu être retiré entre-temps
         ligne.delete()
         return False
     prefs = resolve_prefs(user, event_type)
@@ -1406,10 +1419,23 @@ def publish_annonce(annonce, *, now=None):
     marque `publiee=True` + `date_publication_effective`.
 
     Sans effet si déjà publiée. Best-effort : notifier chaque destinataire est
-    isolé (une erreur n'empêche pas les suivants ni la publication elle-même)."""
-    if annonce.publiee:
-        return annonce
+    isolé (une erreur n'empêche pas les suivants ni la publication elle-même).
+    Un double clic ne prévient qu'une fois ; une coupure en route annule tout,
+    donc republier ne prévient personne deux fois."""
+    from .silence import en_nombre
     now = now or timezone.now()
+    with transaction.atomic(), en_nombre():
+        if not type(annonce).objects.filter(
+                pk=annonce.pk, publiee=False).update(
+                publiee=True, date_publication_effective=now):
+            return annonce
+        _prevenir_de(annonce)
+    annonce.publiee = True
+    annonce.date_publication_effective = now
+    return annonce
+
+
+def _prevenir_de(annonce):
     recipients = annonce_recipients(annonce)
     # WIR177 — route REELLE de l'ecran destinataire : `/annonces` avec le
     # motif `?annonce=<pk>` que la page lit pour deplier l'annonce visee.
@@ -1423,10 +1449,6 @@ def publish_annonce(annonce, *, now=None):
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('publish_annonce: notify échoué (user %s) : %s',
                            getattr(user, 'pk', None), exc)
-    annonce.publiee = True
-    annonce.date_publication_effective = now
-    annonce.save(update_fields=['publiee', 'date_publication_effective'])
-    return annonce
 
 
 # =============================================================================
@@ -1848,7 +1870,8 @@ def appareil_connu(user, endpoint):
     """NT-29 — cet appareil recevrait-il un push ? Comme à l'envoi : par
     personne, quelle que soit la société ouverte."""
     from .models import PushSubscription
-    return bool(endpoint) and PushSubscription.objects.filter(
+    from .silence import adresse_push_connue
+    return adresse_push_connue(endpoint) and PushSubscription.objects.filter(
         user=user, endpoint=endpoint).exists()
 
 

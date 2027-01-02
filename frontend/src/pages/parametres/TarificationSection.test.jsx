@@ -171,6 +171,17 @@ describe('La limite de chaque réglage chiffré', () => {
       expect(champ(cle), cle).toHaveAccessibleDescription(expect.stringContaining('Valeur refusée.'))
     }
   })
+
+  it('le compte des refus ne prend que les champs, pas l’enveloppe commune', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue({ response: { status: 400, data: {
+      tolerance_kwh: ['Valeur refusée.'], error: { code: 'validation_error' } } } })
+    await rendreVierge()
+    toucher()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    expect(await screen.findByTestId('tarif-erreurs')).toHaveTextContent('Non enregistré — 1 champ à corriger')
+    expect(screen.getByTestId('tarif-erreurs')).not.toHaveTextContent('error')
+  })
 })
 
 describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', () => {

@@ -196,7 +196,7 @@ export default function ChecklistSection() {
               {/* En-tête du modèle */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                 <ChampLigne ligne={t} champ="nom" nom="Nom du modèle"
-                  classeBoite="min-w-[140px] flex-[1_1_140px]"
+                  classeBoite="min-w-[8.75rem] flex-[1_1_8.75rem]"
                   className={['font-medium', t.actif ? '' : 'opacity-50'].join(' ')}
                   relire={() => relireModeles().then(rows => rows.find(x => x.id === t.id))}
                   ecrire={(c) => installationsApi.saveChecklistTemplate(t.id, c).then(load)} />
@@ -249,7 +249,7 @@ export default function ChecklistSection() {
               {(t.etapes ?? []).map((et, ei) => (
                 <div key={et.id} role="group" aria-label={et.libelle} className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <ChampLigne ligne={et} champ="libelle" nom="Libellé de l'étape"
-                    classeBoite="min-w-[120px] flex-[1_1_120px]"
+                    classeBoite="min-w-[7.5rem] flex-[1_1_7.5rem]"
                     className={et.actif ? '' : 'opacity-50'}
                     relire={() => relireModeles().then(rows => rows.flatMap(x => x.etapes ?? []).find(x => x.id === et.id))}
                     ecrire={(c) => installationsApi.saveChecklistEtape(et.id, c).then(load)} />
@@ -296,7 +296,7 @@ export default function ChecklistSection() {
 
         {/* ── Ajout d'un modèle ── */}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau modèle de checklist"
+          <Input className="min-w-[10rem] flex-[1_1_10rem]" placeholder="Nouveau modèle de checklist"
             value={newTemplate} onChange={e => { creation.effacer(); setNewTemplate(e.target.value) }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
           <div className="w-[200px]">

@@ -191,7 +191,7 @@
 - frontend/src/api/gedApi.js :: comparerVersions -> /api/django/ged/documents/<>/comparer
     detail:texte, diff_texte:liste, message:texte, metadonnees:inconnu, texte_disponible:booleen
 - frontend/src/api/gedApi.js :: deposerLotScansSepare -> /api/django/ged/documents/deposer-lot-scans-separe
-    barcode_lib_disponible:inconnu, detail:texte, documents:inconnu, files:texte, folder:texte
+    barcode_lib_disponible:inconnu, detail:texte, documents:inconnu, files:texte
 - frontend/src/api/gedApi.js :: docqa -> /api/django/ged/documents/docqa
     enabled:inconnu, results:inconnu
 - frontend/src/api/gedApi.js :: dossierPreuveArchivage -> /api/django/ged/archivages-legaux/<>/dossier-preuve
@@ -215,7 +215,7 @@
 - frontend/src/api/gedApi.js :: getVersionPages -> /api/django/ged/versions/<>/pages
     detail:inconnu, pages:inconnu
 - frontend/src/api/gedApi.js :: importerEnMasse -> /api/django/ged/documents/import-masse
-    crees:inconnu, csv:texte, detail:texte, documents:inconnu, erreurs:inconnu, folder:texte
+    crees:inconnu, csv:texte, detail:texte, documents:inconnu, erreurs:inconnu
 - frontend/src/api/gedApi.js :: leverLegalHold -> /api/django/ged/legal-holds/<>/lever
     detail:texte, leves:inconnu
 - frontend/src/api/gedApi.js :: ocrPiece -> /api/django/ged/documents/<>/ocr-piece
@@ -227,7 +227,7 @@
 - frontend/src/api/gedApi.js :: rechercherPieces -> /api/django/ged/pieces/recherche
     pieces:inconnu, total:inconnu
 - frontend/src/api/gedApi.js :: scanLot -> /api/django/ged/documents/scan-lot
-    detail:texte, documents:inconnu, erreurs:inconnu, files:texte, folder:texte
+    detail:texte, documents:inconnu, erreurs:inconnu, files:texte
 - frontend/src/api/gedApi.js :: semanticSearch -> /api/django/ged/documents/semantique
     mode:texte, results:inconnu
 - frontend/src/api/gedApi.js :: toggleFavoriDocument -> /api/django/ged/documents/<>/favori

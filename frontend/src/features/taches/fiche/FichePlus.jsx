@@ -8,6 +8,7 @@ import {
   rechercher } from '../../../api/tachesApi'
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
+import { maintenant } from '../lib/horloge'
 import { accord, duree, grouperRappels, heure, jourCourt } from '../lib/textes'
 import { versionVue } from '../lib/versions'
 import { ChampRelance, useRelance } from '../ui/ActionsLigne'
@@ -72,9 +73,9 @@ const HEURE_MAROC = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casabla
 
 /** TT-60 — « 09:00 », sauf quand le jour visé est aujourd'hui et que 9 h est passée : la prochaine heure pleine. */
 function heureProposee(jour, aujourdhui) {
-  const maintenant = HEURE_MAROC.format(new Date())
-  if (jour !== aujourdhui || maintenant < '09:00') return '09:00'
-  const suivante = Number(maintenant.slice(0, 2)) + 1
+  const heure = HEURE_MAROC.format(maintenant())
+  if (jour !== aujourdhui || heure < '09:00') return '09:00'
+  const suivante = Number(heure.slice(0, 2)) + 1
   return suivante > 23 ? '23:59' : `${String(suivante).padStart(2, '0')}:00`
 }
 

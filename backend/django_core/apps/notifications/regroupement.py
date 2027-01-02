@@ -23,6 +23,7 @@ from core.audit_registry import current_request
 from .envois import DEJA_SONNE
 from .gabarit import PHRASE_MAX, confie
 from .models import Notification
+from .silence import passe_par_la_file
 from .traitees import classer, classer_lien
 from .types_evenements import EventType
 
@@ -257,23 +258,29 @@ def regrouper(ligne, maintenant=None):
         return deja
 
 
-def attendre(ligne):
+def attendre(ligne, prefs=None):
     """True si l'envoi hors de l'application de ``ligne`` est pris en charge
-    ici : il partira une minute après la dernière retouche."""
-    if ligne is None or not est_retouche(
-            ligne.event_type, ligne.title, ligne.dossier):
+    ici : il partira une minute après la dernière retouche, ou à son tour si le
+    geste prévient beaucoup de monde par les canaux ``prefs``."""
+    if ligne is None:
+        return False
+    retouche = est_retouche(ligne.event_type, ligne.title, ligne.dossier)
+    if not retouche and not (
+            prefs and (prefs.get('push') or prefs.get('email'))
+            and passe_par_la_file()):
         return False
     if ligne.programmee_pour is None:
         pk, touchee = ligne.pk, ligne.created_at.isoformat()
-        transaction.on_commit(lambda: _planifier(pk, touchee))
+        attente = ATTENTE.total_seconds() if retouche else 0
+        transaction.on_commit(lambda: _planifier(pk, touchee, attente))
     return True
 
 
-def _planifier(pk, touchee):
+def _planifier(pk, touchee, attente):
     from .sweeps import envoyer_apres_retouches
     try:
         envoyer_apres_retouches.apply_async(
-            (pk, touchee), countdown=ATTENTE.total_seconds(), retry=False)
+            (pk, touchee), countdown=attente, retry=False)
     except Exception:  # noqa: BLE001 — sans file d'attente, l'envoi part (D-ENF22-BLE001)
         logger.warning('NT-28 : attente impossible, envoi immédiat (%s)', pk,
                        exc_info=True)
@@ -302,7 +309,7 @@ def _relire(ligne):
 def envoyer(pk, touchee):
     """L'envoi attendu de la ligne ``pk``, sauf si elle a été retouchée depuis
     ``touchee``, lue ou classée. Rend True s'il est parti."""
-    from .droits import compte_dans
+    from .droits import compte_dans, peut_voir
     from .services import _diffuser_hors_app, resolve_prefs
     ligne = Notification.objects.select_related('recipient', 'company').filter(
         pk=pk, read=False, vue_le__isnull=True, terminee_le__isnull=True,
@@ -312,8 +319,11 @@ def envoyer(pk, touchee):
     if not peut_se_connecter(ligne.recipient) or not _relire(ligne):
         return False
     user = compte_dans(ligne.recipient, ligne.company)
+    if not peut_voir(user, ligne.event_type, ligne.link):
+        return False
     _diffuser_hors_app(
         user, ligne.company, ligne.event_type, ligne.title,
         ligne.body, ligne.link or None,
-        resolve_prefs(user, ligne.event_type), instance=ligne)
+        resolve_prefs(user, ligne.event_type), instance=ligne,
+        skip_email=ligne.sans_email)
     return True

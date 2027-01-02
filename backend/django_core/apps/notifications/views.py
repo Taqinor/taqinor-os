@@ -62,6 +62,7 @@ from .serializers import (
     WorkingHoursConfigSerializer,
 )
 from .reglages import regler
+from .silence import adresse_push
 from .services import (
     acknowledge_annonce, annonce_compliance_report, annonce_recipients,
     annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce,
@@ -1100,6 +1101,10 @@ def push_subscribe(request):
             {'detail': 'Abonnement push incomplet.'},
             status=status.HTTP_400_BAD_REQUEST)
     endpoint = corps.validated_data['endpoint'].strip()
+    if not adresse_push(endpoint):
+        return Response(
+            {'detail': 'Adresse de notification refusée.'},
+            status=status.HTTP_400_BAD_REQUEST)
     p256dh = corps.validated_data['p256dh'].strip()
     auth = corps.validated_data['auth'].strip()
     sub, _created = PushSubscription.objects.update_or_create(

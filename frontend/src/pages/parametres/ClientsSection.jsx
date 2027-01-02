@@ -143,7 +143,7 @@ export default function ClientsSection() {
         {admin && (
           <ErreursChamps.Provider value={refus.refus}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="min-w-[140px] flex-[1_1_140px]">
+            <div className="min-w-[8.75rem] flex-[1_1_8.75rem]">
               <Input placeholder="Libellé du champ"
                      value={draft.libelle}
                      onChange={e => setDraft(c => ({ ...c, libelle: e.target.value }))}
@@ -154,7 +154,7 @@ export default function ClientsSection() {
             <SelectTypeChamp value={draft.type}
                              onValueChange={v => setDraft(c => ({ ...c, type: v }))} />
             {draft.type === 'choice' && (
-              <div className="min-w-[160px] flex-[1_1_160px]">
+              <div className="min-w-[10rem] flex-[1_1_10rem]">
                 <Input placeholder="Options (a, b, c)"
                        value={draft.options}
                        onChange={e => setDraft(c => ({ ...c, options: e.target.value }))} />

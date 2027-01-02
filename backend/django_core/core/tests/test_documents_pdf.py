@@ -53,7 +53,7 @@ def _fake_weasyprint():
     fake_module = types.ModuleType("weasyprint")
 
     class _HTML:
-        def __init__(self, string=None, url_fetcher=None):
+        def __init__(self, string=None):
             self.string = string
 
         def write_pdf(self, target=None):

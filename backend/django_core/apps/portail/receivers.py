@@ -183,13 +183,15 @@ def resoudre_demande_sur_ticket_resolu(sender, ticket, company, **kwargs):
 
 @receiver(post_save, sender='crm.Client', dispatch_uid='portail_client_anonymise_coupe_l_acces')
 def couper_l_acces_du_client_anonymise(sender, instance, raw=False, **kwargs):
-    """SEC-4 — effacer un client ferme aussi sa porte : comptes, séances, lien, invitations."""
+    """SEC-4 — effacer un client ferme aussi sa porte (comptes, séances, lien, invitations) et
+    SEC-8 — ses adresses et celles de ses collègues en sortent."""
     if raw or not getattr(instance, 'is_anonymized', False):
         return
     try:
-        from .services import revoquer_acces_client
+        from .services import effacer_identites_portail, revoquer_acces_client
         with transaction.atomic():
             revoquer_acces_client(instance.company, instance.pk)
+            effacer_identites_portail(instance.company, instance.pk)
     except Exception:  # noqa: BLE001 — l'effacement légal va à son terme, l'échec est dit (D-ENF22-BLE001)
         logger.error("SEC-4 : accès portail du client anonymisé #%s resté ouvert", instance.pk, exc_info=True)
 

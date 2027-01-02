@@ -151,7 +151,7 @@ function IncomingWebhookPanel({ rules }) {
         ) : (
           <ErreursChamps.Provider value={refus.refus}>
           <div className="mb-3 flex flex-wrap items-end gap-2">
-            <div className="min-w-[200px] flex-1">
+            <div className="min-w-[12.5rem] flex-1">
               <Select value={ruleId} onValueChange={setRuleId}>
                 <SelectTrigger aria-label="Règle webhook"><SelectValue placeholder="Règle « Webhook entrant »" /></SelectTrigger>
                 <SelectContent>
@@ -396,7 +396,7 @@ export default function AutomatisationsSection() {
             {rules.map((r) => (
               <div key={r.id} role="group" aria-label={r.nom} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
+                  <span className={['min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm',
                     r.enabled ? '' : 'opacity-50'].join(' ')}>{r.nom}</span>
                   <Badge tone="info">{triggerLabel(r.trigger_type)}</Badge>
                   {conditionEnMots(r) && <Badge tone="info">{conditionEnMots(r)}</Badge>}
@@ -451,7 +451,7 @@ export default function AutomatisationsSection() {
                     onChange={(e) => setAiDraft((d) => ({ ...d, nom: e.target.value }))} />
                   <ErreurChamp champ="nom" />
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <div className="min-w-[180px] flex-1">
+                    <div className="min-w-[11.25rem] flex-1">
                       <Select value={aiDraft.trigger_type}
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
                         <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
@@ -462,7 +462,7 @@ export default function AutomatisationsSection() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="min-w-[180px] flex-1">
+                    <div className="min-w-[11.25rem] flex-1">
                       <Select value={aiDraft.action_type}
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
                         <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
@@ -541,14 +541,14 @@ export default function AutomatisationsSection() {
             <ErreursChamps.Provider value={refus.refus}>
             <div className="mt-3 rounded-lg border border-dashed border-border p-3">
               <div className="flex flex-wrap gap-1.5">
-                <div className="min-w-[160px] flex-[1_1_160px]">
+                <div className="min-w-[10rem] flex-[1_1_10rem]">
                   <Input placeholder="Nom de la règle"
                     value={draft.nom} onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
                   <ErreurChamp champ="nom" />
                 </div>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <div className="min-w-[180px] flex-1">
+                <div className="min-w-[11.25rem] flex-1">
                   <Select value={draft.trigger_type}
                     onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
                     <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
@@ -559,7 +559,7 @@ export default function AutomatisationsSection() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="min-w-[180px] flex-1">
+                <div className="min-w-[11.25rem] flex-1">
                   <Select value={draft.action_type}
                     onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
                     <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
@@ -577,7 +577,7 @@ export default function AutomatisationsSection() {
                   texte={draft.trigger_config}
                   onChange={(v) => setDraft((d) => ({ ...d, trigger_config: v }))} />
                 <ErreurChamp champ="trigger_config" />
-                <div className="min-w-[160px] flex-1">
+                <div className="min-w-[10rem] flex-1">
                   <ConfigAutomatisation type={draft.action_type}
                     placeholder='Config action (JSON, ex. {"body": "..."} )'
                     invalide={!!refus.refus.action_config}
@@ -623,7 +623,7 @@ export default function AutomatisationsSection() {
             <div className="flex flex-col gap-2">
               {approvals.map((a) => (
                 <div key={a.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2.5">
-                  <span className="min-w-[160px] flex-[1_1_160px] text-sm">
+                  <span className="min-w-[10rem] flex-[1_1_10rem] text-sm">
                     {a.description || a.rule_nom || `Règle #${a.rule}`}
                   </span>
                   {a.target_model && (

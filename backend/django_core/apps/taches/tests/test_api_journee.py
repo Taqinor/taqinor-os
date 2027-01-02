@@ -762,7 +762,10 @@ class BadgeEtVuTests(_Base):
         self.tache(jour_prevu=timezone.localdate())
         rendu = client_de(self.u).get('/api/django/taches/badge/').json()
         self.assertEqual(set(rendu), set(exemple('badge')))
-        self.assertEqual(rendu, {'n': 1, 'jour': timezone.localdate().isoformat(), 'a_trier': 0})
+        self.assertEqual(rendu, {'n': 1, 'jour': timezone.localdate().isoformat(), 'a_trier': 0,
+                                 'maintenant': rendu['maintenant']})
+        ecart = timezone.now() - datetime.datetime.fromisoformat(rendu['maintenant'])
+        self.assertLess(abs(ecart.total_seconds()), 60)
 
     def test_badge_porte_le_compte_a_trier_de_aujourdhui(self):
         self.tache(jour_prevu=timezone.localdate())

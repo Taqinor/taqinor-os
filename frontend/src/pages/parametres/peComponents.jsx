@@ -131,17 +131,19 @@ export function Field({ label, required, htmlFor, aide, champ, limite, children 
   const nom = champ ?? Children.toArray(children).find(c => c?.props?.name)?.props.name
   const refuse = Boolean(nom && erreurs?.[nom])
   const phrase = [limite ?? LIMITES[nom], aide].filter(Boolean).join(' ')
-  const seul = isValidElement(children) && typeof children.type !== 'string' ? children : null
+  const enfants = Children.toArray(children)
+  const seul = enfants.find((c, _, tous) => isValidElement(c) && typeof c.type !== 'string'
+    && (tous.length === 1 || (nom && c.props.name === nom))) ?? null
   // Le contrôle a toujours un nom, et dit sa limite et son refus à un lecteur d'écran.
   const id = htmlFor ?? seul?.props.id ?? (seul ? idBase : undefined)
   const decrit = [refuse && idErreur, phrase && idAide, seul?.props['aria-describedby']].filter(Boolean).join(' ')
-  const relie = seul ? cloneElement(seul, {
+  const relie = seul ? enfants.map(c => c !== seul ? c : cloneElement(seul, {
     id: seul.props.id ?? id,
     ...(!label && !seul.props['aria-label'] && seul.props.placeholder
       && { 'aria-label': seul.props.placeholder }),
     ...(refuse && { 'aria-invalid': true }),
     ...(decrit && { 'aria-describedby': decrit }),
-  }) : children
+  })) : children
   return (
     <div className="flex flex-col gap-1.5">
       {label && <Label htmlFor={id} required={required}>{label}</Label>}

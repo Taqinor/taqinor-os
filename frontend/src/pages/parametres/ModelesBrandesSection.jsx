@@ -244,7 +244,7 @@ export default function ModelesBrandesSection() {
                       className={['flex flex-wrap items-center gap-1.5 rounded-lg border p-3',
                         row.id === selectedId ? 'border-primary' : 'border-border'].join(' ')}>
                       <button type="button"
-                        className="min-w-[140px] flex-[1_1_140px] text-left text-sm font-medium"
+                        className="min-w-[8.75rem] flex-[1_1_8.75rem] text-left text-sm font-medium"
                         onClick={() => choisir(row)}>
                         {row.nom || row.code}
                       </button>
@@ -275,7 +275,7 @@ export default function ModelesBrandesSection() {
           <ZoneCreation visible={canManage}>
             <ErreursChamps.Provider value={creation.refus}>
               <LigneChamps>
-                <div className="min-w-[140px] flex-1">
+                <div className="min-w-[8.75rem] flex-1">
                   <Select value={draft.kind}
                     onValueChange={(v) => majDraft({ kind: v })}>
                     <SelectTrigger aria-label="Canal du modèle"><SelectValue /></SelectTrigger>
@@ -286,11 +286,11 @@ export default function ModelesBrandesSection() {
                     </SelectContent>
                   </Select>
                 </div>
-                <Input className="min-w-[140px] flex-[1_1_140px]"
+                <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]"
                   placeholder="Code d'usage (ex. relance_devis)"
                   value={draft.code}
                   onChange={(e) => majDraft({ code: e.target.value })} />
-                <Input className="min-w-[160px] flex-[2_1_160px]"
+                <Input className="min-w-[10rem] flex-[2_1_10rem]"
                   placeholder="Nom (ex. Relance de devis)"
                   value={draft.nom}
                   onChange={(e) => majDraft({ nom: e.target.value })} />
@@ -298,7 +298,7 @@ export default function ModelesBrandesSection() {
               <ErreurChamp champ="code" />
               <ErreurChamp champ="nom" />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <Input className="min-w-[200px] flex-1"
+                <Input className="min-w-[12.5rem] flex-1"
                   placeholder="Sujet / titre (variables autorisées)"
                   value={draft.sujet}
                   onChange={(e) => majDraft({ sujet: e.target.value })} />

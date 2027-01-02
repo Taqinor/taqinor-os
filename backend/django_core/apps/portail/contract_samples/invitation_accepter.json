@@ -15,7 +15,8 @@
     "mot_de_passe": "Un-mot-de-passe-solide-2026"
   },
   "exemple": {
-    "detail": "Compte créé — vous pouvez maintenant vous connecter."
+    "detail": "Compte créé — vous pouvez maintenant vous connecter.",
+    "identifiant": "karim@solaire-exemple.ma"
   },
   "exemple_mot_de_passe_refuse": {
     "mot_de_passe": [
@@ -32,7 +33,7 @@
     ]
   },
   "statuts": {
-    "200": "compte créé (`exemple`)",
+    "200": "compte créé (`exemple`) ; `identifiant` (SEC-9) : celui à taper pour se connecter, l'e-mail sauf s'il est déjà pris",
     "400": "corps hors schéma : non objet, `token`/`mot_de_passe` absent, non-chaîne ou blanc (erreurs par champ) ; ou mot de passe refusé par la politique (`exemple_mot_de_passe_refuse`)",
     "404": "ERR-ENF11-FUZZ-PORTAIL — jeton sans invitation ouverte : inconnu, déjà utilisé, révoqué ou expiré, réponse UNIQUE (`exemple_jeton_invalide`)"
   }

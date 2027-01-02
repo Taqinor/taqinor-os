@@ -16,15 +16,17 @@ push plus ancien que ``MAX_AGE_SECONDS`` retombe silencieusement sur
 l'ouverture normale de l'app (jamais un jeton indéfiniment valide traînant sur
 un appareil perdu/partagé).
 
-Ce module ne dépend d'AUCUNE autre app (fondation pure, comme
-``authentication.selectors``) : la vérification du CONTENU du jeton (le
-compte existe encore, la permission tient toujours, l'item est toujours en
+Un jeton dont le compte ne peut plus se connecter n'est plus lu. Le reste du
+CONTENU (le compte existe encore, la permission tient toujours, l'item est toujours en
 attente) reste à la charge de l'appelant — un jeton valide prouve seulement
 « ce message a bien été émis par ce serveur pour cet utilisateur, récemment »,
 jamais un droit d'accès à lui seul."""
 import json
 
+from django.contrib.auth import get_user_model
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
+
+from authentication.selectors import peut_se_connecter
 
 _SALT = 'ntmob7-approval-action'
 # « Court-vécu » : 24 h laisse le temps de taper une notification reçue en fin
@@ -49,6 +51,12 @@ def make_approval_token(user_id, source, obj_id, decision):
     return _signer().sign(payload)
 
 
+def _acces_termine(user_id):
+    """Un push reçu hier n'approuve plus rien une fois l'accès terminé."""
+    compte = get_user_model().objects.filter(pk=user_id).first()
+    return compte is not None and not peut_se_connecter(compte)
+
+
 def read_approval_token(token):
     """Décode + vérifie un jeton (signature + âge). ``None`` si absent,
     altéré, expiré, ou de forme inattendue — jamais d'exception remontée à
@@ -65,6 +73,6 @@ def read_approval_token(token):
         return None
     if not isinstance(data, dict) or not {'u', 's', 'i', 'd'} <= set(data):
         return None
-    if data['d'] not in DECISIONS:
+    if data['d'] not in DECISIONS or _acces_termine(data['u']):
         return None
     return data

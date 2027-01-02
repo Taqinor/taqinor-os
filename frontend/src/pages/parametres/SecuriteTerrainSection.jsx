@@ -134,7 +134,7 @@ export default function SecuriteTerrainSection() {
             {slots.map((s, i) => (
               <div key={s.id} role="group" aria-label={s.libelle} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
                 <ChampLigne ligne={s} champ="libelle" nom="Libellé de la consigne"
-                  classeBoite="min-w-[200px] flex-[1_1_200px]"
+                  classeBoite="min-w-[12.5rem] flex-[1_1_12.5rem]"
                   className={s.actif ? '' : 'opacity-50'}
                   disabled={!admin} relire={relireConsigne(s.id)}
                   ecrire={(c) => installationsApi.saveConsigneSecurite(s.id, c).then(load)} />
@@ -147,7 +147,7 @@ export default function SecuriteTerrainSection() {
           </div>
           {admin && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Input className="min-w-[200px] flex-[1_1_200px]"
+              <Input className="min-w-[12.5rem] flex-[1_1_12.5rem]"
                 placeholder="Nouvelle consigne (ex. Harnais antichute si > 2 m)"
                 value={newLibelle} onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />

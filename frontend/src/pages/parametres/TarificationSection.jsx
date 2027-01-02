@@ -187,7 +187,7 @@ export default function TarificationSection() {
     }
     if (Object.keys(refus).length) {
       setErreurs(refus)
-      toast.error(`Non enregistré : ${Object.keys(refus).length} champ(s) à corriger.`)
+      toast.error(`Non enregistré : ${nChamps(refus)} à corriger.`)
       return
     }
     setSaving(true)
@@ -215,7 +215,7 @@ export default function TarificationSection() {
       if (Object.keys(parChamp).length) {
         effacer()
         setErreurs(parChamp)
-        toast.error(`Non enregistré : ${Object.keys(parChamp).length} champ(s) à corriger.`)
+        toast.error(`Non enregistré : ${nChamps(parChamp)} à corriger.`)
       } else {
         echouer(e)
       }
@@ -409,7 +409,7 @@ export default function TarificationSection() {
         <div role="alert" data-testid="tarif-erreurs"
           className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-[12.5px] text-destructive">
           <p className="font-medium">
-            Non enregistré — {Object.keys(erreurs).length} champ(s) à corriger :
+            Non enregistré — {nChamps(erreurs)} à corriger :
           </p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
             {Object.keys(erreurs).map(champ => (
@@ -789,12 +789,18 @@ function refusLisible(champ, message) {
   return coupe[1] === undefined ? phrase : `Ligne ${Number(coupe[1]) + 1} : ${coupe[2]}`
 }
 
+const nChamps = (refus) => {
+  const n = Object.keys(refus).length
+  return `${n} ${n > 1 ? 'champs' : 'champ'}`
+}
+
 /** 400 DRF `{champ: [message]}` → `{champ: message}` (clé = nom du champ). */
 function erreursDuServeur(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return {}
   const parChamp = {}
   for (const [champ, valeur] of Object.entries(data)) {
-    if (champ === 'detail') continue
+    // `error` = l'enveloppe commune des refus, pas un champ.
+    if (champ === 'detail' || champ === 'error') continue
     const messages = Array.isArray(valeur) ? valeur : [valeur]
     parChamp[champ] = messages
       .map(m => (typeof m === 'string' ? m : JSON.stringify(m)))

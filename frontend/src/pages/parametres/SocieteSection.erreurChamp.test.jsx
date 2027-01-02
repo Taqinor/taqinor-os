@@ -21,7 +21,7 @@ describe('APAR31 — erreur 400 sous le champ fautif', () => {
     renderSection({ saveError: { ice: [msg] } })
     const input = screen.getByPlaceholderText('000000000000000')
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(input).toHaveAttribute('aria-describedby', 'pe-ice-error')
+    expect(input).toHaveAttribute('aria-describedby', expect.stringContaining('pe-ice-error'))
     expect(screen.getByText(msg)).toBeInTheDocument()
   })
 

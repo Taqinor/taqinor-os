@@ -62,6 +62,7 @@ describe('PortailInvitationAccepter — ADOC117', () => {
     })
     saisir(contrat.exemple_corps.mot_de_passe)
     expect(await screen.findByText(contrat.exemple.detail)).toBeTruthy()
+    expect(screen.getByText(contrat.exemple.identifiant)).toBeTruthy() // SEC-9
     expect(portailApi.invitation.accepter).toHaveBeenLastCalledWith({
       token: 'abc', mot_de_passe: contrat.exemple_corps.mot_de_passe,
     })

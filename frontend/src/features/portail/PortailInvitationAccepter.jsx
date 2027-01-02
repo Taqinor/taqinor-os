@@ -6,7 +6,6 @@ import { normalizeTenantTheme, resetTenantTheme, setTenantTheme } from '../../de
 import { CIBLES } from './cibles'
 import { LANGUES, chrome, directionLangue, phraseInvitation } from './langue'
 import { Button } from '../../ui/Button'
-import { Card } from '../../ui/Card'
 import { Form, FormField } from '../../ui/Form'
 import { Input } from '../../ui/Input'
 
@@ -35,6 +34,7 @@ export default function PortailInvitationAccepter() {
   const [langue, setLangue] = useState('fr')
   const [mdp, setMdp] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [identifiant, setIdentifiant] = useState('')
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState([])
   const [erreur, setErreur] = useState(null)
@@ -77,7 +77,8 @@ export default function PortailInvitationAccepter() {
     }
     setBusy(true)
     try {
-      await portailApi.invitation.accepter({ token, mot_de_passe: mdp })
+      const { data } = await portailApi.invitation.accepter({ token, mot_de_passe: mdp })
+      setIdentifiant(data?.identifiant || '')
       setEtat('creee')
     } catch (err) {
       const data = err?.response?.data
@@ -95,17 +96,17 @@ export default function PortailInvitationAccepter() {
     <Button asChild><Link to="/login">{t('connexion')}</Link></Button>
   )
 
-  // POI-3 — ancrée en haut, jamais centrée : le formulaire, plus haut que « Vérification… », faisait sauter le titre.
+  // POI-3 — ancrée en haut, jamais centrée : le titre ne saute pas. MAQ-7 — même habillage que les autres pages du client.
   return (
-    <main className={`mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 p-4 pt-[12vh] ${CIBLES}`}
+    <main className={`chantiers-v2 ch-suivi ${CIBLES}`}
          lang={langue} dir={directionLangue(langue)}>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ch-suivi__entete mt-2 flex-wrap">
         {marque.logoUrl ? (
           <img src={marque.logoUrl} alt="" aria-hidden="true"
                className="h-8 w-auto max-w-[160px] object-contain" />
         ) : null}
         {marque.nomAffichage ? (
-          <span className="font-display text-base font-semibold">{marque.nomAffichage}</span>
+          <span className="ch-suivi__marque">{marque.nomAffichage}</span>
         ) : null}
         <div className="ms-auto flex items-center gap-1" role="group" aria-label={chrome(langue, 'langue')}>
           {LANGUES.map((code) => (
@@ -118,32 +119,36 @@ export default function PortailInvitationAccepter() {
         </div>
       </div>
 
-      <h1 className="font-display text-xl font-semibold tracking-tight">{t('titre')}</h1>
+      <h1 className="ch-suivi__lien-mort-titre pt-4">{t('titre')}</h1>
 
       {etat === 'incomplet' ? (
         <p className="text-sm text-destructive" role="alert">{t('incomplet')}</p>
       ) : etat === 'verification' ? (
         <p className="text-sm text-muted-foreground" role="status">{t('verification')}</p>
       ) : etat === 'morte' ? (
-        <Card className="flex flex-col gap-3 p-4">
+        <section className="ch-suivi__carte flex flex-col gap-3">
           <p className="text-sm font-medium" role="alert">{t('mort')}</p>
           <p className="text-sm text-muted-foreground">{t('suite')}</p>
           <p className="text-sm text-muted-foreground">{t('dejaCompte')}</p>
           {connexion}
-        </Card>
+        </section>
       ) : etat === 'panne' ? (
-        <Card className="flex flex-col gap-3 p-4">
+        <section className="ch-suivi__carte flex flex-col gap-3">
           <p className="text-sm" role="alert">{t('panne')}</p>
           <Button onClick={() => { setEtat('verification'); verifier() }}>{t('reessayer')}</Button>
-        </Card>
+        </section>
       ) : etat === 'creee' ? (
-        <Card className="flex flex-col gap-3 p-4">
-          <p className="text-sm" role="status">{t('cree')}</p>
+        <section className="ch-suivi__carte flex flex-col gap-3">
+          <div role="status">
+            <p className="text-sm">{t('cree')}</p>
+            {/* SEC-9 — pas toujours l'e-mail : sans lui, la connexion échoue sans dire pourquoi. */}
+            {identifiant ? <p className="text-sm">{t('identifiant')}{' '}<bdi className="break-all font-semibold">{identifiant}</bdi></p> : null}
+          </div>
           {connexion}
-        </Card>
+        </section>
       ) : (
-        <Card className="p-4">
-          <Form onSubmit={submit} className="flex flex-col gap-3">
+        <section className="ch-suivi__carte">
+          <Form onSubmit={submit} className="flex flex-col gap-3 pb-0">
             <p className="text-sm text-muted-foreground">{t('consigne')}</p>
             <FormField label={t('motDePasse')}>
               <Input type="password" aria-label={t('motDePasse')} value={mdp} autoComplete="new-password"
@@ -161,7 +166,7 @@ export default function PortailInvitationAccepter() {
             </FormField>
             <PortailValiderMotDePasse erreur={erreur} busy={busy}>{t('creer')}</PortailValiderMotDePasse>
           </Form>
-        </Card>
+        </section>
       )}
     </main>
   )

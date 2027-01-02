@@ -6,6 +6,8 @@ import {
   LIMITES, LIMITES_CONDITION_PAIEMENT, LIMITES_TARIF, LIMITES_TAUX_TVA,
 } from './limites'
 import { Field } from './peComponents'
+import { SeuilsEtReglagesCiFields } from './AvanceSection'
+import { CHAMPS_SEUILS_8221, REGLAGES_CI_NOMBRES } from './reglagesCi'
 import { ErreursChamps } from './valeursAvant'
 
 /* Chaque réglage chiffré dit sa limite AVANT le refus, et la même que celle
@@ -38,6 +40,24 @@ describe('les limites dites à l’écran', () => {
     expect(saisie).toHaveAttribute('aria-invalid', 'true')
     expect(saisie).toHaveAccessibleDescription(`Trop grand. ${limite}`)
   })
+})
+
+describe('Calculs, chantiers et champs', () => {
+  it.each([...CHAMPS_SEUILS_8221, ...REGLAGES_CI_NOMBRES].map(c => c.champ))(
+    '%s : la limite est reliée à la case, le refus se lit une seule fois', (champ) => {
+      const refus = { [champ]: 'Valeur refusée.' }
+      const rendu = (erreurs) => (
+        <ErreursChamps.Provider value={erreurs}>
+          <SeuilsEtReglagesCiFields form={{}} set={() => {}} erreur={erreurs} />
+        </ErreursChamps.Provider>
+      )
+      const { container, rerender } = render(rendu({}))
+      const saisie = () => container.querySelector(`[name="${champ}"]`)
+      expect(saisie()).toHaveAccessibleDescription(expect.stringContaining(LIMITES[champ]))
+      rerender(rendu(refus))
+      expect(screen.getAllByText('Valeur refusée.')).toHaveLength(1)
+      expect(saisie()).toHaveAccessibleDescription(expect.stringContaining('Valeur refusée.'))
+    })
 })
 
 describe('un champ a toujours un nom', () => {

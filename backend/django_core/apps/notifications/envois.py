@@ -23,11 +23,12 @@ from django.utils import timezone
 from authentication.selectors import active_companies, peut_se_connecter
 
 from . import services
-from .droits import compte_dans
+from .droits import compte_dans, peut_voir
 from .liens import lien_a_ouvrir
 from .models import (
     Notification, NotificationPreference, PushSubscription)
 from .severity import ACTION_EVENT_TYPES
+from .silence import adresse_push_connue
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -61,15 +62,19 @@ def empechement(user, canal):
     if canal == 'push':
         if not services._is_webpush_configured():
             return 'canal non configuré'
-        return '' if PushSubscription.objects.filter(user=user).exists() \
+        return '' if any(map(adresse_push_connue, PushSubscription.objects.filter(
+            user=user).values_list('endpoint', flat=True))) \
             else 'aucun appareil activé'
     return 'canal non configuré'
 
 
 def etat(user, canal, parti):
-    """``(état, motif)`` d'un envoi qui vient d'être tenté."""
+    """``(état, motif)`` d'un envoi qui vient d'être tenté ; ``None`` : il a
+    pu partir, sans réponse."""
     if parti:
         return PARTI, ''
+    if parti is None:
+        return ECHEC, INTERROMPU
     motif = empechement(user, canal)
     return (NON_ENVOYE, motif) if motif else (
         ECHEC, 'refusé par le service d\'envoi')
@@ -108,7 +113,8 @@ def reprise_masquee(resultats, essais=0):
     de la ligne masquée qui en garde la reprise ; ``None`` s'il n'y en a pas
     à prévoir."""
     etats = [v[0] for v in resultats.values()]
-    if PARTI in etats or ECHEC not in etats or essais >= len(PAUSES):
+    if (PARTI in etats or ECHEC not in etats or essais >= len(PAUSES)
+            or any(v[1] == INTERROMPU for v in resultats.values())):
         return None
     maintenant = timezone.now()
     return {
@@ -251,6 +257,9 @@ def relayer(maintenant=None):
                     ligne.recipient, ligne.company, maintenant).ouverte
             if not ouvertes[cle]:
                 continue
+        if not peut_voir(compte_dans(ligne.recipient, ligne.company),
+                         ligne.event_type, ligne.link):
+            continue  # le droit a été retiré depuis
         try:
             relayees += bool(
                 _reprendre(ligne, maintenant) if ligne.envois

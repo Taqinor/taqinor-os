@@ -161,7 +161,7 @@ export default function KitsSection() {
               {/* En-tête du kit */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                 <ChampLigne ligne={k} champ="nom" nom="Nom du kit"
-                  classeBoite="min-w-[140px] flex-[1_1_140px]"
+                  classeBoite="min-w-[8.75rem] flex-[1_1_8.75rem]"
                   className={['font-medium', k.actif ? '' : 'opacity-50'].join(' ')}
                   relire={() => toutesLesPages((p) => outillageApi.getKits(p))
                     .then((liste) => liste.find((x) => x.id === k.id))}
@@ -206,7 +206,7 @@ export default function KitsSection() {
               )}
               {(k.items ?? []).map((it, ii) => (
                 <div key={it.id} role="group" aria-label={it.outil_nom ?? outilNom(it.outil)} className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="min-w-[120px] flex-[1_1_120px] text-sm">{it.outil_nom ?? outilNom(it.outil)}</span>
+                  <span className="min-w-[7.5rem] flex-[1_1_7.5rem] text-sm">{it.outil_nom ?? outilNom(it.outil)}</span>
                   <IconButton size="sm" variant="ghost" label="Monter l'outil"
                     disabled={ii === 0} onClick={() => moveItem(k, ii, -1)}>
                     <ChevronUp className="size-4" aria-hidden="true" />
@@ -224,7 +224,7 @@ export default function KitsSection() {
 
               {/* Ajout d'un outil au kit */}
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <div className="min-w-[160px] flex-1">
+                <div className="min-w-[10rem] flex-1">
                   <Select value={newItem[k.id] ? String(newItem[k.id]) : ''}
                     onValueChange={(v) => setNewItem((p) => ({ ...p, [k.id]: v }))}>
                     <SelectTrigger aria-label="Outil à ajouter au kit">
@@ -250,7 +250,7 @@ export default function KitsSection() {
 
         {/* ── Ajout d'un kit ── */}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau kit d'outillage"
+          <Input className="min-w-[10rem] flex-[1_1_10rem]" placeholder="Nouveau kit d'outillage"
             value={newKit} onChange={(e) => { creation.effacer(); setNewKit(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKit() } }} />
           <div className="w-[200px]">
