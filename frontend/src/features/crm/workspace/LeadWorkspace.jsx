@@ -618,6 +618,8 @@ export default function LeadWorkspace({
                   historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
                   // F4 — voir la déclaration de relanceVersion plus haut.
                   relanceVersion, onRelanceChanged: apresGesteRelance,
+                  // La case « Ne plus contacter » passe par la même règle que le menu.
+                  onOpposition: (bloquer) => onAction('opposition', bloquer),
                   // Une seule fois : sous la prochaine action (fiche d'exemple) ou par « Reporter ».
                   sansRelance: !!state.server?.exemple || etapeOuverte === leadId,
                 },

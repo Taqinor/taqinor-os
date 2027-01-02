@@ -437,7 +437,11 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
           <label className="pdf-toggle">
             <input
               type="checkbox" checked={neplusContacter}
-              onChange={(e) => setField('ne_plus_contacter', e.target.checked)}
+              // Sur une fiche existante, même confirmation et même « Annuler » que le menu ;
+              // à la création il n'y a encore aucune relance à annuler.
+              onChange={(e) => (refData.onOpposition
+                ? refData.onOpposition(e.target.checked)
+                : setField('ne_plus_contacter', e.target.checked))}
             />
             <span>Ne plus contacter</span>
           </label>
