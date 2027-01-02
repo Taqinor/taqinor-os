@@ -130,7 +130,9 @@ def regrouper(ligne, maintenant=None):
     """Met à jour la ligne déjà reçue dont ``ligne`` (les colonnes d'une
     notification à écrire) est la répétition, et la rend ; sinon ``None``."""
     if ligne['event_type'] in RAPPELS_DU_JOUR and not ligne['dossier']:
-        classer_lien(ligne['recipient'], {ligne['event_type']}, ligne['link'])
+        # Le premier rappel remplace aussi l'annonce elle-même.
+        classer_lien(ligne['recipient'], {
+            ligne['event_type'], EventType.ANNONCE_PUBLISHED}, ligne['link'])
         return None
     if ligne['event_type'] in SANS_CONTACT and ligne['dossier']:
         classer(ligne['company'], [ligne['dossier']], SANS_CONTACT,
