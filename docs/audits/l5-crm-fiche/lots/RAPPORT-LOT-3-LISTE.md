@@ -46,7 +46,7 @@ Reste, sans défaut trouvé : le dessin du formulaire complet et de la fiche.
 
 | Point | Ce qui change | Preuve |
 |---|---|---|
-| Signé → Froid, une fiche | ni question ni raison : la demande part, le refus du serveur s'affiche, la carte reste | `LeadsPage.gestes.test.jsx` (dépôt, menu), `ListView.confirmMaison.test.jsx` (cellule) |
+| Signé → Froid, une fiche | « Froid » est grisé dans la cellule et le menu de la carte, avec la raison ; un dépôt sur « Froid » dit quoi faire, rien n'est envoyé | `LeadsPage.gestes.test.jsx` (dépôt, cellule) |
 | Signé → Froid, en masse | les fiches signées ne sont pas envoyées ; le bilan dit combien, pourquoi et quoi faire | `LeadsPage.gestes.test.jsx`, deux cas |
 | L5F-076 | le panneau dit « toute l'équipe » ou « vos leads », d'après `portee` | `KpiRelancesPanel.mry21f.test.jsx` |
 | L5F-156 | commentaire `StageMover` retiré | `30-board-lb.css` |
@@ -76,11 +76,28 @@ Essayé sur ma pile seulement, non poussé, 258 leads : `leads-density.spec.js` 
 
 ### Demande à la fiche
 
-`workspace/regleEtape.js` demande encore confirmation puis raison pour Signé → Froid. `isFroidRefuse(courante, cible)` (`features/crm/stages.js`) dit quand ne rien demander.
+Dans cette PR, la fiche demande encore confirmation puis raison pour Signé → Froid, et le serveur refuse : la correction (b53e927842) est dans `l5-crm-fiche/fiche`, pas ici. Le badge de la fiche dit encore « Archive » pour un lead rangé sans suite ; la carte dit « Sans suite » (`BadgeParcage`, paramètre `archive`).
 
 ### L5F-270 : texte de fermeture
 
 « Fermée sans code neuf. Les lignes du suivi sont déjà au menu et dans les titres de page : « Suivi des relances » (`/crm/relances`) et « Cockpit d'équipe » (`/crm/cockpit-equipe`), dans `module.config.jsx` et `routes.meta.js`. Le cockpit d'équipe n'est au menu que si le serveur le dit (`cockpit_equipe_visible`, L5F-291 ; test `ActiveAppContext.test.jsx:102`). Le suivi n'a transmis aucune autre ligne à cette session. »
+
+## Réponses au troisième essai (02/01/2027)
+
+| Point | État |
+|---|---|
+| 1. Signé → Froid | fait pour la liste, la carte et la masse ; fiche : voir « Demande à la fiche » |
+| 2. Étape choisie non enregistrée | **défaut déjà sur `main`** (`InlineEdit.jsx` y est identique), corrigé : choisir enregistre. Au clavier, parcourir la liste fermée n'enregistre pas ; Entrée ou la sortie du champ, oui. Test rouge sans la correction, vert avec |
+| 3. Première ligne | **pas mesurée sur l'ERP d'essai**. Fait : le compte des doublons, 12 à 14 s au serveur, ne part plus qu'une fois la liste entière lue. L5F-064 (recherche) : non traité |
+| 4. L5F-253 | « Passée de X à Y » avec « Annuler » ; au téléphone, le message monte à 132 px du bas, au-dessus du bouton flottant (120 px). Pas regardé sur un téléphone |
+| 5. L5F-168 | attente portée de 20 à 90 s, une seule demande à la fois, « Réessayer ». Les deux fenêtres ont un bouton « Fermer », Échap les ferme, et la barre du haut ne les couvre plus (vu à l'écran à 1440). Les 12 à 14 s et le 502 restent au serveur |
+| 6. Masse | libellé français de l'étape ; trois raisons internes non proposées ; carte « Sans suite » au lieu d'« Archive ». Le texte « exige 5 appels tracés (0 trouvé) » vient du serveur |
+| 7. Retard un jour férié | la date s'écrit. **Noms coupés : pas fait.** À 1366 le nom a 100 px, à 1440 134 px, sans blanc à droite du tableau ; il faut prendre la place à une autre colonne |
+| 8. WhatsApp sans modèle | « Aucun modèle… », avec le lien vers Paramètres › Leads ; une lecture ratée n'est pas dite « aucun » |
+| 9. L5F-115 | **pas fait, cause au serveur** : `clients_views.py::documents` ne sert que `total_ttc`, sans `nb_options` ni `comparaison_options` |
+| 10. « Signé » après un Froid en masse | **cause au serveur** : même route, le chantier y sort avec le libellé de `statut` ; l'annulation est un champ à part (`Installation.annule`), que la route ne sert pas. Lu dans le code, pas rejoué |
+
+L5S-286 : l'entrée « Contrôle » est dans `RailCrm.jsx`. Ce rail n'est affiché que par le suivi, le contrôle et l'équipe (`CoqueSuivi`) ; la page des leads n'a pas de rail.
 
 ## Ouverture par adresse (L5F-143)
 
@@ -96,12 +113,6 @@ Objectif de 3 s tenu, sans gain de temps mesurable ici. La requête la plus lent
 
 ### Demandes aux autres sessions
 
-- **Fiche ou moteur**, rouges après la réunion avec `l5-crm-fiche/fiche` (adc7f81d09), aucun dans mes fichiers :
-  - `check_api_shapes` : `LeadWorkspace.opposition.test.jsx:27` ;
-  - `check_liste_page1` : `useOppositionContact.js:37` ;
-  - `check_frontend_query_params` : `LeadWorkspace.jsx:133` envoie `page` et `page_size` à `assignable-users/`, qui ne les déclare pas (à déclarer par le serveur) ;
-  - `check_routes_appelees` : `crm/leads/<id>/devis-auto` n'a plus d'appelant ;
-  - `ChiffresDossier.test.jsx`, « puissance de la conception… » : attend « 5,7 kWc », l'écran rend « 4,56 ou 5,7 kWc » depuis `fcb39ccc34`.
 - **Fiche** : `e2e/activities.spec.js:6` cherche un onglet « Activités » que la nouvelle fiche n'a plus. À 1280 × 720, la fiche de création complète est décalée d'environ 20 px vers la gauche, son titre est rogné.
 - **Coque** : 17 des 26 requêtes d'avant la première ligne viennent d'elle.
 
@@ -265,12 +276,3 @@ L'envoi WhatsApp en masse ne proposait que la première page des modèles de mes
 
 - Nom du lead (L5F-155) ou commentaires morts : `stages.js:144,211,469`, `CadenceFrise.jsx:66`, `relances/datesSuivi.js:8`, `IdentityRail.jsx`, `SectionContact.jsx:119`, `DevisTab.jsx:229`, `LeadWorkspace.jsx:724,799`, `useLeadDraft.js:427`.
 - `LeadWorkspace.jsx` : la liste compte sur `onSaved()` sans argument, puis `onClose()`, à la création. Garder cet ordre.
-
-## Vérifications
-
-- Code final, réuni avec la fiche : 5 030 tests d'écran passent, 1 échoue (`ChiffresDossier`, ci-dessus) ; eslint sans erreur ; build réussi. `node --test` : 4 660 passent, 0 échec, avant la dernière réunion seulement.
-- Playwright, Chromium, code final : 29 passent, 1 ignoré, 3 échouent, tous liés à ma base d'essai de plus de 50 leads :
-  - `leads-density:206`, « Par étape », ordinateur et téléphone : rouges aussi sur la version d'avant ;
-  - `leads-density:749`, barre de sélection : 8 passages sur 9. Cause probable : le test défile jusqu'en bas avant que les pages suivantes arrivent.
-- Gardes de la CI lancées en entier : mes fichiers n'en font échouer aucune. Restent les rouges ci-dessus, `lint-imports` (outil absent ici) et 2 cas de `test_ci_guards`, déjà rouges en local avant ce lot.
-- Safari mobile : non joué, ce navigateur manque ici.
