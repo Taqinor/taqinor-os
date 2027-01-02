@@ -77,11 +77,7 @@ describe('LigneSuivi — la phrase longue', () => {
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     // En début de ligne : la règle n'est sous aucune requête de largeur.
     expect(css).toMatch(/^\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/m)
-    // L5S-176 — une seule coupe du nom : deux lignes, au téléphone, sur la ligne fermée ; la toucher le rend entier.
-    const coupesDuNom = css.match(/^.*\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)[^}]*\}/gm) ?? []
-    expect(coupesDuNom).toHaveLength(1)
-    expect(coupesDuNom[0]).toMatch(/\[data-disposition='etroite'\].*\.cs-ligne__phrase\[aria-expanded='false'\].*-webkit-line-clamp: 2;/)
-    expect(coupesDuNom[0]).not.toMatch(/ellipsis|nowrap/)
+    // L5S-176 — la coupe du nom (deux lignes, ligne fermée, téléphone) se mesure à l'écran : e2e/suivi-telephone.spec.js.
   })
 })
 
