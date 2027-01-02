@@ -19,7 +19,7 @@ const api = await import('../../../api/tachesApi')
 const {
   abandonner, brancherRejeu, creerFile, definirCompteFile, enfilerAjout, enfilerCoche, enfilerPhrase, enfilerReport, etatFile,
   garderLaMienne, prendreLAutre, remplacerFile, rejouerFile,
-  cocherTache,
+  cocherTache, brancherChangementDeCompte,
 } = await import('./captureQueue')
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
@@ -280,6 +280,33 @@ describe('TCH100 — file d\'envoi : autre compte (invariant 31)', () => {
   })
 
   const AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
+
+  it('reconnexion sur place : une autre personne vide l\'appareil et relit la page ; la même ne perd rien', async () => {
+    const recharger = vi.fn()
+    let user = { id: 7 }
+    const abonnes = new Set()
+    const poser = (neuf) => { user = neuf; [...abonnes].forEach((cb) => cb()) }
+    const retirer = brancherChangementDeCompte({
+      getState: () => ({ auth: { user } }), subscribe: (cb) => { abonnes.add(cb); return () => abonnes.delete(cb) },
+    }, recharger)
+    // comme SessionProvider : l'identifiant seul, l'événement, puis le compte entier relu
+    const reconnecter = (id) => {
+      poser({ username: 'tapé' })
+      window.dispatchEvent(new CustomEvent('taqinor:session-restored'))
+      poser({ id })
+    }
+    ecrireJournee(7, 1, '2026-11-17', { jour: '2026-11-17' })
+    enLigne(false)
+    await enfilerCoche(41)
+    reconnecter(7)
+    await new Promise((r) => { setTimeout(r, 10) })
+    expect([await file.count(), recharger.mock.calls.length]).toEqual([1, 0])
+    reconnecter(8)
+    await vi.waitFor(() => expect(recharger).toHaveBeenCalledTimes(1))
+    expect(await file.count()).toBe(0)
+    expect(lireJournee(7, 1, '2026-11-17')).toBeNull()
+    retirer()
+  })
 
   it('une op faite en société 1 ne part jamais sous la société 2', async () => {
     await enfilerAjout([LIGNE])

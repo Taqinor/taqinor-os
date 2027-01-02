@@ -17,7 +17,7 @@ import { useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { definirProprietaire } from '../../../api/tachesApi'
 import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from '../horsligne/cacheJournee'
 import {
-  MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, direRejeu, etatFile, garderLaMienne,
+  MESSAGE_AUTRE_COMPTE, abandonner, brancherChangementDeCompte, brancherRejeu, definirCompteFile, direRejeu, etatFile, garderLaMienne,
   prendreLAutre, rejouerFile, relireLesEcrans, titreDeLOp, useVersionFile,
 } from '../horsligne/captureQueue'
 import { heureDuConflit, lirePartage } from '../lib/textes'
@@ -399,6 +399,8 @@ export default function CoquilleTaches({
     rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte(); direRejeu(res) }) // ATCH8 — au montage aussi
     return () => { retirer(); retirerCache() }
   }, [userId, companyId])
+  // au montage seulement : un rendu pendant la reconnexion ne doit pas oublier qui était là
+  useEffect(() => brancherChangementDeCompte(redux?.store), [redux?.store])
 
   // R2-088 — « Messages sans délai » vaut dès l'ouverture de Tâches (et après un rechargement), pas seulement après un
   // passage dans Réglages : la dernière valeur connue (celle que Réglages a lue au serveur ou posée) est gardée sur

@@ -9,6 +9,7 @@ import { errorMessageFrom, toastError } from '../../../lib/toast'
 import { estEnLigne } from '../lib/enLigne'
 import { fermerToastSi, proposerAnnuler } from '../lib/gestes'
 import { corpsQuand, quandAffiche } from '../lib/textes'
+import { SESSION_RESTORED_EVENT } from '../../../providers/session-bridge'
 import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
@@ -425,6 +426,28 @@ export async function viderAppareil(f = fileTaches()) {
     notifier()
   }
   return true
+}
+
+/**
+ * Session expirée puis reconnexion SUR PLACE (la fenêtre « session expirée » garde l'écran ouvert) par une AUTRE
+ * personne : ce que l'appareil garde de la première est vidé et la page relue, sinon ses tâches resteraient affichées.
+ * Jugé sur le numéro du compte, relu par l'ERP juste après (l'identifiant tapé peut être un e-mail) ; tant qu'il
+ * manque, rien n'est vidé. `store` : celui de l'ERP. Rend le débranchement.
+ */
+export function brancherChangementDeCompte(store, recharger = () => window.location.reload()) {
+  const numero = () => store?.getState?.()?.auth?.user?.id
+  const avant = numero()
+  let seDesabonner = null
+  const juger = () => {
+    const apres = numero()
+    if (!Number.isInteger(avant) || !Number.isInteger(apres)) return
+    seDesabonner?.()
+    seDesabonner = null
+    if (apres !== avant) viderAppareil().finally(recharger)
+  }
+  const surReconnexion = () => { seDesabonner ??= store.subscribe(juger) }
+  window.addEventListener(SESSION_RESTORED_EVENT, surReconnexion)
+  return () => { window.removeEventListener(SESSION_RESTORED_EVENT, surReconnexion); seDesabonner?.() }
 }
 
 // ── Branchements ─────────────────────────────────────────────────────────────

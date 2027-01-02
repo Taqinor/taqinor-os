@@ -501,6 +501,15 @@ def detacher_d_un_parent_supprime(tache):
         tache.save(update_fields=['parent', 'updated_at'])
 
 
+def quitter_une_activite_prise(tache):
+    """Une tâche restaurée dont l'activité ERP a reçu une autre tâche entre-temps revient sans ce lien (une seule
+    tâche vivante par activité) ; rien n'est dit de l'autre tâche, qui peut être celle d'un collègue."""
+    if tache.activite_origine_id and Tache.objects.filter(
+            company_id=tache.company_id, activite_origine_id=tache.activite_origine_id).exclude(pk=tache.pk).exists():
+        tache.activite_origine_id = None
+        tache.save(update_fields=['activite_origine', 'updated_at'])
+
+
 def _detacher_les_restaurees(user, bilan):
     """Passe finale : le parent n'est jugé « resté supprimé » qu'une fois TOUT le geste défait (les
     opérations se défont à l'envers : une sous-tâche passe avant son parent)."""
@@ -522,6 +531,7 @@ def _defaire_suppression_douce(user, op, bilan):
         with transaction.atomic():
             if objet == 'tache':
                 _sortir_d_un_projet_supprime(instance)
+                quitter_une_activite_prise(instance)
             instance.restore()
     except IntegrityError:
         return bilan.conflit(objet, pk, CONFLIT_NOM_PRIS)
