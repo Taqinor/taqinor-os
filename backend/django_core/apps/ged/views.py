@@ -78,6 +78,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
+from .checklist import lignes_checklist
 from .infos_publiques import de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien, reponse_lien_ferme
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
@@ -3813,16 +3814,7 @@ class DemandeDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet
         if folder is None or not selectors.folder_lisible(folder, request.user):
             return Response(
                 {'folder': 'Dossier inconnu.'}, status=status.HTTP_404_NOT_FOUND)
-        resultat = services.checklist_dossier(folder)
-        data = [{
-            'exigence': ExigenceDossierSerializer(
-                item['exigence'], context={'request': request}).data,
-            'statut': item['statut'],
-            'demande': (DemandeDocumentSerializer(
-                item['demande'], context={'request': request}).data
-                if item['demande'] else None),
-        } for item in resultat]
-        return Response(data)
+        return Response(lignes_checklist(folder, self.get_serializer_context()))
 
 
 @extend_schema_view(list=extend_schema(parameters=[
