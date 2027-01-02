@@ -1507,9 +1507,6 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
     if rappel is None:
         return etape, None
     quand_local = rappel.due_at.astimezone(horaires.CASABLANCA)
-    # D-SUIVI-34 — le créneau convenu est une promesse au client.
-    rappel.rappel_convenu_le = quand_local.date()
-    rappel.save(update_fields=['rappel_convenu_le'])
     quand_lisible = quand_local.strftime('%d/%m/%Y à %H:%M')
     # Note SYSTÈME (``user=None``) : poser une étape n'est pas un contact.
     activity.journal_systeme(
