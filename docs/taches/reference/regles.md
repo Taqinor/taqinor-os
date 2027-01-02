@@ -1158,6 +1158,10 @@ Les phrases composées (explication, santé, constats, revue « attend X », « 
 changement) appellent `nom_pour` pour CHAQUE objet cité, avec l'usage de la route. Hors de l'écran,
 l'explication d'une confidentielle omet le fait « en attente de : {qui} », et le message de geste
 « En attente de : {qui} » d'une confidentielle (`gestes/`) devient « En attente de… » (TCH127).
+- **Chez personne d'autre** (`tests/test_canaux.py`, TT-86) : aucun titre, même ordinaire, n'arrive chez un autre compte,
+  Administrateur et Directeur compris, par aucun canal : push, récapitulatifs, WhatsApp, cloche, exports, journal,
+  corbeille, et toutes les pages GET de l'ERP sans identifiant. Une session d'assistance (revendication `imp` du jeton)
+  reçoit 403 sur tout le module : c'est l'Administrateur qui l'a autorisée, pas la personne.
 - **Test canari** : un projet confidentiel « Canari-7Q9 » portant une tâche « Canari-X3K », une sous-tâche, et une
   tâche ordinaire bloquée par elle, toutes du jour, avec un rappel dû et `titres_notifications`, `titres_calendrier`,
   `titres_tuile` allumés ; on lit avec l'en-tête assistant `aujourdhui/`, `journee/proposition/`, `recherche/?q=Canari`,

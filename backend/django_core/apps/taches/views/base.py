@@ -37,6 +37,8 @@ ENTETE_ASSISTANT = 'X-Taqinor-Assistant'
 #: Posé par le front sur la CRÉATION validée au doigt sur une carte du Copilote (acceptation F3, ERR 5).
 ENTETE_CARTE_ASSISTANT = 'X-Taqinor-Carte-Assistant'
 PREFIXE_BEARER = 'Bearer '
+#: Revendication du jeton d'une session d'assistance (`adminops`, NTADM22) : voir `session_d_assistance`.
+CLAIM_ASSISTANCE = 'imp'
 DETAIL_PAS_ENCORE = 'Pas encore construit.'
 
 
@@ -55,14 +57,23 @@ def a_le_droit(user):
     return bool(user.has_erp_permission(DROIT))
 
 
+def session_d_assistance(request):
+    """Vrai si le jeton porte la revendication `imp` (`adminops.impersonation_service.CLAIM_SESSION`, lue par nom
+    comme dans `authentication.cookie_auth` ; un essai de `test_canaux` garde les deux égales)."""
+    jeton = getattr(request, 'auth', None)
+    return bool(getattr(jeton, 'get', lambda _cle: None)(CLAIM_ASSISTANCE))
+
+
 class PermissionTaches(BasePermission):
-    """`taches_voir` porté par le rôle fin (ou superutilisateur) ; AUCUN repli hérité (`a_le_droit`)."""
+    """`taches_voir` porté par le rôle fin (ou superutilisateur) ; AUCUN repli hérité (`a_le_droit`).
+    Jamais une session d'assistance : le support y agit sous le nom de la personne, avec l'accord de
+    l'Administrateur et non le sien — or ses tâches ne sont qu'à elle (D-TCH-1)."""
 
     message = "Tu n'as pas accès aux tâches."
 
     def has_permission(self, request, view):
         user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
+        if not (user and user.is_authenticated) or session_d_assistance(request):
             return False
         return a_le_droit(user)
 
