@@ -191,6 +191,10 @@
 .nl-compact .nb-ligne-type { display: none; }
 .nl-compact .nb-ligne-phrase { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nl-compact .nb-ligne-pied, .nl-compact .nb-gestes { padding-left: 40px; }
+/* Quatre vues sur un téléphone : deux par rang, chacune sur une ligne. */
+@media (max-width: 560px) {
+  .nl-filtres .nb-vues { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+}
 @media (max-width: 768px), (pointer: coarse) {
   .nl-densite button { min-height: 44px; }
   .nl-compact .nb-gestes { padding-left: 0; }
