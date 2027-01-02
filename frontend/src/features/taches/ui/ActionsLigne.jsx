@@ -147,15 +147,15 @@ export function FeuilleSupprimer({ item, onConfirmer }) {
 // eslint-disable-next-line react-refresh/only-export-components -- hook du gestionnaire, co-localisé avec ses feuilles (D-ENF22)
 export function useActionsLigne({
   aujourdhui = aujourdhuiIso(), prochainJourOuvre = null, maj, retirer = null, sortApres = () => false, actionsPropres = {},
-  apresEcriture = null,
+  apresEcriture = null, relire = null, // `relire` : l'écran compte ou range les lignes closes, il se relit après « Abandonner » et « Supprimer »
 }) {
   const [feuille, setFeuille] = useState(null)
   const [projets, setProjets] = useState(null)
   const [conflit, setConflit] = useState(null)
   const fermer = useCallback(() => setFeuille(null), [])
-  const rappels = useRef({ maj, retirer, sortApres, apresEcriture })
+  const rappels = useRef({ maj, retirer, sortApres, apresEcriture, relire })
   const relancer = useRef(null)
-  useEffect(() => { rappels.current = { maj, retirer, sortApres, apresEcriture } })
+  useEffect(() => { rappels.current = { maj, retirer, sortApres, apresEcriture, relire } })
 
   /** Pose le changement sur la ligne (ou la sort) ; rend la fonction qui le défait. */
   const poser = useCallback((code, item, champs, valeurs = champs) => {
@@ -305,7 +305,7 @@ export function useActionsLigne({
     const remettre = sortir ? (sortir(item) ?? (() => {})) : (() => {})
     try {
       const { data: supprimee } = await supprimerTache(item.id)
-      if (sortir) signalerEcrite() // l'écran relit ses nombres (« x sur y », groupes)
+      rappels.current.relire?.() // l'écran relit ses nombres (« x sur y », groupes)
       proposerAnnuler({
         message: 'Supprimée',
         onAnnuler: async () => {
@@ -316,13 +316,13 @@ export function useActionsLigne({
             if (conflits > 0) { annoncer(`Annulé, sauf ${conflits} modifiée${conflits > 1 ? 's' : ''} depuis.`); return }
             remettre()
             if (taches[item.id]) poserChamps(item.id, { lock_version: taches[item.id].lock_version }) // la version rendue par le serveur
-            if (sortir) signalerEcrite()
+            rappels.current.relire?.()
             return
           }
           const { data } = await restaurerTache(item.id)
           remettre()
           if (data?.tache) poserChamps(item.id, { lock_version: data.tache.lock_version })
-          if (sortir) signalerEcrite()
+          rappels.current.relire?.()
         },
       })
     } catch (err) {
@@ -337,12 +337,12 @@ export function useActionsLigne({
     try {
       const { data } = await trancherTache(item.id, { choix: 'abandonner', ...versionVue(item) })
       rappels.current.apresEcriture?.(data)
-      if (sortir) signalerEcrite() // l'écran relit ses nombres et ses groupes (« Abandonnées »)
+      rappels.current.relire?.() // l'écran relit ses nombres et ses groupes (« Abandonnées »)
       proposerAnnuler({
         message: 'Abandonnée',
         onAnnuler: data?.geste_id ? async () => {
           await annuler(data.geste_id, item, defaire)
-          if (sortir) signalerEcrite()
+          rappels.current.relire?.()
         } : undefined,
       })
     } catch (err) {

@@ -506,6 +506,7 @@ export default function Projet() {
       return () => setVue((v) => (v ? remettreTache(v, place) : v))
     },
     sortApres: (code, item, valeurs) => code === 'deplacer' && valeurs.projet_id !== Number(id),
+    relire: () => { charger() },
   })
   // TT-103 — après un lot (et son « Annuler »), la vue se relit une fois
   const lot = useLotDeListe({ aujourdhui, poser: () => { charger(); return charger } })

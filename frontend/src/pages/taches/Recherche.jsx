@@ -473,6 +473,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const actions = useActionsLigne({
     aujourdhui,
     maj: majLigne,
+    relire: () => setRelire((n) => n + 1),
     retirer: (item) => {
       let rang = -1
       setResultat((r) => { rang = r.taches.findIndex((t) => t.id === item.id); return { ...r, taches: r.taches.filter((t) => t.id !== item.id) } })
