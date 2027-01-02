@@ -74,14 +74,18 @@ _COMPTE = re.compile(r'(\d+)((?:[ \u00a0]+[^\s\d.,;:!?]+)+)')
 
 
 def accorde(event_type, texte):
-    """« 2 relance(s) » écrite par un module se LIT « 2 relances ». Le texte
-    enregistré reste celui de son module : seuls la cloche, l'e-mail et le
-    téléphone l'accordent."""
+    """« 2 relance(s) » écrite par un module devient « 2 relances », à
+    l'enregistrement (``au_format``) et à la lecture, pour les lignes qui
+    existaient avant."""
     if event_type in MOTS_D_UNE_PERSONNE:
         return texte
-    return _hors_citation(lambda bout: _COMPTE.sub(
+    return _hors_citation(_accorder, texte)
+
+
+def _accorder(texte):
+    return _COMPTE.sub(
         lambda m: m[1] + m[2].replace('(s)', 's' if int(m[1]) > 1 else ''),
-        bout), texte)
+        texte)
 
 
 def _hors_citation(reecrire, texte):
@@ -126,6 +130,7 @@ def au_format(event_type, *textes):
         return tuple(_nu(texte) for texte in textes)
 
     def reecrire(texte):
+        texte = _accorder(texte)
         texte = _DATE_ISO.sub(_date_dite, texte)
         texte = _MONTANT.sub(r'\1DH', texte)
         texte = _MONTANT_BRUT.sub(
