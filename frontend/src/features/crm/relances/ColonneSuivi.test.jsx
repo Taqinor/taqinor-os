@@ -509,6 +509,18 @@ describe('La pièce Contrôle en page entière', () => {
         .toBe('dont 116 rappels posés à la main, sans ligne d’étape dans la file')
     })
 
+    it.each([
+      ['servie', 'En retard : échéance passée, étape encore à faire.'],
+      ['nulle', null],
+    ])('R3 la règle du retard %s : écrite dans le bloc des retards, ou rien', async (_cas, regle) => {
+      const enRetard = DONNEES.exceptions.en_retard
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, en_retard: { ...enRetard, regle } } }
+      await monterPage()
+      const bloc = screen.getByTestId('controle-nuit')
+      if (regle) expect(bloc).toHaveTextContent(regle)
+      else expect(bloc).not.toHaveTextContent(enRetard.regle)
+    })
+
     it('D-SUIVI-24 part nulle ou non servie : aucune phrase', async () => {
       await monterPage()
       expect(screen.queryByTestId('controle-nuit-manuels')).toBeNull()
