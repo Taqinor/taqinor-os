@@ -369,7 +369,7 @@ class RefusMotiveTests(_Base):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'statut')
-        self.assertIn("n'a pas été traitée", capture.exception.message)
+        self.assertIn('est encore à faire', capture.exception.message)
 
     def test_lead_archive_refuse(self):
         """ACVI40 — un lead archivé garde sa touche faite."""
@@ -392,7 +392,7 @@ class RefusMotiveTests(_Base):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'statut')
-        self.assertIn("n'a pas été traitée", capture.exception.message)
+        self.assertIn('est encore à faire', capture.exception.message)
         self._assert_409(etape, 'statut', capture.exception.message)
 
     def test_passe_24h_la_touche_ne_sannule_plus(self):

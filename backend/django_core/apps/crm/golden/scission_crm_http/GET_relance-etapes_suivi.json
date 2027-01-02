@@ -146,7 +146,7 @@
    {
     "annulation": {
      "jusqu_a": null,
-     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
      "possible": false
     },
     "appel_decision": false,
@@ -244,7 +244,7 @@
    {
     "annulation": {
      "jusqu_a": null,
-     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
      "possible": false
     },
     "appel_decision": false,
@@ -342,7 +342,7 @@
    {
     "annulation": {
      "jusqu_a": null,
-     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
      "possible": false
     },
     "appel_decision": false,
@@ -440,7 +440,7 @@
    {
     "annulation": {
      "jusqu_a": null,
-     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
      "possible": false
     },
     "appel_decision": false,
@@ -538,7 +538,7 @@
    {
     "annulation": {
      "jusqu_a": null,
-     "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "motif": "Cette étape est encore à faire : il n’y a rien à annuler.",
      "possible": false
     },
     "appel_decision": false,

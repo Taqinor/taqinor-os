@@ -97,6 +97,22 @@ class PlusTardTests(_Base):
         self.assertEqual(self.etape.rappel_convenu_le,
                          datetime.date.fromisoformat(DATE_CONVENUE))
 
+    def test_apres_plus_tard_annuler_n_est_pas_propose(self):
+        """Jugement du 02/01 (O2) — l'étape reste ouverte après « Plus tard » :
+        le serveur n'annonce pas d'annulation possible, et la refuse en
+        disant pourquoi, sans prétendre que personne n'a rien fait."""
+        resp = self._plus_tard()
+        self.assertIs(resp.data['annulation']['possible'], False)
+        refus = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/annuler/',
+            {}, format='json')
+        self.assertEqual(refus.status_code, 409)
+        for phrase in (resp.data['annulation']['motif'],
+                       refus.data['erreurs']['statut']):
+            self.assertEqual(
+                phrase,
+                'Cette étape est encore à faire : il n’y a rien à annuler.')
+
     def test_plus_tard_ecrit_l_etat_standby(self):
         """CADV77 — la touche reste déplacée au même barreau ET le lead porte
         Standby jusqu'à la date ; rejouer la même date n'ajoute aucune ligne.
