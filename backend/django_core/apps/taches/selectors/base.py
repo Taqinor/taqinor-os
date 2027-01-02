@@ -12,6 +12,8 @@ from django.db.models import Exists, Func, OuterRef, Q, TextField, Value
 from django.db.models.functions import Lower
 
 from apps.notifications.calendar_utils import jours_ouvres_entre
+from apps.notifications.selectors import holidays_for_export
+from apps.parametres.fetes_mobiles import FETES_MOBILES_CLES, noms_acceptes
 from apps.taches.choix import ClePreference
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.presence import JetonAcces
@@ -181,3 +183,18 @@ def filtrer_q(qs, q, *, assistant=False):
     alias = {f'_q_{rang}': normalise_sql(Lower(champ), sans_accents) for rang, champ in enumerate(champs)}
     qs = qs.alias(**alias).filter(*[_condition_terme(terme, alias, sans_accents) for terme in termes])
     return qs.exclude(TACHE_CONFIDENTIELLE) if assistant else qs
+
+
+def feries_manquants(company, J):
+    """F15 — `[{annee, manque}]` des années à compléter (celle de `J`, et la suivante en décembre) :
+    'tous' = aucun férié ; 'mobiles' = des fêtes à date variable sans date (jamais calculées). Une requête."""
+    lignes = holidays_for_export(company)
+    bilan = []
+    for annee in (J.year, J.year + 1) if J.month == 12 else (J.year,):
+        dites = {ligne['nom'] for ligne in lignes
+                 if not ligne['recurrent_annuel'] and ligne['date'].year == annee}
+        if not dites and not any(ligne['recurrent_annuel'] for ligne in lignes):
+            bilan.append({'annee': annee, 'manque': 'tous'})
+        elif any(dites.isdisjoint(noms_acceptes(cle)) for cle in FETES_MOBILES_CLES):
+            bilan.append({'annee': annee, 'manque': 'mobiles'})
+    return bilan

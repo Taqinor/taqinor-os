@@ -829,3 +829,25 @@ describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annul
     expect(grille(container).querySelector('.bloc[data-bloc]')).not.toHaveAttribute('draggable')
   })
 })
+
+describe('F15 — jours fériés non saisis', () => {
+  it('une ligne calme en haut de l\'Agenda, avec le lien vers la page où ils se saisissent', async () => {
+    const d = agenda()
+    d.feries_manquants = [{ annee: 2027, manque: 'tous' }, { annee: 2028, manque: 'tous' }]
+    lireAgenda.mockResolvedValue({ data: d })
+    monter()
+    expect(await screen.findByText(/Aucun jour férié saisi pour 2027 et 2028 : Tâches les compte comme des jours travaillés\./))
+      .toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
+      .toHaveAttribute('href', '/parametres?onglet=notifications')
+  })
+
+  it('rien quand la liste servie est vide (les autres comptes)', async () => {
+    const d = agenda()
+    d.feries_manquants = []
+    lireAgenda.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByRole('tab', { name: 'Mercredi 18 novembre' })
+    expect(screen.queryByRole('link', { name: 'Saisir les jours fériés' })).toBeNull()
+  })
+})

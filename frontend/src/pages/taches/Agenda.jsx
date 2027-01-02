@@ -4,7 +4,7 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, ListChecks, Ma
 
 import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, trancherTache } from '../../api/tachesApi'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
-import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../features/taches/agenda/PlanifierSemaine'
 import VueMois from '../../features/taches/agenda/VueMois'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
@@ -998,6 +998,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit}
       contexteSaisie={vue === 'jour' ? { jour_prevu: jour } : null}>
       {/* R2-110 — les vues et la navigation sont UNE barre : une seule ligne au bureau, la grille remonte */}
+      <AvisFeries feries={donnees?.feries_manquants} />
       <div className="ag-barre-haute">
         <div className="ag-vues">
           <SegmenteVues vue={vue} onVue={(cle) => changer({ vue: cle })} />

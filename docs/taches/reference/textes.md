@@ -333,6 +333,8 @@ entière au bureau) ; sinon « Jour non travaillé » · « Férié ». Rangée 
 l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : ouvre le jour). Mois : la case du jour ajoute
 « · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ».
 
+Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
+
 ### 2.9 Bilan du soir (et d'hier jusqu'à midi)
 
 | Élément | Texte |
@@ -428,6 +430,8 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Mes données | « Télécharger mes données » (un fichier JSON) · « Tout effacer » (relit aussitôt la pastille d'À trier, R3-097) ; dialogue « Tout effacer ? Tes tâches, projets, réglages et jetons de cette société sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni tes autres appareils ne sont touchés ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi. Tape EFFACER pour confirmer. » [Tout effacer] [Fermer] |
 | Avancé | « Messages sans délai » — « Le message « Annuler » reste jusqu'à ce que tu le fermes. » · « Raccourcis clavier » — « Les touches à une lettre, sur cet appareil. Entrée, Échap, flèches et Espace restent. » (TT-95 : allumés par défaut ; coupés, l'aide, le « n » du bouton et l'astuce « Touche n » se taisent) · « Pastille » — « Elle compte tes tâches d'aujourd'hui gardées et pas encore faites. Jamais Proposé ni À trier. » · « Un point au lieu du nombre » — « Sur l'icône de l'app, sur cet appareil. Une notification peut remettre le nombre jusqu'à la prochaine ouverture. » · « Rappel avant chaque tâche à heure » Éteint / {n} min · « Projet à l'arrêt après {n} jours travaillés sans rien de fait » (5 à 30) · « Titres dans le calendrier » · « Titres sur la tuile » ; administrateur : coupe-circuit et activation (§2.21) |
 | Copilote sans clé | les quatre demandes prêtes marchent ; « La conversation libre n'est pas branchée sur ce serveur. Les quatre demandes ci-dessus marchent sans elle. » ; hors ligne : « Le Copilote a besoin du réseau. Ajouter, cocher et reporter marchent hors ligne. » |
+
+Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 
 ### 2.15 Toasts (un seul à la fois, 8 s, en pause au survol ou au focus ; « Messages sans délai » : jusqu'à fermeture)
 

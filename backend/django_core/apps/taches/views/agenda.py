@@ -22,7 +22,8 @@ from apps.taches.selectors import journee as sel
 from apps.taches.selectors.base import jours_travailles_de, projets_de, taches_de
 from apps.taches.serializers import journee as formes_journee
 from apps.taches.serializers.formes import charger_items
-from apps.taches.views.base import PARSEURS, PERMISSIONS, est_assistant, forme_echantillon, parametre, reponses
+from apps.taches.views.base import (
+    PARSEURS, PERMISSIONS, est_assistant, feries_manquants_pour, forme_echantillon, parametre, reponses)
 from apps.taches.views.journee import MESSAGE_DATE, date_de, maintenant
 from apps.taches.entrees import refus_etat
 
@@ -230,5 +231,7 @@ class AgendaVue(APIView):
         heure = maintenant()
         du, au, vue = bornes(request.query_params, heure.date())
         projet_id = _projet_du_compte(request.user, request.query_params.get('projet'))
-        return Response(lire_agenda(request.user, du, au, vue, heure, projet_id=projet_id,
-                                    assistant=est_assistant(request)))
+        forme = lire_agenda(request.user, du, au, vue, heure, projet_id=projet_id,
+                            assistant=est_assistant(request))
+        forme['feries_manquants'] = feries_manquants_pour(request, heure.date())
+        return Response(forme)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, ChevronUp, ClipboardPaste, CalendarDays, MapPin, Mic, Phone, RefreshCw } from 'lucide-react'
 import LigneTache from '../ui/LigneTache'
 import { proposerAnnuler } from '../lib/gestes'
@@ -249,6 +250,26 @@ export function BandeauPasAJour({ derniere, onReessayer }) {
       <span className="chiffres">{derniere ? `Pas à jour · ${derniere}` : 'Pas à jour'}</span>
       <button type="button" className="bouton lien" onClick={onReessayer}>Réessayer</button>
     </div>
+  )
+}
+
+const PHRASES_FERIES = {
+  tous: (annees) => `Aucun jour férié saisi pour ${annees} : Tâches les compte comme des jours travaillés.`,
+  mobiles: (annees) => `Des fêtes à date variable manquent pour ${annees} : Tâches les compte comme des jours travaillés.`,
+}
+
+/** F15 — la ligne calme des fériés non saisis ; le serveur ne la sert qu'au Directeur ou Administrateur. */
+export function AvisFeries({ feries }) {
+  if (!feries?.length) return null
+  const phrases = Object.entries(PHRASES_FERIES).flatMap(([manque, phrase]) => {
+    const annees = feries.filter((f) => f.manque === manque).map((f) => f.annee)
+    return annees.length ? [phrase(annees.join(' et '))] : []
+  })
+  return (
+    <p className="pas-a-jour">
+      <span className="chiffres">{phrases.join(' ')}</span>
+      <Link className="bouton lien" to="/parametres?onglet=notifications">Saisir les jours fériés</Link>
+    </p>
   )
 }
 

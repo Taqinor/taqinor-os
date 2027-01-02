@@ -431,3 +431,14 @@ describe('TT-98 — la pastille : ce qu\'elle compte, et le point', () => {
     await vi.waitFor(() => expect(navigator.setAppBadge.mock.lastCall).toEqual([4]))
   })
 })
+
+describe('F15 — jours fériés non saisis', () => {
+  it('Réglages le dit, fêtes à date variable comprises', async () => {
+    lireReglages.mockResolvedValue({ data: { ...exemple('reglages'), feries_manquants: [{ annee: 2027, manque: 'mobiles' }] } })
+    monter()
+    expect(await screen.findByText(/Des fêtes à date variable manquent pour 2027 : Tâches les compte comme des jours travaillés\./))
+      .toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
+      .toHaveAttribute('href', '/parametres?onglet=notifications')
+  })
+})
