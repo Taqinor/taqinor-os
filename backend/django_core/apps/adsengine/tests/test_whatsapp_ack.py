@@ -100,6 +100,17 @@ class AccuseHorsHeuresTests(TestCase):
         self.assertEqual(self._notes(lead).count(), 1)
         self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
 
+    def test_accuse_coupe_par_la_societe_rien(self):
+        """TP-48 — coupé dans « Ce que vos clients reçoivent »."""
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['accuse_whatsapp']
+        profil.save()
+        lead = self._lead()
+        self._emettre(lead)
+        self.post.assert_not_called()
+        self.assertFalse(self._notes(lead).exists())
+
     def test_oppose_ou_case_absente_rien(self):
         self._emettre(self._lead(ne_plus_contacter=True))
         self._emettre(

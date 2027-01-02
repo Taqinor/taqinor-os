@@ -176,7 +176,7 @@ class SuiviClientTests(TestCase):
         # devis, « Salma », n'en est pas un) ; la page garde le contact de la
         # société. ACHT1508 — jamais d'image de signature par la porte publique.
         self.assertIsNone(corps['conseiller'])
-        self.assertEqual(set(corps['societe']), {'nom', 'telephone'})
+        self.assertEqual(set(corps['societe']), {'nom', 'telephone', 'adresse'})
         self.assertNotIn('Salma', self._public().content.decode())
         self.assertNotIn('data:image', self._public().content.decode())
         self.assertEqual(corps['client_nom'], 'Bennani')

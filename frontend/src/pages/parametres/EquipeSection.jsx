@@ -7,6 +7,7 @@
 // superviseur n'est plus réglé à la main ici. Contrat de lecture :
 // `apps/roles/contract_samples/organisation.json`.
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import crmApi from '../../api/crmApi'
@@ -19,6 +20,9 @@ import { SectionTitle } from './peComponents'
 import useEstDirecteurSansStore from '../../features/calepinage/useEstDirecteurSansStore'
 import { roleReserve, SUFFIXE_RESERVE } from '../admin/roleReserveDirecteur'
 import useBrouillonGarde from './useBrouillonGarde'
+import useDroitsReglages from './useDroitsReglages'
+import EchecLecture from './EchecLecture'
+import { useConfirmDialog } from '../../ui/confirm'
 
 const selectCls =
   'h-[var(--control-h)] w-full rounded-md border border-input '
@@ -53,7 +57,7 @@ const ARBRE_CSS = `
 .org-tree .org-teams{border-left:2px solid var(--org-line);margin-left:10px;padding-left:12px}
 `
 
-const nomUtilisateur = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
+const nomUtilisateur = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.nom || u.username
 
 function Champ({ label, htmlFor, children, hint }) {
   return (
@@ -116,7 +120,7 @@ function EquipeContenu({ eq, h }) {
   return (
     <>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {h.canEdit ? (
+        {h.peutModifier(eq.type) ? (
           <button type="button" className="font-semibold text-foreground hover:underline"
                   onClick={() => h.editEquipe(eq)} aria-label={`Modifier l'équipe ${eq.nom}`}>
             {eq.nom}
@@ -136,7 +140,8 @@ function EquipeContenu({ eq, h }) {
           : <span className="text-muted-foreground">non défini</span>}
       </div>
       {eq.membres.length === 0
-        ? <p className="text-xs text-muted-foreground">Aucun membre.</p>
+        // M-7 — l'organigramme sort le chef de cette liste, même coché membre.
+        ? <p className="text-xs text-muted-foreground">{eq.chef ? 'Aucun autre membre.' : 'Aucun membre.'}</p>
         : <Personnes liste={eq.membres} h={h} />}
     </>
   )
@@ -221,6 +226,30 @@ function ASansDepartement({ equipes, h }) {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {equipes.map((eq) => <EquipeBox key={`${eq.type}-${eq.id}`} eq={eq} h={h} />)}
       </div>
+    </section>
+  )
+}
+
+// L'organigramme ne sert que les équipes actives : les archivées se lisent à part.
+function EquipesArchivees({ liste, echec, onRelire, onEdit, onReactiver }) {
+  if (!echec && liste.length === 0) return null
+  return (
+    <section aria-label="Équipes archivées" className="mt-6 flex flex-col gap-2">
+      <h3 className="text-[13px] font-semibold text-foreground">Équipes archivées</h3>
+      <EchecLecture erreur={echec} onRetry={onRelire} />
+      <ul className="flex flex-col gap-1.5">
+        {liste.map((eq) => (
+          <li key={`${eq.type}-${eq.id}`} className="flex flex-wrap items-center gap-2 text-sm"
+              data-testid={`equipe-archivee-${eq.type}-${eq.id}`}>
+            <span className="text-foreground">{eq.nom}</span>
+            <Badge tone={TYPES_EQUIPE[eq.type].tone}>{TYPES_EQUIPE[eq.type].label}</Badge>
+            <Button variant="outline" size="sm" className="ml-auto" onClick={() => onEdit(eq)}
+                    aria-label={`Modifier l'équipe ${eq.nom}`}>Modifier</Button>
+            <Button variant="outline" size="sm" onClick={() => onReactiver(eq)}
+                    aria-label={`Réactiver l'équipe ${eq.nom}`}>Réactiver</Button>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -326,73 +355,6 @@ function OptionsRoles({ roles, actuel }) {
 }
 
 // ── Dialogues ──────────────────────────────────────────────────────────────
-function PersonneDialog({ personne, postes, roles, onClose, onSaved }) {
-  const posteInit = postes.find((p) => p.intitule === personne.fonction)
-  const roleInit = roles.find((r) => r.nom === personne.role)
-  const [fonction, setFonction] = useState(posteInit ? String(posteInit.id) : '')
-  const [role, setRole] = useState(roleInit ? String(roleInit.id) : '')
-  const [erreur, setErreur] = useState(null)
-  const [saving, setSaving] = useState(false)
-
-  useBrouillonGarde([fonction, role], { depuisLeDepart: true })
-
-  const poste = postes.find((p) => String(p.id) === fonction)
-  const roleDefaut = poste?.role != null ? roles.find((r) => r.id === poste.role) : null
-
-  const changerFonction = (v) => {
-    setFonction(v)
-    const np = postes.find((p) => String(p.id) === v)
-    // La fonction pose le rôle par défaut ; l'admin peut ensuite le changer.
-    if (np?.role != null) setRole(String(np.role))
-  }
-
-  const submit = async (e) => {
-    e.preventDefault()
-    setSaving(true)
-    setErreur(null)
-    try {
-      const payload = { fonction: fonction ? Number(fonction) : null }
-      if (role) payload.role = Number(role)
-      await api.patch(`/users/${personne.id}/`, payload)
-      await onSaved()
-    } catch (err) {
-      setErreur(apiErrorMessage(err, "Impossible d'enregistrer la personne."))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose() }}
-                      title={`Fonction et rôle — ${personne.nom}`} className="max-w-md">
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Champ label="Fonction" htmlFor="org-p-fonction">
-          <select id="org-p-fonction" className={selectCls} value={fonction}
-                  onChange={(e) => changerFonction(e.target.value)}>
-            <option value="">— Aucune —</option>
-            {postes.filter((p) => p.actif !== false || String(p.id) === fonction).map((p) => (
-              <option key={p.id} value={p.id}>{p.intitule}</option>
-            ))}
-          </select>
-        </Champ>
-        <Champ label="Rôle (permissions)" htmlFor="org-p-role"
-               hint={roleDefaut ? `rôle de la fonction : ${roleDefaut.nom}` : undefined}>
-          <select id="org-p-role" className={selectCls} value={role}
-                  onChange={(e) => setRole(e.target.value)}>
-            <option value="">— Aucun —</option>
-            <OptionsRoles roles={roles} actuel={roleInit?.id} />
-          </select>
-        </Champ>
-        <ErreurForm message={erreur} />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={saving}>Enregistrer</Button>
-        </div>
-      </form>
-    </ResponsiveDialog>
-  )
-}
-
 function DepartementDialog({ dep, users, onClose, onSaved }) {
   const [nom, setNom] = useState(dep.nom ?? '')
   const [responsable, setResponsable] = useState(dep.responsable != null ? String(dep.responsable) : '')
@@ -453,9 +415,17 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
   )
 }
 
-function EquipeDialog({ equipe, departements, users, onClose, onSaved }) {
+const enregistrerEquipe = (type, id, donnees) => {
+  if (type === 'commerciale') return crmApi.saveEquipe(id, donnees)
+  if (type === 'terrain') return installationsApi.saveEquipeTerrain(id, donnees)
+  return rolesApi.saveEquipeOrg(id, donnees)
+}
+
+function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, onRecharger }) {
+  const { confirmDelete } = useConfirmDialog()
   const edition = !!equipe.id
-  const [type, setType] = useState(equipe.type ?? 'commerciale')
+  const archivee = equipe.actif === false
+  const [type, setType] = useState(equipe.type ?? types[0])
   const [nom, setNom] = useState(equipe.nom ?? '')
   const [departement, setDepartement] = useState(equipe.departementId != null ? String(equipe.departementId) : '')
   const [chef, setChef] = useState(equipe.chef ? String(equipe.chef.id) : '')
@@ -491,19 +461,43 @@ function EquipeDialog({ equipe, departements, users, onClose, onSaved }) {
     }
     const chefId = chef ? Number(chef) : null
     try {
-      if (type === 'commerciale') {
-        await crmApi.saveEquipe(equipe.id ?? null, { ...base, responsable: chefId, recoit_leads: recoitLeads })
-      } else if (type === 'terrain') {
-        await installationsApi.saveEquipeTerrain(equipe.id ?? null, { ...base, chef: chefId })
-      } else {
-        await rolesApi.saveEquipeOrg(equipe.id ?? null, { ...base, chef: chefId })
-      }
+      await enregistrerEquipe(type, equipe.id ?? null, type === 'commerciale'
+        ? { ...base, responsable: chefId, recoit_leads: recoitLeads }
+        : { ...base, chef: chefId })
       await onSaved()
     } catch (err) {
       setErreur(apiErrorMessage(err, "Impossible d'enregistrer l'équipe."))
     } finally {
       setSaving(false)
     }
+  }
+
+  // Après un refus, la liste est relue : l'écran montre ce que le serveur garde.
+  const agir = async (action, repli) => {
+    setSaving(true)
+    setErreur(null)
+    try {
+      await action()
+      await onSaved()
+    } catch (err) {
+      setErreur(apiErrorMessage(err, repli))
+      await onRecharger()
+    } finally {
+      setSaving(false)
+    }
+  }
+  const archiver = () => agir(
+    () => enregistrerEquipe(type, equipe.id, { actif: archivee }),
+    "L'archivage de l'équipe a échoué.")
+  const supprimer = async () => {
+    const terrain = type === 'terrain'
+    if (!(await confirmDelete({
+      title: `Supprimer l'équipe${terrain ? ' terrain' : ''} « ${equipe.nom} » ?`,
+      description: 'Cette action est définitive.',
+    }))) return
+    await agir(
+      () => (terrain ? installationsApi.deleteEquipeTerrain(equipe.id) : crmApi.deleteEquipe(equipe.id)),
+      "Suppression de l'équipe impossible.")
   }
 
   return (
@@ -513,7 +507,9 @@ function EquipeDialog({ equipe, departements, users, onClose, onSaved }) {
         <Champ label="Type d'équipe" htmlFor="org-e-type">
           <select id="org-e-type" className={selectCls} value={type} disabled={edition}
                   onChange={(e) => setType(e.target.value)}>
-            {Object.entries(TYPES_EQUIPE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            {(edition ? [type] : types).map((k) => (
+              <option key={k} value={k}>{TYPES_EQUIPE[k]?.label ?? k}</option>
+            ))}
           </select>
         </Champ>
         <Champ label="Nom" htmlFor="org-e-nom">
@@ -550,7 +546,18 @@ function EquipeDialog({ equipe, departements, users, onClose, onSaved }) {
           </div>
         </fieldset>
         <ErreurForm message={erreur} />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {edition && type !== 'autre' && (
+            <div className="mr-auto flex flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={saving} onClick={archiver}>
+                {archivee ? "Réactiver l'équipe" : "Archiver l'équipe"}
+              </Button>
+              <Button type="button" variant="ghost" className="text-destructive hover:text-destructive"
+                      disabled={saving} onClick={supprimer}>
+                Supprimer l'équipe
+              </Button>
+            </div>
+          )}
           <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
           <Button type="submit" loading={saving}>Enregistrer</Button>
         </div>
@@ -714,9 +721,25 @@ function DepartementsTab({ departements, users, canEdit, onEdit }) {
 }
 
 // ── Section ────────────────────────────────────────────────────────────────
-export default function EquipeSection({ canManageSensitive = false }) {
+// Une équipe lue par son API, dans la forme de l'organigramme (pour le dialogue).
+const equipeArchivee = (type, e) => ({
+  type, id: e.id, nom: e.nom, actif: false,
+  departementId: e.departement ?? null,
+  chef: (e.responsable ?? e.chef) ? { id: e.responsable ?? e.chef } : null,
+  membres_ids: e.membres ?? [],
+  recoit_leads: e.recoit_leads,
+})
+
+export default function EquipeSection({ canManageSensitive = false, assignables = [] }) {
   const canEdit = !!canManageSensitive
+  // Les équipes terrain s'écrivent aussi par un responsable du terrain (même
+  // règle que le serveur) ; le reste de l'organisation, par l'administrateur.
+  const { auth, equipesTerrain } = useDroitsReglages()
+  const peutTerrain = canEdit || (!!auth && equipesTerrain)
+  const peutModifier = (type) => (type === 'terrain' ? peutTerrain : canEdit)
+  const typesCreables = canEdit ? Object.keys(TYPES_EQUIPE) : ['terrain']
   const mobile = useIsMobile()
+  const navigate = useNavigate()
   const [org, setOrg] = useState(null)
   const [postes, setPostes] = useState([])
   const [departements, setDepartements] = useState([])
@@ -726,8 +749,28 @@ export default function EquipeSection({ canManageSensitive = false }) {
   const [error, setError] = useState(null)
   const [onglet, setOnglet] = useState('organigramme')
   const [dialogue, setDialogue] = useState(null) // {kind, data}
+  const [archives, setArchives] = useState([])
+  const [echecArchives, setEchecArchives] = useState(null)
+  const [erreurReactivation, setErreurReactivation] = useState(null)
+
+  const chargerArchives = async () => {
+    try {
+      const [commerciales, terrain] = await Promise.all([
+        canEdit ? toutesLesPages((p) => crmApi.getEquipes(p)) : [],
+        peutTerrain ? toutesLesPages((p) => installationsApi.getEquipesTerrain(p)) : [],
+      ])
+      setArchives([
+        ...commerciales.filter((e) => e.actif === false).map((e) => equipeArchivee('commerciale', e)),
+        ...terrain.filter((e) => e.actif === false).map((e) => equipeArchivee('terrain', e)),
+      ])
+      setEchecArchives(null)
+    } catch (err) {
+      setEchecArchives(err)
+    }
+  }
 
   const load = async () => {
+    chargerArchives()
     try {
       const lectures = [
         rolesApi.getOrganisation().then((r) => r.data),
@@ -772,6 +815,16 @@ export default function EquipeSection({ canManageSensitive = false }) {
     }
   }
 
+  const reactiver = async (eq) => {
+    setErreurReactivation(null)
+    try {
+      await enregistrerEquipe(eq.type, eq.id, { actif: true })
+      await load()
+    } catch (err) {
+      setErreurReactivation(apiErrorMessage(err, "La réactivation de l'équipe a échoué."))
+    }
+  }
+
   // Département complet (liste serveur) pour l'édition depuis l'organigramme.
   const editDep = (d) => {
     const complet = departements.find((x) => x.id === d.id)
@@ -783,7 +836,9 @@ export default function EquipeSection({ canManageSensitive = false }) {
 
   const h = {
     canEdit,
-    editPersonne: (p) => setDialogue({ kind: 'personne', data: p }),
+    peutModifier,
+    // TR-32 — une personne se modifie dans sa fiche, à un seul endroit.
+    editPersonne: (p) => navigate(`/admin/users?compte=${p.id}`),
     editDep,
     editEquipe: (eq) => setDialogue({ kind: 'equipe', data: eq }),
   }
@@ -848,9 +903,11 @@ export default function EquipeSection({ canManageSensitive = false }) {
         ) : !orgEnrichi ? null : (
           <>
             <ACompleter liste={orgEnrichi.a_completer} h={h} />
-            {canEdit && (
+            {(canEdit || peutTerrain) && (
               <div className="mb-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => setDialogue({ kind: 'departement', data: {} })}>+ Département</Button>
+                {canEdit && (
+                  <Button size="sm" variant="outline" onClick={() => setDialogue({ kind: 'departement', data: {} })}>+ Département</Button>
+                )}
                 <Button size="sm" variant="outline" onClick={() => setDialogue({ kind: 'equipe', data: {} })}>+ Équipe</Button>
               </div>
             )}
@@ -861,28 +918,27 @@ export default function EquipeSection({ canManageSensitive = false }) {
             ) : (
               <Arbre org={orgEnrichi} h={h} />
             )}
+            <ErreurForm message={erreurReactivation} />
+            <EquipesArchivees liste={archives} echec={echecArchives} onRelire={chargerArchives}
+                              onEdit={h.editEquipe} onReactiver={reactiver} />
           </>
         )}
       </CarteContenu>
 
       <CarteContenu contenu="pt-4 sm:pt-5">
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-          La gestion des employés se fait dans
-          <strong> Administration → Utilisateurs</strong> (menu latéral), et
-          les rôles & permissions dans <strong>Administration → Rôles</strong>.
+          Une personne se modifie dans sa fiche : <Link className="font-medium text-foreground underline underline-offset-4" to="/admin/users">Utilisateurs</Link>.
+          Les droits de chaque rôle : <Link className="font-medium text-foreground underline underline-offset-4" to="/admin/roles">Rôles</Link>.
         </p>
       </CarteContenu>
 
-      {dialogue?.kind === 'personne' && (
-        <PersonneDialog personne={dialogue.data} postes={postes} roles={roles}
-                        onClose={() => setDialogue(null)} onSaved={fermerEtRecharger} />
-      )}
       {dialogue?.kind === 'departement' && (
         <DepartementDialog dep={dialogue.data} users={users}
                            onClose={() => setDialogue(null)} onSaved={fermerEtRecharger} />
       )}
       {dialogue?.kind === 'equipe' && (
-        <EquipeDialog equipe={dialogue.data} departements={departements} users={users}
+        <EquipeDialog equipe={dialogue.data} types={typesCreables} departements={departements}
+                      users={canEdit ? users : assignables} onRecharger={load}
                       onClose={() => setDialogue(null)} onSaved={fermerEtRecharger} />
       )}
       {dialogue?.kind === 'poste' && (

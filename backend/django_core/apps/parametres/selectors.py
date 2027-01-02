@@ -83,6 +83,15 @@ def company_identity(company) -> dict:
     }
 
 
+def coordonnees_client(company) -> dict:
+    """PT-40 — qui envoie cette page, pour une page ouverte par lien : ``nom`` (à défaut
+    celui du compte), ``telephone`` et ``adresse`` sur une ligne ; ``None`` si vide."""
+    lu = company_identity(company) if company is not None else {}
+    dit = {cle: " ".join((lu.get(cle) or "").split()) or None for cle in ("nom", "telephone", "adresse")}
+    dit["nom"] = dit["nom"] or getattr(company, "nom", None) or None
+    return dit
+
+
 def nom_intervenant(user, company) -> str:
     """APDF24 — nom affichable d'un intervenant sur un document client.
 
@@ -823,6 +832,17 @@ _REGLAGES_DES_DOCUMENTS = (
     ("logo", "logo_key", "Logo",
      "Sans lui, vos factures partent sans votre logo.", "pe-logo"),
 )
+
+
+def envoi_client_coupe(company, cle) -> bool:
+    """TP-48 — la société a-t-elle coupé l'envoi automatique ``cle`` (une clé
+    de ``envois_clients.ENVOIS``) ? Lu par CHAQUE code qui fait partir un
+    message, juste avant l'envoi."""
+    from .models import CompanyProfile
+    if company is None:
+        return False
+    return cle in (CompanyProfile.lire(company=company).envois_client_coupes
+                   or [])
 
 
 def reste_a_regler(company) -> list:

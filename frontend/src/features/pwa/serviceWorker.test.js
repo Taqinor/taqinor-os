@@ -44,12 +44,50 @@ async function approuver() {
   await Promise.all(attentes)
 }
 
+async function recevoir(...corps) {
+  const attentes = []
+  corps.forEach((c) => ecouteurs.push({ data: { json: () => c }, waitUntil: (p) => attentes.push(p) }))
+  await Promise.all(attentes)
+}
+
+describe('sw.js — une rafale d’alertes pareilles (SEM-09)', () => {
+  const body = 'Ouvrez la notification pour voir le dossier.'
+  const alerte = (id) => ({ title: 'Lead non contacté', body, id, link: `/crm/leads?lead=${id}` })
+  let affichees
+  beforeEach(() => {
+    affichees = []
+    self.registration.getNotifications = () => Promise.resolve([...affichees])
+    showNotification.mockImplementation((title, { body: texte, data, tag }) => {
+      affichees = affichees.filter((n) => n.tag !== tag)
+      const n = { title, body: texte, data, tag, close: () => { affichees = affichees.filter((x) => x !== n) } }
+      affichees.push(n)
+      return Promise.resolve()
+    })
+  })
+  afterEach(() => {
+    delete self.registration.getNotifications
+    showNotification.mockImplementation(() => Promise.resolve())
+  })
+
+  it('cinq reçues ensemble tiennent en une, qui les compte, ouvre la liste et ne sonne plus', async () => {
+    await recevoir(...[1, 2, 3, 4, 5].map(alerte))
+    expect(affichees).toHaveLength(1)
+    expect(affichees[0].title).toBe('Lead non contacté · 5')
+    expect(affichees[0].data).toMatchObject({ link: '/notifications', ids: [1, 2, 3, 4, 5] })
+    expect(showNotification.mock.calls.map(([, o]) => Boolean(o.silent))).toEqual([false, true, true, true, true])
+    // Le même dossier revient : il n'est pas compté deux fois.
+    await recevoir(alerte(3))
+    expect(affichees[0].title).toBe('Lead non contacté · 5')
+  })
+
+  it('un autre type et une approbation à boutons restent à part', async () => {
+    const approbation = { ...alerte(7), approval: { approveToken: 'a', rejectToken: 'r' } }
+    await recevoir(alerte(1), { ...alerte(2), title: 'Ticket confié' }, approbation)
+    expect(affichees).toHaveLength(3)
+  })
+})
+
 describe('sw.js — essai depuis les réglages (NT-43)', () => {
-  const recevoir = async (corps) => {
-    const attentes = []
-    ecouteurs.push({ data: { json: () => corps }, waitUntil: (p) => attentes.push(p) })
-    await Promise.all(attentes)
-  }
   it('dit à la page qu’il est arrivé, une fois affiché ; une vraie notification ne dit rien', async () => {
     const page = { postMessage: vi.fn() }
     self.clients.matchAll.mockResolvedValue([page])
@@ -101,6 +139,18 @@ describe('retirer du téléphone ce qui est traité', () => {
     await retirerTraitees()
     expect(traitee.close).toHaveBeenCalled()
     expect(due.close).not.toHaveBeenCalled()
+  })
+
+  it('une notification qui en réunit plusieurs reste tant qu’une seule attend (SEM-09)', async () => {
+    const groupe = { data: { ids: [1, 2] }, close: vi.fn() }
+    poser([groupe])
+    notificationsApi.encoreDues.mockResolvedValue({ data: { ids: [2] } })
+    await retirerTraitees()
+    expect(notificationsApi.encoreDues).toHaveBeenCalledWith([1, 2])
+    expect(groupe.close).not.toHaveBeenCalled()
+    notificationsApi.encoreDues.mockResolvedValue({ data: { ids: [] } })
+    await retirerTraitees()
+    expect(groupe.close).toHaveBeenCalled()
   })
 
   it('sans notification affichée, aucune requête ; sur une panne, rien ne part', async () => {

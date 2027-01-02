@@ -65,6 +65,27 @@ def en_attente(user, company):
         programmee_pour__isnull=False)
 
 
+def nouvelles(user, company):
+    """NT-48 — (à faire, à lire) : le non-lu arrivé depuis son dernier
+    récapitulatif, sept jours au plus. Ce qui attend depuis plus longtemps
+    est resté dans la cloche, ce n'est plus une nouvelle."""
+    import datetime
+
+    from .models import Notification
+    from .severity import ACTION_EVENT_TYPES
+    siennes = Notification.objects.filter(recipient=user, company=company)
+    dernier = siennes.filter(event_type=EventType.DIGEST).order_by(
+        '-created_at').values_list('created_at', flat=True).first()
+    depuis = timezone.now() - datetime.timedelta(days=7)
+    types = list(siennes.filter(
+        created_at__gt=max(depuis, dernier or depuis), read=False,
+        terminee_le__isnull=True, programmee_pour__isnull=True,
+    ).exclude(event_type=EventType.DIGEST)
+        .values_list('event_type', flat=True))
+    faire = sum(1 for t in types if t in ACTION_EVENT_TYPES)
+    return faire, len(types) - faire
+
+
 def destinataires_en_attente(company):
     """Les comptes actifs qui ont des lignes masquées : leur résumé part même
     si une règle de routage réserve le récapitulatif à quelqu'un d'autre."""

@@ -7,14 +7,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { Bell, X, Check, Settings } from 'lucide-react'
+import { Bell, X, SlidersHorizontal } from 'lucide-react'
 // ODY27/ODY7 — visibilité « app installée ∩ rôle » (source unique ODY1) et
 // bascule de coquille sur les liens inter-apps.
 import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppContext'
 import reportingApi from '../../api/reportingApi'
 import { retirerTraitees } from '../../features/pwa/retirerTraitees'
 import notificationsApi from '../../api/notificationsApi'
-import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
+import { toastErreurNonAffichee, toastInfo, toastWithUndo } from '../../lib/toast'
 import { retourCourt } from '../../lib/format'
 // VX86 — compteur partagé des approbations en attente (même source que le
 // badge nav Sidebar et la carte Dashboard) : rangée « N approbations » en
@@ -25,7 +25,6 @@ import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 import useVisibilityAwarePolling from '../../hooks/useVisibilityAwarePolling'
 import { ecouterNotificationsTraitees, signalerNotificationsRecues } from '../../lib/evenementsNotification'
 // VX217(a) — aperçu sans naviguer (survol desktop / appui long mobile).
-import AttentionPeek from '../../features/queue/AttentionPeek'
 // NTADM19 — onglet « Annonces » (nouveautés produit de l'éditeur, NTADM18).
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
@@ -33,36 +32,14 @@ import LigneNotification from './LigneNotification'
 import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
 import InvitePush from '../../features/notifications/InvitePush'
+import { clesDe, sonActif, sonner, urgentArrive } from '../../features/notifications/son'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
 import VuesNotification from './VuesNotification'
 import Arrivees from './Arrivees'
 import {
-  fusionner, lireVues, nonVues, regrouperParFiche, retenirVues, tenirAPart,
+  fusionner, lireVues, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
 } from './clocheVues'
-
-// Bip court (Web Audio) joué à l'arrivée d'une nouvelle notification quand
-// l'app est ouverte. Best-effort : échoue silencieusement si l'autoplay audio
-// est bloqué (aucun geste utilisateur récent) — aucun asset son embarqué.
-function playBeep() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.type = 'sine'
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.45)
-    osc.onended = () => { try { ctx.close() } catch { /* noop */ } }
-  } catch { /* best-effort : pas de son si l'autoplay est bloqué */ }
-}
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
 // duquel on affiche un indicateur discret « Mise à jour interrompue ».
@@ -86,6 +63,7 @@ export default function NotificationBell() {
   const [feed, setFeed] = useState([])
   const [arrivees, setArrivees] = useState([])
   const lecture = useRef({ ouverte: false, connues: [] })
+  const dejaRecues = useRef(null)
   // AERR127 — sondage du fil rejeté : le fil affiché reste (jamais vidé).
   const [feedError, setFeedError] = useState(false)
   const [feedLu, setFeedLu] = useState(false)
@@ -113,7 +91,7 @@ export default function NotificationBell() {
   const [stalled, setStalled] = useState(false)
   const ref = useRef(null)
   // Dernier compteur non-lu connu : sert à détecter l'ARRIVÉE d'une nouvelle
-  // notification (compteur en hausse) pour déclencher le bip + le toast.
+  // notification (compteur en hausse) pour déclencher le toast, et le son de l'urgent.
   const prevUnreadRef = useRef(null)
   // ODY7/ODY27 — ouvrir une notification d'une AUTRE app passe par le point
   // d'entrée nommé, qui fait basculer proprement la coquille sur l'app cible.
@@ -157,10 +135,12 @@ export default function NotificationBell() {
   // personne vient d'agir, sa ligne reprend sa place tout de suite.
   const refreshFeed = (signaler = false, tout = false) => {
     Promise.all([
-      notificationsApi.list({ vue: 'a_faire' }), notificationsApi.list({ vue: 'info' }),
+      ...['a_faire', 'info'].map((v) => notificationsApi.list({ vue: v }, { suppressErrorToast: true })),
     ])
       .then(([aFaire, info]) => {
         const items = [...lignesDe(aFaire), ...lignesDe(info)]
+        if (signaler && sonActif() && urgentArrive(items, dejaRecues.current)) sonner()
+        dejaRecues.current = clesDe(items)
         const { ouverte, connues } = lecture.current
         const tenu = ouverte && !tout && connues.length > 0
           ? tenirAPart(connues, items) : { lignes: items, arrivees: [] }
@@ -178,7 +158,7 @@ export default function NotificationBell() {
 
   // Sondage léger du compteur non-lu. Si une nouvelle notification est arrivée
   // (compteur en hausse) ET que ce n'est pas le tout premier chargement, on
-  // ALERTE immédiatement : bip sonore + toast + rafraîchit la liste — pour ne
+  // ALERTE immédiatement : toast + liste relue (un son si c'est urgent) — pour ne
   // pas attendre un rechargement de page. Le push système (bannière OS) reste le
   // canal temps réel quand l'app est fermée ; ceci couvre l'app OUVERTE.
   const checkUnread = () => {
@@ -187,7 +167,6 @@ export default function NotificationBell() {
         const n = r.data?.unread ?? 0
         const prev = prevUnreadRef.current
         if (prev !== null && n > prev) {
-          playBeep()
           toastInfo('Nouvelle notification')
           refreshFeed(true)
         }
@@ -233,7 +212,7 @@ export default function NotificationBell() {
 
   // NT-13 — les compteurs suivent le geste, sans attendre le sondage : les
   // lignes `ids` passent à lu (ou à non lu). Le repère du sondage suit aussi :
-  // remettre une ligne « non lue » n'est pas une arrivée (ni bip, ni toast).
+  // remettre une ligne « non lue » n'est pas une arrivée (ni son, ni toast).
   const basculer = (ids, lu) => {
     const changees = feed.filter((n) => ids.includes(n.id) && Boolean(n.read) !== lu)
     const actions = changees.filter((n) => n.is_action).length
@@ -252,17 +231,13 @@ export default function NotificationBell() {
     }
   }
 
-  // Marque une notification persistée comme lue, puis recharge le compteur.
-  // On ne met à jour l'UI QUE si le serveur a confirmé (succès) : un échec ne
-  // doit pas faire chuter le compteur faussement — le prochain poll fait foi.
-  const markOne = (id) => {
-    notificationsApi.markRead(id).then(() => basculer([id], true)).catch(() => {})
-  }
-
-  // VX208(c) — bouton « Marquer non-lu » : `mark_unread` (`views.py:68`,
-  // `notificationsApi.js:11`) existait déjà sans le moindre consommateur.
-  const markOneUnread = (id) => {
-    notificationsApi.markUnread(id).then(() => basculer([id], false)).catch(() => {})
+  // Une ligne réunit parfois plusieurs notifications du même dossier (`ids`) :
+  // elle passe entière. L'écran ne change qu'une fois le serveur d'accord.
+  const marquer = (n, lu) => {
+    const ids = (n.ids || [n.id]).filter((id) => feed.find((f) => f.id === id)?.read === !lu)
+    if (ids.length === 0) return
+    pourChacune(ids, lu ? notificationsApi.markRead : notificationsApi.markUnread).then(() => basculer(ids, lu))
+      .catch((err) => toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.'))
   }
 
   // VX208(c) — « Tout lu » cesse d'être irréversible : le backend renvoie
@@ -291,32 +266,6 @@ export default function NotificationBell() {
     }).catch(() => {})
   }
 
-  // VX217(b) — « Tout marquer lu » sur un GROUPE plié (VX208 dédoublonnage
-  // par `link`, `n.ids` = les ids UNITAIRES sous-jacents). Boucle sur les
-  // mêmes mutations `markRead`/`markUnread` déjà existantes — aucune
-  // nouvelle mutation serveur — avec un `toastWithUndo` restaurant EXACTEMENT
-  // l'état d'avant (mêmes ids, jamais « tout »).
-  const markGroupRead = (n) => {
-    const idsToMark = (n.ids || [n.id]).filter((id) => {
-      const original = feed.find((f) => f.id === id)
-      return original && !original.read
-    })
-    if (idsToMark.length === 0) return
-    const prevFeed = feed
-    const prevCompte = compte
-    basculer(idsToMark, true)
-    idsToMark.forEach((id) => { notificationsApi.markRead(id).catch(() => {}) })
-    toastWithUndo({
-      message: `${idsToMark.length} notification${idsToMark.length > 1 ? 's' : ''} marquée${idsToMark.length > 1 ? 's' : ''} lue${idsToMark.length > 1 ? 's' : ''}.`,
-      onUndo: () => {
-        setFeed(prevFeed)
-        setCompte(prevCompte)
-        prevUnreadRef.current = prevCompte.unread
-        idsToMark.forEach((id) => { notificationsApi.markUnread(id).catch(() => {}) })
-      },
-    })
-  }
-
   // NT-20 — `geste(id)` sur chaque notification de la ligne : elle part tout de
   // suite, revient si le serveur refuse, et « Annuler » la rouvre.
   const retirer = (n, geste, message) => {
@@ -329,14 +278,14 @@ export default function NotificationBell() {
     }
     basculer(ids, true)
     setFeed((prev) => prev.filter((f) => !ids.includes(f.id)))
-    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - ids.length) }))
-    Promise.all(ids.map(geste)).then(() => toastWithUndo({
+    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - 1) }))  // SEM-13 : une ligne, quel que soit son ×N
+    pourChacune(ids, geste).then(() => toastWithUndo({
       message,
-      onUndo: () => Promise.all(ids.map((id) => notificationsApi.rouvrir(id)))
-        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch(() => toastError('La ligne n’a pas pu être rouverte.')),
-    })).catch(() => {
+      onUndo: () => pourChacune(ids, (id) => notificationsApi.rouvrir(id))
+        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch((err) => toastErreurNonAffichee(err, 'La ligne n’a pas pu être rouverte.')),
+    })).catch((err) => {
       remettre()
-      toastError('Le geste n’a pas été enregistré. Réessayez.')
+      toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.')
     })
   }
   const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')
@@ -392,7 +341,8 @@ export default function NotificationBell() {
     const onDoc = (e) => {
       // « Annuler » vit dans le message, hors du panneau : il ne le ferme pas.
       if (e.target.closest?.('[data-sonner-toaster]')) return
-      if (ref.current && !ref.current.contains(e.target)) fermer()
+      // Le voile du téléphone est un pseudo-élément de `.nb-wrap` : sa cible est `.nb-wrap` même.
+      if (ref.current && (e.target === ref.current || !ref.current.contains(e.target))) fermer()
     }
     // NT-37 — Échap ferme aussi, et le focus revient sur la cloche.
     const onTouche = (e) => {
@@ -478,13 +428,13 @@ export default function NotificationBell() {
             <span className="nb-header-actions">
               {feedUnread > 0 && (
                 <button type="button" className="nb-link-btn" onClick={markAll}>
-                  <Check size={13} aria-hidden="true" /> Tout marquer lu
+                  Tout marquer lu
                 </button>
               )}
               <button type="button" className="nb-link-btn"
                       onClick={() => goto('/parametres/notifications')}
                       aria-label="Préférences de notifications">
-                <Settings size={16} aria-hidden="true" />
+                <SlidersHorizontal size={18} aria-hidden="true" />
               </button>
               <button type="button" className="nb-link-btn nb-fermer" aria-label="Fermer" onClick={fermer}>
                 <X size={18} aria-hidden="true" />
@@ -514,31 +464,20 @@ export default function NotificationBell() {
             <section key={titre} aria-label={titre}>
               <div className="nb-section">{titre}</div>
               {liste.map((n, i) => (
-                <AttentionPeek key={`peek-${n.id}`} item={n}
-                               onOpen={(it) => it.link && goto(it.link)}>
-                  <LigneNotification
-                    n={n}
-                    onOuvrir={(it) => { if (!it.read) markOne(it.id); if (it.link) goto(it.link) }}
-                    onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
-                    onLu={(it) => markOne(it.id)}
-                    onNonLu={(it) => markOneUnread(it.id)}
-                  >
-                    {vue === 'a_faire' && (
-                      <GestesNotification n={n} principale={i === 0 && !n.read}
-                                          onTerminer={terminer} onReporter={reporter}
-                                          onRepondre={repondre} />
-                    )}
-                  </LigneNotification>
-                  {/* VX217(b) — plusieurs notifications du même dossier. */}
-                  {n.count > 1 && !n.read && (
-                    <div className="nb-group-actions">
-                      <button type="button" className="nb-link-btn"
-                              onClick={(e) => { e.stopPropagation(); markGroupRead(n) }}>
-                        <Check size={12} aria-hidden="true" /> Tout marquer lu ({n.count})
-                      </button>
-                    </div>
+                <LigneNotification
+                  key={n.id}
+                  n={n}
+                  onOuvrir={(it) => { marquer(it, true); if (it.link) goto(it.link) }}
+                  onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
+                  onLu={(it) => marquer(it, true)}
+                  onNonLu={(it) => marquer(it, false)}
+                >
+                  {vue === 'a_faire' && (
+                    <GestesNotification n={n} principale={i === 0 && !n.read}
+                                        onTerminer={terminer} onReporter={reporter}
+                                        onRepondre={repondre} />
                   )}
-                </AttentionPeek>
+                </LigneNotification>
               ))}
             </section>
           ))}

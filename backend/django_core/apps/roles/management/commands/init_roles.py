@@ -145,6 +145,7 @@ class Command(BaseCommand):
             for legacy_key, (nom, _perms) in LEGACY_MAP.items():
                 updated = CustomUser.objects.filter(
                     company=company, role_legacy=legacy_key, role__isnull=True,
+                    portee=CustomUser.PORTEE_INTERNE,  # un compte portail n'a jamais un rôle de l'équipe
                 ).update(role=roles[nom])
                 if updated:
                     self.stdout.write(
@@ -154,6 +155,7 @@ class Command(BaseCommand):
             fallback = roles['Utilisateur']
             updated = CustomUser.objects.filter(
                 company=company, role__isnull=True,
+                portee=CustomUser.PORTEE_INTERNE,
             ).update(role=fallback)
             if updated:
                 self.stdout.write(

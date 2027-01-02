@@ -20,7 +20,7 @@
   background: var(--ch-fond);
   color: var(--ch-texte-1);
   font-family: 'Hanken Grotesk', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 /* ACHT1406 écart 1 — dans l'aperçu « Ce que voit le client » (dialogue de la
@@ -42,11 +42,11 @@
   padding: 0 4px;
 }
 .chantiers-v2 .ch-suivi__marque {
-  font: 700 17px/1 var(--ch-police-titre);
+  font: 700 1.0625rem/1 var(--ch-police-titre);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-.chantiers-v2 .ch-suivi__lead { font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__lead { font-size: 0.8125rem; font-weight: 500; color: var(--ch-texte-2); }
 
 /* La nouvelle du moment */
 .chantiers-v2 .ch-suivi__une {
@@ -63,18 +63,18 @@
 }
 .chantiers-v2 .ch-suivi__lueur { position: absolute; top: 0; right: 0; color: var(--ch-or); }
 .chantiers-v2 .ch-suivi__une-corps { position: relative; display: flex; flex-direction: column; }
-.chantiers-v2 .ch-suivi__bonjour { font-size: 14px; font-weight: 500; line-height: 17px; color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-suivi__bonjour { font-size: 0.875rem; font-weight: 500; line-height: 1.0625rem; color: var(--ch-navy-detail); }
 .chantiers-v2 .ch-suivi__titre {
   margin: 2px 0 0;
-  font: 600 26px/1.12 var(--ch-police-titre);
+  font: 600 1.625rem/1.12 var(--ch-police-titre);
   letter-spacing: -0.02em;
 }
 /* la date passe ENTIÈRE à la ligne suivante, jamais coupée après le jour */
 .chantiers-v2 .ch-suivi__date { display: inline-block; color: color-mix(in srgb, var(--ch-or) 60%, var(--ch-navy-texte)); }
 .chantiers-v2 .ch-suivi__detail {
   margin: 6px 0 0;
-  font-size: 14px;
-  line-height: 19px;
+  font-size: 0.875rem;
+  line-height: 1.1875rem;
   color: color-mix(in srgb, var(--ch-navy-texte) 88%, var(--ch-navy));
 }
 .chantiers-v2 .ch-suivi__detail > span { display: block; }
@@ -83,7 +83,7 @@
    souligné « Proposer une autre date » sur deux lignes) */
 .chantiers-v2 .ch-suivi__reponse { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .chantiers-v2 .ch-suivi__reponse-etat,
-.chantiers-v2 .ch-suivi__reponse-refus { margin: 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__reponse-refus { margin: 0; font-size: 0.875rem; line-height: 1.1875rem; }
 .chantiers-v2 .ch-suivi__reponse-etat { font-weight: 600; }
 .chantiers-v2 .ch-suivi__reponse-refus {
   padding: 8px 10px;
@@ -98,13 +98,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 52px;
+  min-height: 52px;
   padding: 0 12px;
   border: 0;
   border-radius: 14px;
   background: var(--ch-or);
   color: var(--ch-action-texte);
-  font: 700 16px 'Hanken Grotesk', system-ui, sans-serif;
+  font: 700 1rem 'Hanken Grotesk', system-ui, sans-serif;
   box-shadow: var(--ch-action-ombre);
   white-space: nowrap;
   cursor: pointer;
@@ -120,7 +120,7 @@
   border: 0;
   background: none;
   color: inherit;
-  font: 600 13px/17px 'Hanken Grotesk', system-ui, sans-serif;
+  font: 600 0.8125rem/1.0625rem 'Hanken Grotesk', system-ui, sans-serif;
   text-align: left;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
@@ -134,17 +134,17 @@
 .chantiers-v2 .ch-suivi__confirmer:disabled,
 .chantiers-v2 .ch-suivi__autre:disabled { cursor: default; opacity: 0.6; }
 .chantiers-v2 .ch-suivi__proposer { display: flex; flex-direction: column; gap: 10px; }
-.chantiers-v2 .ch-suivi__proposer-champ { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.chantiers-v2 .ch-suivi__proposer-champ { display: flex; flex-direction: column; gap: 6px; font-size: 0.875rem; font-weight: 600; }
 .chantiers-v2 .ch-suivi__proposer-champ > input {
   box-sizing: border-box;
   width: 100%;
-  height: 52px;
+  min-height: 52px;
   padding: 0 12px;
   border: 1px solid var(--ch-filet-fort);
   border-radius: 14px;
   background: var(--ch-surface);
   color: var(--ch-texte-1);
-  font: 600 16px 'Hanken Grotesk', system-ui, sans-serif;
+  font: 600 1rem 'Hanken Grotesk', system-ui, sans-serif;
 }
 
 /* Cartes posées */
@@ -154,14 +154,14 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-suivi__carte > p { margin: 6px 0 0; font-size: 13px; line-height: 18px; }
+.chantiers-v2 .ch-suivi__carte > p { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; }
 .chantiers-v2 .ch-suivi__tete { display: flex; align-items: baseline; justify-content: space-between; }
 .chantiers-v2 .ch-suivi__h2 {
   margin: 0;
-  font: 600 15px/18px var(--ch-police-titre);
+  font: 600 0.9375rem/1.125rem var(--ch-police-titre);
   letter-spacing: -0.01em;
 }
-.chantiers-v2 .ch-suivi__compteur { font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-suivi__compteur { font-size: 0.8125rem; color: var(--ch-texte-2); }
 
 /* Les sept étapes */
 .chantiers-v2 .ch-suivi__etapes { margin: 6px 0 0; padding: 0; list-style: none; }
@@ -171,8 +171,8 @@
   align-items: flex-start;
   gap: 10px;
   min-height: 20px;
-  font-size: 13px;
-  line-height: 16px;
+  font-size: 0.8125rem;
+  line-height: 1rem;
 }
 .chantiers-v2 .ch-suivi__etape:not(:last-child)::before {
   content: '';
@@ -225,13 +225,13 @@
   flex: none;
   white-space: nowrap;
   align-items: center;
-  height: 20px;
+  min-height: 20px;
   margin-left: auto;
   padding: 0 9px;
   border-radius: 10px;
   background: var(--ch-navy);
   color: var(--ch-navy-texte);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -253,9 +253,9 @@
   padding: 0;
   list-style: none;
 }
-.chantiers-v2 .ch-suivi__nouvelle { display: flex; align-items: center; gap: 8px; min-height: 20px; }
-.chantiers-v2 .ch-suivi__nouvelle-date { flex: none; width: 48px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; }
+.chantiers-v2 .ch-suivi__nouvelle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 20px; }
+.chantiers-v2 .ch-suivi__nouvelle-date { flex: none; min-width: 3rem; font-size: 0.8125rem; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 76px; font-size: 0.8125rem; line-height: 1.125rem; }
 .chantiers-v2 .ch-suivi__vignette {
   flex: none;
   display: block;
@@ -305,9 +305,9 @@
   right: 96px;
   display: flex;
   align-items: center;
-  height: 56px;
+  min-height: 56px;
   padding: 0 16px;
-  font: 600 14px/18px 'Hanken Grotesk', system-ui, sans-serif;
+  font: 600 0.875rem/1.125rem 'Hanken Grotesk', system-ui, sans-serif;
   pointer-events: none;
 }
 .chantiers-v2 .ch-photo__surface {
@@ -328,9 +328,9 @@
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  height: 56px;
+  min-height: 56px;
   padding: 0 16px;
-  font: 600 14px/18px 'Hanken Grotesk', system-ui, sans-serif;
+  font: 600 0.875rem/1.125rem 'Hanken Grotesk', system-ui, sans-serif;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -357,7 +357,7 @@
   border-radius: 9px;
   background: var(--ch-fond);
 }
-.chantiers-v2 .ch-suivi__doc-nom { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; }
+.chantiers-v2 .ch-suivi__doc-nom { flex: 1; min-width: 0; overflow: hidden; font-size: 0.875rem; font-weight: 600; }
 /* « nom · date » : le point est posé dans l'espace qui précède la date. Quand la date passe
    à la ligne, cet espace tombe en fin de ligne et le point sort à gauche du nom, qui le coupe. */
 .chantiers-v2 .ch-suivi__blanc { word-spacing: 0.6em; }
@@ -365,8 +365,11 @@
 .chantiers-v2 .ch-suivi__point { position: absolute; right: 100%; }
 /* ACHT1406 — l'action d'un document : couleur de lien de la maquette, sans
    soulignement au repos. « Ouvrir » : un compte rendu est une page. */
-.chantiers-v2 .ch-suivi__ouvrir { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ch-lien); }
+.chantiers-v2 .ch-suivi__ouvrir { flex: none; display: flex; align-items: center; gap: 5px; font-size: 0.8125rem; font-weight: 600; color: var(--ch-lien); }
 .chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
+
+/* PT-40 — qui envoie cette page */
+.chantiers-v2 .ch-suivi__societe { margin: 4px 0 16px; color: var(--ch-texte-3); font-size: 0.8125rem; line-height: 1.25rem; }
 
 /* Bas : une personne à qui parler */
 .chantiers-v2 .ch-suivi__contact {
@@ -387,19 +390,19 @@
   box-shadow: 0 -1px 0 var(--ch-filet), 0 -8px 24px color-mix(in srgb, var(--ch-navy) 6%, transparent);
 }
 .chantiers-v2 .ch-suivi__qui { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
-.chantiers-v2 .ch-suivi__qui-nom { font: 600 15px/18px var(--ch-police-titre); letter-spacing: -0.01em; }
-.chantiers-v2 .ch-suivi__qui-role { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__qui-nom { font: 600 0.9375rem/1.125rem var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .ch-suivi__qui-role { font-size: 0.8125rem; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-suivi__appel {
   flex: none;
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 48px;
+  min-height: 48px;
   padding: 0 13px;
   border-radius: 13px;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -416,7 +419,7 @@
   background: var(--ch-navy);
   color: var(--ch-surface);
   font: inherit;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -427,7 +430,7 @@
 }
 /* Relecture 3, PC3-04 — page publique du compte rendu : lignes « nom … valeur », lien-bouton */
 .chantiers-v2 .ch-suivi__lignes { margin: 4px 0 0; padding: 0; list-style: none; }
-.chantiers-v2 .ch-suivi__lignes > li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__lignes > li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 0.875rem; line-height: 1.1875rem; }
 .chantiers-v2 .ch-suivi__lignes > li + li { border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-suivi__lignes > li > span { min-width: 0; overflow-wrap: anywhere; }
 .chantiers-v2 .ch-suivi__lignes b { flex: none; font-weight: 600; }
@@ -446,14 +449,14 @@
 }
 @media (max-width: 349px) {
   .chantiers-v2 .ch-suivi__entete { align-items: baseline; padding-top: 12px; }
-  .chantiers-v2 .ch-suivi__marque { font-size: 14px; letter-spacing: 0.06em; }
-  .chantiers-v2 .ch-suivi__titre { font-size: 24px; }
+  .chantiers-v2 .ch-suivi__marque { font-size: 0.875rem; letter-spacing: 0.06em; }
+  .chantiers-v2 .ch-suivi__titre { font-size: 1.5rem; }
   /* le bouton prend la ligne, « Proposer une autre date » passe dessous */
   .chantiers-v2 .ch-suivi__gestes { flex-direction: column; align-items: stretch; gap: 4px; }
   .chantiers-v2 .ch-suivi__confirmer { flex: none; }
   .chantiers-v2 .ch-suivi__autre { width: auto; min-height: 44px; text-align: center; }
   /* pictogramme au-dessus du mot : la place revient au nom */
-  .chantiers-v2 .ch-suivi__appel { flex-direction: column; justify-content: center; gap: 1px; font-size: 13px; line-height: 16px; }
+  .chantiers-v2 .ch-suivi__appel { flex-direction: column; justify-content: center; gap: 1px; font-size: 0.8125rem; line-height: 1rem; }
 }
 /* PT-18 — lien mort (maquette Portail-TelLienExpire) : carte centrée, un bouton or */
 .chantiers-v2 .ch-suivi__lien-mort {
@@ -465,7 +468,7 @@
   padding: 24px 20px;
   text-align: center;
 }
-.chantiers-v2 .ch-suivi__lien-mort p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__lien-mort p { margin: 0; font-size: 0.9375rem; line-height: 1.45; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-suivi__lien-mort-icone {
   display: grid;
   place-items: center;
@@ -474,12 +477,12 @@
   border-radius: 20px;
   background: var(--ch-surface-2);
 }
-.chantiers-v2 .ch-suivi__lien-mort-titre { margin: 0; font: 700 22px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-suivi__lien-mort-titre { margin: 0; font: 700 1.375rem/1.2 var(--ch-police-titre); }
 .chantiers-v2 .ch-suivi__lien-mort [role='status'] > p { margin-top: 12px; }
 .chantiers-v2 .ch-suivi__lien-mort > .ch-suivi__confirmer { flex: none; align-self: stretch; }
 .chantiers-v2 .ch-suivi__lien-mort > .ch-suivi__confirmer:disabled { opacity: 0.65; cursor: progress; }
 .chantiers-v2 .ch-suivi__lien-mort p.ch-suivi__lien-mort-suite,
-.chantiers-v2 .ch-suivi__lien-mort-suite { margin: 0; font-size: 13px; line-height: 1.45; text-align: center; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__lien-mort-suite { margin: 0; font-size: 0.8125rem; line-height: 1.45; text-align: center; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-suivi__lien-mort-note {
   display: flex;
   gap: 10px;
@@ -488,8 +491,53 @@
   border: 1px solid color-mix(in srgb, var(--ch-or) 45%, transparent);
   border-radius: 14px;
   background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 .chantiers-v2 .ch-suivi__lien-mort-note > svg { flex: none; }
 .chantiers-v2 .ch-suivi__lien-mort-note + .ch-suivi__lien-mort-suite { margin-bottom: auto; }
+/* PT-11 — dans l'espace client (« Mes chantiers »), la page de suivi est une carte
+   parmi d'autres : sa hauteur est celle de son contenu, son fond s'arrête à ses bords. */
+.ch-suivi-espace .chantiers-v2.ch-suivi { min-height: 0; max-width: 560px; padding: 0; background: transparent; box-shadow: none; clip-path: none; }
+.ch-suivi-espace .chantiers-v2 .ch-suivi__contact { position: static; flex-wrap: wrap; margin: 0; border-radius: 16px; }
+@media (max-width: 430px) { .ch-suivi-espace .chantiers-v2 .ch-suivi__qui { flex: 1 0 100%; } }
+
+/* A11Y-6 — les tailles de texte sont en rem : elles suivent la taille choisie dans
+   le navigateur. Texte très agrandi (200 % sur un téléphone) : les rangées passent à la ligne et le pied
+   ne reste plus collé, il couvrirait la page. */
+@media (max-width: 18em) {
+  .chantiers-v2 .ch-suivi__entete, .chantiers-v2 .ch-suivi__contact { flex-wrap: wrap; }
+  .chantiers-v2 .ch-suivi__contact { position: static; }
+  .chantiers-v2 .ch-suivi__qui { flex: 1 0 100%; }
+  .chantiers-v2 .ch-suivi__gestes { flex-direction: column; align-items: stretch; }
+  .chantiers-v2 .ch-suivi__confirmer { flex: none; white-space: normal; }
+  .chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre { width: auto; }
+}
+/* A11Y-5 — le pied collé en bas ne cache jamais ce que le clavier vient d'atteindre. */
+.chantiers-v2.ch-suivi :is(a, button, input, textarea) { scroll-margin-block: 24px 96px; }
+
+/* PT-35 — signaler une panne, et y répondre */
+.chantiers-v2 .ch-suivi__proposer-champ > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 14px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font: 500 1rem/1.4 'Hanken Grotesk', system-ui, sans-serif;
+  resize: vertical;
+}
+.chantiers-v2 .ch-suivi__proposer-champ > input[type='file'] { height: auto; padding: 12px; font-size: 0.875rem; }
+.chantiers-v2 .ch-suivi__panne { display: flex; flex-direction: column; gap: 10px; }
+
+/* PT-41 (D-PP-28) — la page par lien en arabe : de droite à gauche, lettres liées (un
+   interlettrage les détacherait) ; les repères posés à gauche passent à droite. */
+.lien-bilingue { width: 100%; }
+.lien-bilingue__barre { display: flex; justify-content: flex-end; max-width: 576px; margin: 0 auto; padding: 4px 16px 0; }
+.lien-bilingue__barre button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: 600 0.875rem/1 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
+.lien-bilingue[dir='rtl'] * { letter-spacing: normal; }
+.lien-bilingue[dir='rtl'] .ch-suivi__etape:not(:last-child)::before { left: auto; right: 7px; }
+.lien-bilingue[dir='rtl'] .ch-suivi__ici { margin-left: 0; margin-right: auto; }
+.lien-bilingue[dir='rtl'] .ch-suivi__point { right: auto; left: 100%; }
+.lien-bilingue[dir='rtl'] .ch-suivi__lueur { right: auto; left: 0; scale: -1 1; }

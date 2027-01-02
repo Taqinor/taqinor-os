@@ -540,6 +540,8 @@ def resolve_ics_token(token):
         return None
     if not user.is_active:
         return None
+    if user.company is not None and not user.company.est_operationnel:
+        return None
     if version != _version_jeton(user):
         return None
     return user

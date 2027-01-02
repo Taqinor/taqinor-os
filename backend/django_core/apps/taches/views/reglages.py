@@ -23,7 +23,8 @@ from apps.taches.moteur import sollicitations
 from apps.taches.moteur.gabarits import format_heure
 from apps.taches.selectors.rythme import preferences_de
 from apps.taches.services import rythme as service
-from apps.taches.views.base import PARSEURS, PERMISSIONS, corps, forme_echantillon, reponses
+from apps.taches.views.base import (
+    PARSEURS, PERMISSIONS, corps, feries_manquants_pour, forme_echantillon, reponses)
 from apps.taches.views.presence import HorsAssistant
 from authentication.permissions import IsAdminRole
 
@@ -68,6 +69,7 @@ def forme_reglages(request, reglages):
     forme['fenetre_societe'] = fenetre_societe(user.company, service.aujourdhui())
     forme['raccourci_siri_url'] = getattr(settings, 'TACHES_RACCOURCI_SIRI_URL', '') or None
     forme['est_admin'] = IsAdminRole().has_permission(request, None)
+    forme['feries_manquants'] = feries_manquants_pour(request, service.aujourdhui())
     return forme
 
 

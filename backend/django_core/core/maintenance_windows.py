@@ -21,7 +21,8 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, serializers
+from rest_framework import generics, serializers
+
 
 from core.champs_stricts import ChaineStricte
 from core.serializers import CompanyScopedRelationsMixin
@@ -32,6 +33,8 @@ from rest_framework.permissions import (
     SAFE_METHODS, BasePermission, IsAuthenticated,
 )
 from rest_framework.response import Response
+
+from authentication.permissions import IsAuthenticatedInterne
 
 from .models import TimestampedModel
 
@@ -90,7 +93,8 @@ def _est_admin(user):
     if getattr(user, 'is_superuser', False) or getattr(user, 'is_admin_role', False):
         return True
     role = getattr(user, 'role', None)
-    return bool(role and role.nom in ('Directeur', 'Administrateur'))
+    return bool(role and not getattr(user, 'est_externe', False)
+                and role.nom in ('Directeur', 'Administrateur'))
 
 
 def admins_cibles(company):
@@ -349,12 +353,12 @@ def _notifier_annulation(fenetre):
 
 @extend_schema(responses=MaintenanceWindowSerializer(many=True))
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticatedInterne])
 def fenetres_actives(request):
     """GET /api/django/core/maintenance-windows/actives/ — fenêtres à venir
     (≤72h) ou en cours, pertinentes pour la société de l'appelant (ou
-    système-wide) — pour la bannière in-app du shell applicatif (tout rôle
-    authentifié, scopée côté serveur)."""
+    système-wide) — pour la bannière in-app du shell applicatif (tout
+    compte de l'équipe, scopée côté serveur)."""
     company = getattr(request.user, 'company', None)
     now = timezone.now()
     horizon = now + timedelta(hours=72)

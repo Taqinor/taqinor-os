@@ -28,6 +28,7 @@ SÉCURITÉ — chaque endpoint exige ``IsPortalClientUser`` : portée EXACTEMENT
 passe ensuite par un sélecteur qui exige le triplet (société, client, id) : un
 document d'autrui est INTROUVABLE (404), jamais « trouvé puis refusé ».
 """
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, inline_serializer,
@@ -38,7 +39,7 @@ from rest_framework.response import Response
 
 from apps.roles.permissions import IsPortalClientUser, portal_scope_id
 
-from . import services
+from . import renvois, services
 from .serializers import (
     AccepterDevisPortailReponseSerializer,
     AccepterDevisPortailRequeteSerializer,
@@ -48,6 +49,7 @@ from .serializers import (
     MesFacturesPortailListeSerializer,
     PayerFacturePortailReponseSerializer,
 )
+from .views_avis_virement import AvisVirementMixin
 import logging
 
 logger = logging.getLogger(__name__)
@@ -724,7 +726,7 @@ class MesDevisPortailViewSet(viewsets.ViewSet):
         })
 
 
-class MesFacturesPortailViewSet(viewsets.ViewSet):
+class MesFacturesPortailViewSet(AvisVirementMixin, viewsets.ViewSet):
     """NTPRT11 — « Mes commandes & factures » : liste, détail, intention de
     paiement (GATED CMI)."""
 
@@ -734,19 +736,15 @@ class MesFacturesPortailViewSet(viewsets.ViewSet):
 
     @extend_schema(responses=MesFacturesPortailListeSerializer)
     def list(self, request):
-        from apps.ventes.selectors import factures_du_client_portail
-        company, client_id = _scope(request)
         return Response({
-            'results': factures_du_client_portail(company, client_id),
+            'results': self._lignes(request),
             'paiement_en_ligne_actif': services.cmi_actif(),
         })
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL],
                    responses=MesFacturesPortailLigneSerializer)
     def retrieve(self, request, pk=None):
-        from apps.ventes.selectors import factures_du_client_portail
-        company, client_id = _scope(request)
-        for ligne in factures_du_client_portail(company, client_id):
+        for ligne in self._lignes(request):
             if str(ligne['id']) == str(pk):
                 return Response(ligne)
         return Response({'detail': 'Introuvable.'},
@@ -1166,10 +1164,15 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
             if chantier is None or chantier.client_id != client_id:
                 chantier_id = None
 
-        demande = DemandeTicketPortail.objects.create(
-            company=company, client_id=client_id, chantier_id=chantier_id,
-            sujet=sujet, description=description,
-            statut=DemandeTicketPortail.Statut.SOUMISE)
+        champs = {'company': company, 'client_id': client_id, 'chantier_id': chantier_id,
+                  'sujet': sujet, 'description': description}
+        with transaction.atomic():
+            renvois.verrouiller(request.user)
+            deja = renvois.demande_deja_recue(**champs)
+            if deja is not None:
+                return Response(self._ligne(deja), status=status.HTTP_201_CREATED)
+            demande = DemandeTicketPortail.objects.create(
+                **champs, statut=DemandeTicketPortail.Statut.SOUMISE)
         # NTPRT7 — journal d'activité EXISTANT, flag via_portail=True.
         from apps.audit.models import AuditLog
         _auditer_portail(
@@ -1263,23 +1266,15 @@ class MesChantiersPortailDetailSerializer(MesChantiersPortailLigneSerializer):
     # CIQ635 — la recette C&I de SON chantier : sous-objet ``vue_portail``
     # du contrat ``recette_ci.json`` ; null sans fiche.
     recette_ci = serializers.DictField(allow_null=True)
-
-
-class MesChantiersPortailPhotoSerializer(serializers.Serializer):
-    """Une photo (``records.Attachment``) de la galerie avant/pendant/après —
-    reflet EXACT de ``photos_chantier_client_portail`` (jamais un champ
-    financier)."""
-    id = serializers.IntegerField()
-    phase = serializers.CharField(allow_null=True)
-    filename = serializers.CharField()
-    created_at = serializers.DateTimeField(allow_null=True)
-    url = serializers.CharField()
+    # PT-11 — contrat installations ``chantier_suivi_client.json`` (liste blanche).
+    suivi_client = serializers.DictField()
 
 
 class MesChantiersPortailViewSet(viewsets.ViewSet):
-    """NTPRT14 — « Mes chantiers » : timeline (jalons portail, lecture seule)
-    + galerie photos avant/pendant/après, JAMAIS de donnée financière
-    (BOM/prix exclus — le contrat de ``apps.installations.selectors``).
+    """NTPRT14 — « Mes chantiers » : la page de suivi du lien (PT-11), la
+    timeline des jalons et les mises en service, JAMAIS de donnée financière
+    (BOM/prix exclus — le contrat de ``apps.installations.selectors``). Les
+    photos sont celles de la page de suivi, relues par le bureau (D-CHL5-4).
 
     Ne réécrit AUCUNE logique métier : les jalons viennent de la MÊME
     timeline portail que l'écran interne ``JalonChantierPortailViewSet``,
@@ -1319,6 +1314,7 @@ class MesChantiersPortailViewSet(viewsets.ViewSet):
         from apps.installations.selectors import (
             recette_ci_portail, recette_pompage_portail,
         )
+        from apps.installations.suivi_client import suivi_client
         ligne = next(
             (c for c in chantiers_du_client_portail(company, client_id)
              if c['id'] == chantier.id), None)
@@ -1329,7 +1325,32 @@ class MesChantiersPortailViewSet(viewsets.ViewSet):
             'recette_pompage': recette_pompage_portail(
                 company, client_id, chantier.id),
             'recette_ci': recette_ci_portail(
-                company, client_id, chantier.id)})
+                company, client_id, chantier.id),
+            # PT-11 (D-PP-22) — la page de suivi du lien, mot pour mot.
+            'suivi_client': suivi_client(chantier)})
+
+    @extend_schema(parameters=[_ID_CHANTIER], request=OpenApiTypes.OBJECT,
+                   responses=inline_serializer('ReponseDatePosePortail', {
+                       'confirmation_client': serializers.JSONField(allow_null=True)}))
+    @action(detail=True, methods=['post'], url_path='date-de-pose')
+    def date_de_pose(self, request, pk=None):
+        """PT-11 — « Confirmer la pose » ou « Proposer une autre date » depuis
+        l'espace : la réponse du lien de suivi (mêmes règles, mêmes refus), sur
+        un chantier de CE client."""
+        from apps.installations.selectors import chantier_du_client_portail_obj
+        from apps.installations.services_suivi_portail import repondre_date_de_pose
+
+        company, client_id = _scope(request)
+        chantier = chantier_du_client_portail_obj(company, client_id, pk)
+        if chantier is None:
+            return Response({'detail': 'Introuvable.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if not services.peut_ecrire_portail_client(request.user):
+            return Response({'detail': 'Votre accès est en lecture seule : vous ne pouvez pas '
+                                       'répondre pour la date de pose.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        corps, code = repondre_date_de_pose(chantier, request.data)
+        return Response(corps, status=code)
 
     @staticmethod
     def _jalons(company, chantier_id):
@@ -1474,60 +1495,6 @@ class MesChantiersPortailViewSet(viewsets.ViewSet):
             detail='Relevé %s saisi via le portail client' % type_releve)
         return Response(sav_selectors.releve_portail(releve),
                         status=status.HTTP_201_CREATED)
-
-    @extend_schema(parameters=[_ID_CHANTIER, OpenApiParameter(
-        name='phase', type=OpenApiTypes.STR, location=OpenApiParameter.QUERY,
-        required=False,
-        description='Phase des photos (avant / pendant / apres).',
-    )], responses=inline_serializer(
-        name='MesChantiersPortailPhotos',
-        fields={'results': serializers.ListField(
-            child=MesChantiersPortailPhotoSerializer())}))
-    @action(detail=True, methods=['get'], url_path='photos')
-    def photos(self, request, pk=None):
-        from apps.installations.selectors import (
-            chantier_du_client_portail_obj, photos_chantier_client_portail,
-        )
-        company, client_id = _scope(request)
-        if chantier_du_client_portail_obj(company, client_id, pk) is None:
-            return Response({'detail': 'Introuvable.'},
-                            status=status.HTTP_404_NOT_FOUND)
-        phase = request.query_params.get('phase') or None
-        return Response({'results': photos_chantier_client_portail(
-            company, client_id, pk, phase=phase)})
-
-    @extend_schema(parameters=[_ID_CHANTIER, OpenApiParameter(
-        name='attachment_id', type=OpenApiTypes.INT,
-        location=OpenApiParameter.PATH,
-        description='Identifiant de la photo (records.Attachment).')])
-    @action(detail=True, methods=['get'],
-            url_path=r'photo/(?P<attachment_id>[0-9]+)')
-    def photo(self, request, pk=None, attachment_id=None):
-        """Sert la PHOTO en ligne (même patron que
-        ``MesLivraisonsPortailViewSet.preuve_photo`` — AUD301) : ``records``
-        est une app de FONDATION (import direct autorisé) ; le scope client,
-        lui, vient du sélecteur ``installations``."""
-        from django.http import HttpResponse
-
-        from apps.installations.selectors import photo_chantier_client_portail
-        from apps.records.storage import fetch_attachment
-
-        company, client_id = _scope(request)
-        att = photo_chantier_client_portail(
-            company, client_id, pk, attachment_id)
-        if att is None:
-            return Response({'detail': 'Photo introuvable.'},
-                            status=status.HTTP_404_NOT_FOUND)
-        data, err = fetch_attachment(att.file_key)
-        if err:
-            return Response({'detail': err},
-                            status=status.HTTP_404_NOT_FOUND)
-        resp = HttpResponse(
-            data, content_type=att.mime or 'application/octet-stream')
-        nom = (att.filename or 'photo-chantier').replace('"', '')
-        resp['Content-Disposition'] = f'inline; filename="{nom}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        return resp
 
 
 class MonEquipePortailLigneSerializer(serializers.Serializer):
@@ -1814,7 +1781,13 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         serializer = DocumentClientPortailSerializer(
             data=donnees, context={'request': request})
         serializer.is_valid(raise_exception=True)
-        document = serializer.save(company=company, client_id=client_id)
+        with transaction.atomic():
+            renvois.verrouiller(request.user)
+            deja = renvois.document_deja_depose(company, client_id, serializer.validated_data)
+            if deja is not None:
+                return Response(DocumentClientPortailSerializer(deja).data,
+                                status=status.HTTP_201_CREATED)
+            document = serializer.save(company=company, client_id=client_id)
 
         # NTPRT7 — journal d'activité EXISTANT, flag via_portail=True.
         from apps.audit.models import AuditLog

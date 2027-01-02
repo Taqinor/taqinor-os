@@ -711,11 +711,12 @@ MATRICE = (
     ('post', _E + 'validation/', {'decision': 'moi_meme', 'mot': 'Bravo'},
      (200, 403, 403, 403, 403, 403, 403, 404, 403, 401)),
     # « crm_voir » manque au Directeur d'essai comme au Technicien
-    # responsable ; un compte sans prise en main n'a pas de fiche d'exemple.
+    # responsable ; un compte sans prise en main n'a pas de fiche d'exemple ; un compte
+    # portail n'a jamais « crm_voir », même posé sur un rôle de l'équipe.
     ('get', 'crm/fiche-exemple/', None,
-     (403, 404, 404, 404, 403, 200, 404, 403, 404, 401)),
+     (403, 404, 404, 404, 403, 200, 404, 403, 403, 401)),
     ('get', 'crm/leads/{exemple}/', None,
-     (403, 200, 404, 404, 403, 200, 404, 403, 404, 401)),
+     (403, 200, 404, 404, 403, 200, 404, 403, 403, 401)),
     # Un compte portail n'a pas de numéro d'employé à saisir : refusé.
     ('patch', 'auth/me/telephone/', {'phone_number': '+212661850111'},
      (200, 200, 200, 200, 200, 200, 200, 200, 403, 401)),

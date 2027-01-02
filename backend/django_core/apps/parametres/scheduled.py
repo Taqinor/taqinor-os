@@ -271,7 +271,7 @@ def notifier_traductions_manquantes_hebdo(limite=None):
             continue
         notify_many(
             destinataires,
-            EventType.DIGEST,
+            EventType.REGLAGES_INFO,
             f'{len(lignes)} traduction(s) manquante(s) cette semaine',
             body=_corps_notification(lignes),
             company=company,

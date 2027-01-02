@@ -126,9 +126,8 @@ class TestKpiAlerteCrud(KpiAlerteBase):
 
     def test_valeur_de_stock_de_la_societe_selon_la_portee_du_role(self):
         """Même règle que la tuile (``lit_la_valeur_du_stock``) : le Commercial
-        livré voit les prix de vente mais reste borné à ses chiffres — ni
-        valeur servie, ni alerte à créer, ni chiffre notifié ; le Directeur,
-        si."""
+        livré, à qui l'écran est caché, est refusé partout et ne reçoit jamais
+        le chiffre notifié ; le Directeur, si."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
         livres = dict(CANONICAL_SYSTEM_ROLES)
@@ -149,21 +148,20 @@ class TestKpiAlerteCrud(KpiAlerteBase):
         url = '/api/django/reporting/kpi-alertes/'
 
         borne = apis['Commercial'].get(f'{url}{alerte.id}/')
-        self.assertEqual(borne.status_code, 200, borne.data)
-        self.assertIsNone(borne.data['derniere_valeur'])
+        self.assertEqual(borne.status_code, 403, borne.data)
         entier = apis['Directeur'].get(f'{url}{alerte.id}/')
         self.assertEqual(entier.status_code, 200, entier.data)
         self.assertEqual(Decimal(str(entier.data['derniere_valeur'])),
                          Decimal('98765.43'))
 
-        # L'export accordé lui ouvre l'écriture de la vue, jamais la valeur.
+        # L'export accordé n'ouvre pas l'écran pour autant.
         role = comptes['Commercial'].role
         role.permissions = [*role.permissions, 'reporting_export']
         role.save(update_fields=['permissions'])
         sonde = apis['Commercial'].post(url, {
             'nom': 'Sonde', 'kpi': KpiAlerte.Kpi.VALEUR_STOCK_TOTALE,
             'operateur': KpiAlerte.Operateur.SUP, 'seuil': '0'}, format='json')
-        self.assertEqual(sonde.status_code, 400, sonde.data)
+        self.assertEqual(sonde.status_code, 403, sonde.data)
 
         alerte.destinataires_utilisateurs.add(*comptes.values())
         with mock.patch('apps.reporting.kpi_alertes._compute_valeur_stock_totale',

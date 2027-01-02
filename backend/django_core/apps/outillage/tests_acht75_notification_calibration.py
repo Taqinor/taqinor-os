@@ -94,9 +94,11 @@ class NotificationCalibrationTests(TestCase):
         mardi = datetime.datetime(2026, 9, 1, 10, 0, tzinfo=horaires.CASABLANCA)
         ouvre = mock.patch('apps.notifications.services.timezone.now',
                            return_value=mardi)
+        # Palier responsable : un compte sans rôle fin n'ouvre l'outillage qu'à
+        # ce palier (repli du routeur), et nul n'est écrit pour un écran fermé.
         tech = User.objects.create_user(
             username='tech-asoc32', password='x', company=self.company,
-            email='tech-asoc32@example.ma')
+            email='tech-asoc32@example.ma', role_legacy='responsable')
         NotificationPreference.objects.create(
             user=tech, company=self.company, event_type=EVT,
             in_app=False, email=True)

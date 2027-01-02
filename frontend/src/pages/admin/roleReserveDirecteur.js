@@ -1,6 +1,7 @@
 /* D-CHL5-71 — un rôle qui porte le passe-outre ne se donne que par un Directeur.
    Règle serveur : `core/passe_outre.py::attribution_refusee`. L'écran grise le
    choix et dit pourquoi ; le serveur décide (403 `role_directeur`). */
+import { nomDuRole } from '../../lib/nomDuRole'
 
 /** Ce rôle est-il fermé à ce compte ? Le rôle déjà porté reste choisi. */
 export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
@@ -8,6 +9,21 @@ export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
   && String(role.id) !== String(roleActuel ?? '')
 
 export const SUFFIXE_RESERVE = ' — donné par un Directeur seulement'
+
+/** Libellé d'un rôle dans un sélecteur : nom + étiquette Système / Personnalisé. */
+export const roleOptionLabel = (r) => `${nomDuRole(r.nom)} ${r.est_systeme ? '(Système)' : '(Personnalisé)'}`
+
+/** Un rôle « admin » octroie roles_gerer (ou se nomme Administrateur / Directeur) : le propriétaire
+ *  protégé en garde toujours un. */
+export const isAdminRole = (r) => {
+  if (!r) return false
+  if (Array.isArray(r.permissions) && r.permissions.includes('roles_gerer')) return true
+  const n = (r.nom || '').toLowerCase()
+  return n.includes('admin') || n.includes('directeur')
+}
+
+/** Le nom affiché partout ; l'identifiant seulement quand le nom est vide. */
+export const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
 
 /* Un compte SERVI compte-t-il pour un Directeur ? Même règle que `hooks/estDirecteurDe.js`. */
 const porteLeDirecteur = (compte) => {
@@ -48,25 +64,33 @@ export const raisonCompteGarde = (compte, estDirecteur, comptes) => {
 
 /** Pourquoi une sélection ne se désactive pas en bloc, ou `null` : même règle que la ligne, le compte est nommé. */
 export const raisonSelectionGardee = (choisis, estDirecteur) => {
-  const reserves = estDirecteur ? [] : choisis.filter(porteLeDirecteur).map((c) => c.username)
+  const reserves = estDirecteur ? [] : choisis.filter(porteLeDirecteur).map(nomDe)
   return reserves.length
     ? `La sélection contient un Directeur : seul un Directeur gère ce compte (${reserves.join(', ')}).` : null
 }
 
-/** VX235(d) — désactivation groupée : les comptes à désactiver et les noms laissés actifs. Le sien et
- *  un propriétaire protégé sont écartés ; il reste toujours un administrateur actif dans la société. */
+/** VX235(d) — désactivation groupée : les comptes à désactiver, et ceux laissés tels quels avec leur
+ *  raison (« Nom (raison) »). Il reste toujours un administrateur actif dans la société. */
 export const trierDesactivation = (choisis, comptes, { soi, estDirecteur, estAdmin }) => {
   const aDesactiver = []
-  const gardes = []
+  const laisses = []
   let admins = comptes.filter((c) => estAdmin(c) && c.is_active).length
+  const raisonDe = (compte) => {
+    if (!compte.is_active) return 'déjà inactif'
+    if (compte.username === soi) return 'votre compte'
+    if (compte.is_protected) return 'propriétaire protégé'
+    const garde = raisonCompteGarde(compte, estDirecteur, comptes)
+    if (garde) return garde === RAISON_DERNIER_DIRECTEUR ? 'dernier Directeur actif' : 'géré par un Directeur seulement'
+    return estAdmin(compte) && admins <= 1 ? 'dernier administrateur actif' : null
+  }
   for (const compte of choisis) {
-    if (!compte.is_active || compte.username === soi || compte.is_protected) continue
-    if ((estAdmin(compte) && admins <= 1) || raisonCompteGarde(compte, estDirecteur, comptes)) {
-      gardes.push(compte.username)
+    const raison = raisonDe(compte)
+    if (raison) {
+      laisses.push(`${nomDe(compte)} (${raison})`)
       continue
     }
     if (estAdmin(compte)) admins -= 1
     aDesactiver.push(compte)
   }
-  return { aDesactiver, gardes }
+  return { aDesactiver, laisses }
 }

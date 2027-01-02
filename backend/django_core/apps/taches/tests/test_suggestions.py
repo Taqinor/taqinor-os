@@ -28,6 +28,7 @@ from apps.taches.services.erp import suggestions_de
 from apps.taches.tests import fabriques
 from apps.taches.tests.test_routes import est_construite
 from apps.taches.views.base import exemple_de
+from authentication.models import AppartenanceSociete
 from core.event_coverage import orphan_signals
 from core.events import (
     chantier_annule,
@@ -168,6 +169,41 @@ class ConditionsTests(_Base):
             suggestions_societe=True)
         self._accepter()
         self.assertFalse(self._de(self.collegue).exists())
+
+
+class _Rattache(_Base):
+    """D-PP-31 : compte attaché à B, qui travaille dans A avec son rôle de A."""
+
+    def _rattache(self, droits=DROITS):
+        compte = _utilisateur(self.b, 'rattache', [])
+        role = Role.objects.create(company=self.a, nom='Commercial A', permissions=list(droits))
+        AppartenanceSociete.objects.create(user=compte, company=self.a, role=role)
+        reglages = fabriques.reglages(compte)
+        type(reglages).objects.filter(pk=reglages.pk).update(company=self.a)
+        self.Lead.objects.filter(pk=self.lead.pk).update(owner=compte)
+        self.devis.refresh_from_db()
+        return compte
+
+
+class CompteRattacheTests(_Rattache):
+    def test_recoit_les_suggestions_de_la_societe_ou_il_travaille(self):
+        compte = self._rattache()
+        self._accepter()
+        suggestion = SuggestionTache.objects.get(proprietaire=compte)
+        self.assertEqual(suggestion.company_id, self.a.pk)
+        compte.refresh_from_db()
+        self.assertEqual(compte.company_id, self.b.pk, "la société d'attache a été écrite")
+
+    def test_son_role_dans_cette_societe_decide(self):
+        self._rattache(['taches_voir', 'crm_voir'])  # sans `ventes_voir` : le devis ne se lit pas
+        self._accepter()
+        self.assertFalse(SuggestionTache.objects.exists())
+
+    def test_appartenance_retiree_rien(self):
+        compte = self._rattache()
+        AppartenanceSociete.objects.filter(user=compte).delete()
+        self._accepter()
+        self.assertFalse(SuggestionTache.objects.exists())
 
 
 class RetraitTests(_Base):

@@ -1,0 +1,145 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+
+vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useIsAdminOrResponsable: vi.fn(() => true) }))
+
+import api from '../../../api/axios'
+import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import LienDossierClient from '../admin/LienDossierClient'
+import DossierClientPage from './DossierClientPage'
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const ouvrir = () => render(
+  <MemoryRouter initialEntries={['/dossier/tok']}>
+    <Routes><Route path="/dossier/:token" element={<DossierClientPage />} /></Routes>
+  </MemoryRouter>)
+
+describe('PT-24 — « Votre dossier »', () => {
+  it('une facture payée en partie : total, reçu, reste, PDF, et le virement s’annonce par le lien', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const facture = (await screen.findByText('FAC-2026-12-0041')).closest('li')
+    const dit = facture.textContent.replace(/[\u202f\u00a0]/g, ' ')
+    expect(dit).toMatch(/Total.*84 000/)
+    expect(dit).toMatch(/Reçu le 12\/12\/2026 \(virement\).*50 000/)
+    expect(dit).toMatch(/Reste à payer.*34 000/)
+    expect(within(facture).getByRole('link', { name: /Ouvrir le PDF/ }))
+      .toHaveAttribute('href', '/api/django/public/portail/dossier/tok/factures/41/pdf/')
+    fireEvent.click(within(facture).getByRole('button', { name: 'Payer par virement' }))
+    expect(facture).toHaveTextContent('000 000 0000000000000000 00')
+
+    api.post.mockResolvedValueOnce(reponseContrat('portail', 'mes_factures_virement'))
+    fireEvent.click(within(facture).getByRole('button', { name: /^J’ai effectué le virement de la facture / }))
+    fireEvent.click(within(facture).getByRole('button', { name: 'Prévenir le bureau' }))
+    expect(await within(facture).findByText('Virement en vérification')).toBeInTheDocument()
+    expect(api.post.mock.calls[0][0]).toBe('/public/portail/dossier/tok/factures/41/virement-effectue/')
+    // Plus rien n'invite à payer une deuxième fois, ni ici ni dans « À faire ».
+    expect(within(facture).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Régler la facture/ })).toBeNull()
+    expect(within(screen.getByText('FAC-2026-11-0030').closest('li')).queryByRole('button')).toBeNull()
+  })
+
+  it('PT-28 : ce qui attend le client est en premier ; sinon la page dit qu’il n’y a rien', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const taches = await screen.findByRole('region', { name: 'À faire de votre côté' })
+    expect(within(taches).getByRole('link', { name: /signer le devis DEV-2026-12-0012/ }))
+      .toHaveAttribute('href', 'https://exemple.test/proposition/jeton')
+    expect(within(taches).getByRole('link', { name: /Régler la facture/ })).toHaveAttribute('href', '#facture-41')
+    cleanup()
+    api.get.mockResolvedValueOnce({ data: { ...exempleContrat('portail', 'dossier_client'), a_faire: [] } })
+    ouvrir()
+    expect(await screen.findByText(/aucune action à faire/)).toBeInTheDocument()
+  })
+
+  it('PT-30 : devis signé, reçu et attestation rangés sous un nom clair, avec les garanties', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const docs = await screen.findByRole('region', { name: 'Vos documents' })
+    const base = '/api/django/public/portail/dossier/tok/documents'
+    expect(within(docs).getAllByRole('link').map((a) => a.getAttribute('href')))
+      .toEqual([`${base}/devis-signe/9/`, `${base}/recu/88/`, `${base}/partage/77/`])
+    expect(docs).toHaveTextContent('Attestation de conformité')
+    expect(docs).toHaveTextContent('Garantie de pose : 2 ans')
+  })
+
+  it('PT-33 : demander une modification, ou refuser avec une raison', async () => {
+    api.get.mockResolvedValue(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const devis = await screen.findByRole('region', { name: 'Votre devis' })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Demander une modification' }))
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: { texte: ['Dites-nous ce que vous voulez changer.'] } } })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
+    expect(await within(devis).findByRole('alert')).toHaveTextContent('ce que vous voulez changer')
+    fireEvent.change(within(devis).getByRole('textbox'), { target: { value: 'Six panneaux, pas huit' } })
+    api.post.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client', 'exemple_reponse_devis'))
+    await new Promise((r) => { setTimeout(r, 450) })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
+    expect(await within(devis).findByText(/demandé une modification le 02\/01\/2027/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /signer le devis/ })).toBeNull()
+    expect(api.post).toHaveBeenLastCalledWith('/public/portail/dossier/tok/devis/12/reponse/',
+      { type: 'modifier', motif: '', texte: 'Six panneaux, pas huit' }, expect.anything())
+
+    fireEvent.click(within(devis).getByRole('button', { name: 'Refuser' }))
+    fireEvent.click(within(devis).getByRole('radio', { name: 'Le prix' }))
+    api.post.mockResolvedValueOnce({ data: { reponse: { type: 'refuser', le: '2027-01-02' } } })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Refuser ce devis' }))
+    expect(await within(devis).findByText(/refusé ce devis le/)).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1)[1]).toEqual({ type: 'refuser', motif: 'prix', texte: '' })
+  })
+
+  it('un devis sans lien ouvert dit comment le lire', async () => {
+    const dossier = exempleContrat('portail', 'dossier_client')
+    api.get.mockResolvedValueOnce({ data: { ...dossier, devis: dossier.devis.map((d) => ({ ...d, url: null })) } })
+    ouvrir()
+    expect(await screen.findByText('Pour le lire, demandez-nous son lien.')).toBeInTheDocument()
+  })
+
+  it('PT-38 : réseau coupé, rien n’est perdu et « Réessayer » renvoie ; trop de visites ne tue pas le lien', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const devis = await screen.findByRole('region', { name: 'Votre devis' })
+    fireEvent.click(within(devis).getByRole('button', { name: 'Demander une modification' }))
+    fireEvent.change(within(devis).getByRole('textbox'), { target: { value: 'Moins cher' } })
+    api.post.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
+    expect(await within(devis).findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(within(devis).getByRole('textbox')).toHaveValue('Moins cher')
+    const facture = screen.getByText('FAC-2026-12-0041').closest('li')
+    fireEvent.click(within(facture).getByRole('button', { name: /^J’ai effectué le virement de la facture / }))
+    fireEvent.change(within(facture).getByLabelText(/Montant viré/), { target: { value: '123' } })
+    api.post.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(within(facture).getByRole('button', { name: 'Prévenir le bureau' }))
+    expect(await within(facture).findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(within(facture).getByLabelText(/Montant viré/)).toHaveValue('123')
+    cleanup()
+    api.get.mockRejectedValueOnce({ response: { status: 429 } })
+    ouvrir()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Votre lien reste valable')
+  })
+
+  it('un lien mort le dit, sans rien révéler', async () => {
+    api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
+    ouvrir()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce lien n’est plus valide')
+  })
+
+  it('au bureau : un responsable crée puis ferme le lien ; les autres ne le voient pas', async () => {
+    api.get.mockResolvedValue({ data: { url: null, expire_le: null } })
+    render(<LienDossierClient clientId={7} />)
+    api.post.mockResolvedValueOnce({ data: exempleContrat('portail', 'dossier_client', 'exemple_lien') })
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer le lien' }))
+    expect(await screen.findByLabelText('Lien à envoyer au client')).toHaveValue('https://exemple.test/dossier/jeton')
+    api.delete.mockResolvedValueOnce({})
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer le lien' }))
+    expect(await screen.findByRole('button', { name: 'Créer le lien' })).toBeInTheDocument()
+    cleanup()
+    useIsAdminOrResponsable.mockReturnValueOnce(false)
+    const { container } = render(<LienDossierClient clientId={7} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})

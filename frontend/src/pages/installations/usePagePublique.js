@@ -25,7 +25,8 @@ export function usePagePublique(chargeur, token) {
       .catch((err) => {
         if (!vivant) return
         const statut = err?.response?.status
-        setPanne(!statut || statut >= 500)
+        // VC-13 — 429 (trop de pages ouvertes à la suite) : le lien n'est pas mort.
+        setPanne(!statut || statut >= 500 || statut === 429)
         setErreur(err?.response?.data ?? null)
         setEtat('invalide')
       })

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ShieldCheck } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
-import { Button, Card, CardContent, EmptyState, Input, Spinner, toast } from '../../ui'
+import { Button, CarteContenu, EmptyState, Input, Spinner } from '../../ui'
+import { toastErreurNonAffichee } from '../../lib/toast'
 import notificationsApi from '../../api/notificationsApi'
 import Canaux from '../../features/notifications/reglages/Canaux'
 import Heures from '../../features/notifications/reglages/Heures'
+import JamaisOuvertes from '../../features/notifications/reglages/JamaisOuvertes'
+import RecuSemaine from '../../features/notifications/reglages/RecuSemaine'
 import Famille from '../../features/notifications/reglages/Famille'
 import {
   chercher, parFamille, pourAnnuler,
@@ -60,7 +63,7 @@ export default function NotificationsPreferences() {
       })
       .catch((err) => {
         console.warn('NotificationsPreferences.regler : échec', err)
-        toast.error('Ce réglage n’a pas été enregistré.')
+        toastErreurNonAffichee(err, 'Ce réglage n’a pas été enregistré.')
         lire()
       })
   }
@@ -86,7 +89,8 @@ export default function NotificationsPreferences() {
             <Check className="size-4 shrink-0 text-success" aria-hidden="true" />
             <span className="min-w-0 flex-1 py-2 font-medium">Enregistré : {enregistre.texte}</span>
             {enregistre.annuler && (
-              <Button variant="ghost" className="min-h-11"
+              <Button variant="ghost" className="min-h-11 text-info"
+                      aria-label={`Annuler : ${enregistre.texte}`}
                       onClick={enregistre.annuler}>
                 Annuler
               </Button>
@@ -96,49 +100,51 @@ export default function NotificationsPreferences() {
       </div>
       <Canaux canaux={canaux} setCanaux={setCanaux}
               emailActif={emailActif} basculerEmail={basculerEmail} />
-      <Heures noter={(texte, annuler) => setEnregistre({ texte, annuler })} />
-      <Card>
-        <CardContent className="pt-4 sm:pt-6">
-          {loading ? (
-            <p className="flex items-center gap-2"><Spinner /> Chargement…</p>
-          ) : panne ? (
-            <EmptyState
-              role="alert" tone="error" title="Vos réglages n’ont pas pu être chargés."
-              description="Ils ne sont pas perdus."
-              action={(
-                <Button onClick={() => { setLoading(true); lire() }}>Réessayer</Button>
-              )} />
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold">Ce que vous recevez</h3>
-                <Input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)}
-                       placeholder="Chercher : stock, relance, devis…" aria-label="Chercher un réglage"
-                       className="min-h-11 sm:w-72" />
-              </div>
-              <p className="py-3 text-sm text-muted-foreground">
-                {canaux.email_configure ? 'Sur vos appareils et par e-mail.' : 'Sur vos appareils.'} Tout : les choses à faire et les informations.
-                L’important : ce qui attend un geste de vous. Rien : seulement dans la cloche.
-              </p>
-              <ul>
-                {familles.map(({ nom, types: liste }) => (
-                  <Famille key={nom} nom={nom} avecEmail={Boolean(canaux.email_configure)} types={liste} regler={regler} vise={vise}
-                           ouverte={Boolean(ouvertes[nom]) || recherche.trim() !== ''}
-                           basculer={() => setOuvertes((o) => ({ ...o, [nom]: !o[nom] }))} />
-                ))}
-              </ul>
-              {familles.length === 0 && (
-                <p className="py-4">Aucun réglage ne correspond à « {recherche} ».</p>
-              )}
-              <p className="flex items-center gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
-                <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-                Toujours envoyées, sans réglage : sécurité du compte, approbation qui vous
-                attend, message qui cite votre nom.
-              </p>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      <Heures noter={(texte, annuler) => setEnregistre(texte && { texte, annuler })} />
+      <JamaisOuvertes types={types} regler={regler} />
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start [&>:last-child:not(:only-child)]:xl:w-96">
+      <CarteContenu classe="min-w-0 flex-1" contenu="pt-4 sm:pt-6">
+        {loading ? (
+          <p className="flex items-center gap-2"><Spinner /> Chargement…</p>
+        ) : panne ? (
+          <EmptyState
+            role="alert" tone="error" title="Vos réglages n’ont pas pu être chargés."
+            description="Ils ne sont pas perdus."
+            action={(
+              <Button onClick={() => { setLoading(true); lire() }}>Réessayer</Button>
+            )} />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold">Ce que vous recevez</h3>
+              <Input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)}
+                     placeholder="Chercher : stock, relance, devis…" aria-label="Chercher un réglage"
+                     className="min-h-11 sm:w-72" />
+            </div>
+            <p className="py-3 text-sm text-muted-foreground">
+              {canaux.email_configure ? 'Sur vos appareils et par e-mail.' : 'Sur vos appareils.'} Tout : les choses à faire et les informations.
+              L’important : ce qui attend un geste de vous. Rien : seulement dans la cloche.
+            </p>
+            <ul>
+              {familles.map(({ nom, types: liste }) => (
+                <Famille key={nom} nom={nom} avecEmail={Boolean(canaux.email_configure)} types={liste} regler={regler} vise={vise}
+                         ouverte={Boolean(ouvertes[nom]) || recherche.trim() !== ''}
+                         basculer={() => setOuvertes((o) => ({ ...o, [nom]: !o[nom] }))} />
+              ))}
+            </ul>
+            {familles.length === 0 && (
+              <p className="py-4">Aucun réglage ne correspond à « {recherche} ».</p>
+            )}
+            <p className="flex items-center gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
+              <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+              Toujours envoyées, sans réglage : sécurité du compte, approbation qui vous
+              attend, message qui cite votre nom.
+            </p>
+          </>
+        )}
+      </CarteContenu>
+      <RecuSemaine types={types} regler={regler} />
+      </div>
     </div>
   )
 }

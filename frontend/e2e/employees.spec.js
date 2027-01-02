@@ -27,7 +27,7 @@ test('E8: create + edit an employee, upload a photo, reach password reset', asyn
 
   // Edit.
   await row.getByRole('button', { name: 'Modifier' }).click()
-  const modal = page.locator('.modal')
+  const modal = page.getByRole('dialog', { name: /^Employé — / })
   await expect(modal.getByRole('heading', { name: new RegExp(`Employé — ${username}`) })).toBeVisible()
 
   // Photo upload — set files on the hidden input directly (clicking the visible

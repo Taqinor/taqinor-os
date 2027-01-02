@@ -9,23 +9,22 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
    NTPRT14 — « Mes chantiers » (portail client authentifié).
    ----------------------------------------------------------------------------
    PACT10 — aucune charge utile n'est écrite ici : la liste vient de
-   `apps/portail/contract_samples/mes_chantiers_liste.json`, le détail
-   (jalons) de `mes_chantiers_detail.json` et les photos de
-   `mes_chantiers_photos.json` — les MÊMES fichiers que les tests backend
-   (`apps/portail/tests/test_ntprt14_mes_chantiers.py`) affirment contre la
-   réponse RÉELLE du serveur.
+   `apps/portail/contract_samples/mes_chantiers_liste.json` et le détail
+   (page de suivi, recettes) de `mes_chantiers_detail.json` — les MÊMES
+   fichiers que `apps/portail/tests/test_ntprt14_mes_chantiers.py` affirme
+   contre la réponse RÉELLE du serveur.
    ========================================================================== */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { chantiers: { liste: vi.fn(), detail: vi.fn(), photos: vi.fn(), releves: vi.fn(), ajouterReleve: vi.fn() } },
+  default: { chantiers: { liste: vi.fn(), detail: vi.fn(), repondreDatePose: vi.fn(), releves: vi.fn(), ajouterReleve: vi.fn() } },
 }))
 
 import portailApi from '../../../api/portailApi'
 import PortailClientChantiers from './PortailClientChantiers.jsx'
+import SuiviClient from '../../installations/client/SuiviClient'
 
 const LISTE = exempleContrat('portail', 'mes_chantiers_liste')
 const DETAIL = exempleContrat('portail', 'mes_chantiers_detail')
-const PHOTOS = exempleContrat('portail', 'mes_chantiers_photos')
 const RELEVES = exempleContrat('portail', 'mes_releves_pompage')
 const RELEVES_VIDE = exempleContrat('portail', 'mes_releves_pompage', 'exemple_vide')
 const RELEVE_201 = exempleContrat('portail', 'mes_releves_pompage', 'exemple_201')
@@ -68,57 +67,44 @@ describe('PortailClientChantiers — NTPRT14', () => {
     expect(await screen.findByText('Chantiers indisponibles')).toBeInTheDocument()
   })
 
-  it('« Voir le suivi » charge et affiche la timeline + la galerie', async () => {
+  it('PT-11 — « Voir le suivi » ouvre la page de suivi du lien : mêmes étapes, même date', async () => {
     portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
     portailApi.chantiers.detail.mockResolvedValue({ data: DETAIL })
-    portailApi.chantiers.photos.mockResolvedValue({ data: PHOTOS })
-    const user = userEvent.setup()
-    renderPage()
-
-    await screen.findByText(CHANTIER.reference)
-    await user.click(screen.getAllByRole('button', { name: /Voir le suivi/i })[0])
-
-    await waitFor(() => expect(portailApi.chantiers.detail)
-      .toHaveBeenCalledWith(CHANTIER.id))
-    expect(portailApi.chantiers.photos).toHaveBeenCalledWith(CHANTIER.id)
-
-    for (const j of DETAIL.jalons) {
-      expect(await screen.findByText(j.libelle)).toBeInTheDocument()
-    }
-    for (const p of PHOTOS.results) {
-      const img = screen.getByAltText(p.filename)
-      expect(img).toHaveAttribute('src', p.url)
-    }
-  })
-
-  it('sans photo, affiche une note plutôt qu’une galerie vide silencieuse', async () => {
-    portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
-    portailApi.chantiers.detail.mockResolvedValue({ data: DETAIL })
-    portailApi.chantiers.photos.mockResolvedValue({ data: { results: [] } })
-    const user = userEvent.setup()
-    renderPage()
-
-    await screen.findByText(CHANTIER.reference)
-    await user.click(screen.getAllByRole('button', { name: /Voir le suivi/i })[0])
-
-    expect(await screen.findByText(
-      /Aucune photo pour ce chantier/i)).toBeInTheDocument()
-  })
-
-  it('n’expose jamais un lien vers l’endpoint interne des pièces jointes', async () => {
-    portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
-    portailApi.chantiers.detail.mockResolvedValue({ data: DETAIL })
-    portailApi.chantiers.photos.mockResolvedValue({ data: PHOTOS })
     const user = userEvent.setup()
     const { container } = renderPage()
 
     await screen.findByText(CHANTIER.reference)
     await user.click(screen.getAllByRole('button', { name: /Voir le suivi/i })[0])
-    await screen.findByAltText(PHOTOS.results[0].filename)
 
-    const sources = [...container.querySelectorAll('img[src]')]
-      .map((img) => img.getAttribute('src'))
-    expect(sources.some((s) => s.includes('records/attachments'))).toBe(false)
+    const espace = await waitFor(() => {
+      const page = container.querySelector('.ch-suivi')
+      expect(page).not.toBeNull()
+      return page.textContent
+    })
+    const lien = render(<SuiviClient suivi={DETAIL.suivi_client} niveauTitre={2} onRepondre={() => {}} />)
+    expect(espace).toBe(lien.container.querySelector('.ch-suivi').textContent)
+    for (const e of DETAIL.suivi_client.etapes) expect(espace).toContain(e.libelle)
+    // l'ancien écran est parti : ni ses jalons, ni sa galerie
+    expect(screen.queryByText(/Aucune photo pour ce chantier/i)).toBeNull()
+    expect(screen.queryByText(DETAIL.jalons[0].libelle)).toBeNull()
+  })
+
+  it('PT-11 — la réponse à la date de pose part sur CE chantier', async () => {
+    const date = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10)
+    const suivi = { ...DETAIL.suivi_client,
+      pose: { ...DETAIL.suivi_client.pose, date_debut: date, date_fin: date,
+        confirmation_client: { ...DETAIL.suivi_client.pose.confirmation_client, date } } }
+    portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
+    portailApi.chantiers.detail.mockResolvedValue({ data: { ...DETAIL, suivi_client: suivi } })
+    portailApi.chantiers.repondreDatePose.mockResolvedValue({
+      data: { confirmation_client: { ...suivi.pose.confirmation_client, etat: 'confirmee', canal: 'lien_client' } } })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText(CHANTIER.reference)
+    await user.click(screen.getAllByRole('button', { name: /Voir le suivi/i })[0])
+    await user.click(await screen.findByRole('button', { name: /Confirmer la pose/ }))
+    expect(portailApi.chantiers.repondreDatePose).toHaveBeenCalledWith(CHANTIER.id, { reponse: 'confirmer', date })
+    expect(await screen.findByText(/Vous avez confirmé la pose/)).toBeInTheDocument()
   })
 })
 
@@ -126,12 +112,11 @@ describe('PortailClientChantiers — AGR614 essai de mise en service', () => {
   async function ouvrirSuivi(detail) {
     portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
     portailApi.chantiers.detail.mockResolvedValue({ data: detail })
-    portailApi.chantiers.photos.mockResolvedValue({ data: { results: [] } })
     const user = userEvent.setup()
     renderPage()
     await screen.findByText(CHANTIER.reference)
     await user.click(screen.getAllByRole('button', { name: /Voir le suivi/i })[0])
-    await screen.findByText(/Aucune photo pour ce chantier/i)
+    await screen.findByText('Les étapes')
   }
 
   it('rend le bloc avec les valeurs de l’exemple du contrat', async () => {
@@ -163,7 +148,6 @@ describe('PortailClientChantiers — AGR618 relevés de ma pompe', () => {
   async function ouvrirSuivi(releves) {
     portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
     portailApi.chantiers.detail.mockResolvedValue({ data: DETAIL })
-    portailApi.chantiers.photos.mockResolvedValue({ data: { results: [] } })
     portailApi.chantiers.releves.mockResolvedValue({ data: releves })
     const user = userEvent.setup()
     const rendu = renderPage()
@@ -250,12 +234,11 @@ describe('PortailClientChantiers — CIQ649 mise en service d’un chantier pro'
   async function ouvrirSuivi(detail) {
     portailApi.chantiers.liste.mockResolvedValue({ data: LISTE })
     portailApi.chantiers.detail.mockResolvedValue({ data: detail })
-    portailApi.chantiers.photos.mockResolvedValue({ data: { results: [] } })
     const user = userEvent.setup()
     renderPage()
     await screen.findByText(CHANTIER.reference)
     await user.click(screen.getAllByRole('button', { name: /Voir le suivi/i })[0])
-    await screen.findByText(/Aucune photo pour ce chantier/i)
+    await screen.findByText('Les étapes')
   }
 
   it('rend le bloc avec les valeurs de l’exemple du contrat', async () => {

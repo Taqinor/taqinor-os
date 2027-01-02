@@ -71,6 +71,6 @@ class IceNormaliseTests(TestCase):
         # ENF11 — format dépendant de la normalisation, inexprimable au schéma :
         # règle métier, 409 (le champ nommé dans le message, rien n'est écrit).
         self.assertEqual(r.status_code, 409, r.data)
-        self.assertIn('ice', r.data['detail'])
+        self.assertIn('ICE', r.data['detail'])
         profil = CompanyProfile.objects.get(company=self.company)
         self.assertNotEqual(profil.banque, 'X')
