@@ -172,6 +172,11 @@ describe('ResumeDevis — la ligne « Devis et conception » du téléphone', ()
     expect(texte({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })).toBe(attendu(`${formatKwc(5.7)} · 2 envoyés`))
   })
 
+  it('le nombre et « kWc » ne se séparent pas au retour à la ligne', () => {
+    const { container } = render(<ResumeDevis server={{ id: 7, batterie_souhaitee: 'avec', devis: [] }} />)
+    expect(container.textContent).toContain('\u00a0kWc')
+  })
+
   it('sans conception ni devis : « Aucun », jamais un chiffre inventé', () => {
     lire(null, 'vide')
     expect(texte({ devis: [] })).toBe('Aucun')

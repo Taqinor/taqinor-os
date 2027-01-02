@@ -154,6 +154,17 @@
   /* Essai 3, D7 — les gestes d'une activité passent sous son texte au lieu de sortir de la carte. */
   .lw-root.crm-jetons .act-item:has(> .act-actions) { flex-wrap: wrap; }
   .lw-root.crm-jetons .act-item > .act-actions { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* Essai 3, D12 et n° 20 — un groupe ouvert pointe vers le bas ; aucun petit bouton seul sur sa ligne. */
+  .lw-root .lw-table-ligne[aria-expanded="true"] .lw-table-chevron { transform: rotate(90deg); }
+  .lw-root .lw-context-activites-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .lw-root .lw-context-devis-nouveau > button { justify-content: center; width: 100%; }
+
+  /* Essai 3, n° 21 — le pied de la création garde ses marges ; l'interrupteur garde sa forme,
+     son étiquette porte la cible de 44 px. */
+  .lw-root .lw-footer-create { margin-inline: 0; }
+  .lw-root.crm-jetons .lw-footer-create label { min-height: var(--cible); }
+  .lw-root.crm-jetons .lw-footer-create [role="switch"] { min-height: 0; height: 20px; }
 }
 
 /* La page hôte fixe la taille de l'étoile de favori : la fiche lui rend sa cible tactile.
