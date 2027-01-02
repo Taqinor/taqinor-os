@@ -7,6 +7,7 @@ import jumpToField from '../../../features/crm/workspace/jumpToField'
 import { clearPrefetched } from '../../../features/crm/workspace/leadPrefetch'
 import { CHEMIN_SUIVI, vientDuSuivi } from '../../../features/crm/lienSuivi'
 import { lireFileLeads } from '../../../features/crm/fileLeads'
+import { prendreLectureAmorcee } from '../../../features/crm/lectureAmorcee'
 import RouteFallback from '../../../components/RouteFallback'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
 import SigneDialog from './SigneDialog'
@@ -47,7 +48,9 @@ export default function LeadDetailPage() {
     setLectureEchec(false)
     setRefus(false)
     setLead(null)
-    crmApi.getLead(id)
+    // La lecture partie au démarrage de l'appli, si elle existe ; en échec, la page lit elle-même.
+    const amorcee = essai === 0 ? prendreLectureAmorcee(id) : null
+    ;(amorcee ? amorcee.catch(() => crmApi.getLead(id)) : crmApi.getLead(id))
       .then((r) => {
         if (cancelled) return
         clearPrefetched(id)  // une copie préchargée depuis la liste est plus ancienne que cette lecture

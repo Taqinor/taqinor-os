@@ -4,6 +4,7 @@ import {
   Swords, Trophy, CalendarClock, ClipboardCheck, Radar,
 } from 'lucide-react'
 import { REPLI_ROLES } from '../../router/moduleGating'
+import { amorcerFicheAdressee } from './lectureAmorcee'
 
 /* ============================================================================
    ARC54 — Migration des routes legacy CRM vers le registre (phase 2, après les
@@ -32,6 +33,9 @@ const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'ar
 const enCoque = (mod) => ({
   default: function EcranSuivi() { return createElement(mod.default, { configCoque: config }) },
 })
+
+// Fiche ouverte par son adresse : sa lecture part ici, au chargement du module, sans attendre le compte ni la page.
+amorcerFicheAdressee()
 
 const CrmCockpit = lazy(() => import('../../pages/crm/CrmCockpit').then(enCoque))
 const ClientList = lazy(() => import('../../pages/crm/ClientList'))
