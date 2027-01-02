@@ -35,6 +35,9 @@ RETOUCHES = frozenset({
     EventType.SAV_TICKET_ASSIGNE,
 })
 ATTENTE = datetime.timedelta(minutes=1)
+#: Ce que deux écrans disent du même geste, sous le même titre : la première
+#: ligne suffit.
+MEME_FAIT = frozenset({EventType.DA_DECIDEE})
 #: Les rappels quotidiens : celui du jour prend la place du précédent, sinon
 #: « À faire » garde une ligne périmée par jour.
 RAPPELS_DU_JOUR = frozenset({
@@ -107,6 +110,11 @@ def regrouper(ligne, maintenant=None):
     if ligne['event_type'] in RAPPELS_DU_JOUR and not ligne['dossier']:
         classer_lien(ligne['recipient'], {ligne['event_type']}, ligne['link'])
         return None
+    if ligne['event_type'] in MEME_FAIT:
+        return Notification.objects.filter(
+            recipient=ligne['recipient'], event_type=ligne['event_type'],
+            title=ligne['title'],
+            created_at__gte=timezone.now() - ATTENTE).first()
     retouche = est_retouche(
         ligne['event_type'], ligne['title'], ligne['dossier'])
     if not ligne['dossier'] or not (

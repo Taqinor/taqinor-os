@@ -41,7 +41,7 @@ from core.events import abonne_best_effort
 from core.numbering import est_reference_exemple
 
 from . import traitees
-from .gabarit import OBJET_MAX, confie, objet_de
+from .gabarit import OBJET_MAX, confie, objet_de, prenom_de
 from .regroupement import TITRE_LEAD_ASSIGNE
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
@@ -477,6 +477,26 @@ def demande_achat_pre_save(sender, instance, **kwargs):
     setattr(instance, _OLD_DA_STATUT_ATTR, old)
 
 
+def _dire_decision_achat(da, approuvee):
+    """SEM-03 — la décision dite UNE fois au demandeur. L'écran des demandes
+    la dit aussi, sous ce même titre : ``regrouper`` ne garde que la première
+    (la boîte d'approbations, elle, ne passe que par ici)."""
+    if da.created_by is None:
+        return
+    mot = 'approuvée' if approuvee else 'refusée'
+    motif = f' Motif : {da.motif_refus}' if da.motif_refus else ''
+    par = prenom_de(current_user())
+    notify(
+        da.created_by, EventType.DA_DECIDEE,
+        f"Demande d'achat {mot} — {da.reference}",
+        body=(f'Votre demande « {da.objet} » ({da.reference}) a été {mot}.'
+              f'{motif}'),
+        link=f'/chantiers/demandes-achat?da={da.pk}', company=da.company,
+        objet=f"Demande d'achat {da.reference}",
+        phrase=(f'« {da.objet} » {mot}' + (f' par {par}' if par else '')
+                + f'.{motif}'))
+
+
 def demande_achat_post_save(sender, instance, created, **kwargs):
     from apps.installations.models import DemandeAchat
     try:
@@ -515,18 +535,8 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
         if instance.statut not in (
                 DemandeAchat.Statut.APPROUVEE, DemandeAchat.Statut.REFUSEE):
             return
-        requester = getattr(instance, 'created_by', None)
-        if requester is None:
-            return
-        decided_label = (
-            'approuvée' if instance.statut == DemandeAchat.Statut.APPROUVEE
-            else 'refusée')
-        body = f'Votre réquisition {instance.reference} a été {decided_label}.'
-        if instance.statut == DemandeAchat.Statut.REFUSEE and instance.motif_refus:
-            body += f' Motif : {instance.motif_refus}'
-        notify(
-            requester, EventType.APPROVAL_DECIDED, 'Approbation décidée',
-            body=body, link=link, company=company)
+        _dire_decision_achat(
+            instance, instance.statut == DemandeAchat.Statut.APPROUVEE)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception(
             'notify APPROVAL_* failed (demande achat %s)', instance.pk)
