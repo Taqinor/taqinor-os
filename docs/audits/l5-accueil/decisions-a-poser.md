@@ -129,7 +129,7 @@ Déjà construit ainsi, aucun changement de code.
   sa propre demande quand il a le droit de décider l'étape ;
 - « Directeur » se reconnaît à son droit, pas à son nom : un rôle créé sous ce nom sans ce droit ne décide rien.
 
-**L'avis suit la même règle : correctif `avis-etape-role.patch`, à appliquer par le poste** (fichiers de Paramètres :
+**L'avis suit la même règle, appliqué par le poste (`c21939fcd8`)** (fichiers de Paramètres :
 `apps/notifications/droits.py`, `apps/notifications/signals.py`, `apps/automation/services.py`, et le test
 `apps/notifications/test_ntwfl5_workflow_notify.py`). Pour une étape réservée à un rôle, « Approbation demandée » et la relance
 partent aux porteurs du rôle et au Directeur, et à eux seuls ; le suppléant d'un porteur absent est prévenu aussi. Une règle de
