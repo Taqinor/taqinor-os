@@ -9,17 +9,43 @@
 import { useCallback, useEffect, useState } from 'react'
 import parametresApi from '../../api/parametresApi'
 import { jourParle } from './jourParle'
+import { ecartsJournal } from './ecartsJournal'
 import { Button, EmptyState, Spinner } from '../../ui'
 import EchecLecture from './EchecLecture'
 
-const COLONNES = 'grid gap-1 sm:grid-cols-[7.5rem_6.5rem_minmax(0,1.4fr)_minmax(0,1fr)] sm:gap-3'
+// « aujourd’hui à 08:52 » → le titre du jour, puis l'heure sur la ligne.
+function parJour(lignes) {
+  const jours = []
+  lignes.forEach((row) => {
+    const [jour, heure = ''] = jourParle(row.timestamp).split(' à ')
+    if (jours.at(-1)?.jour !== jour) jours.push({ jour, lignes: [] })
+    jours.at(-1).lignes.push({ row, heure })
+  })
+  return jours
+}
 
-function AvantApres({ row }) {
-  if (row.note) return <span className="text-muted-foreground">{row.note}</span>
+// `court` : deux lignes au plus, le détail dit la valeur entière.
+function AvantApres({ row, court }) {
+  const classe = `break-words text-muted-foreground${court ? ' line-clamp-2' : ''}`
+  if (row.note) return <span className={classe}>{row.note}</span>
+  // Un objet coupé par le serveur : on dit les seules valeurs qui changent.
+  const parties = ecartsJournal(row)?.parties
+  if (parties?.length) {
+    return (
+      <span className={classe}>
+        {parties.map((p, i) => (
+          <span key={p.nom}>
+            {i > 0 && ' ; '}{p.nom} : {p.avant}{' → '}
+            <strong className="font-medium text-foreground">{p.apres}</strong>
+          </span>
+        ))}
+      </span>
+    )
+  }
   const avant = row.avant ?? row.old_value
   const apres = row.apres ?? row.new_value
   return (
-    <span className="break-words text-muted-foreground">
+    <span className={classe}>
       {avant !== '' && <>{avant || '—'}{' → '}</>}
       <strong className="font-medium text-foreground">{apres || '—'}</strong>
     </span>
@@ -28,7 +54,7 @@ function AvantApres({ row }) {
 
 export default function SettingsAuditFeed({
   section = null, params = null, limit = 50, className = '',
-  onChoisir = null, choisie = null, onLu = null,
+  onChoisir = null, choisie = null, onLu = null, libellePlus = 'Charger plus',
 }) {
   const [audit, setAudit] = useState(null) // null = rien de lu avec succès
   const [erreur, setErreur] = useState(null)
@@ -95,28 +121,30 @@ export default function SettingsAuditFeed({
       )}
       {audit?.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <div className={`${COLONNES} hidden px-3 text-[11px] text-muted-foreground sm:grid`}>
-            <span>Quand</span><span>Qui</span><span>Réglage</span>
-            <span>Avant, puis après</span>
-          </div>
-          {audit.map(row => (
-            <Ligne key={row.id}
-              {...(onChoisir && {
-                type: 'button', 'aria-pressed': choisie === row.id,
-                onClick: () => onChoisir(row),
-              })}
-              className={`${COLONNES} rounded-md border px-3 py-2 text-left text-[13px] ${
-                choisie === row.id ? 'border-primary' : 'border-border'}`}>
-              <span className="block text-muted-foreground first-letter:uppercase">{jourParle(row.timestamp)}</span>
-              <span className="text-foreground">{row.qui || row.user_nom || '—'}</span>
-              <span>
-                <strong className="block font-medium text-foreground">
-                  {row.reglage || row.field_label || row.field}
-                </strong>
-                <span className="text-xs text-muted-foreground">{row.famille_label}</span>
-              </span>
-              <AvantApres row={row} />
-            </Ligne>
+          {parJour(audit).map(({ jour, lignes }) => (
+            <div key={`${jour}-${lignes[0].row.id}`} className="flex flex-col gap-1.5">
+              {jour && (
+                <h2 className="pt-1 text-xs font-semibold text-muted-foreground first-letter:uppercase">{jour}</h2>
+              )}
+              {lignes.map(({ row, heure }) => (
+                <Ligne key={row.id}
+                  {...(onChoisir && {
+                    type: 'button', 'aria-pressed': choisie === row.id,
+                    onClick: () => onChoisir(row),
+                  })}
+                  className={`flex min-h-11 flex-col gap-0.5 rounded-md border px-3 py-1.5 text-left text-[13px] ${
+                    choisie === row.id ? 'border-primary' : 'border-border'}`}>
+                  <strong className="break-words font-medium text-foreground">
+                    {row.reglage || row.field_label || row.field}
+                  </strong>
+                  <AvantApres row={row} court={!!onChoisir} />
+                  <span className="text-xs text-muted-foreground">
+                    {[row.qui || row.user_nom || '—', heure].filter(Boolean).join(' · ')}
+                    {row.famille_label && <span className="max-sm:hidden"> · {row.famille_label}</span>}
+                  </span>
+                </Ligne>
+              ))}
+            </div>
           ))}
         </div>
       )}
@@ -125,7 +153,7 @@ export default function SettingsAuditFeed({
       {next != null && audit !== null && !erreur && (
         <Button type="button" variant="outline" size="sm" className="mt-1.5"
           loading={loadingMore} disabled={loadingMore} onClick={chargerPlus}>
-          Charger plus
+          {libellePlus}
         </Button>
       )}
     </div>
