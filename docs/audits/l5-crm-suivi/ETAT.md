@@ -328,3 +328,12 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Production : conteneur `django_core` redémarré le 01/01 à 23:44 UTC (2,95 Go → 0,39 Go) pour permettre les livraisons sur l'ERP d'essai ; accord de Reda (« le vrai ERP n'est pas utilisé avant lundi »). Rien d'autre touché.
 - Lectures de production 192 à 195 faites (lecture seule) ; D-SUIVI-28 à 31 par défaut.
 - Prochaine PR : `suivi/groupe7-ecran` (assemblage écran A + C + D + serveur-suite), à juger sur l'ERP d'essai quand calepinage le rend.
+
+## 02/01 ~04:00 UTC — préparation de la PR « groupe 8 »
+
+- Branche de PR `suivi/groupe8-pr` montée sur `suivi/groupe7-ecran` 347879e622 (99 fichiers, aucun fichier interdit). Empreinte, guide, contrats d'API : verts en local. Pas de PR ouverte (aiguilleur : après 1833).
+- Relecture opus (RELECTURE-G8-2027-01-02.md) : 1 bloquant — D-SUIVI-29 à moitié (les Froid d'avant la règle sortent de « sans suite » sans être montrés à part). 27 PROUVÉ, 34 EN PARTIE, 1 NON PROUVÉ (287). Rien coché avant fusion.
+- Serveur A a poussé `suivi/serveur-suite` e469a54932 : D-SUIVI-28 (issue exigée sur deux signaux « appeler » ; « devis modifié » laissé libre, écart noté), D-SUIVI-29 (`exceptions.froid_avant_regle`). D-SUIVI-31 = écran (parcours_suivi.json).
+- Écran A : priorité donnée aux trois raccords (29 bloquant, 28 « Client joint », 31) sur `suivi/groupe7-ecran`, puis lot 208/209/210/186 sur `suivi/groupe9-ecran`.
+- Écran C : lot 176 cockpit, lexique, 205, 165, 286, 136. Session D : serveur 227, 167, 271/254, 255, 262, absences.json (tête 3ba8782150, suite en cours).
+- ERP d'essai : tenu par calepinage (208fc2314), créneau demandé.
