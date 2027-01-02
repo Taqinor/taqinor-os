@@ -528,6 +528,8 @@
     devis_id:inconnu, devis_reference:inconnu, lead_id:inconnu, mode:inconnu
 - frontend/src/api/publicapiApi.js :: sandboxTry -> /api/django/publicapi/sandbox/try
     resource:inconnu, results:inconnu, sandbox:booleen
+- frontend/src/api/recordsApi.js :: getDoneActivities -> /api/django/records/activities/faites
+    faites:inconnu
 - frontend/src/api/recordsApi.js :: getMaFile -> /api/django/records/activities/ma-file
     items:inconnu, resume:objet, total:nombre
 - frontend/src/api/recordsApi.js :: getMyActivities -> /api/django/records/activities/mine

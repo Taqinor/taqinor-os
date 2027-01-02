@@ -171,6 +171,19 @@ describe('TCH81 — À revoir', () => {
     return (await screen.findByText('Site web')).closest('[data-ligne]')
   }
 
+  it('F18 — l\'échéance dépassée n\'est dite qu\'une fois : le motif la dit, la puce se tait', async () => {
+    const d = journee()
+    const tache = d.a_decider.find((i) => i.titre === 'Site web')
+    tache.echeance = '2026-11-02'
+    tache.explication = 'échéance dépassée le 02/11 · priorité haute'
+    servir({ aujourdhui: d })
+    monter()
+    await screen.findByText('Devis Settat')
+    await userEvent.click(screen.getByRole('button', { name: /^À revoir/ }))
+    const bloc = (await screen.findByText('Site web')).closest('[data-ligne]').parentElement
+    expect(bloc.textContent.split('échéance dépassée le 02/11')).toHaveLength(2)
+  })
+
   it('Tout pour plus tard : lot planifier quelque_jour ; la ligne part, « 1 pour plus tard · Annuler »', async () => {
     await ouvrirARevoir()
     await userEvent.click(screen.getByRole('button', { name: 'Tout pour plus tard' }))

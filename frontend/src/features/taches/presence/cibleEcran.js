@@ -2,7 +2,7 @@
    TCH102 — `cibleDepuisEcran` : l'objet de l'ERP que l'écran courant montre, ou `null`.
    C'est l'INVERSE de `liens_cibles.json` (la carte `{modèle: gabarit}` que le serveur lit pour
    `url_de_cible`, spec-6a §3.3-3.4) : pour une URL d'écran, la cible `{cible, id}` à lier.
-   Trois cibles seulement (arbitrage A3 : lead, client, devis — celles dont l'app expose un sélecteur de
+   Quatre cibles seulement (A3 : lead, client, devis ; TT-75 : chantier — celles dont l'app expose un sélecteur de
    visibilité). Aucune autre route ne mène à un lien : pas de bouton, pas de pré-lien.
 
    Les gabarits ne sont PAS recopiés : chacun se lit dans `entityRoutes.ROUTE` (la table que la recherche et la
@@ -14,17 +14,18 @@ import { ROUTE, TYPE_LABEL } from '../../../lib/search/entityRoutes'
 /** L'événement DOM de saisie UNIQUE (`c t`, palette, « Nouvelle tâche liée ») — celui de la coquille et de la feuille. */
 export const EVENEMENT_SAISIR = 'taqinor:taches:saisir'
 
-/** `cible` serveur → type d'entité de `entityRoutes` (les trois cibles liables en F4). */
+/** `cible` serveur → type d'entité de `entityRoutes` (les quatre cibles liables). */
 export const ENTITE_DE_CIBLE = {
   'crm.lead': 'lead',
   'crm.client': 'client',
   'ventes.devis': 'devis',
+  'installations.installation': 'chantier',
 }
 
 /** Page de détail à segment (`/crm/leads/:id`, route déclarée par `crm/module.config.jsx`) : seul le lead en a une. */
 const CHEMIN_DETAIL = { 'crm.lead': /^\/crm\/leads\/(\d+)\/?$/ }
 
-/** « Lead », « Client », « Devis » : le libellé figé d'une cible (`TYPE_LABEL`), jamais un nom d'objet inventé. */
+/** « Lead », « Client », « Devis », « Chantier » : le libellé figé d'une cible (`TYPE_LABEL`), jamais un nom d'objet inventé. */
 export const libelleDeCible = (cible) => TYPE_LABEL[ENTITE_DE_CIBLE[cible]] ?? ''
 
 /** Les deux morceaux (chemin, paramètre) du gabarit `ROUTE[type]` : « /crm/leads?lead={id} » → ['/crm/leads', 'lead']. */

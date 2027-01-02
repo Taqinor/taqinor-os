@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import recordsApi from '../../../api/recordsApi'
+import BoutonTachesIci from '../../taches/presence/BoutonTachesIci'
+import TachesPresence from '../../taches/presence/TachesPresence'
 import BandeauChantier from '../coque/BandeauChantier'
 import RailChantiers from '../coque/RailChantiers'
 import { useCoqueChantiers } from '../coque/contexteCoque'
@@ -205,7 +207,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   }
 
   return (
-    <div className="ch-fiche" onClickCapture={retour}>
+    <><TachesPresence dansFenetre /><div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
         retard={installation.retard ?? null} annule={Boolean(installation.annule)}
         etat={chargement ? <span className="ch-bandeau__delai" data-ton="neutre">Chargement…</span> : etatServi?.libelle && (
@@ -216,7 +218,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           </span>
         )} retourVers={retourVers || undefined}
         onApercuClient={() => setApercu(true)} gestes={[...(peutRedater ? [{ cle: 'replanifier', libelle: 'Replanifier la pose', onClick: () => setRedate(true) }] : []), ...gestesRares]}
-        action={peutReplanifier && !chargement && (
+        action={<><BoutonTachesIci />{peutReplanifier && !chargement && (
           // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la
           // rangée d'actions de l'en-tête (seul sur une rangée, il coupait la carte du client).
           // Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie).
@@ -224,7 +226,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
             cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
               // Pose commencée : le premier jour est passé, on part de la journée encore à faire.
               date: commencee ? (aVenir >= todayLocalIso() ? aVenir : '') : (pose?.date_debut || installation.date_pose_prevue || ''), replanifier: true }} />
-        )} />
+        )}</>} />
       {redate && journee && <ReplanifierTelephone id={id} journee={journee} client={entete.client || nomClient}
         onFermer={() => setRedate(false)} onFait={() => { setRedate(false); chargerFil(); rafraichir?.() }} />}
       {apercu && <ApercuClient id={id} onFermer={() => setApercu(false)} />}
@@ -264,6 +266,6 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           </>)}
         </div>
       </div>
-    </div>
+    </div></>
   )
 }

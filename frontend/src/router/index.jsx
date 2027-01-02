@@ -10,6 +10,7 @@ import { CommandPalette } from '../providers/CommandPalette'
 import { ShortcutsProvider } from '../providers/ShortcutsProvider'
 // NTUX10 — hôte du quick-create universel (⌘K → « Créer… »), même chokepoint
 // que CommandPalette ci-dessus (indépendant de son cycle de vie).
+import TachesPresence from '../features/taches/presence/TachesPresence'
 import QuickCreateModalHost from '../features/uxviews/quickcreate/QuickCreateModalHost'
 // O65 — Repli « skeleton-first » pendant le chargement lazy d'un bundle de page.
 import RouteFallback from '../components/RouteFallback'
@@ -442,6 +443,8 @@ function WithAtelier({ children }) {
       </RouteErrorBoundary>
       <CommandPalette />
       <QuickCreateModalHost />
+      {/* TT-75 — « c t » et la palette créent une tâche ici aussi (rien sans `taches_voir`) */}
+      <TachesPresence />
     </ShortcutsProvider>
   )
 }

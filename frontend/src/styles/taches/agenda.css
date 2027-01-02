@@ -136,10 +136,11 @@
    encore quelle colonne est quel jour. Fond de surface pour que les blocs passent dessous sans transparaître ; rang par jeton
    (au-dessus des blocs et de l'heure courante, sous le panneau « À placer » et les bulles). */
 .tch .semaine .semaine-tete > div { position: sticky; top: 0; z-index: calc(var(--z-base) + 4); background: var(--tch-surface); }
-/* Chromium colle sous le REMBOURRAGE du scrolleur : celui de l'ERP (`.layout-content`, 2 rem, deploy/02-coquille.css) laissait
-   l'en-tête à 32 px sous le bord du cadre, la grille défilant dans l'interstice. On le rejoint (iPhone : rembourrage nul, 0). */
+/* TT-61 — au bureau la grille a SON défilement : l'ouverture près de « maintenant » ne pousse jamais le titre ni
+   « Jour / Semaine / Mois » hors de l'écran. Le remplissage du Jour garde « 07:00 » entier (libellé remonté de 0,5em). */
 @media (min-width: 769px) {
-  .tch .semaine .semaine-tete > div { top: -2rem; }
+  .tch .grille-agenda { max-height: max(320px, calc(100dvh - 18rem)); overflow-y: auto; }
+  .tch .agenda.grille-agenda { padding-top: 0.5rem; }
 }
 .tch .ag-ferie { display: block; font-size: var(--tch-taille-meta); font-weight: 400; color: var(--tch-texte-doux); }
 
@@ -168,6 +169,7 @@
 .tch .ag-colonne .bloc:not([data-p]):not(.erp) {
   --tch-bloc-fond: var(--tch-panneau); --tch-bloc-texte: var(--tch-texte); --tch-point: var(--tch-texte-doux);
 }
+.tch .ag-colonne .bloc.deplacable, .tch .ag-colonne .bloc[draggable] { cursor: grab; }
 .tch .ag-colonne .bloc.court { align-items: center; }
 /* R2-113 — un bloc de ≤ 30 min (ou à côté d'un autre) est étroit : son titre tient sur UNE ligne et finit par « … ». La règle
    du module (base.css `.bloc.court b { display: inline }`) le laissait en ligne, où `text-overflow` ne s'applique pas : le
@@ -198,6 +200,7 @@
 .tch .ag-plus {
   position: absolute; right: 4px; bottom: 2px; font-size: var(--tch-taille-meta); font-weight: 700; color: var(--tch-texte-doux);
 }
+.tch svg.i.ag-rdv { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 .tch .ag-externe { text-align: left; cursor: default; }
 .tch button.ag-externe { cursor: pointer; }
 .tch .ag-agenda {
@@ -223,8 +226,10 @@
 .tch .ag-sem { padding: 4px 8px 0; display: flex; flex-direction: column; gap: 2px; }
 .tch .ag-sj {
   display: grid; grid-template-columns: 52px 1fr; column-gap: 6px; padding: 7px 10px 7px 2px;
-  border-radius: 14px; text-align: left; width: 100%; min-height: 44px;
+  border-radius: 14px; text-align: left; width: 100%; min-height: 44px; position: relative;
 }
+.tch .ag-sj-jour { position: absolute; inset: 0; width: 100%; border-radius: inherit; }
+.tch .ag-sj button.ag-sj-l { position: relative; width: 100%; min-height: 44px; margin-top: 0; text-align: left; }
 .tch .ag-sj-date { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .tch .ag-sj-date small { font-size: var(--tch-taille-meta); font-weight: 400; color: var(--tch-texte-doux); line-height: 1rem; }
 .tch .ag-sj-date b {

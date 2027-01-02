@@ -32,12 +32,15 @@ from apps.taches.moteur.gabarits import format_heure, format_jour
 from apps.taches.saisie.grammaire import moment_de
 from apps.taches.selectors.base import jours_travailles_de, taches_de
 from apps.taches.services.gestes import enregistrer_geste, op_champ, op_creation, op_suppression_dure
-from apps.taches.services.rappels import recalculer_ancres
+from apps.taches.services.rappels import recalculer_ancres, taire_insistances
 from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
 MESSAGE_CONFLIT = "Cet enregistrement a été modifié par quelqu'un d'autre depuis son ouverture."
 MESSAGE_HEURE_SANS_JOUR = 'Une heure demande un jour prévu.'
 MESSAGE_VALEUR_INCONNUE = 'Valeur inconnue.'
+
+#: `heure_debut` non donnée (≠ `None`, qui l'efface) : changer seulement le jour garde l'heure.
+NON_DONNEE = object()
 
 #: Colonnes écrites par `planifier` (toutes dans la liste blanche de l'annulation, §4).
 CHAMPS_ECRITS = ('jour_prevu', 'moment', 'heure_debut', 'quelque_jour', 'premier_jour_prevu',
@@ -50,6 +53,8 @@ AVERTISSEMENT_APRES_ECHEANCE = 'prevue_apres_echeance'
 AVERTISSEMENT_JOUR_NON_TRAVAILLE = 'jour_non_travaille'
 AVERTISSEMENT_ECHEANCE_AUJOURDHUI = 'echeance_aujourdhui'
 MESSAGE_ECHEANCE_AUJOURDHUI = "L'échéance reste aujourd'hui."
+AVERTISSEMENT_RAPPEL_PASSE = 'rappel_passe'
+MESSAGE_RAPPEL_PASSE = 'Rappel annulé : son heure est passée.'
 
 
 @dataclass(frozen=True)
@@ -94,6 +99,17 @@ def _normaliser(jour_prevu, moment, heure_debut, quelque_jour):
     if moment not in Moment.values:
         raise serializers.ValidationError({'moment': [MESSAGE_VALEUR_INCONNUE]})
     return jour, (moment if jour is not None else ''), None
+
+
+def _heure_gardee(t, jour, moment, maintenant, aujourdhui):
+    """L'heure d'avant suit la tâche sur son nouveau jour ; elle part sans jour, sous un autre moment dit,
+    ou quand le nouveau jour est aujourd'hui et qu'elle est déjà passée."""
+    heure = t.heure_debut
+    if heure is None or jour is None or (moment and moment != moment_de(heure)):
+        return None
+    if jour != t.jour_prevu and jour == aujourdhui and heure <= timezone.localtime(maintenant).time():
+        return None
+    return heure
 
 
 def etat_minimal(tache):
@@ -187,6 +203,14 @@ def _avertissement_echeance(t, ancien_jour, aujourdhui):
     return [{'code': AVERTISSEMENT_ECHEANCE_AUJOURDHUI, 'message': MESSAGE_ECHEANCE_AUJOURDHUI}]
 
 
+def _avertissement_rappel(t, ops_rappels):
+    """TT-35 : un jour posé qui met un rappel ancré dans le passé l'annule, et le geste le DIT (un jour
+    retiré l'annule aussi, sans avertir)."""
+    if t.jour_prevu is None or not any(op['champ'] == 'statut' for op in ops_rappels):
+        return []
+    return [{'code': AVERTISSEMENT_RAPPEL_PASSE, 'message': MESSAGE_RAPPEL_PASSE}]
+
+
 # --- Les lignes du plan (donnees.md §2.9) ----------------------------------------------------
 
 def valeurs_ligne(ligne):
@@ -232,21 +256,26 @@ def _suivre_les_lignes_du_plan(t, ancien, ops):
             remplacer_ligne(ligne, ops, reportee=reportee)
 
 
-def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=None, quelque_jour=False,
+def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=NON_DONNEE, quelque_jour=False,
               compter_report=True, version=None, collecte=None):
     """Pose le jour, l'heure, le moment ou « Plus tard » de `tache` (à `acteur`) → résultat
     (tâche relue, avertissements, geste ou `None` quand `collecte` est fournie)."""
-    jour, moment, heure = _normaliser(jour_prevu, moment, heure_debut, quelque_jour)
+    heure_donnee = heure_debut is not NON_DONNEE
+    jour, moment, heure = _normaliser(jour_prevu, moment, heure_debut if heure_donnee else None, quelque_jour)
     quelque_jour = bool(quelque_jour)
     aujourdhui, maintenant = timezone.localdate(), timezone.now()
     with transaction.atomic():
         t = _verrouiller(acteur, tache, version)
         avant = {champ: getattr(t, champ) for champ in CHAMPS_ECRITS + ('reports',)}
+        if not heure_donnee:
+            heure = _heure_gardee(t, jour, moment, maintenant, aujourdhui)
+            moment = moment_de(heure) if heure is not None else moment
         report = compter_report and _compte_un_report(t.jour_prevu, jour, quelque_jour, aujourdhui)
         _ecrire(t, jour, moment, heure, quelque_jour, maintenant, report)
         ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
                if getattr(t, champ) != valeur]
-        ops += recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
+        ops_rappels = recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
+        ops += ops_rappels + taire_insistances(t, avant['jour_prevu'])
         _suivre_les_lignes_du_plan(t, avant['jour_prevu'], ops)
         geste = None
         if collecte is not None:
@@ -254,5 +283,5 @@ def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=None, quelque
         elif ops:
             geste = enregistrer_geste(acteur, 'planification', _message(t, avant, aujourdhui, report), ops)
     avertissements = avertissements_du_jour(acteur, t, aujourdhui) + _avertissement_echeance(
-        t, avant['jour_prevu'], aujourdhui)
+        t, avant['jour_prevu'], aujourdhui) + _avertissement_rappel(t, ops_rappels)
     return ResultatPlanification(t, avertissements, geste)

@@ -60,3 +60,10 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] TP-D47 — D-PP-47, accolade seule refusée et texte à lien envoyé. Nouveau fichier car : la même règle vaut pour trois routes d'écriture, et l'e-mail au lien réel n'avait pas de module : `backend/django_core/apps/parametres/tests_accolade_messages.py`, `backend/django_core/apps/ventes/tests/test_email_lien_client.py`.
 - [x] TP-C12 — une seule notification pour une même panne. Nouveau fichier car : les modules d'`axios` lisent la source ou un autre sujet, celui-ci empile de vraies notifications : `frontend/src/api/axiosToastsEmpiles.test.jsx`.
 - [x] S-8 — deux personnes sur « Messages & relances », et M-8 — quitter la page avec une saisie. Nouveau fichier car : module neuf `ecrituresConcurrentes.js`, aucun test ne montait deux écritures croisées : `frontend/src/pages/parametres/ecrituresConcurrentes.test.jsx`.
+## Tâches et agenda
+
+- [x] TT-73 — un lead à relancer n'a qu'une ligne dans « Ma file ». Nouveau fichier car : la règle croise la relance du CRM et son activité, `tests.py` ne monte pas de cadence : `backend/django_core/apps/records/tests_ma_file_doublon.py`.
+- [x] TT-50 — « Fait » s'annule et les activités faites se retrouvent. Nouveau fichier car : routes neuves (rouvrir, faites), sans module : `backend/django_core/apps/records/tests_tt50_faites.py`, `frontend/src/pages/activities/MesActivitesPage.gestes.test.jsx`.
+- [x] TT-66 — un collègue est prévenu de l'activité qu'on lui confie. Nouveau fichier car : aucun module de `records` ne couvrait une notification à la création : `backend/django_core/apps/records/tests_tt66_prevenir.py`.
+- [x] TT-74 — « Close par l'ERP ». Nouveau fichier car : règle neuve, jouée sur le vrai bus d'événements : `backend/django_core/apps/taches/tests/test_close_par_erp.py`.
+- [x] TT-76 — appeler, écrire, se rendre sur place depuis la tâche. Nouveau fichier car : composant neuf : `frontend/src/features/taches/fiche/Joindre.test.jsx`.

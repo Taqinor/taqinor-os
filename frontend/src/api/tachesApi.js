@@ -247,7 +247,9 @@ export const traiterLot = (corps, options) => api.post('/taches/taches/lot/', co
 export const lierActivite = (corps, options) => api.post('/taches/taches/lier-activite/', corps, avecCle(options))
 export const convertirActivites = (corps) => api.post('/taches/convertir-activite/', corps)
 export const retirerRappel = (id) => api.delete(`/taches/rappels/${id}/`)
-export const repeterRappel = (id, corps) => api.post(`/taches/rappels/${id}/repeter/`, corps)
+export const repeterRappel = (id, corps, options) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.post(`/taches/rappels/${id}/repeter/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const modifierRecurrence = (id, corps) => api.patch(`/taches/recurrences/${id}/`, corps)
 export const ajouterPoint = (corps) => api.post('/taches/checklist/', corps)
 export const modifierPoint = (id, corps) => api.patch(`/taches/checklist/${id}/`, corps)
@@ -257,13 +259,17 @@ export const listerEtiquettes = (params) => api.get('/taches/etiquettes/', { par
 export const creerEtiquette = (corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.post('/taches/etiquettes/', corps, ...[sousLeChamp(options)].filter(Boolean))
-export const modifierEtiquette = (id, corps) => api.patch(`/taches/etiquettes/${id}/`, corps)
+export const modifierEtiquette = (id, corps, options) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.patch(`/taches/etiquettes/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerEtiquette = (id) => api.delete(`/taches/etiquettes/${id}/`)
 export const listerVues = () => api.get('/taches/vues/')
 export const creerVue = (corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.post('/taches/vues/', corps, ...[sousLeChamp(options)].filter(Boolean))
-export const modifierVue = (id, corps) => api.patch(`/taches/vues/${id}/`, corps)
+export const modifierVue = (id, corps, options) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.patch(`/taches/vues/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerVue = (id) => api.delete(`/taches/vues/${id}/`)
 export const listerSupprimees = () => api.get('/taches/supprimees/')
 export const listerGestes = () => api.get('/taches/gestes/')
@@ -309,7 +315,7 @@ export const renommerModele = (id, corps, options) =>
 export const supprimerModele = (id) => api.delete(`/taches/modeles/${id}/`)
 export const instancierModele = (id, corps, options) =>
   api.post(`/taches/modeles/${id}/instancier/`, corps, avecCle(options))
-export const lireRevue = (params) => api.get('/taches/revue/projets/', { params })
+export const lireRevue = (params) => api.get('/taches/revue/projets/', { params, ...MUET })
 export const deciderRevue = (projetId, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.put(`/taches/revue/projets/${projetId}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
@@ -353,3 +359,11 @@ export const listerToutesLesTaches = (params, options) => toutesLesPages(listerT
 export const listerTousLesProjets = (params, options) => toutesLesPages(listerProjets, params, options)
 export const listerToutesLesEtiquettes = (params) => toutesLesPages(listerEtiquettes, params)
 export const listerTousLesModeles = (params) => toutesLesPages(listerModeles, params)
+
+/** TT-76 — la fiche liée à une tâche, par SA route (donc avec les droits du compte) ; un refus reste muet : la tâche
+ *  se lit sans elle. */
+const ROUTE_FICHE = {
+  'crm.lead': '/crm/leads/', 'crm.client': '/crm/clients/', 'ventes.devis': '/ventes/devis/',
+  'installations.installation': '/installations/chantiers/',
+}
+export const lireFicheLiee = (cible, id) => api.get(`${ROUTE_FICHE[cible]}${id}/`, { suppressErrorToast: true })

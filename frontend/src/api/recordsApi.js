@@ -6,6 +6,7 @@ const recordsApi = {
   // ALEA20 — `extra` (page, page_size…) : lecture COMPLÈTE par `fetchAllPages`.
   getActivities: (model, id, extra) =>
     api.get('/records/activities/', { params: { model, id, ...extra } }),
+  getActivity: (id) => api.get(`/records/activities/${id}/`),
   getMyActivities: () => api.get('/records/activities/mine/'),
   // VX83 — « Ma file » : file de travail unifiée cross-module.
   getMaFile: () => api.get('/records/activities/ma-file/'),
@@ -15,6 +16,9 @@ const recordsApi = {
   deleteActivity: (id) => api.delete(`/records/activities/${id}/`),
   markActivityDone: (id, next) =>
     api.post(`/records/activities/${id}/done/`, next ? { next } : {}),
+  // TT-50 — annuler un « Fait », et revoir ce qui a été fait cette semaine.
+  reopenActivity: (id) => api.post(`/records/activities/${id}/rouvrir/`),
+  getDoneActivities: () => api.get('/records/activities/faites/'),
   // VX210 — « ⏰ Plus tard » actif : `snoozed_until` (null pour annuler) +
   // `snooze_trigger_event` optionnel (ex. 'client_reply:42') qui réveille
   // l'item dès que l'événement survient, même avant l'échéance.

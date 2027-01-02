@@ -464,3 +464,31 @@ describe('R2-067 — Projets au bureau (≥ 1024 px) : /taches/projets ouvre le 
     expect(screen.queryByTestId('lieu')).toBeNull()
   })
 })
+
+describe('TT-32 (ATCH13) — Projets : le jour courant suit l\'horloge', () => {
+  // 22 h 59 UTC en juin = 23 h 59 à Casablanca, la veille de l'échéance
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-06-05T22:59:00Z'))
+    const liste = projets()
+    liste.results[0].echeance = '2026-06-06'
+    api.listerProjets.mockImplementation(async (params) => (params?.statut === 'en_pause' ? vide : { data: liste }))
+  })
+  afterEach(() => { vi.useRealTimers() })
+  const meta = async () => (await screen.findByRole('button', { name: 'Ventes' })).closest('.ligne').querySelector('.meta')
+
+  it('passé minuit, l\'écran compte le nouveau jour sans rechargement', async () => {
+    monter()
+    expect(await meta()).toHaveTextContent('échéance demain')
+    await act(() => vi.advanceTimersByTimeAsync(120_000))
+    expect(await meta()).toHaveTextContent("échéance aujourd'hui")
+  })
+
+  it('au retour au premier plan (minuteur endormi), le jour est relu', async () => {
+    monter()
+    expect(await meta()).toHaveTextContent('échéance demain')
+    vi.setSystemTime(new Date('2026-06-06T07:00:00Z'))
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await meta()).toHaveTextContent("échéance aujourd'hui")
+  })
+})

@@ -31,12 +31,16 @@ function AjouterTache({ sectionId, onAjouter }) {
 }
 
 /** Une tâche d'une étape : glissable par sa poignée, recevant les autres tâches de la même étape ; ▲▼ sous « Réorganiser ». */
-function Rang({ item, etape, rang, total, aujourdhui, poignees, reorganiser }) {
+function Rang({ item, etape, rang, total, aujourdhui, poignees, reorganiser, avant = null, apres = null }) {
   const id = `rang-${item.id}`
   const data = { etape, titre: item.titre }
   const { attributes, listeners, setNodeRef: refGlisse, isDragging } = useDraggable({ id, data })
   const { setNodeRef: refRecoit } = useDroppable({ id, data })
-  const enRang = total >= 2 && item.type === 'tache'
+  // TT-105 — au bord de son étape, ▲ ▼ passent la tâche dans l'étape voisine : au téléphone, le Tableau n'a qu'une colonne
+  const versHaut = rang === 0 ? avant : null
+  const versBas = rang === total - 1 ? apres : null
+  const changer = (voisine, sens) => (voisine ? poignees.onEtape?.(item, voisine.id) : poignees.onReordonner?.(item, { sens }))
+  const enRang = (total >= 2 || (reorganiser && Boolean(avant || apres))) && item.type === 'tache'
   const ligne = (
     <LigneTache
       item={item}
@@ -47,6 +51,8 @@ function Rang({ item, etape, rang, total, aujourdhui, poignees, reorganiser }) {
       onOuvrir={poignees.onOuvrir}
       onAction={poignees.onAction}
       onAnnonce={poignees.onAnnonce}
+      selection={poignees.choix?.(item) ?? null}
+      onSelectionner={poignees.onSelectionner}
     />
   )
   if (!enRang) return ligne
@@ -60,12 +66,12 @@ function Rang({ item, etape, rang, total, aujourdhui, poignees, reorganiser }) {
       <div className="ep-rang-ligne">{ligne}</div>
       {reorganiser ? (
         <div className="reorg-controles">
-          <button type="button" className="bouton-icone" aria-label={`Monter « ${item.titre} »`} disabled={rang === 0}
-            onClick={() => poignees.onReordonner?.(item, { sens: -1 })}>
+          <button type="button" className="bouton-icone" aria-label={`Monter « ${item.titre} »${versHaut ? ` dans « ${versHaut.nom} »` : ''}`}
+            disabled={rang === 0 && !versHaut} onClick={() => changer(versHaut, -1)}>
             <ChevronUp className="i i-16" aria-hidden="true" />
           </button>
-          <button type="button" className="bouton-icone" aria-label={`Descendre « ${item.titre} »`} disabled={rang === total - 1}
-            onClick={() => poignees.onReordonner?.(item, { sens: 1 })}>
+          <button type="button" className="bouton-icone" aria-label={`Descendre « ${item.titre} »${versBas ? ` dans « ${versBas.nom} »` : ''}`}
+            disabled={rang === total - 1 && !versBas} onClick={() => changer(versBas, 1)}>
             <ChevronDown className="i i-16" aria-hidden="true" />
           </button>
         </div>
@@ -74,7 +80,7 @@ function Rang({ item, etape, rang, total, aujourdhui, poignees, reorganiser }) {
   )
 }
 
-function Etape({ nom, taches, sectionId, aujourdhui, poignees, reorganiser, compteurs = null }) {
+function Etape({ nom, taches, sectionId, aujourdhui, poignees, reorganiser, compteurs = null, avant = null, apres = null }) {
   const compte = compteEtape(compteurs)
   const etape = cleEtape(sectionId)
   return (
@@ -84,7 +90,7 @@ function Etape({ nom, taches, sectionId, aujourdhui, poignees, reorganiser, comp
         <div className="liste" role="list">
           {taches.map((t, i) => (
             <Rang key={`${t.type}:${t.id}`} item={t} etape={etape} rang={i} total={taches.length} aujourdhui={aujourdhui}
-              poignees={poignees} reorganiser={reorganiser} />
+              poignees={poignees} reorganiser={reorganiser} avant={avant} apres={apres} />
           ))}
         </div>
       ) : null}
@@ -147,12 +153,13 @@ const INSTRUCTIONS = {
 }
 
 export default function VueListe({
-  vue, aujourdhui, onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner = null, reorganiser = false,
-  racine = null, chargerFaites = null,
+  vue, aujourdhui, onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner = null, onEtape = null, reorganiser = false,
+  racine = null, chargerFaites = null, choix = null, onSelectionner = null,
 }) {
-  const poignees = { onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner }
+  const poignees = { onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner, onEtape, choix, onSelectionner }
   const sections = vue.sections ?? []
   const sansSection = vue.sans_section ?? []
+  const etapes = [...sections, ...(sansSection.length > 0 ? [{ id: null, nom: 'Sans étape' }] : [])] // dans l'ordre de l'écran
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: coordonneesVerticales }),
@@ -171,13 +178,13 @@ export default function VueListe({
       <DndContext sensors={sensors} collisionDetection={detecterDansEtape} onDragEnd={surFin}
         accessibility={{ announcements: ANNONCES, screenReaderInstructions: INSTRUCTIONS }}>
         <div ref={racine}>
-          {sections.map((s) => (
+          {sections.map((s, i) => (
             <Etape key={s.id} nom={s.nom} taches={s.taches ?? []} sectionId={s.id} aujourdhui={aujourdhui} poignees={poignees}
-              reorganiser={reorganiser} compteurs={s.compteurs} />
+              reorganiser={reorganiser} compteurs={s.compteurs} avant={etapes[i - 1]} apres={etapes[i + 1]} />
           ))}
           {sansSection.length > 0 || sections.length === 0 ? (
             <Etape nom="Sans étape" taches={sansSection} sectionId={null} aujourdhui={aujourdhui} poignees={poignees}
-              reorganiser={reorganiser} compteurs={vue.sans_section_compteurs} />
+              reorganiser={reorganiser} compteurs={vue.sans_section_compteurs} avant={sections.at(-1)} />
           ) : null}
         </div>
       </DndContext>

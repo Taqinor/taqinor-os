@@ -19,6 +19,7 @@ from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.taches import ElementChecklist, Etiquette, EtiquetteTache, Rappel, RegleRecurrence, Tache
 from apps.taches.moteur.recurrence import prochaine_occurrence
 from apps.taches.services.gestes import annuler_geste
+from apps.taches.services.planification import planifier
 from apps.taches.services.taches import VERSION_OCCURRENCE_NEUVE
 from apps.taches.tests import fabriques
 from apps.taches.tests.test_api_saisie import ASSISTANT, CARTE, URL, BaseApi, champs, exemple
@@ -57,6 +58,11 @@ class ListeTests(BaseApi):
         fabriques.tache(self.u1, jour_prevu=_j(1))
         self.assertEqual(self._ids(self._liste('vue=quelque_jour')), {reserve.pk})
 
+    def test_plus_tard_ne_compte_jamais_comme_retard(self):  # TT-87
+        en_retard = fabriques.tache(self.u1, echeance=_j(-2))
+        fabriques.tache(self.u1, quelque_jour=True, triee_le=timezone.now(), echeance=_j(-2))
+        self.assertEqual(self._ids(self._liste('periode=retard')), {en_retard.pk})
+
     def test_une_liste_ne_montre_que_ses_taches(self):
         propre = fabriques.tache(self.u1)
         fabriques.tache(self.u2)
@@ -92,6 +98,43 @@ class ListeTests(BaseApi):
         fabriques.tache(self.u2, titre='Collègue', statut=StatutTache.FAIT, fait_le=a_l_heure(18, 9))
         lues = list(liste_taches(self.u1, {'periode': 'faites_semaine'}, aujourdhui=jeudi))
         self.assertEqual([t.pk for t in lues], [ce_jeudi.pk, mardi.pk, lundi_tot.pk])
+
+    def test_faites_la_semaine_derniere_du_lundi_au_dimanche(self):
+        """TT-55 — `periode=faites_semaine_derniere` : lundi 9 0 h à dimanche 15 compris, même enveloppe et même compte
+        que « Faites cette semaine »."""
+        from testkit.time import frozen
+
+        def a_l_heure(jour, heure):
+            return timezone.make_aware(datetime.datetime(2026, 11, jour, heure, 0))
+        faites = {jour: fabriques.tache(self.u1, projet=fabriques.projet(self.u1, nom=f'P{jour}'),
+                                        statut=StatutTache.FAIT, fait_le=a_l_heure(jour, heure))
+                  for jour, heure in ((8, 23), (9, 0), (15, 23), (16, 0))}
+        with frozen('2026-11-19 15:00:00'):
+            corps = self._liste('periode=faites_semaine_derniere').json()
+        self.assertEqual([ligne['id'] for ligne in corps.get('results', [])], [faites[15].pk, faites[9].pk])
+        self.assertEqual((corps['total'], corps['activites_closes']), (2, []))
+
+    def test_faites_depuis_4_semaines_28_jours_aujourd_hui_compris(self):
+        """TT-83 — `periode=faites_4_semaines` : du 23/10 0 h (J-27) au jeudi 19/11, même enveloppe et même compte
+        que « Faites cette semaine »."""
+        from testkit.time import frozen
+
+        def a_l_heure(mois, jour, heure=10):
+            return timezone.make_aware(datetime.datetime(2026, mois, jour, heure, 0))
+        faites = [fabriques.tache(self.u1, projet=fabriques.projet(self.u1, nom=f'P{m}-{j}'),
+                                  statut=StatutTache.FAIT, fait_le=a_l_heure(m, j, h))
+                  for m, j, h in ((10, 22, 23), (10, 23, 0), (11, 5, 10), (11, 19, 9))]
+        activite = fabriques.activite(self.u1, summary='Relance ancienne', due_date=datetime.date(2026, 10, 28))
+        activite.done, activite.done_by, activite.done_at = True, self.u1, a_l_heure(10, 28)
+        activite.save(update_fields=['done', 'done_by', 'done_at'])
+        with frozen('2026-11-19 15:00:00'):
+            reponse = self._liste('periode=faites_4_semaines')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        corps = reponse.json()
+        self.assertEqual([ligne['id'] for ligne in corps['results']],
+                         [faites[3].pk, faites[2].pk, faites[1].pk])
+        self.assertEqual(corps['activites_closes'], [{'jour': '2026-10-28', 'titre': 'Relance ancienne'}])
+        self.assertEqual(corps['total'], 4)
 
     def test_faites_cette_semaine_servies_avec_fait_le(self):
         faite = fabriques.tache(self.u1, statut=StatutTache.FAIT, fait_le=timezone.now())
@@ -633,6 +676,13 @@ class PlanifierActionTests(BaseApi):
                          (_j(2), datetime.time(10, 0), 'matin', 0))
         self.assertIsNotNone(reponse.json()['geste_id'])
 
+    def test_cle_heure_absente_la_garde_null_l_efface(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(0), heure_debut=datetime.time(11, 0), moment='matin')
+        self._planifier(tache, {'jour_prevu': _j(1).isoformat(), 'moment': ''})
+        self.assertEqual(_relue(tache).heure_debut, datetime.time(11, 0))
+        self._planifier(tache, {'jour_prevu': _j(2).isoformat(), 'heure_debut': None})
+        self.assertIsNone(_relue(tache).heure_debut)
+
     def test_lock_version_est_requis(self):
         tache = fabriques.tache(self.u1)
         reponse = self._post(f'taches/{tache.pk}/planifier/', {'jour_prevu': _j(1).isoformat()})
@@ -1024,8 +1074,61 @@ class TrancherTests(BaseApi):
 
 
 class AttendreEtRecuTests(BaseApi):
-    def test_attendre_pose_le_statut_et_le_texte(self):
+    def test_attendre_sans_date_ni_jour_a_venir_est_refuse_sous_relancer_le(self):
+        for jour in (None, _j(0), _j(-2)):
+            with self.subTest(jour=jour):
+                tache = fabriques.tache(self.u1, jour_prevu=jour)
+                reponse = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'})
+                self.assertEqual((reponse.status_code, champs(reponse.json())),
+                                 (400, {'relancer_le': ['Dis quand relancer : choisis une date.']}))
+                self.assertEqual(_relue(tache).statut, StatutTache.A_FAIRE)
+
+    def test_attendre_avec_une_date_passee_est_refuse(self):
         tache = fabriques.tache(self.u1)
+        reponse = self._post(f'taches/{tache.pk}/attendre/',
+                             {'en_attente_de': 'Lydec', 'relancer_le': _j(-1).isoformat()})
+        self.assertEqual((reponse.status_code, champs(reponse.json())),
+                         (400, {'relancer_le': ["Choisis aujourd'hui ou un jour à venir."]}))
+
+    def test_attendre_pose_le_jour_de_relance_efface_l_heure_et_s_annule(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(1), heure_debut=datetime.time(9, 30))
+        reponse = self._post(f'taches/{tache.pk}/attendre/',
+                             {'en_attente_de': 'Lydec', 'relancer_le': _j(3).isoformat()})
+        self.assertEqual(reponse.status_code, 200)
+        relue = _relue(tache)
+        self.assertEqual((relue.statut, relue.jour_prevu, relue.heure_debut, relue.moment, relue.reports),
+                         (StatutTache.EN_ATTENTE, _j(3), None, '', 0))
+        annuler_geste(self.u1, reponse.json()['geste_id'])
+        relue = _relue(tache)
+        self.assertEqual((relue.statut, relue.en_attente_de, relue.jour_prevu, relue.heure_debut),
+                         (StatutTache.A_FAIRE, '', _j(1), datetime.time(9, 30)))
+
+    def test_recu_avant_la_relance_ramene_a_aujourd_hui_et_s_annule(self):
+        """TT-78 — la réponse arrivée en avance : la tâche ne reste pas cachée jusqu'au jour de relance."""
+        tache = fabriques.tache(self.u1, jour_prevu=_j(0))
+        self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec', 'relancer_le': _j(3).isoformat()})
+        reponse = self._post(f'taches/{tache.pk}/recu/')
+        relue = _relue(tache)
+        self.assertEqual((reponse.status_code, relue.statut, relue.jour_prevu, relue.reports),
+                         (200, StatutTache.A_FAIRE, _j(0), 0))
+        annuler_geste(self.u1, reponse.json()['geste_id'])
+        relue = _relue(tache)
+        self.assertEqual((relue.statut, relue.en_attente_de, relue.jour_prevu),
+                         (StatutTache.EN_ATTENTE, 'Lydec', _j(3)))
+
+    def test_recu_le_jour_ou_apres_la_relance_garde_le_jour(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(-2), statut=StatutTache.EN_ATTENTE, en_attente_de='Lydec')
+        self.assertEqual(self._post(f'taches/{tache.pk}/recu/').status_code, 200)
+        self.assertEqual(_relue(tache).jour_prevu, _j(-2))
+
+    def test_attendre_sans_date_garde_un_jour_deja_prevu_a_venir(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2), heure_debut=datetime.time(9, 30))
+        self.assertEqual(self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'}).status_code, 200)
+        relue = _relue(tache)
+        self.assertEqual((relue.jour_prevu, relue.heure_debut), (_j(2), None))
+
+    def test_attendre_pose_le_statut_et_le_texte(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2))
         reponse = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'})
         self.assertEqual(reponse.status_code, 200)
         relue = _relue(tache)
@@ -1049,7 +1152,7 @@ class AttendreEtRecuTests(BaseApi):
         self.assertEqual((relue.statut, relue.en_attente_de), (StatutTache.A_FAIRE, ''))
 
     def test_annuler_l_attente(self):
-        tache = fabriques.tache(self.u1)
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2))
         geste = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'}).json()['geste_id']
         annuler_geste(self.u1, geste)
         relue = _relue(tache)
@@ -1401,6 +1504,82 @@ class RappelRetirerEtRepeterTests(BaseApi):
         rappel = self._rappel()
         reponse = self._post(f'rappels/{rappel.pk}/repeter/', {})
         self.assertEqual((reponse.status_code, champs(reponse.json())), (400, {'dans_minutes': ['Requis.']}))
+
+    # --- TT-71 : un rappel « insistant » --------------------------------------------------------
+
+    def _insister(self, rappel, valeur=True):
+        return self._post(f'rappels/{rappel.pk}/repeter/', {'insister': valeur})
+
+    def _attente(self, tache):
+        lignes = Rappel.objects.filter(tache=tache, statut=StatutRappel.EN_ATTENTE).order_by('jour', 'heure')
+        return [(r.jour, r.heure.strftime('%H:%M'), r.ancre, r.decalage_jours) for r in lignes]
+
+    def test_insister_pose_deux_rappels_a_dix_et_vingt_minutes(self):
+        rappel = self._rappel(ancre='jour_prevu')
+        reponse = self._insister(rappel)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.json()['rappel']['id'], rappel.pk)
+        attendu = [(_j(1), h, 'jour_prevu', 0) for h in ('15:00', '15:10', '15:20')]
+        self.assertEqual(self._attente(rappel.tache), attendu)
+        again = self._insister(rappel)
+        self.assertEqual((again.status_code, again.json()['geste_id']), (200, None))
+        self.assertEqual(self._attente(rappel.tache), attendu)
+        annuler_geste(self.u1, reponse.json()['geste_id'])
+        self.assertEqual(self._attente(rappel.tache), attendu[:1])
+
+    def test_insister_passe_minuit(self):
+        rappel = self._rappel(heure=datetime.time(23, 45), ancre='jour_prevu')
+        self.assertEqual(self._insister(rappel).status_code, 200)
+        self.assertEqual(self._attente(rappel.tache)[1:], [
+            (_j(1), '23:55', 'jour_prevu', 0), (_j(2), '00:05', 'jour_prevu', 1)])
+
+    def test_ne_plus_insister_retire_les_deux_suivants(self):
+        rappel = self._rappel()
+        self._insister(rappel)
+        reponse = self._insister(rappel, False)
+        self.assertIsNotNone(reponse.json()['geste_id'])
+        self.assertEqual(self._attente(rappel.tache), [(_j(1), '15:00', '', 0)])
+
+    def test_retirer_un_rappel_insistant_retire_les_suivants(self):
+        rappel = self._rappel()
+        self._insister(rappel)
+        geste = self._api().delete(f'{URL}rappels/{rappel.pk}/').json()['geste_id']
+        self.assertEqual(self._attente(rappel.tache), [])
+        annuler_geste(self.u1, geste)
+        self.assertEqual(len(self._attente(rappel.tache)), 3)
+
+    def test_insister_respecte_le_plafond_par_tache(self):
+        rappel = self._rappel()
+        for h in (9, 10, 11):
+            Rappel.objects.create(company=self.u1.company, proprietaire=self.u1, tache=rappel.tache,
+                                  jour=_j(1), heure=datetime.time(h, 0))
+        reponse = self._insister(rappel)
+        self.assertEqual((reponse.status_code, champs(reponse.json())['rappel']),
+                         (409, ['5 rappels au plus par tâche.']))
+        self.assertEqual(len(self._attente(rappel.tache)), 4)
+
+    def test_insister_respecte_le_plafond_par_compte(self):
+        rappel = self._rappel()
+        with mock.patch('apps.taches.services.rappels.MAX_PAR_COMPTE', 2):
+            reponse = self._insister(rappel)
+        self.assertEqual((reponse.status_code, champs(reponse.json())['rappel']),
+                         (409, ['2 rappels en attente au plus.']))
+        self.assertEqual(len(self._attente(rappel.tache)), 1)
+
+    def test_une_tache_reportee_n_insiste_plus(self):
+        rappel = self._rappel()
+        self._insister(rappel)
+        resultat = planifier(rappel.tache, acteur=self.u1, jour_prevu=_j(3))
+        self.assertEqual(self._attente(rappel.tache), [(_j(1), '15:00', '', 0)])
+        annuler_geste(self.u1, resultat.geste.pk)
+        self.assertEqual(len(self._attente(rappel.tache)), 3)
+
+    def test_un_rappel_ancre_reporte_deplace_les_trois(self):
+        rappel = self._rappel(ancre='jour_prevu')
+        self._insister(rappel)
+        planifier(rappel.tache, acteur=self.u1, jour_prevu=_j(3))
+        self.assertEqual(self._attente(rappel.tache), [
+            (_j(3), h, 'jour_prevu', 0) for h in ('15:00', '15:10', '15:20')])
 
 
 class RegleDeRecurrenceTests(BaseApi):

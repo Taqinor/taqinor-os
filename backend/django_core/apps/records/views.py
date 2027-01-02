@@ -94,6 +94,8 @@ _MINE = _S('ActivitesMine', {
     'a_venir': ActivitySerializer(many=True),
 })
 
+_FAITES = _S('ActivitesFaites', {'faites': ActivitySerializer(many=True)})
+
 _ACTIVITE_CREATION = _S('ActiviteCreation', {
     # api-fuzz-full 24/10 — type facultatif : à-faire et relance d'appel sans type.
     'activity_type': drf.IntegerField(
@@ -404,7 +406,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # `request.user` côté serveur, comme `mine`) : tout rôle authentifié
         # voit la SIENNE, y compris un technicien `normal` (chantiers/
         # interventions affectés). Sans ça la file d'exécution VX214 est 403.
-        if self.action in ('list', 'retrieve', 'mine', 'ma_file'):
+        if self.action in ('list', 'retrieve', 'mine', 'ma_file', 'faites'):
             return [IsAnyRole()]
         return [IsResponsableOrAdmin()]
 
@@ -474,12 +476,13 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         ser = self.get_serializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        ser.save(
+        act = ser.save(
             company=company, content_type=ct,
             object_id=oid,
             created_by=request.user,
             assigned_to=ser.validated_data.get('assigned_to') or request.user,
         )
+        _notify_reassignment(act, request.user)  # TT-66
         return Response(ser.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses=_MINE)
@@ -508,6 +511,27 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             else:
                 buckets['a_venir'].append(data)
         return Response(buckets)
+
+    @extend_schema(responses=_FAITES)
+    @action(detail=False, methods=['get'])
+    def faites(self, request):
+        """TT-50 — mes activités faites depuis lundi, les dernières d'abord."""
+        aujourdhui = timezone.localdate()
+        qs = sans_cibles_archivees(_scoped(Activity.objects.select_related(
+            'activity_type', 'content_type', 'assigned_to'), request.user).filter(
+            assigned_to=request.user, done=True, kind='',
+            done_at__date__gte=aujourdhui - timedelta(days=aujourdhui.weekday())))
+        ser = ActivitySerializer(qs.order_by('-done_at', '-id'), many=True,
+                                 context={'request': request})
+        return Response({'faites': ser.data})
+
+    @extend_schema(request=None, responses=ActivitySerializer)
+    @action(detail=True, methods=['post'])
+    def rouvrir(self, request, pk=None):
+        """TT-50 — « Annuler » après « Fait » (mêmes droits que « done »)."""
+        from .services import rouvrir_activite
+        act = rouvrir_activite(self.get_object())
+        return Response(ActivitySerializer(act, context={'request': request}).data)
 
     @extend_schema(responses=_MA_FILE)
     @action(detail=False, methods=['get'], url_path='ma-file')
@@ -610,8 +634,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
 
         # ── 3) Mentions non lues (notifications chat_mention) ──────────────
-        for it in _ma_file_mentions(request.user, company):
-            items.append(it)
+        items.extend(_ma_file_mentions(request.user, company))
 
         # ── 4) File commerciale (relances / leads chauds / devis) ──────────
         if company is not None:
@@ -620,6 +643,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 items.extend(ma_file_commercial_items(company, request.user))
             except Exception:  # pragma: no cover - défensif
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
+        items = _sans_relances_en_double(items, acts)
 
         # ── 5) VX214 — kinds d'EXÉCUTION (jamais une 2ᵉ boîte) ──────────────
         # Un chantier assigné, une intervention du jour, une DA approuvée à
@@ -720,6 +744,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                     due_date=nxt.get('due_date') or None,
                     assigned_to=act.assigned_to or request.user,
                     created_by=request.user)
+                if not act.personnelle:
+                    _notify_reassignment(created, request.user)  # TT-66
             except Exception:
                 logger.warning("views.ActivityViewSet.marquer_fait : erreur ignorée (mode dégradé)", exc_info=True)
                 created = None
@@ -827,7 +853,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
 
 
 def _notify_reassignment(act, actor):
-    """VX85(c) — notifie le nouveau `assigned_to` d'une activité réaffectée.
+    """VX85(c)/TT-66 — notifie l'`assigned_to` d'une activité réaffectée ou
+    créée à l'écran pour un autre compte.
 
     Best-effort (jamais d'exception remontée) : company/link/notify passent
     tous par leurs conventions habituelles (jamais un import de modèle
@@ -840,10 +867,14 @@ def _notify_reassignment(act, actor):
         from apps.notifications.services import notify
         link = _deep_link(act.content_type, act.object_id)
         actor_label = getattr(actor, 'username', '') or 'Quelqu\'un'
+        fiche = (ActivitySerializer().get_target_label(act)
+                 if act.content_type is not None else None)
+        resume = sans_montant(
+            act.summary or '', user=user, objet=act, champ='summary')
         notify(
             user, ET.LEAD_ASSIGNED,
             f'{actor_label} vous a assigné une activité',
-            body=sans_montant(act.summary or '', user=user, objet=act, champ='summary'),
+            body=' — '.join(t for t in (fiche, resume) if t),
             link=link, company=act.company)
     except Exception:  # pragma: no cover - défensif, jamais de 500
         logger.warning("views._notify_reassignment : erreur ignorée (mode dégradé)", exc_info=True)
@@ -887,6 +918,16 @@ def _telephones_cibles(acts, company):
     except Exception:  # noqa: BLE001 — best-effort, repli unitaire (D-ENF22-BLE001)
         logger.warning("views._telephones_cibles : erreur ignorée (mode dégradé)", exc_info=True)
         return None
+
+
+def _sans_relances_en_double(items, acts):
+    """Règle TT-73 : un lead en ligne « relance » n'a pas en plus la ligne de
+    son activité AUTOMATIQUE (même échéance). Une activité manuelle reste."""
+    automatiques = {a.id for a in acts if a.auto_relance}
+    relances = {it['link'] for it in items if it['kind'] == 'relance'}
+    return [it for it in items
+            if not (it.get('activity_id') in automatiques
+                    and it['link'] in relances)]
 
 
 def _ma_file_activity_link(data):

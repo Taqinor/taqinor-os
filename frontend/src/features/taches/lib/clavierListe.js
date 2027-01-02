@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { ecrireTexte, lireTexte } from './stockage'
 
 /* ============================================================================
    TCH46 — Clavier des listes de tâches (spec-7 §5). Une touche ne vaut QUE sur une ligne
@@ -23,6 +24,13 @@ export const SEQUENCE_MS = 1000
 
 const SIMPLES = { ' ': 'terminer', e: 'renommer', d: 'quand', m: 'deplacer', x: 'selectionner', h: 'heure', '*': 'essentiel' }
 const SEQUENCES = new Set(['g', 'c'])
+
+/* TT-95 — les raccourcis à UNE lettre se coupent (Réglages → Avancé), gardé sur l'appareil, allumés par défaut.
+   Entrée, Échap, les flèches, Espace et Ctrl/⌘ Z restent. */
+const CLE_LETTRES = 'taqinor:taches:raccourcis-lettre'
+export const raccourcisLettre = () => lireTexte(CLE_LETTRES) !== '0'
+export const garderRaccourcisLettre = (allumes) => ecrireTexte(CLE_LETTRES, allumes ? '' : '0')
+export const lettreCoupee = (e) => !e.ctrlKey && !e.metaKey && /^[a-z]$/i.test(e.key) && !raccourcisLettre()
 
 /** Vrai si l'événement vient d'un champ de saisie (la frappe y est du texte, jamais un raccourci). */
 export function dansUnChamp(cible) {
@@ -97,7 +105,7 @@ export function useClavierListe(surAction, { actif = true } = {}) {
       const maintenant = Date.now()
       const avant = derniere.current
       derniere.current = { touche: e.key, instant: maintenant }
-      if (e.defaultPrevented || e.repeat) return
+      if (e.defaultPrevented || e.repeat || lettreCoupee(e)) return
       if (SEQUENCES.has(avant.touche) && maintenant - avant.instant < SEQUENCE_MS) return
       if (dansUnChamp(e.target) || sousDialogue()) return
       const zone = racine.current

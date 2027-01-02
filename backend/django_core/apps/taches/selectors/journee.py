@@ -522,11 +522,12 @@ def _comptes_par_jour(par_jour, closes):
             for jour in sorted({*par_jour, *activites})}
 
 
-def faites_de_la_semaine(user, J):
+def faites_de_la_semaine(user, J, du=None):
     """`{total, activites_closes}` de la semaine de `J`, du lundi à aujourd'hui (week-end compris) : `total` =
     Σ `faites_par_jour` (la somme de la Revue et de l'Agenda) ; `activites_closes` = `[{jour, titre}]` des activités
-    ERP closes comptées dans `total`, la plus récente d'abord (R3-003). Deux requêtes."""
-    par_jour, closes = _faites_de_la_periode(user, lundi_de(J), J, J)
+    ERP closes comptées dans `total`, la plus récente d'abord (R3-003). `du` : un premier jour plus ancien (TT-83).
+    Deux requêtes."""
+    par_jour, closes = _faites_de_la_periode(user, du or lundi_de(J), J, J)
     return {'total': sum(_comptes_par_jour(par_jour, closes).values()),
             'activites_closes': [{'jour': jour.isoformat(), 'titre': titre} for jour, titre in closes]}
 

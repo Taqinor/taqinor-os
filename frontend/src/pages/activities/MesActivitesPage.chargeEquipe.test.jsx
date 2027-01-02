@@ -33,14 +33,14 @@ function paginer(params = {}) {
 
 const creations = vi.hoisted(() => ({ fn: () => Promise.resolve({ data: {} }) }))
 const mine = vi.hoisted(() => ({ value: { en_retard: [], aujourdhui: [], a_venir: [] } }))
-const file = vi.hoisted(() => ({ resume: {} }))
 
 vi.mock('../../api/recordsApi', () => ({
   default: {
     getMyActivities: () => Promise.resolve({ data: mine.value }),
-    getMaFile: () => Promise.resolve({ data: { items: [], total: 0, resume: file.resume } }),
+    getMaFile: () => Promise.resolve({ data: { items: [], total: 0, resume: {} } }),
     getActivities: (model, id, extra) => Promise.resolve({ data: paginer(extra) }),
     createActivity: (corps) => creations.fn(corps),
+    getDoneActivities: () => Promise.resolve({ data: { faites: [] } }),
   },
 }))
 
@@ -209,7 +209,8 @@ describe('TCH159 — « + À faire » : une seule saisie', () => {
 
 describe('Ma file — identité CRM', () => {
   it('un seul titre de module à accent azur avec son résumé, et la sous-section en ligne de contrôle', async () => {
-    file.resume = { en_retard: 2 }
+    mine.value = { aujourdhui: [], a_venir: [], en_retard: [
+      { id: 1, summary: 'Une', due_date: '2020-01-01' }, { id: 2, summary: 'Deux', due_date: '2020-01-01' }] }
     const { container } = rendre()
     expect(await screen.findByText('2 en retard')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2, name: 'Ma file' })).toHaveLength(1)
@@ -217,6 +218,5 @@ describe('Ma file — identité CRM', () => {
     expect(container.querySelector('[style*="--module-accent-azur"]')).not.toBeNull()
     const pastille = container.querySelector('.lp-controlbar.crm-controlbar .crm-accent-dot')
     expect(pastille).toHaveAttribute('aria-hidden', 'true')
-    file.resume = {}
   })
 })

@@ -1,36 +1,40 @@
-# Rapport : `l5-pp/taches-lot1` (Tâches, lot 1 « Confiance »)
+# Rapport : `l5-pp/taches-lot1` (Tâches, suite du tri)
 
-Base `0bf8ae9939` (main). **32 lignes faites sur 37**, 5 non faites (dites plus bas). Aucune migration, aucune PR, plan non coché.
+Jusqu'à `91c26828e2`, tout est dans la PR 1832 (détail dans cette version du rapport). Ci-dessous : la suite. Une migration, celle de TT-74 (D-PP-29). Aucune PR, plan non coché.
 
 | Tâche | SHA | Ce que le test (vu rouge d'abord) prouve |
 |---|---|---|
-| ATCH64, 2, 9 | `a1fd283d1c` `c40ef80b6f` `cefd8ae0fd` | jeton d'avant le changement de mot de passe refusé ; report rejouable ; conflit gardé au rechargement |
-| ATCH3, 1, 5, 4 | `934cb67e87` `2adc67dd8e` `e997b015be` `5a7f88af85` `888b2128fd` | rejeu une op à la fois ; refus dit avec motif ; appareil vidé ; deux reports fondus en un |
-| ATCH6, 7, 8 | `2f059abe34` `b822e8fe78` `34a339f58b` | rien de mêlé entre deux sociétés ; op d'un autre compte dite au montage |
-| ATCH16, 12, 17, 10, 11 | `46b84da5e0` `2195b206de` `da9e4609dc` `bb6611ff54` `d009ce5fe8` | agendas externes effacés ; jour de Casablanca ; rappels reposés ; phrase déjà créée ; déconnexion propre |
-| ATCH18, 61, 14, 63 | `2ed17a6720` `b2c060abdc` `349824f083` `6dc6c35714` | rappel passé refusé (400) ; rappel d'occurrence supprimée annulé ; geste jamais écrasé ; Ramadan |
-| ATCH65, 66, 67, 68 | `9e3bd7249a` `b3f82cdb7e` `da55bf4e25` `6abd7c1657` | même verdict fiche et nuit ; « effacé » jamais écrasé ; toutes les tâches liées revérifiées |
-| ATCH69, 70 | `fd08ef7337` `bf2cd5cfb6` | activité réassignée comptée chez celui qui la clôt ; société et rôle de la ligne, la nuit |
-| TT-73, 54 | `da6c678484` `564b0a500d` | lead à relancer montré une fois ; tâche reportée pas reproposée le jour même (son libellé : test non vu rouge) |
-| TT-44, 57 | `d48dc60869` `235f90c6c2` `4f689b5c26` | « Reporter » : même jour travaillé partout (plafond de requêtes de la fiche 16 → 17) ; tuile « La semaine prochaine » |
-| TT-58, 59 | `00e8c13625` `4165b3a81b` `f6cc100a76` `f39ed52e23` | coche gardée hors ligne, un seul message ; une lecture ratée dite une seule fois |
-| TT-120 | `12598c3412` `4951d9487b` | `ci.yml` joue aussi Agenda et Bureau ; empreinte de CODEMAP et deux appels lisibles par les gardes |
+| D-PP-31, TT-74 | `9b0c717efe` `1dfa1e5eb2` | suggestions de la société où l'on travaille ; « Close par l'ERP » (migration `0002`) |
+| TT-14 à 17 ; TT-18, 19, 20, 40 | `f144768152` `d734686889` `875bec16a9` `f36569d880` `f5d2651136` `a5547a737f` `ac4f7d48ba` `fe7a8ab8c6` `93c108eaae` `5baadf5301` | date écrite gagne ; « le 1er de chaque mois » ; jours ouvrés ; export WhatsApp nettoyé ; « du soir », « ce soir », minuit, départ de la série |
+| TT-32, 34, 35 ; TT-36 à 39, 41 | `95e89a6055` `bc85b7751c` `c39584035c` `7ac5902872` `e20014ff01` `04008f9a08` `c97b8e5aa4` `cc3313e457` | Projets suit minuit ; un seul jeton à la fois ; rappel passé annulé et dit ; accents ; 10 projets au plus ; doublons ; tirets sous une étape ; recul au jour travaillé |
+| TT-46, 47, 53, 55, 60 | `4310f72b6b` `d97a2396fe` `461d9f6671` `7492d05509` `36962fcc10` | titre lisible au téléphone ; lien en haut ; où est la tâche ; filtre « En retard » ; heure de rappel |
+| TT-48 à 51 | `8f55b103b3` `973e6cc137` `60d74d054d` `d2dc96af8d` | Mes activités : plus de faux « à jour », cartes, « Fait » annulable, « Sans date » |
+| TT-52 (en partie) ; R2-110 | `36cc600f62` `fd2e3fe56f` | dates en JJ/MM/AAAA ; la fiche du lead est à la session CRM ; mesure au prochain jour travaillé ; 93 essais navigateur verts un samedi |
+| TT-56, 61, 62, 106 | `87a7b6aef4` `f616f74f63` `fe98380785` `e64d5fd5cf` | Agenda : toucher ouvre, grille qui défile, glisser, heures hors 7 h-21 h |
+| TT-63, 64, 66 | `d6d4c2d2e6` `a5903f6d64` `65234020d6` | Calendrier Jour et Semaine ; activité ouverte ; collègue prévenu |
+| TT-75 ; TT-76 | `e109810d8f` `8d52dab0fd` `36e5629955` | chantier ↔ tâches, dans les deux sens (touche 3 lignes de la fiche chantier et le cadre plein écran) ; Appeler, WhatsApp, Itinéraire, « Noter l'appel » |
+| TT-95, 98, 102, 112 | `b03352bfb4` `3ab7e46f4d` `2706060cc1` `a8411f23f1` | raccourcis coupables ; pastille expliquée ; arabe ; retard dit en mots |
+| TT-43, 64, 85, 87 | `495d9204aa` `81ff8b85fc` | deux étoiles de suite ; « Confiée à » ; heure de Casablanca ; « Plus tard » jamais en retard |
+| TT-105, 108, 113, étoile | `732f432e65` | étape au téléphone ; une ligne grise ; rendez-vous sans couleur ; **l'étoile de la fiche échouait (400), sur main aussi** |
+| « Vu, pas touché » | `780799cb26` `009ad6bd39` `1bc0679f0c` `7497d53090` `fa91d220f9` `45f7649afd` `2d57962fc8` | clés par projet ; nuit dans la société B ; rappel passé ; Ma file ; Réessayer ; erreur dite une fois ; mot de passe |
+| Semaines : saisie | `c54ed1ea43` `46ab9b4722` `d0f017998c` `124de39b23` `f3eeb3f323` | « 30 min avant » pose un rappel ; « échéance lundi 11 » ; « lundi 18 » lu le 11 ; liste collée jetable ; dates des étapes |
+| Semaines : jour | `174053ad5f` `281d867f4e` `1746059d7d` `5c62df8652` `d16e2e6353` `688414bcd0` `0451df4661` | reporter garde l'heure ; tâche faite sans « Reporter » ; retard avec client et date ; échéance dépassée dite ; date gardée un jour chômé |
+| Semaines : bilan, semaine | `cb73714078` `40c07d8a28` `2f260cb10b` `cfae9a02e7` `1882b222f3` | « 3 faites · objectif 5 » ; « Tout reporter » dit ce qu'il fera ; « À placer » compte les jours passés |
+| Semaines : reste | `bda6b91317` `71a55f3178` `90415f1655` `555cddb3ba` `e162c9b464` `7b50bfd727` `4be819222c` | projet replanifié sans rien perdre ; technicien lie son chantier ; abandonnée ; rappel sur la fiche ; réseau revenu ; accents ; activité écrite une fois |
 
-**Sorties** : `apps.taches`, PDF compris : `Ran 1931 … OK` (base sans migrations) ; écrans `53 passed`, `1391 passed` ; eslint OK ; `lint-imports` 23 tenus, 0 rompu ;
-`check_forme_code`, `check_frontend_errors` OK ; `backend-lint-fast` exit 0 ; specs Tâches au navigateur, pile locale : `93 passed` ; fusion avec main sans conflit.
-Vu à l'écran (390 px) : « Reporter à lun. 4 » ; coche coupée puis partie au retour ; panne dite une fois sur chaque écran. Ce contrôle a trouvé un toast de trop, corrigé (`f39ed52e23`).
-`stage-names` exit 1 : deux tests d'outils, rouges aussi sur main intact (`test_feuille_neuve_jugee_…`, `test_message_suit_le_journal_du_serveur`).
+**Semaines simulées** (commercial et technicien, puis Directeur, téléphone, base d'essai, du 4 au 11/01) : 53 constats numérotés avec capture (C1-C27, T1-T6, F1-F20). Ceux de mes fichiers sont corrigés ci-dessus.
+**Contrôles** (tête fusionnée avec main, `2a14f02935`) : `apps.taches` 2 035 OK (pdf et slow exclus) ; vitest Tâches, Mes activités, Calendrier, routeur, api 1 569 OK ; 93 essais navigateur Tâches verts, celui des trois étoiles 20 fois de suite (TT-43) ; gardes, 23 contrats d'import et migrations OK. `notifications` + `records` : 857, un rouge dû à mes réglages d'essai sans migrations (`makemigrations --check` avec les vrais réglages : rien).
+**Vu à l'écran** (390, 320 et 1440 px) : rappel, report, recherche, abandon, Aujourd'hui, Agenda, Mes activités, bilan, sans débordement. Rejoués ensuite à 390 px : liste collée abandonnée puis phrase seule (1 tâche), échéance gardée par « Planifier le projet », tâche du technicien liée à son chantier. Non joué : CI, pdf, slow, vrai iPhone, Safari.
+**Pas construit** : TT-45, 65, reste de 52 (CRM) ; TT-68, 69, 77 (classe H) ; TT-70, 119 ; TT-110 (4 tailles de texte, visé 3) ; ATCH62 (attend ATCH60) ; TT-71, 78, 80, 82, 83, 103, 107, 118 (lot 7). TT-84, 90 peuvent se fermer.
 
-**Pas lancé** : CI GitHub, tests `slow`, vrai iPhone, vraies migrations jusqu'au bout.
+**Questions au fondateur** (conseil : a partout)
+1. TT-68, ouvrir Tâches au commercial et au technicien : (a) oui, une fois C21 corrigé par la session CRM ; (b) tout de suite ; (c) non.
+2. Une échéance dépassée en tête de « Proposé » quelle que soit la priorité (la règle écrite, regles.md §3.2, ne le fait que pour la priorité haute) : (a) oui ; (b) non.
+3. Devis accepté annulé, ou chantier réceptionné, ferme aussi « Préparer le chantier » : (a) oui ; (b) non.
+4. Calendrier de l'ERP : y montrer tes tâches datées et les jours fériés : (a) oui ; (b) non. Recherche : une tâche close par l'ERP est rangée sous « Abandonnées » : (a) la ranger à part ; (b) laisser.
+5. TT-77, imprimer la journée : (a) oui ; (b) non. TT-69, alerte sans « rappelle-moi » : (a) non ; (b) oui. TT-70, boutons dans la notification : (a) ne pas faire ; (b) Android seul. TT-110 : (a) garder 4 tailles ; (b) 3.
+6. TT-119, type propre au message de la revue : (a) session Notifications, avec migration ; (b) laisser. TT-95, couper aussi `?`, `/`, `*` : (a) oui ; (b) non.
 
-**Non faites** : ATCH62 attend ATCH60 (Ventes, `devis_ids_des_sujets`, encore ouvert sur main). TT-74 et TT-93 attendent le fondateur. TT-84 et TT-85 sont des chapeaux :
-TT-84 peut se fermer (ATCH1 à 11 faites) ; TT-85 après un contrôle du calendrier abonné, non fait ici.
-
-**Questions au fondateur**
-1. TT-74, tâche née de l'ERP close quand sa fiche avance : (a) oui, migration d'un champ « Close par l'ERP », pour devis refusé, expiré, accepté et chantier annulé ; (b) non, à la main. Conseil : a.
-2. TT-93, « Reporter » au téléphone : (a) suivre la maquette, bouton dans la fiche seulement (deux touchers, fait) ; (b) un bouton sur chaque ligne. Conseil : a.
-3. Compte attaché à A qui travaille dans B : recevoir les suggestions ERP de B ? (a) oui ; (b) non, comme aujourd'hui. Conseil : a.
-
-**Vu, pas touché** : changer de mot de passe coupe tous les liens Tâches (à dire à l'écran) ; `recover_owner` ne pose pas `password_changed_at` ; `views/projets.py` : clés d'idempotence sans l'id du projet.
-`clore_jour_precedent` et `etapes_nocturnes` lisent encore la société d'attache ; reporter quand le réseau tombe en plein geste n'est pas mis en file ; « Annuler » peut reposer un rappel passé.
-La Revue n'a pas de « Réessayer » ; `FichePlus` (recherche) dit deux fois une panne ; « Ma file » montre sans doute encore le lead en double (lu, pas joué).
+**À la session CRM** : **C21, grave : « Fait » et « Reporter » d'une relance dans Mes activités ne soldent pas la relance du lead (cadence active)** ; C5 « Dans 3 j » du journal d'appel non plus ; C22 personne n'est prévenu qu'une activité confiée est faite ; C11 « Suivi des relances » en oublie une ; T1 activité sur un lead confiée au technicien : 403 ; C1, F7 ✓+ caché sous la fiche ; C6, C7, C8 ; compte client du portail proposé dans « Assigné à » (`crm/collegues.py`).
+**Notifications** : la cloche n'affiche que le titre, jamais le texte servi (C9, F8, C24). **Reporting** : .ics en UTC ; nom du client absent du Calendrier (C20). **Stock** : T6. **À vérifier en prod** : jours fériés saisis ? Sinon les 11 et 14/01 comptent comme travaillés (F15).
+**Vu, pas touché** : « remind me 15 min before » (anglais) lu comme une durée ; « suivante » d'un à-faire personnel crée une activité NON personnelle ; C4 pas de lien vers un lead depuis une tâche ; C15 ; F12 ; `sw.js` remet le nombre ; « mardi le 15 décembre » non lu ; glisser seulement en vue Mois ; réseau coupé en plein report.

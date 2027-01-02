@@ -88,6 +88,7 @@ class CibleLiable(models.TextChoices):
     LEAD = 'crm.lead', 'Lead'
     CLIENT = 'crm.client', 'Client'
     DEVIS = 'ventes.devis', 'Devis'
+    CHANTIER = 'installations.installation', 'Chantier'
 
 
 class Frequence(models.TextChoices):
@@ -292,6 +293,14 @@ class FamilleSuggestion(models.TextChoices):
     CHANTIER_RECEPTIONNE = 'chantier_receptionne', 'Chantier réceptionné'
     CHANTIER_ANNULE = 'chantier_annule', 'Chantier annulé'
     VISITE_VALIDEE = 'visite_validee', 'Visite validée'  # éteinte
+
+
+class RaisonClotureErp(models.TextChoices):
+    """TT-74 : pourquoi l'ERP a fermé une tâche qu'il avait proposée (vide : il ne l'a pas fermée)."""
+    DEVIS_ACCEPTE = 'devis_accepte', 'devis accepté'
+    DEVIS_REFUSE = 'devis_refuse', 'devis refusé'
+    DEVIS_EXPIRE = 'devis_expire', 'devis expiré'
+    CHANTIER_ANNULE = 'chantier_annule', 'chantier annulé'
 
 
 class StatutSuggestion(models.TextChoices):

@@ -586,13 +586,24 @@ describe('R2-063 — Un projet : l\'ordre des tâches d\'une étape (liste et ta
     expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Ordre changé')
   })
 
-  it('« Monter » de la première et « Descendre » de la dernière sont éteints', async () => {
+  it('TT-105 — au bord de son étape, ▲ ▼ passent la tâche dans l\'étape voisine (le seul chemin au téléphone)', async () => {
+    const vue = vueTrois()
+    vue.sections = [vue.sections[0], { ...vue.sections[0], id: 999, nom: 'Pose', taches: [{ ...vue.sections[0].taches[0], id: 30, titre: 'Poser les rails' }] }]
+    vue.sans_section = []
+    api.lireVueProjet.mockResolvedValue({ data: vue })
+    api.modifierTache.mockResolvedValue({ data: { geste_id: 5 } })
     monter()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await screen.findByRole('region', { name: 'Études' })
     await reorganiser(user)
+    // les deux vrais bords restent éteints ; une tâche seule dans son étape a ses flèches
     expect(screen.getByRole('button', { name: 'Monter « Devis Settat »' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Descendre « Appeler le client »' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Descendre « Poser les rails »' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Monter « Poser les rails » dans « Études »' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Descendre « Appeler le client » dans « Pose »' }))
+    expect(api.modifierTache).toHaveBeenCalledWith(22, expect.objectContaining({ section_id: 999 }))
+    expect(api.reordonnerTache).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('region', { name: 'Pose' })).getByText('Appeler le client')).toBeInTheDocument()
   })
 
   it('Annuler remet les voisines d\'avant ; un refus du serveur remet l\'ordre et le dit', async () => {
@@ -981,6 +992,16 @@ describe('R2-067 — Projets au bureau (≥ 1024 px) : la liste à gauche, le pr
     expect(screen.getByTestId('lieu')).toHaveTextContent('/taches/projets/8')
   })
 
+  it('TT-95 — raccourcis coupés : j ne change plus de projet', async () => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', '0')
+    monterBureau('/taches/projets/5')
+    const colonne = await screen.findByRole('complementary', { name: 'Liste des projets' })
+    ;(await within(colonne).findByRole('button', { name: 'Site web' })).focus()
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).keyboard('j')
+    expect(screen.getByTestId('lieu')).toHaveTextContent('/taches/projets/5')
+    window.localStorage.clear()
+  })
+
   it('↑ (focus dans la colonne) revient au projet précédent', async () => {
     monterBureau('/taches/projets/5')
     const colonne = await screen.findByRole('complementary', { name: 'Liste des projets' })
@@ -1084,5 +1105,34 @@ describe('TT-58 — cocher quand le réseau manque, depuis un projet', () => {
     expect((await file.pending())[0]).toMatchObject({ op_type: 'cocher', target: 20 })
     expect(await screen.findByText('Partira dès le retour du réseau')).toBeInTheDocument()
     expect(within(etape).getByRole('checkbox', { name: /Marquer « Devis Settat »/ })).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('TT-103 — choisir plusieurs tâches dans un projet', () => {
+  const vue = () => reponseContrat('taches', 'projet_vue').data
+  const ouvertes = () => [...vue().sections.flatMap((s) => s.taches), ...vue().sans_section]
+
+  it('Ctrl+clic et le menu « Actions » choisissent ; Tout choisir, Déplacer : un lot, un seul « Annuler »', async () => {
+    const user = userEvent.setup()
+    api.listerTousLesProjets.mockResolvedValue([{ id: 7, nom: 'Salon', couleur: 'vert', priorite: 2 }])
+    api.traiterLot.mockImplementation((corps) => Promise.resolve({ data: { appliquees: corps.ids, refusees: [], geste_id: 5 } }))
+    api.annulerGeste.mockResolvedValue({ data: {} })
+    monter()
+    await screen.findByText('12 sur 20')
+    const [premiere, seconde] = ouvertes()
+    fireEvent.pointerDown(screen.getByText(premiere.titre), { ctrlKey: true })
+    fireEvent.click(screen.getByText(premiere.titre), { ctrlKey: true })
+    expect(screen.getAllByRole('checkbox', { name: /^Sélectionnée/ })).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: `Actions pour « ${seconde.titre} »` }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sélectionner' }))
+    expect(screen.getAllByRole('checkbox', { name: /^Sélectionnée/ })).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Tout choisir' }))
+    await user.click(screen.getByRole('button', { name: 'Déplacer' }))
+    await user.click(await screen.findByRole('option', { name: 'Salon' }))
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: ouvertes().map((t) => t.id), action: 'deplacer', valeurs: { projet_id: 7 } })
+    const lectures = api.lireVueProjet.mock.calls.length
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(api.lireVueProjet.mock.calls.length).toBeGreaterThan(lectures))
   })
 })

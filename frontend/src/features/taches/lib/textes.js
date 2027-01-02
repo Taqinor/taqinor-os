@@ -11,6 +11,9 @@
    Durées : « 45 min », « 1 h », « 3 h 10 ». Accord : 0 et 1 au singulier, ≥ 2 au pluriel.
    ========================================================================== */
 
+import { heureMaroc } from '../../../lib/dateLocale'
+import { useEffect, useState } from 'react'
+
 export const ABR_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
 export const ABR_MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -24,6 +27,27 @@ const JOUR_MAROC = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablan
 /** Le jour de Casablanca, en ISO `AAAA-MM-JJ`, quel que soit le fuseau de l'appareil (textes.md §6). */
 export function aujourdhuiIso(date = new Date()) {
   return JOUR_MAROC.format(date)
+}
+
+const HORLOGE_MAROC = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+
+/** Le jour courant d'un écran resté ouvert (ATCH13) : relu au premier plan et au minuit suivant de Casablanca. */
+export function useJourCourant() {
+  const [jour, setJour] = useState(() => aujourdhuiIso())
+  useEffect(() => {
+    let minuteur
+    const relire = () => {
+      setJour(aujourdhuiIso())
+      const [h, m, s] = HORLOGE_MAROC.format(new Date()).split(':').map(Number)
+      clearTimeout(minuteur)
+      minuteur = setTimeout(relire, (86401 - (h * 3600 + m * 60 + s)) * 1000)
+    }
+    const auPremierPlan = () => { if (document.visibilityState === 'visible') relire() }
+    relire()
+    document.addEventListener('visibilitychange', auPremierPlan)
+    return () => { clearTimeout(minuteur); document.removeEventListener('visibilitychange', auPremierPlan) }
+  }, [])
+  return jour
 }
 
 function composants(iso) {
@@ -64,6 +88,14 @@ export function jourNomme(iso, aujourdhui = aujourdhuiIso()) {
     return `${ABR_JOURS[c.joursem]} ${c.jour}`
   }
   return jourCourt(iso, aujourdhui)
+}
+
+/** « Sam. 9 janv. · jour non travaillé » : la date reste dite un jour chômé (C25). */
+export function jourChome(iso) {
+  const c = composants(iso)
+  if (!c) return 'Jour non travaillé'
+  const texte = `${ABR_JOURS[c.joursem]} ${c.jour} ${ABR_MOIS[c.mois - 1]} · jour non travaillé`
+  return texte.charAt(0).toUpperCase() + texte.slice(1)
 }
 
 /** « Vendredi 20 novembre » : le jour au-dessus du titre d'Aujourd'hui. */
@@ -138,3 +170,78 @@ export const FAMILLES_SUGGESTIONS = [
   ['chantier_annule', 'Chantier annulé : comprendre pourquoi'],
   ['visite_validee', 'Visite validée : préparer le devis'],
 ]
+
+const minutesDe = (r) => Date.parse(`${r.jour}T${String(r.heure).slice(0, 5)}:00Z`) / 60000
+
+/** TT-71 — les rappels en attente, groupés dans l'ordre : `{ premier, suite }`. La suite à +10 puis
+ *  +20 min (même ancre) est ce qui fait insister le premier (services/rappels.py). */
+export function grouperRappels(rappels) {
+  const poses = (rappels ?? []).filter((r) => r.statut === 'en_attente')
+    .sort((a, b) => minutesDe(a) - minutesDe(b))
+  const pris = new Set()
+  const groupes = []
+  for (const premier of poses) {
+    if (pris.has(premier)) continue
+    pris.add(premier)
+    const suite = []
+    for (const rang of [1, 2]) {
+      const suivant = poses.find((r) => !pris.has(r) && (r.ancre ?? '') === (premier.ancre ?? '')
+        && minutesDe(r) === minutesDe(premier) + 10 * rang)
+      if (!suivant) break
+      pris.add(suivant)
+      suite.push(suivant)
+    }
+    groupes.push({ premier, suite })
+  }
+  return groupes
+}
+
+/** F5 — le prochain rappel en attente, pour la ligne « Plus » : « Rappel 14:15 », « Rappel ven. 20 08:00 » (+n). */
+export function phraseRappel(rappels, aujourdhui) {
+  const poses = grouperRappels(rappels)
+  if (!poses.length) return ''
+  const r = poses[0].premier
+  const jour = r.jour === aujourdhui ? '' : `${jourCourt(r.jour, aujourdhui)} `
+  return `Rappel ${jour}${heure(r.heure)}${poses.length > 1 ? ` (+${poses.length - 1})` : ''}`
+}
+
+/** F9 — « Abandonnée le jeu. 12 nov. » ; sans date servie : « Abandonnée ». */
+export function phraseAbandon(annuleLe, aujourdhui) {
+  const jour = annuleLe ? jourCourt(annuleLe.slice(0, 10), aujourdhui) : ''
+  if (!jour) return 'Abandonnée'
+  return jour === "aujourd'hui" ? `Abandonnée ${jour}` : `Abandonnée le ${jour}`
+}
+
+/** TT-74 — pourquoi l'ERP a fermé la tâche (`RaisonClotureErp`) ; '' quand ce n'est pas lui. */
+const RAISONS_ERP = {
+  devis_accepte: 'devis accepté', devis_refuse: 'devis refusé', devis_expire: 'devis expiré', chantier_annule: 'chantier annulé',
+}
+export const phraseCloseParErp = (raison) => (RAISONS_ERP[raison] ? `Close par l'ERP : ${RAISONS_ERP[raison]}` : '')
+
+/** Le corps de `planifier/` : sans clé `heure_debut`, le serveur garde l'heure ; `null` l'efface. */
+export const corpsQuand = (quand) => ({ jour_prevu: null, moment: '', quelque_jour: false, ...quand })
+
+/** L'heure qui suit la tâche sur un autre jour (même règle que le serveur) : déjà passée aujourd'hui, elle part. */
+export function heureSurJour(heure, jour, ancienJour, aujourdhui) {
+  if (!heure || !jour) return null
+  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= heureMaroc(new Date())
+  return passee ? null : heure
+}
+
+/** Le « Quand » à AFFICHER pour ce corps (l'affichage optimiste). */
+export function quandAffiche(corps, item, aujourdhui) {
+  if ('heure_debut' in corps) return corps
+  const jour = corps.quelque_jour ? null : corps.jour_prevu
+  return { ...corps, heure_debut: heureSurJour(item.heure_debut, jour, item.jour_prevu, aujourdhui) }
+}
+
+/** TT-82 — ce que le partage du téléphone apporte (`share_target`, vite.config.js) : `{titre, note}` coupés à 280 et
+ *  2 000, ou `null`. Sans titre, la première ligne du texte (sinon l'adresse) en tient lieu. */
+export function lirePartage(params) {
+  const [titreRecu, texte, adresse] = ['partage_titre', 'partage_texte', 'partage_adresse']
+    .map((cle) => (params.get(cle) ?? '').trim())
+  const titre = (titreRecu || texte.split('\n')[0] || adresse).replace(/\s+/g, ' ').slice(0, 280).trim()
+  const note = [texte === titre ? '' : texte, texte.includes(adresse) || adresse === titre ? '' : adresse]
+    .filter(Boolean).join('\n').slice(0, 2000)
+  return titre ? { titre, note } : null
+}

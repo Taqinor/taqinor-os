@@ -12,7 +12,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings
 
-from .models import UserSession
 from .permissions import IsAuthenticatedInterne
 from .selectors import revoke_user_sessions
 from .serializers import UserSessionSerializer

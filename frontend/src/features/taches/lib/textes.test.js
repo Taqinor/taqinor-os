@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
+import { phraseRappel,
   accord, aujourdhuiIso, duree, echeanceTexte, ecartJours, heure, heureDite, jourCourt, jourLong, jourNomme,
 } from './textes'
 
@@ -105,5 +105,14 @@ describe('TCH46 — accords et échéances', () => {
     expect(echeanceTexte('2026-11-12', AUJOURDHUI)).toEqual({ texte: 'échéance dépassée le 12/11', ton: 'alerte' })
     expect(echeanceTexte('2026-11-23', AUJOURDHUI)).toEqual({ texte: 'échéance lun. 23', ton: 'fort' })
     expect(echeanceTexte('2026-11-18', AUJOURDHUI)).toEqual({ texte: 'échéance demain', ton: 'fort' })
+  })
+})
+
+describe('TT-71 — un rappel qui insiste compte pour un', () => {
+  const r = (heure) => ({ jour: '2026-11-17', heure, ancre: '', statut: 'en_attente' })
+
+  it('ne dit pas « (+2) » pour ses deux relances, mais compte un autre rappel', () => {
+    expect(phraseRappel([r('16:30'), r('16:40'), r('16:50')], '2026-11-17')).toBe('Rappel 16:30')
+    expect(phraseRappel([r('16:30'), r('16:40'), r('18:00')], '2026-11-17')).toBe('Rappel 16:30 (+1)')
   })
 })

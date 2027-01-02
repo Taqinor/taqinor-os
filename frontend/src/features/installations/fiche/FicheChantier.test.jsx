@@ -32,6 +32,8 @@ vi.mock('../../../api/installationsApi', async () => {
 })
 vi.mock('../../../api/ventesApi', async () => (await import('../../../test/selectNatif')).ventesApiMock)
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/selectNatif')).crmApiMock)
+const tachesApi = vi.hoisted(() => ({ listerTaches: vi.fn(), listerToutesLesTaches: vi.fn(), annulerGeste: vi.fn() }))
+vi.mock('../../../api/tachesApi', async (original) => ({ ...(await original()), ...tachesApi }))
 vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNatif')).savApiMock)
 
 import recordsApi from '../../../api/recordsApi'
@@ -70,6 +72,13 @@ function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chan
 }
 
 describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
+  it('TT-75 — les tâches liées au chantier se voient depuis sa barre, avec le droit Tâches seulement', async () => {
+    tachesApi.listerTaches.mockResolvedValue({ data: { results: [{ id: 1, titre: 'Appeler la mairie' }], next: null } })
+    ouvrir({ entree: '/chantiers?id=101', auth: { role: 'admin', permissions: ['installation_voir', 'taches_voir'] } })
+    expect(await screen.findByRole('button', { name: 'Tâches liées à cette fiche (1 ouvertes)' })).toBeInTheDocument()
+    expect(tachesApi.listerTaches).toHaveBeenCalledWith({ cible: 'installations.installation', cible_id: 101, ouvertes: 1 })
+  })
+
   it('dialogue gardé, FicheChantier au-dessus, 7 onglets encore rendus', async () => {
     ouvrir()
     const dialogue = screen.getByRole('dialog')

@@ -46,6 +46,39 @@ class PlanifierTests(TestCase):
         planifier(tache, acteur=self.u1, jour_prevu=nouveau, **options)
         return Tache.objects.get(pk=tache.pk).reports
 
+    # --- C12 / F11 : changer seulement le jour garde l'heure ---------------------------
+
+    def _heure(self, ancien, heure, nouveau, **options):
+        tache = fabriques.tache(self.u1, jour_prevu=ancien, heure_debut=heure, moment='matin')
+        planifier(tache, acteur=self.u1, jour_prevu=nouveau, **options)
+        return Tache.objects.get(pk=tache.pk).heure_debut
+
+    def test_changer_le_jour_garde_l_heure(self):
+        onze = datetime.time(11, 0)
+        self.assertEqual(self._heure(_j(0), onze, _j(1)), onze)
+        self.assertEqual(self._heure(_j(2), onze, _j(5), moment='matin'), onze)
+
+    def test_heure_passee_aujourd_hui_part_mais_pas_une_heure_a_venir(self):
+        self.assertIsNone(self._heure(_j(-1), datetime.time(0, 0), _j(0)))
+        tard = datetime.time(23, 59, 59)
+        self.assertEqual(self._heure(_j(-1), tard, _j(0)), tard)
+        minuit = datetime.time(0, 0)
+        self.assertEqual(self._heure(_j(0), minuit, _j(0)), minuit)  # le jour ne change pas
+
+    def test_null_explicite_plus_tard_sans_jour_ou_autre_moment_effacent(self):
+        onze = datetime.time(11, 0)
+        self.assertIsNone(self._heure(_j(0), onze, _j(1), heure_debut=None))
+        self.assertIsNone(self._heure(_j(0), onze, None))
+        self.assertIsNone(self._heure(_j(0), onze, None, quelque_jour=True))
+        self.assertIsNone(self._heure(_j(0), onze, _j(1), moment='soir'))
+
+    def test_annuler_remet_jour_et_heure(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(-1), heure_debut=datetime.time(0, 0), moment='matin')
+        geste = planifier(tache, acteur=self.u1, jour_prevu=_j(0)).geste
+        annuler_geste(self.u1, geste.pk)
+        relue = Tache.objects.get(pk=tache.pk)
+        self.assertEqual((relue.jour_prevu, relue.heure_debut, relue.moment), (_j(-1), datetime.time(0, 0), 'matin'))
+
     # --- Invariant 4 : ce qui compte un report ----------------------------------------
 
     def test_aujourdhui_vers_plus_tard_compte(self):
