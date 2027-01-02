@@ -43,9 +43,13 @@ function DerniersChangements() {
         {lignes.map(l => (
           <div key={l.id} className="border-b border-border py-2">
             <p className="text-[13px] font-medium text-foreground">{l.reglage}</p>
+            {l.apres && (
+              <p className="line-clamp-2 break-words text-xs text-foreground">
+                {l.avant ? `${l.avant} → ${l.apres}` : l.apres}
+              </p>
+            )}
             <p className="truncate text-xs text-muted-foreground first-letter:uppercase">
               {[l.qui, jourParle(l.timestamp)].filter(Boolean).join(', ')}
-              {l.apres && ` : ${l.apres}`}
             </p>
           </div>
         ))}

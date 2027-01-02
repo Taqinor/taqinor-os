@@ -29,6 +29,16 @@ describe('Accueil des Paramètres', () => {
     await waitFor(() => expect(container.querySelector('#pe-ice')).toHaveFocus())
   })
 
+  it('« relance » mène aux relances de facture, à leur envoi et à leur texte', async () => {
+    rendreParametresAvecRouteur('/parametres')
+    await screen.findByRole('heading', { name: 'Quel réglage cherchez-vous ?' })
+    chercher('relance')
+    const noms = screen.getAllByTestId('resultat-accueil').map((r) => r.textContent).join(' | ')
+    for (const ecran of ['Messages & relances', 'Ce que vos clients reçoivent', 'Email', 'Référentiels']) {
+      expect(noms).toContain(ecran)
+    }
+  })
+
   it('un mot inconnu le dit, avec quoi faire', async () => {
     rendreParametresAvecRouteur('/parametres')
     await screen.findByRole('heading', { name: 'Quel réglage cherchez-vous ?' })

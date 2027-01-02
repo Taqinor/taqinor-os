@@ -26,7 +26,7 @@ describe('Niveaux de relance', () => {
     ventesApi.saveNiveauRelance.mockRejectedValue(
       refus({ delai_jours: ['Un nombre entier valide est requis.'] }))
     rendreParametresAvecRouteur('/parametres?onglet=messages', DIRECTEUR)
-    const jours = await screen.findByLabelText('Jours (J+)')
+    const jours = await screen.findByLabelText('Jours de retard')
     expect(screen.queryByRole('button', { name: 'Enregistrer les niveaux' })).toBeNull()
     fireEvent.change(jours, { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))

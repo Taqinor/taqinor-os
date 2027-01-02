@@ -55,7 +55,8 @@ export default function MessagesSection({
         <CardContent className="pt-4 sm:pt-5">
           <SectionTitle label="Niveaux de relance" icon={<><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>}/>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-            Seuils de retard (en jours) pour relancer les factures impayées.
+            Après combien de jours de retard relancer une facture impayée. Vaut pour
+            les prochaines relances : celles déjà parties ne changent pas.
             Un niveau par e-mail part tout seul au client, avec ce message s&apos;il
             est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
             à votre équipe.
@@ -72,13 +73,13 @@ export default function MessagesSection({
                   <Input id={`pe-niv-nom-${n.id}`} value={n.nom}
                          onChange={e => setNiveau(n.id, 'nom', e.target.value)} />
                 </Field>
-                <Field label="Jours (J+)" htmlFor={`pe-niv-jours-${n.id}`} champ={`niveau-${n.id}-delai_jours`}>
+                <Field label="Jours de retard" htmlFor={`pe-niv-jours-${n.id}`} champ={`niveau-${n.id}-delai_jours`}>
                   <Input id={`pe-niv-jours-${n.id}`} type="number" step="any" value={n.delai_jours}
                          onChange={e => setNiveau(n.id, 'delai_jours', e.target.value)} />
                 </Field>
               </div>
               {/* L766 — message du niveau en textarea (round-trip à l'enregistrement). */}
-              <Field label="Message / consigne" htmlFor={`pe-niv-msg-${n.id}`} champ={`niveau-${n.id}-message`}>
+              <Field label="Message au client, ou consigne à l’équipe" htmlFor={`pe-niv-msg-${n.id}`} champ={`niveau-${n.id}-message`}>
                 <Textarea id={`pe-niv-msg-${n.id}`} className="min-h-[54px] resize-y"
                           value={n.message ?? ''}
                           placeholder="Ex : Rappel amiable, la facture {reference} est échue…"

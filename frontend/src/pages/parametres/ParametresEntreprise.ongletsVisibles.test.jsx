@@ -43,7 +43,7 @@ describe('TP-68 — un onglet refusé au rôle est caché', () => {
 
   it('l’adresse d’un onglet caché ouvre l’accueil des réglages', async () => {
     rendreParametresEntreprise(COMMERCIAL, '/?onglet=api')
-    expect(await onglet('Chercher un réglage')).toHaveAttribute('aria-current', 'page')
+    expect(await onglet('Accueil des réglages')).toHaveAttribute('aria-current', 'page')
   })
 })
 
@@ -84,7 +84,7 @@ describe('TP-67 — un onglet d’un module désactivé est caché', () => {
     rendreParametresEntreprise({ ...ADMIN, modulesDesactives: TOUS_COUPES }, '/?onglet=stock')
     for (const nom of DE_MODULES) expect(await onglet(nom)).toBeNull()
     expect(await famillesVides()).toEqual([])
-    expect(await onglet('Chercher un réglage')).toHaveAttribute('aria-current', 'page')
+    expect(await onglet('Accueil des réglages')).toHaveAttribute('aria-current', 'page')
   })
 
   it('un seul module coupé ne cache que le sien', async () => {

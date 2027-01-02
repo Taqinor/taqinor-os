@@ -202,6 +202,18 @@ class JournalDesReglagesTests(TestCase):
                          'Jours ouvrés : lun., mar., mer., jeu., ven.')
         self.assertTrue(jours['apres'].endswith('ven., sam.'))
 
+    def test_bareme_et_decimales_se_lisent(self):
+        self._ecrire('profil', 'variante_pct', 'Variantes', '11.00', '17.50')
+        self._ecrire('tarification', 'residential_tiers', 'Barème', '',
+                     "[{'max_kwh': 100, 'prix_kwh_ttc': '0.916272'},"
+                     " {'max_kwh': None, 'prix_kwh_ttc': '1.5960'}]")
+        bareme, variante = self._lire()
+        self.assertEqual(bareme['apres'], "jusqu'à 100 kWh 0,916272 MAD/kWh ; "
+                                          'au-delà 1,596 MAD/kWh')
+        self.assertEqual((variante['avant'], variante['apres'],
+                          variante['onglet'], variante['famille']),
+                         ('11', '17,5', 'devis', 'devis'))
+
     def test_logo_et_signature_dans_l_historique_de_societe(self):
         for champ, nom in (('logo_key', 'Logo'), ('signature_key', 'Signature')):
             self._ecrire('profil', champ, nom, '', '(image téléversée)')

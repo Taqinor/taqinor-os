@@ -226,7 +226,7 @@ export default function EnvoisClientsSection() {
         </div>
         {!branche && (
           <p className="mb-2 text-sm text-foreground">
-            Aucun e-mail ne part aujourd’hui : l’envoi se branche sur le serveur, pas ici.
+            Aucun e-mail ne part aujourd’hui : l’envoi se branche sur le serveur. Demandez-le à la personne qui gère l’hébergement.
           </p>
         )}
         <p className="mb-3 text-sm text-muted-foreground">

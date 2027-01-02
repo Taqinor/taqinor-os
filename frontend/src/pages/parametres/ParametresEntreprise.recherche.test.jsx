@@ -28,8 +28,8 @@ describe('TP-18 — mots de la recherche des réglages', () => {
     expect(trouves(mot)).toContain(cle)
   })
 
-  it('« relance » donne les deux réponses : cadences commerciales et impayés', () => {
-    expect(trouves('relance').sort()).toEqual(['messages', 'referentiels'])
+  it('« relance » : les impayés d’abord, leur envoi, leur texte, puis les cadences commerciales', () => {
+    expect(trouves('relance')).toEqual(['messages', 'envois', 'email', 'referentiels'])
   })
 
   it('un mot se cherche depuis son début : « ICE » ne trouve pas « services »', () => {

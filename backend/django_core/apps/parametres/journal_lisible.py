@@ -65,14 +65,30 @@ CHAMPS_ONGLET = {
     'devis': (
         'quote_validity_days payment_terms tva_standard tva_panneaux '
         'doc_numbering doc_prefixes delai_installation delai_visite_technique '
-        'dgi_export_actif commission_mode commission_valeur'),
+        'dgi_export_actif commission_mode commission_valeur variante_pct '
+        'agricole_pump_hours agricole_part_debit_forage_pct '
+        'agricole_marge_cable_descente_m agricole_salissure_supp_pct '
+        'recette_pompage_ecart_max_pct reperes_energie_agricole '
+        'bande_prix_kwc_ci forfaits_ci'),
     'leads': (
         'responsable_defaut_leads round_robin_leads_actif lead_sla_hours '
         'round_robin_plafond_leads_ouverts premier_contact_objectif_min '
         'referral_enabled referral_reward appel_heure_debut appel_heure_fin '
-        'message_heure_debut'),
+        'message_heure_debut default_installer responsable_leads_pro '
+        'vendredi_pause_debut vendredi_pause_fin ramadan_debut ramadan_fin '
+        'ramadan_appel_debut ramadan_appel_fin'),
     'envois': 'rappel_pre_echeance_jours envois_client_coupes',
     'stock': 'stock_colisage_actif stock_lots_series_actif stock_scan_actif',
+    'securite': (
+        'ocr_serie_provider transcription_provider photo_qa_provider '
+        'overage_seuil_pct'),
+    'avance': (
+        'onee_tarif_kwh productible_kwh_kwc prix_cible_kwc_defaut '
+        'remise_max_pct discount_approval_threshold heure_depart_depot '
+        'garantie_production_autorisee password_min_length '
+        'password_require_complexity lockout_max_attempts '
+        'lockout_duration_minutes password_expiry_days '
+        'audit_retention_days'),
 }
 _ONGLET_DU_CHAMP = {champ: onglet for onglet, champs in CHAMPS_ONGLET.items()
                     for champ in champs.split()}
@@ -80,7 +96,8 @@ _ONGLET_DU_CHAMP = {champ: onglet for onglet, champs in CHAMPS_ONGLET.items()
 #: Familles des écrans qui portent des champs du profil.
 _FAMILLE_ONGLET = {
     'societe': 'societe', 'devis': 'devis', 'leads': 'clients',
-    'envois': 'messages', 'stock': 'chantiers'}
+    'envois': 'messages', 'stock': 'chantiers',
+    'securite': 'chantiers', 'avance': 'chantiers'}
 
 #: Noms français des champs écrits sous la forme ``champ=valeur``.
 _NOMS = {
@@ -179,6 +196,7 @@ _SECRET = re.compile(
     re.I)
 _PAIRE = re.compile(r'([a-z_][a-z0-9_]*)=(.*)', re.S)
 _SEPARATEUR = re.compile(r'; (?=[a-z_][a-z0-9_]*=)')
+_DECIMAL = re.compile(r'-?\d+\.\d+')
 _GESTE = re.compile(r' (créé|modifié|supprimé)$')
 _NOM_DU_GESTE = {'créé': 'ajout', 'modifié': 'modification',
                  'supprimé': 'suppression'}
@@ -240,6 +258,11 @@ def _structure(valeur):
         if 'jalon' in valeur:
             nom = valeur.get('libelle') or _nom(valeur['jalon'])
             return f"{nom} {valeur.get('pct')} %"
+        if 'prix_kwh_ttc' in valeur:
+            borne = valeur.get('max_kwh')
+            tranche = (f"jusqu'à {_valeur(borne)} kWh" if borne
+                       else 'au-delà')
+            return f"{tranche} {_valeur(valeur['prix_kwh_ttc'])} MAD/kWh"
         return ', '.join(
             f'{_nom(c)} : ({_structure(v)})' if isinstance(v, dict) and v
             else f'{_nom(c)} : {_structure(v)}' for c, v in valeur.items())
@@ -281,6 +304,8 @@ def _valeur(brut, champ=''):
         return 'oui' if oui else 'non'
     if texte in ('', 'None', '[]', '{}'):
         return 'vide'
+    if _DECIMAL.fullmatch(texte):
+        return texte.rstrip('0').rstrip('.').replace('.', ',')
     return 'Bloqué' if texte == 'bloque' else texte
 
 

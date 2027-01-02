@@ -199,7 +199,7 @@ export function saveModelForTab(tab) {
 // enregistrement dedans), à leur adresse propre. `sections` : celles de la page
 // Paramètres rangées dans la même famille.
 // Accueil des Paramètres : l'écran ouvert sans `?onglet`, hors familles.
-export const ONGLET_ACCUEIL = { key: 'accueil', label: 'Chercher un réglage' }
+export const ONGLET_ACCUEIL = { key: 'accueil', label: 'Accueil des réglages' }
 export const ETAT_SYSTEME = { key: 'etat_systeme', label: 'État du système', sections: ['i18n_couverture'] }
 export const PAGES_CONSULTATION = [
   { to: '/parametres/sauvegardes', label: 'Sauvegardes', terms: ['sauvegardes', 'restauration'] },
@@ -263,8 +263,8 @@ export const SETTINGS_SEARCH_INDEX = [
   { tab: 'confidentialite', terms: ['confidentialité', 'CNDP', 'données personnelles', 'registre des traitements', 'consentement', 'demandes de personnes'] },
   { tab: 'messages', terms: ['relances des impayés', 'niveaux de relance', 'message', 'whatsapp', 'darija', 'rappel'],
     champs: { 'niveaux de relance': '[id^="pe-niv-jours-"]' } },
-  { tab: 'envois', terms: ['ce que vos clients reçoivent', 'envois automatiques', "rappel avant la date limite", 'rappel de rendez-vous', 'messages automatiques aux clients'] },
-  { tab: 'email', terms: ['email', "compte d'envoi", 'capture entrante'] },
+  { tab: 'envois', terms: ['ce que vos clients reçoivent', 'envois automatiques', "relance d'une facture impayée", "rappel avant la date limite", 'rappel de rendez-vous', 'messages automatiques aux clients'] },
+  { tab: 'email', terms: ['email', 'texte des relances de facture', "compte d'envoi", 'capture entrante'] },
   { tab: 'api', terms: ['api', 'webhooks', "clés d'api"] },
   { tab: 'referentiels', terms: ['cadences de relance commerciale', 'relances des leads', 'référentiels', 'taux de tva', 'conditions de paiement', 'unités de mesure'],
     champs: { 'cadences de relance commerciale': '[id^="cre-lib-"]', 'relances des leads': '[id^="cre-lib-"]' } },
