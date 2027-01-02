@@ -234,11 +234,11 @@ export default function CadenceFrise({
   if (loading && leadLu !== leadId) return <Spinner className="size-3.5" />
   if (erreur && etapes.length === 0) {
     if (seulementActionnable) return null
-    return <p className="text-xs text-muted-foreground">Frise de cadence indisponible pour le moment.</p>
+    return <p className="text-xs text-muted-foreground">Suivi indisponible pour le moment.</p>
   }
   if (etapes.length === 0) {
     if (seulementActionnable) return null
-    return <p className="text-xs text-muted-foreground">Aucune cadence sur ce lead pour l'instant.</p>
+    return <p className="text-xs text-muted-foreground">Aucun suivi sur ce lead pour l'instant.</p>
   }
 
   // VISCAD1 — « la visite devient une étape du suivi commercial » : mêle les
@@ -319,11 +319,11 @@ export default function CadenceFrise({
           onClick={() => setMontrerPassees((v) => !v)}
         >
           {montrerPassees
-            ? 'Masquer les touches passées'
-            : passees.length > 1 ? `Afficher les ${passees.length} touches passées` : 'Afficher la touche passée'}
+            ? 'Masquer les étapes passées'
+            : passees.length > 1 ? `Afficher les ${passees.length} étapes passées` : 'Afficher l’étape passée'}
         </button>
       )}
-      <ol className="flex flex-col gap-1" data-testid="cadence-frise" aria-label="Frise de cadence">
+      <ol className="flex flex-col gap-1" data-testid="cadence-frise" aria-label="Étapes du suivi">
         {visibles.map((item) => {
           // VISCAD1 — une visite technique : étape DISTINCTE de la frise
           // (icône différente, jamais d'actions Fait/Sauter/Reporter — ce
@@ -407,7 +407,7 @@ export default function CadenceFrise({
                 {/* T2-05 — planifier la visite = étape faite, pas une annulation. */}
                 {libelleFaiteParPlanification(etape) ? <span>{libelleFaiteParPlanification(etape)}</span> : (
                   <>
-                    {etape.statut === 'annulee' && <span>Annulée (moteur)</span>}
+                    {etape.statut === 'annulee' && <span>Annulée</span>}
                     {etape.note && <span className="text-muted-foreground">— {etape.note}</span>}
                   </>
                 )}

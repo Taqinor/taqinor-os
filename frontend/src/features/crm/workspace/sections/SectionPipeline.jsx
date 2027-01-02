@@ -233,8 +233,8 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
                 champ existant. */}
             {cadenceActive && (
               <p className="mt-1 text-xs text-muted-foreground" data-testid="cad48-relance-le-note">
-                Une cadence est active : modifier cette date déplace la
-                prochaine touche ET tout le reste du plan.
+                Un suivi est en cours : modifier cette date déplace la
+                prochaine étape ET tout le reste du plan.
               </p>
             )}
           </div>

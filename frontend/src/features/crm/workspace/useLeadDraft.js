@@ -226,9 +226,12 @@ export function useLeadDraft(lead, {
   // Le PATCH lui-même, appelé seulement depuis une tâche de la file.
   // L5F-280 — la version détenue est lue ICI, au départ : la seconde écriture porte la version rendue par la première.
   // Une fiche sans `lock_version` s'enregistre comme avant (corps inchangé).
-  const patcher = useCallback(async (id, corps, config) => {
+  // `sansVersion` : la sortie de « Signé ». Le serveur y écrit la fiche lui-même (devis dés-accepté) AVANT de revérifier
+  // la version reçue : toute version envoyée est alors refusée (409), à chaque essai. Ce geste part donc sans version,
+  // comme depuis la liste ; il est confirmé par une fenêtre et le serveur garde ses propres refus.
+  const patcher = useCallback(async (id, corps, config, sansVersion = false) => {
     suiviDe(suivisRef.current, id).ecritures += 1
-    const version = versionDe(etatDe(id)?.server)
+    const version = sansVersion ? null : versionDe(etatDe(id)?.server)
     const charge = version == null ? corps : { ...corps, lock_version: version }
     try {
       return (await (config ? crmApi.updateLead(id, charge, config) : crmApi.updateLead(id, charge))).data
@@ -498,7 +501,7 @@ export function useLeadDraft(lead, {
   const ecrireEtape = useCallback((id, corps, attendue) => mettreEnFile(id, async () => {
     for (let renvois = 0; ; renvois += 1) {
       try {
-        const res = await patcher(id, corps)
+        const res = await patcher(id, corps, undefined, attendue === CONVERSION_STAGE && corps.stage !== CONVERSION_STAGE)
         agir(id, { type: 'SET_SERVER', res })
         return res
       } catch (err) {
@@ -553,6 +556,9 @@ export function useLeadDraft(lead, {
       // plus de clic muet en offline — via un toast générique distinct.
       const detail = refusEtape(err?.response?.data)
       onSavedRef.current?.(undefined, st.leadId)
+      // Un refus ne laisse jamais à l'écran l'état que le serveur a défait (devis dit « envoyé » alors qu'il reste
+      // accepté) : la fiche est relue. Sans réponse du serveur (réseau), rien à relire.
+      if (err?.response) relire(st.leadId, { suppressErrorToast: true }).catch(() => {})
       // L5F-280 — l'étape a changé ailleurs : jamais forcée, montrée par `conflits` (annoncée par le moteur si l'écran
       // ne la montre pas).
       if (err?.conflitEtape) return refusSousChamp ? detail : undefined
@@ -560,7 +566,7 @@ export function useLeadDraft(lead, {
       if (refusSousChamp && detail) return detail
       toast.error(detail || "Échec du changement d'étape — réessayez.")
     }
-  }, [flush, ecrireEtape])
+  }, [flush, ecrireEtape, relire])
 
   // LW25/LW24 — GET complet systématique à l'ouverture (skeleton pendant le
   // vol côté LeadWorkspace) ET rejoué en arrière-plan à chaque navigation

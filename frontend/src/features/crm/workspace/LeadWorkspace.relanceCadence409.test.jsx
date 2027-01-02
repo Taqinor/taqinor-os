@@ -1,6 +1,6 @@
-// Nouveau fichier car : les deux entrées de « Relancer la cadence » face au 409 : la confirmation et la colonne
+// Nouveau fichier car : les deux entrées de « Relancer le suivi » face au 409 : la confirmation et la colonne
 // d'identité y sont simulées.
-// L5F-213 — « Relancer la cadence » a deux entrées (menu « ⋯ » de la fiche et
+// L5F-213 — « Relancer le suivi » a deux entrées (menu « ⋯ » de la fiche et
 // section Suivi commercial) : un 409 du serveur pose la MÊME question des deux
 // côtés (même texte, mêmes boutons, même suite). Réponses et corps = contrat
 // COMMITTÉ `apps/crm/contract_samples/lead_relance_initialiser.json`.
@@ -70,7 +70,7 @@ describe('L5F-213 — un 409 pose la même question depuis le menu et la section
     fireEvent.click(confirmer)
     await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenLastCalledWith(
       1, CONTRAT.corps_confirme, { suppressErrorToast: true }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Cadence relancée.'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Suivi relancé.'))
     await waitFor(() => expect(screen.queryByTestId('lf-relance-confirmation')).toBeNull())
   })
 
