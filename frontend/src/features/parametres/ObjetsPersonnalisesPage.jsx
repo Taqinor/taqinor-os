@@ -219,11 +219,11 @@ export default function ObjetsPersonnalisesPage() {
           <div className="mt-3 rounded-lg border border-dashed border-border p-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <Input className="min-w-[180px] flex-[2_1_180px]"
-                placeholder="Libellé de l'objet (ex. Registre de clés)"
+                placeholder="Nom (ex. Registre de clés)"
                 value={draftObjet.libelle}
                 onChange={(e) => setDraftObjet((d) => ({ ...d, libelle: e.target.value }))} />
               <Input className="min-w-[140px] flex-[1_1_140px]"
-                placeholder="Code (auto si vide)"
+                placeholder="Code (facultatif)"
                 value={draftObjet.code}
                 onChange={(e) => setDraftObjet((d) => ({ ...d, code: e.target.value }))} />
               <Input className="w-[90px]" placeholder="Icône"

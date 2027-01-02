@@ -48,6 +48,8 @@
     buckets:inconnu, date:texte, granularity:inconnu, period:inconnu, total:inconnu
 - frontend/src/api/automationApi.js :: proposeDraft -> /api/django/agent/actions/automation-draft
     action_type:inconnu, detail:texte, enabled:inconnu, id:inconnu, nom:inconnu, trigger_type:inconnu
+- frontend/src/api/automationApi.js :: simuler -> /api/django/automation/rules/<>/simuler
+    detail:texte, effets:inconnu, simulation:booleen
 - frontend/src/api/calepinageApi.js :: enregistrerFacteurCo2 -> /api/django/calepinage/parametres/facteur-co2
     complet:booleen, date:inconnu, source:inconnu, valeur_kg_kwh:inconnu
 - frontend/src/api/calepinageApi.js :: facteurCo2 -> /api/django/calepinage/parametres/facteur-co2
@@ -485,7 +487,7 @@
 - frontend/src/api/parametresApi.js :: saveEmailTemplates -> /api/django/parametres/email-templates/bulk
     detail:texte, results:inconnu
 - frontend/src/api/parametresApi.js :: saveStatuts -> /api/django/parametres/statuts/bulk
-    detail:texte, domaine:inconnu, results:inconnu
+    detail:texte, domaine:inconnu, results:inconnu, statuts:liste
 - frontend/src/api/parametresApi.js :: saveTranslationOverrides -> /api/django/parametres/traductions/bulk
     detail:texte, overrides:inconnu
 - frontend/src/api/portailApi.js :: consommation -> /api/django/portail/client/ma-consommation
@@ -984,6 +986,8 @@
     champs: action_config, action_type, action_type_display, approval_threshold, date_creation, date_modification, enabled, id, nom, ordre, requires_approval, trigger_config, trigger_type, trigger_type_display
     action_type ∈ {assign_record, create_activity, create_custom_record, create_sav_ticket, for_each, send_email, send_sms, send_whatsapp, server_action, set_field, wait}
     trigger_type ∈ {chantier_status, custom_record_saved, date_echeance_champ, demande_achat_approuvee, devis_accepted, dossier_echeance_depassee, facture_overdue, langue_changed, lead_stage_change, maintenance_due, projet_phase_change, projet_status_change, record_state_change, rfq_attribuee, stock_below_threshold, warranty_expiring, webhook_inbound}
+- frontend/src/api/automationApi.js :: getVersions -> /api/django/automation/rule-versions  [AutomationRuleVersionSerializer]
+    champs: auteur_username, date_creation, id, rule, snapshot, version
 - frontend/src/api/coreApi.js :: revoke -> /api/django/core/dashboards-partages/<>  [PartageDashboardSerializer]
     champs: actif, created_at, dashboard, expires_at, id, token, updated_at
 - frontend/src/api/coreApi.js :: updateLayout -> /api/django/core/dashboards/<>  [DashboardSerializer]

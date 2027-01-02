@@ -615,7 +615,7 @@ export default function ApiWebhooksSection() {
   const revokeKey = (k) => setPendingAction({
     severity: 'medium',
     title: `Désactiver la clé « ${k.label} » ?`,
-    description: 'La clé cessera immédiatement de fonctionner pour tout système externe qui l’utilise. Réversible (réactivable ensuite).',
+    description: 'La clé cessera immédiatement de fonctionner pour tout système externe qui l’utilise. Une clé désactivée ne se réactive pas : il faudra en créer une autre.',
     confirmLabel: 'Désactiver',
     run: async () => { try { await publicapiApi.revokeKey(k.id); loadAll() } catch (e) { toastErreurNonAffichee(e, 'Désactivation impossible.') } },
   })
