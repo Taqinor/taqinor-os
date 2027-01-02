@@ -12,6 +12,7 @@ vi.mock('../../api/crmApi', () => ({
   default: {
     logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
     updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 vi.mock('../../lib/toast', () => ({ toastSuccess: vi.fn(), toastError: vi.fn() }))

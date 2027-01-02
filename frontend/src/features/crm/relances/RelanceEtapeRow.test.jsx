@@ -1177,6 +1177,7 @@ function armerApiEmbarquee() {
   crmApi.getPanneauAppel = vi.fn(() => Promise.resolve({ data: PANNEAU_APPEL }))
   crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve({ data: { message: 'Texte simulé' } }))
   crmApi.updateLead = vi.fn(() => Promise.resolve({ data: { id: ETAPE_APPEL.lead, score: 51 } }))
+  crmApi.getLead = vi.fn(() => Promise.resolve({ data: {} }))
   crmApi.enregistrerPieceRecue = vi.fn(() => Promise.resolve({ data: { piece: 'facture' } }))
 }
 
@@ -1184,6 +1185,7 @@ function desarmerApiEmbarquee() {
   delete crmApi.getPanneauAppel
   delete crmApi.getRelanceEtapeMessage
   delete crmApi.updateLead
+  delete crmApi.getLead
   delete crmApi.enregistrerPieceRecue
   window.sessionStorage.clear()
 }

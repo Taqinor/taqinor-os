@@ -32,6 +32,7 @@ import { Badge, Button } from '../../../ui'
 import { toastInfo } from '../../../lib/toast'
 import crmApi from '../../../api/crmApi'
 import fieldLabels from '../workspace/fieldLabels'
+import { versionDe } from '../workspace/draftCore'
 import MessageVisiteDialog from './MessageVisiteDialog'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
@@ -212,7 +213,17 @@ export default function PanneauScriptAppel({
     setEnCours(entree.champ)
     setErreurs((e) => ({ ...e, [entree.champ]: '' }))
     Promise.resolve()
-      .then(() => crmApi.updateLead(leadId, { [entree.champ]: valeur, ...supplement }))
+      // La version lue de la fiche part avec la réponse : changée entre-temps,
+      // le serveur répond 409 et la saisie reste à l'écran.
+      .then(() => crmApi.getLead(leadId))
+      .then(({ data: fiche }) => {
+        const lue = versionDe(fiche)
+        return crmApi.updateLead(leadId, {
+          [entree.champ]: valeur,
+          ...supplement,
+          ...(lue == null ? {} : { lock_version: lue }),
+        })
+      })
       .then((r) => {
         const data = r?.data
         // Le score est recalculé par le serveur à chaque écriture de fiche
@@ -249,6 +260,8 @@ export default function PanneauScriptAppel({
         setErreurs((e) => ({
           ...e,
           [entree.champ]: messageErreurServeur(entree, donnees)
+            || (statutEcriture === 409 && donnees?.detail
+              && `« ${entree.libelle} » non enregistré : ${donnees.detail}`)
             || `« ${entree.libelle} » : la réponse n’a pas pu être enregistrée — réessayez.`,
         }))
       })
