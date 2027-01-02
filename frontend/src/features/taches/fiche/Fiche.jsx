@@ -493,7 +493,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     racineFiche.current?.querySelector('.fiche-champs')?.scrollIntoView?.({ block: 'start' })
   }
   const essentielle = async (suivant) => {
-    await ecrire(() => marquerEssentiel({ tache_id: id, essentielle: suivant }), 'essentielle')
+    await ecrire(() => marquerEssentiel({ tache_id: tache.id, essentielle: suivant }), 'essentielle')
   }
   const choisirProjet = (projetId) => { setOuvert(''); patcher({ projet_id: projetId }, 'projet') }
   const nouveauProjet = async (nom) => {

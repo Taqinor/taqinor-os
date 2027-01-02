@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Check, Star } from 'lucide-react'
+import { CalendarDays, Check, Star } from 'lucide-react'
 import { retenirApercu } from '../lib/fiche'
 import { heureMaroc } from '../../../lib/dateLocale'
 import { heure } from '../lib/textes'
@@ -201,7 +201,8 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
         aria-label={`${item.titre} · ${plage} · ${item.agenda}`}
         onClick={onBasculer}
       >
-        <b>{item.titre}</b>
+        {/* TT-113 — le calendrier dit « rendez-vous » sans la couleur (en Semaine, la case des tâches est masquée) */}
+        <b><CalendarDays className="i i-14 ag-rdv" aria-hidden="true" />{item.titre}</b>
         <small className="chiffres">{plage}</small>
         <span className="ag-agenda">{item.agenda}</span>
       </button>

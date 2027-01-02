@@ -58,6 +58,13 @@ afterEach(() => {
 })
 
 describe('TCH84 — fiche d\'une tâche', () => {
+  it('l\'étoile de la fiche envoie le numéro de la tâche, pas le texte de l\'adresse (400 sinon)', async () => {
+    const user = userEvent.setup()
+    monter({ id: String(tache.id) })
+    await user.click(await screen.findByRole('checkbox', { name: 'Essentielle : Devis Settat' }))
+    expect(api.marquerEssentiel).toHaveBeenCalledWith({ tache_id: tache.id, essentielle: false })
+  })
+
   it('montre Quand · Échéance · Projet · Priorité · Essentielle · Notes · Check-list de la tâche lue', async () => {
     const user = userEvent.setup()
     monter()

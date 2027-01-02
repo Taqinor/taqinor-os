@@ -586,13 +586,24 @@ describe('R2-063 — Un projet : l\'ordre des tâches d\'une étape (liste et ta
     expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Ordre changé')
   })
 
-  it('« Monter » de la première et « Descendre » de la dernière sont éteints', async () => {
+  it('TT-105 — au bord de son étape, ▲ ▼ passent la tâche dans l\'étape voisine (le seul chemin au téléphone)', async () => {
+    const vue = vueTrois()
+    vue.sections = [vue.sections[0], { ...vue.sections[0], id: 999, nom: 'Pose', taches: [{ ...vue.sections[0].taches[0], id: 30, titre: 'Poser les rails' }] }]
+    vue.sans_section = []
+    api.lireVueProjet.mockResolvedValue({ data: vue })
+    api.modifierTache.mockResolvedValue({ data: { geste_id: 5 } })
     monter()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await screen.findByRole('region', { name: 'Études' })
     await reorganiser(user)
+    // les deux vrais bords restent éteints ; une tâche seule dans son étape a ses flèches
     expect(screen.getByRole('button', { name: 'Monter « Devis Settat »' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Descendre « Appeler le client »' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Descendre « Poser les rails »' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Monter « Poser les rails » dans « Études »' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Descendre « Appeler le client » dans « Pose »' }))
+    expect(api.modifierTache).toHaveBeenCalledWith(22, expect.objectContaining({ section_id: 999 }))
+    expect(api.reordonnerTache).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('region', { name: 'Pose' })).getByText('Appeler le client')).toBeInTheDocument()
   })
 
   it('Annuler remet les voisines d\'avant ; un refus du serveur remet l\'ordre et le dit', async () => {

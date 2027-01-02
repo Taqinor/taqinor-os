@@ -323,6 +323,20 @@
 .tch .meta > span {
   display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
 }
+/* TT-108 — au téléphone : un titre et UNE petite ligne grise. Les noms (lien, projet, attente) se coupent par « … » ; à
+   partir de quatre mentions, la durée et les petites icônes se taisent (la fiche les dit). */
+.tch .meta-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) {
+  .tch .ligne .ligne-corps > .meta { flex-wrap: nowrap; column-gap: 10px; overflow-x: clip; min-width: 0; max-width: 100%; }
+  .tch .ligne .ligne-corps > .meta > span { flex: none; }
+  .tch .ligne .ligne-corps > .meta > span:has(> .meta-texte, > .projet-nom) { flex: 0 1 auto; min-width: 0; }
+  .tch .ligne .ligne-corps > .meta > :is(.fort, .alerte, .explique) { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* l'échéance ne se coupe que s'il n'y a pas de nom à couper avant elle */
+  .tch .ligne .ligne-corps > .meta:has(> span > :is(.meta-texte, .projet-nom)) > :is(.fort, .alerte, .explique) { flex: none; }
+  .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)) > :is(.meta-duree, .indice, .meta-repetee) { display: none; }
+  .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)):has(> span > .meta-texte) .projet-nom { display: none; } /* sa pastille reste */
+  .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)):has(> span > .meta-texte) > [data-p] { flex: none; }
+}
 .tch .meta .fort {
   color: var(--tch-texte); font-weight: 500;
 }
@@ -1428,7 +1442,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch button.garder { border: 0; }
 
 /* Feuille à crans : le corps défile, la poignée et l'en-tête restent */
-.tch .feuille-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 4px; }
+.tch .feuille-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-top: 4px; }
 .tch .feuille .poignee { background: none; border: 0; }
 /* Passe visuelle n° 26 — au clavier, l'anneau de la poignée entoure la barre seule, jamais la cible de 88 × 44 px qui
    déborde au-dessus de la feuille sur l'écran du dessous */

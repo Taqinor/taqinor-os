@@ -200,6 +200,7 @@
 .tch .ag-plus {
   position: absolute; right: 4px; bottom: 2px; font-size: var(--tch-taille-meta); font-weight: 700; color: var(--tch-texte-doux);
 }
+.tch svg.i.ag-rdv { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 .tch .ag-externe { text-align: left; cursor: default; }
 .tch button.ag-externe { cursor: pointer; }
 .tch .ag-agenda {

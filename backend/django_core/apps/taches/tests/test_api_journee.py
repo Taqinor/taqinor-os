@@ -975,6 +975,7 @@ class EssentielTests(_Base):
         rendu = self.etoile(t)
         self.assertEqual(set(rendu), set(exemple('tache_ecrite')))
         self.assertIsNotNone(rendu['geste_id'])
+        self.assertTrue(rendu['tache']['essentielle'])  # la fiche allume son étoile de cette réponse
         lig = self.ligne_de(t)
         self.assertTrue(lig.essentielle)
         self.assertTrue(lig.prevue_au_plan)

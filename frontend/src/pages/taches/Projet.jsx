@@ -780,6 +780,7 @@ export default function Projet() {
               racine={racine}
               reorganiser={reorganiser}
               onReordonner={reordonner}
+              onEtape={deplacerVersEtape}
               vue={vue}
               aujourdhui={aujourdhui}
               onTerminer={terminer}

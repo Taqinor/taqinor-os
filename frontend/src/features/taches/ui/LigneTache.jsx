@@ -229,7 +229,7 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
   // R2-018 — « 2 h » nu se lisait « à 2 h » : la durée porte son sablier (et « Durée : » pour la lecture d'écran)
   if (d && item.heure_debut) {
     puces.push(
-      <span key="duree" className="chiffres"><Hourglass className="i i-14" aria-hidden="true" /><span className="sr">Durée : </span>{d}</span>,
+      <span key="duree" className="meta-duree chiffres"><Hourglass className="i i-14" aria-hidden="true" /><span className="sr">Durée : </span>{d}</span>,
     )
   }
   // R2-028 — ce que la ligne ne montrait pas : une note, une check-list, un rappel (petites icônes discrètes, comme Things).
@@ -254,14 +254,14 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
   }
   if (item.lien?.libelle) {
     puces.push(
-      <span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span>{item.lien.libelle}</span>,
+      <span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span><span className="meta-texte">{item.lien.libelle}</span></span>,
     )
   }
-  if (item.recurrente) puces.push(<span key="rec"><Repeat className="i i-14" aria-hidden="true" /><span className="sr">Répétée</span></span>)
+  if (item.recurrente) puces.push(<span key="rec" className="meta-repetee"><Repeat className="i i-14" aria-hidden="true" /><span className="sr">Répétée</span></span>)
   if (item.bloquee_par?.titre) {
-    puces.push(<span key="bloc"><Hourglass className="i i-14" aria-hidden="true" />attend : {item.bloquee_par.titre}</span>)
+    puces.push(<span key="bloc"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">attend : {item.bloquee_par.titre}</span></span>)
   } else if (item.en_attente_de) {
-    puces.push(<span key="att"><Hourglass className="i i-14" aria-hidden="true" />En attente de : {item.en_attente_de}</span>)
+    puces.push(<span key="att"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">En attente de : {item.en_attente_de}</span></span>)
   }
   if (item.confidentielle) puces.push(<span key="conf"><Lock className="i i-14" aria-hidden="true" />Confidentielle</span>)
   // R2-018 — le nom du projet n'est pas répété sous un groupe qui le porte déjà en titre

@@ -24,6 +24,7 @@ from apps.taches.serializers import journee as formes_journee
 from apps.taches.serializers.corps import DATE, CorpsTaches, present, valeur
 from apps.taches.serializers.formes import TacheEcriteSerializer, charger_items, contexte
 from apps.taches.serializers.journee import PLAFOND_LIGNES
+from apps.taches.serializers.saisie import calculs_du_plan
 from apps.taches.services import journee as services
 from apps.taches.views.base import (
     PARSEURS, PERMISSIONS, corps, est_assistant, forme_echantillon, parametre, reponses)
@@ -380,7 +381,8 @@ class EssentielVue(APIView):
         with refus_en_400():
             ecrite = services.marquer_essentielle(request.user, corps_['tache_id'], corps_['essentielle'],
                                                   maintenant())
-        contexte_ = contexte(assistant=est_assistant(request))
+        contexte_ = contexte(assistant=est_assistant(request),
+                             calculs=calculs_du_plan(request.user, [ecrite['tache']]))
         return Response(TacheEcriteSerializer(ecrite, context=contexte_).data)
 
 
