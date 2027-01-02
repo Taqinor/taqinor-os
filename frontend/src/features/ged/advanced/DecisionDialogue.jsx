@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
   toast,
 } from '../../../ui'
 import { ChampCommentaire } from './ChampsGed.jsx'
 import { toastSiMuet } from '../listesGed'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* Dialogue d'approbation / rejet GED, partagé par les demandes d'approbation
    (ApprobationPage) et les dispositions de rétention (RetentionPage) : même
@@ -27,7 +28,7 @@ export default function DecisionDialogue({ decision, onClose, onDone, objet, app
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>{approuver ? `Approuver ${objet}` : `Rejeter ${objet}`}</DialogTitle>
         </DialogHeader>
@@ -43,7 +44,7 @@ export default function DecisionDialogue({ decision, onClose, onDone, objet, app
             {saving ? '…' : (approuver ? 'Approuver' : 'Rejeter')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

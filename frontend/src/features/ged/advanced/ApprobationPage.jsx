@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
   Label, Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Tabs, TabsList, TabsTrigger, TabsContent, StatusPill, MultiSelect,
   Card, CardContent, Badge, EmptyState,
@@ -24,6 +24,7 @@ import LiensASigner, { LiensASignerDialog } from './LiensASigner.jsx'
 import { bilanDuLot, liensDe } from './liensSignature'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    UX45 — Approbation & signature électronique.
@@ -494,7 +495,7 @@ function DemanderRevueDialog({ documents, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Demander une revue</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
@@ -504,7 +505,7 @@ function DemanderRevueDialog({ documents, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? 'Envoi…' : 'Envoyer'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -546,7 +547,7 @@ function ProlongerSignatureDialog({ demande, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Prolonger l’échéance</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
@@ -562,7 +563,7 @@ function ProlongerSignatureDialog({ demande, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? '…' : 'Prolonger'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -592,7 +593,7 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Demander une signature</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <ChampDocument documents={preselect ? [{ id: preselect.id, nom: preselect.nom }] : documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!preselect} />
@@ -609,7 +610,7 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? 'Création…' : 'Créer la demande'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -648,7 +649,7 @@ function GenererModeleDialog({ modele, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Générer depuis « {modele.nom} »</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
           Le modèle est fusionné et le PDF est déposé dans la GED (classement automatique).
@@ -668,7 +669,7 @@ function GenererModeleDialog({ modele, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={generer} disabled={saving}>{saving ? 'Génération…' : 'Générer'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -737,7 +738,7 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>
             {etape === 1 ? 'Nouveau circuit de signature' : 'Circuit créé : liens et champs'}
@@ -829,7 +830,7 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
             <Button onClick={onDone}>Terminer</Button>
           )}
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -977,7 +978,7 @@ function EnvoiMasseDialog({ modeles, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Nouvel envoi en masse</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <div>
@@ -1028,7 +1029,7 @@ function EnvoiMasseDialog({ modeles, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? 'Envoi…' : 'Lancer l’envoi'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, FileText } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
   Label, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   toast,
 } from '../../../ui'
@@ -12,6 +12,7 @@ import { errMessage, toutesLesPages } from './shared.js'
 import { ChampDescription, PiedFermer } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { toastSiMuet } from '../listesGed'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    PACT131 — Coffres-forts documentaires (GED8).
@@ -124,7 +125,7 @@ export default function CoffresPage() {
       )}
       {aSupprimer && (
         <Dialog open onOpenChange={(o) => !o && setASupprimer(null)}>
-          <DialogContent>
+          <ContenuFenetre>
             <DialogHeader><DialogTitle>Supprimer ce coffre ?</DialogTitle></DialogHeader>
             <p className="text-sm text-muted-foreground">
               Le coffre <strong>{aSupprimer.nom}</strong> sera supprimé. Un coffre
@@ -136,7 +137,7 @@ export default function CoffresPage() {
                 Supprimer le coffre
               </Button>
             </DialogFooter>
-          </DialogContent>
+          </ContenuFenetre>
         </Dialog>
       )}
     </>
@@ -230,7 +231,7 @@ function CoffreDocumentsDialog({ coffre, onClose }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Documents — {coffre.nom}</DialogTitle></DialogHeader>
         {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -243,7 +244,7 @@ function CoffreDocumentsDialog({ coffre, onClose }) {
           </ul>
         )}
         <PiedFermer onClose={onClose} />
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

@@ -2,10 +2,11 @@
 // fait : courriel parti, ou rien, et c'est alors au bureau d'envoyer le lien.
 import { Copy } from 'lucide-react'
 import {
-  Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, toast,
+  Button, Dialog, DialogFooter, DialogHeader, DialogTitle, Input, toast,
 } from '../../../ui'
 import { copierAdresse } from '../dureeLien'
 import { liensDe } from './liensSignature'
+import ContenuFenetre from '../ContenuFenetre'
 
 async function copier(lien) {
   if (await copierAdresse(lien)) toast.success('Lien de signature copié.')
@@ -48,11 +49,11 @@ export default function LiensASigner({ demande }) {
 export function LiensASignerDialog({ demande, titre, onClose }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>{titre}</DialogTitle></DialogHeader>
         <LiensASigner demande={demande} />
         <DialogFooter><Button variant="outline" onClick={onClose}>Terminer</Button></DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

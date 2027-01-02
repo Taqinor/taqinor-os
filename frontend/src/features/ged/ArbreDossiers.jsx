@@ -1,14 +1,40 @@
 // DT-47 — l'arbre des dossiers de l'armoire : il reste à l'écran, la recherche
 // et la liste des documents à côté de lui.
+import { useState } from 'react'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus } from 'lucide-react'
 import { Button, CarteContenu } from '../../ui'
 
-function Dossier({ node, ouvert, choisi, onChoisir }) {
+/** DT-48 — l'arbre est UN arrêt de Tab ; dedans : ↑ ↓ Début Fin passent d'un dossier
+    à l'autre, → ouvre ou descend, ← ferme ou remonte. Rend le dossier visé. */
+function viser(touche, visible, rang, expanded, basculer) {
+  const node = visible[rang]
+  const ouvert = node.hasChildren && expanded.has(node.id)
+  const parent = visible.slice(0, rang).findLast((n) => n.depth < node.depth)
+  switch (touche) {
+    case 'ArrowDown': return visible[rang + 1]
+    case 'ArrowUp': return visible[rang - 1]
+    case 'Home': return visible[0]
+    case 'End': return visible.at(-1)
+    case 'ArrowRight':
+      if (ouvert) return visible[rang + 1]
+      if (node.hasChildren) basculer(node.id)
+      return node
+    case 'ArrowLeft':
+      if (!ouvert) return parent
+      basculer(node.id)
+      return node
+    default: return null
+  }
+}
+
+function Dossier({ node, ouvert, choisi, atteint, onChoisir, onFocus }) {
   const Icone = node.hasChildren && ouvert ? FolderOpen : Folder
   const Fleche = ouvert ? ChevronDown : ChevronRight
   return (
-    <li role="treeitem" aria-expanded={node.hasChildren ? ouvert : undefined} aria-selected={choisi}>
-      <button type="button"
+    <li role="none">
+      <button type="button" role="treeitem" aria-level={node.depth + 1} aria-selected={choisi}
+        aria-expanded={node.hasChildren ? ouvert : undefined}
+        tabIndex={atteint ? 0 : -1} data-dossier={node.id} onFocus={onFocus}
         className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-sm hover:bg-muted${choisi ? ' bg-muted font-medium' : ''}`}
         style={{ paddingInlineStart: `${node.depth * 16 + 6}px` }}
         onClick={() => onChoisir(node)}>
@@ -22,7 +48,16 @@ function Dossier({ node, ouvert, choisi, onChoisir }) {
   )
 }
 
-export default function ArbreDossiers({ visible, total, expanded, selected, peutRanger, onChoisir, onCreer }) {
+export default function ArbreDossiers({ visible, total, expanded, selected, peutRanger, onChoisir, onBasculer, onCreer }) {
+  const [courant, setCourant] = useState(null)
+  const atteint = [courant, selected?.id].find((id) => visible.some((n) => n.id === id)) ?? visible[0]?.id
+  const auClavier = (e) => {
+    const rang = visible.findIndex((n) => String(n.id) === e.target.dataset.dossier)
+    const vise = rang >= 0 && viser(e.key, visible, rang, expanded, onBasculer)
+    if (!vise) return
+    e.preventDefault()
+    e.currentTarget.querySelector(`[data-dossier="${vise.id}"]`)?.focus()
+  }
   return (
     <CarteContenu contenu="p-2" classe="order-last md:order-none">
       <div className="mb-2 flex items-center gap-1 px-1">
@@ -44,9 +79,10 @@ export default function ArbreDossiers({ visible, total, expanded, selected, peut
           )}
         </div>
       ) : (
-        <ul className="flex flex-col" role="tree" aria-label="Dossiers">
+        <ul className="flex flex-col" role="tree" aria-label="Dossiers" onKeyDown={auClavier}>
           {visible.map((node) => (
-            <Dossier key={node.id} node={node} ouvert={expanded.has(node.id)} choisi={selected?.id === node.id} onChoisir={onChoisir} />
+            <Dossier key={node.id} node={node} ouvert={expanded.has(node.id)} choisi={selected?.id === node.id}
+              atteint={atteint === node.id} onFocus={() => setCourant(node.id)} onChoisir={onChoisir} />
           ))}
         </ul>
       )}

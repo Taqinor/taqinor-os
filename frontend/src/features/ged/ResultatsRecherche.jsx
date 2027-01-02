@@ -23,7 +23,7 @@ function LienFiche({ origine }) {
   if (!route || !dansRouteur) return null
   return (
     <Button size="sm" variant="outline" className="max-md:min-h-11" asChild>
-      <Link to={route(origine.id)} aria-label={`Ouvrir ${origine.libelle}`}>
+      <Link to={route(origine.id)} aria-label={`Ouvrir la fiche : ${origine.libelle}`}>
         <span className="md:hidden">Fiche</span><span className="max-md:hidden">Ouvrir la fiche</span>
       </Link>
     </Button>
@@ -37,15 +37,16 @@ function Trouvee({ piece: p, onOuvrir, onPartager }) {
       <span className="text-xs text-muted-foreground">{provenanceTrouvee(p)}</span>
     </>
   )
+  const dit = [p.nom, provenanceTrouvee(p)].filter(Boolean).join(', ') // d'où elle vient s'entend aussi
   const forme = 'grid min-w-0 flex-1 basis-40 content-center text-left hover:underline'
   return (
     <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
       <Vignette source={p.source} id={p.id} mime={p.mime} />
       {onOuvrir
-        ? <button type="button" aria-label={p.nom} className={forme} onClick={onOuvrir}>{contenu}</button>
-        : <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={p.nom} className={forme}>{contenu}</a>}
+        ? <button type="button" aria-label={dit} className={forme} onClick={onOuvrir}>{contenu}</button>
+        : <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={dit} className={forme}>{contenu}</a>}
       {onPartager && (
-        <Button type="button" size="sm" variant="outline" aria-label={`Partager ${p.nom}`} onClick={onPartager}>
+        <Button type="button" size="sm" variant="outline" className="max-md:min-w-11" aria-label={`Partager ${p.nom}`} onClick={onPartager}>
           <Share2 aria-hidden="true" /> <span className="max-md:hidden">Partager</span>
         </Button>
       )}

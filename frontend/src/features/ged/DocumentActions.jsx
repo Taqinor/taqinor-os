@@ -63,7 +63,7 @@ export default function DocumentActions({ doc, gestes, peutGerer }) {
         <Download className="size-4" aria-hidden="true" /> Télécharger
       </Button>
       <MenuActionsLigne declencheur={
-        <Button size="sm" variant="ghost" aria-label={`Plus d'actions pour ${doc.nom}`}>
+        <Button size="sm" variant="ghost" className="max-md:min-w-11" aria-label={`Plus d'actions pour ${doc.nom}`}>
           <MoreVertical className="size-4" aria-hidden="true" />
         </Button>
       }>

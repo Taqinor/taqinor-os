@@ -59,11 +59,11 @@ describe('GedSearch — ce que la recherche trouve', () => {
     await chercher('benzorgati')
     expect(await screen.findByText('2 pièces trouvées pour « benzorgati »')).toBeInTheDocument()
     expect(screen.getByText(/jointe : lead Benzorgati/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ouvrir lead Benzorgati' })).toHaveAttribute('href', '/crm/leads?lead=7')
-    await userEvent.click(screen.getByRole('button', { name: 'FAC-202701-0007.pdf' }))
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche : lead Benzorgati' })).toHaveAttribute('href', '/crm/leads?lead=7')
+    await userEvent.click(screen.getByRole('button', { name: /^FAC-202701-0007.pdf, / }))
     expect(onOpenDocument).toHaveBeenCalledWith({ id: 2, nom: 'FAC-202701-0007.pdf' }, [{ id: 2, nom: 'FAC-202701-0007.pdf' }])
-    await userEvent.click(screen.getByRole('button', { name: 'facade.jpg' }))
-    expect(await screen.findByRole('img', { name: 'facade.jpg' })).toHaveAttribute('src', '/x/9')
+    await userEvent.click(screen.getByRole('button', { name: /^facade.jpg, / }))
+    expect(await screen.findByRole('img', { name: /^facade.jpg, / })).toHaveAttribute('src', '/x/9')
   })
 
   it('MQ-6 — un document trouvé se partage de la ligne, par ceux qui envoient des liens', async () => {

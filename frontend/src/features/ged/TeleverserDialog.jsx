@@ -9,10 +9,11 @@ import { nomPropose } from '../../lib/nomParlant'
 import { documentDejaLa } from './dejaLa'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Button, Dialog, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
 } from '../../ui'
 import { buildFolderTree, flattenVisible } from './tree.js'
+import ContenuFenetre from './ContenuFenetre'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const alleger = (file) => photoAEnvoyer(file, MAX_SIZE)
@@ -69,7 +70,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier, children }) {
     <form onSubmit={submit} className="grid gap-3">
       {children}
       <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp" multiple
-        maxSize={MAX_SIZE} allegees disabled={envois.enCours} onChoix={choisir} />
+        maxSize={MAX_SIZE} allegees aria-label="Fichiers à téléverser" tabIndex={-1} disabled={envois.enCours} onChoix={choisir} />
       {refus.map(({ file, error }) => <p key={file.name} role="alert" className="text-sm text-destructive">{error}</p>)}
       {choix.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -78,7 +79,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier, children }) {
         </p>
       )}
       {choix.length <= 1 && (
-        <Input aria-label="Nom du document"
+        <Input aria-label="Nom du document" className="max-md:min-h-11"
           placeholder="Nom du document (par défaut : nom du fichier)"
           value={nom} onChange={(e) => setNom(e.target.value)} />
       )}
@@ -111,7 +112,7 @@ export default function TeleverserDialog({ open, onOpenChange, folder, folders =
   const dossier = folder ?? choisi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Téléverser des documents</DialogTitle>
           <DialogDescription>{folder ? `Dans le dossier « ${folder.nom} ».` : 'PDF ou photo, 10 Mo au plus par fichier.'}</DialogDescription>
@@ -120,7 +121,7 @@ export default function TeleverserDialog({ open, onOpenChange, folder, folders =
         <Formulaire folder={dossier} onUploaded={onUploaded} fermer={() => onOpenChange(false)} onRelier={onRelier}>
           {folder ? null : <ChoixDossier folders={folders} folder={choisi} onChoisir={setChoisi} />}
         </Formulaire>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
