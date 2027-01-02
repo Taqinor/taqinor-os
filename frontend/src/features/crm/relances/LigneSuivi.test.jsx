@@ -419,17 +419,23 @@ describe('LigneSuivi — l’arabe reste isolé', () => {
 const bouton = (nom) => screen.getByRole('button', { name: nom })
 const phraseDeLigne = () => bouton('Appel de suivi')
 
-describe('LigneSuivi — R2 la note d’un report, une seule fois', () => {
-  const note = 'Rappeler après la paie'
+describe('LigneSuivi — R2 la note d’un report, une seule fois et entière', () => {
+  const courte = 'Rappeler après la paie'
+  const longue = `Le client attend la réponse de sa banque pour le crédit, ${'puis il rappelle son frère. '.repeat(20)}`.slice(0, 499).trimEnd()
+  // Le serveur coupe la phrase à 68 signes : elle ne doit jamais remplacer la note.
+  const coupee = (note) => ({ code: 'note', texte: `Note du report : « ${note.slice(0, 68)}… »` })
   it.each([
-    ['la phrase servie la dit', { code: 'note', texte: `Note du report : « ${note} »` }, `Note du report : « ${note} »`],
-    ['une autre phrase passe devant', { code: 'remarque', texte: 'Remarque du responsable : « Voir le toit »' }, note],
-    ['aucune phrase servie', undefined, note],
-  ])('%s', (_cas, phrase, attendu) => {
+    ['courte, la phrase servie la dit', courte, { code: 'note', texte: `Note du report : « ${courte} »` }],
+    ['courte, une autre phrase passe devant', courte, { code: 'remarque', texte: 'Remarque du responsable : « Voir le toit »' }],
+    ['courte, aucune phrase servie', courte, undefined],
+    ['de plus de 70 signes, coupée dans la phrase servie', longue.slice(0, 120), coupee(longue)],
+    ['de 499 signes, coupée dans la phrase servie', longue, coupee(longue)],
+  ])('%s', (_cas, note, phrase) => {
     monter({ id: 43, note, phrase, nb_reports: 1 }, { showStatut: true })
     fireEvent.click(phraseDeLigne())
-    expect(within(screen.getByTestId('ligne-depliee')).getByText(attendu)).toBeInTheDocument()
+    expect(within(screen.getByTestId('ligne-depliee')).getByText(`Note du report : « ${note} »`)).toBeInTheDocument()
     expect(ligne().textContent.split(note)).toHaveLength(2)
+    expect(ligne().textContent.split('Note du report')).toHaveLength(2)
   })
 })
 

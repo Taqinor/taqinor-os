@@ -598,7 +598,7 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
   it('L5S-152 la note servie se relit sur la ligne', () => {
     monter({ note: 'Voir le toit' })
     fireEvent.click(document.querySelector('.cs-ligne__phrase'))
-    expect(screen.getByText('Voir le toit')).toBeInTheDocument()
+    expect(screen.getByText('Note du report : « Voir le toit »')).toBeInTheDocument()
   })
 })
 
