@@ -58,7 +58,7 @@ export const libelleAction = (regle) => ACTIONS.find((a) => a.key === regle.acti
 export const NOMS_FICHES = {
   'crm.lead': 'Lead',
   'ventes.devis': 'Devis',
-  'ventes.facture': 'Facture',
+  'facturation.facture': 'Facture',
   'installations.installation': 'Chantier',
   'sav.ticket': 'Ticket SAV',
   'sav.equipement': 'Équipement',
@@ -69,7 +69,7 @@ const FICHE_DU_DECLENCHEUR = {
   lead_stage_change: 'crm.lead',
   devis_accepted: 'ventes.devis',
   chantier_status: 'installations.installation',
-  facture_overdue: 'ventes.facture',
+  facture_overdue: 'facturation.facture',
   warranty_expiring: 'sav.equipement',
   maintenance_due: 'sav.contratmaintenance',
   stock_below_threshold: 'stock.produit',
@@ -109,9 +109,17 @@ export const CHAMPS_MODIFIABLES = {
   ],
 }
 
-/** Les actions à proposer : « Mettre à jour un champ » seulement s'il y a un champ. */
+// Seules ces fiches ont une personne responsable (actions.py, champ_assignation).
+export const FICHES_ASSIGNABLES = ['crm.lead', 'installations.installation', 'sav.ticket']
+
+/** Une action sans effet sur cette fiche ne se propose pas. */
+const possible = (action, fiche) => {
+  if (action === 'set_field') return Boolean(CHAMPS_MODIFIABLES[fiche])
+  if (action === 'assign_record') return !fiche || FICHES_ASSIGNABLES.includes(fiche)
+  return true
+}
 export const actionsProposees = (fiche, actuelle) => ACTIONS.filter(
-  (a) => a.key !== 'set_field' || CHAMPS_MODIFIABLES[fiche] || actuelle === 'set_field')
+  (a) => a.key === actuelle || possible(a.key, fiche))
 
 const vide = (v) => v == null || String(v).trim() === ''
 

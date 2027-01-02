@@ -142,6 +142,12 @@ def _decrire_set_field(source, instance, company, context):
 def _decrire_assign(source, instance, company, context):
     cfg = source.action_config or {}
     user_id = cfg.get('user_id')
+    from .actions import champ_assignation
+    if user_id and champ_assignation(instance) is None:
+        return _effet(
+            source.action_type,
+            "Cette fiche n'a pas de responsable : rien ne changerait.",
+            user_id=user_id, statut_prevu='noop')
     return _effet(
         source.action_type,
         f"L'enregistrement serait assigné à l'utilisateur {user_id}."

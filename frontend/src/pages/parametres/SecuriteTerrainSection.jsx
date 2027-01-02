@@ -178,25 +178,25 @@ export default function SecuriteTerrainSection() {
           <SectionTitle label="Services optionnels"
             icon={<><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 8v4l3 3"/></>} />
           <p className="mb-3 text-[11.5px] text-muted-foreground">
-            Champ vide : le service est éteint. Le n° de série se tape alors à
-            la main, les mémos vocaux ne sont pas mis par écrit, et les photos
-            ne sont pas contrôlées automatiquement.
+            Ces services ne sont pas encore branchés : remplir un champ
+            n’allume rien. Le n° de série se tape à la main, les mémos vocaux
+            ne sont pas mis par écrit et les photos ne sont pas contrôlées.
           </p>
           <div className="grid max-w-xl gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Lecture du n° de série sur photo
               <ChampLigne {...reglage('ocr_serie_provider', 'Fournisseur OCR')}
-                placeholder="vide = désactivé" />
+                placeholder="Nom du fournisseur" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Mise par écrit des mémos vocaux
               <ChampLigne {...reglage('transcription_provider', 'Fournisseur de transcription')}
-                placeholder="vide = désactivé" />
+                placeholder="Nom du fournisseur" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Contrôle automatique des photos
               <ChampLigne {...reglage('photo_qa_provider', 'Fournisseur QA photo')}
-                placeholder="vide = désactivé" />
+                placeholder="Nom du fournisseur" />
             </label>
           </div>
       </CarteSection>

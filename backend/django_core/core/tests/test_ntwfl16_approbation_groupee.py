@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from authentication.models import Company, CustomUser
 from testkit.base import TenantAPITestCase
+from testkit.factories import UserFactory
 
 from core import workflow
 from core.models import (
@@ -222,6 +223,29 @@ class ApprobationGroupeeApiTests(TenantAPITestCase):
                 statut=WorkflowStepInstance.STATUT_APPROUVE,
                 commentaire='OK lot').count(),
             len(steps))
+
+    def test_ni_avant_son_tour_ni_la_sienne(self):
+        """ASEC98 / ASEC100."""
+        from unittest import mock
+        (etape1,) = self._steps(self.company, 'api-tour', nb=1)
+        etape2 = etape1.instance.step_instances.get(ordre=2)
+        admin = UserFactory(
+            company=self.company, role_legacy=CustomUser.ROLE_ADMIN)
+        with self.assertRaises(ValueError):
+            workflow.decide_step(
+                etape2, approve=False,
+                user=admin)
+        client = self.client_as(admin)
+        r = client.post(URL_MASSE, {'step_ids': [etape2.pk]}, format='json')
+        self.assertEqual(r.json()['approuves'], [], r.content)
+        self.assertIn('tour', r.json()['exclusions'][0]['motif'])
+        with mock.patch('core.workflow.passe_outre.est_directeur',
+                        return_value=True):
+            etape1.instance.demandeur = admin
+            etape1.instance.save()
+            r = client.post(URL_MASSE, {'step_ids': [etape1.pk]}, format='json')
+        self.assertEqual(r.json()['approuves'], [], r.content)
+        self.assertIn('seule', r.json()['exclusions'][0]['motif'])
 
     def test_etape_dune_autre_societe_introuvable(self):
         autres = self._steps(self.other_company, 'api-autre')

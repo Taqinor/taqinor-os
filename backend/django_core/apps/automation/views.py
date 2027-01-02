@@ -8,6 +8,7 @@
 Tout est scopé à la société (TenantMixin) ; la société et l'acteur sont posés
 côté serveur, jamais lus du corps de requête.
 """
+import json
 
 from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
@@ -18,17 +19,19 @@ from rest_framework import filters, serializers as drf_serializers, status, view
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
+from core import passe_outre
 from core.champs_stricts import ChaineStricte, EntierStrict, entier_ou_400
 from core.conflit_etat import ConflitEtat
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 
-from . import engine, services
+from . import engine, sa_demande, services
 from .actions import ACTIONS_INDISPONIBLES, set_field_champs_autorises
 from .models import (
     ActionType, ApprovalDelegation, ApprovalRequest, ApprovalRequestType,
@@ -69,6 +72,31 @@ def _rule_ou_400(params):
 
 _STATUS = OpenApiParameter('status', OpenApiTypes.STR, required=False)
 _SANS_CORPS = extend_schema(request=None)
+
+
+def _reponse_de_decision(vue, demande, demandeur_id, approuvee, decider):
+    """Décide par les routes directes, sous la garde de la boîte : sur SA
+    demande, le Directeur écrit pourquoi (H7)."""
+    user = vue.request.user
+    la_sienne = (demande.status == demande.Status.PENDING
+                 and demandeur_id == user.pk
+                 and passe_outre.est_directeur(user))
+    try:
+        if la_sienne:
+            sa_demande.exiger_accord(vue.request, user)
+        decider()
+    except (services.DecisionInterdite, engine.SodViolation) as exc:
+        return Response({'detail': str(exc)}, status=403)
+    except (services.DecisionError, services.ApprovalError,
+            sa_demande.MotifRequis) as exc:
+        return Response({'detail': str(exc)}, status=400)
+    if la_sienne:
+        sa_demande.tracer_decision(demande, approuvee, vue.request, user)
+    return Response(vue.get_serializer(demande).data)
+
+
+class MotifDecisionSerializer(drf_serializers.Serializer):
+    motif = drf_serializers.CharField(required=False, allow_blank=True)
 
 
 class NoteDecisionSerializer(drf_serializers.Serializer):
@@ -478,7 +506,8 @@ class AutomationApprovalViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(status=status)
         return qs
 
-    @extend_schema(request=None, responses=AutomationApprovalSerializer)
+    @extend_schema(request=MotifDecisionSerializer,
+                   responses=AutomationApprovalSerializer)
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         """Approuve une approbation en attente et relance l'action différée."""
@@ -487,18 +516,18 @@ class AutomationApprovalViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     def _decider(self, *, approve):
         """APAR17 — approve/reject passent par LE service de décision
         (verrou ``select_for_update``, palier + SOD YEVNT11/APAR46,
-        ``run_approved`` après commit) : plus de copie divergente ici."""
+        ``run_approved`` après commit) : plus de copie divergente ici. H11 :
+        le motif reçu est gardé avec la décision."""
         approval = self.get_object()
-        try:
-            services.decider_approval(
-                approval, approve=approve, user=self.request.user)
-        except services.DecisionError as exc:
-            return Response({'detail': str(exc)}, status=400)
-        except services.DecisionInterdite as exc:
-            return Response({'detail': str(exc)}, status=403)
-        return Response(self.get_serializer(approval).data)
+        motif = str(self.request.data.get('motif') or '')
+        return _reponse_de_decision(
+            self, approval, approval.requested_by_id, approve,
+            lambda: services.decider_approval(
+                approval, approve=approve, user=self.request.user,
+                motif=motif or passe_outre.motif_ecrit(self.request)))
 
-    @extend_schema(request=None, responses=AutomationApprovalSerializer)
+    @extend_schema(request=MotifDecisionSerializer,
+                   responses=AutomationApprovalSerializer)
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         """Rejette une approbation en attente : l'action n'est jamais lancée."""
@@ -667,60 +696,53 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
         payload = request.data.get('payload') or {}
         if hasattr(payload, 'dict'):  # QueryDict (multipart) -> dict
             payload = payload.dict()
+        if isinstance(payload, str):  # envoi avec un fichier : objet en texte
+            try:
+                payload = json.loads(payload)
+            except ValueError:
+                payload = None
         if not isinstance(payload, dict):
             return Response(
                 {'payload': ['Objet attendu.']},
                 status=status.HTTP_400_BAD_REQUEST)
         file = request.FILES.get('file')
         try:
-            req = services.submit_request(
-                request_type=req_type, demandeur=request.user,
-                company=company, payload=payload,
-                has_attachment=bool(file))
+            # Un fichier refusé ne laisse pas une demande sans sa pièce.
+            with transaction.atomic():
+                req = services.submit_request(
+                    request_type=req_type, demandeur=request.user,
+                    company=company, payload=payload,
+                    has_attachment=bool(file))
+                if file:
+                    services.attach_file(
+                        req, file, user=request.user, company=company)
         except services.ApprovalError as exc:
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        if file:
-            try:
-                services.attach_file(
-                    req, file, user=request.user, company=company)
-            except services.ApprovalError as exc:
-                return Response(
-                    {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
         return Response(
             self.get_serializer(req).data, status=status.HTTP_201_CREATED)
+
+    def _decider(self, *, approve):
+        req = self.get_object()
+        note = self.request.data.get('note', '') or ''
+        return _reponse_de_decision(
+            self, req, req.demandeur_id, approve,
+            lambda: services.decide_request(
+                req, decider=self.request.user, approve=approve,
+                note=note or passe_outre.motif_ecrit(self.request)))
 
     @extend_schema(request=NoteDecisionSerializer,
                    responses=ApprovalRequestSerializer)
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
-        req = self.get_object()
-        try:
-            services.decide_request(
-                req, decider=request.user, approve=True,
-                note=request.data.get('note', '') or '')
-        except engine.SodViolation as exc:
-            return Response({'detail': str(exc)}, status=403)
-        except services.ApprovalError as exc:
-            return Response({'detail': str(exc)}, status=400)
-        return Response(self.get_serializer(req).data)
+        return self._decider(approve=True)
 
     @extend_schema(request=NoteDecisionSerializer,
                    responses=ApprovalRequestSerializer)
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
-        req = self.get_object()
-        try:
-            services.decide_request(
-                req, decider=request.user, approve=False,
-                note=request.data.get('note', '') or '')
-        except engine.SodViolation as exc:
-            return Response({'detail': str(exc)}, status=403)
-        except services.ApprovalError as exc:
-            return Response({'detail': str(exc)}, status=400)
-        return Response(self.get_serializer(req).data)
+        return self._decider(approve=False)
 
     @extend_schema(request=DemandeInfoSerializer,
                    responses=ApprovalRequestSerializer)
@@ -733,6 +755,8 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             services.request_more_info(
                 req, user=request.user,
                 motif=request.data.get('motif', '') or '')
+        except services.DecisionInterdite as exc:
+            return Response({'detail': str(exc)}, status=403)
         except services.ApprovalError as exc:
             return Response({'detail': str(exc)}, status=400)
         return Response(self.get_serializer(req).data)
@@ -753,11 +777,28 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(req).data)
 
 
+def _peut_deleguer_pour(user, delegant_id):
+    """L5 (H5) — une suppléance donne le pouvoir du délégant : la posent, la
+    changent et la retirent lui-même ou un administrateur. Un responsable qui
+    la posait pour un tiers faisait approuver sa propre demande par un
+    complice."""
+    return (delegant_id == user.pk
+            or getattr(user, 'menu_tier', None) == 'admin')
+
+
+class _DelegantOuAdmin(BasePermission):
+    """Le suppléant et les autres ne font que lire une délégation."""
+
+    message = 'Seul le délégant ou un administrateur peut la modifier.'
+
+    def has_object_permission(self, request, view, obj):
+        return _peut_deleguer_pour(request.user, obj.delegant_id)
+
+
 class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     """Délégations d'approbation (XKB3). Un employé gère ses propres
-    délégations (délégant = lui-même) ; un admin/responsable peut en créer
-    pour un tiers, mais un responsable ni à la place du Directeur, ni à son
-    propre profit."""
+    délégations (délégant = lui-même) ; un administrateur peut en créer
+    pour un tiers."""
     queryset = ApprovalDelegation.objects.select_related(
         'delegant', 'suppleant').all()
     serializer_class = ApprovalDelegationSerializer
@@ -766,6 +807,8 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     ordering_fields = ['date_debut', 'date_fin']
 
     def get_permissions(self):
+        if self.action in ('update', 'partial_update', 'destroy'):
+            return [IsAnyRole(), _DelegantOuAdmin()]
         return [IsAnyRole()]
 
     def get_queryset(self):
@@ -777,54 +820,45 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.filter(Q(delegant=user) | Q(suppleant=user))
         return qs
 
-    @transaction.atomic
+    def _exiger_absent(self, delegant_id):
+        if not _peut_deleguer_pour(self.request.user, delegant_id):
+            raise PermissionDenied(
+                'Seule cette personne ou un administrateur peut choisir '
+                'son suppléant.')
+
     def perform_create(self, serializer):
         user = self.request.user
-        # Un palier limité ne peut déléguer que POUR LUI-MÊME (jamais au nom
-        # d'un tiers) ; l'admin/responsable peut poser `delegant` librement.
-        if getattr(user, 'menu_tier', None) not in ('admin', 'responsable'):
-            serializer.save(company=user.company, delegant=user)
-        else:
-            delegant = serializer.validated_data.get('delegant') or user  # AERR153
-            if delegant != user and not user.is_admin_role and (
-                    delegant.is_admin_role
-                    or serializer.validated_data.get('suppleant') == user):
-                raise PermissionDenied(
-                    'Vous ne pouvez ni déléguer à la place du Directeur, ni '
-                    'vous donner vous-même la délégation de quelqu’un.')
-            serializer.save(company=user.company, delegant=delegant)
-        delegation = serializer.instance
-        services.journaliser_delegation(
-            user, delegation, 'créé',
-            new=services.resume_delegation(delegation))
+        # Chacun délègue POUR LUI-MÊME ; seul un administrateur pose
+        # `delegant` librement. Un tiers est refusé, jamais ramené à soi.
+        delegant = serializer.validated_data.get('delegant') or user  # AERR153
+        self._exiger_absent(delegant.pk)
+        with transaction.atomic():
+            ligne = serializer.save(company=user.company, delegant=delegant)
+            services.journaliser_delegation(
+                user, ligne, 'créé', new=services.resume_delegation(ligne))
+        services.prevenir_suppleant_nomme(ligne, par=user)
 
-    def _exiger_le_delegant(self, delegation):
-        """Le remplaçant ne prolonge ni ne transfère le droit reçu."""
-        user = self.request.user
-        if delegation.delegant_id != user.pk and not user.is_admin_role:
-            raise PermissionDenied(
-                'Seule la personne remplacée, ou le Directeur, peut changer '
-                'cette délégation.')
-
-    @transaction.atomic
     def perform_update(self, serializer):
-        self._exiger_le_delegant(serializer.instance)
-
-        def etat(d):
+        def nomination(d):
             return d.delegant_id, d.suppleant_id, d.date_debut, d.date_fin
 
-        delegation = serializer.instance
-        etat_avant, avant = etat(delegation), services.resume_delegation(delegation)
-        super().perform_update(serializer)
-        delegation = serializer.instance
-        if etat(delegation) != etat_avant:
-            services.journaliser_delegation(
-                self.request.user, delegation, 'modifié',
-                old=avant, new=services.resume_delegation(delegation))
+        # La ligne ne se retourne pas vers un autre absent.
+        self._exiger_absent(serializer.validated_data.get(
+            'delegant', serializer.instance.delegant).pk)
+        etat = nomination(serializer.instance)
+        avant = services.resume_delegation(serializer.instance)
+        with transaction.atomic():
+            ligne = serializer.save()
+            change = nomination(ligne) != etat
+            if change:
+                services.journaliser_delegation(
+                    self.request.user, ligne, 'modifié',
+                    old=avant, new=services.resume_delegation(ligne))
+        if change:
+            services.prevenir_suppleant_nomme(ligne, par=self.request.user)
 
     @transaction.atomic
     def perform_destroy(self, instance):
-        self._exiger_le_delegant(instance)
         services.journaliser_delegation(
             self.request.user, instance, 'supprimé',
             old=services.resume_delegation(instance))

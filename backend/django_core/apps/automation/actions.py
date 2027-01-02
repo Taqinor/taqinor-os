@@ -583,17 +583,19 @@ def _create_activity(rule, instance, company, context, user):
     return Status.NOOP, 'Aucun chatter pour ce modèle : activité ignorée.'
 
 
+def champ_assignation(instance):
+    """Le champ qui porte la personne responsable, ``None`` sans un tel champ."""
+    return next((c for c in ('owner', 'technicien_responsable')
+                 if _has_field(instance, c)), None)
+
+
 def _assign_record(rule, instance, company, context, user):
     """Assigne l'enregistrement à un utilisateur via son champ d'assignation
     naturel (owner / technicien_responsable). No-op si absent."""
     user_id = (rule.action_config or {}).get('user_id')
     if not user_id:
         return Status.NOOP, "Aucun utilisateur cible : assignation ignorée."
-    field = None
-    for cand in ('owner', 'technicien_responsable'):
-        if _has_field(instance, cand):
-            field = cand
-            break
+    field = champ_assignation(instance)
     if field is None:
         return Status.NOOP, "Modèle non assignable : assignation ignorée."
     try:

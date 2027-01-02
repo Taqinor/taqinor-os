@@ -431,28 +431,28 @@ etape('PF4.4-ADRG144-badges', ['ADRG144'], async ({ page, suivi, testInfo }) => 
       await calme(s.p)
       console.log(`[ADRG144] ${passe}${c.nomRole} /apps : ${J(s.reseau)}`)
       expect(appels(s.reseau, KPI), `${passe}${c.nomRole} : aucun appel reporting/reports/kpi-federes/`).toEqual([])
-      await expect(s.p.locator('.home-menu-tile-badge'), `${passe}${c.nomRole} : tuiles sans badge`).toHaveCount(0)
+      await expect(s.p.locator('.home-menu-tile-compte').filter({ hasText: /kWc|DH|%/ }), `${passe}${c.nomRole} : aucun chiffre de société sur une tuile`).toHaveCount(0)
       expect(refus(s.reseau), `${passe}${c.nomRole} /apps : aucune réponse refusée (aucune 403)`).toEqual([])
     }
   }
-  // Directeur : badges lus (200) et posés sur les tuiles de leurs apps.
+  // Directeur (L5 accueil, H2) : les chiffres des tuiles viennent de `a-traiter`, jamais de `kpi-federes`.
   const d = await ecranDe(page, suivi, testInfo, di)
+  const TUILES = { relances_retard: 'crm', visites: 'visites', taches: 'taches', approbations: 'approbations' }
   for (const passe of PASSES) {
-    const lu = reponse(d.p, KPI, 'GET', (u) => u.searchParams.get('vue') === 'badges')
+    d.reseau.length = 0
+    const lu = reponse(d.p, /^\/reporting\/a-traiter\/$/)
     await charger(d, '/apps', passe)
     const rep = await lu
-    expect(rep.status(), `${passe}Directeur : badges lus`).toBe(200)
-    const badges = ((await rep.json())?.badges || []).filter((b) => b?.app && typeof b.valeur === 'number')
+    expect(rep.status(), `${passe}Directeur : a-traiter lu`).toBe(200)
+    const lignes = (await rep.json()).lignes
     await expect(d.p.locator('.home-menu-cell').first(), `${passe}Directeur /apps : tuiles rendues`).toBeVisible(V)
-    const poses = []
-    for (const b of badges) {
-      const tuile = d.p.locator(`.home-menu-cell[data-app="${b.app}"]`)
-      if (!(await tuile.count())) continue
-      await expect(tuile.locator('.home-menu-tile-badge'), `${passe}Directeur : badge de ${b.app}`).toContainText(String(b.valeur))
-      poses.push(b.app)
+    for (const l of lignes) {
+      const tuile = d.p.locator(`.home-menu-cell[data-app="${TUILES[l.cle]}"]`)
+      if (!TUILES[l.cle] || !(await tuile.count())) continue
+      await expect(tuile.locator('.home-menu-tile-compte'), `${passe}Directeur : chiffre de ${l.cle}`).toContainText(String(l.n))
     }
-    console.log(`[ADRG144] ${passe}Directeur badges ${J(badges)} posés sur ${J(poses)}`)
-    expect(poses.length, `${passe}Directeur : au moins un badge posé sur une tuile ${J(badges)}`).toBeGreaterThan(0)
+    console.log(`[ADRG144] ${passe}Directeur a-traiter ${J(lignes)}`)
+    expect(appels(d.reseau, KPI), `${passe}Directeur : aucun appel kpi-federes depuis l'accueil`).toEqual([])
     expect(refus(d.reseau), `${passe}Directeur /apps : aucune réponse refusée`).toEqual([])
   }
 })

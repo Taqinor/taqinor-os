@@ -1,0 +1,125 @@
+<!-- Délégations, bureau | 1440 | 900 -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Délégations, bureau</title>
+<style>
+body{width:1440px;height:900px}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{font-size:15px}
+body{font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:15px;line-height:20px;color:#0c1335;background:#f5f4f0;
+  overflow:hidden;position:relative;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+h1,h2{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.01em}
+h2{text-wrap:balance}
+h3{font-size:13px;line-height:20px;font-weight:600;color:#3f4a6e}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid #2342b5;outline-offset:2px}
+.s{font-size:13px;line-height:20px}
+.muted{color:#5a6488}
+.fort{font-weight:600}
+.nb{white-space:nowrap}
+.late{display:inline-flex;align-items:center;gap:4px;color:#b03226;font-weight:600;white-space:nowrap}
+.late.cadre{border:1px solid #b03226;border-radius:4px;padding:0 8px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border-radius:8px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.go{background:#e8b54a;border-color:#8f6a0e;color:#070b1d}
+.soft{background:#fff;border-color:#2342b5;color:#1c3494}
+.line{background:#fff;border-color:#5a6488;color:#0c1335}
+.off{background:#d6dbe9;border-color:#d6dbe9;color:#3f4a6e;cursor:not-allowed}
+.card{background:#fff;border:1px solid #d6dbe9;border-radius:12px}
+.prop{font-size:13px;line-height:20px;color:#5a6488}
+.dot{color:#8d96b4;padding:0 4px}
+.quote{border-left:4px solid #b9c8f0;padding:0 0 0 12px;color:#3f4a6e}
+.file{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border:1px solid #d6dbe9;border-radius:8px}
+.file .ic{color:#2342b5}
+.file .nom{flex:1;min-width:0}
+.file .nom b{display:block;font-weight:600}
+.file .ouvrir{font-size:13px;font-weight:600;color:#2342b5}
+.hist{display:flex;flex-direction:column;gap:4px}
+.hist li{display:flex;gap:12px}
+.hist time{flex:none;color:#5a6488}
+.faits dt{font-size:13px;line-height:20px;color:#5a6488}
+.faits dd{height:28px;display:flex;align-items:center;font-weight:600;white-space:nowrap}
+.faits dd.gros{font-size:22px;font-weight:650}
+.coche{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none}
+.coche input{appearance:none;width:16px;height:16px;border:1px solid #5a6488;border-radius:4px;background:#fff}
+.coche input:checked{border-color:#101a3c;background:#101a3c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E") center/100% no-repeat}
+
+.top{display:flex;align-items:center;gap:24px;height:64px;padding:0 32px;background:#070b1d;color:#fff}
+.retour{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 8px;border:1px solid #5a6488;border-radius:8px;color:#d6dbe9}
+.top h1{flex:1}
+.date{color:#adb5cd}
+.moi{display:flex;align-items:center;gap:12px}
+.rond{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:20px;background:#101a3c;border:1px solid #5a6488;font-weight:600}
+.tabs{display:flex;gap:32px;height:56px;padding:0 32px;border-bottom:1px solid #d6dbe9}
+.tabs button{height:56px;border-bottom:4px solid transparent;border-top:4px solid transparent;color:#3f4a6e;font-weight:500}
+.tabs button[aria-selected="true"]{border-bottom-color:#101a3c;color:#0c1335;font-weight:650}
+.btn.petit{height:40px}
+.pied-b{position:absolute;right:32px;bottom:8px}
+
+main{display:grid;grid-template-columns:560px 1fr;gap:24px;padding:24px 32px 0;align-items:start}
+.bloc{padding:24px 32px}
+.bloc>p{margin-top:8px;color:#3f4a6e}
+.champ{display:block;margin-top:24px}
+.champ>span{display:block;font-weight:600;margin-bottom:8px}
+.champ em{font-style:normal;font-weight:400;color:#5a6488}
+.sel{position:relative}
+.sel svg{position:absolute;right:16px;top:12px;transform:rotate(90deg);pointer-events:none;color:#3f4a6e}
+select,input[type=text]{display:block;width:100%;height:48px;padding:0 16px;border:1px solid #5a6488;border-radius:8px;background:#fff}
+select{appearance:none}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bloc .btn.go{width:100%;margin-top:24px}
+.bloc>p.note{margin-top:12px;text-align:center}
+.droite{display:flex;flex-direction:column;gap:24px}
+.ligne{display:flex;align-items:center;gap:16px;margin-top:16px;padding:16px;border:1px solid #d6dbe9;border-radius:8px}
+.ligne .q{flex:1;min-width:0}
+.ligne .titre{display:block;font-weight:600}
+.ligne .meta{display:block;margin-top:4px;color:#3f4a6e}
+.nom-de{display:inline-block;margin-top:8px;padding:0 8px;border:1px solid #2342b5;border-radius:4px;color:#1c3494;font-weight:600}
+.mt{font-weight:650;white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="retour" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Accueil</a>
+  <h1>Approbations</h1>
+  <span class="date s">Lundi 4 janvier 2027, 08:40</span>
+  <span class="moi"><span class="rond" aria-hidden="true">R</span>Reda</span>
+</header>
+<nav class="tabs" role="tablist"><button role="tab" aria-selected="false">À décider (6)</button><button role="tab" aria-selected="false">Mes demandes (2)</button><button role="tab" aria-selected="false">Décidées</button><button role="tab" aria-selected="true">Délégations</button></nav>
+<main>
+  <section class="card bloc" aria-labelledby="t-sup">
+    <h2 id="t-sup">Mon suppléant</h2>
+    <p>Pendant la période, il est averti, il voit et décide les demandes qui m’attendent.</p>
+    <label class="champ"><span>Suppléant</span><span class="sel"><select aria-label="Suppléant"><option>Karim, chef d’équipe</option></select><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></label>
+    <div class="dates">
+      <label class="champ"><span>Du</span><input type="text" aria-label="Du" value="mardi 12 janvier 2027"></label>
+      <label class="champ"><span>Au <em>(obligatoire)</em></span><input type="text" aria-label="Au, obligatoire" value="vendredi 15 janvier 2027"></label>
+    </div>
+    <button class="btn go">Activer la délégation</button>
+    <p class="note s muted">Sans date de fin, la délégation ne peut pas être activée.<br>Elle s’arrête seule le soir de cette date.</p>
+  </section>
+  <div class="droite">
+    <section class="card bloc" aria-labelledby="t-nom">
+      <h2 id="t-nom">Décidé en mon nom</h2>
+      <div class="ligne"><span class="q"><span class="titre">Achat : fixations de toiture (RQ-0137)</span>
+        <span class="meta s">Omar, magasinier<span class="dot">·</span>approuvée mercredi 23 décembre à 10:12</span>
+        <span class="nom-de s">Par Karim, au nom de Reda</span></span><span class="mt">3 200 DH</span></div>
+      <div class="ligne"><span class="q"><span class="titre">Clôture du chantier Riad Fassi, étape « Préparation »</span>
+        <span class="meta s">Youssef, technicien<span class="dot">·</span>approuvée jeudi 24 décembre à 17:05</span>
+        <span class="nom-de s">Par Karim, au nom de Reda</span></span></div>
+    </section>
+    <section class="card bloc" aria-labelledby="t-pass">
+      <h2 id="t-pass">Délégations passées</h2>
+      <div class="ligne"><span class="q"><span class="titre">Karim, chef d’équipe</span><span class="meta s">Du lundi 21 au jeudi 24 décembre<span class="dot">·</span>terminée</span></span><span class="s muted">2 décisions</span></div>
+    </section>
+  </div>
+</main>
+<p class="prop pied-b">Proposition — attend H5</p>
+</body>
+</html>

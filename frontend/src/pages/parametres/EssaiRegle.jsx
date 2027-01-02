@@ -16,7 +16,7 @@ import { Button, Input, Spinner, Select, SelectTrigger, SelectValue, SelectConte
 const LISTES = {
   'crm.lead': { lire: (p) => crmApi.getLeads(p), cherche: true },
   'ventes.devis': { lire: (p) => ventesApi.getDevis(p) },
-  'ventes.facture': { lire: (p) => ventesApi.getFactures(p) },
+  'facturation.facture': { lire: (p) => ventesApi.getFactures(p) },
   'installations.installation': { lire: (p) => installationsApi.getInstallations(p), cherche: true },
   'sav.ticket': { lire: (p) => savApi.getTickets(p), cherche: true },
   'sav.equipement': { lire: (p) => savApi.getEquipements(p), cherche: true },
@@ -43,6 +43,9 @@ function effetEnMots(effet, fiche, personnes) {
     const champ = CHAMPS_MODIFIABLES[fiche]?.find((c) => c.cle === effet.champ)
     if (!champ) return 'Ce champ ne peut pas être modifié par une règle : rien ne changerait.'
     return `Le champ « ${champ.label} » passerait de ${valeurEnMots(champ, effet.valeur_actuelle)} à ${valeurEnMots(champ, effet.valeur)}.`
+  }
+  if (effet.action_type === 'assign_record' && effet.statut_prevu === 'noop' && effet.user_id) {
+    return 'Cette sorte de fiche n’a pas de responsable : rien ne changerait.'
   }
   if (effet.action_type === 'assign_record' && effet.user_id) {
     const nom = personnes.get(String(effet.user_id))
@@ -153,7 +156,7 @@ export default function EssaiRegle({ regle, onEssaye }) {
             </div>
           ))}
           {regle.requires_approval && (
-            <p className="text-xs text-warning">En vrai, l’action attendrait d’abord une approbation.</p>
+            <p className="text-xs text-warning-text">En vrai, l’action attendrait d’abord une approbation.</p>
           )}
         </div>
       )}

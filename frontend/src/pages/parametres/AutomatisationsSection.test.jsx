@@ -3,7 +3,7 @@ import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { CONVERSION_STAGE } from '../../features/crm/stages'
-import { CHAMPS_MODIFIABLES } from './reglesAutomatisation'
+import { CHAMPS_MODIFIABLES, actionsProposees, ficheVisee } from './reglesAutomatisation'
 
 /* XPLT18 — "Générer une règle (IA)" : propose→confirme. La proposition
    appelle POST /api/django/agent/actions/automation-draft/ (via
@@ -262,6 +262,9 @@ describe('AutomatisationsSection — modifier, essayer, revenir en arrière', ()
   }
   const monter = async () => {
     getRules.mockResolvedValue({ data: { results: [REGLE] } })
+    getTemplates.mockResolvedValue({ data: [{
+      nom: 'Modele M', trigger_type: 'lead_stage_change', action_type: 'create_activity',
+      trigger_config: {}, action_config: {} }] })
     const user = userEvent.setup({ delay: null })
     render(<AutomatisationsSection />)
     const carte = await screen.findByRole('group', { name: 'Rappel' })
@@ -281,6 +284,23 @@ describe('AutomatisationsSection — modifier, essayer, revenir en arrière', ()
     expect(saveRule.mock.calls.at(-1)[0]).toBe(5)
     expect(saveRule.mock.calls.at(-1)[1]).toMatchObject({ nom: 'Relance', action_config: { body: 'Appeler' } })
     expect(saveRule.mock.calls.at(-1)[1]).not.toHaveProperty('ordre')
+  })
+
+  it('une règle modifiée puis quittée demande d’abord, et garde la saisie si on continue', async () => {
+    const { user, carte } = await monter()
+    await user.click(carte.getByRole('button', { name: 'Modifier' }))
+    await user.type(carte.getByPlaceholderText('Nom de la règle'), ' bis')
+    confirm.mockResolvedValueOnce(false)
+    await user.click(screen.getByRole('button', { name: 'Créer depuis un modèle' }))
+    await user.click(await screen.findByText('Modele M'))
+    expect(confirm).not.toHaveBeenCalled()
+    const ajout = screen.getAllByPlaceholderText('Nom de la règle').at(-1)
+    await user.type(ajout, ' à moi')
+    await user.click(screen.getByRole('button', { name: 'Créer depuis un modèle' }))
+    await user.click(await screen.findByText('Modele M'))
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Abandonner votre saisie ?' }))
+    expect(screen.getAllByPlaceholderText('Nom de la règle').at(-1)).toHaveValue('Modele M à moi')
+    expect(carte.getByPlaceholderText('Nom de la règle')).toHaveValue('Rappel bis')
   })
 
   it('« Essayer » dit en français ce qui se passerait, sur la première fiche', async () => {
@@ -358,6 +378,30 @@ describe('AutomatisationsSection — ce qui manque se dit sous le champ', () => 
       const acceptes = registre.split(`'${fiche}': {`)[1].split('}')[0]
       for (const { cle } of champs) expect(acceptes).toContain(`'${cle}'`)
     }
+  })
+})
+
+describe('AutomatisationsSection — ce que le serveur attend', () => {
+  it('une adresse se crée avec le numéro de la règle, et seulement pour une règle sans adresse', async () => {
+    const regle = (id, nom) => ({ id, nom, enabled: true, trigger_type: 'webhook_inbound',
+      action_type: 'send_email', trigger_config: {}, action_config: {} })
+    getRules.mockResolvedValue({ data: { results: [regle(2, 'Libre'), regle(3, 'Prise')] } })
+    getWebhooks.mockResolvedValue({ data: { results: [{ id: 1, rule: 3, rule_nom: 'Prise', enabled: true, url_path: '••••' }] } })
+    const user = userEvent.setup({ delay: null })
+    render(<AutomatisationsSection />)
+    const panneau = within(await screen.findByTestId('webhook-panel'))
+    await user.click(await panneau.findByRole('combobox', { name: 'Règle webhook' }))
+    expect(screen.queryByRole('option', { name: 'Prise' })).toBeNull()
+    await user.click(screen.getByRole('option', { name: 'Libre' }))
+    await user.click(panneau.getByRole('button', { name: /Créer l’adresse/ }))
+    expect(createWebhook).toHaveBeenCalledWith({ rule: 2, hmac_secret: '' })
+  })
+
+  it('« assigner » n’est proposé que pour une fiche qui a un responsable', () => {
+    const cles = (fiche) => actionsProposees(fiche).map((a) => a.key)
+    expect(cles('crm.lead')).toContain('assign_record')
+    expect(cles('facturation.facture')).not.toContain('assign_record')
+    expect(ficheVisee('facture_overdue', {})).toBe('facturation.facture')
   })
 })
 

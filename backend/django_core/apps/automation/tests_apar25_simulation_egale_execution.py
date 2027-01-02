@@ -163,6 +163,17 @@ class SimulationEgaleExecutionTests(TestCase):
         self.assertFalse(ser.is_valid())
         self.assertIn('action_type', ser.errors)
 
+    def test_assigner_une_fiche_sans_responsable_ne_promet_rien(self):
+        facture = self._instance('facture_overdue')
+        regle = AutomationRule.objects.create(
+            company=self.co, nom='A', trigger_type=TriggerType.FACTURE_OVERDUE,
+            trigger_config={}, action_type=ActionType.ASSIGN_RECORD,
+            action_config={'user_id': 1})
+        effets = simuler_regle(regle, facture, self.co, journaliser=False)
+        status, _ = engine.run_action(regle, facture, self.co)
+        self.assertEqual(status, AutomationRun.Status.NOOP)
+        self.assertEqual(effets[0]['statut_prevu'], status)
+
     def test_lead_oppose_simulation_egale_execution(self):
         # APAR71 — lead « ne plus contacter » (ACRM17) : e-mail et WhatsApp
         # sont simulés ET exécutés SKIPPED « Contact refusé », sans effet.

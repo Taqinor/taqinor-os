@@ -1,14 +1,14 @@
 // Le formulaire d'une règle, le même pour l'ajouter et pour la modifier.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
 import useRefusCreation from './useRefusCreation'
 import { ErreursChamps } from './valeursAvant'
 import { ErreurChamp } from './peComponents'
 import ConfigAutomatisation from './ConfigAutomatisation'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import {
-  TRIGGERS, CHAMPS_MODIFIABLES, actionsProposees, ficheVisee, lire, manquesDeLAction,
+  TRIGGERS, actionsProposees, ficheVisee, lire, manquesDeLAction,
 } from './reglesAutomatisation'
 import { Input, Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import { toast } from '../../ui/confirm'
@@ -37,11 +37,16 @@ const saisieDe = (regle) => (regle ? {
 const sansCle = (phrase) => String(phrase).replace(/\s*\(clé [^)]*\)/g, '')
 
 /** `onEnregistrer(charge)` envoie ; `onAnnuler` n'existe qu'en modification. */
-export default function FormulaireRegle({ depart, onEnregistrer, onAnnuler }) {
+export default function FormulaireRegle({ depart, onEnregistrer, onAnnuler, onSaisie }) {
   const modification = Boolean(onAnnuler)
   const [draft, setDraft] = useState(() => saisieDe(depart))
   const [manques, setManques] = useState({})
-  const recaler = useBrouillonGarde(draft, { depuisLeDepart: true })
+  const { recaler, modifie } = useBrouillon(draft, { depuisLeDepart: true })
+  // L'écran demande avant de remplacer une saisie.
+  useEffect(() => {
+    onSaisie?.(modifie)
+    return () => onSaisie?.(false)
+  }, [onSaisie, modifie])
   const refus = useRefusCreation()
   const accesSeuil = useAccesMontant()
   // Une règle modifiée garde son déclencheur, même s'il n'est plus proposé.
@@ -50,10 +55,10 @@ export default function FormulaireRegle({ depart, onEnregistrer, onAnnuler }) {
 
   const changer = (suite) => { setManques({}); setDraft((d) => ({ ...d, ...suite })) }
   const changerDeclencheur = (v) => {
-    const perdu = draft.action_type === 'set_field' && !CHAMPS_MODIFIABLES[ficheVisee(v, null)]
+    const perdu = !actionsProposees(ficheVisee(v, null)).some((a) => a.key === draft.action_type)
     changer({
       trigger_type: v, trigger_config: '',
-      ...(draft.action_type === 'set_field' && { action_config: '' }),
+      ...((perdu || draft.action_type === 'set_field') && { action_config: '' }),
       ...(perdu && { action_type: 'create_activity' }),
     })
   }

@@ -10,7 +10,7 @@
 // Section autonome : charge ses propres données et s'enregistre seule (sans le
 // bouton « Enregistrer » global). Texte en français ; clés techniques en anglais.
 // Le formulaire, l'essai et l'historique d'une règle ont leur fichier.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, Trash2, RefreshCw, Wand2, Sparkles } from 'lucide-react'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import automationApi from '../../api/automationApi'
@@ -70,12 +70,14 @@ function IncomingWebhookPanel({ rules }) {
 
   // Seules les règles de type `webhook_inbound` peuvent porter un webhook.
   const webhookRules = rules.filter((r) => r.trigger_type === 'webhook_inbound')
+  // Une règle n'a qu'une adresse : « Changer l'adresse » la renouvelle.
+  const sansAdresse = webhookRules.filter((r) => !hooks.some((h) => h.rule === r.id))
 
   const create = async () => {
     if (!ruleId) { toast.error('Choisissez une règle « Webhook entrant ».'); return }
     setBusy(true)
     try {
-      const r = await automationApi.createWebhook({ rule: ruleId, hmac_secret: secret })
+      const r = await automationApi.createWebhook({ rule: Number(ruleId), hmac_secret: secret })
       setUrlNeuve(r?.data?.url_path || null)
       setRuleId(''); setSecret(''); refus.effacer(); load()
       toast.success('Webhook créé.')
@@ -113,14 +115,14 @@ function IncomingWebhookPanel({ rules }) {
         {webhookRules.length === 0 ? (
           <EmptyState title="Aucune règle « Webhook entrant »"
             description="Créez d'abord une règle dont le déclencheur est « Webhook entrant »." className="py-6" />
-        ) : (
+        ) : sansAdresse.length > 0 && !echecs.hooks && (
           <ErreursChamps.Provider value={refus.refus}>
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <div className="min-w-[12.5rem] flex-1">
               <Select value={ruleId} onValueChange={setRuleId}>
                 <SelectTrigger aria-label="Règle webhook"><SelectValue placeholder="Règle « Webhook entrant »" /></SelectTrigger>
                 <SelectContent>
-                  {webhookRules.map((r) => (
+                  {sansAdresse.map((r) => (
                     <SelectItem key={r.id} value={String(r.id)}>{r.nom}</SelectItem>
                   ))}
                 </SelectContent>
@@ -175,7 +177,7 @@ function IncomingWebhookPanel({ rules }) {
 
 export default function AutomatisationsSection() {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
-  const { confirmDelete: confirmerSuppression } = useConfirmDialog()
+  const { confirm, confirmDelete: confirmerSuppression } = useConfirmDialog()
   const [rules, setRules] = useState([])
   const [runs, setRuns] = useState([])
   const [approvals, setApprovals] = useState([])
@@ -202,6 +204,16 @@ export default function AutomatisationsSection() {
   // La règle en cours de modification, et le volet ouvert (essai ou historique).
   const [enModification, setEnModification] = useState(null)
   const [volet, setVolet] = useState(null)
+  // Saisie pas enregistrée : règle en modification, règle à ajouter.
+  const modifSaisie = useRef(false)
+  const ajoutSaisi = useRef(false)
+  const noterModif = useCallback((v) => { modifSaisie.current = v }, [])
+  const noterAjout = useCallback((v) => { ajoutSaisi.current = v }, [])
+  const quitterSaisie = (saisie) => !saisie.current || confirm({
+    title: 'Abandonner votre saisie ?',
+    description: 'La règle en cours n’est pas enregistrée.',
+    confirmLabel: 'Abandonner', cancelLabel: 'Continuer la saisie',
+  })
   const [echecs, suivre] = useEchecsLecture()
   const recalerAi = useBrouillonGarde(aiDraft, { depuisLeDepart: true })
   const refusAi = useRefusCreation()
@@ -223,7 +235,8 @@ export default function AutomatisationsSection() {
   }, [])
 
   // FG3 — préremplir le formulaire depuis un modèle.
-  const applyTemplate = (tpl) => {
+  const applyTemplate = async (tpl) => {
+    if (!(await quitterSaisie(ajoutSaisi))) return
     setModele((m) => ({ rang: m.rang + 1, depart: { ...tpl, approval_threshold: '' } }))
     setShowTemplates(false)
   }
@@ -280,7 +293,8 @@ export default function AutomatisationsSection() {
     toast.success('Règle modifiée.')
     loadRules()
   }
-  const ouvrir = (r, panneau) => {
+  const ouvrir = async (r, panneau) => {
+    if (!(await quitterSaisie(modifSaisie))) return
     setEnModification(null)
     setVolet((v) => (v?.id === r.id && v.panneau === panneau ? null : { id: r.id, panneau }))
   }
@@ -335,7 +349,7 @@ export default function AutomatisationsSection() {
               <div key={r.id} role="group" aria-label={r.nom} className="rounded-lg border border-border p-3">
                 {enModification === r.id ? (
                   <FormulaireRegle depart={r} onEnregistrer={(charge) => modifier(r, charge)}
-                    onAnnuler={() => setEnModification(null)} />
+                    onAnnuler={() => setEnModification(null)} onSaisie={noterModif} />
                 ) : (
                   <>
                     <div className="flex items-start gap-1.5">
@@ -365,7 +379,10 @@ export default function AutomatisationsSection() {
                           {r.enabled ? 'Désactiver' : 'Activer'}
                         </Button>
                         <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
-                          onClick={() => { setVolet(null); setEnModification(r.id) }}>
+                          onClick={async () => {
+                            if (!(await quitterSaisie(modifSaisie))) return
+                            setVolet(null); setEnModification(r.id)
+                          }}>
                           Modifier
                         </Button>
                         <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
@@ -507,7 +524,8 @@ export default function AutomatisationsSection() {
           )}
 
           {admin && (
-            <FormulaireRegle key={modele.rang} depart={modele.depart} onEnregistrer={ajouter} />
+            <FormulaireRegle key={modele.rang} depart={modele.depart} onEnregistrer={ajouter}
+              onSaisie={noterAjout} />
           )}
           </>
           )}
