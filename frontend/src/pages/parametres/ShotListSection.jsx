@@ -107,7 +107,7 @@ export default function ShotListSection() {
           {slots.map((s, i) => (
             <div key={s.id} role="group" aria-label={s.libelle} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
               <ChampLigne ligne={s} champ="libelle" nom="Libellé du créneau"
-                classeBoite="min-w-[140px] flex-[1_1_140px]"
+                classeBoite="min-w-[8.75rem] flex-[1_1_8.75rem]"
                 className={s.actif ? '' : 'opacity-50'}
                 relire={relire(s.id)}
                 ecrire={(c) => installationsApi.saveShotlistSlot(s.id, c).then(load)} />
@@ -136,7 +136,7 @@ export default function ShotListSection() {
 
         {/* ── Ajout d'un créneau ── */}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau créneau (ex. Toiture après pose)"
+          <Input className="min-w-[10rem] flex-[1_1_10rem]" placeholder="Nouveau créneau (ex. Toiture après pose)"
             value={newLibelle} onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
           <div className="w-[9rem]">

@@ -499,13 +499,13 @@ export default function AvanceSection({
             // L809 — éditeur inline (libellé/type/options/obligatoire/visible).
             <div key={d.id} role="group" aria-label={d.libelle} className="mb-2 rounded-md border border-border p-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Input className="min-w-[140px] flex-[1_1_140px]"
+                <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]"
                        placeholder="Libellé du champ" value={cfEdit?.libelle ?? ''}
                        onChange={e => setCfEdit(c => ({ ...c, libelle: e.target.value }))} />
                 <SelectTypeChamp value={cfEdit?.type}
                                  onValueChange={v => setCfEdit(c => ({ ...c, type: v }))} />
                 {cfEdit?.type === 'choice' && (
-                  <Input className="min-w-[160px] flex-[1_1_160px]"
+                  <Input className="min-w-[10rem] flex-[1_1_10rem]"
                          placeholder="Options (a, b, c)" value={cfEdit?.options ?? ''}
                          onChange={e => setCfEdit(c => ({ ...c, options: e.target.value }))} />
                 )}
@@ -575,12 +575,12 @@ export default function AvanceSection({
           )
         ))}
         <div className="flex flex-wrap items-center gap-1.5">
-          <Input className="min-w-[140px] flex-[1_1_140px]" placeholder="Libellé du champ"
+          <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]" placeholder="Libellé du champ"
                  value={newCf.libelle} onChange={e => setNewCf(c => ({ ...c, libelle: e.target.value }))} />
           <SelectTypeChamp value={newCf.type}
                            onValueChange={v => setNewCf(c => ({ ...c, type: v }))} />
           {newCf.type === 'choice' && (
-            <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Options (a, b, c)"
+            <Input className="min-w-[10rem] flex-[1_1_10rem]" placeholder="Options (a, b, c)"
                    value={newCf.options} onChange={e => setNewCf(c => ({ ...c, options: e.target.value }))} />
           )}
           {/* L811 — obligatoire à la création ; L812 — visible en liste. */}
