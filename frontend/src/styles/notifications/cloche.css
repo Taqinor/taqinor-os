@@ -174,7 +174,7 @@
 }
 
 /* NT-35 — les arrivées flottent : hauteur nulle, aucune ligne ne bouge. */
-.nb-arrivees { position: sticky; top: 8px; z-index: 1; height: 0; display: flex; justify-content: center; }
+.nb-arrivees { position: sticky; top: 8px; z-index: calc(var(--z-base) + 2); height: 0; display: flex; justify-content: center; }
 .nb-arrivees button {
   height: 44px; padding: 0 18px; border: none; border-radius: 999px; cursor: pointer;
   background: var(--foreground); color: var(--background); font-size: 0.875rem; font-weight: 600;

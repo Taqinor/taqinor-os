@@ -58,9 +58,11 @@ test('Sidebar : badge numérique sur l’item /approbations, masqué à 0/erreur
 
 test('NotificationBell : rangée « N approbations » en tête des groupes, cliquable vers /approbations', () => {
   assert.match(BELL_SRC, /import { useApprobationsCount } from '\.\.\/\.\.\/hooks\/useApprobationsCount'/)
-  // NT-19 — la cloche confie ses rangées calculées à `EcheancesCloche`.
-  assert.match(BELL_SRC, /<EcheancesCloche[\s\S]*?onOuvrir=\{goto\}/)
-  assert.match(ECHEANCES_SRC, /approbations > 0 && isPathVisible\('\/approbations'\) && \(/)
+  // NT-21 : la rangée vit dans ApprobationsCloche, montée par EcheancesCloche.
+  assert.match(BELL_SRC, /const approbations = showApprobationsRow \? approbationsTotal : 0/)
+  assert.match(BELL_SRC, /<EcheancesCloche [^>]*approbations=\{approbations\}[\s\S]*?onOuvrir=\{goto\}/)
+  assert.match(ECHEANCES_SRC, /approbations > 0 && [\s\S]*?<ApprobationsCloche total=\{approbations\}[^>]*onOuvrir=\{onOuvrir\}/)
+  assert.ok(ECHEANCES_SRC.indexOf('<ApprobationsCloche') < ECHEANCES_SRC.indexOf('.map('), 'en tête des groupes')
   assert.match(APPROBATIONS_SRC, /onOuvrir\('\/approbations'\)/)
 })
 

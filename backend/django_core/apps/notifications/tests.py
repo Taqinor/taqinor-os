@@ -1452,9 +1452,9 @@ class TypesTachesTests(TestCase):
 
     def test_quatre_types_en_fin_d_enum(self):
         self.assertEqual(
-            [x.value for x in list(EventType)[-4:]],
+            [x.value for x in list(EventType)[-5:]],
             ['taches_plan_du_jour', 'taches_bilan_soir', 'taches_relance',
-             'taches_rappel'])
+             'taches_rappel', 'chantier_lien_demande'])  # PT-18 : à la suite
 
     def test_push_et_in_app_seuls_par_defaut(self):
         from .services import default_prefs_for

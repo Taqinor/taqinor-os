@@ -150,6 +150,26 @@
         "note": ""
       },
       {
+        "cle": "lien_mot_de_passe",
+        "titre": "Lien pour choisir un nouveau mot de passe",
+        "quand": "Quand le client clique sur « Mot de passe oublié ».",
+        "destinataire": "Le client avec un espace en ligne",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
         "cle": "livraison",
         "titre": "Livraison en route, puis livrée",
         "quand": "Quand la livraison passe en route, puis livrée.",

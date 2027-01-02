@@ -27,6 +27,7 @@ export default function useRecherche() {
     if (!cle) return undefined
     let vivant = true
     const attente = setTimeout(() => {
+      // parametres-requete: client, depuis, jusqua, q, tag, type
       gedApi.rechercherPieces(JSON.parse(cle)[0])
         .then((r) => { if (vivant) setLu({ cle, ...r.data, echec: false }) })
         .catch(() => { if (vivant) setLu({ ...RIEN, cle, echec: true }) })

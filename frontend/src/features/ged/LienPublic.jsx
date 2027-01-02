@@ -2,10 +2,8 @@
    (partage d'un document, dépôt dans un dossier) : la durée, l'adresse, la date. */
 import { useState } from 'react'
 import { Check, Copy, Link2 } from 'lucide-react'
-import {
-  Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader,
-  DialogTitle, Input, Segmented, toast,
-} from '../../ui'
+import { Button, DialogFooter, Input, Segmented, toast } from '../../ui'
+import { Fenetre } from './Fenetre'
 import { formatDate } from '../../lib/format'
 import { toastSiMuet } from './listesGed'
 import { copierAdresse, useDuree } from './dureeLien'
@@ -65,32 +63,26 @@ export function FenetreLien({ titre, description, creer, onClose, reglages, suit
   const recopier = async () => setLien({ ...lien, copie: await copierAdresse(lien.url) })
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
-        <DialogHeader>
-          <DialogTitle>{titre}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {lien ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Ouvert jusqu&apos;au {formatDate(duree.fin, { long: true })}.
-            </p>
-            <AdresseDuLien {...lien} />
-            <Button key="copier" onClick={recopier}><Copy aria-hidden="true" /> Copier le lien</Button>
-          </>
-        ) : (
-          <>
-            <ChoixDuree duree={duree} />
-            {reglages}
-            <Button key="creer" onClick={valider} loading={envoi} disabled={!duree.fin}>
-              <Link2 aria-hidden="true" /> Créer et copier le lien
-            </Button>
-          </>
-        )}
-        {suite}
-      </DialogContent>
-    </Dialog>
+    <Fenetre titre={titre} description={description} onClose={onClose}>
+      {lien ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Ouvert jusqu&apos;au {formatDate(duree.fin, { long: true })}.
+          </p>
+          <AdresseDuLien {...lien} />
+          <Button key="copier" onClick={recopier}><Copy aria-hidden="true" /> Copier le lien</Button>
+        </>
+      ) : (
+        <>
+          <ChoixDuree duree={duree} />
+          {reglages}
+          <Button key="creer" onClick={valider} loading={envoi} disabled={!duree.fin}>
+            <Link2 aria-hidden="true" /> Créer et copier le lien
+          </Button>
+        </>
+      )}
+      {suite}
+    </Fenetre>
   )
 }
 
@@ -109,18 +101,12 @@ export function FenetreDateDeFin({ titre, enregistrer, onClose, onDone }) {
   }
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
-        <DialogHeader>
-          <DialogTitle>Changer la date de fin</DialogTitle>
-          <DialogDescription>{titre}</DialogDescription>
-        </DialogHeader>
-        <ChoixDuree duree={duree} />
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Annuler</Button>
-          <Button onClick={valider} loading={envoi} disabled={!duree.fin}>Enregistrer la date</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Fenetre titre="Changer la date de fin" description={titre} onClose={onClose}>
+      <ChoixDuree duree={duree} />
+      <DialogFooter>
+        <Button variant="ghost" onClick={onClose}>Annuler</Button>
+        <Button onClick={valider} loading={envoi} disabled={!duree.fin}>Enregistrer la date</Button>
+      </DialogFooter>
+    </Fenetre>
   )
 }

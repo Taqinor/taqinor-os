@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('authentication', '0036_apfs66_appartenance_role'),
-        ('notifications', '0090_notification_rappels'),
+        ('notifications', '0091_eventtype_chantier_lien_demande'),
         ('roles', '0018_role_magasinier'),
     ]
 

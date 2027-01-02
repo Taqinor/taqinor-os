@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("notifications", "0091_defauts_par_role"),
+        ("notifications", "0092_defauts_par_role"),
         ("roles", "0018_role_magasinier"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

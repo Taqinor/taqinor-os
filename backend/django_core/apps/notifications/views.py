@@ -21,7 +21,7 @@ from rest_framework.decorators import (
     authentication_classes, action, api_view, parser_classes,
     permission_classes,
 )
-from rest_framework.filters import SearchFilter
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -128,19 +128,7 @@ class _ReglageSerializer(serializers.Serializer):
 
 
 class _ReglagesSerializer(serializers.Serializer):
-    reglages = _ReglageSerializer(many=True, allow_empty=False, max_length=200)
-
-
-class _ReglagesBornesPubliees(OpenApiSerializerExtension):
-    """Les bornes de ``reglages``, dites aussi dans le schéma."""
-    target_class = _ReglagesSerializer
-    match_subclasses = True
-
-    def map_serializer(self, auto_schema, direction):
-        schema = auto_schema._map_serializer(
-            self.target, direction, bypass_extensions=True)
-        schema['properties']['reglages'].update(minItems=1, maxItems=200)
-        return schema
+    reglages = _ReglageSerializer(many=True, max_length=200)
 
 
 _PREFERENCE_ID = OpenApiParameter(
@@ -247,8 +235,9 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
     permission_classes = [IsAnyRole]
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
-    filter_backends = [_RechercheSansAccents]
+    filter_backends = [_RechercheSansAccents, OrderingFilter]
     search_fields = ['cherche']
+    ordering_fields = ['created_at']
 
     def get_queryset(self):
         # Scope société (TenantMixin) PUIS destinataire courant : un utilisateur
@@ -400,8 +389,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
 
     @extend_schema(request=None, responses=_CHOIX_REPORT)
     @action(detail=False, methods=['get'], url_path='choix-de-report',
-            permission_classes=[IsAnyRole],
-            pagination_class=None, filter_backends=[])
+            pagination_class=None, filter_backends=[],
+            permission_classes=[IsAnyRole])
     def choix_de_report(self, request):
         """NT-20 — les reports offerts maintenant, avec leur heure."""
         return Response([
@@ -418,7 +407,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         corps.is_valid(raise_exception=True)
         retour = reporter(notif, corps.validated_data['report'])
         if retour is None:
-            raise serializers.ValidationError(
+            # L'heure qu'il est s'y oppose, pas le corps : 409.
+            raise ConflitEtat(
                 {'report': ["Ce report n'est plus possible aujourd'hui."]})
         return Response({'retour': retour})
 

@@ -62,6 +62,7 @@ DESTINATIONS = {
     E.DOSSIER_ECHEANCE_DEPASSEE: '/ventes/dossiers-reglementaires',
     E.CHANTIER_DUE: _CHANTIERS, E.CHANTIER_ASSIGNE: _CHANTIERS,
     E.CHANTIER_MATERIEL_CONFIRME: _CHANTIERS,
+    E.CHANTIER_LIEN_DEMANDE: _CHANTIERS,
     E.DA_DECIDEE: '/chantiers/demandes-achat',
     E.DA_SOUMISE_STALE: '/chantiers/demandes-achat',
     E.INTERVENTION_ASSIGNEE: '/interventions',

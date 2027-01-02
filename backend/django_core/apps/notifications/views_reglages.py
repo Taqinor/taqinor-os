@@ -16,37 +16,29 @@ from authentication.permissions import (
 from . import chiffres, defauts_role, envois, heures
 from .views import _PREFERENCE_LIGNE, _ReglagesSerializer
 
+_HEURE = {'format': '%H:%M', 'input_formats': ['%H:%M']}
 
-@extend_schema_field({
-    'type': 'string', 'pattern': r'^([01][0-9]|2[0-3]):[0-5][0-9]$'})
-class _HeureMinute(serializers.TimeField):
-    """« 08:30 », à la lecture comme à l'écriture."""
 
-    def __init__(self, **options):
-        super().__init__(format='%H:%M', input_formats=['%H:%M'], **options)
+@extend_schema_field({'type': 'string', 'pattern': r'^\d{2}:\d{2}$'})
+class _Heure(serializers.TimeField):
+    """« HH:MM » en lecture comme en écriture, et publié comme tel."""
 
 
 class MesHeuresSerializer(serializers.Serializer):
     """Sans heures : celles de la société."""
-    debut = _HeureMinute(required=False, allow_null=True)
-    fin = _HeureMinute(required=False, allow_null=True)
+    debut = _Heure(required=False, allow_null=True, **_HEURE)
+    fin = _Heure(required=False, allow_null=True, **_HEURE)
     personnelles = serializers.BooleanField(read_only=True)
-    societe_debut = _HeureMinute(read_only=True)
-    societe_fin = _HeureMinute(read_only=True)
+    societe_debut = _Heure(read_only=True, **_HEURE)
+    societe_fin = _Heure(read_only=True, **_HEURE)
 
 
 @extend_schema(
     methods=['GET'], responses=MesHeuresSerializer)
 @extend_schema(
     methods=['PUT'], request=MesHeuresSerializer,
-    responses={
-        200: MesHeuresSerializer,
-        400: inline_serializer('MesHeuresIllisibles', {
-            champ: serializers.ListField(
-                child=serializers.CharField(), required=False)
-            for champ in ('debut', 'fin', 'non_field_errors')}),
-        409: inline_serializer(
-            'MesHeuresRefusees', {'detail': serializers.CharField()})})
+    responses={200: MesHeuresSerializer, 400: inline_serializer(
+        'MesHeuresRefusees', {'detail': serializers.CharField()})})
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAnyRole])
 @parser_classes([JSONParser])
@@ -55,11 +47,15 @@ def mes_heures(request):
     user, company = request.user, request.user.company
     if request.method == 'PUT':
         corps = MesHeuresSerializer(data=request.data)
-        corps.is_valid(raise_exception=True)
+        if not corps.is_valid():
+            # La forme publiée du refus porte toujours un ``detail``.
+            return Response(
+                {'detail': 'Saisissez les heures au format HH:MM.', **corps.errors},
+                status=status.HTTP_400_BAD_REQUEST)
         refus = heures.regler(user, company, **corps.validated_data)
         if refus:
             return Response(
-                {'detail': refus}, status=status.HTTP_409_CONFLICT)
+                {'detail': refus}, status=status.HTTP_400_BAD_REQUEST)
     return Response(MesHeuresSerializer(heures.lire(user, company)).data)
 
 

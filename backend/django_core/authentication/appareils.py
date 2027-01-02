@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings
 
 from .models import UserSession
+from .permissions import IsAuthenticatedInterne
 from .serializers import UserSessionSerializer
 from .views import (
     SessionListView, _blacklist_refresh_jti, _refresh_jti)
@@ -66,6 +67,8 @@ class MesAppareilsView(SessionListView):
     prolongation : une séance plus ancienne est déjà fermée, même si personne
     ne l'a révoquée. Celle de l'appareil courant est toujours montrée."""
     serializer_class = MonAppareilSerializer
+    #: Écran de l'application interne seulement : fermé au compte portail.
+    permission_classes = [IsAuthenticatedInterne]
 
     def get_queryset(self):
         debut = timezone.now() - api_settings.REFRESH_TOKEN_LIFETIME

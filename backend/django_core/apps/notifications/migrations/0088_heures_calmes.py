@@ -56,6 +56,7 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Heures de notification",
                 "verbose_name_plural": "Heures de notification",
+                "abstract": False,
             },
         ),
     ]
