@@ -125,8 +125,7 @@ class DecouperProduitTests(Xstk16Base):
         self.assertEqual(result['produit_source'].quantite_stock, 3)
 
     def test_propage_lot_et_peremption(self):
-        # Date RELATIVE : un lot périmé ne se découpe pas, et la date fixe
-        # « 2027-01-01 » a fait tomber ce test le jour où elle est passée.
+        # Date relative : une date fixe finit par périmer le lot et bloquer la sortie.
         peremption = datetime.date.today() + datetime.timedelta(days=365)
         lot = LotEntrepot.objects.create(
             company=self.company, produit=self.touret, numero_lot='LOT-A',
