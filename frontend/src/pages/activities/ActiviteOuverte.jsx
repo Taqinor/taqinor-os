@@ -5,7 +5,8 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../ui'
 
 // TT-64 — `?activite=<id>` (clic au Calendrier) : l'activité demandée, mise en avant en tête d'écran,
 // même confiée à un collègue (la liste en dessous ne porte que les miennes).
-export default function ActiviteOuverte({ version, columns, Liste }) {
+export default function ActiviteOuverte({ version, columns, liste }) {
+  const Liste = liste
   const id = useSearchParams()[0].get('activite')
   const [lue, setLue] = useState(null)
   const bloc = useRef(null)

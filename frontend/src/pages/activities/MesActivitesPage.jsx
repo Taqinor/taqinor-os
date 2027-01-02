@@ -598,7 +598,7 @@ export default function MesActivitesPage() {
         <p className="form-error mb-3" role="alert">{actionError}</p>
       )}
 
-      <ActiviteOuverte version={versionFaites} Liste={Liste} columns={colonnesActivites({ navigate, tactile, report, markDone })} />
+      <ActiviteOuverte version={versionFaites} liste={Liste} columns={colonnesActivites({ navigate, tactile, report, markDone })} />
 
       {/* VX83 — quick-add « + À faire » : promesse XKB4 rendue concrète. Une
           file où l'on ne peut pas s'ajouter une tâche est une demi-file. */}
