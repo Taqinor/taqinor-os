@@ -748,7 +748,7 @@ class TestLecturesDeLaFicheLegeres(TestCase):
         Devis.objects.filter(pk=accepte.pk).update(statut=Devis.Statut.ACCEPTE)
         from unittest import mock
         with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
-                        side_effect=lambda d: 7.87 if d.pk == accepte.pk else 14.3), \
+                        side_effect=lambda d, **_: 7.87 if d.pk == accepte.pk else 14.3), \
                 mock.patch('apps.ventes.selectors_calepinage._kwc_de_la_conception',
                            return_value=(14.3, True)):
             conception = self._lire(self.base)[0].data['conception']
