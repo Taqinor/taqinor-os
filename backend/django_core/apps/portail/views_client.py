@@ -190,7 +190,8 @@ def tableau_de_bord_client(request):
     EXCLUSIVEMENT du compte portail connecté (``_scope``), jamais d'un
     paramètre de requête. Chaque carte lit le sélecteur PROPRIÉTAIRE de son
     domaine (``ventes``/``installations``) ; ASOC45 — ``tickets_ouverts`` =
-    les demandes non closes de « Mes demandes » (la liste qu'ouvre la carte).
+    les demandes non closes de « Mes demandes » (la liste qu'ouvre la carte), et
+    les pannes ouvertes qu'il a signalées par son lien (question J).
 
     NTPRT37 — sélecteur de site (multi-chantiers B2B) : ``?chantier=<id>``
     est un filtre ADDITIF, aucune donnée nouvelle. SEUL ``prochain_jalon``
@@ -209,7 +210,8 @@ def tableau_de_bord_client(request):
     company, client_id = _scope(request)
     resume = resume_portail_client(company, client_id)
     resume['tickets_ouverts'] = MesDemandesSavPortailViewSet()._mes_demandes(request).filter(
-        statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count()
+        statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count() + sum(
+            p['ouverte'] for p in _pannes_par_lien(request))
     chantier_id = request.query_params.get('chantier')
     jalon = None
     if chantier_id:
@@ -1078,6 +1080,32 @@ class MesDemandesSavPortailFilEntreeSerializer(serializers.Serializer):
     auteur = serializers.CharField(allow_blank=True)
 
 
+class MaPanneParLienSerializer(serializers.Serializer):
+    """Question J — une panne signalée depuis le lien de suivi, en lecture."""
+    ticket_id = serializers.IntegerField()
+    reference = serializers.CharField()
+    description = serializers.CharField()
+    statut = serializers.CharField()
+    statut_display = serializers.CharField()
+    ouverte = serializers.BooleanField()
+    chantier_id = serializers.IntegerField(allow_null=True)
+    date_creation = serializers.DateTimeField()
+    suivi = serializers.CharField(allow_null=True)
+
+
+def _pannes_par_lien(request):
+    """Celles du client connecté, sans celles qui sont déjà une de ses demandes. La page du
+    ticket laisse répondre : un compte en lecture seule n'en reçoit pas l'adresse."""
+    from apps.sav.signalement_client import pannes_signalees_par_lien
+
+    from .models import DemandeTicketPortail
+    company, client_id = _scope(request)
+    deja = set(DemandeTicketPortail.objects.filter(
+        company=company, client_id=client_id, ticket_id__isnull=False).values_list('ticket_id', flat=True))
+    pannes = [p for p in pannes_signalees_par_lien(company, client_id) if p['ticket_id'] not in deja]
+    return pannes if services.peut_ecrire_portail_client(request.user) else [{**p, 'suivi': None} for p in pannes]
+
+
 class MesDemandesSavPortailViewSet(viewsets.ViewSet):
     """AUD525 — « Mes demandes SAV » : la surface CLIENT de FG233.
 
@@ -1134,10 +1162,12 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
             fields={
                 'results': serializers.ListField(
                     child=MesDemandesSavPortailLigneSerializer()),
+                'pannes': MaPanneParLienSerializer(many=True),
             }))
     def list(self, request):
         return Response({
-            'results': [self._ligne(d) for d in self._mes_demandes(request)]})
+            'results': [self._ligne(d) for d in self._mes_demandes(request)],
+            'pannes': _pannes_par_lien(request)})
 
     @extend_schema(parameters=[_ID_DEMANDE_SAV])
     def retrieve(self, request, pk=None):

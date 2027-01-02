@@ -39,6 +39,18 @@ function remplir() {
 }
 
 describe('PortailClientSav — ADOC136', () => {
+  it('question J — la panne signalée par le lien se lit ici et mène à son suivi', async () => {
+    const [panne] = exempleContrat('portail', 'mes_demandes_sav_liste').pannes
+    portailApi.demandesSav.liste.mockResolvedValue({ data: { results: [], pannes: [panne, { ...panne, ticket_id: 62, reference: 'SAV-LU', suivi: null }] } })
+    portailApi.chantiers.liste.mockResolvedValue({ data: { results: [] } })
+    renderPage()
+    expect(await screen.findByRole('link', { name: `Lire le suivi et répondre : ${panne.reference}` }))
+      .toHaveAttribute('href', panne.suivi)
+    expect(screen.getAllByText(panne.description)).toHaveLength(2)
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.queryByText('Aucune demande')).toBeNull()
+  })
+
   it('crée une demande sur son chantier : la liste rechargée la montre « Soumise »', async () => {
     let creee = false
     portailApi.demandesSav.liste.mockImplementation(() => Promise.resolve({

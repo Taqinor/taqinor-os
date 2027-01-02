@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from .models import Ticket, TicketActivity
@@ -111,6 +112,24 @@ def pannes_du_client(installation):
             for t in _du_client(installation).exclude(share_token__isnull=True)
             .exclude(share_token='').exclude(statut=Ticket.Statut.CLOTURE)
             .order_by('-date_creation')[:3]]
+
+
+def pannes_signalees_par_lien(company, client_id):
+    """Question J (fondateur, 02/01/2027) — les pannes que le client a signalées depuis
+    son lien, pour son espace à onglets : la plus récente d'abord. Ce qui les reconnaît :
+    personne de l'équipe n'a ouvert le ticket, et le client y a écrit."""
+    if company is None or not client_id:
+        return []
+    mots = TicketActivity.objects.filter(ticket=OuterRef('pk'), field=CHAMP_CLIENT)
+    return [{
+        'ticket_id': t.pk, 'reference': t.reference, 'description': t.description or '',
+        'statut': t.statut, 'statut_display': t.get_statut_display(),
+        'ouverte': t.statut not in (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE),
+        'chantier_id': t.installation_id, 'date_creation': t.date_creation.isoformat(),
+        'suivi': f'/suivi/{t.share_token}' if t.share_token else None,
+    } for t in Ticket.objects.filter(
+        Exists(mots), company=company, client_id=client_id, annule=False,
+        type=Ticket.Type.CORRECTIF, created_by__isnull=True).order_by('-date_creation', '-pk')]
 
 
 def ticket_du_jeton(token):
