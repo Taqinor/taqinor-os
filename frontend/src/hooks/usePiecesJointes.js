@@ -71,23 +71,25 @@ export function useAjoutPieces(model, id, apres) {
   }
 }
 
-/** `supprimer({ id, nom, model })` : confirmation, suppression, « Annuler ». */
-export function useSuppressionPiece(apres) {
-  const { confirmDelete } = useConfirmDialog()
-  const remettre = async (piece) => {
+/** Une pièce vient de partir à la corbeille : le dire, et offrir « Annuler ». */
+export function annoncerRetrait(piece, apres) {
+  annonceAnnulable(`« ${piece.nom} » est dans la corbeille.`, async () => {
     // Un refus du serveur est déjà annoncé par l'intercepteur axios (AERR55).
     try { await recordsApi.restaurerAttachment(piece.id) } catch { return }
     toast.success('Pièce jointe remise sur la fiche.')
     apres()
-  }
+  })
+}
+
+/** `supprimer({ id, nom, model })` : confirmation, suppression, « Annuler ». */
+export function useSuppressionPiece(apres) {
+  const { confirmDelete } = useConfirmDialog()
   return async (piece) => {
     const corbeille = AVEC_CORBEILLE.includes(piece.model)
     const suite = corbeille ? ' et restera 30 jours dans la corbeille' : ''
     if (!(await confirmDelete({ title: 'Supprimer cette pièce jointe ?', description: `${piece.nom} sera supprimé${suite}.` }))) return
     try { await recordsApi.deleteAttachment(piece.id) } catch { return }
     apres()
-    if (corbeille) {
-      annonceAnnulable(`« ${piece.nom} » est dans la corbeille.`, () => remettre(piece))
-    }
+    if (corbeille) annoncerRetrait(piece, apres)
   }
 }
