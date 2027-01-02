@@ -97,7 +97,7 @@ vi.mock('../../ui/Toaster', () => ({
 import gedApi from '../../api/gedApi'
 import { toast } from '../../ui/Toaster'
 import GedNavigator from './GedNavigator'
-import { formatDate } from '../../lib/format'
+import { jourLong } from './dureeLien'
 // VX152 — GedNavigator rend désormais le moteur DataTable partagé, qui lit la
 // densité via useTheme : comme tout écran consommant DataTable, le test doit
 // fournir le ThemeProvider (cf. flotte/*Screen.test.jsx, RolesManagement.test.jsx).
@@ -640,7 +640,7 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Lien de dépôt' }))
     const fenetre = await screen.findByRole('dialog')
     const prevu = new Date(); prevu.setDate(prevu.getDate() + 30)
-    expect(within(fenetre).getByText(`jusqu'au ${formatDate(prevu, { long: true })}`)).toBeInTheDocument()
+    expect(within(fenetre).getByText(`jusqu'au ${jourLong(prevu)}`)).toBeInTheDocument()
     expect(gedApi.createDepotPublic).not.toHaveBeenCalled()
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
     const adresse = `${window.location.origin}/ged/depot/dep-9`

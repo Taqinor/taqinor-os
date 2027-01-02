@@ -4,9 +4,8 @@ import { useState } from 'react'
 import { Check, Copy, Link2 } from 'lucide-react'
 import { Button, DialogFooter, Input, Segmented, toast } from '../../ui'
 import { Fenetre } from './Fenetre'
-import { formatDate } from '../../lib/format'
 import { toastSiMuet } from './listesGed'
-import { copierAdresse, useDuree } from './dureeLien'
+import { copierAdresse, jourLong, useDuree } from './dureeLien'
 
 const DUREES = [
   { value: '7', label: '7 jours' },
@@ -26,7 +25,7 @@ export function ChoixDuree({ duree }) {
             value={jour} onChange={(e) => setJour(e.target.value)} />
         )}
         <span className="text-sm text-muted-foreground">
-          {fin ? `jusqu'au ${formatDate(fin, { long: true })}` : 'Choisissez un jour à venir.'}
+          {fin ? `jusqu'au ${jourLong(fin)}` : 'Choisissez un jour à venir.'}
         </span>
       </div>
     </div>
@@ -67,7 +66,7 @@ export function FenetreLien({ titre, description, creer, onClose, reglages, suit
       {lien ? (
         <>
           <p className="text-sm text-muted-foreground">
-            Ouvert jusqu&apos;au {formatDate(duree.fin, { long: true })}.
+            Ouvert jusqu&apos;au {jourLong(duree.fin)}.
           </p>
           <AdresseDuLien {...lien} />
           <Button key="copier" onClick={recopier}><Copy aria-hidden="true" /> Copier le lien</Button>

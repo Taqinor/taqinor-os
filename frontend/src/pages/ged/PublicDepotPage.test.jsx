@@ -227,7 +227,7 @@ describe('ASEC77 PublicPartagePage', () => {
     expect(await screen.findByText('Devis villa.pdf')).toBeInTheDocument()
     expect(screen.getByText('Atlas Énergie')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Un document envoyé par Salma' })).toBeInTheDocument()
-    expect(screen.getByText("Ce lien marche jusqu'au 1 février 2027.")).toBeInTheDocument()
+    expect(screen.getByText("Ce lien marche jusqu'au 1er février 2027.")).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212661223344')
     expect(gedApi.ouvrirPartagePublic).not.toHaveBeenCalled()
     expect(screen.queryByLabelText(/Mot de passe/i)).not.toBeInTheDocument()
