@@ -4,7 +4,32 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (01/01/2027, 23:55 UTC) — PRÊTE POUR ESSAI 3 sur le commit qui porte ce texte
+## Message à l'orchestrateur (02/01/2027, 00:45 UTC) — verdict du vérificateur n° 2 lu en entier, corrections en cours
+
+**Tête c48502f449** (main, liste f1fef96ecc, moteur e0b78ed555, serveur 96e0f91240, L5F-205 fait). Contrôles joués dessus :
+`npx vitest run` entier : 1277 fichiers, 20 398 passés, 0 échec ; `npm run lint` 0 ; `node --test` 4660 passés, 0 échec ;
+build 0. Playwright et passage complet des gardes : en cours.
+
+**En cours, quatre lanes sur ton message (points 1 à 5)** : A : case « Ne plus contacter », `lock_version` de
+`CallLogPopover.jsx:162` et `PanneauScriptAppel.jsx:215`, Signé → Froid refusé tout de suite, L5F-234 ; B : pastille
+« calcul en cours », L5F-211, 207, 208, 209, 228, 287 ; C : L5F-243, 244 ; D : L5F-268 / 269, 210, demande de 233.
+Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c487 et suivants).
+
+**Demandes nouvelles, hors de mes fichiers** :
+- **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
+  `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
+- **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de
+  test neuf cité nulle part : `check_test_placement` rouge tant qu'une tâche cochée d'un document de `docs/` ne le cite
+  pas avec « Nouveau fichier car : ».
+- **Liste ou moteur** : `check_routes_appelees` toujours rouge (`devis-auto` sans appelant, `checkDevisAuto` retiré de
+  `crmApi.js`).
+- **Serveur** : `check_forme_code` toujours rouge (`cadence_reponses.py`, +4 lignes nettes) ; pastille de puissance :
+  `ventes/selectors_calepinage.py::conception_pour_lead` sert le devis le plus récent, pas l'accepté.
+- **Suivi, L5F-213** : l'accord de la campagne suivi n'est écrit nulle part ; demande 9 plus bas, toujours sans réponse.
+- LB33 (`e2e/leads-board.spec.js:34`) : rouge ici par budget de temps (20 créations, la fiche s'ouvre après chacune
+  depuis L5F-184) ; fichier de la liste.
+
+### Message précédent (01/01, 23:55 UTC)
 
 **Contrôles joués en local sur l'ensemble (main + liste + moteur e0b78ed555 + serveur e814b21b6e + les cinq lanes de
 l'essai 2)**, PR fermée donc sans CI :
