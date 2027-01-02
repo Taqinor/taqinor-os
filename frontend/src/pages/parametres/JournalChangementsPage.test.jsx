@@ -82,13 +82,11 @@ describe('JournalChangementsPage (TP-45)', () => {
     expect(screen.getByRole('heading', { name: /30 décembre/ })).toBeInTheDocument()
   })
 
-  it('valeur coupée par le serveur : seules les valeurs qui diffèrent, en entier', async () => {
-    const echeancier = (pct) => `{'residentiel': [{'pct': ${pct}, 'jalon': 'acompte', 'libelle': 'Acompte'}], `
-      + `'industriel': [{'pct': 40, 'jalon': 'solde', 'libelle': "Solde à l'issue"}]}`
+  it('plusieurs valeurs rangées ensemble : seules celles qui diffèrent se lisent', async () => {
     parametresApi.getAudit.mockResolvedValue(page([{
       ...ligne, note: '', reglage: 'Échéancier de paiement',
-      old_value: echeancier(25), new_value: echeancier(30),
       avant: 'Résidentiel : Acompte 25 % ; Ind…', apres: 'Résidentiel : Acompte 30 % ; Ind…',
+      ecarts: [{ nom: 'Résidentiel, Acompte', avant: '25 %', apres: '30 %' }],
     }]))
     ouvrir()
     const bouton = await screen.findByRole('button', { name: /Échéancier de paiement/ })
@@ -101,7 +99,7 @@ describe('JournalChangementsPage (TP-45)', () => {
   it('long texte coupé : le détail montre Avant et Après en entier', async () => {
     const [avant, apres] = ['ancien', 'nouveau'].map((m) => `${'Bonjour. '.repeat(20)}Fin ${m}`)
     parametresApi.getAudit.mockResolvedValue(page([{
-      ...ligne, note: '', old_value: avant, new_value: apres, avant: '…ancien…', apres: '…nouveau…',
+      ...ligne, note: '', avant: '…ancien…', apres: '…nouveau…', ecarts: [{ nom: '', avant, apres }],
     }]))
     ouvrir()
     fireEvent.click(await screen.findByRole('button', { name: /Mot de passe/ }))

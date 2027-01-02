@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import parametresApi from '../../api/parametresApi'
 import { jourParle } from './jourParle'
-import { ecartsJournal } from './ecartsJournal'
 import { Button } from '../../ui'
 import SettingsAuditFeed from './SettingsAuditFeed'
 import { PhrasePortee } from './SectionEnregistrement'
@@ -41,17 +40,14 @@ const chemin = ({ famille_label: famille, onglet }) => [
 
 // Les valeurs entières d'une ligne : ce qui diffère, ou Avant et Après.
 function Valeurs({ ligne }) {
-  const ecarts = ecartsJournal(ligne)
-  if (ecarts?.parties) {
-    if (!ecarts.parties.length) {
-      return <p className="text-sm text-foreground">Même contenu : aucune valeur n’a changé.</p>
-    }
+  const parties = ligne.ecarts ?? []
+  if (parties.some((p) => p.nom)) {
     return (
       <ul className="flex flex-col gap-2">
-        {ecarts.parties.map((p) => (
+        {parties.map((p) => (
           <li key={p.nom} className="rounded-md border border-border p-2 text-sm">
-            <p className="text-xs text-muted-foreground">{p.nom}</p>
-            <p className="break-words text-muted-foreground">
+            <p className="text-xs text-muted-foreground first-letter:uppercase">{p.nom}</p>
+            <p className="whitespace-pre-wrap break-words text-muted-foreground">
               {p.avant}{' → '}
               <strong className="font-medium text-foreground">{p.apres}</strong>
             </p>
@@ -60,7 +56,8 @@ function Valeurs({ ligne }) {
       </ul>
     )
   }
-  const { avant, apres } = ecarts ?? ligne
+  // Un texte coupé dans la liste se lit ici en entier.
+  const { avant, apres } = parties[0] ?? ligne
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
       {[['Avant', avant], ['Après', apres]].map(([titre, texte]) => (

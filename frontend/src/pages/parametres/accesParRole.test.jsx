@@ -1,6 +1,6 @@
 import { definirProfil, rendreParametresEntreprise } from '../../test/parametresEntrepriseHarness'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import accesParRole from '../../../../backend/django_core/apps/parametres/contract_samples/tables/acces_par_role.json'
 import { registrePermissions } from '../../test/fixtures/contractSamples'
 import moduleConfig from '../../features/parametres/module.config'
@@ -90,3 +90,13 @@ describe.each(['Commercial responsable', 'Technicien responsable'])('%s, section
       expect(inerte || SANS_COMMANDE.includes(cle)).toBe(true)
     })
 })
+
+it.each([['Technicien responsable', false], ['Commercial responsable', true]])(
+  'un prix réservé ne se cherche pas : %s', async (nom, trouve) => {
+    definirProfil({ id: 1, nom: 'Démo', updated_at: '2026-10-08T10:00:00Z' })
+    rendreParametresEntreprise(auth(nom))
+    await menu()
+    fireEvent.change(screen.getAllByLabelText('Rechercher un réglage')[0], { target: { value: 'forfait' } })
+    expect(screen.queryAllByRole('button', { name: /Forfait :/ }).length > 0).toBe(trouve)
+    cleanup()
+  })

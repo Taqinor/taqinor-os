@@ -86,7 +86,9 @@ export default function MessagesSection({
   const peutModifier = useCanModifierParametres() // TP-42
   const refus = useContext(ErreursChamps) ?? {}
   const refuse = (debut) => Object.keys(refus).some((c) => c.startsWith(debut) && refus[c])
-  const [ajoute, setAjoute] = useState(false)
+  // Le contenu, pas l'objet refait à chaque frappe : un bloc fermé le reste.
+  const signal = JSON.stringify(refus)
+  const [ajoute, setAjoute] = useState(null) // le niveau créé, une fois créé
   const moments = MOMENTS.map(([titre]) => [titre, messages.filter((m) => momentDe(m) === titre)])
     .filter(([, liste]) => liste.length > 0)
   return (
@@ -107,11 +109,11 @@ export default function MessagesSection({
             passe avant le modèle « Rappel de paiement » de l&apos;onglet E-mails.
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
-          {niveaux.map((n, i) => (
+          {niveaux.map((n) => (
             <div key={n.id} role="group" aria-label={n.nom} className="mb-2 rounded-lg border border-border px-3">
               <Pli niveau="h4" ancrage={{}} titre={`Niveau ${n.ordre} : ${n.nom || 'sans nom'}`}
                    valeurs={`${compte(Number(n.delai_jours) || 0, 'jour')} de retard, ${n.message ? 'message rempli' : 'sans message'}`}
-                   ouvre={refuse(`niveau-${n.id}-`) || (ajoute && i === niveaux.length - 1)} signal={refus}>
+                   ouvre={refuse(`niveau-${n.id}-`) || ajoute === n.id} signal={signal}>
               <div className="pe-grid-relance mb-2">
                 <Field label="Nom" htmlFor={`pe-niv-nom-${n.id}`} champ={`niveau-${n.id}-nom`}>
                   <Input id={`pe-niv-nom-${n.id}`} value={n.nom}
@@ -151,7 +153,7 @@ export default function MessagesSection({
           )}
           <div className="flex flex-wrap items-center gap-1.5">
             {/* L767 — ajout d'un niveau. */}
-            <Button type="button" size="sm" variant="outline" onClick={() => { setAjoute(true); addNiveau() }}>
+            <Button type="button" size="sm" variant="outline" onClick={async () => setAjoute(await addNiveau() ?? null)}>
               <Plus className="size-3.5" aria-hidden="true" /> Ajouter un niveau
             </Button>
             {peutModifier && (niveauxModifies || niveauxSaved) && (
@@ -192,7 +194,7 @@ export default function MessagesSection({
                valeurs={[compte(liste.length, 'message'),
                  liste.some(estModifie) && compte(liste.filter(estModifie).length, 'modifié')].filter(Boolean).join(', ')}
                aEnregistrer={peutModifier && liste.some(messageModifie)}
-               ouvre={liste.some((m) => refuse(`message-${m.cle}-`))} signal={refus}>
+               ouvre={liste.some((m) => refuse(`message-${m.cle}-`))} signal={signal}>
           {liste.map(m => (
             // Un message par ligne, ouvert d'un toucher : tous ouverts, la page
             // faisait plus de quarante écrans de téléphone.

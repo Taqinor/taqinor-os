@@ -9,7 +9,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import parametresApi from '../../api/parametresApi'
 import { jourParle } from './jourParle'
-import { ecartsJournal } from './ecartsJournal'
 import { Button, EmptyState, Spinner } from '../../ui'
 import EchecLecture from './EchecLecture'
 
@@ -28,8 +27,8 @@ function parJour(lignes) {
 function AvantApres({ row, court }) {
   const classe = `break-words text-muted-foreground${court ? ' line-clamp-2' : ''}`
   if (row.note) return <span className={classe}>{row.note}</span>
-  // Un objet coupé par le serveur : on dit les seules valeurs qui changent.
-  const parties = ecartsJournal(row)?.parties
+  // Plusieurs valeurs rangées ensemble : on dit les seules qui changent.
+  const parties = row.ecarts?.filter((p) => p.nom)
   if (parties?.length) {
     return (
       <span className={classe}>

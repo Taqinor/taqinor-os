@@ -654,11 +654,13 @@ export default function ParametresEntreprise() {
   const addNiveau = async () => {
     const ordre = niveaux.length
     try {
-      await ventesApi.saveNiveauRelance(null, {
+      const { data } = await ventesApi.saveNiveauRelance(null, {
         nom: `Niveau ${ordre + 1}`, delai_jours: 7, ordre, message: '',
       })
       loadNiveaux()
+      return data?.id
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
+    return undefined
   }
   const delNiveau = async (n) => {
     if (!(await confirmerSuppression({ title: `Supprimer le niveau « ${n.nom} » ?` }))) return
@@ -1062,9 +1064,11 @@ export default function ParametresEntreprise() {
   //    tête de la sidebar (VX35) ; sa logique — searchSettings, jumpToTab — est
   //    inchangée. ──
   // TP-26 — un résultat par réglage trouvé, sinon un par section.
+  // Un prix réservé n'a pas de champ à l'écran : le résultat n'irait nulle part.
+  const affiche = (champ) => accesMontant === 'visible' || !/^#pe-(ci|bande-ci)-/.test(champ)
   const lignesRecherche = searchResults.flatMap((r) => {
-    if (!r.champs.length) return [{ ...r, id: r.tab }]
-    return r.champs.map((champ) => ({
+    if (!r.champs.some(affiche)) return [{ ...r, id: r.tab }]
+    return r.champs.filter(affiche).map((champ) => ({
       ...r, champ, id: r.tab + champ,
       reglage: estUnReglage(champ)
         ? lireReglage(champ, { form, assignables, niveaux }, { montant: accesMontant, admin: accesAdmin })

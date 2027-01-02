@@ -170,6 +170,18 @@ describe('blocs repliés : la ligne fermée dit ce qui est à vous', () => {
     await waitFor(() => expect(bloc('Conditions générales du devis').open).toBe(true))
   })
 
+  it('un bloc fermé à la main le reste pendant la frappe dans un autre', async () => {
+    getDocumentTemplates.mockResolvedValue({ data: { cgv_bullets: ['Un'], version: 1 } })
+    const user = userEvent.setup()
+    afficher(<DocumentsSection />)
+    const bloc = (nom) => screen.getByRole('group', { name: nom }).querySelector('details')
+    await user.type(await screen.findByLabelText('Puce 1'), ' deux')
+    expect(bloc('Conditions générales du devis').open).toBe(true)
+    bloc('Conditions générales du devis').open = false
+    await user.type(within(bloc('Garanties')).getByLabelText(/^Titre/), 'Nos garanties')
+    expect(bloc('Conditions générales du devis').open).toBe(false)
+  })
+
   it('une puce longue se lit en entier et reste un seul paragraphe', async () => {
     getDocumentTemplates.mockResolvedValue({ data: { cgv_bullets: ['Un'], version: 1 } })
     const user = userEvent.setup()

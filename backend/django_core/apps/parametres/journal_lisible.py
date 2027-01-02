@@ -156,8 +156,9 @@ _NOMS = {
     # Valeurs rangées ensemble (échéancier, numérotation, textes).
     'residentiel': 'Résidentiel', 'agricole': 'Agricole',
     'industriel': 'Industriel / Commercial', 'commercial': 'Commercial',
-    'bon_commande': 'Bon de commande', 'bullets': 'Puces',
+    'materiel': 'Matériel', 'bon_commande': 'Bon de commande', 'bullets': 'Puces',
     'padding': 'Chiffres', 'reset': 'Remise à zéro',
+    'response_days': 'Réponse (jours)', 'resolution_days': 'Résolution (jours)',
     'releve_le': 'Relevé le', 'monthly': 'chaque mois',
     'yearly': 'chaque année', 'none': 'jamais',
 }
@@ -354,6 +355,104 @@ def _extraits(avant, apres):
     return couper(avant), couper(apres)
 
 
+def _lu(brut):
+    """La liste ou l'objet qu'écrit un texte du journal, sinon le texte."""
+    texte = str(brut or '')
+    if len(texte) > 2 and texte[0] + texte[-1] in ('{}', '[]'):
+        try:
+            return ast.literal_eval(texte)
+        except (ValueError, SyntaxError):
+            pass  # un texte qui commence par une accolade reste tel quel
+    return texte
+
+
+def _etiquettes(elements):
+    """Le nom de chaque élément d'une liste : deux étapes du même nom ne se
+    confondent jamais (« Mise en service », « Mise en service (2) »)."""
+    noms, vus = [], {}
+    for rang, element in enumerate(elements, 1):
+        nom = str(rang)
+        if isinstance(element, dict) and 'jalon' in element:
+            nom = element.get('libelle') or _nom(element['jalon'])
+        elif isinstance(element, dict) and 'prix_kwh_ttc' in element:
+            borne = element.get('max_kwh')
+            nom = f"jusqu'à {_valeur(borne)} kWh" if borne else 'au-delà'
+        vus[nom] = vus.get(nom, 0) + 1
+        noms.append(nom if vus[nom] == 1 else f'{nom} ({vus[nom]})')
+    return noms
+
+
+def _feuille(valeur, champ):
+    if isinstance(valeur, (dict, list, tuple)):
+        return _structure(valeur) or 'vide'
+    if champ == 'pct' and valeur not in (None, ''):
+        return f'{_valeur(valeur)} %'
+    if champ in ('jalon', 'reset') and valeur:
+        return _nom(valeur)
+    return _valeur(valeur, champ)
+
+
+def _differences(avant, apres, nom='', champ=''):
+    """Seulement ce qui diffère, en mots : ``[{nom, avant, apres}]``."""
+    if avant == apres:
+        return []
+    if _SECRET.search(champ):
+        return [{'nom': nom, 'avant': 'masqué', 'apres': 'masqué'}]
+
+    def sous(partie):
+        return ', '.join(p for p in (nom, partie) if p)
+    if isinstance(avant, dict) and isinstance(apres, dict):
+        # Le nom d'une étape ou d'une tranche est déjà dit par sa liste.
+        muets = {'libelle', 'max_kwh'} if (
+            'jalon' in apres or 'prix_kwh_ttc' in apres) else set()
+        sortie = []
+        for cle in [*avant, *(c for c in apres if c not in avant)]:
+            if cle not in muets:
+                dit = '' if cle in ('pct', 'prix_kwh_ttc') else _nom(cle)
+                sortie += _differences(
+                    avant.get(cle), apres.get(cle), sous(dit), cle)
+        return sortie
+    if isinstance(avant, list) and isinstance(apres, list):
+        noms = _etiquettes(avant), _etiquettes(apres)
+        valeurs = [dict(zip(n, v)) for n, v in zip(noms, (avant, apres))]
+        communs = [[n for n in cote if n in valeurs[1 - i]]
+                   for i, cote in enumerate(noms)]
+        sortie = []
+        for n in [*noms[0], *(n for n in noms[1] if n not in valeurs[0])]:
+            if all(n in v for v in valeurs):
+                sortie += _differences(valeurs[0][n], valeurs[1][n], sous(n), champ)
+            else:
+                a, b = (_contenu(v[n]) if n in v else 'vide' for v in valeurs)
+                sortie.append({'nom': sous(n), 'avant': a, 'apres': b})
+        if communs[0] != communs[1]:
+            sortie.append({'nom': sous('Ordre'), 'avant': ' ; '.join(noms[0]),
+                           'apres': ' ; '.join(noms[1])})
+        return sortie
+    return [{'nom': nom, 'avant': _feuille(avant, champ),
+             'apres': _feuille(apres, champ)}]
+
+
+def _contenu(element):
+    """Une étape ou une tranche ajoutée ou retirée, sans répéter son nom."""
+    if isinstance(element, dict) and 'jalon' in element:
+        return _feuille(element.get('pct'), 'pct')
+    if isinstance(element, dict) and 'prix_kwh_ttc' in element:
+        return f"{_valeur(element['prix_kwh_ttc'])} MAD/kWh"
+    return _feuille(element, '')
+
+
+def _ecarts(ancien, nouveau, paires):
+    """Ce qui diffère entre deux objets, deux listes ou deux suites de champs,
+    sinon ``[]``."""
+    if all(paires):
+        avant, apres = ({c: _lu(v) for c, v in p.items()} for p in paires)
+    else:
+        avant, apres = _lu(ancien), _lu(nouveau)
+    if type(avant) is not type(apres) or not isinstance(avant, (dict, list)):
+        return []
+    return _differences(avant, apres)
+
+
 def _nom_du_message(cle):
     noms = {**dict(EmailTemplate.Cle.choices),
             **dict(MessageTemplate.Cle.choices)}
@@ -450,6 +549,7 @@ def presenter(section, champ, libelle, ancien, nouveau):
         'section_label': nom, 'famille': famille,
         'famille_label': FAMILLES[famille], 'onglet': onglet, 'note': '',
         'reglage': _reglage(section, champ, libelle), 'secret': False,
+        'ecarts': [],
     }
     morceaux = champ.split(':')
     paires_avant, paires_apres = None, None
@@ -463,6 +563,7 @@ def presenter(section, champ, libelle, ancien, nouveau):
     if any(_SECRET.search(c) for c in champs):
         ligne.update(note=NOTE_SECRET, avant='', apres='', secret=True)
         return ligne
+    ecarts = _ecarts(ancien, nouveau, (paires_avant, paires_apres))
     if nouveau in ('(image téléversée)', '(supprimé)'):
         avant = 'Image' if ancien else 'Aucune image'
         apres = ('Nouvelle image' if nouveau == '(image téléversée)'
@@ -476,4 +577,8 @@ def presenter(section, champ, libelle, ancien, nouveau):
         ancien, nouveau = _lignes_changees(ancien, nouveau)
         avant, apres = _valeur(ancien, champ), _valeur(nouveau, champ)
     ligne['avant'], ligne['apres'] = _extraits(avant, apres)
+    # Un texte coupé garde sa valeur entière pour le détail.
+    if not ecarts and (avant, apres) != (ligne['avant'], ligne['apres']):
+        ecarts = [{'nom': '', 'avant': avant or 'vide', 'apres': apres or 'vide'}]
+    ligne['ecarts'] = ecarts
     return ligne

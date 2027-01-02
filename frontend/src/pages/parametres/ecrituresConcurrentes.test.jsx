@@ -64,6 +64,22 @@ describe('Deux personnes sur le même réglage', () => {
     await waitFor(() => expect(ventesApi.saveNiveauRelance).toHaveBeenCalledWith(4, { delai_jours: 12 }))
   })
 
+  it('ajouter un niveau ouvre le niveau créé, pas un autre ; un bloc fermé le reste', async () => {
+    await ouvrir()
+    const blocs = () => screen.getAllByLabelText('Nom').map((c) => c.closest('details'))
+    const ajouter = () => fireEvent.click(screen.getByRole('button', { name: 'Ajouter un niveau' }))
+    ventesApi.saveNiveauRelance.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    await act(async () => ajouter())
+    expect(blocs().map((b) => b.open)).toEqual([false, false])
+    ventesApi.saveNiveauRelance.mockResolvedValueOnce({ data: { id: 6 } })
+    niveauxServis([...NIVEAUX, { id: 6, ordre: 3, nom: 'Niveau 3', delai_jours: 7, message: '' }])
+    await act(async () => ajouter())
+    await waitFor(() => expect(blocs().map((b) => b.open)).toEqual([false, false, true]))
+    blocs()[2].open = false
+    fireEvent.change(screen.getAllByLabelText('Nom')[0], { target: { value: 'Autre' } })
+    expect(blocs()[2].open).toBe(false)
+  })
+
   it('un message WhatsApp changé ailleurs : prévient avant d’écraser', async () => {
     await ouvrir()
     fireEvent.change(await screen.findByLabelText('Français'), { target: { value: 'Texte B' } })

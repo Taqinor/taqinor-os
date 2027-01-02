@@ -31,6 +31,8 @@ export function useResultatEnregistrement(saisie) {
     /** Les refus par champ : chacun s'efface quand on corrige SON champ. */
     erreurs: Object.fromEntries(Object.entries(refus.champs).filter(
       ([champ]) => JSON.stringify(saisie?.[champ]) === JSON.stringify(refus.saisie?.[champ]))),
+    /** Change à chaque réponse, jamais à la frappe : un bloc fermé le reste. */
+    signal: refus,
     reussir: () => { setEtat({ ok: true, cle: null }); setRefus({ champs: {}, saisie: null }) },
     echouer,
     /** Pages de réglages : la phrase reste près du bouton, le toast est gardé. */

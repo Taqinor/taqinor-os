@@ -92,8 +92,8 @@ const VIERGE = {
 
 const champ = (nom) => document.getElementById(`tarif-${nom}`)
 
-async function rendreVierge() {
-  getTariffSettings.mockResolvedValue({ data: { ...VIERGE } })
+async function rendreVierge(servi = {}) {
+  getTariffSettings.mockResolvedValue({ data: { ...VIERGE, ...servi } })
   rendreEcran()
   await waitFor(() => expect(champ('tou_source')).not.toBeNull())
 }
@@ -549,5 +549,15 @@ describe('blocs repliés : la ligne fermée dit vrai, saisie et refus se voient'
     await screen.findByTestId('tarif-erreurs')
     expect(pli('pays_tarif').open).toBe(true)
     expect(pli('tou_source').open).toBe(false)
+  })
+
+  it('une ancienne valeur hors limites, laissée telle quelle, ne bloque pas un autre réglage', async () => {
+    const user = userEvent.setup()
+    await rendreVierge({ surplus_prix_kwh_ttc: '45.0000' })
+    updateTariffSettings.mockResolvedValue({ data: {} })
+    toucher()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
+    expect(Object.keys(updateTariffSettings.mock.calls[0][0])).toEqual(['pays_tarif'])
   })
 })

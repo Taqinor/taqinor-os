@@ -202,7 +202,7 @@ export default function TarificationSection() {
       ...(lot5 ? erreursAvantEnvoi(lot5) : {}),
       ...(pompage ? erreursPompageAvantEnvoi(pompage) : {}),
       ...(ci ? erreursCiAvantEnvoi(ci) : {}),
-      ...erreursPlages({ ...form, ...lot5 }),
+      ...erreursPlages({ ...form, ...lot5 }, { ...lu?.[0], ...lu?.[2] }),
       ...erreursRedevance(form.redevance_compteur_mad_mois),
     }
     if (Object.keys(refus).length) {
@@ -873,13 +873,14 @@ function erreursRedevance(valeur) {
   return {}
 }
 
-/** Nombre hors de la plage du serveur : dit la limite, sous le champ. */
-function erreursPlages(valeurs) {
+/** Nombre tapé hors de la plage du serveur : dit la limite, sous le champ. Une
+    ancienne valeur intacte n'est pas envoyée : elle ne bloque rien. */
+function erreursPlages(valeurs, lues) {
   const refus = {}
   for (const [champ, [mini, maxi]] of Object.entries(PLAGES_TARIF)) {
     const brut = String(valeurs[champ] ?? '').trim()
     const n = Number(brut)
-    if (brut === '' || !Number.isFinite(n)) continue
+    if (brut === '' || !Number.isFinite(n) || brut === String(lues[champ] ?? '').trim()) continue
     if ((mini === null || n >= mini) && n <= maxi) continue
     // « 0 ou plus. » ne dit pas le maximum : on le nomme.
     const limite = n > maxi && !/ à |au plus/.test(LIMITES_TARIF[champ] || '')

@@ -128,6 +128,47 @@ class JournalDesReglagesTests(TestCase):
             str(secret[k]) for k in
             ('avant', 'apres', 'old_value', 'new_value')))
 
+    def test_ecarts_seulement_ce_qui_differe_et_en_mots(self):
+        def plan(*etapes):
+            return {'residentiel': [
+                {'jalon': j, 'pct': p, 'libelle': ''} for j, p in etapes]}
+        acompte, materiel, solde = ('acompte', 30), ('materiel', 60), ('solde', 10)
+        pose = 'mise_en_service'
+        cas = [
+            ('profil', 'payment_terms', plan(acompte, materiel, solde),
+             plan(materiel, acompte, solde),
+             [('Résidentiel, Ordre', 'Acompte ; Matériel ; Solde',
+               'Matériel ; Acompte ; Solde')]),
+            # Deux étapes du même nom ne se cachent pas l'une l'autre.
+            ('profil', 'payment_terms', plan(acompte, (pose, 20), (pose, 50)),
+             plan(acompte, (pose, 40), (pose, 30)),
+             [('Résidentiel, Mise en service', '20 %', '40 %'),
+              ('Résidentiel, Mise en service (2)', '50 %', '30 %')]),
+            ('profil', 'payment_terms', plan(acompte, materiel),
+             plan(acompte, materiel, solde),
+             [('Résidentiel, Solde', 'vide', '10 %')]),
+            ('profil', 'doc_numbering', {'devis': {'padding': 4, 'reset': 'monthly'}},
+             {'devis': {'padding': 4, 'reset': 'yearly'}},
+             [('Devis, Remise à zéro', 'chaque mois', 'chaque année')]),
+            ('documents', 'cgv_bullets', ['a', '1\u202f000 DH'], ['a', '2\u202f000 DH'],
+             [('2', '1\u202f000 DH', '2\u202f000 DH')]),
+            ('sav', 'sav:reglages',
+             "sla_breach_enabled=False; sla_par_priorite={'urgente': {'response_days': 1}}",
+             "sla_breach_enabled=True; sla_par_priorite={'urgente': {'response_days': 2}}",
+             [('Alerte de délai dépassé', 'Arrêté', 'En marche'),
+              ('Délais par priorité, Urgente, Réponse (jours)', '1', '2')]),
+            ('documents', 'garantie_detail', 'a' * 200, 'a' * 199 + 'b',
+             [('', 'a' * 200, 'a' * 199 + 'b')]),
+            ('profil', 'nom', 'A', 'B', []),
+            ('parametres', 'parametres:1', 'api_key=un', 'api_key=deux', []),
+        ]
+        for section, champ, avant, apres, attendu in cas:
+            with self.subTest(champ=champ, attendu=attendu):
+                self._ecrire(section, champ, 'Réglage', avant, apres)
+                ecarts = self._lire()[0]['ecarts']
+                self.assertEqual(
+                    [(e['nom'], e['avant'], e['apres']) for e in ecarts], attendu)
+
     def test_avant_et_apres_en_mots_de_l_equipe(self):
         self._ecrire('referentiels', 'referentiels:4',
                      'Condition de paiement modifié',

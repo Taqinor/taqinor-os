@@ -248,7 +248,7 @@ export default function DocumentsSection() {
       c => JSON.stringify(saisi[c]) !== JSON.stringify(reglage.lu[c]))
     return {
       valeurs: enMotsModifies(cles.filter(c => personnalise[c] ?? Boolean(form[c]?.trim())).length),
-      aEnregistrer, ouvre: aEnregistrer || cles.some(c => reglage.erreurs?.[c]), signal: reglage.erreurs,
+      aEnregistrer, ouvre: aEnregistrer || cles.some(c => reglage.erreurs?.[c]), signal: reglage.signal,
     }
   }
 

@@ -12,7 +12,7 @@ import { listerChangements, useEcritureSure } from './ecrituresConcurrentes'
     `noms` : `{ champ: libellé d'écran }`. */
 export function useFormulaireReglage(saisie, { lire, poser, noms = {}, ...options }) {
   const { recaler, modifie, lu } = useBrouillon(saisie, options)
-  const { resultat, erreurs, reussir, echouer, effacer } = useResultatEnregistrement(saisie)
+  const { resultat, erreurs, signal, reussir, echouer, effacer } = useResultatEnregistrement(saisie)
   const verifier = useEcritureSure()
   const [enCours, setEnCours] = useState(false)
   const changements = modifie && lu && saisie ? listerChangements(lu, saisie, noms) : []
@@ -36,7 +36,7 @@ export function useFormulaireReglage(saisie, { lire, poser, noms = {}, ...option
   }
 
   return {
-    recaler, modifie, lu, enCours, resultat, erreurs, effacer, enregistrer, changements,
+    recaler, modifie, lu, enCours, resultat, erreurs, signal, effacer, enregistrer, changements,
     annuler: () => poser(lu),
   }
 }
