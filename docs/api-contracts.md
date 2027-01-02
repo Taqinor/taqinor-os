@@ -214,6 +214,8 @@
     detail:texte, document_id:inconnu, editor_url:inconnu
 - frontend/src/api/gedApi.js :: purgerDocument -> /api/django/ged/documents/<>/purger
     detail:texte
+- frontend/src/api/gedApi.js :: rechercherPieces -> /api/django/ged/pieces/recherche
+    pieces:inconnu, total:inconnu
 - frontend/src/api/gedApi.js :: scanLot -> /api/django/ged/documents/scan-lot
     detail:texte, documents:inconnu, erreurs:inconnu, files:texte, folder:texte
 - frontend/src/api/gedApi.js :: semanticSearch -> /api/django/ged/documents/semantique
@@ -412,6 +414,10 @@
     [liste] libelle:inconnu, quand:inconnu, report:inconnu
 - frontend/src/api/notificationsApi.js :: encoreDues -> /api/django/notifications/notifications/encore-dues
     ids:liste
+- frontend/src/api/notificationsApi.js :: essai -> /api/django/notifications/essai
+    etat:inconnu, motif:inconnu
+- frontend/src/api/notificationsApi.js :: etatCanaux -> /api/django/notifications/etat-canaux
+    adresse:texte, appareil_connu:inconnu, email_configure:inconnu, push_configure:booleen
 - frontend/src/api/notificationsApi.js :: getVapidPublicKey -> /api/django/notifications/push/vapid-public-key
     public_key:inconnu
 - frontend/src/api/notificationsApi.js :: markAllRead -> /api/django/notifications/notifications/read-all
@@ -430,8 +436,12 @@
     a_faire:nombre, actions:inconnu, infos:nombre, non_vues:nombre, unread:inconnu
 - frontend/src/api/offlinesyncApi.js :: resoudreConflit -> /api/django/offlinesync/operations/<>/resoudre
     detail:texte, operation:inconnu, resultat:inconnu
+- frontend/src/api/parametresApi.js :: essaiEmail -> /api/django/parametres/email-templates/essai
+    envoye_a:inconnu
 - frontend/src/api/parametresApi.js :: getEmailTemplates -> /api/django/parametres/email-templates/effective
     results:inconnu
+- frontend/src/api/parametresApi.js :: getEnvoisClients -> /api/django/parametres/envois-clients
+    email_branche:inconnu, envois:inconnu, rappel_avant_echeance_jours:inconnu
 - frontend/src/api/parametresApi.js :: getMesSauvegardes -> /api/django/core/mes-sauvegardes
     copie_distante:inconnu, dernier_drill:inconnu, derniere_sauvegarde:inconnu, rpo_planifie:inconnu, rto_annonce_heures:inconnu
 - frontend/src/api/parametresApi.js :: getStatutsEffective -> /api/django/parametres/statuts/effective
@@ -470,6 +480,8 @@
     detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference
     langue:inconnu, langues_disponibles:inconnu
+- frontend/src/api/portailApi.js :: verifier -> /api/django/public/portail/invitations/verifier
+    detail:inconnu, langue:inconnu, marque:inconnu
 - frontend/src/api/publicapiApi.js :: getCatalogue -> /api/django/publicapi/catalogue
     events:liste, scopes:liste
 - frontend/src/api/publicapiApi.js :: getChangelog -> /api/public/v1/changelog
@@ -1131,11 +1143,11 @@
 - frontend/src/api/gedApi.js :: getDepotsPublics -> /api/django/ged/depots-publics  [DepotPublicSerializer]
     champs: actif, created_at, created_by, created_by_nom, depots_effectues, expires_at, folder, folder_nom, id, is_accessible, is_expired, message, octets_deposes, quota_fichiers, quota_octets, token, updated_at
 - frontend/src/api/gedApi.js :: getDocument -> /api/django/ged/documents/<>  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: getDocuments -> /api/django/ged/documents  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: getDocumentsList -> /api/django/ged/documents  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: getDossier -> /api/django/ged/dossiers/<>  [FolderSerializer]
     champs: alias_email, cabinet, cabinet_nom, created_at, id, nom, parent, parent_nom, path, updated_at
 - frontend/src/api/gedApi.js :: getDossiers -> /api/django/ged/dossiers  [FolderSerializer]
@@ -1187,7 +1199,7 @@
 - frontend/src/api/gedApi.js :: updateDepotPublic -> /api/django/ged/depots-publics/<>  [DepotPublicSerializer]
     champs: actif, created_at, created_by, created_by_nom, depots_effectues, expires_at, folder, folder_nom, id, is_accessible, is_expired, message, octets_deposes, quota_fichiers, quota_octets, token, updated_at
 - frontend/src/api/gedApi.js :: updateDocument -> /api/django/ged/documents/<>  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: updateDossier -> /api/django/ged/dossiers/<>  [FolderSerializer]
     champs: alias_email, cabinet, cabinet_nom, created_at, id, nom, parent, parent_nom, path, updated_at
 - frontend/src/api/gedApi.js :: updatePartage -> /api/django/ged/partages/<>  [PartageGedSerializer]
@@ -1586,7 +1598,7 @@
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: list -> /api/django/notifications/notifications  [NotificationSerializer]
-    champs: auteur_compte, auteur_nom, body, category, created_at, event_label, event_type, id, is_action, link, objet, occurrences, phrase, read, read_at, reason, reason_label, severity, title
+    champs: auteur_compte, auteur_nom, body, category, created_at, event_label, event_type, id, is_action, link, objet, occurrences, phrase, rappels, read, read_at, reason, reason_label, retenue_le, severity, title
     event_type ∈ {adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
     reason ∈ {assigne_a_vous, manager, regle_de_routage, vous_suivez}
 - frontend/src/api/offlinesyncApi.js :: listConflits -> /api/django/offlinesync/operations  [OfflineOperationSerializer]
