@@ -28,7 +28,8 @@ const notificationsApi = {
   // NT-30 — plusieurs réglages en un geste ; rend la liste à jour.
   regler: (reglages) => api.post('/notifications/preferences/lot/', { reglages }),
 
-  // NT-40 — { debut, fin, personnelles, societe_debut, societe_fin } en « HH:MM » ;
+  // NT-40 — { debut, fin, personnelles, societe_debut, societe_fin } en « HH:MM », et
+  // `a_toute_heure` (ce qui sonne quand même) ;
   // un corps vide reprend les heures de la société.
   mesHeures: () => api.get('/notifications/mes-heures/'),
   reglerMesHeures: (heures) => api.put('/notifications/mes-heures/', heures),

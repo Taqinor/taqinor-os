@@ -234,6 +234,16 @@ class RepriseApresEchecTests(TestCase):
         return AuditLog.objects.filter(
             detail__contains=f'{canal} (échec)').count()
 
+    def test_la_fenetre_se_calcule_une_fois_par_personne(self):
+        """Le week-end, 200 lignes en attente relues toutes les 5 minutes."""
+        for _ in range(3):
+            self.prevenir(EventType.APPROVAL_REQUESTED)
+        from apps.notifications import heures
+        with mock.patch.object(
+                heures, 'fenetre_de', wraps=heures.fenetre_de) as fenetre:
+            self.passer(60 * 24 * 3)  # samedi
+        fenetre.assert_called_once()
+
     def test_une_information_est_reprise_trois_fois_puis_abandonnee(self):
         self.regler(EventType.DEVIS_OPENED)
         self.push.side_effect = OSError('coupé')

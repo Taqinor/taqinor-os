@@ -220,11 +220,17 @@ def relayer(maintenant=None):
     """NT-42 — balayage ; rend le nombre de lignes relayées."""
     from .heures import fenetre_de
     maintenant = maintenant or timezone.now()
-    relayees = 0
+    relayees, ouvertes = 0, {}
     for ligne in _a_reprendre(maintenant):
-        if ligne.event_type not in A_TOUTE_HEURE and not fenetre_de(
-                ligne.recipient, ligne.company, maintenant).ouverte:
-            continue
+        if ligne.event_type not in A_TOUTE_HEURE:
+            # Un week-end, chaque passage relit toutes les lignes en attente :
+            # la fenêtre se calcule une fois par personne.
+            cle = (ligne.recipient_id, ligne.company_id)
+            if cle not in ouvertes:
+                ouvertes[cle] = fenetre_de(
+                    ligne.recipient, ligne.company, maintenant).ouverte
+            if not ouvertes[cle]:
+                continue
         try:
             relayees += bool(
                 _reprendre(ligne, maintenant) if ligne.envois

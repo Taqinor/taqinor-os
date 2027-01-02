@@ -31,6 +31,8 @@ class MesHeuresSerializer(serializers.Serializer):
     personnelles = serializers.BooleanField(read_only=True)
     societe_debut = _Heure(read_only=True, **_HEURE)
     societe_fin = _Heure(read_only=True, **_HEURE)
+    a_toute_heure = serializers.ListField(
+        child=serializers.CharField(), read_only=True)
 
 
 @extend_schema(

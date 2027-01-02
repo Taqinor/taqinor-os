@@ -196,19 +196,73 @@ class ReportHorsFenetreTests(_Base):
         n, _email = self._notifier(MARDI_16H)
         self.assertEqual(n.programmee_pour, MERCREDI_08H30)
 
+    def _role(self, nom):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        return Role.objects.create(
+            nom=nom, company=self.company,
+            permissions=dict(CANONICAL_SYSTEM_ROLES)[nom])
+
+    def _devenir_directeur(self):
+        self.meryem.role = self._role('Directeur')
+        self.meryem.save(update_fields=['role'])
+        self.meryem = User.objects.get(pk=self.meryem.pk)
+
+    def test_le_resume_garde_son_heure_pendant_le_ramadan(self):
+        """7 h 30 est l'heure du résumé, avant l'ouverture de 9 h ; ce qui
+        attend le Directeur, lui, sonne à 9 h."""
+        from apps.notifications.digests import daily_digest
+        self.profil.ramadan_debut = datetime.date(2026, 9, 28)
+        self.profil.ramadan_fin = datetime.date(2026, 10, 10)
+        self.profil.save(update_fields=['ramadan_debut', 'ramadan_fin'])
+        self._devenir_directeur()
+        self._notifier(MARDI_16H, event_type=EventType.DEVIS_OPENED)
+        self._notifier(MARDI_16H, event_type=EventType.CHAT_MENTION)
+        with frozen(_t(2026, 9, 30, 7, 30)):
+            daily_digest()
+        resume = Notification.objects.get(event_type=EventType.DIGEST)
+        self.assertIsNone(resume.programmee_pour)
+        self.assertEqual(self._livrer(MERCREDI_08H30)[0], 0)
+        self.assertEqual(self._livrer(MERCREDI_09H)[0], 1)
+
+    def test_ses_heures_apres_un_jour_ferie(self):
+        from apps.notifications.heures import regler
+        regler(self.meryem, self.company, datetime.time(10), datetime.time(17))
+        Holiday.objects.create(
+            company=self.company, date=MERCREDI_08H30.date(), nom='Férié')
+        n, _email = self._notifier(MARDI_23H10)
+        self.assertEqual(n.programmee_pour, _t(2026, 10, 1, 10))
+
+    def test_un_nouveau_prospect_passe_ses_heures_aussi(self):
+        """Décision fondateur du 04/10/2026 : les prospects, 24 h sur 24."""
+        from apps.notifications.heures import regler
+        regler(self.meryem, self.company, datetime.time(10), datetime.time(17))
+        n, email = self._notifier(MARDI_23H10, event_type=EventType.LEAD_NEW)
+        self.assertIsNone(n.programmee_pour)
+        email.assert_called_once()
+
+    @override_settings(NOTIFICATIONS_TOUJOURS_IMMEDIATES=(
+        'lead_new', 'stock_low', 'inconnu'))
+    def test_l_ecran_dit_ce_qui_sonne_malgre_ses_heures(self):
+        """Il annonçait « sauf une alerte de sécurité », et un prospect
+        sonnait à 23 h."""
+        self.assertEqual(self._api().get(URL_HEURES).data['a_toute_heure'], [
+            'une alerte de sécurité', 'un nouveau prospect',
+            '« Stock bas »'])
+        magasinier = User.objects.create_user(
+            username='n1-magasin', password='x', company=self.company,
+            role=self._role('Magasinier'))
+        from apps.notifications.heures import a_toute_heure
+        self.assertEqual(
+            a_toute_heure(magasinier), ['une alerte de sécurité', '« Stock bas »'])
+
     def test_le_lendemain_d_un_pont_un_seul_resume_dit_tout(self):
         """Le Directeur : rien le jour férié ; le lendemain à 7 h 30 un résumé
         compte les trois jours, et ce qui l'attend sonne à l'ouverture."""
         from apps.notifications.digests import daily_digest
-        from apps.roles.models import Role
-        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
         Holiday.objects.create(
             company=self.company, date=LUNDI_08H30.date(), nom='Férié')
-        self.meryem.role = Role.objects.create(
-            nom='Directeur', company=self.company,
-            permissions=dict(CANONICAL_SYSTEM_ROLES)['Directeur'])
-        self.meryem.save(update_fields=['role'])
-        self.meryem = User.objects.get(pk=self.meryem.pk)
+        self._devenir_directeur()
         vendredi = _t(2026, 10, 2, 21)
         for jours in range(3):
             self._notifier(vendredi + datetime.timedelta(days=jours),
