@@ -35,7 +35,7 @@ export function Resume({ permissions, moi = false }) {
   return (
     <div className="grid gap-3 md:grid-cols-3">
       <Liste titre={titres[0]} phrases={moi ? voit.map(enVous) : voit} icone={Search} teinte="text-foreground" fond="bg-muted/50" />
-      <Liste titre={titres[1]} phrases={fait} icone={Check} teinte="text-success" fond="bg-success/10" />
+      <Liste titre={titres[1]} phrases={fait} icone={Check} teinte="text-success" fond="bg-success/5" />
       <Liste titre={titres[2]} phrases={jamais} icone={X} teinte="text-destructive" fond="bg-destructive/10" />
     </div>
   )
