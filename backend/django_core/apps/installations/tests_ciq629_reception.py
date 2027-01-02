@@ -75,8 +75,11 @@ class ReceptionDefinitiveTests(TestCase):
         r2 = self._reserve_avec_ticket('Onduleur mal fixé B')
         # Machine d'états YDOCF1 : nouveau → en_cours → resolu → cloture.
         for action in ('demarrer', 'resoudre', 'cloturer'):
+            # SAV : résoudre exige une cause et un remède, ou leur motif.
+            corps = ({'motif_cause': 'essai', 'motif_remede': 'essai'}
+                     if action == 'resoudre' else {})
             rep = self.api.post(
-                f'/api/django/sav/tickets/{r1.ticket_id}/{action}/', {}, format='json')
+                f'/api/django/sav/tickets/{r1.ticket_id}/{action}/', corps, format='json')
             self.assertEqual(rep.status_code, 200, rep.data)
         r1.refresh_from_db()
         self.assertEqual(r1.statut, Reserve.Statut.RESOLUE)

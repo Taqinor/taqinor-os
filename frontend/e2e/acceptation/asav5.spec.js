@@ -199,7 +199,9 @@ etape('P99.2b', ['ASAV99'], async ({ page }) => {
     const tk = await creerTicket(r, { client: client.id, date_ouverture: isoDansJours(-20) })
     const urg = await lireJson(await r.patch(`${SAV}/tickets/${tk.id}/`, { data: { priorite: 'urgente' } }), 'urgente')
     expect(urg.sla_due_at, 'échéance d\'origine (ouverture + 1 j)').toBe(isoDansJours(-19))
-    for (const a of ['demarrer', 'resoudre']) await lireJson(await r.post(`${SAV}/tickets/${tk.id}/${a}/`, { data: {} }), a)
+    for (const [a, data] of [['demarrer', {}], ['resoudre', { motif_cause: 'essai', motif_remede: 'essai' }]]) {
+      await lireJson(await r.post(`${SAV}/tickets/${tk.id}/${a}/`, { data }), a)
+    }
     const res = await lireTicket(r, tk.id)
     expect(res.date_resolution, 'résolu : date posée par le serveur').toBe(isoDansJours(0))
     const rouvert = await lireJson(await r.post(`${SAV}/tickets/${tk.id}/reouvrir/`, { data: {} }), 'réouverture')

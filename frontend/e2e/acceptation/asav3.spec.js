@@ -66,6 +66,13 @@ client_co = Ticket.objects.get(pk=${doublon.id}).company_id
 TicketChecklistItem.objects.create(company_id=client_co, ticket_id=${doublon.id}, cle='mc4_${m}', libelle='${libelle}')
 sortie(1)`)
   await page.goto(`/sav?id=${principal.id}`)
+  // Sections repliées de la fiche : on ouvre celles que l'étape lit.
+  const deplier = async () => {
+    for (const titre of ['Pièces jointes et étiquettes', 'Checklist de maintenance', 'Actions avancées']) {
+      await page.locator('summary').filter({ hasText: titre }).click({ timeout: 60_000 })
+    }
+  }
+  await deplier()
   await expect(page.getByText('Fusionner un ticket doublon'), 'la fiche du principal').toBeVisible({ timeout: 60_000 })
   await expect(page.getByText(nomPhoto), 'avant : aucune pièce du doublon').toHaveCount(0)
   await expect(page.getByText(libelle), 'avant : aucun item du doublon').toHaveCount(0)
@@ -78,6 +85,7 @@ sortie(1)`)
   await expect(page.getByText(nomPhoto).first(), 'la photo apparaît sans recharger').toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(libelle).first(), 'l\'item apparaît sans recharger').toBeVisible({ timeout: 30_000 })
   await page.reload()
+  await deplier()
   await expect(page.getByText(nomPhoto).first(), 'persistance : photo').toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(libelle).first(), 'persistance : item').toBeVisible({ timeout: 30_000 })
   suivi.verifie(5)

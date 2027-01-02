@@ -261,8 +261,9 @@ etape('P122.1', ['ASAV122'], async ({ page }) => {
   const contrat = await lireJson(await page.request.post(`${SAV}/contrats-maintenance/`, {
     data: { client: client.id, installation: inst.id, date_debut: isoDansJours(-20), duree_mois: 12, actif: true, deplacements_inclus_an: 1 },
   }), 'contrat')
-  const t1 = await tk(-5)
-  const t2 = await tk(-1)
+  // Même jour : le droit se compte par année civile, deux dates à cheval sur le 1er janvier ne se consomment pas.
+  const t1 = await tk(0)
+  const t2 = await tk(0)
   for (const t of [t0, t1, t2]) await ajouterPiece(page.request, t.id, produit.id)
   const facturer = async (t, decision) => {
     await trancherCouverture(page.request, t.id, decision)

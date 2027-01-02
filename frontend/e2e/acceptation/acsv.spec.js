@@ -357,7 +357,7 @@ sortie(res)`)
     expect(c.status(), `clôture après facture (${(await c.text()).slice(0, 200)})`).toBe(200)
     // Témoin : seule ligne F11 à quantité 0 ⇒ rien à facturer, clôture 200.
     const zero = await ticketF11(r, [['Fusible', '40', '0']])
-    const cz = await r.post(`${API}/sav/tickets/${zero.ticket}/cloturer/`, { ...T, data: {} })
+    const cz = await r.post(`${API}/sav/tickets/${zero.ticket}/cloturer/`, { ...T, data: { motif_cause: 'essai', motif_remede: 'essai' } })
     expect(cz.status(), `F11 à 0 seule : clôture 200 (${(await cz.text()).slice(0, 200)})`).toBe(200)
   } finally {
     void factureId
