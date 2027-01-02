@@ -30,6 +30,9 @@ vi.mock('../../../api/gedApi', () => ({
     createModeleDocument: vi.fn(() => Promise.resolve({ data: { id: 3 } })),
     genererModele: vi.fn(() => Promise.resolve({ data: { document: 34, created: true } })),
     getDocumentsList: vi.fn(() => Promise.resolve({ data: [] })),
+    // Où le PDF généré est rangé.
+    getDocument: vi.fn(() => Promise.resolve({ data: { id: 34, folder: 7 } })),
+    getDossier: vi.fn(() => Promise.resolve({ data: { id: 7, nom: 'Mailing', cabinet_nom: 'Modèles' } })),
     getRolesSignataire: vi.fn(() => Promise.resolve({ data: [] })),
     getLotsEnvoi: vi.fn(),
     // XGED26/ZGED3 — analytique + tableau de bord (dégradent en `null`).
@@ -137,6 +140,49 @@ describe('ADOC13 ApprobationPage — Générer depuis un modèle', () => {
     await waitFor(() => {
       expect(gedApi.genererModele).toHaveBeenCalledWith(2, { nom: 'ALPHA' })
     })
+  })
+})
+
+describe('ApprobationPage — générer : champs exigés et rangement dit', () => {
+  const ouvrir = async () => {
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Modèles' }))
+    await screen.findAllByText('Attestation maintenance')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Générer un document' })[0])
+    return screen.findByRole('dialog')
+  }
+
+  it('un champ vide est nommé et rien n’est envoyé', async () => {
+    gedApi.getModelesDocument.mockResolvedValueOnce({ data: [{
+      id: 2, nom: 'Attestation maintenance', actif: true,
+      corps_html: '<p>{{ nom_du_client }} {{ ville }} {{ المدينة }}</p>',
+    }] })
+    const dialog = await ouvrir()
+    await userEvent.type(within(dialog).getByLabelText('nom du client'), 'ALPHA')
+    await userEvent.type(within(dialog).getByLabelText('ville'), '   ')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Générer' }))
+    expect(gedApi.genererModele).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Remplissez : « ville », « المدينة ».')
+    expect(within(dialog).getByLabelText('ville')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('dit où le PDF est rangé et offre de le voir', async () => {
+    const dialog = await ouvrir()
+    await userEvent.type(within(dialog).getByLabelText('nom'), 'ALPHA')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Générer' }))
+    expect(await screen.findByText('Modèles / Mailing')).toBeInTheDocument()
+    expect(gedApi.getDocument).toHaveBeenCalledWith(34)
+    expect(gedApi.getDossier).toHaveBeenCalledWith(7)
+    expect(screen.getByRole('link', { name: 'Voir le document' })).toHaveAttribute('href', '/ged?document=34')
+  })
+
+  it('rangement illisible : le lien reste offert, aucun dossier inventé', async () => {
+    gedApi.getDocument.mockRejectedValueOnce(new Error('refus'))
+    const dialog = await ouvrir()
+    await userEvent.type(within(dialog).getByLabelText('nom'), 'ALPHA')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Générer' }))
+    expect(await screen.findByRole('link', { name: 'Voir le document' })).toBeInTheDocument()
+    expect(screen.queryByText(/Rangé dans/)).toBeNull()
   })
 })
 

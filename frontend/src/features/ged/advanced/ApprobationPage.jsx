@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   CheckCircle2, XCircle, FileSignature, FilePlus2, Send, ClipboardCheck,
   Users, Plus, Trash2, XSquare, Mail, BarChart3, Kanban as KanbanIcon,
@@ -446,7 +447,7 @@ export default function ApprobationPage() {
         <GenererModeleDialog
           modele={genModele}
           onClose={() => setGenModele(null)}
-          onDone={() => { setGenModele(null); load() }}
+          onGenere={load}
         />
       )}
       {multiFor && (
@@ -698,44 +699,73 @@ function jetonsDuModele(modele) {
   }
   const vus = []
   for (const texte of textes) {
-    for (const m of String(texte).matchAll(/\{\{\s*(\w+)\s*\}\}/g)) {
+    // Lettres de toute langue, comme le moteur du serveur.
+    for (const m of String(texte).matchAll(/\{\{\s*([\p{L}\p{M}\p{N}_]+)\s*\}\}/gu)) {
       if (!vus.includes(m[1])) vus.push(m[1])
     }
   }
   return vus
 }
 
-function GenererModeleDialog({ modele, onClose, onDone }) {
+const nomChamp = (jeton) => jeton.replace(/_/g, ' ')
+
+// « Armoire / Dossier » du document, tel que le serveur le sert ; '' s'il ne le dit pas.
+async function lieuDuDocument(id) {
+  try {
+    const { data: document } = await gedApi.getDocument(id)
+    const { data: dossier } = await gedApi.getDossier(document.folder)
+    return [dossier.cabinet_nom, dossier.nom].filter(Boolean).join(' / ')
+  } catch {
+    return ''
+  }
+}
+
+function GenererModeleDialog({ modele, onClose, onGenere }) {
   const [saving, setSaving] = useState(false)
   // ADOC13 — un champ par jeton ; état local au dialogue (vide à chaque
   // ouverture, jamais un état fantôme d'une génération précédente).
   const jetons = useMemo(() => jetonsDuModele(modele), [modele])
   const [valeurs, setValeurs] = useState({})
+  const [manquants, setManquants] = useState([])
+  const [genere, setGenere] = useState(null) // { document, created, lieu }
 
   const generer = async () => {
+    const vides = jetons.filter((j) => !(valeurs[j] ?? '').trim())
+    setManquants(vides)
+    if (vides.length) {
+      toast.error(`Remplissez : ${vides.map((j) => `« ${nomChamp(j)} »`).join(', ')}.`)
+      return
+    }
     setSaving(true)
     try {
-      const contexte = Object.fromEntries(jetons.map((j) => [j, valeurs[j] ?? '']))
-      const res = await gedApi.genererModele(modele.id, contexte)
-      toast.success(res.data?.created ? 'Document généré et classé.' : 'Document mis à jour (nouvelle version si le modèle a changé).')
-      onDone()
+      const contexte = Object.fromEntries(jetons.map((j) => [j, valeurs[j]]))
+      const { data } = await gedApi.genererModele(modele.id, contexte)
+      setGenere({ ...data, lieu: await lieuDuDocument(data.document) })
+      onGenere()
     } catch (err) { toastSiMuet(err, 'Génération indisponible (moteur PDF).') } finally { setSaving(false) }
   }
+
+  if (genere) return <DocumentGenereDialog genere={genere} onClose={onClose} />
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <ContenuFenetre>
         <DialogHeader><DialogTitle>Générer depuis « {modele.nom} »</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
-          Le modèle est fusionné et le PDF est déposé dans la GED (classement automatique).
+          {jetons.length > 0
+            ? 'Remplissez chaque champ : le PDF est ensuite rangé dans les documents.'
+            : 'Le PDF est rangé dans les documents.'}
         </p>
         {jetons.length > 0 && (
           <div className="flex flex-col gap-2">
             {jetons.map((j) => (
               <div key={j}>
-                <Label htmlFor={`gen-${j}`}>{j.replace(/_/g, ' ')}</Label>
-                <Input id={`gen-${j}`} value={valeurs[j] ?? ''}
+                <Label htmlFor={`gen-${j}`}>{nomChamp(j)}</Label>
+                <Input id={`gen-${j}`} value={valeurs[j] ?? ''} aria-invalid={manquants.includes(j)}
                   onChange={(e) => setValeurs((v) => ({ ...v, [j]: e.target.value }))} />
+                {manquants.includes(j) && !(valeurs[j] ?? '').trim() && (
+                  <p className="text-xs text-destructive">Ce champ est à remplir.</p>
+                )}
               </div>
             ))}
           </div>
@@ -743,6 +773,26 @@ function GenererModeleDialog({ modele, onClose, onDone }) {
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={generer} disabled={saving}>{saving ? 'Génération…' : 'Générer'}</Button>
+        </DialogFooter>
+      </ContenuFenetre>
+    </Dialog>
+  )
+}
+
+function DocumentGenereDialog({ genere, onClose }) {
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <ContenuFenetre>
+        <DialogHeader>
+          <DialogTitle>{genere.created ? 'Document généré' : 'Document déjà généré'}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="break-words font-medium">{genere.document_nom}</p>
+          {genere.lieu && <p>Rangé dans : <strong className="break-words">{genere.lieu}</strong></p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Fermer</Button>
+          <Button asChild><Link to={`/ged?document=${genere.document}`}>Voir le document</Link></Button>
         </DialogFooter>
       </ContenuFenetre>
     </Dialog>
