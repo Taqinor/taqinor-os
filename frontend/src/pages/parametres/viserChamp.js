@@ -5,6 +5,9 @@ export default function viserChamp(selecteur, delai = 5000) {
   const viser = () => {
     const champ = document.querySelector(selecteur)
     if (!champ) return false
+    // Un champ rangé dans un bloc replié : le bloc s'ouvre d'abord.
+    const replie = champ.closest('details:not([open])')
+    if (replie) replie.open = true
     champ.scrollIntoView?.({ block: 'center' })
     champ.focus()
     return true
