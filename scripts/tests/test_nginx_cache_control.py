@@ -719,6 +719,22 @@ class JournalJetonMasqueTests(unittest.TestCase):
             elif motif.startswith("\\."):
                 self.assertIn(("log_not_found", ["off"]), directives, motif)
 
+    def test_front_jeton_de_chaque_lien_client_jamais_journalise(self):
+        arbre, _ = _blocs(_jetons(FRONT_NGINX.read_text(encoding="utf-8")))
+        source = (ROOT / "frontend/src/features/lien/entree/adresses.js").read_text(encoding="utf-8")
+        adresses = re.findall(r"^  '(/[^']+)':", source, flags=re.M)
+        self.assertGreaterEqual(len(adresses), 10)
+        for adresse in adresses:
+            page = adresse if ":token" in adresse else adresse + "?token=:token"
+            for gabarit in (f"GET {page}?langue=ar HTTP/1.1", f"https://erp.exemple.test{page}",
+                            "https://erp.exemple.test/login?next=" + re.sub(
+                                r"[/?=]", lambda m: f"%{ord(m[0]):02X}", page)):
+                recue = gabarit.replace(":token", JETON_CHANTIER)
+                for variable, brute in (("$requete_sans_lien", "$request"), ("$referent_sans_lien", "$http_referer")):
+                    with self.subTest(recue=recue, variable=variable):
+                        self.assertEqual(variable_journal(arbre, variable, {brute: recue}),
+                                         gabarit.replace(":token", "<jeton>"))
+
     def test_flux_sans_journal_d_erreurs_memes_reglages_que_l_api(self):
         server = server_principal(self.arbre)
         motif, flux = location_pour(server, FLUX + "abc123.ics")

@@ -227,6 +227,24 @@ class BureauPortailTests(TestCase):
         for nom in ('Technicien', 'Viewer'):
             self.assertEqual(self._api(nom).get(f'{P}a-traiter/').status_code, 403, nom)
 
+    def test_matin_le_technicien_responsable_lit_les_memes_pannes_que_ses_deux_ecrans(self):
+        from apps.sav.signalement_client import signaler_panne
+        api = self._api('Technicien responsable')
+        signaler_panne(self.chantier, 'Voyant rouge')
+        self.chantier.tickets.update(
+            technicien_responsable=CustomUser.objects.get(username='bur-technicien-responsable'))
+        self.assertEqual(api.get(f'/api/django/sav/tickets/{self.chantier.tickets.get().pk}/').status_code, 200)
+        self.assertEqual({p['texte'] for p in api.get(f'{P}a-traiter/').json()['pannes']},
+                         {'Rien ne marche', 'Voyant rouge'})
+
+    def test_un_client_anonymise_n_a_plus_de_lien_a_envoyer(self):
+        type(self.client_a).objects.filter(pk=self.client_a.pk).update(is_anonymized=True)
+        api = self._api('Directeur')
+        self.assertEqual(api.get(P + 'liens-envoyes/').json(), [])
+        self.assertEqual(api.post(f'{P}liens-envoyes/suivi/{self.pose.pk}/').status_code, 404)
+        self.assertEqual(api.post(f'{P}clients/{self.client_a.pk}/lien-dossier/').status_code, 404)
+        self.assertEqual(api.get(f'{P}a-traiter/').json()['pannes'], [])
+
     def test_matin_la_commerciale_ne_lit_que_les_demandes_de_ses_clients(self):
         from apps.portail import lien_dossier
         from apps.sav.signalement_client import signaler_panne

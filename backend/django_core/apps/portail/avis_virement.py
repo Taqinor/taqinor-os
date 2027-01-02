@@ -138,6 +138,7 @@ def annoncer(facture, date_virement, montant, recu=None, corrige=False):
     bureau ne l'a pas vérifiée ; le même avis et la même tâche, qui garde ce qu'il disait avant."""
     from apps.records.models import Activity, Attachment
     from apps.records.storage import store_attachment
+    from apps.ventes.selectors import facture_est_payable_portail
     from authentication.selectors import peut_se_connecter
     jour = aujourd_hui_local()
     if date_virement > jour:
@@ -157,6 +158,10 @@ def annoncer(facture, date_virement, montant, recu=None, corrige=False):
     with transaction.atomic():
         # Deux appuis à la fois : le second attend le premier, puis lit son avis.
         type(facture).objects.select_for_update().filter(pk=facture.pk).values('pk').first()
+        # Réglée ou annulée pendant que le reçu montait : il n'y a plus rien à vérifier.
+        facture.refresh_from_db()
+        if not facture_est_payable_portail(facture):
+            raise AvisRefuse(PLUS_A_REGLER)
         deja = _deja(facture, date_virement, montant, recu, corrige)
         if deja is not None:
             return deja
@@ -177,8 +182,8 @@ def _corriger(facture, date_virement, montant, piece):
     """Récrit l'avis en cours et sa tâche, relus sous verrou : si le bureau la coche au même
     moment, la correction est refusée. Un reçu déjà envoyé reste joint à la facture."""
     from apps.records.models import Activity
-    avis = avis_en_cours(facture.company, [(facture.pk, facture.montant_du)])[facture.pk]
-    tache = Activity.objects.select_for_update().filter(pk=avis.tache_id, done=False).first()
+    avis = avis_en_cours(facture.company, [(facture.pk, facture.montant_du)]).get(facture.pk)
+    tache = avis and Activity.objects.select_for_update().filter(pk=avis.tache_id, done=False).first()
     if tache is None:
         raise AvisRefuse(DEJA_VERIFIE)
     avant = ''.join(f'{dite} ' for dite in corrections(tache)) + (
@@ -192,6 +197,7 @@ def _corriger(facture, date_virement, montant, piece):
     return avis
 
 
+PLUS_A_REGLER = "Cette facture n'est plus à régler."
 DEJA_ANNONCE = ('Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. '
                 'Pour le corriger, rechargez la page.')
 DEJA_VERIFIE = ('Nous avons déjà vérifié votre annonce : elle ne se corrige plus. '

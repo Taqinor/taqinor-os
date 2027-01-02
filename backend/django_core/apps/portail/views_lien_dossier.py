@@ -38,7 +38,7 @@ _LIEN_ENVOYE = inline_serializer('LienEnvoye', {
 def _clients_visibles(user):
     from apps.crm.selectors import client_base_qs
     from core.scoping import scope_client_queryset
-    return scope_client_queryset(client_base_qs(user.company), user)
+    return scope_client_queryset(client_base_qs(user.company).filter(is_anonymized=False), user)
 
 
 class LienDossierClientView(APIView):
@@ -233,5 +233,5 @@ class ATraiterView(APIView):
         def peut(code):
             return HasPermissionOrLegacy(code)().has_permission(request, self)
         return Response(du_bureau(
-            request.user.company, _clients_visibles(request.user), responsable=responsable,
+            request.user, _clients_visibles(request.user), responsable=responsable,
             ventes=peut('ventes_voir'), sav=peut('sav_voir'), crm=peut('crm_voir')))
