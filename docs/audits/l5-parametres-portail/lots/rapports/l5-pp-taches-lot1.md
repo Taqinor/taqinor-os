@@ -24,7 +24,7 @@ Jusqu'à `91c26828e2`, tout est dans la PR 1832 (détail dans cette version du r
 
 **Semaines simulées** (commercial et technicien, puis Directeur, téléphone, base d'essai, du 4 au 11/01) : 53 constats numérotés avec capture (C1-C27, T1-T6, F1-F20). Ceux de mes fichiers sont corrigés ci-dessus.
 **Contrôles** (tête fusionnée avec main, `2a14f02935`) : `apps.taches` 2 035 OK (pdf et slow exclus) ; vitest Tâches, Mes activités, Calendrier, routeur, api 1 569 OK ; 93 essais navigateur Tâches verts, celui des trois étoiles 20 fois de suite (TT-43) ; gardes, 23 contrats d'import et migrations OK. `notifications` + `records` : 857, un rouge dû à mes réglages d'essai sans migrations (`makemigrations --check` avec les vrais réglages : rien).
-**Vu à l'écran** (390, 320 et 1440 px) : rappel, report, recherche, abandon, Aujourd'hui, Agenda, Mes activités, bilan, sans débordement. Pas revus à l'écran, tests seulement : liste collée, échéance reprise par « Planifier le projet », chantier du technicien. Non joué : CI, pdf, slow, vrai iPhone, Safari.
+**Vu à l'écran** (390, 320 et 1440 px) : rappel, report, recherche, abandon, Aujourd'hui, Agenda, Mes activités, bilan, sans débordement. Rejoués ensuite à 390 px : liste collée abandonnée puis phrase seule (1 tâche), échéance gardée par « Planifier le projet », tâche du technicien liée à son chantier. Non joué : CI, pdf, slow, vrai iPhone, Safari.
 **Pas construit** : TT-45, 65, reste de 52 (CRM) ; TT-68, 69, 77 (classe H) ; TT-70, 119 ; TT-110 (4 tailles de texte, visé 3) ; ATCH62 (attend ATCH60) ; TT-71, 78, 80, 82, 83, 103, 107, 118 (lot 7). TT-84, 90 peuvent se fermer.
 
 **Questions au fondateur** (conseil : a partout)
