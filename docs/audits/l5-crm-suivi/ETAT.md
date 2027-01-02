@@ -364,3 +364,10 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Temps : cockpit 8,2 s ; contrôle 1,6 s ; scope=all 2,2 s / 1 502 ko (la file par pages est sur ecran-d 615f7a3fa9, PR suivante) ; « Leads actifs » 5,5 s.
 - Panne du poste : Docker Desktop ne monte plus C: → livraison par scratchpad/livrer-sans-montage.sh (volume nommé). ERP d'essai rendu ~12:30.
 - Lots : C = N1 puis N2-N6, F6-F9, O3, 183, 226 ; D = O1, O2, note du report, 226 règles ; A = groupe 11 (file par pages, 189, 136).
+
+## 02/01 ~13:15 UTC — nouveaux lots après la réponse de la fiche
+
+- Fiche : 096 (`lead_ids`) et service 089 dans sa PR 1830 (branche l5-crm-fiche/lot-3-serveur) ; 225/250 déjà sur main (`sla-breach/?resume=1`) ; 223 par `clients/?page_size=1` et `leads/compteurs/` ; 252, 260 faites chez elle ; D9-D11 à construire par le suivi (D-SUIVI-36).
+- Serveur A (`suivi/signaux-serveur`) : SignalSuivi, OuvertureScript, route 089. Session D (`suivi/raccords-fiche`) : 223, 225, 256, 096 écran, 100, 186, 226 écran. Écran A : groupe 11 (file par pages). Écran C : N1 + raccords, puis défauts.
+- Création de sessions cloud neuves refusée par l'outil sur un tour déclenché par une autre session : à refaire au prochain message de Reda si utile.
+- Branche de PR `suivi/groupe10-pr` 5f5f2070ba (main + O1/O2 serveur + 226 + file par pages serveur). Attend N1 (écran C) puis un troisième jugement court.
