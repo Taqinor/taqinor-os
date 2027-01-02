@@ -5,6 +5,9 @@ import { renderLeadWorkspace, serveurFichesVersionnees } from '../../../test/lea
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import { screen, fireEvent, waitFor, act } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
+import { toast } from '../../../ui/Toaster'
+import { toastError } from '../../../lib/toast'
+import { voice } from '../../../lib/voice'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
@@ -12,7 +15,7 @@ vi.mock('./IdentityRail', () => ({ default: () => null }))
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiSections())
 
 installerHooksLeadWorkspace()
-beforeEach(() => sessionStorage.clear())
+beforeEach(() => { sessionStorage.clear(); localStorage.clear(); toast.dismiss() })
 
 const FICHE = { ...LEAD_A, ville: 'Fès', lock_version: 7 }
 const etat = () => document.querySelector('.lw-bandeau-droite .lw-etat')
@@ -76,5 +79,27 @@ describe('L5F-236 — l’état d’enregistrement dans le bandeau', () => {
     await waitFor(() => expect(etat()).toHaveTextContent('Conflit à choisir'), { timeout: 4000 })
     expect(screen.getByRole('button', { name: 'Garder la mienne' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+})
+
+// D6 / L5F-140 — les bulles d'erreur à l'écran.
+const bulles = () => toast.getToasts().filter((b) => b.type === 'error').map((b) => b.title)
+
+describe('D6 — une panne d’enregistrement ne dit qu’un message', () => {
+  it('une seule bulle pendant la panne, aucune à côté de « ✓ Enregistré » au retour', async () => {
+    serveurFichesVersionnees(FICHE)
+    await ouvrir()
+    // Comme l'intercepteur global (`api/axios.js`) : il dit la coupure avant de rejeter.
+    crmApi.updateLead.mockImplementationOnce(() => {
+      toastError(voice.networkError)
+      return Promise.reject({ request: {} })
+    })
+    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
+    await waitFor(() => expect(etat()).toHaveTextContent('Non enregistré'), { timeout: 4000 })
+    expect(bulles()).toEqual([voice.networkError])
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(etat()).toHaveTextContent('✓ Enregistré'), { timeout: 4000 })
+    expect(bulles()).toEqual([])
+    expect(document.querySelector('#lf-ville').value).toBe('Rabat')
   })
 })
