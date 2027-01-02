@@ -1,6 +1,7 @@
 // L5S-251 — le suivi commercial au téléphone (390 × 844) : la page ne défile pas de côté, et le dernier
 // onglet des périodes (« 7 derniers jours ») s'amène à l'écran et se clique. Aucune donnée créée : les
 // onglets existent que la file soit vide ou non.
+import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
 import { ciblesFautives, lisibilite, simulerSuivi, testSessionFraiche as test } from './helpers'
 
@@ -239,6 +240,52 @@ base.describe('suivi : les mesures au téléphone', () => {
       expect(await nom.evaluate((e) => e.scrollHeight > e.clientHeight), 'nom plié sur deux lignes').toBe(true)
       await lignes(page).first().locator('.cs-ligne__phrase').click()
       expect(await nom.evaluate((e) => e.scrollHeight > e.clientHeight), 'nom entier une fois la ligne touchée').toBe(false)
+    })
+  }
+
+  // L5S-187 — le passage d'étape causé par le geste, tel que le serveur le sert (exemple du contrat).
+  const { passage } = JSON.parse(readFileSync(new URL('../../backend/django_core/apps/crm/contract_samples/relance_etape_v2.json', import.meta.url), 'utf8'))
+    .ajout_l5s088_passage.exemple
+  for (const chemin of ECRANS) {
+    base(`L5S-187 ${chemin} : le bandeau du passage se lit entier, « Annuler » fait 44 px à 8 px de ses voisins`, async ({ page }) => {
+      const { etapes } = await monter(page, chemin)
+      await poser(page)
+      const id = Number(await lignes(page).first().getAttribute('data-ligne'))
+      etapes.find((e) => e.id === id).passage = passage
+      await lignes(page).first().locator('.cs-geste[data-code="pasjoint"]').click()
+      const bandeau = page.getByTestId('bandeau-geste')
+      await expect(bandeau).toContainText('a fait passer la fiche de «')
+      await expect(bandeau).toContainText(`(${passage.raison})`)
+      const annuler = bandeau.getByRole('button', { name: 'Annuler', exact: true })
+      await expect(annuler).toBeInViewport({ ratio: 1 })
+      await posee(page)
+      const boite = await annuler.boundingBox()
+      expect(boite.width, 'largeur de « Annuler »').toBeGreaterThanOrEqual(44)
+      expect(boite.height, 'hauteur de « Annuler »').toBeGreaterThanOrEqual(44)
+      // Dans le bandeau : 0 cible sous 44 px, 0 écart sous 8 px.
+      expect((await ciblesFautives(page, '.cs-dernier')).fautes).toEqual([])
+      // Hors du bandeau : « Annuler » est à 8 px de son bord, et rien (barre du bas comprise) ne le recouvre.
+      const mesure = await annuler.evaluate((e) => {
+        const b = e.getBoundingClientRect()
+        const c = e.closest('.cs-dernier').getBoundingClientRect()
+        const points = [[b.left + b.width / 2, b.top + b.height / 2], [b.left + b.width / 2, b.top + 2], [b.left + b.width / 2, b.bottom - 2], [b.left + 12, b.top + b.height / 2], [b.right - 12, b.top + b.height / 2]]
+        return {
+          marge: Math.min(b.left - c.left, c.right - b.right, b.top - c.top, c.bottom - b.bottom),
+          couvert: points.filter(([x, y]) => !e.contains(document.elementFromPoint(x, y))).length,
+        }
+      })
+      expect(mesure.marge, 'écart au bord du bandeau').toBeGreaterThanOrEqual(7.9)
+      expect(mesure.couvert, 'points de « Annuler » recouverts').toBe(0)
+      expect(await debord(page), 'défilement de côté').toBeLessThanOrEqual(0)
+      const coupe = await bandeau.locator('.cs-dernier__texte').evaluate((e) => {
+        const texte = document.createRange()
+        texte.selectNodeContents(e)
+        const t = texte.getBoundingClientRect()
+        const c = e.closest('.cs-dernier').getBoundingClientRect()
+        return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1
+          || t.left < c.left || t.right > c.right + 0.5 || t.top < c.top || t.bottom > c.bottom + 0.5 || c.top < 0 || c.bottom > window.innerHeight
+      })
+      expect(coupe, 'texte du bandeau coupé').toBe(false)
     })
   }
 
