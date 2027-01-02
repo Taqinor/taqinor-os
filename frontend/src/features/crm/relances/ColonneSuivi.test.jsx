@@ -1076,11 +1076,16 @@ describe('L5S-190 — le compteur du script d’appel', () => {
     expect(compteurs).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
     vue.unmount()
     compteurs.mockResolvedValue({
-      data: { scripts: [{ script_cle: 'cle_a', ouvertures: 12, appels_notes: 1 }, { script_cle: 'cle_b', ouvertures: 2 }] },
+      data: {
+        scripts: [
+          { script_cle: 'cle_a', ouvertures: 12, appels_notes: 1, reponses_notees: 3 },
+          { script_cle: 'cle_b', ouvertures: 2 },
+        ],
+      },
     })
     await page()
-    await waitFor(() => expect(bloc()).toHaveTextContent('12 ouvertures · 1 appel noté script ouvert'))
-    expect(bloc()).toHaveTextContent('2 ouvertures · appels notés script ouvert : donnée absente')
+    await waitFor(() => expect(bloc()).toHaveTextContent('12 ouvertures · 1 appel noté script ouvert · 3 réponses notées'))
+    expect(bloc()).toHaveTextContent('2 ouvertures · appels notés script ouvert : donnée absente · réponses notées : donnée absente')
     for (const { nom } of CONTROLE.commerciaux) expect(bloc()).not.toHaveTextContent(nom)
   })
 

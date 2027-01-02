@@ -1,5 +1,5 @@
-// L5S-190 — le compteur du script d'appel : par script, les ouvertures et les appels notés avec le script ouvert, sur
-// la période du Contrôle. Aucun nom de personne : on compte des scripts, on ne classe personne.
+// L5S-190 / L5S-094 — le compteur du script d'appel : par script, les ouvertures, les appels notés avec le script ouvert
+// et les réponses notées, sur la période du Contrôle. Aucun nom de personne : on compte des scripts, on ne classe personne.
 import { useEffect, useState } from 'react'
 import { nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
 import { scriptTouche } from '../appelGuidance'
@@ -52,7 +52,7 @@ export default function CompteurScripts({ jours }) {
           {etat.scripts.map((s) => (
             <li key={s.script_cle}>
               <b className="block">{nomDuScript(s.script_cle)}</b>
-              {compte(s.ouvertures, 'ouverture', 'ouvertures')} · {compte(s.appels_notes, 'appel noté script ouvert', 'appels notés script ouvert')}
+              {compte(s.ouvertures, 'ouverture', 'ouvertures')} · {compte(s.appels_notes, 'appel noté script ouvert', 'appels notés script ouvert')} · {compte(s.reponses_notees, 'réponse notée', 'réponses notées')}
             </li>
           ))}
         </ul>
