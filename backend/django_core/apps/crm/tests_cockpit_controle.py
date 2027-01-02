@@ -1313,7 +1313,8 @@ class RetardEnJoursOuvresTests(_Base):
         tache = self._devis(lead, _jour(3), cree_le=_a(vendredi))
         lun = self._controle(maintenant=_lu_le(lundi))
         self.assertEqual(lun['exceptions']['taches_en_attente'],
-                         {'total': 0, 'lignes': []})     # 1 jour ouvré
+                         {'total': 0, 'decisions_attendues': 0,
+                          'lignes': []})     # 1 jour ouvré
         mar = self._controle(maintenant=_lu_le(mardi))
         [ligne] = mar['exceptions']['taches_en_attente']['lignes']
         self.assertEqual((ligne['etape'], ligne['ouverte_depuis_jours']),
@@ -1353,6 +1354,34 @@ class ReportsMontresTests(_Base):
         self.assertEqual(
             (par_type[st.TYPE_DEVIS]['du'],
              par_type[st.TYPE_DEVIS]['reportees']), (1, 1))
+
+    def test_decisions_attendues_parmi_les_taches_en_attente(self):
+        """L5S-160 — les questions de prix en attente depuis deux jours
+        ouvrés ou plus, comptées PARMI les tâches en attente ; une question
+        posée hier n'en est pas, un devis à préparer non plus."""
+        from apps.crm.cadence_reperes import QUESTION_PRIX_LIBELLE
+
+        lead = self._lead()
+
+        def question(jour, cree):
+            return self._etape(lead, jour, cadence='generique',
+                               libelle=QUESTION_PRIX_LIBELLE,
+                               cree_le=_a(cree))
+        ancienne = question(_jour(2), _jour(-5))
+        question(_jour(2), _jour(-1))                   # posée hier
+        devis = self._devis(lead, _jour(2), cree_le=_a(_jour(-5)))
+        taches = self._controle()['exceptions']['taches_en_attente']
+        self.assertEqual(
+            (taches['total'], taches['decisions_attendues']), (2, 1))
+        self.assertEqual(
+            sorted(ligne['etape'] for ligne in taches['lignes']),
+            sorted([ancienne.pk, devis.pk]))
+        autre = User.objects.create_user(
+            username=f'controle-dec-{self.company.pk}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.assertEqual(
+            self._controle(owner=autre.pk)['exceptions'][
+                'taches_en_attente']['decisions_attendues'], 0)
 
     def test_nb_reports_sur_les_lignes_d_etape(self):
         lead = self._lead()
