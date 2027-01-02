@@ -60,6 +60,7 @@ export async function etatJournee(page) {
   const lignes = corps.propose?.pour_objectif ?? []
   return {
     jour: corps.jour,
+    ouvre: corps.jour_ouvre !== false, // PT-2 : un samedi ou un férié, ni « Garder » ni objectif à l'écran
     objectif: corps.objectif?.nb,
     faites: corps.progression?.faites ?? 0,
     lignes: lignes.length,
@@ -107,6 +108,15 @@ export async function garderParApi(page, taches) {
     data: { jour, mode: 'express', lignes: taches.map((t) => ({ type: 'tache', id: t.id })), essentielles: [], triage: [] },
     headers: cle(),
   }), 'garder la journée')
+}
+
+/** « Garder » la journée comme la personne le peut CE jour-là : le bouton un jour travaillé ; un jour non travaillé l'écran
+ *  n'en a pas (PT-2), la même route le fait. Les specs se jouent aussi le samedi. */
+export async function garderLaJournee(page) {
+  const etat = await etatJournee(page)
+  if (etat.ouvre) return page.getByRole('button', { name: /^Garder (ces \d+|celle-ci)$/ }).first().click()
+  await garderParApi(page, etat.taches.map((id) => ({ id })))
+  return attendreAujourdhui(page)
 }
 
 /** La tâche complète (forme TACHE : `lock_version`, `statut`, `jour_prevu`, `projet`, `reports`…). */
