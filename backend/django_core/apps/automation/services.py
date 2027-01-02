@@ -65,17 +65,13 @@ def masquer_secret(valeur):
 
 def journaliser_config(user, field, label, old=None, new=None):
     """APAR27 — écrit UNE ligne du Journal d'audit des Paramètres (section
-    ``automatisations``). Acteur + société côté serveur. Best-effort : ne
-    casse jamais l'écriture de configuration elle-même."""
-    try:
-        from apps.parametres.models import SettingsAuditLog
-        SettingsAuditLog.log_change(
-            company=getattr(user, 'company', None), user=user,
-            section='automatisations', field=field, field_label=label,
-            old=old, new=new)
-    except Exception:  # pragma: no cover - best-effort
-        logger.warning('automation: journal de configuration indisponible',
-                       exc_info=True)
+    ``automatisations``). Acteur + société côté serveur. Une panne remonte :
+    l'appelant écrit le réglage et cette ligne dans la même transaction."""
+    from apps.parametres.models import SettingsAuditLog
+    SettingsAuditLog.log_change(
+        company=getattr(user, 'company', None), user=user,
+        section='automatisations', field=field, field_label=label,
+        old=old, new=new)
 
 
 def etat_config(instance):

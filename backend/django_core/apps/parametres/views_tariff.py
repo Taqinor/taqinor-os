@@ -11,6 +11,7 @@ Deux endpoints de calcul (lecture seule, tout rôle) exposent le service :
 * ``productible`` : productible PVGIS au point GPS exact (repli manuel
   hors-ligne — fonctionne sans réseau).
 """
+from django.db import transaction
 from django.db.models import F
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -89,6 +90,7 @@ def get_tariff_settings(request):
 # n'y touchent plus).
 @permission_classes([IsAdminOrResponsableTier,
                      HasPermissionOrLegacy('parametres_modifier')])
+@transaction.atomic
 def update_tariff_settings(request):
     obj = _settings(request)
     partial = request.method == 'PATCH'

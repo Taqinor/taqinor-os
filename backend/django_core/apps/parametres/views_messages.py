@@ -5,6 +5,7 @@ changement d'endpoint ni de comportement (lecture tout rôle, écriture
 Administrateur + Responsable promu, mêmes défauts FR/Darija, même audit)."""
 import re
 
+from django.db import transaction
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import (
@@ -164,6 +165,7 @@ def _messages_list(request):
     return Response(out)
 
 
+@transaction.atomic
 def _messages_save(request):
     """Enregistre un modèle de message pour la société (upsert par clé)."""
     company = request.user.company if request.user.company_id else None

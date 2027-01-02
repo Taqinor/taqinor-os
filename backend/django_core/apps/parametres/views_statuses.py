@@ -11,6 +11,7 @@ canoniques et la machine à états restent intactes dans leurs modèles sources.
 `company` est filtrée et forcée côté serveur (TenantMixin) — jamais lue du
 corps de la requête. L'entonnoir du lead (STAGES.py) n'est jamais touché.
 """
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -188,6 +189,7 @@ class StatutConfigViewSet(SettingsAuditedMixin, TenantMixin,
     @extend_schema(request=StatutsBulkRequestSerializer,
                    responses=_STATUTS_EFFECTIFS)
     @action(detail=False, methods=['put'], pagination_class=None)
+    @transaction.atomic
     def bulk(self, request):
         """Upsert en une fois des surcharges d'un domaine (libellé/ordre/actif).
 

@@ -26,6 +26,8 @@ le jour où NTI18N13 les livre.
 """
 from __future__ import annotations
 
+from django.db import transaction
+
 #: Pays -> nom de la commande de seed des jours fériés (NTI18N13). Seul 'MA'
 #: est actionnable aujourd'hui ; les autres sont des noms FUTURS, ignorés
 #: sans erreur tant qu'ils ne sont pas livrés.
@@ -44,6 +46,7 @@ def seeder_disponible(pays: str) -> bool:
     return bool(nom) and nom in get_commands()
 
 
+@transaction.atomic
 def provisionner_localisation(
         company, *, pays='MA', devise=None,
         fuseau_horaire=None, langue_repli=None, user=None):

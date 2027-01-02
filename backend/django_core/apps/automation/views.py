@@ -9,6 +9,7 @@ Tout est scopé à la société (TenantMixin) ; la société et l'acteur sont po
 côté serveur, jamais lus du corps de requête.
 """
 
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -197,8 +198,8 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def _audit_rule(self, field, label, old, new):
         """FG18 — journalise une écriture de règle d'automatisation au Journal
-        d'audit des Paramètres (section='automatisations'). Best-effort : ne
-        casse jamais l'écriture de la règle. Acteur + société côté serveur."""
+        d'audit des Paramètres (section='automatisations').
+        Acteur + société côté serveur."""
         services.journaliser_config(  # APAR27 — service unique
             self.request.user, field, label, old=old, new=new)
 
@@ -211,11 +212,13 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
         from apps.customfields.audit_plateforme import journaliser_plateforme
 
         acteur = self.request.user
-        journaliser_plateforme(
-            company=getattr(acteur, 'company', None), user=acteur,
-            cible='regle', identifiant=identifiant, libelle=libelle,
-            old=old, new=new)
+        with transaction.atomic():  # écriture « au mieux »
+            journaliser_plateforme(
+                company=getattr(acteur, 'company', None), user=acteur,
+                cible='regle', identifiant=identifiant, libelle=libelle,
+                old=old, new=new)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         # TenantMixin force la société côté serveur (jamais depuis la requête).
         super().perform_create(serializer)
@@ -228,6 +231,7 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
             instance.pk, "Règle d'automatisation créée",
             old=None, new=instance.nom)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         old_enabled = serializer.instance.enabled
         old_nom = serializer.instance.nom
@@ -235,8 +239,9 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
         # NTEXT30 — snapshot l'état COURANT (avant modif) sous le prochain
         # rang de version, pour que « restaurer » puisse y revenir plus
         # tard. Best-effort : ne bloque jamais l'écriture de la règle.
-        creer_version_automation_rule(
-            serializer.instance, auteur=self.request.user)
+        with transaction.atomic():  # écriture « au mieux »
+            creer_version_automation_rule(
+                serializer.instance, auteur=self.request.user)
         super().perform_update(serializer)
         instance = serializer.instance
         if instance.enabled != old_enabled or instance.nom != old_nom:
@@ -259,6 +264,7 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
             new=f'{instance.nom} '
                 f'({"activée" if instance.enabled else "désactivée"})')
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         nom = instance.nom
         identifiant = instance.pk
@@ -270,6 +276,7 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=None, responses=AutomationRuleSerializer)
     @action(detail=True, methods=['post'], permission_classes=[IsAdminRole])
+    @transaction.atomic
     def toggle(self, request, pk=None):
         """Bascule l'état activé/désactivé de la règle."""
         rule = self.get_object()
@@ -358,6 +365,7 @@ class AutomationRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
 
     @extend_schema(request=None, responses=AutomationRuleSerializer)
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def restaurer(self, request, pk=None):
         """NTEXT30 — recrée EXACTEMENT la config de CETTE version sur sa
         règle (nom/trigger/action/steps). Journalisée comme une modification
@@ -373,11 +381,12 @@ class AutomationRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
             old=f'version {version_row.version}', new=rule.nom)
         try:
             from apps.customfields.audit_plateforme import journaliser_plateforme
-            journaliser_plateforme(
-                company=getattr(request.user, 'company', None),
-                user=request.user, cible='regle', identifiant=rule.pk,
-                libelle="Règle d'automatisation restaurée",
-                old=f'version {version_row.version}', new=rule.nom)
+            with transaction.atomic():  # écriture « au mieux »
+                journaliser_plateforme(
+                    company=getattr(request.user, 'company', None),
+                    user=request.user, cible='regle', identifiant=rule.pk,
+                    libelle="Règle d'automatisation restaurée",
+                    old=f'version {version_row.version}', new=rule.nom)
         except Exception:
             logger.warning(
                 "views.AutomationRuleVersionViewSet.restaurer : erreur ignorée (mode dégradé)", exc_info=True)
@@ -520,6 +529,7 @@ class ApprovalRequestTypeViewSet(TenantMixin, viewsets.ModelViewSet):
         return qs
 
     # APAR27 — chaque écriture de configuration laisse une ligne d'audit.
+    @transaction.atomic
     def perform_create(self, serializer):
         super().perform_create(serializer)
         services.journaliser_config(
@@ -527,6 +537,7 @@ class ApprovalRequestTypeViewSet(TenantMixin, viewsets.ModelViewSet):
             "Type de demande d'approbation créé",
             new=serializer.instance.nom)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         ancien = serializer.instance.nom
         avant = services.etat_config(serializer.instance)
@@ -540,6 +551,7 @@ class ApprovalRequestTypeViewSet(TenantMixin, viewsets.ModelViewSet):
             "Type de demande d'approbation modifié",
             old=ancien, new=serializer.instance.nom)
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         pk, nom = instance.pk, instance.nom  # delete() remet pk à None
         super().perform_destroy(instance)
@@ -591,6 +603,7 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.prefetch_related('decisions')
         return qs
 
+    @transaction.atomic
     def perform_update(self, serializer):
         """Seul le demandeur change sa demande : celui qui décide la montait
         de 100 à 999 999 puis l'approuvait, sans trace."""
@@ -607,6 +620,7 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
                 f"Demande d'accord n° {instance.pk} modifiée",
                 old=avant, new=serializer.instance.payload)
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         user = self.request.user
         if instance.demandeur_id != user.pk and not user.is_admin_role:
@@ -810,6 +824,7 @@ class IncomingWebhookTriggerViewSet(TenantMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=WebhookCreerSerializer,
                    responses={201: IncomingWebhookTriggerSerializer})
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
         company = request.user.company
         entree = WebhookCreerSerializer(data=request.data)
@@ -848,6 +863,7 @@ class IncomingWebhookTriggerViewSet(TenantMixin, viewsets.ModelViewSet):
             trigger, context={**self.get_serializer_context(),
                               'montrer_secret': True}).data
 
+    @transaction.atomic
     def perform_update(self, serializer):
         ancien = services.resume_webhook(serializer.instance)
         super().perform_update(serializer)
@@ -856,6 +872,7 @@ class IncomingWebhookTriggerViewSet(TenantMixin, viewsets.ModelViewSet):
             'Webhook entrant modifié', old=ancien,
             new=services.resume_webhook(serializer.instance))
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         pk, ancien = instance.pk, services.resume_webhook(instance)
         super().perform_destroy(instance)
@@ -865,6 +882,7 @@ class IncomingWebhookTriggerViewSet(TenantMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=None, responses=IncomingWebhookTriggerSerializer)
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def rotate(self, request, pk=None):
         """Régénère le token : l'ancien devient immédiatement invalide."""
         trigger = self.get_object()
@@ -959,6 +977,7 @@ def modeles_catalogue(request):
     }))
 @api_view(['POST'])
 @permission_classes([IsAdminRole])
+@transaction.atomic
 def installer_modele_catalogue(request, code=None):
     """NTEXT33 — installe la recette ``code`` pour la société du demandeur
     (admin). Corps optionnel : les ``parametres_requis`` de la recette

@@ -3,6 +3,7 @@
 ``_profile`` et ``_audit_company`` sont utilisés à la fois par les vues du
 profil et par les vues d'upload/suppression d'images — regroupés ici pour
 éviter une dépendance circulaire entre fichiers de domaine."""
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
 
@@ -85,7 +86,11 @@ class SettingsAuditedMixin:
 
     ``audit_section`` nomme la section du journal ; ``audit_libelle`` le
     réglage en clair. Une modification sans changement n'écrit rien ; les
-    actions maison (``set_defaut``…) journalisent par :meth:`_journaliser`."""
+    actions maison (``set_defaut``…) journalisent par :meth:`_journaliser`.
+
+    Un réglage et sa ligne de journal s'écrivent ensemble ou pas du tout : toute
+    écriture hors de ces trois méthodes porte ``transaction.atomic`` (sans
+    fichier stocké ni e-mail à l'intérieur)."""
 
     audit_section = 'parametres'
     audit_libelle = 'Réglage'
@@ -99,12 +104,14 @@ class SettingsAuditedMixin:
             field_label=f'{self.audit_libelle}{nom} {action}'[:150],
             old=old, new=new)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         super().perform_create(serializer)
         etat = _instantane(serializer.instance)
         self._journaliser(serializer.instance.pk, 'créé', new=_texte(etat),
                           nom=_nom(etat))
 
+    @transaction.atomic
     def perform_update(self, serializer):
         avant = _instantane(serializer.instance)
         super().perform_update(serializer)
@@ -116,6 +123,7 @@ class SettingsAuditedMixin:
                 old=_texte({k: avant.get(k) for k in changes}),
                 new=_texte({k: apres[k] for k in changes}), nom=_nom(avant))
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         pk, avant = instance.pk, _instantane(instance)  # delete() → pk None
         super().perform_destroy(instance)

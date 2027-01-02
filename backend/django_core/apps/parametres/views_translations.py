@@ -18,6 +18,7 @@ corps de la requête. Une clé i18n inconnue est simplement ignorée à l'affich
 côté frontend (le catalogue vit là-bas) ; le serveur n'impose pas de liste
 blanche de clés.
 """
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -90,11 +91,13 @@ class TranslationOverrideViewSet(TenantMixin, viewsets.ModelViewSet):
             section='traductions', field=f'{locale}.{key}',
             field_label=f'Traduction {locale} « {key} »', old=old, new=new)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         super().perform_create(serializer)
         obj = serializer.instance
         self._audit(obj.locale, obj.key, '', obj.value)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         avant = serializer.instance
         locale, key, old = avant.locale, avant.key, avant.value
@@ -107,6 +110,7 @@ class TranslationOverrideViewSet(TenantMixin, viewsets.ModelViewSet):
             old = ''
         self._audit(obj.locale, obj.key, old, obj.value)
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         locale, key, old = instance.locale, instance.key, instance.value
         super().perform_destroy(instance)
@@ -128,6 +132,7 @@ class TranslationOverrideViewSet(TenantMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=TraductionsBulkRequestSerializer, responses=_OVERRIDES)
     @action(detail=False, methods=['put'])
+    @transaction.atomic
     def bulk(self, request):
         """Upsert/suppression en une fois de plusieurs surcharges.
 

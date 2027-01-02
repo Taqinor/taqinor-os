@@ -12,6 +12,7 @@ n'avaient aucune exposition REST : cet écran les rend consultables/éditables.
 ``company`` est filtrée et forcée côté serveur (``TenantMixin``) — jamais lue
 du corps. Aucune clé canonique (code TVA/unité) ne migre (garde au sérialiseur).
 """
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view,
@@ -154,6 +155,7 @@ class CadenceRelanceEtapeViewSet(_ReferentielViewSet):
                 CadenceRelanceEtape.seed_cadence(company, cadence)
         return qs
 
+    @transaction.atomic
     def perform_create(self, serializer):
         """CAD53 — un barreau AJOUTÉ prend le rang libre suivant de SA cadence.
 

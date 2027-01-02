@@ -6,6 +6,7 @@ changement d'endpoint, de validation de format/taille ni de comportement
 import uuid
 
 from django.conf import settings
+from django.db import transaction
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import (
@@ -90,6 +91,19 @@ def _cle_citee_par_une_identite_figee(company_id, key):
     return cle_citee_par_une_identite_figee(company_id, key)
 
 
+@transaction.atomic
+def _ecrire_image(request, profile, field, cle, old, new):
+    """La clé de l'image et sa ligne de journal, ensemble."""
+    setattr(profile, field, cle)
+    profile.save(update_fields=[field])
+    SettingsAuditLog.log_change(
+        company=_audit_company(request), user=request.user, section='profil',
+        field=field,
+        field_label='Logo' if field == 'logo_key' else 'Signature',
+        old=old, new=new,
+    )
+
+
 def _upload_image(request, field, prefix):
     file = request.FILES.get('file')
     if not file:
@@ -130,6 +144,9 @@ def _upload_image(request, field, prefix):
 
     profile = _profile(request)
     old_key = getattr(profile, field)
+    _ecrire_image(request, profile, field, key, old_key or '',
+                  '(image téléversée)')
+    # L'ancienne image n'est retirée qu'une fois le changement écrit et tracé.
     if old_key:
         try:
             if not _cle_citee_par_une_identite_figee(profile.company_id, old_key):
@@ -138,15 +155,6 @@ def _upload_image(request, field, prefix):
                 )
         except Exception:
             logger.warning("_upload_image : erreur absorbée, repli dégradé", exc_info=True)
-
-    setattr(profile, field, key)
-    profile.save(update_fields=[field])
-    SettingsAuditLog.log_change(
-        company=_audit_company(request), user=request.user, section='profil',
-        field=field,
-        field_label='Logo' if field == 'logo_key' else 'Signature',
-        old=old_key or '', new='(image téléversée)',
-    )
 
     return Response(
         CompanyProfileSerializer(
@@ -181,6 +189,7 @@ def _delete_image(request, field):
     profile = _profile(request)
     key = getattr(profile, field)
     if key:
+        _ecrire_image(request, profile, field, '', key, '(supprimé)')
         try:
             if not _cle_citee_par_une_identite_figee(profile.company_id, key):
                 client = get_minio_client()
@@ -189,13 +198,5 @@ def _delete_image(request, field):
                 )
         except Exception:
             logger.warning("_delete_image : erreur absorbée, repli dégradé", exc_info=True)
-        setattr(profile, field, '')
-        profile.save(update_fields=[field])
-        SettingsAuditLog.log_change(
-            company=_audit_company(request), user=request.user,
-            section='profil', field=field,
-            field_label='Logo' if field == 'logo_key' else 'Signature',
-            old=key, new='(supprimé)',
-        )
     return Response(CompanyProfileSerializer(
         profile, context={'request': request}).data)

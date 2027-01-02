@@ -13,6 +13,7 @@ corps de la requête. L'action e-mail de l'automation reste sur son sujet codé 
 dur : le câblage est laissé à une autre lane (on ne fournit ici que le
 modèle + l'API + l'aide ``EmailTemplate.get_template``).
 """
+from django.db import transaction
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.parsers import JSONParser
@@ -169,6 +170,7 @@ class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
     @extend_schema(request=EmailTemplatesBulkRequestSerializer,
                    responses=_EMAILS_EFFECTIFS)
     @action(detail=False, methods=['put'], pagination_class=None)
+    @transaction.atomic
     def bulk(self, request):
         """Upsert en masse des modèles d'e-mail (sujet/corps), par clé.
 

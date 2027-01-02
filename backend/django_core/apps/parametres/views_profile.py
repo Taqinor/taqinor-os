@@ -3,6 +3,7 @@
 Domaine « Société & identité / Devis & logique métier ». Extrait de l'ancien
 ``views.py`` sans aucun changement d'endpoint, de permission ni de
 comportement."""
+from django.db import transaction
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -325,6 +326,7 @@ _CONFLIT_PROFIL = inline_serializer('ProfilConflit', {
 # n'y touchent plus).
 @permission_classes([IsAdminOrResponsableTier,
                      HasPermissionOrLegacy('parametres_modifier')])
+@transaction.atomic
 def update_profile(request):
     # ENF11 (api-fuzz) — un corps JSON non-objet (``0``, liste…) cassait le
     # verrou (`in request.data`) en 500 : 400 français, comme tout corps hors schéma.

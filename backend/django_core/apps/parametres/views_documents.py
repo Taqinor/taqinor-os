@@ -9,6 +9,7 @@ est journalisé (SettingsAuditLog).
 import copy
 import re
 
+from django.db import transaction
 from django.db.models import F
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import (
@@ -105,6 +106,7 @@ def get_document_templates(request):
 # n'y touchent plus).
 @permission_classes([IsAdminOrResponsableTier,
                      HasPermissionOrLegacy('parametres_modifier')])
+@transaction.atomic
 def update_document_templates(request):
     obj = _templates(request)
     partial = request.method == 'PATCH'
