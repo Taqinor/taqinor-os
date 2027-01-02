@@ -19,6 +19,8 @@ export const STATUS_TONES = {
   // Factures / paiement
   payee: 'success', paye: 'success', impayee: 'danger', impaye: 'danger',
   partielle: 'warning', partiel: 'warning', en_retard: 'danger',
+  // Ventes — bons de commande, factures, avoirs
+  en_attente: 'warning', confirme: 'info', livre: 'success', emise: 'info', annulee: 'danger',
   // Chantiers
   signe: 'neutral', materiel_commande: 'info', planifie: 'info', en_cours: 'warning',
   installe: 'info', receptionne: 'success', cloture: 'success',

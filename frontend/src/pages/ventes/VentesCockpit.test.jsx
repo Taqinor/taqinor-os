@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import VentesCockpit from './VentesCockpit'
@@ -38,7 +39,10 @@ function mount(opts) {
     <Provider store={store}>
       <MemoryRouter initialEntries={['/ventes/cockpit']}>
         <ThemeProvider>
-          <VentesCockpit />
+          <Routes>
+            <Route path="/ventes/cockpit" element={<VentesCockpit />} />
+            <Route path="/ventes/devis/action-requise" element={<p>Tableau action requise</p>} />
+          </Routes>
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -75,5 +79,13 @@ describe('VentesCockpit — rendu smoke (ODY16)', () => {
     // Une seule facture impayée compte (statut brouillon exclu volontairement).
     expect(stats).toHaveTextContent('Factures impayées')
     expect(stats).toHaveTextContent('1 ·')
+  })
+})
+
+describe('VentesCockpit — accès au tableau « Action requise »', () => {
+  it('le lien « Action requise » mène au tableau des devis à traiter', async () => {
+    mount()
+    await userEvent.click(screen.getByRole('button', { name: /Action requise/ }))
+    expect(screen.getByText('Tableau action requise')).toBeInTheDocument()
   })
 })
