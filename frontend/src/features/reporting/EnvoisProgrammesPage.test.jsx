@@ -118,12 +118,14 @@ describe('EnvoisProgrammesPage (D16)', () => {
 
   it('R1 : sans droit sur cet envoi, ni envoyer, ni renvoyer, ni modifier, ni supprimer', async () => {
     reportingApi.listSavedReports.mockResolvedValue(page([{
-      ...RAPPORT, peut_modifier: false, peut_envoyer: false, dernier_envoi: ECHEC,
+      ...RAPPORT, peut_modifier: false, peut_envoyer: false, dernier_envoi: null,
     }]))
     render(<EnvoisProgrammesPage />)
     const ligne = await screen.findByTestId(`envoi-programme-${RAPPORT.id}`)
-    expect(within(ligne).getByRole('button', { name: 'Historique de Ventes du lundi' })).toBeInTheDocument()
-    for (const nom of [/Envoyer maintenant/, 'Renvoyer', /^Modifier/, /^Supprimer/]) {
+    // Le serveur ne lui sert pas l'historique : ni bouton, ni « Jamais envoyé » inventé.
+    expect(ligne).toHaveTextContent('Visible par qui a créé l’envoi')
+    expect(ligne).not.toHaveTextContent('Jamais envoyé')
+    for (const nom of [/^Historique/, /Envoyer maintenant/, 'Renvoyer', /^Modifier/, /^Supprimer/]) {
       expect(within(ligne).queryByRole('button', { name: nom })).toBeNull()
     }
   })
@@ -152,8 +154,11 @@ describe('EnvoisProgrammesPage (D16)', () => {
     await ouvrirPanneau()
     await userEvent.selectOptions(screen.getByLabelText(/Rapport à envoyer/), 'sales')
     expect(await screen.findByText(/envoi par e-mail n'est pas configuré/)).toBeInTheDocument()
+    expect(screen.getByText(/L'e-mail écrit la période/)).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Canal'), 'whatsapp')
     expect(screen.queryByText(/n'est pas configuré/)).toBeNull()
+    expect(screen.queryByText(/L'e-mail écrit/)).toBeNull()
+    expect(screen.getByText(/Le message WhatsApp porte un lien/)).toBeInTheDocument()
     cleanup()
     apercu(true, false)
     await ouvrirPanneau()

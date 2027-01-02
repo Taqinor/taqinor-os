@@ -188,7 +188,8 @@ class EnvoiRapportApiTests(TestCase):
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
         self.rapport = SavedReport.objects.create(
-            company=self.company, name='Ventes', target_kind='sales')
+            company=self.company, owner=self.user, name='Ventes',
+            target_kind='sales')
         self.autre_rapport = SavedReport.objects.create(
             company=self.autre, name='Étranger', target_kind='sales')
         self.ok = EnvoiRapport.objects.create(

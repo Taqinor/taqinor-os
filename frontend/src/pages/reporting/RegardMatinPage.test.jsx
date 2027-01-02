@@ -104,6 +104,21 @@ describe('Regard du matin', () => {
     expect(cellules.reduce((s, c) => s + lire(c), 0)).toBeCloseTo(lire(total), 2)
   })
 
+  it.each([
+    ['2026-12-01', '2026-12-31', 'que le mois précédent'],
+    ['2026-10-01', '2026-12-31', 'que le trimestre précédent'],
+    ['2026-01-01', '2026-12-31', "que l'année précédente"],
+    ['2026-11-15', '2027-01-10', 'que sur la période précédente'],
+    ['2026-11-01', '2027-01-31', 'que sur la période précédente'],
+  ])('N3 : du %s au %s, la courbe dit « plus vite %s »', async (du, au, mots) => {
+    reportingApi.regardMatin.mockResolvedValue({ data: page({ periode: { du, au } }) })
+    monter()
+    await pret()
+    expect(screen.getByText(`Encaisse-t-on plus vite ${mots} ?`)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Comparaison'), { target: { value: 'an' } })
+    expect(await screen.findByText("Encaisse-t-on plus vite qu'un an plus tôt ?")).toBeInTheDocument()
+  })
+
   it('changer la période et la comparaison change l’appel, puis celui du volet', async () => {
     monter()
     await pret()

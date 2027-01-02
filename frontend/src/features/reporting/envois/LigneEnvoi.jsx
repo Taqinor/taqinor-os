@@ -27,6 +27,8 @@ const Titre = ({ children }) => (
 
 function DernierEnvoi({ rapport, onRenvoyer, occupe }) {
   const envoi = rapport.dernier_envoi
+  // L'historique suit le droit de gérer l'envoi : le serveur ne le sert à personne d'autre.
+  if (!rapport.peut_modifier) return <span className="text-muted-foreground">Visible par qui a créé l’envoi</span>
   if (!envoi) return <span className="text-muted-foreground">Jamais envoyé</span>
   return (
     <div className="flex flex-col items-start gap-1">
@@ -107,7 +109,8 @@ function Actions({ rapport, occupe, ouvert, actions }) {
           <Send /> Envoyer maintenant
         </Button>
       )}
-      {bouton(History, 'Historique de', () => actions.historique(rapport), { 'aria-expanded': ouvert })}
+      {rapport.peut_modifier
+        && bouton(History, 'Historique de', () => actions.historique(rapport), { 'aria-expanded': ouvert })}
       {rapport.peut_modifier && bouton(Pencil, 'Modifier', () => actions.modifier(rapport))}
       {rapport.canal === 'whatsapp'
         && bouton(Link2Off, 'Couper le lien public de', () => actions.couperLien(rapport))}

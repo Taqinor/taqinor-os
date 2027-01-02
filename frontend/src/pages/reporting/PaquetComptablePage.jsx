@@ -131,6 +131,7 @@ function Paquet({ donnees }) {
   return (
     <>
       <p className="mb-3 text-sm text-muted-foreground">{periode}</p>
+      <div className="mb-3"><Controle controle={donnees.statut} /></div>
       <Card className="mb-3 border-warning p-4">
         <p className="text-sm font-semibold text-foreground">{donnees.regime_tva}</p>
       </Card>

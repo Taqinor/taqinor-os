@@ -219,7 +219,10 @@ export default function PanneauEnvoi({ rapport, collegues, onFerme, onEnregistre
         <ChampsDestinataires form={form} maj={maj} erreurs={erreurs} collegues={collegues} />
         <Apercu apercu={apercu} canal={form.canal} />
         <p className="text-xs text-muted-foreground sm:col-span-2">
-          {"L'e-mail écrit la période et l'heure du calcul. Un rapport vide ne part pas. Si l'envoi échoue, vous êtes prévenu."}
+          {form.canal === 'whatsapp'
+            ? 'Le message WhatsApp porte un lien vers le rapport, valable 7 jours.'
+            : "L'e-mail écrit la période et l'heure du calcul."}
+          {" Un rapport vide ne part pas. Si l'envoi échoue, vous êtes prévenu."}
         </p>
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button type="button" variant="outline" onClick={onFerme}>Annuler</Button>

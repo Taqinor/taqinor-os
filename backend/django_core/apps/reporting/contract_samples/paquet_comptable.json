@@ -27,10 +27,11 @@
        "ht": null, "tva": null, "ttc": "371320.00", "note": "Dernière version enregistrée de chaque PDF : un paiement reçu depuis n'y figure pas",
        "controle": {"conforme": false, "phrase": "9 PDF pour 10 factures ; 41 000,00 MAD TTC sans PDF"}}
     ],
+    "statut": {"conforme": false, "phrase": "À vérifier avant envoi : Factures du mois en PDF"},
     "rapprochements": [
       {"cle": "journal_tva", "titre": "Total du journal = résumé de TVA", "conforme": true, "ecart": "0.00",
        "libelle_a": "Journal", "montant_a": "412320.00", "libelle_b": "Résumé de TVA", "montant_b": "412320.00",
-       "phrase": "Conforme"}
+       "phrase": "Totaux égaux"}
     ],
     "factures_sans_pdf": [
       {"reference": "FAC-202612-0007", "client": "Ferme Atlas", "a_faire": "Ouvrez la facture et générez son PDF, puis préparez de nouveau le paquet."}

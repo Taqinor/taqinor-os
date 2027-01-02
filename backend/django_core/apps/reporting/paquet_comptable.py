@@ -42,6 +42,9 @@ from .balance_export import BALANCE_AGEE_HEADERS, DETAIL_HEADERS, _balance
 from .chiffres_periode import ANNEE_MAX, ANNEE_MIN, Lecture, nom_client, texte
 from .export_fichier import _classeur
 from .gardes_lecture import lecture_source
+from .paquet_remises import (
+    NOTE_JOURNAL, calculer_remises, inserer_remises,
+)
 from .paquet_tva import (
     corriger_taux, nombres_du_journal, non_ventiles, resume_des_taux,
 )
@@ -193,6 +196,13 @@ def _journal_et_tva(company, debut, fin, mois):
     corriger_taux(feuille, company)
     lignes = _lignes(feuille)
     journal = _piece_journal(lignes, mois)
+    remises, ecarts = calculer_remises(
+        feuille, _factures(company, debut, fin).prefetch_related('lignes'))
+    inserer_remises(feuille, remises)
+    if ecarts:
+        journal.conforme = False
+        journal.phrase += (' ; lignes qui ne retombent pas sur leur facture, à '
+                           f'vérifier : {", ".join(ecarts)}')
     feuille = classeur['Résumé TVA']
     total = _lignes(feuille)[-1]
     feuille.delete_rows(2, feuille.max_row)
@@ -393,10 +403,19 @@ def _rapprochement(cle, titre, a, montant_a, b, montant_b):
         'cle': cle, 'titre': titre, 'conforme': not ecart, 'ecart': texte(ecart),
         'libelle_a': a, 'montant_a': texte(montant_a),
         'libelle_b': b, 'montant_b': texte(montant_b),
-        'phrase': 'Conforme' if not ecart else (
+        'phrase': 'Totaux égaux' if not ecart else (
             f'Écart de {mad(abs(ecart))} TTC. Ne pas envoyer avant d’avoir '
             'trouvé la ligne.'),
     }
+
+
+def _statut(pieces, rapprochements):
+    """L'état du paquet entier : juste seulement si TOUT est juste."""
+    reste = ([p.titre for p in pieces if not p.conforme]
+             + [r['titre'] for r in rapprochements if not r['conforme']])
+    return {'conforme': not reste,
+            'phrase': 'Tous les contrôles sont justes' if not reste else
+            f'À vérifier avant envoi : {", ".join(reste)}'}
 
 
 def construire(user, debut, fin, aujourdhui, archive=None):
@@ -410,6 +429,9 @@ def construire(user, debut, fin, aujourdhui, archive=None):
         _retenues_sans_paiement(user.company, debut, fin))
     pdf, manquantes = _parcourir_factures(user.company, debut, fin, archive)
     pieces = [journal, encaisse, tva, _balance_agee(user), pdf]
+    rapprochements = [
+        _rapprochement('journal_tva', 'Total du journal = résumé de TVA',
+                       'Journal', journal.ttc, 'Résumé de TVA', tva.ttc)]
     corps = {
         'mois': mois, 'du': debut.isoformat(), 'au': fin.isoformat(),
         'clos': fin < aujourdhui,
@@ -417,9 +439,8 @@ def construire(user, debut, fin, aujourdhui, archive=None):
         'produit_le': timezone.localtime().replace(microsecond=0).isoformat(),
         'fichier': f'paquet-comptable_{mois}.zip', 'regime_tva': REGIME,
         'pieces': [p.json() for p in pieces],
-        'rapprochements': [
-            _rapprochement('journal_tva', 'Total du journal = résumé de TVA',
-                           'Journal', journal.ttc, 'Résumé de TVA', tva.ttc)],
+        'statut': _statut(pieces, rapprochements),
+        'rapprochements': rapprochements,
         'factures_sans_pdf': manquantes,
     }
     return corps, pieces
@@ -432,11 +453,12 @@ def lisez_moi(societe, corps):
         f"{date.fromisoformat(corps['au']):%d/%m/%Y}"
         + ('' if corps['clos'] else ' (mois non clos)'),
         f"Produit le {date.fromisoformat(corps['produit_le'][:10]):%d/%m/%Y}",
-        '', REGIME, '', 'Totaux']
+        corps['statut']['phrase'], '', REGIME, '', 'Totaux']
     for piece in corps['pieces']:
         lignes.append(f"- {piece['titre']} ({piece['fichier']}) : "
                       f"{mad(Decimal(piece['ttc']))} TTC. "
                       f"{piece['controle']['phrase']}. {piece['note']}.")
+    lignes += ['', f'Journal des ventes : {NOTE_JOURNAL}']
     lignes += ['', 'Rapprochements']
     lignes += [f"- {r['titre']} : {r['phrase']}" for r in corps['rapprochements']]
     lignes += ['', 'Factures sans PDF']
@@ -465,6 +487,8 @@ APERCU = inline_serializer('PaquetComptable', {
         'controle': inline_serializer('PaquetComptableControle', {
             'conforme': s.BooleanField(), 'phrase': s.CharField()}),
     }, many=True),
+    'statut': inline_serializer('PaquetComptableStatut', {
+        'conforme': s.BooleanField(), 'phrase': s.CharField()}),
     'rapprochements': inline_serializer('PaquetComptableRapprochement', {
         'cle': s.CharField(), 'titre': s.CharField(),
         'conforme': s.BooleanField(), 'ecart': montant(),

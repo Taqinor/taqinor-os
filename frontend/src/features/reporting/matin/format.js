@@ -36,6 +36,17 @@ export const moisDe = (iso) => MOIS[morceaux(iso)[1] - 1]
 export const moisPrecedent = (iso) => MOIS[(morceaux(iso)[1] + 10) % 12]
 export const deMois = (mois) => (/^[aoû]/.test(mois) ? `d'${mois}` : `de ${mois}`)
 
+// « mois » (même entamé), « trimestre » et « année » civils entiers, sinon « autre ».
+export function nomPeriode({ du, au }) {
+  const [a1, m1, j1] = morceaux(du)
+  const [a2, m2] = morceaux(au)
+  if (j1 !== 1 || a1 !== a2) return 'autre'
+  if (m1 === m2) return 'mois'
+  if (!ajouterJours(au, 1).endsWith('-01')) return 'autre'
+  if (m2 - m1 === 2 && m1 % 3 === 1) return 'trimestre'
+  return m1 === 1 && m2 === 12 ? 'annee' : 'autre'
+}
+
 export function aJour(calculeLe) {
   if (!calculeLe) return ''
   const [, m, j] = calculeLe.slice(0, 10).split('-')

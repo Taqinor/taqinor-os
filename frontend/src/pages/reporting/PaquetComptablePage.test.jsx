@@ -41,6 +41,12 @@ describe('Paquet comptable', () => {
     expect(t).toContain('412 320,00 MAD TTC')
     expect(t).toContain('balance-agee_au-2027-01-10.xlsx')
     expect(t).toContain('Total du journal = résumé de TVA')
+    // R2 : l'état du paquet vient en tête, et la ligne des totaux ne parle que des totaux.
+    const etat = t.indexOf('À vérifier avant envoi : Factures du mois en PDF')
+    expect(etat).toBeGreaterThan(-1)
+    expect(etat).toBeLessThan(t.indexOf('Journal des ventes'))
+    expect(t).toContain('Totaux égaux')
+    expect(t).not.toContain('Conforme')
     expect(t).toContain('FAC-202612-0007 (Ferme Atlas)')
     expect(t).not.toContain('—')
   })

@@ -446,3 +446,10 @@ Voir la dernière ligne du journal ci-dessous.
   contrat le dit enfin. Trois tests HORS périmètre lisent l'ancien comportement : correctif prêt pour le BUREAU dans `tests-hors-perimetre.patch` (à appliquer avec
   `git apply` puis à supprimer) — en-tête de la balance âgée (en-tête unique de l'app), `test_adev9_devis_en_jeu` (D3 : délai depuis le premier contact),
   `apps/roles/tests.py` (le revenu récurrent exige `prix_vente_voir`). Sans ce correctif, `frontend-static` et deux lots de tests serveur restent rouges.
+- 02/01/2027 — dernières remarques du bureau, corrigées avec tests. Droits : `envois-rapports/` (liste et détail) et `saved-reports/anciens/` ne montrent que
+  les envois de la personne, tous à un administrateur ; `dernier_envoi` suit la même règle, et l'écran retire « Historique » à qui ne gère pas l'envoi.
+  CONSTAT non élargi : `saved-reports/` rend à tout compte admis TOUS les rapports enregistrés de la société (nom, rythme, destinataires) ; c'est déjà le
+  cas sur `main`. R7 : la phrase nomme le canal choisi. N1 : colonnes « Remise HT » et « Arrondi HT » au journal du paquet ; chaque ligne se refait, et une
+  facture qui ne retombe pas sur ses lignes est dite « À vérifier ». N3 : le titre de la courbe suit la période. R2 : état du paquet entier en tête de
+  l'écran et du LISEZ-MOI ; le rapprochement dit « Totaux égaux ». N2 (en-tête de l'application coupé à 390 px : bouton du menu sur son voisin, compte hors
+  écran à droite) appartient à la coque de l'application, pas au Reporting : noté ici, rien changé.

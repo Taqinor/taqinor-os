@@ -428,6 +428,41 @@ class EnvoisTests(TestCase):
             self.assertEqual(
                 (lu['peut_modifier'], lu['peut_envoyer']), attendu, qui.username)
 
+    def test_l_historique_suit_la_regle_des_boutons(self):
+        """Droits — liste et détail : ses propres envois, tous pour un administrateur."""
+        droits = ['crm_voir', 'crm_modifier', 'ventes_voir', 'installation_voir',
+                  'reporting_voir', 'reporting_export']
+        commercial, technicien = (self._compte(n, droits) for n in ('com', 'tech'))
+        directeur = self._compte('dir', [*droits, 'roles_gerer'])
+        envois = {}
+        for qui in (self.patron, commercial):
+            rapport = self._rapport(owner=qui)
+            envois[qui] = EnvoiRapport.objects.create(
+                company=self.company, saved_report=rapport, canal='email',
+                statut='echec', destinataires=['compta@cabinet.ma'], erreur='Refus.')
+            definition = RapportDefinition.objects.create(
+                company=self.company, owner=qui, titre=f'Ancien {qui.pk}',
+                dataset='crm_leads', spec={}, partage='societe')
+            RapportAbonnement.objects.create(
+                company=self.company, rapport_def=definition, cron='0 8 * * 1',
+                destinataires=['compta@cabinet.ma'])
+        url = '/api/django/reporting/envois-rapports/'
+        for qui, vus in ((technicien, []), (commercial, [commercial]),
+                         (directeur, [self.patron, commercial]),
+                         (self.patron, [self.patron, commercial])):
+            client = self._client(qui)
+            with self.subTest(qui=qui.username):
+                liste = client.get(url)
+                self.assertEqual(liste.status_code, 200, liste.data)
+                self.assertEqual({e['id'] for e in liste.data['results']},
+                                 {envois[v].pk for v in vus})
+                self.assertEqual(len(client.get(f'{BASE}anciens/').data), len(vus))
+                for auteur, envoi in envois.items():
+                    self.assertEqual(client.get(f'{url}{envoi.pk}/').status_code,
+                                     200 if auteur in vus else 404)
+                    lu = client.get(f'{BASE}{envoi.saved_report_id}/').data
+                    self.assertIs(lu['dernier_envoi'] is not None, auteur in vus)
+
     def test_l_apercu_dit_si_whatsapp_est_configure(self):
         """R7 — chaque canal annonce SON réglage, pas celui de l'e-mail."""
         for arme in (True, False):

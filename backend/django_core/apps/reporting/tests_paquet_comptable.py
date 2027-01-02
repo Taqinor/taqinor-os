@@ -118,6 +118,9 @@ class PaquetTests(PaquetBase):
         self.assertIn('à confirmer', corps['regime_tva'])
         self.assertEqual([f['reference'] for f in corps['factures_sans_pdf']], [simple.reference])
         self.assertFalse(self.piece(corps, 'factures_pdf')['controle']['conforme'])
+        self.assertEqual(corps['statut'], {
+            'conforme': False, 'phrase': 'À vérifier avant envoi : Factures du mois en PDF'})
+        self.assertEqual(corps['rapprochements'][0]['phrase'], 'Totaux égaux')
         self.assertEqual(set(corps), set(contrat('paquet_comptable.json')['exemple']))
         self.assertEqual(set(journal), set(contrat('paquet_comptable.json')['exemple']['pieces'][0]))
 
@@ -242,7 +245,7 @@ class PaquetTests(PaquetBase):
             ['Taux TVA', 'Base HT', 'Montant TVA', 'Total TTC'],
             ['10 %', -300, -30, -330], ['20 %', -700, -140, -840], ['TOTAL', -1000, -170, -1170]])
         journal = self.feuille(archive, 'journal-ventes_2026-12.xlsx', 'Journal des ventes')
-        self.assertEqual([li[8:12] for li in journal[1:]],
+        self.assertEqual([li[10:14] for li in journal[1:]],
                          [[-300, 10, -30, -330], [-700, 20, -140, -840]])
 
     def test_taux_non_ventile_dit_avec_son_numero(self):
@@ -269,7 +272,7 @@ class PaquetTests(PaquetBase):
             [f'Taux non ventilé, à vérifier ({entete.reference})', 69136.37, 12583.63, 81720],
             [f'Taux non ventilé, à vérifier ({avoir.reference})', -1000, -170, -1170]])
         feuille = self.feuille(archive, 'journal-ventes_2026-12.xlsx', 'Journal des ventes')
-        self.assertEqual([li[9] for li in feuille[1:]], ['non ventilé', 20, 'non ventilé'])
+        self.assertEqual([li[11] for li in feuille[1:]], ['non ventilé', 20, 'non ventilé'])
         self.assertIn(entete.reference, archive.read('LISEZ-MOI.txt').decode('utf-8'))
 
     def test_taux_legal_ecrit_sur_une_tva_melangee(self):
@@ -290,6 +293,51 @@ class PaquetTests(PaquetBase):
         self.assertEqual(ligne[6:8], [2.5, 400])
         self.assertTrue(all(isinstance(v, (int, float)) for v in ligne[6:8]), ligne)
         self.assertEqual(ligne[4], '001234567000089')  # un identifiant reste du texte
+
+    def test_chaque_ligne_du_journal_se_refait(self):
+        """N1 — Qté × P.U. HT − Remise HT − Arrondi HT = Total HT, partout."""
+        remisee = self.facture('3333.33', emise=date(2026, 12, 3))
+        remisee.lignes.update(quantite=Decimal('3'), remise=Decimal('7.5'))
+        for prix, taux, remise in (('1234.57', '10', '0'), ('1234.57', '10', '12'),
+                                   ('89.99', '20', '5')):
+            LigneFacture.objects.create(
+                facture=remisee, produit=self.produit, designation='Ligne',
+                quantite=Decimal('7'), prix_unitaire=Decimal(prix),
+                remise=Decimal(remise), taux_tva=Decimal(taux))
+        Facture.objects.filter(pk=remisee.pk).update(
+            remise_globale=Decimal('15'), arrondi_pas=100)
+        simple = self.facture('1000', emise=date(2026, 12, 4))
+        self.avoir(simple, '100', date(2026, 12, 8))
+        self.assertTrue(self.piece(self.apercu(), 'journal')['controle']['conforme'])
+        archive = self.archive()
+        tete, *lignes = self.feuille(archive, 'journal-ventes_2026-12.xlsx', 'Journal des ventes')
+        self.assertEqual(tete[6:11], ['Qté', 'P.U. HT', 'Remise HT', 'Arrondi HT', 'Total HT'])
+        a_refaire = [li for li in lignes if li[6] not in (None, '')]
+        self.assertEqual((len(a_refaire), len(lignes)), (5, 6))
+        dec = [[Decimal(str(v)) for v in li[6:11]] for li in a_refaire]
+        for qte, pu, remise, arrondi, total in dec:
+            brut = (qte * pu).quantize(Decimal('0.01'))
+            self.assertEqual(brut - remise - arrondi, total)
+        # 3 × 3 333,33 à −7,5 % puis −15 % ; la facture sans remise n'en porte aucune.
+        self.assertEqual(dec[0][2], Decimal('2137.50'))
+        self.assertEqual(dec[4][2:4], [0, 0])
+        self.assertEqual(sum(li[4] for li in dec[:4]), Facture.objects.get(pk=remisee.pk).total_ht)
+        self.assertIn('Qté × P.U. HT − Remise HT', archive.read('LISEZ-MOI.txt').decode('utf-8'))
+
+    def test_facture_qui_ne_retombe_pas_sur_ses_lignes_est_dite(self):
+        """N1 — un écart plus grand qu'un arrondi n'est jamais caché dans la colonne."""
+        facture = self.facture('1000', emise=date(2026, 12, 3))
+        self.fige(facture, '300', '60', '20')
+        corps = self.apercu()
+        controle = self.piece(corps, 'journal')['controle']
+        self.assertFalse(controle['conforme'])
+        self.assertIn(facture.reference, controle['phrase'])
+        self.assertIn('Journal des ventes', corps['statut']['phrase'])
+
+    def test_statut_du_paquet_juste_seulement_si_tout_l_est(self):
+        self.pdf(self.facture('1000', emise=date(2026, 12, 3)))
+        self.assertEqual(self.apercu()['statut'], {
+            'conforme': True, 'phrase': 'Tous les contrôles sont justes'})
 
     def test_montant_des_pdf_est_celui_des_pdf_presents(self):
         avec = self.facture('1000', emise=date(2026, 12, 3))

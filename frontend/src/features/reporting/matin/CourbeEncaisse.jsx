@@ -7,10 +7,18 @@ import {
 } from '../../../ui/charts/chart-theme'
 import VoirEnTableau from '../socle/VoirEnTableau'
 import { Bloc } from './Etats'
-import { intervalle, mad } from './format'
+import { intervalle, mad, nomPeriode } from './format'
 import { serieEncaisse } from './serie'
 
-const TITRE = { avant: 'Encaisse-t-on plus vite que le mois dernier ?', an: "Encaisse-t-on plus vite que l'an dernier ?", aucun: "Combien a-t-on encaissé jour après jour ?" }
+const QUE = {
+  mois: 'que le mois précédent', trimestre: 'que le trimestre précédent',
+  annee: "que l'année précédente", autre: 'que sur la période précédente',
+}
+// Le titre nomme la période réellement comparée (bornes du serveur).
+function titreDe({ periode, comparaison }, comparer) {
+  if (!comparaison || comparer === 'aucun') return 'Combien a-t-on encaissé jour après jour ?'
+  return `Encaisse-t-on plus vite ${comparer === 'an' ? "qu'un an plus tôt" : QUE[nomPeriode(periode)]} ?`
+}
 const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact' })
 const montant = (v) => (v == null ? '' : mad(v))
 const axe = { fontSize: 12, fill: CHART_TOKENS.axis }
@@ -74,7 +82,7 @@ export default function CourbeEncaisse({ donnees, comparer }) {
     )
   }
   return (
-    <Bloc titre={TITRE[comparer]}>
+    <Bloc titre={titreDe(donnees, comparer)}>
       <p className="text-xs text-muted-foreground">Encaissé cumulé, TTC, jour après jour</p>
       {corps}
     </Bloc>

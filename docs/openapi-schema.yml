@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5645, operations: 8535, components: 4458}
+counts: {paths: 5645, operations: 8535, components: 4459}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -12865,6 +12865,7 @@ components:
 - PaquetComptablePiece
 - PaquetComptableRapprochement
 - PaquetComptableSansPdf
+- PaquetComptableStatut
 - ParametrageRelanceClient
 - ParametrageRelanceClientModeEnum
 - ParametrageRelanceClientRequest

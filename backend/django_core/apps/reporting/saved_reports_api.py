@@ -141,7 +141,8 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
         'destinataires': serializers.CharField(allow_blank=True)},
         allow_null=True))
     def get_dernier_envoi(self, obj):
-        if obj.pk is None:
+        user = getattr(self.context.get('request'), 'user', None)
+        if obj.pk is None or user is None or not _peut_modifier(user, obj):
             return None
         envois = list(EnvoiRapport.objects.filter(
             company_id=obj.company_id, saved_report=obj)[:20])
@@ -438,10 +439,13 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
     @extend_schema(request=None, responses=AncienEnvoi(many=True))
     @action(detail=False, methods=['get'], url_path='anciens', pagination_class=None)
     def anciens(self, request):
-        """D16 — anciens abonnements : toujours envoyés, en lecture seule."""
+        """D16 — anciens abonnements : toujours envoyés, en lecture seule. Comme
+        l'historique : ceux de la personne, tous pour un administrateur."""
         visibles = RapportDefinition.objects.filter(
             definitions_visibles_q(request.user),
             company=request.user.company)
+        if not request.user.is_admin_role:
+            visibles = visibles.filter(owner=request.user)
         abonnements = RapportAbonnement.objects.filter(
             company=request.user.company, actif=True,
             rapport_def__in=visibles).select_related('rapport_def')
@@ -463,7 +467,10 @@ class EnvoiRapportViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     Un journal se consulte, il ne se corrige pas : aucune écriture exposée.
     Multi-tenant strict via ``TenantMixin`` (borné à la société de
     l'utilisateur). Filtrable par ``?saved_report=<id>`` et ``?statut=``
-    (ex. ``?statut=echec`` pour ne voir que ce qui n'est pas parti)."""
+    (ex. ``?statut=echec`` pour ne voir que ce qui n'est pas parti).
+
+    Liste et détail suivent la règle des gestes (``_peut_modifier``) : les envois
+    que la personne a créés, tous pour un administrateur."""
 
     serializer_class = EnvoiRapportSerializer
     permission_classes = [IsResponsableOrAdmin]
@@ -471,6 +478,8 @@ class EnvoiRapportViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        if not self.request.user.is_admin_role:
+            qs = qs.filter(saved_report__owner=self.request.user)
         rapport = self.request.query_params.get('saved_report')
         if rapport:
             qs = qs.filter(saved_report_id=rapport)
