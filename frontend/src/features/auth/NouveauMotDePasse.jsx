@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import motDePasseOublieApi from './motDePasseOublieApi'
 import {
-  BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
+  BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp, TitreAnnonce,
 } from './EcranSansSession'
 import LienEnvoye from './LienEnvoye'
 import { useMarqueDuDomaine } from './marqueDuDomaine'
 import { refusDeDemande } from './refusConnexion'
+import { useManques } from './useManques'
 
 /* TR-15 — l'écran ouvert par le lien reçu (`/nouveau-mot-de-passe#<jeton>`).
    Le jeton est après le `#` : le navigateur ne l'envoie à aucun serveur dans
@@ -30,6 +31,7 @@ export default function NouveauMotDePasse() {
   const [occupe, setOccupe] = useState(false)
   const [demande, setDemande] = useState(null)
   const champ = useRef(null)
+  const [manques, toutEstRempli] = useManques({ 'nouveau-mot-de-passe': 'Tapez le mot de passe que vous choisissez.' })
 
   useEffect(() => {
     if (hash) navigate(pathname, { replace: true })
@@ -48,6 +50,7 @@ export default function NouveauMotDePasse() {
     e.preventDefault()
     if (occupe) return
     setErreur(null)
+    if (!toutEstRempli(e.currentTarget)) return
     setOccupe(true)
     try {
       await motDePasseOublieApi.choisir(jeton, nouveau)
@@ -60,8 +63,8 @@ export default function NouveauMotDePasse() {
         setLien({ ...lien, etat: corps.code.slice('lien_'.length) })
       } else {
         const refus = [].concat(corps.mot_de_passe || [])
-        setErreur(refus.length ? { titre: refus.join(' ') } : refusDeDemande(err))
-        champ.current?.focus()
+        setErreur(refus.length ? { titre: refus.join(' '), saisie: true } : refusDeDemande(err))
+        if (refus.length) champ.current?.focus()
       }
       setOccupe(false)
     }
@@ -89,9 +92,9 @@ export default function NouveauMotDePasse() {
   }
   if (panne) {
     return (
-      <EcranSansSession>
+      <EcranSansSession titre="Lien illisible">
         <MarqueDeLEcran marque={marque} />
-        <h1>Nous ne pouvons pas lire ce lien</h1>
+        <TitreAnnonce>Nous ne pouvons pas lire ce lien</TitreAnnonce>
         <p className="cnx-texte" role="alert">{panne.titre} {panne.suite}</p>
         <BoutonPrincipal type="button" marque={marque}
                          onClick={() => { setPanne(null); setEssai((n) => n + 1) }}>
@@ -102,7 +105,7 @@ export default function NouveauMotDePasse() {
   }
   if (!lien) {
     return (
-      <EcranSansSession>
+      <EcranSansSession titre="Ouverture du lien">
         <MarqueDeLEcran marque={marque} />
         <p className="cnx-texte" role="status">Ouverture du lien…</p>
       </EcranSansSession>
@@ -111,9 +114,9 @@ export default function NouveauMotDePasse() {
   // TR-24 — une invitation se renvoie par la personne qui l'a faite.
   if (lien.invitation && lien.etat === 'expire') {
     return (
-      <EcranSansSession>
+      <EcranSansSession titre="Invitation terminée">
         <MarqueDeLEcran marque={marque} />
-        <h1>Cette invitation ne sert plus</h1>
+        <TitreAnnonce>Cette invitation ne sert plus</TitreAnnonce>
         <p className="cnx-texte">
           Demandez à la personne qui vous a invité de vous renvoyer un lien. Si elle vient de le faire,
           ouvrez le dernier reçu.
@@ -125,9 +128,9 @@ export default function NouveauMotDePasse() {
   if (lien.etat !== 'valide') {
     const [titre, suite] = FERME[lien.etat] || FERME.inconnu
     return (
-      <EcranSansSession>
+      <EcranSansSession titre={titre}>
         <MarqueDeLEcran marque={marque} />
-        <h1>{titre}</h1>
+        <TitreAnnonce>{titre}</TitreAnnonce>
         <p className="cnx-texte">{suite}</p>
         {lien.identifiant ? (
           <>
@@ -146,21 +149,23 @@ export default function NouveauMotDePasse() {
       </EcranSansSession>
     )
   }
+  const accueil = lien.invitation ? 'Bienvenue' : 'Votre nouveau mot de passe'
   return (
-    <EcranSansSession>
+    <EcranSansSession titre={accueil}>
       <MarqueDeLEcran marque={marque} />
-      <h1>{lien.invitation ? 'Bienvenue' : 'Votre nouveau mot de passe'}</h1>
+      <h1>{accueil}</h1>
       <p className="cnx-texte">
         {lien.invitation
           ? <>Choisissez votre mot de passe. Votre identifiant est <strong>{lien.identifiant}</strong>.</>
           : <>Pour le compte <strong>{lien.identifiant}</strong>.</>}
       </p>
-      <form className="cnx-form" onSubmit={enregistrer}>
+      <form className="cnx-form" noValidate onSubmit={enregistrer}>
         {/* Le gestionnaire de mots de passe range le nouveau sous ce compte. */}
         <input type="text" name="username" autoComplete="username" value={lien.identifiant} readOnly hidden />
         <ChampMotDePasse id="nouveau-mot-de-passe" label={lien.invitation ? 'Mot de passe' : 'Nouveau mot de passe'} refChamp={champ} autoFocus
                          autoComplete="new-password" maxLength={128} value={nouveau}
-                         aria-describedby="nouveau-erreur" aria-invalid={!!erreur}
+                         decritPar="nouveau-erreur" aria-invalid={!!erreur?.saisie}
+                         manque={manques['nouveau-mot-de-passe']}
                          aide={lien.invitation ? undefined : 'Vos autres appareils seront déconnectés.'}
                          onChange={(e) => setNouveau(e.target.value)} />
         <MessageSousLeChamp id="nouveau-erreur" message={erreur} courte />

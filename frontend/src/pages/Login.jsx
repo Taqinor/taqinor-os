@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useStore } from 'react-redux'
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { setCredentials, fetchMe } from '../features/auth/store/authSlice'
@@ -6,9 +6,10 @@ import api from '../api/axios'
 import identityApi from '../api/identityApi'
 import { useMarqueDuDomaine } from '../features/auth/marqueDuDomaine'
 import {
-  BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
+  BoutonPrincipal, Champ, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
 } from '../features/auth/EcranSansSession'
 import { refusDeConnexion } from '../features/auth/refusConnexion'
+import { useManques } from '../features/auth/useManques'
 // VX46 — module d'atterrissage au login (« Mes préférences »), résolu depuis
 // `moduleConfigs` (UX1) + le dernier module visité (VX11).
 // ODY3 — le repli n'est plus `/dashboard` mais le Menu d'accueil `/apps` (« on
@@ -44,6 +45,12 @@ const safeNextPath = (next) => {
   return url.pathname + url.search + url.hash
 }
 
+const VIDES = {
+  'login-identifiant': 'Tapez votre identifiant.',
+  'login-mot-de-passe': 'Tapez votre mot de passe.',
+  'login-code': 'Tapez le code affiché par votre application, ou un code de secours.',
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 // TR-12 / TR-13 / TR-79 — maquette Roles-TelConnexion.
 export default function Login() {
@@ -57,6 +64,8 @@ export default function Login() {
   const { state: venantDe } = useLocation()
   const marque = useMarqueDuDomaine()
   const champMotDePasse = useRef(null)
+  const champCode = useRef(null)
+  const [manques, toutEstRempli] = useManques(VIDES)
 
   const [username, setUsername] = useState(venantDe?.identifiant || '')
   const [password, setPassword] = useState('')
@@ -87,6 +96,7 @@ export default function Login() {
     e.preventDefault()
     if (loading) return
     setError(null)
+    if (!toutEstRempli(e.currentTarget)) return
     setLoading(true)
     try {
       // Le serveur set les cookies httpOnly — aucun token visible cote frontend.
@@ -127,14 +137,17 @@ export default function Login() {
         setOtp('')
       }
       setError(refusDeConnexion(err, { codeEnvoye: otpRequired && !!otp.trim() }))
-      if (!codeDemande) {
-        champMotDePasse.current?.focus()
-        champMotDePasse.current?.select()
-      }
     } finally {
       setLoading(false)
     }
   }
+  // Un refus de ce qui a été tapé rend le curseur au champ à corriger ; une panne le laisse au bouton.
+  useEffect(() => {
+    if (!error?.saisie) return
+    const champ = (otpRequired ? champCode : champMotDePasse).current
+    champ?.focus()
+    champ?.select()
+  }, [error, otpRequired])
 
   // TR-15 / TR-20 — ce qui vient de réussir sur l'écran d'avant.
   let annonce = null
@@ -143,7 +156,6 @@ export default function Login() {
   } else if (searchParams.get('inscription') === 'ok') {
     annonce = 'Votre société est créée. Connectez-vous avec l’identifiant que vous venez de choisir.'
   }
-  const motDePasseRefuse = !!error?.suite && !otpRequired
   const piedCompte = TENANT_SIGNUP_ENABLED ? (
     // PACT116 / ASEC13 — porte de l'inscription, seulement si elle est ouverte.
     <p>Pas encore de société&nbsp;? <Link to="/register">Créer votre société</Link></p>
@@ -162,7 +174,7 @@ export default function Login() {
   )
 
   return (
-    <EcranSansSession pied={pied}>
+    <EcranSansSession titre="Connexion" pied={pied}>
       <MarqueDeLEcran marque={marque} />
       <h1>Connectez-vous</h1>
 
@@ -173,49 +185,40 @@ export default function Login() {
       {/* WIR134 / NTSEC28 — mention légale de connexion (si configurée). */}
       {banner && <p className="cnx-note" data-testid="login-banner">{banner}</p>}
 
-      <form className="cnx-form" onSubmit={handleSubmit}>
-        <div className="cnx-champ">
-          <label htmlFor="login-identifiant">Identifiant</label>
-          <div className="cnx-saisie">
-            <input id="login-identifiant" type="text" value={username} required
-                   autoFocus={!venantDe?.identifiant} autoComplete="username" autoCapitalize="none" spellCheck={false}
-                   placeholder="Entrez votre identifiant"
-                   onChange={(e) => setUsername(e.target.value)} onBlur={loadBanner} />
-          </div>
-        </div>
+      <form className="cnx-form" noValidate onSubmit={handleSubmit}>
+        <Champ id="login-identifiant" label="Identifiant" value={username}
+               manque={manques['login-identifiant']}
+               autoFocus={!venantDe?.identifiant} autoComplete="username"
+               placeholder="Entrez votre identifiant"
+               onChange={(e) => setUsername(e.target.value)} onBlur={loadBanner} />
         <ChampMotDePasse id="login-mot-de-passe" label="Mot de passe" refChamp={champMotDePasse}
                          autoFocus={!!venantDe?.identifiant}
                          autoComplete="current-password" value={password}
-                         aria-invalid={motDePasseRefuse} aria-describedby="login-erreur"
+                         manque={manques['login-mot-de-passe']}
+                         aria-invalid={!!error?.saisie && !otpRequired}
+                         decritPar={otpRequired ? undefined : 'login-erreur'}
                          onChange={(e) => setPassword(e.target.value)} />
 
         {/* N96 — affiché uniquement si le serveur l'exige. */}
         {otpRequired && (
-          <div className="cnx-champ">
-            <label htmlFor="login-code">Code de double vérification</label>
-            <div className="cnx-saisie">
-              <input id="login-code" type="text" value={otp} required autoFocus
-                     inputMode="numeric" autoComplete="one-time-code" placeholder="123456"
-                     aria-describedby="login-code-aide login-erreur"
-                     aria-invalid={!!error}
-                     onChange={(e) => setOtp(e.target.value)} />
-            </div>
-            <p className="cnx-aide" id="login-code-aide">
-              Le code à 6 chiffres de votre application, ou un code de secours.
-            </p>
-            {confianceJours > 0 && (
-              <label className="cnx-case">
-                <input type="checkbox" checked={retenir} onChange={(e) => setRetenir(e.target.checked)} />
-                <span>
-                  Ne plus demander de code sur cet appareil pendant {confianceJours} jours.
-                  À ne pas cocher sur un ordinateur partagé.
-                </span>
-              </label>
-            )}
-          </div>
+          <Champ id="login-code" label="Code de double vérification" refChamp={champCode} value={otp} autoFocus
+                 aide="Le code à 6 chiffres de votre application, ou un code de secours."
+                 manque={manques['login-code']} decritPar="login-erreur" aria-invalid={!!error?.saisie}
+                 inputMode="numeric" autoComplete="one-time-code" placeholder="123456"
+                 onChange={(e) => setOtp(e.target.value)} />
         )}
 
         <MessageSousLeChamp id="login-erreur" message={error} />
+
+        {otpRequired && confianceJours > 0 && (
+          <label className="cnx-case">
+            <input type="checkbox" checked={retenir} onChange={(e) => setRetenir(e.target.checked)} />
+            <span>
+              Ne plus demander de code sur cet appareil pendant {confianceJours} jours.
+              À ne pas cocher sur un ordinateur partagé.
+            </span>
+          </label>
+        )}
 
         <BoutonPrincipal marque={marque} occupe={loading}>
           {loading ? 'Connexion en cours…' : otpRequired ? 'Vérifier le code' : 'Se connecter'}
