@@ -86,6 +86,13 @@ describe('TCH77 — chaque type de carte du moment', () => {
     expect(screen.getByRole('button', { name: 'Garder celle-ci' })).toBeInTheDocument()
   })
 
+  it('F6 — plus de tâches proposées que l\'objectif : la carte ne dit plus « pour atteindre »', () => {
+    monter({ carte: { type: 'garder', proposition: null, donnees: { n: 16, objectif: 5 } } })
+    expect(screen.getByText('16 tâches proposées')).toBeInTheDocument()
+    expect(screen.getByText('ton objectif du jour : 5 tâches')).toBeInTheDocument()
+    expect(screen.queryByText(/pour atteindre/)).toBeNull()
+  })
+
   it('`alleger` : « 1 faite sur 5 à 15 h », Alléger ma journée, et « Pas maintenant » écarte la carte sans rien écrire', async () => {
     const { onAlleger, onRepondre } = monter({ carte: { type: 'alleger', proposition: null, donnees: { faites: 1, prevues: 4 } } })
     expect(screen.getByText('1 faite sur 5 à 15 h')).toBeInTheDocument()
