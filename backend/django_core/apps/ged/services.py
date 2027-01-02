@@ -51,6 +51,7 @@ def update_search_vector(document):
     `SearchVector` (config 'french'). Idempotent — à rappeler après toute
     écriture qui change le contenu indexable.
     """
+    from .texte_pdf import vecteur_du_texte
     meta = ''
     if isinstance(document.custom_data, dict):
         meta = ' '.join(str(v) for v in document.custom_data.values() if v)
@@ -59,8 +60,7 @@ def update_search_vector(document):
             SearchVector('nom', weight='A', config='french')
             + SearchVector(Value(document.description or ''),
                            weight='B', config='french')
-            + SearchVector(Value(meta), weight='B', config='french')
-            + SearchVector('texte_ocr', weight='C', config='french')
+            + SearchVector(Value(meta), weight='B', config='french') + vecteur_du_texte()
         )
     )
 

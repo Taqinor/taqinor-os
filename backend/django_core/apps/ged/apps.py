@@ -22,6 +22,8 @@ class GedConfig(AppConfig):
         # les fichiers d'autres apps (paie/rh/sav/ventes…) selon les réglages
         # RoutageDocumentaire, sans jamais importer ces apps directement.
         import_module(f'{self.name}.receivers')
+        import_module(f'{self.name}.texte_pdf')
+        import_module(f'{self.name}.effacement')
         # ACEL94 — import email→GED par la SEULE relève du cœur (core.email_intake).
         from core.email_intake import register_handler
         from .services import handler_mail_intake
