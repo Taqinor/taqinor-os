@@ -75,7 +75,7 @@ def _cle_coupee(job):
             or portees.get(job.entite) not in portees_actives(cle))
 
 
-MESSAGE_CLE_COUPEE = "La clé qui a demandé ce travail ne l'ouvre plus : rien n'a été traité."
+MESSAGE_CLE_COUPEE = "La clé qui a demandé ce travail ne l'ouvre plus : relancez-le avec une clé qui a ce droit."
 
 
 # ── NTAPI14 — Export ─────────────────────────────────────────────────────────
@@ -472,13 +472,15 @@ def expirer_jobs_bloques(now=None):
 
 # ── NTAPI43 — Reprise sur curseur ────────────────────────────────────────────
 
-def relancer_job(job):
+def relancer_job(job, *, api_key=None):
     """Relance un `BulkJob` EN ÉCHEC (ou resté bloqué `en_cours`, ex. worker
     tué) depuis son `cursor` PERSISTANT — jamais de zéro, jamais de doublon
     (les lignes déjà appliquées avant `cursor` ne sont jamais rejouées).
     Refuse un job déjà `termine`/`en_file` (rien à reprendre), et (ACNC46) un
     `en_cours` qui a progressé depuis moins de `DELAI_JOB_BLOQUE_MIN` : il
-    tourne encore, un second traitement repartirait du même curseur."""
+    tourne encore, un second traitement repartirait du même curseur.
+    ``api_key`` : la clé qui relance répond de la suite, avec ses droits à elle
+    (celle du départ a pu être remplacée)."""
     from datetime import timedelta
     from django.utils import timezone
     with transaction.atomic():
@@ -491,7 +493,8 @@ def relancer_job(job):
             raise BulkJobError("Ce job est encore en cours de traitement.")
         job.statut = BulkJob.STATUT_EN_FILE
         job.message_erreur = ''
-        job.save(update_fields=['statut', 'message_erreur', 'updated_at'])
+        job.api_key = api_key or job.api_key
+        job.save(update_fields=['statut', 'message_erreur', 'api_key', 'updated_at'])
         dispatch = _dispatch_export if job.type == BulkJob.TYPE_EXPORT else _dispatch_import
         transaction.on_commit(lambda: dispatch(job))
     return job

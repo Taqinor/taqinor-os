@@ -94,6 +94,15 @@ class RepriseBulkTest(TestCase):
         auteur.role.save()
         ApiKey.objects.filter(pk=self.cle.pk).update(enabled=False)
         self.assertEqual(jouer('revoquee'), ['echec', 'echec'])
+        # Clé remplacée : la nouvelle relance l'export, et il part avec ses droits.
+        arrete = BulkJob.objects.filter(type=BulkJob.TYPE_EXPORT, statut='echec').last()
+        neuve, _ = ApiKey.issue(company=self.co, label='neuve', scopes=self.cle.scopes, created_by=auteur)
+        ApiKey.objects.filter(pk=self.cle.pk).update(enabled=False)
+        with mock.patch.object(bulk, '_dispatch_export'):
+            bulk.relancer_job(arrete, api_key=neuve)
+        bulk.run_export_job(arrete.pk)
+        arrete.refresh_from_db()
+        self.assertEqual((arrete.statut, arrete.api_key), ('termine', neuve))
         self.assertEqual(list(Lead.objects.filter(company=self.co).values_list('nom', flat=True)), ['passe'])
 
     def test_ligne_jsonl_non_objet_n_arrete_pas_les_suivantes(self):
