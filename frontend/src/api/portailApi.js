@@ -112,16 +112,13 @@ const portailApi = {
     // ADOC136 — fil client-visible du ticket lié (contrat mes_tickets_fil.json).
     fil: (id) => api.get(`/portail/mes-demandes-sav/${id}/fil/`),
   },
-  // NTPRT14 — « Mes chantiers » : timeline (jalons portail CHT10/CHT11,
-  // lecture seule) + galerie photos avant/pendant/après, jamais de donnée
-  // financière (BOM/prix exclus, voir selectors installations).
+  // NTPRT14, PT-11 — « Mes chantiers » : le détail porte la page de suivi du
+  // lien (`suivi_client`), jamais de donnée financière.
   chantiers: {
     liste: () => api.get('/portail/mes-chantiers/'),
     detail: (id) => api.get(`/portail/mes-chantiers/${id}/`),
-    // `results[].url` de la réponse porte déjà le chemin complet servant les
-    // octets (route scopée au client connecté) — jamais reconstruit ici.
-    photos: (id, phase) => api.get(`/portail/mes-chantiers/${id}/photos/`,
-      { params: phase ? { phase } : {} }),
+    repondreDatePose: (id, payload) =>
+      api.post(`/portail/mes-chantiers/${id}/date-de-pose/`, payload),
     // AGR618 — « Relevés de ma pompe » (contrat `mes_releves_pompage.json`) :
     // le client connecté saisit heures de pompage / index du compteur d'eau.
     // Le chantier, la société et le client viennent du COMPTE, jamais du corps.

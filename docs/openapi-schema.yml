@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5579, operations: 8467, components: 4371}
+counts: {paths: 5577, operations: 8465, components: 4369}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2692,8 +2692,7 @@ operations:
 - post /api/django/portail/mes-bons-commande/{id}/confirmer/ -> django_portail_mes_bons_commande_confirmer_create
 - get /api/django/portail/mes-chantiers/ -> django_portail_mes_chantiers_list
 - get /api/django/portail/mes-chantiers/{id}/ -> django_portail_mes_chantiers_retrieve
-- get /api/django/portail/mes-chantiers/{id}/photo/{attachment_id}/ -> django_portail_mes_chantiers_photo_retrieve
-- get /api/django/portail/mes-chantiers/{id}/photos/ -> django_portail_mes_chantiers_photos_retrieve
+- post /api/django/portail/mes-chantiers/{id}/date-de-pose/ -> django_portail_mes_chantiers_date_de_pose_create
 - get /api/django/portail/mes-chantiers/{id}/releves/ -> django_portail_mes_chantiers_releves_retrieve
 - post /api/django/portail/mes-chantiers/{id}/releves/ -> django_portail_mes_chantiers_releves_create
 - get /api/django/portail/mes-commissions/ -> django_portail_mes_commissions_list
@@ -6973,8 +6972,7 @@ operations:
 - post /api/v1/portail/mes-bons-commande/{id}/confirmer/ -> v1_portail_mes_bons_commande_confirmer_create
 - get /api/v1/portail/mes-chantiers/ -> v1_portail_mes_chantiers_list
 - get /api/v1/portail/mes-chantiers/{id}/ -> v1_portail_mes_chantiers_retrieve
-- get /api/v1/portail/mes-chantiers/{id}/photo/{attachment_id}/ -> v1_portail_mes_chantiers_photo_retrieve
-- get /api/v1/portail/mes-chantiers/{id}/photos/ -> v1_portail_mes_chantiers_photos_retrieve
+- post /api/v1/portail/mes-chantiers/{id}/date-de-pose/ -> v1_portail_mes_chantiers_date_de_pose_create
 - get /api/v1/portail/mes-chantiers/{id}/releves/ -> v1_portail_mes_chantiers_releves_retrieve
 - post /api/v1/portail/mes-chantiers/{id}/releves/ -> v1_portail_mes_chantiers_releves_create
 - get /api/v1/portail/mes-commissions/ -> v1_portail_mes_commissions_list
@@ -9020,7 +9018,6 @@ query_params:
   get /api/django/portail/demandes-ticket-portail/: ordering page page_size
   get /api/django/portail/documents-client-portail/: ordering page page_size
   get /api/django/portail/jalons-chantier-portail/: ordering page page_size
-  get /api/django/portail/mes-chantiers/{id}/photos/: phase
   get /api/django/portail/mes-commissions/: debut fin
   get /api/django/portail/mes-commissions/pdf/: debut fin
   get /api/django/portail/paiements-facture-portail/: ordering page page_size statut
@@ -9899,7 +9896,6 @@ query_params:
   get /api/v1/portail/demandes-ticket-portail/: ordering page page_size
   get /api/v1/portail/documents-client-portail/: ordering page page_size
   get /api/v1/portail/jalons-chantier-portail/: ordering page page_size
-  get /api/v1/portail/mes-chantiers/{id}/photos/: phase
   get /api/v1/portail/mes-commissions/: debut fin
   get /api/v1/portail/mes-commissions/pdf/: debut fin
   get /api/v1/portail/paiements-facture-portail/: ordering page page_size statut
@@ -12109,8 +12105,6 @@ components:
 - MesChantiersPortailDetail
 - MesChantiersPortailJalon
 - MesChantiersPortailLigne
-- MesChantiersPortailPhoto
-- MesChantiersPortailPhotos
 - MesCommissionsPortailLigne
 - MesCommissionsPortailReleve
 - MesCommissionsPortailTotaux
