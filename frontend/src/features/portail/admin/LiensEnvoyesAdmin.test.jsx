@@ -47,10 +47,12 @@ describe('PT-44 — les liens envoyés', () => {
     vi.unstubAllGlobals()
   })
 
-  it('question M — la commerciale lit ses liens, sans aucun geste que le serveur lui refuserait', async () => {
-    ouvrir([suivi, { ...suivi, id: 99, annule: true }], { lecture: true })
+  it('questions M et S — la commerciale envoie et copie le lien de ses clients, sans pouvoir le couper', async () => {
+    ouvrir([suivi, { ...suivi, id: 99, annule: true }], { commerciale: true })
     expect((await screen.findAllByText('Chantier annulé')).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: /^(Envoyer à|Copier|Couper)/ })).toBeNull()
+    expect(await bouton(/^Envoyer à Nadia Alaoui/)).toBeInTheDocument()
+    expect(await bouton(/^Copier/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
     expect(screen.getByText(/demandez à un responsable/)).toBeInTheDocument()
   })

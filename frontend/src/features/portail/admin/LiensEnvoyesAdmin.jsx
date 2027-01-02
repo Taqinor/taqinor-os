@@ -29,8 +29,8 @@ const VUES = [
 
 const erreurDite = (err, defaut) => toast.error(err?.response?.data?.detail ?? defaut)
 
-// Question M — `lecture` : la commerciale lit les liens de ses clients ; le serveur lui refuse les gestes.
-export default function LiensEnvoyesAdmin({ lecture = false }) {
+// Questions M et S — `commerciale` : les liens de suivi de ses clients, à envoyer ou copier ; le serveur lui refuse de couper.
+export default function LiensEnvoyesAdmin({ commerciale = false }) {
   const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -113,7 +113,7 @@ export default function LiensEnvoyesAdmin({ lecture = false }) {
       id: 'actions', header: '', width: 290, sortable: false, searchable: false, hideable: false,
       cell: (_v, r) => {
         const pris = occupe === `${r.type}-${r.id}`
-        if (lecture) return r.annule ? 'Chantier annulé' : null
+        if (r.annule && commerciale) return 'Chantier annulé'
         if (r.annule) {
           return <Link className="font-medium underline" to={`/chantiers?id=${r.chantier}`}>Chantier annulé : voir la fiche</Link>
         }
@@ -125,7 +125,7 @@ export default function LiensEnvoyesAdmin({ lecture = false }) {
             )}
             <Button size="sm" variant="outline" disabled={pris} onClick={() => copier(r)}
                     aria-label={`${r.type === 'dossier' ? 'Copier le message et le lien' : 'Copier le lien'} de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
-            {r.ouvert && (
+            {r.ouvert && !commerciale && (
               <Button size="sm" variant="ghost" disabled={pris} onClick={() => couper(r)}
                       aria-label={`Couper le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Unlink /> Couper</Button>
             )}
@@ -138,8 +138,9 @@ export default function LiensEnvoyesAdmin({ lecture = false }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        {lecture ? 'Les pages de suivi que vos clients ouvrent sans mot de passe, et ceux qui demandent un nouveau lien. '
-          + 'Pour envoyer, refaire ou couper un lien, demandez à un responsable. Une ouverture faite par l\'équipe compte aussi.'
+        {commerciale ? 'Les pages de suivi que vos clients ouvrent sans mot de passe, et ceux qui demandent un nouveau lien. '
+          + '« Envoyer » et « Copier » refont un lien fermé. Rien ne part tout seul : vous envoyez le message vous-même. '
+          + 'Pour couper un lien parti à la mauvaise personne, demandez à un responsable. Une ouverture faite par l\'équipe compte aussi.'
           : <>Les pages que vos clients ouvrent sans mot de passe. « Envoyer » et « Copier » refont un lien
         fermé ; « Couper » ferme un lien parti à la mauvaise personne. Rien ne part tout seul : vous
         envoyez le message vous-même. Une ouverture faite par l'équipe compte aussi.</>}
@@ -148,7 +149,7 @@ export default function LiensEnvoyesAdmin({ lecture = false }) {
                            erreur="Les liens n'ont pas pu être chargés. Réessayez.">
         {rows.length === 0 ? (
           <EmptyState icon={Link2} title="Aucun lien ouvert"
-                      description={`Un lien paraît ici dès qu'il est généré sur une intervention${lecture ? '' : " ou sur la fiche d'un client"}.`} />
+                      description={`Un lien paraît ici dès qu'il est généré sur une intervention${commerciale ? '' : " ou sur la fiche d'un client"}.`} />
         ) : (
           <>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les liens">

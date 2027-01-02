@@ -87,6 +87,11 @@ class LienDossierClientView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+_AVEC_LA_COMMERCIALE = [
+    IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier'),
+    IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
+
+
 class LiensEnvoyesView(APIView):
     """PT-44 — ``GET portail/liens-envoyes/`` : par client, les liens qu'il a reçus,
     ouverts par lui ou non, et ceux dont il demande un nouveau (contrat
@@ -94,10 +99,9 @@ class LiensEnvoyesView(APIView):
     elle se copie par le geste de chaque lien.
 
     Question M (fondateur, 02/01/2027) — la commerciale lit aussi ceux de SES clients,
-    sans le lien « Votre dossier », qui montre des montants (D-PP-20), ni aucun geste."""
-    permission_classes = [
-        IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier'),
-        IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
+    sans le lien « Votre dossier », qui montre des montants (D-PP-20). Question S — elle envoie et
+    copie leur lien de suivi ; elle ne coupe jamais."""
+    permission_classes = _AVEC_LA_COMMERCIALE
     permission_module = 'ventes'
 
     @extend_schema(responses=_LIEN_ENVOYE)
@@ -123,8 +127,11 @@ _REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharFi
 class CouperLienSuiviView(APIView):
     """PT-44, BUR-3 — ``POST|DELETE portail/liens-envoyes/suivi/<intervention>/`` : le lien
     et son message prêt (contrat ``lien_suivi_a_remettre.json``), ou sa coupure."""
-    permission_classes = LienDossierClientView.permission_classes
     permission_module = 'ventes'
+
+    def get_permissions(self):
+        classes = _AVEC_LA_COMMERCIALE if self.request.method == 'POST' else LienDossierClientView.permission_classes
+        return [classe() for classe in classes]
 
     @extend_schema(request=None, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
     def post(self, request, intervention_id):

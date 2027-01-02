@@ -93,6 +93,14 @@ class BureauPortailTests(TestCase):
         lus = self._api('Responsable').get(P + 'liens-envoyes/').json()
         self.assertEqual(len(lus), 4)
 
+        # Question S — elle remet et renvoie le lien de suivi de SES clients, sans jamais le couper.
+        a_lui, a_autrui = (f'{P}liens-envoyes/suivi/{pk}/' for pk in (pose.pk, self.pose.pk))
+        self.assertEqual([api.post(a_lui).status_code, api.post(a_autrui).status_code,
+                          api.delete(a_lui).status_code], [200, 404, 403])
+        self.assertEqual(self._api('Technicien').post(a_autrui).status_code, 403)
+        pose.refresh_from_db()
+        self.assertTrue(pose.lien_client_token)
+
     def test_bur1_un_commercial_n_ecrit_rien_par_l_adresse(self):
         """L'écran lui est fermé ; le serveur répondait pourtant à ces gestes."""
         gestes = (
@@ -100,7 +108,6 @@ class BureauPortailTests(TestCase):
             ('post', 'comptes-portail/', {'client': self.client_a.pk}),
             ('post', f'comptes-portail/{self.compte.pk}/provisionner-acces/', {}),
             ('delete', f'liens-envoyes/suivi/{self.pose.pk}/', None),
-            ('post', f'liens-envoyes/suivi/{self.pose.pk}/', {}),
             ('post', f'clients/{self.client_a.pk}/lien-dossier/', {}),
             ('delete', f'clients/{self.client_a.pk}/lien-dossier/', None),
             ('post', f'documents-client-portail/{self.document.pk}/marquer_traite/', {}),
