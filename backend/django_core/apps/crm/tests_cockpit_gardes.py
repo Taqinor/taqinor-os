@@ -1570,3 +1570,122 @@ class PremierContactDeuxChiffresTests(_Base):
         CompanyProfile.objects.filter(company=self.company).update(
             lead_sla_hours=0)
         self.assertIsNone(regle())
+
+
+class NoteDeLaPersonneTests(MontantDuDevisTests):
+    """``note_personne`` sur chaque ligne de la file : la note qu'une PERSONNE
+    a écrite, entière, avec ``report`` ; ``null`` pour une note du moteur ;
+    aucune requête de plus ; rien d'une autre société."""
+
+    def _notee(self, company, owner, rang, note, **champs):
+        etape = self._touche(self._fiche(company, owner, rang), heures=-30)
+        RelanceEtape.objects.filter(pk=etape.pk).update(note=note, **champs)
+        return etape.pk
+
+    def test_la_note_humaine_entiere_jamais_celle_du_moteur(self):
+        from apps.crm import file_suivi
+        from apps.crm.cadence_filet import (
+            DEBUT_NOTE_INFOS, NOTE_RELEVE_POINT_EAU,
+        )
+        from apps.crm.cadence_signaux import LIBELLE_DEMANDE_VISITE_CLIENT
+
+        directeur = self._compte(self.company, 'Directeur')
+        autre = Company.objects.create(
+            nom=f'Note autre {self.n}', slug=f'note-autre-{self.n}')
+        CompanyProfile.objects.get_or_create(company=autre)
+        ailleurs = self._compte(autre, 'Directeur')
+        sans_note = self._touche(self._fiche(self.company, directeur, 1),
+                                 heures=-30).pk
+        _lignes, une, _corps = self._lire(directeur)
+
+        longue = ('Le client rappelle après la paie. ' * 15)[:500]
+        self.assertEqual(len(longue), 500)
+        rang = itertools.count(2)
+
+        def notee(note, **champs):
+            return self._notee(self.company, directeur, next(rang), note,
+                               **champs)
+        humaine = notee('Il touche son salaire le 5, cadence mensuelle')
+        reportee = notee('Rappeler après la paie', nb_reports=2)
+        entiere = notee(longue)
+        commence_comme = notee('visite planifiée samedi avec le mari')
+        moteur = [notee(note) for note in (
+            'Posée automatiquement : aucune autre relance ouverte.',
+            'Posée : créneau d’appel convenu avec le client.',
+            f'{DEBUT_NOTE_INFOS}facture, adresse.',
+            f'{LIBELLE_DEMANDE_VISITE_CLIENT} : samedi matin.',
+            f'{LIBELLE_DEMANDE_VISITE_CLIENT}.',
+            NOTE_RELEVE_POINT_EAU,
+            'Rappel convenu — accord de la banque',
+            'La proposition DEV-1 expire le 05/01, avant la décision '
+            'attendue le 09/01 : prévenez le client',
+            'Prise dans la liste froide.',
+            'visite planifiée : le devis se prépare après la visite',
+        )]
+        ailleurs_pk = self._notee(autre, ailleurs, 90, 'Note de l’autre société')
+
+        lignes, nombre, corps = self._lire(directeur)
+        self.assertEqual(nombre, une)          # aucune requête de plus
+        self.assertNotIn(ailleurs_pk, lignes)
+        self.assertNotIn('autre société', corps)
+        self.assertIsNone(lignes[sans_note]['note_personne'])
+        self.assertEqual(lignes[humaine]['note_personne'], {
+            'texte': 'Il touche son salaire le 5, cadence mensuelle',
+            'report': False})
+        self.assertEqual(lignes[reportee]['note_personne'], {
+            'texte': 'Rappeler après la paie', 'report': True})
+        self.assertEqual(lignes[entiere]['note_personne'],
+                         {'texte': longue, 'report': False})
+        self.assertEqual(lignes[commence_comme]['note_personne']['texte'],
+                         'visite planifiée samedi avec le mari')
+        for pk in moteur:
+            self.assertIsNone(lignes[pk]['note_personne'],
+                              RelanceEtape.objects.get(pk=pk).note)
+        self.assertEqual(
+            self._lire(ailleurs)[0][ailleurs_pk]['note_personne'],
+            {'texte': 'Note de l’autre société', 'report': False})
+
+        # Étapes closes (hors de la file du jour) : la fonction, directement.
+        def lue(**champs):
+            return file_suivi.note_personne(RelanceEtape(nb_reports=0, **champs))
+        A = RelanceEtape.Statut
+        self.assertIsNone(lue(statut=A.ANNULEE, note='lead perdu'))
+        self.assertIsNone(lue(statut=A.ANNULEE, note='motif libre tapé'))
+        self.assertEqual(
+            lue(statut=A.ANNULEE, note='Numéro faux', traite_par=directeur),
+            {'texte': 'Numéro faux', 'report': False})
+        self.assertIsNone(lue(statut=A.FAIT, note='Client joint au téléphone'))
+        self.assertEqual(
+            lue(statut=A.FAIT,
+                note='Client joint au téléphone — il rappelle jeudi'),
+            {'texte': 'il rappelle jeudi', 'report': False})
+        self.assertIsNone(lue(statut=A.FAIT, note='Pièce reçue — facture'))
+        self.assertIsNone(lue(statut=A.FAIT, note='annulée — fusion de fiches'))
+
+    def test_chaque_note_ecrite_par_le_code_est_reconnue(self):
+        """Toute constante de note du moteur et tout libellé de réponse typée
+        rend ``None`` : une note ajoutée au code sans passer ici casse."""
+        from apps.crm import (
+            cadence_filet, cadence_placement, cadence_reponses, cadence_visite,
+            file_suivi, leads_fusion,
+        )
+        notes = [
+            cadence_filet.NOTE_RELEVE_POINT_EAU,
+            cadence_filet.NOTE_FIN_DES_REVEILS,
+            cadence_filet.MOTIF_SUIVI_EN_PAUSE,
+            cadence_filet.DEBUT_NOTE_INFOS + 'facture.',
+            cadence_placement.PLACEMENT_NOTE_PASSEE,
+            cadence_reponses.NOTE_VISITE_ABANDONNEE,
+            cadence_visite.NOTE_DEVIS_APRES_VISITE,
+            cadence_visite.NOTE_RETOUR_SANS_DEVIS,
+            cadence_visite.NOTE_CONFIRMATION_VISITE_FAITE,
+            leads_fusion.FUSION_TOUCHE_NOTE,
+            *[spec['note'] for spec in cadence_reponses.REPONSES_TOUCHE.values()],
+            *cadence_reponses.NOTES_DECISION_B2B.values(),
+        ]
+        for note in notes:
+            with self.subTest(note=note):
+                self.assertIsNone(file_suivi.note_personne(RelanceEtape(
+                    statut=RelanceEtape.Statut.FAIT, nb_reports=0, note=note)))
+
+    test_le_montant_pour_qui_lit_les_ventes_absent_sinon = None

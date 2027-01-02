@@ -239,6 +239,7 @@
       "message_ouvert_le": null,
       "nb_reports": 0,
       "note": "",
+      "note_personne": null,
       "ordre": 1,
       "overdue": false,
       "phrase": {
@@ -323,6 +324,7 @@
   "message_ouvert_le": null,
   "nb_reports": 0,
   "note": "",
+  "note_personne": null,
   "ordre": 1,
   "overdue": false,
   "passage": null,

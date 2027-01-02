@@ -45,6 +45,10 @@
   "message_ouvert_le": null,
   "nb_reports": 0,
   "note": "suite golden",
+  "note_personne": {
+   "report": false,
+   "texte": "suite golden"
+  },
   "ordre": 1,
   "overdue": false,
   "phrase": {

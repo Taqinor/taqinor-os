@@ -25,7 +25,10 @@ from rest_framework.response import Response
 from core.dates import aujourd_hui_local
 
 from . import cadence_absence, horaires, schema_docs as sd, stages
-from .cadence_filet import NOTE_RELEVE_POINT_EAU
+from .cadence_filet import (
+    DEBUT_NOTE_INFOS, MOTIF_SUIVI_EN_PAUSE, NOTE_FIN_DES_REVEILS,
+    NOTE_RELEVE_POINT_EAU,
+)
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
     LIBELLE_RAPPEL_MANUEL, annoter_echeance_echue, anciennete, etape_echue,
@@ -450,11 +453,22 @@ def bloc_des_retards(company, user, owner, rangees, calendrier):
 PHRASE_MAX = 90
 #: Les lectures de devis déjà faites pour la réponse, dans le contexte.
 _LECTURES = '_l5s070_lectures'
-#: Le début des notes que le MOTEUR écrit : ce n'est la note de personne.
+#: Le début des notes que le MOTEUR écrit sur une étape : ce n'est la note de
+#: personne. Aucune colonne ne dit qui a écrit ``RelanceEtape.note`` ; la seule
+#: marque sûre est « annulée sans auteur » (``_annulee_par_le_moteur``). Le
+#: reste se reconnaît au texte, ICI et nulle part ailleurs, par les constantes
+#: mêmes qui servent à l'écrire (``_marques_du_moteur`` ajoute celles des
+#: modules chargés plus tard).
 _NOTES_MOTEUR = (
-    'Posée', 'Annulée', 'Rappel convenu —', 'Rappel demandé le ',
-    'Réveils terminés', 'Mise en veille ', 'passée avant le moteur',
-    NOTE_RELEVE_POINT_EAU)
+    'Posée automatiquement', 'Posée : ', 'Annulée : ', 'Rappel convenu —',
+    'Rappel demandé le ', 'Mise en veille ', 'La proposition ',
+    'Pièce reçue — ', 'Garde de parcours — ', DEBUT_NOTE_INFOS)
+#: Les notes du moteur écrites d'UN bloc : reconnues entières, jamais à leur
+#: début (« visite planifiée samedi avec le mari » est une note humaine).
+_NOTES_MOTEUR_ENTIERES = (
+    NOTE_RELEVE_POINT_EAU, NOTE_FIN_DES_REVEILS, MOTIF_SUIVI_EN_PAUSE,
+    'visite planifiée', 'visite retirée', 'devis envoyé',
+    'reprise : déjà passée')
 #: Mots de métier interne qu'aucune phrase servie ne reprend.
 _MOTS_INTERNES = re.compile(r'\b(touches?|cadences?)\b', re.IGNORECASE)
 #: La fin de validité d'un devis se dit à partir de ces jours avant (EX-15).
@@ -519,9 +533,71 @@ def _citer(debut, texte):
     return f'{debut} : « {propre} »'
 
 
+@functools.cache
+def _marques_du_moteur():
+    """``(débuts, notes entières, libellés de réponse)`` — toutes les notes
+    que le code écrit lui-même sur une étape. Import tardif : ces modules
+    chargent le moteur entier."""
+    from .cadence_placement import PLACEMENT_NOTE_PASSEE
+    from .cadence_reponses import (
+        NOTE_VISITE_ABANDONNEE, NOTES_DECISION_B2B, REPONSES_TOUCHE,
+    )
+    from .cadence_signaux import LIBELLE_DEMANDE_VISITE_CLIENT
+    from .cadence_visite import (
+        NOTE_CONFIRMATION_VISITE_FAITE, NOTE_DEVIS_APRES_VISITE,
+        NOTE_RETOUR_SANS_DEVIS,
+    )
+    from .leads_fusion import FUSION_TOUCHE_NOTE
+
+    debuts = _NOTES_MOTEUR + (
+        f'{LIBELLE_DEMANDE_VISITE_CLIENT}.',
+        f'{LIBELLE_DEMANDE_VISITE_CLIENT} : ',
+        'Prise dans la liste froide.')
+    entieres = frozenset(_NOTES_MOTEUR_ENTIERES + (
+        PLACEMENT_NOTE_PASSEE, NOTE_VISITE_ABANDONNEE, FUSION_TOUCHE_NOTE,
+        NOTE_CONFIRMATION_VISITE_FAITE, NOTE_DEVIS_APRES_VISITE,
+        NOTE_RETOUR_SANS_DEVIS))
+    reponses = sorted(
+        {spec['note'] for spec in REPONSES_TOUCHE.values()}
+        | set(NOTES_DECISION_B2B.values()), key=len, reverse=True)
+    return debuts, entieres, tuple(reponses)
+
+
+def _annulee_par_le_moteur(etape):
+    """La marque sûre : une étape ANNULÉE sans auteur porte le MOTIF de son
+    annulation (``arreter_cadence``, filets, fusion), jamais une note."""
+    return (etape.statut == RelanceEtape.Statut.ANNULEE
+            and etape.traite_par_id is None)
+
+
 def _note_de_la_personne(etape):
+    """Ce qu'une PERSONNE a écrit dans la note de l'étape, entier ; ``''``
+    pour une note du moteur. Une réponse typée (« Client joint au téléphone
+    — il rappelle jeudi ») ne garde que sa note libre. Le sens des mots n'y
+    change rien : « Il touche son salaire le 5 » est une note humaine."""
     note = (etape.note or '').strip()
-    return '' if note.startswith(_NOTES_MOTEUR) else note
+    if not note or _annulee_par_le_moteur(etape):
+        return ''
+    debuts, entieres, reponses = _marques_du_moteur()
+    if note in entieres or note.startswith(debuts):
+        return ''
+    for libelle in reponses:
+        if note == libelle:
+            return ''
+        if note.startswith(f'{libelle} — '):
+            return note[len(libelle) + 3:].strip()
+    return note
+
+
+def note_personne(etape):
+    """La clé ``note_personne`` d'une ligne : ``None`` sans note humaine,
+    sinon ``{texte, report}`` — la note ENTIÈRE, jamais tronquée ;
+    ``report`` : l'étape a été reportée au moins une fois. Pure, sans
+    requête."""
+    texte = _note_de_la_personne(etape)
+    if not texte:
+        return None
+    return {'texte': texte, 'report': etape.nb_reports > 0}
 
 
 def _texte_de_la_reponse(corps):

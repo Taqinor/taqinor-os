@@ -329,6 +329,12 @@
    "nom": "devis_montant",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "note_personne",
+   "read_only": true,
+   "required": false
   }
  ]
 }
