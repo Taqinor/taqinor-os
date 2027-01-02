@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { render, screen, waitFor, cleanup, within } from '@testing-library/react'
+import { screen, waitFor, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 /* APAR41 — refus unitaire et demande de complément passent par le dialogue
@@ -33,38 +31,31 @@ vi.mock('../../api/reportingApi', () => ({
 vi.mock('../../api/automationApi', () => ({
   default: {
     getDelegations: vi.fn(() => Promise.resolve({ data: { results: [] } })),
-    getApprovalRequestTypes: vi.fn(() => Promise.resolve({ data: { results: [] } })),
-    getApprovalRequests: vi.fn((params) => Promise.resolve({ data: { results:
-      params?.status === 'pending'
-        ? [{ id: 9, status: 'pending', request_type: 1, request_type_nom: 'Achat',
-          payload: {}, requested_by: 2, requested_by_nom: 'sami' }]
-        : [] } })),
-    approveApprovalRequest: vi.fn(() => Promise.resolve({ data: {} })),
-    rejectApprovalRequest: vi.fn(() => Promise.resolve({ data: {} })),
-    demandeInfoApprovalRequest: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
-vi.mock('../../api/axios', () => ({
-  default: { get: vi.fn(() => Promise.resolve({ data: { results: [] } })) },
-}))
+// Un vrai client (ses intercepteurs servent à l'envoi différé), sa lecture simulée.
+vi.mock('../../api/axios', async () => {
+  const { default: axios } = await vi.importActual('axios')
+  return {
+    default: Object.assign(axios.create(), {
+      get: vi.fn(() => Promise.resolve({ data: { results: [] } })),
+    }),
+  }
+})
 
 import reportingApi from '../../api/reportingApi'
-import automationApi from '../../api/automationApi'
 import ApprobationsPage from './ApprobationsPage'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { withProviders } from '../../test/renderAvecProviders'
 
 function renderPage() {
   const store = configureStore({
     reducer: { auth: (s = { user: { id: 1 }, role: 'admin', permissions: [] }) => s },
   })
-  return render(
+  return withProviders(
     <Provider store={store}>
-      <MemoryRouter>
-        <ThemeProvider>
-          <ConfirmProvider><ApprobationsPage /></ConfirmProvider>
-        </ThemeProvider>
-      </MemoryRouter>
+      <ConfirmProvider><ApprobationsPage /></ConfirmProvider>
     </Provider>,
   )
 }
@@ -96,29 +87,19 @@ describe('APAR41 — refus unitaire (file)', () => {
   })
 })
 
-describe('APAR41 — demandes ad-hoc', () => {
+describe('APAR41 — demande libre, décidée dans la file', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks() })
 
   it('refus : motif réel, jamais « Refusé »', async () => {
     const user = userEvent.setup()
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce({ data: { total: 1, items: [
+      { source: 'demande_libre', id: 9, libelle: 'Achat', demandeur: 'sami' }] } })
     renderPage()
-    await user.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
-    await user.click(await screen.findByRole('button', { name: /Refuser/ }))
+    await user.click(await screen.findByTestId('approbation-reject-demande_libre-9'))
     const dialogue = await screen.findByRole('dialog')
     await user.type(within(dialogue).getByLabelText('Motif du refus'), 'Doublon')
     await user.click(within(dialogue).getByRole('button', { name: 'Confirmer le refus' }))
-    await waitFor(() => expect(automationApi.rejectApprovalRequest).toHaveBeenCalledWith(9, 'Doublon'))
-  })
-
-  it('complément : motif saisi dans le dialogue', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
-    await user.click(await screen.findByTestId('approbation-adhoc-complement-9'))
-    const dialogue = await screen.findByRole('dialog')
-    await user.type(within(dialogue).getByLabelText('Motif du complément demandé'), 'Joindre le devis')
-    await user.click(within(dialogue).getByRole('button', { name: 'Demander le complément' }))
-    await waitFor(() => expect(automationApi.demandeInfoApprovalRequest)
-      .toHaveBeenCalledWith(9, 'Joindre le devis'))
+    await waitFor(() => expect(reportingApi.deciderApprobation).toHaveBeenCalledWith(
+      'demande_libre', 9, 'refuser', 'Doublon'))
   })
 })

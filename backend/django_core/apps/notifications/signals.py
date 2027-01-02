@@ -308,16 +308,24 @@ def bon_commande_cree_receiver(sender, instance, company, **kwargs):
 # APAR48 — abonné best-effort (point de sauvegarde + journal).
 @abonne_best_effort
 def workflow_etape_activee_receiver(sender, step, company, **kwargs):
+    from core.workflow import peut_decider_etape
+
     from .droits import a_prevenir
     title = "Approbation demandée"
     body = f"L'étape « {step.step_def.nom} » attend votre décision."
     link = '/approbations?source=workflow'
-    for approver in a_prevenir('workflow', step, company):
+    approbateurs = a_prevenir('workflow', step, company)
+    for approver in approbateurs:
         notify(
             approver, EventType.APPROVAL_REQUESTED, title, body=body,
             link=link, company=company, dossier=f'workflow:{step.pk}',
             reason=resolve_recipients_reason(
                 company, EventType.APPROVAL_REQUESTED))
+    from apps.automation.services import prevenir_suppleants_palier
+    prevenir_suppleants_palier(
+        approbateurs, title, body, company=company, link=link,
+        demandeur_id=step.instance.demandeur_id,
+        peut=lambda compte: peut_decider_etape(compte, step))
 
 
 # ── Ticket SAV résolu → SAV_TICKET_RESOLU (ARC37) ───────────────────────────
@@ -446,12 +454,17 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
         if created:
             title = "Approbation demandée"
             body = instance.description or 'Une action attend votre approbation.'
-            for approver in a_prevenir('automation', instance, company):
+            approbateurs = a_prevenir('automation', instance, company)
+            for approver in approbateurs:
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
                     link=link, company=company,
                     dossier=f'automation:{instance.pk}', reason=resolve_recipients_reason(
                         company, EventType.APPROVAL_REQUESTED))
+            from apps.automation.services import prevenir_suppleants_palier
+            prevenir_suppleants_palier(
+                approbateurs, title, body, company=company, link=link,
+                demandeur_id=instance.requested_by_id)
             return
 
         old = getattr(instance, _OLD_STATUT_ATTR, None)
@@ -465,6 +478,8 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
             else 'refusée')
         objet = instance.description and f' « {instance.description} »'
         body = f'Votre demande{objet or ""} a été {decided_label}.'
+        if instance.decision_note:  # H11 — le motif suit la décision.
+            body = f'{body} Motif : {instance.decision_note}'
         notify(
             requester, EventType.APPROVAL_DECIDED, f'Demande {decided_label}',
             body=body, link=link, company=company)

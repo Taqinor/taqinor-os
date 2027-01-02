@@ -85,11 +85,21 @@ class CatalogueShapeTests(TestCase):
             workflow_templates.get_modele_workflow('inexistant')
 
 
+def roles_des_modeles(company):
+    """Les rôles que demandent les modèles livrés, créés dans ``company``."""
+    for tpl in workflow_templates.WORKFLOW_TEMPLATES:
+        for step in tpl['steps']:
+            if step['role_requis']:
+                company.roles.get_or_create(nom=step['role_requis'])
+
+
 class InstallServiceTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.company = Company.objects.create(nom='Install Co')
         cls.other = Company.objects.create(nom='Autre Co')
+        for company in (cls.company, cls.other):
+            roles_des_modeles(company)
 
     def test_install_creates_definition_and_steps(self):
         definition, created = workflow_templates.installer_modele_workflow(
@@ -214,12 +224,46 @@ class WorkflowTemplateEndpointTests(TestCase):
         resp = self._install(self.admin, {'code': 'nope'})
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_un_role_inconnu_refuse_l_installation_puis_un_role_choisi_passe(
+            self):
+        corps = {'code': 'onboarding_chantier'}
+        self.company.roles.create(nom='Magasinier')
+        resp = self._install(self.admin, corps)
+        self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn(
+            'l’étape « Préparation du dossier technique » est réservée au '
+            'rôle « Bureau d’études »', resp.data['detail'])
+        self.assertNotIn('« Magasinier »', resp.data['detail'])
+        self.assertFalse(WorkflowDefinition.objects.exists())
+
+        self.company.roles.create(nom='Technicien responsable')
+        # Un rôle choisi qui n'existe pas non plus reste refusé.
+        resp = self._install(
+            self.admin, {**corps, 'roles': {'1': 'Inventé'}})
+        self.assertIn('« Inventé »', resp.data['detail'])
+
+        choisi = 'Technicien responsable'
+        resp = self._install(self.admin, {
+            **corps, 'roles': {'1': choisi, '2': choisi, '4': choisi}})
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        self.assertEqual(
+            list(WorkflowDefinition.objects.get().steps.order_by('ordre')
+                 .values_list('role_requis', flat=True)),
+            [choisi, choisi, 'Magasinier', choisi])
+
+    def test_les_roles_d_une_autre_societe_ne_comptent_pas(self):
+        roles_des_modeles(Company.objects.create(nom='Voisine'))
+        resp = self._install(self.admin, {'code': 'relance_devis'})
+        self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn('« Commercial »', resp.data['detail'])
+
     def test_install_corps_non_objet_400_jamais_500(self):
         # ERR-ENF11-FUZZ-CORE — `[null, null]` levait AttributeError (500).
         resp = self._install(self.admin, [None, None])
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_install_creates_then_idempotent(self):
+        roles_des_modeles(self.company)
         resp = self._install(self.resp, {'code': 'relance_devis'})
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         self.assertTrue(resp.data['created'])
@@ -239,6 +283,7 @@ class WorkflowTemplateEndpointTests(TestCase):
         # Même si le corps tente d'injecter une autre société, c'est celle de
         # l'utilisateur qui est utilisée (jamais lue du corps).
         other = Company.objects.create(nom='Pirate Co')
+        roles_des_modeles(self.company)
         resp = self._install(
             self.admin,
             {'code': 'rappel_garantie', 'company': other.pk},
