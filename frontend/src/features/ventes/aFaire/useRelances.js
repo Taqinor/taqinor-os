@@ -14,6 +14,7 @@ export const ERREUR_DITE_ICI = { suppressErrorToast: true }
 
 /** `etat` : « préparée » (WhatsApp ouvert) ou « envoyée » (la personne l'a dit). */
 export const noterRelanceDevis = (d, etat, config) =>
+  // parametres-requete: (aucun — `config` est la config axios : toast coupé, jamais un paramètre de requête)
   ventesApi.noterDevis(d.id, `Relance du devis ${d.reference} ${etat} par WhatsApp.`, ...(config ? [config] : []))
 
 const GESTES = {

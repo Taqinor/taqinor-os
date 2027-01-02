@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
+from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 from apps.ventes.domain.cycle_vie import accept_devis
 from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import (
@@ -327,10 +328,11 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
 
     def test_la_revision_par_un_autre_laisse_la_vente_a_sa_commerciale(self):
         role = django_apps.get_model('roles', 'Role').objects.create(
-            company=self.company, nom='Commerciale', permissions=['ventes_voir', 'scope_own'])
+            company=self.company, nom='Commercial', permissions=list(COMMERCIAL_PERMISSIONS))
         commerciale = get_user_model().objects.create_user(
             username='afaire_com', password='x', company=self.company, role=role)
         sienne = self._accepte(prix='10000', created_by=commerciale)
+        self._accepte(prix='5000')  # la vente d'un autre : hors de sa portée
         nouvelle = reviser_devis(sienne, user=self.user)
         Devis.objects.filter(pk=nouvelle.pk).update(statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
         nouvelle.refresh_from_db()
@@ -354,10 +356,13 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
             self.assertEqual(reponse.status_code, 409, (chemin, reponse.content))
             self.assertIn("n'est liée à aucun produit", str(reponse.json()), chemin)
         self.assertEqual(list(Facture.objects.values_list('pk', 'statut')), avant)
-        for corps in ({'nature': 'acompte', 'pourcentage': '40'}, {'nature': 'intermediaire'}, {'nature': 'solde'}):
+        total = Decimal('0')
+        for corps in ({'nature': 'acompte', 'pourcentage': '40'}, {'nature': 'intermediaire'}):
             reponse = self.api.post(
                 f'/api/django/ventes/devis/{devis.pk}/facturer/', {**corps, 'emettre': True}, format='json')
             self.assertEqual(reponse.status_code, 201, reponse.content)
+            total += Decimal(reponse.json()['facture']['total_ttc'])
+        self.assertEqual(total, Decimal('12000'))
 
     def test_memes_chantiers_que_l_ecran_aujourd_hui(self):
         """La page et « Aujourd'hui » des Chantiers disent « à facturer » des mêmes."""

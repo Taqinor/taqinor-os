@@ -55,6 +55,7 @@ function Corps({ devis, onFerme, onRefuse }) {
   const noter = async () => {
     setEnvoi(true)
     try {
+      // parametres-requete: (aucun — le 3e argument est la config axios : toast coupé, jamais un paramètre de requête)
       await ventesApi.refuserDevis(devis.id, corpsRefus({ motifsPerte: motifs, motifId }), ERREUR_DITE_ICI)
       toast.success(`Refus noté : ${devis.client_nom || devis.reference}.`)
       onFerme()
