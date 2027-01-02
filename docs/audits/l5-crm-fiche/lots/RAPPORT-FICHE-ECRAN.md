@@ -43,6 +43,18 @@ Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c
 - **L5F-233, question exacte à la campagne SUIVI** (`ANALYSE-APPEL-GUIDE.md:47`) : « Confirmez-vous que, pendant un
   appel, la fenêtre guidée avec "Fait" reste l'entrée unique, que la fiche peut ouvrir le journal existant quand aucune
   étape n'est ouverte, et que l'étape commerciale reste avancée par le serveur, sans choix dans "Fait" ? »
+- **Lane A fusionnée (6a032bdc70)** : case « Ne plus contacter » avec confirmation et « Annuler » (une seule règle avec
+  le menu) ; `lock_version` envoyé par `CallLogPopover.jsx` et `PanneauScriptAppel.jsx` (un test par site) ; Signé → Froid :
+  le dialogue dit tout de suite le refus et quoi faire, sans raison demandée (`crm/RaisonFroidDialog.jsx`).
+  - **UN TEST ROUGE attendu tant que la LISTE n'a pas livré** : `pages/crm/leads/LeadsPage.gestes.test.jsx:1035-1038`
+    attend encore la raison pour un lead signé. À la liste : retirer cette ligne d'`it.each` et tester qu'après
+    « Ramener » on lit le refus, sans `updateLead` ; et `useDeplacementKanban.js:49-50`, `LigneLead.jsx:176-177`
+    confirment encore avant le refus (ajouter `v !== COLD_STAGE &&`).
+- **L5F-234 : PAS FAITE, cause au SERVEUR (lecture du code, pas rejouée)** : `log-interaction` existe, mais
+  `chatter_views.py:233-234` et `fiche_ecritures.py:799-806` refusent (409) tout l'envoi qui porte `relance_date` sous
+  suivi actif, alors que le PATCH reporte la touche (`fiche_ecritures.py:636-661`). Demande, `chatter_views.py:224-236` :
+  y reporter la touche comme le PATCH, accepter `objet`, publier `relance_heure`, vérifier `lock_version` avant d'écrire
+  le journal. Ensuite l'écran passe de trois envois à un.
 - **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
   `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
 - **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de
