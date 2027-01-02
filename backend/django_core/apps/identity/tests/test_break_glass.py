@@ -237,6 +237,40 @@ class AccesUrgenceBorneTests(TestCase):
         self.assertIsNotNone(self.octroi.revoque_le)
         self.assertEqual(revoke_expired(), 0)  # une seule fois
 
+    def _arreter(self, acteur, octroi=None):
+        from rest_framework.test import APIClient
+        api = APIClient()
+        api.force_authenticate(acteur)
+        return api.post(
+            f'/api/django/identity/break-glass/{(octroi or self.octroi).pk}/arreter/')
+
+    def test_arrete_avant_l_heure(self):
+        """Décision du 02/01/2027 — l'effet vaut dès la requête suivante, et
+        l'historique dit qui l'a arrêté ; une seule fois."""
+        from apps.parametres.models import SettingsAuditLog
+        chef = UserFactory(company=self.company, role=self.roles['Directeur'],
+                           role_legacy='admin', totp_enabled=True)
+        self.assertEqual(self.api.get('/api/django/users/').status_code, 200)
+        r = self._arreter(chef)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.api.get('/api/django/users/').status_code, 403)
+        self.cible.refresh_from_db()
+        self.assertEqual((self.cible.role, self.cible.role_legacy), (self.roles['Commercial'], 'normal'))
+        ligne = SettingsAuditLog.objects.get(
+            field=f'user:{self.cible.username}:acces_urgence', field_label="Accès d'urgence terminé")
+        self.assertEqual((ligne.user, ligne.new_value), (chef, "arrêté avant l'heure"))
+        r = self._arreter(chef)
+        self.assertEqual((r.status_code, r.json()['code']), (409, 'acces_urgence_termine'))
+
+    def test_arreter_memes_gardes_que_donner(self):
+        from testkit.factories import CompanyFactory
+        sans_code = UserFactory(company=self.company, role=self.roles['Directeur'], role_legacy='admin')
+        ailleurs = UserFactory(company=CompanyFactory(), role_legacy='admin', totp_enabled=True)
+        for acteur, attendu in ((self.complice, 403), (sans_code, 403), (ailleurs, 404)):
+            self.assertEqual(self._arreter(acteur).status_code, attendu, acteur.username)
+        self.octroi.refresh_from_db()
+        self.assertIsNone(self.octroi.revoque_le)
+
     def test_fin_impossible_a_appliquer_ferme_la_porte(self):
         BreakGlassGrant.objects.update(active_jusqu_a=timezone.now() - timedelta(seconds=1))
         with mock.patch('apps.identity.breakglass.revoke_break_glass', side_effect=RuntimeError):

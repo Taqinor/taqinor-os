@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -19,6 +19,7 @@ const H = vi.hoisted(() => ({
   posture: vi.fn(() => Promise.resolve({ data: { score: 72, mfa_pct: 90, sso: true, dormant: 1, sod_open: 0, items_faibles: ['1 compte dormant'] } })),
   bgList: vi.fn(() => Promise.resolve({ data: [] })),
   bgGrant: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
+  bgArreter: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   saList: vi.fn(() => Promise.resolve({ data: [] })),
   saCreate: vi.fn(() => Promise.resolve({ data: {} })),
   saRemove: vi.fn(() => Promise.resolve({ data: {} })),
@@ -31,7 +32,7 @@ vi.mock('../../api/identityApi', () => ({
     networkPolicies: { list: H.npList, create: H.npCreate },
     ipRules: { list: H.ipList, create: H.ipCreate, remove: H.ipRemove },
     posture: H.posture,
-    breakGlass: { list: H.bgList, grant: H.bgGrant },
+    breakGlass: { list: H.bgList, grant: H.bgGrant, arreter: H.bgArreter },
     serviceAccounts: { list: H.saList, create: H.saCreate, remove: H.saRemove },
   },
 }))
@@ -184,5 +185,21 @@ describe('WIR134 SecuriteIdentitePage', () => {
     await user.type(screen.getByLabelText('Motif'), 'panne')
     await user.click(donner)
     await waitFor(() => expect(H.bgGrant).toHaveBeenCalledWith({ user_id: 6, motif: 'panne', duree_minutes: 60 }))
+  })
+
+  it('un accès d’urgence en cours s’arrête tout de suite, après un oui', async () => {
+    const octroi = { id: 8, user: 6, motif: 'panne', actif: true, active_jusqu_a: '2027-01-02T10:00:00', revoque_le: null, accorde_par: 5 }
+    H.bgList.mockResolvedValue({ data: [octroi, { ...octroi, id: 9, actif: false, revoque_le: '2027-01-01T09:30:00' }] })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Accès d'urgence/ }))
+    // Un seul bouton : l'accès déjà terminé n'en a pas.
+    await user.click(await screen.findByRole('button', { name: /^Mettre fin maintenant/ }))
+    expect(H.bgArreter).not.toHaveBeenCalled()
+    H.bgList.mockResolvedValue({ data: [{ ...octroi, actif: false, revoque_le: '2027-01-02T09:40:00' }] })
+    const fenetre = await screen.findByRole('alertdialog')
+    await user.click(within(fenetre).getByRole('button', { name: 'Mettre fin maintenant' }))
+    await waitFor(() => expect(H.bgArreter).toHaveBeenCalledWith(8))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Mettre fin/ })).toBeNull())
   })
 })

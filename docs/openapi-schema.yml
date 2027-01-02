@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5717, operations: 8625, components: 4522}
+counts: {paths: 5719, operations: 8627, components: 4523}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1714,6 +1714,7 @@ operations:
 - put /api/django/ged/vues/{id}/ -> django_ged_vues_update
 - get /api/django/identity/break-glass/ -> django_identity_break_glass_retrieve
 - post /api/django/identity/break-glass/ -> django_identity_break_glass_create
+- post /api/django/identity/break-glass/{id}/arreter/ -> django_identity_break_glass_arreter_create
 - get /api/django/identity/ip-allow-rules/ -> django_identity_ip_allow_rules_list
 - post /api/django/identity/ip-allow-rules/ -> django_identity_ip_allow_rules_create
 - delete /api/django/identity/ip-allow-rules/{id}/ -> django_identity_ip_allow_rules_destroy
@@ -6078,6 +6079,7 @@ operations:
 - put /api/v1/ged/vues/{id}/ -> v1_ged_vues_update
 - get /api/v1/identity/break-glass/ -> v1_identity_break_glass_retrieve
 - post /api/v1/identity/break-glass/ -> v1_identity_break_glass_create
+- post /api/v1/identity/break-glass/{id}/arreter/ -> v1_identity_break_glass_arreter_create
 - get /api/v1/identity/ip-allow-rules/ -> v1_identity_ip_allow_rules_list
 - post /api/v1/identity/ip-allow-rules/ -> v1_identity_ip_allow_rules_create
 - delete /api/v1/identity/ip-allow-rules/{id}/ -> v1_identity_ip_allow_rules_destroy
@@ -10847,6 +10849,7 @@ components:
 - BrandedTemplate
 - BrandedTemplateKindEnum
 - BrandedTemplateRequest
+- BreakGlassArrete
 - BreakGlassCree
 - BreakGlassListe
 - BreakGlassOctroi

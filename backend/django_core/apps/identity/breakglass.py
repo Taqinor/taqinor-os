@@ -16,6 +16,7 @@ from django.utils import timezone
 from authentication.journal_comptes import tracer
 from apps.roles.services import (
     role_administrateur, role_for_company, role_utilisateur)
+from core.conflit_etat import ConflitEtat
 from core.passe_outre import CODE_DROIT, est_directeur
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ REFUS_SOI_MEME = (
     "Personne ne s'accorde l'accès d'urgence à soi-même : demandez à un autre "
     'Directeur ou Administrateur de vous l\'accorder.')
 CODE_SOI_MEME = 'acces_urgence_soi_meme'
+CODE_TERMINE = 'acces_urgence_termine'
 
 
 def acting_user_has_mfa(user):
@@ -85,9 +87,10 @@ def _role_pose_par(grant, target):
     return pose is not None and target.role_id == pose.pk
 
 
-def revoke_break_glass(grant):
+def revoke_break_glass(grant, acteur=None):
     """Révoque un octroi : restaure le rôle antérieur s'il porte encore celui
-    de l'octroi, puis horodate la révocation."""
+    de l'octroi, puis horodate la révocation. ``acteur`` : la personne qui
+    l'arrête avant l'heure, nommée dans l'historique."""
     if grant.revoque_le is not None:
         return grant
     target = grant.user
@@ -100,9 +103,28 @@ def revoke_break_glass(grant):
         target.save(update_fields=['role_legacy', 'role'])
     grant.revoque_le = timezone.now()
     grant.save(update_fields=['revoque_le'])
-    _audit(grant.company, target, None, 'BREAK_GLASS révoqué')
-    tracer(None, target, "Accès d'urgence terminé", 'terminé', champ='acces_urgence')
+    _audit(grant.company, target, acteur, 'BREAK_GLASS révoqué')
+    tracer(acteur, target, "Accès d'urgence terminé",
+           "arrêté avant l'heure" if acteur else 'terminé', champ='acces_urgence')
     return grant
+
+
+@transaction.atomic
+def arreter(company, grant_id, acteur):
+    """Décision du 02/01/2027 — arrête tout de suite un accès de ``company`` :
+    404 s'il n'existe pas, 409 s'il est déjà terminé. La prochaine requête de la
+    personne se lit avec son rôle d'avant."""
+    from rest_framework.exceptions import NotFound
+
+    from .models import BreakGlassGrant
+    grant = BreakGlassGrant.objects.select_for_update().filter(
+        company=company, pk=grant_id).first()
+    if grant is None:
+        raise NotFound("Cet accès d'urgence n'existe pas.")
+    if grant.revoque_le is not None:
+        raise ConflitEtat({'detail': "Cet accès d'urgence est déjà terminé.",
+                           'code': CODE_TERMINE})
+    return revoke_break_glass(grant, acteur)
 
 
 def revoke_expired(company=None, user=None):

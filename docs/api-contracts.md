@@ -250,10 +250,12 @@
     action_key:inconnu, confirmed_at:inconnu, detail:texte, executed_at:inconnu, id:inconnu, is_undoable:inconnu, object_repr:inconnu, origine:inconnu, risk_level:inconnu, undone_at:inconnu, user:inconnu
 - frontend/src/api/identityApi.js :: acknowledge -> /api/django/identity/login-banner
     acknowledged:booleen
+- frontend/src/api/identityApi.js :: arreter -> /api/django/identity/break-glass/<>/arreter
+    id:inconnu, revoque_le:inconnu
 - frontend/src/api/identityApi.js :: get -> /api/django/identity/login-banner
     login_banner_text:texte
 - frontend/src/api/identityApi.js :: grant -> /api/django/identity/break-glass
-    active_jusqu_a:inconnu, detail:texte, id:inconnu
+    active_jusqu_a:inconnu, id:inconnu
 - frontend/src/api/identityApi.js :: posture -> /api/django/identity/posture
     active_sessions:inconnu, dormant_accounts:inconnu, expired_secrets:inconnu, ip_allowlist_active:inconnu, items_faibles:inconnu, mfa_pct:inconnu, overdue_review_campaigns:inconnu, score:inconnu, soc2_iso27001_ready:booleen, sod_open_violations:inconnu, sso_configured:inconnu
 - frontend/src/api/importApi.js :: getExportObjects -> /api/django/imports/export-objects
