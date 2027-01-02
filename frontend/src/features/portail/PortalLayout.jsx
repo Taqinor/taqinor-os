@@ -14,6 +14,7 @@ import {
 } from './langue'
 import { cheminMotDePassePortail, porteeDe } from './portalScope'
 import { Button } from '../../ui'
+import { CIBLES } from './cibles'
 
 /* ============================================================================
    NTPRT8/20/27 — Shell des PORTAILS EXTERNES (client / fournisseur /
@@ -184,7 +185,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
       </header>
       {/* Le routeur enveloppe la page dans `.route-fade` : c'est elle qui espace titre, texte et cartes. */}
       <main id="contenu" tabIndex={-1}
-            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 [&>.route-fade]:flex [&>.route-fade]:flex-col [&>.route-fade]:gap-4 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14 pointer-coarse:[&_:is(a,button).bg-primary]:min-w-28">
+            className={`mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 [&>.route-fade]:flex [&>.route-fade]:flex-col [&>.route-fade]:gap-4 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14 pointer-coarse:[&_:is(a,button).bg-primary]:min-w-28 ${CIBLES}`}>
         {children}
       </main>
     </div>

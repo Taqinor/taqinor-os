@@ -49,6 +49,14 @@ class FormatsTests(unittest.TestCase):
         self.assertEqual(format_jour(date(2026, 11, 12), J), 'jeu. 12 nov.')  # passé : même forme que « mar. 1 déc. »
         self.assertEqual(format_jour(date(2027, 1, 5), J), '05/01/2027')
 
+    def test_jour_autour_du_nouvel_an(self):
+        # semaine simulée du 4 janvier 2027 : la veille de l'an se disait « 31/12/2026 »
+        lundi = date(2027, 1, 4)
+        self.assertEqual(format_jour(date(2026, 12, 31), lundi), 'jeu. 31 déc.')
+        self.assertEqual(format_jour(date(2026, 12, 22), lundi), 'mar. 22 déc.')  # J - 13
+        self.assertEqual(format_jour(date(2026, 12, 21), lundi), '21/12/2026')  # J - 14
+        self.assertEqual(format_jour(date(2027, 1, 5), date(2026, 12, 30)), 'mar. 5')
+
     def test_premier_du_mois_dans_une_phrase(self):
         self.assertEqual(format_jour(date(2026, 12, 1), J, phrase=True), 'mar. 1er décembre')
 

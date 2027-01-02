@@ -56,6 +56,9 @@ describe('TCH78 — Proposé pour aujourd\'hui', () => {
     const lignes = [...bloc.querySelectorAll('[data-ligne]')]
     expect(lignes.map((l) => l.querySelector('.titre').textContent)).toEqual(['Déclaration TVA', 'Ranger le bureau', 'Préparer formation'])
     expect(lignes.map((l) => l.querySelector('.explique').textContent)).toEqual(['échéance jeu. 19', 'prévue hier', 'prochaine action de Équipe'])
+    // maquette ecran-aujourdhui-matin : une raison qui finit par le nom du projet porte sa pastille, le nom n'est écrit qu'une fois
+    expect(lignes[2].querySelector('.explique .point')).not.toBeNull()
+    expect(lignes[2].querySelector('.projet-nom')).toBeNull()
     expect(within(bloc).queryByRole('checkbox', { name: /Essentielle/ })).toBeNull()
   })
 

@@ -3,7 +3,6 @@
 expiré rend le même 404 ; une facture d'un autre client aussi."""
 import logging
 
-from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -15,7 +14,7 @@ from rest_framework.views import APIView
 
 from core.conflit_etat import ConflitEtat
 
-from . import avis_virement, lien_dossier, services
+from . import activite, avis_virement, demande_dossier, lien_dossier, services
 from .public_views import ThemePortailPublicThrottle
 from .views_avis_virement import VirementEffectueReponse, VirementEffectueRequete
 
@@ -38,17 +37,19 @@ class DossierDocumentThrottle(DossierGesteThrottle):
     rate = '20/minute'
 
 
+class DossierDemandeLienThrottle(DossierGesteThrottle):
+    scope = 'portail_dossier_demande_lien'
+
+
 def _indisponible():
     return Response({'detail': 'Document indisponible pour le moment.'},
                     status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 def _fichier(octets, nom, mime, disposition):
-    reponse = HttpResponse(octets, content_type=mime)
-    nom = nom.replace('"', '').replace('\r', '').replace('\n', '')
-    reponse['Content-Disposition'] = f'{disposition}; filename="{nom}"'
-    reponse['X-Content-Type-Options'] = 'nosniff'
-    return reponse
+    from apps.ged.reponses import reponse_fichier
+    # FIC-1 — un nom arabe garde son nom et son extension ; aucun saut de ligne dans l'en-tête.
+    return reponse_fichier(octets, mime, disposition, ' '.join(nom.split()), sandbox=False)
 
 
 def _pdf(rendre):
@@ -63,20 +64,32 @@ def _pdf(rendre):
     return _fichier(*rendu, 'application/pdf', 'inline')
 
 
-#: Les huit clés du contrat ``dossier_client.json``.
+#: Les neuf clés du contrat ``dossier_client.json``.
 _DOSSIER = inline_serializer('DossierClientPublic', {
     'societe': serializers.JSONField(),  # {nom, telephone, adresse}
     'client_nom': serializers.CharField(allow_blank=True),
     'expire_le': serializers.DateTimeField(),
     **{cle: serializers.ListField(child=serializers.JSONField()) for cle in (
-        'a_faire', 'devis', 'factures', 'documents', 'garanties')}})
+        'a_faire', 'chantiers', 'devis', 'factures', 'documents', 'garanties')}})
 _REPONSE_DEVIS = inline_serializer('DossierReponseDevis', {
     'reponse': serializers.JSONField(allow_null=True)})
+_DEMANDE_LIEN = inline_serializer('DossierNouveauLien', {'detail': serializers.CharField()})
 
 
-class _PageDuLien(APIView):
+class _ReponseDuLien(APIView):
+    """Toute réponse à un jeton, refus compris : ni cache, ni moteur de recherche, ni adresse transmise."""
     permission_classes = [AllowAny]
     authentication_classes = []
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        response['Referrer-Policy'] = 'no-referrer'
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class _PageDuLien(_ReponseDuLien):
     throttle_classes = [DossierThrottle]
 
     def initial(self, request, *args, **kwargs):
@@ -85,12 +98,11 @@ class _PageDuLien(APIView):
         if self.lien is None:
             raise NotFound('Lien invalide ou expiré.')
 
-    def finalize_response(self, request, response, *args, **kwargs):
-        response = super().finalize_response(request, response, *args, **kwargs)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        response['Referrer-Policy'] = 'no-referrer'
-        response['Cache-Control'] = 'no-store'
-        return response
+    def _note(self, reponse, nom):
+        """ACT-1 — un document remis au client paraît dans son activité ; un échec, non."""
+        if reponse.status_code == status.HTTP_200_OK:
+            activite.noter_document(self.lien, nom)
+        return reponse
 
     def _facture(self, facture_id):
         from apps.ventes.selectors import facture_du_client_portail
@@ -108,6 +120,17 @@ class DossierPublicView(_PageDuLien):
         return reponse
 
 
+class DossierNouveauLienView(_ReponseDuLien):
+    """MAQ-1 — ``POST dossier/<token>/nouveau-lien/`` : aucun champ lu, et toujours la même
+    réponse, jeton connu ou non (D-CHL5-16 : rien ne dit qu'un dossier existe)."""
+    throttle_classes = [DossierDemandeLienThrottle]
+
+    @extend_schema(request=None, responses=_DEMANDE_LIEN)
+    def post(self, request, token):
+        demande_dossier.demander(token)
+        return Response({'detail': 'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue.'})
+
+
 class DossierFacturePdfView(_PageDuLien):
     throttle_classes = [DossierGesteThrottle]
 
@@ -117,7 +140,7 @@ class DossierFacturePdfView(_PageDuLien):
         facture = self._facture(facture_id)
         if facture.statut == 'annulee':
             raise NotFound('Introuvable.')
-        return _pdf(lambda: pdf_facture_portail(facture))
+        return self._note(_pdf(lambda: pdf_facture_portail(facture)), f'Facture {facture.reference}')
 
 
 class DossierDocumentView(_PageDuLien):
@@ -129,17 +152,18 @@ class DossierDocumentView(_PageDuLien):
         from apps.ventes import selectors_portail as ventes
         company, client_id = self.lien.company, self.lien.client_id
         if type_document == 'devis-signe':
-            signes = {d['id'] for d in ventes.devis_signes_du_client(company, client_id)}
+            signes = {d['id']: d for d in ventes.devis_signes_du_client(company, client_id)}
             if document_id in signes:
-                return _pdf(lambda: ventes.pdf_devis_signe(document_id, company))
+                return self._note(_pdf(lambda: ventes.pdf_devis_signe(document_id, company)),
+                                  f"Devis signé {signes[document_id]['reference']}")
         elif type_document == 'recu':
-            return _pdf(lambda: ventes.pdf_recu_du_client(company, client_id, document_id))
+            return self._note(_pdf(lambda: ventes.pdf_recu_du_client(company, client_id, document_id)),
+                              'Reçu de paiement')
         elif type_document == 'partage':
             return self._partage(company, client_id, document_id)
         raise NotFound('Introuvable.')
 
-    @staticmethod
-    def _partage(company, client_id, document_id):
+    def _partage(self, company, client_id, document_id):
         from apps.ged.selectors import document_partage_client_portail
 
         from .views_client import contenu_diffusable
@@ -152,7 +176,8 @@ class DossierDocumentView(_PageDuLien):
         if erreur:
             return _indisponible()
         # Un fichier déposé n'est jamais rendu dans la page : il se télécharge.
-        return _fichier(octets, version.filename or doc.nom or 'document', mime, 'attachment')
+        return self._note(_fichier(octets, version.filename or doc.nom or 'document', mime, 'attachment'),
+                          doc.nom or 'Document partagé')
 
 
 class DossierVirementView(_PageDuLien):

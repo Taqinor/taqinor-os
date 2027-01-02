@@ -1,5 +1,5 @@
 import { createElement as h } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -19,6 +19,7 @@ const api = await import('../../../api/tachesApi')
 const {
   abandonner, brancherRejeu, creerFile, definirCompteFile, enfilerAjout, enfilerCoche, enfilerPhrase, enfilerReport, etatFile,
   garderLaMienne, prendreLAutre, remplacerFile, rejouerFile,
+  cocherTache, brancherChangementDeCompte,
 } = await import('./captureQueue')
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
@@ -214,6 +215,22 @@ describe('R2-008a — hors ligne, la PHRASE part en file : le serveur la lit au 
       .toEqual([['2026-11-18', false], [null, true]])
   })
 
+  it('écrite avant-hier, elle part avec son âge : « demain » se lit au jour où elle a été écrite', async () => {
+    api.saisieRapide.mockImplementation((corps) => Promise.resolve(corps.apercu ? lue('Payer', { priorite: 0 }) : { data: {} }))
+    const apercus = () => api.saisieRapide.mock.calls.filter(([c]) => c.apercu).map(([c]) => c.il_y_a)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const ecrite = new Date('2035-05-05T10:00:00Z') // un téléphone réglé n'importe comment : la durée reste juste
+      for (const [secondes, attendu] of [[2 * 86400, 2 * 86400], [-3600, undefined], [400 * 86400, undefined]]) {
+        vi.setSystemTime(ecrite)
+        await enfilerPhrase({ textes: ['Payer demain'], cid: `k${secondes}` })
+        vi.setSystemTime(ecrite.getTime() + secondes * 1000)
+        await rejouerFile(file)
+        expect(apercus().at(-1)).toBe(attendu)
+      }
+    } finally { vi.useRealTimers() }
+  })
+
   it('une coupure pendant l\'aperçu du rejeu laisse la phrase en file ; rien n\'est créé', async () => {
     api.saisieRapide.mockRejectedValue(new Error('Network Error'))
     await enfilerPhrase({ textes: ['Test ce soir'], cid: 'k4' })
@@ -263,6 +280,36 @@ describe('TCH100 — file d\'envoi : autre compte (invariant 31)', () => {
   })
 
   const AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
+
+  it('reconnexion sur place : une autre personne vide l\'appareil et relit la page ; la même ne perd rien', async () => {
+    const recharger = vi.fn()
+    let user = { id: 7 }
+    const abonnes = new Set()
+    const poser = (neuf) => { user = neuf; [...abonnes].forEach((cb) => cb()) }
+    const retirer = brancherChangementDeCompte({
+      getState: () => ({ auth: { user } }), subscribe: (cb) => { abonnes.add(cb); return () => abonnes.delete(cb) },
+    }, recharger)
+    // comme SessionProvider : l'identifiant seul, l'événement, puis le compte entier relu
+    const reconnecter = (id) => {
+      poser({ username: 'tapé' })
+      window.dispatchEvent(new CustomEvent('taqinor:session-restored'))
+      poser({ id })
+    }
+    ecrireJournee(7, 1, '2026-11-17', { jour: '2026-11-17' })
+    enLigne(false)
+    await enfilerCoche(41)
+    reconnecter(7)
+    await new Promise((r) => { setTimeout(r, 10) })
+    expect([await file.count(), recharger.mock.calls.length]).toEqual([1, 0])
+    reconnecter(8)
+    await vi.waitFor(() => expect(recharger).toHaveBeenCalledTimes(1))
+    expect(await file.count()).toBe(0)
+    expect(lireJournee(7, 1, '2026-11-17')).toBeNull()
+    ecrireJournee(8, 1, '2026-11-17', { jour: '2026-11-17' }) // l'écran de la première, encore monté
+    window.dispatchEvent(new Event('pagehide'))
+    expect(lireJournee(8, 1, '2026-11-17')).toBeNull()
+    retirer()
+  })
 
   it('une op faite en société 1 ne part jamais sous la société 2', async () => {
     await enfilerAjout([LIGNE])
@@ -507,7 +554,7 @@ describe('TCH100 — dans la coquille', () => {
     await enfilerAjout([LIGNE])
     await enfilerReport(42, REPORT)
     enLigne(true)
-    const ligne = () => screen.queryByText(`Non envoyée : ${motif}`)
+    const ligne = () => screen.queryByText(`Non envoyée : « ${LIGNE.titre} » · ${motif}`)
 
     const { unmount } = monter()
     await screen.findByRole('group', { name: 'Conflit entre appareils' })
@@ -522,6 +569,36 @@ describe('TCH100 — dans la coquille', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Abandonner' }))
     await vi.waitFor(() => expect(ligne()).toBeNull())
     expect((await file.pending()).map((op) => op.op_type)).toEqual(['reporter'])
+  })
+
+  it('une coche refusée (tâche supprimée ailleurs) dit DE QUELLE tâche il s\'agit ; le bandeau de conflit aussi', async () => {
+    api.terminerTache.mockRejectedValue(erreurHttp(404, { detail: 'Introuvable.' }))
+    api.planifierTache.mockRejectedValue(erreurHttp(409, {
+      detail: 'Modifiée.', code: 'conflit_version', lock_version: 5, actuel: exempleContrat('taches', 'tache'),
+    }))
+    enLigne(false)
+    await enfilerCoche({ id: 41, titre: 'Envoyer la brochure' })
+    await enfilerReport(42, REPORT)
+    enLigne(true)
+    monter()
+    expect(await screen.findByText(/^Non envoyée : « Envoyer la brochure » · /)).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Conflit entre appareils' })).toHaveTextContent(exempleContrat('taches', 'tache').titre)
+  })
+
+  it('une fois la file rejouée au retour, « Partira dès le retour du réseau » s\'en va et les écrans se relisent, même si tout est refusé', async () => {
+    const relu = vi.fn()
+    window.addEventListener('taqinor:taches:creees', relu)
+    try {
+      enLigne(false)
+      monter()
+      await act(async () => { await cocherTache({ id: 41, titre: 'Envoyer la brochure' }) })
+      expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
+      api.terminerTache.mockRejectedValue(erreurHttp(404, { detail: 'Introuvable.' }))
+      enLigne(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      await vi.waitFor(() => expect(relu).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Geste effectué' })).toBeNull())
+    } finally { window.removeEventListener('taqinor:taches:creees', relu) }
   })
 
   it('au plus trois lignes refusées, puis « et {k} autres » ; jamais celles d\'un autre compte', async () => {

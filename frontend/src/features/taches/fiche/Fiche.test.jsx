@@ -437,9 +437,20 @@ describe('TCH84 — fiche d\'une tâche', () => {
     monter()
     await screen.findByRole('button', { name: 'Encore 10 min' })
     expect(screen.getByRole('button', { name: 'Demain 9 h' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Ce rappel vient de sonner' })).toHaveTextContent('Rappel · 09:45')
     await user.click(screen.getByRole('button', { name: 'Encore 1 h' }))
     await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(31, { dans_minutes: 60 }))
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Rappel dans 1 h')
+  })
+
+  it('deux rappels ont sonné : la fiche parle du dernier', async () => {
+    const r = { ancre: '', decalage_jours: 0, statut: 'envoye' }
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [
+      { ...r, id: 30, jour: '2020-01-02', heure: '18:00' }, { ...r, id: 31, jour: AUJOURDHUI, heure: '09:45' }] } })
+    monter()
+    expect(await screen.findByRole('group', { name: 'Ce rappel vient de sonner' })).toHaveTextContent('Rappel · 09:45')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Encore 10 min' }))
+    await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(31, { dans_minutes: 10 }))
   })
 
   it('une tâche faite n\'offre plus de faire resonner son rappel', async () => {
@@ -840,6 +851,63 @@ describe('TT-58 — cocher quand le réseau manque, depuis la fiche', () => {
     expect(await file.pending()).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Fait' })).toBeInTheDocument()
     toasts.mockRestore()
+  })
+})
+
+describe('la fiche ouverte ou touchée sans réseau', () => {
+  let file
+  const reseau = (valeur) => {
+    Object.defineProperty(window.navigator, 'onLine', { value: valeur, configurable: true })
+    act(() => { window.dispatchEvent(new Event(valeur ? 'online' : 'offline')) })
+  }
+  const coupe = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+  const ligne = {
+    type: 'tache', id: 20, titre: 'Devis Settat', statut: 'a_faire', jour_prevu: AUJOURDHUI, moment: '', heure_debut: null,
+    echeance: null, priorite: 0, essentielle: false, projet: null, lien: null, lock_version: 3, checklist: null,
+  }
+  beforeEach(() => {
+    oublierApercus()
+    file = creerFile({ store: memoryStore() })
+    remplacerFile(file)
+    definirCompteFile(42, 7)
+    retenirApercu(ligne)
+    reseau(false)
+  })
+  afterEach(() => { reseau(true); remplacerFile(null); definirCompteFile(null); oublierApercus() })
+
+  it('dit d\'une phrase calme ce qui manque, jamais « Connexion perdue » en rouge, et se lit seule au retour', async () => {
+    api.lireTache.mockRejectedValueOnce(coupe())
+    monter()
+    expect(await screen.findByText('Hors ligne : ses notes et sa check-list s\'afficheront au retour du réseau.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Connexion perdue/)).toBeNull()
+    reseau(true)
+    expect(await screen.findByRole('textbox', { name: 'Notes' })).toHaveValue('Appeler avant 11 h.')
+    expect(screen.queryByText(/s'afficheront au retour/)).toBeNull()
+  })
+
+  it('« Quand je la fais » : le report part dans la file, comme depuis la liste ; un seul message', async () => {
+    api.lireTache.mockRejectedValue(coupe())
+    const user = userEvent.setup()
+    monter()
+    await user.click(await screen.findByRole('button', { name: /Quand je la fais/ }))
+    await user.click(screen.getByRole('radio', { name: /^Demain/ }))
+    await waitFor(async () => expect((await file.pending()).map((op) => op.op_type)).toEqual(['reporter']))
+    const [op] = await file.pending()
+    expect(op.payload.corps).toMatchObject({ jour_prevu: '2026-11-18', lock_version: 3 })
+    expect(api.planifierTache).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Quand je la fais/ })).toHaveTextContent(/mer\. 18|Demain/)
+    expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
+  })
+
+  it('un geste sans file (essentielle) dit « Possible une fois connecté »', async () => {
+    api.lireTache.mockRejectedValue(coupe())
+    api.marquerEssentiel.mockRejectedValue(coupe())
+    const user = userEvent.setup()
+    monter()
+    await user.click(await screen.findByRole('checkbox', { name: 'Essentielle : Devis Settat' }))
+    expect(await screen.findByText('Possible une fois connecté')).toBeInTheDocument()
+    expect(screen.queryByText(/Connexion perdue/)).toBeNull()
   })
 })
 

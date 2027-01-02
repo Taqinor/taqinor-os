@@ -12,6 +12,7 @@ import toutesLesPages from './toutesLesPages'
 import Chiffres from '../../features/notifications/admin/Chiffres'
 import CiblesAnnonce from '../../features/notifications/admin/CiblesAnnonce'
 import { AUCUNE_CIBLE, cibleEnvoyee, cibleIncomplete } from '../../features/notifications/admin/cibles'
+import SuiviEnvois from '../../features/notifications/admin/SuiviEnvois'
 import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { formatDate } from '../../lib/format'
 import { toastErreurNonAffichee } from '../../lib/toast'
@@ -114,9 +115,9 @@ function RoutingRulesPanel() {
       </p>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Notification</Label>
-          <Select value={form.event_type || undefined}
+          <Select value={form.event_type}
                   onValueChange={(v) => setForm((f) => ({ ...f, event_type: v }))}>
             <SelectTrigger className="w-64 max-sm:w-full" aria-label="Notification"><SelectValue placeholder="Choisir une notification" /></SelectTrigger>
             <SelectContent>
@@ -127,7 +128,7 @@ function RoutingRulesPanel() {
           </Select>
           <ErreurChamp champ="event_type" />
         </div>
-        <div>
+        <div className="max-sm:w-full">
           <Label>Destinataires</Label>
           <Select value={form.target_role}
                   onValueChange={(v) => setForm((f) => ({ ...f, target_role: v }))}>
@@ -253,7 +254,7 @@ function CalendrierPanel() {
         <ErreurChamp champ="working_days" />
       </div>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Heures par jour</Label>
           <Input type="number" step="any" aria-label="Heures par jour" value={wh.hours_per_day ?? ''}
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
@@ -267,13 +268,13 @@ function CalendrierPanel() {
       <h4 className="mb-1 mt-3 text-sm font-semibold">Jours fériés</h4>
       <ErreursChamps.Provider value={erreursFerie}>
       <div className="mb-2 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Date</Label>
           <Input type="date" value={holForm.date} aria-label="Date du jour férié"
                  onChange={(e) => setHolForm((f) => ({ ...f, date: e.target.value }))} />
           <ErreurChamp champ="date" />
         </div>
-        <div>
+        <div className="max-sm:w-full">
           <Label>Nom</Label>
           <Input value={holForm.nom} placeholder="Fête du Travail" aria-label="Nom du jour férié"
                  onChange={(e) => setHolForm((f) => ({ ...f, nom: e.target.value }))} />
@@ -282,12 +283,12 @@ function CalendrierPanel() {
         <label className="flex items-center gap-1.5 text-sm">
           <Switch checked={holForm.recurrent_annuel} aria-label="Récurrent chaque année"
                   onCheckedChange={(v) => setHolForm((f) => ({ ...f, recurrent_annuel: !!v }))} />
-          Récurrent
+          Chaque année
         </label>
         {estAdmin && <Button type="button" onClick={ajouterFerie}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       </ErreursChamps.Provider>
-      {/* CAD42 — « Récurrent » figerait une fête lunaire sur la même date
+      {/* CAD42 — « Chaque année » figerait une fête lunaire sur la même date
           grégorienne, pour toujours. On avertit à la SAISIE plutôt que de
           refuser : la case reste utilisable, l'utilisateur décide. */}
       {holForm.recurrent_annuel && holForm.date
@@ -298,9 +299,9 @@ function CalendrierPanel() {
                       dark:bg-amber-950/40 dark:text-amber-100">
           Cette date ne fait pas partie des 9 jours fériés fixes du Maroc :
           c'est probablement une fête religieuse, dont la date change chaque
-          année. Laissée « Récurrent », elle bloquerait le même jour du
+          année. Laissée « Chaque année », elle bloquerait le même jour du
           calendrier en {Number(String(holForm.date).slice(0, 4)) + 1} et
-          au-delà. Décochez « Récurrent » et saisissez la fête chaque année.
+          au-delà. Décochez « Chaque année » et saisissez la fête chaque année.
         </p>
       )}
       {holidays.length > 0 && (
@@ -400,11 +401,12 @@ function AnnoncesPanel() {
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{a.titre}</span>
-                <span className="text-muted-foreground">{a.cible_type_label}</span>
+                <span className="text-muted-foreground">{a.cible_noms?.join(', ') || a.cible_type_label}</span>
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
                 {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
+                {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
               </span>
-              <span className="flex shrink-0 items-center gap-1.5">
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
                 {!a.publiee && (
                   <Button type="button" variant="outline" size="sm" onClick={() => publier(a.id)}>
                     <Send className="size-3.5" /> Publier
@@ -478,7 +480,7 @@ function WhatsAppTemplatesPanel() {
       <h3 {...ancre('Modèles de messages WhatsApp')} className="mb-3 text-lg font-semibold">Modèles de messages WhatsApp</h3>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Nom</Label>
           <Input aria-label="Nom du modèle" value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
@@ -503,7 +505,7 @@ function WhatsAppTemplatesPanel() {
                 <span className="font-medium">{t.name}</span>
                 <Badge tone="info">{t.statut_approbation_label || t.statut_approbation}</Badge>
               </span>
-              <span className="flex shrink-0 items-center gap-1.5">
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
                 {t.statut_approbation === 'brouillon' && (
                   <Button type="button" variant="outline" size="sm" onClick={() => soumettre(t.id)}>
                     <Send className="size-3.5" /> Soumettre
@@ -539,7 +541,7 @@ export default function NotificationsAdminSection() {
     <div>
       {!estAdmin && <PhraseLectureSeule />}
       <Chiffres />
-      {estAdmin && <DefautsRole />}
+      {estAdmin && <><SuiviEnvois /><DefautsRole /></>}
       <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />

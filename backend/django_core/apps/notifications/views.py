@@ -51,18 +51,21 @@ from .models import (
 )
 from .gestes import CHOIX_REPORT, choix_de_report, reporter, rouvrir, terminer
 from .severity import ACTION_EVENT_TYPES
+from .suivi import noter_ouverture
 from .types_evenements import EventType
 from .serializers import (
     AnnonceSerializer, EncoreDuesSerializer, HolidaySerializer,
+    LectureSerializer,
     MessageAccueilSerializer,
     NotificationPreferenceSerializer, NotificationRoutingRuleSerializer,
     NotificationSerializer, WhatsAppTemplateSerializer,
     WorkingHoursConfigSerializer,
 )
 from .reglages import regler
+from .silence import adresse_push
 from .services import (
     acknowledge_annonce, annonce_compliance_report, annonce_recipients,
-    annonces_adressees, appareil_connu, cibles_d_annonce,
+    annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -350,11 +353,15 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             id__in=ids, recipient=request.user).update(vue_le=timezone.now())
         return Response({'updated': updated, 'ids': ids})
 
-    @extend_schema(request=None, responses=NotificationSerializer)
+    @extend_schema(request=LectureSerializer, responses=NotificationSerializer)
     @action(detail=True, methods=['post'], url_path='read',
             permission_classes=[IsAnyRole])
     def mark_read(self, request, pk=None):
         notif = self.get_object()
+        corps = LectureSerializer(data=request.data)
+        corps.is_valid(raise_exception=True)
+        if corps.validated_data.get('par'):
+            noter_ouverture(notif, corps.validated_data['par'])
         if not notif.read:
             notif.read = True
             notif.read_at = timezone.now()
@@ -791,6 +798,10 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(company=self.request.user.company, auteur=self.request.user)
 
+    def perform_destroy(self, instance):
+        classer_annonce(instance)
+        super().perform_destroy(instance)
+
     @extend_schema(request=None, responses=AnnonceSerializer)
     @action(detail=True, methods=['post'], url_path='publier')
     def publier(self, request, pk=None):
@@ -1090,6 +1101,10 @@ def push_subscribe(request):
             {'detail': 'Abonnement push incomplet.'},
             status=status.HTTP_400_BAD_REQUEST)
     endpoint = corps.validated_data['endpoint'].strip()
+    if not adresse_push(endpoint):
+        return Response(
+            {'detail': 'Adresse de notification refusée.'},
+            status=status.HTTP_400_BAD_REQUEST)
     p256dh = corps.validated_data['p256dh'].strip()
     auth = corps.validated_data['auth'].strip()
     sub, _created = PushSubscription.objects.update_or_create(

@@ -26,6 +26,9 @@ _CLES = [(re.compile(motif), prefixe) for motif, prefixe in (
     (r'^/ventes/factures\?(?:.*&)?facture=(\d+)', 'facture'),
     (r'^/sav\?(?:.*&)?id=(\d+)', 'ticket'),
     (r'^/chantiers/demandes-achat\?da=(\d+)', 'installations'),
+    (r'^/chantiers\?(?:.*&)?id=(\d+)', 'chantier'),
+    (r'^/interventions\?(?:.*&)?id=(\d+)', 'intervention'),
+    (r'^/visites/(\d+)', 'visite'),
 )]
 
 #: Attendent qu'on joigne le prospect.
@@ -43,12 +46,27 @@ APPROBATION = frozenset({
 PRISE_EN_CHARGE = frozenset({E.SAV_TICKET_OPENED, E.SAV_TICKET_ASSIGNE})
 RESOLUTION = PRISE_EN_CHARGE | {E.SAV_TICKET_BREACHING, E.SAV_ACTIVITE_DUE}
 DEVIS_EN_ATTENTE = frozenset({E.DEVIS_NUDGE_DUE, E.DEVIS_REPLY})
+#: SEM-26 — « on vous confie cette intervention », jusqu'au départ.
+INTERVENTION_A_VENIR = frozenset({
+    E.INTERVENTION_ASSIGNEE, E.INTERVENTION_REPLANIFIEE})
+#: NT-22 — plus rien à faire sur un chantier clôturé ou annulé ; la tranche à
+#: facturer, elle, reste due.
+CHANTIER_FINI = frozenset({
+    E.CHANTIER_ASSIGNE, E.CHANTIER_DUE, E.CHANTIER_LIEN_DEMANDE,
+    E.CHANTIER_MATERIEL_CONFIRME})
+#: SEM-26 — ce qui n'est plus à faire une fois la visite à cet état.
+VISITE_COMMENCEE = frozenset({E.VISITE_TERRAIN_ASSIGNEE})
+VISITE_RENDUE = VISITE_COMMENCEE | {E.VISITE_TERRAIN_A_REFAIRE}
+VISITE_JUGEE = frozenset({E.VISITE_TERRAIN_A_VALIDER})
 
 
 def dossier_du_lien(link):
-    """La clé du dossier qu'ouvre ``link``, ou ``''``."""
+    """La clé du dossier qu'ouvre ``link``, ou ``''`` ; un ancien lien
+    (``/crm/leads/7``, ``/sav/tickets/7``) compte comme sa page réelle."""
+    from .liens import normaliser
+    link = normaliser(link)
     for motif, prefixe in _CLES:
-        trouve = motif.match(str(link or ''))
+        trouve = motif.match(link)
         if trouve:
             return f'{prefixe}:{trouve.group(1)}'
     return ''
@@ -129,6 +147,58 @@ def devis_tranche(sender, instance, created, update_fields=None, **kwargs):
                 DEVIS_EN_ATTENTE | {E.DEVIS_EXPIRED})
 
 
+def intervention_partie(sender, instance, created, update_fields=None,
+                        **kwargs):
+    """L'équipe est partie, ou l'intervention est annulée. Le départ du dépôt
+    et l'arrivée sur site s'horodatent sans changer le statut."""
+    statut = sender.Statut
+    if created or all(_statut_intact(update_fields, champ) for champ in (
+            'statut', 'annulee', 'depart_depot_le', 'arrivee_site_le')):
+        return
+    if (instance.annulee or instance.depart_depot_le
+            or instance.arrivee_site_le or instance.statut not in (
+                statut.A_PREPARER, statut.PRETE)):
+        classer(instance.company, [f'intervention:{instance.pk}'],
+                INTERVENTION_A_VENIR)
+
+
+def chantier_fini(sender, instance, created, update_fields=None, **kwargs):
+    """Clôturé ou annulé ; la pose commencée suffit à « nouveau chantier »."""
+    statut = sender.Statut
+    if created or all(_statut_intact(update_fields, champ)
+                      for champ in ('statut', 'annule')):
+        return
+    if instance.annule or instance.statut == statut.CLOTURE:
+        faits = CHANTIER_FINI
+    elif instance.statut in (
+            statut.EN_COURS, statut.INSTALLE, statut.RECEPTIONNE):
+        faits = {E.CHANTIER_ASSIGNE}
+    else:
+        return
+    classer(instance.company, [f'chantier:{instance.pk}'], faits)
+
+
+def facture_annulee(sender, instance, created, update_fields=None, **kwargs):
+    if (not created and instance.statut == sender.Statut.ANNULEE
+            and not _statut_intact(update_fields, 'statut')):
+        classer(instance.company, [f'facture:{instance.pk}'],
+                {E.FACTURE_OVERDUE})
+
+
+def visite_avance(sender, instance, created, update_fields=None, **kwargs):
+    statut = sender.Statut
+    if created or _statut_intact(update_fields, 'statut'):
+        return
+    faits = {
+        statut.EN_COURS: VISITE_COMMENCEE, statut.TERMINEE: VISITE_RENDUE,
+        statut.VALIDEE: VISITE_RENDUE | VISITE_JUGEE,
+        statut.A_REFAIRE: VISITE_COMMENCEE | VISITE_JUGEE,
+        statut.ANNULEE: VISITE_RENDUE | VISITE_JUGEE,
+    }.get(instance.statut)
+    if faits:
+        classer(instance.company, [f'visite:{instance.pk}'], faits)
+
+
 @abonne_best_effort
 def facture_reglee(sender, instance, company, **kwargs):
     classer(company, [f'facture:{instance.pk}'], {E.FACTURE_OVERDUE})
@@ -149,9 +219,11 @@ def connect():
     from apps.automation.models import AutomationApproval
     from apps.crm.models import LeadActivity
     from apps.ged.models import APPROBATION_EN_ATTENTE, DemandeApprobation
-    from apps.installations.models import DemandeAchat
+    from apps.installations.models import (
+        DemandeAchat, Installation, Intervention)
     from apps.sav.models import Ticket
-    from apps.ventes.models import Devis
+    from apps.ventes.models import Devis, Facture
+    from apps.visites.models import VisiteTerrain
     from core.events import facture_payee
     from core.models import WorkflowStepInstance
 
@@ -159,6 +231,10 @@ def connect():
             (prospect_contacte, LeadActivity, 'lead'),
             (ticket_avance, Ticket, 'ticket'),
             (devis_tranche, Devis, 'devis'),
+            (intervention_partie, Intervention, 'intervention'),
+            (visite_avance, VisiteTerrain, 'visite'),
+            (chantier_fini, Installation, 'chantier'),
+            (facture_annulee, Facture, 'facture_annulee'),
             (_decidee('automation', 'status',
                       {AutomationApproval.Status.PENDING}),
              AutomationApproval, 'automation'),

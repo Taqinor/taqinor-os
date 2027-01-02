@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo } from 'reac
 import { useSearchParams } from 'react-router-dom'
 import { ensureArabicFontLoaded } from '../../../i18n/arabicFont'
 import { formatDate } from '../../../lib/format'
+import { jourLong } from '../dureeLien'
 import { TEXTES_AR } from './textesAr'
 
 /* DT-57 — la langue d'une page publique, choisie par la personne qui ouvre le
@@ -17,7 +18,7 @@ const dire = (ar) => (phrase, champs = {}) => {
   return arabe ? remplir(arabe, champs, isoler) : remplir(String(phrase ?? ''), champs, String)
 }
 
-export const FRANCAIS = { ar: false, t: dire(false), date: (d) => formatDate(d, { long: true }) }
+export const FRANCAIS = { ar: false, t: dire(false), date: jourLong }
 export const LanguePubliqueContext = createContext(FRANCAIS)
 
 /** Dans un composant partagé avec l'ERP : le français, sauf sur une page publique en arabe. */
@@ -35,6 +36,6 @@ export function useLanguePublique() {
     return suite
   }, { replace: true }), [ar, setParams])
   return useMemo(() => ({
-    ar, basculer, t: dire(ar), date: (d) => formatDate(d, { long: true, ...(ar && { locale: 'ar' }) }),
+    ar, basculer, t: dire(ar), date: ar ? (d) => formatDate(d, { long: true, locale: 'ar' }) : jourLong,
   }), [ar, basculer])
 }

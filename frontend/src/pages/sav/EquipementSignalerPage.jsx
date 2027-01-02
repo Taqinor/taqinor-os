@@ -12,7 +12,9 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api from '../../api/axios'
-import { Button, Textarea, Input } from '../../ui'
+import { Button } from '../../ui/Button'
+import { Textarea } from '../../ui/Textarea'
+import { Input } from '../../ui/Input'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 export default function EquipementSignalerPage() {

@@ -151,6 +151,8 @@ class BreakGlassEndpointTests(TenantAPITestCase):
             self.URL, {'user_id': target.id, 'motif': 'urgence'},
             format='json')
         self.assertEqual(r.status_code, 403)
+        # Dit où l'activer, sans terme anglais.
+        self.assertIn('« Mon compte »', r.json()['detail'])
 
     def test_grant_success(self):
         admin = self._admin_with_mfa()

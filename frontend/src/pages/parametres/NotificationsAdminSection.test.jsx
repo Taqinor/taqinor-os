@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import { toast } from '../../ui/confirm'
 import userEvent from '@testing-library/user-event'
 
@@ -13,6 +13,7 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     getRoutingRules: vi.fn(() => Promise.resolve({ data: [] })),
     getPreferences: vi.fn(() => Promise.resolve({ data: [] })),  // APAR21
+    suivi: vi.fn(() => Promise.resolve({ data: { lignes: [], suite: false } })),
     chiffres: vi.fn(() => Promise.resolve({ data: [] })),
     defautsRole: vi.fn(() => Promise.resolve({ data: { roles: [], types: [] } })),
     saveRoutingRule: vi.fn(() => Promise.resolve({ data: {} })),
@@ -260,5 +261,59 @@ describe('Calendrier et annonces au téléphone', () => {
     await rendreCalendrier()
     expect(await screen.findByText('11/01/2027, Manifeste de l’Indépendance (chaque année)')).toBeInTheDocument()
     expect(screen.getByLabelText('Message').tagName).toBe('TEXTAREA')
+  })
+})
+
+describe('Suivi des envois', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+  const a = (h) => new Date(Date.now() + h * 3600000).toISOString()
+  const canal = (etat, motif = '') => ({ etat, motif, le: etat === 'non_envoye' ? null : a(-1) })
+  const ligne = (id, plus) => ({
+    id, event_label: 'Mention dans une discussion', personne: 'Salma Idrissi', creee_le: a(-1),
+    cloche: canal('recue'), push: canal('parti'), email: canal('parti'), reprise: null, ...plus,
+  })
+  const servir = (...lignes) => apiMock.suivi.mockResolvedValue({ data: { lignes, suite: false } })
+  const carte = async () => within(await screen.findByRole('region', { name: 'Suivi des envois' }))
+
+  it('dit par canal ce qui est parti, ouvert, et pourquoi le reste ne l’est pas', async () => {
+    servir(ligne(3, { cloche: canal('ouverte'), push: canal('ouvert'), email: canal('non_envoye', 'aucune adresse e-mail') }))
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    expect(await c.findByText(/Salma Idrissi/)).toBeInTheDocument()
+    expect(c.getAllByText('Ouverte')).toHaveLength(2)
+    expect(c.getByText('Non envoyée')).toBeInTheDocument()
+    expect(c.getByText('aucune adresse e-mail')).toBeInTheDocument()
+  })
+
+  it('un envoi raté dit quand et par où il sera retenté', async () => {
+    servir(ligne(4, {
+      push: canal('echec', 'refusé par le service d’envoi'),
+      reprise: { le: a(1), canaux: ['push', 'email'], essai: 2, sur: 3 },
+    }))
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    expect(await c.findByText('Ratée')).toBeInTheDocument()
+    expect(c.getByText(/Nouvel essai sur le téléphone, sinon par e-mail à partir de .*, essai 2 sur 3\./)).toBeInTheDocument()
+  })
+
+  it('filtre les ratées, lit la suite, et dit une panne', async () => {
+    apiMock.suivi.mockResolvedValue({ data: { lignes: [ligne(9)], suite: true } })
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    await userEvent.click(await c.findByRole('button', { name: 'Voir les précédentes' }))
+    expect(apiMock.suivi).toHaveBeenLastCalledWith('tout', 9)
+    servir()
+    await userEvent.click(c.getByRole('button', { name: 'Ratées' }))
+    expect(await c.findByText('Aucun envoi raté.')).toBeInTheDocument()
+    expect(apiMock.suivi).toHaveBeenLastCalledWith('echecs')
+    apiMock.suivi.mockRejectedValueOnce(new Error('réseau'))
+    await userEvent.click(c.getByRole('button', { name: 'En attente' }))
+    expect(await c.findByRole('alert')).toHaveTextContent('n’a pas pu être chargé')
+  })
+
+  it('un responsable sans accès direction ne le voit pas', () => {
+    afficher(<NotificationsAdminSection />, LECTEUR)
+    expect(screen.queryByRole('region', { name: 'Suivi des envois' })).toBeNull()
+    expect(apiMock.suivi).not.toHaveBeenCalled()
   })
 })

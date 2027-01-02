@@ -542,7 +542,7 @@ describe('R2-061 — Un projet : renommer, couleur, échéance, « Fini quand…
     monter()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await user.click(await screen.findByRole('button', { name: 'Fini quand…' }))
-    await user.click(screen.getByRole('button', { name: 'Modifier « Fini quand… »' }))
+    await user.click(screen.getByRole('button', { name: /^(Fini|Ce sera fini) quand.* \(modifier\)$/ }))
     const champ = screen.getByRole('textbox', { name: 'Fini quand…' })
     await user.clear(champ)
     await user.type(champ, 'les 5 devis sont signés')

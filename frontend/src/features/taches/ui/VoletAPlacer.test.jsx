@@ -44,8 +44,19 @@ describe('TCH105 — VoletAPlacer', () => {
     const projets = screen.getByRole('group', { name: 'Mes projets (1)' })
     expect(within(projets).queryByRole('button', { name: /Préparer formation/ })).toBeNull()
     fireEvent.click(within(projets).getByRole('button', { name: /Mes projets/ }))
-    expect(screen.getByText('● Équipe (1)')).toBeInTheDocument()
+    expect(screen.getByText('Équipe (1)').previousElementSibling).toHaveClass('point') // un point de SA couleur, jamais un « ● » de texte (noir)
     expect(screen.getByRole('button', { name: /Préparer formation/ })).toHaveTextContent('45 min')
+  })
+
+  it('une tâche « Garder sans projet » (groupe au projet nul) ouvre le volet : « Sans projet (1) », jamais une page d\'erreur', () => {
+    const sansProjet = { projet: null, items: [{ ...aujourdhuiEnPlus(), id: 54, titre: 'Ranger le dépôt', projet: null, jour_prevu: null }] }
+    const onChoisir = vi.fn()
+    render(<VoletAPlacer mesProjets={[...mesProjets(), sansProjet]} projetsOuverts aujourdhui={AUJOURDHUI} onChoisir={onChoisir} />)
+    const groupe = screen.getByRole('group', { name: 'Sans projet (1)' })
+    expect(groupe).toHaveTextContent('Sans projet (1)')
+    expect(groupe).not.toHaveTextContent('●')
+    fireEvent.click(within(groupe).getByRole('button', { name: /Ranger le dépôt/ }))
+    expect(onChoisir).toHaveBeenCalledWith(expect.objectContaining({ id: 54 }))
   })
 
   it('R4 couture — une tâche SANS durée n\'affiche aucune durée (jamais « 30 min » inventé)', () => {

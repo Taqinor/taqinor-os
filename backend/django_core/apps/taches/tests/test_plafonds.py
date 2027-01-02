@@ -390,3 +390,63 @@ class PlafondsFigesTests(AssertQueryBudgetMixin, TestCase):
         for moment in (MATIN, APRES_MIDI):
             with self.subTest(moment=moment), _fige(moment):
                 self.assertEqual([self._compter(URL_PRIORITES), self._compter(URL_POINT)], avant[moment])
+
+
+@frozen(APRES_MIDI)
+class PlafondsGrosVolumeTests(AssertQueryBudgetMixin, TestCase):
+    """Un compte après un an d'usage : 400 tâches à faire, 2 000 faites. Mêmes plafonds que `PlafondsTests`."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.jour = timezone.localdate()
+        cls.compte = fabriques.compte(fabriques.societe('plafonds-volume'), nom='volume')
+        fabriques.reglages(cls.compte)
+        projets = [fabriques.projet(cls.compte, priorite=rang % 4) for rang in range(8)]
+        cls.etiquette = Etiquette.objects.create(company=cls.compte.company, proprietaire=cls.compte, nom='magasin')
+        maintenant = timezone.now()
+        commun = {'company': cls.compte.company, 'proprietaire': cls.compte}
+        a_faire, faites = [], []
+        for rang in range(400):  # 1 sur 2 a un jour (J − 6 à J + 13), 1 sur 10 attend dans À trier
+            a_trier = rang % 10 == 9
+            a_faire.append(Tache(
+                **commun, titre=f'Ouverte {rang}', priorite=rang % 4, projet=None if a_trier else projets[rang % 8],
+                triee_le=None if a_trier else maintenant,
+                jour_prevu=None if a_trier or rang % 2 else cls.jour + datetime.timedelta(days=rang // 2 % 20 - 6),
+                heure_debut=datetime.time(8 + rang % 9) if rang % 4 == 0 else None,
+                echeance=cls.jour + datetime.timedelta(days=rang % 30) if rang % 5 == 0 else None))
+        for rang in range(2000):
+            fini = maintenant - datetime.timedelta(hours=1 + rang * 2)
+            faites.append(Tache(**commun, titre=f'Faite {rang}', projet=projets[rang % 8], triee_le=fini,
+                                statut='fait', fait_le=fini, jour_prevu=timezone.localdate(fini)))
+        ouvertes = Tache.objects.bulk_create(a_faire)
+        Tache.objects.bulk_create(faites)
+        ElementChecklist.objects.bulk_create(
+            ElementChecklist(company=cls.compte.company, tache=tache, libelle='Prix', rang=1024) for tache in ouvertes)
+        EtiquetteTache.objects.bulk_create(
+            EtiquetteTache(company=cls.compte.company, tache=tache, etiquette=cls.etiquette) for tache in ouvertes)
+
+    def setUp(self):
+        self.api = APIClient()
+        self.api.cookies['access_token'] = str(AccessToken.for_user(self.compte))
+
+    def _mesurer(self, url, plafond):
+        self.assertEqual(self.api.get(url).status_code, 200)
+        with self.assertMaxQueries(plafond):
+            reponse = self.api.get(url)
+        self.assertEqual(reponse.status_code, 200)
+        return reponse.json()
+
+    def test_aujourdhui(self):
+        self.assertEqual(Tache.objects.filter(proprietaire=self.compte).count(), 2400)
+        self._mesurer(URL_AUJOURDHUI, 31)
+
+    def test_agenda_de_la_semaine(self):
+        lundi = self.jour - datetime.timedelta(days=self.jour.weekday())
+        dimanche = lundi + datetime.timedelta(days=6)
+        forme = self._mesurer(f'{URL_AGENDA}?vue=semaine&du={lundi}&au={dimanche}', 28)
+        self.assertGreater(sum(len(jour['sans_heure']) + len(jour['blocs']) for jour in forme['jours']), 50)
+
+    def test_badge_projets_recherche(self):
+        self._mesurer(URL_BADGE, 14)
+        self._mesurer(URL_PROJETS, 14)
+        self._mesurer(f'{URL_RECHERCHE}?q=Ouverte', 12)

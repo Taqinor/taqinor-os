@@ -36,8 +36,10 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from apps.roles.permissions import IsPortalClientUser, portal_scope_id
+from core.champs_stricts import entier_ou_400
 
 from . import renvois, services
 from .serializers import (
@@ -72,6 +74,17 @@ def _scope(request):
     client_id = portal_scope_id(request.user)
     _noter_connexion(company, client_id)
     return company, client_id
+
+
+def _texte(request, champ):
+    """SEC-11 — un texte du corps, sans blancs autour ; absent : ``''``. Un nombre, une liste
+    ou un caractère nul : 400 nommé, jamais une erreur du serveur."""
+    valeur = request.data.get(champ)
+    if valeur is None:
+        return ''
+    if not isinstance(valeur, str) or '\x00' in valeur:
+        raise serializers.ValidationError({champ: ['Texte attendu.']})
+    return valeur.strip()
 
 
 def _noter_connexion(company, client_id):
@@ -598,7 +611,9 @@ class MesDevisPortailViewSet(viewsets.ViewSet):
             return Response({'detail': 'Introuvable.'},
                             status=status.HTTP_404_NOT_FOUND)
 
-        nom = (request.data.get('nom') or '').strip()
+        nom = _texte(request, 'nom')
+        if len(nom) > 200:
+            raise serializers.ValidationError({'nom': ['200 caractères au plus.']})
         if not nom:
             return Response(
                 {'detail': 'Votre nom est requis pour signer le devis.'},
@@ -990,7 +1005,7 @@ class MesLivraisonsPortailViewSet(viewsets.ViewSet):
         le MÊME scope client que ``preuve``. ``apps.records`` est une app de
         FONDATION (import direct autorisé) ; le scope, lui, vient du sélecteur
         installations."""
-        from django.http import HttpResponse
+        from .public_views_dossier import _fichier
         from apps.installations.selectors import (
             preuve_livraison_client_portail,
         )
@@ -1019,12 +1034,8 @@ class MesLivraisonsPortailViewSet(viewsets.ViewSet):
             AuditLog.Action.EXPORT, request, instance=att,
             detail='Photo de preuve de livraison consultée depuis le '
                    'portail client')
-        resp = HttpResponse(
-            data, content_type=att.mime or 'application/octet-stream')
-        nom = (att.filename or 'preuve-livraison').replace('"', '')
-        resp['Content-Disposition'] = f'inline; filename="{nom}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        return resp
+        return _fichier(data, att.filename or 'preuve-livraison',
+                        att.mime or 'application/octet-stream', 'inline')
 
 
 #: ``MesDemandesSavPortailViewSet`` est un ``ViewSet`` nu (aucun queryset),
@@ -1092,6 +1103,9 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
     #: ``MesLivraisonsPortailViewSet`` ci-dessus).
     serializer_class = MesDemandesSavPortailLigneSerializer
 
+    def get_throttles(self):
+        return [*super().get_throttles(), *([PlafondDemandesSav()] if self.action == 'create' else [])]
+
     @staticmethod
     def _ligne(demande):
         """Payload CLIENT — volontairement pauvre : aucune donnée interne."""
@@ -1150,15 +1164,16 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
                 status=status.HTTP_403_FORBIDDEN)
 
         company, client_id = _scope(request)
-        sujet = (request.data.get('sujet') or '').strip()[:200]
+        sujet = _texte(request, 'sujet')[:200]
         if not sujet:
             return Response({'sujet': 'Ce champ est obligatoire.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        description = (request.data.get('description') or '').strip()[:4000]
+        description = _texte(request, 'description')[:4000]
 
         chantier_id = request.data.get('chantier') or request.data.get(
             'chantier_id')
         if chantier_id:
+            chantier_id = entier_ou_400(chantier_id, 'chantier', mini=1, maxi=2**63 - 1)
             from apps.installations.selectors import installation_scoped
             chantier = installation_scoped(company, chantier_id)
             if chantier is None or chantier.client_id != client_id:
@@ -1520,6 +1535,22 @@ _ID_INVITATION = OpenApiParameter(
 )
 
 
+class _PlafondEcriture(UserRateThrottle):
+    """SEC-10 — par compte : chaque invitation part en e-mail au nom de la société, chaque
+    demande prévient le bureau. Large pour une personne, étroit pour une boucle."""
+
+    def get_rate(self):
+        return self.taux
+
+
+class PlafondInvitations(_PlafondEcriture):
+    scope, taux = 'portail_invitations', '20/hour'
+
+
+class PlafondDemandesSav(_PlafondEcriture):
+    scope, taux = 'portail_demandes_sav', '30/hour'
+
+
 class MonEquipePortailViewSet(viewsets.ViewSet):
     """NTPRT6 — « Mon équipe » : invitations/membres du portail client.
 
@@ -1534,6 +1565,9 @@ class MonEquipePortailViewSet(viewsets.ViewSet):
     # ENF15 — liste COMPLÈTE du client, jamais paginée (``Response({'results': …})``).
     pagination_class = None
     serializer_class = MonEquipePortailLigneSerializer
+
+    def get_throttles(self):
+        return [*super().get_throttles(), *([PlafondInvitations()] if self.action == 'create' else [])]
 
     @staticmethod
     def _ligne(invitation):
@@ -1586,10 +1620,14 @@ class MonEquipePortailViewSet(viewsets.ViewSet):
                            "des collègues."},
                 status=status.HTTP_403_FORBIDDEN)
 
-        email = (request.data.get('email') or '').strip()
+        email = _texte(request, 'email')
         if not email:
             return Response({'email': 'Ce champ est obligatoire.'},
                             status=status.HTTP_400_BAD_REQUEST)
+        try:
+            email = serializers.EmailField(max_length=254).run_validation(email)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({'email': exc.detail})
         role = request.data.get('role') or 'lecture'
         company, client_id = _scope(request)
         # ADOC116 — le lien de l'e-mail pointe sur l'hôte ERP de CETTE
@@ -1727,7 +1765,7 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         Même patron que ``MesLivraisonsPortailViewSet.preuve_photo`` :
         ``apps.records`` est une app de FONDATION (import direct autorisé) ;
         le scope/l'ACL, eux, viennent du sélecteur GED."""
-        from django.http import HttpResponse
+        from .public_views_dossier import _fichier
 
         from apps.ged.selectors import document_partage_client_portail
 
@@ -1753,11 +1791,7 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
             AuditLog.Action.EXPORT, request, instance=doc,
             detail='Document GED téléchargé depuis le portail client')
 
-        nom = (version.filename or doc.nom or 'document').replace('"', '')
-        resp = HttpResponse(data, content_type=mime)
-        resp['Content-Disposition'] = f'attachment; filename="{nom}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        return resp
+        return _fichier(data, version.filename or doc.nom or 'document', mime, 'attachment')
 
     def create(self, request):
         """Dépose un justificatif (facture ONEE…) — réutilise

@@ -115,7 +115,7 @@ export const FileUpload = forwardRef(function FileUpload(
             </span>
             <div>
               <p className="text-sm font-medium text-foreground">
-                Glissez un fichier ici ou <span className="text-primary underline">cliquez pour choisir</span>
+                Glissez un fichier ici ou <span className="font-semibold underline">cliquez pour choisir</span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {ACCEPT_LABEL(accept)}

@@ -181,10 +181,23 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
         Le mot de passe temporaire n'est JAMAIS renvoyé ici : il part par
         email au client (cf. ``services.provisionner_compte_portail_client``).
         """
-        compte = self.get_object()
+        return self._ouvrir(request, self.get_object().client_id)
+
+    @extend_schema(request=_OBJ, responses={200: _OBJ, 404: _OBJ, 409: _OBJ})
+    @action(detail=False, methods=['post'], url_path='ouvrir-acces', permission_classes=[IsAdminRole])
+    def ouvrir_acces(self, request):
+        """N2 — ``{client}`` : la ligne ET l'accès, en UNE demande. Une page rechargée
+        pendant l'attente laisse un accès entier ou rien ; refaite, la demande rend le même
+        accès (``cree`` faux) sans second e-mail."""
+        client_id = str(request.data.get('client') or '')
+        if not (client_id.isascii() and client_id.isdigit()):
+            raise ValidationError({'client': 'Choisissez un client.'})
+        return self._ouvrir(request, int(client_id))
+
+    def _ouvrir(self, request, client_id):
         try:
             user, cree, envoye = services.provisionner_compte_portail_client(
-                request.user.company, compte.client_id, avec_envoi=True,
+                request.user.company, client_id, avec_envoi=True,
                 adresse=services.adresse_portail(request=request))
         except services.ProvisionnementSansEmail as exc:
             # ADOC123 — refus NOMMÉ : aucun compte créé, aucun e-mail.
@@ -194,6 +207,7 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
                 {'detail': 'Client inconnu pour cette société.'}, status=404)
         return Response({
             'utilisateur_id': user.id,
+            'compte_id': self.get_queryset().get(client_id=client_id).pk,
             'username': user.username,
             'email': user.email,
             'actif': user.is_active,

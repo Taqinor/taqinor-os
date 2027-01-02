@@ -296,6 +296,61 @@ describe('TCH85 — fiche → Plus', () => {
     await waitFor(() => expect(api.sauterTache).toHaveBeenCalledWith(20))
   })
 
+  describe('répéter : changer la façon de répéter d\'une série', () => {
+    const regle = {
+      id: 9, frequence: 'mensuel', intervalle: 1, jours_semaine: '0000100', jour_du_mois: null, rang_dans_mois: -1,
+      mode: 'calendrier', date_debut: '2026-10-30', date_fin: null, actif: true, libelle: 'chaque dernier vendredi du mois',
+    }
+    const ouvrirAvec = async (champs, user) => {
+      api.lireTache.mockResolvedValue({ data: { ...tache, recurrente: true, recurrence: { ...regle, ...champs } } })
+      monter()
+      await ouvrirPlus(user)
+    }
+
+    it('le choix remplace TOUTE la règle (jours, rang, quantième) et part du jour de la tâche', async () => {
+      const user = userEvent.setup()
+      await ouvrirAvec({}, user)
+      expect(within(screen.getByRole('radiogroup', { name: 'Répéter' })).queryByRole('radio', { checked: true })).not.toBeInTheDocument() // « dernier vendredi » n'est aucun des choix
+      await user.click(screen.getByRole('radio', { name: 'chaque mois le 17' }))
+      await waitFor(() => expect(api.modifierRecurrence).toHaveBeenLastCalledWith(9, {
+        frequence: 'mensuel', intervalle: 1, jours_semaine: '0000000', jour_du_mois: 17, rang_dans_mois: null,
+        mode: 'calendrier', date_debut: '2026-11-17',
+      }))
+      await user.click(screen.getByRole('radio', { name: 'chaque année le 17/11' }))
+      await waitFor(() => expect(api.modifierRecurrence).toHaveBeenLastCalledWith(9, expect.objectContaining({
+        frequence: 'annuel', jour_du_mois: null, rang_dans_mois: null, date_debut: '2026-11-17',
+      })))
+    })
+
+    it('« après fait » et la fin ne se disent qu\'une fois, et le bon choix est coché', async () => {
+      const user = userEvent.setup()
+      const libelle = "chaque mardi après fait jusqu'au 01/03/2027"
+      await ouvrirAvec({ frequence: 'hebdo', jours_semaine: '0100000', rang_dans_mois: null, mode: 'apres_fait', date_fin: '2027-03-01', libelle }, user)
+      expect(screen.getByText(libelle, { selector: 'p' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'chaque mardi' })).toBeChecked()
+      await user.click(screen.getByRole('checkbox', { name: 'après fait' })) // décocher suffit : la série change
+      await waitFor(() => expect(api.modifierRecurrence).toHaveBeenCalledWith(9, { mode: 'calendrier' }))
+    })
+
+    it('« chaque lundi et jeudi » ne coche pas « chaque mardi »', async () => {
+      const user = userEvent.setup()
+      await ouvrirAvec({ frequence: 'hebdo', jours_semaine: '1001000', rang_dans_mois: null, libelle: 'chaque lundi et jeudi' }, user)
+      expect(screen.getByRole('radio', { name: 'chaque mardi' })).not.toBeChecked()
+    })
+
+    it('série arrêtée : plus de libellé ni d\'actions ; choisir la relance', async () => {
+      const user = userEvent.setup()
+      await ouvrirAvec({ actif: false }, user)
+      expect(screen.queryByText(regle.libelle)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Arrêter de répéter' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Sauter cette fois' })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'chaque jour' }))
+      await waitFor(() => expect(api.modifierRecurrence).toHaveBeenCalledWith(9, expect.objectContaining({
+        frequence: 'quotidien', actif: true, date_fin: null, date_debut: '2026-11-17',
+      })))
+    })
+  })
+
   it('en attente de quelqu\'un : « De qui ou de quoi ? » est écrit à la sortie du champ', async () => {
     const user = userEvent.setup()
     monter()

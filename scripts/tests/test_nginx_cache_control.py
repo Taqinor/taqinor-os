@@ -354,6 +354,7 @@ class FrontPagesClientTests(unittest.TestCase):
     HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
 
     MOTIF = "^/intervention(-rapport)?/"
+    LIENS = "^/((dossier|suivi|e|payer|acte|pre-visite|rdv)/[^/]+|portail/invitation/accepter)/?$"
     AUTRES = ("^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi"
               "|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/")
 
@@ -375,26 +376,49 @@ class FrontPagesClientTests(unittest.TestCase):
         for uri in ("/ged", "/ged/documents/4", "/equipements", "/fournisseurs/4", "/portail"):
             self.assertNotRegex(uri, self.AUTRES)
 
-    def test_chaque_texte_remplace_existe_dans_index_html(self):
-        # Sans correspondance, nginx ne remplace rien et ne dit rien.
-        for motif, titre in ((self.MOTIF, "Suivi de votre installation"), (self.AUTRES, "Votre espace en ligne")):
+    def _html_servi(self, motif):
+        """Le HTML que nginx rend pour cette location : le fichier réécrit, textes remplacés."""
+        enfants, filtres = self._filtres(motif)
+        page = next(d[1][1] for d in enfants if d[0] == "rewrite")
+        html = (ROOT / "frontend" / page.lstrip("/")).read_text(encoding="utf-8")
+        for avant, apres in filtres:
+            self.assertEqual(html.count(avant), 1, avant)  # sans correspondance, nginx ne dit rien
+            html = html.replace(avant, apres)
+        return page, enfants, html
+
+    def test_titre_et_chargement_sans_marque_des_le_html_brut(self):
+        for motif, fichier, titre in ((self.MOTIF, "/client.html", "Suivi de votre installation"),
+                                      (self.LIENS, "/client.html", "Votre espace en ligne"),
+                                      (self.AUTRES, "/index.html", "Votre espace en ligne")):
             with self.subTest(motif=motif):
-                html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
-                enfants, filtres = self._filtres(motif)
-                self.assertEqual(len(filtres), 3)
-                for avant, apres in filtres:
-                    self.assertEqual(html.count(avant), 1, avant)
-                    html = html.replace(avant, apres)
+                page, enfants, html = self._html_servi(motif)
+                self.assertEqual(page, fichier)
                 # ACHT1932 — l'appel qui pose le nom de la société (vide sans lien servi).
                 appels = re.findall(r"<!--#.*?-->", html)
                 self.assertEqual(len(appels), 2 if motif == self.MOTIF else 0)
                 html = re.sub(r"<!--#.*?-->", "", html)
                 self.assertIn(f"<title>{titre}</title>", html)
+                self.assertIn(f'property="og:title" content="{titre}"', html)
                 self.assertIn("Chargement de votre page…", html)
-                for interdit in ("ERP", "CRM"):
+                for interdit in ("ERP", "CRM", "TAQINOR"):
                     visibles = re.sub(r"<!--.*?-->", "", html, flags=re.S)
-                    self.assertNotIn(interdit, visibles)
+                    if fichier == "/client.html" or interdit != "TAQINOR":
+                        self.assertNotIn(interdit, visibles)
                 self.assertIn(("add_header", ["Cache-Control", "no-cache"], None), enfants)
+
+    def test_chaque_adresse_du_client_recoit_client_html(self):
+        # POI-2 — la liste de l'écran (adresses.js) et celle de nginx restent la même.
+        source = (ROOT / "frontend/src/features/lien/entree/adresses.js").read_text(encoding="utf-8")
+        adresses = re.findall(r"^  '(/[^']+)':", source, flags=re.M)
+        self.assertGreaterEqual(len(adresses), 10)
+        motifs = [d[1][-1] for d in _directives_front() if d[0] == "location" and d[1][0] == "~"]
+        for adresse in adresses:
+            with self.subTest(adresse=adresse):
+                uri = adresse.replace(":token", "Zk3uT9x0aB7cQ1mN5vR8yL2wE4sD6fG9")
+                premier = next(m for m in motifs if re.search(m, uri))
+                self.assertEqual(self._html_servi(premier)[0], "/client.html")
+        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage/abc", "/dossiers/4", "/equipements/4"):
+            self.assertNotRegex(uri, self.LIENS)
 
 
 # ── ADEP106 — jeton du calendrier abonné de Tâches hors des journaux ─────────

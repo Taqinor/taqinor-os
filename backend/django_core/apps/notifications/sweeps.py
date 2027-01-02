@@ -19,9 +19,11 @@ from datetime import date, timedelta
 from celery import shared_task
 from django.utils.timezone import localdate
 
+from authentication.selectors import peut_se_connecter
+
 from .calendar_utils import is_jour_ouvre
 from .etats import mettre_a_jour, reserver_emission as _reserver_emission
-from .gabarit import jours, le_jour, objet_de
+from .gabarit import jours, le_jour, litteral, objet_de
 from .traitees import dossier_du_lien
 from .types_evenements import EventType
 from .services import notify, resolve_recipients
@@ -78,10 +80,9 @@ def _is_manager(user):
 
 def _notify_user_or_managers(user, company, event_type, title, body, link='',
                              objet='', phrase=''):
-    """Notifie `user` s'il est valide ET actif (ASOC1), sinon les managers
+    """Notifie `user` s'il peut se connecter (ASOC1), sinon les managers
     de la société. `objet`/`phrase` : la ligne de la cloche (`gabarit.py`)."""
-    if (user is not None and getattr(user, 'pk', None)
-            and getattr(user, 'is_active', True)):
+    if peut_se_connecter(user):
         notify(user, event_type, title, body=body, link=link, company=company,
                objet=objet, phrase=phrase)
         return
@@ -129,7 +130,7 @@ def _sweep_warranty_expiring(company):
                 title = 'Garantie bientôt expirée'
                 body = (
                     f"L'équipement « {produit_nom} » "
-                    f"(n° série : {eq.numero_serie or '—'}) "
+                    f"(n° série : {litteral(eq.numero_serie or '—')}) "
                     f"voit sa garantie expirer {quand}."
                 )
                 # WIR176 — `/sav/equipements/<pk>` n'existe pas côté front
@@ -548,7 +549,7 @@ def _sweep_stock_expiration_soon(company):
                 for mgr in resolve_recipients(  # NT-06
                         company, EventType.STOCK_EXPIRATION_SOON):
                     notify(mgr, EventType.STOCK_EXPIRATION_SOON, title,
-                           body=body, link='/stock', company=company)
+                           body=body, link='/stock/lots-entrepot', company=company)
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: stock_expiration_soon lot %s échoué',
@@ -578,7 +579,7 @@ def _sweep_purge_notifications(company):
         anciennes = Notification.objects.filter(
             company=company, created_at__lt=cutoff,
         ).exclude(event_type__in=ACTION_EVENT_TYPES, terminee_le__isnull=True)
-        deleted, _ = anciennes.filter(read=True).delete()
+        deleted, _ = anciennes.filter(read=True, archived=False).delete()
         archived = anciennes.filter(
             read=False, archived=False).update(archived=True)
         return deleted + archived
@@ -887,7 +888,7 @@ def _sweep_reveiller_snoozes_approbations(company):
                 notify(
                     item.user, EventType.SNOOZE_REVEIL,
                     "De retour : une approbation attend votre décision",
-                    link='/approbations', company=company)
+                    link=f'/approbations?source={item.source}', company=company)
             except Exception:  # pragma: no cover - défensif
                 logger.warning(
                     "sweep reveiller snoozes approbations : échec ignoré, comportement dégradé", exc_info=True)

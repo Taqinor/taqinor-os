@@ -9,14 +9,14 @@ const MODULE = {
     || ['intervention_gerer', 'technicien_assign', 'approuver_demande_achat'].includes(c),
 }
 const ONGLETS = {
-  comptes: 'crm', 'liens-envoyes': 'ventes', 'acceptations-devis': 'ventes', 'paiements-facture': 'ventes',
+  comptes: 'crm', 'liens-envoyes': 'ventes', activite: 'ventes', 'acceptations-devis': 'ventes', 'paiements-facture': 'ventes',
   'documents-client': 'crm', 'jalons-chantier': 'installations', 'demandes-ticket': 'sav',
 }
 
-// `LiensEnvoyesView` demande en plus `ventes_voir`.
+// `LiensEnvoyesView` et `ActiviteClientsView` demandent en plus `ventes_voir`.
 export function ongletsPermis(auth) {
   const permissions = auth?.permissions ?? []
   const tout = auth?.role === 'admin' || (!auth?.role_nom && permissions.length === 0)
   return Object.keys(ONGLETS).filter((o) => tout
-    || (permissions.some(MODULE[ONGLETS[o]]) && (o !== 'liens-envoyes' || permissions.includes('ventes_voir'))))
+    || (permissions.some(MODULE[ONGLETS[o]]) && (!['liens-envoyes', 'activite'].includes(o) || permissions.includes('ventes_voir'))))
 }

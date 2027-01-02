@@ -6,13 +6,15 @@
   --cnx-fond: oklch(96.5% 0.006 91);
   --cnx-pale: oklch(93.2% 0.011 91);
   width: 100%;
+  /* `#root` a la hauteur de l'écran : étiré, le fond s'arrêtait là et le bas perdait sa marge. */
+  align-self: flex-start;
   min-height: 100dvh;
   box-sizing: border-box;
   padding: 56px 20px 20px;
   background: var(--cnx-fond);
   color: var(--foreground);
   font-family: var(--font-brand);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.45;
 }
 .dark .cnx { --cnx-fond: var(--background); --cnx-pale: var(--muted); }
@@ -38,74 +40,80 @@
 }
 .cnx-tuile--initiale { background: var(--login-azur); color: white; }
 .cnx-tuile--grande { width: 60px; height: 60px; margin-top: 20px; border-radius: 18px; }
-.cnx-nom { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.cnx-nom { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.01em; }
 .cnx h1 {
   margin: 36px 0 0; font-family: var(--font-display);
-  font-size: 26px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em;
+  font-size: 1.625rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em;
 }
 .cnx h1:focus { outline: none; }
 .cnx-form { margin-top: 24px; display: flex; flex-direction: column; }
 .cnx-champ + .cnx-champ { margin-top: 18px; }
-.cnx-champ label { display: block; font-size: 14px; font-weight: 600; }
-.cnx-saisie { position: relative; margin-top: 8px; }
+.cnx-champ label { display: block; font-size: 0.875rem; font-weight: 600; }
+.cnx-saisie { position: relative; margin-top: 8px; container-type: inline-size; }
 .cnx-saisie input {
-  box-sizing: border-box; width: 100%; height: 52px; padding: 0 14px;
+  box-sizing: border-box; width: 100%; min-height: 52px; padding: 0.5rem 14px;
   border: 1px solid color-mix(in oklch, var(--foreground) 50%, transparent);
   border-radius: 12px; background: var(--card); color: var(--card-foreground);
   font: inherit;
 }
 .cnx-saisie input::placeholder { color: var(--muted-foreground); opacity: 1; }
-.cnx-saisie--secret input { padding-right: 124px; }
+.cnx-saisie--secret input { padding-right: 7.75rem; }
 .cnx-saisie input[aria-invalid='true'] {
   border-color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive);
 }
 .cnx-voir {
-  position: absolute; top: 2px; right: 2px; height: 48px; padding: 0 12px;
-  display: inline-flex; align-items: center; gap: 6px;
+  position: absolute; top: 2px; bottom: 2px; right: 2px; min-width: 48px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: 10px; background: transparent; color: var(--card-foreground);
-  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+/* Texte agrandi ou écran étroit : l'œil reste seul, le champ garde sa place (le nom du bouton ne change pas). */
+@container (max-width: 17em) {
+  .cnx-saisie--secret input { padding-right: 56px; }
+  .cnx-voir span { display: none; }
 }
 .cnx :is(input, button, a):focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
 /* La place du message est gardée : rien ne saute quand il apparaît. */
-.cnx-message { margin-top: 8px; min-height: 84px; font-size: 14px; }
-.cnx-message--courte { min-height: 44px; }
+.cnx-message { margin-top: 8px; min-height: 5.25rem; font-size: 0.875rem; }
+.cnx-message--courte { min-height: 2.75rem; }
 .cnx-message > div { display: flex; gap: 8px; color: var(--destructive); }
 .cnx-message svg { flex: none; }
 .cnx-message p { margin: 0; }
 .cnx-message p:first-child { font-weight: 600; }
 .cnx-message p + p, .cnx-aide { margin-top: 2px; color: var(--muted-foreground); }
-.cnx-champ .cnx-case { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; margin-top: 14px; font-weight: 400; }
+.cnx-manque { margin: 4px 0 0; color: var(--destructive); font-size: 0.875rem; font-weight: 600; }
+.cnx-case { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; margin-bottom: 6px; font-size: 0.875rem; }
 .cnx-case input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--foreground); }
-.cnx-aide { margin-bottom: 0; font-size: 14px; }
+.cnx-aide { margin-bottom: 0; font-size: 0.875rem; }
 .cnx-principal, .cnx-second {
   display: flex; align-items: center; justify-content: center; flex: none;
   width: 100%; box-sizing: border-box; cursor: pointer; text-decoration: none;
   font: inherit;
 }
 .cnx-principal {
-  height: 56px; margin-top: 14px; border: 0; border-radius: 13px;
+  min-height: 56px; padding: 0.5rem 12px; margin-top: 14px; border: 0; border-radius: 13px;
   color: var(--color-encre); font-weight: 700;
   box-shadow: 0 8px 20px color-mix(in oklch, var(--login-brass) 36%, transparent);
 }
 .cnx-principal--societe { color: white; box-shadow: none; }
 .cnx-principal[aria-busy='true'] { cursor: progress; opacity: 0.8; }
 .cnx-second {
-  height: 48px; margin-top: 12px; border-radius: 12px;
+  min-height: 48px; padding: 0.5rem 12px; margin-top: 12px; border-radius: 12px;
   border: 1px solid color-mix(in oklch, var(--foreground) 50%, transparent);
-  background: var(--card); color: var(--card-foreground); font-size: 15px; font-weight: 600;
+  background: var(--card); color: var(--card-foreground); font-size: 0.9375rem; font-weight: 600;
 }
 .cnx-lien {
   min-height: 48px; margin-top: 10px; display: flex; align-items: center; justify-content: center;
-  color: var(--info); font-size: 15px; font-weight: 600; text-decoration: underline;
+  color: var(--info); font-size: 0.9375rem; font-weight: 600; text-decoration: underline;
 }
 .cnx-retour {
   align-self: flex-start; min-height: 48px; margin-top: -36px; padding-right: 12px;
   display: inline-flex; align-items: center; gap: 8px;
-  color: var(--muted-foreground); font-size: 15px; font-weight: 600; text-decoration: none;
+  color: var(--muted-foreground); font-size: 0.9375rem; font-weight: 600; text-decoration: none;
 }
 .cnx-note {
   margin: 20px 0 0; padding: 12px 14px; border-radius: 12px;
-  background: var(--card); font-size: 14px; white-space: pre-wrap;
+  background: var(--card); font-size: 0.875rem; white-space: pre-wrap;
 }
 .cnx-note--bien { border: 1px solid var(--success); }
 .cnx-texte { margin: 10px 0 0; color: var(--muted-foreground); }
@@ -114,16 +122,16 @@
   margin: 20px 0 6px; padding: 4px 16px; list-style: none; border-radius: 18px;
   background: var(--card); box-shadow: 0 8px 24px color-mix(in oklch, var(--color-encre) 7%, transparent);
 }
-.cnx-etapes li { display: flex; gap: 12px; padding: 13px 0; font-size: 14px; }
+.cnx-etapes li { display: flex; gap: 12px; padding: 13px 0; font-size: 0.875rem; }
 .cnx-etapes li + li { border-top: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent); }
 .cnx-etapes span {
-  flex: none; width: 28px; height: 28px; border-radius: 14px;
+  flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--muted); font-weight: 700;
 }
-.cnx-etapes h2, .cnx-rien h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.cnx-etapes p, .cnx-rien p { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+.cnx-etapes h2, .cnx-rien h2 { margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.3; }
+.cnx-etapes p, .cnx-rien p { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; }
 .cnx-pied { margin-top: auto; padding-top: 28px; }
-.cnx-pied > p { margin: 0; color: var(--muted-foreground); font-size: 14px; text-align: center; }
+.cnx-pied > p { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; text-align: center; }
 .cnx-rien { padding: 16px; border-radius: 18px; background: var(--cnx-pale); }
 .cnx-rien p { margin-top: 4px; color: color-mix(in oklch, var(--foreground) 78%, transparent); }

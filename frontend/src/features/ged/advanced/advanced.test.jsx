@@ -294,7 +294,7 @@ describe('AClasserPage (DT-54)', () => {
   it('sans proposition, la fiche se cherche ; au-delà de la page, le reste est annoncé', async () => {
     servir(31, [{ ...DOC, propositions: [] }])
     renderPage(<AClasserPage />)
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Chercher une fiche pour CIN_Benzorgati.pdf' }))[0])
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Chercher la fiche pour CIN_Benzorgati.pdf' }))[0])
     expect(await screen.findByRole('textbox', { name: 'Nom de la fiche' })).toBeInTheDocument()
     expect(screen.getByText(/Les plus récents sont montrés \(1 sur 31\)/)).toBeInTheDocument()
   })

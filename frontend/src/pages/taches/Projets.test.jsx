@@ -333,6 +333,23 @@ describe('R2-070 — Projets : jamais « Aucun projet » sans réponse ; hors li
     }
   })
 
+  it('hors ligne sans rien de gardé : une phrase calme, jamais « Connexion perdue » ; au retour, la liste se lit seule', async () => {
+    api.listerProjets.mockRejectedValue(new Error('Network Error'))
+    const reseau = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      monterConnecte()
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByText('Aucun projet')).toBeNull()
+      api.listerProjets.mockImplementation(async (params) => (
+        params?.statut === 'en_pause' ? { data: { results: [] } } : reponseContrat('taches', 'projets_liste')))
+      reseau.mockReturnValue(true)
+      act(() => { window.dispatchEvent(new Event('online')) })
+      expect(await screen.findByRole('button', { name: 'Ventes' })).toBeInTheDocument()
+      expect(screen.queryByText("S'affichera au retour du réseau.")).toBeNull()
+    } finally { reseau.mockRestore() }
+  })
+
   it('la liste gardée par un AUTRE compte n\'est jamais montrée ; la déconnexion vide le cache', async () => {
     const premier = monterConnecte(42)
     await screen.findByRole('button', { name: 'Ventes' })

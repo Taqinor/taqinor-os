@@ -92,14 +92,16 @@ def _a_completer(comptes):
 def organisation_societe(company):
     """Organigramme de ``company`` (lecture pure) : Direction, départements
     (responsable, équipes, personnes sans équipe), équipes sans département,
-    et comptes actifs (hors portails) à qui il manque la fonction ou le rôle."""
+    et comptes actifs (hors portails) à qui il manque la fonction ou le rôle.
+    Une personne dont l'accès est terminé n'y figure plus."""
     from authentication.models import CustomUser
+    from authentication.selectors import peuvent_se_connecter
 
     from .models import Departement
 
     comptes = {
-        u.pk: u for u in CustomUser.objects.filter(
-            company=company, is_active=True).select_related(
+        u.pk: u for u in peuvent_se_connecter(CustomUser.objects.filter(
+            company=company)).select_related(
                 'role', 'fonction', 'fonction__departement')
         if not est_compte_portail(u)}
     deps = list(Departement.objects.filter(company=company, actif=True))

@@ -234,7 +234,7 @@ def resolve_email_signature(company, nom_societe='', **context) -> str:
 def wrap_email_html(
         sujet, corps_texte, *, company_nom='', company_adresse='',
         company_telephone='', company_email='', couleur_principale='',
-        bouton=None, motif='', reglage=''):
+        bouton=None, motif='', reglage='', apercu=''):
     """Rend ``templates/email/base.html`` (logo textuel + en-tête navy + pied)
     autour d'un corps texte brut existant.
 
@@ -249,7 +249,9 @@ def wrap_email_html(
     tel quel (repli identique au comportement actuel).
 
     NT-48 — ``bouton`` : ``(libellé, adresse)`` ; ``motif`` : pourquoi on reçoit
-    ce message ; ``reglage`` : l'adresse où l'arrêter."""
+    ce message ; ``reglage`` : l'adresse où l'arrêter ; ``apercu`` :
+    ce que la messagerie montre à côté de l'objet. Un message avec motif a
+    aussi ses couleurs de mode sombre."""
     from django.template.loader import render_to_string
     from django.utils.html import escape, linebreaks
 
@@ -264,6 +266,7 @@ def wrap_email_html(
             'company_email': company_email or '',
             'couleur_principale': couleur_principale or '',
             'bouton': bouton, 'motif': motif, 'reglage': reglage,
+            'apercu': ' '.join((apercu or '').split())[:140],
         })
     except Exception:  # noqa: BLE001 — un email ne casse jamais sur ce point (D-ENF22-BLE001)
         logger.warning("wrap email html : échec ignoré, comportement dégradé", exc_info=True)

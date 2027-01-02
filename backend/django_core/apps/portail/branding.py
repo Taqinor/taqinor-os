@@ -91,7 +91,7 @@ def company_pour_hote(host):
     try:
         from core.models import TenantTheme
         theme = (TenantTheme.objects
-                 .filter(domaine__iexact=hote)
+                 .filter(domaine__iexact=hote, company__actif=True)
                  .exclude(domaine='')
                  .select_related('company')
                  .first())
