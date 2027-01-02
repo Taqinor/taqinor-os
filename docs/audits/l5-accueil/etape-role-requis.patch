@@ -1,0 +1,269 @@
+diff --git a/backend/django_core/apps/reporting/approbations.py b/backend/django_core/apps/reporting/approbations.py
+index 14d0d5fe5c..3cd5372a2b 100644
+--- a/backend/django_core/apps/reporting/approbations.py
++++ b/backend/django_core/apps/reporting/approbations.py
+@@ -849,8 +849,9 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
+ 
+     # H7 — la propre demande du Directeur sort du lot, les autres continuent.
+     decideur = approbations_droits.Decideur(user)
+-    siennes = [s for s in steps if approbations_droits.droit_sur(
+-        'workflow', s, decideur).passe_outre]
++    droits = {s.id: approbations_droits.droit_sur('workflow', s, decideur)
++              for s in steps}
++    siennes = [s for s in steps if droits[s.id].passe_outre]
+     resultats.extend({
+         'source': 'workflow', 'id': s.id, 'ok': False,
+         'detail': MOTIF_SA_DEMANDE_SEULE} for s in siennes)
+@@ -858,7 +859,9 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
+     if not steps:
+         return resultats
+ 
+-    if not core_workflow.a_palier_approbateur(user):
++    # Une étape tenue d'un absent se décide « au nom de » : par l'autre chemin.
++    if (not core_workflow.a_palier_approbateur(user)
++            or any(droits[s.id].au_nom_de for s in steps)):
+         return resultats + _approuver_en_masse_suppleant(
+             company, user, steps, motif)
+ 
+diff --git a/backend/django_core/apps/reporting/approbations_droits.py b/backend/django_core/apps/reporting/approbations_droits.py
+index 5791f1b7ef..b544e195e8 100644
+--- a/backend/django_core/apps/reporting/approbations_droits.py
++++ b/backend/django_core/apps/reporting/approbations_droits.py
+@@ -182,17 +182,26 @@ def _droit_palier(demandeur_id, decideur):
+     return _OUI
+ 
+ 
+-def _droit_palier_ou_suppleant(objet, demandeur_id, decideur):
+-    """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5)."""
++def _droit_palier_ou_suppleant(objet, demandeur_id, decideur, etape=None):
++    """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5). G1 —
++    avec ``etape``, le rôle qu'elle demande s'y ajoute, pour l'un comme pour
++    l'autre."""
+     from apps.automation.services import delegant_pour
+-    from core.workflow import a_palier_approbateur
++    from core import workflow as core_workflow
++
++    def peut(compte):
++        return (core_workflow.a_palier_approbateur(compte) if etape is None
++                else core_workflow.peut_decider_etape(compte, etape))
+ 
+     droit = _droit_palier(demandeur_id, decideur)
+     if droit.peut:
+-        return droit
++        if peut(decideur.user):
++            return droit
++        droit = Droit(False, core_workflow.MOTIF_ROLE.format(
++            etape.step_def.role_requis))
+     absent = delegant_pour(
+         decideur.user, company_id=objet.company_id, demandeur_id=demandeur_id,
+-        peut=a_palier_approbateur, delegants=decideur.delegants())
++        peut=peut, delegants=decideur.delegants())
+     return droit if absent is None else Droit(True, au_nom_de=absent)
+ 
+ 
+@@ -220,7 +229,7 @@ def _droit_demande_libre(req, decideur):
+ 
+ def _droit_workflow(step, decideur):
+     return _droit_palier_ou_suppleant(
+-        step.instance, step.instance.demandeur_id, decideur)
++        step.instance, step.instance.demandeur_id, decideur, etape=step)
+ 
+ 
+ def _droit_ged(demande, decideur):
+diff --git a/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py b/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py
+index 0a485277e3..a34c971855 100644
+--- a/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py
++++ b/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py
+@@ -161,3 +161,97 @@ class Wfl16InboxMasseTests(TestCase):
+         self.assertEqual(
+             {i['ma_demande']: i['motif_hors_lot'] for i in items},
+             {True: 'À décider seule, avec un motif.', False: None})
++
++
++class EtapeAuRoleRequisTests(TestCase):
++    """L5 G1 — une étape qui demande un rôle n'est vue et décidée que par un
++    compte qui le porte (ou le Directeur) : la boîte, la route directe et la
++    route du lot répondent pareil."""
++
++    def setUp(self):
++        from apps.roles.models import Role
++        self.company = Company.objects.create(slug='g1-co', nom='G1 Co')
++        self.comptes = {
++            nom: User.objects.create_user(
++                username=f'g1 {nom}', password='x', company=self.company,
++                role=Role.objects.create(
++                    company=self.company, nom=nom, permissions=droits))
++            for nom, droits in (
++                ('Directeur', ['roles_gerer', 'passe_outre_directeur']),
++                ('Administrateur', ['roles_gerer']),
++                ('Commercial responsable', ['users_voir']),
++                ('Technicien responsable', ['users_voir']))}
++
++    def _etape(self, role):
++        wf = WorkflowDefinition.objects.create(
++            company=self.company, code=f'g1-{role}', nom=role)
++        WorkflowStepDefinition.objects.create(
++            definition=wf, ordre=1, nom='Accord', role_requis=role,
++            type_approbation=WorkflowStepDefinition.APPROBATION_ROLE)
++        return core_workflow.etape_courante_de(
++            core_workflow.demarrer_workflow(
++                wf, self.company, self.company, now=NOW))
++
++    def _accepte_par(self, compte, step):
++        """Les quatre réponses, chaque décision annulée après lecture."""
++        from django.db import transaction
++        api = APIClient()
++        api.credentials(
++            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
++        boite = URL_MASSE.replace('decider-en-masse/', '')
++        reponses = {'boite': any(
++            i.get('peut_decider', True) for i in api.get(boite).data['items']
++            if i['id'] == step.pk)}
++        for cle, url, corps in (
++                ('directe', f'{boite}decider/',
++                 {'source': 'workflow', 'id': step.pk,
++                  'decision': 'approuver'}),
++                ('lot', URL_MASSE,
++                 {'items': [{'source': 'workflow', 'id': step.pk}],
++                  'decision': 'approuver'}),
++                ('lot du moteur',
++                 '/api/django/core/workflows/approuver-en-masse/',
++                 {'step_ids': [step.pk]})):
++            with transaction.atomic():
++                api.post(url, corps, format='json')
++                step.refresh_from_db()
++                reponses[cle] = (
++                    step.statut == WorkflowStepInstance.STATUT_APPROUVE)
++                transaction.set_rollback(True)
++            step.refresh_from_db()
++        return reponses
++
++    def test_seul_le_role_requis_ou_le_directeur_decide(self):
++        responsables = {'Commercial responsable', 'Technicien responsable'}
++        for role, attendus in (
++                ('Administrateur', {'Administrateur'}),
++                ('admin', {'Administrateur'}),
++                ('Responsable', {'Administrateur', *responsables}),
++                ('Responsable commercial', {'Commercial responsable'}),
++                ('Directeur', set()),
++                ('Magasinier', set()),
++                ('', {'Administrateur', *responsables})):
++            step = self._etape(role)
++            for nom, compte in self.comptes.items():
++                with self.subTest(role=role, compte=nom):
++                    oui = nom == 'Directeur' or nom in attendus
++                    self.assertEqual(
++                        self._accepte_par(compte, step),
++                        dict.fromkeys(
++                            ('boite', 'directe', 'lot', 'lot du moteur'),
++                            oui))
++
++    def test_le_suppleant_decide_avec_le_role_de_l_absent(self):
++        from apps.automation.models import ApprovalDelegation
++        now = timezone.now()
++        suppleant = self.comptes['Commercial responsable']
++        step = self._etape('Administrateur')
++        ApprovalDelegation.objects.create(
++            company=self.company, suppleant=suppleant,
++            delegant=self.comptes['Administrateur'],
++            date_debut=now - datetime.timedelta(days=1),
++            date_fin=now + datetime.timedelta(days=1))
++        reponses = self._accepte_par(suppleant, step)
++        self.assertEqual(
++            (reponses['boite'], reponses['directe'], reponses['lot']),
++            (True, True, True))
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index 5013692fbd..1638f127bc 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -740,20 +740,63 @@ def decide_sa_propre_demande(user, demandeur):
+             and not getattr(user, 'is_admin_role', False))
+ 
+ 
+-def verifier_decideur(user, *, on_behalf_of=None, demandeur=None):
++MOTIF_ROLE = 'Cette étape se décide par un compte au rôle « {} ».'
++
++
++def _mots_du_role(libelle):
++    """« Responsable commercial » et « Commercial responsable » se valent :
++    les mots, sans accent, sans casse, sans ordre."""
++    import unicodedata
++    sans_accent = ''.join(
++        c for c in unicodedata.normalize('NFKD', libelle or '')
++        if not unicodedata.combining(c))
++    return frozenset(sans_accent.casefold().split())
++
++
++def porte_le_role(user, step):
++    """L5 G1 — ``user`` porte-t-il le rôle que demande l'étape ? S'AJOUTE au
++    palier approbateur, ne le remplace jamais. Sans rôle demandé, tout
++    approbateur ; ``None`` (système) et le Directeur toujours.
++
++    ``role_requis`` est un texte libre : « Administrateur »/``admin`` et
++    « Responsable » désignent un palier (les matrices les écrivent ainsi),
++    tout autre libellé est le nom d'un rôle."""
++    demande = _mots_du_role(step.step_def.role_requis)
++    if user is None or not demande or passe_outre.est_directeur(user):
++        return True
++    if demande in ({'admin'}, {'administrateur'}):
++        return bool(getattr(user, 'is_admin_role', False))
++    if demande == {'responsable'}:
++        return a_palier_approbateur(user)
++    role = getattr(user, 'role', None)
++    return role is not None and _mots_du_role(role.nom) == demande
++
++
++def peut_decider_etape(user, step):
++    """Le palier approbateur ET le rôle que demande l'étape."""
++    return a_palier_approbateur(user) and porte_le_role(user, step)
++
++
++def verifier_decideur(
++        user, *, on_behalf_of=None, demandeur=None, step=None):
+     """APAR46 — lève ``PermissionDenied`` (403) si ``user`` n'a pas le palier
+     approbateur. Une décision prise AU NOM d'un délégant (NTWFL3) vaut le
+     palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
+-    refuse aussi le ``demandeur`` qui déciderait sa propre étape."""
++    refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
++    avec ``step``, exige aussi le rôle que l'étape demande."""
+     from django.core.exceptions import PermissionDenied
+ 
+     if user is None:
+         return
+     if decide_sa_propre_demande(user, demandeur):
+         raise PermissionDenied(MOTIF_PROPRE_DEMANDE)
+-    if a_palier_approbateur(user) or a_palier_approbateur(on_behalf_of):
+-        return
+-    raise PermissionDenied(MOTIF_PALIER)
++    approbateurs = [
++        u for u in (user, on_behalf_of) if a_palier_approbateur(u)]
++    if not approbateurs:
++        raise PermissionDenied(MOTIF_PALIER)
++    if step is not None and not any(
++            porte_le_role(u, step) for u in approbateurs):
++        raise PermissionDenied(MOTIF_ROLE.format(step.step_def.role_requis))
+ 
+ 
+ def decide_step(
+@@ -782,7 +825,8 @@ def decide_step(
+     EST déjà l'étape que ``etape_courante_de`` aurait résolue — comportement
+     identique."""
+     verifier_decideur(  # APAR46 (palier) + APAR76 (séparation des tâches)
+-        user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur)
++        user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur,
++        step=step)
+     if on_behalf_of is not None:
+         commentaire = (
+             f'[Décidé par {user} au nom de {on_behalf_of}] {commentaire}'
+@@ -889,6 +933,11 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+         if not est_son_tour(step):
+             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
+             continue
++        if not porte_le_role(user, step):  # L5 G1
++            exclusions.append({
++                'step_id': step.pk,
++                'motif': MOTIF_ROLE.format(step.step_def.role_requis)})
++            continue
+         # H7 — la sienne se décide seule, avec un motif écrit.
+         if (user is not None and step.instance.demandeur_id == user.pk
+                 and passe_outre.est_directeur(user)):
