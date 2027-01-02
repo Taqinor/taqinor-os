@@ -19,6 +19,8 @@ import { retourCourt } from '../../lib/format'
 import { toast, toastWithUndo } from '../../lib/toast'
 import { Input } from '../../ui/Input'
 import { PageHeader } from '../../ui/PageHeader'
+import { Segmented } from '../../ui/Segmented'
+import { densiteGardee, garderDensite } from './liste/densite'
 import useClavier from './liste/useClavier'
 import useListe from './liste/useListe'
 
@@ -26,6 +28,7 @@ export default function NotificationsPage() {
   useDocumentTitle('Toutes les notifications')
   const [vue, setVue] = useState('a_faire')
   const [nonLues, setNonLues] = useState(false)
+  const [densite, setDensite] = useState(densiteGardee)
   const [saisie, setSaisie] = useState('')
   const [recherche, setRecherche] = useState('')
   useEffect(() => {
@@ -107,7 +110,7 @@ export default function NotificationsPage() {
   return (
     <div className="page">
       <PageHeader title="Toutes les notifications" />
-      <div className="nl-carte" ref={racine}>
+      <div className={`nl-carte${densite === 'compact' ? ' nl-compact' : ''}`} ref={racine}>
         <div className="nl-filtres">
           <VuesNotification vue={vue} onChoisir={setVue} onglets={[
             ['a_faire', 'À faire', compte.a_faire + calculees],
@@ -123,6 +126,9 @@ export default function NotificationsPage() {
           <Input type="search" className="nl-recherche" placeholder="Client ou numéro"
                  aria-label="Chercher un client ou un numéro" value={saisie}
                  onChange={(e) => setSaisie(e.target.value)} />
+          <Segmented className="nl-densite" aria-label="Densité de la liste" value={densite}
+                     options={[{ value: 'confort', label: 'Confort' }, { value: 'compact', label: 'Compact' }]}
+                     onChange={(v) => { setDensite(v); garderDensite(v) }} />
         </div>
         <Arrivees nombre={arrivees.length} onAfficher={afficherArrivees} />
         {recherche && vide && etat === 'pret'

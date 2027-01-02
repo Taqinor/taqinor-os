@@ -523,3 +523,13 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     expect(screen.getByText('Arrivée à l’instant')).toBeInTheDocument()
   })
 })
+  it('la densité choisie tient après rechargement (NT-56)', async () => {
+    await ouvrir()
+    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
+    cleanup()
+    await ouvrir()
+    expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked()
+    expect(screen.getByText('Visite à valider').closest('.nl-compact')).not.toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Confort' }))
+  })
+

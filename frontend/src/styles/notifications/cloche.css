@@ -180,3 +180,20 @@
   background: var(--foreground); color: var(--background); font-size: 0.875rem; font-weight: 600;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
 }
+
+/* NT-56 — la liste compacte : une ligne de texte, et un pied serré à la souris.
+   Au doigt, chaque geste garde ses 44 px. */
+.nl-densite button { min-height: 40px; }
+.nl-compact .nb-ligne { padding-top: 4px; padding-bottom: 0; }
+.nl-compact .nb-ligne-avatar { width: 28px; height: 28px; font-size: 0.7rem; }
+.nl-compact .nb-ligne-type { display: none; }
+.nl-compact .nb-ligne-phrase { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nl-compact .nb-ligne-pied, .nl-compact .nb-gestes { padding-left: 40px; }
+@media (max-width: 768px), (pointer: coarse) {
+  .nl-densite button { min-height: 44px; }
+  .nl-compact .nb-gestes { padding-left: 0; }
+}
+@media (min-width: 769px) and (pointer: fine) {
+  .nl-compact .nb-geste { min-height: 32px; }
+  .nl-compact .nb-ligne-geste { min-height: 28px; }
+}
