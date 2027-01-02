@@ -143,13 +143,15 @@ def devis_tranche(sender, instance, created, update_fields=None, **kwargs):
 
 def intervention_partie(sender, instance, created, update_fields=None,
                         **kwargs):
-    """L'équipe est en route, ou l'intervention est annulée."""
+    """L'équipe est partie, ou l'intervention est annulée. Le départ du dépôt
+    et l'arrivée sur site s'horodatent sans changer le statut."""
     statut = sender.Statut
-    if created or (_statut_intact(update_fields, 'statut')
-                   and _statut_intact(update_fields, 'annulee')):
+    if created or all(_statut_intact(update_fields, champ) for champ in (
+            'statut', 'annulee', 'depart_depot_le', 'arrivee_site_le')):
         return
-    if instance.annulee or instance.statut not in (
-            statut.A_PREPARER, statut.PRETE):
+    if (instance.annulee or instance.depart_depot_le
+            or instance.arrivee_site_le or instance.statut not in (
+                statut.A_PREPARER, statut.PRETE)):
         classer(instance.company, [f'intervention:{instance.pk}'],
                 INTERVENTION_A_VENIR)
 

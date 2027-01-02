@@ -1002,10 +1002,10 @@ class TraiteesTests(SocleRoles):
         chantier = Installation.objects.create(
             company=self.company, reference='CH-26',
             client=Client.objects.create(company=self.company, nom='Essai'))
-        partie, annulee, restante = [Intervention.objects.create(
-            company=self.company, installation=chantier) for _ in range(3)]
+        partie, annulee, au_depot, restante = [Intervention.objects.create(
+            company=self.company, installation=chantier) for _ in range(4)]
         Notification.objects.all().delete()
-        for interv in (partie, annulee, restante):
+        for interv in (partie, annulee, au_depot, restante):
             for type_ in (EventType.INTERVENTION_ASSIGNEE,
                           EventType.INTERVENTION_REPLANIFIEE):
                 self.prevenir(
@@ -1019,6 +1019,9 @@ class TraiteesTests(SocleRoles):
         partie.save(update_fields=['statut'])
         annulee.annulee = True
         annulee.save()
+        # « Départ dépôt » horodate, le statut reste « À préparer ».
+        au_depot.depart_depot_le = timezone.now()
+        au_depot.save(update_fields=['depart_depot_le'])
         restante.statut = Intervention.Statut.PRETE
         restante.save()
         self.assertEqual(
