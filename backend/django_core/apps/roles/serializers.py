@@ -32,6 +32,9 @@ REFUS_ROLE_DERNIERS_DIRECTEURS = (
     'à un autre compte un rôle qui garde les pouvoirs du Directeur.')
 
 
+REFUS_ROLE_SANS_DROIT = 'Un rôle ouvre au moins un droit : cochez-en un.'
+
+
 class CodePermission(serializers.CharField):
     """Code de permission d'un rôle (catalogue ou « app visible »). Pas de
     rognage : un code à blancs de bord est HORS motif, pas corrigé.
@@ -69,7 +72,11 @@ class _CodePermission(OpenApiSerializerFieldExtension):
 class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
     # ENF11 — liste de codes TEXTE déclarée au schéma : `null`, un objet ou un
     # code non texte répondent 400 (le JSONField du modèle acceptait tout).
-    permissions = serializers.ListField(child=CodePermission(), required=False)
+    # TR-47 — au moins un droit, dit au schéma (``minItems``) ; un PATCH qui ne
+    # touche pas aux droits (renommer un ancien rôle vide) reste possible.
+    permissions = serializers.ListField(
+        child=CodePermission(), min_length=1, error_messages={
+            'required': REFUS_ROLE_SANS_DROIT, 'min_length': REFUS_ROLE_SANS_DROIT})
     users_count = serializers.SerializerMethodField()
     # Liste légère des utilisateurs portant ce rôle (id + nom d'affichage), pour
     # l'expansion « Utilisateurs » dans l'éditeur de rôles (Feature RBAC).

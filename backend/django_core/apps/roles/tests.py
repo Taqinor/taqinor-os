@@ -69,6 +69,16 @@ class RolesRbacTest(TestCase):
             self.assertIn('id', u)
             self.assertEqual((u['nom'], u['actif']), (u['username'], True))
 
+    def test_role_sans_aucun_droit_refuse(self):
+        for corps in ({'nom': 'Vide'}, {'nom': 'Vide', 'permissions': []}):
+            resp = self.api.post('/api/django/roles/', corps, format='json')
+            self.assertEqual(resp.status_code, 400, corps)
+            self.assertIn('au moins un droit', str(resp.data))
+        role = Role.objects.create(company=self.company, nom='Ancien', permissions=[])
+        url = f'/api/django/roles/{role.id}/'
+        self.assertEqual(self.api.patch(url, {'permissions': []}, format='json').status_code, 400)
+        self.assertEqual(self.api.patch(url, {'nom': 'Renommé'}, format='json').status_code, 200)
+
     # ── Audit create / update / delete ───────────────────────────────────
     def test_create_role_writes_audit_row(self):
         resp = self.api.post(
@@ -226,7 +236,7 @@ class RolesRbacTest(TestCase):
             nom = '0' * longueur
             resp = self.api.post(
                 '/api/django/roles/',
-                {'nom': nom, 'permissions': [], 'entites_visibles': [],
+                {'nom': nom, 'permissions': ['crm_voir'], 'entites_visibles': [],
                  'perimetre': None}, format='json')
             self.assertEqual(resp.status_code, 201, resp.content)
             ligne = SettingsAuditLog.objects.filter(
