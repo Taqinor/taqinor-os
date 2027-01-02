@@ -6,34 +6,37 @@
 Branche : `l5-sav/campagne`, `main` du 02/01/2027 (après Ventes lot 2) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
 Reporting passe ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
 
-### Revue d'écran du poste (commit `f12c4cb25`) : corrigée, à rejouer
-Chaque point a un essai qui échouait avant. « Vu ici » = rejoué dans un vrai navigateur, dans le conteneur, le 02/01.
+### Deuxième rejeu du poste (commit `fa8886bb4`, samedi 02/01) : corrigé, à rejouer
+Chaque essai ajouté échouait sur le code d'avant. Le tout rejoué dans un vrai navigateur, dans le conteneur, le même samedi.
 
-| Point | Maintenant | Vu ici |
-|---|---|---|
-| D1 | « Clôture rapide » retirée : cause et remède exigés, ou un motif écrit | oui |
-| D2 | Équipement : champs en lecture seule, et dit, pour qui ne peut pas écrire | oui |
-| D3 | Retours fournisseur, liste vide : plus d'invitation à créer sans le droit | oui |
-| D4 | « Décidé par », « Emporté par » : l'identifiant quand le compte n'a pas de nom | oui |
-| D5 | Rendre : l'état au retour est exigé et seul imprimé sur le reçu de retour | oui (serveur et PDF) |
-| D6 | Page publique : le titre est l'étape en cours | oui |
-| a | Date de tournée vide après rechargement : l'enregistrement fait deux envois (fiche, puis date). Rechargé entre les deux : 10 dates perdues sur 12, technicien gardé, aucune erreur ; une fois « Ticket mis à jour » affiché : 12 gardées sur 12. Le navigateur avertit une personne avant ce rechargement ; un robot passe outre. Pas de changement | oui |
-| b | « Demain » un jour non travaillé (calendrier de la société) : l'écran le dit et propose le jour suivant | oui |
-| c | Message retenu (nuit, jour non travaillé) : « Suivi client » le garde, « en attente » ; avant, il n'y montrait rien | oui |
+| Point | Maintenant |
+|---|---|
+| D1 | La règle « cause et remède, ou un motif écrit » vit sur le serveur (`cause_remede.py`, appelée par le passage unique de statut). Sans eux : 409, avec quoi faire |
+| « Demain » | Le premier correctif ajoutait un avis et un second bouton ; « Demain » posait toujours dimanche. Maintenant le bouton lit le calendrier de la société avant de servir : un samedi il s'appelle « lun. 4 » et pose lundi. C'est le seul raccourci « lendemain » du SAV |
+| N2 | Refus d'une action en lot : la phrase, plus le code interne |
+| N3 | Choix du client : « Tapez le nom ou l'ICE du client. » avant la première lettre (`components/ComboboxClient.jsx`, employé seulement par la création de ticket) |
+| N4 | « Remplacé » n'est plus proposé à la main ; envoyé quand même, le refus dit pourquoi |
+| N5 | Kanban et compteurs : même population |
+
+Portes vers « Résolu », chacune essayée sans cause ni remède (refusée) puis avec (acceptée) : « Résoudre » ; « Réglé à distance » ;
+« Plus > Statut », qui est l'action en lot ; réponse type ; assistant. Un PATCH du statut est ignoré (essai déjà présent). Le Kanban n'a pas
+de glisser, et la « clôture rapide » n'existe plus.
+Exemptées exprès, car personne n'y choisit : intervention terminée, réserve levée. **Reste ouvert, à trancher par le poste :** un ticket
+résolu ainsi peut ensuite être clôturé sans cause ni remède (par l'API ou en lot ; la fenêtre de clôture, elle, les demande).
+
+Premier rejeu (`f12c4cb25`) : D2 à D6, « Qui paie », « Suivi client » et droits du technicien vus bons par le poste. Date vide après rechargement :
+non reproduite par lui sur 8 enregistrements ; ici, seulement en rechargeant entre les deux envois, avant « Ticket mis à jour ».
 
 Changé aussi pour la CI : refus dépendant des données en 409 ; attente sous verrou ; résoudre une alarme exige
 `sav_gerer` (avant, tout responsable le pouvait) ; les autres droits par action sont ceux d'avant, et testés un par un.
 
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
-- `LOT3-tests-facture-ticket-decide.patch` : **sans lui, deux lots de la CI (4 et 7) restent rouges.** Trois essais (Facturation :
-  `test_intervention_rattachee_ticket_refusee`, `test_ticket_sav_brouillon_sans_numero_legal` ; Ventes :
-  `test_suppression_brouillon_libere_le_ticket_sav`) facturent un ticket sans équipement ni décision. Les trois lignes y sont
-  « à confirmer » : le refus est la règle choisie par Reda. L'essai décide donc d'abord, par l'API. Joué ici : 42 verts.
-- `LOT3-essai-navigateur-cloture.patch` : ACSV111 cliquait sur « Clôture rapide ». Joué ici : vert.
+- `LOT4-essais-navigateur-resoudre.patch` : **nouveau.** Deux essais d'`asav.spec.js` résolvent sans cause ni remède ; ils envoient maintenant un
+  motif. Sans lui ils échouent sur la nouvelle règle. Joué ici : verts.
 
 Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
 
-### Autres correctifs hors périmètre (`LOT1-*`, `LOT2-*`, `MEMOIRE-*`) : APPLIQUÉS (commit `d5caf7c50b`), ne pas les rejouer
+### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
 
 ### Lot 1 et lot 2 : ce qui est construit (détail : `tri.md`, `SYNTHESE.md`)
@@ -53,8 +56,7 @@ déjà ouverts, décision en tête de fiche, clôture sur un écran, historique 
 | D7, D8 | Le technicien saisit relevés et arrêts sur l'appareil de son ticket ; il ne lit que les contrats et retours des chantiers de son équipe, sans prix ni bouton d'écriture (Reda via le poste, 02/01/2027 : « Readings yes, contracts of his team only ») | |
 | D9 | Alarme « résolue » à la main, case proposée à la clôture (décochée) | |
 | D10 | Ligne « main-d'œuvre, à chiffrer » avec le temps relevé | |
-| D11 | Brouillon de clôture gardé sur le téléphone | |
-| D12 | Paliers d'escalade parqués derrière un interrupteur éteint | |
+| D11, D12 | Brouillon de clôture gardé sur le téléphone ; paliers d'escalade parqués derrière un interrupteur éteint | |
 | D15, D16 | Une panne après la pose n'est plus une récidive ; affectation automatique des seules demandes de clients | |
 | D19 | Appareil emporté puis rendu : deux reçus PDF, jours comptés ; aucun mot sur la loi | |
 | D21, D22 | « Réglé à distance » dès « Nouveau » ; le technicien voit les appareils des chantiers de ses tickets | |
@@ -67,21 +69,21 @@ déjà ouverts, décision en tête de fiche, clôture sur un écran, historique 
 | Trier (ouvrir, technicien, demain, enregistrer) | 9 à 10 | **5** | 5 |
 | Clôturer avec photo, pièce, cause, remède | 18 | **8** | 10 |
 
-Relu dans la base. Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
+Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Code avec `main` du 02/01 (après Ventes lot 2) : serveur, module SAV entier, 1 501 essais verts ; écrans, 4 595 essais node et 20 810 essais de composants verts, lint
-  sans erreur. Gardes de la CI : toutes vertes sauf deux auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
+- Code avec `main` du 02/01 : serveur, module SAV entier plus trois fichiers voisins, 1 546 essais verts ; écrans : 4595 essais node et 20 813 essais de composants verts ; lint sans
+  erreur. Gardes de la CI : vertes sauf deux auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
+- `apps.onboarding` : 14 échecs et 17 erreurs ici, les mêmes sur `main` seul : base d'essai d'ici, pas ce travail.
 - Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
   migrations des autres modules sont passées aussi, aucune en attente.
 - Navigateur, passe entière (141 essais, code du 01/01) : 112 verts, 29 rouges : 8 dus au stockage arrêté ou essais réécrits, verts depuis ; 21 rouges sur `main` aussi.
-- Navigateur, essais SAV et voisins rejoués sur le code final (`f12c4cb251`) : 53, dont 48 verts. Restent 5 rouges, rouges aussi sur `main` : ACSV114, ACSV115, P114.10, P121.1, et P122.1, qui n'échoue
-  que les premiers jours de janvier (ses deux tickets tombent sur deux années ; avec deux dates de la même année, il passe).
-- Les 88 autres essais, et ces 53 depuis la revue d'écran (sauf ACSV111), n'ont pas été rejoués.
+- Navigateur, `asav` et `acsv` rejoués sur le code de ce jour avec `LOT4` : 22 essais, 19 verts ; ACSV114, ACSV115 et P114.10 rouges, comme sur `main`.
+  Les autres essais navigateur n'ont pas été rejoués depuis.
 
 ### Relectures par un critique séparé
 Six passes (lots 2 et 3, poste comprise) ; tous les défauts du périmètre corrigés, deux rendus à Chantiers et Reporting (plus bas).
-Les trois derniers correctifs de la quatrième critique, et ceux de la revue d'écran, n'ont pas eu de nouveau critique.
+Les derniers correctifs de la quatrième critique et ceux des deux rejeux du poste n'ont pas eu de nouveau critique.
 
 ### Non vérifié
 - Sélecteur de date d'un vrai téléphone ; vrai volume (la démonstration a 10 tickets). Production non lue : tickets par mois et par canal, parts sans chantier et en retard.
@@ -89,8 +91,7 @@ Les trois derniers correctifs de la quatrième critique, et ceux de la revue d'�
 ### Limites connues
 - La date de tournée ne laisse pas de ligne dans l'historique.
 - Chaque ticket en pause coûte 2 requêtes de plus ; chaque fiche lit tous les chantiers ; « en retard » : 0,69 s à 2 500 tickets.
-- Brouillon de clôture : photos et pièces ne survivent pas à un rechargement, le reste si.
-- Un ticket créé par l'API publique n'est pas affecté automatiquement.
+- Un ticket créé par l'API publique n'est pas affecté automatiquement. Brouillon de clôture : photos et pièces ne survivent pas à un rechargement.
 - Contrat sans quota : « à confirmer », exprès, alors que le modèle dit « illimité ». La trace d'une alarme résolue à la clôture n'est que dans l'historique du ticket.
 - **Tant qu'une des trois lignes est « à confirmer », ni facture automatique ni devis de réparation, pour personne**
   (Reda via le poste, 02/01/2027 : « Yes, refuse until decided »). En pratique un responsable décide la main-d'œuvre de CHAQUE dépannage
@@ -119,7 +120,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 375 : lecture de 10 ; 11 : ticket en attente seulement. Jamais joués ici : 1 en journée, 7 sur ce lot, saisies de 10.
 
 ### Ce qui attend le poste, dans l'ordre
-1. Appliquer les deux correctifs ci-dessus, rejouer les points de la revue d'écran.
+1. Appliquer `LOT4`, rejouer les points du deuxième rejeu ; restent aussi jamais joués : lot « Clôturé », envoi WhatsApp.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.
@@ -138,7 +139,6 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
    - Reporting : `resolution_a_distance` n'est affiché nulle part ; la recherche globale (`search.py`, `_SANS_PORTEE`) et le
      calendrier montrent encore à un technicien le client de chaque contrat de la société : reprendre `regles_vues.contrats_lisibles`.
    - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
-5. Branche `l5-sav/a-prouver` : reprise dans les lots 2 et 3, le poste peut l'effacer.
 
 ### Ce qui attend le fondateur
 - Les quatre autres textes « Messages au client » : rouverte, rendez-vous posé, déplacé, annulé.
