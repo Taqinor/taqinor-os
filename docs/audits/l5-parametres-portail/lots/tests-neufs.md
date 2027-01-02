@@ -47,3 +47,9 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] TP-49 — délai du rappel avant la date limite. Nouveau fichier car : le réglage est joué jusqu'à la tâche planifiée, aucun module ne le couvrait : `backend/django_core/apps/parametres/tests_rappel_avant_echeance.py`.
 - [x] TP-56 — « M'envoyer un essai ». Nouveau fichier car : route d'envoi neuve, `tests_email.py` couvre les modèles enregistrés : `backend/django_core/apps/parametres/tests_essai_email.py`.
 - [x] TP-57 — aperçu d'un e-mail pendant la saisie. Nouveau fichier car : route d'aperçu et composant neufs : `backend/django_core/apps/parametres/tests_apercu_emails.py`, `frontend/src/pages/parametres/EmailApercu.test.jsx`.
+
+## Rôles et connexion
+
+- [x] TR-41 — chaque droit a un nom et un domaine. Nouveau fichier car : la liste des noms est un module neuf, comparé au registre du serveur sans monter d'écran : `frontend/src/pages/admin/droitsParDomaine.test.js`.
+- [x] TR-59 — un refus nomme le droit (et TR-62, « Mes droits »). Nouveau fichier car : la page de refus n'avait aucun module qui la monte, `index.vx131Forbidden.test.mjs` ne lit que son texte source : `frontend/src/features/auth/AccesRefuse.test.jsx`.
+- [x] TR-65 — « Mes appareils ». Nouveau fichier car : page neuve, sans module de test : `frontend/src/features/auth/MesAppareilsPage.test.jsx`.
