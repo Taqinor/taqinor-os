@@ -484,7 +484,7 @@ describe('TCH82 — feuille de saisie', () => {
         Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true })
         window.dispatchEvent(new Event('offline'))
       })
-      expect(screen.getByText('Hors ligne : elle partira dès le retour du réseau.')).toBeInTheDocument()
+      expect(screen.getByText('Hors ligne : elle partira dès le retour du réseau. Une date écrite dans la phrase sera lue à ce moment-là.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Ajouter' }))
       await waitFor(async () => expect(await file.pending()).toHaveLength(1))
       // R4-22 — la feuille reste ouverte, prête pour la phrase suivante (comme en ligne)
@@ -895,6 +895,27 @@ describe('TCH82 — feuille de saisie', () => {
       await waitFor(() => expect(mocks.saisieRapide.mock.calls.some(([c]) => c.apercu === false)).toBe(true))
       expect(corpsCree().lignes[0].jour_prevu).toBeUndefined()
       expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(/^Ajoutée/)
+    })
+
+    it.each([
+      ['10:00', 'Ajoutée à mar. 5, 10:00'],
+      [null, /^Ajoutée à mar\. 5(?!,)/],
+    ])('TT-53 — un ajout daté d\'un autre jour dit où est la tâche (heure %s)', async (heureDebut, message) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2027-01-02T10:00:00Z'))
+      try {
+        const creee = { ...creation.creees[0], jour_prevu: '2027-01-05', heure_debut: heureDebut }
+        mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({
+          data: corps.apercu ? apercu : { ...creation, creees: [creee] },
+        }))
+        const user = userEvent.setup()
+        monter()
+        await user.type(champ(), 'Rappeler mardi')
+        await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+        expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(message)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('ailleurs dans Tâches (un projet, À trier) : aucun jour de départ', () => {
@@ -1336,5 +1357,82 @@ describe('TCH82 — feuille de saisie', () => {
     // Raccord F2 — le 400 porte aussi `error` à la racine : il n'est jamais pris pour le champ fautif
     expect(messageChamps({ error: ['validation'], projet_id: ['Projet inexistant.'] })).toBe('Projet inexistant.')
     expect(messageChamps({ error: ['validation'] })).toBe('')
+  })
+})
+
+describe('TT-102 — le champ de saisie suit le sens du texte tapé', () => {
+  it('le champ et le calque de ses surlignages portent dir="auto" (ils restent superposés)', () => {
+    const source = 'demain'
+    const { container } = render(
+      <ChampSaisie valeur={`اتصل ${source}`} jetons={[{ type: 'date', source, debut: 5, fin: 11, libelle: 'sam. 2' }]} />,
+    )
+    expect(screen.getByRole('textbox', { name: 'Ajouter une tâche' })).toHaveAttribute('dir', 'auto')
+    expect(container.querySelector('.saisie-miroir')).toHaveAttribute('dir', 'auto')
+  })
+})
+
+describe('F1 — une liste collée puis fermée', () => {
+  const jetonDemain = (jour, libelle) => ({ type: 'jour', source: 'demain', debut: 5, fin: 11, valeur: jour, libelle })
+  const lire = (corps, jour = '2026-11-18', libelle = 'mer. 18 nov.') => ({
+    projets_communs: [],
+    projets_nouveaux: [],
+    lignes: (corps.textes ?? [corps.texte]).flatMap((t, collage) => t.split('\n').map((titre) => ({ titre, collage })))
+      .map(({ titre, collage }, index) => (titre.endsWith(' demain')
+        ? { ...apercu.lignes[0], index, collage, titre: titre.replace(' demain', ''), jetons: [jetonDemain(jour, libelle)], champs: { jour_prevu: jour } }
+        : { ...apercu.lignes[0], index, collage, titre, jetons: [], champs: {} })),
+  })
+  const creations = () => mocks.saisieRapide.mock.calls.filter(([corps]) => corps.apercu === false)
+  const coller = async (texte) => {
+    fireEvent.change(champ(), { target: { value: texte } })
+    await screen.findByText('Aperçu de ta liste', {}, { timeout: 3000 })
+  }
+  beforeEach(() => {
+    mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({ data: corps.apercu ? lire(corps) : creation }))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('« Abandonner la liste » jette le brouillon et ferme, sans rien créer', async () => {
+    const user = userEvent.setup()
+    const { onFermer } = monter()
+    await coller('lait\npain')
+    await user.click(screen.getByRole('button', { name: 'Abandonner la liste' }))
+    expect(onFermer).toHaveBeenCalled()
+    expect(lireBrouillon(7, 42)).toBeNull()
+    expect(champ()).toHaveValue('')
+    expect(screen.queryByText('Aperçu de ta liste')).toBeNull()
+    expect(creations()).toEqual([])
+  })
+
+  it('après « Coller encore », Entrée ajoute la phrase à l\'aperçu sans créer les anciennes lignes', async () => {
+    const user = userEvent.setup()
+    monter()
+    await coller('lait\npain')
+    await user.click(screen.getByRole('button', { name: 'Coller encore' }))
+    await user.type(champ(), 'Acheter du café{Enter}')
+    expect(champ()).toHaveValue('')
+    expect(await screen.findByRole('button', { name: 'Créer 3 tâches' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(creations()).toEqual([])
+    expect(lireBrouillon(7, 42).collages).toEqual(['lait\npain', 'Acheter du café'])
+  })
+
+  it('un brouillon rouvert un AUTRE jour garde les jours lus à la frappe', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-17T18:00:00Z'))
+    const user = userEvent.setup()
+    const premier = monter()
+    await coller('lait demain\npain')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Créer 2 tâches' })).not.toHaveAttribute('aria-disabled'))
+    premier.unmount()
+
+    vi.setSystemTime(new Date('2026-11-18T08:00:00Z'))
+    mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({
+      data: corps.apercu ? lire(corps, '2026-11-19', 'jeu. 19 nov.') : creation,
+    }))
+    monter()
+    expect(await screen.findByText('mer. 18 nov.', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText('jeu. 19 nov.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Créer 2 tâches' }))
+    await waitFor(() => expect(creations()).toHaveLength(1))
+    expect(creations()[0][0].lignes[0].jour_prevu).toBe('2026-11-18')
   })
 })

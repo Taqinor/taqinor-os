@@ -1,15 +1,20 @@
-"""Les réglages de notification d'une personne, hors la liste par type."""
+"""Les réglages de notification hors la liste par type d'une personne : ses
+heures, l'essai d'envoi, et côté administration les chiffres et les défauts par
+rôle."""
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
-    extend_schema, extend_schema_field, inline_serializer)
+    OpenApiParameter, extend_schema, extend_schema_field, inline_serializer)
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes)
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
-from authentication.permissions import IsAnyRole
+from authentication.permissions import (
+    IsAdminOrResponsableTier, IsAdminRole, IsAnyRole)
 
-from . import envois, heures
+from . import chiffres, defauts_role, envois, heures
+from .views import _PREFERENCE_LIGNE, _ReglagesSerializer
 
 _HEURE = {'format': '%H:%M', 'input_formats': ['%H:%M']}
 
@@ -79,3 +84,62 @@ def essai(request):
     corps.is_valid(raise_exception=True)
     etat, motif = envois.essayer(request.user, **corps.validated_data)
     return Response({'etat': etat, 'motif': motif})
+
+
+@extend_schema(responses=inline_serializer(
+    'ChiffresNotification', many=True, fields={
+        'event_type': serializers.CharField(),
+        'event_label': serializers.CharField(),
+        'domaine': serializers.CharField(),
+        'volume': serializers.IntegerField(),
+        'suivies': serializers.IntegerField(allow_null=True),
+        'coupees': serializers.IntegerField(allow_null=True)}))
+@api_view(['GET'])
+@permission_classes([IsAdminOrResponsableTier])
+def chiffres_par_type(request):
+    """NT-44 — les chiffres des 30 derniers jours, par type de notification."""
+    return Response(chiffres.par_type(request.user.company))
+
+
+class _DefautsRoleSerializer(_ReglagesSerializer):
+    role = serializers.IntegerField(min_value=1, max_value=2147483647)
+
+
+_DEFAUTS_ROLE = inline_serializer('DefautsNotificationRole', {
+    'roles': inline_serializer('RoleReglable', many=True, fields={
+        'id': serializers.IntegerField(), 'nom': serializers.CharField()}),
+    'types': _PREFERENCE_LIGNE})
+_ROLE_INCONNU = inline_serializer(
+    'RoleInconnu', {'detail': serializers.CharField()})
+
+
+@extend_schema(
+    methods=['GET'], responses={200: _DEFAUTS_ROLE, 404: _ROLE_INCONNU},
+    parameters=[OpenApiParameter(
+        'role', OpenApiTypes.INT, description='Rôle dont on lit les réglages.')])
+@extend_schema(
+    methods=['POST'], request=_DefautsRoleSerializer,
+    responses={200: _DEFAUTS_ROLE, 404: _ROLE_INCONNU})
+@api_view(['GET', 'POST'])
+@permission_classes([IsAdminRole])
+@parser_classes([JSONParser])
+def defauts_par_role(request):
+    """NT-45 — les réglages de départ d'un rôle ; le choix d'une personne
+    passe toujours avant."""
+    company = request.user.company
+    roles = list(company.roles.order_by('nom')) if company else []
+    cle, reglages = request.query_params.get('role', ''), None
+    if request.method == 'POST':
+        corps = _DefautsRoleSerializer(data=request.data)
+        corps.is_valid(raise_exception=True)
+        cle, reglages = corps.validated_data['role'], corps.validated_data['reglages']
+    role = next((r for r in roles if str(r.pk) == str(cle)), None)
+    if cle and role is None:
+        return Response({'detail': 'Ce rôle n’existe pas.'},
+                        status=status.HTTP_404_NOT_FOUND)
+    if reglages:
+        defauts_role.journaliser(request.user, role, defauts_role.regler(
+            company, role, reglages))
+    return Response({
+        'roles': [{'id': r.pk, 'nom': r.nom} for r in roles],
+        'types': defauts_role.lignes(company, role) if role else []})

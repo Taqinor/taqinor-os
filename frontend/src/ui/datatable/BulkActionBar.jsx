@@ -107,7 +107,7 @@ export function BulkActionBar({ count, actions = [], onClear, className }) {
       role="region"
       aria-label={`${count} ligne(s) sélectionnée(s)`}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-[var(--z-sticky)] flex justify-center px-3 pb-3',
+        'dt-barre-selection fixed inset-x-0 bottom-0 z-[var(--z-sticky)] flex justify-center px-3 pb-3',
         'sm:bottom-6 pointer-events-none',
         className,
       )}

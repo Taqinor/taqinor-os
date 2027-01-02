@@ -51,6 +51,11 @@ function ApercuImport({ pending, busy, onImporter, onAbandonner }) {
       ))}
       {refus.length > 0 && <p>Corrigez le fichier, puis choisissez-le de nouveau.</p>}
       {refus.length === 0 && !ecrit && <p>Rien à créer ni à changer.</p>}
+      {refus.length === 0 && !pending.overwrite && (
+        <p className="text-muted-foreground">
+          Un réglage déjà rempli n’est pas modifié, même s’il diffère du fichier.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {ecrit && (
           <Button type="button" variant={pending.overwrite ? 'destructive' : 'outline'}

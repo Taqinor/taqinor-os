@@ -15,35 +15,25 @@ import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from 
 import { SectionTitle, CarteSection } from './peComponents'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
 import { useResultatEnregistrement } from './enregistrement'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
 
-// Aperçu (placeholder) du littéral historique de chaque champ. Affiché en
-// indice quand le champ est vide : c'est EXACTEMENT le texte imprimé par défaut.
-const DEFAULTS = {
-  validite_badge_p1: 'Validité : 30 jours',
-  validite_onepage: '· Validité : 30 jours',
-  cgv_titre: 'Conditions générales du devis',
-  garantie_titre: 'Garanties jusqu’à 30 ans',
-  garantie_detail:
-    'Structure 20 ans, panneaux 12 ans produit + 30 ans performance (87,4 %), onduleur 10 ans. Sérénité totale.',
-  garantie_perf_label: 'Performance panneau (87,4 %)',
-  bpa_titre: 'Bon pour accord',
-  bpa_mention: 'Lu et approuvé — Signature précédée de « Bon pour accord »',
-  acceptance_stamp: 'Accepté le {date} par {nom}',
+// Ce que le devis imprime quand un champ reste vide, servi par le moteur
+// (`textes_par_defaut`) : jamais recopié ici. Un texte vide est composé par le
+// moteur depuis les fiches des produits.
+const COMPOSE = 'composé depuis les fiches des produits du devis'
+
+// Une durée écrite à la main contredit la date de fin réelle du devis.
+const dureeFixe = (texte) => /validité.*\d+\s*jours/i.test(texte)
+
+// M-9 — tous les textes ne sont pas sur tous les devis (mesuré sur les PDF
+// réels) : chaque carte dit où le sien s'imprime.
+function OuImprime({ children }) {
+  return (
+    <p className="text-[12px] text-muted-foreground">
+      <strong className="font-medium text-foreground">Où c’est imprimé :</strong> {children}
+    </p>
+  )
 }
-
-// Puces des conditions générales (défaut historique). {acompte}/{materiel}/
-// {solde}/{tva_note} sont remplis automatiquement sur le PDF.
-const DEFAULT_BULLETS = [
-  'Validité de l’offre : 30 jours',
-  'Acompte à la commande : {acompte}%',
-  '{materiel}% à la réception du matériel',
-  '{solde}% après la mise en marche',
-  'Délai d’installation : 7–14 jours ouvrés',
-  '{tva_note}',
-  // ACAL1221 (D-AMOT-10) — le barème est national : plus de distributeur figé.
-  'Tarifs de référence : barème national de référence',
-]
 
 // CIQ313 — CGV commerciales et industrielles (`cgv_par_mode`), à côté des CGV
 // standard. Aucun texte suggéré : rédaction par un juriste, saisie manuelle.
@@ -124,6 +114,7 @@ function TextField({ label, value, hint, onChange, multiline }) {
 export default function DocumentsSection() {
   const [form, setForm] = useState(null) // null = chargement
   const [bullets, setBullets] = useState(null)
+  const [defauts, setDefauts] = useState({})
   // CIQ313 — variantes C&I ; `null` = non servies (jamais renvoyées).
   const [cgvPro, setCgvPro] = useState(null)
   const [version, setVersion] = useState(1)
@@ -132,20 +123,20 @@ export default function DocumentsSection() {
   const peutModifier = useCanModifierParametres() // TP-42
   // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
-  const recaler = useBrouillonGarde([form, bullets, cgvPro])
+  const { recaler, modifie } = useBrouillon([form, bullets, cgvPro])
 
   const charger = useCallback(() => {
     parametresApi.getDocumentTemplates()
       .then(r => {
         setLectureEchouee(false)
         const d = r.data || {}
+        setDefauts(d.textes_par_defaut || {})
         setForm({
           validite_badge_p1: d.validite_badge_p1 || '',
           validite_onepage: d.validite_onepage || '',
           cgv_titre: d.cgv_titre || '',
           garantie_titre: d.garantie_titre || '',
           garantie_detail: d.garantie_detail || '',
-          garantie_perf_label: d.garantie_perf_label || '',
           bpa_titre: d.bpa_titre || '',
           bpa_mention: d.bpa_mention || '',
           acceptance_stamp: d.acceptance_stamp || '',
@@ -164,13 +155,16 @@ export default function DocumentsSection() {
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 
+  const indice = (cle) => defauts[cle] || COMPOSE
+
   // Puces : null = défaut moteur. Première édition → copie du défaut pour éditer.
-  const editedBullets = bullets ?? DEFAULT_BULLETS
+  const pucesDefaut = defauts.cgv_bullets ?? []
+  const editedBullets = bullets ?? pucesDefaut
   const setBullet = (i, val) =>
-    setBullets(b => (b ?? DEFAULT_BULLETS).map((x, j) => (j === i ? val : x)))
-  const addBullet = () => setBullets(b => [...(b ?? DEFAULT_BULLETS), ''])
+    setBullets(b => (b ?? pucesDefaut).map((x, j) => (j === i ? val : x)))
+  const addBullet = () => setBullets(b => [...(b ?? pucesDefaut), ''])
   const removeBullet = (i) =>
-    setBullets(b => (b ?? DEFAULT_BULLETS).filter((_, j) => j !== i))
+    setBullets(b => (b ?? pucesDefaut).filter((_, j) => j !== i))
   const resetBullets = () => setBullets(null)
 
   const save = async () => {
@@ -220,9 +214,13 @@ export default function DocumentsSection() {
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Validité de l’offre"
             icon={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />
-          <TextField label="Badge (page 1)" hint={DEFAULTS.validite_badge_p1}
+          <OuImprime>
+            le badge, sur le devis résidentiel avec étude seulement ; le format une page, sur
+            tous les devis d’une page.
+          </OuImprime>
+          <TextField label="Badge (page 1)" hint={indice('validite_badge_p1')}
             value={form.validite_badge_p1} onChange={v => set('validite_badge_p1', v)} />
-          <TextField label="Format une page" hint={DEFAULTS.validite_onepage}
+          <TextField label="Format une page" hint={indice('validite_onepage')}
             value={form.validite_onepage} onChange={v => set('validite_onepage', v)} />
       </CarteSection>
 
@@ -230,14 +228,16 @@ export default function DocumentsSection() {
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Conditions générales du devis"
             icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>} />
-          <TextField label="Titre" hint={DEFAULTS.cgv_titre}
+          <OuImprime>tous les devis, sauf un marché qui a ses propres conditions plus bas.</OuImprime>
+          <TextField label="Titre" hint={indice('cgv_titre')}
             value={form.cgv_titre} onChange={v => set('cgv_titre', v)} />
           <div>
             <span className="mb-1 block text-[12.5px] font-medium text-foreground">Puces</span>
             <p className="mb-2 text-[11px] text-muted-foreground">
               Les marqueurs <code>{'{acompte}'}</code>, <code>{'{materiel}'}</code>,
               {' '}<code>{'{solde}'}</code> et <code>{'{tva_note}'}</code> sont remplis
-              automatiquement sur le PDF.
+              automatiquement sur le PDF. <code>{'{validite_offre}'}</code> affiche la
+              date de fin de validité du devis.
             </p>
             <div className="flex flex-col gap-1.5">
               {editedBullets.map((b, i) => (
@@ -252,6 +252,12 @@ export default function DocumentsSection() {
                 </div>
               ))}
             </div>
+            {editedBullets.some(dureeFixe) && (
+              <p role="status" className="mt-2 text-[12px] text-warning">
+                Une puce écrit une durée de validité fixe : elle peut contredire la date
+                imprimée sur le devis. Mettez <code>{'{validite_offre}'}</code> à la place.
+              </p>
+            )}
             <div className="mt-2 flex gap-2">
               <Button type="button" size="sm" variant="outline" onClick={addBullet}>
                 <Plus className="size-4" aria-hidden="true" /> Ajouter une puce
@@ -269,24 +275,30 @@ export default function DocumentsSection() {
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Garanties"
             icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>} />
-          <TextField label="Titre" hint={DEFAULTS.garantie_titre}
+          <OuImprime>
+            le devis résidentiel avec étude seulement. Les autres devis reprennent les garanties
+            des fiches produits.
+          </OuImprime>
+          <TextField label="Titre" hint={indice('garantie_titre')}
             value={form.garantie_titre} onChange={v => set('garantie_titre', v)} />
-          <TextField label="Détail" hint={DEFAULTS.garantie_detail} multiline
+          <TextField label="Détail" hint={indice('garantie_detail')} multiline
             value={form.garantie_detail} onChange={v => set('garantie_detail', v)} />
-          <TextField label="Libellé performance" hint={DEFAULTS.garantie_perf_label}
-            value={form.garantie_perf_label} onChange={v => set('garantie_perf_label', v)} />
       </CarteSection>
 
       {/* Bon pour accord + tampon d'acceptation */}
       <CarteSection className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Signature & acceptation"
             icon={<><path d="M12 19l7-7 3 3-7 7-3-3z" /><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /><path d="M2 2l7.586 7.586" /></>} />
-          <TextField label="Titre « Bon pour accord »" hint={DEFAULTS.bpa_titre}
+          <OuImprime>
+            les devis commerciaux et industriels de plusieurs pages, et le devis résidentiel avec
+            étude. Le tampon, sur le devis résidentiel avec étude seulement.
+          </OuImprime>
+          <TextField label="Titre « Bon pour accord »" hint={indice('bpa_titre')}
             value={form.bpa_titre} onChange={v => set('bpa_titre', v)} />
-          <TextField label="Mention manuscrite" hint={DEFAULTS.bpa_mention} multiline
+          <TextField label="Mention manuscrite" hint={indice('bpa_mention')} multiline
             value={form.bpa_mention} onChange={v => set('bpa_mention', v)} />
           <TextField label="Libellé du tampon d’acceptation"
-            hint={DEFAULTS.acceptance_stamp}
+            hint={indice('acceptance_stamp')}
             value={form.acceptance_stamp} onChange={v => set('acceptance_stamp', v)} />
           <p className="text-[11px] text-muted-foreground">
             Le tampon n’apparaît que lorsqu’un devis est accepté (nom + date saisis).
@@ -307,8 +319,8 @@ export default function DocumentsSection() {
         </CarteSection>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="documents" />
+      {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
+        desactive={lectureEchouee} portee="documents" />}
     </>
   )
 }

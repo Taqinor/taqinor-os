@@ -87,7 +87,7 @@ function Surlignage({ valeur, jetons, projets }) {
   const morceaux = morceauxSurlignes(valeur, jetons)
   if (!morceaux.some((m) => m.jeton)) return null
   return (
-    <div className="saisie-miroir" aria-hidden="true">
+    <div className="saisie-miroir" aria-hidden="true" dir="auto">
       {morceaux.map((m, i) => (m.jeton
         ? <span key={i} className={classeJeton(m.jeton)} data-p={couleurDuJeton(m.jeton, projets) || undefined}>{m.texte}</span>
         : <span key={i}>{m.texte}</span>))}
@@ -316,6 +316,7 @@ export default function ChampSaisie({
         <Surlignage valeur={valeur} jetons={jetons} projets={projets} />
         <textarea
           className="saisie-champ"
+          dir="auto"
           aria-label="Ajouter une tâche"
           aria-invalid={erreur ? true : undefined}
           aria-describedby={erreur ? idErreur : undefined}

@@ -15,6 +15,7 @@ import BarreSelection from './BarreSelection'
 import BoutonCopilote, { PHRASE_HORS_LIGNE, PHRASE_SANS_CLE } from './BoutonCopilote'
 import FeuilleACrans, { naviguerApresFeuille } from './FeuilleACrans'
 import SelecteurProjet from './SelecteurProjet'
+import { corpsQuand, quandAffiche } from '../lib/textes'
 import SelecteurQuand from './SelecteurQuand'
 
 /* TCH45 — FeuilleACrans (crans 50 / 85 %, clavier ouvert), SelecteurProjet (« Nouveau projet »
@@ -649,6 +650,30 @@ describe('TCH45 — FeuilleACrans', () => {
   })
 })
 
+describe('C12 — changer seulement le jour garde l\'heure', () => {
+  const item = { jour_prevu: '2026-11-17', heure_debut: '11:00:00' }
+
+  it('un report ne dit rien de l\'heure au serveur, et l\'écran la garde', () => {
+    const corps = corpsQuand({ jour_prevu: '2026-11-18' })
+    expect(corps).not.toHaveProperty('heure_debut')
+    expect(quandAffiche(corps, item, '2026-11-17').heure_debut).toBe('11:00:00')
+    expect(quandAffiche(corpsQuand({ quelque_jour: true }), item, '2026-11-17').heure_debut).toBeNull()
+    expect(quandAffiche({ ...corps, heure_debut: null }, item, '2026-11-17').heure_debut).toBeNull()
+  })
+
+  it('la tuile « Aujourd\'hui » laisse tomber une heure déjà passée ; « Demain » la garde', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 17, 15, 0))
+    const onChoisir = vi.fn()
+    const valeur = { jour_prevu: '2026-11-16', moment: '', heure_debut: '11:00', quelque_jour: false }
+    render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-17" onChoisir={onChoisir} />)
+    fireEvent.click(screen.getByRole('radio', { name: /^Aujourd/ }))
+    expect(onChoisir).toHaveBeenLastCalledWith(expect.objectContaining({ jour_prevu: '2026-11-17', heure_debut: null }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Demain/ }))
+    expect(onChoisir).toHaveBeenLastCalledWith(expect.objectContaining({ jour_prevu: '2026-11-18', heure_debut: '11:00' }))
+  })
+})
+
 describe('R2-041 — SelecteurQuand : l\'heure et le jour s\'écrivent à la sortie du champ', () => {
   const valeur = { jour_prevu: '2026-11-17', moment: '', heure_debut: null, quelque_jour: false }
 
@@ -801,7 +826,20 @@ describe('R3-060 — « En attente de… » : un nom tapé n\'est jamais perdu �
     fireEvent.change(screen.getByLabelText('De qui ou de quoi ?'), { target: { value: 'Karim ' } })
     unmount()
     expect(onValider).toHaveBeenCalledTimes(1)
-    expect(onValider).toHaveBeenCalledWith('Karim')
+    expect(onValider).toHaveBeenCalledWith('Karim', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+  })
+
+  it('TT-78 — « Dans 3 jours » proposé : un samedi glisse au lundi ; une date passée ne se valide pas', () => {
+    const onValider = vi.fn()
+    render(<FeuilleAttente item={item} aujourdhui="2026-11-18" onValider={onValider} />)
+    const quand = screen.getByLabelText('Quand relancer ?')
+    expect(quand).toHaveValue('2026-11-23')
+    fireEvent.change(screen.getByLabelText('De qui ou de quoi ?'), { target: { value: 'Karim' } })
+    fireEvent.change(quand, { target: { value: '2026-11-10' } })
+    expect(screen.getByRole('button', { name: 'En attente' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Dans 3 jours' }))
+    fireEvent.click(screen.getByRole('button', { name: 'En attente' }))
+    expect(onValider).toHaveBeenCalledWith('Karim', '2026-11-23')
   })
 
   it('validée par « En attente » : rien de plus à la fermeture ; rien tapé, rien d\'écrit', () => {

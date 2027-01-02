@@ -544,7 +544,9 @@ def _fait_de_date(item, J, travailles):
     if item.statut == StatutTache.EN_ATTENTE:
         return ('en_attente', None)
     if item.type == ACTIVITE:
-        return ('activite_du_jour', None) if ech == J else None
+        if ech == J:
+            return ('activite_du_jour', None)
+        return ('activite_passee', ech) if ech is not None and ech < J else None
     if ech == J:
         return ('echeance_aujourdhui', None)
     if ech is not None and ech < J:

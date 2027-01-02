@@ -64,6 +64,8 @@ describe('XGED7 PublicDepotPage', () => {
     renderAt('/ged/depot/bad')
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(/introuvable|expiré/i))
+    // SEM-09 — et ce qu'il faut faire ensuite.
+    expect(screen.getByText("Demandez un nouveau lien à la personne qui vous l'a envoyé.")).toBeInTheDocument()
   })
 })
 
@@ -80,6 +82,9 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(await screen.findByRole('heading', { name: 'Atlas Énergie vous demande un document' })).toBeInTheDocument()
     expect(screen.getByText('PDF, JPEG, 2 Mo au plus.')).toBeInTheDocument()
     const champ = screen.getByLabelText('Fichier')
+    // SEM-08 — le bouton est le nôtre : il ouvre le champ, qui ne redit plus « No file chosen ».
+    expect(champ).toHaveClass('sr-only')
+    expect(screen.getByText('Choisir des fichiers')).toHaveAttribute('for', champ.id)
     await user.upload(champ, new File(['x'], 'contrat.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('alert')).toHaveTextContent("« contrat.docx » n'est pas accepté. Envoyez un fichier PDF, JPEG.")
@@ -149,6 +154,39 @@ beforeEach(() => {
   gedApi.getPartagePublic.mockResolvedValue({ data: INFOS })
 })
 
+describe('DT-57 — pages publiques en arabe', () => {
+  it('« العربية » passe la page de droite à gauche ; « facture-12.pdf » et les nombres gardent leur ordre', async () => {
+    gedApi.getDepotPublic.mockResolvedValue({ data: {
+      societe: 'Taqinor', message: 'Votre facture, SVP', formats: ['application/pdf'], taille_max_octets: 10485760, quota_fichiers_restant: 2 } })
+    gedApi.deposerPublique.mockResolvedValue({ data: { document: 5 } })
+    renderAt('/ged/depot/dep-1')
+    const page = await screen.findByRole('main')
+    expect(page).toHaveAttribute('dir', 'ltr')
+    await userEvent.click(screen.getByRole('button', { name: 'العربية' }))
+    expect(page).toHaveAttribute('dir', 'rtl')
+    expect(page).toHaveAttribute('lang', 'ar')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('\u2068Taqinor\u2069 تطلب منكم وثيقة')
+    expect(screen.getByText('Votre facture, SVP')).toHaveAttribute('dir', 'auto')
+    await userEvent.upload(screen.getByLabelText('الملف'), new File(['x'], 'facture-12.pdf', { type: 'application/pdf' }))
+    // Isolé : le nom se lit d'un bloc, dans son propre sens, au milieu de l'arabe.
+    expect(screen.getByText('جاهز للإرسال: \u2068facture-12.pdf\u2069')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'إرسال الملف' }))
+    expect(await screen.findByText('شكرًا! تم استلام ملفكم.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Français' }))
+    expect(screen.getByText('Merci ! Votre fichier a bien été déposé.')).toBeInTheDocument()
+  })
+
+  it('?lang=ar — un refus connu se lit en arabe, un refus inconnu en français, jamais une clé', async () => {
+    gedApi.getDepotPublic.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Ce lien de dépôt est introuvable ou a été révoqué.' } } })
+    const { unmount } = renderAt('/ged/depot/dep-1?lang=ar')
+    expect(await screen.findByRole('alert')).toHaveTextContent('رابط الإرسال هذا غير موجود أو تم إلغاؤه.')
+    unmount()
+    gedApi.getDepotPublic.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Motif jamais traduit.' } } })
+    renderAt('/ged/depot/dep-1?lang=ar')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Motif jamais traduit.')
+  })
+})
+
 describe('ASEC77 PublicPartagePage', () => {
   it('DT-16 — dit qui envoie quoi et jusqu’à quand ; le fichier ne part qu’au geste', async () => {
     const pdf = new Blob(['%PDF-'], { type: 'application/pdf' })
@@ -164,6 +202,20 @@ describe('ASEC77 PublicPartagePage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Télécharger' }))
     await waitFor(() => expect(livrer).toHaveBeenCalledWith(pdf, 'Devis villa.pdf'))
+  })
+
+  it('DT-52 — plusieurs documents : un seul, ou tous en un fichier', async () => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: { ...INFOS, nombre: 2, documents: [
+      { id: 1, nom: 'plan.pdf', mime: 'application/pdf' }, { id: 2, nom: 'toit.jpg', mime: 'image/jpeg' }] } })
+    gedApi.ouvrirPartagePublic.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    renderPartage('/ged/partage/tok-9')
+    expect(await screen.findByRole('heading', { name: '2 documents envoyés par Salma' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger toit.jpg' }))
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-9', undefined, { document: 2 }))
+    await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'toit.jpg'))
+    await userEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }))
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-9', undefined, { tout: 1 }))
+    await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'documents.zip'))
   })
 
   it('demande le mot de passe, envoyé hors de l’adresse, sans dire le nom du document', async () => {

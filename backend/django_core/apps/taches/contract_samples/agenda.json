@@ -288,7 +288,13 @@
     "capacite": {
       "minutes": 240,
       "source": "defaut"
-    }
+    },
+    "feries_manquants": [
+      {
+        "annee": 2027,
+        "manque": "mobiles"
+      }
+    ]
   },
   "nuls": [
     "jours.charge"

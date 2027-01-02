@@ -2,6 +2,9 @@
    passe en plein écran sur le fond du module ; bandeau, puis une rangée
    « étape + prochaine action » (430 px), puis « fil » + colonne de 430 px.
    Jetons --ch- seulement ; aucune couleur ni z-index en dur. */
+/* TT-75 — l'animation d'entrée finie, son `transform` s'en va : gardé, il ferait de la fiche (qui défile) le repère des
+   feuilles `position: fixed` posées dedans, et la saisie d'une tâche partait avec le défilement au téléphone. */
+.chantiers-v2.ch-fiche-dialogue[data-state='open'] { animation-fill-mode: backwards; }
 .chantiers-v2.ch-fiche-dialogue {
   inset: 0;
   width: auto;

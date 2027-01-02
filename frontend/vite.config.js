@@ -179,6 +179,12 @@ export default defineConfig({
         //     (MRY18 — les notifications RELANCE_DUE de MRY17 pointent déjà
         //     vers ce même lien ; le service worker (sw.js) navigue vers
         //     `data.link` sans changement).
+        // TT-82 — « Partager → TAQINOR » (Android) : la saisie rapide s'ouvre remplie, rien n'est créé sans un toucher
+        share_target: {
+          action: '/taches/a-trier',
+          method: 'GET',
+          params: { title: 'partage_titre', text: 'partage_texte', url: 'partage_adresse' },
+        },
         shortcuts: [
           {
             name: 'Nouveau lead',

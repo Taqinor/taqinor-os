@@ -64,3 +64,17 @@ describe('ActivitiesPanel (AERR68)', () => {
     expect(recordsApi.deleteActivity).not.toHaveBeenCalled()
   })
 })
+
+describe('ActivitiesPanel (CONC)', () => {
+  it('« Fait » sur une activité déjà faite ailleurs : refus 409 non doublé, la liste se relit', async () => {
+    recordsApi.getActivities.mockResolvedValueOnce({ data: [
+      { id: 5, done: false, state: 'planned', activity_type_nom: 'Appel', summary: 'Rappeler' },
+    ] })
+    recordsApi.getActivities.mockResolvedValueOnce({ data: [] })
+    recordsApi.markActivityDone.mockRejectedValueOnce({ response: { status: 409, data: {} } })
+    render(<ConfirmProvider><ActivitiesPanel model="crm.lead" id={1} /></ConfirmProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
+    expect(await screen.findByText('Aucune activité planifiée.')).toBeInTheDocument()
+    expect(screen.queryByText('Action impossible — réessayez.')).toBeNull()
+  })
+})

@@ -50,7 +50,7 @@ describe('TCH44 — LigneTache rend l\'ITEM du contrat', () => {
     expect(screen.getByRole('checkbox', { name: 'Marquer « Devis Settat » comme faite' })).toBeChecked()
   })
 
-  it('priorité haute = drapeau (jamais une teinte), échéance du jour = rouge, dépassée = rouge', () => {
+  it('priorité haute = drapeau (jamais une teinte), échéance du jour = rouge (le retard : TT-112)', () => {
     const urgente = { ...item(), priorite: 3, essentielle: false, echeance: AUJOURDHUI }
     const { container } = render(<LigneTache item={urgente} aujourdhui={AUJOURDHUI} />)
     expect(screen.getByRole('img', { name: 'Priorité haute' })).toBeInTheDocument()
@@ -141,6 +141,15 @@ describe('TCH44 — clavier : Tab → Actions → item (sans balayage ni glisser
     expect(onAnnonce).toHaveBeenCalledWith('Reportée à lun. 23')
   })
 
+  it('C16 — une tâche faite n\'offre « Reporter » ni au menu ni au balayage', async () => {
+    const user = userEvent.setup()
+    const { container } = monter({ item: { ...item(), statut: 'fait' }, reporterLibelle: 'lun. 23' })
+    await user.click(screen.getByRole('button', { name: 'Actions pour « Devis Settat »' }))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /^Reporter/ })).toBeNull()
+    expect(container.querySelector('.action.reporter')).toBeNull()
+  })
+
   it('le clic-droit ouvre le même menu', async () => {
     monter()
     fireEvent.contextMenu(document.querySelector('.ligne'))
@@ -186,7 +195,12 @@ describe('TCH44 — case ronde : optimiste, retour arrière si échec', () => {
   it('sélection : la case se nomme « Sélectionner : titre » et la ligne est aria-selected', async () => {
     const onBasculer = vi.fn()
     const user = userEvent.setup()
-    monter({ selection: { actif: true, selectionnee: false, onBasculer } })
+    const onOuvrir = vi.fn()
+    const { container } = monter({ selection: { actif: true, selectionnee: false, onBasculer }, onOuvrir })
+    await userEvent.click(container.querySelector('.ligne-corps-bouton')) // le nom coche aussi, sans ouvrir la fiche
+    expect(onOuvrir).not.toHaveBeenCalled()
+    expect(onBasculer).toHaveBeenCalledTimes(1)
+    onBasculer.mockClear()
     await user.click(screen.getByRole('checkbox', { name: 'Sélectionner : Devis Settat' }))
     expect(onBasculer).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('listitem')).toHaveAttribute('aria-selected', 'false')
@@ -560,7 +574,7 @@ describe('Passe visuelle n° 46 — résultats de la Recherche (mot surligné, m
 
   it('une ligne sans ces props rend exactement comme avant (balisage figé)', () => {
     const { container } = monter({ item: { ...item(), a_notes: false } }) // figé sans l'indice « note » (R2-028)
-    expect(balisage(container)).toMatchInlineSnapshot(`"<div role="list"><div class="ligne-cadre" role="listitem" data-ligne="tache:20"><div class="ligne"><button type="button" role="checkbox" aria-checked="false" aria-label="Marquer « Devis Settat » comme faite" class="case"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path></path></svg></span></button><div class="ligne-corps"><button type="button" class="ligne-corps-bouton"><span class="titre">Devis Settat</span></button><div class="meta"><span class="fort chiffres">échéance jeu. 19</span><span class="chiffres"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hourglass i i-14" aria-hidden="true"><path></path><path></path><path></path><path></path></svg><span class="sr">Durée : </span>1 h</span><span data-p="vert"><i class="point"></i><span class="projet-nom">Ventes</span></span></div></div><div class="ligne-fin"><span class="ligne-fin-masque"><span class="heure chiffres">10:00</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-star i i-16 etoile" aria-label="Essentielle" role="img"><path></path></svg></span></div><button type="button" class="ligne-actions" aria-label="Actions pour « Devis Settat »" aria-haspopup="menu" aria-expanded="false" data-state="closed"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis i" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button></div></div></div>"`)
+    expect(balisage(container)).toMatchInlineSnapshot(`"<div role="list"><div class="ligne-cadre" role="listitem" data-ligne="tache:20"><div class="ligne"><button type="button" role="checkbox" aria-checked="false" aria-label="Marquer « Devis Settat » comme faite" class="case"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path></path></svg></span></button><div class="ligne-corps"><button type="button" class="ligne-corps-bouton"><span class="titre" dir="auto">Devis Settat</span></button><div class="meta"><span class="fort chiffres">échéance jeu. 19</span><span class="meta-duree chiffres"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hourglass i i-14" aria-hidden="true"><path></path><path></path><path></path><path></path></svg><span class="sr">Durée : </span>1 h</span><span data-p="vert"><i class="point"></i><span class="projet-nom">Ventes</span></span></div></div><div class="ligne-fin"><span class="ligne-fin-masque"><span class="heure chiffres">10:00</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-star i i-16 etoile" aria-label="Essentielle" role="img"><path></path></svg></span></div><button type="button" class="ligne-actions" aria-label="Actions pour « Devis Settat »" aria-haspopup="menu" aria-expanded="false" data-state="closed"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis i" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button></div></div></div>"`)
   })
 
   it('le mot cherché est surligné dans le titre, sans tenir compte de la casse ni des accents', () => {
@@ -602,5 +616,43 @@ describe('Passe visuelle n° 46 — résultats de la Recherche (mot surligné, m
     const { container } = monter({ item: sansRien })
     expect(container.querySelector('.meta')).not.toHaveTextContent('À trier')
     expect(container.querySelector('.meta')).not.toHaveTextContent("Suggéré par l'ERP")
+  })
+})
+
+describe('TT-102 — un titre tapé en arabe se lit de droite à gauche', () => {
+  const TITRE = 'اتصل بالسيد بنعلي 0612345678'
+
+  it('le titre de la ligne porte dir="auto" ; ce que l\'écran écrit lui-même n\'en porte pas', () => {
+    const { container } = render(<LigneTache item={{ ...item(), titre: TITRE }} aujourdhui={AUJOURDHUI} />)
+    expect(container.querySelector('.titre')).toHaveAttribute('dir', 'auto')
+    expect(container.querySelector('.meta')).not.toHaveAttribute('dir')
+  })
+})
+
+describe('TT-112 — le retard se dit en mots, sans mur rouge', () => {
+  it('dix lignes en retard : dix échéances dites « dépassée le … », aucune en rouge gras', () => {
+    const { container } = render(
+      <div role="list">
+        {Array.from({ length: 10 }, (_, i) => (
+          <LigneTache key={i} item={{ ...item(), id: i + 1, echeance: '2026-11-12' }} aujourdhui={AUJOURDHUI} />
+        ))}
+      </div>,
+    )
+    expect(container.querySelectorAll('.meta .alerte')).toHaveLength(0)
+    const dites = [...container.querySelectorAll('.meta .fort')].filter((el) => el.textContent === 'échéance dépassée le 12/11')
+    expect(dites).toHaveLength(10)
+  })
+})
+
+describe('TT-78 — en attente : le jour venu, la ligne dit qui relancer', () => {
+  const enAttente = (jour_prevu) => ({ ...item(), statut: 'en_attente', en_attente_de: 'Lydec', bloquee_par: null, jour_prevu })
+
+  it('avant le jour « En attente de : … », le jour même et après « relancer … »', () => {
+    const { rerender } = monter({ item: enAttente('2026-11-18') })
+    expect(screen.getByText('En attente de : Lydec')).toBeInTheDocument()
+    rerender(<div role="list"><LigneTache item={enAttente(AUJOURDHUI)} aujourdhui={AUJOURDHUI} /></div>)
+    expect(screen.getByText('relancer Lydec')).toBeInTheDocument()
+    rerender(<div role="list"><LigneTache item={enAttente(null)} aujourdhui={AUJOURDHUI} /></div>)
+    expect(screen.getByText('En attente de : Lydec')).toBeInTheDocument()
   })
 })

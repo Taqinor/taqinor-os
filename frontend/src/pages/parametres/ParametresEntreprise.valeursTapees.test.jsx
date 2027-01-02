@@ -59,7 +59,7 @@ describe('APAR39 — valeurs tapées telles quelles', () => {
 
   it('tarif ONEE 0 : part 0, jamais 1.75', async () => {
     const { container } = rendreParametresEntreprise()
-    const onee = await ouvrirOnglet(container, 'Avancé', 'onee_tarif_kwh')
+    const onee = await ouvrirOnglet(container, 'Calculs, chantiers et champs', 'onee_tarif_kwh')
     fireEvent.change(onee, { target: { name: 'onee_tarif_kwh', value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
@@ -75,7 +75,7 @@ describe('AERR72 — la saisie d’une section autonome survit au changement d�
     const { container } = rendreParametresEntreprise()
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
     fireEvent.click(screen.getAllByRole('button', { name: 'Modèles de documents' })[0])
-    const champ = await screen.findByPlaceholderText('Validité : 30 jours')
+    const champ = await screen.findByLabelText(/^Badge \(page 1\)/)
     fireEvent.change(champ, { target: { value: 'Validité : 45 jours' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Leads' })[0])
     await waitFor(() => expect(container.querySelector('input[name="lead_sla_hours"]')).not.toBeNull())

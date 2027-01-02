@@ -99,6 +99,7 @@ GESTES_DIRECTS = {
        for m in ('patch', 'put')},
     **{(m, 'tarification/update/'): {'inclinaison_defaut_deg': 25}
        for m in ('patch', 'put')},
+    ('patch', 'envois-clients/'): {'cle': 'livraison', 'actif': False},
     ('post', 'upload-logo/'): _image,
     ('post', 'upload-signature/'): _image,
     ('delete', 'delete-logo/'):

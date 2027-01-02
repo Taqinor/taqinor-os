@@ -7,6 +7,7 @@ import { originFrom } from './origin'
 // on émet l'événement « session expirée » plutôt que de recharger durement la
 // page, ce qui préserve l'état des formulaires OCR/agent en cours.
 import { emitSessionExpired, sessionEstActive } from '../providers/session-bridge'
+import { signalerArret } from '../providers/session-bridge'
 // VX161 — refresh 401 partagé avec axios.js (une seule promesse en vol,
 // jamais un POST /token/refresh/ par requête en échec).
 import {
@@ -121,6 +122,7 @@ iaApi_instance.interceptors.response.use(
             },
           })
         }
+        if (signalerArret(errRefresh)) return Promise.reject(error)
         // Sinon : un vrai refus, la session est réellement expirée.
       }
       if (!sessionAvantRefresh && sessionEstActive()) {

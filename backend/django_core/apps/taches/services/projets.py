@@ -10,7 +10,7 @@ sélecteurs du compte (société ET propriétaire) ; un id reçu d'un autre comp
 - Une tâche ne change de jour que par `planifier()` (invariant 15) : `decaler_projet` l'appelle.
 """
 import datetime
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -46,6 +46,7 @@ MESSAGE_NOM_PRIS = 'Un projet actif porte déjà ce nom.'
 MESSAGE_REQUIS = 'Requis.'
 MESSAGE_INTROUVABLE = 'Introuvable.'
 HORIZON_OUVRES = 400
+MARGE_OUVRES = 30  # recul : le jour travaillé précédent, congés compris
 
 
 @dataclass
@@ -442,7 +443,8 @@ def _lignes_du_plan(projet, donnees, etapes, jour):
     for bloc in donnees.get('sections', ()):
         for tache in bloc.get('taches', ()):
             lignes.append({'titre': tache['titre'], 'projet_id': projet.pk, 'section_id': etapes.get(bloc.get('nom')),
-                           'jalon': bool(tache.get('jalon'))})
+                           'jalon': bool(tache.get('jalon')), 'jour_prevu': tache.get('jour_prevu'),
+                           'echeance': tache.get('echeance')})
             parents.append(tache.get('sous_taches') or [])
     quand = {'aujourdhui': jour, 'demain': jour + datetime.timedelta(days=1)}
     for action in donnees.get('actions', ()):
@@ -495,21 +497,26 @@ def _dates_du_projet(projet, sections, taches):
     return [d for d in dates if d is not None]
 
 
-def _prochain_ouvre(user, dates, delta):
-    """`prochain_ouvre(d)` : `d` s'il est travaillé, sinon le prochain jour travaillé (une seule lecture)."""
-    bas = min(dates) + datetime.timedelta(days=min(delta, 0))
+def _ouvres(user, dates, delta):
+    """`(prochain, precedent)` pour décaler `dates` de `delta` jours (une seule lecture du calendrier)."""
+    bas = min(dates) + datetime.timedelta(days=min(delta, 0) - MARGE_OUVRES)
     haut = max(dates) + datetime.timedelta(days=max(delta, 0) + HORIZON_OUVRES)
-    return _prochain_ouvre_entre(user, bas, haut)
+    return _ouvres_entre(user, bas, haut)
 
 
-def _prochain_ouvre_entre(user, bas, haut):
-    """`prochain_ouvre(d)` sur la fenêtre `[bas, haut]` (un seul calendrier lu pour tout le projet)."""
+def _ouvres_entre(user, bas, haut):
+    """`(prochain, precedent)` sur la fenêtre `[bas, haut]` : `d` s'il est travaillé, sinon le jour travaillé
+    suivant, ou précédent (`d` tel quel si la fenêtre n'en a aucun)."""
     travailles = sorted(jours_travailles_de(user, bas, haut))
 
     def prochain(jour):
-        place = bisect_right(travailles, jour - datetime.timedelta(days=1))
+        place = bisect_left(travailles, jour)
         return travailles[place] if place < len(travailles) else jour
-    return prochain
+
+    def precedent(jour):
+        place = bisect_right(travailles, jour)
+        return travailles[place - 1] if place else jour
+    return prochain, precedent
 
 
 def _appliquer_decalage(user, projet, sections, taches, changements):
@@ -573,7 +580,7 @@ def decaler_projet(user, projet_id, delta, *, apercu=True, usage='ecran'):
         dates = _dates_du_projet(projet, sections, taches)
         if not dates:
             return [], None
-        resultat = decaler(delta, jour, projet, sections, taches, _prochain_ouvre(user, dates, delta))
+        resultat = decaler(delta, jour, projet, sections, taches, *_ouvres(user, dates, delta))
         if resultat.refus:
             raise DecalageRefuse(resultat.refus, _titrer_changements(resultat.apercu, projet, sections, taches,
                                                                      usage), resultat.avant_aujourdhui)
@@ -642,7 +649,7 @@ def _plan_date(user, contenu, nom, date_lancement, champ):
             raise _hors_plage(champ)
         bas = date_lancement + datetime.timedelta(days=min(0, min(decalages)))
         haut = date_lancement + datetime.timedelta(days=max(0, max(decalages)) + HORIZON_OUVRES)
-        prochain = _prochain_ouvre_entre(user, bas, haut)
+        prochain, _ = _ouvres_entre(user, bas, haut)
     else:  # aucune date à rectifier : le calendrier n'est pas lu
         prochain = _tel_quel
     plan = instancier(contenu, nom, date_lancement, prochain)

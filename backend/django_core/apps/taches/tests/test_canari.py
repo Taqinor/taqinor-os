@@ -248,8 +248,8 @@ class _Canari(TestCase):
         cls.m = _canariser(meme._monde(compte, J))
         ecran = APIClient()
         ecran.force_authenticate(compte)
-        geste = ecran.post(f'{PREFIXE}taches/{cls.m.T3.pk}/attendre/', {'en_attente_de': f'{TACHE} attente écran'},
-                           format='json')
+        attente = {'en_attente_de': f'{TACHE} attente écran', 'relancer_le': J.isoformat()}
+        geste = ecran.post(f'{PREFIXE}taches/{cls.m.T3.pk}/attendre/', attente, format='json')
         assert geste.status_code == 200, geste.content[:300]
 
     def setUp(self):

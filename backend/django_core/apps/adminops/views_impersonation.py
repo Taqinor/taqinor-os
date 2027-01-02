@@ -52,7 +52,8 @@ def _est_administrateur(user):
     # APFS60 (D-APFS-2) — aucune branche superutilisateur : un compte rattaché
     # à SA société n'y consent qu'en Administrateur de celle-ci (``_charger``).
     return bool(getattr(user, 'is_admin_role', False)
-                or getattr(user, 'role_legacy', '') == 'admin')
+                or (getattr(user, 'role_legacy', '') == 'admin'
+                    and not getattr(user, 'est_externe', False)))
 
 
 def _journaliser(demande, user, action, detail):

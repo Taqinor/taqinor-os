@@ -17,6 +17,7 @@ import { compressPhotoForUpload } from '../preferences/prefs'
 import BoutonsPhotoFichier from '../../components/BoutonsPhotoFichier'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import useEnvois from '../../hooks/useEnvois'
+import { annoncerRetrait } from '../../hooks/usePiecesJointes'
 import { validateFiles } from '../../ui/file-utils'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import VisionneusePhoto from '../../components/VisionneusePhoto'
@@ -237,8 +238,9 @@ export default function ChantierPhotos({ installationId, installation, onChange 
     setUploadError(null)
     try {
       await recordsApi.deleteAttachment(toDelete.id)
-      load()
-      onChange?.()
+      const relire = () => { load(); onChange?.() }
+      relire()
+      annoncerRetrait({ id: toDelete.id, nom: toDelete.filename }, relire)
     } catch (err) {
       // « Annuler » du passe-outre (409 marqué) n'est pas un échec. Un refus dit sa raison ; une panne, la phrase générale.
       const refus = err?.response?.data

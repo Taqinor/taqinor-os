@@ -115,7 +115,8 @@ class FactureRecouvrementActionsMixin:
                 email_log = send_relance_email(
                     facture, niveau_nom=niveau_nom,
                     message=(note or (lvl.message if lvl is not None else '')),
-                    user=request.user, attach_pdf=True)  # AARG62
+                    user=request.user, attach_pdf=True,  # AARG62
+                    request=request)
                 email_log_id = email_log.id
                 from apps.ventes.scheduled import _email_parti
                 if not _email_parti(email_log):  # AARG69 : niveau non consommé
@@ -144,7 +145,7 @@ class FactureRecouvrementActionsMixin:
         Contrat : ``contract_samples/facture_relance_apercu.json``."""
         from apps.facturation.recouvrement import apercu_relance
         facture = self.get_object()
-        return Response(apercu_relance(facture))
+        return Response(apercu_relance(facture, request))
 
     # ENF11 (nocturne 15/10) — hors du détail, les blocs de vente (VNT91) ne
     # sont pas servis : la réponse est celle de la LISTE (schéma sans eux).

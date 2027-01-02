@@ -19,8 +19,9 @@ import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from
 import {
   MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, etatFile, garderLaMienne, prendreLAutre, rejouerFile, useVersionFile,
 } from '../horsligne/captureQueue'
-import { heureDuConflit } from '../lib/textes'
+import { heureDuConflit, lirePartage } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
+import { lettreCoupee, raccourcisLettre } from '../lib/clavierListe'
 
 /* ============================================================================
    TCH43 — LA coquille de l'app Tâches : UNE seule, montée par chaque page de
@@ -70,7 +71,7 @@ const TOUCHES = [
   ['c t', 'Créer une tâche'], ['g j', "Aujourd'hui"], ['n', 'Ajouter ici'], ['/', 'Chercher'],
   ['Espace', 'Fait', [...LISTES, 'recherche']],
   ['e', 'Renommer', [...LISTES, 'a-trier', 'recherche']], ['d', 'Quand', [...LISTES, 'a-trier']],
-  ['m', 'Changer de projet', [...LISTES, 'a-trier']], ['x', 'Sélectionner', ['aujourdhui']],
+  ['m', 'Changer de projet', [...LISTES, 'a-trier']], ['x', 'Sélectionner', [...LISTES, 'a-trier']],
   ['h', 'Heure', [...LISTES, 'a-trier', 'recherche']], ['*', 'Essentiel', LISTES],
   ['Alt+↑/↓', 'Réorganiser', LISTES],
   ['Maj+↓', '+15 min (tâche posée)', ['agenda']],
@@ -78,7 +79,8 @@ const TOUCHES = [
 ]
 
 function AideTouches({ ecran }) {
-  const visibles = TOUCHES.filter(([, , ecrans]) => !ecrans || ecrans.includes(ecran))
+  const lettres = raccourcisLettre() // TT-95 — coupées : l'aide ne les montre plus
+  const visibles = TOUCHES.filter(([touche, , ecrans]) => (!ecrans || ecrans.includes(ecran)) && (lettres || !/^[a-z]( \/ [a-z])?$/.test(touche)))
   return (
     // focus initial sur la liste : au bureau, la poignée (premier focalisable de la feuille) est masquée et ne prend
     // pas le focus — sans lui, Échap (écouté par la feuille) ne fermait pas l'aide
@@ -282,7 +284,7 @@ export function SaisieBureau({ onClick }) {
       <button type="button" className="saisie-bureau bureau-seul" onClick={onClick}>
         <Plus className="i" aria-hidden="true" />
         Ajouter une tâche
-        <kbd aria-hidden="true">n</kbd>
+        {raccourcisLettre() ? <kbd aria-hidden="true">n</kbd> : null}
       </button>
       <div className="saisie-ancre bureau-seul" />
     </>
@@ -316,6 +318,21 @@ function LignesRefusees({ ops }) {
  * `largeur` (R3-082, M3) : `"pleine"` pose `data-largeur="pleine"` — le contenu prend toute la largeur utile au bureau
  * (agenda, tableau, chronologie, Planifier) ; l'en-tête reste sur sa bande de 1 320 px (base.css).
  */
+/** TT-82 — le partage du téléphone arrive dans l'adresse : la saisie s'ouvre remplie (jamais de création d'office) et
+ *  l'adresse est nettoyée, pour qu'un rechargement ne le rejoue pas. Après les écouteurs de la saisie. */
+function usePartageRecu(params, setParams, etatLieu) {
+  const recu = useRef('')
+  useEffect(() => {
+    const partage = lirePartage(params)
+    if (!partage || recu.current === params.toString()) return
+    recu.current = params.toString()
+    const suite = new URLSearchParams(params)
+    ;['partage_titre', 'partage_texte', 'partage_adresse'].forEach((cle) => suite.delete(cle))
+    setParams(suite, { replace: true, state: etatLieu })
+    window.dispatchEvent(new CustomEvent(EVENEMENT_SAISIR, { detail: { partage } }))
+  }, [params, setParams, etatLieu])
+}
+
 export default function CoquilleTaches({
   ecran, titre, sousTitre = null, actionsEcran = [], derniereSynchro = null,
   feuille = null, selecteurProjet = null, selection = null, copilote = {}, conflit = null, contexteSaisie = null,
@@ -403,13 +420,14 @@ export default function CoquilleTaches({
     window.addEventListener(EVENEMENT_SAISIR, ouvrirSaisie)
     return () => window.removeEventListener(EVENEMENT_SAISIR, ouvrirSaisie)
   }, [ouvrirSaisie])
+  usePartageRecu(params, setParams, etatLieu)
 
   // Touche `n` « Ajouter ici » (textes.md §2.1) : la saisie, avec le contexte de l'écran. Jamais dans un champ ni
   // sous une feuille MODALE ; le panneau de la fiche et la saisie en place (non modaux, la liste reste à la main) ne
   // la bloquent pas. Elle n'écrit rien (aucun raccourci destructif).
   useEffect(() => {
     const surTouche = (e) => {
-      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || lettreCoupee(e)) return
       if (e.target?.closest?.(`input, textarea, select, [contenteditable="true"], ${MODALE}`)) return
       if (document.querySelector(MODALE)) return
       e.preventDefault()

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight, Star, TriangleAlert } from 'lucide-react'
 import { deciderRevue, lireRevue, lireVueProjet } from '../../api/tachesApi'
@@ -6,7 +6,9 @@ import { frenchError } from '../../lib/frenchError'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { avancementDe, echeanceProjet } from '../../features/taches/projets/LigneProjet'
 import { annoncer } from '../../features/taches/lib/gestes'
-import { accord, aujourdhuiIso } from '../../features/taches/lib/textes'
+import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { useEnLigne } from '../../features/taches/lib/enLigne'
+import { accord, useJourCourant } from '../../features/taches/lib/textes'
 
 /* ============================================================================
    TCH93 — Écran Revue de la semaine (`/taches/revue`). Maquette : docs/taches/maquettes/revue-semaine.html.
@@ -35,17 +37,20 @@ function routePlanifierDepuisRevue(aujourdhui) {
 function ChoixAction({ projetId, valeur, onChoisir }) {
   const [taches, setTaches] = useState(null)
   const [erreur, setErreur] = useState('')
+  const [essai, setEssai] = useState(0)
+  const enLigne = useEnLigne()
   useEffect(() => {
     let vivant = true
-    lireVueProjet(projetId, { vue: 'liste' })
+    lireVueProjet(projetId, { vue: 'liste' }, { suppressErrorToast: true })
       .then(({ data }) => {
         if (!vivant) return
+        setErreur('')
         const toutes = [...(data.sections ?? []).flatMap((s) => s.taches ?? []), ...(data.sans_section ?? [])]
         setTaches(toutes.filter((t) => t.statut !== 'fait'))
       })
       .catch((err) => { if (vivant) setErreur(frenchError(err, 'Les tâches du projet n\'ont pas pu être lues. Réessaie.')) })
     return () => { vivant = false }
-  }, [projetId])
+  }, [projetId, essai])
   return (
     <div className="ep-groupe">
       <label className="ep-etiquette" htmlFor="rv-action">Prochaine action</label>
@@ -53,7 +58,9 @@ function ChoixAction({ projetId, valeur, onChoisir }) {
         <option value="">Choisir une tâche</option>
         {(taches ?? []).map((t) => <option key={t.id} value={t.id}>{t.titre}</option>)}
       </select>
-      {erreur ? <p className="ep-erreur" role="alert">{erreur}</p> : null}
+      {/* TT-59 — en ligne : le bandeau « Pas à jour · Réessayer » ; hors ligne : la phrase */}
+      {erreur && enLigne ? <BandeauPasAJour onReessayer={() => setEssai((n) => n + 1)} /> : null}
+      {erreur && !enLigne ? <p className="ep-erreur" role="alert">{erreur}</p> : null}
     </div>
   )
 }
@@ -165,7 +172,7 @@ function Carte({ carte, index, total, aujourdhui, intention, focusId, onFocus, o
 
 export default function Revue() {
   const navigate = useNavigate()
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const [revue, setRevue] = useState(null)
   // R2-068 — où en est la revue : la décision de chaque projet cette semaine (servie, puis écrite au fil du parcours) ;
   // la carte montrée est la première non décidée (reprise après une interruption) ; UNE intention, en tête
@@ -176,6 +183,7 @@ export default function Revue() {
   const [occupe, setOccupe] = useState(false)
   const [erreurs, setErreurs] = useState({})
   const [erreur, setErreur] = useState('')
+  const enLigne = useEnLigne()
   // R3-090 — une carte rouverte depuis le résumé : sa décision écrite, on revient au résumé (pas à la carte suivante)
   const [retouche, setRetouche] = useState(false)
 
@@ -229,7 +237,8 @@ export default function Revue() {
   const fini = revue && index >= cartes.length
   return (
     <CoquilleTaches ecran="revue" titre="Revue de la semaine">
-      {erreur ? <p className="ep-alerte-ligne" role="alert">{erreur}</p> : null}
+      {erreur && enLigne ? <BandeauPasAJour onReessayer={lire} /> : null}
+      {erreur && !enLigne ? <p className="ep-alerte-ligne" role="alert">{erreur}</p> : null}
       {revue ? (
         <p className="ep-constat chiffres">{revue.semaine_courte ? SEMAINE_COURTE : (revue.bilan_semaine?.texte ?? '')}</p>
       ) : null}

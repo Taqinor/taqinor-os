@@ -68,8 +68,12 @@ test.describe('VX69: écrans ERP supportent 150 % et 200 % de zoom', () => {
   test('un bouton primaire reste cliquable à 200 % sur /parametres', async ({ page }) => {
     await page.setViewportSize(reflowViewport(2))
     await page.goto('/parametres')
+    // TP-38 — « Enregistrer » n'apparaît qu'après un changement.
+    const nom = page.locator('input[name="nom"]')
+    await expect(nom).toBeVisible({ timeout: 20_000 })
+    await nom.fill(`${await nom.inputValue()} `)
     const save = page.getByRole('button', { name: 'Enregistrer' })
-    await expect(save).toBeVisible({ timeout: 20_000 })
+    await expect(save).toBeVisible()
     await save.scrollIntoViewIfNeeded()
     await expect(save).toBeEnabled()
   })

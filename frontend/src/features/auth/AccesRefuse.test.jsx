@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import api from '../../api/axios'
+import MesDroits from '../../pages/admin/MesDroits'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+import AccesRefuse from './AccesRefuse'
+
+const TECHNICIEN = { role: 'normal', role_nom: 'Technicien', permissions: ['sav_voir', 'sav_gerer', 'stock_voir'] }
+
+describe('Ce qu’un rôle ne peut pas ouvrir', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('TR-59 : nomme le droit qui manque, qui peut l’ouvrir, et offre un retour', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [{ nom: 'Nadia Essai', role: 'Directeur' }] })
+    renderAvecAuth(<AccesRefuse />, TECHNICIEN, { adresse: '/403?droit=ventes_voir' })
+    expect(screen.getByText('Voir les devis et les factures')).toBeInTheDocument()
+    expect(screen.getByText('Technicien')).toBeInTheDocument()
+    expect(await screen.findByText('Nadia Essai')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Retour à l\'accueil' })).toHaveAttribute('href', '/')
+  })
+
+  it('TR-59 : sans droit nommé, ou sans la liste, la page reste juste', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error('panne'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderAvecAuth(<AccesRefuse />, TECHNICIEN, { adresse: '/403' })
+    expect(await screen.findByText(/réservée aux responsables/)).toBeInTheDocument()
+    expect(screen.queryByText(/Il vous manque/)).toBeNull()
+    expect(screen.queryByText('Qui peut vous l\'ouvrir')).toBeNull()
+  })
+
+  it('TR-62 : « Mes droits » dit oui ou non, et la cause', async () => {
+    const user = userEvent.setup()
+    renderAvecAuth(<MesDroits />, TECHNICIEN, { adresse: '/mes-droits' })
+    expect(screen.getByText(/Tout vient du rôle/)).toHaveTextContent('Technicien')
+    await user.type(screen.getByLabelText('Chercher un droit'), 'tickets')
+    const reponse = (nom) => screen.getByText(nom, { selector: 'p > span' })
+    expect(reponse(/Traiter les tickets/)).toHaveTextContent(/^Oui/)
+    expect(reponse(/Exporter les tickets/)).toHaveTextContent(/^Non/)
+  })
+})

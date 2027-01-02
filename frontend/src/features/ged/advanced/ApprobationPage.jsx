@@ -107,7 +107,7 @@ export default function ApprobationPage() {
       cell: (v) => <StatutApprobation status={v} />,
     },
     {
-      id: 'created_at', header: 'Demandée le', width: 150, align: 'right',
+      id: 'created_at', header: 'Demandée le', width: 150,
       accessor: (r) => r.created_at,
       cell: (v) => formatDateTime(v),
     },
@@ -123,7 +123,7 @@ export default function ApprobationPage() {
       cell: (v) => <StatutSignature status={v} />,
     },
     {
-      id: 'date_demande', header: 'Demandée le', width: 150, align: 'right',
+      id: 'date_demande', header: 'Demandée le', width: 150,
       accessor: (r) => r.date_demande,
       cell: (v) => formatDateTime(v),
     },
@@ -152,7 +152,7 @@ export default function ApprobationPage() {
     { id: 'refuses', header: 'Refusés', width: 90, align: 'right', accessor: (r) => r.nb_refuses },
     { id: 'erreurs', header: 'Erreurs', width: 90, align: 'right', accessor: (r) => r.nb_erreurs },
     {
-      id: 'created_at', header: 'Créé le', width: 150, align: 'right',
+      id: 'created_at', header: 'Créé le', width: 150,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])

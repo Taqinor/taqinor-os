@@ -13,17 +13,18 @@ portes (§1.8) : `rapide` lit tout, `capture` ne lit que sept types et un projet
 EXISTANT.
 """
 import re
-from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+import unicodedata
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, time, timedelta
 
 from apps.taches.choix import AlerteSaisie, Frequence, ModeRecurrence
 from apps.taches.moteur.recurrence import (
     RegleRecurrencePure, libelle_regle, premiere_occurrence)
 from apps.taches.saisie.grammaire import (
-    CONVERTISSEURS, JOURS_SEMAINE, MOTIFS, TYPES_CAPTURE, Candidat, ContexteSaisie, Lu, Motif,
-    _heure_apres, candidats, choisir, composer_echeances, filtrer_contexte, libelle_jour,
-    masquer_guillemets, moment_de)
-from apps.taches.saisie.normalisation import cle_nom
+    _ALT_NOMBRES_LETTRES, CONVERTISSEURS, JOURS_SEMAINE, MOTIFS, TYPES_CAPTURE, Candidat, ContexteSaisie,
+    HeureLue, Lu, Motif, _heure_apres, _nombre_ecrit, candidats, choisir, composer_echeances, filtrer_contexte,
+    libelle_jour, masquer_guillemets, moment_de)
+from apps.taches.saisie.normalisation import cle_nom, normaliser
 
 TITRE_MAX = 280
 MESSAGE_TITRE_VIDE = 'Le titre est vide une fois la date et le projet retirés.'
@@ -265,6 +266,9 @@ MOTIFS_ANALYSEUR = (
     _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:mois|months?)'
        r'(?:\s+(?:le|on\s+the|on|the)\s+(?P<j>\d{1,2}|dernier|last)(?:er|st|nd|rd|th)?)?(?!\w)'
        + _AF, 'rec_mensuel'),
+    # le quantième écrit avant : « le 1er de chaque mois », « on the 1st of every month »
+    _m('recurrence', rf'(?<!\w)(?:(?:on\s+)?the|le)\s+(?P<j>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?:de|of)\s+{_EV}\s+'
+       r'(?:(?P<n>\d+)\s+)?(?:mois|months?)(?!\w)' + _AF, 'rec_mensuel'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+(?:annee|an)|tous\s+les\s+(?:(?P<n>\d+)\s+)?ans)(?!\w)'
        + _AF, 'rec_annuel'),
     _m('recurrence', r'(?<!\w)every(?P<bang>!)?\s+(?:(?P<n>\d+)\s+)?years?(?!\w)' + _AF,
@@ -280,6 +284,59 @@ REGISTRE = {**CONVERTISSEURS, **CONVERTISSEURS_ANALYSEUR}
 _DECLENCHEUR_RAPPEL = re.compile(r'(?<!\w)(?:rappelle-moi|rappel|remind\s+me|remind)\s+')
 
 
+# Rappel relatif à l'heure de la tâche : « rappel 15 min avant » ; « rappelle-moi » seul en fin de ligne, ou
+# « rappelle-moi de X » en tête, valent un délai nul. Sans heure de tâche, rien n'est lu.
+_RAPPEL_AVANT = re.compile(
+    r'(?<!\w)(?:avec\s+(?:un\s+)?)?(?:rappelle-moi|rappel|remind\s+me|remind)\s+'
+    rf'(?P<n>\d+|{_ALT_NOMBRES_LETTRES})\s*(?P<u>minutes?|mins?|mn|heures?|h)(?:\s*(?P<mm>\d{{2}}))?\s+avant(?!\w)')
+_RAPPEL_NU = re.compile(
+    r"^\s*(?:rappelle-moi|remind\s+me)\s+(?:de\s+(?!\d)|d'(?!ici))(?=\w)"
+    r"|(?<!\w)(?:rappelle-moi|remind\s+me)(?=[\s.!?]*$)")
+_SUITE_DE = re.compile(r"\s+(?:de\s+(?!\d)|d'(?!ici))(?=\w)")
+# « rappelle-moi la veille [à 18h] », « rappel 2 jours avant » : des jours entiers avant celui de la tâche.
+_RAPPEL_JOURS = re.compile(
+    r'(?<!\w)(?:avec\s+(?:un\s+)?)?(?:rappelle-moi|rappel|remind\s+me|remind)\s+'
+    r'(?:(?P<veille>la\s+veille|the\s+day\s+before)|'
+    rf'(?P<n>\d|{_ALT_NOMBRES_LETTRES})\s*(?:jours?|days?)\s+(?:avant|before))(?!\w)')
+DELAI_RAPPEL_MAX = 6 * 24 * 60  # au-delà, l'ancre (−7 jours) ne le porte plus
+HEURE_RAPPEL_JOURS = '09:00'  # ni la tâche ni le rappel n'a d'heure : celle que la fiche propose
+
+
+@dataclass(frozen=True)
+class RappelRelatif:
+    minutes: int = 0
+    jours: int = 0
+    heure: str = ''
+
+
+def _est_relatif(c):
+    return c.type == 'rappel' and isinstance(c.valeur[1], RappelRelatif)
+
+
+def _rappels_relatifs(masque):
+    lus = []
+    for m in _RAPPEL_AVANT.finditer(masque):
+        en_heures = m.group('u').startswith('h')
+        if m.group('mm') and not en_heures:
+            continue
+        delai = _nombre_ecrit(m.group('n')) * (60 if en_heures else 1) + int(m.group('mm') or 0)
+        if delai <= DELAI_RAPPEL_MAX:
+            lus.append(Candidat(m.start(), m.end(), 'rappel', (None, RappelRelatif(delai))))
+    return lus
+
+
+def _rappels_en_jours(masque, bases):
+    lus, heures = [], [c for c in bases if c.type == 'heure']
+    for m in _RAPPEL_JOURS.finditer(masque):
+        jours = 1 if m.group('veille') else _nombre_ecrit(m.group('n'))
+        if not 1 <= jours <= 6:
+            continue
+        heure = _heure_apres(masque, m.end(), heures)
+        lus.append(Candidat(m.start(), heure.fin if heure else m.end(), 'rappel',
+                            (None, RappelRelatif(jours=jours, heure=_hhmm(heure.valeur.en_time()) if heure else ''))))
+    return lus
+
+
 def _rappel_depuis(m, masque, bases):
     pos = m.end()
     heures = [c for c in bases if c.type == 'heure']
@@ -293,14 +350,21 @@ def _rappel_depuis(m, masque, bases):
         heure = next((c for c in heures if c.debut == pos), None)
     if heure is None:
         return None
-    return Candidat(m.start(), heure.fin, 'rappel',
+    fin = heure.fin
+    if m.group().startswith(('rappelle', 'remind me')) and not masque[:m.start()].strip():
+        suite = _SUITE_DE.match(masque, fin)  # « rappelle-moi à 11h de rappeler X » : le « de » part avec
+        fin = suite.end() if suite else fin
+    return Candidat(m.start(), fin, 'rappel',
                     (jour.valeur if jour else None, heure.valeur), alertes=alertes)
 
 
 def composer_rappels(masque, bases):
-    """« rappel / rappelle-moi / remind [me] » + [jour] + heure → un jeton `rappel`."""
+    """« rappel / rappelle-moi / remind [me] » + [jour] + heure, ou + délai « avant » → un jeton `rappel`."""
     trouves = (_rappel_depuis(m, masque, bases) for m in _DECLENCHEUR_RAPPEL.finditer(masque))
-    return [c for c in trouves if c is not None]
+    dits = [c for c in trouves if c is not None] + _rappels_relatifs(masque) + _rappels_en_jours(masque, bases)
+    if dits:
+        return dits
+    return [Candidat(m.start(), m.end(), 'rappel', (None, RappelRelatif())) for m in _RAPPEL_NU.finditer(masque)]
 
 
 # ------------------------------------------------------- « projet <nom> » en tête
@@ -366,6 +430,22 @@ def projets_nommes_en_entier(masque, texte, ctx):
     return trouves
 
 
+# ------------------------------------------- départ d'une série (ATCH35)
+
+_PREFIXE_DEPART = re.compile(
+    r'(?<!\w)(?:a\s+partir\s+(?:du|de)|des|from|starting(?:\s+(?:on|from))?)\s+$')
+_QUANTIEME_ECRIT = re.compile(r'(?<!\w)(?:le|on|the)\s+(?:\d|dernier|last)')
+
+
+def _avec_prefixe_depart(cands, masque):
+    """« à partir du / de, dès (le), from, starting » collé devant une date part avec elle."""
+    lus = []
+    for c in cands:
+        m = _PREFIXE_DEPART.search(masque, 0, c.debut) if c.type == 'jour' else None
+        lus.append(c if m is None else replace(c, debut=m.start()))
+    return lus
+
+
 # --------------------------------------------------------------------- lecture
 
 def types_permis(porte):
@@ -381,12 +461,45 @@ def retirer_ignores(cands, ignorer, texte):
     return [c for c in cands if (c.type, texte[c.debut:c.fin]) not in refus]
 
 
+def _heures_qualifiees(masque, bases):
+    """ATCH34 — « 9h du soir », « 9h ce soir » : échéance et rappel lisent l'heure avec son moment,
+    comme l'heure de début."""
+    liants = ('du ', 'de ', "d'", 'ce ', 'cet ')
+    moments = [m for m in bases if m.type == 'moment' and masque.startswith(liants, m.debut)]
+    lues = []
+    for c in bases:
+        m = next((m for m in moments if c.type == 'heure' and c.fin < m.debut
+                  and masque[c.fin:m.debut].isspace()), None)
+        if m is not None:
+            t = _heure_avec_moment(c.valeur, m.valeur)
+            c = replace(c, fin=m.fin, valeur=HeureLue(t.hour, t.minute, explicite=True))
+        lues.append(c)
+    return lues
+
+
 def _composes(masque, texte, bases, ctx):
     """Jetons composés de plusieurs candidats : échéance, et rappel (hors capture)."""
-    composes = composer_echeances(masque, bases)
-    if ctx.porte != 'capture':
-        composes += composer_rappels(masque, bases)
-    return retirer_ignores(composes, ctx.ignorer, texte)
+    bases = _heures_qualifiees(masque, bases)
+    rappels = composer_rappels(masque, bases)
+    if ctx.porte == 'capture':  # pas de rappel : un « … avant » reste du texte, jamais une durée
+        rappels = [c for c in rappels if _est_relatif(c)]
+    return retirer_ignores(composer_echeances(masque, bases) + rappels, ctx.ignorer, texte)
+
+
+def _sans_repere(c, retenus, ctx):
+    """Un rappel relatif sans rien à quoi s'accrocher : une heure de tâche, ou un jour s'il se compte en jours."""
+    reperes = {'jour', 'heure', 'echeance', 'recurrence'} if c.valeur[1].jours else {'heure'}
+    return ctx.porte == 'capture' or not any(r.type in reperes for r in retenus)
+
+
+def _choisir(bases, composes, ctx):
+    """`choisir` ; un rappel relatif sans repère n'est pas inventé : ses mots restent tous dans le titre."""
+    retenus, doubles = choisir(bases + composes)
+    refuses = [c for c in retenus if _est_relatif(c) and _sans_repere(c, retenus, ctx)]
+    if not refuses:
+        return retenus, doubles
+    return choisir([c for c in bases + composes
+                    if not any(c.debut < r.fin and r.debut < c.fin for r in refuses)])
 
 
 def lire(texte, ctx):
@@ -398,8 +511,10 @@ def lire(texte, ctx):
         en_tete = projet_en_tete(masque, texte, ctx)
         bases += [en_tete] if en_tete is not None else []
     bases += projets_nommes_en_entier(masque, texte, ctx)
+    if any(c.type == 'recurrence' for c in retirer_ignores(bases, ctx.ignorer, texte)):
+        bases = _avec_prefixe_depart(bases, masque)
     bases = filtrer_contexte(retirer_ignores(bases, ctx.ignorer, texte), masque)
-    retenus, doubles = choisir(bases + _composes(masque, texte, bases, ctx))
+    retenus, doubles = _choisir(bases, _composes(masque, texte, bases, ctx), ctx)
     alertes = list(rejets) + doubles
     for c in retenus:
         alertes.extend(c.alertes)
@@ -432,14 +547,19 @@ def _poser_recurrence(champs, alertes, par_type, ctx):
 
 def _poser_jour(champs, alertes, par_type, ctx):
     jour = par_type.get('jour')
-    if jour is not None:
+    if jour is not None and 'recurrence' not in champs:  # sinon il est le départ de la série
         champs['jour_prevu'] = jour.valeur.isoformat()
+
+
+def _nuit_qui_suit(heure, moment):
+    """« ce soir à 1h » : de 0 à 4 h après « soir », c'est la nuit qui suit (sauf am/pm écrit)."""
+    return moment is not None and moment[0] == 'soir' and heure.h <= 4 and not heure.explicite
 
 
 def _heure_avec_moment(heure, moment):
     """« ce soir 9h » : un moment après-midi/soir ajoute 12 h à une heure 1-11 (§1.4)."""
     if (moment is not None and moment[0] in ('apres_midi', 'soir') and 1 <= heure.h <= 11
-            and not heure.explicite):
+            and not heure.explicite and not _nuit_qui_suit(heure, moment)):
         return heure.en_time(12)
     return heure.en_time()
 
@@ -465,7 +585,11 @@ def _poser_heure_moment(champs, alertes, par_type, ctx):
     t = _heure_avec_moment(heure.valeur, cle_moment)
     champs['heure_debut'] = _hhmm(t)
     champs['moment'] = moment_de(t)
-    if 'jour_prevu' not in champs:
+    if _nuit_qui_suit(heure.valeur, cle_moment) and 'recurrence' not in champs:
+        pose = champs.get('jour_prevu')
+        jour = date.fromisoformat(pose) if pose else ctx.aujourdhui
+        champs['jour_prevu'] = (jour + timedelta(days=1)).isoformat()
+    elif 'jour_prevu' not in champs:
         champs['jour_prevu'] = _jour_de_l_heure(t, cle_moment, ctx, alertes).isoformat()
     elif champs['jour_prevu'] == ctx.aujourdhui.isoformat() and _passee(t, ctx):
         alertes.append(AlerteSaisie.HEURE_PASSEE.value)
@@ -495,12 +619,43 @@ def _poser_priorite(champs, alertes, par_type, ctx):
     champs['priorite'] = priorite.valeur if priorite is not None else 0
 
 
+def _poser_rappel_relatif(champs, relatif):
+    """L'heure de la tâche moins le délai, ancré au jour de la tâche (la veille si l'on passe minuit) ; en jours :
+    l'heure dite, sinon celle de la tâche, sinon 09:00, avant le jour prévu ou, à défaut, l'échéance."""
+    delai = relatif.minutes
+    if relatif.jours:
+        ancre = next((a for a in ('jour_prevu', 'echeance') if a in champs), None)
+        if ancre:
+            heure = relatif.heure or champs.get('heure_debut') or HEURE_RAPPEL_JOURS
+            champs['rappel'] = {'ancre': ancre, 'decalage_jours': -relatif.jours, 'heure': heure}
+        return
+    if 'jour_prevu' not in champs or 'heure_debut' not in champs:
+        return
+    base = date.fromisoformat(champs['jour_prevu'])
+    quand = datetime.combine(base, time.fromisoformat(champs['heure_debut'])) - timedelta(minutes=delai)
+    champs['rappel'] = {'ancre': 'jour_prevu', 'decalage_jours': (quand.date() - base).days, 'heure': _hhmm(quand)}
+
+
+def _montrer_rappel(c, champs):
+    """La puce d'un rappel relatif dit l'heure calculée (et le jour, si c'est un jour d'avant)."""
+    rappel = champs.get('rappel')
+    if not _est_relatif(c) or rappel is None:
+        return c
+    decalage = rappel['decalage_jours']
+    jour = date.fromisoformat(champs[rappel['ancre']]) + timedelta(days=decalage) if decalage else None
+    t = time.fromisoformat(rappel['heure'])
+    return replace(c, valeur=(jour, HeureLue(t.hour, t.minute)))
+
+
 def _poser_rappel(champs, alertes, par_type, ctx):
     """§1.6.5 : date propre, sinon ancré sur `jour_prevu`, sinon J ou J+1 (et pose `jour_prevu`)."""
     rappel = par_type.get('rappel')
     if rappel is None:
         return
     jour, heure = rappel.valeur
+    if isinstance(heure, RappelRelatif):
+        _poser_rappel_relatif(champs, heure)
+        return
     t = _hhmm(heure.en_time())
     if jour is None and 'jour_prevu' in champs:
         champs['rappel'] = {'ancre': 'jour_prevu', 'decalage_jours': 0, 'heure': t}
@@ -560,20 +715,35 @@ POSEURS = (
     _poser_quelque_jour)
 
 
-def _ecarter_jours_si_recurrence(retenus, alertes):
-    """La récurrence prime : un jeton `jour` reste du texte, avec `deux_jour` (§1.6.1)."""
-    if not any(c.type == 'recurrence' for c in retenus):
+def _partir_du_jour_dit(retenus, alertes, ctx, texte):
+    """§1.6.1 — la date dite avec une récurrence est le départ de la série ; passée, elle reste du texte."""
+    rec = next((c for c in retenus if c.type == 'recurrence'), None)
+    jour = next((c for c in retenus if c.type == 'jour'), None)
+    if rec is None or jour is None:
         return retenus
-    jours = [c for c in retenus if c.type == 'jour']
-    if jours:
+    if jour.valeur < ctx.aujourdhui:
         alertes.append('deux_jour')
-    return [c for c in retenus if c.type != 'jour']
+        return [c for c in retenus if c is not jour]
+    regle = _regle_au_depart(rec.valeur, jour.valeur, normaliser(texte[rec.debut:rec.fin]))
+    depart = replace(rec, valeur=regle, libelle=libelle_regle(regle))
+    return [depart if c is rec else c for c in retenus]
 
 
-def assembler(retenus, ctx):
+def _regle_au_depart(regle, jour, source):
+    """Ce que la phrase ne dit pas (jour de semaine, quantième) vient de la date de départ."""
+    champs = {'date_debut': jour}
+    if regle.frequence == Frequence.HEBDO.value and '1' not in _masque_jours(source):
+        champs['jours_semaine'] = ''.join('1' if i == jour.weekday() else '0' for i in range(7))
+    mensuel_au_quantieme = regle.frequence == Frequence.MENSUEL.value and (regle.jour_du_mois or 0) > 0
+    if mensuel_au_quantieme and not _QUANTIEME_ECRIT.search(source):
+        champs['jour_du_mois'] = jour.day
+    return replace(regle, **champs)
+
+
+def assembler(retenus, ctx, texte):
     """Dérivations de §1.6 dans l'ordre : `(retenus, champs, alertes)` finaux."""
     alertes = []
-    retenus = _ecarter_jours_si_recurrence(retenus, alertes)
+    retenus = _partir_du_jour_dit(retenus, alertes, ctx, texte)
     par_type = {}
     for c in retenus:
         par_type.setdefault(c.type, c)
@@ -581,6 +751,7 @@ def assembler(retenus, ctx):
     champs = {}
     for poseur in POSEURS:
         poseur(champs, alertes, par_type, ctx)
+    retenus = [_montrer_rappel(c, champs) for c in retenus]
     return retenus, champs, alertes
 
 
@@ -592,11 +763,11 @@ def _valeur_echeance(valeur):
             'heure': _hhmm(heure.en_time()) if heure else None}
 
 
-def _libelle_echeance(valeur):
+def _libelle_echeance(valeur, aujourdhui):
     jour, heure = valeur
     morceaux = ['échéance']
     if jour is not None:
-        morceaux.append(libelle_jour(jour))
+        morceaux.append(libelle_jour(jour, aujourdhui))
     if heure is not None:
         morceaux.append(('· ' if jour is not None else '') + _hhmm(heure.en_time()))
     return ' '.join(morceaux)
@@ -607,9 +778,9 @@ def _valeur_rappel(valeur):
     return {'jour': jour.isoformat() if jour else None, 'heure': _hhmm(heure.en_time())}
 
 
-def _libelle_rappel(valeur):
+def _libelle_rappel(valeur, aujourdhui):
     jour, heure = valeur
-    return ' '.join(['Rappel'] + ([libelle_jour(jour)] if jour else []) + [_hhmm(heure.en_time())])
+    return ' '.join(['Rappel'] + ([libelle_jour(jour, aujourdhui)] if jour else []) + [_hhmm(heure.en_time())])
 
 
 _VALEURS_PUBLIQUES = {
@@ -623,22 +794,32 @@ _VALEURS_PUBLIQUES = {
 _LIBELLES_CALCULES = {'echeance': _libelle_echeance, 'rappel': _libelle_rappel}
 
 
-def jeton_public(c, texte):
+def jeton_public(c, texte, aujourdhui):
     """Jeton tel que l'API le montre : type, source, positions, valeur sérialisable, libellé."""
     valeur = _VALEURS_PUBLIQUES.get(c.type, lambda v: v)(c.valeur)
-    libelle = _LIBELLES_CALCULES.get(c.type, lambda v: c.libelle)(c.valeur)
+    libelle = _LIBELLES_CALCULES.get(c.type, lambda v, j: c.libelle)(c.valeur, aujourdhui)
     return {'type': c.type, 'source': texte[c.debut:c.fin], 'debut': c.debut, 'fin': c.fin,
             'valeur': valeur, 'libelle': libelle}
 
 
+_PONCTUATION_COLLEE = re.compile(r'[,.](?=\s|$)')
+
+
+def _recoller(avant, suite):
+    """Un jeton retiré ne laisse pas d'espace devant la virgule ou le point qui le suivait."""
+    return (avant.rstrip() if _PONCTUATION_COLLEE.match(suite) else avant) + suite
+
+
 def titre_de(texte, retenus):
     """Texte original moins les jetons retenus, espaces fusionnés, bords rognés."""
-    morceaux, pos = [], 0
+    titre, pos = '', 0
     for c in retenus:
-        morceaux.append(texte[pos:c.debut])
+        titre = _recoller(titre, texte[pos:c.debut]) if pos else texte[:c.debut]
         pos = c.fin
-    morceaux.append(texte[pos:])
-    return ' '.join(''.join(morceaux).split())
+    titre = ' '.join((_recoller(titre, texte[pos:]) if pos else texte).split())
+    if retenus and not texte[pos:].strip() and titre.endswith(','):
+        titre = titre[:-1].rstrip()  # la virgule qui annonçait le jeton final part avec lui
+    return titre
 
 
 def _erreurs_titre(titre):
@@ -664,15 +845,16 @@ def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=
     `porte` = `rapide` ou `capture` ; `est_ouvre(date)` sert la récurrence
     « jours ouvrés » (lundi-vendredi à défaut).
     """
+    texte = unicodedata.normalize('NFC', texte)  # ATCH37 : une lettre accentuée = un caractère
     ctx = ContexteSaisie(
         aujourdhui=aujourdhui, maintenant=_heure_murale(maintenant), porte=porte,
         projets=tuple(projets), sections=tuple(sections), etiquettes=tuple(etiquettes),
         ignorer=tuple(ignorer), est_ouvre=est_ouvre)
     retenus, alertes_lecture = lire(texte, ctx)
-    retenus, champs, alertes = assembler(retenus, ctx)
+    retenus, champs, alertes = assembler(retenus, ctx, texte)
     titre = titre_de(texte, retenus)
     return Analyse(
-        titre=titre, jetons=tuple(jeton_public(c, texte) for c in retenus), champs=champs,
+        titre=titre, jetons=tuple(jeton_public(c, texte, ctx.aujourdhui) for c in retenus), champs=champs,
         alertes=_sans_doublons(alertes_lecture + alertes), erreurs=_erreurs_titre(titre))
 
 

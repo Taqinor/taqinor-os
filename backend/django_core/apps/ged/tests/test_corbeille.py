@@ -301,3 +301,26 @@ class CorbeilleCommercialTests(CorbeilleBase):
             api.post(f'{self.LIST}{doc.pk}/restaurer-corbeille/').status_code, 200)
         self.assertIn(doc.pk, ids(dossier))
         self.assertNotIn(doc.pk, ids('corbeille/'))
+
+
+class NomDesPersonnesTests(CorbeilleBase):
+    def test_sem03_les_ecrans_disent_le_nom_de_la_personne(self):
+        """SEM-03 — prénom et nom, jamais l'identifiant de connexion, sur un
+        document, un lien envoyé, la corbeille et une pièce jointe."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.records.models import Attachment
+        from apps.crm.models import Lead
+        User.objects.filter(pk=self.admin_a.pk).update(first_name='Salma', last_name='Idrissi')
+        Document.objects.filter(pk=self.doc_a.pk).update(created_by=self.admin_a)
+        api, base = auth(self.admin_a), '/api/django/'
+        self.assertEqual(rows(api.get(self.LIST))[0]['created_by_nom'], 'Salma Idrissi')
+        api.post(f'{base}ged/partages/', {'document': self.doc_a.pk}, format='json')
+        self.assertEqual(rows(api.get(f'{base}ged/partages/'))[0]['created_by_nom'], 'Salma Idrissi')
+        services.mettre_en_corbeille(self.doc_a, self.admin_a)
+        self.assertEqual(rows(api.get(f'{self.LIST}corbeille/'))[0]['supprime_par_nom'], 'Salma Idrissi')
+        lead = Lead.objects.create(company=self.co_a, nom='Tazi')
+        Attachment.objects.create(
+            company=self.co_a, content_type=ContentType.objects.get_for_model(Lead), object_id=lead.pk,
+            file_key='a.pdf', filename='a.pdf', uploaded_by=self.admin_a)
+        pieces = rows(api.get(f'{base}records/attachments/?model=crm.lead&id={lead.pk}'))
+        self.assertEqual(pieces[0]['uploaded_by_nom'], 'Salma Idrissi')

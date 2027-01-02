@@ -14,8 +14,9 @@ export function raisonDeLEchec(err) {
 }
 
 /** `envoyerUn(fichier, avancement, contexte)` rend une promesse ; `apres(arrives, rates)`
-    est appelé à la fin d'une série où au moins un fichier est arrivé. */
-export default function useEnvois(envoyerUn, apres) {
+    est appelé à la fin d'une série où au moins un fichier est arrivé. `dejaLa(fichier)`
+    (DT-55) rend le document identique déjà rangé : l'envoi attend alors un choix. */
+export default function useEnvois(envoyerUn, apres, dejaLa) {
   const [lignes, setLignes] = useState([])
   const [enCours, setEnCours] = useState(false)
   const attente = useRef([])
@@ -32,8 +33,14 @@ export default function useEnvois(envoyerUn, apres) {
     let arrives = 0
     let rates = 0
     while (attente.current.length) {
-      const { cle, fichier, contexte } = attente.current.shift()
+      const { cle, fichier, contexte, voulu } = attente.current.shift()
       changer(cle, { etat: 'envoi', avancement: 0, motif: null })
+      const document = voulu ? null : await dejaLa?.(fichier)
+      if (document) {
+        changer(cle, { etat: 'deja', document })
+        rates += 1
+        continue
+      }
       try {
         await envoyerUn(fichier, (avancement) => changer(cle, { avancement }), contexte)
         changer(cle, { etat: 'fait' })
@@ -46,7 +53,7 @@ export default function useEnvois(envoyerUn, apres) {
     actif.current = false
     setEnCours(false)
     if (arrives) apres?.(arrives, rates)
-  }, [envoyerUn, apres, changer])
+  }, [envoyerUn, apres, changer, dejaLa])
 
   /** `refus` : fichiers écartés avant l'envoi, `[{ file, error }]`. */
   const ajouter = useCallback((fichiers, { contexte, refus = [] } = {}) => {
@@ -56,19 +63,22 @@ export default function useEnvois(envoyerUn, apres) {
     ].map((ligne) => ({ ...ligne, cle: (numero.current += 1), nom: ligne.fichier.name }))
     // Une série finie laisse la place ; ce qui peut encore repartir reste.
     const fini = !actif.current
-    setLignes((l) => [...(fini ? l.filter((x) => x.etat === 'rate' && x.rejouable) : l), ...nouvelles])
+    setLignes((l) => [...(fini ? l.filter((x) => x.etat === 'deja' || (x.etat === 'rate' && x.rejouable)) : l), ...nouvelles])
     attente.current.push(...nouvelles.filter((x) => x.etat === 'attente'))
     return fichiers.length ? derouler() : Promise.resolve()
   }, [derouler])
 
+  /** Sans `cles` : tout ce qui a échoué. Un fichier « déjà là » repart s'il est nommé. */
   const reessayer = useCallback((cles) => {
-    const aRefaire = lignes.filter((l) => l.etat === 'rate' && l.rejouable && (!cles || cles.includes(l.cle)))
+    const aRefaire = lignes.filter((l) => (cles ? cles.includes(l.cle) : l.etat === 'rate') && (l.rejouable || l.etat === 'deja'))
+      .map((l) => ({ ...l, voulu: l.etat === 'deja' }))
     setLignes((l) => l.map((x) => (aRefaire.some((a) => a.cle === x.cle) ? { ...x, etat: 'attente', motif: null } : x)))
     attente.current.push(...aRefaire)
     return derouler()
   }, [lignes, derouler])
 
   const vider = useCallback(() => setLignes([]), [])
+  const oublier = useCallback((cle) => setLignes((l) => l.filter((x) => x.cle !== cle)), [])
 
-  return { lignes, enCours, ajouter, reessayer, vider }
+  return { lignes, enCours, ajouter, reessayer, vider, oublier }
 }

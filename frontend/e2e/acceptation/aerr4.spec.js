@@ -274,8 +274,7 @@ except Exception as exc: print('nettoyage', exc)`))
     await expect(ligne('A').or(ligne('B')).first()).toBeVisible({ timeout: 60_000 })
   }
   const restaurer = async (x) => {
-    await ligne(x).getByRole('button', { name: "Plus d'actions sur la ligne" }).click()
-    await p.getByRole('menuitem', { name: 'Restaurer' }).click()
+    await ligne(x).getByRole('button', { name: 'Restaurer' }).click()
     await expect(toast(p, 'Document restauré.')).toBeVisible({ timeout: 30_000 })
   }
   const enCorbeille = async () => new Set((await lignes(r, `${API}/ged/documents/corbeille/`)).map((d) => d.id))

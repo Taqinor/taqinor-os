@@ -114,7 +114,7 @@ export default function Propose({ donnees, contexte, geste, enLigne, tout, carte
     )
   }
 
-  const sous = `En tête : ${enTete(lignes[0])}.`
+  const sous = `En tête : ${enTete(lignes[0]).replace(/\.$/, '')}.` // « 2 janv. » porte déjà son point
   return (
     <section className="section" aria-label="Proposé pour aujourd'hui">
       <h2 className="section-titre"><span>Proposé pour aujourd&apos;hui</span></h2>

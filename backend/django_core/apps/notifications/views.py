@@ -37,6 +37,7 @@ from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
 
+from .defauts_role import defauts_de
 from .models import (
     Annonce,
     Holiday,
@@ -60,7 +61,8 @@ from .serializers import (
 )
 from .reglages import regler
 from .services import (
-    acknowledge_annonce, annonce_compliance_report, appareil_connu, default_prefs_for,
+    acknowledge_annonce, annonce_compliance_report, annonce_recipients,
+    annonces_adressees, appareil_connu, cibles_d_annonce,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -105,6 +107,9 @@ _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'email_conseille': serializers.BooleanField(),
     'obligatoire': serializers.BooleanField(),
     'personnel': serializers.BooleanField(),
+    'du_role': serializers.BooleanField(),
+    'recues_7_jours': serializers.IntegerField(),
+    'jamais_ouverte': serializers.BooleanField(),
 })
 _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'in_app': BooleenStrict(required=False),
@@ -174,8 +179,20 @@ _UNREAD_VALEURS = ['1', 'true', 'True']
 # Le cloche de l'écran envoie ``unread=0`` pour « toutes » : valeurs « non »
 # publiées au schéma, sans filtre (au lieu d'un 400 qui casserait l'écran).
 _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
+#: Le lien d'UN objet (`?lead=12`, `/visites/12`) : la cloche en fait une ligne.
+_LIEN_D_UN_OBJET = _re.compile(r'[=/][^=/?&]*[0-9]')
+
+
+def nombre_de_lignes(notifications):
+    """SEM-13 — ce que la personne voit : deux notifications de la même
+    fiche tiennent en une ligne (`regrouperParFiche`), donc comptent pour une."""
+    return len({
+        lien if _LIEN_D_UN_OBJET.search(lien or '') else pk
+        for pk, lien in notifications.values_list('pk', 'link')})
+
+
 # NT-19 — les deux vues de la cloche.
-_VUES = ['a_faire', 'info', 'terminees']  # NT-34 — la dernière : la page complète.
+_VUES = ['a_faire', 'info', 'reportees', 'terminees']
 _REPORT = inline_serializer('NotificationReport', {
     'report': serializers.ChoiceField(choices=CHOIX_REPORT)})
 _REPORTEE = inline_serializer('NotificationReportee', {
@@ -205,7 +222,8 @@ _TEXTE_CHERCHE = Func(
         'unread', OpenApiTypes.STR, 'Ne garder que les non lues '
         '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM),
         _q('vue', OpenApiTypes.STR, 'Une seule vue de la cloche : ce qui '
-           'attend un geste, les informations, ou ce qui est terminé.',
+           'attend un geste, les informations, ce que la personne a reporté '
+           '(``programmee_pour`` : le retour), ou ce qui est terminé.',
            enum=_VUES),
         _q('avant', OpenApiTypes.INT, 'La suite de la liste : les lignes plus '
            'anciennes que cette notification.')]),
@@ -230,15 +248,18 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         # de la société) n'existe pas encore pour son destinataire : ni liste,
         # ni compteur, ni « tout marquer comme lu ». Elle apparaît quand le
         # balayage `notifications.livrer_differees` remet ce champ à NULL.
-        retenue = Q(programmee_pour__isnull=False)
-        if self.action == 'rouvrir':
-            retenue &= Q(reportee_le__isnull=True)  # NT-20 : la sienne
-        qs = qs.exclude(retenue)
+        vue = choix_ou_400(self.request, 'vue', _VUES)
+        reportee = Q(programmee_pour__isnull=False, reportee_le__isnull=False)
+        if self.action == 'list' and vue == 'reportees':
+            qs = qs.filter(reportee)
+        elif self.action in ('rouvrir', 'retrieve'):
+            qs = qs.filter(reportee | Q(programmee_pour__isnull=True))
+        else:
+            qs = qs.filter(programmee_pour__isnull=True)
         # Énumération publiée : toute autre valeur -> 400 (lue comme « non »).
         unread = choix_ou_400(self.request, 'unread', _UNREAD_ENUM)
         if unread in ('1', 'true', 'True'):
             qs = qs.filter(read=False)
-        vue = choix_ou_400(self.request, 'vue', _VUES)
         if vue in ('a_faire', 'info'):
             a_faire = Q(event_type__in=ACTION_EVENT_TYPES)
             qs = qs.filter(a_faire if vue == 'a_faire' else ~a_faire)
@@ -247,16 +268,21 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         if self.action in (
                 'list', 'unread_count', 'mark_all_read', 'marquer_vues'):
             # VX209(c) — `list()` renvoyait TOUT sans borne (croissance sans
-            # fin). Bornée à 90 j + non archivées (la purge quotidienne
-            # supprime les lues > 60 j et archive les non-lues > 60 j — cette
-            # borne est un filet de sécurité, pas le mécanisme principal).
+            # fin). NT-50 — bornée à la durée de la purge quotidienne, sauf un
+            # « à faire » sans suite, qui reste jusqu'à ce qu'il soit fait.
             # Les autres actions (detail, read/unread, read-all) restent SUR
             # LA QUERYSET COMPLÈTE : un lien profond envoyé par email vers une
             # notification plus ancienne doit continuer de fonctionner.
             from datetime import timedelta as _timedelta
-            horizon = timezone.now() - _timedelta(days=90)
+
+            from .sweeps import NOTIFICATION_RETENTION_DAYS
+            horizon = timezone.now() - _timedelta(
+                days=NOTIFICATION_RETENTION_DAYS)
             qs = qs.filter(
-                archived=False, created_at__gte=horizon,
+                Q(created_at__gte=horizon) | Q(
+                    event_type__in=ACTION_EVENT_TYPES,
+                    terminee_le__isnull=True),
+                archived=False,
                 terminee_le__isnull=vue != 'terminees')  # NT-20
         if self.action == 'list':
             qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
@@ -277,7 +303,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             created_at=repere.created_at, pk__lt=repere.pk))
 
     @extend_schema(responses=_UNREAD_COUNT)
-    @action(detail=False, methods=['get'], url_path='unread-count')
+    @action(detail=False, methods=['get'], url_path='unread-count',
+            permission_classes=[IsAnyRole])
     def unread_count(self, request):
         from . import severity as severity_module
         ouvertes = self.get_queryset()
@@ -296,8 +323,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             'non_vues': vues.count(None),
             # NT-19 — toute la vue « À faire », lues comprises : une ligne lue
             # attend toujours son geste.
-            'a_faire': ouvertes.filter(
-                event_type__in=ACTION_EVENT_TYPES).count(),
+            'a_faire': nombre_de_lignes(ouvertes.filter(
+                event_type__in=ACTION_EVENT_TYPES)),
         })
 
     @extend_schema(request=EncoreDuesSerializer, responses=EncoreDuesSerializer)
@@ -324,7 +351,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response({'updated': updated, 'ids': ids})
 
     @extend_schema(request=None, responses=NotificationSerializer)
-    @action(detail=True, methods=['post'], url_path='read')
+    @action(detail=True, methods=['post'], url_path='read',
+            permission_classes=[IsAnyRole])
     def mark_read(self, request, pk=None):
         notif = self.get_object()
         if not notif.read:
@@ -334,7 +362,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(notif).data)
 
     @extend_schema(request=None, responses=NotificationSerializer)
-    @action(detail=True, methods=['post'], url_path='unread')
+    @action(detail=True, methods=['post'], url_path='unread',
+            permission_classes=[IsAnyRole])
     def mark_unread(self, request, pk=None):
         notif = self.get_object()
         if notif.read:
@@ -388,7 +417,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response({'retour': retour})
 
     @extend_schema(request=None, responses=_OK_UPDATED)
-    @action(detail=False, methods=['post'], url_path='read-all')
+    @action(detail=False, methods=['post'], url_path='read-all',
+            permission_classes=[IsAnyRole])
     def mark_all_read(self, request):
         # VX208(c) — capture les ids AVANT la mise à jour : un « Annuler »
         # exact restaure PRÉCISÉMENT ces notifications (pas « toutes les non
@@ -444,7 +474,7 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
             user=request.user, event_type=event_type,
             # Les canaux que la personne n'a pas touchés gardent leur défaut.
             defaults={'company': request.user.company,
-                      **default_prefs_for(event_type)})
+                      **defauts_de(request.user, event_type)})
         # Société toujours alignée côté serveur sur celle de l'utilisateur.
         if pref.company_id != request.user.company_id:
             pref.company = request.user.company
@@ -731,7 +761,12 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if choix_ou_400(self.request, 'active', _UNREAD_VALEURS):
+        active = choix_ou_400(self.request, 'active', _UNREAD_VALEURS)
+        # NT-52 — on ne lit que ce qui nous est adressé ; l'administrateur
+        # garde la liste entière dans les paramètres (sans ``active``).
+        if active or not self.request.user.is_admin_role:
+            qs = annonces_adressees(qs, self.request.user)
+        if active:
             now = timezone.now()
             from django.db.models import Q
             qs = qs.filter(publiee=True).filter(
@@ -749,9 +784,26 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def publier(self, request, pk=None):
         """Publie immédiatement l'annonce (idempotent si déjà publiée)."""
         annonce = self.get_object()
+        if not annonce.publiee and not annonce_recipients(annonce).exists():
+            return Response({'detail': (
+                'Personne ne correspond à cette cible : rien n’a été publié.')},
+                status=status.HTTP_409_CONFLICT)
         publish_annonce(annonce)
         annonce.refresh_from_db()
         return Response(self.get_serializer(annonce).data)
+
+    @extend_schema(responses=inline_serializer('CiblesAnnonce', {
+        'roles': inline_serializer('CibleRole', many=True, fields={
+            'id': serializers.IntegerField(), 'nom': serializers.CharField(),
+            'nombre': serializers.IntegerField()}),
+        'personnes': inline_serializer('CiblePersonne', many=True, fields={
+            'id': serializers.IntegerField(),
+            'nom': serializers.CharField()})}))
+    @action(detail=False, methods=['get'], url_path='cibles',
+            pagination_class=None, filter_backends=[])
+    def cibles(self, request):
+        """NT-53 — les rôles et les personnes qui recevraient l'annonce."""
+        return Response(cibles_d_annonce(request.user.company))
 
     # ── XKB6 — Accusé de lecture obligatoire + rapport de conformité ────────
 

@@ -6,7 +6,7 @@ import gedApi from '../../api/gedApi'
 import {
   Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, toast,
 } from '../../ui'
-import { DUREE_ANNULER_MS } from './annulerCorbeille'
+import { annonceAnnulable } from '../../components/annonceAnnulable'
 import { toastSiMuet } from './listesGed'
 import { buildFolderTree, flattenVisible } from './tree.js'
 
@@ -21,9 +21,7 @@ function annoncer(doc, dossier, onDone) {
   const annuler = () => deplacer(doc, doc.folder)
     .then(() => { toast.success('Document remis dans son dossier.'); onDone() })
     .catch((err) => toastSiMuet(err, err.message))
-  toast.success(`« ${doc.nom} » est maintenant dans « ${dossier.nom} ».`, {
-    duration: DUREE_ANNULER_MS, action: { label: 'Annuler', onClick: annuler },
-  })
+  annonceAnnulable(`« ${doc.nom} » est maintenant dans « ${dossier.nom} ».`, annuler)
 }
 
 export default function DeplacerDialog({ document: doc, folders, onClose, onDone }) {

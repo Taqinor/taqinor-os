@@ -94,6 +94,13 @@ class TrustedDeviceLoginSkipTests(TestCase):
         resp = self._login()
         self.assertEqual(resp.status_code, 401)
 
+    def test_la_duree_de_la_case_n_est_dite_que_si_la_societe_l_ouvre(self):
+        """TR-67"""
+        self.assertNotIn('confiance_jours', self._login().data)
+        self._set_opt_in(True)
+        self.assertEqual(str(self._login().data['confiance_jours']), '30')
+        self.assertNotIn('confiance_jours', self._login(password='faux').data)
+
     def test_login_with_trust_flag_mints_device_and_cookie(self):
         self._set_opt_in(True)
         resp = self._login(otp=pyotp.TOTP(self.secret).now(),

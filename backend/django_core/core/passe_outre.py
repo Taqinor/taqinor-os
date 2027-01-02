@@ -73,11 +73,14 @@ def est_directeur(user):
     configuration des étapes et le dossier contractuel la lisent ici) :
     superuser toujours ; rôle fin → il porte ``passe_outre_directeur``, que
     seul un Directeur octroie (APOD1) ; compte hérité sans rôle fin → palier
-    administrateur (le propriétaire)."""
+    administrateur (le propriétaire). Jamais un compte client, fournisseur
+    ou partenaire, même si un rôle du bureau est posé dessus."""
     if not (user and getattr(user, 'is_authenticated', False)):
         return False
     if getattr(user, 'is_superuser', False):
         return True
+    if getattr(user, 'est_externe', False):
+        return False
     if getattr(user, 'role_id', None):
         return CODE_DROIT in (user.role.permissions or [])
     return bool(getattr(user, 'is_admin_role', False))

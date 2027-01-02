@@ -71,6 +71,12 @@ def placeholders_autorises(cle):
     return vus
 
 
+def _accolade_seule(text):
+    """D-PP-47 — vrai s'il reste une accolade une fois les ``{mot}`` retirés."""
+    reste = _PLACEHOLDER_RE.sub('', text or '')
+    return '{' in reste or '}' in reste
+
+
 def _unknown_placeholders(text, cle):
     """Tokens {…} présents dans ``text`` mais NON autorisés pour cette clé.
 
@@ -201,17 +207,24 @@ def _messages_save(request):
             'corps_darija': obj.corps_darija,
             'default_fr': default,
         })
-    # L775 — n'accepter que les placeholders whitelistés pour cette clé.
+    # L775 — n'accepter que les placeholders whitelistés pour cette clé
+    # (et D-PP-47 : aucune accolade seule).
     for champ, langue in (('corps_fr', 'FR'), ('corps_darija', 'Darija')):
         if champ not in request.data:
             continue
+        if _accolade_seule(request.data.get(champ) or ''):
+            phrase = (f'Accolade seule ou mal fermée dans le message {langue}. '
+                      'Un mot remplacé s\'écrit entre deux accolades, par '
+                      'exemple {reference}.')
+            return Response({'detail': phrase, champ: [phrase]},
+                            status=status.HTTP_400_BAD_REQUEST)
         inconnus = _unknown_placeholders(request.data.get(champ) or '', cle)
         if inconnus:
             autorises = ' '.join(placeholders_autorises(cle)) or 'aucun'
             return Response(
-                {'detail': f'Placeholder non supporté dans le message {langue} : '
+                {'detail': f'Mot entre accolades non reconnu dans le message {langue} : '
                            f'{", ".join(inconnus)}. '
-                           f'Placeholders autorisés : {autorises}.'},
+                           f'Mots possibles : {autorises}.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
     obj, _ = MessageTemplate.objects.get_or_create(company=company, cle=cle)

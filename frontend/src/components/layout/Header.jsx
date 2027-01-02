@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import TaqinorMark from '../../ui/TaqinorMark'
 import {
   Menu, Search, KeyRound, LogOut, User as UserIcon, Settings, Bot, LayoutGrid,
-  SlidersHorizontal, Sun, Moon, Monitor, MonitorSmartphone,
+  SlidersHorizontal, Sun, Moon, Monitor, Megaphone, MonitorSmartphone,
 } from 'lucide-react'
 // VX185 — imports DIRECTS (jamais le barrel `../../ui`) : Header est statique
 // (Layout.jsx → router/index.jsx → main.jsx), donc TOUT ce que le barrel
@@ -340,6 +340,9 @@ export default function Header({ onMenu, priseEnMain }) {
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate('/mes-appareils')}>
                 <MonitorSmartphone aria-hidden="true" /> Mes appareils
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate('/annonces')}>
+                <Megaphone aria-hidden="true" /> Annonces
               </DropdownMenuItem>
               {ouvre('/parametres') && (
                 <DropdownMenuItem onSelect={() => navigate('/parametres')}>

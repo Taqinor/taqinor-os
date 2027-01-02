@@ -189,7 +189,7 @@ test('E16+: an edit modal fits the iPhone viewport (no off-screen crop)', async 
   await assertNoSeriousA11yViolations(page, { include: '[role="menu"]' })
   await page.getByRole('menuitem', { name: 'Modifier' }).click()
 
-  const modal = page.locator('.modal')
+  const modal = page.getByRole('dialog', { name: /^Employé — / })
   await expect(modal).toBeVisible()
   // VX134 — la Dialog joue une anim `pop-in` (scale/translate) à l'ouverture :
   // attendre qu'elle soit TERMINÉE avant de mesurer, sinon la boundingBox est
@@ -409,7 +409,11 @@ test('MB6: key flows have no horizontal overflow and no content hidden behind th
 
   // 5) Paramètres.
   await page.goto('/parametres')
-  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible({ timeout: 20_000 })
+  // TP-38 — « Enregistrer » n'apparaît qu'après un changement.
+  const nom = page.locator('input[name="nom"]')
+  await expect(nom).toBeVisible({ timeout: 20_000 })
+  await nom.fill(`${await nom.inputValue()} `)
+  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible()
   await assertNoHorizontalOverflow(page, '/parametres')
   await assertNotObscured(
     page,

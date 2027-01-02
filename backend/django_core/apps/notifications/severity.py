@@ -275,7 +275,7 @@ ACTION_EVENT_TYPES = frozenset({
     EventType.USAGE_QUOTA_SEUIL_FRANCHI, EventType.TRAVAIL_DE_FOND_ECHOUE,
     EventType.TRUST_CENTER_AUDIT_EXPIRE,
     EventType.MONITORING_SOUS_PERFORMANCE, EventType.ADSENGINE_ALERT,
-    EventType.VEILLE_AO_ALARME_SILENCE,
+    EventType.VEILLE_AO_ALARME_SILENCE, EventType.ADMIN_ALERTE,
 })
 
 #: NT-25 — les seules informations qui sonnent par défaut, parce que le push EST
@@ -309,6 +309,7 @@ INFO_EVENT_TYPES = frozenset({
     EventType.SCM_PREVISIONS_GENEREES, EventType.SCM_CYCLE_SOP_OUVERT,
     EventType.SCM_ECART_PREVISION_IMPORTANT,
     EventType.PORTAIL_JALON_CHANTIER_ATTEINT, EventType.PORTAIL_TICKET_MAJ,
+    EventType.REGLAGES_INFO,
 })
 
 

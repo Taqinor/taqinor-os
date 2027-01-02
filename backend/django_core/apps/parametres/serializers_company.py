@@ -22,33 +22,40 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+#: Modes de vente, comme l'écran « Devis & Factures » les nomme.
+NOMS_MODES = {
+    'residentiel': 'Résidentiel', 'agricole': 'Agricole',
+    'industriel': 'Industriel / Commercial',
+}
+
+
 def _valider_jalons(mode, jalons):
     """CIQ212 — un échéancier société en LISTE de jalons ``[{jalon, pct}]``
     (D-CIQ-13) : jalons connus, chaque pct dans [0, 100], somme = 100."""
     from apps.ventes.utils.company_settings import JALONS_CONNUS
+    nom = NOMS_MODES.get(mode, mode)
     if not jalons:
         raise serializers.ValidationError(
-            f"L'échéancier du mode « {mode} » ne peut pas être vide.")
+            f"L'échéancier du mode « {nom} » ne peut pas être vide.")
     total = Decimal('0')
     for i, jalon in enumerate(jalons):
         if not isinstance(jalon, dict) or jalon.get('jalon') not in JALONS_CONNUS:
             raise serializers.ValidationError(
-                f"« {mode}[{i}].jalon » doit valoir "
-                f"{' | '.join(JALONS_CONNUS)}.")
+                f'{nom}, ligne {i + 1} : étape inconnue.')
         try:
             pct = Decimal(str(jalon.get('pct')))
             if not pct.is_finite():
                 raise InvalidOperation
         except (TypeError, ValueError, ArithmeticError):
             raise serializers.ValidationError(
-                f'« {mode}[{i}].pct » doit être un pourcentage numérique.')
+                f'{nom}, ligne {i + 1} : le pourcentage doit être un nombre.')
         if pct < 0 or pct > 100:
             raise serializers.ValidationError(
-                f'« {mode}[{i}].pct » doit être compris entre 0 et 100 %.')
+                f'{nom}, ligne {i + 1} : le pourcentage va de 0 à 100.')
         total += pct
     if total != 100:
         raise serializers.ValidationError(
-            f"L'échéancier du mode « {mode} » doit totaliser 100 % "
+            f"L'échéancier du mode « {nom} » doit totaliser 100 % "
             f'(total {total}).')
 
 
@@ -301,6 +308,8 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
             # (``fuseau_horaire``, validé IANA) ; l'ancien champ NTOBS23 reste
             # servi en lecture mais n'est plus inscriptible par ce PATCH.
             'timezone_affichage',
+            # TP-48 — chaque interrupteur s'écrit par ``envois-clients/``.
+            'envois_client_coupes',
         ]
         # ENF11 — ``validate_forfaits_ci`` / ``validate_reperes_energie_agricole``
         # lisent ``null`` comme « vide » ({}) mais DRF le refusait AVANT eux
@@ -513,6 +522,17 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
         from .tax_id_validators import normaliser_ice, validate_tax_id
         value = normaliser_ice(value)
         resultat = validate_tax_id('MA', 'ice', value)
+        if not resultat['valide']:
+            raise serializers.ValidationError(resultat['message'])
+        return value
+
+    @regle_metier
+    def validate_rib(self, value):
+        # Un RIB déjà enregistré ne bloque pas l'enregistrement du reste.
+        from .tax_id_validators import validate_rib
+        if value == getattr(self.instance, 'rib', None):
+            return value
+        resultat = validate_rib(value)
         if not resultat['valide']:
             raise serializers.ValidationError(resultat['message'])
         return value

@@ -191,6 +191,17 @@ def _comptes_admis(ids, company_id):
             if _poser_societe(user, ligne) and a_le_droit(user)}
 
 
+def _phrase_du_rappel(pris):
+    """`(heure, variante)` du corps : l'heure de la TÂCHE, jamais celle de l'envoi prise pour elle. Variante `None` : la
+    rotation ; 0 « Une tâche à … » (rappel en avance) ; 1 « Rappel de … » (un autre jour, ou heures diverses)."""
+    rappel, jour = pris[0].heure, pris[0].jour
+    heures = {r.tache.heure_debut or r.heure for r in pris}
+    if len(heures) > 1 or any(r.tache.jour_prevu not in (None, jour) for r in pris):
+        return rappel, 1
+    heure = heures.pop()
+    return heure, None if heure == rappel else 0
+
+
 def _envoyer_rappels(ids, maintenant):
     """Un groupe (compte, minute) : pris par `UPDATE … WHERE statut='en_attente'`, puis UNE notification
     dans la même transaction ; rien si un autre passage l'a déjà pris."""
@@ -207,9 +218,11 @@ def _envoyer_rappels(ids, maintenant):
             return 0
         premier, user = pris[0], pris[0].proprietaire
         reglages = sel.reglages_de(user)
-        variables = {'heure': format_heure_dite(premier.heure), 'n': n, 'titre': premier.tache,
+        heure, variante = _phrase_du_rappel(pris)
+        variables = {'heure': format_heure_dite(heure), 'n': n, 'titre': premier.tache,
                      'avec_titres': bool(reglages and reglages.titres_notifications)}
-        corps = texte('notification', 'rappel', variables, _variante(maintenant), _nommer(reglages))
+        corps = texte('notification', 'rappel', variables,
+                      _variante(maintenant) if variante is None else variante, _nommer(reglages))
         lien = f'{LIEN_AUJOURDHUI}?tache={premier.tache_id}' if n == 1 else LIEN_AUJOURDHUI
         notify(user, EventType.TACHES_RAPPEL, texte('notification', 'titre.rappel', {}), body=corps,
                link=lien, company=premier.company, badge=sel.compter_journee(user, maintenant.date()))

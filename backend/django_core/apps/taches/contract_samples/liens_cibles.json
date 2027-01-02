@@ -4,6 +4,7 @@
   "exemple": {
     "crm.lead": "/crm/leads?lead={id}",
     "crm.client": "/crm?id={id}",
-    "ventes.devis": "/ventes/devis?devis={id}"
+    "ventes.devis": "/ventes/devis?devis={id}",
+    "installations.installation": "/chantiers?id={id}"
   }
 }

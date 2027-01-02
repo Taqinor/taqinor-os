@@ -9,7 +9,19 @@ DROIT_DU_MODULE = {
     'qhse': 'qhse_voir', 'paie': 'paie_voir', 'gestion_projet': 'projet_voir',
 }
 #: Types hors de la carte des modules, dont l'objet est pourtant une vente.
-DROIT_DU_TYPE = {EventType.TRANCHE_A_FACTURER: 'ventes_voir'}
+DROIT_DU_TYPE = {EventType.TRANCHE_A_FACTURER: 'ventes_voir',
+                 EventType.ADSENGINE_ALERT: 'adsengine_view'}
+#: Envoyés à une fonction et non à une personne désignée : qui ne peut pas en
+#: ouvrir la page n'est pas prévenu. Ce qu'on confie, décide ou répond à
+#: quelqu'un de précis lui parvient toujours, sans lien si besoin.
+POUR_QUI_OUVRE = frozenset({
+    EventType.BON_COMMANDE_CREE, EventType.DA_SOUMISE_STALE,
+    EventType.OUTILLAGE_CALIBRATION_PROCHE,
+    EventType.VISITE_TERRAIN_A_VALIDER, EventType.VISITEUR_APPAREIL_PARTAGE,
+    EventType.VISITEUR_CONCURRENT_SUSPECTE, EventType.PORTAIL_DEMANDE_CLIENT,
+    EventType.MONITORING_RAPPORT, EventType.MONITORING_SOUS_PERFORMANCE,
+    EventType.API_WEBHOOK_DESACTIVE,
+})
 #: Son propre agenda : un commercial terrain n'a pas le CRM mais a ses visites.
 SANS_DROIT = frozenset({EventType.APPOINTMENT_REMINDER})
 
@@ -23,14 +35,29 @@ def a_le_droit(user, code):
     return user.has_erp_permission(code)
 
 
-def peut_voir(user, event_type):
+def _droit_du_lien(link):
+    chemin = str(link or '').split('?')[0].strip('/').split('/')[0]
+    return DROIT_DU_MODULE.get(
+        'installations' if chemin == 'chantiers' else chemin)
+
+
+def peut_voir(user, event_type, link=None):
     """``user`` peut-il ouvrir l'objet qu'annonce ``event_type`` ? Un type
-    sans droit connu n'est jamais retenu."""
+    sans droit connu n'est jamais retenu. Une ligne qui mène à un écran que la
+    personne peut ouvrir (la demande d'un client sur un chantier) passe."""
     if event_type in SANS_DROIT:
         return True
+    if event_type == EventType.LEAD_ASSIGNED and link == '':
+        return True  # une activité personnelle confiée, pas un prospect
+    if event_type in POUR_QUI_OUVRE:
+        from .liens import lien_a_ouvrir
+        return bool(lien_a_ouvrir(user, event_type, link))
     code = DROIT_DU_TYPE.get(event_type) or DROIT_DU_MODULE.get(
         EVENT_MODULE.get(event_type))
-    return code is None or a_le_droit(user, code)
+    if code is None or a_le_droit(user, code):
+        return True
+    autre = _droit_du_lien(link)
+    return autre is not None and a_le_droit(user, autre)
 
 
 def _achats_a_decider(user, company):
@@ -85,6 +112,18 @@ A_DECIDER = {
     'installations': _achats_a_decider,
     'workflow': _etapes_a_decider,
 }
+
+
+def a_prevenir(source, objet, company,
+               event_type=EventType.APPROVAL_REQUESTED):
+    """À qui annoncer une demande à décider : les responsables (ou la règle de
+    routage) qui PEUVENT la décider ; tous si aucun ne le peut, pour qu'une
+    demande ne se perde pas."""
+    from .sweeps import _managers
+    vises = list(_managers(company, event_type))
+    lire = A_DECIDER[source]
+    return [u for u in vises if any(
+        o.pk == objet.pk for o in lire(u, company))] or vises
 
 
 def approbations_a_decider(user, company):

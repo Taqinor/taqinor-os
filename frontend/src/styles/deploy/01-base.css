@@ -280,6 +280,14 @@ button:active, [role="button"]:active, a.btn:active,
     input[type="radio"], a.btn {
       min-height: 44px;
     }
+    /* Case et interrupteur Radix sont des <button> : étirés à 44 px, ils devenaient un rectangle vide
+       et un ovale. Ils gardent leur forme ; la cible de 44 px est portée par le libellé qui les
+       enveloppe, sinon par une zone invisible autour d'eux. */
+    button:is([role="checkbox"], [role="switch"])[data-state] { min-height: 0; position: relative; }
+    label:has(> button:is([role="checkbox"], [role="switch"])[data-state]) { min-height: 44px; }
+    :not(label) > button:is([role="checkbox"], [role="switch"])[data-state]::before {
+      content: ""; position: absolute; inset: -13px -4px;
+    }
   }
   /* Champs de saisie : ≥ 16 px pour ne jamais déclencher le zoom auto iOS. */
   input, select, textarea, .form-control, .form-select { font-size: 16px; }

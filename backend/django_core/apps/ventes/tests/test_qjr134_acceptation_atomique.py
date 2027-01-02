@@ -478,6 +478,23 @@ class LaConfirmationVaAuxDeuxParties(_BaseAcceptation):
         self.assertTrue(copie.sujet.startswith('Copie'))
         self.assertIn('dg@hotel-exemple.test', copie.corps)
 
+    def test_confirmation_coupee_par_la_societe(self):
+        """TP-51 — coupée : rien au client ni au signataire ; le vendeur est
+        prévenu, et sa copie ne prétend pas que le client l'a reçue."""
+        from apps.parametres.models import CompanyProfile
+        self._avec_lead_et_vendeur()
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['devis_accepte']
+        profil.save()
+        self._accepter(devis=self.racine, user=None, nom='Karim Exemple',
+                       entreprise=dict(self.ENTREPRISE))
+        self.racine.refresh_from_db()
+        self.assertEqual(self.racine.statut, Devis.Statut.ACCEPTE)
+        copie = EmailLog.objects.get(devis=self.racine)
+        self.assertEqual(copie.to_email, 'vendeur@adev99.test')
+        self.assertIn("il n'a rien reçu", copie.corps)
+        self.assertNotIn('dg@hotel-exemple.test', copie.corps)
+
     def test_un_destinataire_en_echec_n_arrete_pas_l_autre(self):
         """G (revue du 24/10/2026) — l'envoi au signataire lève : le contact
         du lead reçoit QUAND MÊME sa confirmation (outbox), l'acceptation

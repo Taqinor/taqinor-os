@@ -224,14 +224,14 @@ describe('TP-11 réalisations illisibles', () => {
   })
 })
 
-// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+// TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est en
+// tête de page : `ParametresEntreprise.ongletsVisibles.test.jsx`).
 describe('TP-42 RealisationsSection en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', async () => {
     parametresApi.getRealisations.mockResolvedValue({ data: [{ id: 1, titre: 'Villa à Bouskoura', actif: true }] })
     await renderSection(LECTEUR)
     expect(await screen.findByText('Villa à Bouskoura')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Enregistrer|Ajouter/ })).toBeNull()
-    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
 

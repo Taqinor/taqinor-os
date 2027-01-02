@@ -71,7 +71,7 @@ Sources : `recherche-4-projets-planification.md` (« R§n »). Tout projet actif
 - Étapes : 1 « Ce sera fini quand… » (`objectif`) ; 2 échéance : `date_debut` (sinon aujourd'hui) + 7 / 14 / 30 / 90 jours, ou une date ; 3 étapes → `Section` ; 4 premières actions → tâches, la 1re avec chips Aujourd'hui / Demain / Plus tard ; 5 jalons (ligne + date) ; 6 risque « Si ça échoue, ce sera sans doute parce que… » (280 car., « En faire une tâche »).
 - Liste collée : ligne finissant par « : » = section ; lignes suivantes = tâches ; « - » ou « * » sous une tâche = sous-tâche ; « ◆ » ou « jalon: » en tête = jalon ; vides ignorées ; 200 lignes au plus (sinon 400 sur `texte`).
 - Rien n'est écrit avant « Terminer » ; une transaction crée tout.
-- **Décaler** de Δ jours calendaires (négatif permis) : tâches ouvertes (`jour_prevu`, `echeance`), sections (`date_debut`, `date_fin`), projet (`date_debut`, `echeance`). Date + Δ ; jour non travaillé → `prochain_jour_ouvre` (`calendar_utils.py:186`). Refus si un `jour_prevu` tombe avant aujourd'hui. Faites et annulées intactes. Service de `planifier/` avec `compter_report=False`. Exemple : dim. 22/11/2026 + 7 = dim. 29/11 → lun. 30/11.
+- **Décaler** de Δ jours calendaires (négatif permis) : tâches ouvertes (`jour_prevu`, `echeance`), sections (`date_debut`, `date_fin`), projet (`date_debut`, `echeance`). Date + Δ ; jour non travaillé → jour travaillé suivant, ou PRÉCÉDENT quand Δ < 0 (l'ordre des tâches est gardé). Refus si un `jour_prevu` tombe avant aujourd'hui. Faites et annulées intactes. Service de `planifier/` avec `compter_report=False`. Exemple : dim. 22/11/2026 + 7 = dim. 29/11 → lun. 30/11.
 
 **C. Structure.**
 - Section supprimée : ses tâches passent « Sans section ».

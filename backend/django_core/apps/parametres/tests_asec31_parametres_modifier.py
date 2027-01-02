@@ -67,7 +67,7 @@ class ParametresModifierTests(TestCase):
     def test_profil_rib_ice(self):
         for nom in ROLES:
             r = self._api(nom).patch(
-                f'{BASE}update/', {'rib': '999', 'ice': '000000000000001'},
+                f'{BASE}update/', {'rib': '9' * 24, 'ice': '000000000000001'},
                 format='json')
             self.profile.refresh_from_db()
             if nom in AUTORISES:

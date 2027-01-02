@@ -3,8 +3,9 @@ import api from '../../../api/axios'
 import * as client from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
+import { useSelectionLot } from '../lib/selectionLot'
 import { annulerEtRecaler } from '../lib/versions'
-import { accord, jourCourt, jourNomme } from '../lib/textes'
+import { jourNomme } from '../lib/textes'
 import { PHRASE_HORS_LIGNE } from './Sections'
 
 /* ============================================================================
@@ -105,25 +106,90 @@ function mapChamps(donnees, ids, champs, versions = null) {
   return { ...donnees, ...Object.fromEntries(TOUTES_LES_LISTES.map((cle) => [cle, (donnees[cle] ?? []).map(fn)])), propose }
 }
 
+const ACTIONS_JOURNEE = [{ code: 'planifier', libelle: 'Quand' }, { code: 'terminer', libelle: 'Terminer' }]
+const ACTIONS_A_REVOIR = [
+  { code: 'planifier', libelle: 'Quand' }, { code: 'plus_tard', libelle: 'Plus tard' },
+  { code: 'abandonner', libelle: 'Abandonner' }, { code: 'supprimer', libelle: 'Supprimer' },
+]
+
+/** La barre du lot d'Aujourd'hui. TT-80 : une sélection toute dans « À revoir » se range (Plus tard, Abandonner…). */
+export function barreJournee(modes, donnees, onQuand) {
+  if (!modes.selection.actif) return null
+  const aRevoir = new Set((donnees?.a_decider ?? []).filter((it) => it.type === 'tache').map(cleDe))
+  const ids = [...modes.selection.ids]
+  const onAction = (code) => {
+    if (code === 'planifier') onQuand()
+    else if (code === 'plus_tard') modes.lot('planifier', { quelque_jour: true })
+    else modes.lot(code)
+  }
+  return {
+    n: ids.length,
+    actions: ids.length > 0 && ids.every((cle) => aRevoir.has(cle)) ? ACTIONS_A_REVOIR : ACTIONS_JOURNEE,
+    onAction,
+    onFermer: modes.quitterSelection,
+  }
+}
+
+/** Les tâches `ids` quittent toutes les listes (rangées, abandonnées, supprimées). */
+function retirer(donnees, ids) {
+  const reste = (liste) => (liste ?? []).filter((it) => !(it.type === 'tache' && ids.has(it.id)))
+  const propose = donnees.propose
+    ? { ...donnees.propose, pour_objectif: reste(donnees.propose.pour_objectif) }
+    : donnees.propose
+  return { ...donnees, ...Object.fromEntries(TOUTES_LES_LISTES.map((cle) => [cle, reste(donnees[cle])])), propose }
+}
+
+const sortDuJour = (code, valeurs) => code === 'abandonner' || code === 'supprimer' || Boolean(valeurs?.quelque_jour)
+
+/** Le lot posé sur la journée : les lignes suivent la réponse ; rend `annuler(gesteId)`. */
+function poserSurJournee({ donnees, setDonnees, setEstampilles, charger, code, valeurs, appliquees }) {
+  // R3-020 — `lot/` ne rend pas de progression : chaque tâche appliquée la fait suivre (même règle que le serveur),
+  // et la relecture suivante la recale
+  const touchees = TOUTES_LES_LISTES.flatMap((cle) => donnees[cle] ?? [])
+    .filter((it, i, liste) => it.type === 'tache' && appliquees.has(it.id) && liste.findIndex((x) => x.type === 'tache' && x.id === it.id) === i)
+  const ouvertes = touchees.filter((it) => it.statut !== 'fait')
+  // une ★ ouverte reportée hors d'aujourd'hui quitte Essentiel, sauf si son échéance l'y garde (C-13)
+  const partantes = code === 'planifier' && valeurs?.jour_prevu && valeurs.jour_prevu !== donnees.jour
+    ? ouvertes.filter((it) => it.echeance !== donnees.jour) : []
+  const suivre = (d, liste, changement) => ({ ...d, progression: liste.reduce((p, it) => progressionApres(p, it, changement), d.progression) })
+  if (sortDuJour(code, valeurs)) {
+    const etoiles = ouvertes.filter((it) => it.echeance !== donnees.jour)
+    setDonnees((d) => suivre(retirer(d, appliquees), etoiles, { quitte: true }))
+    return async (gesteId) => { await client.annulerGeste(gesteId); await charger?.() }
+  }
+  let joursAvant = {}
+  if (code === 'terminer') {
+    setDonnees((d) => suivre(mapChamps(d, appliquees, { statut: 'fait' }), ouvertes, { fait: true }))
+  } else if (code === 'planifier' && valeurs?.jour_prevu) {
+    const estampille = `→ ${jourNomme(valeurs.jour_prevu, donnees.jour)}`
+    setEstampilles((e) => ({ ...e, ...Object.fromEntries([...appliquees].map((id) => [`tache:${id}`, estampille])) }))
+    // leur nouveau jour : elles ne comptent plus dans la journée affichée (R2-019)
+    joursAvant = Object.fromEntries(TOUTES_LES_LISTES.flatMap((cle) => donnees[cle] ?? [])
+      .filter((it) => it.type === 'tache' && appliquees.has(it.id)).map((it) => [it.id, it.jour_prevu ?? null]))
+    setDonnees((d) => suivre(mapChamps(d, appliquees, { jour_prevu: valeurs.jour_prevu }), partantes, { quitte: true }))
+  }
+  return async (gesteId) => {
+    // « Annuler » change la version de chaque tâche remise : on garde celle que le serveur rend
+    const retour = await annulerEtRecaler(gesteId, [...appliquees])
+    const versions = Object.fromEntries(Object.entries(retour.taches).map(([id, t]) => [id, t.lock_version]))
+    if (code === 'terminer') setDonnees((d) => suivre(mapChamps(d, appliquees, { statut: 'a_faire' }, versions), ouvertes, { fait: false }))
+    else {
+      setEstampilles((e) => Object.fromEntries(Object.entries(e).filter(([cle]) => !appliquees.has(Number(cle.slice(6))))))
+      setDonnees((d) => suivre(mapChamps(d, appliquees, (it) => ({ jour_prevu: joursAvant[it.id] ?? it.jour_prevu }), versions), partantes, { quitte: false }))
+    }
+  }
+}
+
 /**
  * Les deux modes de l'écran et leurs gestes : Réorganiser (▲▼, Alt+↑/↓ → `reordonner/`, liste « jour »)
  * et Sélectionner (barre d'actions en lot → `lot/`). Optimistes : la ligne bouge AU TOUCHER, un refus
  * la remet et le dit ; jamais de relecture de toute la liste.
  */
-export function useModesJournee({ donnees, setDonnees, garde, setEstampilles }) {
+export function useModesJournee({ donnees, setDonnees, garde, setEstampilles, charger }) {
   const [reorganiser, setReorganiser] = useState(false)
-  const [selection, setSelection] = useState({ actif: false, ids: new Set() })
-
-  const selectionner = useCallback((item) => {
-    setSelection((avant) => {
-      const ids = new Set(avant.ids)
-      if (ids.has(cleDe(item))) ids.delete(cleDe(item))
-      else ids.add(cleDe(item))
-      return { actif: true, ids }
-    })
-  }, [])
-  const quitterSelection = useCallback(() => setSelection({ actif: false, ids: new Set() }), [])
-  const basculerSelection = useCallback(() => setSelection((s) => ({ actif: !s.actif, ids: new Set() })), [])
+  const {
+    selection, selectionner, quitter: quitterSelection, basculer: basculerSelection, lot: traiter,
+  } = useSelectionLot()
 
   const deplacer = useCallback(async (item, sens) => {
     try { garde() } catch { return }
@@ -154,50 +220,15 @@ export function useModesJournee({ donnees, setDonnees, garde, setEstampilles }) 
 
   const lot = useCallback(async (code, valeurs = null) => {
     try { garde() } catch { return }
-    const ids = [...selection.ids].filter((cle) => cle.startsWith('tache:')).map((cle) => Number(cle.slice(6)))
-    if (ids.length === 0) return
-    try {
-      const { data } = await client.traiterLot({ ids, action: code, ...(valeurs ? { valeurs } : {}) })
-      const appliquees = new Set(data.appliquees ?? [])
-      // R3-020 — `lot/` ne rend pas de progression : chaque tâche appliquée la fait suivre (même règle que le serveur),
-      // et la relecture suivante la recale
-      const touchees = TOUTES_LES_LISTES.flatMap((cle) => donnees[cle] ?? [])
-        .filter((it, i, liste) => it.type === 'tache' && appliquees.has(it.id) && liste.findIndex((x) => x.type === 'tache' && x.id === it.id) === i)
-      const ouvertes = touchees.filter((it) => it.statut !== 'fait')
-      // une ★ ouverte reportée hors d'aujourd'hui quitte Essentiel, sauf si son échéance l'y garde (C-13)
-      const partantes = code === 'planifier' && valeurs?.jour_prevu && valeurs.jour_prevu !== donnees.jour
-        ? ouvertes.filter((it) => it.echeance !== donnees.jour) : []
-      const suivre = (d, liste, changement) => ({ ...d, progression: liste.reduce((p, it) => progressionApres(p, it, changement), d.progression) })
-      let joursAvant = {}
-      if (code === 'terminer') {
-        setDonnees((d) => suivre(mapChamps(d, appliquees, { statut: 'fait' }), ouvertes, { fait: true }))
-      } else if (code === 'planifier' && valeurs?.jour_prevu) {
-        const estampille = `→ ${jourNomme(valeurs.jour_prevu, donnees.jour)}`
-        setEstampilles((e) => ({ ...e, ...Object.fromEntries([...appliquees].map((id) => [`tache:${id}`, estampille])) }))
-        // leur nouveau jour : elles ne comptent plus dans la journée affichée (R2-019)
-        joursAvant = Object.fromEntries(TOUTES_LES_LISTES.flatMap((cle) => donnees[cle] ?? [])
-          .filter((it) => it.type === 'tache' && appliquees.has(it.id)).map((it) => [it.id, it.jour_prevu ?? null]))
-        setDonnees((d) => suivre(mapChamps(d, appliquees, { jour_prevu: valeurs.jour_prevu }), partantes, { quitte: true }))
-      }
-      quitterSelection()
-      proposerAnnuler({
-        message: code === 'terminer' ? accord(appliquees.size, 'faite') : `Prévues ${jourCourt(valeurs?.jour_prevu, donnees.jour)}`,
-        onAnnuler: async () => {
-          // « Annuler » change la version de chaque tâche remise : on garde celle que le serveur rend
-          const retour = await annulerEtRecaler(data.geste_id, [...appliquees])
-          const versions = Object.fromEntries(Object.entries(retour.taches).map(([id, t]) => [id, t.lock_version]))
-          if (code === 'terminer') setDonnees((d) => suivre(mapChamps(d, appliquees, { statut: 'a_faire' }, versions), ouvertes, { fait: false }))
-          else {
-            setEstampilles((e) => Object.fromEntries(Object.entries(e).filter(([cle]) => !appliquees.has(Number(cle.slice(6))))))
-            setDonnees((d) => suivre(mapChamps(d, appliquees, (it) => ({ jour_prevu: joursAvant[it.id] ?? it.jour_prevu }), versions), partantes, { quitte: false }))
-          }
-        },
-      })
-      if ((data.refusees ?? []).length > 0) annoncer(accord(data.refusees.length, 'tâche refusée', 'tâches refusées'))
-    } catch (err) {
-      annoncer(frenchError(err))
-    }
-  }, [donnees, garde, selection, setDonnees, setEstampilles, quitterSelection])
+    await traiter(code, valeurs, {
+      jour: donnees.jour,
+      poser: (appliquees, versions) => {
+        const annuler = poserSurJournee({ donnees, setDonnees, setEstampilles, charger, code, valeurs, appliquees })
+        setDonnees((d) => mapChamps(d, appliquees, {}, versions)) // sinon le geste suivant sur ces lignes serait refusé
+        return annuler
+      },
+    })
+  }, [donnees, garde, traiter, setDonnees, setEstampilles, charger])
 
   return { reorganiser, setReorganiser, selection, selectionner, quitterSelection, basculerSelection, deplacer, lot }
 }

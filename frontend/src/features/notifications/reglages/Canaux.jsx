@@ -3,6 +3,7 @@ import { Button, toast } from '../../../ui'
 import {
   lireCanaux, noterChoixPush, unsubscribeFromPush,
 } from '../../pwa/pushSubscribe'
+import { choisirSon, sonActif } from '../son'
 import { activerPush, surTelephone } from './activerPush'
 import { essayer } from './essai'
 
@@ -59,6 +60,7 @@ function Essai({ canal, adresse, nom }) {
    `canaux` : voir `lireCanaux`. */
 export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail }) {
   const [occupe, setOccupe] = useState(false)
+  const [son, setSon] = useState(sonActif)
   const lire = useCallback(() => lireCanaux().then(setCanaux).catch((err) => {
     console.warn('Canaux.lire : état illisible', err)
     setCanaux({ push: 'inconnu' })
@@ -90,7 +92,15 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
         )}
         {canaux.push === 'actif' && <Essai canal="push" nom="sur cet appareil" />}
       </Canal>
-      <Canal titre="Dans l’application" texte="Toujours actif : la cloche garde la liste complète." />
+      <Canal titre="Dans l’application"
+             texte={`La cloche garde la liste complète. ${son ? 'Un son annonce l’urgent, et rien d’autre.' : 'Aucun son.'}`}>
+        <Button variant="outline" className="min-h-11 max-sm:w-full" onClick={() => {
+          choisirSon(!son)
+          setSon(!son)
+        }}>
+          {son ? 'Couper le son' : 'Activer le son'}
+        </Button>
+      </Canal>
       {canaux.email_configure !== undefined && (
         <Canal titre="Par e-mail"
                texte={!canaux.email_configure ? 'L’envoi d’e-mails n’est pas encore branché.'

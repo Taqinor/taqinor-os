@@ -48,7 +48,7 @@ class LiensEnvoyesTests(TestCase):
         r = (api or self.bureau).get(URL)
         self.assertEqual(r.status_code, 200, r.content)
         for ligne in r.json():
-            self.assertEqual(set(ligne), set(CONTRAT['exemple'][0]))
+            self.assertEqual(set(ligne), set(CONTRAT['exemple']))
         return r.json()
 
     def test_l_ouverture_est_notee_premiere_et_derniere(self):

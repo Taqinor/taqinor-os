@@ -282,7 +282,6 @@ UNGUARDED_ACTION_BASELINE = {
     # même action : le cran est monté honnêtement plutôt que contourné par un
     # décorateur décoratif — même raisonnement que ``ao`` ci-dessus.
     "marketing": 2,
-    "notifications": 4,
     # AUDV19/AUDV21 (XPAI2/XFLT29) — 70 → 72 : `BulletinPaieViewSet.
     # regulariser_ir` (POST) et `PeriodePaieViewSet.
     # importer_avantages_nature_flotte_action` (POST) sont toutes deux

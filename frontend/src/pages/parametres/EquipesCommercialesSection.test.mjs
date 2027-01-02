@@ -19,23 +19,30 @@ test('crmApi expose getEquipes / saveEquipe / deleteEquipe (CRUD complet)', () =
   assert.match(CRMAPI_SRC, /deleteEquipe: \(id\) => api\.delete\(`\/crm\/equipes\/\$\{id\}\/`\)/)
 })
 
-test('création : crmApi.saveEquipe(null, {nom}) — pas de company envoyée par le front', () => {
-  const addBody = SRC.slice(SRC.indexOf('const addEquipe ='), SRC.indexOf('const renameEquipe ='))
-  assert.match(addBody, /crmApi\.saveEquipe\(null, \{ nom: newNom\.trim\(\) \}\)/)
-  assert.doesNotMatch(addBody, /company/)
+// TP-34 (D-PP-46) — les gestes sur les équipes sont dans EquipeSection.
+const EQUIPE = readFileSync(join(HERE, 'EquipeSection.jsx'), 'utf8')
+
+test('création et modification : crmApi.saveEquipe dans Équipe — pas de company envoyée par le front', () => {
+  assert.match(EQUIPE, /crmApi\.saveEquipe\(id, donnees\)/)
+  const dialogue = EQUIPE.slice(EQUIPE.indexOf('function EquipeDialog'), EQUIPE.indexOf('function PosteDialog'))
+  assert.doesNotMatch(dialogue, /company/)
 })
 
-test('archivage bascule actif sans supprimer (distinct de la suppression définitive)', () => {
-  assert.match(SRC, /crmApi\.saveEquipe\(equipe\.id, \{ actif: !equipe\.actif \}\)/)
-  assert.match(SRC, /crmApi\.deleteEquipe\(equipe\.id\)/)
+test('archivage écrit actif sans supprimer (distinct de la suppression définitive)', () => {
+  assert.match(EQUIPE, /\{ actif: archivee \}/)
+  assert.match(EQUIPE, /crmApi\.deleteEquipe\(equipe\.id\)/)
 })
 
 test('suppression définitive demande confirmation (jamais silencieuse)', () => {
-  const delBody = SRC.slice(SRC.indexOf('const delEquipe ='), SRC.indexOf('return ('))
+  const delBody = EQUIPE.slice(EQUIPE.indexOf('const supprimer ='), EQUIPE.indexOf('function PosteDialog'))
   // APAR41 — dialogue de confirmation MAISON (useConfirmDialog), jamais window.confirm ;
   // la suppression n'est appelée qu'après un accord explicite.
-  assert.match(delBody, /if \(!\(await confirmerSuppression\(/)
+  assert.match(delBody, /if \(!\(await confirmDelete\(/)
   assert.doesNotMatch(delBody, /window\.confirm\(/)
+})
+
+test('la liste des Leads ne modifie plus les équipes', () => {
+  assert.doesNotMatch(SRC, /saveEquipe\(|deleteEquipe\(/)
 })
 
 test('LeadsSection monte EquipesCommercialesSection avec les assignables déjà chargés', () => {

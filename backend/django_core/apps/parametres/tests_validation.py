@@ -126,7 +126,7 @@ class TestCommissionRequiresValue(ProfileValidationBase):
         # ENF11 — règle métier inter-champs sur un corps conforme au schéma :
         # 409, le champ fautif nommé dans le message.
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('commission_valeur', resp.data['detail'])
+        self.assertIn('commission_valeur', resp.data)
 
     def test_active_mode_with_value_ok(self):
         resp = self.api.patch(
@@ -239,14 +239,14 @@ class TestJsonShapeValidation(ProfileValidationBase):
             {'doc_prefixes': ['DEV', 'FAC']}, format='json')
         # ENF11 — champ JSON libre au schéma : sa forme est une règle (409).
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('doc_prefixes', resp.data['detail'])
+        self.assertIn('doc_prefixes', resp.data)
 
     def test_doc_prefixes_unknown_key_rejected(self):
         resp = self.api.patch(
             '/api/django/parametres/update/',
             {'doc_prefixes': {'inconnu': 'X'}}, format='json')
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('doc_prefixes', resp.data['detail'])
+        self.assertIn('doc_prefixes', resp.data)
 
     def test_doc_prefixes_valid_saved(self):
         resp = self.api.patch(
@@ -261,7 +261,7 @@ class TestJsonShapeValidation(ProfileValidationBase):
             {'doc_numbering': {'devis': {'padding': 99, 'reset': 'monthly'}}},
             format='json')
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('doc_numbering', resp.data['detail'])
+        self.assertIn('doc_numbering', resp.data)
 
     def test_doc_numbering_bad_reset_rejected(self):
         resp = self.api.patch(
@@ -269,7 +269,7 @@ class TestJsonShapeValidation(ProfileValidationBase):
             {'doc_numbering': {'devis': {'padding': 4, 'reset': 'hourly'}}},
             format='json')
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('doc_numbering', resp.data['detail'])
+        self.assertIn('doc_numbering', resp.data)
 
     def test_doc_numbering_valid_saved(self):
         resp = self.api.patch(
@@ -283,7 +283,7 @@ class TestJsonShapeValidation(ProfileValidationBase):
             '/api/django/parametres/update/',
             {'payment_terms': [30, 60, 10]}, format='json')
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('payment_terms', resp.data['detail'])
+        self.assertIn('payment_terms', resp.data)
 
     def test_payment_terms_over_100_rejected(self):
         resp = self.api.patch(
@@ -291,7 +291,7 @@ class TestJsonShapeValidation(ProfileValidationBase):
             {'payment_terms': {'reseau': {'acompte': 60, 'materiel': 60,
                                           'solde': 10}}}, format='json')
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('payment_terms', resp.data['detail'])
+        self.assertIn('payment_terms', resp.data)
         # L'écran Devis lit l'erreur de l'échéancier PAR CHAMP à la racine du
         # corps (``profileError.payment_terms``) : le 409 la garde.
         self.assertIn('payment_terms', resp.data)
@@ -302,7 +302,7 @@ class TestJsonShapeValidation(ProfileValidationBase):
             {'payment_terms': {'reseau': {'acompte': 'beaucoup'}}},
             format='json')
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('payment_terms', resp.data['detail'])
+        self.assertIn('payment_terms', resp.data)
 
     def test_payment_terms_valid_saved(self):
         resp = self.api.patch(
@@ -338,7 +338,7 @@ class TestEcartRecettePompage(ProfileValidationBase):
                 # ENF11 — « 0 exclu » n'est pas exprimable sur un décimal-chaîne
                 # du schéma : règle métier, 409.
                 self.assertEqual(resp.status_code, 409)
-                self.assertIn(self.CHAMP, resp.data['detail'])
+                self.assertIn(self.CHAMP, resp.data)
                 self.assertIn('écart de recette', resp.data['detail'])
 
     def test_null_accepte(self):

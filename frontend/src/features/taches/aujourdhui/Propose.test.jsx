@@ -68,6 +68,15 @@ describe('TCH78 — Proposé pour aujourd\'hui', () => {
     expect(within(proposé()).getByText('En tête : priorité haute.')).toBeInTheDocument()
   })
 
+  it('F16 — une raison qui finit sur un mois abrégé ne double pas le point', async () => {
+    const d = journee()
+    d.propose.pour_objectif = [{ ...d.propose.pour_objectif[0], raison: { code: 'prevue', texte: 'prévue sam. 2 janv.' } }]
+    servir(d)
+    monter()
+    await screen.findByText('Déclaration TVA')
+    expect(proposé().querySelector('.section-sous').textContent).toBe('En tête : prévue sam. 2 janv.')
+  })
+
   it('R3-151 — « Aujourd\'hui » sur une ligne la garde seule, mode express', async () => {
     servir(journee())
     monter()

@@ -161,6 +161,7 @@
         "reports_tranches": 0,
         "duree_reelle_minutes": null,
         "annule_le": null,
+        "clos_par_erp": "",
         "occurrence_du": null,
         "activite_origine_id": null,
         "lien_verifie_le": "2026-11-17T09:12:00+01:00",

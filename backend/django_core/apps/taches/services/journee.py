@@ -990,10 +990,13 @@ def clore_jour_precedent(company_id, jour):
     """Nuit du `jour` : clôt le `PlanJour` de la veille (statut du jour, compteurs) de chaque compte
     actif qui a des `ReglagesRythme` (invariant 29), sans toucher aux tâches (regles.md « Passage à
     minuit »). Rejouer la nuit ne change rien de plus. Appelée par `nocturne.executer` (TCH37)."""
+    from apps.taches.auth_jeton import _poser_societe
     hier = jour - datetime.timedelta(days=1)
     reglages = (ReglagesRythme.objects.filter(company_id=company_id, proprietaire__is_active=True)
-                .select_related('proprietaire', 'proprietaire__company'))
+                .select_related('company', 'proprietaire'))
     for ligne in reglages:
+        if not _poser_societe(ligne.proprietaire, ligne):  # D-PP-31 : la société où il travaille
+            continue
         # Revue F2 #2 : un compte en échec (savepoint défait) n'arrête pas les autres ; journal sans donnée
         # personnelle (id du compte et classe de l'erreur).
         try:

@@ -2,6 +2,7 @@ import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mockMatchMedia } from '../../test/matchMedia'
@@ -18,13 +19,14 @@ const USERS = [
 ]
 
 const {
-  getEquipes, saveEquipe, deleteEquipe, apiGet, apiPatch, saveEquipeCom, rolesMock, getDispatch, attribuerLead,
+  getEquipes, saveEquipe, deleteEquipe, deleteEquipeCom, apiGet, apiPatch, saveEquipeCom, rolesMock, getDispatch, attribuerLead,
   getEquipesCom, getAssignableUsers, getReglesAttribution, saveRegleAttribution, saveReglagesDispatch, getCanaux,
   getCockpitEquipe, saveObjectif, deleteObjectif,
 } = vi.hoisted(() => ({
   getEquipes: vi.fn(),
   saveEquipe: vi.fn(() => Promise.resolve({ data: {} })),
   deleteEquipe: vi.fn(() => Promise.resolve({ data: {} })),
+  deleteEquipeCom: vi.fn(() => Promise.resolve({ data: {} })),
   apiGet: vi.fn(),
   apiPatch: vi.fn(() => Promise.resolve({ data: {} })),
   saveEquipeCom: vi.fn(() => Promise.resolve({ data: {} })),
@@ -53,7 +55,7 @@ const {
 vi.mock('../../api/axios', () => ({ default: { get: apiGet, patch: apiPatch } }))
 vi.mock('../../api/crmApi', () => ({
   default: {
-    saveEquipe: saveEquipeCom, getDispatch, attribuerLead, getEquipes: getEquipesCom,
+    saveEquipe: saveEquipeCom, deleteEquipe: deleteEquipeCom, getDispatch, attribuerLead, getEquipes: getEquipesCom,
     getAssignableUsers, getReglesAttribution, saveRegleAttribution, saveReglagesDispatch, getCanaux,
     getCockpitEquipe, saveObjectif, deleteObjectif,
     // Le tableau du jour et la permanence de la page Équipe : lus, pas l'objet de ces essais.
@@ -77,7 +79,6 @@ import EquipesCommercialesSection from './EquipesCommercialesSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import AttributionLeadsPage from '../crm/AttributionLeadsPage'
 import CockpitEquipePage from '../crm/CockpitEquipePage'
-import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -90,35 +91,34 @@ const rendreAttribution = () => render(
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-describe('EquipeTerrainSection (WIR112)', () => {
-  it('liste les équipes terrain avec membres et état', async () => {
+const rendreListe = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
+
+describe('EquipeTerrainSection (WIR112, TP-34) : la liste seule', () => {
+  it('liste les équipes terrain avec chef, membres, état et le lien vers Équipe', async () => {
     getEquipes.mockResolvedValue({ data: EQUIPES })
-    render(<EquipeTerrainSection assignables={USERS} />)
-    expect(await screen.findByDisplayValue('Équipe Nord')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('Équipe Sud')).toBeInTheDocument()
+    rendreListe(<EquipeTerrainSection assignables={USERS} />)
+    const nord = await screen.findByTestId('equipe-terrain-1')
+    expect(within(nord).getByText('Équipe Nord')).toBeInTheDocument()
+    expect(within(nord).getByText("Chef d'équipe : ahmed")).toBeInTheDocument()
+    expect(within(nord).getByText('Membres : ahmed')).toBeInTheDocument()
+    expect(within(screen.getByTestId('equipe-terrain-2')).getByText('Archivée')).toBeInTheDocument()
     // Distinct des équipes commerciales/projet — titre propre.
     expect(screen.getByText('Équipes terrain')).toBeInTheDocument()
-    expect(screen.getByText('1 membre(s)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Modifier dans Équipe' }))
+      .toHaveAttribute('href', '/parametres?onglet=equipe')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
   })
 
-  it('crée une équipe terrain', async () => {
-    getEquipes.mockResolvedValue({ data: [] })
+  it('lecture en échec : « Chargement impossible » et « Réessayer »', async () => {
+    getEquipes.mockRejectedValueOnce({ response: { status: 500 } }).mockResolvedValue({ data: EQUIPES })
     const user = userEvent.setup()
-    render(<EquipeTerrainSection assignables={USERS} />)
-    await screen.findByPlaceholderText('Nouvelle équipe terrain')
-    await user.type(screen.getByPlaceholderText('Nouvelle équipe terrain'), 'Équipe Test')
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(null, { nom: 'Équipe Test' }))
-  })
-
-  it('bascule un membre dans une équipe', async () => {
-    getEquipes.mockResolvedValue({ data: EQUIPES })
-    const user = userEvent.setup()
-    render(<EquipeTerrainSection assignables={USERS} />)
-    const row = await screen.findByTestId('equipe-terrain-1')
-    // sara (id 11) n'est pas membre → clic ajoute.
-    await user.click(within(row).getByRole('button', { name: 'sara' }))
-    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(1, { membres: [10, 11] }))
+    rendreListe(<EquipeTerrainSection assignables={USERS} />)
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune équipe terrain configurée.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Équipe Nord')).toBeInTheDocument()
   })
 })
 
@@ -153,13 +153,25 @@ const USERS_ORG = [
   { id: 9, username: 'yassine', is_active: true },
 ]
 
+function Adresse() {
+  const { pathname, search } = useLocation()
+  return <p>{pathname + search}</p>
+}
+
 function monterOrg(props = { canManageSensitive: true }, store = null) {
   rolesMock.getOrganisation.mockResolvedValue({ data: ORG })
   rolesMock.getPostes.mockResolvedValue({ data: POSTES })
   rolesMock.getDepartements.mockResolvedValue({ data: DEPARTEMENTS })
   rolesMock.getRoles.mockResolvedValue({ data: ROLES })
   apiGet.mockResolvedValue({ data: USERS_ORG })
-  const ecran = <EquipeSection {...props} />
+  const ecran = (
+    <MemoryRouter initialEntries={['/parametres']}>
+      <Routes>
+        <Route path="/parametres" element={<EquipeSection {...props} />} />
+        <Route path="*" element={<Adresse />} />
+      </Routes>
+    </MemoryRouter>
+  )
   return render(store ? <Provider store={store}>{ecran}</Provider> : ecran)
 }
 
@@ -187,15 +199,13 @@ describe('EquipeSection — Organisation', () => {
     expect(within(manque).getByText('fonction manquante')).toBeInTheDocument()
   })
 
-  it('complète une personne : PATCH /users/<id>/ avec fonction et rôle de la fonction', async () => {
+  it('TR-32 : compléter une personne mène à sa fiche, rien ne s’écrit d’ici', async () => {
     const user = userEvent.setup()
     monterOrg()
     const manque = await screen.findByTestId('org-a-completer')
     await user.click(within(manque).getByRole('button', { name: 'Compléter' }))
-    await user.selectOptions(await screen.findByLabelText('Fonction'), '21')
-    expect(screen.getByText('rôle de la fonction : Technicien')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(apiPatch).toHaveBeenCalledWith('/users/9/', { fonction: 21, role: 4 }))
+    expect(await screen.findByText('/admin/users?compte=9')).toBeInTheDocument()
+    expect(apiPatch).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -204,9 +214,9 @@ describe('EquipeSection — Organisation', () => {
     const user = userEvent.setup()
     const auth = { role: 'admin', role_nom: 'Compte', permissions }
     monterOrg(undefined, configureStore({ reducer: { auth: (s = auth) => s } }))
-    const manque = await screen.findByTestId('org-a-completer')
-    await user.click(within(manque).getByRole('button', { name: 'Compléter' }))
-    const option = within(await screen.findByLabelText('Rôle (permissions)'))
+    await user.click(await screen.findByRole('tab', { name: 'Fonctions' }))
+    await user.click(await screen.findByRole('button', { name: 'Modifier Technicien terrain' }))
+    const option = within(await screen.findByLabelText('Rôle par défaut'))
       .getByRole('option', { name: /^Directeur/ })
     expect(option.disabled).toBe(grise)
     expect(option.textContent.includes('donné par un Directeur')).toBe(grise)
@@ -267,6 +277,127 @@ describe('EquipeSection — Organisation', () => {
     monterOrg()
     expect(await screen.findByTestId('org-liste')).toBeInTheDocument()
     expect(screen.queryByTestId('org-arbre')).toBeNull()
+  })
+})
+
+/* TP-34 (D-PP-46) — tout ce qui se faisait dans Leads et Avancé se fait dans
+   Équipe : archiver, réactiver, supprimer, et les équipes terrain restent
+   modifiables par un responsable du terrain. */
+describe('TP-34 — tout se modifie dans Équipe', () => {
+  beforeEach(() => mockMatchMedia(false))
+  afterEach(() => vi.restoreAllMocks())
+
+  const ouvrirEquipe = async (user, nom) => {
+    await user.click(await screen.findByRole('button', { name: `Modifier l'équipe ${nom}` }))
+    return screen.findByRole('dialog')
+  }
+
+  it('archive une équipe commerciale et une équipe terrain', async () => {
+    const user = userEvent.setup()
+    monterOrg()
+    let dialogue = await ouvrirEquipe(user, 'Casa')
+    await user.click(within(dialogue).getByRole('button', { name: "Archiver l'équipe" }))
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(7, { actif: false }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    dialogue = await ouvrirEquipe(user, 'Nord')
+    await user.click(within(dialogue).getByRole('button', { name: "Archiver l'équipe" }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(8, { actif: false }))
+  })
+
+  it('supprime après confirmation seulement, et montre le refus du serveur', async () => {
+    const user = userEvent.setup()
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    monterOrg()
+    let dialogue = await ouvrirEquipe(user, 'Casa')
+    await user.click(within(dialogue).getByRole('button', { name: "Supprimer l'équipe" }))
+    expect(deleteEquipeCom).not.toHaveBeenCalled()
+    confirmer.mockReturnValue(true)
+    // Au-delà de la fenêtre anti-double-clic du bouton (VX66).
+    await new Promise((r) => { setTimeout(r, 450) })
+    await user.click(within(dialogue).getByRole('button', { name: "Supprimer l'équipe" }))
+    await waitFor(() => expect(deleteEquipeCom).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    deleteEquipe.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Utilisée par 1 intervention.' } } })
+    dialogue = await ouvrirEquipe(user, 'Nord')
+    await user.click(within(dialogue).getByRole('button', { name: "Supprimer l'équipe" }))
+    expect(await within(dialogue).findByText('Utilisée par 1 intervention.')).toBeInTheDocument()
+    expect(deleteEquipe).toHaveBeenCalledWith(8)
+  })
+
+  it('renomme une équipe terrain, change son chef et ajoute un membre', async () => {
+    const user = userEvent.setup()
+    monterOrg()
+    const dialogue = await ouvrirEquipe(user, 'Nord')
+    await user.clear(within(dialogue).getByLabelText('Nom'))
+    await user.type(within(dialogue).getByLabelText('Nom'), 'Nord 2')
+    await user.selectOptions(within(dialogue).getByLabelText("Chef d'équipe"), '9')
+    await user.click(within(dialogue).getByRole('checkbox', { name: 'meryem' }))
+    await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(8, {
+      nom: 'Nord 2', departement: null, membres: [2], chef: 9,
+    }))
+  })
+
+  it('décoche « Reçoit les nouveaux leads » d’une équipe commerciale', async () => {
+    const user = userEvent.setup()
+    monterOrg()
+    const dialogue = await ouvrirEquipe(user, 'Casa')
+    await user.click(within(dialogue).getByRole('checkbox', { name: 'Reçoit les nouveaux leads' }))
+    await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(7, {
+      nom: 'Casa', departement: 2, responsable: 3, recoit_leads: false,
+    }))
+  })
+
+  it('liste les équipes archivées : réactiver et modifier', async () => {
+    getEquipes.mockResolvedValue({ data: EQUIPES })
+    getEquipesCom.mockResolvedValueOnce({ data: [
+      { id: 12, nom: 'Rabat', actif: false, responsable: 2, membres: [9], departement: 2, recoit_leads: false },
+    ] })
+    const user = userEvent.setup()
+    monterOrg()
+    const zone = await screen.findByRole('region', { name: 'Équipes archivées' })
+    expect(within(zone).getByText('Équipe Sud')).toBeInTheDocument()
+    await user.click(within(zone).getByRole('button', { name: "Modifier l'équipe Rabat" }))
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(12, {
+      nom: 'Rabat', departement: 2, responsable: 2, recoit_leads: false,
+    }))
+    await user.click(await screen.findByRole('button', { name: "Réactiver l'équipe Équipe Sud" }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(2, { actif: true }))
+  })
+
+  it('lecture des archivées en échec : « Chargement impossible » et « Réessayer »', async () => {
+    getEquipesCom.mockRejectedValueOnce({ response: { status: 500 } })
+    getEquipes.mockResolvedValue({ data: EQUIPES })
+    const user = userEvent.setup()
+    monterOrg()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Équipe Sud')).toBeInTheDocument()
+    expect(screen.queryByText('Chargement impossible.')).toBeNull()
+  })
+
+  it('responsable du terrain : les équipes terrain seulement, avec les personnes assignables', async () => {
+    getEquipes.mockResolvedValue({ data: [] })
+    const auth = { role: 'responsable', role_nom: 'Chef de chantier', permissions: ['installation_gerer'] }
+    const user = userEvent.setup()
+    monterOrg({ canManageSensitive: false, assignables: USERS },
+      configureStore({ reducer: { auth: (s = auth) => s } }))
+    await screen.findByTestId('org-direction')
+    expect(screen.getByRole('button', { name: "Modifier l'équipe Nord" })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Modifier l'équipe Casa" })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Département' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: '+ Équipe' }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(within(dialogue).getByLabelText("Type d'équipe")).getAllByRole('option')).toHaveLength(1)
+    await user.type(within(dialogue).getByLabelText('Nom'), 'Est')
+    await user.click(within(dialogue).getByRole('checkbox', { name: 'sara' }))
+    await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(null, {
+      nom: 'Est', departement: null, membres: [11], chef: null,
+    }))
+    expect(getEquipesCom).not.toHaveBeenCalled()
   })
 })
 
@@ -461,26 +592,24 @@ const EQUIPE_COM = {
 describe('TP-42 équipes commerciales et terrain en lecture seule', () => {
   const lecteur = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir', 'crm_voir'] }
 
-  it('terrain : ni ajout, ni suppression, ni modification', async () => {
-    getEquipes.mockResolvedValue({ data: EQUIPES })
-    renderAvecAuth(<EquipeTerrainSection assignables={USERS} />,
-      { ...lecteur, permissions: ['parametres_voir', 'parametres_modifier'] })
-    expect(await screen.findByDisplayValue('Équipe Nord')).toBeDisabled()
-    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('Nouvelle équipe terrain')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Archiver|Réactiver|Supprimer/ })).toBeNull()
+  it('terrain : Équipe n’offre aucun geste à un lecteur', async () => {
+    const auth = { ...lecteur, permissions: ['parametres_voir', 'parametres_modifier'] }
+    monterOrg({ canManageSensitive: false }, configureStore({ reducer: { auth: (s = auth) => s } }))
+    await screen.findByTestId('org-direction')
+    expect(screen.queryByRole('button', { name: /Modifier|Archiver|Réactiver|Supprimer/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Équipe' })).toBeNull()
   })
 
   const monterCom = async (auth, reglables = []) => {
     getEquipesCom.mockResolvedValue({ data: [EQUIPE_COM] })
     getDispatch.mockResolvedValue({ data: { equipes_reglables: reglables } })
-    renderAvecAuth(<EquipesCommercialesSection assignables={USERS} />, auth)
-    await screen.findByDisplayValue('Casa')
+    renderAvecAuth(<EquipesCommercialesSection
+      assignables={[{ id: 4, username: 'sara' }, { id: 5, username: 'amine' }]} />, auth)
+    await screen.findByText('Casa')
   }
 
-  it('responsable avec les paramètres : l’équipe et les règles sont en lecture seule', async () => {
+  it('responsable avec les paramètres : les règles sont en lecture seule', async () => {
     await monterCom({ role: 'responsable', role_nom: 'Chef', permissions: ['crm_modifier', 'parametres_modifier'], user: { id: 9 } })
-    expect(screen.getByDisplayValue('Casa')).toBeDisabled()
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Ajouter une règle|Supprimer|Archiver/ })).toBeNull()
     expect(screen.getByRole('combobox', { name: 'Commercial par défaut' })).toBeDisabled()
@@ -488,14 +617,16 @@ describe('TP-42 équipes commerciales et terrain en lecture seule', () => {
 
   it('responsable de l’équipe : il garde le réglage des règles, pas l’équipe', async () => {
     await monterCom({ role: 'responsable', role_nom: 'Chef', permissions: ['crm_modifier'], user: { id: 3 } })
-    expect(screen.getByDisplayValue('Casa')).toBeDisabled()
+    expect(screen.queryByDisplayValue('Casa')).toBeNull()
     expect(await screen.findByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
     expect(screen.getByRole('combobox', { name: 'Commercial par défaut' })).toBeEnabled()
   })
 
-  it('administrateur : rien ne change', async () => {
+  it('administrateur : la liste, le lien et les règles', async () => {
     await monterCom({ role: 'admin', role_nom: null, permissions: [], user: { id: 1 } })
-    expect(screen.getByDisplayValue('Casa')).toBeEnabled()
+    expect(screen.queryByDisplayValue('Casa')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Modifier dans Équipe' })).toBeInTheDocument()
+    expect(screen.getByText('Membres : sara, amine')).toBeInTheDocument()
     expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
     expect(screen.getByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
     expect(getDispatch).not.toHaveBeenCalled()

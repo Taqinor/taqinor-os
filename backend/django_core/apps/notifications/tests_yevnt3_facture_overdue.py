@@ -125,8 +125,12 @@ class FactureOverdueSweepTests(TestCase):
         self.assertEqual(_sweep_facture_overdue(self.company), 1)
         notif = Notification.objects.get(
             event_type=EventType.FACTURE_OVERDUE)
-        self.assertIn('en retard de 1 jour(s)', notif.body)
-        self.assertIn(str(jour - timedelta(days=1)), notif.body)
+        # SEM-07 — « 1 jour », une date française, et le client en titre.
+        self.assertIn('en retard de 1 jour (', notif.body)
+        self.assertIn(f'{jour - timedelta(days=1):%d/%m/%Y}', notif.body)
+        self.assertIn(facture.client.nom, notif.objet)
+        self.assertEqual(
+            notif.phrase, 'Facture FA-OV-9 en retard de 1 jour.')
 
     def test_idempotent_same_day_rerun_does_not_duplicate(self):
         from .sweeps import _sweep_facture_overdue

@@ -44,6 +44,17 @@ def purge_corbeille_echue():
     return result
 
 
+def _relancer(company):
+    """Le nombre de signataires relancés ; 0 quand la société a coupé ces
+    rappels (TP-48). La demande qu'une personne envoie part toujours."""
+    from apps.parametres.selectors import envoi_client_coupe
+
+    from . import services
+    if envoi_client_coupe(company, 'document_a_signer'):
+        return 0
+    return len(services.relancer_signataires_dus(company))
+
+
 @shared_task(name='ged.signature_relances_expiration')
 def signature_relances_expiration():
     """XGED2 — Balayage quotidien : relances de signataires dus + expiration
@@ -67,7 +78,7 @@ def signature_relances_expiration():
             # société (jour ouvré) ; hors fenêtre, reprises à son ouverture.
             fenetre = fenetre_notifications(company)
             if fenetre.ouverte:
-                total_relances += len(services.relancer_signataires_dus(company))
+                total_relances += _relancer(company)
             elif timezone.localdate(fenetre.prochaine_ouverture) == timezone.localdate():
                 # AMSG106 — ouverture plus tard le jour même : reprise relais
                 # (jamais d'`eta` au-delà du délai de re-livraison du broker),
@@ -101,8 +112,6 @@ def relancer_signataires_societe(company_id):
     from authentication.selectors import active_companies
     from apps.notifications.selectors import fenetre_notifications
 
-    from . import services
-
     company = active_companies().filter(pk=company_id).first()
     if not company:
         return 0
@@ -114,7 +123,7 @@ def relancer_signataires_societe(company_id):
                     seconds=settings.CELERY_BROKER_TRANSPORT_OPTIONS[
                         'visibility_timeout'] - 600)))
         return 0
-    return len(services.relancer_signataires_dus(company))
+    return _relancer(company)
 
 
 @shared_task(name='ged.verifier_integrite_archives')

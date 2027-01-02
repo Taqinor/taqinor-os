@@ -311,7 +311,7 @@
   min-width: 0; padding-top: 0;
 }
 .tch .titre {
-  font-size: var(--tch-tache); line-height: var(--tch-tache-lh); font-weight: 400;
+  font-size: var(--tch-tache); line-height: var(--tch-tache-lh); font-weight: 400; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   text-decoration: line-through transparent; text-decoration-thickness: 1px;
   transition: color var(--motion-base) var(--ease-standard), text-decoration-color var(--motion-base) var(--ease-standard);
@@ -322,6 +322,20 @@
 }
 .tch .meta > span {
   display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+/* TT-108 — au téléphone : un titre et UNE petite ligne grise. Les noms (lien, projet, attente) se coupent par « … » ; à
+   partir de quatre mentions, la durée et les petites icônes se taisent (la fiche les dit). */
+.tch .meta-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) {
+  .tch .ligne .ligne-corps > .meta { flex-wrap: nowrap; column-gap: 10px; overflow-x: clip; min-width: 0; max-width: 100%; }
+  .tch .ligne .ligne-corps > .meta > span { flex: none; }
+  .tch .ligne .ligne-corps > .meta > span:has(> .meta-texte, > .projet-nom) { flex: 0 1 auto; min-width: 0; }
+  .tch .ligne .ligne-corps > .meta > :is(.fort, .alerte, .explique) { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* l'échéance ne se coupe que s'il n'y a pas de nom à couper avant elle */
+  .tch .ligne .ligne-corps > .meta:has(> span > :is(.meta-texte, .projet-nom)) > :is(.fort, .alerte, .explique) { flex: none; }
+  .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)) > :is(.meta-duree, .indice, .meta-repetee) { display: none; }
+  .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)):has(> span > .meta-texte) .projet-nom { display: none; } /* sa pastille reste */
+  .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)):has(> span > .meta-texte) > [data-p] { flex: none; }
 }
 .tch .meta .fort {
   color: var(--tch-texte); font-weight: 500;
@@ -678,7 +692,7 @@
   font-size: var(--tch-taille-meta); color: var(--tch-texte-doux);
 }
 .tch .pas-a-jour span {
-  flex: 1;
+  flex: 1; padding: 6px 0;
 }
 .tch .toast {
   display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px 0 16px;
@@ -1250,6 +1264,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch .puce.icone {
   width: 44px; padding: 0; justify-content: center;
 }
+.tch .puce[aria-pressed="true"],
 .tch .puce[aria-checked="true"] {
   background: var(--tch-accent); color: var(--tch-accent-texte);
 }
@@ -1343,6 +1358,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch .bande-journee small {
   font-size: var(--tch-meta); color: var(--tch-texte-doux); white-space: nowrap;
 }
+.tch .bande-journee small.alerte { color: var(--tch-alerte, var(--destructive)); }
 .tch .bande-journee small::before {
   content: "· ";
 }
@@ -1428,7 +1444,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch button.garder { border: 0; }
 
 /* Feuille à crans : le corps défile, la poignée et l'en-tête restent */
-.tch .feuille-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 4px; }
+.tch .feuille-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-top: 4px; }
 .tch .feuille .poignee { background: none; border: 0; }
 /* Passe visuelle n° 26 — au clavier, l'anneau de la poignée entoure la barre seule, jamais la cible de 88 × 44 px qui
    déborde au-dessus de la feuille sur l'écran du dessous */
@@ -1478,9 +1494,17 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
   border-radius: var(--tch-rayon-carte); background: var(--tch-inverse-fond); color: var(--tch-inverse-texte);
   box-shadow: var(--shadow-lg); }
 .tch .barre-selection .compte { margin-right: auto; font-weight: 600; font-size: 0.9375rem; }
+.tch .barre-selection .bouton-icone { color: inherit; }
 .tch .barre-selection .bouton { background: transparent; color: inherit; height: 44px; padding: 0 12px; box-shadow: none; }
 @media (hover: hover) {
   .tch .barre-selection .bouton:hover { background: color-mix(in srgb, var(--tch-inverse-texte) 14%, transparent); }
+}
+/* Au téléphone, le compte et la croix sur leur rangée, les actions dessous : rien ne sort de l'écran. */
+@media (max-width: 767px) {
+  .tch .barre-selection { flex-wrap: wrap; }
+  .tch .barre-selection .compte { flex: 1 1 calc(100% - 60px); }
+  .tch .barre-selection .bouton-icone { order: 1; }
+  .tch .barre-selection .bouton { order: 2; flex: 1 1 auto; padding: 0 8px; }
 }
 @media (min-width: 768px) { .tch .barre-selection { left: 50%; right: auto; width: 560px; transform: translateX(-50%); bottom: 24px; } }
 /* Sélecteur de projet */

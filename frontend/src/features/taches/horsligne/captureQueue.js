@@ -119,12 +119,21 @@ export function construireLigne(ligne, { cid, quand, quandDefaut, priorites }) {
 }
 
 /** Le contexte de l'écran (`{ projetId, sectionId, lien }`) posé sur une ligne qui ne nomme ni projet ni lien. */
-export function avecContexte(origine, contexte) {
+function avecContexte(origine, contexte) {
   const ligne = contexte?.lien && origine.lien == null
     ? { ...origine, lien: { cible: contexte.lien.cible, id: contexte.lien.id } }
     : origine
   if (contexte?.projetId == null || ligne.projet_id != null || ligne.nouveau_projet) return ligne
   return { ...ligne, projet_id: contexte.projetId, ...(contexte.sectionId != null ? { section_id: contexte.sectionId } : {}) }
+}
+
+/** Les lignes d'un envoi dans leur contexte ; la note d'un partage (TT-82) va à la première. */
+export function lignesAvecContexte(lignes, contexte) {
+  return lignes.map((origine, i) => {
+    const ligne = avecContexte(origine, contexte)
+    if (i > 0 || !contexte?.note) return ligne
+    return { ...ligne, notes: [ligne.notes, contexte.note].filter(Boolean).join('\n').slice(0, 2000) }
+  })
 }
 
 /** R2-008a — une phrase mise en file SANS analyse : le serveur la lit au rejeu (aperçu), puis la crée. */
@@ -133,8 +142,9 @@ async function lignesDeLaPhrase(phrase, options) {
   const corps = textes.length > 1 ? { textes } : { texte: textes[0] ?? '' }
   const { data } = await saisieRapide({ ...corps, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
   const lues = data?.lignes ?? []
-  const aCreer = lues.filter((l) => l.cochee !== false)
-    .map((l) => avecContexte(construireLigne(l, phrase), phrase.contexte))
+  const aCreer = lignesAvecContexte(
+    lues.filter((l) => l.cochee !== false).map((l) => construireLigne(l, phrase)), phrase.contexte,
+  )
   // ATCH10 — tout est déjà tâche ouverte : le rejeu précédent avait abouti, seule sa réponse s'est perdue
   return { aCreer, dejaFaite: lues.length > 0 && lues.every((l) => l.cochee === false && l.doublon_de != null) }
 }
@@ -277,12 +287,21 @@ export async function cocherTache(tache, corps = {}) {
   return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
 }
 
+/** Un report fondu qui ne dit rien de l'heure garde ce que le précédent en disait (effacée, ou choisie). */
+function heureEnAttente(precedent, corps) {
+  if ('heure_debut' in corps || !corps.jour_prevu) return {}
+  if (!precedent.jour_prevu) return { heure_debut: null }
+  return 'heure_debut' in precedent ? { heure_debut: precedent.heure_debut } : {}
+}
+
 /** Reporter : `corps` = `{ jour_prevu, moment, heure_debut, quelque_jour, lock_version }` (version du cache). */
 export async function enfilerReport(tacheId, corps, f = fileTaches()) {
   // ATCH4 — un report encore en attente (non marqué) de la même tâche est fondu : le dernier gagne, même version lue
   const avant = (await f.pending()).filter((op) => op.op_type === TYPES.REPORTER && op.target === tacheId
     && !op.serverError && op.payload.userId === compte?.userId)
-  const repris = avant.length ? { ...corps, lock_version: avant[0].payload.corps.lock_version } : corps
+  const repris = avant.length
+    ? { ...corps, ...heureEnAttente(avant.at(-1).payload.corps, corps), lock_version: avant[0].payload.corps.lock_version }
+    : corps
   const id = await enfiler(TYPES.REPORTER, { tacheId, corps: repris }, tacheId, f)
   for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de report perdu
   notifier()

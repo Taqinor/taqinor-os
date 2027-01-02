@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .views import (
-    PVReceptionView, BonLivraisonView, DossierRemiseView, AttestationView,
+    PiecesDossierRemiseView, PVReceptionView, BonLivraisonView, DossierRemiseView, AttestationView,
 )
 from .views_contrats import (
     ActeDetailView, ActeEmettreView, ActeMarquerSigneView, ActeModeleView,
@@ -16,6 +16,8 @@ urlpatterns = [
          BonLivraisonView.as_view(), name='document-bon-livraison'),
     path('chantiers/<int:pk>/dossier-remise/',
          DossierRemiseView.as_view(), name='document-dossier-remise'),
+    path('chantiers/<int:pk>/dossier-remise/pieces/',
+         PiecesDossierRemiseView.as_view(), name='document-dossier-remise-pieces'),
     path('chantiers/<int:pk>/attestation/',
          AttestationView.as_view(), name='document-attestation'),
     # Dossier contractuel d'un chantier (contract_samples/*.json).

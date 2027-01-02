@@ -17,6 +17,7 @@ from unittest.mock import patch
 from django.template.loader import get_template
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -152,6 +153,45 @@ class DocumentEndpointsTest(TestCase):
     def test_dossier_remise_ok(self, _dl):
         resp = self.api.get(self._url('dossier-remise', self.chantier.id))
         self._assert_valid_pdf(resp)
+
+    def _pages(self, **params):
+        """Le texte de CHAQUE page du dossier composé."""
+        import fitz
+        resp = self.api.get(self._url('dossier-remise', self.chantier.id), params)
+        self._assert_valid_pdf(resp)
+        with fitz.open(stream=resp.content, filetype='pdf') as pdf:
+            return [' '.join(page.get_text().split()) for page in pdf]
+
+    def test_dt53_une_piece_ecartee_n_est_nulle_part_dans_le_dossier(self, _dl):
+        from apps.documents import builders
+        self.produit.prix_achat = Decimal('7777.77')
+        self.produit.save(update_fields=['prix_achat'])
+        url = self._url('dossier-remise', self.chantier.id)
+        cles = lambda: [p['cle'] for p in self.api.get(f'{url}pieces/').data]  # noqa: E731
+        # Rien de signé ni d'établi : seulement les parties de la fiche.
+        self.assertEqual(cles(), ['garanties', 'conseils'])
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            signature_client='data:image/png;base64,iVBORw0KGgo=', signataire_nom='Karim', signe_le=timezone.now())
+        self.chantier.refresh_from_db()
+        builders.attestation_pour_client(self.chantier, 'installation')
+        toutes = cles()
+        self.assertEqual(toutes, [
+            'garanties', 'conseils', 'pv_reception', 'bon_livraison', 'attestation_installation'])
+        entier = self._pages(pieces=','.join(toutes))
+        ecarte = self._pages(pieces='conseils,bon_livraison')
+        for titre in ('DOSSIER DE REMISE', 'PROCÈS-VERBAL DE RÉCEPTION', 'BON DE LIVRAISON',
+                      "ATTESTATION D'INSTALLATION"):
+            self.assertTrue(any(titre in page.upper() for page in entier), titre)
+        self.assertEqual(
+            [any(t in page.upper() for page in ecarte) for t in (
+                'GARANTIES DES COMPOSANTS', 'PROCÈS-VERBAL DE RÉCEPTION',
+                "ATTESTATION D'INSTALLATION", 'BON DE LIVRAISON',
+                'EXPLOITATION')],
+            [False, False, False, True, True])
+        for page in entier:
+            self.assertNotIn('7777', page.replace(' ', ''))
+            self.assertNotIn('MARGE', page.upper())
+        self.assertEqual(self.api.get(url, {'pieces': 'devis'}).status_code, 400)
 
     def test_dossier_remise_foreign_404(self, _dl):
         resp = self.api.get(self._url('dossier-remise', self.other_chantier.id))

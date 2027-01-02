@@ -46,8 +46,8 @@ describe('TP-39 statuts : le résultat reste à côté du bouton', () => {
     afficher(<StatutsSection />)
     const champ = await screen.findByLabelText('Libellé du statut a')
     fireEvent.change(champ, { target: { value: 'En cours' } })
-    const boutons = screen.getAllByRole('button', { name: /^Enregistrer$/ })
-    fireEvent.click(boutons[1])
+    // TP-38 — seule la liste modifiée montre son bouton.
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByRole('alert'))
       .toHaveTextContent('Non enregistré, votre saisie est gardée.')
     expect(champ).toHaveValue('En cours')
@@ -60,7 +60,7 @@ describe('TP-39 statuts : le résultat reste à côté du bouton', () => {
     afficher(<StatutsSection />)
     const champ = await screen.findByLabelText('Libellé du statut a')
     fireEvent.change(champ, { target: { value: 'Neuf' } })
-    fireEvent.click(screen.getAllByRole('button', { name: /^Enregistrer$/ })[1])
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await screen.findByRole('button', { name: /Enregistré !/ })
     await new Promise(r => setTimeout(r, 2700))
     expect(screen.getByRole('button', { name: /Enregistré !/ })).toBeInTheDocument()
@@ -86,9 +86,14 @@ describe('TP-40 — portée des statuts', () => {
 
   it('paraît pour les chantiers et le SAV seulement', async () => {
     parametresApi.getStatutsEffective.mockImplementation(
-      () => Promise.resolve({ data: { results: [] } }))
+      () => Promise.resolve({ data: { results: [
+        { cle: 'a', libelle: 'Ouvert', libelle_defaut: 'Ouvert', actif: true }] } }))
     afficher(<StatutsSection />)
-    expect(await screen.findAllByRole('button', { name: /^Enregistrer$/ })).toHaveLength(3)
+    const champs = await screen.findAllByLabelText('Libellé du statut a')
+    // TP-38 — aucun bouton tant que rien n'a changé ; un par liste modifiée.
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    champs.forEach(c => fireEvent.change(c, { target: { value: 'Neuf' } }))
+    expect(screen.getAllByRole('button', { name: /^Enregistrer$/ })).toHaveLength(3)
     expect(screen.getAllByText(/Les dossiers gardent leur statut/)).toHaveLength(2)
   })
 })

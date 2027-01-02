@@ -151,8 +151,13 @@ class Aud408AccessRevocationTest(TestCase):
         self.assertFalse(
             UserSession.objects.filter(user=self.user, revoked=False).exists())
         self.assertEqual(self._bearer(access).get(ME).status_code, 401)
-        self.assertEqual(
-            self._rafraichir(api.cookies['refresh_token'].value).status_code, 401)
+        refus = self._rafraichir(api.cookies['refresh_token'].value)
+        self.assertEqual(refus.status_code, 401)
+        # L'écran dit « compte fermé » au lieu de demander le mot de passe.
+        self.assertEqual(refus.json()['code'], 'compte_ferme')
+        # Un jeton que nous n'avons pas signé n'apprend rien du compte.
+        faux = api.cookies['refresh_token'].value[:-4] + 'AAAA'
+        self.assertNotIn('code', self._rafraichir(faux).json())
 
     def test_desactiver_depuis_l_administration_django_ferme_les_seances(self):
         """TR-02 — même garantie par la fiche de /admin/."""

@@ -16,7 +16,7 @@ import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '..
 import { SectionTitle } from './peComponents'
 import { BoutonEnregistrer } from './SectionEnregistrement'
 import { useResultatEnregistrement } from './enregistrement'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 
@@ -54,7 +54,7 @@ function DomaineList({ domaine, label, hint, icon }) {
   const [saving, setSaving] = useState(false)
   const peutModifier = useCanModifierParametres() // TP-42
   const { resultat, reussir, echouer } = useResultatEnregistrement(rows)
-  const recaler = useBrouillonGarde(rows)
+  const { recaler, modifie } = useBrouillon(rows)
 
   const charger = useCallback(() => suivre('liste',
     parametresApi.getStatutsEffective(domaine)
@@ -111,7 +111,7 @@ function DomaineList({ domaine, label, hint, icon }) {
           <>
             <div className="mb-3 flex flex-col gap-1.5">
               {rows.map((r, i) => (
-                <div key={r.cle} className="flex items-center gap-1.5">
+                <div key={r.cle} className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
                   {/* Réordonnancement */}
                   <div className="flex flex-col">
                     <IconButton size="sm" variant="ghost" label="Monter"
@@ -125,7 +125,7 @@ function DomaineList({ domaine, label, hint, icon }) {
                   </div>
                   {/* Libellé éditable */}
                   <Input
-                    className={['flex-1', r.actif ? '' : 'opacity-50'].join(' ')}
+                    className={['min-w-[12rem] flex-1', r.actif ? '' : 'opacity-50'].join(' ')}
                     value={r.libelle}
                     aria-label={`Libellé du statut ${r.cle}`}
                     onChange={e => setLibelle(r.cle, e.target.value)}
@@ -156,7 +156,7 @@ function DomaineList({ domaine, label, hint, icon }) {
               ))}
             </div>
 
-            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
               portee={domaine === 'bon_commande' ? undefined : 'statuts'} />}
           </>
         )}

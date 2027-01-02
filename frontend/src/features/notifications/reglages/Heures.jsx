@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import notificationsApi from '../../../api/notificationsApi'
-import { Button, toast } from '../../../ui'
+import { toastErreurNonAffichee } from '../../../lib/toast'
+import { Button } from '../../../ui'
 
 const enFrancais = (hhmm) => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -30,7 +31,7 @@ function Choix({ nom, valeur, offertes, onChange }) {
 }
 
 /* NT-40 — les heures calmes de la personne ; par défaut, celles de la société.
-   `noter(texte, annuler)` : la ligne « Enregistré » de la page. */
+   `noter(texte, annuler)` : la ligne « Enregistré » de la page ; `null` l'efface. */
 export default function Heures({ noter }) {
   const [heures, setHeures] = useState(null)
   const [ouvert, setOuvert] = useState(false)
@@ -52,7 +53,8 @@ export default function Heures({ noter }) {
     })
     .catch((err) => {
       console.warn('Heures.regler : échec', err)
-      toast.error('Ces heures n’ont pas été enregistrées.')
+      noter(null)
+      toastErreurNonAffichee(err, 'Ces heures n’ont pas été enregistrées.')
     })
 
   const offertes = [...new Set([...demiHeures(heures), debut, fin])].sort()

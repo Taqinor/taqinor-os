@@ -8,6 +8,7 @@ profitent aussi.
 """
 import re
 
+from .acces import peut_ouvrir
 from .types_evenements import EventType as E
 
 _COMPTE = '/parametres?onglet=securite_compte'
@@ -24,6 +25,7 @@ _REDIRECTIONS = [(re.compile(motif), cible) for motif, cible in (
     (r'^/sav/tickets/(\d+)/?$', r'/sav?id=\1'),
     (r'^/approbations/(automation|workflow)/\d+/?$',
      r'/approbations?source=\1'),
+    (r'^/ventes/devis/(\d+)/?$', r'/ventes/devis?devis=\1'),
     (r'^/crm/clients/?$', '/crm'),
     (r'^/crm(?:/clients)?\?client=(\d+)$', r'/crm?id=\1'),
     (r'^/chantiers/demandes-achat\?demande=(\d+)$',
@@ -59,7 +61,6 @@ DESTINATIONS = {
     E.FACTURE_OVERDUE: _FACTURES, E.FACTURE_PAYEE: _FACTURES,
     E.TRANCHE_A_FACTURER: _CHANTIERS,
     E.BON_COMMANDE_CREE: '/ventes/bons-commande',
-    E.DOSSIER_ECHEANCE_DEPASSEE: '/ventes/dossiers-reglementaires',
     E.CHANTIER_DUE: _CHANTIERS, E.CHANTIER_ASSIGNE: _CHANTIERS,
     E.CHANTIER_MATERIEL_CONFIRME: _CHANTIERS,
     E.CHANTIER_LIEN_DEMANDE: _CHANTIERS,
@@ -83,7 +84,7 @@ DESTINATIONS = {
     E.MAINTENANCE_DUE: '/sav/contrats',
     E.SAV_VISITES_AUTO_GENEREES: '/sav/contrats',
     E.SAV_DEMANDE_CONTRAT_PORTAIL: '/sav/contrats',
-    E.SLA_CREDIT_RECALCULE: '/sav/contrats',
+    E.SLA_CREDIT_RECALCULE: '/parametres/sla',
     E.MONITORING_RAPPORT: '/production/rapports',
     E.MONITORING_SOUS_PERFORMANCE: '/production',
     E.VISITE_TERRAIN_ASSIGNEE: _VISITES, E.VISITE_TERRAIN_VALIDEE: _VISITES,
@@ -116,6 +117,7 @@ DESTINATIONS = {
     E.UXVIEWS_VUE_EQUIPE_MODIFIEE: _ACCUEIL,
     E.TACHES_PLAN_DU_JOUR: _TACHES, E.TACHES_BILAN_SOIR: _TACHES,
     E.TACHES_RELANCE: _TACHES, E.TACHES_RAPPEL: _TACHES,
+    E.ADMIN_ALERTE: '/parametres', E.REGLAGES_INFO: '/parametres',
 }
 
 #: Types sans page : le texte dit tout, ou le module n'est pas au produit.
@@ -123,6 +125,9 @@ SANS_PAGE = frozenset({
     # Chaque émetteur pose le sien : ses propres sessions, le compte d'un
     # autre ou une archive ne s'ouvrent pas au même endroit.
     E.SECURITY_ALERT,
+    # Le dossier transverse du socle n'a pas d'écran (les « dossiers
+    # réglementaires » des ventes sont un autre objet).
+    E.DOSSIER_ECHEANCE_DEPASSEE,
     E.MAINTENANCE_WINDOW_ANNOUNCED, E.PRODUCT_ANNOUNCEMENT,
     E.CHAT_MESSAGE, E.CHAT_MENTION, E.TRUST_CENTER_AUDIT_EXPIRE,
     E.PROJET_RETARD, E.PROJET_STATUT_CHANGE,
@@ -136,10 +141,6 @@ SANS_PAGE = frozenset({
     E.SCM_ECART_PREVISION_IMPORTANT, E.CAISSE_ECART_ANORMAL,
 })
 
-#: Pages fermées aux comptes limités : pour eux, pas de lien plutôt qu'un
-#: « accès refusé ».
-_RESERVEES = ('/parametres', '/admin/', '/chantiers/approvisionnement')
-
 
 def normaliser(lien):
     """L'adresse réelle d'un lien émis (inchangé s'il est déjà bon)."""
@@ -151,9 +152,12 @@ def normaliser(lien):
 
 
 def lien_a_ouvrir(user, event_type, lien):
-    """Lien montré à ``user`` ; chaîne vide quand aucune page ne convient."""
-    lien = normaliser(lien) or DESTINATIONS.get(event_type, '')
-    if lien.startswith(_RESERVEES) and getattr(
-            user, 'menu_tier', None) not in ('admin', 'responsable'):
-        return _APPAREILS if lien == _COMPTE else ''
-    return lien
+    """La page montrée à ``user`` : celle de l'émetteur, sinon celle du type,
+    et chaîne vide quand il ne peut ouvrir ni l'une ni l'autre. Le même écran
+    sur un autre onglet n'est pas un repli : il ne montre pas l'objet."""
+    voulue, generale = normaliser(lien), DESTINATIONS.get(event_type, '')
+    meme_ecran = voulue and voulue.split('?')[0] == generale
+    pages = [voulue, '' if meme_ecran else generale]
+    if _COMPTE in pages:
+        pages.append(_APPAREILS)
+    return next((p for p in pages if p and peut_ouvrir(user, p)), '')
