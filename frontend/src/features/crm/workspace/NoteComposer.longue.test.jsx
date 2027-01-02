@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import NoteComposer from './NoteComposer'
+import { toast } from '../../../ui/Toaster'
 
 vi.mock('../CallLogPopover', () => ({ default: ({ trigger }) => trigger }))
 
@@ -27,5 +28,22 @@ describe('L5F-220 — une note de plus d’une ligne prend toute la largeur', ()
     expect(champ).toHaveAttribute('data-longue')
     fireEvent.change(champ, { target: { value: '' } })
     expect(champ).not.toHaveAttribute('data-longue')
+  })
+})
+
+describe('D12 — une pièce jointe refusée par le serveur l’est dès le choix', () => {
+  const choisir = (nom, type) => fireEvent.change(
+    screen.getByLabelText('Joindre un fichier à la note'),
+    { target: { files: [new File(['x'], nom, { type })] } },
+  )
+
+  it('un .txt n’est pas retenu et la raison est dite ; un PDF l’est', () => {
+    render(<Essai />)
+    choisir('releve.txt', 'text/plain')
+    expect(screen.queryByTestId('chatter-note-file-preview')).toBeNull()
+    expect(toast.getToasts().map((b) => b.title))
+      .toContain('« releve.txt » n’est pas joint : format non supporté (PDF, PNG, JPEG ou WebP uniquement).')
+    choisir('facture.pdf', 'application/pdf')
+    expect(screen.getByTestId('chatter-note-file-preview')).toHaveTextContent('facture.pdf')
   })
 })

@@ -14,7 +14,11 @@ import { toastError, errorMessageFrom } from '../../../lib/toast'
 // Zone de saisie d'une note de lead (texte, pièce jointe, dictée, journal d'appel). Rendue dans l'onglet
 // Historique (`TimelineTab`) et, au téléphone, dans la feuille du bas (`NoteFeuille`) : un seul brouillon,
 // celui du moteur, reçu en props.
+// Les formats que le serveur accepte (`records.storage.store_attachment`) : les autres sont refusés dès le choix.
 const NOTE_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
+const formatAccepte = (f) => (f.type
+  ? NOTE_ACCEPT.split(',').includes(f.type)
+  : /\.(pdf|png|jpe?g|webp)$/i.test(f.name))
 const INVITE = 'Écrire une note… Ctrl + Entrée pour l’enregistrer'
 const INVITE_COURTE = 'Écrire une note…'
 
@@ -77,6 +81,16 @@ export default function NoteComposer({
     document.fonts?.ready.then(mesurer) // la police arrivée change la largeur du texte
     return () => veille.disconnect()
   }, [])
+
+  const choisirFichier = (e) => {
+    const fichier = e.target.files?.[0] ?? null
+    if (fichier && !formatAccepte(fichier)) {
+      toastError(`« ${fichier.name} » n’est pas joint : format non supporté (PDF, PNG, JPEG ou WebP uniquement).`)
+      e.target.value = ''
+      return
+    }
+    setComposer({ file: fichier })
+  }
 
   const postNote = useCallback(() => {
     if (!leadId || posting) return
@@ -154,7 +168,7 @@ export default function NoteComposer({
           accept={NOTE_ACCEPT}
           className="chatter-note-file-input"
           aria-label="Joindre un fichier à la note"
-          onChange={(e) => setComposer({ file: e.target.files?.[0] ?? null })}
+          onChange={choisirFichier}
         />
         <IconButton
           type="button"
