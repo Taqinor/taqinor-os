@@ -25,9 +25,10 @@ DUREE_DEFAUT_MINUTES = 30
 def taches_pour_calendrier(user, debut, fin, assignee_id=None, *, requete):
     """Les tâches ouvertes et datées de `user` dans `[debut, fin]`, à leur jour prévu, sinon à leur échéance.
 
-    `requete` : la requête de l'écran, obligatoire (`None` : un appel sans écran, dit par l'appelant). Sous l'en-tête de l'assistant, les titres
-    confidentiels sont masqués ; une session d'assistance (support) ne reçoit rien, comme sur les
-    routes du module. `assignee_id` d'un autre compte : rien. Module éteint ou sans `taches_voir` : rien."""
+    `requete` : la requête de l'écran, obligatoire (`None` : un appel sans écran, dit par l'appelant).
+    Sous l'en-tête de l'assistant, les titres confidentiels sont masqués ; une session d'assistance
+    (support) ne reçoit rien, comme sur les routes du module. `assignee_id` d'un autre compte : rien.
+    Module éteint ou sans `taches_voir` : rien."""
     # Import local : la lecture de la requête vit avec les vues du module (`views/base.py`).
     from apps.taches.views.base import est_assistant, session_d_assistance
 
