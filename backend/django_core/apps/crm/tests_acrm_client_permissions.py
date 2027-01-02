@@ -215,7 +215,10 @@ class ClientPermissionsTests(TestCase):
             for route, obj in objets.items():
                 resp = api.delete(f'/api/django/crm/{route}/{obj.pk}/')
                 self.assertEqual(resp.status_code, 403, f'{nom} {route}')
-                self.assertIn('crm_supprimer', str(resp.data), f'{nom} {route}')
+                # Les playbooks se règlent dans Paramètres, caché au Commercial :
+                # il est arrêté au palier, avant le droit de supprimer.
+                if nom != 'Commercial' or not route.startswith('playbook'):
+                    self.assertIn('crm_supprimer', str(resp.data), f'{nom} {route}')
                 self.assertTrue(type(obj).objects.filter(pk=obj.pk).exists(), route)
         api = self._api('Commercial responsable')
         portee = {'parrainages', 'concurrents-perte', 'forecast-entries',

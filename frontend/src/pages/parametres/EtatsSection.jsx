@@ -54,11 +54,12 @@ export function PiedFormulaire({ saving, disabled, resultat, lectureSeule = fals
   )
 }
 
-/** Formulaire de réglages : cartes puis pied « Enregistrer ». */
+/** Formulaire de réglages : cartes puis pied « Enregistrer ». En lecture
+    seule, les champs sont inertes : le serveur refuserait l'écriture. */
 export function FormulaireReglages({ onSubmit, saving, disabled, resultat, lectureSeule, children }) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      {children}
+      <fieldset disabled={Boolean(lectureSeule)} className="contents">{children}</fieldset>
       <PiedFormulaire saving={saving} disabled={disabled} resultat={resultat}
         lectureSeule={lectureSeule} />
     </form>

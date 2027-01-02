@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useLocation, Link, useSearchParams } from 'react-router-dom'
 import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -93,9 +93,13 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 const TABS_ECRITURE_PARAMETRES = [
   'societe', 'leads', 'devis', 'avance', 'messages', 'email', 'statuts',
   'automatisations', 'notifications', 'documents', 'tarification', 'realisations',
+  'envois', 'modeles_brandes',
   // Mode présentation et remise à zéro de la démo écrivent sur la société.
   'demo_onboarding',
 ]
+// Onglets dont le serveur réserve TOUTE écriture à l'administrateur
+// (`IsAdminRole`) : un responsable terrain les lit, sans rien y changer.
+const TABS_ADMINISTRATEUR = ['checklists', 'etapes_chantier', 'kits', 'shotlist']
 
 const NOMS_NIVEAU = { nom: 'Nom', delai_jours: 'Jours', message: 'Message' }
 const NOMS_MESSAGE = { corps_fr: 'Français', corps_darija: 'Darija' }
@@ -125,6 +129,8 @@ export default function ParametresEntreprise() {
   const canManageSensitive = useIsAdmin()
   const canListAssignables = useCanListAssignableUsers()
   const peutLireChantiers = useDroitMetier('installation_voir') // ADRG111 — LectureDuModule installations
+  const peutLireCrm = useDroitMetier('crm_voir') // idem : sans le droit, rien n'est demandé au serveur
+  const peutLireVentes = useDroitMetier('ventes_voir')
   // APAR38 — droit d'écrire les réglages : palier admin/responsable + permission
   // `parametres_modifier` (calcul dans useCanModifierParametres).
   const canModifier = useCanModifierParametres()
@@ -192,6 +198,10 @@ export default function ParametresEntreprise() {
     cible.current = null
     return viserChamp(champ)
   }, [tab, viseeDemandee])
+  // TP-29 — « Régler » depuis un devis ou un chantier : l'adresse nomme le champ
+  // (`?onglet=devis#pe-validity`). Changer de section efface le « # ».
+  const { hash } = useLocation()
+  useEffect(() => (/^#pe-[\w-]+$/.test(hash) ? viserChamp(hash) : undefined), [hash, tab])
   // TP-21 — au bureau, le contenu choisi se montre depuis le haut de la page.
   const pageRef = useRef(null)
   const remonter = () => pageRef.current?.scrollIntoView?.({ block: 'start' })
@@ -287,11 +297,12 @@ export default function ParametresEntreprise() {
   const [newMarque, setNewMarque] = useState('')
   // L777 — états de chargement par liste de référentiel (spinner pendant fetch).
   const [refLoading, setRefLoading] = useState({
-    tags: true, motifs: true, canaux: true, typesItv: peutLireChantiers,
+    tags: peutLireCrm, motifs: peutLireCrm, canaux: peutLireCrm, typesItv: peutLireChantiers,
   })
   const setRefDone = (key) =>
     setRefLoading(p => (p[key] ? { ...p, [key]: false } : p))
   const [echecs, suivre] = useEchecsLecture() // TP-10
+  const refuserLecture = (cle) => suivre(cle, Promise.reject({ response: { status: 403 } }))
   // L770/L786 — aperçu du prochain numéro RÉEL par type de pièce (serveur).
   const [numberingNext, setNumberingNext] = useState(null)
   const loadNumberingPreview = () => suivre('numerotation', ventesApi.numerotationPreview()
@@ -412,11 +423,11 @@ export default function ParametresEntreprise() {
     dispatch(fetchCategories())
     dispatch(fetchFournisseurs())
     if (canListAssignables) loadAssignables()
-    loadNiveaux()
-    loadTags()
-    loadMotifs()
+    if (peutLireVentes) loadNiveaux()
+    else refuserLecture('niveaux')
+    if (peutLireCrm) { loadTags(); loadMotifs(); loadCanaux() }
+    else ['tags', 'motifs', 'canaux'].forEach(refuserLecture)
     loadMessages()
-    loadCanaux()
     if (peutLireChantiers) { loadTypesItv(); loadChecklistEtapes() }
     loadMarques()
     loadCfDefs('lead')
@@ -941,7 +952,8 @@ export default function ParametresEntreprise() {
   // Le bouton d'enregistrement du profil n'apparaît que sur les onglets qui
   // portent des champs du profil (les autres réglages s'enregistrent seuls).
   const showSave = saveModelForTab(tab) === 'form'
-  const lectureSeule = !canModifier && TABS_ECRITURE_PARAMETRES.includes(tab)
+  const reserveDirection = !canManageSensitive && TABS_ADMINISTRATEUR.includes(tab)
+  const lectureSeule = reserveDirection || (!canModifier && TABS_ECRITURE_PARAMETRES.includes(tab))
 
   // AERR169 — écran d'attente seulement tant qu'AUCUN profil n'est là : une relecture
   // (revisite, 409) ne démonte plus les sections (sinon chaque panneau relit et alerte deux fois).
@@ -1138,7 +1150,9 @@ export default function ParametresEntreprise() {
           <p data-testid="parametres-lecture-seule"
              className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-muted px-4 py-2.5 text-[13px] text-muted-foreground">
             <Info className="size-3.5 shrink-0" aria-hidden="true" />
-            Lecture seule : votre rôle ne porte pas le droit « Modifier les paramètres ».
+            {reserveDirection
+              ? 'Lecture seule : ces réglages sont réservés à la direction.'
+              : 'Lecture seule : votre rôle ne porte pas le droit « Modifier les paramètres ».'}
           </p>
         )}
         <form noValidate onSubmit={handleSave} className="flex flex-col gap-[1.1rem]">

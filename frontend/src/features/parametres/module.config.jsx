@@ -7,6 +7,7 @@ import {
   DatabaseBackup, HardDriveDownload, Gauge, Cable, Sun, History,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
+import { REPLI_ROLES } from '../../router/moduleGating'
 
 /* ============================================================================
    ARC54 — Migration des routes legacy Paramètres vers le registre (phase 2,
@@ -60,11 +61,7 @@ import { appGlyph } from '../../lib/apps/appGlyph'
    Gating préservé à l'identique (index.jsx:153-160 `roleLoader`) :
    - `/parametres`, `/parametres/alertes-kpi` (XPLT6) :
      `roles: ['responsable','admin']`, aucune `perm`.
-   - `/parametres/export` : authLoader (aucun `roles` déclaré ci-dessous) —
-     PRÉSERVÉ TEL QUEL malgré le commentaire N97 (« réservé à l'administrateur,
-     l'endpoint backend exige le rôle admin ») : le loader CLIENT réel dans
-     index.jsx était bien `authLoader` sans roleLoader, la garde effective est
-     côté serveur.
+   - `/parametres/export` : `roles: ['admin']`, comme son entrée de menu et le serveur.
    - `/parametres/notifications` : authLoader.
    - `/journal` : `roles: ['normal','responsable','admin']` ET
      `perm: 'journal_activite_voir'` — reflète EXACTEMENT
@@ -172,6 +169,17 @@ const UxParametresPage = lazy(() => import('../../pages/parametres/UxParametresP
 // Responsable/Admin (reflète `IsAdminOrResponsableTier` côté serveur).
 const MessagesAccueilPage = lazy(() => import('./MessagesAccueilPage'))
 
+// Pages du palier responsable dont TOUTE la lecture exige un droit : sans lui, ni menu ni page
+// (gardes du serveur : `PLAN_COMMISSION_PERMISSION`, `LectureDuModule` du CRM, `FiabilitePermission`).
+const palierEtDroit = (perm, extra) => ({
+  roles: ['responsable', 'admin'], perm, permRepliPalier: { dansLePalier: true, repli: REPLI_ROLES, ...extra },
+})
+const LECTURE_COMMISSION = palierEtDroit('prix_achat_voir')
+const LECTURE_PLAYBOOKS = palierEtDroit('crm_voir')
+const LECTURE_FIABILITE = palierEtDroit('fiabilite_voir', {
+  octroi: ['fiabilite_administration'], nomsDeRole: ['Directeur', 'Administrateur'],
+})
+
 const config = {
   key: 'parametres',
   order: 90,
@@ -191,7 +199,7 @@ const config = {
       { to: '/admin/roles', label: 'Rôles', icon: <Shield size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
       { to: '/admin/securite-identite', label: 'Sécurité & Identité', icon: <Key size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['admin'] },
       { to: '/admin/gouvernance-acces', label: 'Gouvernance des accès', icon: <ShieldCheck size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['admin'] },
-      { to: '/parametres/playbooks', label: 'Playbooks', icon: <ListChecks size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
+      { to: '/parametres/playbooks', label: 'Playbooks', icon: <ListChecks size={17} strokeWidth={1.75} aria-hidden="true" />, ...LECTURE_PLAYBOOKS },
       {
         to: '/parametres/vues',
         label: 'Vues sauvegardées',
@@ -214,7 +222,7 @@ const config = {
       // WIR270 — vue transverse des fichiers de la société (FG10).
       { to: '/parametres/pieces-jointes', label: 'Pièces jointes', icon: <Paperclip size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
       // WIR282 — plans de commission (XSAL6), gatés responsable/admin.
-      { to: '/parametres/plans-commission', label: 'Plans de commission', icon: <BadgePercent size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
+      { to: '/parametres/plans-commission', label: 'Plans de commission', icon: <BadgePercent size={17} strokeWidth={1.75} aria-hidden="true" />, ...LECTURE_COMMISSION },
       // NTUX7 — corbeille transverse (nav ET route ensemble, motif PACT150).
       { to: '/parametres/corbeille', label: 'Corbeille', icon: <Trash2 size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
       // NTUX27 — réglages UX par tenant (nav ET route ensemble, motif PACT150).
@@ -231,7 +239,7 @@ const config = {
       // NTOBS16 — nav ET route ensemble (motif PACT150).
       { to: '/parametres/sla', label: 'SLA', icon: <ShieldCheck size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
       // NTOBS21 — nav ET route ensemble (motif PACT150).
-      { to: '/parametres/fiabilite-reglages', label: 'Réglages fiabilité', icon: <Settings size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ['responsable', 'admin'] },
+      { to: '/parametres/fiabilite-reglages', label: 'Réglages fiabilité', icon: <Settings size={17} strokeWidth={1.75} aria-hidden="true" />, ...LECTURE_FIABILITE },
       // NTOBS19 — création réservée Directeur/Administrateur côté serveur
       // (`IsDirecteurOrAdmin`, core/maintenance_windows.py) — nav ET route
       // ensemble (motif PACT150).
@@ -245,11 +253,11 @@ const config = {
   },
   routes: [
     { path: '/parametres', component: ParametresEntreprise, roles: ['responsable', 'admin'] },
-    { path: '/parametres/export', component: ExportSauvegarde },
+    { path: '/parametres/export', component: ExportSauvegarde, roles: ['admin'] },
     { path: '/parametres/notifications', component: NotificationsPreferences },
     { path: '/parametres/alertes-kpi', component: KpiAlertesPage, roles: ['responsable', 'admin'] },
     { path: '/parametres/vues', component: VuesConfigurationPage, roles: ['admin'] }, // ADRG82
-    { path: '/parametres/playbooks', component: Playbooks, roles: ['responsable', 'admin'] },
+    { path: '/parametres/playbooks', component: Playbooks, ...LECTURE_PLAYBOOKS },
     { path: '/parametres/achats', component: AchatsParametresPage, roles: ['responsable', 'admin'] },
     { path: '/parametres/achats/cloture', component: ClotureAchatsWizardPage, roles: ['responsable', 'admin'] },
     { path: '/parametres/gammes', component: GammesMarquesPage, roles: ['responsable', 'admin'] },
@@ -257,7 +265,7 @@ const config = {
     { path: '/parametres/ia', component: IaDiagnostic, roles: ['admin'] },
     { path: '/parametres/objets-personnalises', component: ObjetsPersonnalisesPage, roles: ['admin'] },
     { path: '/parametres/pieces-jointes', component: PiecesJointesPage, roles: ['responsable', 'admin'] },
-    { path: '/parametres/plans-commission', component: PlansCommissionPage, roles: ['responsable', 'admin'] },
+    { path: '/parametres/plans-commission', component: PlansCommissionPage, ...LECTURE_COMMISSION },
     { path: '/parametres/corbeille', component: CorbeillePage, roles: ['responsable', 'admin'] },
     { path: '/parametres/ux', component: UxParametresPage, roles: ['responsable', 'admin'] },
     { path: '/parametres/sauvegardes', component: SauvegardesPage, roles: ['responsable', 'admin'] },
@@ -265,7 +273,7 @@ const config = {
     { path: '/parametres/limites-usage', component: LimitesUsagePage, roles: ['responsable', 'admin'] },
     { path: '/parametres/etat-dependances', component: EtatDependancesPage, roles: ['responsable', 'admin'] },
     { path: '/parametres/sla', component: SlaReportPage, roles: ['responsable', 'admin'] },
-    { path: '/parametres/fiabilite-reglages', component: ReliabilitySettingsPage, roles: ['responsable', 'admin'] },
+    { path: '/parametres/fiabilite-reglages', component: ReliabilitySettingsPage, ...LECTURE_FIABILITE },
     { path: '/parametres/maintenance', component: MaintenanceWizard, roles: ['admin'] },
     // MSGACC1 — nav ET route ensemble (motif PACT150).
     { path: '/parametres/messages-accueil', component: MessagesAccueilPage, roles: ['responsable', 'admin'] },

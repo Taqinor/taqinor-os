@@ -40,4 +40,23 @@ describe('MaintenanceBanner (NTOBS9)', () => {
     expect(banniere.className).toMatch(/red-/)
     expect(screen.getByText(/en cours/)).toBeInTheDocument()
   })
+
+  it("affiche la description et l'impact saisis, sans impact si « aucun »", async () => {
+    const afficher = async (champs) => {
+      coreApi.maintenanceWindows.actives.mockResolvedValueOnce({
+        data: [{ debute_le: new Date(Date.now() + 7200000).toISOString(), ...champs }],
+      })
+      const { unmount } = render(<MaintenanceBanner />)
+      const texte = (await screen.findByTestId('maintenance-banner')).textContent
+      unmount()
+      return texte
+    }
+
+    expect(await afficher({ statut: 'en_cours', description: 'Bascule base.' }))
+      .toContain('Bascule base.')
+    expect(await afficher({ statut: 'planifie', impact: 'indisponible' }))
+      .toContain('(indisponible)')
+    expect(await afficher({ statut: 'planifie', impact: 'aucun' }))
+      .not.toContain('(aucun)')
+  })
 })

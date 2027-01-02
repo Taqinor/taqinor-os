@@ -1,0 +1,797 @@
+[
+  {
+    "cle": "onboarding",
+    "nom": "Prise en main",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {}
+  },
+  {
+    "cle": "societe",
+    "nom": "Société & identité",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/reste-a-regler/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "patch /api/django/parametres/update/": ["Directeur"],
+      "post /api/django/parametres/upload-logo/": ["Directeur"],
+      "delete /api/django/parametres/delete-logo/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "leads",
+    "nom": "Leads",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/crm/equipes/": ["Directeur", "Commercial responsable", "Commercial"],
+      "post /api/django/crm/equipes/": ["Directeur"],
+      "patch /api/django/crm/equipes/999999/": ["Directeur"],
+      "delete /api/django/crm/equipes/999999/": ["Directeur"],
+      "get /api/django/crm/message-templates/": ["Directeur", "Commercial responsable", "Commercial"],
+      "post /api/django/crm/message-templates/": ["Directeur"],
+      "patch /api/django/crm/message-templates/999999/": ["Directeur"],
+      "delete /api/django/crm/message-templates/999999/": ["Directeur"],
+      "patch /api/django/parametres/update/": ["Directeur"],
+      "post /api/django/crm/tags/": ["Directeur"],
+      "post /api/django/crm/motifs-perte/": ["Directeur"],
+      "post /api/django/crm/canaux/": ["Directeur"],
+      "get /api/django/crm/tags/": ["Directeur", "Commercial responsable", "Commercial"],
+      "get /api/django/crm/motifs-perte/": ["Directeur", "Commercial responsable", "Commercial"],
+      "get /api/django/crm/canaux/": ["Directeur", "Commercial responsable", "Commercial"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/crm/equipes/": "équipe commerciale affichée sur les leads",
+      "get /api/django/crm/message-templates/": "messages proposés sur la fiche lead",
+      "get /api/django/crm/tags/": "étiquettes des leads",
+      "get /api/django/crm/motifs-perte/": "motif choisi en perdant un lead",
+      "get /api/django/crm/canaux/": "canal choisi sur un lead"
+    }
+  },
+  {
+    "cle": "clients",
+    "nom": "Clients",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "patch /api/django/parametres/update/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "devis",
+    "nom": "Devis & Factures",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/stock/produits/pret-devis-ci/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/ventes/devis/variante-config/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/ventes/devis/variante-config/": ["Directeur"],
+      "patch /api/django/parametres/update/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/stock/produits/pret-devis-ci/": "écrans Stock et Devis",
+      "get /api/django/ventes/devis/variante-config/": "nom des options dans la liste des devis"
+    }
+  },
+  {
+    "cle": "documents",
+    "nom": "Modèles de documents",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/document-templates/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "put /api/django/parametres/document-templates/update/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "tarification",
+    "nom": "Tarification & ROI",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/tarification/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/parametres/tarification/update/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/tarification/": "calculs du générateur de devis"
+    }
+  },
+  {
+    "cle": "stock",
+    "nom": "Stock",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/stock/nomenclatures-code-barres/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/stock/nomenclatures-code-barres/": ["Directeur", "Technicien responsable"],
+      "patch /api/django/stock/nomenclatures-code-barres/999999/": ["Directeur", "Technicien responsable"],
+      "delete /api/django/stock/nomenclatures-code-barres/999999/": ["Directeur"],
+      "post /api/django/stock/categories/": ["Directeur", "Technicien responsable"],
+      "post /api/django/stock/marques/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/stock/nomenclatures-code-barres/": "écrans Stock et Devis"
+    }
+  },
+  {
+    "cle": "donnees",
+    "nom": "Données",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/stock/fiches-techniques/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/stock/fiches-techniques/": ["Directeur", "Technicien responsable"],
+      "patch /api/django/stock/fiches-techniques/999999/": ["Directeur", "Technicien responsable"],
+      "delete /api/django/stock/fiches-techniques/999999/": ["Directeur"],
+      "get /api/django/stock/inventaire-sessions/": ["Directeur"],
+      "post /api/django/stock/inventaire-sessions/": ["Directeur"],
+      "patch /api/django/stock/inventaire-sessions/999999/": ["Directeur"],
+      "delete /api/django/stock/inventaire-sessions/999999/": ["Directeur"],
+      "get /api/django/stock/kits/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/stock/kits/": ["Directeur", "Technicien responsable"],
+      "patch /api/django/stock/kits/999999/": ["Directeur", "Technicien responsable"],
+      "delete /api/django/stock/kits/999999/": ["Directeur"],
+      "post /api/django/stock/kits/remplacer-composant/": ["Directeur", "Technicien responsable"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/stock/fiches-techniques/": "écrans Stock et Devis",
+      "get /api/django/stock/kits/": "écrans Stock et Devis"
+    }
+  },
+  {
+    "cle": "statuts",
+    "nom": "Statuts",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/statuts/effective/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/parametres/statuts/bulk/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/statuts/effective/": "nom des statuts sur tous les écrans"
+    }
+  },
+  {
+    "cle": "monitoring",
+    "nom": "Supervision",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/monitoring/settings/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/monitoring/settings/": ["Directeur"],
+      "patch /api/django/monitoring/settings/999999/": ["Directeur"],
+      "delete /api/django/monitoring/settings/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/monitoring/settings/": "seuils affichés dans la supervision"
+    }
+  },
+  {
+    "cle": "checklists",
+    "nom": "Checklists",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/installations/checklist-templates/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/checklist-templates/": ["Directeur"],
+      "patch /api/django/installations/checklist-templates/999999/": ["Directeur"],
+      "delete /api/django/installations/checklist-templates/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/installations/checklist-templates/": "écrans Chantiers et Interventions"
+    }
+  },
+  {
+    "cle": "etapes_chantier",
+    "nom": "Étapes chantier",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/installations/etapes-chantier/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/etapes-chantier/": ["Directeur"],
+      "patch /api/django/installations/etapes-chantier/999999/": ["Directeur"],
+      "delete /api/django/installations/etapes-chantier/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/installations/etapes-chantier/": "écrans Chantiers et Interventions"
+    }
+  },
+  {
+    "cle": "kits",
+    "nom": "Kits d'outillage",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/outillage/kits/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/outillage/kits/": ["Directeur"],
+      "patch /api/django/outillage/kits/999999/": ["Directeur"],
+      "delete /api/django/outillage/kits/999999/": ["Directeur"],
+      "get /api/django/outillage/outils/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/outillage/outils/": ["Directeur", "Technicien responsable", "Technicien"],
+      "patch /api/django/outillage/outils/999999/": ["Directeur", "Technicien responsable", "Technicien"],
+      "delete /api/django/outillage/outils/999999/": ["Directeur", "Technicien responsable", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/outillage/kits/": "le technicien tient l’outillage depuis son écran",
+      "get /api/django/outillage/outils/": "le technicien tient l’outillage depuis son écran",
+      "post /api/django/outillage/outils/": "le technicien tient l’outillage depuis son écran",
+      "patch /api/django/outillage/outils/999999/": "le technicien tient l’outillage depuis son écran",
+      "delete /api/django/outillage/outils/999999/": "le technicien tient l’outillage depuis son écran"
+    }
+  },
+  {
+    "cle": "shotlist",
+    "nom": "Documentation terrain",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/installations/shotlist-slots/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/shotlist-slots/": ["Directeur"],
+      "patch /api/django/installations/shotlist-slots/999999/": ["Directeur"],
+      "delete /api/django/installations/shotlist-slots/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/installations/shotlist-slots/": "écrans Chantiers et Interventions"
+    }
+  },
+  {
+    "cle": "automatisations",
+    "nom": "Automatisations",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/automation/approvals/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/automation/incoming-webhooks/": ["Directeur"],
+      "post /api/django/automation/incoming-webhooks/": ["Directeur"],
+      "patch /api/django/automation/incoming-webhooks/999999/": ["Directeur"],
+      "delete /api/django/automation/incoming-webhooks/999999/": ["Directeur"],
+      "get /api/django/automation/rules/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/automation/rules/": ["Directeur"],
+      "patch /api/django/automation/rules/999999/": ["Directeur"],
+      "delete /api/django/automation/rules/999999/": ["Directeur"],
+      "get /api/django/automation/runs/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/automation/templates/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+    }
+  },
+  {
+    "cle": "notifications",
+    "nom": "Notifications",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/notifications/annonces/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/notifications/annonces/": ["Directeur"],
+      "patch /api/django/notifications/annonces/999999/": ["Directeur"],
+      "delete /api/django/notifications/annonces/999999/": ["Directeur"],
+      "get /api/django/notifications/holidays/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/notifications/holidays/": ["Directeur"],
+      "patch /api/django/notifications/holidays/999999/": ["Directeur"],
+      "delete /api/django/notifications/holidays/999999/": ["Directeur"],
+      "get /api/django/notifications/preferences/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/notifications/routing-rules/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/notifications/routing-rules/": ["Directeur"],
+      "patch /api/django/notifications/routing-rules/999999/": ["Directeur"],
+      "delete /api/django/notifications/routing-rules/999999/": ["Directeur"],
+      "get /api/django/notifications/whatsapp-templates/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/notifications/whatsapp-templates/": ["Directeur"],
+      "patch /api/django/notifications/whatsapp-templates/999999/": ["Directeur"],
+      "delete /api/django/notifications/whatsapp-templates/999999/": ["Directeur"],
+      "get /api/django/notifications/working-hours/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/notifications/working-hours/1/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/notifications/annonces/": "page Annonces",
+      "get /api/django/notifications/holidays/": "calendrier de la société, aucune donnée sensible",
+      "get /api/django/notifications/preferences/": "préférences de chacun",
+      "get /api/django/notifications/whatsapp-templates/": "choix du modèle dans une campagne",
+      "get /api/django/notifications/working-hours/": "calendrier de la société, aucune donnée sensible"
+    }
+  },
+  {
+    "cle": "securite",
+    "nom": "Sécurité & terrain",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/installations/consignes-securite/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/consignes-securite/": ["Directeur"],
+      "patch /api/django/installations/consignes-securite/999999/": ["Directeur"],
+      "delete /api/django/installations/consignes-securite/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/installations/consignes-securite/": "écrans Chantiers et Interventions"
+    }
+  },
+  {
+    "cle": "equipe",
+    "nom": "Équipe & rôles",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/crm/equipes/": ["Directeur", "Commercial responsable", "Commercial"],
+      "post /api/django/crm/equipes/": ["Directeur"],
+      "patch /api/django/crm/equipes/999999/": ["Directeur"],
+      "delete /api/django/crm/equipes/999999/": ["Directeur"],
+      "get /api/django/installations/equipes/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/equipes/": ["Directeur", "Technicien responsable"],
+      "patch /api/django/installations/equipes/999999/": ["Directeur", "Technicien responsable"],
+      "delete /api/django/installations/equipes/999999/": ["Directeur", "Technicien responsable"],
+      "get /api/django/roles/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/roles/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "patch /api/django/roles/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "delete /api/django/roles/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/roles/departements/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/roles/departements/": ["Directeur"],
+      "patch /api/django/roles/departements/999999/": ["Directeur"],
+      "delete /api/django/roles/departements/999999/": ["Directeur"],
+      "get /api/django/roles/organisation/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/roles/postes/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/roles/postes/": ["Directeur"],
+      "patch /api/django/roles/postes/999999/": ["Directeur"],
+      "delete /api/django/roles/postes/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/crm/equipes/": "équipe commerciale affichée sur les leads",
+      "get /api/django/installations/equipes/": "écrans Chantiers et Interventions",
+      "get /api/django/roles/departements/": "annuaire interne et organigramme (périmètre de la session Rôles)",
+      "get /api/django/roles/organisation/": "annuaire interne et organigramme (périmètre de la session Rôles)",
+      "get /api/django/roles/postes/": "annuaire interne et organigramme (périmètre de la session Rôles)"
+    }
+  },
+  {
+    "cle": "messages",
+    "nom": "Messages & relances",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/messages/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/parametres/messages/": ["Directeur"],
+      "get /api/django/ventes/niveaux-relance/": ["Directeur", "Commercial responsable", "Commercial"],
+      "post /api/django/ventes/niveaux-relance/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/messages/": "textes WhatsApp envoyés depuis les fiches",
+      "get /api/django/ventes/niveaux-relance/": "relances depuis les factures"
+    }
+  },
+  {
+    "cle": "envois",
+    "nom": "Ce que vos clients reçoivent",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/envois-clients/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "patch /api/django/parametres/envois-clients/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "email",
+    "nom": "Email",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/email-templates/effective/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/ventes/email-config/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "put /api/django/parametres/email-templates/bulk/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "api",
+    "nom": "API & Webhooks",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/publicapi/catalogue/": ["Directeur"],
+      "get /api/django/publicapi/keys/": ["Directeur"],
+      "post /api/django/publicapi/keys/": ["Directeur"],
+      "delete /api/django/publicapi/keys/999999/": ["Directeur"],
+      "get /api/django/publicapi/monitoring/": ["Directeur"],
+      "get /api/django/publicapi/plan/": ["Directeur"],
+      "patch /api/django/publicapi/plan/": [],
+      "get /api/django/publicapi/webhooks/": ["Directeur"],
+      "post /api/django/publicapi/webhooks/": ["Directeur"],
+      "patch /api/django/publicapi/webhooks/999999/": ["Directeur"],
+      "delete /api/django/publicapi/webhooks/999999/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "avance",
+    "nom": "Calculs, chantiers et champs",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/installations/fiche-intervention-templates/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/fiche-intervention-templates/": ["Directeur"],
+      "patch /api/django/installations/fiche-intervention-templates/999999/": ["Directeur"],
+      "delete /api/django/installations/fiche-intervention-templates/999999/": ["Directeur"],
+      "patch /api/django/parametres/update/": ["Directeur"],
+      "post /api/django/custom-fields/definitions/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/installations/fiche-intervention-templates/": "écrans Chantiers et Interventions"
+    }
+  },
+  {
+    "cle": "securite_compte",
+    "nom": "Sécurité du compte",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {}
+  },
+  {
+    "cle": "traductions",
+    "nom": "Traductions",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/traductions/effective/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/parametres/traductions/bulk/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/traductions/effective/": "libellés de tous les écrans"
+    }
+  },
+  {
+    "cle": "i18n_couverture",
+    "nom": "Couverture des traductions",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {}
+  },
+  {
+    "cle": "confidentialite",
+    "nom": "Confidentialité",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/consent-records/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/core/consent-records/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/core/dsr-requests/": ["Directeur"],
+      "post /api/django/core/dsr-requests/": ["Directeur"],
+      "get /api/django/core/registre-traitements/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/core/registre-traitements/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+    }
+  },
+  {
+    "cle": "applications",
+    "nom": "Applications",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/module-toggles/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/core/modules/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/core/modules/journal/": ["Directeur"],
+      "post /api/django/core/modules/inconnu/activer/": ["Directeur"],
+      "post /api/django/core/modules/inconnu/desactiver/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/module-toggles/": "menu de chaque compte",
+      "get /api/django/core/modules/": "menu de chaque compte"
+    }
+  },
+  {
+    "cle": "referentiels",
+    "nom": "Référentiels",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/cadence-relance/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/parametres/cadence-relance/": ["Directeur"],
+      "patch /api/django/parametres/cadence-relance/999999/": ["Directeur"],
+      "delete /api/django/parametres/cadence-relance/999999/": ["Directeur"],
+      "get /api/django/parametres/conditions-paiement/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/parametres/conditions-paiement/": ["Directeur"],
+      "patch /api/django/parametres/conditions-paiement/999999/": ["Directeur"],
+      "delete /api/django/parametres/conditions-paiement/999999/": ["Directeur"],
+      "get /api/django/parametres/taux-tva/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/parametres/taux-tva/": ["Directeur"],
+      "patch /api/django/parametres/taux-tva/999999/": ["Directeur"],
+      "delete /api/django/parametres/taux-tva/999999/": ["Directeur"],
+      "get /api/django/parametres/unites-mesure/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/parametres/unites-mesure/": ["Directeur"],
+      "patch /api/django/parametres/unites-mesure/999999/": ["Directeur"],
+      "delete /api/django/parametres/unites-mesure/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/cadence-relance/": "cadence suivie par les relances",
+      "get /api/django/parametres/conditions-paiement/": "conditions choisies sur les documents",
+      "get /api/django/parametres/taux-tva/": "taux choisis sur les documents",
+      "get /api/django/parametres/unites-mesure/": "unités choisies sur les produits"
+    }
+  },
+  {
+    "cle": "realisations",
+    "nom": "Réalisations",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/realisations/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/parametres/realisations/": ["Directeur"],
+      "patch /api/django/parametres/realisations/999999/": ["Directeur"],
+      "delete /api/django/parametres/realisations/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/realisations/": "réalisations proposées sur les devis"
+    }
+  },
+  {
+    "cle": "modeles_brandes",
+    "nom": "Modèles brandés",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/branded-templates/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/core/branded-templates/": ["Directeur"],
+      "patch /api/django/core/branded-templates/999999/": ["Directeur"],
+      "delete /api/django/core/branded-templates/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/branded-templates/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
+    }
+  },
+  {
+    "cle": "exports_planifies",
+    "nom": "Exports planifiés",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/saved-queries/datasets/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "patch /api/django/core/scheduled-exports/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "delete /api/django/core/scheduled-exports/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/saved-queries/datasets/": "requêtes enregistrées",
+      "get /api/django/core/scheduled-exports/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
+    }
+  },
+  {
+    "cle": "demo_onboarding",
+    "nom": "Démo & Onboarding",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/reste-a-regler/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "patch /api/django/companies/{societe}/": [],
+      "post /api/django/companies/{societe}/reset-demo/": []
+    }
+  },
+  {
+    "cle": "/parametres/export",
+    "nom": "Export / Sauvegarde",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/imports/export-objects/": ["Directeur"],
+      "get /api/django/parametres/config-export/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/parametres/config-import/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/parametres/config-export/": "réglages déjà lisibles par les responsables (droit « parametres_voir », ADRG83)"
+    }
+  },
+  {
+    "cle": "/parametres/notifications",
+    "nom": "Mes notifications",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "modifie", "Technicien": "modifie"},
+    "routes": {
+      "get /api/django/notifications/mes-heures/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "put /api/django/notifications/mes-heures/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "get /api/django/notifications/preferences/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    }
+  },
+  {
+    "cle": "/parametres/alertes-kpi",
+    "nom": "Alertes KPI",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/reporting/kpi-alertes/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/reporting/kpi-alertes/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "patch /api/django/reporting/kpi-alertes/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "delete /api/django/reporting/kpi-alertes/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+    }
+  },
+  {
+    "cle": "/parametres/vues",
+    "nom": "Vues sauvegardées",
+    "acces": {"Directeur": "voit", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/uxviews/saved-views/toutes-company/": ["Directeur"],
+      "get /api/django/uxviews/saved-views/export-xlsx/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/playbooks",
+    "nom": "Playbooks",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/crm/playbooks/": ["Directeur", "Commercial responsable", "Commercial"],
+      "post /api/django/crm/playbooks/": ["Directeur", "Commercial responsable"],
+      "patch /api/django/crm/playbooks/999999/": ["Directeur", "Commercial responsable"],
+      "delete /api/django/crm/playbooks/999999/": ["Directeur", "Commercial responsable"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/crm/playbooks/": "étapes du playbook suivies sur la fiche lead"
+    }
+  },
+  {
+    "cle": "/parametres/achats",
+    "nom": "Achats",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/installations/regles-approbation-achat/": ["Directeur", "Technicien responsable", "Technicien"],
+      "post /api/django/installations/regles-approbation-achat/": ["Directeur"],
+      "patch /api/django/installations/regles-approbation-achat/999999/": ["Directeur"],
+      "delete /api/django/installations/regles-approbation-achat/999999/": ["Directeur"],
+      "get /api/django/stock/achats-parametres/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/installations/regles-approbation-achat/": "écrans Chantiers et Interventions",
+      "get /api/django/stock/achats-parametres/": "écrans Stock et Devis"
+    }
+  },
+  {
+    "cle": "/parametres/achats/cloture",
+    "nom": "Clôture des achats du mois",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/stock/achats-parametres/checklist-cloture/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/stock/achats-parametres/checklist-cloture/": "écrans Stock et Devis"
+    }
+  },
+  {
+    "cle": "/parametres/gammes",
+    "nom": "Gammes & marques",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/ventes/parametres-gammes/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "patch /api/django/ventes/parametres-gammes/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/ventes/parametres-gammes/": "gammes du générateur de devis"
+    }
+  },
+  {
+    "cle": "/parametres/tiers-doublons",
+    "nom": "Doublons tiers",
+    "acces": {"Directeur": "voit", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/tiers/tiers/doublons/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/ia",
+    "nom": "IA (diagnostic)",
+    "acces": {"Directeur": "voit", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {}
+  },
+  {
+    "cle": "/parametres/objets-personnalises",
+    "nom": "Objets personnalisés",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/custom-fields/objects/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/custom-fields/objects/": ["Directeur"],
+      "patch /api/django/custom-fields/objects/999999/": ["Directeur"],
+      "delete /api/django/custom-fields/objects/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/custom-fields/objects/": "champs et objets personnalisés sur les fiches"
+    }
+  },
+  {
+    "cle": "/parametres/pieces-jointes",
+    "nom": "Pièces jointes",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/records/attachments/all/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/records/attachments/all/": "pièces jointes des fiches, bornées à ce que chacun voit"
+    }
+  },
+  {
+    "cle": "/parametres/plans-commission",
+    "nom": "Plans de commission",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/ventes/plans-commission/": ["Directeur"],
+      "post /api/django/ventes/plans-commission/": ["Directeur"],
+      "patch /api/django/ventes/plans-commission/999999/": ["Directeur"],
+      "delete /api/django/ventes/plans-commission/999999/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/corbeille",
+    "nom": "Corbeille",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/trash/corbeille/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "post /api/django/trash/corbeille/999999/restaurer/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/trash/corbeille/export-xlsx/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+    }
+  },
+  {
+    "cle": "/parametres/ux",
+    "nom": "UX",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/uxviews/parametres/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "patch /api/django/uxviews/parametres/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/uxviews/parametres/": "réglages d’affichage appliqués à chaque écran"
+    }
+  },
+  {
+    "cle": "/parametres/sauvegardes",
+    "nom": "Sauvegardes",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/mes-sauvegardes/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/mes-sauvegardes/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
+    }
+  },
+  {
+    "cle": "/parametres/export-reversibilite",
+    "nom": "Export de réversibilité",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/export-reversibilite/historique/": ["Directeur"],
+      "post /api/django/core/export-reversibilite/999999/couper-lien/": ["Directeur"],
+      "post /api/django/core/export-reversibilite/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/limites-usage",
+    "nom": "Limites & usage",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/usage-limites/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/usage-limites/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
+    }
+  },
+  {
+    "cle": "/parametres/etat-dependances",
+    "nom": "État des dépendances",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/degraded-mode-status/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/degraded-mode-status/": "bandeau de service dégradé"
+    }
+  },
+  {
+    "cle": "/parametres/sla",
+    "nom": "SLA",
+    "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/sla/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/sla/": "badge de disponibilité du tableau de bord"
+    }
+  },
+  {
+    "cle": "/parametres/fiabilite-reglages",
+    "nom": "Réglages fiabilité",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/fiabilite/reglages/": ["Directeur"],
+      "patch /api/django/core/fiabilite/reglages/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/maintenance",
+    "nom": "Fenêtre de maintenance",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/core/maintenance-windows/": ["Directeur"],
+      "post /api/django/core/maintenance-windows/": ["Directeur"],
+      "post /api/django/core/maintenance-windows/999999/annuler/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/messages-accueil",
+    "nom": "Messages d’accueil",
+    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/notifications/messages-accueil/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
+      "post /api/django/notifications/messages-accueil/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "delete /api/django/notifications/messages-accueil/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/notifications/messages-accueil/": "chacun lit le message qui lui est adressé"
+    }
+  },
+  {
+    "cle": "/parametres/historique-statut",
+    "nom": "Historique brut (statuts)",
+    "acces": {"Directeur": "voit", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/statuspage/historique-statut/": ["Directeur"]
+    }
+  },
+  {
+    "cle": "/parametres/journal",
+    "nom": "Journal des réglages",
+    "acces": {"Directeur": "voit", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
+    "routes": {
+      "get /api/django/parametres/audit/": ["Directeur"],
+      "get /api/django/parametres/audit/sections/": ["Directeur"]
+    }
+  }
+]

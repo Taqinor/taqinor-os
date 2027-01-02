@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -113,7 +114,7 @@ describe('ACHT77 équipes terrain (dans Équipe) — refus du serveur', () => {
   it('affiche le message du 409 et ne masque plus l\'erreur', async () => {
     apiMock.deleteEquipeTerrain.mockRejectedValue(
       reponseErreur(409, { detail: 'Utilisée par 1 intervention.' }))
-    await renderWith(<EquipeSection canManageSensitive />)
+    await renderWith(<MemoryRouter><EquipeSection canManageSensitive /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: "Modifier l'équipe E1" }))
     fireEvent.click(await screen.findByRole('button', { name: "Supprimer l'équipe" }))
     const dialog = await screen.findByRole('alertdialog')
@@ -126,7 +127,7 @@ describe('ACHT77 équipes terrain (dans Équipe) — refus du serveur', () => {
 
   it('un doublon de nom à la création affiche le message sous forme lisible', async () => {
     apiMock.saveEquipeTerrain.mockRejectedValue(reponseErreur(400, { nom: ['Cette équipe existe déjà.'] }))
-    await renderWith(<EquipeSection canManageSensitive />)
+    await renderWith(<MemoryRouter><EquipeSection canManageSensitive /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: '+ Équipe' }))
     fireEvent.change(screen.getByLabelText("Type d'équipe"), { target: { value: 'terrain' } })
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'E1' } })

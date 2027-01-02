@@ -57,6 +57,15 @@ def _instantane(instance):
     }
 
 
+def _nom(etat):
+    """« … » : de quel élément d'une liste parle la ligne (``''`` pour un
+    réglage unique, qui n'a pas de nom)."""
+    for champ in ('libelle', 'nom', 'name', 'titre', 'cle'):
+        if etat.get(champ):
+            return f' « {str(etat[champ])[:80]} »'
+    return ''
+
+
 def _texte(etat):
     return '; '.join(f'{k}={v}' for k, v in etat.items())
 
@@ -73,19 +82,20 @@ class SettingsAuditedMixin:
     audit_section = 'parametres'
     audit_libelle = 'Réglage'
 
-    def _journaliser(self, instance_pk, action, old='', new=''):
+    def _journaliser(self, instance_pk, action, old='', new='', nom=''):
         user = self.request.user
         SettingsAuditLog.log_change(
             company=user.company if user.company_id else None, user=user,
             section=self.audit_section,
             field=f'{self.audit_section}:{instance_pk}'[:100],
-            field_label=f'{self.audit_libelle} {action}'[:150],
+            field_label=f'{self.audit_libelle}{nom} {action}'[:150],
             old=old, new=new)
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
-        self._journaliser(serializer.instance.pk, 'créé',
-                          new=_texte(_instantane(serializer.instance)))
+        etat = _instantane(serializer.instance)
+        self._journaliser(serializer.instance.pk, 'créé', new=_texte(etat),
+                          nom=_nom(etat))
 
     def perform_update(self, serializer):
         avant = _instantane(serializer.instance)
@@ -96,9 +106,9 @@ class SettingsAuditedMixin:
             self._journaliser(
                 serializer.instance.pk, 'modifié',
                 old=_texte({k: avant.get(k) for k in changes}),
-                new=_texte({k: apres[k] for k in changes}))
+                new=_texte({k: apres[k] for k in changes}), nom=_nom(avant))
 
     def perform_destroy(self, instance):
         pk, avant = instance.pk, _instantane(instance)  # delete() → pk None
         super().perform_destroy(instance)
-        self._journaliser(pk, 'supprimé', old=_texte(avant))
+        self._journaliser(pk, 'supprimé', old=_texte(avant), nom=_nom(avant))
