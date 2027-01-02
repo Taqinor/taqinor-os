@@ -9,7 +9,7 @@ import { chantierEnCours } from '../../../features/ventes/devisStatuts.js'
 import { VisiteDevisLien } from '../../../features/visites/VisitesResumeBloc'
 import { formatMAD, formatDateTime } from '../../../lib/format.js'
 import { formatWithHijri } from '../../../lib/hijriDate.js'
-import { engagementSummary, estDevisExemple } from './devisListHelpers.js'
+import { engagementSummary, estDevisExemple, optionChoisie } from './devisListHelpers.js'
 import { STATUT_DISPLAY } from './devisListConstants.js'
 
 export function BadgesVersion({ d }) {
@@ -243,8 +243,8 @@ export default function CellulesFiche({
       <td className="ta-right tabular-nums" data-label="Total TTC">
         {/* PVAB (fondateur 20/08) — devis à deux options : les DEUX totaux,
             « sans / avec » batterie, jamais un montant qui n'existe dans aucun
-            document. Repli : total_affiche (option 1), puis total stocké. */}
-        {d.nb_options === 2
+            document. Signé : l'option signée seule. Repli : total_affiche, puis total stocké. */}
+        {!optionChoisie(d) && d.nb_options === 2
          && d.comparaison_options?.sans?.ttc != null
          && d.comparaison_options?.avec?.ttc != null
           ? (
@@ -259,7 +259,7 @@ export default function CellulesFiche({
           : ((d.total_affiche ?? d.total_ttc) != null
               ? <span data-figure="total_affiche">{formatMAD(d.total_affiche ?? d.total_ttc)}</span>
               : '—')}
-        {d.nb_options === 2 && (
+        {!optionChoisie(d) && d.nb_options === 2 && (
           <Badge tone="warning" className="ml-1.5"
                  title="Devis à deux options — sans batterie / avec batterie, remise incluse">
             2 options

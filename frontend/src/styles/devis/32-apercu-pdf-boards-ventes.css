@@ -101,6 +101,12 @@
   border-radius: 0;
   border-bottom: 2px solid transparent;
 }
+/* Ordinateur et tablette : aucun onglet hors du cadre (à 1024 px le dernier l'était) ; au téléphone la rangée défile. */
+@media (min-width: 768px) { .devis-onglets { flex-wrap: wrap; } }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .devis-onglets { gap: 0; }
+  .devis-onglet { padding-inline: 0.5rem; font-size: 0.8125rem; }
+}
 .devis-onglet[data-state="active"] {
   background: transparent;
   box-shadow: none;

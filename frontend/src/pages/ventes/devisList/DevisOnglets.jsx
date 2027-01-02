@@ -1,10 +1,10 @@
 // Lot 7 (V-F-03) — les onglets de la liste des devis : où en est le client. Le nombre de chaque onglet est compté par
-// le serveur sur toute la portée, avec les mêmes filtres que la liste ; inconnu, il est omis. Flèches : Radix.
+// le serveur sur toute la portée, avec les mêmes filtres que la liste ; en cours de lecture « … », inconnu il est omis. Flèches : Radix.
 import { useEffect, useRef } from 'react'
 import { Tabs, TabsList, TabsTrigger } from '../../../ui/index.js'
 import { ONGLETS_DEVIS } from './useListeUrlEtat.js'
 
-export default function DevisOnglets({ actif, nombres, choisir }) {
+export default function DevisOnglets({ actif, nombres, enLecture = false, choisir }) {
   const liste = useRef(null)
   // Au téléphone les onglets défilent : l'onglet choisi (lien, rechargement) reste visible.
   useEffect(() => {
@@ -17,6 +17,7 @@ export default function DevisOnglets({ actif, nombres, choisir }) {
           <TabsTrigger key={cle} value={cle} aria-controls="devis-tableau" className="devis-onglet">
             {libelle}
             {nombres?.[cle] != null && <span className="devis-nombre">{nombres[cle]}</span>}
+            {!nombres && enLecture && <span className="devis-nombre" aria-hidden="true">…</span>}
           </TabsTrigger>
         ))}
       </TabsList>

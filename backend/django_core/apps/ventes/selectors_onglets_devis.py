@@ -32,7 +32,7 @@ COLONNES_DE_TRI = {
     'client': 'client__nom',
     'date_creation': 'date_creation',
     'modification': 'updated_at',
-    'total': 'total_affiche_range',
+    'total': 'total_affiche_range',  # un total rangé pas à jour est remplacé (``_total_montre``)
 }
 TRIS = tuple(signe + cle for cle in COLONNES_DE_TRI for signe in ('', '-'))
 
@@ -189,7 +189,22 @@ def filtrer_vue(qs, predicats, *, q='', brouillons=None, client=None,
     return qs
 
 
-def trier(qs, tri):
+def _total_montre(qs, company):
+    """Le montant que la ligne montre, comme expression SQL : le total rangé, et pour les seuls devis
+    dont il n'est pas à jour, le montant relu (``selectors_listes.montants_en_grand``)."""
+    from django.db.models import Case, DecimalField, F, Value, When
+
+    from .selectors_listes import montants_en_grand
+    _lus, montants, perimes = montants_en_grand(qs, company)
+    colonne = F(COLONNES_DE_TRI['total'])
+    if not perimes:
+        return colonne
+    decimal = DecimalField(max_digits=14, decimal_places=2)
+    return Case(*(When(pk=pk, then=Value(montants[pk], output_field=decimal)) for pk in perimes),
+                default=colonne, output_field=decimal)
+
+
+def trier(qs, tri, company):
     """L'ordre de TOUTE la vue ; un devis sans valeur va à la fin dans les deux
     sens, la clé primaire départage."""
     from django.db.models import F
@@ -197,7 +212,7 @@ def trier(qs, tri):
     if not tri:
         return qs
     descend, cle = tri.startswith('-'), tri.lstrip('-')
-    colonne = F(COLONNES_DE_TRI[cle])
+    colonne = _total_montre(qs, company) if cle == 'total' else F(COLONNES_DE_TRI[cle])
     if cle == 'client':
         colonne = Lower(colonne)
     ordre = colonne.desc(nulls_last=True) if descend else colonne.asc(nulls_last=True)
@@ -259,24 +274,11 @@ def nombres_de_la_portee(qs, predicats):
 
 
 def total_de_la_vue(qs, company):
-    """``(total, en_attente)`` — V-E-17 : la somme de la colonne « Total TTC »
-    sur TOUTE la vue. Mêmes totaux RANGÉS et même règle que l'en-tête
-    (``selectors_listes._totaux_par_statut``) : rien n'est recalculé à la
-    lecture ; un total périmé est lu tel quel, un devis sans total rangé n'est
-    pas additionné, les deux comptent dans ``en_attente``."""
-    from decimal import Decimal
-
+    """``(total, en_attente)`` — V-E-17 : la somme, sur TOUTE la vue, du montant que chaque ligne
+    montre en grand (``selectors_listes.montants_en_grand``). ``en_attente`` compte les devis dont le
+    total rangé n'était pas à jour ; leur montant, relu, est compris dans le total."""
     from core.money import quantize_mad
 
-    from .selectors_listes import (
-        _demander_le_rangement, devis_pour_les_totaux, profil_pour_les_totaux,
-        total_range_valide)
-    profil = profil_pour_les_totaux(company)
-    total, en_attente = Decimal('0'), 0
-    for devis in devis_pour_les_totaux(qs, leger=True).iterator(chunk_size=100):
-        if total_range_valide(devis, profil) is None:
-            en_attente += 1
-        total += devis.total_affiche_range or Decimal('0')
-    if en_attente:
-        _demander_le_rangement(company)
-    return float(quantize_mad(total)), en_attente
+    from .selectors_listes import montants_en_grand
+    _lus, montants, perimes = montants_en_grand(qs, company)
+    return float(quantize_mad(sum(montants.values()) or 0)), len(perimes)

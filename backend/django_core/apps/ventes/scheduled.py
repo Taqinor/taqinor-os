@@ -553,20 +553,27 @@ def expire_stale_devis():
     return result
 
 
+#: Lot 7 (G3) — sous la limite de 540 s, avec la marge d'un paquet de 50 devis.
+DUREE_DU_RANGEMENT_S = 420
+
+
 @shared_task(name='ventes.ranger_totaux_affiches', soft_time_limit=540, time_limit=600)  # ACEL2
 def ranger_totaux_affiches_planifie():
     """ADEV162 — toutes les 10 min : le total affiché rangé des devis en jeu
     dont l'empreinte a bougé (``domain.etudes.ranger_totaux_affiches``,
     l'écrivain unique ; deux colonnes de cache, jamais un statut). Société
     par société, les seules sociétés actives (AUD415/SCA19) : un tenant
-    suspendu ou en fermeture n'est plus balayé."""
+    suspendu ou en fermeture n'est plus balayé. Le passage s'arrête de lui-même
+    avant la limite de la tâche et garde ce qu'il a rangé (lot 7, G3)."""
+    import time
+
     from authentication.selectors import active_companies
     from .domain.etudes import ranger_totaux_affiches
     from .models import Devis
-    ranges = 0
+    ranges, echeance = 0, time.monotonic() + DUREE_DU_RANGEMENT_S
     for company in active_companies():  # AUD415/SCA19 — pas les suspendus
         ranges += ranger_totaux_affiches(
-            Devis.objects.filter(company=company, is_active=True))
+            Devis.objects.filter(company=company, is_active=True), echeance=echeance)
     return ranges
 
 

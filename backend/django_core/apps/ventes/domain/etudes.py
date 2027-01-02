@@ -910,7 +910,7 @@ def refresh_marge_snapshot(devis):
                        getattr(devis, 'reference', '?'), exc)
 
 
-def ranger_totaux_affiches(qs):
+def ranger_totaux_affiches(qs, *, echeance=None):
     """ADEV162 — L'ÉCRIVAIN UNIQUE du total affiché rangé (cache de la
     synthèse de la liste, ``selectors_listes``) : pour chaque devis du jeu dont
     l'empreinte a bougé, ``display_totals`` (la seule règle de total) et son
@@ -918,11 +918,14 @@ def ranger_totaux_affiches(qs):
     ``updated_at``, ni statut, ni rien qu'un client ou un PDF lit (règle #4).
     Idempotent ; rend le nombre de devis rangés. Jamais appelé par un GET.
     Lecture légère d'abord (gros JSON laissés en base), relecture complète
-    des seuls devis à recalculer ; un total de REPLI (moteur en échec :
+    des seuls devis à recalculer ; ``echeance`` (``time.monotonic``) arrête entre
+    deux paquets ; un total de REPLI (moteur en échec :
     ``donnees`` resté vide) est rangé sous sa marque, jamais compté."""
+    import time
+
     from apps.ventes.models import Devis
     from apps.ventes.selectors_listes import (
-        REPLI, devis_pour_les_totaux, empreinte_total_affiche, profil_pour_les_totaux,
+        PAQUET_DE_TOTAUX, REPLI, devis_pour_les_totaux, empreinte_total_affiche, profil_pour_les_totaux,
         totaux_du_moteur)
     profils, a_ranger, ranges = {}, {}, 0
     for devis in devis_pour_les_totaux(qs, leger=True).iterator(chunk_size=100):
@@ -935,19 +938,27 @@ def ranger_totaux_affiches(qs):
         return 0
     # Relecture DANS le jeu reçu (sa société, ses filtres) : jamais un
     # ``Devis.objects`` global qui sortirait du périmètre de l'appelant.
-    for pk, (total, calcule) in totaux_du_moteur(qs, a_ranger).items():  # ACAL2085 : par paquets
-        empreinte, rangee = a_ranger[pk]
-        if not calcule:
-            # Lot 42 (S3-4) — le total de REPLI est rangé SOUS SA MARQUE : la synthèse le lit (c'est
-            # celui de la colonne) au lieu de rappeler le moteur à chaque lecture ; il n'est jamais
-            # compté comme rangé et chaque balayage le retente.
-            if rangee != REPLI + empreinte:
-                Devis.objects.filter(pk=pk).update(
-                    total_affiche_range=total, total_affiche_empreinte=REPLI + empreinte)
-            continue
-        Devis.objects.filter(pk=pk).update(
-            total_affiche_range=total, total_affiche_empreinte=empreinte)
-        ranges += 1
+    # Lot 7 (G3) — CHAQUE PAQUET EST ÉCRIT AVANT LE SUIVANT, les devis récents d'abord : un passage
+    # arrêté (limite de 540 s de la tâche, worker redémarré) garde ce qu'il a fait et le suivant
+    # reprend la suite. Tout calculer puis tout écrire ne rangeait rien quand le calcul dépassait la limite.
+    cles = sorted(a_ranger, reverse=True)
+    for debut in range(0, len(cles), PAQUET_DE_TOTAUX):
+        if debut and echeance is not None and time.monotonic() > echeance:
+            logger.info('ADEV162 : rangement arrêté à %d devis sur %d, suite au prochain passage', debut, len(cles))
+            break
+        for pk, (total, calcule) in totaux_du_moteur(qs, cles[debut:debut + PAQUET_DE_TOTAUX]).items():
+            empreinte, rangee = a_ranger[pk]
+            if not calcule:
+                # Lot 42 (S3-4) — le total de REPLI est rangé SOUS SA MARQUE : la synthèse le lit (c'est
+                # celui de la colonne) au lieu de rappeler le moteur à chaque lecture ; il n'est jamais
+                # compté comme rangé et chaque balayage le retente.
+                if rangee != REPLI + empreinte:
+                    Devis.objects.filter(pk=pk).update(
+                        total_affiche_range=total, total_affiche_empreinte=REPLI + empreinte)
+                continue
+            Devis.objects.filter(pk=pk).update(
+                total_affiche_range=total, total_affiche_empreinte=empreinte)
+            ranges += 1
     return ranges
 
 

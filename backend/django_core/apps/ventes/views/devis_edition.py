@@ -955,3 +955,7 @@ class DevisEditionActionsMixin:
         # le jeton servi par la réponse est réaligné sur la base.
         from ..domain.verrou_devis import toucher
         toucher(serializer.instance)
+        # Lot 7 (G3) — le total rangé, EN DERNIER : toute écriture de la ligne (note, validité, auteur)
+        # le périme, y compris celles qui suivent ``finaliser_caches`` ci-dessus.
+        from ..domain.etudes import ranger_total_affiche_apres_commit
+        ranger_total_affiche_apres_commit(serializer.instance)

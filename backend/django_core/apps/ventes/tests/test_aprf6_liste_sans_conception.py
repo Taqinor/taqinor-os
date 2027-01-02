@@ -400,7 +400,7 @@ class ListeLegereT4X4005Tests(TestCase):
 
     def test_synthese_200_devis_cache_vide_sans_moteur_par_devis(self):
         """ADEV162 / lot 42 (S3-4) — 200 devis dont AUCUN total n'est rangé : la lecture ne rappelle
-        JAMAIS le moteur (0 appel, requêtes bornées, moins de 2 s), dit « en cours de mise à jour »
+        JAMAIS le moteur (0 appel, requêtes bornées, moins de 2 s), sert les bons montants, dit
         (``totaux_a_jour`` faux, 200 en attente) et demande UNE fois le rangement en tâche de fond ;
         une fois rangés : mêmes totaux que la colonne, à jour, plus aucune demande."""
         import time
@@ -428,7 +428,8 @@ class ListeLegereT4X4005Tests(TestCase):
         self.assertLessEqual(len(requetes_perimees.captured_queries), 14)
         self.assertLess(froid_sans_range, 2.0)
         self.assertEqual((perime['totaux_a_jour'], perime['totaux_en_attente']), (False, 200))
-        self.assertEqual(perime['par_statut']['brouillon'], {'count': 200, 'total': 0.0})
+        # Lot 7 (G3) — le montant vient du noyau : déjà juste, jamais zéro ni périmé.
+        self.assertEqual(perime['par_statut']['brouillon'], {'count': 200, 'total': self._colonne()})
         call_command('ranger_totaux_affiches', stdout=StringIO())
         cache.clear()
         debut = time.perf_counter()
@@ -1082,24 +1083,24 @@ class OngletsDevisTests(_BaseOnglets):
                     float(sum(Decimal(str(r['total_affiche'])) for r in lignes)), places=2)
                 self.assertEqual((vue['totaux_a_jour'], vue['totaux_en_attente']), (True, 0))
 
-    def test_un_total_pas_encore_range_est_dit_en_attente(self):
+    def test_un_total_pas_encore_range_est_juste_et_demande(self):
         from django.core.cache import cache
         cache.delete('ventes:totaux_a_ranger:%s' % self.company.pk)
         self._devis(prix='1000')
         vue = self._onglets()['vue']
-        self.assertEqual(vue, {'nombre': 1, 'total_ttc': 0.0,
+        self.assertEqual(vue, {'nombre': 1, 'total_ttc': 1200.0,
                                'totaux_a_jour': False, 'totaux_en_attente': 1})
         self.assertEqual(self.demande.call_count, 1)
 
     def test_tri_sur_toutes_les_pages(self):
         """V-E-08 — l'ordre est celui de toute la vue, page après page."""
         devis = []
-        for i, (client, total, age) in enumerate([
-                (self.client_b, '300.00', 3), (self.client_a, None, 9), (self.client_b, '100.00', 1),
-                (self.client_a, '200.00', 7), (self.client_a, '200.00', 5)]):
-            d = self._devis(client, touche_il_y_a=age)
+        for i, (client, prix, age) in enumerate([
+                (self.client_b, '300', 3), (self.client_a, None, 9), (self.client_b, '100', 1),
+                (self.client_a, '200', 7), (self.client_a, '200', 5)]):
+            d = self._devis(client, touche_il_y_a=age, prix=prix)
             Devis.objects.filter(pk=d.pk).update(
-                total_affiche_range=total, date_creation=self.maintenant.replace(year=2020 + i))
+                date_creation=self.maintenant.replace(year=2020 + i))
             devis.append(d.pk)
         b300, a_sans, b100, a200, a200bis = devis
         attendus = {
@@ -1108,7 +1109,7 @@ class OngletsDevisTests(_BaseOnglets):
             'date_creation': devis, '-date_creation': devis[::-1],
             'modification': [a_sans, a200, a200bis, b300, b100],
             '-modification': [b100, b300, a200bis, a200, a_sans],
-            'total': [b100, a200, a200bis, b300, a_sans],
+            'total': [a_sans, b100, a200, a200bis, b300],
             '-total': [b300, a200bis, a200, b100, a_sans],
         }
         for tri, attendu in attendus.items():
@@ -1151,6 +1152,182 @@ class OngletsDevisTests(_BaseOnglets):
         ecritures = [r['sql'] for r in requetes.captured_queries
                      if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
         self.assertEqual(ecritures, [])
+
+
+class MontantEnGrandTests(_BaseOnglets):
+    """Revue du 02/01/2027 (G1 à G4, M1, M2) — une seule quantité : le montant que la ligne montre en
+    grand (``total_affiche``) est celui du total de la vue, du tri et des cartes, même quand aucun
+    total rangé n'est à jour (copie neuve de la production, déploiement du matin)."""
+
+    def _deux_options(self, base, **extra):
+        from apps.ventes.models import LigneDevis
+        extra.setdefault('etude_params', {'scenario': 'Les deux (Sans + Avec)'})
+        d = self._devis(**extra)
+        LigneDevis.objects.bulk_create([
+            LigneDevis(devis=d, designation=nom, quantite=Decimal(q), prix_unitaire=Decimal(prix), taux_tva=Decimal('20'))
+            for nom, q, prix in (('Panneau solaire 550W', 10, base), ('Onduleur réseau 5kW', 1, 9000),
+                                 ('Onduleur hybride 5kW', 1, 14000), ('Batterie lithium 5 kWh', 1, 16000))])
+        return d
+
+    def _jeu_de_montants(self):
+        """Aucun total rangé à jour : absents, ou rangés d'avant et faux."""
+        st = Devis.Statut
+        a_envoyer = self._dans(20)
+        jeu = {
+            'signe_avec': self._deux_options(1100, statut=st.ACCEPTE, option_acceptee='avec_batterie'),
+            'signe_sans': self._deux_options(1200, statut=st.ACCEPTE, option_acceptee='sans_batterie'),
+            'envoye': self._deux_options(1300, statut=st.ENVOYE, date_validite=a_envoyer),
+            'envoye_industriel': self._deux_options(
+                1400, statut=st.ENVOYE, date_validite=a_envoyer, mode_installation='industriel'),
+            'trois_villas': self._deux_options(
+                1000, statut=st.ENVOYE, date_validite=a_envoyer,
+                etude_params={'scenario': 'Les deux (Sans + Avec)', 'nombre_proprietes': 3}),
+            'refuse': self._devis(prix='52350', statut=st.REFUSE),
+            'remise': self._devis(prix='61000', remise_globale=Decimal('5')),
+            'zero': self._devis(),
+        }
+        Devis.objects.filter(pk__in=[jeu['envoye'].pk, jeu['refuse'].pk, jeu['signe_avec'].pk]).update(
+            total_affiche_range='999999', total_affiche_empreinte='perimee')
+        return jeu
+
+    def test_g1_la_ligne_et_le_panneau_disent_l_option_signee(self):
+        jeu = self._jeu_de_montants()
+        lignes = {r['id']: r for r in self._liste()['results']}
+        for nom, option in (('signe_avec', 'avec'), ('signe_sans', 'sans')):
+            detail = self.api.get('%s%s/' % (URL, jeu[nom].pk)).json()
+            for r in (lignes[jeu[nom].pk], detail):
+                self.assertEqual(r['nb_options'], 2)
+                self.assertEqual(r['option_acceptee'], option + '_batterie')
+                self.assertEqual(r['total_affiche'], r['comparaison_options'][option]['ttc'])
+                self.assertNotEqual(r['comparaison_options']['sans']['ttc'], r['comparaison_options']['avec']['ttc'])
+
+    def test_g2_g3_le_total_est_la_somme_des_montants_en_grand(self):
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        self._jeu_de_montants()
+        filtres = [{}, {'statut_effectif': 'refuse'}, {'statut_effectif': 'envoye'}, {'statut_effectif': 'accepte'},
+                   {'onglet': 'jamais_ouverts'}, {'brouillons': 'recents', 'actifs': '1'}]
+
+        def comparer(a_jour):
+            for filtre in filtres:
+                with self.subTest(filtre=filtre, a_jour=a_jour):
+                    lignes = self._liste(**filtre)['results']
+                    self.assertGreater(len(lignes), 0)
+                    vue = self._onglets(**filtre)['vue']
+                    somme = float(sum(Decimal(str(r['total_affiche'])) for r in lignes))
+                    self.assertGreater(somme, 0)
+                    self.assertAlmostEqual(vue['total_ttc'], somme, places=2)
+                    self.assertEqual(vue['totaux_a_jour'], a_jour)
+        comparer(False)
+        ranger_totaux_affiches(Devis.objects.all())
+        comparer(True)
+
+    def test_g4_le_tri_suit_le_montant_en_grand(self):
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        jeu = self._jeu_de_montants()
+        for range_avant in (False, True):
+            if range_avant:
+                ranger_totaux_affiches(Devis.objects.all())
+            for tri in ('total', '-total'):
+                with self.subTest(tri=tri, range_avant=range_avant):
+                    lignes = []
+                    for page in (1, 2, 3):
+                        lignes += self._liste(tri=tri, page=page, page_size=3)['results']
+                    montants = [Decimal(str(r['total_affiche'])) for r in lignes]
+                    self.assertEqual(len(montants), len(jeu))
+                    self.assertEqual(montants, sorted(montants, reverse=tri == '-total'))
+                    self.assertEqual(lignes[0 if tri == 'total' else -1]['id'], jeu['zero'].pk)
+
+    def test_requetes_constantes_quand_aucun_total_n_est_a_jour(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        figes = [{'type': 'reglages_figes', 'produits': {}}]
+
+        def creer(n):
+            for _ in range(n):
+                self._deux_options(1300, statut=Devis.Statut.ENVOYE, date_validite=self._dans(20),
+                                   clauses_appliquees=figes)
+                self._deux_options(1100, statut=Devis.Statut.ACCEPTE, option_acceptee='avec_batterie')
+
+        def compter():
+            nombres = []
+            for url, params in ((URL + 'onglets/', {}), (URL + 'synthese/', {}),
+                                (URL, {'tri': 'total', 'page_size': 2})):
+                with CaptureQueriesContext(connection) as requetes:
+                    self.assertEqual(self.api.get(url, params).status_code, 200)
+                nombres.append(len(requetes))
+            return nombres
+        creer(1)
+        compter()
+        a_deux = compter()
+        creer(12)
+        self.assertEqual(compter(), a_deux)
+
+    def test_m1_m2_les_cartes_comptent_les_devis_de_la_liste(self):
+        jeu = self._jeu_de_montants()
+        self._devis(prix='500', touche_il_y_a=60, date_validite=self._dans(-5))  # vieux, expiré
+        range_ = self._devis(prix='600', touche_il_y_a=60, date_validite=self._dans(-5))
+        self._ranger([range_])
+        self._devis(prix='700', date_validite=self._dans(-5))  # brouillon récent, expiré
+        self._deux_options(900, statut=Devis.Statut.ACCEPTE, option_acceptee='sans_batterie', is_active=False)
+        cartes = self.api.get(URL + 'synthese/').json()
+        for statut, carte in cartes['par_statut'].items():
+            with self.subTest(statut=statut):
+                liste = self._liste(statut_effectif=statut, actifs='1', brouillons='recents')
+                self.assertEqual(carte['count'], liste['count'])
+                self.assertAlmostEqual(
+                    carte['total'], float(sum(Decimal(str(r['total_affiche'])) for r in liste['results'])), places=2)
+        self.assertEqual(cartes['par_statut']['expire']['count'], 1)
+        self.assertEqual(cartes['par_statut']['accepte']['count'], 2)
+        self.assertEqual(cartes['batterie'], {'avec': 1, 'sans': 1})
+        self.assertEqual(jeu['signe_avec'].statut, 'accepte')
+
+    def test_g3_un_rangement_interrompu_garde_ce_qui_est_fait(self):
+        """La tâche a 540 s : si le calcul de tout le stock dépasse, ce qui est fait reste écrit et le
+        passage suivant reprend la suite."""
+        from unittest import mock
+
+        from apps.ventes import selectors_listes as sl
+        from apps.ventes.domain import etudes
+        for i in range(5):
+            self._devis(prix='%d' % (1000 + i))
+        vrai, appels = sl.totaux_du_moteur, []
+
+        class Arret(Exception):
+            pass
+
+        def calcul(qs, cles):
+            appels.append(list(cles))
+            if len(appels) > 1:
+                raise Arret
+            return vrai(qs, cles)
+        with mock.patch.object(sl, 'PAQUET_DE_TOTAUX', 2), mock.patch.object(sl, 'totaux_du_moteur', calcul):
+            with self.assertRaises(Arret):
+                etudes.ranger_totaux_affiches(Devis.objects.all())
+        faits = list(Devis.objects.filter(total_affiche_range__isnull=False).order_by('-pk').values_list('pk', flat=True))
+        self.assertEqual(faits, list(Devis.objects.order_by('-pk').values_list('pk', flat=True)[:2]))
+        self.assertEqual(etudes.ranger_totaux_affiches(Devis.objects.all()), 3)
+
+    def test_g3_le_balayage_s_arrete_avant_sa_limite(self):
+        import time
+        from unittest import mock
+
+        from apps.ventes import selectors_listes as sl
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        for i in range(5):
+            self._devis(prix='%d' % (1000 + i))
+        with mock.patch.object(sl, 'PAQUET_DE_TOTAUX', 2):
+            self.assertEqual(ranger_totaux_affiches(Devis.objects.all(), echeance=time.monotonic() - 1), 2)
+            self.assertEqual(ranger_totaux_affiches(Devis.objects.all(), echeance=time.monotonic() + 60), 3)
+
+    def test_g3_modifier_la_note_du_devis_range_son_total(self):
+        from apps.ventes.selectors_listes import (
+            devis_pour_les_totaux, profil_pour_les_totaux, total_range_valide)
+        d = self._devis(prix='1000')
+        with self.captureOnCommitCallbacks(execute=True):
+            rep = self.api.patch('%s%s/' % (URL, d.pk), {'note': 'Passer par la cour'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        lu = devis_pour_les_totaux(Devis.objects.filter(pk=d.pk)).get()
+        self.assertEqual(total_range_valide(lu, profil_pour_les_totaux(self.company)), Decimal('1200.00'))
 
 
 class RangerBrouillonsTests(_BaseOnglets):

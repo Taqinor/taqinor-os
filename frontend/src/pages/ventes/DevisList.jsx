@@ -308,12 +308,22 @@ export default function DevisList({ ficheId = null } = {}) {
     setVueCochee(brouillons)
     setSelectedIds([])
   }
+  /* T4-X4-005 — un geste qui lit le devis COMPLET (aperçu des lignes du
+     dialogue PDF, plan de toiture, étude bancable) relit d'abord la ligne
+     LÉGÈRE de la liste (`detail_partiel`) : `GET devis/<id>/`, qui remplace la
+     ligne dans la page. Une ligne déjà complète part telle quelle. */
+  const avecDetail = async (d) => {
+    const complet = await lireDetail(d)
+    if (complet) return complet
+    toast.error(`Le devis ${d.reference} n’a pas pu être lu — réessayez.`)
+    return null
+  }
   // SPL204 — flux PDF (format, génération + sondage WIR217, aperçu, partage).
   // ACAL345 — gardé en OBJET (`pdf`) : il est passé tel quel au sac de ligne
   // (rowCtx) et à <DevisPdfDialog>, au lieu de recopier sa liste de retour.
-  const pdf = useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds })
+  const pdf = useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds, avecDetail })
   const {
-    previewDevis, setPreviewDevis, openBatchPdfModal, fetchDevisPreviewBlob,
+    previewDevis, setPreviewDevis, previewFormat, openBatchPdfModal, fetchDevisPreviewBlob,
   } = pdf
 
   // ── Modale d'acceptation inline (nom / date / option) ──
@@ -370,16 +380,6 @@ export default function DevisList({ ficheId = null } = {}) {
     return () => thunk?.abort?.()
   }, [dispatch, requete, fiche])
 
-  /* T4-X4-005 — un geste qui lit le devis COMPLET (aperçu des lignes du
-     dialogue PDF, plan de toiture, étude bancable) relit d'abord la ligne
-     LÉGÈRE de la liste (`detail_partiel`) : `GET devis/<id>/`, qui remplace la
-     ligne dans la page. Une ligne déjà complète part telle quelle. */
-  const avecDetail = async (d) => {
-    const complet = await lireDetail(d)
-    if (complet) return complet
-    toast.error(`Le devis ${d.reference} n’a pas pu être lu — réessayez.`)
-    return null
-  }
   const ouvrirPdf = async (d) => {
     const complet = await avecDetail(d)
     if (complet) pdf.openPdfModal(complet)
@@ -717,6 +717,7 @@ export default function DevisList({ ficheId = null } = {}) {
       versionsRemplacees={devisSynthese?.remplaces ?? 0}
       remplaceesVisibles={showSuperseded}
       vue={devisOnglets?.vue ?? null}
+      vueEnLecture={!devisOnglets?.vue && !!ventes.devisOngletsLecture}
       brouillons={brouillons}
       filtreActif={!!devisSynthese && (!!qServeur || statutFilter !== 'tous' || !!auteurs)}
       expiringSoon={expiringSoon}
@@ -784,7 +785,7 @@ export default function DevisList({ ficheId = null } = {}) {
       {!fiche && (
         <>
           {aCote !== 'a-cote' && (
-            <DevisOnglets actif={brouillons ? '' : onglet} nombres={nombresOnglets}
+            <DevisOnglets actif={brouillons ? '' : onglet} nombres={nombresOnglets} enLecture={!!ventes.devisOngletsLecture}
               choisir={(cle) => ecrire({ onglet: cle === 'tous' ? null : cle, brouillons: null })} />
           )}
           <DevisBarre compacte={aCote === 'a-cote'} nombres={nombresOnglets} url={urlEtat} compteurs={devisOnglets} filtresOuverts={filtresOuverts} idFiltres="devis-filtres"
@@ -794,7 +795,6 @@ export default function DevisList({ ficheId = null } = {}) {
           <DevisFiltres id="devis-filtres" ouvert={filtresOuverts} url={urlEtat} compteurs={devisOnglets} summary={summary} relire={relire}
             syntheseChargement={!!devisSyntheseChargement && !devisSynthese}
             syntheseEchec={!!devisSyntheseEchec && !devisSynthese}
-            totauxEnAttente={devisSynthese?.totaux_a_jour === false ? (devisSynthese?.totaux_en_attente ?? 0) : 0}
             batteryInsight={batteryInsight} expiringSoon={expiringSoon} supersededCount={supersededCount}
             saveCurrentDevisView={saveCurrentDevisView} />
           {brouillons
@@ -846,7 +846,7 @@ export default function DevisList({ ficheId = null } = {}) {
         open={!!previewDevis}
         onOpenChange={(o) => { if (!o) setPreviewDevis(null) }}
         title={`Aperçu — Devis ${previewDevis?.reference ?? ''}`}
-        description="Proposition client. Téléchargeable ou ouvrable dans un onglet."
+        description={`${previewFormat}. Téléchargeable ou ouvrable dans un onglet.`}
         filename={previewDevis ? `${previewDevis.reference}.pdf` : undefined}
         fetchBlob={fetchDevisPreviewBlob}
         geste="voir_pdf_devis"

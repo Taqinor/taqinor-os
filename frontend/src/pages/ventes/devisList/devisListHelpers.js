@@ -113,7 +113,7 @@ export function useDevisListSynthese(devis, effStatutOf) {
   const batteryInsight = useMemo(() => {
     let avec = 0; let sans = 0
     for (const d of devis) {
-      if (d.statut !== 'accepte') continue
+      if (d.statut !== 'accepte' || !devisEnJeu(d)) continue
       if (d.option_acceptee === 'avec_batterie') avec += 1
       else if (d.option_acceptee === 'sans_batterie') sans += 1
     }
@@ -134,6 +134,12 @@ export function libelleFormatComplet({ targetIsAgricole, targetMode }) {
     return 'Document industriel (4 pages — synthèse, équipements, rentabilité, conditions et signature)'
   }
   return 'Devis premium — options, analyse, garanties'
+}
+
+/** Le nom d'un format, le même dans le dialogue PDF et dans l'aperçu. */
+export function libelleFormat(pdfMode, { targetIsAgricole, targetMode }) {
+  if (pdfMode !== 'onepage') return libelleFormatComplet({ targetIsAgricole, targetMode })
+  return targetIsAgricole ? 'Version courte (1 page)' : 'Devis une page (liste produits uniquement, sans graphiques)'
 }
 
 /* Le devis d'une fiche d'exemple se reconnaît à sa référence (`EXEMPLE-…`), comme côté serveur. */
@@ -161,12 +167,34 @@ export function engagementSummary(engagement) {
   }).join(' · ')
 }
 
+const montantConnu = (valeur) => {
+  const n = parseFloat(valeur)
+  return Number.isFinite(n) ? n : null
+}
+
+// L'option est choisie : plus aucune alternative à montrer.
+export const optionChoisie = (d) => !!d.option_acceptee || d.statut === 'accepte'
+
+// Revue du 02/01/2027 (G1, G2) — LE montant d'un devis, écrit en grand dans la liste, le panneau et le menu, additionné
+// par l'en-tête et suivi par le tri : `total_affiche`, servi par le moteur du document — l'option SIGNÉE quand elle est
+// connue, sinon l'option que le document met en avant. Rend { grand, autre: { option, ttc } | null } : `autre` est
+// l'option encore ouverte, jamais après la signature.
+export function montantsDuDevis(d) {
+  const grand = d.total_affiche ?? d.total_ttc ?? null
+  const ttc = { sans: d.comparaison_options?.sans?.ttc, avec: d.comparaison_options?.avec?.ttc }
+  if (optionChoisie(d) || d.nb_options !== 2 || montantConnu(ttc.sans) === null || montantConnu(ttc.avec) === null) {
+    return { grand, autre: null }
+  }
+  const est = (option) => Math.abs(montantConnu(ttc[option]) - montantConnu(grand)) < 0.011
+  const option = est('avec') ? 'sans' : est('sans') ? 'avec' : null
+  return { grand, autre: option && !est(option) ? { option, ttc: ttc[option] } : null }
+}
+
 // Le montant fêté est celui de l'option ACCEPTÉE, servi par le serveur (`comparaison_options`, la source de
 // `SigneDialog`). Inconnu → null : aucun montant plutôt que celui de l'autre option.
 export function montantSigne(d, option) {
   const servi = d.nb_options === 2
     ? d.comparaison_options?.[option === 'sans_batterie' ? 'sans' : 'avec']?.ttc
     : (d.total_affiche ?? d.total_ttc)
-  const montant = parseFloat(servi)
-  return Number.isFinite(montant) ? montant : null
+  return montantConnu(servi)
 }

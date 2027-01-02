@@ -5,6 +5,7 @@ import { StatusPill } from '../../../ui/index.js'
 import { formatWithHijri } from '../../../lib/hijriDate.js'
 import { BadgesVersion } from './CellulesFiche.jsx'
 import { STATUT_DISPLAY } from './devisListConstants.js'
+import { montantsDuDevis } from './devisListHelpers.js'
 import { anomalies, dateComplete, dateCourte, joursDepuis, montantListe, ouEnEst } from './ouEnEst.js'
 
 // Le nom ouvre le devis à côté de la liste ; au clavier, c'est lui qui reçoit le focus et le retrouve à la fermeture.
@@ -31,20 +32,18 @@ function ReferenceVille({ d, reference = true }) {
   )
 }
 
-// Les DEUX totaux d'un devis à deux options (sans puis avec batterie), jamais un montant qui n'existe dans aucun
-// document. Repli : total_affiche (option 1), puis total stocké. `data-figure` : parité liste / PDF / page / API.
+// Le montant du devis en grand ; à deux options et pas encore signé, l'autre option en petit (`montantsDuDevis`).
+// `data-figure` : parité liste / PDF / page / API.
 export function Montant({ d }) {
-  const { sans, avec } = d.comparaison_options ?? {}
-  if (d.nb_options === 2 && sans?.ttc != null && avec?.ttc != null) {
-    return (
-      <span className="devis-montant" title="Devis à deux options — sans batterie, puis avec batterie, remise incluse">
-        <span data-figure="total_ttc" data-figure-option="sans">{montantListe(sans.ttc)}</span>{' '}
-        <small>ou <span data-figure="total_ttc" data-figure-option="avec">{montantListe(avec.ttc)}</span> avec batterie</small>
-      </span>
-    )
-  }
-  const total = d.total_affiche ?? d.total_ttc
-  return total != null ? <span className="devis-montant" data-figure="total_affiche">{montantListe(total)}</span> : '—'
+  const { grand, autre } = montantsDuDevis(d)
+  if (grand == null) return '—'
+  if (!autre) return <span className="devis-montant" data-figure="total_affiche">{montantListe(grand)}</span>
+  return (
+    <span className="devis-montant" title="Devis à deux options, remise incluse : en grand, l’option mise en avant sur le document">
+      <span data-figure="total_affiche">{montantListe(grand)}</span>{' '}
+      <small>ou <span data-figure="total_ttc" data-figure-option={autre.option}>{montantListe(autre.ttc)}</span> {autre.option} batterie</small>
+    </span>
+  )
 }
 
 function CelluleTotal({ d }) {

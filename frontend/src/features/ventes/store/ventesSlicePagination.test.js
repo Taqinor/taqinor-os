@@ -161,6 +161,60 @@ describe('T4-X4-005 — fetchDevis(requete) : une page et sa synthèse', () => {
     expect(s.getState().ventes.devis).toHaveLength(2)
   })
 
+  // Revue du 02/01/2027 (M3) — la synthèse ne dépend d'aucun filtre : chaque clic la relançait, et chaque lecture
+  // annulée continuait de tourner au serveur (5 à 21 s, deux 502 mesurés).
+  it('synthèse : lue une fois pour dix filtres ; relue pour la même vue, après un geste, au bout d’une minute', async () => {
+    preparer()
+    ventesApi.getDevisOnglets.mockReset().mockResolvedValue({ data: onglets(60) })
+    ventesApi.getDevisById = vi.fn(() => Promise.resolve({ data: { id: 1 } }))
+    const s = store()
+    const lue = (n) => vi.waitFor(() => {
+      expect(ventesApi.getDevisSynthese).toHaveBeenCalledTimes(n)
+      expect(s.getState().ventes.devisSyntheseChargement).toBe(false)
+    })
+    await s.dispatch(fetchDevis(requete)); await lue(1)
+    for (let p = 3; p < 13; p += 1) await s.dispatch(fetchDevis({ ...requete, q: `n${p}` }))
+    await lue(1)
+    await s.dispatch(fetchDevis({ ...requete, q: 'n12' })); await lue(2)
+    await s.dispatch(rafraichirDevis(1))
+    await s.dispatch(fetchDevis(requete)); await lue(3)
+    const maintenant = Date.now()
+    const horloge = vi.spyOn(Date, 'now').mockReturnValue(maintenant + 61_000)
+    await s.dispatch(fetchDevis({ ...requete, q: 'plus tard' })); await lue(4)
+    horloge.mockRestore()
+  })
+
+  it('synthèse : changer de filtre pendant sa lecture ne l’annule pas et n’en lance pas une seconde', async () => {
+    preparer()
+    let repondre
+    ventesApi.getDevisOnglets.mockReset().mockResolvedValue({ data: onglets(60) })
+    ventesApi.getDevisSynthese.mockReset().mockImplementation(() => new Promise((r) => { repondre = r }))
+    const s = store()
+    const premiere = s.dispatch(fetchDevis(requete))
+    premiere.abort()
+    await s.dispatch(fetchDevis({ ...requete, statut_effectif: 'envoye' }))
+    expect(ventesApi.getDevisSynthese).toHaveBeenCalledTimes(1)
+    expect(ventesApi.getDevisSynthese.mock.calls[0][0]?.signal).toBeUndefined()
+    repondre({ data: exempleContrat('ventes', 'devis_synthese') })
+    await vi.waitFor(() => expect(s.getState().ventes.devisSynthese).not.toBeNull())
+  })
+
+  it('m1 — une autre vue se lit : les nombres d’avant sont retirés, sauf ceux que le filtre ne touche pas', async () => {
+    preparer()
+    ventesApi.getDevisOnglets.mockReset().mockResolvedValueOnce({ data: onglets(60) }).mockReturnValue(new Promise(() => {}))
+    const s = store()
+    const lus = () => s.getState().ventes.devisOnglets
+    await s.dispatch(fetchDevis(requete))
+    await vi.waitFor(() => expect(lus()?.vue.nombre).toBe(60))
+    expect(s.getState().ventes.devisOngletsLecture).toBe(false)
+    await s.dispatch(fetchDevis({ ...requete, onglet: 'a_envoyer' }))
+    expect([lus().vue, lus().onglets.length, lus().vieux_brouillons, s.getState().ventes.devisOngletsLecture]).toEqual([null, 1, 10, true])
+    await s.dispatch(fetchDevis({ ...requete, onglet: 'a_envoyer', statut_effectif: 'envoye' }))
+    expect([lus().onglets, lus().vieux_brouillons]).toEqual([null, 10])
+    await s.dispatch(fetchDevis({ ...requete, client: 3 }))
+    expect([lus().vieux_brouillons, lus().corriges_non_relus]).toEqual([null, null])
+  })
+
   // Réponses tardives : seule celle de la requête COURANTE est posée, les autres ne remplacent rien.
   describe('une réponse qui n’est plus attendue ne remplace rien', () => {
     const autre = { ...requete, onglet: 'a_envoyer' }

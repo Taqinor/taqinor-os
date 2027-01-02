@@ -39,7 +39,7 @@ function compteSansVue({ total, versionsRemplacees, remplaceesVisibles, filtreAc
 
 export function DevisPageHeader({
   devis, nombreTotal, versionsRemplacees = 0, remplaceesVisibles = false, filtreActif = false, vue = null,
-  brouillons = '', expiringSoon, loading, error, xlsxBusy, setXlsxBusy, openNew, peutExporter = true, peutCreer = true,
+  vueEnLecture = false, brouillons = '', expiringSoon, loading, error, xlsxBusy, setXlsxBusy, openNew, peutExporter = true, peutCreer = true,
 }) {
   const total = nombreTotal ?? devis.length
   // A4-19 — le devis d'exemple est à l'écran sans entrer dans aucun compte : on le dit.
@@ -52,13 +52,17 @@ export function DevisPageHeader({
         {nomDeLaVue(vue.nombre, brouillons)},{' '}
         <span className="font-medium text-foreground" data-figure="total_vue">{montantListe(vue.total_ttc)}</span>
         {' '}TTC<span className="devis-au-total"> au total</span>
-        {vue.totaux_a_jour === false && (
-          ` · ${vue.totaux_en_attente > 0 ? `${pluriel(vue.totaux_en_attente, 'montant')} en cours de calcul` : 'total en cours de calcul'}`
-        )}
         {nonComptes}
+        {/* La règle du total est écrite à côté de lui : la même que celle du montant en grand de chaque ligne. */}
+        {vue.nombre > 0 && (
+          <small className="devis-regle-total" title="À deux options : l’option signée, sinon celle que le document met en avant.">
+            {' '}(somme des montants écrits en grand)
+          </small>
+        )}
       </span>
     )
-  } else if (loading && total === 0 && devis.length === 0) {
+  } else if (vueEnLecture || (loading && total === 0 && devis.length === 0)) {
+    // Une autre vue se lit (m1) : ni les nombres de la vue d'avant, ni ceux de tous les devis.
     // Première page en cours de chargement : aucun compte connu — jamais « 0 devis ».
     resume = 'Chargement des devis…'
   } else {
@@ -102,7 +106,7 @@ const TRIS = [
   ['-modification', 'Modifiés récemment d’abord'], ['modification', 'Pas touchés depuis le plus longtemps'],
 ]
 
-function Synthese({ summary, chargement, enAttente, echec, relire }) {
+function Synthese({ summary, chargement, echec, relire }) {
   if (echec) {
     return (
       <div className="flex flex-wrap items-center gap-2" role="status" data-testid="devis-synthese-echec">
@@ -129,11 +133,9 @@ function Synthese({ summary, chargement, enAttente, echec, relire }) {
           />
         ))}
       </div>
-      {/* ACAL2085 — la lecture ne recalcule rien : l'écran dit combien de devis attendent leur recalcul. */}
-      {summary && enAttente > 0 && (
-        <p className="text-xs text-muted-foreground" data-testid="devis-synthese-en-attente">
-          Totaux en cours de mise à jour : {enAttente} devis à recalculer. Les montants affichés
-          se complètent d’eux-mêmes, rechargez la page dans quelques minutes.
+      {summary && (
+        <p className="text-xs text-muted-foreground" data-testid="devis-synthese-portee">
+          Tous vos devis, sans les versions remplacées, les vieux brouillons ni les brouillons rangés.
         </p>
       )}
     </>
@@ -141,11 +143,11 @@ function Synthese({ summary, chargement, enAttente, echec, relire }) {
 }
 
 export default function DevisFiltres({
-  id, ouvert = true, url, compteurs, summary, syntheseChargement, syntheseEchec, totauxEnAttente, batteryInsight, expiringSoon,
+  id, ouvert = true, url, compteurs, summary, syntheseChargement, syntheseEchec, batteryInsight, expiringSoon,
   supersededCount, saveCurrentDevisView, relire,
 }) {
   const { brouillons, showSuperseded, statutFilter, tri, viewMode, ecrire } = url
-  const ranges = compteurs?.brouillons_ranges ?? 0
+  const entre = (n) => (n == null ? '' : ` (${n})`) // un compteur pas encore lu n'est pas zéro
   // La vue par défaut s'applique seule au chargement ; un lien ou une adresse qui porte déjà un filtre l'emporte.
   const geste = useRef(false)
   const appliquerVue = (configuration) => {
@@ -167,12 +169,12 @@ export default function DevisFiltres({
         )}
         {brouillons !== 'vieux' && (
           <Button type="button" variant="link" size="sm" onClick={() => url.voirBrouillons('vieux')}>
-            Vieux brouillons{compteurs ? ` (${compteurs.vieux_brouillons ?? 0})` : ''}
+            Vieux brouillons{entre(compteurs?.vieux_brouillons)}
           </Button>
         )}
         {brouillons !== 'ranges' && (
           <Button type="button" variant="link" size="sm" onClick={() => url.voirBrouillons('ranges')}>
-            Rangés{compteurs ? ` (${ranges})` : ''}
+            Rangés{entre(compteurs?.brouillons_ranges)}
           </Button>
         )}
       </div>
@@ -194,7 +196,7 @@ export default function DevisFiltres({
         <BasculeAffichage viewMode={viewMode} setViewMode={(v) => ecrire({ vue: v === 'board' ? 'board' : null })}
           autreMode="board" autreLabel="Board" />
       </div>
-      <Synthese summary={summary} chargement={syntheseChargement} enAttente={totauxEnAttente} echec={syntheseEchec} relire={relire} />
+      <Synthese summary={summary} chargement={syntheseChargement} echec={syntheseEchec} relire={relire} />
       {(batteryInsight.avec > 0 || batteryInsight.sans > 0) && (
         <p className="text-xs text-muted-foreground">
           Devis acceptés — option choisie :{' '}

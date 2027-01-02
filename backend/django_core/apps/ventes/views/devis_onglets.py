@@ -55,7 +55,7 @@ class DevisOngletsActionsMixin:
             return queryset
         if onglet:
             queryset = queryset.filter(predicats.onglet(onglet))
-        return annoter_lignes(trier(queryset, tri), predicats)
+        return annoter_lignes(trier(queryset, tri, predicats.company), predicats)
 
     @extend_schema(responses=DevisOngletsSerializer)
     @action(pagination_class=None, detail=False, methods=['get'],

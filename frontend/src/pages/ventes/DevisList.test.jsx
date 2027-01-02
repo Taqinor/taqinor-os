@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
-import { cleanup, render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -238,6 +238,27 @@ describe('DevisList — rendu des données (J141)', () => {
 })
 
 describe('DevisList — PVAB : devis à deux options, total « sans / avec »', () => {
+  // Revue du 02/01/2027 (G1) — signé, l'option signée est seule ; avant, le montant en grand est `total_affiche`.
+  const DEUX = {
+    id: 43, reference: 'DEV-202612-0043', client_nom: 'ACME', date_creation: '2026-12-20', nb_options: 2, version: 1,
+    comparaison_options: { nb_options: 2, sans: { ttc: 68900 }, avec: { ttc: 73900 }, roi: null },
+  }
+  it.each([
+    ['signé avec batterie', { statut: 'accepte', option_acceptee: 'avec_batterie', total_affiche: 73900 }, 73900, null],
+    ['signé sans batterie', { statut: 'accepte', option_acceptee: 'sans_batterie', total_affiche: 68900 }, 68900, null],
+    ['envoyé, l’option avec en avant', { statut: 'envoye', total_affiche: 73900 }, 73900, [68900, 'sans']],
+    ['envoyé, l’option réseau en avant', { statut: 'envoye', total_affiche: 68900 }, 68900, [73900, 'avec']],
+  ])('%s : la liste et le panneau disent le même montant en grand', (_nom, extra, grand, autre) => {
+    renderList({ loading: false, devis: [{ ...DEUX, ...extra }] })
+    const attendu = montantListe(grand) + (autre ? ` ou ${montantListe(autre[0])} ${autre[1]} batterie` : '')
+    const cellule = screen.getByText(DEUX.reference).closest('tr').querySelector('td[data-label="Total TTC"]')
+    expect(cellule.textContent).toBe(attendu)
+    const panneau = ouvrirDetails(DEUX.reference)
+    const montant = panneau.querySelector('.devis-montant')
+    expect(montant.textContent).toBe(attendu)
+    expect(within(montant.parentElement).queryByText(/ou /) === null).toBe(!autre)
+  })
+
   it('affiche les DEUX totaux (« ou … avec batterie ») quand la comparaison est servie', () => {
     renderList({
       loading: false,
@@ -1905,14 +1926,12 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     expect(fetchDevis).toHaveBeenLastCalledWith(DEMANDE)
   })
 
-  it('lot 42 : totaux périmés servis tout de suite, l’écran dit combien de devis attendent leur recalcul', () => {
-    renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
-    expect(screen.queryByTestId('devis-synthese-en-attente')).toBeNull()
-    cleanup()
+  it('revue (G3, M1) : les cartes sont justes même quand le rangement attend, et disent quels devis elles comptent', () => {
     renderPage({ devis: [ligne(1)], devisCount: 1,
       devisSynthese: { ...synthese, totaux_a_jour: false, totaux_en_attente: 200 } })
     expect(screen.queryByTestId('devis-synthese-calcul')).toBeNull()
-    expect(screen.getByTestId('devis-synthese-en-attente').textContent).toContain('200 devis à recalculer')
+    expect(screen.queryByText(/à recalculer/)).toBeNull()
+    expect(screen.getByTestId('devis-synthese-portee').textContent).toContain('sans les versions remplacées, les vieux brouillons')
   })
 
   it('filtre sans résultat après une page servie : barre de filtres et message gardés', () => {

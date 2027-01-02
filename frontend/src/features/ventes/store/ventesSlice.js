@@ -65,13 +65,24 @@ function lireOngletsDevis(requete, { dispatch, getState, signal, relecture = fal
   )
 }
 
+// Revue du 02/01/2027 (M3) — la synthèse porte sur TOUTE la portée : aucun filtre ne la change. Elle est lue une fois,
+// puis relue quand la même vue est redemandée (après un geste, au retour sur l'écran), après un geste sur une ligne, ou
+// au bout d'une minute ; plus à chaque clic sur un filtre, où chaque lecture annulée continuait de tourner au serveur.
+const AGE_SYNTHESE_MS = 60_000
+function syntheseALire(requete, ventes = {}) {
+  if (ventes.devisSyntheseChargement) return false
+  return !ventes.devisSynthese || ventes.devisSynthesePerimee || memeRequete(ventes.devisRequete, requete)
+    || Date.now() - (ventes.devisSyntheseLueA ?? 0) > AGE_SYNTHESE_MS
+}
+
 async function chargerPageDevis(requete, signal, { dispatch, getState } = {}) {
   // La synthèse (≈ 11 s à froid sur 583 devis) ne RETARDE PAS la page : elle est
   // lancée à part (une seule à la fois) et range son résultat quand elle arrive ;
   // l'écran dit « Calcul des totaux… » en attendant (limite propre : 60 s).
-  if (dispatch && !getState?.()?.ventes?.devisSyntheseChargement) {
-    dispatch(syntheseDemandee())
-    ventesApi.getDevisSynthese({ signal }).then(
+  // Sans le signal de la page : changer de filtre ne l'abandonne pas.
+  if (dispatch && syntheseALire(requete, getState?.()?.ventes)) {
+    dispatch(syntheseDemandee({ a: Date.now() }))
+    ventesApi.getDevisSynthese().then(
       (r) => dispatch(synthesePosee(r.data)),
       (err) => dispatch(isCancelledError(err) ? syntheseAbandonnee() : syntheseEchouee()),
     )
@@ -110,6 +121,7 @@ export const rafraichirDevis = createAsyncThunk('ventes/rafraichirDevis', async 
   try {
     const res = await ventesApi.getDevisById(id)
     dispatch(devisPatched(res.data))
+    dispatch(synthesePerimee())
     // Lot 7 — le geste peut avoir changé le devis d'onglet : les nombres sont relus, pas la liste.
     const demandee = getState()?.ventes?.devisDemandee
     if (demandee) lireOngletsDevis(demandee, { dispatch, getState, relecture: true })
@@ -402,9 +414,12 @@ const ventesSlice = createSlice({
     devisSynthese: null,
     devisSyntheseEchec: false,
     devisSyntheseChargement: false,
+    devisSyntheseLueA: null, // heure de la dernière demande
+    devisSynthesePerimee: false, // un geste sur une ligne l'a changée
     // Lot 7 — onglets, total de la vue et vieux brouillons (`GET devis/onglets/`) ; `null` tant qu'inconnus.
     devisOnglets: null,
     devisOngletsCle: null,
+    devisOngletsLecture: false, // les nombres de la vue demandée ne sont pas encore là
     bonsCommande: [],
     factures: [],
     // AUD157 (FAC-13) — KPI monetaires agreges PAR LE SERVEUR (jamais sommes
@@ -440,24 +455,46 @@ const ventesSlice = createSlice({
       state.devis.unshift(enRangee(d))
     },
     clearError(state) { state.error = null },
-    syntheseDemandee(state) { state.devisSyntheseChargement = true; state.devisSyntheseEchec = false },
+    syntheseDemandee(state, action) {
+      state.devisSyntheseChargement = true
+      state.devisSyntheseEchec = false
+      state.devisSynthesePerimee = false
+      state.devisSyntheseLueA = action.payload?.a ?? null
+    },
+    synthesePerimee(state) { state.devisSynthesePerimee = true },
     synthesePosee(state, action) {
       state.devisSynthese = action.payload
       state.devisSyntheseChargement = false
       state.devisSyntheseEchec = false
     },
     syntheseAbandonnee(state) { state.devisSyntheseChargement = false },
-    // Une AUTRE vue demandée : ses nombres ne sont pas ceux d'avant, mais les compteurs de la portée (vieux
-    // brouillons, corrigés) et ceux des onglets restent affichés le temps de la lecture — seul `vue` est retiré.
+    // Une AUTRE vue demandée : aucun nombre de la vue d'avant ne reste affiché (revue du 02/01/2027, m1). Seuls
+    // restent ceux que les filtres changés ne touchent pas : les onglets quand on ne change que d'onglet, les
+    // compteurs de la portée (vieux brouillons, corrigés) tant que client, équipe et versions sont les mêmes.
     ongletsDemandes(state, action) {
-      if (state.devisOngletsCle !== action.payload.cle && state.devisOnglets) state.devisOnglets.vue = null
+      const avant = JSON.parse(state.devisOngletsCle ?? '{}')
+      const apres = JSON.parse(action.payload.cle)
+      const change = new Set([...Object.keys(avant), ...Object.keys(apres)].filter((c) => avant[c] !== apres[c]))
+      if (change.size > 0 && state.devisOnglets) {
+        state.devisOnglets.vue = null
+        if ([...change].some((c) => c !== 'onglet')) state.devisOnglets.onglets = null
+        if (['client', 'auteurs', 'actifs'].some((c) => change.has(c))) {
+          Object.assign(state.devisOnglets, { vieux_brouillons: null, brouillons_ranges: null, corriges_non_relus: null })
+        }
+        if (change.has('client')) state.devisOnglets.client = null
+      }
       state.devisOngletsCle = action.payload.cle
+      state.devisOngletsLecture = true
     },
     ongletsPoses(state, action) {
-      if (state.devisOngletsCle === action.payload.cle) state.devisOnglets = action.payload.donnees
+      if (state.devisOngletsCle !== action.payload.cle) return
+      state.devisOnglets = action.payload.donnees
+      state.devisOngletsLecture = false
     },
     ongletsEchoues(state, action) {
-      if (state.devisOngletsCle === action.payload.cle) state.devisOnglets = null
+      if (state.devisOngletsCle !== action.payload.cle) return
+      state.devisOnglets = null
+      state.devisOngletsLecture = false
     },
     syntheseEchouee(state) { state.devisSyntheseChargement = false; state.devisSyntheseEchec = true },
   },
@@ -588,7 +625,7 @@ const ventesSlice = createSlice({
 
 export const {
   clearError, devisPatched, devisInsere,
-  syntheseDemandee, synthesePosee, syntheseEchouee, syntheseAbandonnee,
+  syntheseDemandee, synthesePosee, syntheseEchouee, syntheseAbandonnee, synthesePerimee,
   ongletsDemandes, ongletsPoses, ongletsEchoues,
 } = ventesSlice.actions
 export default ventesSlice.reducer

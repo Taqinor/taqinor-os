@@ -337,12 +337,31 @@ describe('Lot 7 — la liste des devis', () => {
   describe('En-tête — le total de la vue affichée', () => {
     it('« 27 devis, 3 013 200 MAD TTC au total » : le total servi, pas la somme des lignes de la page', () => {
       afficher()
-      expect(plat(screen.getByTestId('devis-total-vue'))).toBe('27 devis, 3 013 200 MAD TTC au total')
+      expect(plat(screen.getByTestId('devis-total-vue')))
+        .toBe('27 devis, 3 013 200 MAD TTC au total (somme des montants écrits en grand)')
     })
 
-    it('des montants attendent leur calcul : l’en-tête le dit', () => {
+    it('le rangement attend (`totaux_a_jour` faux) : le total servi est déjà juste, rien n’est « en calcul »', () => {
       afficher({ onglets: { ...ONGLETS, vue: { ...ONGLETS.vue, totaux_a_jour: false, totaux_en_attente: 3 } } })
-      expect(plat(screen.getByTestId('devis-total-vue'))).toContain('3 montants en cours de calcul')
+      expect(plat(screen.getByTestId('devis-total-vue'))).toMatch(/^27 devis, 3 013 200 MAD TTC au total/)
+      expect(screen.queryByText(/en cours de calcul/)).toBeNull()
+    })
+
+    it('une autre vue se lit (m1) : aucun nombre de la vue d’avant, ni dans l’en-tête ni sur les onglets', () => {
+      const synthese = exempleContrat('ventes', 'devis_synthese')
+      afficher({
+        onglets: { ...ONGLETS, vue: null, onglets: null, vieux_brouillons: null },
+        devisOngletsLecture: true, devisSynthese: { ...synthese, total: 321, remplaces: 0 },
+      })
+      expect(screen.queryByTestId('devis-total-vue')).toBeNull()
+      expect(screen.queryByText(/321 devis/)).toBeNull()
+      expect(screen.getByText('Chargement des devis…')).toBeInTheDocument()
+      for (const onglet of screen.getAllByRole('tab')) {
+        expect(onglet.textContent).toMatch(/…$/)
+        expect(onglet).toHaveAccessibleName(expect.not.stringMatching(/\d/))
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+      expect(screen.getByRole('button', { name: 'Vieux brouillons' })).toBeInTheDocument()
     })
 
     it('total de la vue inconnu : aucun montant inventé', () => {
