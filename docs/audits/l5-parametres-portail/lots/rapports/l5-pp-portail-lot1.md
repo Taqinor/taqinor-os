@@ -982,6 +982,13 @@ Aucun débordement ni erreur de la page.
 - Comptes : un responsable voyait des boutons que le serveur lui refuse. Ils ne sont plus proposés.
 - Un fournisseur ne peut plus promettre une date passée depuis son espace. Par son lien public, c'est une demande au Stock.
 
+### Rejeu en direct
+Les 13 points corrigés tiennent à 390 px, sans débordement. Ce rejeu a montré la suite, corrigée aussi : un envoi en panne affichait « [object Object] » ;
+un collègue en lecture seule avait encore « Payer » et le formulaire de dépôt ; un devis refusé comptait parmi les devis en attente et promettait une
+visite ; le PDF du relevé écrivait « 2027-01-02 » et « 80000.00 ». Un vrai dépôt de fichier a été joué ensuite : le fichier se relit aussitôt.
+Captures : `captures-parcours-0201/13-commerciale-lien-coupe.jpg` et `14-espace-client-apres-revue.jpg`.
+Non joué : un vrai e-mail et un vrai téléphone. Le bouton d'arabe de la page d'invitation reste visible, comme décidé (question R).
+
 ### Relectures
 Deux relecteurs neufs. Le premier a trouvé six défauts dans U et V, le second quatre dans la suite ; tous ceux de mes fichiers sont corrigés avec un test.
 Restent hors de mes fichiers : la route du chantier qui refait un lien coupé sans le dire (`demande-chantiers-lien-coupe.md`), la liste des techniciens qui
