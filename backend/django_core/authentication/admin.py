@@ -124,6 +124,10 @@ class RoleDuCompteMixin:
         avant = CustomUser.objects.filter(pk=self.instance.pk).first()
         role = donnees.get('role', avant and avant.role)
         societe = donnees.get('company', avant and avant.company)
+        if (avant is not None and role is not None and role.pk == avant.role_id
+                and societe is not None and role.company_id not in (None, societe.pk)):
+            # Passé dans une autre société : il y entre « Utilisateur ».
+            role, donnees['role_legacy'] = None, CustomUser.ROLE_NORMAL
         if avant is not None and avant.est_externe:
             if role_change_pour_externe(avant, role):
                 raise ValidationError("Ce compte est celui d'un client, d'un fournisseur ou d'un "

@@ -102,6 +102,7 @@ class AdminDjango2faTests(TestCase):
         client, _resp = self._post('asec12_su', otp=pyotp.TOTP(self.secret).now())
         seance = UserSession.objects.create(user=self.staff, company=self.company, jti='staff-tel')
         creer_lien(self.staff)
+        finissait = self.staff.liens_mot_de_passe.get().expire_le
         url = reverse('admin:auth_user_password_change', args=[self.staff.pk])
         corps = {'password1': 'Panneaux-2028!x', 'password2': 'autre', 'usable_password': 'true'}
         self.assertEqual(client.post(url, corps).status_code, 200)  # refusé : rien ne bouge
@@ -111,4 +112,4 @@ class AdminDjango2faTests(TestCase):
         self.assertEqual(client.post(url, corps).status_code, 302)
         seance.refresh_from_db()
         self.assertTrue(seance.revoked)
-        self.assertFalse(self.staff.liens_mot_de_passe.filter(expire_le__gt=timezone.now()).exists())
+        self.assertLess(self.staff.liens_mot_de_passe.get().expire_le, finissait)

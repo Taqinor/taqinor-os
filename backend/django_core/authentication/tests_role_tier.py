@@ -432,6 +432,10 @@ class TestAucunCheminSansRole(RoleTierBase):
         etranger = Role.objects.create(company=ailleurs, nom='Chef', permissions=ALL_PERMISSIONS)
         r = self._fiche(http, cible, role=etranger.pk)
         self.assertContains(r, 'appartient pas à la société du compte')
+        # Passé dans une autre société : « Utilisateur » là-bas, jamais l'ancien rôle.
+        self.assertEqual(self._fiche(http, cible, company=ailleurs.pk).status_code, 302)
+        cible.refresh_from_db()
+        self.assertEqual((cible.role.nom, cible.role.company), ('Utilisateur', ailleurs))
 
         portail = Role.objects.create(
             company=self.company, nom='Portail — Client', permissions=list(PORTAIL_CLIENT_PERMISSIONS))

@@ -29,6 +29,8 @@ class ReglePureTests(SimpleTestCase):
                                    (3, 'Commercial', COMMERCIAL_PERMISSIONS)))
         self.directeur = User(pk=1, username='d', company=self.societe, role=self.r_dir)
         self.admin = User(pk=2, username='a', company=self.societe, role=self.r_adm)
+        # Lu avec le compte à chaque requête : aucun accès d'urgence ouvert.
+        self.directeur.fin_acces_urgence = self.admin.fin_acces_urgence = None
 
     def test_qui_peut_donner_quoi(self):
         refuse = passe_outre.attribution_refusee

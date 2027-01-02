@@ -13,6 +13,7 @@ Run :
 """
 from unittest import mock
 
+import pyotp
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -71,7 +72,9 @@ class CookieSecureTests(TestCase):
     def test_device_trust_secure(self):
         CompanyProfile.objects.create(
             company=self.company, allow_device_trust=True)
-        r = self._login(https=True, trust_device=True)
+        secret = pyotp.random_base32()  # retenu seulement après un code vérifié
+        User.objects.filter(pk=self.user.pk).update(totp_secret=secret, totp_enabled=True)
+        r = self._login(https=True, trust_device=True, otp=pyotp.TOTP(secret).now())
         self.assertIn('device_trust_id', r.cookies)
         self.assertTrue(r.cookies['device_trust_id']['secure'])
 
