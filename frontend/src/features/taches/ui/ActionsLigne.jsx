@@ -305,6 +305,7 @@ export function useActionsLigne({
     const remettre = sortir ? (sortir(item) ?? (() => {})) : (() => {})
     try {
       const { data: supprimee } = await supprimerTache(item.id)
+      if (sortir) signalerEcrite() // l'écran relit ses nombres (« x sur y », groupes)
       proposerAnnuler({
         message: 'Supprimée',
         onAnnuler: async () => {
@@ -315,11 +316,13 @@ export function useActionsLigne({
             if (conflits > 0) { annoncer(`Annulé, sauf ${conflits} modifiée${conflits > 1 ? 's' : ''} depuis.`); return }
             remettre()
             if (taches[item.id]) poserChamps(item.id, { lock_version: taches[item.id].lock_version }) // la version rendue par le serveur
+            if (sortir) signalerEcrite()
             return
           }
           const { data } = await restaurerTache(item.id)
           remettre()
           if (data?.tache) poserChamps(item.id, { lock_version: data.tache.lock_version })
+          if (sortir) signalerEcrite()
         },
       })
     } catch (err) {
@@ -334,9 +337,13 @@ export function useActionsLigne({
     try {
       const { data } = await trancherTache(item.id, { choix: 'abandonner', ...versionVue(item) })
       rappels.current.apresEcriture?.(data)
+      if (sortir) signalerEcrite() // l'écran relit ses nombres et ses groupes (« Abandonnées »)
       proposerAnnuler({
         message: 'Abandonnée',
-        onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined,
+        onAnnuler: data?.geste_id ? async () => {
+          await annuler(data.geste_id, item, defaire)
+          if (sortir) signalerEcrite()
+        } : undefined,
       })
     } catch (err) {
       echec(err, defaire)

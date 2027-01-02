@@ -330,8 +330,22 @@ export async function enfilerPoint(tache, point, { fait, faits, cle }, f = fileT
   return id
 }
 
+/** Les gestes sur un même point, un à la fois et dans l'ordre : sans quoi une réponse lente efface un geste plus récent. */
+const gestesDesPoints = new Map()
+let rejeuEnCours = null
+
 /** Cocher un point : en ligne, tout de suite ; sans réseau ou sans réponse, dans la file (un refus est relancé). */
-export async function cocherPoint(tache, point, fait, points = []) {
+export function cocherPoint(tache, point, fait, points = []) {
+  const avant = gestesDesPoints.get(point.id) ?? Promise.resolve()
+  const geste = avant.catch(() => {}).then(() => ecrirePoint(tache, point, fait, points))
+  gestesDesPoints.set(point.id, geste)
+  const oublier = () => { if (gestesDesPoints.get(point.id) === geste) gestesDesPoints.delete(point.id) }
+  geste.then(oublier, oublier)
+  return geste
+}
+
+async function ecrirePoint(tache, point, fait, points) {
+  await rejeuEnCours // un envoi de la file déjà parti arrive avant ce geste, jamais après
   const cle = nouvelleCle() // la même si la réponse se perd : le serveur reconnaît la seconde demande
   if (estEnLigne()) {
     try {
@@ -418,7 +432,9 @@ const demarquerSociete = (f) => majAtomique(f.store, (ops) => ops.map((op) => {
  */
 export async function rejouerFile(f = fileTaches()) {
   if (!compte || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null
-  const resultat = await demarquerSociete(f).then(() => enchainer(f)).catch(() => null)
+  const rejeu = demarquerSociete(f).then(() => enchainer(f)).catch(() => null)
+  rejeuEnCours = rejeu
+  const resultat = await rejeu
   const retirees = jetees.splice(0)
   notifier()
   return resultat ? { ...resultat, jetees: retirees } : null

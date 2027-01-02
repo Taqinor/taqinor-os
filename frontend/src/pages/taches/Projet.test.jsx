@@ -770,8 +770,16 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
   })
 
   it('Supprimer demande confirmation, retire la ligne ; Annuler la restaure à sa place', async () => {
-    api.supprimerTache.mockResolvedValue({ data: { geste_id: 94 } })
-    api.annulerGeste.mockResolvedValue({ data: { restaurees: [{ objet: 'tache', id: 20 }], conflits: [], deja: false } })
+    // l'écran se relit après le geste et après « Annuler » : le serveur rend la vue et ses nombres du moment
+    const avant = reponseContrat('taches', 'projet_vue')
+    const apres = structuredClone(avant)
+    apres.data.sections.forEach((e) => { e.taches = (e.taches ?? []).filter((t) => t.id !== 20) })
+    apres.data.avancement = { ...apres.data.avancement, total: apres.data.avancement.total - 1 }
+    api.supprimerTache.mockImplementation(async () => { api.lireVueProjet.mockResolvedValue(apres); return { data: { geste_id: 94 } } })
+    api.annulerGeste.mockImplementation(async () => {
+      api.lireVueProjet.mockResolvedValue(avant)
+      return { data: { restaurees: [{ objet: 'tache', id: 20 }], conflits: [], deja: false } }
+    })
     monter()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const etape = await ouvrirMenu(user, 'Devis Settat')
@@ -781,6 +789,7 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
     await user.click(within(dialogue).getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(within(etape).queryByRole('button', { name: 'Devis Settat' })).toBeNull())
     expect(api.supprimerTache).toHaveBeenCalledWith(20)
+    expect(await screen.findByText('12 sur 19')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
     // A7 : « Annuler » défait le geste côté serveur (le DELETE a rendu `geste_id`), jamais `restaurer/`.
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(94))

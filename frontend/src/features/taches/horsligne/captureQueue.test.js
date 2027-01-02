@@ -136,6 +136,47 @@ describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau
     }
   })
 
+  it('deux gestes sur le même point partent l\'un après l\'autre, même si le premier tarde ou si la file part', async () => {
+    const ecrits = []
+    let repondre
+    const lente = (_id, { fait }) => new Promise((ok, non) => { repondre = { ok: () => { ecrits.push(fait); ok({ data: {} }) }, non } })
+    const directe = async (_id, { fait }) => { ecrits.push(fait); return { data: {} } }
+    const coupee = async () => { throw new Error('Network Error') }
+    const dernier = async () => { api.modifierPoint.mockImplementation(directe); await rejouerFile(file); return [ecrits.at(-1), await file.count()] }
+    // 1. la réponse du premier arrive après un second geste resté sans réponse : le second attend toujours
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementationOnce(coupee)
+    let un = cocherPoint(tache, point, true)
+    let deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    repondre.ok()
+    await Promise.all([un, deux])
+    expect(await dernier()).toEqual([false, 0])
+    // 2. le premier se perd pendant que le second attend : le second gagne
+    repondre = null
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementation(directe)
+    un = cocherPoint(tache, point, true)
+    deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    repondre.non(new Error('Network Error'))
+    await Promise.all([un, deux])
+    expect(await dernier()).toEqual([false, 0])
+    // 3. la file est en train de partir : le geste fait pendant ce temps passe après
+    repondre = null
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementation(directe)
+    const rejeu = rejouerFile(file)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await new Promise((r) => { setTimeout(r, 20) })
+    repondre.ok()
+    await Promise.all([rejeu, deux])
+    expect(await dernier()).toEqual([false, 0])
+  })
+
   it('un refus en ligne garde la coche qui attendait', async () => {
     enLigne(false)
     await cocherPoint(tache, point, true)

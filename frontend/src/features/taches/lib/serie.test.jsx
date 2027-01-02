@@ -122,6 +122,15 @@ describe('PT-18 — la réponse', () => {
     expect(await screen.findByText('Placée à 11:00')).toBeInTheDocument()
   })
 
+  it('déconnexion : « Réessayer » et la question partent ensemble, rien ne reste au compte suivant', async () => {
+    api.modifierRecurrence.mockRejectedValueOnce(new Error('Network Error'))
+    poserHeure()
+    await userEvent.click(screen.getByRole('button', { name: 'Celle-ci seulement' }))
+    expect(screen.getByTestId('toast')).not.toBeEmptyDOMElement()
+    act(() => { window.dispatchEvent(new Event('taqinor:auth-logout')) })
+    expect(screen.getByTestId('toast')).toBeEmptyDOMElement()
+  })
+
   it('heure : « Toutes les suivantes » ne part que si la série gardait une autre heure', async () => {
     poserHeure()
     await userEvent.click(screen.getByRole('button', { name: 'Toutes les suivantes' }))
