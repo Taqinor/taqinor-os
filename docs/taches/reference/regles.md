@@ -1131,7 +1131,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   projet de plus haute priorité), au plus une fois par projet et par 7 jours (IR13). Deux types dus au même tick :
   `plan_matin` > `relance` > `bilan_soir`/`revue_semaine`, l'autre est sauté.
 - **Ignorée** = non ouverte dans les 3 h et aucun `POST vu/` dans ces 3 h (`vu/` pose `ouvert_le` sur les push du
-  jour encore dans leurs 3 h) ; marquée `ignoree` par la nocturne. **Pause** d'un type après 14 ignorées de suite
+  jour encore dans leurs 3 h) ; marquée `ignoree` par la nocturne. Le plan du matin déjà dit par le récapitulatif de 7 h 30 n'a pas
+  sonné : jamais ignoré (fondateur 02/01/2027). **Pause** d'un type après 14 ignorées de suite
   (`etat_decroissance`) : type ajouté à `pauses_sollicitations` + carte `pause` ; « Le réactiver » le retire ; une
   ouverture remet la série à zéro.
 - **Rotation** : `variante(J.toordinal())` = `% 3` (17/11/2026 → 2).
