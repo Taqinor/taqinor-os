@@ -435,3 +435,12 @@ def rouvrir_a_faire_personnel(activite, user):
     qs.filter(done=True).update(done=False, done_at=None, done_by=None)
     activite.refresh_from_db(fields=['done', 'done_at', 'done_by'])
     return activite
+
+
+def rouvrir_activite(activite):
+    """TT-50 — annule un « Fait ». L'appelant a déjà borné ``activite`` à la
+    société et à la visibilité. Idempotent (déjà ouverte : rien ne bouge)."""
+    Activity.objects.filter(pk=activite.pk, done=True).update(
+        done=False, done_at=None, done_by=None)
+    activite.refresh_from_db(fields=['done', 'done_at', 'done_by'])
+    return activite

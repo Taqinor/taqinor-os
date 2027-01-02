@@ -41,6 +41,7 @@ vi.mock('../../api/recordsApi', () => ({
     getMaFile: () => Promise.resolve({ data: { items: [], total: 0, resume: file.resume } }),
     getActivities: (model, id, extra) => Promise.resolve({ data: paginer(extra) }),
     createActivity: (corps) => creations.fn(corps),
+    getDoneActivities: () => Promise.resolve({ data: { faites: [] } }),
   },
 }))
 

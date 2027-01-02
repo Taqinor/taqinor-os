@@ -34,6 +34,8 @@ import { Table } from '../reporting/Table'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import CartesTelephone from './CartesTelephone'
+import FaitesSemaine from './FaitesSemaine'
+import { toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
 // QJR635 — LE constructeur wa.me partagé (normalise « 06… » → 2126…).
@@ -409,7 +411,9 @@ export default function MesActivitesPage() {
       .catch(() => setMaFile({ items: [], total: 0, resume: {} }))
   }
 
+  const [versionFaites, setVersionFaites] = useState(0)
   const reloadAll = () => {
+    setVersionFaites(v => v + 1)
     load()
     loadMaFile()
     if (isAdmin) loadTeam()
@@ -427,7 +431,20 @@ export default function MesActivitesPage() {
       setSuggestion(res?.data?.suggestion
         ? { ...res.data.suggestion, source: a } : null)
       reloadAll()
+      toastWithUndo({ message: 'Faite', onUndo: () => annulerFait(a, res?.data?.chained) })
     } catch { setActionError('Action impossible — réessayez.') }
+  }
+
+  // TT-50 — la suite créée d'office est retirée, sinon refaire en créerait une seconde.
+  const annulerFait = async (a, suite) => {
+    setSuggestion(null)
+    let rate = false
+    try {
+      await recordsApi.reopenActivity(a.id)
+      if (suite?.id) await recordsApi.deleteActivity(suite.id)
+    } catch { rate = true }
+    reloadAll()
+    if (rate) setActionError("L'annulation a échoué — vérifiez la liste.")
   }
 
   const dismissSuggestion = () => setSuggestion(null)
@@ -739,6 +756,7 @@ export default function MesActivitesPage() {
           ))}
         </div>
       )}
+      <FaitesSemaine version={versionFaites} />
     </div>
   )
 }

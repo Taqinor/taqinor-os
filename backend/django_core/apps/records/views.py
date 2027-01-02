@@ -90,6 +90,8 @@ _MINE = _S('ActivitesMine', {
     'a_venir': ActivitySerializer(many=True),
 })
 
+_FAITES = _S('ActivitesFaites', {'faites': ActivitySerializer(many=True)})
+
 _ACTIVITE_CREATION = _S('ActiviteCreation', {
     # api-fuzz-full 24/10 — type facultatif : à-faire et relance d'appel sans type.
     'activity_type': drf.IntegerField(
@@ -400,7 +402,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # `request.user` côté serveur, comme `mine`) : tout rôle authentifié
         # voit la SIENNE, y compris un technicien `normal` (chantiers/
         # interventions affectés). Sans ça la file d'exécution VX214 est 403.
-        if self.action in ('list', 'retrieve', 'mine', 'ma_file'):
+        if self.action in ('list', 'retrieve', 'mine', 'ma_file', 'faites'):
             return [IsAnyRole()]
         return [IsResponsableOrAdmin()]
 
@@ -504,6 +506,27 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             else:
                 buckets['a_venir'].append(data)
         return Response(buckets)
+
+    @extend_schema(responses=_FAITES)
+    @action(detail=False, methods=['get'])
+    def faites(self, request):
+        """TT-50 — mes activités faites depuis lundi, les dernières d'abord."""
+        aujourdhui = timezone.localdate()
+        qs = sans_cibles_archivees(_scoped(Activity.objects.select_related(
+            'activity_type', 'content_type', 'assigned_to'), request.user).filter(
+            assigned_to=request.user, done=True, kind='',
+            done_at__date__gte=aujourdhui - timedelta(days=aujourdhui.weekday())))
+        ser = ActivitySerializer(qs.order_by('-done_at', '-id'), many=True,
+                                 context={'request': request})
+        return Response({'faites': ser.data})
+
+    @extend_schema(request=None, responses=ActivitySerializer)
+    @action(detail=True, methods=['post'])
+    def rouvrir(self, request, pk=None):
+        """TT-50 — « Annuler » après « Fait » (mêmes droits que « done »)."""
+        from .services import rouvrir_activite
+        act = rouvrir_activite(self.get_object())
+        return Response(ActivitySerializer(act, context={'request': request}).data)
 
     @extend_schema(responses=_MA_FILE)
     @action(detail=False, methods=['get'], url_path='ma-file')

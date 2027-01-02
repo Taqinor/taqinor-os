@@ -5,7 +5,7 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
 const vide = () => ({ en_retard: [], aujourdhui: [], a_venir: [] })
-const serveur = vi.hoisted(() => ({ mine: null, file: null, api: {} }))
+const serveur = vi.hoisted(() => ({ mine: null, file: null, faites: null, api: {} }))
 
 vi.mock('../../api/recordsApi', () => ({
   default: {
@@ -13,24 +13,30 @@ vi.mock('../../api/recordsApi', () => ({
     getMaFile: () => serveur.file(),
     getActivities: () => Promise.resolve({ data: { count: 0, next: null, results: [] } }),
     updateActivity: (...a) => serveur.api.updateActivity(...a),
+    markActivityDone: (...a) => serveur.api.markActivityDone(...a),
+    reopenActivity: (...a) => serveur.api.reopenActivity(...a),
+    deleteActivity: (...a) => serveur.api.deleteActivity(...a),
+    getDoneActivities: () => serveur.faites(),
   },
 }))
 
 import MesActivitesPage from './MesActivitesPage'
+import { Toaster, toast } from 'sonner'
 
 const fileAvec = (items) => () => Promise.resolve({ data: { items, total: items.length, resume: {} } })
 
 beforeEach(() => {
   serveur.mine = vide()
   serveur.file = fileAvec([])
+  serveur.faites = () => Promise.resolve({ data: { faites: [] } })
 })
-afterEach(() => cleanup())
+afterEach(() => { toast.dismiss(); cleanup() })
 
 const rendre = () => {
   const store = configureStore({
     reducer: { auth: (s = { role: 'responsable', role_nom: 'Technicien', permissions: [], user: { id: 1 } }) => s },
   })
-  return render(<Provider store={store}><MemoryRouter><MesActivitesPage /></MemoryRouter></Provider>)
+  return render(<Provider store={store}><MemoryRouter><MesActivitesPage /><Toaster /></MemoryRouter></Provider>)
 }
 
 const TOUT_A_JOUR = /Tout est à jour/
@@ -127,5 +133,41 @@ describe('TT-49 — au téléphone, les trois gestes sans défiler de côté', (
     expect(c.queryByLabelText('Nouvelle échéance')).toBeNull()
     fireEvent.click(c.getByRole('button', { name: nom }))
     await waitFor(() => expect(serveur.api.updateActivity).toHaveBeenCalledWith(5, { due_date: jour }))
+  })
+})
+
+describe('TT-50 — « Fait » s’annule et les faites se retrouvent', () => {
+  it('« Faite · Annuler » rouvre l’activité et retire la suite créée d’office', async () => {
+    serveur.mine = { ...vide(), aujourdhui: [{ id: 5, summary: 'Câbles', due_date: '2027-01-02' }] }
+    serveur.api.markActivityDone = vi.fn(() => Promise.resolve({ data: { chained: { id: 8 } } }))
+    serveur.api.reopenActivity = vi.fn(() => Promise.resolve({ data: {} }))
+    serveur.api.deleteActivity = vi.fn(() => Promise.resolve({ data: {} }))
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
+    expect(await screen.findByText('Faite')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(serveur.api.deleteActivity).toHaveBeenCalledWith(8))
+    expect(serveur.api.reopenActivity).toHaveBeenCalledWith(5)
+  })
+
+  it('annulation refusée : la panne est dite', async () => {
+    serveur.mine = { ...vide(), aujourdhui: [{ id: 5, summary: 'Câbles', due_date: '2027-01-02' }] }
+    serveur.api.markActivityDone = () => Promise.resolve({ data: {} })
+    serveur.api.reopenActivity = () => Promise.reject(new Error('non'))
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Annuler' }))[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('L\'annulation a échoué')
+  })
+
+  it('« Faites cette semaine » liste ce qui a été fait', async () => {
+    serveur.faites = () => Promise.resolve({ data: { faites: [
+      { id: 3, summary: 'Devis relu', done_at: '2027-01-01T10:00:00Z', target_label: 'Alami' },
+    ] } })
+    rendre()
+    const titre = await screen.findByText('Faites cette semaine')
+    const bloc = titre.closest('details')
+    expect(bloc).toHaveTextContent('Devis relu')
+    expect(bloc).toHaveTextContent('01/01/2027')
   })
 })
