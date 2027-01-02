@@ -881,7 +881,8 @@ activités ERP closes par lui ce jour (moins celles qu'une tâche porte, déjà 
 
 Écran Mon rythme (rév. 3.1) : la série montrée (`RYTHME.serie`) est la fenêtre de la proposition, les 10 derniers
 jours TRAVAILLÉS ; un jour férié ou en congé n'y a pas de barre d'objectif (il est nommé sous la trace) ; un jour
-`sans_donnees` a une barre vide. R3-003 (choix C-21) : un jour NON travaillé (`non_ouvre`, `conge`) de la même fenêtre
+`sans_donnees` a une barre vide, qui ne prend la place d'aucun jour évalué (PT-8 : la fenêtre remonte, 12 barres au
+plus) ; la trace ne compte que les jours évalués, comme la proposition. R3-003 (choix C-21) : un jour NON travaillé (`non_ouvre`, `conge`) de la même fenêtre
 où il a fait au moins une chose est servi à sa date avec `hors_objectif: true` (barre grise, le compte de la nuit),
 jamais dans la trace, un bloc ni l'objectif — le calendrier de la société fait foi (§0).
 

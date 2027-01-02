@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { aujourdhuiIso, heureSurJour, jourNomme } from '../lib/textes'
+import { useFerie } from '../lib/ferie'
 
 /* ============================================================================
    TCH82 — Sélecteur « Quand » (textes.md §2.4 ; R3-067 : Aujourd'hui · Demain · Ce soir · Reporter à
@@ -82,6 +83,7 @@ export default function SelecteurQuand({
   const [dateOuverte, setDateOuverte] = useState(false)
   const demain = ajouterJours(aujourdhui, 1)
   const semaine = lundiSuivant(aujourdhui)
+  const semaineFeriee = useFerie(semaine)
   const courante = tuileCourante({ ...QUAND_VIDE, ...valeur }, { aujourdhui, demain, reporterA, semaine })
   const choisir = (suite) => onChoisir?.({ ...QUAND_VIDE, ...suite })
   // R2-041 — l'heure et le jour tapés restent ici tant qu'on est dans le champ : écrire à chaque frappe valide
@@ -110,7 +112,7 @@ export default function SelecteurQuand({
     tuiles.push({
       cle: 'semaine',
       titre: 'La semaine prochaine',
-      detail: jourNomme(semaine, aujourdhui),
+      detail: `${jourNomme(semaine, aujourdhui)}${semaineFeriee ? ' · férié' : ''}`, // PT-7 : dit AVANT de choisir
       pose: () => choisir({ jour_prevu: semaine, heure_debut: gardeHeure(semaine) }),
     })
   }
