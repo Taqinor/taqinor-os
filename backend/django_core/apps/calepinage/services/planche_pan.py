@@ -192,6 +192,73 @@ def _positions_des_numeros(modules_du_pan, chaines, vers_feuille):
     return positions
 
 
+#: G1 (lot 96) — sous cette demi-hauteur de module (mm de feuille), un signe « + » / « − » posé au-dessus du centre
+#: sort du module (plan Paysage de 72 panneaux : modules de 16 × 9 mm).
+_DEMI_HAUTEUR_DU_SIGNE = 5.6
+
+
+def _poses_serrees(modules_du_pan, vers_feuille, positions):
+    """G1 — ``{id(module): pose}`` quand, à l'échelle de la feuille, un numéro (décalé hors de sa flèche ou non) ou
+    un signe de bout sortirait de son module : TOUS les modules du pan sont alors écrits serrés (une seule façon
+    d'écrire par feuille). ``{}`` sinon : le dessin d'avant, inchangé."""
+    deborde = False
+    for module in modules_du_pan:
+        if not module['coins']:
+            continue
+        points = [vers_feuille(c) for c in module['coins']]
+        x0, y0 = min(p[0] for p in points), min(p[1] for p in points)
+        x1, y1 = max(p[0] for p in points), max(p[1] for p in points)
+        place = positions.get(id(module)) or vers_feuille(module['centre'])
+        demi_l = 0.3 * _CORPS_NUMERO * len(_numero(module)) + _MARGE_FOND_NUMERO
+        deborde = deborde or (y1 - y0) / 2.0 < _DEMI_HAUTEUR_DU_SIGNE or not (
+            x0 <= place[0] - demi_l and place[0] + demi_l <= x1
+            and y0 <= place[1] + 3.2 - _CORPS_NUMERO - _MARGE_FOND_NUMERO and place[1] + 3.2 + _MARGE_FOND_NUMERO <= y1)
+    if not deborde:
+        return {}
+    return {id(m): pose for m in modules_du_pan for pose in [_pose_serree(m, vers_feuille)] if pose}
+
+
+def _pose_serree(module, vers_feuille):
+    """G1 — où écrire le numéro d'un module pour qu'il tienne DEDANS : ``{x, y (ligne de base), corps, demi_l,
+    demi_h}``, centré, corps réduit au besoin ; ``None`` sans forme."""
+    if not module['coins']:
+        return None
+    points = [vers_feuille(c) for c in module['coins']]
+    largeur = max(p[0] for p in points) - min(p[0] for p in points)
+    hauteur = max(p[1] for p in points) - min(p[1] for p in points)
+    jeu = _MARGE_FOND_NUMERO + 0.2
+    corps = max(0.8, min(_CORPS_NUMERO, (hauteur / 2.0 - jeu) / 0.65,
+                         (largeur - 2.0 * jeu) / (0.6 * len(_numero(module)))))
+    centre = vers_feuille(module['centre'])
+    return {'x': centre[0], 'y': centre[1] + 0.35 * corps, 'corps': corps,
+            'demi_l': largeur / 2.0, 'demi_h': hauteur / 2.0}
+
+
+def _signes_serres(module, pose, bouts):
+    """G1 — « + » à gauche du numéro et « − » à droite quand la largeur du module le permet, sinon au-dessus de
+    lui ; toujours dans le module. Même encre que ``plan_cablage.signes_de_bout``."""
+    from .documents.plan_cablage import _LISERE, _NOIR
+
+    demi_numero = 0.3 * pose['corps'] * len(_numero(module)) + _MARGE_FOND_NUMERO
+    corps = min(3.6, 1.2 * pose['corps'])
+    a_cote = pose['demi_l'] >= demi_numero + 0.3 + 0.6 * corps + 0.2
+    if not a_cote:
+        corps = max(0.8, min(corps, pose['demi_h'] - 0.65 * pose['corps'] - _MARGE_FOND_NUMERO - 0.4))
+    sortie = []
+    for signe, cote, imprime in (('+', -1.0, bouts[0]), ('−', 1.0, bouts[1])):
+        if not imprime:
+            continue
+        if a_cote:
+            x, y = pose['x'] + cote * (demi_numero + 0.3 + 0.3 * corps), pose['y'] - 0.35 * pose['corps'] + 0.35 * corps
+        else:
+            x = pose['x'] + cote * 0.35 * corps * (1.0 if all(bouts) else 0.0)
+            y = pose['y'] - pose['corps'] - _MARGE_FOND_NUMERO - 0.2
+        sortie.append('<text x="%s" y="%s" font-size="%s" font-weight="bold" text-anchor="middle" fill="%s" '
+                      'stroke="%s" stroke-width="0.5" paint-order="stroke">%s</text>'
+                      % (_n(x), _n(y), _n(corps), _NOIR, _LISERE, signe))
+    return ''.join(sortie)
+
+
 def _forme_du_module(module, vers_feuille):
     """La forme d'un module, teintée de sa chaîne (neutre sans chaîne)."""
     couleur = module['couleur']
@@ -205,29 +272,31 @@ def _forme_du_module(module, vers_feuille):
                      remplissage=couleur or 'none', trait=TRAIT_MODULE)
 
 
-def _numero_du_module(module, vers_feuille, position_numero=None):
+def _numero_du_module(module, vers_feuille, position_numero=None, serree=None):
     """Le numéro d'un module. ACAL1719 — il est dessiné APRÈS les flèches de
     chaîne (``_feuille_de_pan``), sur un petit fond de la teinte du module : un
-    trait de flèche qui le croise passe dessous, le numéro reste lisible."""
+    trait de flèche qui le croise passe dessous, le numéro reste lisible.
+    G1 — ``serree`` (``_pose_serree``) : centré dans un module trop petit pour le décalage."""
     couleur = module['couleur']
     place = position_numero or vers_feuille(module['centre'])
+    x, base, taille = (serree['x'], serree['y'], serree['corps']) if serree else (place[0], place[1] + 3.2, _CORPS_NUMERO)
     numero = _numero(module)
     fond = ''
     if couleur:
-        demi_l = 0.3 * _CORPS_NUMERO * len(numero) + _MARGE_FOND_NUMERO
+        demi_l = 0.3 * taille * len(numero) + _MARGE_FOND_NUMERO
         fond = ('<rect class="fond-numero" x="%s" y="%s" width="%s" '
                 'height="%s" fill="%s" />'
-                % (_n(place[0] - demi_l),
-                   _n(place[1] + 3.2 - _CORPS_NUMERO - _MARGE_FOND_NUMERO),
+                % (_n(x - demi_l),
+                   _n(base - taille - _MARGE_FOND_NUMERO),
                    _n(2 * demi_l),
-                   _n(_CORPS_NUMERO + 2 * _MARGE_FOND_NUMERO), couleur))
-    return fond + ('<text x="%s" y="%s" font-size="3" font-weight="bold" '
+                   _n(taille + 2 * _MARGE_FOND_NUMERO), couleur))
+    return fond + ('<text x="%s" y="%s" font-size="%s" font-weight="bold" '
                    'text-anchor="middle" fill="%s">%s</text>'
-                   % (_n(place[0]), _n(place[1] + 3.2),
+                   % (_n(x), _n(base), _n(taille),
                       '#ffffff' if couleur else GRIS_TEXTE, escape(numero)))
 
 
-def _reperes_de_chaine(chaine, vers_feuille):
+def _reperes_de_chaine(chaine, vers_feuille, serrees=None):
     """La flèche de la chaîne sur ce pan (``plan_cablage._fleche_de_chaine``,
     la même que le plan de câblage) : par les centres, du premier au dernier
     numéro, encre foncée, « + » et « − » aux bouts (ACAL1719) ; rien pour une
@@ -235,15 +304,21 @@ def _reperes_de_chaine(chaine, vers_feuille):
     ce pan garde son signe, sans flèche."""
     from .documents.plan_cablage import _fleche_de_chaine, signes_de_bout
 
-    lot = chaine['modules']
+    lot, bouts = chaine['modules'], chaine['bouts']
+    premier, dernier = ((serrees or {}).get(id(lot[0])), (serrees or {}).get(id(lot[-1]))) if lot else (None, None)
+    groupe = '<g class="bout-chaine" data-chaine="%s">%%s</g>' % escape(str(chaine['chaine']), quote=True)
     if len(lot) >= 2:
-        return [_fleche_de_chaine(lot, vers_feuille, chaine['bouts'])]
-    if chaine.get('seul') or not any(chaine['bouts']):
+        # G1 — le signe d'un bout posé sur un module serré est écrit DANS ce module, pas au-dessus de son centre.
+        serres = ((_signes_serres(lot[0], premier, (bouts[0], False)) if premier else '')
+                  + (_signes_serres(lot[-1], dernier, (False, bouts[1])) if dernier else ''))
+        return [_fleche_de_chaine(lot, vers_feuille, (bouts[0] and not premier, bouts[1] and not dernier))] \
+            + ([groupe % serres] if serres else [])
+    if chaine.get('seul') or not any(bouts):
         return []
+    if premier:
+        return [groupe % _signes_serres(lot[0], premier, bouts)]
     point = vers_feuille(lot[0]['centre'])
-    return ['<g class="bout-chaine" data-chaine="%s">%s</g>'
-            % (escape(str(chaine['chaine']), quote=True),
-               signes_de_bout(point, point, chaine['bouts']))]
+    return [groupe % signes_de_bout(point, point, bouts)]
 
 
 def _colonne_de_legende(chaines, sans_chaine):
@@ -444,10 +519,14 @@ def _boites_se_recoupent(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-def _numeros_de_modules(modules_du_pan, vers_feuille, positions=None):
+def _numeros_de_modules(modules_du_pan, vers_feuille, positions=None, serrees=None):
     """Les boîtes des numéros de module, telles que ``_dessin_du_module`` les écrit."""
     boites = []
     for module in modules_du_pan:
+        serree = (serrees or {}).get(id(module))
+        if serree:
+            boites.append(_boite_de_texte(serree['x'], serree['y'], serree['corps'], len(_numero(module)), 'middle'))
+            continue
         centre = (positions or {}).get(id(module)) or vers_feuille(module['centre'])
         boites.append(_boite_de_texte(centre[0], centre[1] + 3.2, 3.0, len(_numero(module)), 'middle'))
     return boites
@@ -1238,6 +1317,7 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
         corps.append(_dessin_d_obstacle(obstacle, vers_feuille,
                                         contour=NOIR, remplissage='#ffffff'))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
+    serrees = _poses_serrees(modules_du_pan, vers_feuille, positions)  # G1
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     contour = [vers_feuille(p) for p in pan['points']]
     # ACAL2162 — le titre de la page est une zone réservée : aucune valeur ni lettre de cote n'y est posée.
@@ -1248,15 +1328,15 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     corps += noms  # après les modules : jamais recouverts
     reserve += boites_des_noms  # aucune valeur de cote sur un nom d'obstacle
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
-                              _numeros_de_modules(modules_du_pan, vers_feuille, positions) + reserve,
+                              _numeros_de_modules(modules_du_pan, vers_feuille, positions, serrees) + reserve,
                               list(zip(contour, contour[1:] + contour[:1])),
                               [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']]
                               + [[vers_feuille(c) for c in _coins_d_obstacle(o)] for o in obstacles_du_pan])
     for chaine in chaines:
-        corps += _reperes_de_chaine(chaine, vers_feuille)
+        corps += _reperes_de_chaine(chaine, vers_feuille, serrees)
     # ACAL1719 — les numéros APRÈS les flèches (et leur fond) : aucune flèche, la leur ou celle d'une autre chaîne,
     # ne peut cacher un numéro de module.
-    corps += [_numero_du_module(m, vers_feuille, positions.get(id(m))) for m in modules_du_pan]
+    corps += [_numero_du_module(m, vers_feuille, positions.get(id(m)), serrees.get(id(m))) for m in modules_du_pan]
     corps += _reperes_de_chantier(reperes, vers_feuille, echelle)
     lignes = _colonne_de_legende(chaines, not entrees)
     if any(len(chaine['modules']) > 1
