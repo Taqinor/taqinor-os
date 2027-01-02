@@ -1,5 +1,13 @@
 # L5 Paramètres, Portail client, Documents, Notifications, Tâches, Rôles et connexion — état de la campagne (à lire EN PREMIER pour reprendre)
 
+## 02/01/2027, 5 h 30 — PR 1832 fusionnée, déploiement échoué puis correctif
+
+- **PR 1832 fusionnée** (`fc02e14ae5`) après rejeu en direct, contre-rejeu et critique de sécurité finale (`revues/pr3/`).
+- **Déploiement échoué, retour arrière propre** : `notifications.0087` (index concurrent) a dépassé le `lock_timeout` de 3 s. La production sert toujours `3ce938e915`. Un index invalide `notif_dossier_ouvert_idx` est resté en base (lu, pas touché) ; migrations 0083 à 0086 appliquées.
+- **PR 1835** (`l5-pp/index-repris`, worktree `l5pp-hotfix`) : l'opération retire un reste invalide et retente un délai dépassé. Fusion armée. APRÈS sa fusion : `scripts/deploy-prod.ps1`, puis `classer_anciennes_notifications --avant=<heure du déploiement> --appliquer` (D-PP-33), puis contrôle de l'extérieur.
+- **PR suivante** : branche `l5-pp/pr4-lots` (worktree `l5pp-pr3`), les six branches des sessions assemblées sur main. Conflits tranchés : la version Rôles gagne dans `authentication/*`, `MesAppareilsPage.jsx` et `SecuriteCompteSection.jsx` (la session Notifications avait refait « déconnecter les autres appareils » dans les fichiers de Rôles : doublon écarté, `sans_chaine_brute` gardé). Une lane corrige les gardes rouges. À ouvrir seulement après la fusion de 1835, puis rejeu en direct et critique de sécurité (Rôles).
+- **Questions en attente de Reda** : Rôles ×3, Documents ×3, Notifications ×1, Portail J, Tâches ×6.
+
 ## État au 01/01/2027, soir — LIRE D'ABORD (remplace les « prochaine action unique » plus bas)
 
 - **Maquettes et tri : finis pour les six modules.** 36 écrans (`maquettes/PLANCHE.html`), 451 lignes de tâches
