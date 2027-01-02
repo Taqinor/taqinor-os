@@ -149,7 +149,7 @@ class RelanceSansDestinataireTests(XGed8Base):
 
     def test_compte_de_portail_jamais_compte(self):
         client = make_user(self.co_a, 'xged8-portail', 'normal')
-        client.portee = User.PORTEE_CLIENT
+        client.portee = User.PORTEE_PORTAIL_CLIENT
         client.save(update_fields=['portee'])
         demande = services.creer_demande_document(
             folder=self.folder_a, company=self.co_a, libelle='CIN', utilisateur=client)
