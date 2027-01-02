@@ -1,6 +1,29 @@
 # L5 Paramètres, Portail client, Documents, Notifications, Tâches, Rôles et connexion — état de la campagne (à lire EN PREMIER pour reprendre)
 
-## 02/01/2027, 9 h — PR 1832 en ligne, PR 1836 ouverte (LIRE CE BLOC D'ABORD)
+## 02/01/2027, 12 h 30 — PR 1836 armée, CI en dernier tour (LIRE CE BLOC D'ABORD)
+
+- **En ligne** : toujours `ef56b63f1e`. Rien de #1836 n'est en ligne.
+- **PR 1836** : fusion automatique ARMÉE, tête `8b4af1cfca`. Critique finale (`revues/pr4/securite-3.md`, plage
+  `f34098ee3e..113f8e622c`) et contre-rejeu (`revues/pr4/rejeu/contre-rejeu.md`) : « fusion possible », aucun
+  bloquant. `origin/main` fusionné dedans (`eef55569ac`). Dernier run (53288235298) : tous les essais passent ; seul
+  échec, la lane `frontend-vitest-shard (2)` ANNULÉE à sa limite de temps après 5 426 essais verts — relancer les
+  jobs échoués (`gh run rerun <run> --failed`) dès que le run est fini, rien à changer dans le code.
+- **Règle de l'outillage** (`acces_ecrans.json`) : `droits: ["installation_voir"]` SANS `sans_role` — un compte sans
+  rôle fin n'ouvre `/outillage` qu'au palier responsable (repli du routeur). Ne pas y retoucher.
+- **À ouvrir DÈS la fusion : la PR suivante**, en pliant les six branches. Elle doit porter : Notifications D1
+  (accès terminé : plus rien reçu, `0548d982c1`) et D2 (numéros de série non réécrits, `64dc715ff9`), Rôles C2
+  (`3448bf3b88`), Documents N1 et N3, Portail N2 et la page d'entrée `client.html` (preuve de service dans son
+  rapport ; ajouter `frontend/e2e/lien-client.spec.js` à `.github/workflows/ci.yml` après `health.spec.js` ; rejouer
+  un lien client sur la pile BÂTIE), Paramètres « Équipe ». Rejeu en direct + critique opus avant fusion.
+- **Questions nouvelles pour Reda** (s'ajoutent à la liste du bloc de 9 h) : Rôles ×4 (qui modifie le rôle
+  « Directeur » ; bouton « Terminer maintenant » de l'accès d'urgence ; e-mail accepté sur « Mot de passe oublié » ;
+  compte portail d'un client anonymisé fermé et effacé) ; Documents ×2 (mots dans les PDF cherchables ; noms plus
+  clairs proposés au dépôt de plusieurs fichiers) ; Notifications : huit coupes de bruit proposées.
+- **Notes** : le serveur laisse un compte sans rôle de palier normal lire l'API de l'outillage alors que le routeur
+  refuse la page (confié à Rôles) ; 9 contrôles de `installations-suivi-client-tailles.spec.js:105` rouges avec ou
+  sans la nouvelle page (Portail en donne le détail) ; disque : 26 Go libres.
+
+## 02/01/2027, 9 h — PR 1832 en ligne, PR 1836 ouverte
 
 - **En ligne** : la production sert `ef56b63f1e` (PR 1832, cinq modules, et PR 1835, index repris). Migrations
   appliquées jusqu'à `notifications.0091`, index `notif_dossier_ouvert_idx` valide. Vérifié de l'extérieur.
