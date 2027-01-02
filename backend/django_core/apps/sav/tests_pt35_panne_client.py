@@ -1,12 +1,14 @@
 """PT-35 (D-PP-24) — la panne signalée depuis le lien de suivi devient un ticket
 SAV ; le client y répond sans en ouvrir un second. Seul MinIO est mocké."""
 import json
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
@@ -83,6 +85,29 @@ class PanneClientTests(TestCase):
         Ticket.objects.filter(pk=ticket.pk).update(statut=Ticket.Statut.CLOTURE)
         self.assertFalse(self.api.get(page).json()['peut_repondre'])
         self.assertEqual(self._post(f'{page}repondre/', texte='Encore').status_code, 409)
+
+    def test_res2_un_envoi_refait_n_est_ecrit_qu_une_fois(self):
+        from apps.sav.signalement_client import signaler_panne
+        jeton = self._post(self.url, description='Voyant rouge').json()['jeton']
+        url = f'/api/django/public/sav/ticket/{jeton}/repondre/'
+        fil = Ticket.objects.get().activites.filter(field='reponse_client')
+        for _ in range(2):
+            self.assertEqual(self._post(url, PNG, texte='Toujours en panne').status_code, 201)
+        self.assertEqual(fil.count(), 2)
+        self.assertEqual(Attachment.objects.count(), 1)
+        self.assertEqual(Notification.objects.filter(title__contains='a répondu').count(), 1)
+        # La photo ajoutée en renvoyant la panne n'est pas perdue, et ne compte qu'une fois.
+        for _ in range(2):
+            self._post(self.url, PNG, description='Voyant rouge')
+        self.assertEqual((fil.count(), Attachment.objects.count()), (3, 2))
+        # Redit plus d'une heure après : c'est un nouveau message.
+        fil.update(created_at=timezone.now() - timedelta(hours=2))
+        self._post(url, PNG, texte='Toujours en panne')
+        self.assertEqual(fil.count(), 4)
+        # Au-delà du plafond, le message ajouté au dernier ticket n'est pas doublé non plus.
+        for i in (1, 2, 4, 4):
+            signaler_panne(self.inst, f'Panne {i}')
+        self.assertEqual(Ticket.objects.filter(activites__body='Panne 4').count(), 1)
 
     def test_refus_sans_rien_creer(self):
         r = self._post(self.url, b'GIF89a' + b'\x00' * 32, nom='p.gif', description='Panne')

@@ -3,6 +3,7 @@ import portailApi from '../../../api/portailApi'
 import { formatDate, formatMAD } from '../../../lib/format'
 import { useT } from '../../lien/langueLien'
 import { Badge, Button } from '../../../ui'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import CommentPayer from '../client/CommentPayer'
 import VirementEffectue, { VirementAnnonce } from '../client/VirementEffectue'
 
@@ -11,7 +12,7 @@ import VirementEffectue, { VirementAnnonce } from '../client/VirementEffectue'
 function Ligne({ nom, montant, fort = false }) {
   const t = useT()
   return (
-    <div className={`flex justify-between gap-3 ${fort ? 'font-semibold' : ''}`}>
+    <div className={`flex flex-wrap justify-between gap-x-3 ${fort ? 'font-semibold' : ''}`}>
       <dt>{t(nom)}</dt>
       <dd className="whitespace-nowrap tabular-nums"><bdi>{formatMAD(montant)}</bdi></dd>
     </div>
@@ -22,8 +23,9 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
   const t = useT()
   const [annonce, setAnnonce] = useState(f.virement_annonce)
   const [payer, setPayer] = useState(false)
+  const zone = useSuivreFocus(annonce ? 'annonce' : payer ? 'payer' : 'lecture')
   return (
-    <li id={`facture-${f.id}`} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <li ref={zone} id={`facture-${f.id}`} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{f.reference}</p>
@@ -44,7 +46,9 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
         </dl>
       )}
       {payer && !annonce && f.virement && (
-        <CommentPayer paiement={{ montant: f.montant_exigible, reference: f.reference, virement: f.virement }} />
+        <div data-suite="" tabIndex={-1}>
+          <CommentPayer paiement={{ montant: f.montant_exigible, reference: f.reference, virement: f.virement }} />
+        </div>
       )}
       {annonce && <VirementAnnonce annonce={annonce} />}
       <div className="flex flex-wrap gap-2">

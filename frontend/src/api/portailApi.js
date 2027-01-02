@@ -1,4 +1,5 @@
 import api from './axios'
+import { ENVOI_FICHIER } from '../features/lien/envoi'
 
 /* ============================================================================
    NTPRT10/NTPRT11 — API du portail CLIENT authentifié.
@@ -54,7 +55,7 @@ const portailApi = {
     liste: () => api.get('/portail/mes-documents/'),
     telechargerUrl: (id) => `/api/django/portail/mes-documents/${id}/telecharger/`,
     deposer: (formData) => api.post('/portail/mes-documents/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: ENVOI_FICHIER.timeout,
     }),
   },
   // ADOC138 — « Mon équipe » (contrat mon_equipe.json) : invitations/membres,
@@ -98,7 +99,7 @@ const portailApi = {
     // PT-30 — `type` : devis-signe | recu | partage.
     documentUrl: (token, type, id) => `/api/django/public/portail/dossier/${token}/documents/${type}/${id}/`,
     annoncerVirement: (token, id, avis) =>
-      api.post(`/public/portail/dossier/${token}/factures/${id}/virement-effectue/`, corpsVirement(avis), { suppressErrorToast: true }),
+      api.post(`/public/portail/dossier/${token}/factures/${id}/virement-effectue/`, corpsVirement(avis), ENVOI_FICHIER),
     // Au bureau : relire, ouvrir ou fermer le lien d'un client.
     lien: (clientId) => api.get(`/portail/clients/${clientId}/lien-dossier/`, { suppressErrorToast: true }),
     ouvrirLien: (clientId) => api.post(`/portail/clients/${clientId}/lien-dossier/`, {}),
@@ -110,7 +111,7 @@ const portailApi = {
     payer: (id) => api.post(`/portail/mes-factures/${id}/payer/`, {}),
     // PT-25 — `{date, montant, recu?}` (contrat mes_factures_virement.json) : un avis, jamais un paiement.
     annoncerVirement: (id, avis) =>
-      api.post(`/portail/mes-factures/${id}/virement-effectue/`, corpsVirement(avis)),
+      api.post(`/portail/mes-factures/${id}/virement-effectue/`, corpsVirement(avis), ENVOI_FICHIER),
   },
   // WIR216 — « Mes livraisons » : lecture seule, scopée serveur au client
   // connecté (jamais cout_transport ni prix d'achat, voir selectors

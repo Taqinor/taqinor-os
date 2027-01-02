@@ -74,11 +74,14 @@ class AvisVirementMixin:
             if refus.champ:
                 raise ValidationError({refus.champ: str(refus)})
             raise ConflitEtat({'detail': str(refus)})
+        reponse = Response({'virement_annonce': avis_virement.servi(avis)},
+                           status=status.HTTP_201_CREATED)
+        if getattr(avis, 'rejoue', False):  # RES-3 — déjà noté, le bureau déjà prévenu
+            return reponse
         _auditer_portail(AuditLog.Action.CREATE, request, instance=avis,
                          detail=f'Virement annoncé pour la facture {facture.reference}')
         services.notifier_demande_client(
             company, client_id, 'virement annoncé',
             f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
             lien=f'/ventes/factures?facture={facture.pk}')
-        return Response({'virement_annonce': avis_virement.servi(avis)},
-                        status=status.HTTP_201_CREATED)
+        return reponse

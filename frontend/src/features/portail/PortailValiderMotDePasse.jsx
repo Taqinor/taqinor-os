@@ -10,7 +10,7 @@ export default function PortailValiderMotDePasse({ erreur, busy, children }) {
       {erreur ? (
         <p className="text-sm text-destructive" role="alert">{erreur}</p>
       ) : null}
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" disabled={busy} className="h-auto min-h-[var(--control-h)] whitespace-normal">
         <KeyRound /> {children}
       </Button>
     </>

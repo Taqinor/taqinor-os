@@ -530,6 +530,13 @@ def repondre_devis_client(devis, *, type_reponse, motif='', texte=''):
     return None
 
 
+def reponse_devis_deja_recue(devis, *, type_reponse, motif='', texte=''):
+    """RES-4 — point d'entrée cross-app (``portail``) : le même envoi, refait parce
+    que la réponse du serveur s'est perdue."""
+    from apps.ventes.domain.declin_client import deja_recue
+    return deja_recue(devis, type_reponse=type_reponse, motif=motif, texte=texte)
+
+
 def consigner_correction_apres_envoi(devis, *, user=None, objet='',
                                      resume=''):
     """QJR590 — point d'entrée cross-app (``crm``) de la TRACE « corrigé après

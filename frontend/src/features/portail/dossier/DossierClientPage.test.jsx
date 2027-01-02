@@ -33,7 +33,7 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(facture).toHaveTextContent('000 000 0000000000000000 00')
 
     api.post.mockResolvedValueOnce(reponseContrat('portail', 'mes_factures_virement'))
-    fireEvent.click(within(facture).getByRole('button', { name: 'J’ai effectué le virement' }))
+    fireEvent.click(within(facture).getByRole('button', { name: /^J’ai effectué le virement de la facture / }))
     fireEvent.click(within(facture).getByRole('button', { name: 'Prévenir le bureau' }))
     expect(await within(facture).findByText('Virement en vérification')).toBeInTheDocument()
     expect(api.post.mock.calls[0][0]).toBe('/public/portail/dossier/tok/factures/41/virement-effectue/')
@@ -110,7 +110,7 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(await within(devis).findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     expect(within(devis).getByRole('textbox')).toHaveValue('Moins cher')
     const facture = screen.getByText('FAC-2026-12-0041').closest('li')
-    fireEvent.click(within(facture).getByRole('button', { name: 'J’ai effectué le virement' }))
+    fireEvent.click(within(facture).getByRole('button', { name: /^J’ai effectué le virement de la facture / }))
     fireEvent.change(within(facture).getByLabelText(/Montant viré/), { target: { value: '123' } })
     api.post.mockRejectedValueOnce(new Error('Network Error'))
     fireEvent.click(within(facture).getByRole('button', { name: 'Prévenir le bureau' }))

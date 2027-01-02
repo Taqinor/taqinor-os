@@ -14,9 +14,11 @@ import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 import CoordonneesSociete from '../../features/lien/CoordonneesSociete'
+import { useBrouillon } from '../../features/lien/useBrouillon'
 import NoIndex from '../../components/NoIndex'
 import PageBilingue from '../../features/lien/PageBilingue'
 import { useT } from '../../features/lien/langueLien'
+import { ENVOI_FICHIER } from '../../features/lien/envoi'
 import { EnvoiAvecPhoto } from '../../features/installations/client/PanneClient'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
@@ -41,9 +43,8 @@ function PageDuLien() {
   const [status, setStatus] = useState('loading') // loading | valid | invalid | panne
   const [ticket, setTicket] = useState(null)
 
-  const [note, setNote] = useState(0)
-  const [commentaire, setCommentaire] = useState('')
-  const [sousNotes, setSousNotes] = useState({})
+  const [{ note, commentaire, sousNotes }, changer, vider] = useBrouillon(`avis:${token}`,
+    { note: 0, commentaire: '', sousNotes: {} })
   const [csatState, setCsatState] = useState('idle') // idle | sending | sent | error
   const [csatError, setCsatError] = useState(null)
 
@@ -65,7 +66,7 @@ function PageDuLien() {
   }, [token])
 
   const repondre = async (corps) => {
-    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, { suppressErrorToast: true })
+    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, ENVOI_FICHIER)
     setTicket((avant) => ({ ...avant, messages: r.data.messages }))
   }
 
@@ -81,7 +82,8 @@ function PageDuLien() {
           Object.entries(sousNotes).filter(([, v]) => Number(v) >= 1))
         if (Object.keys(remplies).length) corps.sous_notes = remplies
       }
-      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps)
+      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps, { suppressErrorToast: true })
+      vider()
       setCsatState('sent')
     } catch (err) {
       const detail = err?.response?.data?.detail
@@ -92,9 +94,9 @@ function PageDuLien() {
   }
 
   return (
-    <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
+    <main className="ui-root page w-full px-4" style={{ maxWidth: 512, margin: '40px auto' }}>
       <NoIndex />
-      <h2>{t('Suivi de votre ticket')}</h2>
+      <h1 className="text-xl font-semibold">{t('Suivi de votre ticket')}</h1>
 
       {status === 'loading' && <p>{t('Chargement…')}</p>}
       {status === 'invalid' && (
@@ -129,7 +131,7 @@ function PageDuLien() {
           )}
 
           {ticket.messages?.length > 0 && (
-            <ol aria-label={t('Messages')} className="flex flex-col gap-2">
+            <ol aria-live="polite" aria-label={t('Messages')} className="flex flex-col gap-2">
               {ticket.messages.map((m) => (
                 <li key={`${m.le}|${m.texte}`} className="rounded-lg border border-border p-3 text-sm">
                   <span className="block text-muted-foreground">
@@ -144,7 +146,7 @@ function PageDuLien() {
           )}
           {ticket.peut_repondre === true && (
             <div className="chantiers-v2">
-              <EnvoiAvecPhoto champ="texte" question="Votre message" bouton="Envoyer" onEnvoyer={repondre} />
+              <EnvoiAvecPhoto champ="texte" question="Votre message" bouton="Envoyer" brouillon={`reponse:${token}`} onEnvoyer={repondre} />
             </div>
           )}
 
@@ -152,20 +154,20 @@ function PageDuLien() {
             && RESOLU_STATUTS.includes(ticket.statut) && csatState !== 'sent' && (
             <form onSubmit={submitCsat} className="flex flex-col gap-2" noValidate>
               <p className="font-medium">{t('Votre ticket est résolu. Êtes-vous satisfait(e) ?')}</p>
-              <div className="flex gap-1" role="radiogroup" aria-label={t('Note de satisfaction')}>
+              <div className="flex flex-wrap gap-1" role="group" aria-label={t('Note de satisfaction')}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
                     type="button"
                     aria-label={t(`${n} étoile${n > 1 ? 's' : ''}`)}
                     aria-pressed={note === n}
-                    onClick={() => setNote(n)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
+                    onClick={() => changer({ note: n })}
+                    className="grid min-h-11 min-w-11 place-items-center"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer' }}
                   >
                     <Star
-                      className="size-6"
-                      fill={n <= note ? 'currentColor' : 'none'}
-                      style={{ color: n <= note ? '#f5a623' : '#ccc' }}
+                      className="size-6 text-muted-foreground"
+                      fill={n <= note ? '#f5a623' : 'none'}
                     />
                   </button>
                 ))}
@@ -176,9 +178,9 @@ function PageDuLien() {
                   <select
                     aria-label={`${t(libelle)} (${t('optionnel')})`}
                     value={sousNotes[cle] ?? ''}
-                    onChange={(e) => setSousNotes((prev) => ({
-                      ...prev, [cle]: e.target.value ? Number(e.target.value) : undefined,
-                    }))}
+                    onChange={(e) => changer({ sousNotes: {
+                      ...sousNotes, [cle]: e.target.value ? Number(e.target.value) : undefined,
+                    } })}
                   >
                     <option value="">—</option>
                     {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -186,9 +188,10 @@ function PageDuLien() {
                 </label>
               ))}
               <Textarea
+                aria-label={t('Commentaire (optionnel)')}
                 placeholder={t('Commentaire (optionnel)')}
                 value={commentaire}
-                onChange={(e) => setCommentaire(e.target.value)}
+                onChange={(e) => changer({ commentaire: e.target.value })}
                 rows={3}
               />
               {csatError && <p role="alert" className="page-error">{t(csatError)}</p>}
@@ -204,6 +207,6 @@ function PageDuLien() {
           <CoordonneesSociete societe={ticket.societe} className="border-t border-border pt-4 text-sm text-muted-foreground" />
         </div>
       )}
-    </div>
+    </main>
   )
 }

@@ -45,6 +45,8 @@ class ReponseDevisTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(set(r.json()['reponse']), set(CONTRAT['exemple_reponse_devis']['reponse']))
         self.assertEqual(self._ligne()['reponse'], r.json()['reponse'])
+        # RES-4 — le même envoi (réponse perdue) n'est noté qu'une fois ; d'autres mots sont refusés.
+        self.assertEqual(self._repondre(type='modifier', texte='Six panneaux, pas huit').json(), r.json())
         self.assertEqual(self._repondre(type='modifier', texte='Encore').status_code, 409)
         self.assertIn('motif', self._repondre(type='refuser').json())
         self.assertIn('texte', self._repondre(type='refuser', motif='autre').json())

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
+import { useBrouillon } from '../../lien/useBrouillon'
 import { useT } from '../../lien/langueLien'
 import PhotoEnGrand from './PhotoEnGrand'
 import CoordonneesSociete from '../../lien/CoordonneesSociete'
@@ -254,11 +256,12 @@ function motsDuRefus(e) {
 function ConfirmationDate({ confirmation, onRepondre }) {
   const t = useT()
   const [reponse, setReponse] = useState(null)
-  const [ouvert, setOuvert] = useState(false)
-  const [proposee, setProposee] = useState('')
+  const [{ proposee }, changer, vider, repris] = useBrouillon(`pose:${globalThis.location?.pathname}:${confirmation.date}`, { proposee: '' })
+  const [ouvert, setOuvert] = useState(repris)
   const [envoi, setEnvoi] = useState(false)
   const [refus, setRefus] = useState(null)
   const c = reponse && ETATS_CONFIRMATION.has(reponse.etat) ? reponse : confirmation
+  const zone = useSuivreFocus(`${ouvert}|${c.etat}`)
   const inerte = typeof onRepondre !== 'function'
   const jourPose = dateLongue(c.date)
 
@@ -268,7 +271,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
     setRefus(null)
     try {
       const suite = await onRepondre(corps)
-      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); setProposee('') }
+      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); vider() }
     } catch (e) {
       setRefus(motsDuRefus(e))
     } finally {
@@ -294,21 +297,21 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   }
 
   return (
-    <div className="ch-suivi__reponse" data-etat={c.etat}>
+    <div ref={zone} className="ch-suivi__reponse" data-etat={c.etat}>
       {etat && <p className="ch-suivi__reponse-etat" role="status">{t(etat)}</p>}
       {ouvert ? (
         <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
           <label className="ch-suivi__proposer-champ">
             <span>{t('Quel jour vous conviendrait pour la pose ?')}</span>
             <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
-              onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
+              onChange={(ev) => { changer({ proposee: ev.target.value }); setRefus(null) }} />
           </label>
           <div className="ch-suivi__gestes">
             <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>
               {t(envoi ? 'Envoi…' : 'Envoyer cette date')}
             </button>
             <button type="button" className="ch-suivi__autre" disabled={envoi}
-              onClick={() => { setOuvert(false); setRefus(null) }}>{t('Annuler')}</button>
+              onClick={() => { vider(); setOuvert(false); setRefus(null) }}>{t('Annuler')}</button>
           </div>
         </form>
       ) : (
@@ -459,6 +462,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const datePose = dateLongue(s.pose?.date_debut)
   const avantPose = rang != null && rang <= 4
   const appel = appelClient(s.salutation_client)
+  const Racine = niveauTitre === 1 ? 'main' : 'div' // A11Y-1 — seule la page du lien est un « contenu principal »
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
   // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
@@ -523,13 +527,13 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <Racine className="chantiers-v2 ch-suivi">
       <header className="ch-suivi__entete">
         {s.societe?.nom ? <span className="ch-suivi__marque">{s.societe.nom}</span> : <span />}
         <span className="ch-suivi__lead">{t('Votre installation solaire')}{s.lieu ? ` · ${s.lieu}` : ''}</span>
       </header>
 
-      <section className="ch-suivi__une" aria-label="Votre prochaine étape">
+      <section className="ch-suivi__une" aria-label={t('Votre prochaine étape')}>
         <svg className="ch-suivi__lueur" width="200" height="140" viewBox="0 0 200 140" aria-hidden="true" focusable="false">
           <circle cx="172" cy="24" r="54" fill="none" stroke="currentColor" strokeOpacity="0.16" />
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
@@ -546,7 +550,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         </div>
       </section>
 
-      <section className="ch-suivi__carte" aria-label="Les étapes de votre installation">
+      <section className="ch-suivi__carte" aria-label={t('Les étapes de votre installation')}>
         <div className="ch-suivi__tete">
           <Sous className="ch-suivi__h2">{t('Les étapes')}</Sous>
           {rang != null && etapes.length > 0 && (
@@ -580,7 +584,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
 
       {children}
 
-      <section className="ch-suivi__carte" aria-label={nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents'}>
+      <section className="ch-suivi__carte" aria-label={t(nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents')}>
         {nouvelles.length > 0 && (
           <>
             <Sous className="ch-suivi__h2">{t('Dernières nouvelles')}</Sous>
@@ -642,6 +646,6 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
       <CoordonneesSociete societe={{ ...s.societe, nom: prenom ? s.societe?.nom : null }} className="ch-suivi__societe" />
       <PiedContact nom={nomContact} role={roleContact} e164={e164} />
       <PhotoEnGrand photo={photo} onFermer={() => setPhoto(null)} />
-    </div>
+    </Racine>
   )
 }

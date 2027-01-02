@@ -359,7 +359,7 @@ export default function PortailClientChantiers() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((c) => (
-            <Card key={c.id} className="flex flex-col gap-3 p-4">
+            <Card as="li" key={c.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{c.reference}</p>
@@ -377,6 +377,7 @@ export default function PortailClientChantiers() {
               {!suivis[c.id] && (
                 <div>
                   <Button variant="outline" size="sm"
+                          aria-label={`Voir le suivi ${c.reference}`}
                           onClick={() => voirSuivi(c.id)}>
                     Voir le suivi
                   </Button>

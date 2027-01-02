@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import portailApi from '../../../api/portailApi'
 import { useT } from '../../lien/langueLien'
+import { messageDe as message, photoReduite, refusDe } from '../../lien/envoi'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
+import { useBrouillon } from '../../lien/useBrouillon'
 import { Button, Input } from '../../../ui'
 import { formatDate, formatMAD, todayLocalIso } from '../../../lib/format'
 
@@ -11,7 +14,7 @@ import { formatDate, formatMAD, todayLocalIso } from '../../../lib/format'
 export function VirementAnnonce({ annonce }) {
   const t = useT()
   return (
-    <div role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+    <div role="status" data-suite="" tabIndex={-1} className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
       <p className="font-medium">{t('Virement en vérification')}</p>
       <p>
         {t(`Vous avez annoncé ${formatMAD(annonce.montant)} virés le ${formatDate(annonce.date)}${
@@ -21,13 +24,12 @@ export function VirementAnnonce({ annonce }) {
   )
 }
 
-const message = (erreurs, champ) => [erreurs?.[champ]].flat()[0] || null
-
 export default function VirementEffectue({ facture, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
   const t = useT()
-  const [ouvert, setOuvert] = useState(false)
-  const [date, setDate] = useState(() => todayLocalIso())
-  const [montant, setMontant] = useState(facture.montant_exigible ?? facture.montant_du)
+  const [{ date, montant }, changer, vider, repris] = useBrouillon(`virement:${facture.reference}`, {
+    date: todayLocalIso(), montant: facture.montant_exigible ?? facture.montant_du })
+  const [ouvert, setOuvert] = useState(repris)
+  const zone = useSuivreFocus(ouvert)
   const [recu, setRecu] = useState(null)
   const [erreurs, setErreurs] = useState(null)
   const [envoi, setEnvoi] = useState(false)
@@ -39,12 +41,11 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
     setErreurs(null)
     try {
       const r = await annoncer(
-        facture.id, { date, montant: String(montant).replace(/\s/g, '').replace(',', '.'), recu })
+        facture.id, { date, montant: String(montant).replace(/\s/g, '').replace(',', '.'), recu: await photoReduite(recu) })
+      vider()
       onAnnonce(r.data.virement_annonce)
     } catch (err) {
-      const recues = err?.response?.status < 500 ? err.response.data : null
-      setErreurs(['date', 'montant', 'recu', 'detail'].some((c) => message(recues, c)) ? recues
-        : { echec: true, detail: 'Votre annonce n’est pas partie. Réessayez, ou contactez-nous.' })
+      setErreurs(refusDe(err, ['date', 'montant', 'recu'], 'Votre annonce n’est pas partie. Réessayez, ou contactez-nous.'))
     } finally {
       setEnvoi(false)
     }
@@ -52,8 +53,8 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
 
   if (!ouvert) {
     return (
-      <div>
-        <Button size="sm" variant="outline" onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}</Button>
+      <div ref={zone}>
+        <Button size="sm" variant="outline" onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
       </div>
     )
   }
@@ -63,15 +64,15 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
   const lie = (champ) => (message(erreurs, champ)
     ? { 'aria-invalid': true, 'aria-describedby': `virement-${facture.id}-${champ}` } : {})
   return (
-    <form noValidate onSubmit={envoyer} className="flex flex-col gap-3 text-sm">
+    <form ref={zone} noValidate onSubmit={envoyer} className="flex flex-col gap-3 text-sm">
       <label className="flex flex-col gap-1">
         {t('Date du virement')}
-        <Input type="date" className="min-h-11" value={date} onChange={(e) => setDate(e.target.value)} {...lie('date')} />
+        <Input type="date" className="min-h-11" value={date} onChange={(e) => changer({ date: e.target.value })} {...lie('date')} />
         {sous('date')}
       </label>
       <label className="flex flex-col gap-1">
         {t('Montant viré (MAD)')}
-        <Input inputMode="decimal" className="min-h-11" value={montant} onChange={(e) => setMontant(e.target.value)} {...lie('montant')} />
+        <Input inputMode="decimal" className="min-h-11" value={montant} onChange={(e) => changer({ montant: e.target.value })} {...lie('montant')} />
         {sous('montant')}
       </label>
       <label className="flex flex-col gap-1">
@@ -83,7 +84,7 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
       {message(erreurs, 'detail') && <p role="alert" className="text-destructive">{t(message(erreurs, 'detail'))}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : 'Prévenir le bureau')}</Button>
-        <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => setOuvert(false)}>{t('Annuler')}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => { vider(); setOuvert(false) }}>{t('Annuler')}</Button>
       </div>
     </form>
   )

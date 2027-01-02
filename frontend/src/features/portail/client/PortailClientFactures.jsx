@@ -111,7 +111,7 @@ export default function PortailClientFactures() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((f) => (
-            <Card key={f.id} id={`facture-${f.id}`} tabIndex={-1}
+            <Card as="li" key={f.id} id={`facture-${f.id}`} tabIndex={-1}
                   className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>

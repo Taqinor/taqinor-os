@@ -17,6 +17,7 @@ import { dateHeureMaroc, formatNumber } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import PageBilingue from '../../features/lien/PageBilingue'
 import { useT } from '../../features/lien/langueLien'
+import { useSuivreFocus } from '../../features/lien/useSuivreFocus'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
 import PanneClient from '../../features/installations/client/PanneClient'
@@ -54,10 +55,10 @@ function PageDuLien() {
 
   if (etat === 'loading') {
     return (
-      <div className="chantiers-v2 ch-suivi">
+      <main className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={null} />
-        <section className="ch-suivi__carte" aria-label="Chargement"><p role="status">{t('Chargement…')}</p></section>
-      </div>
+        <section className="ch-suivi__carte" aria-label={t('Chargement')}><p role="status">{t('Chargement…')}</p></section>
+      </main>
     )
   }
 
@@ -70,17 +71,17 @@ function PageDuLien() {
   if (etat === 'invalide' && panne) {
     const horsLigne = estHorsLigne(erreur) // PC4-06
     return (
-      <div className="chantiers-v2 ch-suivi">
+      <main className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={marque} />
-        <section className="ch-suivi__carte" aria-label="Souci passager">
-          <h2 className="ch-suivi__h2">{t(horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté')}</h2>
+        <section className="ch-suivi__carte" aria-label={t('Souci passager')}>
+          <h1 className="ch-suivi__h2">{t(horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté')}</h1>
           <p role="alert">{t(horsLigne ? PHRASE_HORS_LIGNE : 'Un souci de notre côté, réessayez dans un instant.')}</p>
           <p>{t('Votre lien de suivi reste valable.')}</p>
           <button type="button" className="ch-suivi__reessayer" onClick={() => window.location.reload()}>
             {t('Réessayer')}
           </button>
         </section>
-      </div>
+      </main>
     )
   }
 
@@ -105,13 +106,13 @@ function PageDuLien() {
   }
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <main className="chantiers-v2 ch-suivi">
       <EnteteRefus marque={null} />
       <section className="ch-suivi__carte" aria-label="Votre intervention">
-        <h2 className="ch-suivi__h2">Votre intervention</h2>
+        <h1 className="ch-suivi__h2">Votre intervention</h1>
         <InfosIntervention data={data} />
       </section>
-    </div>
+    </main>
   )
 }
 
@@ -120,6 +121,7 @@ function PageDuLien() {
 function LienMort({ token, marque }) {
   const t = useT()
   const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec
+  const zone = useSuivreFocus(envoi === 'envoyee')
 
   const demander = async () => {
     setEnvoi('encours')
@@ -132,14 +134,14 @@ function LienMort({ token, marque }) {
   }
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <main className="chantiers-v2 ch-suivi">
       <EnteteRefus marque={marque} />
-      <section className="ch-suivi__carte ch-suivi__lien-mort" aria-label="Lien expiré">
+      <section ref={zone} className="ch-suivi__carte ch-suivi__lien-mort" aria-label={t('Lien expiré')}>
         <span className="ch-suivi__lien-mort-icone">
           {envoi === 'envoyee' ? <Check size={30} aria-hidden="true" /> : <Clock size={30} aria-hidden="true" />}
         </span>
         {envoi === 'envoyee' ? (
-          <div role="status">
+          <div role="status" data-suite="" tabIndex={-1}>
             <h1 className="ch-suivi__lien-mort-titre">{t('Merci')}</h1>
             <p>{t('Si ce lien est reconnu, la personne qui suit votre dossier est prévenue et vous renvoie un lien.')}</p>
             <p>{t('Un lien plus récent vous a peut-être déjà été envoyé : regardez vos derniers messages.')}</p>
@@ -165,7 +167,7 @@ function LienMort({ token, marque }) {
         <span>{t('Le nouveau lien part au numéro déjà noté dans votre dossier. Aucun numéro ne vous est demandé ici.')}</span>
       </p>
       <p className="ch-suivi__lien-mort-suite">{t('Vous pouvez aussi répondre au message qui vous a apporté ce lien.')}</p>
-    </div>
+    </main>
   )
 }
 
