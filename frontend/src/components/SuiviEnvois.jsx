@@ -5,11 +5,15 @@ import { useTextes } from '../features/ged/public/langue'
 import { Button, IconButton } from '../ui'
 import NomDeFichier from '../ui/NomDeFichier'
 
+/** « dossier Contrats » ou « client Benali », dit dans une phrase. */
+const ou = (endroit) => (endroit.startsWith('dossier ')
+  ? `dans le dossier « ${endroit.slice(8)} »` : `sur la fiche ${endroit}`)
+
 const ETATS = {
   attente: (l, t) => t('En attente'),
   envoi: (l, t) => (l.avancement ? t('Envoi en cours, {n} %', { n: l.avancement }) : t('Envoi en cours')),
   rate: (l, t) => t(l.motif),
-  deja: (l) => `Déjà là : « ${l.document.nom} », sur ${l.document.endroit}.`,
+  deja: (l) => `Déjà là : « ${l.document.nom} », ${ou(l.document.endroit)}.`,
 }
 
 /* DT-55 — le même fichier est déjà rangé : relier l'existant, ou continuer. */

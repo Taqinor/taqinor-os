@@ -266,6 +266,62 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(gedApi.uploadDocument).toHaveBeenCalledTimes(5)
   })
 
+  it('FR-2 — plusieurs fichiers : les noms qui ne disent rien reçoivent celui du dossier', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    gedApi.uploadDocument.mockResolvedValue(ok({ id: 3 }))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Téléverser un document/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Glissez vos fichiers ici/)).toBeInTheDocument()
+    await userEvent.upload(dialog.querySelector('input[type="file"]'),
+      ['Scan_0042', 'Contrat Benali', 'IMG_0007'].map((n) => new File(['%PDF-1.4'], `${n}.pdf`, { type: 'application/pdf' })))
+    const noms = within(within(dialog).getByRole('list', { name: 'Noms proposés' })).getAllByRole('listitem').map((l) => l.textContent)
+    expect(noms).toHaveLength(2)
+    expect(noms[0]).toMatch(/^Document - Docs - [\d-]{10} \(Scan_0042\)\.pdf$/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Téléverser' }))
+    await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalledTimes(3))
+    expect(gedApi.uploadDocument.mock.calls.map(([c]) => c.nom)).toEqual([noms[0], '', noms[1]])
+  })
+
+  it('FR-2 — « Garder les noms d’origine » n’en change aucun', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    gedApi.uploadDocument.mockResolvedValue(ok({ id: 3 }))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Téléverser un document/i }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.upload(dialog.querySelector('input[type="file"]'),
+      ['Scan_0042', 'Scan_0043'].map((n) => new File(['%PDF-1.4'], `${n}.pdf`, { type: 'application/pdf' })))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Garder les noms d’origine' }))
+    expect(within(dialog).queryByRole('list', { name: 'Noms proposés' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Téléverser' }))
+    await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalledTimes(2))
+    expect(gedApi.uploadDocument.mock.calls.map(([c]) => c.nom)).toEqual(['', ''])
+  })
+
+  it('FR-3 — « Signatures » et « Faire signer » mènent à l’écran des signatures, pour qui peut envoyer', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'contrat.pdf', version_count: 1 }]))
+    const { unmount } = renderGed()
+    expect(await screen.findByRole('link', { name: 'Signatures' })).toHaveAttribute('href', '/ged/approbation?onglet=signatures')
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plus d\'actions pour contrat.pdf' }))
+    expect(await screen.findByRole('menuitem', { name: 'Faire signer…' })).toBeInTheDocument()
+    unmount()
+
+    renderGed(AUTH_TECHNICIEN)
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plus d\'actions pour contrat.pdf' }))
+    expect(screen.queryByRole('menuitem', { name: 'Faire signer…' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Signatures' })).toBeNull()
+  })
+
   it('GED14 — clic sur un document ouvre l’aperçu inline', async () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([
