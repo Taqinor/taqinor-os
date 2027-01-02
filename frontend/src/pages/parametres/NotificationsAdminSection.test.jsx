@@ -342,6 +342,7 @@ describe('Annonces internes : les décisions du Directeur', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(7, {
       titre: 'Consignes en toiture', corps: 'Harnais.', lecture_obligatoire: false,
+      jour_publication: null,
     }))
   })
 
@@ -381,5 +382,24 @@ describe('Annonces internes : les décisions du Directeur', () => {
     await user.click(publier('Consignes toiture'))
     await waitFor(() => expect(apiMock.publierAnnonce).toHaveBeenCalledWith(7))
     expect(confirmer.mock.calls[1][0]).toContain('Publier à 6 personnes ?')
+  })
+
+  it('D4 — choisit un jour, le dit dans la liste, et sait le retirer', async () => {
+    const user = userEvent.setup()
+    servir(annonce({ jour_publication: '2099-01-12' }))
+    servir(annonce({ jour_publication: '2099-01-12' }))
+    afficher(<NotificationsAdminSection />)
+    expect(await screen.findByText('Partira le 12/01/2099 à 8 h')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Titre'), 'Réunion')
+    await user.type(screen.getByLabelText('Jour de publication (facultatif)'), '2099-02-03')
+    const carte = screen.getByRole('group', { name: 'Annonces internes' })
+    await user.click(within(carte).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(apiMock.createAnnonce).toHaveBeenCalledWith(
+      expect.objectContaining({ titre: 'Réunion', jour_publication: '2099-02-03' })))
+    await user.click(screen.getByRole('button', { name: 'Modifier : Consignes toiture' }))
+    await user.click(screen.getByRole('button', { name: 'Retirer le jour' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(
+      7, expect.objectContaining({ jour_publication: null })))
   })
 })

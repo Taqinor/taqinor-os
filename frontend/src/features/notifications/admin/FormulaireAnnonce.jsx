@@ -8,12 +8,14 @@ import { ErreursChamps } from '../../../pages/parametres/valeursAvant'
 import { ErreurChamp } from '../../../pages/parametres/peComponents'
 import { useResultatEnregistrement } from '../../../pages/parametres/enregistrement'
 import CiblesAnnonce from './CiblesAnnonce'
+import ChampJour from './ChampJour'
 import { AUCUNE_CIBLE, cibleDe, cibleEnvoyee, cibleIncomplete } from './cibles'
 
 const saisieDe = (a) => ({
   titre: a?.titre ?? '',
   corps: a?.corps ?? '',
   lecture_obligatoire: a?.lecture_obligatoire ?? false,
+  jour_publication: a?.jour_publication ?? '',
 })
 
 /* Nouvelle annonce, ou correction du brouillon `annonce`. */
@@ -35,6 +37,7 @@ export default function FormulaireAnnonce({ annonce, estAdmin, onEnregistree, on
     }
     const corps = {
       ...form, titre: form.titre.trim(),
+      jour_publication: form.jour_publication || null,
       ...(cibleInchangee ? {} : cibleEnvoyee(cible)),
     }
     try {
@@ -70,6 +73,10 @@ export default function FormulaireAnnonce({ annonce, estAdmin, onEnregistree, on
                   onCheckedChange={(v) => changer('lecture_obligatoire', !!v)} />
           Lecture obligatoire
         </label>
+        <ChampJour id={`${prefixe}-jour`} champ="jour_publication"
+                   libelle="Jour de publication (facultatif)" retirer="Retirer le jour"
+                   aide="L’annonce partira à 8 h ce jour-là."
+                   valeur={form.jour_publication} onChange={(v) => changer('jour_publication', v)} />
         {estAdmin && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={enregistrer}>

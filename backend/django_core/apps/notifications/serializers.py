@@ -1,5 +1,7 @@
 import datetime
+from zoneinfo import ZoneInfo
 
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
@@ -284,6 +286,45 @@ class WhatsAppTemplateSerializer(ChampsStrictsBornesMixin, serializers.ModelSeri
         ]
 
 
+_CASABLANCA = ZoneInfo('Africa/Casablanca')
+
+
+class JourCasablanca(serializers.DateField):
+    """Un jour sans heure à l'écran : ``heure`` à Casablanca en base."""
+
+    def __init__(self, heure, **kwargs):
+        self.heure = heure
+        super().__init__(required=False, allow_null=True, **kwargs)
+
+    def to_internal_value(self, data):
+        return datetime.datetime.combine(
+            super().to_internal_value(data), self.heure, tzinfo=_CASABLANCA)
+
+    def to_representation(self, value):
+        try:
+            value = value.astimezone(_CASABLANCA)
+        except OverflowError:  # dernière heure de l'an 9999
+            pass
+        return super().to_representation(value.date())
+
+
+def _jour(instant):
+    return instant.astimezone(_CASABLANCA).date()
+
+
+def _controler_jour_publication(instant, stocke):
+    """Jamais un jour passé ; un jour déjà enregistré reste accepté."""
+    if instant is None or (stocke and _jour(stocke) == _jour(instant)):
+        return
+    maintenant = timezone.now()
+    if instant > maintenant:
+        return
+    raise serializers.ValidationError({'jour_publication': (
+        'Il est plus de 8 h : choisissez un autre jour, ou publiez maintenant.'
+        if _jour(instant) == _jour(maintenant)
+        else 'Choisissez un jour à venir.')})
+
+
 class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                         ChampsStrictsBornesMixin,
                         serializers.ModelSerializer):
@@ -309,6 +350,9 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     date_expiration = serializers.DateTimeField(
         required=False, allow_null=True,
         default_timezone=datetime.timezone.utc)
+    # L'écran choisit des jours : départ à 8 h.
+    jour_publication = JourCasablanca(
+        datetime.time(8), source='date_publication')
 
     class Meta:
         model = Annonce
@@ -318,6 +362,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'cible_type', 'cible_type_label', 'cible_role',
             'cible_roles', 'cible_personnes', 'cible_noms', 'lu_par_moi',
             'cible_departement_nom', 'date_publication', 'date_expiration',
+            'jour_publication',
             'publiee', 'date_publication_effective', 'epinglee',
             'lecture_obligatoire', 'is_expiree', 'lus_count',
             'created_at', 'updated_at',
@@ -327,6 +372,14 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'date_publication_effective', 'is_expiree', 'lus_count',
             'created_at', 'updated_at',
         ]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if 'jour_publication' in self.initial_data:
+            _controler_jour_publication(
+                attrs.get('date_publication'),
+                getattr(self.instance, 'date_publication', None))
+        return attrs
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_auteur_nom(self, obj):

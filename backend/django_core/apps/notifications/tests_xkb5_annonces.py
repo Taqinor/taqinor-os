@@ -393,6 +393,56 @@ class CorrectionDeBrouillonTests(TestCase):
         self.assertEqual(self.api.get(url).status_code, 403)
 
 
+class JoursDAnnonceTests(TestCase):
+    """D4 — on choisit un jour : l'annonce part à 8 h à Casablanca."""
+    URL = '/api/django/notifications/annonces/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.company = _make_company('JourCo')
+        self.api = APIClient()
+        self.api.force_authenticate(
+            _make_user(self.company, 'jour_admin', role_legacy='admin'))
+        _make_user(self.company, 'jour_equipe')
+
+    @staticmethod
+    def a(jour, heure, minute=0):
+        from datetime import datetime
+        from unittest import mock
+        from zoneinfo import ZoneInfo
+        instant = datetime(2099, 1, jour, heure, minute,
+                           tzinfo=ZoneInfo('Africa/Casablanca'))
+        return mock.patch('django.utils.timezone.now', return_value=instant)
+
+    def creer(self, **corps):
+        return self.api.post(self.URL, {'titre': 'T', **corps}, format='json')
+
+    def test_part_a_8_h_et_une_seule_fois(self):
+        from .sweeps import _sweep_annonces_due
+        rep = self.creer(jour_publication='2099-01-12')
+        self.assertEqual(rep.status_code, 201, rep.data)
+        self.assertEqual(rep.data['jour_publication'], '2099-01-12')
+        for heure, minute, attendu in ((7, 30, 0), (8, 0, 1), (8, 30, 0)):
+            with self.a(12, heure, minute):
+                self.assertEqual(_sweep_annonces_due(self.company), attendu)
+        self.assertEqual(Notification.objects.filter(
+            event_type=EventType.ANNONCE_PUBLISHED).count(), 2)
+
+    def test_jamais_un_jour_passe_et_le_jour_se_retire(self):
+        with self.a(12, 9):
+            for jour in ('2099-01-11', '2099-01-12'):
+                rep = self.creer(jour_publication=jour)
+                self.assertEqual(rep.status_code, 400, rep.data)
+                self.assertIn('jour_publication', rep.data)
+            rep = self.creer(jour_publication='2099-01-13')
+            self.assertEqual(rep.status_code, 201, rep.data)
+            url = f"{self.URL}{rep.data['id']}/"
+            rep = self.api.patch(
+                url, {'jour_publication': None}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            self.assertIsNone(rep.data['date_publication'])
+
+
 class AnnonceDatesAncienneRfc3339Tests(TestCase):
     """api-fuzz-full : une date ancienne était rendue avec le décalage
     historique du fuseau local (``-00:30:20``), invalide en RFC 3339."""

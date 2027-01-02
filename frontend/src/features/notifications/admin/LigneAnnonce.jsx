@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Send, Trash2 } from 'lucide-react'
 import { Badge, Button, IconButton } from '../../../ui'
+import { formatDate } from '../../../lib/format'
 import FormulaireAnnonce from './FormulaireAnnonce'
 import QuiALu from './QuiALu'
 
@@ -24,6 +25,9 @@ export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSuppri
         <span className="text-muted-foreground">{a.cible_noms?.join(', ') || a.cible_type_label}</span>
         <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
         {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
+        {!a.publiee && a.jour_publication && (
+          <span className="text-muted-foreground">{`Partira le ${formatDate(a.jour_publication)} à 8 h`}</span>
+        )}
         {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
