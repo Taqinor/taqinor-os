@@ -121,6 +121,14 @@ DESTINATIONS = {
     E.ADMIN_ALERTE: '/parametres', E.REGLAGES_INFO: '/parametres',
 }
 
+#: L'onglet où le geste attendu se fait, quand le lien n'ouvre que la fiche.
+#: Jamais pour une citation : on y répond depuis la cloche.
+_ONGLETS = {
+    (E.CHANTIER_MATERIEL_CONFIRME, '/chantiers?id='): 'materiel',
+    (E.DA_DECIDEE, '/chantiers?id='): 'materiel',
+    (E.SNOOZE_REVEIL, '/crm/leads?lead='): 'activites',
+}
+
 #: Types sans page : le texte dit tout, ou le module n'est pas au produit.
 SANS_PAGE = frozenset({
     # Chaque émetteur pose le sien : ses propres sessions, le compte d'un
@@ -152,11 +160,19 @@ def normaliser(lien):
     return lien
 
 
+def _a_l_onglet(event_type, lien):
+    for (type_, debut), onglet in _ONGLETS.items():
+        if type_ == event_type and lien.startswith(debut) and '&' not in lien:
+            return f'{lien}&onglet={onglet}'
+    return lien
+
+
 def lien_a_ouvrir(user, event_type, lien):
     """La page montrée à ``user`` : celle de l'émetteur, sinon celle du type,
     et chaîne vide quand il ne peut ouvrir ni l'une ni l'autre. Le même écran
     sur un autre onglet n'est pas un repli : il ne montre pas l'objet."""
-    voulue, generale = normaliser(lien), DESTINATIONS.get(event_type, '')
+    voulue = _a_l_onglet(event_type, normaliser(lien))
+    generale = DESTINATIONS.get(event_type, '')
     meme_ecran = voulue and voulue.split('?')[0] == generale
     pages = [voulue, '' if meme_ecran else generale]
     if _COMPTE in pages:

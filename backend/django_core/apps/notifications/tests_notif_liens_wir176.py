@@ -14,8 +14,8 @@ une route RÉELLE :
     pour ``sweeps._lead_id_from_link`` ;
   - ``/ventes/factures?facture=<pk>`` — FactureList (FACTURE_PAYEE,
     FACTURE_OVERDUE) ;
-  - ``/ventes/bons-commande``   — BonCommandeList (BON_COMMANDE_CREE, pas de
-    deep-link par id : jamais un paramètre fabriqué) ;
+  - ``/ventes/bons-commande?q=<référence>`` — BonCommandeList
+    (BON_COMMANDE_CREE : sa recherche ne garde que ce bon) ;
   - ``/projets/<pk>``           — route directe `/projets/:id` (PROJET_STATUT_
     CHANGE) ;
   - ``/approbations?source=…``  — boîte unique XKB1, filtrée par la source
@@ -51,6 +51,7 @@ import re
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -222,8 +223,20 @@ class FacturePayeeBonCommandeLinkTests(TestCase):
 
         notif = Notification.objects.get(
             recipient=self.magasinier, event_type=EventType.BON_COMMANDE_CREE)
-        self.assertEqual(notif.link, '/ventes/bons-commande')
+        self.assertEqual(
+            notif.link, '/ventes/bons-commande?q=BC-WIR176-1')
         self.assertNotIn('/bons-commande/', notif.link)
+
+    def test_une_approbation_reportee_revient_dans_sa_file(self):
+        from .models import SnoozedItem
+        from .sweeps import _sweep_reveiller_snoozes_approbations
+        SnoozedItem.objects.create(
+            company=self.company, user=self.magasinier, source='ged',
+            object_id=7, snoozed_until=date.today())
+        _sweep_reveiller_snoozes_approbations(self.company)
+        self.assertEqual(Notification.objects.get(
+            event_type=EventType.SNOOZE_REVEIL).link,
+            '/approbations?source=ged')
 
 
 # ── PROJET_STATUT_CHANGE : APAR43 — récepteur retiré (gestion_projet parqué),
@@ -652,6 +665,25 @@ class LiensVersUnEcranTests(SimpleTestCase):
         self.assertEqual(set(DESTINATIONS) & SANS_PAGE, set())
         self.assertEqual(
             [d for d in DESTINATIONS.values() if not self.existe(d)], [])
+
+    def test_la_fiche_s_ouvre_a_l_onglet_du_geste(self):
+        from .liens import lien_a_ouvrir
+        cas = {
+            (EventType.CHANTIER_MATERIEL_CONFIRME, '/chantiers?id=7'):
+                '/chantiers?id=7&onglet=materiel',
+            (EventType.DA_DECIDEE, '/chantiers?id=7'):
+                '/chantiers?id=7&onglet=materiel',
+            (EventType.DA_DECIDEE, '/chantiers/demandes-achat?da=7'):
+                '/chantiers/demandes-achat?da=7',
+            (EventType.SNOOZE_REVEIL, '/crm/leads?lead=7'):
+                '/crm/leads?lead=7&onglet=activites',
+            # Une citation se traite depuis la cloche, qui lit ce lien exact.
+            (EventType.CHAT_MENTION, '/crm/leads?lead=7'): '/crm/leads?lead=7',
+        }
+        with mock.patch('apps.notifications.liens.peut_ouvrir',
+                        return_value=True):
+            self.assertEqual(
+                {c: lien_a_ouvrir(None, *c) for c in cas}, cas)
 
     def test_les_anciens_liens_ouvrent_la_fiche(self):
         from .liens import normaliser

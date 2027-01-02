@@ -22,3 +22,10 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | PUB-F1 | faible | `digest.py:52`, `alerts.py:151` |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| PUB-L1 | Alerte du moteur de publicité (`adsengine_alert`) | /publicite/{approbations\|tableau-de-bord\|campagnes\|regles} : une liste | `adsengine/alerts.py:118` | non : les écrans ne lisent rien ; seule route par objet /publicite/ad/:id |

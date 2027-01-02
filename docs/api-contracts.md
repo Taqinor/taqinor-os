@@ -1609,7 +1609,7 @@
 - frontend/src/api/monitoringApi.js :: getWarranties -> /api/django/monitoring/warranties  [ProductionWarrantySerializer]
     champs: compensation_mad_per_kwh, date_creation, date_modification, degradation_pct_per_year, guaranteed_year1_kwh, id, installation, installation_reference, note, start_year, tolerance_pct
 - frontend/src/api/notificationsApi.js :: createAnnonce -> /api/django/notifications/annonces  [AnnonceSerializer]
-    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_noms, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
     cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: createHoliday -> /api/django/notifications/holidays  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
@@ -1620,7 +1620,7 @@
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: deleteAnnonce -> /api/django/notifications/annonces/<>  [AnnonceSerializer]
-    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_noms, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
     cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: deleteHoliday -> /api/django/notifications/holidays/<>  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
@@ -1634,7 +1634,7 @@
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: getAnnonces -> /api/django/notifications/annonces  [AnnonceSerializer]
-    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_noms, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
     cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: getHolidays -> /api/django/notifications/holidays  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel

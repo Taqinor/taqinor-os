@@ -22,3 +22,13 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | SAV-F1 | moyenne | `signalement_client.py:57` (le repli existe, il ne joue pas), `notifications_client.py:67`, `tasks.py:82`, `services.py:324` (un ticket peut encore lui être confié) |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| SAV-L1 | Activité SAV à échéance (`sav_activite_due`) | /crm/clients -> /crm (« Proposer le contrat d'entretien ») : une liste | `sav/receivers.py:232` | oui : /crm?id={client.id} (FICHE : ClientDetailPanel n'a pas de bloc activités) |
+| SAV-L2 | Garantie bientôt expirée (`warranty_expiring`) | /equipements : une liste | `notifications/sweeps.py:139` | non : la page ne lit rien |
+| SAV-L3 | Visite de maintenance due (`maintenance_due`) | /sav/contrats : une liste | `notifications/sweeps.py:195` | non |
+| SAV-L4 | Demande portail sur un contrat de maintenance (`sav_demande_contrat_portail`) | /sav/contrats : une liste | `sav/services.py:2572` | non : contrat.pk disponible mais rien ne le lit |

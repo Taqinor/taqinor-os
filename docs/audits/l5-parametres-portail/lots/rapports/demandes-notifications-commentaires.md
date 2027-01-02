@@ -15,3 +15,15 @@
 
 ## Pour tous les envois du module
 Passer à `notify` un `objet` (`apps.notifications.gabarit.objet_de(fiche)` : client, référence) et une `phrase` courte. Sans eux, la cloche montre le titre et le début du texte de l’e-mail.
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| COM-L1 | Nouveau lead assigné (`lead_assigned`) | /crm/leads?lead=id (activité assignée) : sur la fiche, pas à l’endroit | `records/views.py:894` | oui : &onglet=activites |
+| COM-L2 | Nouveau lead assigné (`lead_assigned`) | /crm, /chantiers, /sav (activité sur client/chantier/ticket) : une liste | `records/views.py:901` | oui : /crm?id=, /chantiers?id=, /sav?id= avec object_id |
+| COM-L3 | Nouveau lead assigné (`lead_assigned`) | aucun (autre objet) -> repli /crm/leads : une liste | `records/views.py:901` | non sans lien propre à l'objet |
+| COM-L4 | Votre nom est cité (`chat_mention`) | /crm, /chantiers, /sav : une liste | `records/views.py:901` | oui : /crm?id=, /chantiers?id=, /sav?id= |
+| COM-L5 | Votre nom est cité (`chat_mention`) | aucun (autre objet ; type SANS_PAGE) : pas la bonne page | `records/views.py:901` | dépend de l'objet |
+| COM-L6 | Ligne reportée, de retour (`snooze_reveil`) | /crm, /chantiers, /sav, ou aucun -> /activites : une liste | `records/services.py:341` | oui : ?id=object_id |

@@ -288,10 +288,8 @@ def bon_commande_cree_receiver(sender, instance, company, **kwargs):
             objet=objet_de(getattr(instance, 'client', None)),
             phrase=(f'Bon de commande {instance.reference} : '
                     'matériel à préparer.'),
-            # WIR176 — `/bons-commande/<pk>` n'existe pas côté front (route
-            # réelle : `/ventes/bons-commande`, sans deep-link par id — la
-            # liste reste le seul écran cible, jamais un id fabriqué).
-            link='/ventes/bons-commande',
+            # La liste n'a pas de lien par id : sa recherche ne garde que lui.
+            link=f'/ventes/bons-commande?q={instance.reference}',
             company=company,
             reason=reason,
         )

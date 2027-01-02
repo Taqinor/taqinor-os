@@ -28,3 +28,16 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | CHA-F1 | moyenne | `services.py:4870, 4910, 6360`, `gps_tracking_service.py:271`, `livraison_client_notify.py:46`, `demande_lien.py:85` : intervention, livraison ou demande de lien confiée à une personne partie |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| CHA-L1 | Chantier à installer (`chantier_due`) | aucun -> repli /chantiers (« Risque météo ») : une liste | `installations/tasks.py:449` | oui : /interventions?id={interv.pk} |
+| CHA-L2 | Nouveau lien de suivi demandé (`chantier_lien_demande`) | /chantiers?id=id : sur la fiche, pas à l’endroit | `installations/demande_lien.py:98` | non au mieux : /interventions?id={interv.pk} reste FICHE (onglet « outils » sans paramètre) |
+| CHA-L3 | Tranche à facturer (`tranche_a_facturer`) | /chantiers?id=id : sur la fiche, pas à l’endroit | `installations/services.py:6445` | oui : /ventes/devis?devis={devis.pk} |
+| CHA-L4 | Intervention replanifiée (`intervention_replanifiee`) | /planification/suivi-gps (alerte GPS hors zone) : une liste | `installations/gps_tracking_service.py:48,315` | oui : /interventions?id={alert.intervention_id} |
+| CHA-L5 | Demande d'achat décidée (`da_decidee`) | /chantiers/demandes-achat (sans id) : une liste | `installations/views/demande_achat.py:138` | oui : ?da={da.pk} |
+| CHA-L6 | Relance fournisseur à envoyer (`bcf_relance_proposee`) | /chantiers/consultations -> /chantiers/approvisionnement (RFQ) : une liste | `installations/tasks.py:580` | non |
+| CHA-L7 | Calibration d'outil proche (`outillage_calibration_proche`) | aucun -> repli /outillage : une liste | `outillage/tasks.py:48` | non |

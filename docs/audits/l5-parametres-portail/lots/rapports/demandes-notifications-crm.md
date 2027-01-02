@@ -38,3 +38,19 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 |---|---|---|
 | CRM-4 | grave | `leads_socle.py:76, 79` `personnes_liees_au_lead` : la demande d'un client arrive à un commercial parti, et à personne d'autre |
 | CRM-5 | moyenne | `receivers.py:884` (sans repli), `cadence_filet.py:1199`, `visites_rdv.py:670`, `visites.py:735`, `dispatch.py:110, 121, 140, 339, 386, 614, 686` (un prospect peut encore lui être confié) |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| CRM-L1 | Nouveau lead sans premier contact (`premier_contact_depasse`) | /crm/leads (résumé de plusieurs leads) : une liste | `crm/management/commands/escalader_premier_contact.py:168` | non : aucun paramètre ne désigne cet ensemble |
+| CRM-L2 | Nouveau lead site web (`lead_new`) | /crm/payloads-site-web : une liste | `crm/webhooks.py:2723` | non : la page ne lit aucun ?id |
+| CRM-L3 | Nouveau lead site web (`lead_new`) | /crm/parrainage?parrain=id : une liste | `crm/clients_pilotage.py:271` | oui : /crm/leads?lead={lead.pk} |
+| CRM-L4 | Relance de devis à faire (`devis_nudge_due`) | /crm/leads?lead=id (« Devis à envoyer ») : sur la fiche, pas à l’endroit | `crm/cadence_filet.py:1226 via apps/crm/cadence_filet.py:1177` | oui : /ventes/devis?devis={devis.pk}&envoyer=1, lu pages/ventes/devisList/useDevisEnvoi.js:197 |
+| CRM-L5 | Relances du jour à faire (`relance_due`) | /crm/cockpit (résumé du jour) : une liste | `crm/management/commands/notifier_relances_dues.py:348,372` | non : résumé de plusieurs relances |
+| CRM-L6 | Relances du jour à faire (`relance_due`) | /crm/leads?lead=id (« Visite sans retour ») : sur la fiche, pas à l’endroit | `crm/cadence_filet.py:1262` | oui : &onglet=visite |
+| CRM-L7 | Devis accepté (`devis_accepted`) | /crm/leads?lead=id (« Facture d'acompte à émettre ») : sur la fiche, pas à l’endroit | `crm/cadence_filet.py:1301` | oui : /ventes/devis?devis={devis.pk} |
+| CRM-L8 | Nouvelle demande depuis un appareil déjà connu (`visiteur_appareil_partage`) | /crm/leads?lead=id : sur la fiche, pas à l’endroit | `crm/visites.py:852` | oui : /crm/visiteurs?appareil={appareil_id}, lu pages/crm/VisiteursPage.jsx:81 |
+| CRM-L9 | Concurrent possible (`visiteur_concurrent_suspecte`) | /crm/leads?lead=id (signal IP, 1er lead) : sur la fiche, pas à l’endroit | `crm/visites.py:973` | non : VisiteursPage ne lit pas d'IP |
+| CRM-L10 | Retour de visite technique (`visite_retour_terrain`) | /crm/leads/id -> ?lead= (« Devis final à cocher ») : sur la fiche, pas à l’endroit | `crm/receivers_cadence.py:605` | oui : /ventes/devis?devis={devis.id} |

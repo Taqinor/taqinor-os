@@ -16,3 +16,10 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | VIS-F1 | faible | `services.py:157, 811` : une visite peut encore être confiée à une personne partie |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| VIS-L1 | Visite technique à valider (`visite_terrain_a_valider`) | /visites/id : sur la fiche, pas à l’endroit | `visites/services.py:91,169` | non : /visites/revue ne lit aucun paramètre (liste) |

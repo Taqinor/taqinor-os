@@ -28,3 +28,15 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | VEN-F1 | moyenne | `public/lecture_views.py:413` : le client ouvre un devis sans prospect, seul l'auteur parti est prévenu |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| VEN-L1 | Client souhaite être contacté (`client_contact_request`) | /ventes/devis?devis=id (visite demandée) : sur la fiche, pas à l’endroit | `ventes/domain/demande_visite.py:151` | oui : /crm/leads?lead={devis.lead_id}&onglet=visite |
+| VEN-L2 | Client souhaite être contacté (`client_contact_request`) | /ventes/devis (sans id ; devis sans lead) : une liste | `ventes/public/signature_views.py:247` | oui : ?devis={devis.pk} |
+| VEN-L3 | Devis accepté (`devis_accepted`) | /ventes/devis/id -> ?devis= (« Lien de parrainage prêt ») : sur la fiche, pas à l’endroit | `crm/receivers_clients.py:209` | non : pas de paramètre de parrainage lu par DevisList |
+| VEN-L4 | Réponse du client par e-mail (`devis_reply`) | /ventes/devis?devis=id : sur la fiche, pas à l’endroit | `ventes/inbound_email.py:154` | non : aucun paramètre n'ouvre l'historique |
+| VEN-L5 | Incohérence détectée (audit de cohérence) (`coherence_violation`) | aucun -> repli /ventes/devis : une liste | `ventes/coherence/notification.py:63` | non : résumé de plusieurs écarts |
+| VEN-L6 | Facture en retard (`facture_overdue`) | aucun -> repli /ventes/factures (« adresse e-mail à corriger ») : une liste | `ventes/scheduled.py:366` | oui : /crm?id={facture.client_id} (client à corriger) ou ?facture={facture.pk} |

@@ -26,3 +26,15 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 |---|---|---|
 | ADM-F1 | moyenne | `parametres/alertes.py:89` : l'alerte « réglage important changé » part aussi à un Directeur dont l'accès est fini ; `parametres/scheduled.py:216`, `onboarding/services_prise_en_main.py:43, 202` |
 | ADM-F2 | faible | `authentication/selectors.py` : une version « liste » de `peut_se_connecter` (un filtre de requête) éviterait à chaque module de la refaire ; `apps/notifications/selectors.py` `sans_acces_termine` s'y branchera |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| ADM-L1 | Sous-performance détectée sur un système (`monitoring_sous_performance`) | aucun -> repli /production : une liste | `monitoring/services.py:673` | partiel : /chantiers?id={installation.pk} (FICHE ; aucun onglet production) |
+| ADM-L2 | Demande ou dépôt du client (portail) (`portail_demande_client`) | /portail/administration?onglet=demandes-ticket\|documents-client : une liste | `portail/services.py:1035` | non : aucun ?id lu |
+| ADM-L3 | Alerte de sécurité (`security_alert`) | /admin/users (anomalie, bris de glace) : une liste | `identity/anomaly.py:124` | oui : ?compte={user.pk} / {target.pk} |
+| ADM-L4 | Alerte de sécurité (`security_alert`) | /admin/users (plusieurs comptes dormants désactivés) : une liste | `authentication/management/commands/desactiver_comptes_dormants.py:76` | non (plusieurs comptes) |
+| ADM-L5 | Travail de fond interrompu (`travail_de_fond_echoue`) | aucun -> repli /parametres/etat-dependances : pas la bonne page | `core/tasks.py:757` | export : /parametres/export-reversibilite ; autres travaux : aucun écran identifié |
+| ADM-L6 | Audit Trust Center expiré (`trust_center_audit_expire`) | aucun (SANS_PAGE) : pas la bonne page | `core/tasks.py:320` | non vérifié : aucun écran identifié |

@@ -349,6 +349,9 @@ class SweepStockExpirationSoonTests(TestCase):
             event_type=EventType.STOCK_EXPIRATION_SOON,
         ).values_list('body', flat=True))
         self.assertEqual((corps.count('Recu'), corps.count('L-Autre')), (1, 1))
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.manager, body__contains='L-Autre',
+            link='/stock/lots-entrepot').exists())
 
     def test_lot_expiring_soon_with_stock_emits(self):
         from apps.stock.models import LotEntrepot, Produit

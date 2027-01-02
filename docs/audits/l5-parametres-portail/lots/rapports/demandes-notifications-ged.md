@@ -21,3 +21,12 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | GED-F1 | faible | `services.py:6819` |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| GED-L1 | Relance d'approbation (`approval_reminder`) | aucun -> repli /approbations (pièce GED manquante ; relance planifiée) : pas la bonne page | `ged/services.py:5154,5810` | oui : /ged au minimum (liste) |
+| GED-L2 | Demande de signature bientôt expirée (`ged_signature_expiration_proche`) | aucun -> repli /ged : une liste | `ged/services.py:4042` | non |
+| GED-L3 | Alerte de sécurité (`security_alert`) | aucun (intégrité GED ; SANS_PAGE) : pas la bonne page | `ged/alertes_integrite.py:27` | oui : /ged au minimum |

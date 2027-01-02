@@ -18,3 +18,10 @@ Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `not
 | N° | Gravité | Où |
 |---|---|---|
 | REP-F1 | faible | `kpi_alertes.py:484, 623`, `management/commands/controle_integrite.py:84` |
+
+## Arriver sur le geste (ajouté le 02/01/2027)
+Aucun clic sur la notification ne doit mener à une liste où chercher. « oui » : la page lit déjà ce paramètre, seul l’envoi change. « non » : la page doit d’abord le lire.
+
+| N° | Notification | Aujourd’hui | Envoi | Peut mieux viser |
+|---|---|---|---|---|
+| REP-L1 | Approbation demandée (`approval_requested`) | aucun -> repli /approbations (demandes ad hoc) : une liste | `automation/services.py:35` | non : aucun ?onglet lu |

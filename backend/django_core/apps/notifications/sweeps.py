@@ -549,7 +549,7 @@ def _sweep_stock_expiration_soon(company):
                 for mgr in resolve_recipients(  # NT-06
                         company, EventType.STOCK_EXPIRATION_SOON):
                     notify(mgr, EventType.STOCK_EXPIRATION_SOON, title,
-                           body=body, link='/stock', company=company)
+                           body=body, link='/stock/lots-entrepot', company=company)
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: stock_expiration_soon lot %s échoué',
@@ -888,7 +888,7 @@ def _sweep_reveiller_snoozes_approbations(company):
                 notify(
                     item.user, EventType.SNOOZE_REVEIL,
                     "De retour : une approbation attend votre décision",
-                    link='/approbations', company=company)
+                    link=f'/approbations?source={item.source}', company=company)
             except Exception:  # pragma: no cover - défensif
                 logger.warning(
                     "sweep reveiller snoozes approbations : échec ignoré, comportement dégradé", exc_info=True)
