@@ -5,7 +5,7 @@
 //
 // Run : npx vitest run src/pages/crm/leads/LeadDetailPage.test.jsx
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 
@@ -105,6 +105,32 @@ describe('LeadDetailPage — AERR112 lecture en panne', () => {
     crmApi.getLead.mockRejectedValueOnce({ response: { status: 404 } })
     monter()
     expect(await screen.findByText('Lead introuvable')).toBeInTheDocument()
+  })
+})
+
+describe('LeadDetailPage — L5F-268 fiche ouverte depuis le suivi', () => {
+  const monter = (adresse) => render(
+    <MemoryRouter initialEntries={[adresse]}>
+      <Routes><Route path="/crm/leads/:id" element={<LeadDetailPage />} /><Route path="*" element={null} /></Routes>
+      <Chemin />
+    </MemoryRouter>,
+  )
+  it.each([
+    ['/crm/leads/12?lead=12&file=suivi&etape=7', '/crm/relances'],
+    ['/crm/leads/12', '/crm/leads'],
+  ])('fermer %s ramène à %s', async (adresse, retour) => {
+    crmApi.getLead.mockResolvedValueOnce({ data: { id: 12, nom: 'Test' } })
+    monter(adresse)
+    await screen.findByTestId('lead-workspace')
+    act(() => { etat.props.onClose() })
+    expect(screen.getByTestId('chemin')).toHaveTextContent(retour)
+  })
+  it('lead introuvable (autre société) depuis le suivi : « Retour au suivi »', async () => {
+    crmApi.getLead.mockRejectedValueOnce({ response: { status: 404 } })
+    monter('/crm/leads/12?lead=12&file=suivi&etape=7')
+    expect(await screen.findByText('Lead introuvable')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour au suivi' }))
+    expect(screen.getByTestId('chemin')).toHaveTextContent('/crm/relances')
   })
 })
 

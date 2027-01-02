@@ -19,6 +19,7 @@ import CarteConception from './CarteConception'
 import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
 import { relireConceptionLead, useConceptionEnRecalcul, ATTENTE_DELAI_MS, ATTENTE_MAX_RELECTURES } from './useConceptionLead'
 import { useBrouillonsConception } from './useBrouillonsConception'
+import lireConception from './lectureConception'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
 const clone = (o) => JSON.parse(JSON.stringify(o))
@@ -38,6 +39,30 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
+  it.each([
+    [{ kwc: '5.70', perimee: true }, true],
+    [{ kwc: '5.70', etat: 'en_calcul' }, true],
+    [{ kwc: '5.70' }, false],
+    [null, false],
+  ])('pastille de puissance : la fiche servie %j dit « en recalcul » = %s', (conception, attendu) => {
+    expect(lireConception({ conception }).enRecalcul).toBe(attendu)
+  })
+
+  // Défaut 1 du vérificateur (jumeau de L5F-284) : lead signé, brouillon fait après.
+  it('pastille de puissance : un brouillon postérieur au devis accepté ne donne pas des kWc « devisés »', () => {
+    const conception = { kwc: '5.70', devis: { id: 9, statut: 'brouillon', kwc: '4.56' } }
+    const signe = { conception, devis: [{ id: 9, statut: 'brouillon' }, { id: 4, statut: 'accepte', retenu: true }] }
+    expect(lireConception(signe)).toMatchObject({ conceptionLibelle: 'conçus', kwcTexte: expect.stringMatching(/^5,70?\skWc$/) })
+    // Le devis servi EST le retenu (ou aucun n'est marqué) : rien ne change.
+    const seul = { conception, devis: [{ id: 9, statut: 'brouillon', retenu: true }] }
+    expect(lireConception(seul).conceptionLibelle).toBe('devisés')
+    expect(lireConception({ conception }).conceptionLibelle).toBe('devisés')
+  })
+
+  it.each([[{ kwc: '5.70', perimee: true }, true], [null, false]])('lecture stable %j = %s', (conception, attendu) => {
+    expect(lireConception({ conception }).enRecalcul).toBe(attendu)
+  })
+
   // Essai à l'écran du 01/01/2027 : facture changée, page rechargée, l'ancienne puissance restait affichée sans rien dire.
   it.each([
     ['version périmée servie', { data: { ...clone(CONCEPTION), perimee: true } }, 'oui'],

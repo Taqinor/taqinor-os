@@ -131,4 +131,7 @@ export default function useConceptionLead(leadId, { creeLe = null } = {}) {
  *  dit la version périmée (`perimee`) ou un calcul en file (`attente`). La fiche du lead, elle, ne le dit pas : qui affiche
  *  cette puissance hors de la carte « Conception » lit ce signal pour écrire « recalcul en cours » à côté. */
 export const conceptionEnRecalcul = (lue) => lue?.statut === 'attente' || Boolean(lue?.donnees?.perimee)
+/** Le même signal, lu sur `lead.conception` (la fiche servie) : les deux clés que la route de la conception sert déjà
+ *  (`perimee`, `etat: 'en_calcul'`). Tant que le serveur ne les pose pas sur la fiche, la réponse est « non ». */
+export const indiqueRecalcul = (conception) => conception?.perimee === true || conception?.etat === 'en_calcul'
 export const useConceptionEnRecalcul = (leadId) => conceptionEnRecalcul(useConceptionLead(leadId))

@@ -33,3 +33,10 @@ test('étape d’un autre lead, étape inconnue, fiche d’un autre lead : ignor
   assert.equal(etapeDuLien({ lead: 12, etape: null }, 12, ETAPES), null)
   assert.equal(etapeDuLien(null, 12, ETAPES), null)
 })
+
+test('la fiche vient-elle du suivi, et où revenir', async () => {
+  const { CHEMIN_SUIVI, vientDuSuivi } = await import('./lienSuivi.js')
+  assert.equal(vientDuSuivi(adresse('lead=12&file=suivi&etape=7')), true)
+  assert.equal(vientDuSuivi(adresse('lead=12')), false)
+  assert.equal(CHEMIN_SUIVI, '/crm/relances')
+})
