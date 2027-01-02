@@ -73,3 +73,7 @@ Vu sur l'ERP d'essai : un simple « Reporter » écrivait « promis au client, 1
 
 ### L5S-227, charge utile (02/01)
 Une ligne de la file porte 54 clés dont 53 lues par l'écran : rien à retirer. Atteindre 150 ko demande de paginer la file (50 lignes, total servi à part). Ce sera un lot serveur + écran après la PR du groupe 10.
+
+### D-SUIVI-34, précisions du 02/01 (réversibles)
+- La règle vaut aussi pour un report à plus de sept jours (mise en veille par le bouton « Reporter ») : pas de date convenue (commit 04ad0f6fd0). La réponse « Plus tard » donnée par le client reste une promesse.
+- Effet accepté : une étape seulement reportée peut passer derrière un signal (la règle ACVI42 ne protège qu'un rappel convenu avec le client). Figé par un test.
