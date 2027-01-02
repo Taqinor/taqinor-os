@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Spinner, toast,
 } from '../../../ui'
 import EchecChargement from './EchecChargement'
+import { SuiteDuGeste } from './SuiteDuGeste'
 import { formatMAD, formatDate } from '../../../lib/format'
 import VirementEffectue, { VirementAnnonce } from './VirementEffectue'
 import CommentPayer from './CommentPayer'
@@ -113,7 +114,7 @@ export default function PortailClientFactures() {
                   className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium">{f.reference}</p>
+                  <p id={`facture-${f.id}-ref`} className="font-medium">{f.reference}</p>
                   <p className="text-xs text-muted-foreground">
                     Émise le {formatDate(f.date_emission)}
                     {f.date_echeance
@@ -138,7 +139,7 @@ export default function PortailClientFactures() {
               {f.payable && f.virement_annonce && <VirementAnnonce annonce={f.virement_annonce} />}
               {f.payable && !f.virement_annonce && (
                 <div>
-                  <Button size="sm" loading={envoi === f.id}
+                  <Button size="sm" loading={envoi === f.id} aria-describedby={`facture-${f.id}-ref`}
                           onClick={() => payer(f)}>
                     Payer
                   </Button>
@@ -146,7 +147,7 @@ export default function PortailClientFactures() {
               )}
               {paiement?.facture === f.id && !f.virement_annonce && (
                 <>
-                  <CommentPayer paiement={paiement} />
+                  <SuiteDuGeste><CommentPayer paiement={paiement} /></SuiteDuGeste>
                   <VirementEffectue facture={f} onAnnonce={(annonce) => setRows((avant) => avant.map(
                     (r) => (r.id === f.id ? { ...r, virement_annonce: annonce } : r)))} />
                 </>

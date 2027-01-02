@@ -11,8 +11,8 @@ function Champ({ nom, copie, children }) {
   const copier = () => Promise.resolve().then(() => navigator.clipboard.writeText(copie))
     .then(() => setEtat('Copié'), () => setEtat('Copie impossible'))
   return (
-    <div className="flex items-center justify-between gap-3 py-2">
-      <p className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+      <p className="min-w-0 flex-1 basis-40">
         <span className="block text-muted-foreground">{t(nom)}</span>{' '}
         <span className="break-words font-medium">{children}</span>
       </p>

@@ -54,7 +54,7 @@ export default function VirementEffectue({ facture, principal = false, onAnnonce
   if (!ouvert) {
     return (
       <div ref={zone}>
-        <Button size="sm" variant={principal ? 'default' : 'outline'} onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
+        <Button size="sm" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" variant={principal ? 'default' : 'outline'} onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
       </div>
     )
   }
@@ -83,7 +83,7 @@ export default function VirementEffectue({ facture, principal = false, onAnnonce
       </label>
       {message(erreurs, 'detail') && <p role="alert" className="text-destructive">{t(message(erreurs, 'detail'))}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : 'Prévenir le bureau')}</Button>
+        <Button type="submit" size="sm" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : 'Prévenir le bureau')}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => { vider(); setOuvert(false) }}>{t('Annuler')}</Button>
       </div>
     </form>

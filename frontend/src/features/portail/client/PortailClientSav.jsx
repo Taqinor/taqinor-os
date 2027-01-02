@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Input, Spinner, Textarea,
 } from '../../../ui'
 import EchecChargement from './EchecChargement'
+import { RetourGeste } from './SuiteDuGeste'
 import { formatDate, formatDateTime } from '../../../lib/format'
 import { SANS_REPONSE } from '../../lien/envoi'
 import { useBrouillon } from '../../lien/useBrouillon'
@@ -142,12 +143,7 @@ export default function PortailClientSav() {
               </select>
             </label>
           )}
-          {messageCreation ? (
-            <p className="text-sm text-emerald-600" role="status">{messageCreation}</p>
-          ) : null}
-          {erreurCreation ? (
-            <p className="text-sm text-destructive" role="alert">{erreurCreation}</p>
-          ) : null}
+          <RetourGeste ok={messageCreation} erreur={erreurCreation} />
           <Button type="submit" disabled={envoi || !sujet.trim()}>
             {envoi ? 'Envoi…' : 'Envoyer la demande'}
           </Button>

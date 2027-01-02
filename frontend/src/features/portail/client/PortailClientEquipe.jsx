@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
 import EchecChargement from './EchecChargement'
+import { RetourGeste } from './SuiteDuGeste'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 
@@ -146,12 +147,7 @@ export default function PortailClientEquipe() {
         </Card>
       )}
 
-      {messageOk ? (
-        <p className="text-sm text-emerald-600" role="status">{messageOk}</p>
-      ) : null}
-      {messageErr ? (
-        <p className="text-sm text-destructive" role="alert">{messageErr}</p>
-      ) : null}
+      <RetourGeste ok={messageOk} erreur={messageErr} />
 
       {rows.length === 0 ? (
         <EmptyState
@@ -161,9 +157,9 @@ export default function PortailClientEquipe() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((m) => (
-            <Card key={m.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
-              <div>
-                <p className="font-medium">{m.email}</p>
+            <Card as="li" key={m.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p id={`membre-${m.id}`} className="break-words font-medium">{m.email}</p>
                 <p className="text-xs text-muted-foreground">
                   {m.role_display} — invité le {formatDate(m.date_creation)}
                   {m.date_acceptation
@@ -176,7 +172,7 @@ export default function PortailClientEquipe() {
                   {m.statut_display}
                 </Badge>
                 {peutGerer && m.statut !== 'revoquee' && (
-                  <Button variant="outline" size="sm"
+                  <Button variant="outline" size="sm" aria-describedby={`membre-${m.id}`}
                           onClick={() => revoquer(m)}>
                     Révoquer
                   </Button>

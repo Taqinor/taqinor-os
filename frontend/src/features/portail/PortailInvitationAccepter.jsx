@@ -3,6 +3,7 @@ import PortailValiderMotDePasse from './PortailValiderMotDePasse'
 import { Link, useLocation } from 'react-router-dom'
 import portailApi from '../../api/portailApi'
 import { normalizeTenantTheme, resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
+import { CIBLES } from './cibles'
 import { LANGUES, chrome, directionLangue, phraseInvitation } from './langue'
 import { Button, Card, Form, FormField, Input } from '../../ui'
 
@@ -92,7 +93,7 @@ export default function PortailInvitationAccepter() {
   )
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4"
+    <main className={`mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4 ${CIBLES}`}
          lang={langue} dir={directionLangue(langue)}>
       <div className="flex flex-wrap items-center gap-3">
         {marque.logoUrl ? (

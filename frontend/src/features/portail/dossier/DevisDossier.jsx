@@ -62,7 +62,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
         <fieldset className="flex flex-col" {...lie('motif')}>
           <legend className="mb-1">{t('Pourquoi refusez-vous ce devis ?')}</legend>
           {MOTIFS.map(([cle, libelle]) => (
-            <label key={cle} className="flex min-h-11 items-center gap-2 sm:min-h-8">
+            <label key={cle} className="flex min-h-11 items-center gap-2">
               <input type="radio" name={`motif-${devis.id}`} value={cle} checked={motif === cle}
                 onChange={() => changer({ motif: cle })} />
               {t(libelle)}
@@ -99,7 +99,7 @@ function UnDevis({ token, devis: d, onRepondu }) {
   }
   return (
     <li ref={zone} className="ch-suivi__carte flex flex-col gap-3">
-      <p className="font-medium">{d.reference}</p>
+      <p id={`devis-${d.id}-ref`} className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
       {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
       {d.visite && !reponse && <p className="text-sm">{t(phraseVisite(d.visite))}</p>}
@@ -114,14 +114,15 @@ function UnDevis({ token, devis: d, onRepondu }) {
           <div className="flex flex-wrap gap-2">
             {d.url && (
               <Button asChild size="sm" variant="outline">
-                <a href={d.url}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
+                <a href={d.url} aria-describedby={`devis-${d.id}-ref`}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
               </Button>
             )}
             {d.repondable && reponse?.type !== 'modifier' && (
-              <Button size="sm" variant="outline" onClick={() => setType('modifier')}>{t('Demander une modification')}</Button>
+              <Button size="sm" variant="outline" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" aria-describedby={`devis-${d.id}-ref`}
+                onClick={() => setType('modifier')}>{t('Demander une modification')}</Button>
             )}
             {d.repondable && d.statut !== 'expire' && reponse?.type !== 'refuser' && (
-              <Button size="sm" variant="ghost" onClick={() => setType('refuser')}>{t('Refuser')}</Button>
+              <Button size="sm" variant="ghost" aria-describedby={`devis-${d.id}-ref`} onClick={() => setType('refuser')}>{t('Refuser')}</Button>
             )}
           </div>
         )}
