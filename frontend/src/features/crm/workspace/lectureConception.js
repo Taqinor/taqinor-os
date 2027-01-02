@@ -11,12 +11,15 @@ export const optionAcceptee = (server) => {
 }
 
 /** Lead signé : le devis accepté tel que la pastille le lit (`conception.devis` servi : `{id, reference, statut,
-    kwc}`, la puissance de l'option acceptée), `{}` s'il est signé sans que la fiche le serve encore, sinon null. La
+    kwc}`, plus `total_ttc` du même devis dans `devis[]`, la puissance de l'option acceptée), `{}` s'il est signé sans que la fiche le serve encore, sinon null. La
     carte « Conception » ne lit alors que cela : ni la conception recalculée depuis, ni un brouillon plus récent. */
 export const devisSigne = (server) => {
   const servi = server?.conception?.devis
-  if (servi?.statut === 'accepte') return servi
-  return devisRetenu(server)?.statut === 'accepte' ? {} : null
+  const retenu = devisRetenu(server)
+  if (servi?.statut !== 'accepte') return retenu?.statut === 'accepte' ? {} : null
+  // Le montant signé : celui du MÊME devis dans `devis[]` (il suit l'option acceptée), jamais celui d'un autre.
+  const lui = (server?.devis || []).find((d) => d.id === servi.id)
+  return lui?.total_ttc != null ? { ...servi, total_ttc: lui.total_ttc } : servi
 }
 
 // L5F-202 — ce que la fiche dit de la conception 3D d'un lead, lu sur la seule

@@ -143,6 +143,19 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(ventesApi.getConceptionLead).not.toHaveBeenCalled()
   })
 
+  // Le montant signé est celui du devis accepté lui-même (`devis[].total_ttc` de la fiche, qui suit l'option acceptée).
+  it('lead signé : le montant du devis accepté, jamais celui d’un brouillon plus récent', async () => {
+    const server = {
+      devis: [{ id: 12, statut: 'brouillon', total_ttc: '72000.00' },
+        { id: 9, statut: 'accepte', retenu: true, total_ttc: '42500.00' }],
+      conception: { kwc: '12.15', devis: { id: 9, reference: 'DEV-202701-0009', statut: 'accepte', kwc: 5.72 } },
+    }
+    rendre({ devisSigne: devisSigne(server) })
+    const carte = await screen.findByTestId('carte-conception-signee')
+    expect(sansEspaces(carte.textContent)).toBe('ConceptionDevissignéDEV-202701-0009Puissance5,72kWcMontant42500MAD')
+    expect(carte.textContent).not.toMatch(/72\s?000|retenue|batterie/)
+  })
+
   it('devis signé : rien d’inventé quand la puissance n’est pas servie, et null sans signature', () => {
     expect(devisSigne({ devis: [{ id: 9, statut: 'accepte', retenu: true }] })).toEqual({})
     rendre({ devisSigne: {} })

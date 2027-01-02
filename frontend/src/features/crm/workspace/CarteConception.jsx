@@ -186,8 +186,8 @@ function EtatRecalcul({ perimee, epuisee, leadId }) {
   )
 }
 
-// Lead signé : ce que le client a signé, et rien d'autre (aucune lecture du moteur). Ni le montant ni l'option ne sont
-// servis par `conception.devis` : ils ne sont pas dits.
+// Lead signé : ce que le client a signé, et rien d'autre (aucune lecture du moteur). L'option n'est pas servie par
+// `conception.devis` : elle n'est pas dite.
 function CarteSignee({ devis }) {
   return (
     <section className={BOITE} data-testid="carte-conception-signee">
@@ -195,6 +195,7 @@ function CarteSignee({ devis }) {
       <dl className="m-0 flex flex-col gap-1">
         <Ligne libelle="Devis signé">{devis.reference}</Ligne>
         {Number(devis.kwc) > 0 && <Ligne libelle="Puissance">{formatKwc(devis.kwc)}</Ligne>}
+        {Number(devis.total_ttc) > 0 && <Ligne libelle="Montant">{formatMAD(devis.total_ttc, { decimals: 0 })}</Ligne>}
       </dl>
     </section>
   )
