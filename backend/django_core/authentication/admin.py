@@ -235,6 +235,19 @@ class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
             from .selectors import revoke_user_sessions
             revoke_user_sessions(obj)
 
+    def user_change_password(self, request, id, form_url=''):
+        """Un mot de passe changé d'ici ferme les séances et les liens en attente,
+        comme partout ailleurs."""
+        from .selectors import fermer_liens, revoke_user_sessions
+        empreinte = CustomUser.objects.filter(pk=id).values_list('password', flat=True)
+        avant = empreinte.first()
+        reponse = super().user_change_password(request, id, form_url)
+        if avant is not None and empreinte.first() != avant:
+            compte = CustomUser.objects.get(pk=id)
+            fermer_liens(compte)
+            revoke_user_sessions(compte)
+        return reponse
+
     def has_delete_permission(self, request, obj=None):
         """ASUP22 — un compte ne se supprime jamais depuis /admin/ : il se
         désactive (``is_active``), hors des gardes de ``UserViewSet.destroy``."""

@@ -46,7 +46,8 @@ def reserver_envoi(identifiant):
     Cache en panne : rien n'est compté (comme les limites de débit)."""
     from django.core.cache import cache
     cle = 'tr16:%s' % hashlib.sha256(
-        identifiant.strip().lower().encode('utf-8')).hexdigest()
+        # Majuscules puis minuscules, comme la recherche du compte : « cıble » = « cible ».
+        identifiant.strip().upper().lower().encode('utf-8')).hexdigest()
     maintenant = int(timezone.now().timestamp())
     try:
         fin_pause = maintenant + PAUSE_SECONDES

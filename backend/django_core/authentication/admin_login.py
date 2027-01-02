@@ -19,20 +19,19 @@ import uuid
 
 from django import forms
 from django.contrib.admin.forms import AdminAuthenticationForm
+from django.contrib.auth.signals import user_logged_in
 from django.core.exceptions import ValidationError
 
 from .password_policy import is_locked, register_failed_login, reset_failed_login
-from .selectors import peut_se_connecter
+from .selectors import compte_de_connexion, peut_se_connecter
 
 logger = logging.getLogger(__name__)
 
+CLE_SEANCE = 'seance_admin'
+
 
 def _compte(username):
-    from .models import CustomUser
-    username = (username or '').strip()
-    if not username:
-        return None
-    return CustomUser.objects.filter(username__iexact=username).first()
+    return compte_de_connexion(username)
 
 
 class AdminLoginForm(AdminAuthenticationForm):
@@ -111,9 +110,10 @@ class AdminLoginForm(AdminAuthenticationForm):
             from .views import _client_ip
             request = self.request
             meta = getattr(request, 'META', {}) or {}
+            user.jti_admin = f'admin-{uuid.uuid4().hex}'  # lu par ``_lier_la_seance``
             UserSession.objects.create(
                 user=user, company=getattr(user, 'company', None),
-                jti=f'admin-{uuid.uuid4().hex}',
+                jti=user.jti_admin,
                 user_agent=(meta.get('HTTP_USER_AGENT', '') or '')[:400],
                 ip_address=_client_ip(request) if request is not None else None,
             )
@@ -125,4 +125,22 @@ def admin_has_permission(request):
     """Accès au site admin : accès ouvert (TR-76), ``is_staff`` ET superuser."""
     user = getattr(request, 'user', None)
     return bool(user is not None and user.is_staff and user.is_superuser
-                and peut_se_connecter(user))
+                and peut_se_connecter(user) and not _seance_fermee(request))
+
+
+def _lier_la_seance(sender, request, user, **kwargs):
+    """La séance Django garde le nom de sa ligne ``UserSession``."""
+    if getattr(user, 'jti_admin', None) and hasattr(request, 'session'):
+        request.session[CLE_SEANCE] = user.jti_admin
+
+
+def _seance_fermee(request):
+    """« Fermer » un appareil ferme aussi sa séance /admin/."""
+    jti = getattr(request, 'session', {}).get(CLE_SEANCE)
+    if not jti:
+        return False
+    from .models import UserSession
+    return UserSession.objects.filter(jti=jti, revoked=True).exists()
+
+
+user_logged_in.connect(_lier_la_seance, dispatch_uid='admin_login.lier_la_seance')

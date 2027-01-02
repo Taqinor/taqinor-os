@@ -30,6 +30,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Company, CustomUser
+from .selectors import identifiant_pris
 from .views_console import IsSuperuserConsole, _tenant_payload
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ def _username_libre(email, nom_societe):
     base = slugify((email or '').split('@')[0]) or slugify(nom_societe) or 'admin'
     username = base
     i = 1
-    while CustomUser.objects.filter(username=username).exists():
+    while identifiant_pris(username):
         username = f'{base}-{i}'
         i += 1
     return username

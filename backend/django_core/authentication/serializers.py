@@ -95,6 +95,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                      'detail': 'Code de double authentification invalide.'},
                     code='otp_invalid',
                 )
+            if self.context.get('request') is not None:
+                self.context['request'].code_verifie = True  # seul droit de retenir l'appareil
         return data
 
     def _device_is_trusted(self, user):
@@ -160,7 +162,18 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
 
-class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
+class IdentifiantDistinctMixin:
+    """Un identifiant NEUF ne diffère jamais d'un autre par la seule casse ;
+    celui qu'un compte porte déjà ne bloque pas ses autres changements."""
+
+    def validate_username(self, value):
+        from .selectors import identifiant_pris
+        if value != getattr(self.instance, 'username', None) and identifiant_pris(value, self.instance):
+            raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.", code='unique')
+        return value
+
+
+class RegisterSerializer(IdentifiantDistinctMixin, UniciteEn409Mixin, ChampsStrictsMixin,
                          serializers.ModelSerializer):
     # CI api-fuzz : un nom d'utilisateur déjà pris = 409 ``unique_conflict`` ;
     # un mot de passe refusé par la politique (Django + société FG22) = 409
@@ -201,6 +214,9 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         attrs = super().validate(attrs)
         passe_outre.exiger_attribution(  # D-CHL5-71
             getattr(self.context.get('request'), 'user', None), self.context.get('role'))
+        if self.context.get('role') is not None:
+            from .role_tiers import exiger_role_pas_plus_large
+            exiger_role_pas_plus_large(self.context['request'].user, self.context['role'].permissions)
         from .password_policy import validate_new_password
         candidate = CustomUser(
             username=(attrs.get('username') or '').strip(),
@@ -246,7 +262,7 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         return user
 
 
-class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
+class UserSerializer(IdentifiantDistinctMixin, IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                      serializers.ModelSerializer):
     # ERR-ENF11-FUZZ-USERS — un nom d'utilisateur déjà pris est un 409
     # ``unique_conflict`` (corps conforme, donnée en conflit), plus un 400.

@@ -392,11 +392,22 @@ class CustomUser(AbstractUser):
         # Repli : code de secours à usage unique (haché en base).
         for hashed in list(self.totp_recovery_codes or []):
             if check_password(code, hashed):
-                remaining = [h for h in self.totp_recovery_codes if h != hashed]
-                self.totp_recovery_codes = remaining
-                self.save(update_fields=['totp_recovery_codes'])
-                return True
+                return self._consommer_code_de_secours(hashed)
         return False
+
+    def _consommer_code_de_secours(self, hashed):
+        """Ligne verrouillée, liste relue : deux connexions simultanées n'usent pas
+        le même code et ne se rendent pas l'une l'autre un code consommé."""
+        from django.db import transaction
+        if self.pk is None:
+            return True
+        with transaction.atomic():
+            lignes = type(self).objects.select_for_update().filter(pk=self.pk)
+            codes = list(lignes.values_list('totp_recovery_codes', flat=True)[0] or [])
+            trouve = hashed in codes
+            self.totp_recovery_codes = [h for h in codes if h != hashed]
+            lignes.update(totp_recovery_codes=self.totp_recovery_codes)
+        return trouve
 
     @staticmethod
     def tier_for_role(role):

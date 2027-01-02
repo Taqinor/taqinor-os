@@ -139,6 +139,8 @@ def _clear_auth_cookies(response):
 
 # NTSEC14 — durée par défaut de confiance d'un appareil (« se souvenir 30 j »).
 from .device import DUREE_CONFIANCE_JOURS as _DEVICE_TRUST_DAYS, case_confiance  # noqa: E402
+from .selectors import compte_de_connexion, identifiant_pris, oublier_appareils_retenus  # noqa: E402
+from .session_policy import suite_de_seance  # noqa: E402
 
 
 def _maybe_trust_device(user, request, response):
@@ -151,7 +153,8 @@ def _maybe_trust_device(user, request, response):
         if user is None:
             return
         data = getattr(request, 'data', {}) or {}
-        if not data.get('trust_device'):
+        # Un appareil ne se retient qu'après un code vérifié À CETTE connexion.
+        if not data.get('trust_device') or not getattr(request, 'code_verifie', False):
             return
         company = getattr(user, 'company', None)
         if company is None:
@@ -337,8 +340,8 @@ class CustomTokenObtainPairView(TokenObtainPairView):
         # VERROUILLÉ reçoit le même 401, bon mot de passe ou non (ASEC14-revue).
         raw_uname0 = str((request.data.get('username') if hasattr(request.data, 'get') else '')
                          or '').strip()  # ERR fuzz : liste/nul → 400, pas 500
-        locked_user = CustomUser.objects.filter(  # NUL : jamais en base (500) → 400 DRF
-            username__iexact=raw_uname0).first() if nom_requetable(raw_uname0) else None
+        # NUL : jamais en base (500) → 400 DRF
+        locked_user = compte_de_connexion(raw_uname0) if nom_requetable(raw_uname0) else None
         # ASEC4-revue — le plancher plateforme verrouille le couple
         # (compte, IP) : IP lue par LA primitive (ADOC79).
         from core.throttling import ip_de_requete
@@ -417,7 +420,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
             # ERR92 — sur un login RÉUSSI, résoudre l'objet utilisateur depuis
             # le username (insensible à la casse), source d'autorité.
             raw_uname = str(request.data.get('username') or '').strip()
-            u = CustomUser.objects.filter(username__iexact=raw_uname).first()
+            u = compte_de_connexion(raw_uname)
             # FG22 — connexion réussie : remet à zéro le compteur d'échecs et
             # lève tout verrou éventuel. No-op si rien n'était posé.
             reset_failed_login(u, ip)
@@ -696,7 +699,8 @@ class SwitchCompanyView(APIView):
         _set_auth_cookies(response, str(access), str(refresh), request=request)
         # Sessions actives (N96) — le nouveau refresh est tracé/révocable comme
         # une connexion. Best-effort, ne bloque jamais le switch.
-        _record_session(user, str(refresh), request)
+        with suite_de_seance(request.auth, refresh['jti']):  # durée et code vérifié : ceux d'avant
+            _record_session(user, str(refresh), request)
         # Journal d'activité — bascule de société active (best-effort).
         try:
             from apps.audit.recorder import record
@@ -808,7 +812,7 @@ class RegisterCompanyView(APIView):  # ENF15 : endpoint d'action, aucun queryset
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
 
-        if CustomUser.objects.filter(username=username).exists():
+        if identifiant_pris(username):
             return Response(
                 {'username': ["Ce nom d'utilisateur est deja utilise."]},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -1180,13 +1184,13 @@ class UserViewSet(viewsets.ModelViewSet):
         sur un rôle étranger ou un rôle administrateur)."""
         actor = self.request.user
         role = serializer.validated_data.get('role')
-        if role is None or getattr(actor, 'is_admin_role', False):
+        if role is None:
             return
         instance = getattr(serializer, 'instance', None)
         if instance is not None and instance.role_id == role.pk:
             return  # rôle inchangé (PUT complet) : rien n'est attribué
         from .role_tiers import exiger_role_pas_plus_large
-        exiger_role_pas_plus_large(actor, role.permissions)
+        exiger_role_pas_plus_large(actor, role.permissions, cible=instance)
 
     def perform_create(self, serializer):
         self._garde_role_plus_large(serializer)
@@ -1925,6 +1929,7 @@ class TwoFactorEnableView(APIView):
         user.totp_enabled = True
         user.totp_recovery_codes = hashed
         user.save(update_fields=['totp_enabled', 'totp_recovery_codes'])
+        oublier_appareils_retenus(user)  # retenus avant ce code : il leur est demandé
         # NTSEC30 — notification obligatoire de changement de sécurité.
         tracer_et_prevenir(
             user, 'Double authentification activée',
@@ -1978,6 +1983,7 @@ class TwoFactorDisableView(APIView):
         user.totp_recovery_codes = []
         user.save(update_fields=[
             'totp_enabled', 'totp_secret', 'totp_recovery_codes'])
+        oublier_appareils_retenus(user)
         # NTSEC30 — notification obligatoire de changement de sécurité.
         tracer_et_prevenir(
             user, 'Double authentification désactivée',
