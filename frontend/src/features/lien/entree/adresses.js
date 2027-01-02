@@ -11,6 +11,8 @@ export const PAGES_CLIENT = {
   '/acte/:token': 'pages/installations/contrats/ActePublicPage.jsx',
   '/pre-visite/:token': 'pages/visites/PreVisitePublicPage.jsx',
   '/rdv/:token': 'pages/crm/PublicBookingPage.jsx',
+  '/ged/signature/:token': 'pages/ged/PublicSignaturePage.jsx',
+  '/ged/signataire/:token': 'pages/ged/PublicSignaturePage.jsx',
   '/portail/invitation/accepter': 'features/portail/PortailInvitationAccepter.jsx',
 }
 export const ADRESSES_CLIENT = Object.keys(PAGES_CLIENT)

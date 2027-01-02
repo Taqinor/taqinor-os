@@ -13,6 +13,9 @@
 @source "../../../pages/ventes/factureList/PagePaiementPublic.jsx";
 @source "../../../pages/visites/PreVisitePublicPage.jsx";
 @source "../../../pages/crm/PublicBookingPage.jsx";
+@source "../../../pages/ged/PublicSignaturePage.jsx";
+@source "../../../pages/ged/PagePublique.jsx";
+@source "../../ged/public/**/*.{js,jsx}";
 @source "../../../components/RouteErrorBoundary.jsx";
 @source "../../../components/EcranHorsLigne.jsx";
 @source "../../../ui/*.jsx";

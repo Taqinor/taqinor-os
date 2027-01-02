@@ -17,6 +17,7 @@ vi.mock('../../../pages/ventes/factureList/PagePaiementPublic', () => ({ default
 vi.mock('../../../pages/installations/contrats/ActePublicPage', () => ({ default: () => 'pages/installations/contrats/ActePublicPage.jsx' }))
 vi.mock('../../../pages/visites/PreVisitePublicPage', () => ({ default: () => 'pages/visites/PreVisitePublicPage.jsx' }))
 vi.mock('../../../pages/crm/PublicBookingPage', () => ({ default: () => 'pages/crm/PublicBookingPage.jsx' }))
+vi.mock('../../../pages/ged/PublicSignaturePage', () => ({ default: ({ mode }) => <><p>pages/ged/PublicSignaturePage.jsx</p><p>{`mode ${mode}`}</p></> }))
 vi.mock('../../portail/PortailInvitationAccepter', () => ({ default: () => 'features/portail/PortailInvitationAccepter.jsx' }))
 
 const src = (f) => join(cwd(), 'src', f)
@@ -29,6 +30,7 @@ describe('POI-2 — entrée des liens client', () => {
     const { default: AppliClient } = await import('./AppliClient')
     render(<AppliClient />)
     expect(await screen.findByText(page)).toBeInTheDocument()
+    if (adresse.startsWith('/ged/')) expect(screen.getByText(adresse.includes('signataire') ? 'mode signataire' : /^mode undefined$/)).toBeInTheDocument()
   })
 
   it('chaque page est dans la feuille de styles du client', () => {

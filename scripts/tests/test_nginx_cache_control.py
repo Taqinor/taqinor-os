@@ -354,7 +354,7 @@ class FrontPagesClientTests(unittest.TestCase):
     HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
 
     MOTIF = "^/intervention(-rapport)?/"
-    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv)/[^/]|^/portail/invitation/accepter/?$"
+    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv|ged/(signature|signataire))/[^/]|^/portail/invitation/accepter/?$"
     AUTRES = ("^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi"
               "|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/")
 
