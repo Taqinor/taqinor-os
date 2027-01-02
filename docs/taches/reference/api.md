@@ -723,7 +723,8 @@ conflit) ajoute `prochain_jour_ouvre` : le premier jour travaillé après aujour
 tard), calculé par la même fonction que la journée ; `null` s'il n'y en a aucun. TACHE_ECRITE :
 `suivante` = occurrence née (terminer, sauter) ; `progression` posée par terminer/rouvrir ; `question_titres` vrai au
 premier rappel tant que `titres_notifications_demande_le` est nul (A17-T4) ; avertissements `prevue_apres_echeance`,
-`jour_non_travaille`, `hors_fenetre`, `echeance_aujourdhui` (R3-002 : « L'échéance reste aujourd'hui. », la tâche
+`jour_non_travaille`, `hors_fenetre`, `rappel_passe` (le jour posé met un rappel ancré dans le passé : il est
+annulé), `echeance_aujourdhui` (R3-002 : « L'échéance reste aujourd'hui. », la tâche
 reportée reste dans la journée). CARTE_DU_MOMENT : une seule, choisie par le serveur (`retour`, `rythme`, `pause`,
 `revelation` portent une PROPOSITION ; `bilan_hier` `{"jour"}` ; `garder` `{"n","objectif"}` ; `alleger` `{"faites",
 "prevues"}` ; `faire_bilan` `{}`). OBJECTIF : `zone` `[bas, haut]` en `tenir`, `nb:null` en `libre`. PROGRESSION :

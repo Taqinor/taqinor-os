@@ -188,24 +188,29 @@ def _en_attente_de(tache):
             .filter(company_id=tache.company_id, tache_id=tache.pk, statut=StatutRappel.EN_ATTENTE))
 
 
+def _passe(jour, heure):
+    return timezone.make_aware(datetime.datetime.combine(jour, heure)) <= timezone.now()
+
+
 def _suivre_l_ancre(tache, rappel):
     base = getattr(tache, rappel.ancre)
-    if base is None:
+    jour = base + datetime.timedelta(days=rappel.decalage_jours) if base is not None else None
+    avant = rappel.jour
+    if jour == avant:
+        return []
+    if jour is None or _passe(jour, rappel.heure):  # jamais un rappel posé dans le passé
         rappel.statut = StatutRappel.ANNULE
         rappel.save(update_fields=['statut', 'updated_at'])
         return [op_champ('rappel', rappel, 'statut', StatutRappel.EN_ATTENTE)]
-    jour, avant = base + datetime.timedelta(days=rappel.decalage_jours), rappel.jour
-    if jour == avant:
-        return []
     rappel.jour = jour
     rappel.save(update_fields=['jour', 'updated_at'])
     return [op_champ('rappel', rappel, 'jour', avant)]
 
 
 def recalculer_ancres(tache, collecte=None):
-    """L'ancre a bougé : le `jour` de chaque rappel ancré en attente suit ; une ancre effacée
-    l'annule. Rend les opérations (ajoutées aussi à `collecte`). `tache` = déjà relue sous verrou
-    par l'appelant (`planifier`, PATCH de l'échéance)."""
+    """L'ancre a bougé : le `jour` de chaque rappel ancré en attente suit ; une ancre effacée,
+    ou qui le mettrait dans le passé, l'annule. Rend les opérations (ajoutées aussi à `collecte`).
+    `tache` = déjà relue sous verrou par l'appelant (`planifier`, PATCH de l'échéance)."""
     ops = []
     with transaction.atomic():
         for rappel in _en_attente_de(tache).exclude(ancre=''):
@@ -232,12 +237,11 @@ def annuler_rappels(tache, collecte=None):
 def reposer_rappels(taches, deleted_at, fenetre, collecte=None):
     """Restauration : les rappels annulés AVEC la suppression (`deleted_at` ± `fenetre`) et encore à
     venir repassent `en_attente` ; un moment passé reste `annule`."""
-    maintenant = timezone.now()
     annules = Rappel.objects.select_for_update().filter(
         tache__in=taches, statut=StatutRappel.ANNULE,
         updated_at__range=(deleted_at - fenetre, deleted_at + fenetre))
     for rappel in annules:
-        if timezone.make_aware(datetime.datetime.combine(rappel.jour, rappel.heure)) > maintenant:
+        if not _passe(rappel.jour, rappel.heure):
             rappel.statut = StatutRappel.EN_ATTENTE
             rappel.save(update_fields=['statut', 'updated_at'])
             if collecte is not None:

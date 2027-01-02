@@ -50,6 +50,8 @@ AVERTISSEMENT_APRES_ECHEANCE = 'prevue_apres_echeance'
 AVERTISSEMENT_JOUR_NON_TRAVAILLE = 'jour_non_travaille'
 AVERTISSEMENT_ECHEANCE_AUJOURDHUI = 'echeance_aujourdhui'
 MESSAGE_ECHEANCE_AUJOURDHUI = "L'échéance reste aujourd'hui."
+AVERTISSEMENT_RAPPEL_PASSE = 'rappel_passe'
+MESSAGE_RAPPEL_PASSE = 'Rappel annulé : son heure est passée.'
 
 
 @dataclass(frozen=True)
@@ -187,6 +189,14 @@ def _avertissement_echeance(t, ancien_jour, aujourdhui):
     return [{'code': AVERTISSEMENT_ECHEANCE_AUJOURDHUI, 'message': MESSAGE_ECHEANCE_AUJOURDHUI}]
 
 
+def _avertissement_rappel(t, ops_rappels):
+    """TT-35 : un jour posé qui met un rappel ancré dans le passé l'annule, et le geste le DIT (un jour
+    retiré l'annule aussi, sans avertir)."""
+    if t.jour_prevu is None or not any(op['champ'] == 'statut' for op in ops_rappels):
+        return []
+    return [{'code': AVERTISSEMENT_RAPPEL_PASSE, 'message': MESSAGE_RAPPEL_PASSE}]
+
+
 # --- Les lignes du plan (donnees.md §2.9) ----------------------------------------------------
 
 def valeurs_ligne(ligne):
@@ -246,7 +256,8 @@ def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=None, quelque
         _ecrire(t, jour, moment, heure, quelque_jour, maintenant, report)
         ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
                if getattr(t, champ) != valeur]
-        ops += recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
+        ops_rappels = recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
+        ops += ops_rappels
         _suivre_les_lignes_du_plan(t, avant['jour_prevu'], ops)
         geste = None
         if collecte is not None:
@@ -254,5 +265,5 @@ def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=None, quelque
         elif ops:
             geste = enregistrer_geste(acteur, 'planification', _message(t, avant, aujourdhui, report), ops)
     avertissements = avertissements_du_jour(acteur, t, aujourdhui) + _avertissement_echeance(
-        t, avant['jour_prevu'], aujourdhui)
+        t, avant['jour_prevu'], aujourdhui) + _avertissement_rappel(t, ops_rappels)
     return ResultatPlanification(t, avertissements, geste)

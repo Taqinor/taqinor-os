@@ -34,6 +34,12 @@ def _j(delta):
     return timezone.localdate() + datetime.timedelta(days=delta)
 
 
+def _client(user):
+    api = APIClient()
+    api.force_authenticate(user)
+    return api
+
+
 class RappelTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -166,6 +172,29 @@ class RappelTests(TestCase):
         annuler_geste(self.u1, resultat.geste.pk)
         rappel.refresh_from_db()
         self.assertEqual(rappel.jour, _j(2))
+
+    def test_ancre_reculee_dans_le_passe_annule_et_le_dit(self):
+        """TT-35 : ramenée à aujourd'hui, « la veille à 9 h » est passée — le rappel est annulé, et c'est dit."""
+        tache = fabriques.tache(self.u1, jour_prevu=_j(2))
+        rappel = poser_rappel(tache, acteur=self.u1, ancre='jour_prevu', decalage_jours=-1, heure=NEUF_H).rappel
+        corps = {'jour_prevu': _j(0).isoformat(), 'lock_version': tache.lock_version}
+        reponse = _client(self.u1).post(f'/api/django/taches/taches/{tache.pk}/planifier/', corps, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertIn({'code': 'rappel_passe', 'message': 'Rappel annulé : son heure est passée.'},
+                      reponse.json()['avertissements'])
+        rappel.refresh_from_db()
+        self.assertEqual(rappel.statut, StatutRappel.ANNULE)
+        annuler_geste(self.u1, reponse.json()['geste_id'])
+        rappel.refresh_from_db()
+        self.assertEqual((rappel.statut, rappel.jour), (StatutRappel.EN_ATTENTE, _j(1)))
+
+    def test_ancre_reculee_vers_un_moment_a_venir_suit_sans_avertir(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(4))
+        rappel = poser_rappel(tache, acteur=self.u1, ancre='jour_prevu', decalage_jours=-1, heure=NEUF_H).rappel
+        resultat = planifier(tache, acteur=self.u1, jour_prevu=_j(2))
+        rappel.refresh_from_db()
+        self.assertEqual((rappel.statut, rappel.jour), (StatutRappel.EN_ATTENTE, _j(1)))
+        self.assertNotIn('rappel_passe', [a['code'] for a in resultat.avertissements])
 
     def test_ancre_effacee_annule(self):
         tache = fabriques.tache(self.u1, jour_prevu=_j(2))
