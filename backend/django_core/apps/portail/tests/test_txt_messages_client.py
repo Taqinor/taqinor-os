@@ -1,6 +1,7 @@
 """TXT-1 à TXT-5 — chaque e-mail écrit au client du portail, rendu pour un cas
 complet : aucun lien mort, le client nommé, une phrase juste, une date avec
 son année."""
+import json
 import re
 from datetime import date
 from pathlib import Path
@@ -164,12 +165,11 @@ class MessagesAuClientTests(TestCase):
         return [m.body for m in mail.outbox], [m.subject for m in mail.outbox], dossier, suivi
 
     def test_n_l_arabe_est_eteint_et_s_allume_avec_les_pages(self):
-        from django.conf import settings
-
         from apps.portail.messages_arabe import ARABE_RELU
-        pages = Path(settings.BASE_DIR).parents[1] / 'frontend/src/features/lien/langueLien.js'
-        allume = re.search(r'export const ARABE_RELU = (true|false)', pages.read_text(encoding='utf-8'))[1]
-        self.assertEqual(ARABE_RELU, allume == 'true', 'pages et messages arabes : les deux, ou aucun')
+
+        # Le même témoin est affirmé côté pages (``langueLien.relecture.test.js``).
+        temoin = json.loads((Path(__file__).parent / 'fixtures/arabe_relu.json').read_text(encoding='utf-8'))
+        self.assertEqual(ARABE_RELU, temoin['arabe_relu'], 'pages et messages arabes : les deux, ou aucun')
         self.cl.langue_document = 'ar'
         self.cl.save(update_fields=['langue_document'])
         corps, sujets, dossier, suivi = self._quatre_messages()
