@@ -1166,3 +1166,24 @@ for (const largeur of [390, 358]) {
     })
   })
 }
+
+test.describe('ouverture par l’adresse : rien de ce qui attend un geste ne retarde l’étape (L5F-246)', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('ni le générateur de devis, ni la carte, ni le message d’étape ne sont chargés avant l’étape', async ({ page }) => {
+    // Les fichiers déjà demandés À L'INSTANT où l'étape s'affiche (un préchargement peut suivre).
+    await page.addInitScript((corps) => {
+      const guetter = () => {
+        if (document.querySelector(`${corps} .lw-etapes`)) {
+          window.__avantEtape = performance.getEntriesByType('resource').map((r) => r.name.split('/').pop())
+        } else requestAnimationFrame(guetter)
+      }
+      requestAnimationFrame(guetter)
+    }, CORPS)
+    await page.goto(`/crm/leads/${leadId}`)
+    await page.waitForFunction(() => window.__avantEtape)
+    const noms = await page.evaluate(() => window.__avantEtape)
+    expect(noms.some((n) => /^LeadWorkspace-.*\.js$/.test(n)), 'la mesure voit les morceaux').toBe(true)
+    expect(noms.filter((n) => /^(DevisGenerator|generateCategoricalChart|leaflet|MapView|ToucheMessageDialog)-.*\.js$/.test(n))).toEqual([])
+  })
+})
