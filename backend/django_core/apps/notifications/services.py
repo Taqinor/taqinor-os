@@ -1281,6 +1281,16 @@ def cibles_d_annonce(company):
             'personnes': personnes}
 
 
+def lien_annonce(annonce):
+    """L'annonce dépliée sur l'écran de ses lecteurs."""
+    return f'/annonces?annonce={annonce.pk}'
+
+
+def lecteurs_attendus(annonce):
+    """Ceux dont on attend la lecture : les destinataires, sans l'auteur."""
+    return [u for u in annonce_recipients(annonce) if u.pk != annonce.auteur_id]
+
+
 def publish_annonce(annonce, *, now=None):
     """Publie une annonce (idempotent) : notifie les destinataires ciblés,
     marque `publiee=True` + `date_publication_effective`.
@@ -1294,7 +1304,7 @@ def publish_annonce(annonce, *, now=None):
     # WIR177 — route REELLE de l'ecran destinataire : `/annonces` avec le
     # motif `?annonce=<pk>` que la page lit pour deplier l'annonce visee.
     # `/annonces/<pk>` n'a JAMAIS existe cote routeur (404 garanti).
-    link = '/annonces?annonce=' + str(annonce.pk)
+    link = lien_annonce(annonce)
     for user in recipients:
         try:
             notify(
@@ -1323,6 +1333,9 @@ def acknowledge_annonce(annonce, user):
     lecture, _created = AnnonceLecture.objects.get_or_create(
         annonce=annonce, utilisateur=user,
         defaults={'company': annonce.company})
+    from .traitees import classer_lien
+    classer_lien(user, {EventType.ANNONCE_PUBLISHED,
+                        EventType.ANNONCE_READ_REMINDER}, lien_annonce(annonce))
     return lecture
 
 
@@ -1337,7 +1350,7 @@ def annonce_compliance_report(annonce):
     if not annonce.lecture_obligatoire or not annonce.publiee:
         return {'lus': [], 'manquants': [], 'total_cibles': 0}
 
-    destinataires = list(annonce_recipients(annonce))
+    destinataires = lecteurs_attendus(annonce)
     lectures = {
         lc.utilisateur_id: lc
         for lc in AnnonceLecture.objects.filter(
@@ -1400,11 +1413,11 @@ def sweep_annonce_reminders(company, *, delay_days=None, today=None):
                 annonce.date_publication_effective.date(), delay, company)
             if due_date > today:
                 continue
-            destinataires = list(annonce_recipients(annonce))
+            destinataires = lecteurs_attendus(annonce)
             lu_ids = set(AnnonceLecture.objects.filter(
                 annonce=annonce).values_list('utilisateur_id', flat=True))
             # WIR177 — meme route reelle que la publication ci-dessus.
-            link = '/annonces?annonce=' + str(annonce.pk)
+            link = lien_annonce(annonce)
             for user in destinataires:
                 if user.pk in lu_ids:
                     continue  # déjà lu → aucune relance.

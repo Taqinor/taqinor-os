@@ -152,6 +152,36 @@ class ReminderSweepTests(TestCase):
         self.assertEqual(AnnonceRelance.objects.count(), 1)
         self.assertEqual(AnnonceRelance.objects.first().relances_envoyees, 1)
 
+    def test_un_rappel_par_jour_tient_en_une_ligne_sans_l_auteur(self):
+        """SEM-01 — la relance du jour remplace celle de la veille ; l'auteur
+        n'est ni relancé ni compté manquant ; confirmer termine la ligne."""
+        from .services import (
+            acknowledge_annonce, annonce_compliance_report,
+            sweep_annonce_reminders,
+        )
+        auteur = _make_user(self.company, 'auteur_r')
+        lecteur = _make_user(self.company, 'lecteur_r')
+        annonce = Annonce.objects.create(
+            company=self.company, titre='Inventaire', auteur=auteur,
+            lecture_obligatoire=True, publiee=True,
+            date_publication_effective=timezone.now() - timedelta(days=10))
+        for _ in range(3):
+            sweep_annonce_reminders(self.company, delay_days=2)
+            AnnonceRelance.objects.update(
+                derniere_relance_le=timezone.now() - timedelta(days=1))
+        rappels = Notification.objects.filter(
+            event_type=EventType.ANNONCE_READ_REMINDER)
+        self.assertEqual(rappels.count(), 3)
+        self.assertEqual(
+            [n.recipient for n in rappels.filter(terminee_le__isnull=True)],
+            [lecteur])
+        self.assertEqual(
+            [m['user_id'] for m in annonce_compliance_report(annonce)['manquants']],
+            [lecteur.pk])
+
+        acknowledge_annonce(annonce, lecteur)
+        self.assertFalse(rappels.filter(terminee_le__isnull=True).exists())
+
     def test_reminder_never_creates_fake_lecture_row(self):
         """Une relance ne doit JAMAIS créer une AnnonceLecture (sémantique
         « lu » réservée aux vraies confirmations)."""

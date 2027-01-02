@@ -21,6 +21,7 @@ from core.audit_registry import current_request
 
 from .gabarit import confie
 from .models import Notification
+from .traitees import classer_lien
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,11 @@ RETOUCHES = frozenset({
     EventType.SAV_TICKET_ASSIGNE,
 })
 ATTENTE = datetime.timedelta(minutes=1)
+#: Les rappels quotidiens : celui du jour prend la place du précédent, sinon
+#: « À faire » garde une ligne périmée par jour.
+RAPPELS_DU_JOUR = frozenset({
+    EventType.ANNONCE_READ_REMINDER, EventType.RELANCE_DUE,
+})
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
@@ -98,6 +104,9 @@ def emise(instance, ligne):
 def regrouper(ligne, maintenant=None):
     """Met à jour la ligne déjà reçue dont ``ligne`` (les colonnes d'une
     notification à écrire) est la répétition, et la rend ; sinon ``None``."""
+    if ligne['event_type'] in RAPPELS_DU_JOUR and not ligne['dossier']:
+        classer_lien(ligne['recipient'], {ligne['event_type']}, ligne['link'])
+        return None
     retouche = est_retouche(
         ligne['event_type'], ligne['title'], ligne['dossier'])
     if not ligne['dossier'] or not (

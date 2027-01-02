@@ -54,6 +54,14 @@ def dossier_du_lien(link):
     return ''
 
 
+def terminer(lignes):
+    """Termine ``lignes`` : lues, plus retenues ni reportées."""
+    maintenant = timezone.now()
+    lignes.filter(read=False).update(read=True, read_at=maintenant)
+    return lignes.update(
+        terminee_le=maintenant, programmee_pour=None, reportee_le=None)
+
+
 def classer(company, dossiers, types, destinataire=None):
     """Termine les lignes encore ouvertes de ``dossiers``, sous point de
     sauvegarde : un échec n'empêche jamais le geste qui l'a déclenché."""
@@ -67,14 +75,20 @@ def classer(company, dossiers, types, destinataire=None):
                 event_type__in=types, terminee_le__isnull=True)
             if destinataire is not None:
                 lignes = lignes.filter(recipient_id=destinataire)
-            maintenant = timezone.now()
-            lignes.filter(read=False).update(read=True, read_at=maintenant)
-            return lignes.update(
-                terminee_le=maintenant, programmee_pour=None,
-                reportee_le=None)
+            return terminer(lignes)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception('NT-22 : lignes non classées (%s)', dossiers)
         return 0
+
+
+def classer_lien(destinataire, types, link):
+    """Termine, chez ``destinataire``, les lignes ouvertes de ``types`` qui
+    mènent à ``link`` (une annonce, le cockpit : sans clé de dossier)."""
+    from .models import Notification
+    with transaction.atomic():
+        return terminer(Notification.objects.filter(
+            recipient=destinataire, event_type__in=types, link=link,
+            terminee_le__isnull=True))
 
 
 def _statut_intact(update_fields, champ):
