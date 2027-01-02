@@ -25,6 +25,16 @@ Format : numéro | gravité | rôle | taille | geste | vu | capture | suite.
 | SEM-16 | grave | technicien | les deux | lire la ligne d'un chantier après la demande d'un nouveau lien de suivi | « Le client demande un nouveau lien ×3 » cache « Date de pose dépassée » ; « Terminé » fermait les trois sans les avoir nommées | `apres-tec-tel-lien-demande.png` | 8cd2ed0af59 « deux alertes qui ouvrent la même LISTE… » |
 | SEM-17 | moyenne | Directeur | les deux | lire « À faire » une semaine plus tard | « 1 relance(s) à faire aujourd'hui » du 5 janvier encore là le 12 : relance faite, aucun rappel neuf ne la remplace | journal, mardi 12 à 9 h | 036adf82339 `test_le_rappel_du_jour_ne_survit_pas…` |
 
+## Rejeu en direct de la pull request 1832, les cinq points du bureau
+| N° | Point | Ce qui change | Commit, test, capture |
+|---|---|---|---|
+| REJ-01 | un refus (409) montrait « Réessayez » devant la phrase du serveur | une seule bulle, la phrase du serveur, pour tous les gestes de la cloche, de la liste et des réglages ; « Enregistré » s'efface. Une ligne ×N refusée ne laisse rien à moitié fait | 228167edeec « un refus que le serveur explique… », « refusées par le serveur… » (rouges sur l'ancien code) ; `rejeu-refus-report-tel.png`, `rejeu-refus-heures-tel.png` |
+| REJ-02 | une ligne reportée n'était plus nulle part | vue « Reportées » dans la liste complète (la maquette ne prévoit pas de place) : « Reportée : retour lun. 8 h 30 », « Annuler le report » ; `programmee_pour` est publié et le détail répond | 619866a159e `test_une_ligne_reportee_se_retrouve…` ; `rejeu-reportees-tel.png`, `rejeu-reportees-bureau.png` |
+| REJ-03 | la ligne du résumé de 7 h 30 n'était pas jouable | `python manage.py rejouer_resume_directeur <compte>` : base d'essai seulement (`DEBUG`), refusée en production. Joué à 390 et 1280 px : la ligne se reporte, se retrouve, revient | b31a49de7f1 `test_le_resume_se_rejoue…` ; `rejeu-resume-a-faire-tel.png` |
+| REJ-04 | « Mozilla/5.0 … » en clair | déjà corrigé ici, absent de `pr3-lots` : « Chrome sur Windows », anciennes lignes comprises | `test_ancienne_alerte_d_appareil_devient_lisible` |
+| REJ-05 | demande de lien un samedi | confirmé, aucun code changé : tâche créée aussitôt, cloche livrée le lundi à 8 h 30 | 10ae0eab951 `test_tache_tout_de_suite…` |
+Le choix périmé et les heures impossibles ont été forcés dans le navigateur ; les deux 409 viennent du vrai serveur.
+
 ## La même semaine, avant et après
 | | Lignes reçues | Envois au téléphone | Encore « À faire » le mardi, avant les corrections → après |
 |---|---|---|---|

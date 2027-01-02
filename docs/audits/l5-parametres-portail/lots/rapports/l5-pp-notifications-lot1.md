@@ -1,6 +1,6 @@
 # Notifications, lots 1 à 11 et semaine rejouée — rapport (02/01/2027)
 
-Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `origin/l5-pp/pr3-lots` fusionnée jusqu'à 9a7720b0abd. Tous les lots constructibles sont faits.
+Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `origin/l5-pp/pr3-lots` fusionnée jusqu'à 90cbbb4ba31. Tous les lots constructibles sont faits.
 
 | Lot | Fait : tâche, SHA, preuve |
 |---|---|
@@ -17,7 +17,7 @@ Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `o
 | 11 | NT-54 1c0e05c5ee2, NT-56 c333ef3adc0 et 9c21f86a053 `NotificationBell.test.jsx` · NT-55 52fd7cd9ea7 `test_trente_jours_sans_ouverture_une_proposition` |
 | CI 1832 | Versions du bureau prises, mes doublons retirés : les `@action`, `mes-heures`, `preferences/lot`, `reporter` (409), abonné `facture_reglee`, tâches à la demande. Restent d'ici : golden CRM `objet`/`phrase` b418a5410ac, NT-07 contre la demande de lien d'un Technicien 72e0c07bd29, références 99190d5b0a3. `test_quatre_types_en_fin_d_enum` était périmé sur `pr3-lots` depuis `chantier_lien_demande` : corrigé dans e4c227b8e9e |
 | Décisions | D-PP-16 14be5e871d5, 3dcd30706f7 · D-PP-17 599151a4807 · D-PP-18 68bac54d6bf, a368e5a6ea8, b132ff8faa1 · report d'une ligne du résumé 0b12b77b583 |
-| Semaine rejouée | 17 défauts vus et corrigés, SEM-01 à SEM-17, un commit et un test chacun ; 14 constats pour d'autres modules. Détail, SHA, tests et captures : `semaine-notifications.md` |
+| Semaine rejouée | 17 défauts vus et corrigés, SEM-01 à SEM-17, un commit et un test chacun ; 14 constats pour d'autres modules. Puis les cinq points du rejeu de la 1832 (REJ-01 à REJ-05). Détail, SHA, tests et captures : `semaine-notifications.md` |
 
 **D-PP-33, pour celui qui déploie : commande choisie (pas une migration).** À lancer une fois, juste après les migrations, heure du déploiement dans `--avant` ; sans `--appliquer` elle compte seulement : `python manage.py classer_anciennes_notifications --avant=2027-01-03T08:00:00+01:00 --appliquer`. Une seconde fois, elle ne fait rien.
 **Pas fait.** NT-02 (à Tâches, TT-66). NT-16 à NT-18 (classe A), NT-57 à NT-63 (H), NT-64 et NT-65 (I). NT-21 : « Je la prends » et « Noter la relance », aucune route n'existe dans ce module. NT-22 : chantiers, interventions, contrats et factures annulées se terminent à la main, comme les lignes d'avant la mise en ligne.
