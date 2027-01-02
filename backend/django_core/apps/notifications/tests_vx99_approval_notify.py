@@ -82,7 +82,9 @@ class DemandeAchatNotifyTests(TestCase):
         self.assertIn('DA-ALEC13', corps[cr.pk])
         self.assertIn('Onduleurs', corps[cr.pk])
         self.assertNotIn('Montant estimé', corps[cr.pk])
-        self.assertIn('Montant estimé : 1640.00 DH.', corps[directeur.pk])
+        # SEM-04 — écrit comme un montant, jamais « 1640.0000 DH ».
+        self.assertIn('Montant estimé : 1 640 DH.',
+                      ' '.join(corps[directeur.pk].split()))
 
     def test_approval_decision_notifies_requester(self):
         from apps.installations.models import DemandeAchat
@@ -96,9 +98,26 @@ class DemandeAchatNotifyTests(TestCase):
         da.save()
 
         notifs = Notification.objects.filter(
-            recipient=self.requester, event_type=EventType.APPROVAL_DECIDED)
+            recipient=self.requester, event_type=EventType.DA_DECIDEE)
         self.assertEqual(notifs.count(), 1)
         self.assertIn('approuvée', notifs.first().body)
+
+    def test_la_decision_prise_sur_son_ecran_est_dite_une_fois(self):
+        """SEM-03 — l'écran des demandes et la table disaient chacun la
+        décision : une ligne, qui ouvre la demande."""
+        from apps.installations.models import DemandeAchat
+        from rest_framework.test import APIClient
+        da = self._make_da('DA-SEM-3')
+        da.statut = DemandeAchat.Statut.SOUMISE
+        da.save()
+        api = APIClient()
+        api.force_authenticate(self.approver)
+        rep = api.post(
+            f'/api/django/installations/demandes-achat/{da.pk}/approuver/')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        ligne = Notification.objects.get(recipient=self.requester)
+        self.assertEqual(ligne.link, f'/chantiers/demandes-achat?da={da.pk}')
+        self.assertIn('« Onduleurs » approuvée', ligne.phrase)
 
     def test_refusal_notifies_requester_with_motif(self):
         from apps.installations.models import DemandeAchat
@@ -112,7 +131,7 @@ class DemandeAchatNotifyTests(TestCase):
         da.save()
 
         notifs = Notification.objects.filter(
-            recipient=self.requester, event_type=EventType.APPROVAL_DECIDED)
+            recipient=self.requester, event_type=EventType.DA_DECIDEE)
         self.assertEqual(notifs.count(), 1)
         self.assertIn('refusée', notifs.first().body)
         self.assertIn('Budget dépassé', notifs.first().body)

@@ -16,16 +16,21 @@ import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppContext'
 import { ecouterNotificationsTraitees } from '../../lib/evenementsNotification'
 import { retourCourt } from '../../lib/format'
-import { toast, toastWithUndo } from '../../lib/toast'
+import { toast, toastSuccess, toastWithUndo } from '../../lib/toast'
 import { Input } from '../../ui/Input'
 import { PageHeader } from '../../ui/PageHeader'
+import { Segmented } from '../../ui/Segmented'
+import { densiteGardee, garderDensite } from './liste/densite'
 import useClavier from './liste/useClavier'
 import useListe from './liste/useListe'
 
 export default function NotificationsPage() {
   useDocumentTitle('Toutes les notifications')
   const [vue, setVue] = useState('a_faire')
+  // « Reportées » et « Terminées » : des lignes sorties de la file, à remettre.
+  const rangee = vue === 'reportees' || vue === 'terminees'
   const [nonLues, setNonLues] = useState(false)
+  const [densite, setDensite] = useState(densiteGardee)
   const [saisie, setSaisie] = useState('')
   const [recherche, setRecherche] = useState('')
   useEffect(() => {
@@ -34,7 +39,7 @@ export default function NotificationsPage() {
   }, [saisie])
   const {
     lignes, reste, etat, arrivees, afficherArrivees, charger, suite, agir, annulerDernier,
-  } = useListe({ vue, nonLues: nonLues && vue !== 'terminees', recherche })
+  } = useListe({ vue, nonLues: nonLues && !rangee, recherche })
   const naviguer = useCrossAppNavigate()
   const { isPathVisible } = useAppVisibility()
   const racine = useRef(null)
@@ -62,8 +67,8 @@ export default function NotificationsPage() {
   const calculees = compterEcheances(echeances, approbations, isPathVisible)
   const montreCalculees = vue === 'a_faire' && !recherche && !nonLues
   const groupes = regrouperParFiche(lignes)
-  const sections = vue === 'terminees'
-    ? [['Terminées', groupes]]
+  const sections = rangee
+    ? [[vue === 'reportees' ? 'Reportées' : 'Terminées', groupes]]
     : [['Nouveau', groupes.filter((n) => !n.read)], ['Précédent', groupes.filter((n) => n.read)]]
 
   const aller = (chemin) => (chemin.startsWith('/api/')
@@ -73,7 +78,9 @@ export default function NotificationsPage() {
     garderLaPlace(n.id)
     let bulle
     return agir(originales(n), geste, () => toast.dismiss(bulle)).then((annuler) => {
-      if (annuler && message) bulle = toastWithUndo({ message, onUndo: annuler })
+      if (!annuler || !message) return
+      if (geste.defaire) bulle = toastWithUndo({ message, onUndo: annuler })
+      else toastSuccess(message)
     })
   }
   const terminer = (n) => faire(n, {
@@ -83,7 +90,8 @@ export default function NotificationsPage() {
     envoyer: (id) => notificationsApi.reporter(id, c.report), defaire: notificationsApi.rouvrir,
   }, `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
   const rouvrir = (n) => faire(n, {
-    envoyer: notificationsApi.rouvrir, defaire: notificationsApi.terminer,
+    envoyer: notificationsApi.rouvrir,
+    defaire: vue === 'terminees' ? notificationsApi.terminer : null,
   }, 'Remis dans la liste.')
   const lire = (n, lu) => faire(n, {
     change: { read: lu },
@@ -99,7 +107,7 @@ export default function NotificationsPage() {
   const garderLaPlace = useClavier(racine, {
     e: (id) => { if (vue === 'a_faire') terminer(parId(id)) },
     h: (id, ligne) => ligne.querySelector('[data-geste="reporter"]')?.click(),
-    u: (id) => { if (vue !== 'terminees') lire(parId(id), !parId(id).read) },
+    u: (id) => { if (!rangee) lire(parId(id), !parId(id).read) },
     z: annulerDernier,
   })
 
@@ -107,22 +115,26 @@ export default function NotificationsPage() {
   return (
     <div className="page">
       <PageHeader title="Toutes les notifications" />
-      <div className="nl-carte" ref={racine}>
+      <div className={`nl-carte${densite === 'compact' ? ' nl-compact' : ''}`} ref={racine}>
         <div className="nl-filtres">
           <VuesNotification vue={vue} onChoisir={setVue} onglets={[
             ['a_faire', 'À faire', compte.a_faire + calculees],
             ['info', 'Pour information', compte.infos],
+            ['reportees', 'Reportées', 0],
             ['terminees', 'Terminées', 0],
           ]} />
-          {vue !== 'terminees' && (
+          <Input type="search" className="nl-recherche" placeholder="Client ou numéro"
+                 aria-label="Chercher un client ou un numéro" value={saisie}
+                 onChange={(e) => setSaisie(e.target.value)} />
+          {!rangee && (
             <label className="nb-filtre">
               <input type="checkbox" checked={nonLues} onChange={(e) => setNonLues(e.target.checked)} />
               Non lues seulement
             </label>
           )}
-          <Input type="search" className="nl-recherche" placeholder="Client ou numéro"
-                 aria-label="Chercher un client ou un numéro" value={saisie}
-                 onChange={(e) => setSaisie(e.target.value)} />
+          <Segmented size="sm" className="nl-densite" aria-label="Densité de la liste" value={densite}
+                     options={[{ value: 'confort', label: 'Confort' }, { value: 'compact', label: 'Compact' }]}
+                     onChange={(v) => { setDensite(v); garderDensite(v) }} />
         </div>
         <Arrivees nombre={arrivees.length} onAfficher={afficherArrivees} />
         {recherche && vide && etat === 'pret'
@@ -133,21 +145,23 @@ export default function NotificationsPage() {
           )}
         {sections.filter(([, l]) => l.length > 0).map(([titre, liste]) => (
           <section key={titre} aria-label={titre}>
-            {vue !== 'terminees' && <h3 className="nb-section">{titre}</h3>}
+            {!rangee && <h3 className="nb-section">{titre}</h3>}
             {liste.map((n, i) => (
               <div key={n.id} data-ligne={n.id}>
                 <LigneNotification n={n}
-                  onOuvrir={(it) => { if (!it.read) lire(it, true); if (it.link) aller(it.link) }}
+                  onOuvrir={(it) => { if (!it.read && !rangee) lire(it, true); if (it.link) aller(it.link) }}
                   onRegler={(it) => naviguer(`/parametres/notifications#${it.event_type}`)}
-                  onLu={vue === 'terminees' ? null : (it) => lire(it, true)}
-                  onNonLu={vue === 'terminees' ? null : (it) => lire(it, false)}>
+                  onLu={rangee ? null : (it) => lire(it, true)}
+                  onNonLu={rangee ? null : (it) => lire(it, false)}>
                   {vue === 'a_faire' && (
                     <GestesNotification n={n} principale={i === 0 && !n.read} onTerminer={terminer}
                                         onReporter={reporter} onRepondre={repondre} />
                   )}
-                  {vue === 'terminees' && (
+                  {rangee && (
                     <div className="nb-gestes">
-                      <button type="button" className="nb-geste" onClick={() => rouvrir(n)}>Rouvrir</button>
+                      <button type="button" className="nb-geste" onClick={() => rouvrir(n)}>
+                        {vue === 'reportees' ? 'Annuler le report' : 'Rouvrir'}
+                      </button>
                     </div>
                   )}
                 </LigneNotification>

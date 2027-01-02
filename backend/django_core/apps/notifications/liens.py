@@ -116,6 +116,7 @@ DESTINATIONS = {
     E.UXVIEWS_VUE_EQUIPE_MODIFIEE: _ACCUEIL,
     E.TACHES_PLAN_DU_JOUR: _TACHES, E.TACHES_BILAN_SOIR: _TACHES,
     E.TACHES_RELANCE: _TACHES, E.TACHES_RAPPEL: _TACHES,
+    E.ADMIN_ALERTE: '/parametres', E.REGLAGES_INFO: '/parametres',
 }
 
 #: Types sans page : le texte dit tout, ou le module n'est pas au produit.

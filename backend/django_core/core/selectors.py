@@ -233,7 +233,8 @@ def resolve_email_signature(company, nom_societe='', **context) -> str:
 # ── VX76 — wrapper HTML de marque UNIQUE pour les emails transactionnels ─────
 def wrap_email_html(
         sujet, corps_texte, *, company_nom='', company_adresse='',
-        company_telephone='', company_email='', couleur_principale=''):
+        company_telephone='', company_email='', couleur_principale='',
+        bouton=None, motif='', reglage=''):
     """Rend ``templates/email/base.html`` (logo textuel + en-tête navy + pied)
     autour d'un corps texte brut existant.
 
@@ -245,7 +246,10 @@ def wrap_email_html(
     identifiants de société sont fournis par l'appelant (résolus via
     ``apps.parametres.selectors.company_identity`` — que ``core`` ne connaît
     pas). Ne lève jamais : une erreur de rendu retombe sur le corps texte brut
-    tel quel (repli identique au comportement actuel)."""
+    tel quel (repli identique au comportement actuel).
+
+    NT-48 — ``bouton`` : ``(libellé, adresse)`` ; ``motif`` : pourquoi on reçoit
+    ce message ; ``reglage`` : l'adresse où l'arrêter."""
     from django.template.loader import render_to_string
     from django.utils.html import escape, linebreaks
 
@@ -259,6 +263,7 @@ def wrap_email_html(
             'company_telephone': company_telephone or '',
             'company_email': company_email or '',
             'couleur_principale': couleur_principale or '',
+            'bouton': bouton, 'motif': motif, 'reglage': reglage,
         })
     except Exception:  # noqa: BLE001 — un email ne casse jamais sur ce point (D-ENF22-BLE001)
         logger.warning("wrap email html : échec ignoré, comportement dégradé", exc_info=True)

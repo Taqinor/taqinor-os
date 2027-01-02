@@ -350,16 +350,15 @@ class DaDecideeLinkTests(TestCase):
             objet='Câbles WIR176', statut=DemandeAchat.Statut.SOUMISE,
             created_by=self.demandeur)
 
-    def test_approuver_link_lands_on_chantiers_demandes_achat_sans_param(self):
+    def test_approuver_link_ouvre_la_demande(self):
+        """SEM-03 — l'écran des demandes lit `?da=` depuis NT-08."""
         da = self._demande()
         r = self.api.post(
             f'/api/django/installations/demandes-achat/{da.id}/approuver/')
         self.assertEqual(r.status_code, 200, r.data)
         notif = Notification.objects.get(
             recipient=self.demandeur, event_type=EventType.DA_DECIDEE)
-        self.assertEqual(notif.link, '/chantiers/demandes-achat')
-        self.assertNotIn('/installations/demandes-achat', notif.link)
-        self.assertNotIn('?', notif.link)
+        self.assertEqual(notif.link, f'/chantiers/demandes-achat?da={da.id}')
 
 
 # ── CHT9 — INTERVENTION_REPLANIFIEE / _ANNULEE / TRANCHE_A_FACTURER ───────
@@ -701,6 +700,21 @@ class LienServiTests(TestCase):
         self.assertEqual(self.lien_servi(
             self.responsable, EventType.BCF_LATE),
             '/stock/bons-commande-fournisseur')
+
+    def test_ancienne_alerte_d_appareil_devient_lisible(self):
+        brut = ('Nouvelle connexion depuis un appareil inconnu : ')
+        ligne = Notification.objects.create(
+            company=self.company, recipient=self.limite,
+            event_type=EventType.SECURITY_ALERT,
+            title='Nouvelle connexion depuis un appareil inconnu',
+            body=brut + 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                        'HeadlessChrome/140.0 Safari/537.36')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION='Bearer '
+                        + str(AccessToken.for_user(self.limite)))
+        rep = api.get(f'/api/django/notifications/notifications/{ligne.pk}/')
+        self.assertEqual(rep.data['body'], brut + 'Chrome sur Windows')
+        self.assertEqual(rep.data['link'], '/mes-appareils')
 
     def test_nouvel_appareil_ouvre_mes_appareils_et_dit_quoi_faire(self):
         from authentication.device import note_login_device

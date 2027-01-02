@@ -94,6 +94,26 @@ class QuotaAlertReceiverTests(TestCase):
             company=company, recipient=admin, title='Quota de sièges atteint')
         self.assertTrue(notifs.exists())
 
+    def test_couper_le_recapitulatif_laisse_passer_l_alerte(self):
+        """NT-46 — l'alerte a son propre type, pas celui du récapitulatif."""
+        from apps.parametres.models import CompanyProfile
+        from apps.notifications.models import (
+            Notification, NotificationPreference)
+
+        company = _company()
+        admin = _admin(company)
+        NotificationPreference.objects.create(
+            user=admin, company=company, event_type='digest',
+            in_app=False, push=False, email=False)
+        CompanyProfile.get(company=company)
+        CompanyProfile.objects.filter(company=company).update(nb_sieges_max=1)
+        User.objects.create_user(
+            username='depasse', password='pw', company=company,
+            role_legacy='normal')
+        alerte = Notification.objects.get(
+            recipient=admin, title='Quota de sièges atteint')
+        self.assertEqual(alerte.event_type, 'admin_alerte')
+
     def test_sans_quota_configure_aucune_alerte(self):
         from apps.notifications.models import Notification
 

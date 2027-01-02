@@ -9,6 +9,10 @@ import {
 import { estFerieFixeMa } from '../../lib/feriesMaroc'
 import { SectionTitle } from './peComponents'
 import toutesLesPages from './toutesLesPages'
+import Chiffres from '../../features/notifications/admin/Chiffres'
+import CiblesAnnonce from '../../features/notifications/admin/CiblesAnnonce'
+import { AUCUNE_CIBLE, cibleEnvoyee, cibleIncomplete } from '../../features/notifications/admin/cibles'
+import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import useBrouillonGarde from './useBrouillonGarde'
@@ -117,7 +121,7 @@ function RoutingRulesPanel() {
           <Label>Rôle cible</Label>
           <Select value={form.target_role}
                   onValueChange={(v) => setForm((f) => ({ ...f, target_role: v }))}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-44" aria-label="Rôle cible"><SelectValue /></SelectTrigger>
             <SelectContent>
               {ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
             </SelectContent>
@@ -223,7 +227,7 @@ function CalendrierPanel() {
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Heures par jour</Label>
-          <Input type="number" step="any" value={wh.hours_per_day ?? ''}
+          <Input type="number" step="any" aria-label="Heures par jour" value={wh.hours_per_day ?? ''}
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
         </div>
         {estAdmin && <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>}
@@ -289,6 +293,7 @@ function AnnoncesPanel() {
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
   const [form, setForm] = useState({ titre: '', corps: '', lecture_obligatoire: false })
+  const [cible, setCible] = useState(AUCUNE_CIBLE)
 
   const load = () => {
     setLoading(true)
@@ -302,13 +307,15 @@ function AnnoncesPanel() {
 
   const creer = async () => {
     if (!form.titre.trim()) { toast.error('Titre requis.'); return }
+    if (cibleIncomplete(cible)) { toast.error('Choisissez au moins un destinataire.'); return }
     try {
       await notificationsApi.createAnnonce({
         titre: form.titre.trim(), corps: form.corps,
-        cible_type: 'tous', lecture_obligatoire: form.lecture_obligatoire,
+        ...cibleEnvoyee(cible), lecture_obligatoire: form.lecture_obligatoire,
       })
       toast.success('Annonce créée (brouillon).')
       setForm({ titre: '', corps: '', lecture_obligatoire: false })
+      setCible(AUCUNE_CIBLE)
       load()
     } catch (e) { toastErreurNonAffichee(e, 'Création impossible.') }
   }
@@ -327,13 +334,13 @@ function AnnoncesPanel() {
       <SectionTitle label="Annonces internes" />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
-          <Label>Titre</Label>
-          <Input value={form.titre}
+          <Label htmlFor="annonce-titre">Titre</Label>
+          <Input id="annonce-titre" value={form.titre}
                  onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} />
         </div>
         <div className="min-w-[10rem] flex-1">
-          <Label>Message</Label>
-          <Input value={form.corps}
+          <Label htmlFor="annonce-message">Message</Label>
+          <Input id="annonce-message" value={form.corps}
                  onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} />
         </div>
         <label className="flex items-center gap-1.5 text-sm">
@@ -341,6 +348,7 @@ function AnnoncesPanel() {
                   onCheckedChange={(v) => setForm((f) => ({ ...f, lecture_obligatoire: !!v }))} />
           Lecture obligatoire
         </label>
+        {estAdmin && <CiblesAnnonce valeur={cible} onChange={setCible} />}
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : annonces.length === 0 ? (
@@ -351,6 +359,7 @@ function AnnoncesPanel() {
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{a.titre}</span>
+                <span className="text-muted-foreground">{a.cible_type_label}</span>
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
                 {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
               </span>
@@ -426,12 +435,12 @@ function WhatsAppTemplatesPanel() {
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Nom</Label>
-          <Input value={form.name}
+          <Input aria-label="Nom du gabarit" value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </div>
         <div className="min-w-[10rem] flex-1">
           <Label>Corps (FR)</Label>
-          <Input value={form.body_fr}
+          <Input aria-label="Corps (FR)" value={form.body_fr}
                  onChange={(e) => setForm((f) => ({ ...f, body_fr: e.target.value }))} />
         </div>
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
@@ -481,6 +490,8 @@ export default function NotificationsAdminSection() {
   return (
     <div>
       {!estAdmin && <PhraseLectureSeule />}
+      <Chiffres />
+      {estAdmin && <DefautsRole />}
       <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />

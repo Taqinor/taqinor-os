@@ -169,6 +169,26 @@ class HeuresNotification(TenantModel):
         return f'{self.user_id} : {self.debut:%H:%M}-{self.fin:%H:%M}'
 
 
+class DefautNotification(TenantModel):
+    """NT-45 — ce qu'un rôle reçoit sur ses appareils et par e-mail tant que
+    la personne n'a rien choisi. Lecture et écriture : ``defauts_role.py``."""
+    role = models.ForeignKey(
+        'roles.Role', on_delete=models.CASCADE,  # on_delete: composition (rôle)
+        related_name='defauts_notification')
+    event_type = models.CharField(
+        max_length=40, choices=EventType.choices)
+    push = models.BooleanField()
+    email = models.BooleanField()
+
+    class Meta:
+        verbose_name = 'Réglage de notification par rôle'
+        verbose_name_plural = 'Réglages de notification par rôle'
+        unique_together = [('role', 'event_type')]
+
+    def __str__(self):
+        return f'{self.role_id} / {self.event_type}'
+
+
 class NotificationPreference(models.Model):
     """Préférence de canaux par utilisateur ET par type d'événement.
 
@@ -681,6 +701,7 @@ class Annonce(TenantModel):
         TOUS = 'tous', 'Toute la société'
         ROLE = 'role', 'Par rôle'
         DEPARTEMENT = 'departement', 'Par département'
+        PERSONNES = 'personnes', 'Des personnes'
 
     company = models.ForeignKey(
         'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
@@ -695,7 +716,15 @@ class Annonce(TenantModel):
     cible_type = models.CharField(
         max_length=15, choices=Cible.choices, default=Cible.TOUS,
         verbose_name='Type de ciblage')
-    # Utilisé quand cible_type == ROLE (valeurs de CustomUser.role_legacy).
+    # NT-53 — les vrais rôles de la société, et des personnes nommées.
+    cible_roles = models.ManyToManyField(
+        'roles.Role', blank=True, related_name='+',
+        verbose_name='Rôles ciblés')
+    cible_personnes = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name='+',
+        verbose_name='Personnes ciblées')
+    # Ancien ciblage par rôle (``CustomUser.role_legacy``), lu quand
+    # ``cible_roles`` est vide.
     cible_role = models.CharField(
         max_length=20, blank=True, default='', verbose_name='Rôle cible')
     # Utilisé quand cible_type == DEPARTEMENT — nom du département. SOLMVP19 :

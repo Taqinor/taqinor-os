@@ -139,7 +139,7 @@ class NotificationHebdoTests(TestCase):
 
     def _notifications(self):
         return Notification.objects.filter(
-            recipient=self.admin, event_type=EventType.DIGEST)
+            recipient=self.admin, event_type=EventType.REGLAGES_INFO)
 
     def test_cinquante_occurrences_donnent_une_notification_en_tete(self):
         TraductionManquante.objects.create(

@@ -1,6 +1,9 @@
 """« Mes appareils » (D-PP-18) : où la personne connectée est-elle encore
-ouverte, dans des mots qu'elle reconnaît. La fermeture passe par la route
-existante ``/auth/sessions/<id>/revoke/`` ; rien ici ne change une session."""
+ouverte, dans des mots qu'elle reconnaît, et de quoi fermer les AUTRES. Fermer
+la séance courante passe par ``/auth/sessions/<id>/revoke/``, qui efface aussi
+ses cookies."""
+import re
+
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
@@ -9,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings
 
+from .models import UserSession
 from .permissions import IsAuthenticatedInterne
 from .selectors import revoke_user_sessions
 from .serializers import UserSessionSerializer
@@ -34,6 +38,12 @@ def nom_appareil(user_agent):
     navigateur = next((nom for cle, nom in _NAVIGATEURS if cle in texte), '')
     systeme = next((nom for cle, nom in _SYSTEMES if cle in texte), '')
     return ' sur '.join(filter(None, (navigateur, systeme))) or 'Appareil inconnu'
+
+
+def sans_chaine_brute(texte):
+    """Un ancien texte qui cite le navigateur tel quel (« Mozilla/5.0 … »)."""
+    return re.sub(
+        r'Mozilla/\d[^\n]*', lambda m: nom_appareil(m.group()), texte or '')
 
 
 class MonAppareilSerializer(UserSessionSerializer):
