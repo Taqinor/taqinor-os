@@ -1835,6 +1835,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
 
   map.on?.('dblclick', (e: maplibregl.MapMouseEvent) => {
     if (!ctx.closed) return; // pendant le tracé, le double-clic FERME (comportement inchangé)
+    // Lot 97 — ce double-clic vient de fermer un tracé (obstacle polygonal, allée, ligne) : il n'insère rien de plus.
+    if ((e as { defaultPrevented?: boolean }).defaultPrevented) return;
     if (insererSommetAu([e.lngLat.lng, e.lngLat.lat])) e.preventDefault?.();
   });
 
