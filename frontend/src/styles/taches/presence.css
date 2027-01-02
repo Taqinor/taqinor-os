@@ -36,8 +36,16 @@
 .tch .ep-etape-ouverte ol { margin: 0 0 10px; padding-left: 20px; font-size: 0.9375rem; line-height: 1.5; }
 
 /* TCH102 — ✓+ « Tâches liées à cette fiche » (en-tête de l'ERP) : icône, compte, liste, « Nouvelle tâche liée ». */
-.tch .tch-ici-icone { display: inline-flex; align-items: center; gap: 2px; }
-.tch .tch-ici-nb { margin-left: 4px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--tch-accent); color: var(--tch-accent-texte); font-size: 0.6875rem; font-weight: 700; line-height: 18px; text-align: center; }
+.tch-ici { position: relative; }
+.tch.tch-ici-icone { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+/* TT-46 — le compte se pose en coin : hors du flux, il n'élargit pas le bouton */
+.tch .tch-ici-nb { position: absolute; top: 0; right: 0; min-width: 14px; padding: 0 3px; border-radius: 999px; background: var(--tch-accent); color: var(--tch-accent-texte); font-size: 0.625rem; font-weight: 700; line-height: 14px; text-align: center; }
+/* TT-46 — au téléphone, sur une fiche (✓+ présent), les marges de l'en-tête se resserrent pour que le titre reste lisible */
+@media (max-width: 480px) {
+  .header:has(.tch-ici) { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); gap: 8px; }
+  .header:has(.tch-ici) .header-left, .header:has(.tch-ici) .header-right { gap: 6px; }
+  .header:has(.tch-ici) .header-cluster { gap: 2px; }
+}
 .tch.tch-ici-liste { width: min(340px, calc(100vw - 24px)); padding: 6px 0 10px; }
 .tch.tch-ici-liste .aide-champ { margin: 6px 16px 8px; font-size: var(--tch-meta); color: var(--tch-texte-doux); }
 .tch.tch-ici-liste .tch-ici-nouvelle { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 24px); min-height: 44px; margin: 6px 12px 0; }

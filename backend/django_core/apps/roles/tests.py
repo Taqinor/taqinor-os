@@ -67,6 +67,7 @@ class RolesRbacTest(TestCase):
         self.assertEqual(usernames, ['clara', 'omar'])
         for u in resp.data['users']:
             self.assertIn('id', u)
+            self.assertEqual((u['nom'], u['actif']), (u['username'], True))
 
     # ── Audit create / update / delete ───────────────────────────────────
     def test_create_role_writes_audit_row(self):
@@ -127,6 +128,7 @@ class RolesRbacTest(TestCase):
             username='ria', password='x', role=role, company=self.company)
         resp = self.api.delete(f'/api/django/roles/{role.id}/')
         self.assertEqual(resp.status_code, 403)
+        self.assertIn('porté par : ria.', str(resp.data))
         self.assertTrue(Role.objects.filter(id=role.id).exists())
 
     # ── VX234 : diff structuré (échange net-neutre reste lisible) ────────
@@ -225,7 +227,7 @@ class RolesRbacTest(TestCase):
             nom = '0' * longueur
             resp = self.api.post(
                 '/api/django/roles/',
-                {'nom': nom, 'permissions': [], 'entites_visibles': [],
+                {'nom': nom, 'permissions': ['crm_voir'], 'entites_visibles': [],
                  'perimetre': None}, format='json')
             self.assertEqual(resp.status_code, 201, resp.content)
             ligne = SettingsAuditLog.objects.filter(

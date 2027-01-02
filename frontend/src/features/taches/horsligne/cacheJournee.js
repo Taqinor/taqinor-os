@@ -8,6 +8,8 @@
    Aucune horloge cachée : l'instant d'écriture est un argument.
    ========================================================================== */
 
+import { heureMaroc } from '../../../lib/dateLocale'
+
 export const PREFIXE_CACHE = 'taches:aujourdhui:'
 export const EVENEMENT_DECONNEXION = 'taqinor:auth-logout'
 
@@ -56,7 +58,6 @@ export function lireJournee(userId, societeId, jour) {
   }
 }
 
-const deux = (n) => String(n).padStart(2, '0')
 
 /** « 15:02 » : l'heure de la dernière lecture gardée pour ce compte dans cette société, ou `null`. */
 export function derniereSynchro(userId, societeId) {
@@ -73,8 +74,7 @@ export function derniereSynchro(userId, societeId) {
     }
   }
   if (!recent) return null
-  const d = new Date(recent)
-  return Number.isNaN(d.getTime()) ? null : `${deux(d.getHours())}:${deux(d.getMinutes())}`
+  return heureMaroc(recent) || null
 }
 
 /** Vide le cache de TOUS les comptes. Rend le nombre d'entrées retirées. */

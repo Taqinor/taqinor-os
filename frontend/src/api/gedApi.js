@@ -48,6 +48,7 @@ const gedApi = {
     if (description) fd.append('description', description)
     return api.post('/ged/documents/televerser/', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: DELAI_FICHIER_MS,
     })
   },
 
@@ -299,8 +300,16 @@ const gedApi = {
 
   // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
   getPieces: (params) => api.get('/ged/pieces/', { params }),
+  // DT-50 — pièces attendues par une fiche : { model, id } ; créer ajoute { libelle, echeance }.
+  getPiecesDemandees: (params) => api.get('/ged/pieces/demandes/', { params }),
+  demanderPiece: (data) => api.post('/ged/pieces/demandes/', data),
+  annulerDemandePiece: (id) => api.post(`/ged/pieces/demandes/${id}/annuler/`),
   // DT-39 — bibliothèque et pièces jointes des fiches : { q }.
   rechercherPieces: (params) => api.get('/ged/pieces/recherche/', { params }),
+  // DT-55 — le document visible qui a déjà ce contenu (SHA-256), ou `null`.
+  getDocumentDejaLa: (empreinte) => api.get('/ged/pieces/deja-la/', { params: { empreinte }, suppressErrorToast: true }),
+  // DT-54 — documents sans fiche, chacun avec trois fiches proposées au plus.
+  getDocumentsAClasser: () => api.get('/ged/pieces/a-classer/'),
   // GED6 — Liens polymorphes document↔objet métier. `params` : { document } OU
   // reverse lookup { model, id } (ex. model='ventes.devis').
   getLiens: (params) => api.get('/ged/liens/', { params }),
@@ -347,11 +356,12 @@ const gedApi = {
   // sans mot de passe, POST `{password}` sinon (jamais en query string —
   // ASEC39). Réponse en blob ; un corps d'erreur JSON est relu pour que
   // `errMessage` affiche le message du serveur (dont « Trop d'essais »).
-  ouvrirPartagePublic: (token, password) => {
+  // DT-52 — `voulu` : { document } en choisit un, { tout: 1 } les rend en ZIP.
+  ouvrirPartagePublic: (token, password, voulu) => {
     const url = `/ged/public/${token}/`
     const req = password
-      ? api.post(url, { password }, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
-      : api.get(url, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
+      ? api.post(url, { password }, { ...SANS_TOAST, params: voulu, responseType: 'blob', timeout: DELAI_FICHIER_MS })
+      : api.get(url, { ...SANS_TOAST, params: voulu, responseType: 'blob', timeout: DELAI_FICHIER_MS })
     return req.catch(async (err) => {
       const data = err?.response?.data
       if (data && typeof data.text === 'function') {

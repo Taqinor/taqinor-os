@@ -133,11 +133,13 @@ _PUBLIC_FIELDS = ('reference', 'statut')
     'annule': drf_serializers.BooleanField(),
     'fusionne_dans_reference': drf_serializers.CharField(allow_null=True),
     'csat_detaille_actif': drf_serializers.BooleanField(),
-    'societe': drf_serializers.CharField(),
     'etapes': drf_serializers.ListField(child=drf_serializers.DictField()),
     'attente_motif': drf_serializers.CharField(allow_null=True),
     'prochaine_date': drf_serializers.DictField(allow_null=True),
     'contact': drf_serializers.DictField(),
+    'messages': drf_serializers.JSONField(),
+    'peut_repondre': drf_serializers.BooleanField(),
+    'societe': drf_serializers.JSONField(),  # PT-40 : {nom, telephone, adresse}
 }))
 @api_view(['GET'])
 @authentication_classes([])
@@ -179,10 +181,15 @@ def ticket_public_status(request, token):
     # page publique si elle doit proposer les trois sous-notes optionnelles.
     # False tant que la société ne l'a pas activé → formulaire inchangé.
     payload['csat_detaille_actif'] = _csat_detaille_actif(ticket.company_id)
-    # La page porte le nom de la société qui a envoyé le lien, jamais une marque
-    # écrite en dur (SCA29).
-    payload['societe'] = ticket.company.nom
     payload.update(complements(ticket))
+    # PT-35 — le fil lu par le client : ses messages et ceux qui lui sont
+    # adressés (``visible_client``), jamais le reste de l'historique.
+    from apps.parametres.selectors import coordonnees_client
+
+    from .signalement_client import fil_public, peut_repondre
+    payload['messages'] = fil_public(ticket)
+    payload['peut_repondre'] = peut_repondre(ticket)
+    payload['societe'] = coordonnees_client(ticket.company)
     return _noindex(Response(payload))
 
 

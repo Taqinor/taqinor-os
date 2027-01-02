@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -5,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTE } from '../../../lib/search/entityRoutes'
+import { Sheet, SheetContent, SheetTitle } from '../../../ui/Sheet'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { EVENEMENT_SAISIR as EVENEMENT_COQUILLE } from '../coquille/CoquilleTaches'
 import { reinitialiserGestes } from '../lib/gestes'
@@ -56,6 +58,37 @@ afterEach(() => {
   reinitialiserGestes()
 })
 
+describe('TT-75 — dans une fiche ouverte en fenêtre modale (le chantier)', () => {
+  const fiche = <><TachesPresence />
+    <Sheet open onOpenChange={(o) => { if (!o) fermee() }}>
+      <SheetContent><SheetTitle>Chantier</SheetTitle><TachesPresence dansFenetre /></SheetContent>
+    </Sheet></>
+  const fermee = vi.fn()
+
+  it('une seule feuille, DANS la fenêtre ; on y clique, puis Échap ne ferme que la feuille', async () => {
+    monter('/chantiers?id=1', { enfants: fiche })
+    saisir()
+    const champ = await screen.findByRole('textbox', { name: 'Ajouter une tâche' })
+    const fenetre = screen.getByRole('dialog', { name: 'Chantier' })
+    expect(fenetre).toContainElement(champ)
+    expect(document.querySelectorAll('[data-presence="taches"]')).toHaveLength(1)
+    await userEvent.click(champ)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Ajouter une tâche' })).toBeNull())
+    expect(fermee).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(fermee).toHaveBeenCalled()
+  })
+
+  it('la fenêtre fermée, l’hôte de l’écran reprend', async () => {
+    const vue = monter('/chantiers', { enfants: fiche })
+    vue.unmount()
+    monter('/chantiers')
+    saisir()
+    expect(await screen.findByRole('textbox', { name: 'Ajouter une tâche' })).toBeInTheDocument()
+  })
+})
+
 describe('TCH102 — les trois sources des URL de cibles disent la même chose', () => {
   it('chaque gabarit de liens_cibles.json = cibleDepuisEcran = entityRoutes.ROUTE', () => {
     const cibles = Object.keys(gabarits)
@@ -104,6 +137,12 @@ describe('TCH102 — masqué sans le droit taches_voir', () => {
 })
 
 describe('TCH102 — BoutonTachesIci (✓+)', () => {
+  it('TT-75 — sur la fiche d\'un chantier : ses tâches liées', async () => {
+    monter('/chantiers?id=12')
+    expect(await screen.findByRole('button', { name: 'Tâches liées à cette fiche (1 ouvertes)' })).toBeInTheDocument()
+    expect(mocks.listerTaches).toHaveBeenCalledWith({ cible: 'installations.installation', cible_id: 12, ouvertes: 1 })
+  })
+
   it('sur la fiche d\'un lead : une requête filtrée par cible, le compte des ouvertes', async () => {
     monter('/crm/leads?lead=9')
     expect(await screen.findByRole('button', { name: 'Tâches liées à cette fiche (1 ouvertes)' })).toBeInTheDocument()
@@ -164,6 +203,18 @@ describe('TCH102 — BoutonTachesIci (✓+)', () => {
     await waitFor(() => expect(mocks.saisieRapide.mock.calls.some(([corps]) => corps.apercu === false)).toBe(true))
     const envoi = mocks.saisieRapide.mock.calls.find(([corps]) => corps.apercu === false)[0]
     expect(envoi.lignes[0].lien).toEqual({ cible: 'crm.lead', id: 9 })
+  })
+})
+
+describe('TT-46 — la pastille ✓+ dans l’en-tête', () => {
+  // jsdom ne mesure pas : on vérifie que chaque règle de la pastille vise bien un élément rendu.
+  it('les règles de l’icône et du compte visent le bouton (hors de tout .tch de page)', async () => {
+    monter('/crm/leads?lead=12')
+    await screen.findByTestId('tch-ici-nb')
+    const css = readFileSync('src/styles/taches/presence.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regles = [...css.matchAll(/([^{}]*\.tch-ici-(?:icone|nb)\b[^{}]*)\{/g)].map((m) => m[1].trim())
+    expect(regles.length).toBeGreaterThan(0)
+    expect(regles.filter((s) => !document.querySelector(s))).toEqual([])
   })
 })
 

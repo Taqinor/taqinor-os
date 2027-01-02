@@ -26,9 +26,10 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.parsers import JSONParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from authentication.permissions import IsAuthenticatedInterne
 
 from .models import AnnonceProduit, LectureAnnonce
 from .serializers import AnnonceProduitSerializer
@@ -85,7 +86,7 @@ class AnnoncePublierSerializer(drf_serializers.Serializer):
 class AnnonceProduitListView(APIView):
     """GET — mes annonces (non lues d'abord) ; POST — publication (éditeur)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticatedInterne]
     serializer_class = AnnonceProduitSerializer
     parser_classes = [JSONParser]
 
@@ -156,7 +157,7 @@ class AnnonceProduitListView(APIView):
 class AnnonceProduitMarquerLuView(APIView):
     """POST — accusé de lecture (idempotent : deux appels = un seul accusé)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticatedInterne]
     serializer_class = AnnonceProduitSerializer
     parser_classes = [JSONParser]
 

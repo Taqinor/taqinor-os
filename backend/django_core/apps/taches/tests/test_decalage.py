@@ -13,6 +13,11 @@ def ouvre(d):
     return d + timedelta(days=(7 - d.weekday()) if d.weekday() >= 5 else 0)
 
 
+def ouvre_avant(d):
+    """Samedi et dimanche → vendredi précédent."""
+    return d - timedelta(days=max(0, d.weekday() - 4))
+
+
 @dataclass
 class P:
     id: int = 3
@@ -51,7 +56,7 @@ class DecalerTests(unittest.TestCase):
         projet = P(date_debut=date(2026, 11, 16), echeance=date(2026, 11, 22))
         sections = [S(1, date_debut=date(2026, 11, 16), date_fin=date(2026, 11, 20))]
         taches = [T(41, jour_prevu=date(2026, 11, 20), echeance=date(2026, 11, 27))]
-        r = decaler(7, J, projet, sections, taches, ouvre)
+        r = decaler(7, J, projet, sections, taches, ouvre, ouvre_avant)
         self.assertIsNone(r.refus)
         self.assertEqual(r.changements, (
             {'objet': 'projet', 'id': 3, 'champ': 'date_debut', 'avant': '2026-11-16', 'apres': '2026-11-23'},
@@ -66,38 +71,46 @@ class DecalerTests(unittest.TestCase):
     def test_refus_deux_taches_avant_aujourdhui(self):
         taches = [T(1, jour_prevu=date(2026, 11, 18)), T(2, jour_prevu=date(2026, 11, 17)),
                   T(3, jour_prevu=date(2026, 11, 30))]
-        r = decaler(-2, J, P(), [], taches, ouvre)
+        r = decaler(-2, J, P(), [], taches, ouvre, ouvre_avant)
         self.assertEqual(r.refus, "2 tâches passeraient avant aujourd'hui.")
         self.assertEqual(r.nb_avant, 2)
         self.assertEqual(r.changements, ())
         # Refusé, l'aperçu dit ce qui AURAIT bougé et quelles tâches passeraient avant J.
         self.assertEqual(r.avant_aujourdhui, (1, 2))
         self.assertEqual([(c['id'], c['apres']) for c in r.apercu],
-                         [(1, '2026-11-16'), (2, '2026-11-16')])  # sam. 28/11 → lun. 30/11 : la 3 ne bouge pas
+                         # dim. 15/11 → ven. 13/11 ; sam. 28/11 → ven. 27/11
+                         [(1, '2026-11-16'), (2, '2026-11-13'), (3, '2026-11-27')])
 
     def test_refus_singulier(self):
-        r = decaler(-2, J, P(), [], [T(1, jour_prevu=date(2026, 11, 18))], ouvre)
+        r = decaler(-2, J, P(), [], [T(1, jour_prevu=date(2026, 11, 18))], ouvre, ouvre_avant)
         self.assertEqual(r.refus, "1 tâche passerait avant aujourd'hui.")
 
     def test_en_retard_reste_en_retard_pas_de_refus(self):
-        r = decaler(-2, J, P(), [], [T(1, jour_prevu=date(2026, 11, 10))], ouvre)
+        r = decaler(-2, J, P(), [], [T(1, jour_prevu=date(2026, 11, 10))], ouvre, ouvre_avant)
         self.assertIsNone(r.refus)
-        self.assertEqual(r.changements[0]['apres'], '2026-11-09')
+        self.assertEqual(r.changements[0]['apres'], '2026-11-06')  # dim. 08/11 → ven. 06/11
+
+    def test_delta_negatif_vers_le_jour_ouvre_precedent(self):
+        """TT-41 : lun. 07/12 − 1 = dim. → ven. 04/12 ; l'ordre des deux tâches est gardé."""
+        taches = [T(1, jour_prevu=date(2026, 12, 7)), T(2, jour_prevu=date(2026, 12, 8))]
+        r = decaler(-1, date(2026, 12, 1), P(), [], taches, ouvre, ouvre_avant)
+        self.assertEqual([c['apres'] for c in r.changements], ['2026-12-04', '2026-12-07'])
 
     def test_echeance_seule_pas_de_refus(self):
-        r = decaler(-30, J, P(), [], [T(1, echeance=date(2026, 11, 20))], ouvre)
+        r = decaler(-30, J, P(), [], [T(1, echeance=date(2026, 11, 20))], ouvre, ouvre_avant)
         self.assertIsNone(r.refus)
 
     def test_faites_et_annulees_intactes(self):
         taches = [T(1, statut='fait', jour_prevu=date(2026, 11, 20)),
                   T(2, statut='annule', jour_prevu=date(2026, 11, 20)),
                   T(3, statut='en_attente', jour_prevu=date(2026, 11, 20))]
-        r = decaler(7, J, P(), [], taches, ouvre)
+        r = decaler(7, J, P(), [], taches, ouvre, ouvre_avant)
         self.assertEqual([c['id'] for c in r.changements], [3])
 
     def test_delta_nul_et_dates_absentes(self):
-        self.assertEqual(decaler(0, J, P(), [], [T(1, jour_prevu=date(2026, 11, 20))], ouvre).changements, ())
-        self.assertEqual(decaler(7, J, P(), [S(1)], [T(1)], ouvre).changements, ())
+        datee = T(1, jour_prevu=date(2026, 11, 20))
+        self.assertEqual(decaler(0, J, P(), [], [datee], ouvre, ouvre_avant).changements, ())
+        self.assertEqual(decaler(7, J, P(), [S(1)], [T(1)], ouvre, ouvre_avant).changements, ())
 
 
 def projet_salon():

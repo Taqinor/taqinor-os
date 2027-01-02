@@ -1,0 +1,121 @@
+"""PT-44, PT-45 — les liens de suivi remis aux clients : ouverts ou non, lus ou non,
+à refaire. Lus par l'écran « Liens envoyés » du portail. Un lien fermé n'y figure
+que si son client en demande un nouveau."""
+import logging
+from collections import defaultdict
+
+from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Installation, Intervention, OuvertureLienSuivi
+
+logger = logging.getLogger(__name__)
+
+
+def noter_ouverture(intervention):
+    """La page vient d'être servie. Jamais une condition : le client la lit même si
+    la note échoue."""
+    maintenant = timezone.now()
+    jeton = intervention.lien_client_token
+    try:
+        with transaction.atomic():
+            if not OuvertureLienSuivi.objects.filter(token=jeton).update(derniere=maintenant):
+                OuvertureLienSuivi.objects.get_or_create(token=jeton, defaults={
+                    'company_id': intervention.company_id, 'intervention': intervention,
+                    'premiere': maintenant, 'derniere': maintenant})
+    except Exception:  # noqa: BLE001 — la page du client passe avant la note
+        logger.warning('Ouverture du lien non notée (intervention %s)', intervention.pk, exc_info=True)
+
+
+def _demandes(company):
+    """``{chantier: jour}`` des demandes de nouveau lien pas encore closes."""
+    from apps.records.models import Activity
+
+    from .demande_lien import RESUME_TACHE
+    return {pk: le.date() for pk, le in Activity.objects.filter(
+        company=company, done=False, summary=RESUME_TACHE,
+        content_type=ContentType.objects.get_for_model(Installation),
+    ).values_list('object_id', 'created_at')}
+
+
+def _lire_jours_de_pose(company, interventions):
+    jours = defaultdict(list)
+    for chantier, jour in Intervention.objects.filter(
+            company=company, type_intervention=Intervention.Type.POSE, annulee=False,
+            date_prevue__isnull=False, installation__in={i.installation_id for i in interventions},
+    ).values_list('installation_id', 'date_prevue'):
+        jours[chantier].append(jour)
+    for interv in interventions:
+        interv.installation.jours_de_pose_lus = jours[interv.installation_id]
+
+
+def liens_de_suivi(company, clients):
+    """Les liens de suivi des ``clients`` (queryset) : ceux qui s'ouvrent, et les
+    fermés dont le client demande un nouveau. Nombre de requêtes constant."""
+    from .nom_client import nom_affiche_client
+    interventions = list(Intervention.objects.filter(
+        company=company, lien_client_token__isnull=False, installation__client__in=clients,
+    ).select_related('installation__client').order_by('-pk'))
+    demandes = _demandes(company)
+    _lire_jours_de_pose(company, interventions)
+    ouvertures = {o.token: o for o in OuvertureLienSuivi.objects.filter(company=company)}
+    lignes, demandes_dites = [], set()
+    for interv in interventions:
+        chantier = interv.installation
+        ouvert = not (interv.annulee or chantier.annule or interv.lien_client_expire)
+        demande = demandes.get(chantier.pk) if chantier.pk not in demandes_dites else None
+        if not ouvert and demande is None:
+            continue
+        demandes_dites.add(chantier.pk)
+        vu = ouvertures.get(interv.lien_client_token)
+        lignes.append({
+            'type': 'suivi', 'id': interv.pk, 'client': chantier.client_id,
+            'client_nom': nom_affiche_client(chantier.client.prenom, chantier.client.nom),
+            'chantier': chantier.pk, 'objet': chantier.reference, 'lieu': chantier.site_ville or None,
+            'ouvert': ouvert, 'annule': bool(chantier.annule or interv.annulee), 'expire_le': None,
+            'premiere_ouverture': vu and vu.premiere, 'derniere_ouverture': vu and vu.derniere,
+            'demande_le': demande,
+        })
+    return lignes
+
+
+def couper(company, clients, intervention_id, user):
+    """Le bureau coupe un lien de suivi : l'ancien ne s'ouvre jamais plus, le suivant
+    sera neuf. Rend l'intervention, ou ``None`` si rien n'est à couper."""
+    from .activity import log_note
+    with transaction.atomic():
+        interv = (Intervention.objects.select_for_update(of=('self',)).select_related('installation')
+                  .filter(company=company, pk=intervention_id, lien_client_token__isnull=False,
+                          installation__client__in=clients).first())
+        if interv is None:
+            return None
+        interv.lien_client_token = None
+        interv.save(update_fields=['lien_client_token'])
+        log_note(interv.installation, user, "Lien de suivi du client coupé : l'ancien lien ne s'ouvre plus.")
+    return interv
+
+
+def a_remettre(company, clients, intervention_id, user, request=None):
+    """BUR-3 — l'adresse du lien de suivi et son message prêt, pour qui tient cet écran
+    (la route de l'intervention demande un droit de chantier que le Commercial
+    responsable n'a pas). Un lien fermé en rend un neuf. ``None`` : introuvable.
+    ``ConflitEtat`` : annulé, ou client opposé au contact."""
+    from core.conflit_etat import ConflitEtat
+
+    from . import field_services
+    from .whatsapp_client import DETAILS_REFUS, _bonjour, _lien_ou_motif, refuser_envoi
+    interv = (Intervention.objects.select_related('installation__client', 'installation__lead').filter(
+        company=company, pk=intervention_id, installation__client__in=clients).first())
+    if interv is None:
+        return None
+    chantier = interv.installation
+    if interv.annulee or chantier.annule:
+        raise ConflitEtat('Ce chantier est annulé : aucun lien de suivi à envoyer.')
+    refus = refuser_envoi(chantier, user, 'Lien de suivi')
+    if refus:
+        raise ConflitEtat(DETAILS_REFUS[refus])
+    url = field_services.url_page_client(f'/intervention/{interv.ensure_lien_client_token()}', request)
+    message = f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}'
+    wa_url, motif = _lien_ou_motif(chantier, message)
+    return {'url': url, 'message': message, 'wa_url': wa_url, 'motif': motif}

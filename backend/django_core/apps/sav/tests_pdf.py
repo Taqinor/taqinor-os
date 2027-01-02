@@ -169,7 +169,8 @@ class D19GardeAppareilTest(TestCase):
 
     def test_sans_designation_refuse(self, _dl):
         r = self._prendre(designation='')
-        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['designation'], ['Écrivez quel appareil vous emportez.'])
 
     def test_equipement_lie_fait_foi(self, _dl):
         equipement = Equipement.objects.create(

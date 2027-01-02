@@ -272,6 +272,9 @@ class TicketActivitySerializer(SansJetonMixin, SansMontantMixin,
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_nom(self, obj):
+        from .signalement_client import CHAMP_CLIENT
+        if obj.field == CHAMP_CLIENT:  # PT-35 — écrit par le client, sans compte
+            return 'le client'
         return getattr(obj.user, 'username', None)
 
     @extend_schema_field(serializers.CharField())

@@ -26,9 +26,9 @@ on the document that matters most: `facturation.Facture` (the single
 Same reading for `compta.CompteTresorerie` (AUD175): a `devise` column
 with no rate column at all — mono-MAD in practice.
 
-- Money-bearing models scanned: **84**
+- Money-bearing models scanned: **85**
 - Already carry an explicit devise/currency field: **5**
-- Assume mono-devise MAD implicitly (no devise field): **79**
+- Assume mono-devise MAD implicitly (no devise field): **80**
 
 ## Models WITHOUT an explicit devise field (assume MAD)
 
@@ -58,7 +58,7 @@ with no rate column at all — mono-MAD in practice.
 | facturation | Paiement | `apps/facturation/models.py:900` | escompte_montant, montant |
 | facturation | Avoir | `apps/facturation/models.py:1124` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
 | facturation | LigneAvoir | `apps/facturation/models.py:1242` | prix_unitaire, remise, taux_tva |
-| ged | ModeleDocument | `apps/ged/models.py:2395` | corps_html |
+| ged | ModeleDocument | `apps/ged/models.py:2397` | corps_html |
 | ged | LotEnvoi | `apps/ged/models.py:3353` | total |
 | installations | RegleApprobationAchat | `apps/installations/models_approbation_achat.py:38` | montant_max, montant_min |
 | installations | ApprobationBCF | `apps/installations/models_approbation_bcf.py:73` | montant_approuve |
@@ -73,7 +73,8 @@ with no rate column at all — mono-MAD in practice.
 | monitoring | AbonnementMonitoring | `apps/monitoring/models.py:457` | montant |
 | parametres | TariffSettings | `apps/parametres/models_tariff.py:76` | force_motrice_prix_kwh_ttc, prix_incluent_taxes, prix_unique_kwh, surplus_prix_kwh_ttc |
 | portail | PaiementFacturePortail | `apps/portail/models.py:229` | montant |
-| publicapi | BulkJob | `apps/publicapi/models.py:552` | total |
+| portail | AvisVirementPortail | `apps/portail/models.py:311` | montant |
+| publicapi | BulkJob | `apps/publicapi/models.py:561` | total |
 | sav | Ticket | `apps/sav/models.py:670` | cout |
 | sav | WarrantyClaim | `apps/sav/models.py:1456` | cout_recupere |
 | sav | ContratMaintenance | `apps/sav/models.py:1574` | prix |

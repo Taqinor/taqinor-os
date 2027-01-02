@@ -107,6 +107,65 @@ _PROFILE_FIELD_LABELS = {
     'overage_seuil_pct': 'Seuil de dépassement consommation (%) (F12)',
     # XFAC24 — immutabilité de la facture émise (opt-in, correction par avoir).
     'factures_immuables': 'Factures immuables après émission',
+    # M-4 — sans ces noms, le journal et les refus montraient le nom technique.
+    'seuil_regime_declaration_kwc': 'Seuil du régime de déclaration (kWc)',
+    'seuil_regime_anre_kwc': 'Seuil du régime ANRE (kWc)',
+    'recette_ecart_pmax_pct': 'Écart de puissance toléré à la recette (%)',
+    'recette_echantillon_iv_pct':
+        'Échantillon de courbes I-V à la recette (%)',
+    'recette_pr_seuil_interne': 'Seuil interne de performance ratio (%)',
+    'recette_isolement_min_mohm': 'Isolement minimal à la recette (MΩ)',
+    'delai_intervention_suivi_heures':
+        "Délai d'intervention du suivi (heures)",
+    'delai_reception_definitive_mois': 'Délai de réception définitive (mois)',
+    'securite_obligatoire_avant_demarrage':
+        'Contrôle de sécurité obligatoire avant démarrage',
+    'garantie_production_autorisee': 'Garantie de production autorisée',
+    'garantie_production_validation':
+        'Garantie de production : qui a validé et quand',
+    'dgi_transmission_actif': 'Transmission à la DGI',
+    'dgi_transmission_provider': 'Service de transmission à la DGI',
+    'reserver_stock_bc': 'Réserver le stock au bon de commande',
+    'password_min_length': 'Longueur minimale du mot de passe',
+    'password_require_complexity': 'Mot de passe complexe exigé',
+    'lockout_max_attempts': 'Échecs avant verrouillage',
+    'lockout_duration_minutes': 'Durée du verrouillage (minutes)',
+    'password_expiry_days': 'Expiration du mot de passe (jours)',
+    'session_absolute_hours': "Durée maximale d'une session (heures)",
+    'session_idle_minutes': 'Déconnexion après inactivité (minutes)',
+    'max_concurrent_sessions': 'Nombre maximal de sessions par personne',
+    'step_up_actions': 'Gestes qui redemandent une vérification',
+    'allow_device_trust': 'Appareils de confiance permis',
+    'login_banner_text': 'Message affiché à la connexion',
+    'audit_retention_days': 'Conservation du journal (jours)',
+    'dormant_days': 'Désactivation des comptes inactifs (jours)',
+    'seuil_mql': 'Score à partir duquel un lead est qualifié',
+    'lead_sla_deassign_hours': "Retrait d'un lead sans contact après (heures)",
+    'rappel_pre_echeance_jours':
+        "Rappel avant l'échéance d'une facture (jours)",
+    'escompte_pct_defaut': 'Escompte proposé par défaut (%)',
+    'escompte_jours_defaut': "Délai de l'escompte par défaut (jours)",
+    'tolerance_ecart_reglement': 'Écart de règlement toléré (MAD)',
+    'revue_factures_active': 'Relecture des factures avant émission',
+    'credit_hold_actif': 'Blocage des clients en impayé',
+    'credit_hold_retard_jours': 'Retard avant blocage pour impayé (jours)',
+    'taux_horaire_sav': 'Taux horaire du service après-vente',
+    'exiger_acompte_avant_planification': 'Acompte exigé avant de planifier',
+    'mode_garde_habilitation': 'Contrôle des habilitations',
+    'methode_reservation_stock': 'Méthode de réservation du stock',
+    'jours_alerte_peremption': 'Alerte avant péremption (jours)',
+    'numero_declaration_cndp': 'Numéro de déclaration CNDP',
+    'double_optin_actif': "Double confirmation d'inscription",
+    'pression_marketing_max_par_contact':
+        'Messages marketing maximum par contact',
+    'pression_marketing_periode_jours': 'Période de ce maximum (jours)',
+    'sunset_fenetre_jours':
+        'Arrêt des envois aux contacts inactifs après (jours)',
+    'seuil_approbation_envoi_masse':
+        'Accord exigé à partir de (destinataires)',
+    'lien_avis_google': 'Lien des avis Google',
+    'rto_annonce_heures': 'Délai de reprise annoncé (heures)',
+    'nif_cif': 'NIF / CIF',
 }
 
 
@@ -138,6 +197,22 @@ def _build_profile_audit_fields():
 # Champs du profil entreprise suivis par l'audit (N55) : libellé FR par champ.
 # Calculé une fois à l'import — dérivé du modèle, jamais une liste manuelle.
 _PROFILE_AUDIT_FIELDS = _build_profile_audit_fields()
+
+
+#: M-4 — un refus peut concerner un autre onglet que celui qui est ouvert.
+_NOMS_ONGLETS = {
+    'societe': 'Société & identité', 'devis': 'Devis & Factures',
+    'leads': 'Leads', 'envois': 'Ce que vos clients reçoivent',
+    'stock': 'Stock',
+}
+
+
+def nom_du_champ(champ):
+    """Le nom d'un réglage tel que l'équipe le lit, avec son onglet."""
+    from .journal_lisible import onglet_de
+    nom = _PROFILE_AUDIT_FIELDS.get(champ, champ)
+    onglet = _NOMS_ONGLETS.get(onglet_de('profil', champ))
+    return f'{nom} (onglet {onglet})' if onglet else nom
 
 
 def _audit_profile_changes(request, profile, before):
@@ -196,7 +271,7 @@ def _conflit_verrou(request, profile):
     name='ResteARegler', fields={'manques': serializers.ListField(
         child=serializers.DictField(child=serializers.CharField()))}))
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAdminOrResponsableTier])
 def get_reste_a_regler(request):
     """TP-28 — les réglages vides qui servent aux documents (ma société)."""
     return Response({'manques': reste_a_regler(_audit_company(request))})
@@ -249,7 +324,7 @@ def update_profile(request):
     )
     # ENF11 — les refus de règle métier (ICE, échéancier, commission…) sur un
     # corps conforme au schéma répondent 409, pas 400.
-    valider_ou_conflit(serializer)
+    valider_ou_conflit(serializer, nom_du_champ)
     updated = serializer.save()
     _audit_profile_changes(request, updated, before)
     # SCA46 — consentement au benchmarking anonymisé : le champ vit sur

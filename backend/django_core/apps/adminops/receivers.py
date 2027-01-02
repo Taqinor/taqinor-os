@@ -72,7 +72,7 @@ def _alerter_administrateurs(company, utilises, max_sieges):
         from apps.notifications.services import notify_many
         admins = list(CustomUser.admins_actifs_qs(company))
         notify_many(
-            admins, EventType.DIGEST, 'Quota de sièges atteint',
+            admins, EventType.ADMIN_ALERTE, 'Quota de sièges atteint',
             body=(f'Vous avez atteint votre quota de {max_sieges} sièges — '
                   'contactez-nous pour l\'augmenter.'), link='/admin/users',
             company=company)

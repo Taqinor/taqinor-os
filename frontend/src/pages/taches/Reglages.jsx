@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { lireReglages, modifierReglages } from '../../api/tachesApi'
 import { frenchError } from '../../lib/frenchError'
+import { AvisFeries } from '../../features/taches/aujourdhui/Sections'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { configurerGestes } from '../../features/taches/lib/gestes'
 import ListeRubriques, { Avance, MesDonnees, titreRubrique } from '../../features/taches/reglages/Rubriques'
@@ -131,6 +132,7 @@ export default function Reglages() {
           <button type="button" className="bouton lien" onClick={() => setEssai((n) => n + 1)}>Réessayer</button>
         </div>
       ) : null}
+      <AvisFeries feries={reglages?.feries_manquants} />
       <div className={`es-reglages-grille${nom ? ' es-ouverte' : ''}`}>
         <ListeRubriques
           courante={courante}

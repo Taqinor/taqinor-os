@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 /* PACT100 — Jalons de chantier (portail) : marquer_atteint (aucune date
    inventée : « à renseigner » tant qu'elle manque). ADOC129 — plus de création manuelle :
@@ -22,13 +20,9 @@ vi.mock('../../../api/portailApi', () => ({
 import portailApi from '../../../api/portailApi'
 import JalonsChantierPortailAdmin from './JalonsChantierPortailAdmin'
 import { enveloppe, pagine } from './paginationTest'
-
+import { confirmer, renderPage } from './gestes.testHelpers'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
-
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
-}
 
 describe('JalonsChantierPortailAdmin — PACT100', () => {
   it('affiche la timeline avec statut atteint/non atteint', async () => {
@@ -66,6 +60,7 @@ describe('JalonsChantierPortailAdmin — PACT100', () => {
     renderPage(<JalonsChantierPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('Installation').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('button', { name: /Marquer atteint/ })[0])
+    await confirmer('Marquer atteint')
     await waitFor(() => expect(portailApi.admin.jalonsChantier.marquerAtteint).toHaveBeenCalledWith(4))
   })
 })
@@ -107,6 +102,7 @@ describe('ADOC129 — corriger un jalon (plus de création manuelle)', () => {
     await waitFor(() => expect(screen.getAllByText('Réception').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /Marquer atteint/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: /Marquer non atteint/ })[0])
+    await confirmer('Marquer non atteint')
     await waitFor(() => expect(portailApi.admin.jalonsChantier.marquerNonAtteint).toHaveBeenCalledWith(6))
   })
 
@@ -122,9 +118,13 @@ describe('ADOC129 — corriger un jalon (plus de création manuelle)', () => {
     await waitFor(() => expect(screen.getAllByText('Installation').length).toBeGreaterThan(0))
     // Chaque bouton « Supprimer » rendu (table ET carte mobile) vise le seul
     // jalon hérité : le jalon synchronisé (id 1) n'en a aucun.
-    for (const bouton of screen.getAllByRole('button', { name: /Supprimer/ })) {
-      fireEvent.click(bouton)
-    }
+    fireEvent.click(screen.getAllByRole('button', { name: /Supprimer/ }).at(-1))
+    const dialogue = await confirmer('Annuler')
+    expect(dialogue).toHaveTextContent('« Installation »')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.admin.jalonsChantier.supprimer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getAllByRole('button', { name: /Supprimer/ })[0])
+    await confirmer('Supprimer')
     await waitFor(() => expect(portailApi.admin.jalonsChantier.supprimer).toHaveBeenCalledWith(2))
     expect(portailApi.admin.jalonsChantier.supprimer).not.toHaveBeenCalledWith(1)
   })

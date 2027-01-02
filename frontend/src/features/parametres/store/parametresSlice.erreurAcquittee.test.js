@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import parametresApi from '../../../api/parametresApi'
 import reducer, {
   saveProfile, uploadLogo, deleteLogo,
 } from './parametresSlice'
@@ -31,4 +32,10 @@ describe('APAR42 — erreur du profil acquittée', () => {
     state = reducer(state, { type: deleteLogo.fulfilled.type, payload: { id: 1 } })
     expect(state.error).toBeNull()
   })
+})
+
+it('S-15 : hors ligne, le refus est une phrase française', async () => {
+  vi.spyOn(parametresApi, 'updateProfile').mockRejectedValue(new Error('Network Error'))
+  const { payload } = await saveProfile({})(vi.fn(), () => ({}), undefined)
+  expect(payload).toMatch(/^Connexion perdue/)
 })

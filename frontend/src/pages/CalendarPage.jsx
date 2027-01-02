@@ -4,6 +4,8 @@ import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
 import { useCanListAssignableUsers, useEstTechnicien } from '../hooks/useHasPermission'
 import MonthGrid from '../components/MonthGrid'
+import CalendrierJours, { VuesCalendrier } from './CalendrierJours'
+import useVueCalendrier from './useVueCalendrier'
 import { apiErrorMessage } from '../lib/apiError'
 import { estRefusFranchissable } from '../lib/passeOutre'
 import { useConfirmDialog } from '../ui/confirm'
@@ -13,7 +15,7 @@ import {
 } from '../ui'
 
 // N84 — Calendrier / agenda : poses, mises en service, interventions, visites
-// de maintenance et activités de suivi sur une grille mensuelle. Glisser un
+// de maintenance et activités de suivi, par mois, semaine ou jour (TT-63). Glisser un
 // évènement éditable vers un autre jour le reprogramme (jamais une visite de
 // maintenance, qui est calculée).
 //
@@ -32,7 +34,7 @@ const TYPES = [
 ]
 const COLOR_VAR = Object.fromEntries(TYPES.map(t => [t.key, `var(${t.token})`]))
 const ROUTE = {
-  chantier: '/chantiers', activite: '/activites', contrat: '/sav/contrats',
+  chantier: '/chantiers', contrat: '/sav/contrats',
 }
 
 const MAX_PAR_CASE = 3
@@ -56,8 +58,7 @@ const ymd = (d) => {
 export default function CalendarPage() {
   const navigate = useNavigate()
   const today = useMemo(() => new Date(), [])
-  const [monthStart, setMonthStart] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1))
+  const { vue, changerVue, jour, setJour, monthStart, setMonthStart, from, to } = useVueCalendrier(today)
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
   const [hidden, setHidden] = useState(new Set())
@@ -78,18 +79,6 @@ export default function CalendarPage() {
   const technicien = useEstTechnicien()
   const deplacable = (ev) => Boolean(ev.editable) && !(technicien && TYPES_DU_BUREAU.includes(ev.type))
   const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer, Technicien)
-
-  // Bornes du mois affiché (semaines complètes, comme MonthGrid les calcule).
-  const { from, to } = useMemo(() => {
-    const year = monthStart.getFullYear()
-    const month = monthStart.getMonth()
-    const mondayOffset = (monthStart.getDay() + 6) % 7
-    const daysInMonth = new Date(year, month + 1, 0).getDate()
-    const total = Math.ceil((mondayOffset + daysInMonth) / 7) * 7
-    const first = new Date(year, month, 1 - mondayOffset)
-    const last = new Date(year, month, 1 - mondayOffset + total - 1)
-    return { from: first, to: last }
-  }, [monthStart])
 
   const load = useCallback(() => {
     const params = { from: ymd(from), to: ymd(to) }
@@ -135,6 +124,8 @@ export default function CalendarPage() {
 
   const openEvent = (ev) => {
     if (ev.url) { navigate(ev.url); return }
+    // TT-64 — l'activité cliquée, pas la liste nue.
+    if (ev.link_type === 'activite') { navigate(`/activites?activite=${ev.link_id}`); return }
     const route = ROUTE[ev.link_type]
     if (route) navigate(route)
   }
@@ -267,6 +258,7 @@ export default function CalendarPage() {
       <div className="page-header cp-page-header">
         <h2>Calendrier</h2>
         <div className="cp-header-actions">
+          <VuesCalendrier vue={vue} onChange={changerVue} />
           <Button variant="outline" size="sm" onClick={toggleSubscribe}>
             S'abonner au calendrier
           </Button>
@@ -333,12 +325,18 @@ export default function CalendarPage() {
         <p className="page-loading"><Spinner /> Chargement…</p>
       )}
 
-      <MonthGrid initialMonth={monthStart} onMonthChange={setMonthStart} renderCell={renderCell} />
+      {vue === 'mois' ? (
+        <MonthGrid initialMonth={monthStart} onMonthChange={setMonthStart} renderCell={renderCell} />
+      ) : (
+        <CalendrierJours vue={vue} jour={jour} onJour={setJour} jours={{ from, to }} byDay={byDay}
+          cle={ymd} heure={heureEvenement} couleurs={COLOR_VAR} onOpen={openEvent}
+          sansVide={loading || Boolean(lectureEchec)} />
+      )}
 
       {/* APX32 — état vide COHÉRENT avec la vue Carte voisine : les deux
           écrans transverses rendaient l'un un `<p>` nu, l'autre un
           `<EmptyState>` illustré. Même primitif des deux côtés. */}
-      {!loading && monthEmpty && !lectureEchec && (
+      {vue === 'mois' && !loading && monthEmpty && !lectureEchec && (
         <EmptyState
           title="Aucun évènement ce mois-ci"
           description="Les poses, mises en service et visites planifiées apparaîtront ici."

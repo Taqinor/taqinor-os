@@ -1,5 +1,6 @@
 /* Pièces communes aux pages publiques du SAV (/suivi/:token, /e/:token). */
 import { Button } from '../../ui'
+import { useT } from '../../features/lien/langueLien'
 import { BOUTON, CARTE } from './pagePublique'
 
 // Colonne unique ; `societe` est le nom rendu par le serveur, jamais une marque
@@ -16,7 +17,7 @@ export function CadrePublic({ titre, societe, children }) {
   )
 }
 
-// `detail` : ce que dit le serveur pour un appareil retiré (410).
+// `detail` : ce que dit le serveur pour un appareil retiré (410), ou la page.
 export function LienInvalide({ detail }) {
   return (
     <div role="alert" className={`${CARTE} flex flex-col gap-2`}>
@@ -30,13 +31,15 @@ export function LienInvalide({ detail }) {
   )
 }
 
-export function Panne({ onReessayer }) {
+// `message` : la page peut dire ce qui reste vrai (« Votre lien reste valable »).
+export function Panne({ onReessayer, message }) {
+  const t = useT()
   return (
     <div className={`${CARTE} flex flex-col gap-3`}>
       <p role="alert">
-        La page n&apos;a pas pu se charger. Vérifiez votre connexion puis réessayez.
+        {message || "La page n'a pas pu se charger. Vérifiez votre connexion puis réessayez."}
       </p>
-      <Button type="button" className={BOUTON} onClick={onReessayer}>Réessayer</Button>
+      <Button type="button" className={BOUTON} onClick={onReessayer}>{t('Réessayer')}</Button>
     </div>
   )
 }

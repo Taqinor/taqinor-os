@@ -19,6 +19,18 @@ def _nom(user):
     return (user.get_full_name() or '').strip() or user.username
 
 
+def _de_l_equipe(comptes, deja=()):
+    """Un compte portail (client, fournisseur, partenaire) n'entre pas dans
+    l'organisation ; celui qui y est déjà n'empêche pas d'enregistrer le reste."""
+    anciens = {u.pk for u in deja if u is not None}
+    externes = [_nom(u) for u in comptes
+                if u is not None and u.est_externe and u.pk not in anciens]
+    if externes:
+        raise serializers.ValidationError(
+            f"{', '.join(externes)} : compte d'un client, d'un fournisseur ou "
+            "d'un partenaire, pas une personne de l'équipe.")
+
+
 def _unique_societe(serializer, champ, valeur, message):
     """Unicité (société, champ) AVANT l'écriture : 409 sous le champ au lieu
     d'un 500 (la société, posée côté serveur, n'est pas un champ du
@@ -52,6 +64,10 @@ class DepartementSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     def validate_nom(self, value):
         return _unique_societe(
             self, 'nom', value, 'Un département porte déjà ce nom.')
+
+    def validate_responsable(self, value):
+        _de_l_equipe([value], [getattr(self.instance, 'responsable', None)])
+        return value
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -122,6 +138,14 @@ class EquipeOrgSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     def validate_nom(self, value):
         return _unique_societe(
             self, 'nom', value, 'Une équipe porte déjà ce nom.')
+
+    def validate_chef(self, value):
+        _de_l_equipe([value], [getattr(self.instance, 'chef', None)])
+        return value
+
+    def validate_membres(self, value):
+        _de_l_equipe(value, self.instance.membres.all() if self.instance else ())
+        return value
 
     def to_internal_value(self, data):
         # ``membres`` = ``{}`` passerait pour une liste vide (le

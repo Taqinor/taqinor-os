@@ -13,8 +13,9 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
-  Trash2, Link2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
+  Trash2, Link2, Share2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import gedApi from '../../api/gedApi'
 import {
   toutesLesPages, toastSiMuet,
@@ -206,6 +207,10 @@ export default function GedNavigator() {
     else next.add(id)
     return next
   })
+  const partagerLaSelection = () => {
+    const [document, ...autres] = documents.filter((d) => selectedIds.has(d.id))
+    setPartageDoc({ document, autres })
+  }
   const toggleSelectAll = () => setSelectedIds((prev) => (
     prev.size === documents.length && documents.length > 0
       ? new Set()
@@ -346,7 +351,7 @@ export default function GedNavigator() {
   const [modifierDoc, setModifierDoc] = useState(null)
 
   const gestes = {
-    partager: setPartageDoc, lier: setLierDoc, apercu: (doc) => setApercu({ doc }), deplacer: setDeplacerDoc, details: setInsightsDoc,
+    partager: (doc) => setPartageDoc({ document: doc }), lier: setLierDoc, apercu: (doc) => setApercu({ doc }), deplacer: setDeplacerDoc, details: setInsightsDoc,
     modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: officeOuvrirAction,
     ocr: ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
     prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
@@ -378,6 +383,9 @@ export default function GedNavigator() {
             </Select>
           </div>
         )}
+        {peutGerer && <Button variant="secondary" asChild>
+          <Link to="/ged/a-classer"><Inbox className="size-4" aria-hidden="true" /> À classer</Link>
+        </Button>}
         {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
           <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
         </Button>}
@@ -412,16 +420,17 @@ export default function GedNavigator() {
         // première armoire (sans quoi l'écran paraissait cassé sur un déploiement neuf).
         <EmptyState icon={Folder}
           title="Aucune armoire documentaire"
-          description="Commencez par créer une armoire (cabinet), puis ajoutez-y des dossiers et téléversez vos documents."
+          description="Créez une armoire, puis ajoutez-y des dossiers et vos documents."
           action={peutGerer && <Button onClick={() => setCabinetDlg(true)}>
             <Plus className="size-4" aria-hidden="true" /> Créer la première armoire
           </Button>} />
       ) : (
-          <CarteContenu contenu="p-0">
+          // Au téléphone, la liste des dossiers suit la recherche : rien ne s'intercale.
+          <CarteContenu contenu="p-0" classe={selected ? '' : 'max-md:hidden'}>
             {!selected ? (
               <EmptyState icon={Folder}
-                title="Aucun dossier sélectionné"
-                description="Sélectionnez un dossier dans l'arborescence pour afficher ses documents." />
+                title={total ? 'Choisissez un dossier' : 'Aucun dossier dans cette armoire'}
+                description={total ? 'Ses documents s’affichent ici.' : 'Les documents se rangent dans des dossiers.'} />
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
@@ -450,7 +459,8 @@ export default function GedNavigator() {
                     <Button size="sm" variant="ghost" onClick={() => setImportMasseDlg(true)}>
                       <FileUp className="size-4" aria-hidden="true" /> Importer (CSV)
                     </Button>
-                    <Button size="sm" variant="default"
+                    {/* Un dossier vide a déjà son bouton doré au milieu. */}
+                    <Button size="sm" variant={documents.length ? 'default' : 'ghost'}
                       onClick={() => setUploadDlg(true)}>
                       <Upload className="size-4" aria-hidden="true" /> Téléverser
                     </Button>
@@ -473,6 +483,12 @@ export default function GedNavigator() {
                         .every((d) => d.derniere_mime === 'application/pdf') && (
                         <Button size="sm" variant="outline" onClick={() => setMergeDlg(true)}>
                           <FileText className="size-4" aria-hidden="true" /> Fusionner
+                        </Button>
+                      )}
+                      {/* DT-52 — les documents cochés partent dans UN lien. */}
+                      {peutEnvoyer && (
+                        <Button size="sm" variant="outline" onClick={partagerLaSelection}>
+                          <Share2 className="size-4" aria-hidden="true" /> Partager
                         </Button>
                       )}
                       {/* XGED14 — ZIP de la sélection (wrapper dédié, jamais operationsLot). */}
@@ -553,7 +569,7 @@ export default function GedNavigator() {
       <FolderDialog state={folderDlg} onClose={() => setFolderDlg(null)}
         cabinetId={cabinetId} folders={folders} onChanged={onFolderChanged} />
       <TeleverserDialog open={uploadDlg} onOpenChange={setUploadDlg}
-        folder={selected} onUploaded={onDocumentUploaded} />
+        folder={selected} onUploaded={onDocumentUploaded} onRelier={setLierDoc} />
       {deplacerDoc && (
         <DeplacerDialog document={deplacerDoc} folders={folders} onClose={() => setDeplacerDoc(null)}
           onDone={() => { quitteLaListe(deplacerDoc.id); reloadDocuments() }} />
@@ -583,7 +599,7 @@ export default function GedNavigator() {
           onDone={() => { setImportMasseDlg(false); reloadDocuments() }}
         />
       )}
-      {partageDoc && <PartageDialog document={partageDoc} onClose={() => setPartageDoc(null)} />}
+      {partageDoc && <PartageDialog {...partageDoc} onClose={() => setPartageDoc(null)} />}
       {lierDoc && <LierDialog document={lierDoc} onClose={() => setLierDoc(null)} />}
       {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
@@ -805,8 +821,8 @@ function BulkOperationsDialog({ documents, folders, onClose, onDone }) {
 
   const submit = async () => {
     const params = operation === 'deplacer'
-      ? { folder: folderId }
-      : { tag: tagId }
+      ? { folder: Number(folderId) }
+      : { tag: Number(tagId) }
     if (operation === 'deplacer' ? !folderId : !tagId) {
       toast.error(operation === 'deplacer' ? 'Choisissez un dossier cible.' : 'Choisissez une étiquette.')
       return
@@ -1116,7 +1132,7 @@ function CabinetDialog({ open, onOpenChange, onCreated }) {
         <DialogHeader>
           <DialogTitle>Nouvelle armoire</DialogTitle>
           <DialogDescription>
-            Une armoire (cabinet) est la racine d'une arborescence documentaire.
+            Une armoire regroupe des dossiers : « Clients », « Administratif »…
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">

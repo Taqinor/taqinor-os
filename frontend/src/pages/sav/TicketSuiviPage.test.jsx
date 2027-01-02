@@ -37,14 +37,33 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     expect(screen.getByText('En cours')).toBeInTheDocument()
   })
 
-  it('lien inconnu (404) : « Ce lien n’est pas valide », sans bouton réessayer', async () => {
+  it('le message du client garde son sens de lecture ; la mention « photo jointe » est à part', async () => {
+    api.get.mockResolvedValueOnce({ data: {
+      reference: 'SAV-3', statut: 'nouveau', statut_display: 'Nouveau', messages: [
+        { le: '2027-01-02T10:00:00Z', du_client: true, texte: 'Voyant rouge.\n(Photo jointe)' }],
+    } })
+    renderPage('tok-3')
+    expect(await screen.findByText('Voyant rouge.')).toHaveAttribute('dir', 'auto')
+    expect(screen.getByText('(Photo jointe)')).toBeInTheDocument()
+  })
+
+  it('PT-38 — réseau coupé pendant la réponse : le texte reste, le bouton propose de réessayer', async () => {
+    api.get.mockResolvedValueOnce({ data: { reference: 'SAV-4', statut: 'nouveau', messages: [], peut_repondre: true } })
+    renderPage('tok-4')
+    fireEvent.change(await screen.findByLabelText('Votre message'), { target: { value: 'Toujours en panne' } })
+    api.post.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Votre message')).toHaveValue('Toujours en panne')
+  })
+
+  it('lien inconnu (404) : il n’est plus valide et on dit quoi faire, sans bouton réessayer', async () => {
     api.get.mockRejectedValueOnce({
       response: { status: 404, data: { detail: 'Introuvable.' } },
     })
     renderPage('bad-token')
     const alerte = await screen.findByRole('alert')
-    expect(alerte).toHaveTextContent("Ce lien n'est pas valide")
-    expect(alerte).toHaveTextContent("Redemandez-le à la personne qui vous l'a envoyé")
+    expect(alerte).toHaveTextContent(/n'est plus valide. Répondez au message/)
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 
@@ -57,7 +76,8 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     api.get.mockResolvedValueOnce({ data: { reference: 'SAV-8', statut: 'nouveau' } })
     renderPage()
     const bouton = await screen.findByRole('button', { name: 'Réessayer' })
-    expect(screen.queryByText("Ce lien n'est pas valide")).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('Votre lien de suivi reste valable.')
+    expect(screen.queryByText(/n'est plus valide/)).toBeNull()
     fireEvent.click(bouton)
     expect(await screen.findByText('SAV-8')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledTimes(2)
@@ -127,7 +147,7 @@ describe('TicketSuiviPage — mise en page publique (XS-S9, XS-B5)', () => {
 
   it('porte le nom de la société rendu par le serveur et un titre principal', async () => {
     api.get.mockResolvedValueOnce({ data: {
-      reference: 'SAV-1', statut: 'en_cours', statut_display: 'En cours', societe: 'Soleil du Sud' } })
+      reference: 'SAV-1', statut: 'en_cours', statut_display: 'En cours', societe: { nom: 'Soleil du Sud', telephone: null, adresse: null } } })
     renderPage()
     expect(await screen.findByText('Soleil du Sud')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Suivi de votre demande')
@@ -137,7 +157,7 @@ describe('TicketSuiviPage — mise en page publique (XS-S9, XS-B5)', () => {
 describe('TicketSuiviPage — où en est la demande (D2)', () => {
   const ticket = (plus = {}) => ({
     reference: 'SAV-7', statut: 'en_cours', statut_display: 'En cours',
-    societe: 'Soleil SARL',
+    societe: { nom: 'Soleil SARL', telephone: null, adresse: null },
     etapes: [
       { cle: 'recue', etat: 'fait', date: '2026-07-01' },
       { cle: 'prise_en_charge', etat: 'fait', date: null },

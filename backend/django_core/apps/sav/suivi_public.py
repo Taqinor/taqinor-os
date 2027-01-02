@@ -6,6 +6,7 @@ ni prix, ni couverture de garantie.
 """
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 from .couverture import regle_a_distance
@@ -113,8 +114,9 @@ def prochaine_date(ticket):
 
 def derniere_mise_a_jour(ticket):
     instant = (ticket.activites
-               .filter(kind=TicketActivity.Kind.MODIFICATION,
-                       field__in=_CHAMPS_VISIBLES)
+               .filter(Q(visible_client=True)  # PT-35 : le fil lu par le client
+                       | Q(kind=TicketActivity.Kind.MODIFICATION,
+                           field__in=_CHAMPS_VISIBLES))
                .order_by('-created_at')
                .values_list('created_at', flat=True)
                .first())

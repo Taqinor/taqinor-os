@@ -29,6 +29,7 @@ import re
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, get_connection
+from django.utils import timezone
 
 from .models import EmailLog
 
@@ -301,14 +302,50 @@ def _chatter_note(devis, body, user):
         logger.warning("email_service._chatter_note : erreur ignorée (mode dégradé)", exc_info=True)
 
 
-def _modele_email_personnalise(company, cle, client, reference, **contexte):
+def _lien_client(document, request=None, apercu=False):
+    """D-PP-47 — lien public du document, le même que le message WhatsApp ;
+    ``''`` quand aucun lien ne peut être fait. ``apercu`` n'écrit rien."""
+    from .models import Devis, ShareLink
+    from .utils.client_links import url_proposition
+    from .utils.whatsapp import public_document_url
+    try:
+        est_devis = isinstance(document, Devis)
+        if apercu:
+            lien = ShareLink.objects.filter(
+                facture=document, expires_at__gt=timezone.now()
+            ).order_by('-expires_at').first()
+            if lien is None:
+                url = public_document_url(request, '')
+                return ('(lien vers la facture, créé à l\'envoi)'
+                        if url.startswith('http') else '')
+        elif est_devis:
+            lien = ShareLink.for_devis(document)
+        elif public_document_url(request, '').startswith('http'):
+            lien = ShareLink.for_facture(document)
+        else:
+            return ''
+        if not lien.is_valid:
+            return ''
+        url = (url_proposition(document, lien.token) if est_devis
+               else public_document_url(request, lien.token))
+        return url if url.startswith('http') else ''
+    except Exception as exc:  # noqa: BLE001 — pas de lien, texte standard (D-ENF22-BLE001)
+        logger.warning('D-PP-47: lien client impossible (%s)', exc)
+        return ''
+
+
+def _modele_email_personnalise(company, cle, client, reference,
+                               lien=None, champs=('sujet', 'corps'),
+                               **contexte):
     """APAR59 — sujet/corps du modèle d'e-mail ``cle`` que la SOCIÉTÉ a
     personnalisé (``parametres.EmailTemplate``), rendus avec ses placeholders.
 
     Renvoie un dict qui ne porte QUE les champs réellement personnalisés (non
     vides) : sans ligne, ou champ laissé vide, la clé est absente et
     l'appelant garde son texte codé actuel (repli octet pour octet — jamais le
-    défaut générique « au lien suivant : {lien} » de la table). Best-effort :
+    défaut générique « au lien suivant : {lien} » de la table). ``lien`` est
+    une fonction, appelée seulement si un des ``champs`` contient ``{lien}``
+    (D-PP-47) ; sans lien possible, ce champ garde le texte codé. Best-effort :
     jamais d'exception (un e-mail ne casse pas sur un modèle illisible)."""
     if company is None:
         return {}
@@ -320,12 +357,12 @@ def _modele_email_personnalise(company, cle, client, reference, **contexte):
             return {}
         langue = resolve_langue_sortie(client=client, company=company)  # ASOC83
         textes = EmailTemplate.get_template(company, cle, langue)
-        # APAR83 — un champ qui porte ``{lien}`` sans lien fourni (défaut
-        # « Réinitialiser ») retombe sur le texte codé « ci-joint ».
-        personnalise = {
-            champ for champ in ('sujet', 'corps')
-            if (getattr(ligne, champ, '') or '').strip()
-            and not ('{lien}' in textes[champ] and not contexte.get('lien'))}
+        personnalise = {champ for champ in champs
+                        if (getattr(ligne, champ, '') or '').strip()}
+        avec_lien = {c for c in personnalise if '{lien}' in textes[c]}
+        url = lien() if lien is not None and avec_lien else ''
+        if not url:  # jamais « {lien} » brut ni un lien vide
+            personnalise -= avec_lien
         if not personnalise:
             return {}
         nom_client = civilite = ''
@@ -333,7 +370,7 @@ def _modele_email_personnalise(company, cle, client, reference, **contexte):
             nom_client = (
                 f"{client.nom} {getattr(client, 'prenom', '') or ''}".strip())
             civilite = getattr(client, 'civilite', '') or ''
-        contexte.setdefault('lien', '')
+        contexte['lien'] = url
         rendu = EmailTemplate.render(
             company, cle, langue, civilite=civilite, nom=nom_client,
             reference=reference, **contexte)
@@ -344,7 +381,8 @@ def _modele_email_personnalise(company, cle, client, reference, **contexte):
 
 
 def send_document_email(document, *, to_email=None, sujet=None, corps=None,
-                        user=None, attach_pdf=True, log_activity=True):
+                        user=None, attach_pdf=True, log_activity=True,
+                        request=None):
     """Envoie un document (Devis ou Facture) au client par email et consigne
     l'envoi sur le fil (EmailLog + chatter du devis le cas échéant).
 
@@ -367,7 +405,10 @@ def send_document_email(document, *, to_email=None, sujet=None, corps=None,
     # l'appelant priment toujours.
     if not sujet or not corps:
         modele = _modele_email_personnalise(
-            getattr(document, 'company', None), type_doc, client, reference)
+            getattr(document, 'company', None), type_doc, client, reference,
+            lien=lambda: _lien_client(document, request),
+            champs=tuple(c for c, impose in (('sujet', sujet), ('corps', corps))
+                         if not impose))
         sujet = sujet or modele.get('sujet')
         corps = corps or modele.get('corps')
     if not sujet:
@@ -434,9 +475,11 @@ _SALUT_OUVERTURE = re.compile(
     re.IGNORECASE)
 
 
-def composer_relance_email(facture, *, niveau_nom='', message=''):
-    """Objet + corps RENDUS d'un email de relance — fonction PURE (aucun envoi,
-    aucune écriture). Partagée par l'envoi (``send_relance_email``) et
+def composer_relance_email(facture, *, niveau_nom='', message='',
+                           request=None, apercu=False):
+    """Objet + corps RENDUS d'un email de relance — aucun envoi ; avec
+    ``apercu=True``, aucune écriture (sinon le lien client est créé au besoin).
+    Partagée par l'envoi (``send_relance_email``) et
     l'aperçu de la fenêtre « Relancer » (``factures/{id}/relance-apercu/``) :
     l'aperçu montre donc EXACTEMENT ce qui part. Renvoie ``(sujet, corps)``.
     """
@@ -446,7 +489,11 @@ def composer_relance_email(facture, *, niveau_nom='', message=''):
     # E-mails) quand elle l'a personnalisé ; un niveau nommé / un message
     # saisi (AUD129 : la note prime) restent plus spécifiques et priment.
     modele = _modele_email_personnalise(
-        getattr(facture, 'company', None), 'relance', client, reference)
+        getattr(facture, 'company', None), 'relance', client, reference,
+        lien=lambda: _lien_client(facture, request, apercu),
+        champs=tuple(c for c, sert in (
+            ('sujet', not niveau_nom),
+            ('corps', not (message or '').strip())) if sert))
     sujet = modele.get('sujet') or f'Rappel de paiement — facture {reference}'
     if niveau_nom:
         sujet = f'{niveau_nom} — facture {reference}'
@@ -478,7 +525,7 @@ def composer_relance_email(facture, *, niveau_nom='', message=''):
 
 
 def send_relance_email(facture, *, niveau_nom='', message='', user=None,
-                       attach_pdf=False):
+                       attach_pdf=False, request=None):
     """Envoie un email de relance pour une facture impayée et le consigne.
 
     Le corps reprend le message du niveau de relance configuré quand il est
@@ -489,7 +536,7 @@ def send_relance_email(facture, *, niveau_nom='', message='', user=None,
     dest = (getattr(client, 'email', '') or '').strip()
     reference = getattr(facture, 'reference', '') or ''
     sujet, corps = composer_relance_email(
-        facture, niveau_nom=niveau_nom, message=message)
+        facture, niveau_nom=niveau_nom, message=message, request=request)
 
     attachment = attachment_name = None
     if attach_pdf:

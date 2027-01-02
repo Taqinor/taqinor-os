@@ -4,6 +4,7 @@ import { Megaphone, CheckCircle2, Pin } from 'lucide-react'
 import {
   Badge, Button, Card, CardContent, EmptyState, Spinner, toast,
 } from '../../ui'
+import { toastErreurNonAffichee } from '../../lib/toast'
 import { PageHeader } from '../../ui/PageHeader'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import notificationsApi from '../../api/notificationsApi'
@@ -18,7 +19,7 @@ import fetchAllPages from '../../utils/fetchAllPages'
    part — donc le rapport de conformité XKB6 restait vide pour toujours.
 
    Cet écran :
-     - liste les annonces ACTIVES de la société (`getAnnonces({ active: 1 })`,
+     - liste les annonces ACTIVES qui me sont adressées (`getAnnonces({ active: 1 })`,
        publiées et non expirées — le queryset serveur fait le filtrage, cf.
        `AnnonceViewSet.get_queryset`) ;
      - accepte `?annonce=<pk>` (le motif que les deux `link=` de
@@ -37,7 +38,7 @@ function dateFr(value) {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString('fr-FR', {
-    day: '2-digit', month: 'long', year: 'numeric',
+    day: 'numeric', month: 'long', year: 'numeric',
   })
 }
 
@@ -64,21 +65,22 @@ export default function AnnoncesPage() {
 
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
-  // Accusés posés pendant CETTE session (le serializer de liste n'expose pas
-  // « est-ce que MOI j'ai lu » — la vérité vit dans le rapport de conformité,
-  // réservé à l'admin). Un accusé déjà enregistré côté serveur est idempotent.
-  const [lus, setLus] = useState([])
+  const [echec, setEchec] = useState(false)
   const [enCours, setEnCours] = useState(null)
   const cibleRef = useRef(null)
 
   const charger = useCallback(() => {
     setLoading(true)
+    setEchec(false)
     return fetchAllPages((page, { page_size: pageSize } = {}) =>
       notificationsApi.getAnnonces({ active: 1, page, page_size: pageSize }).then((r) => r.data))
       .then((rows) => {
         setAnnonces(Array.isArray(rows) ? rows : (rows?.results ?? []))
       })
-      .catch(() => toast.error('Chargement des annonces impossible.'))
+      .catch((err) => {
+        console.warn('AnnoncesPage : chargement impossible', err)
+        setEchec(true)
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -100,10 +102,11 @@ export default function AnnoncesPage() {
     try {
       await notificationsApi.accuserLectureAnnonce(annonce.id)
       // Idempotent : un second clic laisse la confirmation en place.
-      setLus((ids) => (ids.includes(annonce.id) ? ids : [...ids, annonce.id]))
+      setAnnonces((rows) => rows.map((a) => (
+        a.id === annonce.id ? { ...a, lu_par_moi: true } : a)))
       toast.success('Lecture confirmée.')
-    } catch {
-      toast.error('Confirmation impossible.')
+    } catch (err) {
+      toastErreurNonAffichee(err, 'Confirmation impossible.')
     } finally {
       setEnCours(null)
     }
@@ -121,7 +124,14 @@ export default function AnnoncesPage() {
         <div className="flex justify-center py-10"><Spinner /></div>
       )}
 
-      {!loading && triees.length === 0 && (
+      {!loading && echec && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+          Vos annonces n’ont pas pu être chargées.
+          <Button type="button" variant="outline" onClick={charger}>Réessayer</Button>
+        </div>
+      )}
+
+      {!loading && !echec && triees.length === 0 && (
         <EmptyState
           icon={Megaphone}
           title="Aucune annonce"
@@ -133,14 +143,14 @@ export default function AnnoncesPage() {
         <ul className="flex flex-col gap-3" role="list">
           {triees.map((a) => {
             const cible = cibleId != null && String(a.id) === String(cibleId)
-            const lu = lus.includes(a.id)
+            const lu = a.lu_par_moi
             return (
               <li key={a.id} ref={cible ? cibleRef : undefined}>
                 <Card
                   data-testid={`annonce-${a.id}`}
                   className={cible ? 'border-primary' : undefined}
                 >
-                  <CardContent className="pt-4">
+                  <CardContent className="pt-4 sm:pt-5">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       {a.epinglee && (
                         <Pin size={14} aria-label="Épinglée"
@@ -155,7 +165,7 @@ export default function AnnoncesPage() {
                       {a.corps}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {a.auteur_username && <>Par {a.auteur_username} · </>}
+                      {a.auteur_nom && <>Par {a.auteur_nom} · </>}
                       {dateFr(a.date_publication_effective || a.created_at)}
                     </p>
 

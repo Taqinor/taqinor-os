@@ -10,9 +10,10 @@ from collections.abc import Mapping
 
 from django.db import models
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
-    OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
+    extend_schema, extend_schema_view, inline_serializer,
 )
 from rest_framework import filters, mixins, serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import (
@@ -46,10 +47,10 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, pieces_comptables, selectors, services
+from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
-    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
+    ACTIONS_ECRITURE_ASEC59, FinDeLienMixin, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
     gardes_d_un_lien_client)
 from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
@@ -76,7 +77,8 @@ from .models import (
     ValidationOcrDocument, VueGedEnregistree,
 )
 from .infos_publiques import infos_depot
-from .reponses import reponse_fichier
+from .partage_plusieurs import partages_d_un_document, servir_partage
+from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
     AclGedSerializer,
     AnnotationDocumentSerializer, ArchivageLegalSerializer, CabinetSerializer,
@@ -129,17 +131,6 @@ GED_GOUVERNANCE = 'ged_gouvernance'
 GOUVERNANCE_ACTIONS = (
     'placer_legal_hold', 'lever_legal_hold', 'caviarder', 'purger',
 )
-
-# GED20 — Formats affichables inline (PDF, images, texte). Tout le reste →
-# téléchargement forcé (attachment). Partagé entre l'aperçu authentifié (GED14)
-# et le partage public tokenisé (GED20).
-# ADOC8 — `text/html` n'est JAMAIS servi inline (script exécuté sur l'origine
-# ERP) ; toute réponse binaire GED porte en plus une CSP « sandbox ».
-_INLINE_MIMES = {
-    'application/pdf',
-    'image/png', 'image/jpeg', 'image/webp', 'image/gif',
-    'text/plain', 'text/csv',
-}
 
 
 class _CsvOrJSONRenderer(JSONRenderer):
@@ -2471,7 +2462,7 @@ class DocumentLienViewSet(LienEcritureMixin, CorpsObjetMixin, TenantMixin, views
         if model and oid:
             try:
                 ct, _ = resolve_target(
-                    model, oid, self.request.user.company)
+                    model, oid, self.request.user.company, user=self.request.user)
             except ValueError:
                 return qs.none()
             qs = qs.filter(content_type=ct, object_id=oid)
@@ -2482,7 +2473,7 @@ class DocumentLienViewSet(LienEcritureMixin, CorpsObjetMixin, TenantMixin, views
         # 1) cible polymorphe : type autorisé + objet de la société.
         try:
             ct, _obj = resolve_target(
-                request.data.get('model'), request.data.get('id'), company)
+                request.data.get('model'), request.data.get('id'), company, user=request.user)
         except CibleIntrouvable as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_404_NOT_FOUND)
@@ -2741,7 +2732,7 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
             document_id__in=selectors.document_ids_visibles(self.request.user))
         document = self.request.query_params.get('document')
         if document:
-            qs = qs.filter(document_id=document)
+            qs = partages_d_un_document(qs, document)
         actif = choix_ou_400(self.request, 'actif', oa.FLAG)
         if actif in ('1', 'true'):
             qs = qs.filter(actif=True)
@@ -3119,7 +3110,7 @@ class ModeleDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet)
                 status=status.HTTP_503_SERVICE_UNAVAILABLE)
         safe_name = nom_fichier_sur(modele.nom or 'document')
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        resp['Content-Disposition'] = f'attachment; filename="{safe_name}.pdf"'
+        resp['Content-Disposition'] = content_disposition_header(True, f'{safe_name}.pdf')
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
@@ -3323,8 +3314,7 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
                 status=status.HTTP_404_NOT_FOUND)
         safe_name = nom_fichier_sur(demande.document.nom or 'document')
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        resp['Content-Disposition'] = (
-            f'attachment; filename="{safe_name}-signe.pdf"')
+        resp['Content-Disposition'] = content_disposition_header(True, f'{safe_name}-signe.pdf')
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
@@ -3746,7 +3736,7 @@ class QuotaStockageViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[oa.Q_FOLDER]))
-class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class DepotPublicViewSet(FinDeLienMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """XGED7 — Gestion (côté propriétaire) des liens de dépôt public.
 
     `company`/`created_by`/`token` posés côté serveur. L'accès public au dépôt
@@ -4034,9 +4024,8 @@ class AnnotationDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelView
         except ValueError as exc:  # PDF inexploitable → 409 (api-fuzz-full)
             return reponse_valeur_ou_409(exc)
         response = HttpResponse(out_bytes, content_type='application/pdf')
-        response['Content-Disposition'] = (
-            f'attachment; filename="{nom_fichier_sur(version.filename or "annote")}'
-            '-annote.pdf"')
+        response['Content-Disposition'] = content_disposition_header(
+            True, f'{nom_fichier_sur(version.filename or "annote")}-annote.pdf')
         return response
 
 
@@ -4689,12 +4678,9 @@ def _partage_echec_mdp(partage):
 
 @extend_schema(
     request=oa.PUBLIC_PARTAGE_CORPS,
-    parameters=[OpenApiParameter(
-        'X-Partage-Password', OpenApiTypes.STR,
-        location=OpenApiParameter.HEADER, required=False,
-        description='Mot de passe du partage (jamais en query string).')],
+    parameters=oa.PUBLIC_PARTAGE_PARAMETRES,
     responses={(200, '*/*'): OpenApiTypes.BINARY, 403: oa.PUBLIC_ERREUR,
-               410: oa.PUBLIC_ERREUR})
+               410: oa.PUBLIC_ERREUR, 503: oa.PUBLIC_ERREUR})
 @api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])
@@ -4761,53 +4747,9 @@ def public_partage(request, token):
             {'detail': "Mot de passe requis ou incorrect pour ce document."},
             status=status.HTTP_403_FORBIDDEN))
 
-    # statut == PARTAGE_OK — on sert le contenu de la version courante.
-    version = selectors.latest_version(partage.document)
-    if version is None:
-        return _ged_noindex(Response(
-            {'detail': "Aucun fichier disponible pour ce document."},
-            status=status.HTTP_404_NOT_FOUND))
-
-    # Consomme le quota AVANT de servir : un GET concurrent ne peut pas dépasser
-    # `quota_max` (incrément atomique conditionnel). Si le quota vient d'être
-    # épuisé par un autre accès, on renvoie 410 sans servir.
-    if not services.consume_partage_download(partage):
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de partage a expiré ou n'est plus disponible."},
-            status=status.HTTP_410_GONE))
-
-    data, err = _lire_version(version)  # ASEC37
-    if err:
-        return _ged_noindex(Response(
-            {'detail': "Document indisponible pour le moment."},
-            status=status.HTTP_404_NOT_FOUND))
-
-    mime = version.mime or 'application/octet-stream'
-    safe_name = nom_fichier_sur(version.filename or partage.document.nom
-                                or 'document')
-
-    # GED21 — Contrôle de diffusion sur le lien PUBLIC : on filigrane le contenu
-    # servi si CE partage est marqué (`partage.watermark`) OU si le document est
-    # globalement marqué (`document.watermark_diffusion`). La société vient du
-    # document (jamais de la requête publique). Best-effort : dégrade à
-    # l'original si la lib manque ; flux byte-identique quand aucun drapeau n'est
-    # posé. Aucun statut ni binaire stocké n'est modifié.
-    if (getattr(partage, 'watermark', False)
-            or getattr(partage.document, 'watermark_diffusion', False)):
-        label = services.watermark_label(company=partage.document.company)
-        data, marked = services.apply_watermark(data, mime, label)
-        if marked and mime in services._WATERMARK_IMAGE_MIMES:
-            mime = 'image/png'
-
-    disposition = 'inline' if mime in _INLINE_MIMES else 'attachment'
-
-    # GED35 — journalise l'accès PUBLIC (utilisateur anonyme, best-effort).
-    from .models import ACCES_PUBLIC
-    services.journaliser_acces(
-        partage.document, utilisateur=None, type_acces=ACCES_PUBLIC,
-        adresse_ip=_ip_client(request))
-
-    return _ged_noindex(reponse_fichier(data, mime, disposition, safe_name))
+    # statut == PARTAGE_OK — DT-52 : un fichier du lien, ou tous à la fois.
+    return _ged_noindex(servir_partage(
+        partage, request.query_params, lire=_lire_version, ip=_ip_client(request)))
 
 
 # ── XGED7 — Endpoint PUBLIC (sans login) de DÉPÔT par jeton ──────────────────
@@ -5032,15 +4974,8 @@ def public_signature(request, token):
         return _ged_noindex(Response(
             {'detail': "Ce lien de signature est introuvable."},
             status=status.HTTP_404_NOT_FOUND))
-    if statut == services.SIGNATURE_PUBLIQUE_EXPIREE:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de signature a expiré ou a été annulé."},
-            status=status.HTTP_410_GONE))
-    if statut == services.SIGNATURE_PUBLIQUE_DEJA_TRAITEE:
-        return _ged_noindex(Response(
-            {'detail': "Cette demande a déjà été traitée (signée ou refusée).",
-             'statut': demande.statut},
-            status=status.HTTP_410_GONE))
+    if statut != services.SIGNATURE_PUBLIQUE_OK:
+        return _ged_noindex(signature_terminee.reponse(signature_terminee.raison(demande)))
 
     ip = _ip_client(request)
     # NTDOC9 — motif « une IP, plusieurs sociétés » : évalué sur un jeton
@@ -5230,28 +5165,13 @@ def public_signataire(request, token):
             {'detail': "Ce lien de signature est introuvable."},
             status=status.HTTP_404_NOT_FOUND))
     demande = signataire.demande
-    from .models import (
-        SIGNATAIRE_NOTIFIE, SIGNATAIRE_REFUSE, SIGNATAIRE_SIGNE,
-        SIGNATURE_ANNULE,
-    )
-    if demande.statut == SIGNATURE_ANNULE or demande.is_expired:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de signature a expiré ou a été annulé."},
-            status=status.HTTP_410_GONE))
-    if signataire.statut in (SIGNATAIRE_SIGNE, SIGNATAIRE_REFUSE):
-        return _ged_noindex(Response(
-            {'detail': "Vous avez déjà traité cette demande.",
-             'statut': signataire.statut},
-            status=status.HTTP_410_GONE))
+    from .models import SIGNATAIRE_NOTIFIE
     # ADOC76 — une demande qui n'est plus en attente (refusée par un autre
     # destinataire, signée, close) ferme la cérémonie de TOUS ses
     # destinataires : 410, rien n'est enregistré.
-    from .models import SIGNATURE_EN_ATTENTE
-    if demande.statut != SIGNATURE_EN_ATTENTE:
-        return _ged_noindex(Response(
-            {'detail': "Cette demande de signature est close.",
-             'demande_statut': demande.statut},
-            status=status.HTTP_410_GONE))
+    fin = signature_terminee.raison(demande, signataire)
+    if fin:
+        return _ged_noindex(signature_terminee.reponse(fin))
 
     # NTDOC9 — motif « une IP, plusieurs sociétés », best-effort.
     services.surveiller_reutilisation_suspecte(

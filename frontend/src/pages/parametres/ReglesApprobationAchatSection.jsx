@@ -10,6 +10,8 @@ import { formatMAD } from '../../lib/format'
 import toutesLesPages from './toutesLesPages'
 import useBrouillonGarde from './useBrouillonGarde'
 import useDroitsReglages from './useDroitsReglages'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 
 /* ============================================================================
@@ -152,14 +154,14 @@ export default function ReglesApprobationAchatSection() {
   const [regles, setRegles] = useState([])
   const [chantiers, setChantiers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [echecs, suivre] = useEchecsLecture()
   const [dialogRegle, setDialogRegle] = useState(undefined) // undefined=fermé, null=création, objet=édition
   const [aSupprimer, setASupprimer] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const charger = () => {
-    toutesLesPages((params) => installationsApi.getReglesApprobationAchat(params))
-      .then((rows) => setRegles(rows))
-      .catch(() => toast.error('Chargement des règles impossible.'))
+    suivre('regles', toutesLesPages((params) => installationsApi.getReglesApprobationAchat(params))
+      .then((rows) => setRegles(rows)))
       .finally(() => setLoading(false))
   }
 
@@ -197,7 +199,7 @@ export default function ReglesApprobationAchatSection() {
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold">
             <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
-            Règles d&apos;approbation des demandes d&apos;achat (NTP2P2)
+            Règles d&apos;approbation des demandes d&apos;achat
           </h2>
           {admin && (
             <Button type="button" size="sm" variant="outline"
@@ -218,7 +220,8 @@ export default function ReglesApprobationAchatSection() {
           </p>
         )}
 
-        {!loading && regles.length === 0 && (
+        <EchecLecture erreur={echecs.regles} onRetry={charger} />
+        {!loading && !echecs.regles && regles.length === 0 && (
           <p className="text-sm text-muted-foreground">Aucune règle pour l&apos;instant.</p>
         )}
 

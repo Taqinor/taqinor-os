@@ -310,6 +310,7 @@ class SuiviClientD2Test(TestCase):
 
     URL = '/api/django/public/sav/ticket/{}/'
     CLES = {
+        'messages', 'peut_repondre',
         'reference', 'statut', 'date_modification', 'statut_display', 'annule',
         'fusionne_dans_reference', 'csat_detaille_actif', 'societe', 'etapes',
         'prochaine_date', 'attente_motif', 'contact',

@@ -15,7 +15,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from apps.ventes.utils.pdf import _company_context, _html_to_pdf
@@ -138,7 +138,8 @@ def _saisie_prise(ticket, data):
         'designation': valeurs.get('designation', ''),
         'serie': valeurs.get('serie', '')}
     if not appareil['designation']:
-        raise ValidationError({'designation': [
+        # Dépend du ticket (appareil lié ou non), inexprimable au schéma : 409.
+        raise ConflitEtat({'designation': [
             'Écrivez quel appareil vous emportez.']})
     return dict(appareil, etat=valeurs.get('etat', ''))
 

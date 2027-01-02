@@ -12,7 +12,7 @@ référence données/API.
 - **Variables nommées** entre accolades : `{faites}`, `{objectif}`, `{prevues}`, `{titre}`, `{projet}`… Toute variable
   est un nombre réel de `IncitationCoach.donnees` ou d'une réponse d'API, ou un nom passé par `nom_pour(…, usage)`.
   Aucun nombre n'est écrit en dur sauf les constantes des règles (10 jours, 14 jours, 3 au plus, 30 jours).
-- **« N sur OBJECTIF » partout** (A16-M2, A17-M2) : écran, carte, tuile, bilan, notification. Aucun second chiffre
+- **« N sur OBJECTIF » partout** (A16-M2, A17-M2) : écran, carte, tuile, bilan, notification. Au bilan, le même couple se dit « N faite(s) · objectif OBJECTIF » (§4.3). Aucun second chiffre
   (« 4 des 5 gardées ») ni « visées » à l'écran (R3-001, R3-020 : une seule source par chiffre, celle que le serveur
   sert). Le mot « plan tenu » n'est jamais montré.
 - **Accord** : 0 et 1 au singulier (« 1 faite », « 0 tâche »), ≥ 2 au pluriel ; chaque gabarit existe en singulier
@@ -100,7 +100,7 @@ référence données/API.
 | Ligne « Ajouter une tâche · n » du bureau (R3-087) | rendue par la coquille sur À trier, Projets, un projet et l'Agenda seulement ; Aujourd'hui la rend lui-même sous la progression ; ni Planifier ma semaine, Modèles, Archive, Revue, Réglages, Mon rythme, Supprimées, ni la Recherche ; la touche `n` reste partout |
 | Bouton global | Copilote |
 | Palette | Créer une tâche · Chercher « {q} » dans mes tâches · Copilote : Planifie ma journée · Aide-moi à prioriser · Range ma liste · Où j'en suis ? · Nouveau projet · Faire le bilan · Aujourd'hui · À trier · Projets · Agenda · Supprimer « {titre} » · Abandonner « {titre} » |
-| Aide des touches (`?`, feuille « Touches de Tâches » ; dans Tâches, `?` n'ouvre plus l'aide générale de l'ERP, `/` va à la Recherche) | `j / k` Ligne suivante / précédente · `Entrée` Ouvrir · `Échap` Fermer · `c t` Créer une tâche · `g j` Aujourd'hui · `n` Ajouter ici · `/` Chercher · Espace Fait · `e` Renommer · `d` Quand · `m` Changer de projet · `x` Sélectionner · `h` Heure · `*` Essentiel · `Alt+↑/↓` Réorganiser · `Maj+↓` +15 min (tâche posée) · Ctrl/⌘ Z Annuler (hors champ) (R3-095 : les touches les plus utilisées d'abord). L'aide ne montre que les touches que l'écran ouvert traite (couture r2) : `j / k` et `Entrée` sur Aujourd'hui, un projet, À trier, la Recherche ; Espace sur Aujourd'hui, un projet, la Recherche ; `*`, `Alt+↑/↓`, Ctrl/⌘ Z sur Aujourd'hui et un projet ; `e`, `h` sur Aujourd'hui, un projet, À trier, la Recherche ; `d`, `m` sur Aujourd'hui, un projet, À trier ; `x` sur Aujourd'hui ; `Maj+↓` dans l'Agenda seulement ; `Échap`, `c t`, `g j`, `n`, `/` partout |
+| Aide des touches (`?`, feuille « Touches de Tâches » ; dans Tâches, `?` n'ouvre plus l'aide générale de l'ERP, `/` va à la Recherche) | `j / k` Ligne suivante / précédente · `Entrée` Ouvrir · `Échap` Fermer · `c t` Créer une tâche · `g j` Aujourd'hui · `n` Ajouter ici · `/` Chercher · Espace Fait · `e` Renommer · `d` Quand · `m` Changer de projet · `x` Sélectionner · `h` Heure · `*` Essentiel · `Alt+↑/↓` Réorganiser · `Maj+↓` +15 min (tâche posée) · Ctrl/⌘ Z Annuler (hors champ) (R3-095 : les touches les plus utilisées d'abord). L'aide ne montre que les touches que l'écran ouvert traite (couture r2) : `j / k` et `Entrée` sur Aujourd'hui, un projet, À trier, la Recherche ; Espace sur Aujourd'hui, un projet, la Recherche ; `*`, `Alt+↑/↓`, Ctrl/⌘ Z sur Aujourd'hui et un projet ; `e`, `h` sur Aujourd'hui, un projet, À trier, la Recherche ; `d`, `m` sur Aujourd'hui, un projet, À trier ; `x` sur Aujourd'hui, un projet, À trier ; `Maj+↓` dans l'Agenda seulement ; `Échap`, `c t`, `g j`, `n`, `/` partout |
 | Raccourci de manifeste (AVANCÉ) | Tâches |
 | Carte cockpit | « Tâches · Aujourd'hui » · « {faites} sur {objectif} » · 3 lignes cochables · Ouvrir ; vide : « Rien de gardé » |
 
@@ -108,7 +108,7 @@ référence données/API.
 
 | Élément | Texte |
 |---|---|
-| Titre · sous-titre | Aujourd'hui · « {jour de la semaine} {jj} {mois} » (« mardi 17 novembre ») ; jour non travaillé : « Jour non travaillé » |
+| Titre · sous-titre | Aujourd'hui · « {jour de la semaine} {jj} {mois} » (« mardi 17 novembre ») ; jour non travaillé : « {Jour abrégé} {jj} {mois abrégé} · jour non travaillé » (« Sam. 9 janv. · jour non travaillé ») |
 | Progression (`pousser`) | « {faites} sur {objectif} · essentiel {ef}/{ep} » ; sans essentiel : « {faites} sur {objectif} » ; tant que l'objectif est la valeur par défaut (rien de calculé ni de choisi) : « {faites} faites » (« 1 faite », jamais « 0 sur 5 », R3-029) ; jour de retour : « Reprise » (« Reprise · objectif {objectif} » seulement si l'objectif est chiffré). Tous les chiffres sont ceux de la `progression` servie (R3-020) |
 | Progression (`tenir`) | « {faites} sur {objectif} · ton rythme : {bas} à {haut} » (`OBJECTIF.zone`) |
 | Progression (`libre`) | « {faites} faites » (« 1 faite ») |
@@ -117,29 +117,29 @@ référence données/API.
 | Charge | R4-01 — lue dans `progression.charge` (ce qui RESTE, la même charge que l'Agenda et le Copilote) : « Reste : {h} » · « Reste : {h} pour {disponible} disponibles » · suffixes « · {n} sans durée » et, quand ce qui reste dépasse le disponible, « · {x} de trop » (« Reste : 4 h 30 pour 4 h disponibles · 30 min de trop ») ; aucune ligne sans minute restante ni tâche sans durée · à côté de Garder, en surcharge : « {h} pour {disponible} de libre » · « Durée totale inconnue : la plupart des tâches n'ont pas de durée. » |
 | Source du temps disponible | n'est plus écrite à l'écran (`disponible_minutes` est servi seul) |
 | Titres de sections | Essentiel · Toute la journée · Prévu · Ce soir · Proposé pour aujourd'hui · À revoir · En attente · Faites · Ailleurs dans l'ERP |
-| En-têtes repliés | « À revoir ({n}) » · « En attente ({n}) » + « · {b} en attente d'une autre tâche » · « Faites ({n}) » |
-| Toute la journée | « Visite — {nom} » · « Pose — {reference} » · « Intervention — {reference} » ; chacune « Ouvrir » |
+| En-têtes repliés | « À revoir ({n}) » · « En attente ({n}) » (ouverte d'elle-même dès qu'une relance est à faire) + « · {r} à relancer » + « · {e} à échéance » (échéance du jour ou dépassée) + « · {b} en attente d'une autre tâche » · « Faites ({n}) », le même nombre que l'en-tête ; les activités closes dans l'ERP : « {a} activités faites dans Mes activités » |
+| Toute la journée | « Visite — {nom} » · « Pose — {reference} » · « Intervention — {reference} » ; chacune « Ouvrir » ; prévue un jour passé et pas finie : « en retard, prévue le {JJ/MM} » au lieu de « Toute la journée » |
 | Prévu | « Suivi des relances : {nb} » ; repli « {n} activités ERP » ; bloc à heure « {HH:MM} » ; rendez-vous externe « {HH:MM}–{HH:MM} {titre} » + puce « {agenda} », sans case ni geste (lecture seule) |
 | Ligne proposée | puce « Aujourd'hui » à droite de chaque ligne (la garde seule ; le mot seul, sans icône ni « + » ; nom lu « Mettre « {titre} » aujourd'hui », R3-151) ; sous l'en-tête : « En tête : {raison de la 1re ligne}. » (prochaine action d'un projet de priorité haute : « En tête : priorité haute. ») |
 | Bureau (≥ 1024 px) | ligne « Ajouter une tâche · n » sous la progression ; elle reste là dans tous les états, journée vide et chargement compris (c'est le « + » du bureau) ; colonnes « Mes projets » · la liste · « Agenda » du jour |
 | Proposé | bouton à contour « Garder ces {n} » (n = 1 : « Garder celle-ci ») ; « Voir tout ({reste}) » / « Masquer » ; « Voir toutes les tâches de mes projets ({reste}) » / « Masquer », déplié par projet : « ● {projet} », « Sans projet », une tâche prévue plus tard dit « prévue {jour} » ; objectif déjà couvert et rien qui presse : « Objectif couvert par ce que tu as gardé. » |
-| Raison de chaque ligne de Proposé (`RaisonPropose`) | `retard` « prévue hier » (sinon « prévue {jour passé} ») · `echeance_passee` « échéance dépassée le {jj/mm} » · `echeance_proche` « échéance {jour} » · `prochaine_action` « prochaine action de {projet} » (sans projet : « sans projet ») · `action_suivante` « suite de {projet} » |
+| Raison de chaque ligne de Proposé (`RaisonPropose`) | `retard` « prévue hier » (sinon « prévue {jour passé} » ; échéance elle aussi passée : « échéance dépassée le {jj/mm} ») · `echeance_passee` « échéance dépassée le {jj/mm} » · `echeance_proche` « échéance {jour} » · `prochaine_action` « prochaine action de {projet} » (sans projet : « sans projet ») · `action_suivante` « suite de {projet} » |
 | Proposé après Alléger | en-tête replié « Proposé pour aujourd'hui · revient demain » |
 | Après « Garder ces N » | invite « Touche ★ pour ton essentiel » (focus sur Prévu) |
-| À revoir | lot « Tout pour plus tard » ; motifs : `reportee_3_fois` « reportée 3 fois » · `retard_ancien` « prévue le {jj/mm} » ou « échéance dépassée le {jj/mm} » · `activite_passee` « activité ERP du {jj/mm} » |
+| À revoir | lot « Tout pour plus tard » ; « Tout choisir » sélectionne ses tâches, la barre offre « Quand » · « Plus tard » · « Abandonner » · « Supprimer » (TT-80), avec « Les activités ERP n'entrent pas dans la sélection. » s'il y en a ; motifs : `reportee_3_fois` « reportée 3 fois » · `retard_ancien` « prévue le {jj/mm} » ou « échéance dépassée le {jj/mm} » · `activite_passee` « activité ERP du {jj/mm} » |
 | Actions d'une ligne À revoir | Aujourd'hui · Choisir un jour · Plus tard · Abandonner · Découper en sous-tâches (reportée 3 fois) |
-| En attente | « En attente de : {texte} » ; tâche : puce « attend : {titre} » |
+| En attente | « En attente de : {texte} » ; le jour de la relance venu « relancer {qui} » ; tâche : puce « attend : {titre} » |
 | Activité ERP | puce « Activité ERP » ; « Ouvrir » ; case seulement si `peut_cloturer` ; appui long : « Lier une tâche » |
 | Copilote de section | Proposé : « Planifier avec le Copilote » · À revoir : « Revoir avec le Copilote » |
 | Brouillon gardé (navigateur) | carte « Ta saisie de tout à l'heure t'attend. » [Reprendre] (masquée tant que la saisie est ouverte, R3-022) |
 | Ailleurs dans l'ERP (déplié) | une ligne par famille SERVIE et non nulle, « {famille} {n} › » : « Chantiers » · « Tickets » · « Demandes d'achat à commander » · « Leads chauds » · « Rappels » · « Devis expirant » · « Relances » · « Mentions » ; famille absente de la réponse ou à 0 : pas de ligne ; toutes à 0 : « Rien à signaler. » |
-| Modes Réorganiser · Sélectionner | bandeau « Réorganiser » / « Sélectionner » + « OK » (sortie du mode) ; lot : « Quand » · « Terminer » ; un déplacement que le serveur refuse (Alt+↑/↓, ▲ ▼) remet la ligne à sa place et dit « Impossible de déplacer cette tâche ici. » (R3-026) ; une ligne À HEURE ne se déplace pas au rang (le serveur la range par son heure) : rien ne part, toast « Rangée par son heure : change l'heure pour la déplacer. » ; une ligne sans heure n'a pour voisines que les lignes sans heure (R4-10) |
+| Modes Réorganiser · Sélectionner | bandeau « Réorganiser » / « Sélectionner » + « OK » (sortie du mode) ; lot : « Quand » · « Terminer » sur Aujourd'hui, « Déplacer » · « Quand » · « Terminer » sur À trier et un projet, avec « Tout choisir » à côté d'« OK » ; un déplacement que le serveur refuse (Alt+↑/↓, ▲ ▼) remet la ligne à sa place et dit « Impossible de déplacer cette tâche ici. » (R3-026) ; une ligne À HEURE ne se déplace pas au rang (le serveur la range par son heure) : rien ne part, toast « Rangée par son heure : change l'heure pour la déplacer. » ; une ligne sans heure n'a pour voisines que les lignes sans heure (R4-10) |
 | En faire mon accueil | toast « L'icône ouvrira Aujourd'hui » |
 | Actions d'une ligne (menu ⋯ et appui long, tous les écrans) | Reporter à {jour} · Choisir un jour · Plus tard · Changer de projet… · Essentielle / Plus essentielle · En attente de… · Priorité · Supprimer ; activité ERP : Lier une tâche |
 | Appui long au doigt (iPhone, R3-063) | une feuille du bas titrée du nom de la tâche, avec les MÊMES actions que le menu ⋯ ; au bureau le menu ⋯ ne change pas |
 | Report depuis une ligne d'Aujourd'hui (R3-021) | la ligne reste à sa place avec la pastille « → ven. 20 » (« → Sans jour ») ; si son échéance EST aujourd'hui, elle reste dans la journée et le toast le dit : « Prévue {jour} — l'échéance reste aujourd'hui » avec le bouton « Repousser l'échéance » à la place d'« Annuler » (il met l'échéance au jour choisi) ; sans jour (« Plus tard », « Sans jour ») : « {geste} — l'échéance reste aujourd'hui · Annuler » |
 | Touche de tâche sur une activité ERP (R3-028) | `d`, `e`, `h`, `m`, `x`, `*` : toast « Une activité ERP s'ouvre dans l'ERP » · « Ouvrir » (l'adresse de l'activité, sinon « Mes activités » de l'ERP, R4-10) |
-| Feuilles de ces actions | « Changer de projet » (sélecteur de projet ; R2-063 : « Déplacer » se lisait « dans le temps ») · « En attente de… » : champ « De qui ou de quoi ? » [En attente] · « Priorité » : Haute · Moyenne · Basse · Aucune · « Supprimer » : « Supprimer « {titre} » ? » [Supprimer] |
+| Feuilles de ces actions | « Changer de projet » (sélecteur de projet ; R2-063 : « Déplacer » se lisait « dans le temps ») · « En attente de… » : champ « De qui ou de quoi ? », puis « Quand relancer ? » [Dans 3 jours] ou une date, [En attente] · « Priorité » : Haute · Moyenne · Basse · Aucune · « Supprimer » : « Supprimer « {titre} » ? » [Supprimer] |
 
 États :
 
@@ -147,6 +147,8 @@ référence données/API.
 |---|---|
 | Aucun projet, aucune tâche | « Colle ou dicte tes listes : je les range par projet. » · **Coller mes listes** |
 | Rien de gardé, des tâches À trier | « Rien de prévu aujourd'hui. {n} tâches attendent dans À trier. » · Trier |
+| Aucune tâche, mais un rendez-vous ou une obligation | « Aucune tâche prévue aujourd'hui. » au-dessus ; aucune astuce sur des lignes absentes |
+| Recherche : plus de 25 tâches trouvées | « Seulement les 25 premières tâches trouvées : précise ta recherche. » |
 | Rafraîchissement en échec | bandeau « Pas à jour · {HH:MM} » [Réessayer] ({HH:MM} = dernière mise à jour réussie ; la liste reste) |
 | Hors ligne | « Hors ligne · dernière synchro à {HH:MM} » ; envois en file : « En attente d'envoi ({n}) » ; geste grisé touché : « Possible une fois connecté » |
 | Envoi en cours (R3-030) | section « Envoi en cours » : les tâches d'aujourd'hui qui partent de la saisie, grisées « envoi… », à l'écran dès le toucher ; la vraie ligne prend leur place au retour du serveur ; un échec ou la mise en file les retire (« En attente d'envoi » reste la section des envois hors ligne) |
@@ -155,9 +157,10 @@ référence données/API.
 | Tronqué | « Plus de 200 lignes : affine avec la recherche. » |
 | Conflit (A16-N8) | « Modifiée sur ton autre appareil à {HH:MM} » [Garder la mienne] [Prendre l'autre] |
 | Copiée ailleurs, relue | rien (la ligne se met à jour au retour sur l'écran) |
+| Geste parti d'un écran périmé | « Déjà faite sur un autre écran. » · « Déjà abandonnée sur un autre écran. » · « Supprimée sur un autre écran. », dit une fois, la ligne se relit ; une ligne modifiée ailleurs : « Cette tâche a changé : rien n'a été modifié. » |
 
 Explications des lignes HORS Proposé (au toucher ; Proposé dit sa raison, ci-dessus), faits joints par « · » : « échéance aujourd'hui », «
-échéance dépassée le {jj/mm} », « activité ERP du jour », « échéance {jour} ({n} jour(s) travaillé(s)) », « échéance
+échéance dépassée le {jj/mm} », « activité ERP du jour », « prévue hier » / « prévue {jour passé} » (activité ERP en retard), « échéance {jour} ({n} jour(s) travaillé(s)) », « échéance
 {jj/mm/aaaa} », « projet de la semaine {projet} », « projet prioritaire {projet} », « priorité haute », « priorité
 moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour passé} », « reportée 3 fois », « en attente de :
 {texte} », « dans {projet} », « sans projet ».
@@ -175,12 +178,14 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Aperçu (titre) | Aperçu de ta liste |
 | Projet de chaque collage | en-tête sur une ligne « Nouveau projet : {nom} », « Projet : {nom} » ou « Sans projet », puis « {n} tâches · En faire une tâche » (sans « En faire une tâche » pour « Sans projet »), et la priorité du nouveau projet en puce « {niveau} ⌄ » (un toucher ouvre Haute · Moyenne · Basse ; Moyenne par défaut) ; bouton « Changer » (nom lu « Changer le projet : {nom} » ; absent quand « En faire une tâche » est choisi) : ouvre le sélecteur de projet (un existant, « Sans projet » ou un nouveau), le choix vaut pour les lignes qui recevaient le projet du groupe, jamais pour une ligne qui nomme le sien (R3-043) |
 | Nom proche d'un projet existant (R4-26) | sous l'en-tête d'un nouveau projet dont le nom ressemble à un projet ouvert (servi `ressemble_a`) : « Ressemble à « {nom} » · Utiliser » (« Utiliser « {nom} » » à la lecture d'écran) ; « Utiliser » range le groupe dans ce projet (l'en-tête devient « Projet : {nom} ») ; sans geste, c'est un nouveau projet — jamais de fusion silencieuse |
-| Liste collée d'un coup | le champ se replie : la feuille montre l'aperçu seul, en grand ; « Coller encore » rouvre le champ ; au bureau la saisie reste EN PLACE sous « Ajouter une tâche » (plus de boîte centrée sur voile ; la liste défile dans 70 % de la hauteur de l'écran), titre « Aperçu de ta liste » visible (R3-044, R3-094) |
+| Liste collée d'un coup | le champ se replie : la feuille montre l'aperçu seul, en grand ; « Coller encore » rouvre le champ, Entrée y AJOUTE la phrase à l'aperçu (seul « Créer {n} tâches » crée) ; une liste reprise un autre jour garde les jours lus à la frappe ; au bureau la saisie reste EN PLACE sous « Ajouter une tâche » (plus de boîte centrée sur voile ; la liste défile dans 70 % de la hauteur de l'écran), titre « Aperçu de ta liste » visible (R3-044, R3-094) |
 | Par ligne | case ; titre modifiable ; puces ; « Déjà faite » (décochée) ; « Déjà dans « {projet} » » / « Déjà dans tes tâches » (décochée) ; « En double dans cette liste » (décochée) ; points de check-list en retrait ; « En faire des sous-tâches » |
-| Boutons | **Créer {n} tâches** (« Créer 1 tâche ») · Coller encore · Ranger avec le Copilote (si disponible) |
+| Gestes de lot (TT-107, dès 2 lignes) | sous le titre : « Tout décocher » / « Tout cocher » ; avec des lignes dont le jour ou l'échéance est passé : « {n} lignes portent une date passée. » (« 1 ligne porte une date passée. ») et « Laisser les {n} anciennes » (« Laisser l'ancienne »), puis « Les remettre » (ne recoche que ce que le geste a décoché) ; aucune ligne n'est décochée sans ce geste |
+| Boutons | **Créer {n} tâches** (« Créer 1 tâche ») · Coller encore · Abandonner la liste (jette le brouillon et ferme ; fermer seul le garde) · Ranger avec le Copilote (si disponible) |
 | Vide | « Aucune ligne lisible. » |
 | Une phrase déjà là | sous le champ : « Déjà dans ta liste » (une tâche ouverte identique) · « Déjà faite » ; bouton « Ajouter quand même » (l'envoie) — jamais « Aucune ligne lisible. » |
-| Hors ligne | « Hors ligne : elle partira dès le retour du réseau. » (sous le champ, tant que le réseau manque ; « Ajouter » met la phrase dans la file, toast §2.15) |
+| Hors ligne | « Hors ligne : elle partira dès le retour du réseau. Une date écrite dans la phrase sera lue à ce moment-là. » (sous le champ, tant que le réseau manque ; « Ajouter » met la phrase dans la file, toast §2.15) |
+| Partage du téléphone (Android, TT-82) | « TAQINOR » dans la feuille de partage ouvre À trier, la saisie remplie (titre 280 au plus ; texte et adresse en note, 2 000 au plus) : « Note : {début} · Retirer la note » ; rien n'est créé sans « Ajouter » ; une phrase en cours est mise de côté et revient ensuite |
 | Ouverte depuis un écran | le contexte de l'écran est posé : puce « {projet} » avec un point de SA couleur (Un projet, × pour la retirer ; elle s'efface quand un `#projet` est lu dans la phrase, qui l'emporte, R3-045), « Quand » au jour de l'agenda |
 | Rangées par le Copilote | repère « Rangée par le Copilote » ; « Non rangée » pour une ligne omise |
 | Révélations de geste (une fois) | « Tape #nom pour ranger dans un projet, même un nouveau. » · « Mets un mot entre guillemets pour qu'il ne soit pas lu comme une date. » |
@@ -196,22 +201,24 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | En-tête | × · un seul titre (celui de la tâche) · ☆ / ★ Essentielle · ⋯ (Abandonner · Supprimer — les mêmes gestes que dans Plus) |
 | Champs visibles | en puces, un toucher ouvre le champ sous la puce : Quand je la fais · Échéance · Projet · Priorité (une puce sans valeur reste vide ; une erreur se lit sous le champ) ; puis Notes (invite « Ajouter une note… », R2-045) et Check-list (« Ajouter un point », compte « {faits}/{n} ») en blocs titrés |
 | Échéance (champ, R2-042) | raccourcis « Choisir l'échéance » : Demain · Vendredi (le prochain) · Fin de mois · Aucune (seulement si une échéance est posée), puis le champ date « Choisir un jour » (écrit à la sortie ou à Entrée, une date entière seulement) ; date partielle ou format refusé par le serveur : « Date incomplète. » sous le champ |
-| Plus | replié, avec l'indice « Répéter, durée, étiquettes, en attente de… » : Heure · Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Lié à · Confidentielle · Sous-tâches (champ « Découper en sous-tâches ») |
-| En attente de… | « Quelqu'un ou quelque chose » (champ « De qui ou de quoi ? ») · « Une autre tâche » |
-| Pied | Reporter à {jour} · **✓ Fait** (vert) ; Abandonner · Supprimer sont dans Plus et dans le ⋯ de l'en-tête ; Supprimer demande « Supprimer « {titre} » ? » [Supprimer « {titre} »] [Annuler], avec ses sous-tâches : « 1 sous-tâche sera supprimée aussi. » / « {n} sous-tâches seront supprimées aussi. » |
+| Plus | replié, avec l'indice « Répéter, durée, étiquettes, en attente de… » (F5 : un rappel en attente prend la place de l'indice : « Rappel 14:15 », un autre jour « Rappel ven. 20 08:00 », « (+{n}) » s'il y en a d'autres) : Heure · Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Confidentielle · Sous-tâches (champ « Découper en sous-tâches ») |
+| En attente de… | « Quelqu'un ou quelque chose » (champ « De qui ou de quoi ? », puis « Quand relancer ? » [Dans 3 jours] ou une date) · « Une autre tâche » |
+| Pied | Reporter à {jour} · **✓ Fait** (vert) ; une tâche faite : « Rouvrir » seul, sans Reporter ; Abandonner · Supprimer sont dans Plus et dans le ⋯ de l'en-tête ; Supprimer demande « Supprimer « {titre} » ? » [Supprimer « {titre} »] [Annuler], avec ses sous-tâches : « 1 sous-tâche sera supprimée aussi. » / « {n} sous-tâches seront supprimées aussi. » |
 | Priorité (champ) | Haute · Moyenne · Basse (même ordre partout) |
 | Découper en sous-tâches | champ « Découper en sous-tâches » (une sous-tâche par ligne ; « Découper en sous-tâches » d'À revoir ouvre la fiche dessus) |
 | Aide repliée | « Confier à quelqu'un : crée une activité dans l'ERP, sur la fiche concernée. » |
 | Sélecteur Quand (la feuille s'appelle « Quand ? », R3-067) | Aujourd'hui · Demain · Ce soir · Reporter à {jour} (une seule tuile « Demain » quand le prochain jour travaillé EST demain) · La semaine prochaine (le lundi suivant, jour écrit dessous ; pas de tuile si « Demain » ou « Reporter à » disent déjà ce lundi) · Calendrier… (le champ date garde son nom « Choisir un jour ») · Plus tard · Sans jour |
 | Heure | « Heure » ; à l'agenda, bloc sans durée : « durée non estimée » |
-| Rappel | « Le jour même » / « La veille » / « Choisir » + heure ; ancré (R2-046) : sur le jour prévu « Le jour prévu à {HH:MM} » (décalage 0) ou « {n} jour(s) avant le jour prévu à {HH:MM} » ; sur l'échéance « Le jour même à {HH:MM} » (décalage 0) ou « {n} jour(s) avant l'échéance à {HH:MM} » — jamais « 0 jour avant » ; tâche sans jour ni échéance (R4-24) : ni « Le jour même » ni « La veille », « Cette tâche n'a pas de jour : choisis la date du rappel. » [Poser le jour] (ouvre « Quand je la fais ») + le champ « Jour du rappel » ; « Poser le rappel » sans jour : « Choisis le jour du rappel. » sous le champ, rien n'est envoyé ; un refus du serveur (jour hors bornes, moment passé, heure illisible, plafond de rappels, tâche close) se dit en alerte sous l'heure du rappel, sans toast (R4 couture : `poserRappel` porte `erreurSousLeChamp`) |
+| Rappel | « Le jour même » / « La veille » / « Choisir » + heure ; heure proposée 09:00, ou la prochaine heure pleine (heure de Casablanca) quand le jour visé est aujourd'hui et que 9 h est passée ; ancré (R2-046) : sur le jour prévu « Le jour prévu à {HH:MM} » (décalage 0) ou « {n} jour(s) avant le jour prévu à {HH:MM} » ; sur l'échéance « Le jour même à {HH:MM} » (décalage 0) ou « {n} jour(s) avant l'échéance à {HH:MM} » — jamais « 0 jour avant » ; tâche sans jour ni échéance (R4-24) : ni « Le jour même » ni « La veille », « Cette tâche n'a pas de jour : choisis la date du rappel. » [Poser le jour] (ouvre « Quand je la fais ») + le champ « Jour du rappel » ; « Poser le rappel » sans jour : « Choisis le jour du rappel. » sous le champ, rien n'est envoyé ; un refus du serveur (jour hors bornes, moment passé, heure illisible, plafond de rappels, tâche close) se dit en alerte sous l'heure du rappel, sans toast (R4 couture : `poserRappel` porte `erreurSousLeChamp`) ; sous chaque rappel posé (TT-71) la case « Insister » · « toutes les 10 min, 3 fois au plus » ; cochée, les trois font UNE ligne « {jour} {HH:MM}, insiste jusqu'à {HH:MM} » et comptent pour un dans « (+{n}) » |
 | Question du premier rappel (A17-T4) | « Montrer le titre sur l'écran verrouillé ? » [Oui] [Non] ; sous la question : « Sans réponse, l'écran verrouillé n'affiche que des nombres. » |
 | Répéter (`libelle_regle`) | « chaque jour » · « tous les {n} jours » · « chaque jour travaillé » · « chaque lundi » · « chaque lundi et jeudi » · « toutes les {n} semaines le lundi » · « chaque mois le {j} » · « chaque fin de mois » · « chaque premier vendredi du mois » · « chaque dernier vendredi du mois » · « tous les {n} mois » · « chaque année le {jj/mm} » ; suffixe « après fait » ; « jusqu'au {jj/mm/aaaa} » |
 | Actions de répétition | Sauter cette fois · Arrêter de répéter · Appliquer à celle-ci aussi |
 | Puce de routine | « routine » |
-| Lien ERP | « Lié à : {libellé} » ; `archive` « Élément archivé » · `introuvable` « Élément introuvable » · `inaccessible` « Hors de ta portée » · `efface` « Lead effacé » |
+| Lien ERP | en haut de la fiche, sous le titre : « Lié à : {libellé} » ; `archive` « Élément archivé » · `introuvable` « Élément introuvable ou hors de ta portée » (une seule phrase : elle ne dit pas lequel des deux) · `inaccessible` « Hors de ta portée » · `efface` « Lead effacé » · sous le lien, si la fiche et les droits le permettent (TT-76) : « Appeler » · « WhatsApp » · « Itinéraire », puis « Noter l'appel » après un appel ; « Ne plus contacter : cette personne l'a demandé. » |
+| Close par l'ERP (TT-74) | « Close par l'ERP : {raison} » (devis accepté · devis refusé · devis expiré · chantier annulé), sous les puces ; bouton principal « Rouvrir » |
+| Abandonnée (F9) | sous les puces : « Abandonnée le {jour} » (« Abandonnée aujourd'hui ») ; bouton principal « Reprendre » (le geste de « Rouvrir »), ni « Reporter à » ni « Abandonner » |
 | Repère Copilote | « Ajoutée par le Copilote » |
-| Avertissements | `prevue_apres_echeance` « Prévue après l'échéance. » · `jour_non_travaille` « {jour} n'est pas un jour travaillé. » · `hors_fenetre` « Hors des heures de travail : il sonnera quand même à {HH:MM}. » · `echeance_aujourdhui` « L'échéance reste aujourd'hui. » (R3-002) |
+| Avertissements | `prevue_apres_echeance` « Prévue après l'échéance. » · `jour_non_travaille` « {jour} n'est pas un jour travaillé. » · `hors_fenetre` « Hors des heures de travail : il sonnera quand même à {HH:MM}. » · `rappel_passe` « Rappel annulé : son heure est passée. » · `echeance_aujourdhui` « L'échéance reste aujourd'hui. » (R3-002) |
 
 ### 2.5 À trier
 
@@ -253,7 +260,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Planifier — étape 1 | « Priorité : Haute · Moyenne · Basse » ; « Ce sera fini quand… » |
 | Planifier — étape 2 | « Échéance : 1 semaine · 2 semaines · 1 mois · 6 semaines · 3 mois · Choisir » |
 | Planifier — étape 3 | « Premières actions » ; par action « Aujourd'hui · Demain · Sans jour » (R4-27 : la phrase est lue comme dans la saisie — « … demain » choisit Demain, « … samedi » ajoute la puce « sam. 21 », choisie, et le mot quitte le titre ; un autre « Quand » la retire) ; « Planifier avec le Copilote » |
-| Planifier — Plus | Étapes (aide : « Une ligne par étape ; ses tâches dessous, en retrait ou avec un tiret. » ; aperçu : « 3 étapes · 0 tâche ») · Jalons · « Si ça échoue, ce sera sans doute parce que… » (« En faire une tâche ») |
+| Planifier — Plus | Étapes (aide : « Une ligne par étape ; ses tâches dessous, en retrait ou avec un tiret. » ; aperçu : « 3 étapes · 0 tâche » ; une date écrite dans une tâche est lue comme dans la saisie, quitte le titre et suit la tâche : « Assurer le local · échéance lun. 11 ») · Jalons · « Si ça échoue, ce sera sans doute parce que… » (« En faire une tâche ») |
 | Boutons du rituel | Suivant · Passer · **Terminer** |
 | Décaler | « +1 semaine · −1 semaine · Choisir » ; « {n} dates changent. » ; **Appliquer** |
 | Pause | « Mettre en pause « {nom} » ? Ses {k} tâches datées sortent d'Aujourd'hui jusqu'à la reprise. » |
@@ -294,7 +301,7 @@ Santé (`sante[].phrase`) :
 
 Vues « Jour · Semaine · Mois · À venir » ; « ← Aujourd'hui → » ; bande « Toute la journée » ; volet « À placer ({n}) »
 (vide : « Tout est placé ») ; le volet porte « Mes projets » (« ● {projet} ») en vue Jour comme en vue Semaine (le même
-nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » ; iPhone : bloc → « Déplacer »
+nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » (une fois par groupe ; un bouton qui liste « {HH:MM} – {HH:MM} · {titre} », toucher : la fiche) ; passage de minuit : le lendemain, « Toute la journée » dit « {titre} · jusqu'à {HH:MM} » (tâche ou rendez-vous ; son titre seul s'il dure encore ce jour-là), jamais compté deux fois ; iPhone : bloc → « Déplacer »
 → créneau (une tâche de « À placer » choisie : bandeau collant en haut de la grille « Pose « {titre} » : touche un créneau »
 [Annuler] ; en mode placer, toucher un bloc déjà posé le déplace, nom lu « Déplacer {titre} · {plage} » ; un bloc posé choisi :
 « Touche un créneau pour déplacer {titre} » + « Annuler le déplacement », R3-132) ; ERP « Ouvrir dans le Calendrier » ; jour « Jour non travaillé » / « Férié » ; vide « Rien ce jour-là » ;
@@ -304,7 +311,8 @@ lecture seule, puce « {libellé de l'agenda} », journée entière dans « Tout
 R2-112) ; ⋯ → « Planifier ma semaine » · « Mes agendas » (§2.20) ; échec : bandeau §2.20 ;
 aucun agenda : « Ajoute ton agenda pour voir tes rendez-vous ici. » [Mes agendas]. Lecture en échec : bandeau
 « Pas à jour · {HH:MM} » [Réessayer] (§2.2) ; au premier échec, rien n'étant encore lu, « Pas à jour » seul, sans grille.
-Volet « À placer » : trois groupes « Aujourd'hui ({n}) » · « À revoir ({n}) » · « Mes projets ({n}) » (puis « ● {projet} ({n})
+Volet « À placer » : trois groupes « Aujourd'hui ({n}) » · « À revoir ({n}) » · « Mes projets ({n}) » (« À revoir » porte aussi
+toute tâche à faire dont le jour prévu est passé, dite « prévue {jour} » ; « Tout est placé » ne se lit que s'il n'en reste aucune) (puis « ● {projet} ({n})
 », chaque tâche avec sa durée « 30 min », « 1 h ») — au bureau, en tête, « Sans heure ({n}) » (les tâches sans heure d'un
 autre jour que le jour courant, R2-110) ; aides « Touche un créneau pour {titre} » (Jour) et, au pied, « Glisse une
 tâche sur un créneau pour lui donner une heure. » au bureau, « Touche une tâche, puis un créneau. » sur iPhone (R2-105) ;
@@ -328,18 +336,21 @@ squelette tant que le jour n'est pas lu) ; un week-end où il a travaillé « {n
 entière au bureau) ; sinon « Jour non travaillé » · « Férié ». Rangée « Toute la journée » : par jour, deux puces au plus
 (l'ERP, les rendez-vous de journée entière, les tâches sans heure, puis « {titre} · échéance » pour une tâche dont c'est
 l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : ouvre le jour). Mois : la case du jour ajoute
-« · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ».
+« · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ». Un jour « Férié » qui porte des tâches les montre
+(au bureau sous le mot « Férié » ; sur iPhone ses points, la case restant grisée).
+
+Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 
 ### 2.9 Bilan du soir (et d'hier jusqu'à midi)
 
 | Élément | Texte |
 |---|---|
 | Titre | Bilan du soir ; le lendemain matin : « Bilan d'hier » |
-| Première ligne | « {faites} sur {objectif} » (§4.3) |
+| Première ligne | « {faites} faite(s) · objectif {objectif} » (§4.3) |
 | Seconde ligne | — (R3-001 : « {pt} des {pl} gardées » n'est plus rendu) ; détail « {c} micro-tâches comptées sur {t} » · « {n} sous-tâches faites (non comptées) » · « {n} routines faites (à part) » |
-| Par reste | Reporter à {jour} · Choisir un jour · Plus tard · Abandonner ; une tâche dont l'échéance est le jour du bilan porte la mention « échéance aujourd'hui » (reportée, son échéance ne change pas, R3-021) |
+| Par reste | Reporter à {jour} · Choisir un jour · Plus tard · Abandonner ; une tâche à échéance porte « échéance aujourd'hui » ou « échéance dépassée le {jj/mm} », lue contre le vrai jour, pas celui du bilan (reportée, son échéance ne change pas, R3-021) |
 | Reportée 3 fois (`a_trancher`) | puce « À revoir : reportée 3 fois » ; « Sans choix, elle reste à sa place. » |
-| Bouton de lot | **Tout reporter à {jour}** (prochain jour travaillé : « Tout reporter à mer. 25 ») |
+| Bouton de lot | **Tout reporter à {jour}** (prochain jour travaillé : « Tout reporter à mer. 25 ») ; après le toucher, tant que chaque reste est sur « Reporter » : « {n} à reporter à {jour} : « Valider » l'applique. » |
 | Constat | UN au plus (§4.4) |
 | Réflexion | « Un mot sur ta journée (facultatif) » ; chaque frappe est gardée sur l'appareil (par compte et par jour de bilan) : fermer la feuille sans valider puis la rouvrir le même soir le retrouve ; « Valider » l'efface |
 | Activités | « À clore dans l'ERP ({n}) » |
@@ -373,13 +384,15 @@ compter de report ; Proposé revient demain. Les tâches à échéance aujourd'h
 
 ### 2.12 Recherche
 
-Champ « Chercher dans mes tâches » ; résultats en deux groupes « Ouvertes ({n}) » puis « Faites ({n}) » ; visibles « Ajoutées récemment · Faites cette semaine · Faites aussi · Projet ▾ · Priorité haute » ; « Ajoutées récemment » (R3-093) = les 10 dernières tâches OUVERTES, la dernière notée en haut (la ligne ne porte pas sa date de création : aucune fenêtre de jours n'est annoncée) ; « Faites cette semaine » (R2-124, `?periode=faites_semaine`, deux touchers depuis Aujourd'hui : la loupe puis la puce) remplace les deux groupes par un groupe par jour où la tâche a été faite, le plus récent en haut : « Aujourd'hui ({n}) », « Hier ({n}) », « mar. 17 ({n}) », précédés de « {n} faite(s) depuis lundi » (le total servi : tâches et activités ERP closes, la même somme que la Revue et l'Agenda ; chaque activité ERP close prend place dans son jour, après les tâches, lue seule, « Activité ERP ») ; rien : « Rien de fait depuis lundi » ; repliés « Aujourd'hui · À
+Champ « Chercher dans mes tâches » ; résultats en groupes « Ouvertes ({n}) », « Faites ({n}) » puis « Abandonnées ({n}) » (une tâche abandonnée n'est jamais sous « Faites ») ; visibles « Ajoutées récemment · En retard · Faites cette semaine · Faites la semaine dernière · Faites aussi · Projet ▾ · Priorité haute » ; « Ajoutées récemment » (R3-093) = les 10 dernières tâches OUVERTES, la dernière notée en haut (la ligne ne porte pas sa date de création : aucune fenêtre de jours n'est annoncée) ; « Faites cette semaine » (R2-124, `?periode=faites_semaine`, deux touchers depuis Aujourd'hui : la loupe puis la puce) remplace les deux groupes par un groupe par jour où la tâche a été faite, le plus récent en haut : « Aujourd'hui ({n}) », « Hier ({n}) », « mar. 17 ({n}) », précédés de « {n} faite(s) depuis lundi » (le total servi : tâches et activités ERP closes, la même somme que la Revue et l'Agenda ; chaque activité ERP close prend place dans son jour, après les tâches, lue seule, « Activité ERP ») ; rien : « Rien de fait depuis lundi » ; « Faites la semaine dernière » (TT-55) : la même chose du lundi au dimanche d'avant, « {n} faite(s) la semaine dernière », « Rien de fait la semaine dernière » ; replié dans « Plus de filtres » (ouverts d'office quand l'adresse le porte), « Faites depuis 4 semaines » (TT-83, les 28 derniers jours) : la même chose, un jour de plus de 6 jours porte son mois (« ven. 23 oct. (1) »), « {n} faite(s) depuis 4 semaines », « Rien de fait depuis 4 semaines » ; « En retard » (TT-55) : jour prévu ou échéance passés ; repliés « Aujourd'hui · À
 revoir · 7 prochains jours · Sans date · En attente · Plus tard · Avec échéance · Étiquette ▾ », tri, « Enregistrer cette vue »
-(« Nom de la vue ») ; vide « Rien pour « {q} » » (picto loupe au-dessus) ; si les mots seuls ne trouvent rien, une seconde lecture tolère les accents et UNE faute de frappe (mots de 4 lettres au moins) : « Rien de tel pour « {q} » : voici ce qui s'en approche. » (R2-129) ; le curseur est dans le champ à l'ouverture, une croix « Effacer la recherche » à nous, `↓` depuis le champ va au premier résultat puis `j`/`k` (R2-036, R3-093) ; hors ligne : la dernière liste. Bouton des repliés « Plus de
+(« Nom de la vue ») ; les vues enregistrées restent en puces sous les filtres, même repliés ; vide « Rien pour « {q} » » (picto loupe au-dessus) ; si les mots seuls ne trouvent rien, une seconde lecture tolère les accents et UNE faute de frappe (mots de 4 lettres au moins) : « Rien de tel pour « {q} » : voici ce qui s'en approche. » (R2-129) ; le curseur est dans le champ à l'ouverture, une croix « Effacer la recherche » à nous, `↓` depuis le champ va au premier résultat puis `j`/`k` (R2-036, R3-093) ; hors ligne : la dernière liste. Bouton des repliés « Plus de
 filtres » ; filtres sans mot et rien trouvé : « Rien pour ces filtres » ; le filtre « Étiquette » n'apparaît que si des
-étiquettes sont servies. Chaque résultat porte son statut en tête de méta : son jour, sinon « Plus tard » ou
+étiquettes sont servies. Chaque vue porte un « ⋯ » (TT-118, nom lu « Modifier « {nom} » ») : « Renommer » (champ « Nouveau nom de « {nom} » », [Renommer] [Fermer], le refus du serveur sous le champ) · « Supprimer » (sans confirmation) ; toasts « Renommée » / « Supprimée » · Annuler. Même menu sur chaque étiquette de la fiche (« Plus » → Étiquettes). Chaque résultat porte son statut en tête de méta : son jour, sinon « Plus tard » ou
 « À trier » (ni jour, ni « Plus tard », ni projet), puis « Suggéré par l'ERP » ; les mots cherchés sont en gras dans le
 titre (casse et accents ignorés). La loupe est dans le champ.
+
+« En attente » (replié, TT-78) : toutes les tâches en attente, même sans mot cherché, une section par personne « {nom} ({n}) » (casse et accents ignorés, ordre alphabétique), puis « Après une autre tâche ({n}) » et « Sans nom ({n}) » ; dans une section, le jour prévu le plus proche d'abord ; ces sections remplacent « Ouvertes ».
 
 ### 2.13 Supprimées récemment et derniers gestes
 
@@ -397,7 +410,7 @@ jamais un titre de tâche ni un nom de projet — la liste part aussi vers l'ass
 
 | Geste | Message |
 |---|---|
-| Tâche | « Faite » (récurrente : « Faite · prochaine {jour} ») · « Sautée » · « Rouverte » · « Reçue » · « En attente de : {qui} » · « Modifiée » · « Supprimée » · « Restaurée » (« Restaurée dans À trier ») · « Abandonnée » · « Sans jour » · « Essentielle » · « Plus essentielle » (R3-008) |
+| Tâche | « Faite » (récurrente : « Faite · prochaine {jour} ») · « Sautée » · « Rouverte » · « Reçue » (relance encore à venir : « Reçue · à faire aujourd'hui ») · « En attente de : {qui} » · « Modifiée » · « Supprimée » · « Restaurée » (« Restaurée dans À trier ») · « Abandonnée » · « Sans jour » · « Essentielle » · « Plus essentielle » (R3-008) |
 | Check-list | « Ajoutée » · « Modifiée » · « Retirée » |
 | Lot (`n` = 1 : singulier) | « {n} déplacées » · « {n} priorisées » · « {n} étiquetées » · « {n} faites » · « {n} supprimées » · « {n} gardées sans projet » · « {n} prévues {jour} » · « {n} pour plus tard » |
 | Projet | « Projet créé » · « Projet supprimé » · « Projet terminé » · « Projet rouvert » · « Dates décalées » · « Revue enregistrée » (avec une pause : « Revue : {projet} en pause », R3-008) · « Étape ajoutée » · « Étape modifiée » · « Étape supprimée » |
@@ -423,8 +436,10 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Notifications | « Plan du matin » {HH:MM} / Éteint · « Message de {heure} » {HH:MM} / Éteint (le nom suit l'heure) · « Bilan du soir » {HH:MM} / Éteint · « Revue de la semaine » Auto (dernier jour travaillé) / {jour} / Éteinte · « Heure limite » {HH:MM} — « Après cette heure, plus aucun message. Un rappel que tu as posé sonne toujours. » · « Montrer le titre sur l'écran verrouillé » (éteint) · en pause : « {type} : {ignorees} de suite sans être ouverts » [Réactiver] · « Heures de travail de la société : {debut} à {fin}. Hors de ces heures, un message est sauté, jamais envoyé plus tard. » |
 | L'ERP me suggère | « Devis accepté : préparer le chantier » · « Chantier réceptionné : demander un avis » · « Chantier annulé : comprendre pourquoi » · « Visite validée : préparer le devis » (éteinte) · « Toute la société (administrateur) » · « Afficher mes activités ERP dans Aujourd'hui » |
 | Mes données | « Télécharger mes données » (un fichier JSON) · « Tout effacer » (relit aussitôt la pastille d'À trier, R3-097) ; dialogue « Tout effacer ? Tes tâches, projets, réglages et jetons de cette société sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni tes autres appareils ne sont touchés ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi. Tape EFFACER pour confirmer. » [Tout effacer] [Fermer] |
-| Avancé | « Messages sans délai » — « Le message « Annuler » reste jusqu'à ce que tu le fermes. » · « Rappel avant chaque tâche à heure » Éteint / {n} min · « Projet à l'arrêt après {n} jours travaillés sans rien de fait » (5 à 30) · « Titres dans le calendrier » · « Titres sur la tuile » ; administrateur : coupe-circuit et activation (§2.21) |
+| Avancé | « Messages sans délai » — « Le message « Annuler » reste jusqu'à ce que tu le fermes. » · « Raccourcis clavier » — « Les touches à une lettre, sur cet appareil. Entrée, Échap, flèches et Espace restent. » (TT-95 : allumés par défaut ; coupés, l'aide, le « n » du bouton et l'astuce « Touche n » se taisent) · « Pastille » — « Elle compte tes tâches d'aujourd'hui gardées et pas encore faites. Jamais Proposé ni À trier. » · « Un point au lieu du nombre » — « Sur l'icône de l'app, sur cet appareil. Une notification peut remettre le nombre jusqu'à la prochaine ouverture. » · « Rappel avant chaque tâche à heure » Éteint / {n} min · « Projet à l'arrêt après {n} jours travaillés sans rien de fait » (5 à 30) · « Titres dans le calendrier » · « Titres sur la tuile » ; administrateur : coupe-circuit et activation (§2.21) |
 | Copilote sans clé | les quatre demandes prêtes marchent ; « La conversation libre n'est pas branchée sur ce serveur. Les quatre demandes ci-dessus marchent sans elle. » ; hors ligne : « Le Copilote a besoin du réseau. Ajouter, cocher et reporter marchent hors ligne. » |
+
+Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 
 ### 2.15 Toasts (un seul à la fois, 8 s, en pause au survol ou au focus ; « Messages sans délai » : jusqu'à fermeture)
 
@@ -443,18 +458,18 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Plus tard | « Plus tard · Annuler » ; lot « {n} pour plus tard · Annuler » |
 | Abandonner | « Abandonnée · Annuler » |
 | Supprimer | « Supprimée · Annuler » ; projet « « {projet} » et ses {n} tâches supprimés · Annuler » |
-| Création | « Ajoutée · Annuler » (depuis Aujourd'hui, une tâche du jour : « Ajoutée à Aujourd'hui ») ; liste « {n} tâches créées · Annuler » ; plusieurs envois à la suite (phrases tapées en rafale) : UN seul toast « {n} tâches ajoutées · Annuler » à la fin, qui défait toute la rafale (R3-046) ; rangée « Ajoutée pour {jour} · Annuler » |
+| Création | « Ajoutée · Annuler » (depuis Aujourd'hui, une tâche du jour : « Ajoutée à Aujourd'hui » ; une tâche datée d'un autre jour : « Ajoutée à sam. 2, 10:00 », sans l'heure si elle n'en a pas) ; liste « {n} tâches créées · Annuler » ; plusieurs envois à la suite (phrases tapées en rafale) : UN seul toast « {n} tâches ajoutées · Annuler » à la fin, qui défait toute la rafale (R3-046) ; rangée « Ajoutée pour {jour} · Annuler » |
 | Lier une tâche | « Tâche liée à l'activité · Annuler » |
 | Alléger | « {n} retournées aux projets · Annuler » |
 | Retour d'absence | « {n} remises dans Proposé · Annuler » |
 | Bilan | « Bilan enregistré · Annuler » |
-| Rappel | « Rappel posé {jour} à {HH:MM} · Annuler » ; répété « Rappel dans {durée} · Annuler » |
+| Rappel | « Rappel posé {jour} à {HH:MM} · Annuler » ; répété « Rappel dans {durée} · Annuler » ; « Insister » « Le rappel insiste · Annuler » / « Le rappel n'insiste plus · Annuler » |
 | Annulation | « Annulé. » ; partielle « Annulé, sauf {n} modifiée(s) depuis. » |
 | Préférence dite | « Noté : {phrase de la préférence} · Annuler » |
 | Hors ligne | « Partira dès le retour du réseau » ; op refusée car d'un autre compte : « Une action d'un autre compte a été retirée de la file. » ; op refusée par le serveur, sous l'en-tête : « Non envoyée : {motif} » avec « Abandonner » (3 lignes au plus, puis « et {k} autres » ; k = 1 : « et 1 autre ») ; conflit dont le détail n'est plus sur l'appareil : le motif est « Modifiée sur ton autre appareil » ; geste fait dans une autre société que l'active : le motif est « Faite dans une autre société : elle partira quand tu y reviendras. » |
 | En attente de… | « En attente de : {texte} · Annuler » |
 | Priorité | « Priorité haute » / « moyenne » / « basse » / « aucune » · Annuler |
-| Lot (Sélectionner) | « {n} faites · Annuler » (« 1 faite ») ; « Prévues {jour} · Annuler » ; refus : « {n} tâches refusées » |
+| Lot (Sélectionner) | « {n} faites · Annuler » (« 1 faite ») ; « Prévues {jour} · Annuler » ; refus : « {n} tâches refusées » ; À trier et projet : « {n} déplacées dans « {projet} » », « {n} pour plus tard », « {n} sans jour » (TT-103) ; À revoir : « {n} abandonnées », « {n} supprimées » (TT-80) |
 | À trier | « Gardée sans projet · Annuler » ; « {n} tâches rangées · Annuler » (« 1 tâche rangée ») ; geste refusé : « Cette tâche a changé : elle est restée dans la liste. » |
 | Geste d'une ligne refusé | « Cette tâche a changé : rien n'a été modifié. » (la ligne revient comme avant) |
 | Supprimées récemment | « Restaurée » ; projet « « {projet} » restauré » ; sans son projet : « Restaurée dans À trier » |
@@ -512,7 +527,7 @@ répondu, écarté ou suivi, aucun autre ne s'affiche jusqu'au lendemain, même 
 | `retour` | §4.2 |
 | brouillon (navigateur) | « Ta saisie de tout à l'heure t'attend. » [Reprendre] |
 | `bilan_hier` | « Bilan d'hier pas fait : possible jusqu'à midi. » [Faire le bilan d'hier] [Passer] |
-| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
+| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») ; {n} > {objectif} : « ton objectif du jour : {objectif} tâches » [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
 | `alleger` | « {faites} faite(s) sur {objectif} à {heure} » + « · {x} de trop » quand la charge du jour déborde (R4-05 : le compte VIVANT de la page) [Alléger ma journée] [Pas maintenant] ; rangée compacte (R4-06) ; « Pas maintenant » tient la journée sur l'appareil (R4-03) |
 | `faire_bilan` | « Ta journée se termine. » [Faire le bilan] |
 | `rythme` | la PROPOSITION (§4.2) |
@@ -619,6 +634,7 @@ notifié.
 | revue | « Semaine : {faites} tâches en {jours} jours. La revue t'attend. » | « Fin de semaine : {faites} faites. On passe tes projets en revue ? » | « Revue de la semaine : {projets} projets actifs à passer en revue. » | — |
 | revue · semaine courte | « Semaine courte : on reprend lundi. » | (une seule formulation) | — | — |
 | rappel | « Une tâche à {heure}. » ({n} > 1 : « {n} tâches à {heure}. ») | « Rappel de {heure} : {n} tâche. » | « C'est l'heure : {n} tâche à {heure}. » | « « {titre} » · {heure} » |
+| rappel, quelle heure | l'heure de la TÂCHE, pas celle de l'envoi : en avance, toujours « Une tâche à {heure}. » ; tâche d'un autre jour, ou plusieurs heures, toujours « Rappel de {heure de l'envoi} : {n} tâche. » | | | |
 | test | « Les notifications de Tâches arrivent bien sur cet appareil. » | (une seule formulation) | — | — |
 
 Accords : « 1 prévue », « 1 tâche prévue », « 1 tâche t'attend », « 1 tâche a son échéance » / « 2 tâches ont leur
@@ -664,12 +680,13 @@ retirée sans phrase.
 
 | Mode · cas | Ligne |
 |---|---|
-| `pousser`, atteint | « {faites} sur {objectif} · objectif atteint · essentiel fait » |
-| `pousser`, non atteint | « {faites} sur {objectif} · essentiel {ef} sur {ep} » |
-| `tenir` | « {faites} sur {objectif} (ton rythme : {bas} à {haut}) · essentiel {ef} sur {ep} » |
+| `pousser`, atteint | « {faites} faites · objectif {objectif} · atteint · essentiel fait » |
+| `pousser`, non atteint | « {faites} faites · objectif {objectif} · essentiel {ef} sur {ep} » |
+| `tenir` | « {faites} faites · objectif {objectif} (ton rythme : {bas} à {haut}) · essentiel {ef} sur {ep} » |
 | `libre` | « {faites} faites · essentiel {ef} sur {ep} » |
 
-Aucun essentiel choisi → sans « essentiel… » ; jour court : « (jour court : objectif {objectif}) ». R3-001 (choix
+Aucun essentiel choisi → sans « essentiel… » ; jour court : « (jour court) ». Au bilan le
+nombre visé est dit « objectif » (jamais « sur N », qui se lisait comme le compte de la journée). R3-001 (choix
 C-14) : plus de seconde ligne « {pt} des {pl} gardées » (`bilan.texte_gardees` est toujours vide) ; l'essentiel
 `{ef}`/`{ep}` = les ★ de la section Essentiel servie, comme sur la page.
 
@@ -885,10 +902,11 @@ Sous le texte : interrupteur « Comprendre mon rythme » · lien « Mes données
 ## 7. L'écran « Mon iPhone » (`/taches/reglages/iphone`)
 
 En tête : « Six étapes, à faire une fois. Chacune se replie quand elle est faite. » et « {k} sur 6 » (R3-098). Chaque étape : « Fait » ou « À
-faire » ; pour son jeton : Créer · Copier mon jeton · Régénérer · Révoquer · « Dernier usage : {jour} {HH:MM} » («
+faire » ; pour son jeton : Créer (« Création… », désactivé comme « Régénérer », pendant l'appel) · Copier mon jeton · Régénérer · Révoquer · « Dernier usage : {jour} {HH:MM} » («
 Jamais utilisé »). Régénérer : « Régénérer ? L'ancien cesse de marcher tout de suite. » Copie : « Copié. Il ne sera plus
 affiché : colle-le maintenant. » Perdu : « Perdu ? Régénère-le. » La carte « Mon iPhone » d'Aujourd'hui y mène, 3 jours
 au plus.
+Sous chacun des trois (calendrier, Siri, tuile) : « Si tu changes ton mot de passe, ce lien s'arrête : recrée-le ici. »
 
 **Étape 1 (R2-126, R3-098) — « Mettre Tâches sur l'écran d'accueil ».** Un bloc numéroté et dessiné comme les cinq autres (2 à 6), au-dessus d'elles, « Fait »
 quand l'ERP est ouvert depuis son icône (mode autonome), sinon « À faire » : 1. Dans Safari, touche le bouton Partager.
@@ -928,6 +946,7 @@ cochée disparaît à la mise à jour suivante. » · « Ce lien vaut une clé :
      ici) ; Corps de la requête « JSON » : un champ texte « titre » = « Texte dicté ».
   4. Ajoute l'action « Afficher le résultat ». Touche OK.
   5. Essaie : « Dis Siri, nouvelle tâche », puis « appeler le fournisseur demain 10 h ».
+  6. Pour partager une page ou un message vers Tâches : duplique ce raccourci, enlève « Dicter du texte », mets « Entrée du raccourci » à la place de « Texte dicté » (une adresse de page va dans un champ « notes »), puis « Détails » → « Afficher dans la feuille de partage ».
   Les noms des actions peuvent différer légèrement selon la version d'iOS.
 Notes : « Sans réseau, la dictée est perdue. » · « Pour ranger dans un projet, commence par « projet » et son nom :
 « projet Maison acheter du lait ». »

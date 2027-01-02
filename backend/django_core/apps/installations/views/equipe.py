@@ -78,7 +78,7 @@ class LectureDesEquipes(LectureDuModule):
         user = getattr(request, 'user', None)
         role = getattr(user, 'role', None)
         if role is None or not getattr(user, 'is_authenticated', False) or (
-                lit_seulement_l_etat(user)):
+                user.est_externe or lit_seulement_l_etat(user)):
             return False
         from apps.roles.permissions_registre import OCTROIS_LECTURE
         octroi = OCTROIS_LECTURE.get(('installations', 'InstallationViewSet'), ())

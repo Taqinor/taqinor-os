@@ -1,7 +1,7 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
-  Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Plus, X,
+  Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
 } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
@@ -17,12 +17,15 @@ import {
 import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
 } from '../lib/fiche'
+import { refusPerime, versionVue } from '../lib/versions'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
-  aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
+  ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
+  phraseAbandon, phraseCloseParErp, phraseRappel,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
-import FichePlus from './FichePlus'
+import FichePlus, { AttenteEnTete } from './FichePlus'
+import Joindre from './Joindre'
 import CaseRonde from '../ui/CaseRonde'
 import Etoile from '../ui/Etoile'
 import FeuilleACrans from '../ui/FeuilleACrans'
@@ -50,7 +53,7 @@ const CHAMP_DE_ERREUR = {
   echeance: 'echeance', echeance_heure: 'echeance', titre: 'titre', notes: 'notes', priorite: 'priorite',
   projet_id: 'projet', essentielle: 'essentielle', essentielles: 'essentielle', libelle: 'checklist', etiquettes: 'etiquettes',
   // critique serveur n° 7 — la boucle de blocage sous « En attente de », une règle de répétition refusée sous « Répéter »
-  bloquee_par_id: 'attente', recurrence: 'repeter', estimation_minutes: 'duree',
+  en_attente_de: 'attente', relancer_le: 'attente', bloquee_par_id: 'attente', recurrence: 'repeter', estimation_minutes: 'duree',
   // R4 couture — le refus d'un rappel (jour hors bornes, heure illisible, plafond de 5 par tâche…) se dit sous le champ du rappel
   jour: 'rappel', heure: 'rappel', ancre: 'rappel', decalage_jours: 'rappel', rappel: 'rappel',
 }
@@ -206,6 +209,14 @@ function PuceChamp({ nom, valeur, vide = false, ouvert, onBasculer, idErreur, er
 function CheckList({ tache, onChange, onErreur }) {
   const [nouveau, setNouveau] = useState('')
   const points = tache.elements_checklist ?? []
+  const coupure = useRef(false) // T5 : le message affiché vient d'une coupure, le retour du réseau l'efface
+  const reussi = () => { coupure.current = false; signalerEcrite(); onErreur('checklist', '') }
+  const refuse = (err, message) => { coupure.current = !err?.response; onErreur('checklist', message) }
+  useEffect(() => {
+    const retour = () => { if (coupure.current) { coupure.current = false; onErreur('checklist', '') } }
+    window.addEventListener('online', retour)
+    return () => window.removeEventListener('online', retour)
+  }, [onErreur])
 
   const ajouter = async () => {
     const libelle = nouveau.trim()
@@ -214,21 +225,20 @@ function CheckList({ tache, onChange, onErreur }) {
       const { data } = await ajouterPoint({ tache_id: tache.id, libelle })
       const element = data?.element ?? data
       onChange(element?.id ? [...points, element] : null)
-      signalerEcrite()
+      reussi()
       setNouveau('')
-      onErreur('checklist', '')
     } catch (err) {
-      onErreur('checklist', erreursParChamp(classerErreur(err).champs).checklist || frenchError(err))
+      refuse(err, erreursParChamp(classerErreur(err).champs).checklist || frenchError(err))
     }
   }
   const basculer = async (point, fait) => {
     onChange(points.map((p) => (p.id === point.id ? { ...p, fait } : p)))
     try {
       await modifierPoint(point.id, { fait })
-      signalerEcrite()
+      reussi()
     } catch (err) {
       onChange(points)
-      onErreur('checklist', frenchError(err))
+      refuse(err, frenchError(err))
       throw err
     }
   }
@@ -236,10 +246,10 @@ function CheckList({ tache, onChange, onErreur }) {
     onChange(points.filter((p) => p.id !== point.id))
     try {
       await retirerPoint(point.id)
-      signalerEcrite()
+      reussi()
     } catch (err) {
       onChange(points)
-      onErreur('checklist', frenchError(err))
+      refuse(err, frenchError(err))
     }
   }
 
@@ -270,6 +280,18 @@ function CheckList({ tache, onChange, onErreur }) {
   )
 }
 
+/** TT-47 — l'objet lié, en haut de la fiche ; un lien illisible dit son état et n'ouvre rien. */
+function Lien({ lien }) {
+  if (!lien) return null
+  const message = ETATS_LIEN[lien.etat]
+  return (
+    <p className="fiche-lien">
+      <LienIcone className="i i-16" aria-hidden="true" />
+      {message ? <span>{message}</span> : <a href={lien.url}>{`Lié à : ${lien.libelle}`}</a>}
+    </p>
+  )
+}
+
 function RappelOuvert({ rappel, onRepeter }) {
   return (
     <div className="fiche-rappel" role="group" aria-label="Ce rappel vient de sonner">
@@ -295,6 +317,28 @@ const garderLaPlusRecente = (lue) => (avant) => (
 
 /** TT-44 — le jour servi vaut tant que le départ du compte (aujourd'hui, ou le jour prévu s'il est après) ne change pas. */
 const departReport = (jourPrevu, aujourdhui) => (jourPrevu && jourPrevu > aujourdhui ? jourPrevu : aujourdhui)
+
+/** Le titre ENTIER, quelle que soit sa longueur : le champ grandit avec le texte. Entrée valide, jamais de retour à la ligne. */
+function ChampTitre({ valeur, invalide, onTaper, onQuitter }) {
+  const champ = useRef(null)
+  useLayoutEffect(() => {
+    const ajuster = () => {
+      if (!champ.current) return
+      champ.current.style.height = 'auto'
+      champ.current.style.height = `${champ.current.scrollHeight}px`
+    }
+    ajuster()
+    window.addEventListener('resize', ajuster)
+    return () => window.removeEventListener('resize', ajuster)
+  }, [valeur])
+  return (
+    <textarea
+      ref={champ} rows={1} className="fiche-titre-champ" dir="auto" aria-label="Titre" aria-invalid={invalide || undefined}
+      value={valeur} onChange={(e) => onTaper(e.target.value.replace(/[\r\n]+/g, ' '))} onBlur={onQuitter}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+    />
+  )
+}
 
 export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), section, focus }) {
   // R3-061 — la fiche s'ouvre sur l'aperçu de la ligne (titre, Quand, projet, priorité, ★, version) : lisible et
@@ -418,7 +462,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
           const repli = Object.keys(parChamp).length === 0 ? frenchError(err) : undefined
           setErreurs((e) => ({ ...e, ...parChamp, [champ]: parChamp[champ] ?? repli ?? e[champ] }))
         } else {
-          erreur(champ, frenchError(err))
+          const perime = refusPerime(err) // CONC — close ou supprimée ailleurs : dit ici, et tout se relit
+          erreur(champ, perime ?? frenchError(err))
+          if (perime) { signalerEcrite(); if (classee.statut !== 404) await charger() }
         }
         return null
       } finally {
@@ -456,7 +502,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     if (r) annulable(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
   }
   const reporter = async (jour) => {
-    const r = await ecrire((lock) => planifierTache(id, { jour_prevu: jour, moment: '', heure_debut: null, quelque_jour: false, lock_version: lock }), 'quand')
+    const r = await ecrire((lock) => planifierTache(id, { jour_prevu: jour, moment: '', quelque_jour: false, lock_version: lock }), 'quand')
     if (r) annulable(`Reportée à ${jourNomme(jour, aujourdhui)}`, r.geste)
   }
   const terminer = async () => {
@@ -468,7 +514,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const rouvrir = async () => { await ecrire(() => rouvrirTache(id), 'general') }
   // ⋯ de l'en-tête (textes.md §2.4 « Pied » : Abandonner · Supprimer) — les MÊMES gestes que dans « Plus »
   const abandonner = async () => {
-    const r = await ecrire(() => trancherTache(id, { choix: 'abandonner' }), 'general', undefined, true)
+    const r = await ecrire((lock) => trancherTache(id, { choix: 'abandonner', ...versionVue({ lock_version: lock }) }), 'general', undefined, true)
     if (r) { annulable('Abandonnée', r.data?.geste_id); onFermer?.() }
   }
   const demanderSuppression = () => { setPlusOuvert(true); setSupprimerDemande((n) => n + 1) }
@@ -479,7 +525,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     racineFiche.current?.querySelector('.fiche-champs')?.scrollIntoView?.({ block: 'start' })
   }
   const essentielle = async (suivant) => {
-    await ecrire(() => marquerEssentiel({ tache_id: id, essentielle: suivant }), 'essentielle')
+    await ecrire(() => marquerEssentiel({ tache_id: tache.id, essentielle: suivant }), 'essentielle')
   }
   const choisirProjet = (projetId) => { setOuvert(''); patcher({ projet_id: projetId }, 'projet') }
   const nouveauProjet = async (nom) => {
@@ -511,8 +557,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     try { await modifierReglages({ titres_notifications: oui }) } catch (err) { erreur('general', frenchError(err)) }
   }
 
-  const fait = tache?.statut === 'fait'
+  const closeParErp = phraseCloseParErp(tache?.clos_par_erp)
+  const fait = tache?.statut === 'fait' || Boolean(closeParErp) // TT-74 : fermée par l'ERP, elle se rouvre
+  const abandonnee = tache?.statut === 'annule' && !closeParErp
   const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
+  const rappelPose = phraseRappel(tache?.rappels, aujourdhui)
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
   const points = tache?.elements_checklist ?? []
@@ -653,7 +702,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         {tache ? (
           <div className="fiche-corps">
             {conflit ? <BandeauConflit heure={heureDuConflit(conflit.actuel)} onGarder={garderLaMienne} onPrendre={prendreLautre} /> : null}
-            {rappelEnvoye ? <RappelOuvert rappel={rappelEnvoye} onRepeter={repeter} /> : null}
+            {rappelEnvoye && ['a_faire', 'en_attente'].includes(tache.statut) ? <RappelOuvert rappel={rappelEnvoye} onRepeter={repeter} /> : null}
             {questionTitres ? (
               <div className="fiche-question" role="group" aria-label="Question sur l'écran verrouillé">
                 <p>Montrer le titre sur l'écran verrouillé ?</p>
@@ -666,17 +715,12 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             ) : null}
 
             {/* UN seul titre : celui de la fiche, en grand (la barre de la feuille n'en répète aucun, saisie.css) */}
-            <input
-              type="text"
-              className="fiche-titre-champ"
-              aria-label="Titre"
-              aria-invalid={erreurs.titre ? true : undefined}
-              value={titre}
-              onChange={(e) => taper('titre', e.target.value)}
-              onBlur={() => enregistrerTexte('titre')}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-            />
+            <ChampTitre valeur={titre} invalide={Boolean(erreurs.titre)} onTaper={(texte) => taper('titre', texte)}
+              onQuitter={() => enregistrerTexte('titre')} />
             <Erreur message={erreurs.titre} />
+            <Lien lien={tache.lien} />
+            <AttenteEnTete tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} annulable={annulable} />
+            {tache.lien && <Joindre lien={tache.lien} />}
 
             {/* Quand je la fais · Échéance · Projet · Priorité : des PUCES (ecran-fiche.html) ; un toucher ouvre le champ dessous */}
             <div className="puces fiche-champs">
@@ -738,6 +782,8 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                 />
               </div>
             ) : null}
+            {closeParErp ? <p className="apercu-note">{closeParErp}</p> : null}
+            {abandonnee ? <p className="apercu-note">{phraseAbandon(tache.annule_le, aujourdhui)}</p> : null}
             <Erreur id="fiche-err-quand" message={erreurs.quand} />
             {avertissements.map((a) => <p key={a.code} className="apercu-note">{a.message}</p>)}
 
@@ -786,6 +832,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
               {complete ? <textarea
                 id="fiche-notes"
                 className="saisie-champ fiche-notes"
+                dir="auto"
                 // R2-045 — une invite, un nom lu, et une seule ligne quand c'est vide (le champ grandit avec le texte)
                 placeholder="Ajouter une note…"
                 aria-label="Notes"
@@ -816,9 +863,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             </div>
 
             {/* « Plus » en gras, son indice et son chevron (ecran-fiche.html) ; le nom lu reste « Plus » */}
-            <button type="button" className="fiche-plus-bouton" aria-expanded={plusOuvert} onClick={() => setPlusOuvert((v) => !v)}>
+            <button type="button" className="fiche-plus-bouton" aria-expanded={plusOuvert} aria-describedby={rappelPose ? `rappel-${id}` : undefined} onClick={() => setPlusOuvert((v) => !v)}>
               Plus
-              <span className="indice" aria-hidden="true">Répéter, durée, étiquettes, en attente de…</span>
+              <span id={`rappel-${id}`} className="indice" aria-hidden="true">{rappelPose || 'Répéter, durée, étiquettes, en attente de…'}</span>
               <ChevronDown className="i i-16" aria-hidden="true" />
             </button>
             {plusOuvert && !complete ? <Squelette nom="plus" lignes={4} /> : null}
@@ -849,7 +896,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={abandonner}>Abandonner</DropdownMenuItem>
+                  {abandonnee ? null : <DropdownMenuItem onSelect={abandonner}>Abandonner</DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem destructive onSelect={demanderSuppression}>Supprimer</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -859,14 +906,14 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         ) : null}
         {tache ? (
           <div className="feuille-pied">
-            {jourReport ? (
+            {jourReport && !abandonnee && !fait ? (
               <button type="button" className="bouton second accent" onClick={() => reporter(jourReport)}>
                 {`Reporter à ${jourNomme(jourReport, aujourdhui)}`}
               </button>
             ) : null}
-            <button type="button" className={fait ? 'bouton second large' : 'bouton fait large'} onClick={fait ? rouvrir : terminer}>
-              {fait ? null : <Check className="i i-16" aria-hidden="true" />}
-              {fait ? 'Rouvrir' : 'Fait'}
+            <button type="button" className={fait || abandonnee ? 'bouton second large' : 'bouton fait large'} onClick={fait || abandonnee ? rouvrir : terminer}>
+              {fait || abandonnee ? null : <Check className="i i-16" aria-hidden="true" />}
+              {abandonnee ? 'Reprendre' : fait ? 'Rouvrir' : 'Fait'}
             </button>
           </div>
         ) : null}

@@ -26,6 +26,7 @@ from apps.taches.selectors.base import (
     sections_de,
     taches_de,
 )
+from apps.taches.services.taches import rechercher
 from apps.taches.tests import fabriques
 
 J = datetime.date(2026, 11, 17)  # mardi ; le 18 est férié pour la société A
@@ -159,12 +160,14 @@ class RechercheTests(TestCase):
             sql = str(filtrer_q(taches_de(self.u1), 'reunion').query)
         self.assertIn('f_unaccent', sql)
 
-    def test_sans_f_unaccent_repli_sensible_aux_accents(self):
+    def test_f10_sans_f_unaccent_les_accents_et_la_casse_sont_ignores(self):
+        projet = fabriques.projet(self.u1, nom='Été au Café')
         with mock.patch('apps.stock.selectors.recherche_sans_accents_disponible', return_value=False):
             sql = str(filtrer_q(taches_de(self.u1), 'reunion').query)
             self.assertNotIn('f_unaccent', sql)
+            self.assertEqual(self._trouve('reunion EQUIPE'), {self.reunion})
             self.assertEqual(self._trouve('RÉUNION équipe'), {self.reunion})
-            self.assertEqual(self._trouve('reunion'), set())
+            self.assertEqual(rechercher(self.u1, {'q': 'ete cafe'})[0], [projet])
 
 
 class ConfidentialiteEnBaseTests(TestCase):

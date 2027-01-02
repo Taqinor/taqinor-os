@@ -48,8 +48,8 @@ export default function PortailClientRecherche() {
 
   return (
     <div className="flex flex-col gap-2">
-      <form onSubmit={chercher} role="search" className="flex items-center gap-2">
-        <Input type="search" aria-label="Rechercher dans mon espace"
+      <form onSubmit={chercher} role="search" className="flex flex-wrap items-center gap-2">
+        <Input type="search" className="min-w-40 flex-1" aria-label="Rechercher dans mon espace"
                placeholder="Rechercher un devis, une facture…"
                value={q} onChange={(e) => setQ(e.target.value)} />
         <Button type="submit" variant="outline" size="sm">

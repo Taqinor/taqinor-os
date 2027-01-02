@@ -418,14 +418,15 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     }
   }
 
-  const postNote = async () => {
+  const postNote = async (pourLeClient) => {
     const body = noteBody.trim()
     if (!body) return
     setActionError(null)
     try {
-      const r = await savApi.noterTicket(id, body)
+      const r = await savApi.noterTicket(id, body, pourLeClient)
       setHistorique((h) => [r.data, ...h])
       setNoteBody('')
+      return true
     } catch (err) { setActionError(frError(err, "Échec de l'ajout de la note.")) }
   }
 

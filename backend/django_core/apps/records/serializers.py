@@ -11,6 +11,7 @@ from core.champs_stricts import (
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie)
 from core.jetons import SansJetonMixin
 from core.texte_libre import SansMontantMixin
+from core.user_display import NomDuCompte
 
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
@@ -107,6 +108,11 @@ def resolve_target(model_label, object_id, company, user=None, ecriture=False):
     # du module ; écriture : un code d'écriture), comme les écrans du module.
     if module_refuse(user, app_label, ecriture):
         raise CibleIntrouvable('Cible introuvable.')
+    # Et la portée de la fiche elle-même : ce qui répond 404 à l'écran répond
+    # 404 ici (devis d'un collègue, chantier d'une autre équipe…).
+    from .portee_fiches import fiche_hors_portee
+    if fiche_hors_portee(user, (app_label, model), obj.pk):
+        raise CibleIntrouvable('Cible introuvable.')
     return ct, obj
 
 
@@ -164,6 +170,9 @@ class ActivitySerializer(SansMontantMixin, IdInconnu404Mixin,
     # ACTIONNABLE (tel:/wa.me sur chaque ligne). Résolu via un sélecteur crm,
     # jamais un import de ``apps.crm.models`` ici. None si indisponible.
     target_phone = serializers.SerializerMethodField()
+    # CONC — échéance affichée par l'écran qui modifie (facultatif).
+    echeance_attendue = serializers.DateField(
+        write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = Activity
@@ -172,10 +181,14 @@ class ActivitySerializer(SansMontantMixin, IdInconnu404Mixin,
             'summary', 'note', 'due_date', 'assigned_to', 'assigned_to_nom',
             'done', 'done_at', 'done_by', 'auto_relance', 'state',
             'personnelle', 'object_id', 'target_model', 'target_label',
-            'target_phone', 'created_at',
+            'target_phone', 'created_at', 'echeance_attendue',
         ]
         read_only_fields = ['done', 'done_at', 'done_by', 'auto_relance',
                             'object_id', 'created_at']
+
+    def create(self, validated_data):
+        validated_data.pop('echeance_attendue', None)
+        return super().create(validated_data)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_state(self, obj):
@@ -314,8 +327,7 @@ class UniformChatterSerializer(SansJetonMixin, serializers.Serializer):
 
 
 class AttachmentSerializer(serializers.ModelSerializer):
-    uploaded_by_nom = serializers.CharField(
-        source='uploaded_by.username', read_only=True, default=None, allow_null=True)
+    uploaded_by_nom = NomDuCompte(source='uploaded_by', default=None)
     url = serializers.SerializerMethodField()
     photo_figee = serializers.SerializerMethodField()
     peut_retirer = serializers.SerializerMethodField()

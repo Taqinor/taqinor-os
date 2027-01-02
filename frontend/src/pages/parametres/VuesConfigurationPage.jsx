@@ -104,7 +104,7 @@ export default function VuesConfigurationPage() {
       <div className="page-header">
         <h1 className="page-title">Configuration des vues actives</h1>
         <div className="page-subtitle">
-          Audit de gouvernance des vues sauvegardées (NTUX1/NTUX2) — toutes
+          Audit de gouvernance des vues sauvegardées — toutes
           les vues personnelles et d'équipe de votre société, avant un
           contrôle qualité ou un onboarding de nouveau commercial.
         </div>

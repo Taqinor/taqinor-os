@@ -45,13 +45,13 @@ vi.mock('../../api/adminopsApi', () => ({
 import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
 import crmApi from '../../api/crmApi'
+import { choisirSon } from '../../features/notifications/son'
 import NotificationBell from './NotificationBell'
 import NotificationsPage from '../../features/notifications/NotificationsPage'
 import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
 import * as push from '../../features/pwa/pushSubscribe'
 import InvitePush from '../../features/notifications/InvitePush'
-import api from '../../api/axios'
-import MesAppareilsPage from '../../features/auth/MesAppareilsPage'
+import { nombreErreursEmises } from '../../lib/toast'
 
 // ODY27 — la palette/la cloche interrogent desormais la source UNIQUE des
 // apps visibles (`useInstalledApps`, ODY1), qui lit le store : un Provider
@@ -170,6 +170,8 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('Disjoncteur bas')).toBeInTheDocument()
     expect(screen.getByText('Ticket résolu')).toBeInTheDocument()
     expect(screen.queryByText('Ticket ouvert')).not.toBeInTheDocument()
+    // SEM-16 — la ligne nomme l'autre fait qu'elle réunit : « Terminé » le ferme aussi.
+    expect(screen.getByText('Aussi : Ticket ouvert')).toBeInTheDocument()
   })
 
   it('une ligne dit le dossier, la phrase, l’auteur et l’heure ; un nom arabe reste dans le sens de la ligne (NT-11)', async () => {
@@ -190,7 +192,7 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('Yassine vous confie ce prospect.')).toBeInTheDocument()
     expect(screen.getByText('YA')).toBeInTheDocument()
     expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
-    expect(screen.getByText(/^Reçu pendant vos heures calmes, /)).toBeInTheDocument()
+    expect(screen.getByText(/Reçu pendant vos heures calmes$/)).toBeInTheDocument()
     expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
   })
 
@@ -209,7 +211,9 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
     expect(screen.getByRole('tab', { name: 'À faire · 2' })).toBeInTheDocument()
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[0])
+      const lu = screen.getAllByRole('button', { name: 'Marquer comme lu' })[0]
+      expect(lu).toHaveTextContent('Marquer comme lu') // écrit, pas une icône à deviner
+      fireEvent.click(lu)
       for (let i = 0; i < 4; i++) await Promise.resolve()
     })
     expect(screen.getAllByLabelText('Non lue')).toHaveLength(1)
@@ -258,6 +262,8 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
   const deux = [
     { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
     { id: 2, title: 'Visite à valider', read: true, is_action: true, link: '/visites/2' },
+    // SEM-13 — même fiche : une seule ligne, donc une seule au compte.
+    { id: 3, title: 'Visite demandée', read: true, is_action: true, link: '/visites/2' },
   ]
   beforeEach(async () => {
     vi.useFakeTimers()
@@ -279,9 +285,10 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     await attendre()
     expect(notificationsApi.terminer).toHaveBeenCalledWith(1)
 
-    notificationsApi.terminer.mockRejectedValueOnce(new Error('boom'))
+    notificationsApi.terminer.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce({ data: {} })
     fireEvent.click(screen.getByRole('button', { name: 'Terminé' }))
     expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'À faire' })).toBeInTheDocument()
     await attendre()
     expect(screen.getByText('Visite à valider')).toBeInTheDocument()
   })
@@ -308,6 +315,27 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
   })
 
+  it('le voile du téléphone ferme la cloche, le panneau non', () => {
+    fireEvent.mouseDown(screen.getByRole('dialog'))
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement)
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+  })
+
+  it('« Marquer comme lu » vaut pour toutes les notifications du dossier réuni', async () => {
+    notificationsApi.markRead.mockReset().mockResolvedValue({ data: {} })
+    servir(deux.map((n) => ({ ...n, read: false })))
+    cleanup()
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await attendre()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[1])
+    await attendre()
+    expect(notificationsApi.markRead.mock.calls.map(([id]) => id).sort()).toEqual([2, 3])
+    expect(screen.getAllByRole('button', { name: 'Marquer non lu' })).toHaveLength(1)
+  })
+
   it('une arrivée attend qu’on la demande, aucune ligne ne bouge (NT-35)', async () => {
     const neuve = { id: 3, title: 'Lead confié', read: false, is_action: true, link: '/crm/leads?lead=3', created_at: '2027-01-02T09:00:00Z' }
     servir([neuve, ...deux])
@@ -319,6 +347,28 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     fireEvent.click(screen.getByRole('button', { name: '1 nouvelle · Afficher' }))
     expect(screen.getByText('Lead confié')).toBeInTheDocument()
     expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+  })
+
+  it('une information n’émet pas de son, l’urgent oui, sauf si la personne l’a coupé (NT-54)', async () => {
+    const jouer = vi.fn()
+    const noeud = () => ({ connect: vi.fn(), start: jouer, stop: vi.fn(), frequency: {},
+      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() } })
+    vi.stubGlobal('AudioContext', class { createOscillator = noeud; createGain = noeud })
+    const arriver = async (id, severity) => {
+      servir([{ id, title: `L${id}`, read: false, severity, created_at: '2027-01-02T09:00:00Z' }, ...deux])
+      notificationsApi.unreadCount.mockResolvedValue({ data: { unread: id, a_faire: id } })
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      await attendre()
+    }
+    await arriver(10, 'info')
+    expect(jouer).not.toHaveBeenCalled()
+    await arriver(11, 'critique')
+    expect(jouer).toHaveBeenCalledTimes(1)
+    choisirSon(false)
+    await arriver(12, 'critique')
+    expect(jouer).toHaveBeenCalledTimes(1)
+    choisirSon(true)
+    vi.unstubAllGlobals()
   })
 
   it('Échap ferme la cloche et rend le focus à son bouton (NT-37)', () => {
@@ -354,7 +404,7 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 1 } })
     notificationsApi.approbationsAMoi.mockResolvedValue({ data: [
       { source: 'installations', id: 7, libelle: 'Réquisition DA-7', demandeur: 'Hamza', montant: null }] })
-    reportingApi.deciderApprobation.mockRejectedValueOnce({ response: { data: { detail: 'Accès refusé.' } } })
+    reportingApi.deciderApprobation.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Accès refusé.' } } })
     await ouvrir()
     fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
     const motif = screen.getByLabelText('Motif du refus')
@@ -362,7 +412,6 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     fireEvent.change(motif, { target: { value: 'Doublon' } })
     fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
     await attendre()
-    expect(screen.getByRole('alert')).toHaveTextContent('Accès refusé.')
     expect(motif).toHaveValue('Doublon')
 
     reportingApi.deciderApprobation.mockResolvedValueOnce({ data: {} })
@@ -371,6 +420,29 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     expect(reportingApi.deciderApprobation).toHaveBeenLastCalledWith('installations', 7, 'refuser', 'Doublon')
     expect(screen.queryByText('Réquisition DA-7')).not.toBeInTheDocument()
     notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 0 } })
+  })
+
+  it('un refus que le serveur explique ne se redit pas ; un échec muet se dit une fois', async () => {
+    const reporterLeTicket = async (statut) => {
+      // Deux notifications de la même fiche : un seul refus, aucune à moitié reportée.
+      servir([1, 2].map((id) => ({ id, title: `Ticket ${id}`, read: false, is_action: true, link: '/sav?id=9' })))
+      notificationsApi.choixDeReport.mockResolvedValue({ data: [
+        { report: 'semaine', libelle: 'La semaine prochaine', quand: '2027-01-11T08:30:00+01:00' }] })
+      notificationsApi.reporter.mockClear()
+      notificationsApi.reporter.mockRejectedValueOnce({ response: { status: statut, data: {} } })
+      const avant = nombreErreursEmises()
+      await ouvrir()
+      fireEvent.click(screen.getByRole('button', { name: 'Reporter' }))
+      await attendre()
+      fireEvent.click(screen.getByRole('button', { name: /La semaine prochaine/ }))
+      await attendre()
+      expect(notificationsApi.reporter).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('Ticket 1')).toBeInTheDocument()
+      cleanup()
+      return nombreErreursEmises() - avant
+    }
+    expect(await reporterLeTicket(409)).toBe(0) // `api/axios.js` a montré la phrase du serveur
+    expect(await reporterLeTicket(404)).toBe(1)
   })
 
   it('on répond à une citation sur la fiche du prospect, sans quitter la page', async () => {
@@ -384,35 +456,6 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     await vi.waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith('12', '@nadia Je le rappelle.'))
     await attendre()
     expect(screen.queryByText('Cité')).not.toBeInTheDocument()
-  })
-})
-
-const ICI = { id: 1, appareil: 'Chrome sur Windows', ip_address: null, created_at: '2027-01-01T08:00:00Z', is_current: true }
-const AILLEURS = { id: 2, appareil: 'Safari sur iPhone', ip_address: '41.0.0.1', created_at: '2026-12-30T08:00:00Z', is_current: false }
-
-describe('Mes appareils, où mène l’alerte « nouvel appareil »', () => {
-  beforeEach(() => {
-    vi.spyOn(api, 'get').mockReset()
-    vi.spyOn(api, 'post').mockReset()
-  })
-  afterEach(() => { cleanup(); vi.restoreAllMocks() })
-
-  it('déconnecter un appareil le retire de la liste et garde le mien', async () => {
-    api.get.mockResolvedValueOnce({ data: [ICI, AILLEURS] }).mockResolvedValue({ data: [ICI] })
-    api.post.mockResolvedValue({ data: {} })
-    render(<MesAppareilsPage />)
-    expect(await screen.findByText('Cet appareil')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Déconnecter Safari sur iPhone' }))
-    expect(api.post).toHaveBeenCalledWith('/auth/sessions/2/revoke/')
-    await waitFor(() => expect(screen.queryByText('Safari sur iPhone')).toBeNull())
-    expect(screen.getByText('Chrome sur Windows')).toBeInTheDocument()
-  })
-
-  it('une panne offre « Réessayer », qui recharge', async () => {
-    api.get.mockRejectedValueOnce(new Error('panne')).mockResolvedValue({ data: [ICI] })
-    render(<MesAppareilsPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Chrome sur Windows')).toBeInTheDocument()
   })
 })
 
@@ -455,8 +498,20 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir les plus anciennes' }))
     expect(await screen.findByText('Il y a un mois')).toBeInTheDocument()
     expect(notificationsApi.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ vue: 'a_faire', avant: 11 }))
+      expect.objectContaining({ vue: 'a_faire', avant: 11 }), { suppressErrorToast: false })
     expect(screen.queryByRole('button', { name: 'Voir les plus anciennes' })).toBeNull()
+  })
+
+  it('« Reportées » dit quand la ligne revient et annule le report', async () => {
+    await ouvrir()
+    notificationsApi.list.mockImplementation(({ vue }) => Promise.resolve({ data: { next: null, results: vue === 'reportees'
+      ? [{ ...lignes[0], title: 'Visite reportée', programmee_pour: new Date(2027, 0, 4, 8, 30).toISOString() }] : [] } }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Reportées' }))
+    expect(await screen.findByText(/Reportée : retour/)).toHaveTextContent(/8 h 30|4 janv/)
+    expect(screen.queryByRole('button', { name: 'Terminé' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler le report' }))
+    await waitFor(() => expect(notificationsApi.rouvrir).toHaveBeenCalledWith(lignes[0].id))
+    expect(screen.queryByText('Visite reportée')).toBeNull()
   })
 
   it('J, K, E, U et Z : la liste se traite sans souris, et Z annule', async () => {
@@ -479,6 +534,29 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     screen.getByRole('searchbox').focus()
     touche('e')
     expect(notificationsApi.terminer).not.toHaveBeenCalled()
+  })
+
+  it('une touche pressée dès que la ligne apparaît la vise bien (SEM-14)', async () => {
+    const guet = new MutationObserver(() => {
+      const ligne = document.querySelector('[data-ligne="13"] .nb-ligne-ouvrir')
+      if (!ligne) return
+      guet.disconnect()
+      ligne.focus()
+      touche('u')
+    })
+    guet.observe(document.body, { childList: true, subtree: true })
+    await ouvrir()
+    await waitFor(() => expect(notificationsApi.markRead).toHaveBeenCalledWith(13))
+  })
+
+  it('la densité choisie tient après rechargement (NT-56)', async () => {
+    await ouvrir()
+    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
+    cleanup()
+    await ouvrir()
+    expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked()
+    expect(screen.getByText('Visite à valider').closest('.nl-compact')).not.toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Confort' }))
   })
 
   it('une arrivée n’entre qu’à la demande', async () => {

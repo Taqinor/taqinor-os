@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
+import { moduleConfigs } from '../../router/moduleRoutes'
+import { estAutoriseEntree } from '../../router/moduleGating'
+import acces from '../../../../backend/django_core/apps/notifications/contract_samples/acces_ecrans.json'
+
 /* WIR177 — écran destinataire des annonces internes (XKB5/XKB6).
 
    Ce que ce module PROUVE :
@@ -119,10 +123,50 @@ describe('AnnoncesPage (WIR177)', () => {
     expect(screen.queryByText('J’ai lu et compris')).toBeNull()
   })
 
+  it('NT-52 — « J’ai lu » tient après rechargement ; un échec se dit et se réessaie', async () => {
+    getAnnonces.mockRejectedValueOnce(new Error('réseau'))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’ont pas pu être chargées')
+    expect(screen.queryByText('Aucune annonce')).toBeNull()
+    getAnnonces.mockResolvedValue({
+      data: { ...exempleContrat(APP, CONTRAT), count: 1, results: [{ ...OBLIGATOIRE, lu_par_moi: true }] },
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Lecture confirmée')).toBeInTheDocument()
+    expect(screen.queryByText('J’ai lu et compris')).toBeNull()
+  })
+
   it('état vide quand aucune annonce active', async () => {
     // L'AUTRE ÉTAT du serveur, committé lui aussi — jamais un `{}` inventé.
     getAnnonces.mockResolvedValue(reponseContrat(APP, CONTRAT, 'exemple_vide'))
     renderPage()
     expect(await screen.findByText('Aucune annonce')).toBeInTheDocument()
+  })
+})
+
+/* Le serveur retire le lien d'une notification quand la personne ne peut pas ouvrir la page
+   (`apps/notifications/contract_samples/acces_ecrans.json`) ; le routeur, lui, décide ici. Une règle plus large que le
+   routeur ramènerait « accès refusé ». */
+describe('les pages ouvertes par une notification', () => {
+  const routes = new Map(moduleConfigs.flatMap((c) => c.routes || []).map((r) => [r.path, r]))
+  const ouvre = (chemin, palier, droits) => {
+    // `/ged` est servie par le routeur central, à tout compte connecté.
+    const route = chemin === '/ged' ? {} : routes.get(chemin)
+    return !route.roles || estAutoriseEntree(route, palier, droits)
+  }
+
+  it('le routeur laisse entrer chaque personne que la règle admet', () => {
+    const refus = acces.regles.flatMap(({ chemin, essai = chemin.split('?')[0], paliers, droits, module, strict, sans_role: sansRole }) => {
+      const profils = (paliers || ['normal']).flatMap((palier) => (droits || [module ? (module === 'installations' ? 'installation_voir' : `${module}_voir`) : 'autre'])
+        .map((droit) => [palier, [droit]]))
+      if (!strict) profils.push([sansRole ? 'normal' : 'admin', droits && paliers ? droits : []])
+      return profils.filter(([palier, perms]) => !ouvre(essai, palier, perms)).map((p) => [essai, ...p])
+    })
+    expect(refus).toEqual([])
+  })
+
+  it('une page dite ouverte à tous ne demande aucun droit', () => {
+    const fermees = acces.ouverts.filter((chemin) => routes.has(chemin) && !ouvre(chemin, 'normal', []))
+    expect(fermees).toEqual([])
   })
 })

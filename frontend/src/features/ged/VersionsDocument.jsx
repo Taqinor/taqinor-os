@@ -321,9 +321,7 @@ export function VersionsDialog({ documentId, versions, peutGerer, onClose, onDon
             </li>
           ))}
         </ul>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
+        <PiedFermer onClose={onClose} />
       </DialogContent>
     </Dialog>
   )

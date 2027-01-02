@@ -8,6 +8,7 @@ import { timeAgo } from '../../lib/format'
 // WIR19 — historique AuditLog record-scopé (visible au propriétaire du ticket
 // sans la permission globale journal_activite_voir).
 import ObjectHistoryButton from '../../features/audit/ObjectHistoryButton'
+import NoteTicket from '../../pages/sav/NoteTicket'
 import TicketSuiviClientPanel from '../../pages/sav/TicketSuiviClientPanel'
 import { INTERVENTION_TYPES } from '../../features/installations/statuses'
 import {
@@ -126,12 +127,7 @@ export function SectionHistorique({
           label="Historique des modifications"
         />
       </div>
-      <div className="flex gap-2">
-        <Input placeholder="Écrire une note…" value={noteBody}
-               onChange={(e) => setNoteBody(e.target.value)}
-               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); postNote() } }} />
-        {peutGerer && <Button type="button" variant="outline" onClick={postNote}>Noter</Button>}
-      </div>
+      <NoteTicket texte={noteBody} onTexte={setNoteBody} peutGerer={peutGerer} onNoter={postNote} />
       <div className="flex flex-col gap-2">
         {historique.length === 0 && <p className="text-sm text-muted-foreground">Aucune activité pour le moment.</p>}
         {visibles.map((a) => (
@@ -139,7 +135,7 @@ export function SectionHistorique({
             {a.kind === 'note' && (
               <span className="flex items-start gap-1.5">
                 <StickyNote className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                <span><strong>Note :</strong> {a.body}</span>
+                <span><strong>{a.visible_client ? 'Lu par le client' : 'Note'} :</strong> {a.body}</span>
               </span>
             )}
             {a.kind === 'creation' && (
