@@ -389,7 +389,8 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     derniere_version = serializers.SerializerMethodField()
     derniere_mime = serializers.SerializerMethodField()
     # DT-44 — posé par la LISTE (``ClientDesDocumentsMixin``) ; vide ailleurs.
-    client_nom = serializers.CharField(read_only=True, default='')
+    # Toujours présent dans la réponse, PATCH partiel compris (un ``default`` y est sauté).
+    client_nom = serializers.SerializerMethodField()
     # ADOC35 — favori de l'utilisateur de la requête (ZGED7, personnel).
     favori = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
@@ -499,6 +500,9 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
             return obj.derniere_version_annotee
         last = obj.versions.order_by('-version').first()
         return last.version if last else None
+
+    def get_client_nom(self, obj) -> str:
+        return getattr(obj, 'client_nom', '') or ''
 
     def get_favori(self, obj) -> bool:
         """ADOC35 — True si l'utilisateur de la requête a mis ce document en
