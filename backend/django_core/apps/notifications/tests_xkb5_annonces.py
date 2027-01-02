@@ -238,7 +238,7 @@ class CiblesReellesTests(TestCase):
         rep = self.api.post(self.URL, {
             'titre': 'T', 'cible_type': 'personnes',
             'cible_personnes': [ailleurs.pk]}, format='json')
-        self.assertEqual(rep.status_code, 400, rep.data)
+        self.assertEqual(rep.status_code, 404, rep.data)
         for cible in ('personnes', 'departement'):
             vide = Annonce.objects.create(
                 company=self.company, titre='Vide', cible_type=cible)

@@ -247,8 +247,11 @@ class WhatsAppTemplateSerializer(ChampsStrictsBornesMixin, serializers.ModelSeri
         ]
 
 
-class AnnonceSerializer(ChampsStrictsBornesMixin, serializers.ModelSerializer):
+class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
+                        ChampsStrictsBornesMixin,
+                        serializers.ModelSerializer):
     """XKB5 — Annonces internes ciblées et programmées."""
+    same_company_fields = ('cible_roles', 'cible_personnes')
     cible_type_label = serializers.CharField(
         source='get_cible_type_display', read_only=True)
     auteur_username = serializers.CharField(
@@ -298,20 +301,6 @@ class AnnonceSerializer(ChampsStrictsBornesMixin, serializers.ModelSerializer):
         request = self.context.get('request')
         return request is not None and obj.lectures.filter(
             utilisateur=request.user.pk).exists()
-
-    def _hors_societe(self, valeurs):
-        request = self.context.get('request')
-        company = getattr(getattr(request, 'user', None), 'company_id', None)
-        if any(v.company_id != company for v in valeurs):
-            raise serializers.ValidationError(
-                "Ce destinataire n'existe pas dans votre société.")
-        return valeurs
-
-    def validate_cible_roles(self, valeurs):
-        return self._hors_societe(valeurs)
-
-    def validate_cible_personnes(self, valeurs):
-        return self._hors_societe(valeurs)
 
 
 class MessageAccueilSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,

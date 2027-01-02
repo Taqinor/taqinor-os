@@ -26,7 +26,6 @@ class _HeureMinute(serializers.TimeField):
         super().__init__(format='%H:%M', input_formats=['%H:%M'], **options)
 
 
-
 class MesHeuresSerializer(serializers.Serializer):
     """Sans heures : celles de la société."""
     debut = _HeureMinute(required=False, allow_null=True)
@@ -40,9 +39,10 @@ class MesHeuresSerializer(serializers.Serializer):
     methods=['GET'], responses=MesHeuresSerializer)
 @extend_schema(
     methods=['PUT'], request=MesHeuresSerializer,
-    responses={200: MesHeuresSerializer, 400: OpenApiTypes.OBJECT,
-               409: inline_serializer(
-        'MesHeuresRefusees', {'detail': serializers.CharField()})})
+    responses={
+        200: MesHeuresSerializer, 400: OpenApiTypes.OBJECT,
+        409: inline_serializer(
+            'MesHeuresRefusees', {'detail': serializers.CharField()})})
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAnyRole])
 @parser_classes([JSONParser])
