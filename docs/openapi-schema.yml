@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5625, operations: 8515, components: 4410}
+counts: {paths: 5645, operations: 8535, components: 4459}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2933,8 +2933,12 @@ operations:
 - patch /api/django/reporting/kpi-alertes/{id}/ -> django_reporting_kpi_alertes_partial_update
 - put /api/django/reporting/kpi-alertes/{id}/ -> django_reporting_kpi_alertes_update
 - get /api/django/reporting/kpi-onboarding-interne/ -> django_reporting_kpi_onboarding_interne_retrieve
+- get /api/django/reporting/mes-chiffres/ -> django_reporting_mes_chiffres_retrieve
+- get /api/django/reporting/mes-chiffres/detail/ -> django_reporting_mes_chiffres_detail_retrieve
 - get /api/django/reporting/notifications/ -> django_reporting_notifications_retrieve
 - get /api/django/reporting/p2p/kpi/ -> django_reporting_p2p_kpi_retrieve
+- get /api/django/reporting/paquet-comptable/ -> django_reporting_paquet_comptable_retrieve
+- get /api/django/reporting/paquet-comptable/fichier/ -> django_reporting_paquet_comptable_fichier_retrieve
 - get /api/django/reporting/pipeline/ -> django_reporting_pipeline_retrieve
 - get /api/django/reporting/pipeline/velocity/ -> django_reporting_pipeline_velocity_retrieve
 - get /api/django/reporting/probabilites-etape/ -> django_reporting_probabilites_etape_retrieve
@@ -2949,6 +2953,8 @@ operations:
 - post /api/django/reporting/rapport-definitions/{id}/executer/ -> django_reporting_rapport_definitions_executer_create
 - get /api/django/reporting/rapport-definitions/{id}/export/ -> django_reporting_rapport_definitions_export_retrieve
 - get /api/django/reporting/rapports-partages/{token}/ -> django_reporting_rapports_partages_retrieve
+- get /api/django/reporting/regard-du-matin/ -> django_reporting_regard_du_matin_retrieve
+- get /api/django/reporting/regard-du-matin/detail/ -> django_reporting_regard_du_matin_detail_retrieve
 - get /api/django/reporting/reports/chantier/ -> django_reporting_reports_chantier_retrieve
 - get /api/django/reporting/reports/field/ -> django_reporting_reports_field_retrieve
 - get /api/django/reporting/reports/kpi-federes/ -> django_reporting_reports_kpi_federes_retrieve
@@ -2957,11 +2963,15 @@ operations:
 - get /api/django/reporting/reports/stock/ -> django_reporting_reports_stock_retrieve
 - get /api/django/reporting/saved-reports/ -> django_reporting_saved_reports_list
 - post /api/django/reporting/saved-reports/ -> django_reporting_saved_reports_create
+- get /api/django/reporting/saved-reports/anciens/ -> django_reporting_saved_reports_anciens_list
+- get /api/django/reporting/saved-reports/apercu/ -> django_reporting_saved_reports_apercu_retrieve
+- get /api/django/reporting/saved-reports/destinataires/ -> django_reporting_saved_reports_destinataires_list
 - delete /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_destroy
 - get /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_retrieve
 - patch /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_partial_update
 - put /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_update
 - post /api/django/reporting/saved-reports/{id}/couper-partage/ -> django_reporting_saved_reports_couper_partage_create
+- post /api/django/reporting/saved-reports/{id}/envoyer-maintenant/ -> django_reporting_saved_reports_envoyer_maintenant_create
 - get /api/django/reporting/search/ -> django_reporting_search_retrieve
 - get /api/django/reporting/search/suggest/ -> django_reporting_search_suggest_retrieve
 - post /api/django/reporting/vitals/ -> django_reporting_vitals_create
@@ -7191,8 +7201,12 @@ operations:
 - patch /api/v1/reporting/kpi-alertes/{id}/ -> v1_reporting_kpi_alertes_partial_update
 - put /api/v1/reporting/kpi-alertes/{id}/ -> v1_reporting_kpi_alertes_update
 - get /api/v1/reporting/kpi-onboarding-interne/ -> v1_reporting_kpi_onboarding_interne_retrieve
+- get /api/v1/reporting/mes-chiffres/ -> v1_reporting_mes_chiffres_retrieve
+- get /api/v1/reporting/mes-chiffres/detail/ -> v1_reporting_mes_chiffres_detail_retrieve
 - get /api/v1/reporting/notifications/ -> v1_reporting_notifications_retrieve
 - get /api/v1/reporting/p2p/kpi/ -> v1_reporting_p2p_kpi_retrieve
+- get /api/v1/reporting/paquet-comptable/ -> v1_reporting_paquet_comptable_retrieve
+- get /api/v1/reporting/paquet-comptable/fichier/ -> v1_reporting_paquet_comptable_fichier_retrieve
 - get /api/v1/reporting/pipeline/ -> v1_reporting_pipeline_retrieve
 - get /api/v1/reporting/pipeline/velocity/ -> v1_reporting_pipeline_velocity_retrieve
 - get /api/v1/reporting/probabilites-etape/ -> v1_reporting_probabilites_etape_retrieve
@@ -7207,6 +7221,8 @@ operations:
 - post /api/v1/reporting/rapport-definitions/{id}/executer/ -> v1_reporting_rapport_definitions_executer_create
 - get /api/v1/reporting/rapport-definitions/{id}/export/ -> v1_reporting_rapport_definitions_export_retrieve
 - get /api/v1/reporting/rapports-partages/{token}/ -> v1_reporting_rapports_partages_retrieve
+- get /api/v1/reporting/regard-du-matin/ -> v1_reporting_regard_du_matin_retrieve
+- get /api/v1/reporting/regard-du-matin/detail/ -> v1_reporting_regard_du_matin_detail_retrieve
 - get /api/v1/reporting/reports/chantier/ -> v1_reporting_reports_chantier_retrieve
 - get /api/v1/reporting/reports/field/ -> v1_reporting_reports_field_retrieve
 - get /api/v1/reporting/reports/kpi-federes/ -> v1_reporting_reports_kpi_federes_retrieve
@@ -7215,11 +7231,15 @@ operations:
 - get /api/v1/reporting/reports/stock/ -> v1_reporting_reports_stock_retrieve
 - get /api/v1/reporting/saved-reports/ -> v1_reporting_saved_reports_list
 - post /api/v1/reporting/saved-reports/ -> v1_reporting_saved_reports_create
+- get /api/v1/reporting/saved-reports/anciens/ -> v1_reporting_saved_reports_anciens_list
+- get /api/v1/reporting/saved-reports/apercu/ -> v1_reporting_saved_reports_apercu_retrieve
+- get /api/v1/reporting/saved-reports/destinataires/ -> v1_reporting_saved_reports_destinataires_list
 - delete /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_destroy
 - get /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_retrieve
 - patch /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_partial_update
 - put /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_update
 - post /api/v1/reporting/saved-reports/{id}/couper-partage/ -> v1_reporting_saved_reports_couper_partage_create
+- post /api/v1/reporting/saved-reports/{id}/envoyer-maintenant/ -> v1_reporting_saved_reports_envoyer_maintenant_create
 - get /api/v1/reporting/search/ -> v1_reporting_search_retrieve
 - get /api/v1/reporting/search/suggest/ -> v1_reporting_search_suggest_retrieve
 - post /api/v1/reporting/vitals/ -> v1_reporting_vitals_create
@@ -9091,40 +9111,53 @@ query_params:
   get /api/django/records/tagged-items/: id model ordering page page_size search
   get /api/django/records/tags/: ordering page page_size q search
   get /api/django/reporting/approbations-en-attente/: categorie priorite source trier
-  get /api/django/reporting/archive/chantier/{id}/: export
-  get /api/django/reporting/archive/client/{id}/: export
+  get /api/django/reporting/archive/chantier/{id}/: export sortie
+  get /api/django/reporting/archive/client/{id}/: export sortie
   get /api/django/reporting/assistant/ca/: au du
   get /api/django/reporting/assistant/diagnostic/: jours
+  get /api/django/reporting/balance-agee/export/: bucket sortie
   get /api/django/reporting/calendar.ics: token
   get /api/django/reporting/calendar/: assignee from to types
   get /api/django/reporting/classeurs/: ordering page page_size search
   get /api/django/reporting/commercial/dashboard/: from to
   get /api/django/reporting/commercial/win-loss-by-source/: from to
   get /api/django/reporting/dashboard-config/: ordering page page_size search
-  get /api/django/reporting/dashboard/: compare export from to
+  get /api/django/reporting/dashboard/: compare export from sortie to
   get /api/django/reporting/envois-rapports/: ordering page page_size saved_report search statut
   get /api/django/reporting/geo/: statuts types
-  get /api/django/reporting/insights/audit-log/: limit since type user
-  get /api/django/reporting/insights/cf-group-by/: code export module
-  get /api/django/reporting/insights/cohorts/: from group_by to
-  get /api/django/reporting/insights/commissions/: from to
-  get /api/django/reporting/insights/profitability/: from segment to
-  get /api/django/reporting/insights/recurring-revenue/: export
-  get /api/django/reporting/insights/sales-leaderboard/: from to
-  get /api/django/reporting/insights/sav-sla/: export from priorite technicien to
+  get /api/django/reporting/insights/analytics/: sortie
+  get /api/django/reporting/insights/audit-log/: limit since sortie type user
+  get /api/django/reporting/insights/cf-group-by/: code export module sortie
+  get /api/django/reporting/insights/cohorts/: from group_by sortie to
+  get /api/django/reporting/insights/commissions/: from sortie to
+  get /api/django/reporting/insights/job-costing/: sortie
+  get /api/django/reporting/insights/profitability/: from segment sortie to
+  get /api/django/reporting/insights/recurring-revenue/: export sortie
+  get /api/django/reporting/insights/sales-leaderboard/: from sortie to
+  get /api/django/reporting/insights/sav-sla/: export from priorite sortie technicien to
   get /api/django/reporting/insights/sav-taux-attache/: date_debut date_fin
-  get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows
-  get /api/django/reporting/insights/technicien-scorecard/: export from technicien to
+  get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows sortie
+  get /api/django/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/django/reporting/kpi-alertes/: ordering page page_size search
+  get /api/django/reporting/mes-chiffres/: au commercial comparer du
+  get /api/django/reporting/mes-chiffres/detail/: au chiffre commercial comparer du
+  get /api/django/reporting/paquet-comptable/: mois
+  get /api/django/reporting/paquet-comptable/fichier/: mois
   get /api/django/reporting/problemes/resume/: jours tri
   get /api/django/reporting/rapport-definitions/: ordering page page_size search
-  get /api/django/reporting/rapport-definitions/{id}/export/: format
-  get /api/django/reporting/reports/field/: equipe export from technicien to
+  get /api/django/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/django/reporting/regard-du-matin/: au comparer du
+  get /api/django/reporting/regard-du-matin/detail/: au chiffre comparer du
+  get /api/django/reporting/reports/chantier/: fenetre_jours from to
+  get /api/django/reporting/reports/field/: equipe export from sortie technicien to
   get /api/django/reporting/reports/kpi-federes/: vue
-  get /api/django/reporting/reports/sales/: compare export from to
-  get /api/django/reporting/reports/service/: export from to
-  get /api/django/reporting/reports/stock/: export from to
+  get /api/django/reporting/reports/sales/: compare export from sortie to
+  get /api/django/reporting/reports/service/: export from sortie to
+  get /api/django/reporting/reports/stock/: export from sortie to
   get /api/django/reporting/saved-reports/: ordering page page_size search
+  get /api/django/reporting/saved-reports/anciens/: ordering search
+  get /api/django/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
+  get /api/django/reporting/saved-reports/destinataires/: ordering search
   get /api/django/reporting/search/: q
   get /api/django/reporting/search/suggest/: q
   get /api/django/reporting/vitals/p75/: route
@@ -9971,40 +10004,53 @@ query_params:
   get /api/v1/records/tagged-items/: id model ordering page page_size search
   get /api/v1/records/tags/: ordering page page_size q search
   get /api/v1/reporting/approbations-en-attente/: categorie priorite source trier
-  get /api/v1/reporting/archive/chantier/{id}/: export
-  get /api/v1/reporting/archive/client/{id}/: export
+  get /api/v1/reporting/archive/chantier/{id}/: export sortie
+  get /api/v1/reporting/archive/client/{id}/: export sortie
   get /api/v1/reporting/assistant/ca/: au du
   get /api/v1/reporting/assistant/diagnostic/: jours
+  get /api/v1/reporting/balance-agee/export/: bucket sortie
   get /api/v1/reporting/calendar.ics: token
   get /api/v1/reporting/calendar/: assignee from to types
   get /api/v1/reporting/classeurs/: ordering page page_size search
   get /api/v1/reporting/commercial/dashboard/: from to
   get /api/v1/reporting/commercial/win-loss-by-source/: from to
   get /api/v1/reporting/dashboard-config/: ordering page page_size search
-  get /api/v1/reporting/dashboard/: compare export from to
+  get /api/v1/reporting/dashboard/: compare export from sortie to
   get /api/v1/reporting/envois-rapports/: ordering page page_size saved_report search statut
   get /api/v1/reporting/geo/: statuts types
-  get /api/v1/reporting/insights/audit-log/: limit since type user
-  get /api/v1/reporting/insights/cf-group-by/: code export module
-  get /api/v1/reporting/insights/cohorts/: from group_by to
-  get /api/v1/reporting/insights/commissions/: from to
-  get /api/v1/reporting/insights/profitability/: from segment to
-  get /api/v1/reporting/insights/recurring-revenue/: export
-  get /api/v1/reporting/insights/sales-leaderboard/: from to
-  get /api/v1/reporting/insights/sav-sla/: export from priorite technicien to
+  get /api/v1/reporting/insights/analytics/: sortie
+  get /api/v1/reporting/insights/audit-log/: limit since sortie type user
+  get /api/v1/reporting/insights/cf-group-by/: code export module sortie
+  get /api/v1/reporting/insights/cohorts/: from group_by sortie to
+  get /api/v1/reporting/insights/commissions/: from sortie to
+  get /api/v1/reporting/insights/job-costing/: sortie
+  get /api/v1/reporting/insights/profitability/: from segment sortie to
+  get /api/v1/reporting/insights/recurring-revenue/: export sortie
+  get /api/v1/reporting/insights/sales-leaderboard/: from sortie to
+  get /api/v1/reporting/insights/sav-sla/: export from priorite sortie technicien to
   get /api/v1/reporting/insights/sav-taux-attache/: date_debut date_fin
-  get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows
-  get /api/v1/reporting/insights/technicien-scorecard/: export from technicien to
+  get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows sortie
+  get /api/v1/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/v1/reporting/kpi-alertes/: ordering page page_size search
+  get /api/v1/reporting/mes-chiffres/: au commercial comparer du
+  get /api/v1/reporting/mes-chiffres/detail/: au chiffre commercial comparer du
+  get /api/v1/reporting/paquet-comptable/: mois
+  get /api/v1/reporting/paquet-comptable/fichier/: mois
   get /api/v1/reporting/problemes/resume/: jours tri
   get /api/v1/reporting/rapport-definitions/: ordering page page_size search
-  get /api/v1/reporting/rapport-definitions/{id}/export/: format
-  get /api/v1/reporting/reports/field/: equipe export from technicien to
+  get /api/v1/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/v1/reporting/regard-du-matin/: au comparer du
+  get /api/v1/reporting/regard-du-matin/detail/: au chiffre comparer du
+  get /api/v1/reporting/reports/chantier/: fenetre_jours from to
+  get /api/v1/reporting/reports/field/: equipe export from sortie technicien to
   get /api/v1/reporting/reports/kpi-federes/: vue
-  get /api/v1/reporting/reports/sales/: compare export from to
-  get /api/v1/reporting/reports/service/: export from to
-  get /api/v1/reporting/reports/stock/: export from to
+  get /api/v1/reporting/reports/sales/: compare export from sortie to
+  get /api/v1/reporting/reports/service/: export from sortie to
+  get /api/v1/reporting/reports/stock/: export from sortie to
   get /api/v1/reporting/saved-reports/: ordering page page_size search
+  get /api/v1/reporting/saved-reports/anciens/: ordering search
+  get /api/v1/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
+  get /api/v1/reporting/saved-reports/destinataires/: ordering search
   get /api/v1/reporting/search/: q
   get /api/v1/reporting/search/suggest/: q
   get /api/v1/reporting/vitals/p75/: route
@@ -10509,6 +10555,7 @@ components:
 - AmortissementModeEnum
 - AnalyseFacturationLigne
 - AnalyseGoulotsResponse
+- AncienEnvoi
 - Annonce
 - AnnonceAccuseLecture
 - AnnonceConformite
@@ -10576,6 +10623,7 @@ components:
 - AssetTypeEnum
 - AssistantBudget
 - AssistantCaChiffre
+- AssistantCaChiffreBaseEnum
 - AssistantCaChiffreCleEnum
 - AssistantCaRefus
 - AssistantCaReponse
@@ -10648,7 +10696,6 @@ components:
 - BackupRunResume
 - BackupRunStatutEnum
 - BalanceAgeeLigne
-- BaseEnum
 - BatChimieEnum
 - BatterieSouhaiteeEnum
 - BcfAnnulerCorpsRequest
@@ -10991,6 +11038,8 @@ components:
 - ChecklistPhotoRequeteRequest
 - ChecklistTemplate
 - ChecklistTemplateRequest
+- ChiffreDetail
+- ChiffreDetailLigne
 - ChoisirKitRequeteRequest
 - ChoisirMotDePasseReponse
 - ChoisirMotDePasseRequeteRequest
@@ -12186,6 +12235,17 @@ components:
 - MesChantiersPortailLigne
 - MesChantiersPortailPhoto
 - MesChantiersPortailPhotos
+- MesChiffres
+- MesChiffresAbsent
+- MesChiffresAvant
+- MesChiffresChiffre
+- MesChiffresChiffreCleEnum
+- MesChiffresCommercial
+- MesChiffresComparaison
+- MesChiffresObjectif
+- MesChiffresPeriode
+- MesChiffresPersonne
+- MesChiffresRelances
 - MesCommissionsPortailLigne
 - MesCommissionsPortailReleve
 - MesCommissionsPortailTotaux
@@ -12800,6 +12860,12 @@ components:
 - PalierEnum
 - PalierPrixFournisseur
 - PalierPrixFournisseurRequest
+- PaquetComptable
+- PaquetComptableControle
+- PaquetComptablePiece
+- PaquetComptableRapprochement
+- PaquetComptableSansPdf
+- PaquetComptableStatut
 - ParametrageRelanceClient
 - ParametrageRelanceClientModeEnum
 - ParametrageRelanceClientRequest
@@ -13203,6 +13269,9 @@ components:
 - PieceRetireeDestinationEnum
 - PieceRetireeOperationEnum
 - PilotageChantiersCycleTime
+- PilotageChantiersDelaiItem
+- PilotageChantiersDelaiPose
+- PilotageChantiersKwcSignes
 - PilotageChantiersParEquipe
 - PilotageChantiersParType
 - PilotageChantiersReport
@@ -13224,6 +13293,7 @@ components:
 - PlanChargementRequest
 - PlanChargementStatutEnum
 - PlanCommission
+- PlanCommissionBaseEnum
 - PlanCommissionRequest
 - PlanCommissionResoudreResponse
 - PlanComptageTournant
@@ -13573,6 +13643,26 @@ components:
 - RefusActe
 - RefusDemandeAchatRequeteRequest
 - RefusTransfertRequeteRequest
+- RegardMatin
+- RegardMatinATraiter
+- RegardMatinAbsent
+- RegardMatinApprobation
+- RegardMatinApprobations
+- RegardMatinAvant
+- RegardMatinChiffre
+- RegardMatinComparaison
+- RegardMatinCumule
+- RegardMatinCumuleAvant
+- RegardMatinCumulePeriode
+- RegardMatinEnRetard
+- RegardMatinExpirant
+- RegardMatinExpirants
+- RegardMatinPeriode
+- RegardMatinPorteeEnum
+- RegardMatinRelancer
+- RegardMatinRelancerLigne
+- RegardMatinRelances
+- RegardMatinTranche
 - Regime8221Enum
 - RegimeEquipesEnum
 - RegionAgricoleEnum
@@ -13852,7 +13942,12 @@ components:
 - SavedQueryRequest
 - SavedQueryRows
 - SavedReport
+- SavedReportApercu
+- SavedReportDernierEnvoi
+- SavedReportDestinataire
+- SavedReportEnvoiImmediat
 - SavedReportPartageCoupe
+- SavedReportPeriode
 - SavedReportRequest
 - SavedView
 - SavedViewImportRequeteRequest

@@ -9,7 +9,7 @@ Couvre :
   * l'API est en LECTURE seule et filtrable par rapport et par statut.
 """
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -23,6 +23,8 @@ from authentication.models import Company
 
 from .models import EnvoiRapport, SavedReport
 from .scheduled_reports import email_saved_reports
+from .tests_envois_periodes import prospects_sur
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -56,6 +58,8 @@ def _lancer():
 class JournalDiffusionTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='JournalCo')
+        comptes_internes(self.company, 'boss@example.com', 'a@example.com')
+        prospects_sur(self.company, date(2026, 6, 16), date(2026, 6, 16))
 
     def _rapport(self, **kw):
         params = dict(company=self.company, name='Ventes',
@@ -163,6 +167,8 @@ class JournalDiffusionTests(TestCase):
                                 destinataires_whatsapp='+212600000000')
         with mock.patch('apps.notifications.services.whatsapp_bsp_actif',
                         return_value=True):
+            comptes_internes(self.company, 'tel@example.com',
+                             phone_number='0600000000')
             with mock.patch('apps.notifications.services.'
                             'send_whatsapp_campaign_message',
                             return_value={'provider': 'bsp'}):
@@ -182,7 +188,8 @@ class EnvoiRapportApiTests(TestCase):
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
         self.rapport = SavedReport.objects.create(
-            company=self.company, name='Ventes', target_kind='sales')
+            company=self.company, owner=self.user, name='Ventes',
+            target_kind='sales')
         self.autre_rapport = SavedReport.objects.create(
             company=self.autre, name='Étranger', target_kind='sales')
         self.ok = EnvoiRapport.objects.create(
@@ -191,7 +198,8 @@ class EnvoiRapportApiTests(TestCase):
         self.ko = EnvoiRapport.objects.create(
             company=self.company, saved_report=self.rapport, canal='email',
             destinataires='a@b.com', statut='echec',
-            erreur='Backend email injoignable.')
+            erreur='Backend email injoignable.',
+            periode_du=date(2026, 6, 16), periode_au=date(2026, 6, 16))
         EnvoiRapport.objects.create(
             company=self.autre, saved_report=self.autre_rapport,
             canal='email', destinataires='x@y.com', statut='echec')

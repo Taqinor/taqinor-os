@@ -512,6 +512,8 @@
     detail:texte, ok:booleen
 - frontend/src/api/recordsApi.js :: unfollow -> /api/django/records/followers/<>
     detail:texte
+- frontend/src/api/reportingApi.js :: apercuEnvoi -> /api/django/reporting/saved-reports/apercu
+    email_configure:inconnu, periode_au:inconnu, periode_du:inconnu, prochain_envoi:inconnu, whatsapp_configure:inconnu
 - frontend/src/api/reportingApi.js :: approbationsEnAttente -> /api/django/reporting/approbations-en-attente
     items:inconnu, total:nombre
 - frontend/src/api/reportingApi.js :: auditAnalytics -> /api/django/audit/analytics
@@ -522,6 +524,8 @@
     partage_revoque_le:inconnu
 - frontend/src/api/reportingApi.js :: effectiveDashboardConfig -> /api/django/reporting/dashboard-config/effective
     cards:inconnu, config_id:inconnu, menu_tier:inconnu, source:texte
+- frontend/src/api/reportingApi.js :: envoyerMaintenant -> /api/django/reporting/saved-reports/<>/envoyer-maintenant
+    envois:inconnu
 - frontend/src/api/reportingApi.js :: executerRapportDefinition -> /api/django/reporting/rapport-definitions/<>/executer
     detail:texte, pivot:inconnu, rows:inconnu
 - frontend/src/api/reportingApi.js :: funnelVelocity -> /api/django/reporting/pipeline/velocity
@@ -546,8 +550,14 @@
     badges:inconnu, count:nombre, tuiles:inconnu
 - frontend/src/api/reportingApi.js :: kpiP2p -> /api/django/reporting/p2p/kpi
     budgets_departement:liste, conformite_fournisseur_moyenne:inconnu, debut:inconnu, delai_demande_bcf_jours:inconnu, fin:inconnu, taux_conversion_pct:inconnu
+- frontend/src/api/reportingApi.js :: listAnciensEnvois -> /api/django/reporting/saved-reports/anciens
+    [liste] dernier_statut:texte, derniere_execution_le:inconnu, destinataires:inconnu, id:inconnu, rythme:inconnu, titre:inconnu
+- frontend/src/api/reportingApi.js :: mesChiffres -> /api/django/reporting/mes-chiffres
+    absents:liste, calcule_le:inconnu, chiffres:inconnu, commerciaux:inconnu, comparaison:inconnu, objectif:inconnu, periode:inconnu, personne:objet, relances:inconnu
 - frontend/src/api/reportingApi.js :: rafraichirClasseur -> /api/django/reporting/classeurs/<>/rafraichir
     cellules:inconnu
+- frontend/src/api/reportingApi.js :: regardMatin -> /api/django/reporting/regard-du-matin
+    a_traiter:objet, absents:liste, aujourdhui:texte, calcule_le:inconnu, chiffres:inconnu, comparaison:inconnu, encaisse_cumule:inconnu, periode:inconnu, portee:inconnu, qui_relancer:inconnu, tranches:inconnu
 - frontend/src/api/reportingApi.js :: regenererCalendarSubscription -> /api/django/reporting/calendar/subscription
     token:inconnu, url:inconnu
 - frontend/src/api/reportingApi.js :: savTauxAttache -> /api/django/reporting/insights/sav-taux-attache
@@ -1683,7 +1693,7 @@
 - frontend/src/api/recordsApi.js :: getTags -> /api/django/records/tags  [TagSerializer]
     champs: couleur, created_at, id, nom
 - frontend/src/api/reportingApi.js :: createClasseur -> /api/django/reporting/classeurs  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: createKpiAlerte -> /api/django/reporting/kpi-alertes  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1694,11 +1704,11 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: createSavedReport -> /api/django/reporting/saved-reports  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: deleteClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: deleteDashboardConfig -> /api/django/reporting/dashboard-config/<>  [DashboardConfigSerializer]
     champs: cards, created_at, id, menu_tier, updated_at, user
 - frontend/src/api/reportingApi.js :: deleteKpiAlerte -> /api/django/reporting/kpi-alertes/<>  [KpiAlerteSerializer]
@@ -1711,19 +1721,23 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: deleteSavedReport -> /api/django/reporting/saved-reports/<>  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: getClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
+- frontend/src/api/reportingApi.js :: listCiblesRequetes -> /api/django/core/saved-queries  [SavedQuerySerializer]
+    champs: created_at, dataset, id, owner, partage, spec, titre, updated_at
+- frontend/src/api/reportingApi.js :: listCiblesTableaux -> /api/django/core/dashboards  [DashboardSerializer]
+    champs: created_at, description, id, layout, owner, partage, titre, updated_at
 - frontend/src/api/reportingApi.js :: listClasseurs -> /api/django/reporting/classeurs  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: listDashboardConfigs -> /api/django/reporting/dashboard-config  [DashboardConfigSerializer]
     champs: cards, created_at, id, menu_tier, updated_at, user
 - frontend/src/api/reportingApi.js :: listEnvoisRapports -> /api/django/reporting/envois-rapports  [EnvoiRapportSerializer]
-    champs: canal, canal_label, destinataires, envoye_le, erreur, id, rapport_nom, saved_report, statut, statut_label
+    champs: canal, canal_label, destinataires, envoye_le, erreur, id, periode_au, periode_du, rapport_nom, saved_report, statut, statut_label
     canal ∈ {email, whatsapp}
-    statut ∈ {echec, envoye, non_configure, sans_destinataire}
+    statut ∈ {echec, envoye, non_configure, rien_a_envoyer, sans_destinataire}
 - frontend/src/api/reportingApi.js :: listKpiAlertes -> /api/django/reporting/kpi-alertes  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1734,11 +1748,11 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: listSavedReports -> /api/django/reporting/saved-reports  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: updateClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: updateKpiAlerte -> /api/django/reporting/kpi-alertes/<>  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1749,9 +1763,9 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: updateSavedReport -> /api/django/reporting/saved-reports/<>  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/rolesApi.js :: createRole -> /api/django/roles  [RoleSerializer]
     champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
 - frontend/src/api/rolesApi.js :: deleteDepartement -> /api/django/roles/departements/<>  [DepartementSerializer]

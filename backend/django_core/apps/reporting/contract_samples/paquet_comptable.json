@@ -1,0 +1,40 @@
+{
+  "endpoint": "GET /api/django/reporting/paquet-comptable/",
+  "pourquoi": "L5 Reporting (F7, D15) — aperçu du paquet du mois remis au comptable : pièces, totaux, contrôles, rapprochements et factures sans PDF. Paramètre `mois=AAAA-MM` (défaut : le dernier mois clos ; futur ou illisible : 400). Réservé aux comptes à portée société entière avec `ventes_export` et `reporting_export`. Le ZIP est servi par `fichier/`. Le régime de TVA n'est jamais supposé.",
+  "exemple": {
+    "mois": "2026-12",
+    "du": "2026-12-01",
+    "au": "2026-12-31",
+    "clos": true,
+    "vide": false,
+    "produit_le": "2027-01-10T08:12:00+01:00",
+    "fichier": "paquet-comptable_2026-12.zip",
+    "regime_tva": "Régime de TVA (débits ou encaissements) : à confirmer avec votre comptable",
+    "pieces": [
+      {"cle": "journal", "titre": "Journal des ventes", "fichier": "journal-ventes_2026-12.xlsx", "lignes": 10,
+       "ht": "351400.00", "tva": "60920.00", "ttc": "412320.00", "note": "Factures, avoirs et notes de débit émis dans le mois",
+       "controle": {"conforme": true, "phrase": "HT + TVA = TTC sur chaque ligne ; 10 factures et 0 avoir"}},
+      {"cle": "encaissements", "titre": "Encaissements", "fichier": "encaissements_2026-12.xlsx", "lignes": 4,
+       "ht": null, "tva": null, "ttc": "236400.00", "note": "Reçus sur le mois, au jour du paiement",
+       "controle": {"conforme": true, "phrase": "4 paiements, 3 sans ICE, 0 avance sans facture"}},
+      {"cle": "resume_tva", "titre": "Résumé de TVA", "fichier": "resume-tva_2026-12.xlsx", "lignes": 2,
+       "ht": "351400.00", "tva": "60920.00", "ttc": "412320.00", "note": "Une ligne par taux",
+       "controle": {"conforme": true, "phrase": "10 % : 9 360,00 MAD de TVA ; 20 % : 51 560,00 MAD de TVA"}},
+      {"cle": "balance_agee", "titre": "Balance âgée au 10/01/2027", "fichier": "balance-agee_au-2027-01-10.xlsx", "lignes": 9,
+       "ht": null, "tva": null, "ttc": "704084.00", "note": "Datée du jour de production : la balance d'une date passée n'est pas lisible",
+       "controle": {"conforme": true, "phrase": "Total du détail = total par client ; en retard : 503 684,00 MAD TTC"}},
+      {"cle": "factures_pdf", "titre": "Factures du mois en PDF", "fichier": "factures/", "lignes": 9,
+       "ht": null, "tva": null, "ttc": "371320.00", "note": "Dernière version enregistrée de chaque PDF : un paiement reçu depuis n'y figure pas",
+       "controle": {"conforme": false, "phrase": "9 PDF pour 10 factures ; 41 000,00 MAD TTC sans PDF"}}
+    ],
+    "statut": {"conforme": false, "phrase": "À vérifier avant envoi : Factures du mois en PDF"},
+    "rapprochements": [
+      {"cle": "journal_tva", "titre": "Total du journal = résumé de TVA", "conforme": true, "ecart": "0.00",
+       "libelle_a": "Journal", "montant_a": "412320.00", "libelle_b": "Résumé de TVA", "montant_b": "412320.00",
+       "phrase": "Totaux égaux"}
+    ],
+    "factures_sans_pdf": [
+      {"reference": "FAC-202612-0007", "client": "Ferme Atlas", "a_faire": "Ouvrez la facture et générez son PDF, puis préparez de nouveau le paquet."}
+    ]
+  }
+}

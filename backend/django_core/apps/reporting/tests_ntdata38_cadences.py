@@ -8,7 +8,7 @@ Couvre :
   * ``heure_envoi`` posée borne aussi le quotidien ;
   * les deux champs sont exposés en écriture par l'API.
 """
-from datetime import datetime
+from datetime import date, datetime
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -21,6 +21,8 @@ from authentication.models import Company
 
 from .models import SavedReport
 from .scheduled_reports import email_saved_reports
+from .tests_envois_periodes import prospects_sur
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -41,6 +43,8 @@ def _a(annee, mois, jour, heure):
 class CadenceMensuelleTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='MensuelCo')
+        comptes_internes(self.company, 'boss@example.com')
+        prospects_sur(self.company, date(2026, 5, 1), date(2026, 6, 30))
 
     def _rapport(self, **kw):
         params = dict(company=self.company, name='Mensuel',
@@ -95,6 +99,8 @@ class CadenceMensuelleTests(TestCase):
 class FenetreHoraireTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='HeureCo')
+        comptes_internes(self.company, 'boss@example.com')
+        prospects_sur(self.company, date(2026, 6, 1), date(2026, 6, 30))
 
     def _lancer(self, quand):
         with mock.patch('apps.reporting.scheduled_reports._casablanca_now',
@@ -117,7 +123,7 @@ class FenetreHoraireTests(TestCase):
 
     def test_hebdo_avec_heure_reste_le_lundi(self):
         SavedReport.objects.create(
-            company=self.company, name='Hebdo', target_kind='service',
+            company=self.company, name='Hebdo', target_kind='sales',
             schedule='weekly', recipients='boss@example.com', heure_envoi=8)
         # Mardi 8 h : non dû.
         self.assertEqual(self._lancer(_a(2026, 6, 16, 8)), 0)
@@ -165,6 +171,7 @@ class FenetreHoraireTests(TestCase):
 class CadenceApiTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='ApiCo')
+        comptes_internes(self.company, 'a@b.com')
         self.user = User.objects.create_user(
             username='cadence', password='x', role_legacy='responsable',
             company=self.company)
