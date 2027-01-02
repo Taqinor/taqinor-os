@@ -18,6 +18,7 @@ const { apiMock, rolesApiMock } = vi.hoisted(() => ({
     getRoles: vi.fn(),
     getPermissionsDisponibles: vi.fn(() => Promise.resolve({ data: { permissions: [] } })),
     deleteRole: vi.fn(),
+    createRole: vi.fn(),
   },
 }))
 vi.mock('../../api/axios', () => ({ default: apiMock }))
@@ -67,6 +68,15 @@ afterEach(() => {
 /* ODY26 — l'écran consomme désormais `useInstalledApps()` (ODY1) pour l'axe
    « Applications visibles » : il lui faut donc le store Redux, comme en
    production. Aucun autre changement de rendu. */
+/* La liste nomme les rôles ; `ouvrir` choisit l'un d'eux et rend sa page. */
+async function ouvrir(user, nom) {
+  const liste = await screen.findByRole('navigation', { name: 'Rôles' })
+  const replie = within(liste).queryByRole('button', { name: /sans personne/, expanded: false })
+  if (replie && !within(liste).queryByRole('button', { name: new RegExp(`^${nom}`) })) await user.click(replie)
+  await user.click(within(liste).getByRole('button', { name: new RegExp(`^${nom}`) }))
+  return screen.findByRole('heading', { name: nom })
+}
+
 function renderPage({ role = 'admin', permissions = [], modulesDesactives = [] } = {}) {
   const store = configureStore({
     reducer: { auth: (s = { role, permissions, modulesDesactives, user: null }) => s },
@@ -94,16 +104,8 @@ describe('RolesManagement (VX234 — dialogue de réassignation)', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByText('Commercial')
-    // VX38 — la suppression vit désormais dans les actions de ligne DataTable
-    // (action rapide au survol, IconButton étiqueté par aria-label) : on cible
-    // la ligne « Commercial » précisément, comme UsersManagement.test.jsx cible
-    // sa ligne par contenu plutôt que par index global de bouton.
-    const commercialRow = [...document.querySelectorAll('table tbody tr')]
-      .find((tr) => tr.textContent.includes('Commercial'))
-    expect(commercialRow).toBeTruthy()
-    const rowDeleteBtn = within(commercialRow).getByRole('button', { name: 'Supprimer' })
-    await user.click(rowDeleteBtn)
+    await ouvrir(user, 'Commercial')
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
 
     // Confirmation maison (AlertDialog du ConfirmProvider), JAMAIS window.confirm.
     // On clique « Supprimer » DANS la boîte de dialogue (portée dans le body).
@@ -135,12 +137,8 @@ describe('RolesManagement (VX234 — dialogue de réassignation)', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByText('Commercial')
-    const commercialRow = [...document.querySelectorAll('table tbody tr')]
-      .find((tr) => tr.textContent.includes('Commercial'))
-    expect(commercialRow).toBeTruthy()
-    const rowDeleteBtn = within(commercialRow).getByRole('button', { name: 'Supprimer' })
-    await user.click(rowDeleteBtn)
+    await ouvrir(user, 'Commercial')
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
 
     await confirmerSuppression(user)
 
@@ -162,8 +160,7 @@ describe('RolesManagement — axe « Applications visibles » (ODY26)', () => {
   async function ouvrirFormulaire(user, options) {
     rolesApiMock.getRoles.mockResolvedValue({ data: ROLES })
     renderPage(options)
-    await screen.findByText('Commercial')
-    await user.click(screen.getByRole('button', { name: /Nouveau rôle/ }))
+    await user.click(await screen.findByRole('button', { name: /Nouveau rôle/ }))
     return screen.getByTestId('role-apps-axis')
   }
 
@@ -232,13 +229,10 @@ describe('RolesManagement — case « Tâches » (TCH130)', () => {
     })
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('Commercial')
-    await user.click(screen.getByRole('button', { name: /Nouveau rôle/ }))
+    await user.click(await screen.findByRole('button', { name: /Nouveau rôle/ }))
 
-    const titre = await screen.findByText('Tâches', { selector: '[class*="uppercase"]' })
-    const carte = titre.closest('.shadow-none')
-    expect(within(carte).getByRole('checkbox')).toBeInTheDocument()
-    expect(within(carte).getByText('Ouvrir ses tâches et son agenda', { selector: 'label' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^Tâches/ }))
+    expect(screen.getByRole('checkbox', { name: 'Ouvrir ses tâches et son agenda' })).toBeInTheDocument()
     expect(screen.queryByText('Autres')).toBeNull()
     expect(screen.queryByText('taches_voir')).toBeNull()
   })
@@ -250,8 +244,8 @@ describe('RolesManagement — suppression refusée par le serveur', () => {
     rolesApiMock.deleteRole.mockRejectedValue(refus)
     const user = userEvent.setup()
     renderPage()
-    const ligne = (await screen.findByText('Lecteur')).closest('tr')
-    await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
+    await ouvrir(user, 'Lecteur')
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
     await confirmerSuppression(user)
     await waitFor(() => expect(rolesApiMock.deleteRole).toHaveBeenCalledWith(3))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
@@ -260,7 +254,7 @@ describe('RolesManagement — suppression refusée par le serveur', () => {
   it('la liste reste et la page ne répète pas le message déjà affiché', async () => {
     const detail = 'Ce rôle est plus large que le vôtre.'
     await supprimerLecteur({ response: { status: 403, data: { detail, code: 'role_plus_large' } } })
-    expect(screen.getByText('Lecteur')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lecteur' })).toBeInTheDocument()
     expect(screen.queryByText('Rôles indisponibles')).toBeNull()
     expect(screen.queryByText(detail)).toBeNull()
   })
@@ -273,18 +267,16 @@ describe('RolesManagement — rôle plus large que le sien', () => {
     rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: { permissions: ['crm_voir', 'crm_creer'] } })
     const user = userEvent.setup()
     renderPage({ role: 'responsable' })
-    const ligne = (nom) => screen.getByText(nom).closest('tr')
-    await screen.findByText('Commercial')
-    expect(within(ligne('Commercial')).queryByRole('button', { name: 'Supprimer' })).toBeNull()
-    expect(within(ligne('Commercial')).queryByRole('button', { name: 'Modifier' })).toBeNull()
-    expect(within(ligne('Lecteur')).getByRole('button', { name: 'Modifier' })).toBeInTheDocument()
-
-    await user.click(within(ligne('Commercial')).getByRole('button', { name: 'Voir' }))
+    await ouvrir(user, 'Lecteur')
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeInTheDocument()
+    await ouvrir(user, 'Commercial')
     expect(screen.getByText(raison)).toBeInTheDocument()
-    expect(screen.getByLabelText('Créer un client')).toBeChecked()
-    expect(screen.getByLabelText('Créer un client')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Fermer' })).toBeEnabled()
+    for (const nom of ['Modifier', 'Supprimer', 'Créer un rôle semblable']) {
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    }
+    await user.click(screen.getByRole('button', { name: /^Clients/ }))
+    expect(screen.getAllByText('Créer un client')).toHaveLength(2)
+    expect(screen.queryByRole('checkbox')).toBeNull()
   })
 })
 
@@ -305,5 +297,70 @@ describe('RolesManagement — qui porte ce rôle (TR-33)', () => {
     expect(within(fenetre).getByText('Actifs (2)')).toBeInTheDocument()
     expect(within(fenetre).getByText('Inactifs (1)')).toBeInTheDocument()
     expect(within(fenetre).getByRole('link', { name: 'Omar K.' })).toHaveAttribute('href', '/admin/users?compte=12')
+  })
+})
+
+describe('RolesManagement — un rôle en clair (lot 5)', () => {
+  const droits = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export', 'crm_supprimer', 'stock_voir', 'ventes_export']
+  const LIVRE = {
+    id: 8, nom: 'Vendeur', est_systeme: true, users_count: 1, users: [{ id: 4, username: 'salma', nom: 'Salma', actif: true }],
+    permissions: ['crm_voir', 'crm_creer', 'stock_voir', 'records_scope_soi'], entites_visibles: [3], perimetre: null,
+  }
+  const vides = Array.from({ length: 8 }, (_, i) => ({ id: 20 + i, nom: `Vide ${i}`, est_systeme: true, users_count: 0, users: [], permissions: ['crm_voir'] }))
+  const montrer = (options) => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...vides, LIVRE] })
+    rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: { permissions: droits } })
+    return renderPage(options)
+  }
+
+  it('TR-42, TR-44 : un rôle livré dit ce qu’il voit, fait, ne fait jamais, et ne se modifie pas', async () => {
+    montrer()
+    expect(await screen.findByRole('heading', { name: 'Vendeur' })).toBeInTheDocument()
+    const bloc = (titre) => screen.getByRole('heading', { name: titre }).closest('section')
+    expect(within(bloc('Voit')).getByText("Ses dossiers, et ceux des personnes qu'il encadre")).toBeInTheDocument()
+    expect(within(bloc('Voit')).getByText('Sans rien y changer : Stock')).toBeInTheDocument()
+    expect(within(bloc('Fait')).getByText('Créer un client')).toBeInTheDocument()
+    expect(within(bloc('Ne fait jamais')).getByText('Modifier un client')).toBeInTheDocument()
+    expect(within(bloc('Ne fait jamais')).getByText("Voir les prix d'achat et les marges")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull()
+  })
+
+  it('TR-43 : chercher « export » trouve tous les droits d’export, avec « 2 sur 5 » par domaine', async () => {
+    const user = userEvent.setup()
+    montrer()
+    expect(await screen.findByRole('button', { name: /^Clients.*2 sur 5$/ })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Chercher un droit'), 'export')
+    expect(screen.getByText('Exporter la liste des clients')).toBeInTheDocument()
+    expect(screen.getByText('Exporter les devis et les factures')).toBeInTheDocument()
+    expect(screen.queryByText('Créer un client', { selector: 'p span' })).toBeNull()
+  })
+
+  it('TR-45 : huit rôles sans personne tiennent en une ligne', async () => {
+    const user = userEvent.setup()
+    montrer()
+    const ligne = await screen.findByRole('button', { name: '8 rôles sans personne' })
+    expect(screen.queryByText('Vide 0')).toBeNull()
+    await user.click(ligne)
+    expect(screen.getByText('Vide 7')).toBeInTheDocument()
+  })
+
+  it('TR-44, TR-46 : la copie demande un nom, garde la limite d’entités et cite le rôle voisin', async () => {
+    const user = userEvent.setup()
+    rolesApiMock.createRole.mockResolvedValue({ data: { id: 99 } })
+    montrer()
+    await user.click(await screen.findByRole('button', { name: 'Créer un rôle semblable' }))
+    expect(screen.getByLabelText(/Nom du rôle/)).toHaveValue('')
+    expect(screen.getByText(/« Vendeur » donne exactement les mêmes droits/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Clients/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Modifier un client' }))
+    expect(screen.getByText(/Presque le même que « Vendeur » : un seul droit de plus \(Modifier un client\)/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Le nom du rôle est obligatoire.')
+    await new Promise((r) => { setTimeout(r, 450) })
+    await user.type(screen.getByLabelText(/Nom du rôle/), 'Vendeuse')
+    await user.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+    await waitFor(() => expect(rolesApiMock.createRole).toHaveBeenCalledWith({
+      nom: 'Vendeuse', permissions: [...LIVRE.permissions, 'crm_modifier'], entites_visibles: [3],
+    }))
   })
 })
