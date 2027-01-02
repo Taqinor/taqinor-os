@@ -39,7 +39,7 @@ describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
     fireEvent.click(screen.getByRole('button', { name: 'الأداء بتحويل بنكي' }))
     fireEvent.click(screen.getByRole('button', { name: 'رفض' }))
     expect(motsFrancais(container.textContent, ['Soleil', 'Atlas', 'SARL', 'Banque', 'Exemple', 'Nadia', 'Alaoui',
-      'DEV', 'FAC', 'MAD', 'PDF', 'RIB',
+      'DEV', 'FAC', 'MAD', 'PDF', 'RIB', 'WhatsApp',
       // le nom d'un document partagé est celui que le bureau a écrit
       'Attestation', 'de', 'conformité'])).toEqual([])
   })

@@ -25,7 +25,7 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
   const [payer, setPayer] = useState(false)
   const zone = useSuivreFocus(annonce ? 'annonce' : payer ? 'payer' : 'lecture')
   return (
-    <li ref={zone} id={`facture-${f.id}`} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <li ref={zone} id={`facture-${f.id}`} className="ch-suivi__carte flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{f.reference}</p>
@@ -36,13 +36,19 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
         </div>
         <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{t(f.statut_display)}</Badge>
       </div>
+      {f.payable && (
+        <p>
+          <span className="block font-semibold text-muted-foreground">{t('Reste à payer')}</span>{' '}
+          <bdi className="text-3xl font-bold tabular-nums">{formatMAD(f.montant_du)}</bdi>
+        </p>
+      )}
       {f.statut !== 'annulee' && (
         <dl className="flex flex-col gap-1 text-sm">
           <Ligne nom="Total" montant={f.montant_ttc} />
           {f.reglements.map((r, i) => (
             <Ligne key={`${r.date}-${i}`} nom={`Reçu le ${formatDate(r.date)} (${r.mode.toLowerCase()})`} montant={r.montant} />
           ))}
-          <Ligne nom="Reste à payer" montant={f.montant_du} fort />
+          {!f.payable && <Ligne nom="Reste à payer" montant={f.montant_du} fort />}
         </dl>
       )}
       {payer && !annonce && f.virement && (
@@ -52,9 +58,9 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
       )}
       {annonce && <VirementAnnonce annonce={annonce} />}
       <div className="flex flex-wrap gap-2">
-        {f.payable && !payer && !annonce && <Button size="sm" onClick={() => setPayer(true)}>{t('Payer par virement')}</Button>}
+        {f.payable && !payer && !annonce && <Button size="sm" className="bg-[var(--ch-navy)] text-[var(--ch-navy-texte)] hover:bg-[var(--ch-navy)]/90" onClick={() => setPayer(true)}>{t('Payer par virement')}</Button>}
         {f.statut !== 'annulee' && (
-          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-0">
+          <Button asChild size="sm" variant="outline">
             <a href={portailApi.dossier.facturePdfUrl(token, f.id)} target="_blank" rel="noopener noreferrer">
               {t('Ouvrir le PDF')}<span className="sr-only"> {t(`de la facture ${f.reference}`)}</span>
             </a>
@@ -62,7 +68,7 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
         )}
       </div>
       {f.payable && !annonce && (
-        <VirementEffectue facture={f} onAnnonce={(avis) => { setAnnonce(avis); onAnnonce(f.id) }}
+        <VirementEffectue facture={f} principal={payer} onAnnonce={(avis) => { setAnnonce(avis); onAnnonce(f.id) }}
           annoncer={(id, avis) => portailApi.dossier.annoncerVirement(token, id, avis)} />
       )}
     </li>
@@ -73,7 +79,7 @@ export default function FacturesDossier({ token, factures, onAnnonce }) {
   const t = useT()
   return (
     <section id="factures" aria-label={t('Vos factures')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('Vos factures')}</h2>
+      <h2 className="ch-suivi__h2">{t('Vos factures')}</h2>
       {factures.length === 0
         ? <p className="text-sm text-muted-foreground">{t('Aucune facture pour le moment.')}</p>
         : <ul className="flex flex-col gap-3">{factures.map((f) => <FactureDossier key={f.id} token={token} facture={f} onAnnonce={onAnnonce} />)}</ul>}

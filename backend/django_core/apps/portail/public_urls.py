@@ -8,7 +8,8 @@ toujours pouvoir se brander.
 from django.urls import path
 
 from .public_views_dossier import (
-    DossierDocumentView, DossierFacturePdfView, DossierPublicView, DossierReponseDevisView, DossierVirementView,
+    DossierDocumentView, DossierFacturePdfView, DossierNouveauLienView, DossierPublicView, DossierReponseDevisView,
+    DossierVirementView,
 )
 from .public_views import (
     accepter_invitation_portail_public,
@@ -19,6 +20,7 @@ from .public_views import (
 urlpatterns = [
     # PT-24 (D-PP-24) — « Votre dossier », la page par lien du client.
     path('dossier/<str:token>/', DossierPublicView.as_view(), name='portail-dossier'),
+    path('dossier/<str:token>/nouveau-lien/', DossierNouveauLienView.as_view(), name='portail-dossier-nouveau-lien'),
     path('dossier/<str:token>/factures/<int:facture_id>/pdf/',
          DossierFacturePdfView.as_view(), name='portail-dossier-facture-pdf'),
     path('dossier/<str:token>/factures/<int:facture_id>/virement-effectue/',

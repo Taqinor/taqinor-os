@@ -24,7 +24,7 @@ export function VirementAnnonce({ annonce }) {
   )
 }
 
-export default function VirementEffectue({ facture, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
+export default function VirementEffectue({ facture, principal = false, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
   const t = useT()
   const [{ date, montant }, changer, vider, repris] = useBrouillon(`virement:${facture.reference}`, {
     date: todayLocalIso(), montant: facture.montant_exigible ?? facture.montant_du })
@@ -54,7 +54,7 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
   if (!ouvert) {
     return (
       <div ref={zone}>
-        <Button size="sm" variant="outline" onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
+        <Button size="sm" variant={principal ? 'default' : 'outline'} onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
       </div>
     )
   }

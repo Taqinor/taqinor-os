@@ -122,10 +122,37 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Votre lien reste valable')
   })
 
-  it('un lien mort le dit, sans rien révéler', async () => {
+  it('MAQ-1 : un lien mort propose d’en demander un nouveau, sans rien révéler', async () => {
     api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
     ouvrir()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ce lien n’est plus valide')
+    expect(await screen.findByRole('heading', { level: 1, name: "Ce lien n'est plus valide" })).toBeInTheDocument()
+    api.post.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(screen.getByRole('button', { name: 'Demander un nouveau lien' }))
+    expect(await screen.findByText(/n'est pas partie/)).toBeInTheDocument()
+    api.post.mockResolvedValueOnce({ data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Demander un nouveau lien' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Si ce lien est reconnu')
+    expect(api.post.mock.calls.at(-1)[0]).toBe('/public/portail/dossier/tok/nouveau-lien/')
+  })
+
+  it('MAQ-2, MAQ-3 : un seul bouton doré, le reste dû en grand, le RIB copié d’un appui, qui appeler', async () => {
+    const ecrire = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('refusé'))
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: ecrire } })
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    const { container } = ouvrir()
+    const facture = (await screen.findByText('FAC-2026-12-0041')).closest('li')
+    expect(container.querySelectorAll('.ch-suivi__confirmer')).toHaveLength(1)
+    expect(within(facture).getAllByText('Reste à payer')).toHaveLength(1)
+    fireEvent.click(within(facture).getByRole('button', { name: 'Payer par virement' }))
+    fireEvent.click(within(facture).getByRole('button', { name: 'Copier RIB' }))
+    expect(await within(facture).findByRole('button', { name: 'Copié RIB' })).toBeInTheDocument()
+    expect(ecrire).toHaveBeenCalledWith('000000000000000000000000')
+    fireEvent.click(within(facture).getByRole('button', { name: 'Copier Montant à virer' }))
+    expect(await within(facture).findByRole('button', { name: 'Copie impossible Montant à virer' })).toBeInTheDocument()
+    expect(ecrire).toHaveBeenLastCalledWith('34000,00')
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+212522000000')
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212522000000')
+    vi.unstubAllGlobals()
   })
 
   it('au bureau : un responsable crée puis ferme le lien ; les autres ne le voient pas', async () => {

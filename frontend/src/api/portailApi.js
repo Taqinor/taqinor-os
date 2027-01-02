@@ -92,6 +92,7 @@ const portailApi = {
   // PT-24 — « Votre dossier », la page par lien du client (contrat dossier_client.json).
   dossier: {
     lire: (token) => api.get(`/public/portail/dossier/${token}/`, { suppressErrorToast: true }),
+    demanderNouveauLien: (token) => api.post(`/public/portail/dossier/${token}/nouveau-lien/`, null, { suppressErrorToast: true }),
     facturePdfUrl: (token, id) => `/api/django/public/portail/dossier/${token}/factures/${id}/pdf/`,
     // PT-33 — `{type: 'modifier'|'refuser', motif, texte}`.
     repondreDevis: (token, id, reponse) =>

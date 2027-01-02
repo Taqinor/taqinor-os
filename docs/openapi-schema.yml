@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5550, operations: 8458, components: 4357}
+counts: {paths: 5683, operations: 8591, components: 4461}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2798,6 +2798,7 @@ operations:
 - get /api/django/public/portail/dossier/{token}/documents/{type_document}/{document_id}/ -> django_public_portail_dossier_documents_retrieve
 - get /api/django/public/portail/dossier/{token}/factures/{facture_id}/pdf/ -> django_public_portail_dossier_factures_pdf_retrieve
 - post /api/django/public/portail/dossier/{token}/factures/{facture_id}/virement-effectue/ -> django_public_portail_dossier_factures_virement_effectue_create
+- post /api/django/public/portail/dossier/{token}/nouveau-lien/ -> django_public_portail_dossier_nouveau_lien_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
 - post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
@@ -11408,6 +11409,7 @@ components:
 - DemandeAuBureauServie
 - DemandeDePiece
 - DemandeDePieceCorpsRequest
+- DemandeDePieceRefusee
 - DemandeDisposition
 - DemandeDispositionActionEnum
 - DemandeDispositionStatutEnum
@@ -11640,6 +11642,7 @@ components:
 - DossierImportRequest
 - DossierLien
 - DossierNoterRequestRequest
+- DossierNouveauLien
 - DossierOnboardingFournisseur
 - DossierOnboardingFournisseurRequest
 - DossierOnboardingFournisseurStatutEnum
@@ -12118,6 +12121,7 @@ components:
 - IntegrityViewsIntegriteInsightReponse
 - IntentionEnum
 - InterrupteurEnvoiCleEnum
+- InterrupteurEnvoiRequest
 - Intervention
 - InterventionActivity
 - InterventionPreparation
@@ -13097,7 +13101,6 @@ components:
 - PatchedIncidentQualiteFournisseurRequest
 - PatchedIncomingWebhookTriggerRequest
 - PatchedInstallationRequest
-- PatchedInterrupteurEnvoiRequest
 - PatchedInterventionRequest
 - PatchedInventaireSessionRequest
 - PatchedIpAllowRuleRequest

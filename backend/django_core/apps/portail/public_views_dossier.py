@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from core.conflit_etat import ConflitEtat
 
-from . import avis_virement, lien_dossier, services
+from . import avis_virement, demande_dossier, lien_dossier, services
 from .public_views import ThemePortailPublicThrottle
 from .views_avis_virement import VirementEffectueReponse, VirementEffectueRequete
 
@@ -36,6 +36,10 @@ class DossierGesteThrottle(ThemePortailPublicThrottle):
 class DossierDocumentThrottle(DossierGesteThrottle):
     scope = 'portail_dossier_document'
     rate = '20/minute'
+
+
+class DossierDemandeLienThrottle(DossierGesteThrottle):
+    scope = 'portail_dossier_demande_lien'
 
 
 def _indisponible():
@@ -72,6 +76,7 @@ _DOSSIER = inline_serializer('DossierClientPublic', {
         'a_faire', 'devis', 'factures', 'documents', 'garanties')}})
 _REPONSE_DEVIS = inline_serializer('DossierReponseDevis', {
     'reponse': serializers.JSONField(allow_null=True)})
+_DEMANDE_LIEN = inline_serializer('DossierNouveauLien', {'detail': serializers.CharField()})
 
 
 class _PageDuLien(APIView):
@@ -105,6 +110,21 @@ class DossierPublicView(_PageDuLien):
     def get(self, request, token):
         reponse = Response(lien_dossier.dossier(self.lien))
         lien_dossier.noter_ouverture(self.lien)  # PT-45
+        return reponse
+
+
+class DossierNouveauLienView(APIView):
+    """MAQ-1 — ``POST dossier/<token>/nouveau-lien/`` : aucun champ lu, et toujours la même
+    réponse, jeton connu ou non (D-CHL5-16 : rien ne dit qu'un dossier existe)."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [DossierDemandeLienThrottle]
+
+    @extend_schema(request=None, responses=_DEMANDE_LIEN)
+    def post(self, request, token):
+        demande_dossier.demander(token)
+        reponse = Response({'detail': 'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue.'})
+        reponse['Cache-Control'] = 'no-store'
         return reponse
 
 

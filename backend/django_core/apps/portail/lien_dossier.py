@@ -7,6 +7,7 @@ import secrets
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import LienDossierClient
@@ -26,6 +27,7 @@ def lien_ouvert(company, client_id):
 
 def ouvrir(company, client, user):
     """Le lien ouvert du client, prolongé à 30 jours ; créé s'il n'en a pas."""
+    from . import demande_dossier
     with transaction.atomic():
         type(client).objects.select_for_update().filter(pk=client.pk).values('pk').first()
         lien = lien_ouvert(company, client.pk)
@@ -34,6 +36,7 @@ def ouvrir(company, client, user):
                 company=company, client=client, token=secrets.token_urlsafe(32), cree_par=user)
         lien.expire_le = timezone.now() + timedelta(days=DUREE_JOURS)
         lien.save()
+        demande_dossier.terminer(company, client.pk, user)
         return lien
 
 
@@ -59,17 +62,28 @@ def noter_ouverture(lien):
 
 
 def liens_de_dossier(company, clients):
-    """PT-44 — les liens « Votre dossier » ouverts, même forme que les liens de suivi."""
+    """PT-44 — les liens « Votre dossier » ouverts, et le dernier lien fermé d'un client
+    qui en demande un nouveau ; même forme que les liens de suivi."""
     from apps.installations.nom_client import nom_affiche_client
-    return [{
-        'type': 'dossier', 'id': lien.pk, 'client': lien.client_id,
-        'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
-        'chantier': None, 'objet': None, 'lieu': None, 'ouvert': True, 'annule': False,
-        'expire_le': lien.expire_le, 'premiere_ouverture': lien.premiere_ouverture,
-        'derniere_ouverture': lien.derniere_ouverture, 'demande_le': None,
-    } for lien in LienDossierClient.objects.select_related('client').filter(
-        company=company, client__in=clients, client__is_anonymized=False,
-        revoque_le__isnull=True, expire_le__gt=timezone.now())]
+
+    from .demande_dossier import jours_des_demandes
+    demandes, maintenant, dits, lignes = jours_des_demandes(company), timezone.now(), set(), []
+    for lien in (LienDossierClient.objects.select_related('client')
+                 .filter(company=company, client__in=clients, client__is_anonymized=False)
+                 .filter(Q(revoque_le__isnull=True, expire_le__gt=maintenant) | Q(client_id__in=demandes))
+                 .order_by('-date_creation', '-pk')):
+        ouvert = lien.revoque_le is None and lien.expire_le > maintenant
+        if lien.client_id in dits:
+            continue
+        dits.add(lien.client_id)
+        lignes.append({
+            'type': 'dossier', 'id': lien.pk, 'client': lien.client_id,
+            'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
+            'chantier': None, 'objet': None, 'lieu': None, 'ouvert': ouvert, 'annule': False,
+            'expire_le': lien.expire_le, 'premiere_ouverture': lien.premiere_ouverture,
+            'derniere_ouverture': lien.derniere_ouverture, 'demande_le': demandes.get(lien.client_id),
+        })
+    return lignes
 
 
 def factures(lien):

@@ -17,9 +17,9 @@ export default function PageBilingue({ children, visible = ARABE_RELU }) {
   }, { replace: true })
   const page = (
     <div className="lien-bilingue" lang={arabe ? 'ar' : 'fr'} dir={arabe ? 'rtl' : 'ltr'}>
-      <div className="lien-bilingue__barre">
-        <button type="button" lang={arabe ? 'fr' : 'ar'} onClick={changer}>{arabe ? 'Français' : 'العربية'}</button>
-      </div>
+      <div className="chantiers-v2 bg-[var(--ch-fond)]"><div className="lien-bilingue__barre">
+        <button type="button" className="!rounded-xl !border !border-solid !border-[var(--ch-filet-fort)] !bg-[var(--ch-surface)] !no-underline" lang={arabe ? 'fr' : 'ar'} onClick={changer}>{arabe ? 'Français' : 'العربية'}</button>
+      </div></div>
       {children}
     </div>
   )

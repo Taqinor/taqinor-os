@@ -90,7 +90,7 @@ function UnDevis({ token, devis: d, onRepondu }) {
     setType(null)
   }
   return (
-    <li ref={zone} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <li ref={zone} className="ch-suivi__carte flex flex-col gap-3">
       <p className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
       {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
@@ -104,7 +104,7 @@ function UnDevis({ token, devis: d, onRepondu }) {
         : (
           <div className="flex flex-wrap gap-2">
             {d.url && (
-              <Button asChild size="sm" className="min-h-11 sm:min-h-0">
+              <Button asChild size="sm" variant="outline">
                 <a href={d.url}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
               </Button>
             )}
@@ -125,7 +125,7 @@ export default function DevisDossier({ token, devis, onRepondu }) {
   if (devis.length === 0) return null
   return (
     <section aria-label={t('Votre devis')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t(devis.length > 1 ? 'Vos devis' : 'Votre devis')}</h2>
+      <h2 className="ch-suivi__h2">{t(devis.length > 1 ? 'Vos devis' : 'Votre devis')}</h2>
       <ul className="flex flex-col gap-3">{devis.map((d) => <UnDevis key={d.id} token={token} devis={d} onRepondu={onRepondu} />)}</ul>
     </section>
   )

@@ -6,7 +6,7 @@ import contrat from '../../../../../backend/django_core/apps/portail/contract_sa
 import remise from '../../../../../backend/django_core/apps/portail/contract_samples/lien_suivi_a_remettre.json'
 
 vi.mock('../../../api/portailApi', () => ({ default: {
-  dossier: { lien: vi.fn(), fermerLien: vi.fn() },
+  dossier: { lien: vi.fn(), ouvrirLien: vi.fn(), fermerLien: vi.fn() },
   admin: { liensEnvoyes: { liste: vi.fn(), remettreSuivi: vi.fn(), couperSuivi: vi.fn() } },
 } }))
 import portailApi from '../../../api/portailApi'
@@ -33,6 +33,18 @@ describe('PT-44 — les liens envoyés', () => {
     expect(screen.getAllByText(/Dernière fois/).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Pas encore').length).toBeGreaterThan(0)
     expect(screen.queryByText(/jeton|token/i)).toBeNull()
+  })
+
+  it('MAQ-1 — « Votre dossier » redemandé : « Copier » en refait un neuf et relit la liste', async () => {
+    const ecrire = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: ecrire } })
+    portailApi.dossier.ouvrirLien.mockResolvedValue({ data: { url: 'https://exemple.test/dossier/neuf' } })
+    ouvrir([{ ...dossier, ouvert: false, demande_le: '2027-01-02' }])
+    expect((await screen.findAllByText('Nouveau lien demandé')).length).toBeGreaterThan(0)
+    fireEvent.click(await bouton(/Copier le lien de Nadia Alaoui/))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledWith('https://exemple.test/dossier/neuf'))
+    await waitFor(() => expect(portailApi.admin.liensEnvoyes.liste).toHaveBeenCalledTimes(2))
+    vi.unstubAllGlobals()
   })
 
   it('« Envoyer » puis « Ouvrir WhatsApp » : deux gestes, avec le lien neuf', async () => {

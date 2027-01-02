@@ -43,7 +43,7 @@ export default function LiensEnvoyesAdmin() {
   }
   // Un lien mort est refait par la même lecture : le serveur en rend un neuf.
   const adresse = async (row) => (row.type === 'dossier'
-    ? (await portailApi.dossier.lien(row.client)).data.url
+    ? (await (row.demande_le ? portailApi.dossier.ouvrirLien(row.client) : portailApi.dossier.lien(row.client))).data.url
     : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)).data.url)
 
   const copier = (row) => faire(row, async () => {
@@ -54,7 +54,7 @@ export default function LiensEnvoyesAdmin() {
     } catch {
       toast.error(`Copie impossible. Le lien : ${url}`)
     }
-    if (!row.ouvert) lire()
+    if (!row.ouvert || row.demande_le) lire()
   }, "Le lien n'a pas pu être copié.")
 
   const envoyer = (row) => faire(row, async () => {
@@ -127,8 +127,8 @@ export default function LiensEnvoyesAdmin() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Les pages que vos clients ouvrent sans mot de passe. Ceux qui demandent un nouveau lien
-        sont en tête, jusqu'à ce que la tâche du chantier soit close : « Envoyer » le refait et prépare le message WhatsApp, que vous envoyez
-        vous-même. « Couper » ferme un lien parti à la mauvaise personne. Une ouverture faite
+        sont en tête. « Envoyer » ou « Copier » refait le lien ; le message WhatsApp, vous l'envoyez
+        vous-même. La demande sur un chantier y reste jusqu'à ce que sa tâche soit close. « Couper » ferme un lien parti à la mauvaise personne. Une ouverture faite
         par l'équipe compte aussi.
       </p>
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={relire}
