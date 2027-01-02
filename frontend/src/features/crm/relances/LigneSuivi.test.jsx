@@ -615,13 +615,16 @@ describe('L5S-142 « Pas joint » depuis la ligne', () => {
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull()
   })
 
-  it('la suite se lit avant le clic : sur la ligne, et dans « Prochaine action »', () => {
+  it('L5S-286 la suite se lit avant le clic : au survol, sur la ligne ouverte, et dans « Prochaine action » ; jamais sous chaque ligne pliée', () => {
     const etape = { ...ETAPE, suites: { non_joint: ['touche_suivante'] } }
     monter(etape)
+    expect(ligne().querySelector('.cs-ligne__effet')).toBeNull()
+    fireEvent.click(phrase(ETAPE.id))
     const suite = ligne().querySelector('.cs-ligne__effet').textContent
     expect(suite).toMatch(/^Pas joint : .{10,}/)
     expect(jouer('Pas joint')).toHaveAttribute('title', suite.replace('Pas joint : ', ''))
     cleanup()
+    window.localStorage.clear()
     mockMatchMedia(true)
     render(
       <MemoryRouter>

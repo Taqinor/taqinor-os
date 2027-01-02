@@ -236,13 +236,6 @@ describe('Feuille du suivi', () => {
     expect(css).not.toMatch(/li\[data-marquee\]:not\(\[data-ouverte\]\)/)
   })
 
-  it('L5S-286 « Pas joint : le suivi continue… » se lit sous la ligne marquée, jamais sous chaque appel', () => {
-    const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
-    const montrees = [...css.matchAll(/([^{}]*\.cs-ligne__effet) \{[^}]*display: block/g)].map((m) => m[1].trim())
-    expect(montrees).toEqual([".cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__effet"])
-    expect(css).toMatch(/\.cs-ligne__effet \{ display: none;/)
-  })
-
   // L5S-286 — maquette : étroite, Contrôle et Équipe côte à côte au-dessus de la file.
   it('L5S-286 étroite : les deux pièces repliées tiennent côte à côte, deux colonnes égales au téléphone', () => {
     const css = feuille()
