@@ -331,6 +331,11 @@ def conv_heure_midi(m, ctx, texte):
     return Lu(HeureLue(12, 0, midi=True), '12:00')
 
 
+def conv_heure_minuit(m, ctx, texte):
+    """« à minuit » = « à 0h » ; nu, il suit la règle de « midi » (`_est_midi_nu`)."""
+    return Lu(HeureLue(0, 0, midi=True), '00:00')
+
+
 def conv_heure_ce_midi(m, ctx, texte):
     """R2-006 — « ce midi » : le « ce » lève l'ambiguïté du « midi » nu (§1.4) : 12:00 aujourd'hui."""
     return Lu(HeureLue(12, 0), '12:00')
@@ -431,6 +436,7 @@ CONVERTISSEURS = {
     'heure_colon': conv_heure_colon,
     'heure_ampm': conv_heure_ampm,
     'heure_midi': conv_heure_midi,
+    'heure_minuit': conv_heure_minuit,
     'heure_ce_midi': conv_heure_ce_midi,
     'moment_ce': conv_moment_ce,
     'moment_nu': conv_moment_nu,
@@ -498,6 +504,7 @@ MOTIFS = (
     _m('heure', _ANCRE_HEURE + r'(?<![\w:.,])(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>am|pm)(?!\w)',
        'heure_ampm'),
     _m('heure', _ANCRE_HEURE + r'(?<!\w)(?:midi|noon)(?!\w)', 'heure_midi'),
+    _m('heure', _ANCRE_HEURE + r'(?<!\w)(?:minuit|midnight)(?!\w)', 'heure_minuit'),
     _m('heure', r'(?<!\w)(?:ce|this)\s+(?:midi|noon)(?!\w)', 'heure_ce_midi'),
     # moment
     _m('moment', r'(?<!\w)(?P<m>ce\s+matin|cet\s+apres[- ]midi|cet\s+aprem|ce\s+soir|this\s+morning'

@@ -219,6 +219,12 @@ LIGNES = [
      {'jour_prevu': j(18), 'heure_debut': '00:30', 'moment': 'matin'}),
     ('D9a', 'Sauvegarde lundi soir à 1h', 'Sauvegarde',
      {'jour_prevu': j(24), 'heure_debut': '01:00', 'moment': 'matin'}),
+    # ATCH41 — « à minuit » vaut « à 0h »
+    ('D10', 'Envoyer à minuit', 'Envoyer',
+     {'jour_prevu': j(18), 'heure_debut': '00:00', 'moment': 'matin'}, ('heure_passee',)),
+    ('D10a', 'Call demain at midnight', 'Call',
+     {'jour_prevu': j(18), 'heure_debut': '00:00', 'moment': 'matin'}),
+    ('D11', 'Préparer la messe de minuit', 'Préparer la messe de minuit', {}),
 ]
 
 

@@ -79,7 +79,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J ; avec année passée : gardée + alerte `date_passee` |
 | `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
-| `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi | at 3pm, 3pm, 3:30pm, 15:30, at noon | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
+| `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi, à minuit | at 3pm, 3pm, 3:30pm, 15:30, at noon, at midnight | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
 | `moment` | ce matin, cet après-midi, ce soir ; matin, après-midi, soir (contexte §1.4) | this morning, this afternoon, this evening, tonight ; morning, afternoon, evening, in the morning… | `moment` ; ce/cet/this/tonight posent J |
 | `echeance` | pour / avant / d'ici + date [heure], ou + heure seule | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
 | `quelque_jour` | « un jour » ou « pour plus tard » en fin de ligne | someday (partout) | `quelque_jour = true` (montré « Plus tard ») |
@@ -103,7 +103,7 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
   de « du, de, d', le, la, au, the, of ». « Préparer le soir de gala », « Réunion du matin » : rien lu.
   Exception : « du / de / d' » + moment (français) juste après un jeton `heure` (espaces seulement) est lu, et
   « du » quitte le titre avec lui (« à 8h du soir » → 20:00).
-- **midi / noon** : lus seulement après « à / at » ou juste après un jeton `jour`.
+- **midi / noon, minuit / midnight** : lus seulement après « à / at » ou juste après un jeton `jour`.
 - **Heure et moment** : un moment `apres_midi` ou `soir` (posé par la phrase) ajoute 12 h à une heure 1-11
   (« ce soir 9h » → 21:00). Sauf après `soir` une heure de 0 à 4 h sans am/pm : c'est la nuit qui suit, sans
   +12 h (§1.6.2). L'heure prime ensuite : `moment` = dérivé de l'heure (< 12 h `matin`, < 18 h
@@ -317,6 +317,9 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D8 | Sauvegarde ce soir à 1h | Sauvegarde | 18/11 | 01:00 · matin | | | 0 | la nuit qui suit, sans `heure_passee` |
 | D9 | Sauvegarde ce soir à 0h30 | Sauvegarde | 18/11 | 00:30 · matin | | | 0 | |
 | D9a | Sauvegarde lundi soir à 1h | Sauvegarde | 24/11 | 01:00 · matin | | | 0 | la nuit de lundi à mardi |
+| D10 | Envoyer à minuit | Envoyer | 18/11 | 00:00 · matin | | | 0 | comme « à 0h » : `heure_passee` |
+| D10a | Call demain at midnight | Call | 18/11 | 00:00 · matin | | | 0 | |
+| D11 | Préparer la messe de minuit | Préparer la messe de minuit | | | | | 0 | « minuit » nu : non lu |
 
 Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**, puis les phrases ajoutées depuis (R6, D).
 
