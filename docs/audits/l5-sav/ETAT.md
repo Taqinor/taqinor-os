@@ -40,7 +40,7 @@ Changé aussi pour la CI : refus dépendant des données en 409 (dont l'appareil
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
 - `LOT5-essai-navigateur-cloture.patch` : **nouveau.** ACSV111 (`acsv.spec.js`) clôture un ticket sans cause ni remède ; il envoie maintenant un
   motif. Joué ici : rouge sans lui, vert avec.
-- `LOT6-essais-navigateur.patch` : **nouveau.** P122.1, P126.1, P99.2b suivent la nouvelle fiche, la clôture et le 1er janvier ; verts. `LOT6-memoire-textes-approuves.patch`. `LOT7-tests-ci-reception-et-reglages.patch` : **la CI est rouge sans lui** (deux essais de Chantiers et Paramètres), vert ici avec.
+- `LOT6-essais-navigateur.patch` : **nouveau.** P122.1, P126.1, P99.2b suivent la nouvelle fiche, la clôture et le 1er janvier ; verts. `LOT6-memoire-textes-approuves.patch`. `LOT7-tests-ci-reception-et-reglages.patch` : **la CI est rouge sans lui** (trois essais : Chantiers, Paramètres, Portail), verts ici avec. Aussi rouge en CI, non expliqué : `TicketsPage.asav54` « Clôturer sans facture », 17 passages verts ici sur 17 ; son lot d'écrans a dépassé ses 12 minutes.
 Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
 ### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `LOT4-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
