@@ -15,7 +15,7 @@ class Migration(migrations.Migration):
             model_name='companyprofile',
             name='envois_client_coupes',
             field=models.JSONField(
-                blank=True, default=list,
+                blank=True, default=list, db_default=[],
                 verbose_name='Messages automatiques coupés',
                 help_text='Clés des envois automatiques au client que la '
                           'société a coupés (vide = tout part).'),

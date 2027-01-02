@@ -31,6 +31,10 @@ def fiches_de(user, model, objet):
     autres = fiches_liees(user, **liens) if any(liens.values()) else []
     elle = {'model': model, 'id': objet.pk, 'libelle': '',
             'client': objet.pk if model == 'crm.client' else getattr(objet, 'client_id', None)}
+    if model == 'facturation.facture':
+        # La facture ouverte elle-même : ses rendus rangés se retrouvent par
+        # sa référence, comme pour les factures liées (sinon KeyError → 500).
+        elle['reference'] = objet.reference
     return [elle, *(f for f in autres if (f['model'], f['id']) != (model, objet.pk))]
 
 

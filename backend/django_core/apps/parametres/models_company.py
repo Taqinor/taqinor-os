@@ -710,7 +710,7 @@ class CompanyProfile(models.Model):
     # TP-48 — écrit SEULEMENT par la page « Ce que vos clients reçoivent »
     # (``views_envois``), lu par ``selectors.envoi_client_coupe``.
     envois_client_coupes = models.JSONField(
-        'Messages automatiques coupés', default=list, blank=True,
+        'Messages automatiques coupés', default=list, db_default=[], blank=True,
         help_text='Clés des envois automatiques au client que la '
                   'société a coupés (vide = tout part).')
 

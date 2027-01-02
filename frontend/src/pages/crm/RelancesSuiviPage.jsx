@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
 import crmApi from '../../api/crmApi'
 import {
-  Card, CardContent, Badge, Spinner,
+  Card, CardContent, Badge,
   Tabs, TabsList, TabsTrigger,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Button, Input, Checkbox,
@@ -12,15 +12,17 @@ import {
 import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import { AnnulerArreterControl } from '../../features/crm/relances/AnnulerArreter'
 import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
-import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
+import useGestesSuivi, { phraseDuRefus } from '../../features/crm/relances/useGestesSuivi'
+import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import { EtatFile, FileEnChargement, FilePasArrivee, FiltreSansResultat } from '../../features/crm/relances/EtatsFile'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
-import RelancesEquipePanel from './RelancesEquipePanel'
 import ControleSuiviPanel from './ControleSuiviPanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
+import { todayLocalIso } from '../../lib/dateLocale'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
@@ -31,9 +33,10 @@ import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/on
 import { getApiError } from '../../lib/apiError'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
-import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
+import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/ColonneSuivi'
 import { CompteFile, FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
+import { nomPersonne } from '../../features/crm/relances/libellesSuivi'
 import MenuAfficher from '../../features/crm/relances/MenuAfficher'
 
 /* ============================================================================
@@ -60,8 +63,8 @@ import MenuAfficher from '../../features/crm/relances/MenuAfficher'
    tout est affiché. Le filtrage se fait CÔTÉ ÉCRAN sur les lignes servies
    (comme l'onglet « Aujourd'hui + retard »), les compteurs restent ceux du
    serveur ; le choix vit dans l'URL (`?statut=a_faire&statut=en_retard`) pour
-   être rechargé et partagé. SUIVI-ÉQUIPE : les rôles responsable/admin ont en
-   tête de page la « Vue d'équipe » (`RelancesEquipePanel.jsx`).
+   être rechargé et partagé. L5S-286 : les pièces Contrôle et Équipe
+   du cockpit ; la « Vue d'équipe » détaillée est à `/crm/cockpit-equipe`.
 
    SUIVI-RELOAD (02/11/2026) — DEUX règles de rafraîchissement, nées d'un
    incident de production : la commerciale ouvrait WhatsApp, revenait cocher
@@ -126,12 +129,15 @@ function bornesOnglet(onglet, today) {
 
 // Seul l'onglet « Aujourd'hui + retard » filtre CÔTÉ ÉCRAN (fenêtre serveur
 // volontairement plus large que la plage affichée) : une ligne compte si elle
-// tombe aujourd'hui, OU si elle est encore à faire et déjà en retard. Les
+// tombe aujourd'hui, OU si elle est encore à faire et déjà en retard, OU si
+// elle vient d'être faite ou sautée aujourd'hui (elle garde son « Annuler »). Les
 // trois autres onglets affichent TOUT ce que le serveur renvoie pour leur
 // fenêtre — aucun filtrage supplémentaire.
 function visiblesPourOnglet(onglet, results, today) {
   if (onglet !== 'aujourdhui') return results
-  return results.filter((e) => e.due_date === today || estEnRetard(e))
+  const traiteeCeJour = (e) => ['fait', 'sautee'].includes(e.statut) && e.traite_le
+    && todayLocalIso(new Date(e.traite_le)) === today
+  return results.filter((e) => e.due_date === today || estEnRetard(e) || traiteeCeJour(e))
 }
 
 // SUIVI-FILTRE — les cinq cases à cocher, dans l'ordre des compteurs ; `cle`
@@ -145,7 +151,7 @@ const STATUTS_FILTRE = [
   { cle: 'sautee', label: 'Sautées', tone: 'neutral', retient: (e) => e.statut === 'sautee' },
   // CKP1/CKP3 — colonne SÉPARÉE (jamais fondue avec « Sautées ») : un arrêt
   // du moteur (lead signé, devis accepté…) n'est jamais un manquement humain.
-  { cle: 'annulee', label: 'Annulées (moteur)', tone: 'outline', retient: (e) => e.statut === 'annulee' },
+  { cle: 'annulee', label: 'Annulées automatiquement', tone: 'outline', retient: (e) => e.statut === 'annulee' },
 ]
 const CLES_STATUT = new Set(STATUTS_FILTRE.map((s) => s.cle))
 
@@ -216,7 +222,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
-  const [effectif, setEffectif] = useState(null)
+  const [equipe, setEquipe] = useState({ lignes: [] })
+  const redireEquipe = useCallback((lignes, info) => setEquipe({ lignes, ...info }), [])
   const { retiree: finVue } = useFin(priseEnMain)
   const carte = priseEnMain && !finVue && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
@@ -242,7 +249,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // place de la file, jamais une seconde fois au montage.
   const [versionControle, setVersionControle] = useState(0)
   const [resumeControle, setResumeControle] = useState(null)
-  const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
 
   // Employés assignables pour le sélecteur Responsable — inutile (et non
@@ -275,7 +281,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   }, { replace: true })
   // SUIVI-ÉQUIPE — cliquer un commercial dans la barre de la vue d'équipe
   // borne la file à lui (re-cliquer revient à toute l'équipe).
-  const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
   // L'écran reste ouvert des heures : le jour est relu après minuit et au retour
   // sur l'onglet, et un jour qui change relit la liste (effet plus bas).
@@ -289,7 +294,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   const deDelegation = /^\d+$/.test(String(owner)) && String(owner) !== String(currentUserId)
     ? Number(owner) : null
   const deNomDelegation = deDelegation
-    ? (users.find((u) => String(u.id) === String(deDelegation))?.username ?? '')
+    ? nomPersonne(users.find((u) => String(u.id) === String(deDelegation)))
     : ''
   // La fenêtre SERVEUR de l'onglet courant : celle qui est demandée, et celle
   // que `resume` compte (lue aussi par `fusionnerLignes`).
@@ -433,32 +438,25 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     return rafraichirLead(leadId)
   }
 
-  // CKP4 / SUIVI-REFUS — voir `traiterGesteTouche` (`features/crm/relances/
-  // refusGeste.js`) : un refus NOMMÉ (400/409 `erreurs`/`detail`, 403 rôle)
-  // s'affiche sous le geste, le toast ne reste que pour réseau/5xx.
-  const traiter = (id, action, payload) => {
+  // CKP4 / SUIVI-REFUS — un refus NOMMÉ s'affiche sous le geste (`refusGeste.js`). SUIVI-RELOAD — la
+  // touche d'abord (depuis la réponse du geste, donc sans attendre le réseau), puis ses sœurs du lead.
+  const apresReponse = (id, res) => {
     const leadId = leadDeLaTouche(id)
-    return traiterGesteTouche({
-      action, id, payload, setBusyId,
-      // SUIVI-RELOAD — la touche d'abord (depuis la réponse du geste, donc
-      // sans attendre le réseau), puis les touches sœurs du lead.
-      surSucces: (res) => {
-        fusionnerUneLigne(res?.data)
-        apresEtapeChangee(leadId)
-      },
-    })
+    fusionnerUneLigne(res?.data)
+    return apresEtapeChangee(leadId)
   }
+  const { busyId, traiter, annuler, bandeau, mouvement, echecs, reessayer } = useGestesSuivi({
+    trouver: (id) => donnees?.results?.find((e) => e.id === id),
+    apresGeste: (id, _action, res) => apresReponse(id, res),
+    apresAnnulation: apresReponse,
+  })
 
-  // CAD50 — retour arrière (24h, refus motivé du serveur au-delà). La touche
-  // redevenue `a_faire` est reprise de la réponse, puis du lead.
+  // CAD50 — retour arrière depuis la ligne (24h, refus motivé du serveur au-delà).
   const annulerTouche = async (id) => {
-    const leadId = leadDeLaTouche(id)
     try {
-      const res = await crmApi.annulerRelanceEtape(id)
-      fusionnerUneLigne(res?.data)
-      await apresEtapeChangee(leadId)
-    } catch {
-      toastError('Annulation impossible pour le moment.')
+      await annuler(id)
+    } catch (err) {
+      toastError(phraseDuRefus(err))
     }
   }
 
@@ -519,9 +517,15 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     .map(([jour, liste]) => [jour, liste.filter((e) => montrees.has(e))])
     .filter(([, liste]) => liste.length > 0)
 
-  const resume = donnees?.resume ?? {
-    a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
-  }
+  // Le compte d'une case = les lignes qu'elle montre. L'onglet du jour montre moins que la fenêtre servie
+  // (62 jours) : ses comptes viennent de ses lignes. Ailleurs, `resume` du serveur, jamais recompté.
+  const lignesDuJour = donnees && onglet === 'aujourdhui'
+    ? visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => !e.exemple) : null
+  const resume = lignesDuJour
+    ? Object.fromEntries(STATUTS_FILTRE.map((f) => [f.cle, lignesDuJour.filter(f.retient).length]))
+    : donnees?.resume ?? {}
+
+  const surLaPeriode = donnees ? visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => !e.exemple).length : 0
 
   // PEM16 — la ligne de la file qui porte les ancres : la première à faire
   // qui offre Appeler et WhatsApp, à défaut la première à faire.
@@ -575,12 +579,14 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         {telephone && statutsCoches.size > 0 && ' · filtré'}
       </h2>
       {/* Au téléphone, le jour des lignes SERVIES (`jourServi`) sous le compte. */}
-      {telephone && !loading && !erreur && donnees && <p className="cs-suivi-date">{jourTitre(jourServi)}</p>}
+      {telephone && <p className="cs-suivi-date">{jourTitre(jourServi)}</p>}
       {!telephone && enTete && <p className="m-0 text-xs text-muted-foreground">{enTete}</p>}
     </div>
   )
-  const pastilles = !loading && !erreur && groupes.length > 0 && (
-    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} /></div>
+  // L5S-173 — pas arrivée : les pastilles gardent leur place, et aucun nombre nulle part.
+  const attente = loading || erreur || !donnees
+  const pastilles = (attente || groupes.length > 0) && (
+    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} attente={attente} /></div>
   )
   const periodes = (
     <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
@@ -607,7 +613,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                 id={id} aria-label={f.label} checked={statutsCoches.has(f.cle)}
                 onCheckedChange={(v) => basculerStatut(f.cle, v === true)}
               />
-              <Badge tone={f.tone}>{f.label} : {resume[f.cle] ?? 0}</Badge>
+              <Badge tone={f.tone}>{f.label}{attente ? '' : ` : ${resume[f.cle] ?? 0}`}</Badge>
             </label>
           )
         })}
@@ -624,7 +630,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             <SelectItem value="moi">Moi</SelectItem>
             <SelectItem value="tous">Toute l&apos;équipe</SelectItem>
             {users.map((u) => (
-              <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+              <SelectItem key={u.id} value={String(u.id)}>{nomPersonne(u)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -640,25 +646,26 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         // « Prochaine action » suit l'onglet entier : ni les cases de statut ni les pastilles ne la vident.
         entiere={loading || erreur || !donnees ? [] : visiblesPourOnglet(onglet, donnees.results, today)}
         illisible={Boolean(erreur)}
-        chargement={loading} onOuvrirMessage={setMessageEtape}
+        chargement={loading} onOuvrirMessage={setMessageEtape} mouvement={mouvement} onFicheModifiee={apresEtapeChangee}
+        bandeau={<BandeauAnnuler {...bandeau} onOuvrirMessage={setMessageEtape} />}
         avant={carte ? (
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
             onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
         ) : null}
-        /* Le responsable lit déjà la route du contrôle par sa vue d'équipe : la pièce ne se monte
-           que pour qui ne l'a pas, sans lecture en double. */
-        controle={isResponsableOuAdmin ? null : (
+        /* L5S-286 — les deux mêmes pièces qu'au cockpit, sur une seule lecture ; la vue d'équipe détaillée
+           (tuiles, barres, frise) est à `/crm/cockpit-equipe`. */
+        controle={(
           <div data-testid="suivi-controle-suivi">
-            <ControleSuiviPanel rafraichir={versionControle} onResume={setResumeControle} />
+            <ControleSuiviPanel
+              rafraichir={versionControle} onCommerciaux={redireEquipe} onResume={setResumeControle}
+              onEcrit={() => charger({ enPlace: true })}
+            />
           </div>
         )}
         resumeControle={resumeControle}
-        equipe={isResponsableOuAdmin ? (
-          /* SUIVI-ÉQUIPE — la vue d'équipe des responsables ; elle suit le sélecteur Responsable
-             (tuiles, frise) et sert la barre de TOUS les commerciaux quel qu'il soit. */
-          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} onEffectif={setEffectif} />
-        ) : null}
-        resumeEquipe={effectif > 0 ? `${effectif} ${effectif > 1 ? 'personnes' : 'personne'}` : null}
+        equipe={isResponsableOuAdmin && equipe.lignes.length > 0
+          ? <EquipeSuivi commerciaux={equipe.lignes} segment={equipe.segment} perime={equipe.perime} /> : null}
+        resumeEquipe={`${equipe.lignes.length} ${equipe.lignes.length > 1 ? 'personnes' : 'personne'}`}
         file={(
           <div className="cs-suivi-pile">
       {telephone ? (
@@ -696,16 +703,22 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             </BlocPanne>
           )}
           {loading ? (
-            <Spinner />
+            <FileEnChargement titreDeJour />
           ) : erreur ? (
-            <BlocPanne onReessayer={() => charger()}>
+            <FilePasArrivee onReessayer={() => charger()}>
               Les étapes de la période n’ont pas pu être chargées.
-            </BlocPanne>
+            </FilePasArrivee>
+          ) : groupes.length === 0 && statutsCoches.size > 0 ? (
+            <FiltreSansResultat reste={surLaPeriode} onEnlever={effacerStatuts}>
+              Aucune étape de cette période n’a le statut choisi.
+            </FiltreSansResultat>
           ) : groupes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune étape sur cette période.</p>
+            <EtatFile genre={pasAJour ? 'panne' : 'fini'} role={undefined} titre={pasAJour ? 'Liste vide à la dernière lecture' : 'Rien à faire ici'}><p>Aucune étape sur cette période.</p></EtatFile>
           ) : (
             <div className="flex flex-col gap-4" data-aide-tete>
-              {retenues.length === 0 && <p className="text-sm text-muted-foreground">{libelleVide}</p>}
+              {retenues.length === 0 && (
+                <FiltreSansResultat reste={chargees.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')}>{libelleVide}</FiltreSansResultat>
+              )}
               {groupesMontres.map(([jour, etapesJour]) => (
                 <div key={jour}>
                   {jour === 'exemple'
@@ -726,7 +739,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                           enAvance={Boolean(etape.due_date) && etape.due_date > today}
                           onFait={(id, payload) => traiter(id, 'fait', payload)}
                           onSauter={(id, note) => traiter(id, 'sauter', note)}
-                          onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)}
+                          onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={donnees?.jours_ouvres}
+                      echec={echecs[etape.id]} onReessayer={reessayer}
                           onOuvrirMessage={setMessageEtape}
                           // SUIVI-BLOCAGE — visite planifiée / déplacée / abandonnée,
                           // pièce reçue, réponse écrite sur la fiche : les touches du
@@ -740,15 +754,15 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                               etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
                             />
                           ) : null}
+                          // L5S-280 — « Annuler » d'une étape traitée : dans sa ligne.
+                          suiteTraitee={!etape.exemple && etape.statut !== 'a_faire' ? (
+                            <AnnulerArreterControl
+                              enLigne etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
+                            />
+                          ) : null}
                         />
-                        {etape.exemple ? (
-                          exemple.fiche?.lead === etape.lead && (
-                            <RetraitExemple avis={exemple.fiche.avis} onRetirer={retirerExemple} />
-                          )
-                        ) : etape.statut !== 'a_faire' && (
-                          <AnnulerArreterControl
-                            etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
-                          />
+                        {etape.exemple && exemple.fiche?.lead === etape.lead && (
+                          <RetraitExemple avis={exemple.fiche.avis} onRetirer={retirerExemple} />
                         )}
                       </Fragment>
                     ))}
@@ -794,6 +808,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
 
   if (!configCoque) return contenu
   return (
-    <CoqueSuivi config={configCoque} titre="Suivi des relances" titreEnH1 lueA={lueA}>{contenu}</CoqueSuivi>
+    <CoqueSuivi config={configCoque} titre="Suivi des relances" titreEnH1 lueA={lueA} attente={loading ? 'chargement' : erreur ? 'panne' : null}>{contenu}</CoqueSuivi>
   )
 }
