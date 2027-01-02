@@ -175,6 +175,27 @@ class SuivreLOuverteTests(TestCase):
                 heures = Rappel.objects.filter(tache=suivante).values_list('heure', flat=True)
                 self.assertEqual([h.strftime('%H:%M') for h in heures], [attendu])
 
+    def test_heure_rappel_loin_de_l_heure_ou_qui_insiste(self):
+        # 14 h, rappel 9 h, celle-ci à 10 h : il n'avait pas suivi, la suivante le garde. Qui insiste : suit en entier.
+        for avant, apres, poses, attendus in ((14, 10, ['09:00'], ['09:00']),
+                                              (10, 14, ['09:45', '09:55', '10:05'], ['09:45', '09:55', '10:05']),
+                                              (10, 14, ['10:00', '10:10', '10:20'], ['10:00', '10:10', '10:20'])):
+            with self.subTest(poses=poses, apres=apres):
+                r, tache = self.serie()
+                demain = self.le(1)
+                Tache.objects.filter(pk=tache.pk).update(
+                    jour_prevu=demain, occurrence_du=demain, heure_debut=datetime.time(avant))
+                for h in poses:
+                    Rappel.objects.create(company_id=tache.company_id, proprietaire=self.u, tache=tache, jour=demain,
+                                          heure=datetime.time.fromisoformat(h), ancre='jour_prevu')
+                tache.refresh_from_db()
+                self.assertEqual(self.post(f'taches/{tache.pk}/planifier/', {
+                    'jour_prevu': demain.isoformat(), 'moment': '', 'heure_debut': f'{apres}:00', 'quelque_jour': False,
+                    'lock_version': tache.lock_version}).status_code, 200)
+                self.client_.patch(f'{URL}recurrences/{r.pk}/', {'heure_serie': f'{avant}:00'}, format='json')
+                heures = Rappel.objects.filter(tache=self.suivante(tache)['id']).order_by('heure')
+                self.assertEqual([h.strftime('%H:%M') for h in heures.values_list('heure', flat=True)], attendus)
+
     def test_heure_toutes_les_suivantes_la_prennent(self):
         r, tache = self.serie()
         self.assertEqual(self.heure(tache, r)[0], '11:00')

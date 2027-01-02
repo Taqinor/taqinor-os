@@ -25,6 +25,7 @@ from rest_framework import serializers
 from apps.notifications.selectors import fenetre_notifications
 from apps.taches.choix import AncreRappel, SourceRappel, StatutRappel, StatutTache
 from apps.taches.entrees import MESSAGE_DATE, jour_dans_bornes, refus_etat
+from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur.gabarits import format_duree, format_heure, format_jour
@@ -372,6 +373,16 @@ def annuler_rappels(tache, collecte=None):
     return ops
 
 
+def _a_suivi_l_heure(close):
+    """Le rappel dépend-il de l'heure de `close` ? Non s'il était déjà posé quand elle a changé et n'a pas bougé avec
+    elle (14 h avec un rappel à 9 h, celle-ci mise à 10 h : 9 h n'est pas « une heure avant »)."""
+    gestes = GesteAnnulable.objects.filter(
+        company_id=close.company_id, proprietaire_id=close.proprietaire_id, annule_le__isnull=True,
+        operations__contains=[{'objet': 'tache', 'id': close.pk, 'champ': 'heure_debut'}])
+    faits = [(g.created_at, {op['id'] for op in g.operations if op.get('objet') == 'rappel'}) for g in gestes]
+    return lambda r: any(r.pk in suivis for _, suivis in faits) or not any(r.created_at < quand for quand, _ in faits)
+
+
 def heriter_rappels(acteur, close, suivante, ops):
     """L'occurrence `suivante` d'une série reprend les rappels ancrés de celle qui se
     clôt : ceux qui ont sonné et ceux que cette clôture (`ops`) vient d'annuler, jamais un rappel retiré par son
@@ -381,9 +392,13 @@ def heriter_rappels(acteur, close, suivante, ops):
                .filter(company_id=close.company_id, tache_id=close.pk, ancre=AncreRappel.JOUR_PREVU)
                .filter(Q(pk__in=tus) | Q(statut__in=(StatutRappel.ENVOYE, StatutRappel.MANQUE))).order_by('jour', 'pk'))
     poses, libres = {}, MAX_PAR_COMPTE - rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE).count()
-    for r in anciens:
+    suit, nul = _a_suivi_l_heure(close), datetime.timedelta(0)
+    # un rappel qui insiste garde son écart : toute la suite glisse comme le premier
+    glisses = [(r, _glissement(suivante, premier, close.heure_debut) if suit(premier) else nul)
+               for premier, *suite in _groupes(anciens) for r in (premier, *suite)]
+    for r, glisse in glisses:
         jour = suivante.jour_prevu + datetime.timedelta(days=r.decalage_jours)
-        heure = (datetime.datetime.combine(jour, r.heure) + _glissement(suivante, r, close.heure_debut)).time()
+        heure = (datetime.datetime.combine(jour, r.heure) + glisse).time()
         if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, heure):
             poses.setdefault((r.decalage_jours, heure), (jour, r.source))
     for (decalage, heure), (jour, source) in poses.items():
