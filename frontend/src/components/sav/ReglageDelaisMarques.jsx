@@ -12,6 +12,9 @@ const CHAMPS = [
 
 const VIDE = { declarer_jours: '', renvoyer_jours: '' }
 
+// Même comparaison que le serveur (`cle_marque`) : sans casse ni accents.
+const cleMarque = (nom) => String(nom).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim()
+
 const enSaisie = (delais) => Object.fromEntries(
   CHAMPS.map(([cle]) => [cle, delais?.[cle] ?? '']))
 
@@ -37,7 +40,7 @@ function Formulaire({ peutModifier }) {
 
   const choisir = (nom) => {
     setMarque(nom)
-    setSaisie(enSaisie(reglages?.[nom]))
+    setSaisie(enSaisie(reglages?.[Object.keys(reglages ?? {}).find((k) => cleMarque(k) === cleMarque(nom))]))
   }
 
   const enregistrer = async () => {
@@ -45,7 +48,9 @@ function Formulaire({ peutModifier }) {
     try {
       const delais = Object.fromEntries(CHAMPS.map(
         ([cle]) => [cle, saisie[cle] === '' ? null : Number(saisie[cle])]))
-      const suite = { ...reglages, [marque]: delais }
+      // Une seule clé par marque : le serveur refuse « huawei » avec « HUAWEI ».
+      const autres = Object.entries(reglages).filter(([k]) => cleMarque(k) !== cleMarque(marque))
+      const suite = { ...Object.fromEntries(autres), [marque]: delais }
       await savApi.saveSlaSettings({ delais_garantie_marques: suite })
       setReglages(suite)
       toast.success('Délais enregistrés')

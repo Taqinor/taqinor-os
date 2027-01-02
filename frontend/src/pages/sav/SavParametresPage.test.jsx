@@ -313,6 +313,20 @@ describe('SavParametresPage — D1/D18 textes des messages au client', () => {
 })
 
 describe('ReglageDelaisMarques — D4', () => {
+  it('retrouve les délais d’une marque écrite autrement, une seule clé par marque', async () => {
+    savApi.getMarquesParc.mockResolvedValueOnce({ data: ['HUAWEI'] })
+    savApi.getSlaSettings.mockResolvedValueOnce({
+      data: { delais_garantie_marques: { huawei: { declarer_jours: 10, renvoyer_jours: null } } },
+    })
+    render(<ReglageDelaisMarques peutModifier />)
+    fireEvent.click(await screen.findByRole('button', { name: 'HUAWEI' }))
+    expect(screen.getByLabelText(/Déclarer la panne au fabricant/)).toHaveValue(10)
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(savApi.saveSlaSettings).toHaveBeenCalledWith({
+      delais_garantie_marques: { HUAWEI: { declarer_jours: 10, renvoyer_jours: null } },
+    }))
+  })
+
   it('part de champs vides et enregistre les jours saisis', async () => {
     render(<ReglageDelaisMarques peutModifier />)
     fireEvent.click(await screen.findByRole('button', { name: 'Deye' }))
