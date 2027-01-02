@@ -39,3 +39,38 @@ Captures : `captures-telephone-non-admin/`.
 
 - « commission », réservée à l'administrateur, ouvrait le haut de la page ; elle mène au bloc qui le dit.
 - La phrase « Le bouton Enregistrer apparaît… » ne s'affiche plus à qui ne peut rien changer.
+
+## 3. Relecture adverse
+
+Un relecteur neuf (lecture seule) a joué les 208 routes des réglages, des automatisations et des notifications avec les cinq rôles, un compte portail, un anonyme et un compte sans société. Chaque constat ci-dessous vient d'une requête jouée. Les douze sont corrigés, chacun avec son test (`tests_relecture_adverse.py`, `tests_acces_par_role.py`).
+
+| Gravité | La requête qui passait | Maintenant |
+|---|---|---|
+| Haute | `POST config-import/?mode=overwrite` avec le rôle du seul Directeur réduit à `crm_voir` : plus personne n'administrait la société | 400, rien d'écrit |
+| Haute | `GET parametres/` par un compte sans société : RIB et banque de la société n° 1 ; `PATCH` par un administrateur sans société : son nom et son RIB réécrits | 409 sur toutes ces routes, tarifs et jours ouvrés compris |
+| Haute | `POST rules/<id>/simuler/` sur une demande d'inscription : e-mail et téléphone d'une autre société | 409 : une fiche qui ne dit pas sa société n'est jamais lue |
+| Haute | `PATCH approval-requests/<id>/` par celui qui décide : montant de 100 à 999 999, puis accord, sans trace | 403 ; seul le demandeur modifie, et le journal le dit |
+| Haute | `PATCH approval-delegations/<id>/` par le remplaçant : délégation prolongée à 2036 | 403 ; seule la personne remplacée ou le Directeur |
+| Moyenne | import d'une ligne que l'écran refuse : permissions inventées, règle mise en marche par `"false"`, une douzaine de corps en 500 | 400, mêmes contrôles que l'écran ; une règle réécrite garde une version à restaurer |
+| Moyenne | `{client_nom:>300000000}` dans une règle : e-mail de 300 Mo, 3 Go de mémoire | message non envoyé, raison au journal |
+| Moyenne | même chose dans un modèle d'e-mail : 500 | 400 sous le champ |
+| Moyenne | sujet d'e-mail avec un retour à la ligne : enregistré, puis jamais parti, sans prévenir | part sur une seule ligne |
+| Moyenne | logo PNG suivi de HTML, annoncé `text/html` : servi comme une page | type lu dans les octets |
+| Moyenne | `GET parametres/` par un Commercial ou un Technicien : RIB, banque, CNSS, lien de la signature, règles de mot de passe | champs absents pour eux |
+| Moyenne | 131 routes absentes du tableau des rôles, sans qu'aucun test le voie | toutes listées (`routes_hors_sections.json`) ; une route neuve non listée fait échouer le test |
+| Basse | webhook public avec un caractère nul ou 100 000 crochets : 500 | 400 |
+
+Les 79 écritures qui manquaient au tableau avaient déjà les bons droits : réglages de la société au Directeur seul, gestes personnels à chacun.
+
+**Ce qui a tenu :** réglages d'une autre société par leur numéro, secrets et jetons (ni en clair, ni au journal, ni dans une erreur), HTML et SVG, formules dans le glossaire Excel, adresses internes pour les notifications, auto-accord.
+
+**La recherche de réglages** ne montre rien d'une famille cachée au rôle. Rejouée avec le Commercial responsable sur onze mots, dont « doublons », « objets personnalisés », « fiabilité », « plans de commission » et « journal des réglages » : soit aucun résultat, soit un réglage d'une famille qu'il lit. Le Commercial et le Technicien n'ont pas la page.
+
+## Demandes aux autres propriétaires
+
+| Propriétaire | Demande |
+|---|---|
+| Sécurité (`authentication/`) | `GET /users/` rend l'e-mail et les permissions de toute l'équipe aux deux responsables |
+| Sécurité (`core/`) | un corps JSON de 100 000 crochets donne 500 sur les routes ordinaires : `RecursionError` à traiter dans l'analyseur commun |
+| CRM | `crm/assignable-users/` propose encore le compte du portail client |
+| Bureau | `dump.rdb` dans `.gitignore` |

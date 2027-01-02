@@ -16,6 +16,7 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { useConfirmDialog } from '../../ui/confirm'
 import { ChargementPage } from '../../ui/ChargementPage'
+import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 
 /* ============================================================================
@@ -68,6 +69,8 @@ function isDelegationActive(d) {
 
 function DelegationsTab() {
   const { confirmDelete } = useConfirmDialog()
+  const moi = useSelector((s) => s.auth.user?.id)
+  const estAdmin = useIsAdmin()
   const [delegations, setDelegations] = useState([])
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -174,13 +177,16 @@ function DelegationsTab() {
           {new Date(d.date_debut).toLocaleDateString('fr-FR')} → {new Date(d.date_fin).toLocaleDateString('fr-FR')}
         </span>
       </span>
-      <Button
-        size="sm" variant="ghost"
-        onClick={() => revoke(d)}
-        data-testid={`delegation-revoke-${d.id}`}
-      >
-        <Trash2 /> Révoquer
-      </Button>
+      {/* Le serveur refuse les autres : le remplaçant ne touche pas au droit reçu. */}
+      {(estAdmin || d.delegant === moi) && (
+        <Button
+          size="sm" variant="ghost"
+          onClick={() => revoke(d)}
+          data-testid={`delegation-revoke-${d.id}`}
+        >
+          <Trash2 /> Révoquer
+        </Button>
+      )}
     </li>
   )
 

@@ -124,7 +124,8 @@ def _upload_image(request, field, prefix):
         file,
         settings.MINIO_BUCKET_UPLOADS,
         key,
-        ExtraArgs={'ContentType': file.content_type},
+        # Le type lu dans les octets, jamais celui qu'annonce l'appelant.
+        ExtraArgs={'ContentType': detected},
     )
 
     profile = _profile(request)

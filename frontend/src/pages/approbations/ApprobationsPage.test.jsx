@@ -1,19 +1,25 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 beforeAll(polyfillResizeObserver)
 
-function renderPage(ui) {
+const DELEGANT = { user: { id: 1 }, role: 'normal', permissions: [] }
+
+function renderPage(ui, auth = DELEGANT) {
   return render(
-    <MemoryRouter>
-      <ThemeProvider>
-        <ConfirmProvider>{ui}</ConfirmProvider>
-      </ThemeProvider>
-    </MemoryRouter>,
+    <Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+      <MemoryRouter>
+        <ThemeProvider>
+          <ConfirmProvider>{ui}</ConfirmProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </Provider>,
   )
 }
 
@@ -181,6 +187,17 @@ describe('ApprobationsPage — onglet Délégations (VX103)', () => {
     await waitFor(() => expect(automationApi.getDelegations).toHaveBeenCalled())
     expect((await screen.findAllByText('meryem', { exact: false })).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Active').length).toBeGreaterThan(0)
+  })
+
+  it('le remplaçant lit la délégation sans pouvoir la retirer, le Directeur le peut', async () => {
+    const { unmount } = renderPage(<ApprobationsPage />, { ...DELEGANT, user: { id: 2 } })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findAllByText('meryem', { exact: false })
+    expect(screen.queryByTestId('delegation-revoke-5')).toBeNull()
+    unmount()
+    renderPage(<ApprobationsPage />, { user: { id: 9 }, role: 'admin', permissions: [] })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
   })
 
   it('révoquer une délégation appelle deleteDelegation avec son id', async () => {

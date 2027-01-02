@@ -25,6 +25,7 @@ import logging
 from django.db import models
 
 from .sens_lecture import garder_le_sens
+from .texte_modele import refuser_mise_en_forme, sur_une_ligne
 
 logger = logging.getLogger(__name__)
 
@@ -327,7 +328,8 @@ class EmailTemplate(models.Model):
             if cle_vide in context and not str(context[cle_vide] or '').strip():
                 tpl = {k: (v or '').replace(f' {{{cle_vide}}}', '') for k, v in tpl.items()}
         return {
-            'sujet': garder_le_sens(_safe_format(tpl['sujet'], context)),
+            'sujet': garder_le_sens(sur_une_ligne(
+                _safe_format(tpl['sujet'], context))),
             'corps': garder_le_sens(_safe_format(tpl['corps'], context)),
         }
 
@@ -339,6 +341,7 @@ class _Default(dict):
 
 def _formater(text, context):
     """Rendu STRICT (lève sur une accolade non appariée)."""
+    refuser_mise_en_forme(text)
     return (text or '').format_map(_Default(context))
 
 

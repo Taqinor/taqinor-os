@@ -6,9 +6,11 @@ serveur laisse passer sur chacune de ses routes. Ce module joue les routes ;
 ``frontend/src/pages/parametres/accesParRole.test.jsx`` joue le menu, les
 adresses et les écrans depuis le MÊME fichier."""
 import json
+import re
 from pathlib import Path
 
 from django.test import TestCase
+from drf_spectacular.generators import EndpointEnumerator
 from rest_framework.test import APIClient
 
 from apps.roles import permissions_registre as registre
@@ -16,6 +18,7 @@ from apps.roles.models import Role
 from authentication.models import Company, CustomUser
 
 CHEMIN = Path(__file__).parent / 'contract_samples' / 'tables' / 'acces_par_role.json'
+HORS_SECTIONS = CHEMIN.with_name('routes_hors_sections.json')
 PERMISSIONS = {
     'Directeur': registre.DIRECTEUR_PERMISSIONS,
     'Commercial responsable': registre.COMMERCIAL_RESP_PERMISSIONS,
@@ -72,3 +75,31 @@ class AccesParRoleTests(TestCase):
                                 nom in p for r, p in section['routes'].items() if not r.startswith('get ')):
                             self.fail('section dite modifiable, toute écriture refusée')
             self.assertLessEqual(set(ailleurs), set(section['routes']))
+
+    def _hors_sections(self):
+        return {route: groupe['roles']
+                for groupe in json.loads(HORS_SECTIONS.read_text(encoding='utf-8'))
+                for route in groupe['routes']}
+
+    def test_les_routes_hors_sections_laissent_passer_leurs_roles(self):
+        for route, permis in self._hors_sections().items():
+            methode, url = route.split()
+            for nom in PERMISSIONS:
+                with self.subTest(route=route, role=nom):
+                    statut = self._statut(nom, methode, url)
+                    self.assertNotIn(statut, (401, 405, 500))
+                    self.assertEqual(statut != 403, nom in permis, statut)
+
+    def test_aucune_route_n_echappe_aux_deux_tableaux(self):
+        """Une route neuve dit qui elle laisse passer, sinon ce test échoue."""
+        def forme(route):
+            return re.sub(r'(?<=/)(\d+|\{[^}]+\}|devis)(?=/)', '#', route)
+        dites = {forme(r) for s in json.loads(CHEMIN.read_text(encoding='utf-8'))
+                 for r in s['routes']} | {forme(r) for r in self._hors_sections()}
+        servies = {
+            forme(f'{methode.lower()} {url}')
+            for url, _rx, methode, _vue in EndpointEnumerator().get_api_endpoints()
+            if re.match(r'/api/django/(parametres|automation|notifications)/', url)
+            and '{format}' not in url}
+        self.assertGreater(len(servies), 200)
+        self.assertEqual(servies - dites, set())

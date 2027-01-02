@@ -15,6 +15,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import filters, serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
@@ -590,11 +591,35 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.prefetch_related('decisions')
         return qs
 
+    def perform_update(self, serializer):
+        """Seul le demandeur change sa demande : celui qui décide la montait
+        de 100 à 999 999 puis l'approuvait, sans trace."""
+        instance = serializer.instance
+        if instance.demandeur_id != self.request.user.pk:
+            raise PermissionDenied(
+                'Seule la personne qui a fait la demande peut la modifier. '
+                'Vous pouvez lui demander un complément.')
+        avant = instance.payload
+        super().perform_update(serializer)
+        if avant != serializer.instance.payload:
+            services.journaliser_config(
+                self.request.user, f'demande:{instance.pk}',
+                f"Demande d'accord n° {instance.pk} modifiée",
+                old=avant, new=serializer.instance.payload)
+
     def perform_destroy(self, instance):
+        user = self.request.user
+        if instance.demandeur_id != user.pk and not user.is_admin_role:
+            raise PermissionDenied(
+                'Seule la personne qui a fait la demande, ou le Directeur, '
+                'peut la supprimer.')
         # APFS44 — même prédicat que le gel du PATCH (ASEC69) : une demande
         # décidée (ou à décision partielle) ne s'efface pas avec sa décision.
         if services.demande_figee(instance):
             raise ConflitEtat('Demande déjà décidée : suppression impossible.')
+        services.journaliser_config(
+            user, f'demande:{instance.pk}',
+            f"Demande d'accord n° {instance.pk} supprimée", old=instance.payload)
         instance.delete()
 
     @extend_schema(request=SoumettreDemandeSerializer,
@@ -745,6 +770,22 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
             serializer.save(
                 company=user.company,
                 delegant=serializer.validated_data.get('delegant') or user)  # AERR153
+
+    def _exiger_le_delegant(self, delegation):
+        """Le remplaçant ne prolonge ni ne transfère le droit reçu."""
+        user = self.request.user
+        if delegation.delegant_id != user.pk and not user.is_admin_role:
+            raise PermissionDenied(
+                'Seule la personne remplacée, ou le Directeur, peut changer '
+                'cette délégation.')
+
+    def perform_update(self, serializer):
+        self._exiger_le_delegant(serializer.instance)
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        self._exiger_le_delegant(instance)
+        super().perform_destroy(instance)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -6,6 +6,8 @@ profil et par les vues d'upload/suppression d'images — regroupés ici pour
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
 
+from core.conflit_etat import ConflitEtat
+
 from .models import CompanyProfile, SettingsAuditLog
 
 #: ENF8 — paramètre de requête ``?actif=`` lu par les référentiels
@@ -33,11 +35,17 @@ def _audit_company(request):
     return request.user.company if request.user.company_id else None
 
 
+def societe_exigee(request):
+    """La société de l'appelant. Sans elle, 409 : ``Modele.get(None)`` rend la
+    ligne 1, donc les réglages d'une autre société."""
+    if not request.user.company_id:
+        raise ConflitEtat("Votre compte n'est rattaché à aucune société.")
+    return request.user.company
+
+
 def _profile(request):
     """Return the CompanyProfile for the current user's company."""
-    return CompanyProfile.get(
-        company=request.user.company if request.user.company_id else None
-    )
+    return CompanyProfile.get(company=societe_exigee(request))
 
 
 # ── APAR28 — journal d'audit UNIQUE des écritures de réglages ───────────────

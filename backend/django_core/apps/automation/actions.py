@@ -17,6 +17,8 @@ import string
 
 from django.conf import settings
 
+from apps.parametres.texte_modele import refuser_mise_en_forme, sur_une_ligne
+
 from .models import ActionType, AutomationRun, CanalMessage, ModeleMessage
 
 logger = logging.getLogger(__name__)
@@ -148,6 +150,7 @@ def _substitute_variables(body, context):
     if not body or not context:
         return body
     try:
+        refuser_mise_en_forme(body)
         return body.format_map(_SafeDict(**context))
     except Exception:  # pragma: no cover - défensif
         logger.warning("actions._substitute_variables : erreur ignorée (mode dégradé)", exc_info=True)
@@ -247,6 +250,10 @@ def rendre_texte(texte, instance, company, context=None):
         if not f or not f.isidentifier() or f not in valeurs})
     if manquantes:
         return texte, manquantes
+    try:
+        refuser_mise_en_forme(texte)
+    except ValueError:
+        return texte, ['format interdit (écrire le mot seul, sans « : » ni « ! »)']
     try:
         return texte.format_map(valeurs), []
     except Exception:  # pragma: no cover - défensif (spécificateur invalide)
@@ -460,6 +467,7 @@ def _send_email(rule, instance, company, context, user):
     subject, manque_sujet = rendre_texte(
         (rule.action_config or {}).get('subject') or tmpl_objet
         or SUJET_EMAIL_DEFAUT, instance, company, context)
+    subject = sur_une_ligne(subject)
     body, manque_corps = rendre_texte(
         _texte_brut(rule, company) or tmpl_corps, instance, company, context)
     manquantes = sorted(set(manque_sujet) | set(manque_corps))
