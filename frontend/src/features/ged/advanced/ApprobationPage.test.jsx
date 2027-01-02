@@ -445,6 +445,8 @@ describe('SIG-3 — le bureau sait où en est chaque signature', () => {
     ['échéance passée', { statut: 'en_attente', signataire_nom: 'Leïla', expires_at: '2020-03-02T09:00:00Z' },
       'Lien terminé le 02/03/2020'],
   ])('%s', async (_cas, demande, phrase) => {
-    expect(within(await voir(demande)).getByText(phrase)).toBeInTheDocument()
+    const ligne = await voir(demande)
+    expect(within(ligne).getByText(phrase)).toBeInTheDocument()
+    expect(within(ligne).getByText({ refuse: 'Refusée', en_attente: 'En attente' }[demande.statut])).toBeInTheDocument()
   })
 })

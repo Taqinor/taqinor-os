@@ -197,6 +197,18 @@ class CeQueLeBureauRecupereTests(CircuitDeSignature):
         for attendu in ('Contrat Fassi', 'Karim Bennani', '127.0.0.1'):
             self.assertIn(attendu, texte)
 
+    def test_la_preuve_tient_dans_la_page_empreintes_entieres(self):
+        demande, signataires = self.circuit()
+        for signataire in signataires:
+            self.public.post(self.lien_de(signataire), SIGNER, format='json', HTTP_USER_AGENT='Mozilla/5.0 (X11) ' * 6)
+        with fitz.open(stream=self.preuve(demande).content, filetype='pdf') as pdf:
+            for page in pdf:
+                self.assertLessEqual(max(mot[2] for mot in page.get_text('words')), page.rect.width)
+            texte = ''.join(''.join(page.get_text() for page in pdf).split())
+        for signataire in signataires:
+            signataire.refresh_from_db()
+            self.assertIn(signataire.hash_contenu, texte)
+
     def test_la_preuve_absente_du_stockage_est_rendue_de_nouveau(self):
         demande = self.simple()
         self.jouer(self.lien(demande), SIGNER)
