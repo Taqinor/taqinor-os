@@ -257,7 +257,7 @@ export function BandeauPasAJour({ derniere, onReessayer }) {
 /** Un écran jamais lu sur cet appareil, ouvert sans réseau : ce qui va se passer, sans alarme (la coquille dit déjà
  *  « Hors ligne ») ; l'écran se relit seul au retour (`useRetourReseau`). */
 export function AfficheAuRetour() {
-  return <p className="apercu-note" role="status">S'affichera au retour du réseau.</p>
+  return <p className="au-retour" role="status">S'affichera au retour du réseau.</p>
 }
 
 const PHRASES_FERIES = {

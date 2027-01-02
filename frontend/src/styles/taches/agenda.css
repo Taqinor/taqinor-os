@@ -171,6 +171,18 @@
   --tch-bloc-fond: var(--tch-panneau); --tch-bloc-texte: var(--tch-texte); --tch-point: var(--tch-texte-doux);
 }
 .tch .ag-colonne .bloc.deplacable, .tch .ag-colonne .bloc[draggable] { cursor: grab; }
+/* la poignée du bas d'un bloc (souris seulement) : 7 px, le curseur la dit ; pendant le geste elle porte la durée */
+.tch .ag-etirer { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.tch .ag-etirer::before {
+  content: ''; position: absolute; left: calc(50% - 10px); bottom: 2px; width: 20px; height: 3px; border-radius: 2px;
+  background: var(--tch-point); opacity: 0;
+}
+.tch .bloc:hover > .ag-etirer::before, .tch .ag-etirer[data-duree]::before { opacity: 1; }
+.tch .ag-etirer[data-duree]::after {
+  content: attr(data-duree); position: absolute; right: 4px; bottom: 8px; z-index: 2; padding: 1px 6px; border-radius: 6px;
+  background: var(--tch-texte); color: var(--tch-surface); font-size: var(--tch-taille-meta); font-weight: 600; white-space: nowrap;
+}
+.tch .bloc:has(> .ag-etirer[data-duree]) { z-index: 3; }
 .tch .ag-colonne .bloc.court { align-items: center; }
 /* R2-113 — un bloc de ≤ 30 min (ou à côté d'un autre) est étroit : son titre tient sur UNE ligne et finit par « … ». La règle
    du module (base.css `.bloc.court b { display: inline }`) le laissait en ligne, où `text-overflow` ne s'applique pas : le

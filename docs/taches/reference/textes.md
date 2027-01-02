@@ -301,8 +301,8 @@ Santé (`sante[].phrase`) :
 
 Vues « Jour · Semaine · Mois · À venir » ; « ← Aujourd'hui → » ; bande « Toute la journée » ; volet « À placer ({n}) »
 (vide : « Tout est placé ») ; le volet porte « Mes projets » (« ● {projet} ») en vue Jour comme en vue Semaine (le même
-nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » (une fois par groupe ; un bouton qui liste « {HH:MM} – {HH:MM} · {titre} », toucher : la fiche) ; passage de minuit : le lendemain, « Toute la journée » dit « {titre} · jusqu'à {HH:MM} » (tâche ou rendez-vous ; son titre seul s'il dure encore ce jour-là), jamais compté deux fois ; iPhone : bloc → « Déplacer »
-→ créneau (une tâche de « À placer » choisie : bandeau collant en haut de la grille « Pose « {titre} » : touche un créneau »
+nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » (une fois par groupe ; un bouton qui liste « {HH:MM} – {HH:MM} · {titre} », toucher : la fiche) ; passage de minuit : le lendemain, « Toute la journée » dit « {titre} · jusqu'à {HH:MM} » (tâche ou rendez-vous ; son titre seul s'il dure encore ce jour-là), jamais compté deux fois ; iPhone : tenir un bloc une
+demi-seconde le choisit (« Déplacer ») → créneau, d'un autre jour aussi par la bande des jours ; sa durée ensuite : « 30 min · 1 h · 2 h » (une tâche de « À placer » choisie : bandeau collant en haut de la grille « Pose « {titre} » : touche un créneau »
 [Annuler] ; en mode placer, toucher un bloc déjà posé le déplace, nom lu « Déplacer {titre} · {plage} » ; un bloc posé choisi :
 « Touche un créneau pour déplacer {titre} » + « Annuler le déplacement », R3-132) ; ERP « Ouvrir dans le Calendrier » ; jour « Jour non travaillé » / « Férié » ; vide « Rien ce jour-là » ;
 créneau vide « Ajouter à {HH:MM} » ; erreur « 42 jours au plus. » ; rendez-vous externes (ESSENTIEL) : blocs en
@@ -340,6 +340,10 @@ l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : 
 (au bureau sous le mot « Férié » ; sur iPhone ses points, la case restant grisée).
 
 Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, sous les jours en Semaine et Mois, et Réglages (iPhone : l'accueil, jamais les rubriques)) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
+
+À la souris (Jour et Semaine) : un bloc se glisse vers une autre heure ou un autre jour, férié ou non travaillé compris ; en Semaine, lâché sur
+« Toute la journée » il perd son heure, et une tâche sans heure s'en glisse vers un créneau. Le BAS d'un bloc se tire : la durée se dit pendant le
+geste (« 1 h 45 »), par pas de 15 min, Échap abandonne, puis « Durée : 1 h 45 » [Annuler]. Hors ligne : « Possible une fois connecté », rien ne bouge.
 
 ### 2.9 Bilan du soir (et d'hier jusqu'à midi)
 

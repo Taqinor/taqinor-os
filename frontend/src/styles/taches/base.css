@@ -1541,6 +1541,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch .touches kbd { font: inherit; font-size: 0.8125rem; font-weight: 600; padding: 2px 8px; border-radius: 6px;
   background: var(--tch-panneau); color: var(--tch-texte); white-space: nowrap; }
 /* Bandeau de conflit (A16-N8) */
+.tch .au-retour { margin: 12px var(--tch-gouttiere); font-size: 0.8125rem; color: var(--tch-texte-doux); }
 .tch .conflit { margin: 10px var(--tch-gouttiere) 16px; padding: 12px 12px 10px 14px; border-radius: var(--tch-rayon-champ);
   background: var(--tch-accent-doux); }
 .tch .conflit p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9375rem; font-weight: 600; }

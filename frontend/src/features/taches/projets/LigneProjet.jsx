@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Ellipsis, TriangleAlert } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '../../../ui/DropdownMenu'
+import useAppuiLong from '../lib/appuiLong'
 import { ABR_JOURS, ABR_MOIS, aujourdhuiIso, ecartJours, echeanceTexte, jourCourt } from '../lib/textes'
 
 /* ============================================================================
@@ -84,37 +85,6 @@ export function PuchePriorite({ projet, onChoisir }) {
   )
 }
 
-const DUREE_APPUI_LONG_MS = 500
-const DEPLACEMENT_MAX = 8
-
-/** R2-060 — l'appui long (500 ms, doigt immobile) sur la ligne ouvre le menu ⋯ ; le clic qui suit est avalé. */
-function useAppuiLong(ouvrir) {
-  const minuteur = useRef(null)
-  const depart = useRef(null)
-  const avale = useRef(false)
-  const arreter = () => { if (minuteur.current) { clearTimeout(minuteur.current); minuteur.current = null } }
-  useEffect(() => arreter, [])
-  return {
-    surClic: (e) => { if (avale.current) { avale.current = false; e.preventDefault(); e.stopPropagation() } },
-    gestes: {
-      onPointerDown: (e) => {
-        if (e.pointerType !== 'touch') return
-        avale.current = false
-        depart.current = { x: e.clientX, y: e.clientY }
-        arreter()
-        minuteur.current = setTimeout(() => { minuteur.current = null; avale.current = true; ouvrir() }, DUREE_APPUI_LONG_MS)
-      },
-      onPointerMove: (e) => {
-        const d = depart.current
-        if (d && (Math.abs(e.clientX - d.x) > DEPLACEMENT_MAX || Math.abs(e.clientY - d.y) > DEPLACEMENT_MAX)) arreter()
-      },
-      onPointerUp: arreter,
-      onPointerCancel: arreter,
-      onContextMenu: (e) => { e.preventDefault(); ouvrir() },
-    },
-  }
-}
-
 export default function LigneProjet({ projet, aujourdhui = aujourdhuiIso(), onOuvrir, onPriorite, onAction, enPause = false, ouvert = false }) {
   const { texte, part } = avancementDe(projet)
   const ech = projet.echeance ? echeanceProjet(projet.echeance, aujourdhui) : null
@@ -125,7 +95,7 @@ export default function LigneProjet({ projet, aujourdhui = aujourdhuiIso(), onOu
     <div className={`ligne projet${ouvert ? ' ouvert-bureau' : ''}`} role="listitem" data-p={projet.couleur} data-projet={projet.id} {...appui.gestes}>
       <span className="point-projet" aria-hidden="true" />
       <div className="ligne-corps">
-        <button type="button" className="ligne-corps-bouton ep-ouvrir" aria-current={ouvert ? 'true' : undefined} onClickCapture={appui.surClic} onClick={() => onOuvrir?.(projet)}>
+        <button type="button" className="ligne-corps-bouton ep-ouvrir" aria-current={ouvert ? 'true' : undefined} onClick={() => onOuvrir?.(projet)}>
           <span className="titre">{projet.nom}</span>
         </button>
         <div className="meta">

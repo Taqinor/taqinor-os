@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
-import { lireAgenda, listerAgendasExternes, planifierTache, rouvrirTache, terminerTache } from '../../api/tachesApi'
+import { lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, terminerTache } from '../../api/tachesApi'
 import Agenda from './Agenda'
 
 vi.mock('../../api/tachesApi', async (importOriginal) => ({
@@ -12,6 +12,7 @@ vi.mock('../../api/tachesApi', async (importOriginal) => ({
   lireAgenda: vi.fn(),
   terminerTache: vi.fn(),
   rouvrirTache: vi.fn(),
+  modifierTache: vi.fn(),
   planifierTache: vi.fn(),
   listerAgendasExternes: vi.fn(),
 }))
@@ -854,6 +855,110 @@ describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annul
     geste('dragStart', bloc, 3 * 88 + 20)
     geste('drop', colonne, 3 * 88 + 22)
     expect(planifierTache).not.toHaveBeenCalled()
+  })
+
+  it('lâché dans « Toute la journée » de la Semaine : la tâche perd son heure et change de jour ; un jour férié la reçoit aussi', async () => {
+    souris(true)
+    planifierTache.mockResolvedValue({ data: { geste_id: 'g-2' } })
+    const d = agenda()
+    d.jours[0].ferie = true
+    lireAgenda.mockResolvedValue({ data: d })
+    const { container } = monter('/taches/agenda?vue=semaine')
+    await screen.findAllByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    geste('dragStart', bloc, 10)
+    const cellule = grille(container).querySelector('[data-journee="2026-11-19"]')
+    expect(geste('dragOver', cellule).defaultPrevented).toBe(true)
+    geste('drop', cellule)
+    await waitFor(() => expect(planifierTache).toHaveBeenCalledTimes(1))
+    expect(planifierTache.mock.calls[0][1]).toMatchObject({ jour_prevu: '2026-11-19', heure_debut: null })
+    expect(within(grille(container).querySelector('[data-journee="2026-11-19"]')).getByText('Devis Settat')).toBeInTheDocument()
+    // et l'inverse : la tâche sans heure se glisse de la rangée vers un créneau du jour férié
+    const puce = within(grille(container).querySelector('[data-journee="2026-11-19"]')).getByRole('button', { name: /Devis Settat/ })
+    geste('dragStart', puce)
+    const colonne = grille(container).querySelector(`.ag-colonne[data-jour="${AUJOURDHUI}"]`)
+    expect(colonne).toHaveClass('repos-col')
+    geste('drop', colonne.querySelector('.ag-creneau-vide[data-m="900"]'))
+    await waitFor(() => expect(planifierTache).toHaveBeenCalledTimes(2))
+    expect(planifierTache.mock.calls[1][1]).toMatchObject({ jour_prevu: AUJOURDHUI, heure_debut: '15:00' })
+  })
+
+  /** Tirer le bas du bloc : pointeur de `de` à `a` (px), la colonne mesure 88 px par heure. */
+  const tirer = (bloc, de, a, fin = 'pointerup') => {
+    mesurer(bloc.closest('.ag-colonne'))
+    const evt = (type, y) => Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientY: y, button: 0 })
+    fireEvent(bloc.querySelector('.ag-etirer'), evt('pointerdown', de))
+    fireEvent(window, evt('pointermove', a))
+    const dite = bloc.querySelector('.ag-etirer').dataset.duree
+    fireEvent(window, fin === 'Escape' ? Object.assign(new Event('keydown'), { key: 'Escape' }) : evt(fin, a))
+    return dite
+  }
+
+  it('§1.7 — tirer le bas du bloc : durée par pas de 15 min, dite pendant le geste, écrite au lâcher, « Annuler » la remet', async () => {
+    souris(true)
+    modifierTache.mockResolvedValueOnce({ data: { tache: { ...agenda().jours[0].blocs[0], estimation_minutes: 105, lock_version: 9 } } })
+      .mockResolvedValueOnce({ data: {} })
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = () => grille(container).querySelector('.bloc[data-bloc]')
+    // 64 px = 44 min : au quart d'heure, 60 + 45
+    expect(tirer(bloc(), 300, 364)).toBe('1 h 45')
+    await waitFor(() => expect(modifierTache).toHaveBeenCalledTimes(1))
+    expect(modifierTache.mock.calls[0][1]).toMatchObject({ estimation_minutes: 105 })
+    expect(within(grille(container)).getByText('10:00 – 11:45')).toBeInTheDocument()
+    expect((await screen.findAllByText(/Durée : 1 h 45/)).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(modifierTache).toHaveBeenCalledTimes(2))
+    expect(modifierTache.mock.calls[1][1]).toEqual({ estimation_minutes: 60, lock_version: 9 })
+    expect(within(grille(container)).getByText('10:00 – 11:00')).toBeInTheDocument()
+  })
+
+  it('§1.7 — jamais sous 15 min ; Échap ou un simple clic n\'écrivent rien ; un refus remet la durée', async () => {
+    souris(true)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = () => grille(container).querySelector('.bloc[data-bloc]')
+    expect(tirer(bloc(), 300, 500, 'Escape')).toBe('3 h 15')
+    tirer(bloc(), 300, 302)
+    expect(modifierTache).not.toHaveBeenCalled()
+    modifierTache.mockRejectedValueOnce(new Error('non'))
+    expect(tirer(bloc(), 300, 20)).toBe('15 min')
+    await waitFor(() => expect(modifierTache.mock.calls[0][1]).toMatchObject({ estimation_minutes: 15 }))
+    expect(await screen.findByText(/La durée n'a pas pu être changée/)).toBeInTheDocument()
+    expect(within(grille(container)).getByText('10:00 – 11:00')).toBeInTheDocument()
+  })
+
+  it('au doigt : tenir un bloc le choisit (« Touche un créneau pour déplacer… »), le créneau touché le pose', async () => {
+    souris(false)
+    planifierTache.mockResolvedValue({ data: { geste_id: 'g-3' } })
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    expect(bloc.querySelector('.ag-etirer')).toBeNull()
+    vi.useFakeTimers()
+    fireEvent(bloc, Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'touch', clientX: 5, clientY: 5 }))
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(screen.getByText('Touche un créneau pour déplacer Devis Settat')).toBeInTheDocument()
+    // le bandeau a poussé la grille : au lever, le clic tombe sur un créneau — il ne pose rien
+    fireEvent.pointerUp(window)
+    fireEvent.click(screen.getByRole('button', { name: 'Placer à 12:00' }))
+    expect(planifierTache).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(400) })
+    vi.useRealTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Placer à 16:00' }))
+    await waitFor(() => expect(planifierTache.mock.calls[0]?.[1]).toMatchObject({ jour_prevu: AUJOURDHUI, heure_debut: '16:00' }))
+  })
+
+  it('hors ligne : le geste est refusé calmement, rien ne bouge à l\'écran', async () => {
+    souris(true)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    tirer(grille(container).querySelector('.bloc[data-bloc]'), 300, 388)
+    expect(await screen.findByText('Possible une fois connecté', { selector: '.ag-erreur' })).toBeInTheDocument()
+    expect(modifierTache).not.toHaveBeenCalled()
+    expect(within(grille(container)).getByText('10:00 – 11:00')).toBeInTheDocument()
+    reseau.mockRestore()
   })
 
   it('au doigt : le bloc ne se glisse pas', async () => {
