@@ -216,6 +216,16 @@ def exiger_courriel(acteur, cible, nouveau):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)
 
 
+def gere_les_comptes(user):
+    """ASEC10 / D-ASEC-4 — le droit « Gérer les utilisateurs » ou le palier
+    administrateur ; un compte hérité sans rôle fin garde son palier."""
+    if not (user and user.is_authenticated):
+        return False
+    return bool(user.is_superuser or getattr(user, 'is_admin_role', False)
+                or not getattr(user, 'role_id', None)
+                or user.has_erp_permission('users_gerer'))
+
+
 def retirer_double_verification(acteur, cible):
     """TR-68 — téléphone perdu : la double vérification de ``cible`` est remise
     à zéro et la personne prévenue. Jamais pour soi (une séance volée s'en

@@ -74,12 +74,11 @@ class FermerLesAutresView(APIView):
     @extend_schema(request=None, responses=inline_serializer(
         'AutresAppareilsFermes', {'fermes': serializers.IntegerField()}))
     def post(self, request):
-        from apps.identity.services import oublier_appareils_retenus
         courante = _refresh_jti(request.COOKIES.get('refresh_token'))
         if not courante:
             return Response({'detail': 'Cet appareil n\'est pas reconnu : '
                                        'reconnectez-vous, puis recommencez.'}, status=409)
-        fermes = revoke_user_sessions(request.user, sauf_jti=courante)
-        oublier_appareils_retenus(
-            request.user, sauf=request.COOKIES.get('device_trust_id', ''))
+        fermes = revoke_user_sessions(
+            request.user, sauf_jti=courante,
+            sauf_appareil=request.COOKIES.get('device_trust_id', ''))
         return Response({'fermes': fermes})

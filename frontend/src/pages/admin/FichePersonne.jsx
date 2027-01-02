@@ -166,7 +166,8 @@ export default function FichePersonne({
             </p>
           )}
           <p className="text-muted-foreground">
-            Dernière connexion : {derniereConnexion(compte).texte}. Double vérification : {compte.totp_enabled ? 'oui' : 'non'}.
+            Dernière connexion : {derniereConnexion(compte).texte}.
+            {compte.totp_enabled != null && ` Double vérification : ${compte.totp_enabled ? 'oui' : 'non'}.`}
           </p>
           <div className="flex flex-wrap gap-2">
             {gestes.map((g) => (

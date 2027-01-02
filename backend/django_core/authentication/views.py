@@ -37,7 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
-    corps_du_jeton_refuse, prevenir_changement_de_role, refus_de_rafraichir,
+    corps_du_jeton_refuse, gere_les_comptes, prevenir_changement_de_role, refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -354,6 +354,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
         # et la tentative est comptée.
         from .password_policy import is_locked
         if locked_user is not None and is_locked(locked_user, ip):
+            CustomUser().set_password(str(request.data.get('password') or ''))  # même durée qu'un faux
             register_failed_login(locked_user, ip)
             raise AuthenticationFailed(
                 self.get_serializer().error_messages['no_active_account'],
@@ -1082,14 +1083,7 @@ class PeutGererComptes(permissions.BasePermission):
     }
 
     def has_permission(self, request, view):
-        user = request.user
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'is_admin_role', False):
-            return True
-        if getattr(user, 'role_id', None):
-            return user.has_erp_permission('users_gerer')
-        return True  # légacy sans rôle fin : IsAdminOrResponsableTier tranche
+        return gere_les_comptes(request.user)  # légacy : IsAdminOrResponsableTier tranche
 
 
 _ACTIONS_ECRITURE_COMPTES = frozenset({
@@ -2128,16 +2122,11 @@ class ChangePasswordView(APIView):
         # révocation existe déjà (SessionRevokeView / _blacklist_refresh_jti),
         # simplement jamais invoquée depuis ce chemin. La session COURANTE
         # (celle qui vient de changer le mot de passe) reste active.
-        current_jti = _refresh_jti(request.COOKIES.get('refresh_token'))
-        other_sessions = UserSession.objects.filter(user=user, revoked=False)
-        if current_jti:
-            other_sessions = other_sessions.exclude(jti=current_jti)
-        sessions_revoked = 0
-        for session in other_sessions:
-            _blacklist_refresh_jti(session.jti)
-            session.revoked = True
-            session.save(update_fields=['revoked'])
-            sessions_revoked += 1
+        # Les autres appareils redemandent aussi le code à 6 chiffres.
+        from .selectors import revoke_user_sessions
+        sessions_revoked = revoke_user_sessions(
+            user, sauf_jti=_refresh_jti(request.COOKIES.get('refresh_token')),
+            sauf_appareil=request.COOKIES.get('device_trust_id', ''))
         detail = 'Mot de passe mis à jour.'
         if sessions_revoked:
             detail += (

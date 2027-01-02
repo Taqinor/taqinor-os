@@ -1148,13 +1148,15 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     apiMock.get.mockResolvedValue({ data: [
       USERS[0], NOUR,
       { ...NOUR, id: 21, username: 'karim', first_name: '', last_name: '', last_login: null, totp_enabled: false },
-      { ...NOUR, id: 22, username: 'hind', first_name: '', last_name: '', last_login: ilYA(120) },
+      { ...NOUR, id: 22, username: 'hind', first_name: '', last_name: '', last_login: ilYA(120), totp_enabled: null },
     ] })
     const { container } = renderPage()
     const karim = await ligneDe(container, 'karim')
     expect(karim.getByText('Jamais connecté')).toHaveClass('font-semibold')
     expect(karim.getByText('Non')).toBeInTheDocument()
     expect((await ligneDe(container, 'hind')).getByText(/, il y a 120 jours$/)).toHaveClass('font-semibold')
+    // Qui lit les comptes sans les gérer ne reçoit pas cette réponse : ni oui, ni non.
+    expect((await ligneDe(container, 'hind')).queryByText('Non')).toBeNull()
     const nour = await ligneDe(container, 'nour')
     expect(nour.getByText('Oui')).toBeInTheDocument()
     expect(nour.queryByText(/il y a/)).toBeNull()

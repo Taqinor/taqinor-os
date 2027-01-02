@@ -452,7 +452,7 @@ export default function UsersManagement() {
       header: 'Double vérification',
       width: 150,
       searchable: false,
-      accessor: (u) => (u.totp_enabled ? 'Oui' : 'Non'),
+      accessor: (u) => (u.totp_enabled == null ? '—' : u.totp_enabled ? 'Oui' : 'Non'),
     },
     {
       id: 'is_active',

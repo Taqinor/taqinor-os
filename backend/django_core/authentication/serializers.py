@@ -337,8 +337,16 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
     # TR-73 — pourquoi le rôle change : écrit au journal, jamais sur le compte.
     motif_role = ChaineStricte(
         write_only=True, required=False, allow_blank=True, max_length=200)
+    # TR-68 — null pour qui lit les comptes sans les gérer.
+    totp_enabled = serializers.SerializerMethodField()
     # TR-36 — fin du blocage après trop d'essais, ou null.
     bloque_jusqua = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.BooleanField(allow_null=True))
+    def get_totp_enabled(self, obj):
+        from .services import gere_les_comptes
+        request = self.context.get('request')
+        return obj.totp_enabled if gere_les_comptes(getattr(request, 'user', None)) else None
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_bloque_jusqua(self, obj):
@@ -730,10 +738,8 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             if actif_avant and not instance.is_active:
                 # TR-02 (D-PP-5) — désactiver ferme les séances dans le même
                 # geste : elles ne se rouvrent pas à la réactivation (TR-03).
-                from .lien_mot_de_passe import fermer_liens
                 from .selectors import revoke_user_sessions
                 revoke_user_sessions(instance)
-                fermer_liens(instance)
         self._tracer(instance, role_avant, fin_avant)
         return instance
 
@@ -795,7 +801,7 @@ class MeSerializer(UserSerializer):
     attribution_leads_visible = serializers.SerializerMethodField()
     # Une personne connectée n'attend plus d'invitation et n'est pas bloquée ;
     # sa double vérification a sa propre page (Sécurité du compte).
-    invitation = bloque_jusqua = None
+    invitation = bloque_jusqua = totp_enabled = None
 
     class Meta(UserSerializer.Meta):
         _calculees = ('mobile_home_route_suggeree', 'accompagne',
