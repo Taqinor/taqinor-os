@@ -33,6 +33,13 @@ def _existe(modele, chemin):
     return True
 
 
+def chemins_vers(modele, quoi):
+    """Les relations de ``modele`` qui mènent à ``quoi`` (« client » ou « lead »)."""
+    directs = ['client_vente'] if quoi == 'client' else []  # un appareil vendu au comptoir, sans chantier
+    return [chemin for chemin in [f'{c}{quoi}' for c in CHEMINS] + directs
+            if _existe(modele, chemin) and modele._meta.get_field(chemin.split('__')[0]).concrete]
+
+
 def _fiches_de(type_de_fiche, quoi, pk):
     """Les fiches d'un type qui tiennent à la personne ; ``None`` si aucune ne peut."""
     modele = type_de_fiche.model_class()
@@ -41,10 +48,8 @@ def _fiches_de(type_de_fiche, quoi, pk):
     if modele._meta.label_lower == f'crm.{quoi}':
         return [pk]
     critere = Q(pk__in=[])
-    for chemin in CHEMINS:
-        if _existe(modele, f'{chemin}{quoi}') and modele._meta.get_field(
-                f'{chemin}{quoi}'.split('__')[0]).concrete:
-            critere |= Q(**{f'{chemin}{quoi}': pk})
+    for chemin in chemins_vers(modele, quoi):
+        critere |= Q(**{chemin: pk})
     return modele._base_manager.filter(critere).values('pk') if critere.children else None
 
 

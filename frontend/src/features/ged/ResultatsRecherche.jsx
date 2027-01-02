@@ -14,7 +14,7 @@ import PartageDialog from './PartageDialog'
 
 const FICHES = {
   'crm.lead': 'lead', 'crm.client': 'client', 'ventes.devis': 'devis',
-  'facturation.facture': 'facture', 'installations.installation': 'chantier',
+  'facturation.facture': 'facture', 'installations.installation': 'chantier', 'sav.equipement': 'equipement',
 }
 
 function LienFiche({ origine }) {

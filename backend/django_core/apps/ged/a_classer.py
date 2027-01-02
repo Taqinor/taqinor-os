@@ -33,7 +33,8 @@ GENERIQUES = frozenset((
     'factures fichier image img jpeg jpg lead les livraison par pdf photo photos piece pieces plan png pour '
     'reception recu recues scan signe sur version whatsapp').split())
 # À égalité, la personne d'abord, puis l'affaire.
-RANGS = ('crm.client', 'crm.lead', 'installations.installation', 'ventes.devis', 'facturation.facture')
+RANGS = ('crm.client', 'crm.lead', 'installations.installation', 'ventes.devis', 'facturation.facture',
+         'sav.equipement')
 REFERENCE = re.compile(r'[A-Za-z]{2,}-\d[\d-]*\d')
 
 
