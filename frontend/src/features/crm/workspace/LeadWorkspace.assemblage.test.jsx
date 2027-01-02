@@ -118,9 +118,10 @@ describe('L5F-218 — la file de leads', () => {
     expect(screen.queryByRole('button', { name: /Lead (suivant|précédent)/ })).toBeNull()
   })
 
-  it('une saisie en cours est enregistrée AVANT de changer de lead', async () => {
+  // L5F-269 — la même règle par la file du suivi (`fileSuivi`), pas seulement par celle de la liste.
+  it.each([['de la liste', {}], ['du suivi', { fileSuivi: true }]])('une saisie en cours est enregistrée AVANT de changer de lead (file %s)', async (_file, props) => {
     const onNavigateLead = vi.fn()
-    await ouvrir({}, { leadsQueue: FILE, onNavigateLead })
+    await ouvrir({}, { leadsQueue: FILE, onNavigateLead, ...props })
     await ouvrirGroupe('contact')
     fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
     fireEvent.click(screen.getByRole('button', { name: /Lead suivant/ }))

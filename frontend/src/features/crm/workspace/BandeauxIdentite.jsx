@@ -6,14 +6,11 @@ import crmApi from '../../../api/crmApi'
 import { numeroCherchable } from './numeroCherchable'
 import { getField, versionDe } from './draftCore'
 import { SEGMENTS_PRO } from './reglesSections'
+import { TYPE_INSTALLATION_LABELS } from '../stages'
 import CinClientLie from './CinClientLie'
 
-// AGR417 — libellés des segments (`crm.Lead.TypeInstallation`) dans les
-// bandeaux « incohérence » et « segment probable ».
-const SEGMENT_LABELS = {
-  residentiel: 'Résidentiel', commercial: 'Commercial',
-  industriel: 'Industriel', agricole: 'Agricole',
-}
+// AGR417 — libellés des segments dans les bandeaux « incohérence » et « segment probable » : la table de `stages.js`.
+const SEGMENT_LABELS = TYPE_INSTALLATION_LABELS
 
 // QJR590 — libellés des champs d'identité de `client_ecart`.
 const ECART_LABELS = {
