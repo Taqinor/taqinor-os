@@ -375,7 +375,11 @@ base.describe('suivi : les mesures au téléphone', () => {
           const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
           await ligne.locator('.cs-ligne__phrase').click()
           await ligne.getByRole('button', { name: /Script d/ }).click()
-          await ligne.getByTestId('issues-appel').getByRole('button', { name: issue }).click()
+          // Le bouton de l'issue est attendu par son rôle avant le toucher (WebKit le rend un instant plus tard).
+          const bouton = ligne.getByTestId('issues-appel').getByRole('button', { name: issue })
+          await expect(bouton).toBeVisible()
+          await expect(bouton).toBeEnabled()
+          await bouton.click()
           const champs = ligne.locator('.cs-ligne__dessous :is(input, textarea, select)')
           await expect(champs.first()).toBeVisible()
           // Le script se replie, le formulaire se place : deux mesures de suite identiques.
