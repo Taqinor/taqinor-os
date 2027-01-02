@@ -1,3 +1,15 @@
+**suite serveur sur 031c347f4e : EN COURS, tranches 0 à 4 sur 8 finies : 33 151 tests, 33 146 passés, 1 rouge, 4 sautés** (main 28f51e02bf dedans ; base
+migrée, MinIO, même découpage que la file). La nouvelle tête annoncée n'existe pas encore ; son rejeu part seul dès qu'elle est écrite.
+
+| Rouge | Tri |
+|---|---|
+| `test_split_devis_solar…test_empreintes_html_identiques` (tranche 4) | **rouge aussi sur main** sur ce poste, mêmes empreintes calculées ; vert dans la vraie file (course 53271046528) |
+
+Joués aussi sur 031c347f4e : `makemigrations --check` aucun changement ; bandit comme la CI : sortie 0 ; suite de sécurité du service IA :
+470 passés, 0 rouge ; semgrep : règles maison seules, 0 découverte (le paquet `p/django` n'a pas pu être téléchargé : **non joué**).
+Fuzz de l'API (crm, reporting, ventes), joué sur 361b9f26fb et pas sur cette tête : 8 tranches, 0 rouge, avec 2 ouvriers au lieu de 3.
+Non joués par moi : e2e, images-prod, valider-proxy, dependency-audit.
+
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
 **Lot suivant, HORS de la PR en cours : tout ce qui suit 29dbc984cf sur cette branche.** La PR s'arrête, pour le serveur, à c447f64bac.
