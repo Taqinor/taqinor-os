@@ -14,6 +14,10 @@
 # liste (champ inexistant, ou nature incompatible).
 
 
+- frontend/src/api/accessReviewApi.js :: lire -> /api/django/accessreview/constats
+    revu_le:inconnu, revu_par:inconnu
+- frontend/src/api/accessReviewApi.js :: marquerRevus -> /api/django/accessreview/constats
+    revu_le:inconnu, revu_par:inconnu
 - frontend/src/api/accessReviewApi.js :: seedStandard -> /api/django/accessreview/sod-rules/seed_standard
     created:inconnu
 - frontend/src/api/accessReviewApi.js :: violations -> /api/django/accessreview/sod-rules/violations
@@ -1215,7 +1219,7 @@
 - frontend/src/api/gedApi.js :: updateTag -> /api/django/ged/tags/<>  [DocumentTagSerializer]
     champs: chemin, couleur, created_at, description, document_count, id, nom, parent, parent_nom, slug, updated_at
 - frontend/src/api/identityApi.js :: forget -> /api/django/identity/trusted-devices/<>  [TrustedDeviceSerializer]
-    champs: approuve_le, expire_le, id, is_active, label, revoque_le
+    champs: appareil, approuve_le, expire_le, id, is_active, label, revoque_le
 - frontend/src/api/installationsApi.js :: createBinAffectation -> /api/django/installations/bin-affectations  [BinAffectationSerializer]
     champs: bin, date_creation, date_modification, id, produit, produit_nom, quantite
 - frontend/src/api/installationsApi.js :: createBinLocation -> /api/django/installations/bin-locations  [BinLocationSerializer]
