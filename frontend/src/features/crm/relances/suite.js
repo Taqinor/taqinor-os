@@ -17,6 +17,7 @@
 // Sans `suites` (touche déjà traitée, ancienne réponse serveur), AUCUNE phrase
 // n'est inventée : mieux vaut se taire que promettre une suite fausse.
 import PHRASES from './suite_phrases.json'
+import { aujourdhuiCasa, decalerJour, jourCourt } from './datesSuivi'
 
 /** Clé de la réponse « Fait — passer à la suite » (aucune issue). */
 export const CLE_SANS_ISSUE = 'sans_issue'
@@ -78,12 +79,22 @@ export function suiteJournal(outcome) {
   return codes.map(phraseEffet).filter(Boolean).join(' ')
 }
 
+// N5 — les phrases disent « demain », le serveur pose l'étape au prochain jour travaillé : dès que le premier
+// jour servi (`file.jours_ouvres`) n'est pas le lendemain, le jour est dit (« lundi 4 »).
+function direLeJour(phrase, joursOuvres) {
+  const aujourdhui = aujourdhuiCasa()
+  const prochain = (joursOuvres ?? []).map((j) => j.date).filter((d) => d > aujourdhui).sort()[0]
+  if (!prochain || prochain === decalerJour(aujourdhui, 1)) return phrase
+  return phrase.replace(/\bdemain\b/g, jourCourt(prochain, aujourdhui))
+}
+
 /** La phrase complète annoncée sous les réponses : les phrases des codes
  *  d'effet (dérivées du moteur), suivies de la précision propre à la réponse
  *  (`precision` — un geste d'ÉCRAN, jamais un effet moteur : « l'accusé vous
  *  est proposé juste après », « cochez ci-dessous… »). */
-export function suiteAnnoncee(etape, reponse) {
+export function suiteAnnoncee(etape, reponse, joursOuvres) {
   const morceaux = codesSuite(etape, reponse).map(phraseEffet).filter(Boolean)
+    .map((phrase) => direLeJour(phrase, joursOuvres))
   // D-CADV22-PROMESSE — le compte qui empêche la mise au Froid (« 3 appels sur
   // 5 tracés ») : une phrase du SERVEUR, jamais recalculée ici.
   const condition = etape?.conditions_suite?.[cleSuite(reponse)]

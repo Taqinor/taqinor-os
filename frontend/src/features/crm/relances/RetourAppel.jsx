@@ -8,7 +8,7 @@ import { suiteAnnoncee } from './suite'
 import { LONGUEUR_NOTE } from './suiviApi'
 
 /** `rapides` : les réponses envoyées d'un toucher ; `onAutre(note)` ouvre « Fait » pour toute autre issue. */
-export default function RetourAppel({ etape, rapides, occupe, onEnvoyer, onAutre, onFerme }) {
+export default function RetourAppel({ etape, joursOuvres, rapides, occupe, onEnvoyer, onAutre, onFerme }) {
   const telephone = useEstTelephone()
   const [note, setNote] = useState('')
   const champ = `retour-appel-${etape.id}`
@@ -24,7 +24,7 @@ export default function RetourAppel({ etape, rapides, occupe, onEnvoyer, onAutre
           {rapides.map((r) => (
             <button key={r.id} type="button" className="cs-reponse" disabled={occupe} onClick={() => onEnvoyer(r, note.trim())}>
               <b>{r.label}</b>
-              <span>{suiteAnnoncee(etape, r)}</span>
+              <span>{suiteAnnoncee(etape, r, joursOuvres)}</span>
             </button>
           ))}
           <button type="button" className="cs-reponse" disabled={occupe} onClick={() => onAutre(note.trim())}>

@@ -7,7 +7,7 @@
 // jumeau (`apps/crm/tests_cad17_parite_promesse_effet.py`) AFFIRME ce même
 // exemple et rejoue chaque réponse de chaque cadence pour vérifier l'effet de
 // chaque code annoncé.
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import PHRASES from './suite_phrases.json'
@@ -166,5 +166,28 @@ describe('CAD17 RelanceEtapeRow — le panneau « Fait » affiche la suite DU SE
     ouvrirFait({ ...ETAPE_APPEL, suites: {} })
     cliquerDans('Pas joint', 'Pas de réponse')
     expect(screen.getByTestId('suite-reponse')).toHaveTextContent(/^$/)
+  })
+})
+
+// N5 — vendredi 1er ou samedi 2 janvier 2027, « demain » n'est pas travaillé : le jour est dit.
+describe('N5 — « demain » seulement pour le vrai lendemain', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const servis = ['2026-12-31', '2027-01-01', '2027-01-04', '2027-01-05'].map((date) => ({ date }))
+  const toutes = (etape) => Object.fromEntries(Object.keys(etape.suites).map((cle) => [cle, ['etape_devis_demain']]))
+
+  it.each([
+    ['2027-01-01T10:00:00Z', 'Prochaine étape, lundi 4 :'],
+    ['2027-01-02T10:00:00Z', 'Prochaine étape, lundi 4 :'],
+    ['2026-12-31T10:00:00Z', 'Prochaine étape, demain :'],
+  ])('le %s, la réponse choisie annonce « %s »', (maintenant, attendu) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(maintenant))
+    render(
+      <RelanceEtapeRow etape={{ ...ETAPE_APPEL, suites: toutes(ETAPE_APPEL) }} joursOuvres={servis}
+        onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    cliquerDans('Pas joint', 'Pas de réponse')
+    expect(screen.getByTestId('suite-reponse')).toHaveTextContent(attendu)
   })
 })
