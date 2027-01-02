@@ -11,6 +11,7 @@ import useEquipesLues, { personnes } from './useEquipesLues'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import toutesLesPages from './toutesLesPages'
 import { useEcritureSure } from './ecrituresConcurrentes'
+import { erreursDeReponse } from './valeursAvant'
 import { Badge } from '../../ui'
 
 const lireCommerciales = (params) => crmApi.getEquipes(params)
@@ -46,20 +47,28 @@ export default function EquipesCommercialesSection({ assignables = [] }) {
       && (admin || (!!auth.user?.id && equipe.responsable === auth.user.id)
         || reglables.includes(equipe.id)))
 
+  const relireReglages = (equipe) => toutesLesPages(lireCommerciales)
+    .then((rows) => avecDelai(rows.find((r) => r.id === equipe.id)))
+  const ecrireReglages = async (equipe, changes) => {
+    await crmApi.saveReglagesDispatch(equipe.id, changes)
+    setError(null)
+    await relire()
+  }
+
   // Attribution des leads : confirmation du responsable + délai automatique.
   const saveReglage = async (equipe, patch) => {
     setBusyId(equipe.id)
     try {
       const changes = await verifier({
-        lire: () => toutesLesPages(lireCommerciales)
-          .then((rows) => avecDelai(rows.find((r) => r.id === equipe.id))),
+        lire: () => relireReglages(equipe),
         lu: avecDelai(equipe), saisi: patch, champs: Object.keys(patch), noms: NOMS_REGLAGES,
       })
       if (!changes) return
-      await crmApi.saveReglagesDispatch(equipe.id, changes)
-      setError(null)
-      await relire()
+      await ecrireReglages(equipe, changes)
     } catch (e) {
+      // Le refus d'un champ remonte à l'éditeur, qui l'écrit sous ce champ.
+      const refus = erreursDeReponse(e)
+      if (Object.keys(patch).some((c) => refus[c])) return refus
       setError(apiErrorMessage(e, 'Le réglage d’attribution des leads a échoué.'))
     } finally {
       setBusyId(null)
@@ -84,6 +93,7 @@ export default function EquipesCommercialesSection({ assignables = [] }) {
       renderExtra={(eq) => (
         <ReglesAttributionEditor equipe={eq} assignables={assignables}
                                  busy={busyId === eq.id} onSaveReglages={saveReglage}
+                                 relireReglages={relireReglages} ecrireReglages={ecrireReglages}
                                  lectureSeule={!peutRegler(eq)} />
       )}>
       {!admin && reglages && <PhraseLectureSeule />}

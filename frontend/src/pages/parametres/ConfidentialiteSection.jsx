@@ -30,12 +30,14 @@ import {
   Card, CardContent, Input, Button, IconButton, Badge, EmptyState, Select,
   SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, ErreurChamp } from './peComponents'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
 import toutesLesPages from './toutesLesPages'
 import { ChargementTexte, ErreurChargementListe } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import useBrouillonGarde from './useBrouillonGarde'
+import useRefusCreation from './useRefusCreation'
+import { ErreursChamps } from './valeursAvant'
 
 const KIND_LABELS = {
   acces: 'Accès (export)',
@@ -60,6 +62,7 @@ function RegistreTraitements() {
   const [loadError, setLoadError] = useState(false)
   const [draft, setDraft] = useState({ code: '', finalite: '', base_legale: '' })
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
   const [busy, setBusy] = useState(false)
 
   // RegistreTraitementViewSet : pagination_class=None (core/views.py:1580) — liste complète, jamais de ?page=.
@@ -80,8 +83,11 @@ function RegistreTraitements() {
         code, finalite, base_legale: draft.base_legale.trim(),
       })
       setDraft({ code: '', finalite: '', base_legale: '' })
+      refus.effacer()
       load()
-    } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
+    } catch (e) {
+      if (!refus.noter(e, ['code', 'finalite', 'base_legale'])) toastErreurNonAffichee(e, 'Ajout impossible.')
+    }
     finally { setBusy(false) }
   }
 
@@ -135,21 +141,32 @@ function RegistreTraitements() {
           ))}
         </div>
 
+        <ErreursChamps.Provider value={refus.refus}>
         <div className="mt-3 rounded-lg border border-dashed border-border p-3">
           <div className="flex flex-wrap gap-1.5">
-            <Input className="min-w-[140px] flex-[1_1_140px]" placeholder="Code (ex. leads_clients)"
-              value={draft.code} onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))} />
-            <Input className="min-w-[200px] flex-[2_1_200px]" placeholder="Finalité (ex. gestion des prospects)"
-              value={draft.finalite} onChange={(e) => setDraft((d) => ({ ...d, finalite: e.target.value }))} />
+            <div className="min-w-[140px] flex-[1_1_140px]">
+              <Input placeholder="Code (ex. leads_clients)"
+                value={draft.code} onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))} />
+              <ErreurChamp champ="code" />
+            </div>
+            <div className="min-w-[200px] flex-[2_1_200px]">
+              <Input placeholder="Finalité (ex. gestion des prospects)"
+                value={draft.finalite} onChange={(e) => setDraft((d) => ({ ...d, finalite: e.target.value }))} />
+              <ErreurChamp champ="finalite" />
+            </div>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Input className="min-w-[200px] flex-1" placeholder="Base légale (ex. consentement, contrat)"
-              value={draft.base_legale} onChange={(e) => setDraft((d) => ({ ...d, base_legale: e.target.value }))} />
+            <div className="min-w-[200px] flex-1">
+              <Input placeholder="Base légale (ex. consentement, contrat)"
+                value={draft.base_legale} onChange={(e) => setDraft((d) => ({ ...d, base_legale: e.target.value }))} />
+              <ErreurChamp champ="base_legale" />
+            </div>
             <Button type="button" onClick={addRow} disabled={busy}>
               <Plus className="size-4" aria-hidden="true" /> Ajouter
             </Button>
           </div>
         </div>
+        </ErreursChamps.Provider>
       </CardContent>
     </Card>
   )
@@ -166,6 +183,7 @@ function DsrRequests() {
   const [loadError, setLoadError] = useState(peutTraiter ? false : 'refus')
   const [draft, setDraft] = useState({ subject_identifier: '', kind: 'acces' })
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
   const [busy, setBusy] = useState(false)
   const [traitingId, setTraitingId] = useState(null)
 
@@ -185,8 +203,11 @@ function DsrRequests() {
         subject_identifier: subject, kind: draft.kind,
       })
       setDraft({ subject_identifier: '', kind: 'acces' })
+      refus.effacer()
       load()
-    } catch (e) { toastErreurNonAffichee(e, 'Soumission impossible.') }
+    } catch (e) {
+      if (!refus.noter(e, ['subject_identifier', 'kind'])) toastErreurNonAffichee(e, 'Soumission impossible.')
+    }
     finally { setBusy(false) }
   }
 
@@ -281,12 +302,16 @@ function DsrRequests() {
           ))}
         </div>
 
+        <ErreursChamps.Provider value={refus.refus}>
         <div className="mt-3 rounded-lg border border-dashed border-border p-3">
           <div className="flex flex-wrap gap-1.5">
-            <Input className="min-w-[200px] flex-[2_1_200px]"
-              placeholder="Email ou téléphone de la personne concernée"
-              value={draft.subject_identifier}
-              onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
+            <div className="min-w-[200px] flex-[2_1_200px]">
+              <Input
+                placeholder="Email ou téléphone de la personne concernée"
+                value={draft.subject_identifier}
+                onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
+              <ErreurChamp champ="subject_identifier" />
+            </div>
             <div className="min-w-[160px] flex-1">
               <Select value={draft.kind} onValueChange={(v) => setDraft((d) => ({ ...d, kind: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -296,12 +321,14 @@ function DsrRequests() {
                   ))}
                 </SelectContent>
               </Select>
+              <ErreurChamp champ="kind" />
             </div>
             <Button type="button" onClick={submit} disabled={busy}>
               <Plus className="size-4" aria-hidden="true" /> Soumettre
             </Button>
           </div>
         </div>
+        </ErreursChamps.Provider>
       </CardContent>
     </Card>
   )
@@ -326,6 +353,7 @@ function ConsentRecords() {
   const [loadError, setLoadError] = useState(false)
   const [draft, setDraft] = useState({ subject_identifier: '', purpose: '', version_texte: '' })
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
   const [busy, setBusy] = useState(false)
 
   const load = () => toutesLesPages((params) => api.get('/core/consent-records/', { params }))
@@ -348,8 +376,11 @@ function ConsentRecords() {
         version_texte: draft.version_texte.trim(),
       })
       setDraft({ subject_identifier: '', purpose: '', version_texte: '' })
+      refus.effacer()
       load()
-    } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
+    } catch (e) {
+      if (!refus.noter(e, ['subject_identifier', 'purpose', 'version_texte'])) toastErreurNonAffichee(e, 'Ajout impossible.')
+    }
     finally { setBusy(false) }
   }
 
@@ -413,27 +444,38 @@ function ConsentRecords() {
           ))}
         </div>
 
+        <ErreursChamps.Provider value={refus.refus}>
         <div className="mt-3 rounded-lg border border-dashed border-border p-3">
           <div className="flex flex-wrap gap-1.5">
-            <Input className="min-w-[200px] flex-[2_1_200px]"
-              placeholder="Email ou téléphone de la personne concernée"
-              value={draft.subject_identifier}
-              onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
-            <Input className="min-w-[140px] flex-[1_1_140px]"
-              placeholder="Finalité (ex. marketing)"
-              value={draft.purpose}
-              onChange={(e) => setDraft((d) => ({ ...d, purpose: e.target.value }))} />
+            <div className="min-w-[200px] flex-[2_1_200px]">
+              <Input
+                placeholder="Email ou téléphone de la personne concernée"
+                value={draft.subject_identifier}
+                onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
+              <ErreurChamp champ="subject_identifier" />
+            </div>
+            <div className="min-w-[140px] flex-[1_1_140px]">
+              <Input
+                placeholder="Finalité (ex. marketing)"
+                value={draft.purpose}
+                onChange={(e) => setDraft((d) => ({ ...d, purpose: e.target.value }))} />
+              <ErreurChamp champ="purpose" />
+            </div>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Input className="min-w-[160px] flex-1"
-              placeholder="Version du texte (ex. v1-2026-07)"
-              value={draft.version_texte}
-              onChange={(e) => setDraft((d) => ({ ...d, version_texte: e.target.value }))} />
+            <div className="min-w-[160px] flex-1">
+              <Input
+                placeholder="Version du texte (ex. v1-2026-07)"
+                value={draft.version_texte}
+                onChange={(e) => setDraft((d) => ({ ...d, version_texte: e.target.value }))} />
+              <ErreurChamp champ="version_texte" />
+            </div>
             <Button type="button" onClick={addRow} disabled={busy}>
               <Plus className="size-4" aria-hidden="true" /> Enregistrer le consentement
             </Button>
           </div>
         </div>
+        </ErreursChamps.Provider>
       </CardContent>
     </Card>
   )

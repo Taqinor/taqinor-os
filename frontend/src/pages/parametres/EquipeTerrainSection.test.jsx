@@ -271,14 +271,19 @@ describe('EquipeSection — Organisation', () => {
 
   it('édite une équipe commerciale via crmApi.saveEquipe (département, chef, membres)', async () => {
     const user = userEvent.setup()
+    // La relecture d'avant écriture sert la même équipe que l'organisation.
+    getEquipesCom.mockResolvedValue({ data: [
+      { id: 7, nom: 'Casa', departement: 2, responsable: 3, recoit_leads: true, membres: [4, 5] },
+    ] })
     monterOrg()
     await user.click(await screen.findByRole('button', { name: "Modifier l'équipe Casa" }))
     expect(screen.getByLabelText("Type d'équipe")).toBeDisabled()
+    // Rien de changé : pas de bouton.
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    await user.type(screen.getByLabelText('Nom'), ' 2')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(7, {
-      // Membres non touchés : non renvoyés (jamais retirer un membre caché).
-      nom: 'Casa', departement: 2, responsable: 3, recoit_leads: true,
-    }))
+    // Seul le champ changé part (membres non touchés : jamais retirer un membre caché).
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(7, { nom: 'Casa 2' }))
   })
 
   it("crée une équipe terrain via installationsApi et affiche l'erreur serveur", async () => {
@@ -292,7 +297,9 @@ describe('EquipeSection — Organisation', () => {
     await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(null, {
       nom: 'Sud', departement: null, membres: [], chef: null,
     }))
-    expect(await screen.findByText('Membres : Membre invalide.')).toBeInTheDocument() // AERR52
+    // AERR52 — le refus se lit une fois, sous son champ.
+    expect(await screen.findByTestId('erreur-membres')).toHaveTextContent('Membre invalide.')
+    expect(screen.queryByText('Membres : Membre invalide.')).toBeNull()
   })
 
   it('crée un département et archive une fonction (onglets)', async () => {
@@ -381,7 +388,7 @@ describe('TP-34 — tout se modifie dans Équipe', () => {
     await user.click(within(dialogue).getByRole('checkbox', { name: 'meryem' }))
     await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(8, {
-      nom: 'Nord 2', departement: null, membres: [2], chef: 9,
+      nom: 'Nord 2', membres: [2], chef: 9,
     }))
   })
 
@@ -392,13 +399,13 @@ describe('TP-34 — tout se modifie dans Équipe', () => {
     await user.click(within(dialogue).getByRole('checkbox', { name: 'Reçoit les nouveaux leads' }))
     await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(7, {
-      nom: 'Casa', departement: 2, responsable: 3, recoit_leads: false,
+      recoit_leads: false,
     }))
   })
 
   it('liste les équipes archivées : réactiver et modifier', async () => {
     getEquipes.mockResolvedValue({ data: EQUIPES })
-    getEquipesCom.mockResolvedValueOnce({ data: [
+    getEquipesCom.mockResolvedValue({ data: [
       { id: 12, nom: 'Rabat', actif: false, responsable: 2, membres: [9], departement: 2, recoit_leads: false },
     ] })
     const user = userEvent.setup()
@@ -406,10 +413,9 @@ describe('TP-34 — tout se modifie dans Équipe', () => {
     const zone = await screen.findByRole('region', { name: 'Équipes archivées' })
     expect(within(zone).getByText('Équipe Sud')).toBeInTheDocument()
     await user.click(within(zone).getByRole('button', { name: "Modifier l'équipe Rabat" }))
-    await user.click(await screen.findByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(12, {
-      nom: 'Rabat', departement: 2, responsable: 2, recoit_leads: false,
-    }))
+    await user.type(await screen.findByLabelText('Nom'), ' 2')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(12, { nom: 'Rabat 2' }))
     await user.click(await screen.findByRole('button', { name: "Réactiver l'équipe Équipe Sud" }))
     await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(2, { actif: true }))
   })
@@ -695,9 +701,12 @@ describe('TP-39 règle d’attribution : retour près du bouton', () => {
 
   it('réussite : « Enregistré » dans la ligne, effacé à la modification suivante', async () => {
     const ligne = await monter()
+    // Rien de changé : pas de bouton.
+    expect(within(ligne).queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    fireEvent.change(within(ligne).getByDisplayValue('Rabat'), { target: { value: 'Fès' } })
     enregistrer(ligne)
     expect(await within(ligne).findByRole('status')).toHaveTextContent('Enregistré')
-    fireEvent.change(within(ligne).getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
+    fireEvent.change(within(ligne).getByDisplayValue('Fès'), { target: { value: 'Salé' } })
     expect(within(ligne).queryByRole('status')).toBeNull()
   })
 

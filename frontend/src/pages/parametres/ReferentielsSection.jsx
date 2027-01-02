@@ -10,13 +10,15 @@ import parametresApi from '../../api/parametresApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { Card, CardContent, Input, Button, IconButton, Switch, Spinner, Badge } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, Field } from './peComponents'
 import CadenceRelanceEditor from './CadenceRelanceEditor'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import useBrouillonGarde from './useBrouillonGarde'
+import useRefusCreation from './useRefusCreation'
+import { ErreursChamps } from './valeursAvant'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 
@@ -34,6 +36,7 @@ function TauxTvaList() {
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ code: '', libelle: '', taux: '' })
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getTauxTva({ page, ...o })
@@ -50,9 +53,10 @@ function TauxTvaList() {
         taux: draft.taux || '0',
       })
       setDraft({ code: '', libelle: '', taux: '' })
+      refus.effacer()
       load()
     } catch (e) {
-      toastErreurNonAffichee(e, 'Création impossible.')
+      if (!refus.noter(e, ['code', 'libelle', 'taux'])) toastErreurNonAffichee(e, 'Création impossible.')
     }
   }
   const toggle = async (row) => {
@@ -89,15 +93,23 @@ function TauxTvaList() {
         </div>
       ))}
       {reglages && (
-        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
-          <Input placeholder="Code" value={draft.code}
-            onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
-          <Input placeholder="Libellé" value={draft.libelle}
-            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-          <Input placeholder="Taux %" value={draft.taux}
-            onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
+        <ErreursChamps.Provider value={refus.refus}>
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
+          <Field champ="code">
+            <Input placeholder="Code" value={draft.code}
+              onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
+          </Field>
+          <Field champ="libelle">
+            <Input placeholder="Libellé" value={draft.libelle}
+              onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          </Field>
+          <Field champ="taux">
+            <Input placeholder="Taux %" value={draft.taux}
+              onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
+          </Field>
           <Button onClick={create}><Plus size={16} /> Ajouter</Button>
         </div>
+        </ErreursChamps.Provider>
       )}
     </div>
   )
@@ -111,6 +123,7 @@ function ConditionsList() {
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ libelle: '', delai_jours: '', escompte_pct: '' })
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
   const accesEscompte = useAccesMontant()
 
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getConditionsPaiement({ page, ...o })
@@ -128,9 +141,10 @@ function ConditionsList() {
         ...(accesEscompte === 'visible' && { escompte_pct: draft.escompte_pct || '0' }),
       })
       setDraft({ libelle: '', delai_jours: '', escompte_pct: '' })
+      refus.effacer()
       load()
     } catch (e) {
-      toastErreurNonAffichee(e, 'Création impossible.')
+      if (!refus.noter(e, ['libelle', 'delai_jours', 'escompte_pct'])) toastErreurNonAffichee(e, 'Création impossible.')
     }
   }
   const toggle = async (row) => {
@@ -168,17 +182,25 @@ function ConditionsList() {
         </div>
       ))}
       {reglages && (
-        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
-          <Input placeholder="Libellé" value={draft.libelle}
-            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-          <Input placeholder="Délai (j)" value={draft.delai_jours}
-            onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
+        <ErreursChamps.Provider value={refus.refus}>
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
+          <Field champ="libelle">
+            <Input placeholder="Libellé" value={draft.libelle}
+              onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          </Field>
+          <Field champ="delai_jours">
+            <Input placeholder="Délai (j)" value={draft.delai_jours}
+              onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
+          </Field>
           {accesEscompte === 'visible' && (
-            <Input placeholder="Escompte %" value={draft.escompte_pct}
-              onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
+            <Field champ="escompte_pct">
+              <Input placeholder="Escompte %" value={draft.escompte_pct}
+                onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
+            </Field>
           )}
           <Button onClick={create}><Plus size={16} /> Ajouter</Button>
         </div>
+        </ErreursChamps.Provider>
       )}
     </div>
   )
@@ -192,6 +214,7 @@ function UnitesList() {
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState({ code: '', libelle: '' })
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
 
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getUnitesMesure({ page, ...o })
     .then(r => r?.data))
@@ -206,9 +229,10 @@ function UnitesList() {
         code: draft.code.trim(), libelle: draft.libelle.trim(),
       })
       setDraft({ code: '', libelle: '' })
+      refus.effacer()
       load()
     } catch (e) {
-      toastErreurNonAffichee(e, 'Création impossible.')
+      if (!refus.noter(e, ['code', 'libelle'])) toastErreurNonAffichee(e, 'Création impossible.')
     }
   }
   const toggle = async (row) => {
@@ -242,13 +266,19 @@ function UnitesList() {
         </div>
       ))}
       {reglages && (
-        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
-          <Input placeholder="Code" value={draft.code}
-            onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
-          <Input placeholder="Libellé" value={draft.libelle}
-            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+        <ErreursChamps.Provider value={refus.refus}>
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
+          <Field champ="code">
+            <Input placeholder="Code" value={draft.code}
+              onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
+          </Field>
+          <Field champ="libelle">
+            <Input placeholder="Libellé" value={draft.libelle}
+              onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          </Field>
           <Button onClick={create}><Plus size={16} /> Ajouter</Button>
         </div>
+        </ErreursChamps.Provider>
       )}
     </div>
   )

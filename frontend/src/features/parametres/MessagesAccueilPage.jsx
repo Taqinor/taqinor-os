@@ -12,6 +12,7 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import MicDicteeButton from '../../components/MicDicteeButton'
 import { formatDateTime } from '../../lib/format'
 import toutesLesPages from '../../pages/parametres/toutesLesPages'
+import useBrouillonGarde from '../../pages/parametres/useBrouillonGarde'
 import { comptesProposes } from '../../pages/parametres/comptesEquipe'
 
 /* MSGACC1 — Écran d'envoi des messages d'accueil (Paramètres, réservé
@@ -51,6 +52,7 @@ export default function MessagesAccueilPage() {
   const [saving, setSaving] = useState(false)
   const [erreurs, setErreurs] = useState({})
   const [erreurGenerale, setErreurGenerale] = useState('')
+  const recaler = useBrouillonGarde(form, { depuisLeDepart: true })
 
   const utilisateursActifs = useMemo(
     () => comptesProposes(users).filter((u) => u.is_active),
@@ -99,6 +101,7 @@ export default function MessagesAccueilPage() {
       await notificationsApi.createMessageAccueil(payload)
       toast.success('Message d’accueil créé.')
       setForm(nouveauFormulaire())
+      recaler()
       recharger()
     } catch (err) {
       const data = err?.response?.data

@@ -16,7 +16,10 @@ import {
   EmptyState, Spinner,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
-import { SectionTitle, SelectTypeChamp } from './peComponents'
+import { SectionTitle, SelectTypeChamp, ErreurChamp } from './peComponents'
+import useBrouillonGarde from './useBrouillonGarde'
+import useRefusCreation from './useRefusCreation'
+import { ErreursChamps } from './valeursAvant'
 import { BoutonSupprimerLigne } from './EtatsSection'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
@@ -41,6 +44,9 @@ export default function ClientsSection() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState(blankDraft)
+  useBrouillonGarde(draft, { depuisLeDepart: true })
+  // Le code envoyé est tiré du libellé : son refus se lit sous le libellé.
+  const refus = useRefusCreation()
 
   // `loading` démarre à true ; on ne (re)déclenche le spinner que sur les
   // rechargements explicites, jamais en synchrone dans l'effet (évite les
@@ -65,8 +71,12 @@ export default function ClientsSection() {
           ? draft.options.split(',').map(o => o.trim()).filter(Boolean) : null,
       })
       setDraft(blankDraft())
+      refus.effacer()
       load()
-    } catch (e) { toast.error(erreurServeurLisible(e, 'Ajout impossible.')) }
+    } catch (e) {
+      const champs = ['libelle', 'code', ...(draft.type === 'choice' ? ['options'] : [])]
+      if (!refus.noter(e, champs)) toast.error(erreurServeurLisible(e, 'Ajout impossible.'))
+    }
     finally { setBusy(false) }
   }
 
@@ -131,17 +141,25 @@ export default function ClientsSection() {
         )}
 
         {admin && (
+          <ErreursChamps.Provider value={refus.refus}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Input className="min-w-[140px] flex-[1_1_140px]" placeholder="Libellé du champ"
-                   value={draft.libelle}
-                   onChange={e => setDraft(c => ({ ...c, libelle: e.target.value }))}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCf() } }} />
+            <div className="min-w-[140px] flex-[1_1_140px]">
+              <Input placeholder="Libellé du champ"
+                     value={draft.libelle}
+                     onChange={e => setDraft(c => ({ ...c, libelle: e.target.value }))}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCf() } }} />
+              <ErreurChamp champ="libelle" />
+              <ErreurChamp champ="code" />
+            </div>
             <SelectTypeChamp value={draft.type}
                              onValueChange={v => setDraft(c => ({ ...c, type: v }))} />
             {draft.type === 'choice' && (
-              <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Options (a, b, c)"
-                     value={draft.options}
-                     onChange={e => setDraft(c => ({ ...c, options: e.target.value }))} />
+              <div className="min-w-[160px] flex-[1_1_160px]">
+                <Input placeholder="Options (a, b, c)"
+                       value={draft.options}
+                       onChange={e => setDraft(c => ({ ...c, options: e.target.value }))} />
+                <ErreurChamp champ="options" />
+              </div>
             )}
             <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
               <Checkbox checked={!!draft.obligatoire}
@@ -158,6 +176,7 @@ export default function ClientsSection() {
               <Plus className="size-4" aria-hidden="true" />
             </Button>
           </div>
+          </ErreursChamps.Provider>
         )}
       </CardContent>
     </Card>

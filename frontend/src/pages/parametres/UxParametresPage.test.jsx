@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
    `apps.uxviews.UxParametres` déjà complet (singleton société, GET/PATCH
    `/uxviews/parametres/`). Couvre : chargement + pré-remplissage, bascule du
    partage d'équipe, retrait d'un rôle autorisé pré-sélectionné (MultiSelect),
-   et le PATCH final avec le formulaire complet. */
+   et le PATCH des seuls champs changés. */
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }))
 vi.mock('../../api/axios', () => ({ default: api }))
@@ -72,12 +72,14 @@ describe('UxParametresPage — NTUX27', () => {
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 
-  it('enregistrer envoie un PATCH avec le formulaire complet', async () => {
+  it('enregistrer envoie un PATCH du seul champ changé', async () => {
     const user = userEvent.setup()
     rendre()
     await screen.findByDisplayValue('400')
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    await user.type(screen.getByDisplayValue('400'), '0')
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/uxviews/parametres/', PARAMS))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/uxviews/parametres/', { duree_hover_peek_ms: '4000' }))
     expect(toastSuccess).toHaveBeenCalled()
   })
 
@@ -88,7 +90,7 @@ describe('UxParametresPage — NTUX27', () => {
     await user.click(screen.getByLabelText("Autoriser les vues partagées d'équipe"))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/uxviews/parametres/', {
-      ...PARAMS, permettre_vues_partagees_equipe: false,
+      permettre_vues_partagees_equipe: false,
     }))
   })
 
@@ -99,7 +101,7 @@ describe('UxParametresPage — NTUX27', () => {
     await user.click(screen.getByRole('button', { name: 'Retirer Directeur' }))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/uxviews/parametres/', {
-      ...PARAMS, roles_autorises_definir_defaut: [],
+      roles_autorises_definir_defaut: [],
     }))
   })
 
@@ -112,7 +114,7 @@ describe('UxParametresPage — NTUX27', () => {
     await user.type(champ, '75')
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/uxviews/parametres/', {
-      ...PARAMS, max_vues_par_utilisateur: '75',
+      max_vues_par_utilisateur: '75',
     }))
   })
 
@@ -142,10 +144,14 @@ describe('TP-39 UX : le résultat reste près du bouton', () => {
     const user = userEvent.setup()
     rendre()
     await screen.findByDisplayValue('400')
+    const partage = () => screen.getByLabelText("Autoriser les vues partagées d'équipe")
+    await user.click(partage())
+    api.patch.mockResolvedValueOnce({ data: { ...PARAMS, permettre_vues_partagees_equipe: false } })
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+    expect(await screen.findByRole('button', { name: 'Enregistré !' })).toBeInTheDocument()
     await new Promise(r => setTimeout(r, 450)) // le bouton maison ignore un 2e clic
     api.patch.mockRejectedValue(new Error('Network Error'))
+    await user.click(partage())
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     expect(await screen.findByRole('alert'))
       .toHaveTextContent('Non enregistré, votre saisie est gardée.')

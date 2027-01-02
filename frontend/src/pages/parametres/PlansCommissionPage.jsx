@@ -7,6 +7,10 @@ import {
 } from '../../ui'
 import toutesLesPages from './toutesLesPages'
 import { comptesProposes } from './comptesEquipe'
+import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
+import { ErreursChamps } from './valeursAvant'
+import { ErreurChamp } from './peComponents'
 
 /* ============================================================================
    WIR282/XSAL6 — Écran « Plans de commission » (Paramètres).
@@ -75,6 +79,9 @@ export default function PlansCommissionPage() {
   const [paliers, setPaliers] = useState([])
   const [palier, setPalier] = useState(PALIER_VIDE)
 
+  const recaler = useBrouillonGarde([form, paliers, palier], { depuisLeDepart: true })
+  const { erreurs, reussir, echouer } = useResultatEnregistrement({ ...form, paliers })
+
   // Badge « plan appliqué » : commercial choisi → résolution SERVEUR.
   const [ownerTest, setOwnerTest] = useState('')
   const [resolution, setResolution] = useState(null)
@@ -136,9 +143,14 @@ export default function PlansCommissionPage() {
         setPlans((p) => [r.data, ...p])
         setForm(FORM_VIDE)
         setPaliers([])
+        recaler()
+        reussir()
         toast.success('Plan de commission créé.')
       })
-      .catch((err) => setErreur(messageErreur(err, 'Plan non créé.')))
+      .catch((err) => {
+        echouer(err)
+        setErreur(messageErreur(err, 'Plan non créé.'))
+      })
       .finally(() => setBusy(false))
   }
 
@@ -285,6 +297,7 @@ export default function PlansCommissionPage() {
         <CardContent className="p-4">
           <h2 className="mb-2 text-base font-semibold">Nouveau plan</h2>
           {/* Les nombres tapés ne sont ni rognés ni rejetés. */}
+          <ErreursChamps.Provider value={erreurs}>
           <form noValidate className="flex flex-col gap-3" onSubmit={creer}>
             <div className="flex flex-wrap items-end gap-2">
               <div className="flex min-w-[12rem] flex-col gap-1.5">
@@ -296,6 +309,7 @@ export default function PlansCommissionPage() {
                     <option key={u.id} value={u.id}>{u.username}</option>
                   ))}
                 </select>
+                  <ErreurChamp champ="owner" />
               </div>
               <div className="flex min-w-[14rem] flex-col gap-1.5">
                 <Label htmlFor="pc-base">Base de calcul</Label>
@@ -305,6 +319,7 @@ export default function PlansCommissionPage() {
                     <option key={b.value} value={b.value}>{b.label}</option>
                   ))}
                 </select>
+                  <ErreurChamp champ="base" />
               </div>
               {estParKwc ? (
                 <div className="flex w-40 flex-col gap-1.5">
@@ -312,12 +327,14 @@ export default function PlansCommissionPage() {
                   <Input id="pc-montant" type="number" step="any"
                          value={form.montant_par_kwc}
                          onChange={set('montant_par_kwc')} />
+                  <ErreurChamp champ="montant_par_kwc" />
                 </div>
               ) : (
                 <div className="flex w-32 flex-col gap-1.5">
                   <Label htmlFor="pc-taux">Taux (%)</Label>
                   <Input id="pc-taux" type="number" step="any"
                          value={form.taux_pct} onChange={set('taux_pct')} />
+                  <ErreurChamp champ="taux_pct" />
                 </div>
               )}
             </div>
@@ -365,6 +382,7 @@ export default function PlansCommissionPage() {
                   Ajouter le palier
                 </Button>
               </div>
+              <ErreurChamp champ="paliers" />
             </div>
 
             <div>
@@ -373,6 +391,7 @@ export default function PlansCommissionPage() {
               </Button>
             </div>
           </form>
+          </ErreursChamps.Provider>
         </CardContent>
       </Card>
       </>}

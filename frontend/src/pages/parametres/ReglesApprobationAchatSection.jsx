@@ -8,7 +8,12 @@ import {
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatMAD } from '../../lib/format'
 import toutesLesPages from './toutesLesPages'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
+import { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
+import { useResultatEnregistrement } from './enregistrement'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { ErreursChamps, erreursDeReponse } from './valeursAvant'
+import { Field } from './peComponents'
 import useDroitsReglages from './useDroitsReglages'
 import useEchecsLecture from './useEchecsLecture'
 import EchecLecture from './EchecLecture'
@@ -40,109 +45,139 @@ function errMsg(e, fallback) {
   return (Array.isArray(first) ? first[0] : first) || fallback
 }
 
+const NOMS = {
+  libelle: 'Libellé', montant_min: 'Seuil minimum', montant_max: 'Seuil maximum',
+  chantier: 'Chantier', niveau_approbation: 'Niveau d’approbation',
+  nombre_approbateurs: 'Nombre d’approbateurs', priorite: 'Priorité',
+}
+
+const versSaisie = (regle) => ({
+  libelle: regle?.libelle || '',
+  montant_min: regle?.montant_min ?? '',
+  montant_max: regle?.montant_max ?? '',
+  chantier: regle?.chantier ?? '',
+  niveau_approbation: regle?.niveau_approbation || 'responsable',
+  nombre_approbateurs: regle?.nombre_approbateurs ?? 1,
+  priorite: regle?.priorite ?? 0,
+})
+
+const nombreOuVide = (v) => (v === '' ? null : Number(v))
+
+const versCorps = (s) => ({
+  libelle: s.libelle.trim(),
+  montant_min: nombreOuVide(s.montant_min),
+  montant_max: nombreOuVide(s.montant_max),
+  chantier: nombreOuVide(s.chantier),
+  niveau_approbation: s.niveau_approbation,
+  nombre_approbateurs: Number(s.nombre_approbateurs) || 1,
+  priorite: Number(s.priorite) || 0,
+})
+
 function RegleDialog({ regle, chantiers, onClose, onDone }) {
-  const [libelle, setLibelle] = useState(regle?.libelle || '')
-  const [montantMin, setMontantMin] = useState(regle?.montant_min ?? '')
-  const [montantMax, setMontantMax] = useState(regle?.montant_max ?? '')
-  const [chantier, setChantier] = useState(regle?.chantier ?? '')
-  const [niveau, setNiveau] = useState(regle?.niveau_approbation || 'responsable')
-  const [nbApprobateurs, setNbApprobateurs] = useState(regle?.nombre_approbateurs ?? 1)
-  const [priorite, setPriorite] = useState(regle?.priorite ?? 0)
+  const [saisie, setSaisie] = useState(() => versSaisie(regle))
+  const maj = (cle) => (e) => setSaisie((s) => ({ ...s, [cle]: e.target.value }))
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
-  useBrouillonGarde(
-    [libelle, montantMin, montantMax, chantier, niveau, nbApprobateurs, priorite],
-    { depuisLeDepart: true })
+  const { modifie, lu } = useBrouillon(saisie, { depuisLeDepart: true })
+  const { erreurs, echouer } = useResultatEnregistrement(saisie)
+  const verifier = useEcritureSure()
+  const fermer = () => confirmLeaveIfDirty(modifie).then((ok) => { if (ok) onClose() })
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!libelle.trim()) { setErr('Le libellé est requis.'); return }
+    if (regle && !modifie) return
+    if (!saisie.libelle.trim()) { setErr('Le libellé est requis.'); return }
     setErr(null)
     setSaving(true)
-    const data = {
-      libelle: libelle.trim(),
-      montant_min: montantMin === '' ? null : Number(montantMin),
-      montant_max: montantMax === '' ? null : Number(montantMax),
-      chantier: chantier === '' ? null : Number(chantier),
-      niveau_approbation: niveau,
-      nombre_approbateurs: Number(nbApprobateurs) || 1,
-      priorite: Number(priorite) || 0,
-    }
     try {
-      await installationsApi.saveRegleApprobationAchat(regle?.id, data)
+      let corps = versCorps(saisie)
+      if (regle) {
+        const changes = await verifier({
+          lire: () => toutesLesPages((params) => installationsApi.getReglesApprobationAchat(params))
+            .then((rows) => {
+              const actuelle = rows.find((r) => r.id === regle.id)
+              return actuelle && versSaisie(actuelle)
+            }),
+          lu, saisi: saisie, noms: NOMS,
+        })
+        if (!changes) return
+        corps = Object.fromEntries(Object.keys(changes).map((c) => [c, corps[c]]))
+      }
+      await installationsApi.saveRegleApprobationAchat(regle?.id, corps)
       onDone()
     } catch (e2) {
-      setErr(errMsg(e2, "L'enregistrement a échoué."))
+      echouer(e2)
+      // Un refus qui vise un champ se lit sous lui, pas deux fois.
+      if (Object.keys(erreursDeReponse(e2)).length === 0) {
+        setErr(errMsg(e2, "L'enregistrement a échoué."))
+      }
     } finally { setSaving(false) }
   }
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
+    <Dialog open onOpenChange={(o) => { if (!o) fermer() }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{regle ? "Modifier la règle d'approbation" : "Nouvelle règle d'approbation"}</DialogTitle>
         </DialogHeader>
+        <ErreursChamps.Provider value={erreurs}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="raa-libelle" required>Libellé</Label>
-            <Input id="raa-libelle" value={libelle}
-              onChange={(e) => setLibelle(e.target.value)}
+          <Field label="Libellé" htmlFor="raa-libelle" required champ="libelle">
+            <Input id="raa-libelle" value={saisie.libelle}
+              onChange={maj('libelle')}
               placeholder="ex. Achats grands montants" />
-          </div>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="raa-min">Seuil minimum (MAD)</Label>
+            <Field label="Seuil minimum (MAD)" htmlFor="raa-min" champ="montant_min">
               <Input id="raa-min" type="number" step="any" noValidate
-                value={montantMin} onChange={(e) => setMontantMin(e.target.value)}
+                value={saisie.montant_min} onChange={maj('montant_min')}
                 placeholder="Optionnel" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="raa-max">Seuil maximum (MAD)</Label>
+            </Field>
+            <Field label="Seuil maximum (MAD)" htmlFor="raa-max" champ="montant_max">
               <Input id="raa-max" type="number" step="any" noValidate
-                value={montantMax} onChange={(e) => setMontantMax(e.target.value)}
+                value={saisie.montant_max} onChange={maj('montant_max')}
                 placeholder="Optionnel" />
-            </div>
+            </Field>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="raa-chantier">Chantier ciblé (optionnel)</Label>
-            <select id="raa-chantier" value={chantier}
-              onChange={(e) => setChantier(e.target.value)}
+          <Field label="Chantier ciblé (optionnel)" htmlFor="raa-chantier" champ="chantier">
+            <select id="raa-chantier" value={saisie.chantier}
+              onChange={maj('chantier')}
               className="h-9 rounded-md border border-border bg-card px-3 text-sm">
               <option value="">Tous chantiers (règle générique)</option>
               {chantiers.map((c) => (
                 <option key={c.id} value={c.id}>{c.reference || `Chantier #${c.id}`}</option>
               ))}
             </select>
-          </div>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="raa-niveau">Niveau d&apos;approbation</Label>
-              <select id="raa-niveau" value={niveau}
-                onChange={(e) => setNiveau(e.target.value)}
+            <Field label="Niveau d'approbation" htmlFor="raa-niveau" champ="niveau_approbation">
+              <select id="raa-niveau" value={saisie.niveau_approbation}
+                onChange={maj('niveau_approbation')}
                 className="h-9 rounded-md border border-border bg-card px-3 text-sm">
                 {NIVEAUX.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
               </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="raa-nb-approbateurs">Nombre d&apos;approbateurs</Label>
+            </Field>
+            <Field label="Nombre d'approbateurs" htmlFor="raa-nb-approbateurs" champ="nombre_approbateurs">
               <Input id="raa-nb-approbateurs" type="number" step="1" min="1" noValidate
-                value={nbApprobateurs}
-                onChange={(e) => setNbApprobateurs(e.target.value)} />
-            </div>
+                value={saisie.nombre_approbateurs}
+                onChange={maj('nombre_approbateurs')} />
+            </Field>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="raa-priorite">Priorité (départage entre règles concurrentes)</Label>
+          <Field label="Priorité (départage entre règles concurrentes)" htmlFor="raa-priorite" champ="priorite">
             <Input id="raa-priorite" type="number" step="1" noValidate
-              value={priorite} onChange={(e) => setPriorite(e.target.value)} />
-          </div>
+              value={saisie.priorite} onChange={maj('priorite')} />
+          </Field>
           {err && <p className="text-sm text-destructive" role="alert">{err}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Enregistrement…' : (regle ? 'Enregistrer' : 'Créer la règle')}
-            </Button>
+            <Button type="button" variant="outline" onClick={fermer}>Annuler</Button>
+            {(!regle || modifie) && (
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Enregistrement…' : (regle ? 'Enregistrer' : 'Créer la règle')}
+              </Button>
+            )}
           </DialogFooter>
         </form>
+        </ErreursChamps.Provider>
       </DialogContent>
     </Dialog>
   )

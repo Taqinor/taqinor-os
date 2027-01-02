@@ -17,13 +17,17 @@ import { Skeleton, EmptyState, CarteContenu, Badge, Button } from '../../ui'
 import { ResponsiveDialog, useIsMobile } from '../../ui/ResponsiveDialog'
 import toutesLesPages from './toutesLesPages'
 import { comptesProposes, estCompteExterne, estRoleExterne } from './comptesEquipe'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, ErreurChamp } from './peComponents'
 import useEstDirecteurSansStore from '../../features/calepinage/useEstDirecteurSansStore'
 import { roleReserve, SUFFIXE_RESERVE } from '../admin/roleReserveDirecteur'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { useResultatEnregistrement } from './enregistrement'
+import { ErreursChamps, erreursDeReponse } from './valeursAvant'
 import useDroitsReglages from './useDroitsReglages'
 import EchecLecture from './EchecLecture'
 import { useConfirmDialog } from '../../ui/confirm'
+import { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 
 const selectCls =
   'h-[var(--control-h)] w-full rounded-md border border-input '
@@ -358,6 +362,39 @@ function OptionsRoles({ roles, actuel }) {
 }
 
 // ── Dialogues ──────────────────────────────────────────────────────────────
+// Un lien se compare par son identifiant mais ne se dit pas : « (changé) ».
+const lien = (v) => (v ? [Number(v)] : [])
+
+/** Ce que les trois dialogues partagent : garde de saisie, refus par champ et
+    relecture avant écriture. `noms` : les champs envoyés et leur libellé. */
+function useDialogue({ saisie, id, lister, versSaisie, noms, onClose }) {
+  const { modifie, lu } = useBrouillon(saisie, { depuisLeDepart: true })
+  const refus = useResultatEnregistrement(saisie)
+  const ecritureSure = useEcritureSure()
+  const fermer = () => confirmLeaveIfDirty(modifie).then((ok) => ok && onClose())
+  // Le corps à envoyer : tout à la création, les seuls champs changés ensuite ;
+  // `null` = la personne renonce, ou rien n'a changé.
+  const aEnvoyer = async (complet) => {
+    if (!id) return complet
+    const changes = await ecritureSure({
+      lu, saisi: saisie, champs: Object.keys(noms), noms,
+      lire: async () => {
+        const ligne = (await toutesLesPages(lister)).find((l) => l.id === id)
+        return ligne && versSaisie(ligne)
+      },
+    })
+    const champs = Object.keys(changes ?? {})
+    return champs.length ? Object.fromEntries(champs.map((c) => [c, complet[c]])) : null
+  }
+  // Le bandeau ne répète pas un refus déjà écrit sous son champ.
+  const refuser = (err) => {
+    refus.echouer(err)
+    const champs = Object.keys(erreursDeReponse(err))
+    return champs.length === 0 || champs.some((c) => !(c in noms))
+  }
+  return { modifie, fermer, aEnvoyer, refuser, erreurs: refus.erreurs }
+}
+
 function DepartementDialog({ dep, users, onClose, onSaved }) {
   const [nom, setNom] = useState(dep.nom ?? '')
   const [responsable, setResponsable] = useState(dep.responsable != null ? String(dep.responsable) : '')
@@ -365,33 +402,52 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
   const [estDirection, setEstDirection] = useState(!!dep.est_direction)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
-  useBrouillonGarde([nom, responsable, ordre, estDirection], { depuisLeDepart: true })
+  const versSaisie = (d) => ({
+    nom: d.nom ?? '', responsable: lien(d.responsable),
+    ordre: d.ordre ?? 0, est_direction: !!d.est_direction,
+  })
+  const { modifie, fermer, aEnvoyer, refuser, erreurs } = useDialogue({
+    saisie: {
+      nom, responsable: lien(responsable), ordre: ordre === '' ? 0 : ordre,
+      est_direction: estDirection,
+    },
+    id: dep.id, versSaisie, onClose,
+    lister: (p) => rolesApi.getDepartements(p),
+    noms: {
+      nom: 'Nom', responsable: 'Responsable', ordre: 'Ordre',
+      est_direction: 'Département « Direction »',
+    },
+  })
 
   const submit = async (e) => {
     e.preventDefault()
     setSaving(true)
     setErreur(null)
     try {
-      await rolesApi.saveDepartement(dep.id ?? null, {
+      const envoi = await aEnvoyer({
         nom,
         responsable: responsable ? Number(responsable) : null,
         ordre: ordre === '' ? 0 : Number(ordre),
         est_direction: estDirection,
       })
+      if (!envoi) return
+      await rolesApi.saveDepartement(dep.id ?? null, envoi)
       await onSaved()
     } catch (err) {
-      setErreur(apiErrorMessage(err, "Impossible d'enregistrer le département."))
+      if (refuser(err)) setErreur(apiErrorMessage(err, "Impossible d'enregistrer le département."))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose() }}
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o) fermer() }}
                       title={dep.id ? `Département — ${dep.nom}` : 'Nouveau département'} className="max-w-md">
+      <ErreursChamps.Provider value={erreurs}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
         <Champ label="Nom" htmlFor="org-d-nom">
           <input id="org-d-nom" className={selectCls} value={nom} onChange={(e) => setNom(e.target.value)} />
+          <ErreurChamp champ="nom" />
         </Champ>
         <Champ label="Responsable" htmlFor="org-d-resp">
           <select id="org-d-resp" className={selectCls} value={responsable}
@@ -399,21 +455,25 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
             <option value="">— Aucun —</option>
             {comptesProposes(users, [dep.responsable]).map((u) => <option key={u.id} value={u.id}>{libelleCompte(u)}</option>)}
           </select>
+          <ErreurChamp champ="responsable" />
         </Champ>
         <Champ label="Ordre" htmlFor="org-d-ordre">
           <input id="org-d-ordre" type="number" step="any" className={selectCls} value={ordre}
                  onChange={(e) => setOrdre(e.target.value)} />
+          <ErreurChamp champ="ordre" />
         </Champ>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={estDirection} onChange={(e) => setEstDirection(e.target.checked)} />
           Département « Direction » (affiché en haut de l'organigramme)
         </label>
+        <ErreurChamp champ="est_direction" />
         <ErreurForm message={erreur} />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={saving}>Enregistrer</Button>
+          <Button type="button" variant="outline" onClick={fermer}>Annuler</Button>
+          {(!dep.id || modifie) && <Button type="submit" loading={saving}>Enregistrer</Button>}
         </div>
       </form>
+      </ErreursChamps.Provider>
     </ResponsiveDialog>
   )
 }
@@ -437,15 +497,37 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
   const [recoitLeads, setRecoitLeads] = useState(!!equipe.recoit_leads)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
-  // L'organigramme omet le chef et les comptes inactifs de `membres` : ne les
-  // renvoyer que si l'utilisateur a modifié la liste, sinon le serveur les
-  // retirerait de l'équipe (revue Fable 27/10).
-  const [membresTouches, setMembresTouches] = useState(!equipe.id)
-  useBrouillonGarde(
-    [type, nom, departement, chef, [...membres], recoitLeads], { depuisLeDepart: true })
+  const commerciale = type === 'commerciale'
+  const cleChef = commerciale ? 'responsable' : 'chef'
+  const trier = (ids) => [...ids].sort((a, b) => a - b)
+  const chefLu = equipe.chef?.id
+  // L'organigramme omet le chef et les comptes inactifs de `membres` : la
+  // relecture les écarte aussi, et `membres` ne part que si la liste a changé,
+  // sinon le serveur les retirerait de l'équipe (revue Fable 27/10).
+  const versSaisie = (e) => ({
+    nom: e.nom ?? '', departement: lien(e.departement), [cleChef]: lien(e[cleChef]),
+    membres: trier((e.membres ?? []).filter((id) => membresLus.includes(id)
+      || (id !== chefLu && users.some((u) => u.id === id)))),
+    ...(commerciale && { recoit_leads: !!e.recoit_leads }),
+  })
+  const { modifie, fermer, aEnvoyer, refuser, erreurs } = useDialogue({
+    saisie: {
+      type, nom, departement: lien(departement), [cleChef]: lien(chef),
+      membres: trier(membres), ...(commerciale && { recoit_leads: recoitLeads }),
+    },
+    id: equipe.id, versSaisie, onClose,
+    lister: (p) => {
+      if (commerciale) return crmApi.getEquipes(p)
+      if (type === 'terrain') return installationsApi.getEquipesTerrain(p)
+      return api.get('/roles/equipes/', { params: p })
+    },
+    noms: {
+      nom: 'Nom', departement: 'Département', [cleChef]: 'Chef d’équipe',
+      membres: 'Membres', ...(commerciale && { recoit_leads: 'Reçoit les nouveaux leads' }),
+    },
+  })
 
   const basculer = (id) => {
-    setMembresTouches(true)
     setMembres((s) => {
       const n = new Set(s)
       if (n.has(id)) n.delete(id)
@@ -458,19 +540,19 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
     e.preventDefault()
     setSaving(true)
     setErreur(null)
-    const base = {
-      nom,
-      departement: departement ? Number(departement) : null,
-      ...(membresTouches ? { membres: [...membres] } : {}),
-    }
-    const chefId = chef ? Number(chef) : null
     try {
-      await enregistrerEquipe(type, equipe.id ?? null, type === 'commerciale'
-        ? { ...base, responsable: chefId, recoit_leads: recoitLeads }
-        : { ...base, chef: chefId })
+      const envoi = await aEnvoyer({
+        nom,
+        departement: departement ? Number(departement) : null,
+        membres: [...membres],
+        [cleChef]: chef ? Number(chef) : null,
+        ...(commerciale && { recoit_leads: recoitLeads }),
+      })
+      if (!envoi) return
+      await enregistrerEquipe(type, equipe.id ?? null, envoi)
       await onSaved()
     } catch (err) {
-      setErreur(apiErrorMessage(err, "Impossible d'enregistrer l'équipe."))
+      if (refuser(err)) setErreur(apiErrorMessage(err, "Impossible d'enregistrer l'équipe."))
     } finally {
       setSaving(false)
     }
@@ -505,8 +587,9 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
   }
 
   return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose() }}
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o) fermer() }}
                       title={edition ? `Équipe — ${equipe.nom}` : 'Nouvelle équipe'} className="max-w-lg">
+      <ErreursChamps.Provider value={erreurs}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
         <Champ label="Type d'équipe" htmlFor="org-e-type">
           <select id="org-e-type" className={selectCls} value={type} disabled={edition}
@@ -518,6 +601,7 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
         </Champ>
         <Champ label="Nom" htmlFor="org-e-nom">
           <input id="org-e-nom" className={selectCls} value={nom} onChange={(e) => setNom(e.target.value)} />
+          <ErreurChamp champ="nom" />
         </Champ>
         <Champ label="Département" htmlFor="org-e-dep">
           <select id="org-e-dep" className={selectCls} value={departement}
@@ -525,12 +609,14 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
             <option value="">— Aucun —</option>
             {departements.map((d) => <option key={d.id} value={d.id}>{d.nom}</option>)}
           </select>
+          <ErreurChamp champ="departement" />
         </Champ>
         <Champ label="Chef d'équipe" htmlFor="org-e-chef">
           <select id="org-e-chef" className={selectCls} value={chef} onChange={(e) => setChef(e.target.value)}>
             <option value="">— Aucun —</option>
             {comptesProposes(users, [equipe.chef?.id]).map((u) => <option key={u.id} value={u.id}>{libelleCompte(u)}</option>)}
           </select>
+          <ErreurChamp champ={cleChef} />
         </Champ>
         {type === 'commerciale' && (
           <label className="flex items-center gap-2 text-sm">
@@ -549,6 +635,8 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
             ))}
           </div>
         </fieldset>
+        <ErreurChamp champ="recoit_leads" />
+        <ErreurChamp champ="membres" />
         <ErreurForm message={erreur} />
         <div className="flex flex-wrap justify-end gap-2">
           {edition && type !== 'autre' && (
@@ -562,10 +650,11 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
               </Button>
             </div>
           )}
-          <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={saving}>Enregistrer</Button>
+          <Button type="button" variant="outline" onClick={fermer}>Annuler</Button>
+          {(!edition || modifie) && <Button type="submit" loading={saving}>Enregistrer</Button>}
         </div>
       </form>
+      </ErreursChamps.Provider>
     </ResponsiveDialog>
   )
 }
@@ -577,34 +666,47 @@ function PosteDialog({ poste, departements, roles, onClose, onSaved }) {
   const [actif, setActif] = useState(poste.actif !== false)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
-  useBrouillonGarde([intitule, departement, role, actif], { depuisLeDepart: true })
+  const versSaisie = (p) => ({
+    intitule: p.intitule ?? '', departement: lien(p.departement), role: lien(p.role),
+    actif: p.actif !== false,
+  })
+  const { modifie, fermer, aEnvoyer, refuser, erreurs } = useDialogue({
+    saisie: { intitule, departement: lien(departement), role: lien(role), actif },
+    id: poste.id, versSaisie, onClose,
+    lister: (p) => rolesApi.getPostes(p),
+    noms: { intitule: 'Intitulé', departement: 'Département', role: 'Rôle par défaut', actif: 'Active' },
+  })
 
   const submit = async (e) => {
     e.preventDefault()
     setSaving(true)
     setErreur(null)
     try {
-      await rolesApi.savePoste(poste.id ?? null, {
+      const envoi = await aEnvoyer({
         intitule,
         departement: departement ? Number(departement) : null,
         role: role ? Number(role) : null,
         actif,
       })
+      if (!envoi) return
+      await rolesApi.savePoste(poste.id ?? null, envoi)
       await onSaved()
     } catch (err) {
-      setErreur(apiErrorMessage(err, "Impossible d'enregistrer la fonction."))
+      if (refuser(err)) setErreur(apiErrorMessage(err, "Impossible d'enregistrer la fonction."))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose() }}
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o) fermer() }}
                       title={poste.id ? `Fonction — ${poste.intitule}` : 'Nouvelle fonction'} className="max-w-md">
+      <ErreursChamps.Provider value={erreurs}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
         <Champ label="Intitulé" htmlFor="org-f-intitule">
           <input id="org-f-intitule" className={selectCls} value={intitule}
                  onChange={(e) => setIntitule(e.target.value)} />
+          <ErreurChamp champ="intitule" />
         </Champ>
         <Champ label="Département" htmlFor="org-f-dep">
           <select id="org-f-dep" className={selectCls} value={departement}
@@ -612,23 +714,27 @@ function PosteDialog({ poste, departements, roles, onClose, onSaved }) {
             <option value="">— Aucun —</option>
             {departements.map((d) => <option key={d.id} value={d.id}>{d.nom}</option>)}
           </select>
+          <ErreurChamp champ="departement" />
         </Champ>
         <Champ label="Rôle par défaut" htmlFor="org-f-role">
           <select id="org-f-role" className={selectCls} value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">— Aucun —</option>
             <OptionsRoles roles={roles.filter((r) => !estRoleExterne(r) || r.id === poste.role)} actuel={poste.role} />
           </select>
+          <ErreurChamp champ="role" />
         </Champ>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={actif} onChange={(e) => setActif(e.target.checked)} />
           Active
         </label>
+        <ErreurChamp champ="actif" />
         <ErreurForm message={erreur} />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={saving}>Enregistrer</Button>
+          <Button type="button" variant="outline" onClick={fermer}>Annuler</Button>
+          {(!poste.id || modifie) && <Button type="submit" loading={saving}>Enregistrer</Button>}
         </div>
       </form>
+      </ErreursChamps.Provider>
     </ResponsiveDialog>
   )
 }
