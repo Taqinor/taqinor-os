@@ -1,21 +1,23 @@
 # Une semaine chargée, comptée pour trois personnes
 
-Du lundi 4 au dimanche 10 janvier 2027, base d'essai, vraies routes et vraies tâches planifiées, horloge avancée de 5 en 5 minutes. Jouée deux fois avec les mêmes gestes : avant les retouches, puis sur le code 21d570caf12. Chaque jour travaillé : 6 prospects du site (dont 2 le soir), 2 prospects confiés à la commerciale, 3 devis envoyés, 3 ouverts, 2 interventions, 1 ticket, 1 demande d'achat, 3 échanges avec citation, les tâches personnelles.
+Du lundi 4 au dimanche 10 janvier 2027, base d'essai, vraies routes et vraies tâches planifiées, horloge avancée de 5 en 5 minutes. Jouée deux fois avec les mêmes gestes : avant les retouches, puis sur le code fbabc5c2ce4. Chaque jour travaillé : 6 prospects du site (dont 2 le soir), 2 prospects confiés à la commerciale, 3 devis envoyés, 3 ouverts, 2 interventions, 1 ticket, 1 demande d'achat, 3 échanges avec citation, les tâches personnelles.
 
 Volumes choisis par cette session, pas mesurés en production. Le technicien ne part pas pour toutes ses interventions, la commerciale n'appelle pas tout le monde : c'est voulu, pour voir ce qui s'accumule.
 
 ## Ce que chacun reçoit, par jour (lun. mar. mer. jeu. ven. sam. dim.)
 | | Yassine, Directeur | Salma, commerciale | Youssef, technicien |
 |---|---|---|---|
-| Lignes dans la cloche | 14 13 14 13 14 1 1 | 17 26 25 22 16 1 0 | 6 9 6 9 7 0 0 |
+| Lignes dans la cloche | avant 14 13 14 13 14 1 1, après 20 19 20 19 20 2 2 (voir SEM-18) | 17 26 25 22 16 1 0 | 6 9 6 9 7 0 0 |
 | Envois au téléphone | 14 13 20 19 20 1 1 | 14 12 22 17 12 1 0 | 6 8 6 8 7 0 0 |
 | Sonneries réelles (même minute, même sujet = une) | 13 13 13 13 14 1 1 | 12 12 13 11 10 1 0 | 5 7 5 7 6 0 0 |
 | E-mails, avant | 0 | 7 5 **9** 5 5 0 0 | 0 |
 | E-mails, après | 0 | 7 5 **6** 5 5 0 0 | 0 |
 | Comptées dans le résumé de 7 h 30, avant | **24 16 17 22 16 3 2** | pas de résumé | pas de résumé |
 | Comptées dans le résumé de 7 h 30, après | **18 10 11 16 10 2 1** | | |
-| Encore ouvertes le mercredi à 18 h 30 | 67 → **48** | 45 → 45 | 19 → **17** |
-| Encore ouvertes le samedi | 121 → **80** | 64 → 64 | 31 → **26** |
+| Cartes encore ouvertes le mercredi à 18 h 30 | 52 → **44** | 30 → 30 | 17 → **14** |
+| Cartes encore ouvertes le samedi | 94 → **76** | 47 → 47 | 31 → **25** |
+
+Une carte réunit les lignes du même dossier : c'est ce que la personne voit. Les alertes de connexion, causées par les navigateurs de l'essai, ne sont pas comptées.
 
 Captures, avant à gauche et après à droite, le mercredi à 18 h 35 : `captures-semaine/trois-dir-bureau.jpg`, `trois-dir-tel.jpg`, `trois-com-…`, `trois-tec-…`. Aucun défilement horizontal, aucune réponse en erreur.
 
@@ -24,7 +26,7 @@ Règle commune : rien de ce qui attend un geste ne disparaît avant que le geste
 
 | N° | Ce qu'une personne appelait du bruit | Règle | Commit, test (`tests_signals` sauf mention) |
 |---|---|---|---|
-| SEM-18 | un prospect arrivé et confié dans le même geste : deux lignes, deux sonneries, et recompté le lendemain | une seule annonce ; sans téléphone activé, la seconde part quand même | a4077f80db3 `test_un_prospect_arrive_et_confie…`, `test_sans_push_de_l_arrivee…` |
+| SEM-18 | un prospect arrivé et confié dans le même geste : deux lignes, deux sonneries, et recompté le lendemain | une seule sonnerie ; sans push de la demande, la passation sonne. Chez le Directeur, la demande se lit tout de suite, dans la même carte, avec l'historique de ses visites du site, au lieu d'être recomptée le lendemain : plus de lignes reçues, pas plus de cartes ni de sonneries | a4077f80db3, fbabc5c2ce4 `test_un_prospect_arrive_et_confie…`, `test_sans_push_de_l_arrivee…` |
 | SEM-19 | deux lignes sur la même fiche, l'une avec un ancien lien | un ancien lien nomme aussi son dossier | a4077f80db3 `test_un_ancien_lien_nomme_aussi_son_dossier` |
 | SEM-20 | plusieurs alertes du même dossier dans la minute | une sonnerie, qui compte et ouvre le dossier | 2a51936204b `serviceWorker.test.js` |
 | SEM-21 | quatre prospects qui attendent ensemble : quatre e-mails | un e-mail en 5 minutes si le téléphone a sonné ; les lignes restent toutes | 2a51936204b `test_des_prospects_qui_attendent…`, `test_sans_telephone_chaque_email_part` |
@@ -36,6 +38,8 @@ Règle commune : rien de ce qui attend un geste ne disparaît avant que le geste
 | SEM-27 | un récapitulatif par matin, tous ouverts | celui du jour remplace celui de la veille ; l'hebdomadaire reste | 24a870ea892 `tests_n1_report_heures_ouvrees` `test_le_recapitulatif_du_jour_remplace…` |
 
 Chaque test a été lancé sur le code d'avant (rouge), puis sur le nouveau (vert).
+
+**Un défaut de ce tour, trouvé et corrigé** : la première version de SEM-18 supprimait la ligne de la demande chez le Directeur, et avec elle « A visité le site 2 fois ». Trois tests du CRM (`TestAccrocheWebhookLead`) l'ont montré ; verts depuis fbabc5c2ce4. Une branche assemblée entre a4077f80db3 et ce correctif porte ce défaut.
 
 ## Gardé, et pourquoi
 - **Un prospect sonne le soir et le week-end** : décision du 04/10/2026.
