@@ -233,7 +233,7 @@ export default function EmailSection() {
                 <span className="block text-sm font-medium text-foreground">
                 {t.label}
                 {modifies.includes(t) && (
-                  <span className="ml-1.5 text-xs font-normal text-warning-foreground">À enregistrer</span>
+                  <span className="ml-1.5 text-xs font-normal text-warning-text">À enregistrer</span>
                 )}
                 {t.personnalise && (
                   <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary-text">

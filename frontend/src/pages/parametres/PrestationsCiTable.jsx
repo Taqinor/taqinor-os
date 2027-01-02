@@ -74,7 +74,7 @@ export default function PrestationsCiTable({ forfaits, onChange }) {
                   {libelle}
                   {vide && <span className="ml-2 font-normal italic">prix à renseigner</span>}
                   {resume?.sansArticle.has(`forfait:${cle}`) && (
-                    <span className="mt-1 block font-normal text-warning"
+                    <span className="mt-1 block font-normal text-warning-text"
                           data-testid={`prestation-ci-${cle}-sans-article`}>
                       aucun article « {libelle} » au catalogue — le forfait n'apparaîtrait pas sur le devis{' '}
                       <Link to="/stock" className="underline">Créer l'article en Stock</Link>

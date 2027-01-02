@@ -45,7 +45,7 @@ function RevealOnce({ label, value, onDismiss }) {
   }
   return (
     <div ref={bloc} tabIndex={-1} role="status" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3">
-      <p className="mb-1 text-xs font-medium text-warning-foreground">
+      <p className="mb-1 text-xs font-medium text-warning-text">
         {label}. À copier maintenant : cette valeur ne sera plus affichée.
       </p>
       <div className="flex items-center gap-2">

@@ -280,7 +280,7 @@ export default function DocumentsSection() {
               ))}
             </div>
             {editedBullets.some(dureeFixe) && (
-              <p role="status" className="mt-2 text-[12px] text-warning">
+              <p role="status" className="mt-2 text-[12px] text-warning-text">
                 Une puce écrit une durée de validité fixe : elle peut contredire la date
                 imprimée sur le devis. Mettez <code>{'{validite_offre}'}</code> à la place.
               </p>

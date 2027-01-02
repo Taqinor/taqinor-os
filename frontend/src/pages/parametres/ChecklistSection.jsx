@@ -10,7 +10,7 @@
 // elle s'enregistre seule, sans le bouton « Enregistrer » global). Tout le
 // texte est en français ; les identifiants techniques (clés) restent en anglais.
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, ChevronUp, ChevronDown, AlertCircle } from 'lucide-react'
+import { Plus, Trash2, ChevronUp, Lock, ChevronDown, AlertCircle } from 'lucide-react'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import installationsApi from '../../api/installationsApi'
 import toutesLesPages from './toutesLesPages'
@@ -268,7 +268,8 @@ export default function ChecklistSection() {
                   <BoutonActifInactif actif={et.actif}
                     onClick={() => toggleEtapeActif(et)} />
                   {et.protege ? (
-                    <Badge tone="info">système</Badge>
+                    <><Badge tone="info" className="max-sm:hidden">système</Badge>
+                      <Lock className="size-4 text-muted-foreground sm:hidden" aria-label="Étape système, ne se supprime pas" role="img" /></>
                   ) : (
                     <IconButton size="sm" variant="outline" label="Supprimer l'étape"
                       className="text-destructive hover:text-destructive"

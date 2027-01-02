@@ -283,7 +283,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
               {!String(form.ice || '').trim() && (
                 <div className="mb-3.5 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                  <p className="text-[11.5px] leading-relaxed text-warning">
+                  <p className="text-[11.5px] leading-relaxed text-warning-text">
                     L'ICE est <strong>obligatoire au Maroc</strong> sur les
                     factures. Renseignez-le pour des factures conformes (vous
                     pouvez tout de même enregistrer sans).

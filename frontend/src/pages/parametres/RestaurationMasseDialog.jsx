@@ -79,7 +79,7 @@ export default function RestaurationMasseDialog({ open, onOpenChange, elements =
                 <td className="px-3 py-2">{el.libelle_snapshot || '—'}</td>
                 <td className="px-3 py-2">
                   {el.avertissement_restauration ? (
-                    <span className="flex items-center gap-1 text-warning">
+                    <span className="flex items-center gap-1 text-warning-text">
                       <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                       {el.avertissement_restauration}
                     </span>

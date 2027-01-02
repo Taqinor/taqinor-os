@@ -39,7 +39,7 @@ export default function I18nCoverageSection() {
   return (
     <>
       <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
-        Part des écrans qui existent aussi en arabe et en anglais. Dernier
+        Part des écrans prêts pour l’arabe et l’anglais. Dernier
         calcul : <strong>{coverageReport.generated_at
           ? new Date(coverageReport.generated_at).toLocaleDateString('fr-FR') : 'inconnu'}</strong>.
       </div>
@@ -52,7 +52,7 @@ export default function I18nCoverageSection() {
             </div>
             <div className="text-sm text-muted-foreground">
               {coverageReport.migrated_components ?? 0} / {coverageReport.total_components ?? 0}{' '}
-              écrans prêts à traduire
+              écrans prêts
             </div>
           </div>
           <Button type="button" variant="outline" onClick={exportCsv}>
@@ -81,7 +81,7 @@ export default function I18nCoverageSection() {
                   <td className="py-2 pr-3 text-right">{d.migrated}</td>
                   <td className="py-2 pr-3 text-right">{d.total}</td>
                   <td className="py-2 pr-3 text-right">
-                    <Badge tone={d.pct >= 60 ? 'success' : d.pct > 0 ? 'info' : 'neutral'}>
+                    <Badge className="whitespace-nowrap" tone={d.pct >= 60 ? 'success' : d.pct > 0 ? 'info' : 'neutral'}>
                       {pct(d.pct)}
                     </Badge>
                   </td>

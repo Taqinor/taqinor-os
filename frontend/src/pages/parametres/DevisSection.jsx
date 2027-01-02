@@ -526,7 +526,7 @@ export default function DevisSection({
       <Card className="border-warning/40">
         <CardContent className="pt-4 sm:pt-5">
           <SectionTitle label="TVA / Taxes" icon={<><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></>}/>
-          <p className="mb-3.5 text-[11.5px] text-warning">
+          <p className="mb-3.5 text-[11.5px] text-warning-text">
             ⚠ Réglage légal/comptable. Les valeurs par défaut (10 % panneaux,
             20 % standard) correspondent à la réforme marocaine. À vérifier
             avec votre comptable avant toute modification.

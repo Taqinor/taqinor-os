@@ -44,6 +44,7 @@ import {
 import AppIcon from '../../ui/AppIcon'
 import { iconNodeForApp, accentForApp } from '../../lib/apps/appIcon'
 import { normalise } from '../../lib/apps/appSearch'
+import { aQuoiSert } from './descriptionsApplications'
 import { SectionTitle } from './peComponents'
 import { ChargementTexte, ErreurChargementListe } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
@@ -224,7 +225,7 @@ export default function ApplicationsSection() {
       const cat = m.categorie || 'Technique'
       if (categorieFiltre !== TOUTES && cat !== categorieFiltre) return
       if (q) {
-        const foin = normalise(`${m.label} ${m.description ?? ''} ${m.key}`)
+        const foin = normalise(`${m.label} ${m.description ?? ''} ${aQuoiSert(m) ?? ''} ${m.key}`)
         if (!foin.includes(q)) return
       }
       ;(byCategorie[cat] ||= []).push(m)
@@ -412,14 +413,14 @@ export default function ApplicationsSection() {
                       />
                     </div>
                     {/* Repliée : toutes les descriptions ouvertes allongeaient la liste. */}
-                    {mod.description && (
+                    {aQuoiSert(mod) && (
                       <details className="group text-xs text-muted-foreground">
                         <summary aria-label={`À quoi sert ${mod.label}`}
                           className="flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
                           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
                           À quoi ça sert
                         </summary>
-                        <p>{mod.description}</p>
+                        <p>{aQuoiSert(mod)}</p>
                       </details>
                     )}
                     {requis.length > 0 && (

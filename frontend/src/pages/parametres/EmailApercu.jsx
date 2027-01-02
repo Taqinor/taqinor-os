@@ -48,7 +48,7 @@ function TexteRendu({ rendu, langue }) {
         </p>
       )}
       {rendu.remplaces?.length > 0 && (
-        <p className="mt-2 text-[11.5px] text-warning">
+        <p className="mt-2 text-[11.5px] text-warning-text">
           {rendu.remplaces.length === 2
             ? "Le sujet et le texte ne seront pas utilisés."
             : `Le ${rendu.remplaces[0] === 'sujet' ? 'sujet' : 'texte'} ne sera pas utilisé.`}
