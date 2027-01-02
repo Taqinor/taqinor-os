@@ -65,7 +65,45 @@ Verdict du relecteur, avant les corrections 11 à 17 : PROCHE pour accueil, rech
 
 ## 2. Les formulaires
 
-@@FORM@@
+Rejoué dans l'application, sur la version finale : les 42 entrées du menu et les 8 pages à adresse propre. Trente-deux ont un champ à saisir ; les autres n'ont que des interrupteurs, des lignes ou de la lecture.
+
+| Règle | Résultat |
+|---|---|
+| « Enregistrer » paraît au premier changement | Aucun à l'ouverture, un après la saisie, plus aucun si la valeur d'origine est remise |
+| Quitter demande une fois | Une question exactement ; « Rester » garde la saisie, aucune écriture |
+| Changer de section | La saisie est gardée partout |
+| Valeur refusée | Sous son champ, en français, la saisie reste |
+| Deux personnes | La seconde est prévenue et rien n'est écrasé |
+
+### Exceptions, et pourquoi
+
+1. Confidentialité, « Enregistrer le consentement » : c'est un bouton d'ajout, toujours là.
+2. Données, « Quantité » : un calculateur, rien à enregistrer. Pièces jointes : des filtres.
+3. Lignes de listes (checklists, kits, photos, consignes) : chaque ligne s'enregistre en quittant son champ, sans bouton.
+4. Sécurité du compte : à la session Sécurité. Quitter avec un mot de passe à moitié tapé ne demande rien.
+
+### Deux personnes sur la même section
+
+Joué à deux fenêtres sur le vrai serveur, puis remis en état. « Question » : la seconde personne choisit « Garder ma version » ou « Ne pas enregistrer ».
+
+| Famille | Écran joué | La seconde personne voit | Essai automatique |
+|---|---|---|---|
+| Profil de la société | Société, Leads | Refus du serveur, avec le nom de l'autre et « Recharger les valeurs » | `ParametresEntreprise.diff` |
+| Textes, e-mails, documents, traductions, statuts | Email | Question | `saisieReglages` |
+| Tarification | Barème | Question | `saisieReglages` |
+| Relances des impayés, messages WhatsApp | Par essai seulement | Question | `ecrituresConcurrentes`, `ParametresEntreprise.lignes` |
+| Messages automatiques | Délai du rappel | Question | `EnvoisClientsSection` |
+| Devis | % des variantes | Question | `DevisSection.ci` |
+| Achats, Gammes, Affichage, Fiabilité | Les quatre pages | Question | `AchatsParametresPage` (formulaire commun aux quatre) |
+| Données, Supervision | Par essai seulement | Question | `DonneesSection`, `MonitoringSection` |
+| Équipes, cadences, attribution | Par essai seulement | Question | `EquipesCommercialesSection.concurrence`, `CadenceRelanceEditor.concurrence`, `ReglesAttributionEditor` |
+
+### À savoir
+
+- Hors du profil de la société, la vérification relit la valeur juste avant d'écrire. Deux clics dans la même seconde passent encore ; seul le profil a un verrou côté serveur.
+- Un refus s'affiche sous le champ et aussi en bulle : la bulle vient du code commun à toute l'application (`api/axios.js`).
+
+**Demande à Stock.** `PATCH` des réglages d'achat accepte une tolérance de prix négative (−9 % enregistré, puis remis). Borner à 0 `tolerance_prix_pct` et `tolerance_prix_absolu_mad` (`apps/stock/models.py`, `AchatsParametres`).
 
 ## 3. Tâches décidées
 

@@ -173,6 +173,17 @@ describe('Délai du rappel avant la date limite', () => {
     expect(store.getState().parametres.verrouUpdatedAt).toBe('2026-10-01T10:00:00Z')
   })
 
+  it('délai changé ailleurs : demande quoi garder, et n’écrase rien', async () => {
+    monter()
+    expect(await champ()).toHaveValue(5)
+    parametresApi.getEnvoisClients.mockResolvedValue({ data: { ...EXEMPLE, rappel_avant_echeance_jours: 9 } })
+    fireEvent.change(await champ(), { target: { value: '6' } })
+    fireEvent.click(bouton())
+    fireEvent.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }))
+    expect(parametresApi.updateProfile).not.toHaveBeenCalled()
+    expect(await champ()).toHaveValue(6)
+  })
+
   it('un refus du serveur se lit et garde la saisie', async () => {
     const refus = 'Le rappel se règle entre 0 et 365 jours (0 le coupe).'
     parametresApi.updateProfile.mockRejectedValue(
