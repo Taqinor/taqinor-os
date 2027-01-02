@@ -9,7 +9,7 @@ import { useIsAdminOrResponsable } from '../../../../hooks/useHasPermission'
 import { STAGE_LABELS } from '../../stages'
 import { ADRESSE_CONTROLE } from '../libellesSuivi'
 import {
-  decimal, dontRappelsManuels, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
+  decimal, dontDecisionsAttendues, dontRappelsManuels, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
   noteJoursOuvres, phrasePremierContact, phraseReportee, phraseResultats, pl, repereDuType, seuil,
 } from '../../../../pages/crm/controleSuiviTexte'
 import TableauDefilant from '../../../../ui/TableauDefilant'
@@ -198,6 +198,11 @@ function BlocException({
           {dontRappelsManuels(bloc.rappels_manuels) && (
             <span className="text-xs font-normal text-muted-foreground" data-testid={`controle-manuels-${liste.cle}`}>
               {dontRappelsManuels(bloc.rappels_manuels)}
+            </span>
+          )}
+          {dontDecisionsAttendues(bloc.decisions_attendues) && (
+            <span className="text-xs font-normal text-muted-foreground" data-testid={`controle-decisions-${liste.cle}`}>
+              {dontDecisionsAttendues(bloc.decisions_attendues)}
             </span>
           )}
         </button>

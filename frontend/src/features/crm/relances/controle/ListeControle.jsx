@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { Button } from '../../../../ui'
-import { nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
+import { dontDecisionsAttendues, nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
 import { LigneDeListe, titreDeListe } from './DetailControle'
 import GestesControle from './GestesControle'
 
@@ -65,7 +65,7 @@ export default function ListeControle({
       {titre && (
         <header className="cs-carte__tete">
           <h2 className="cs-carte__titre">{titreDeListe(cle, seuils)}</h2>
-          <span className="cs-controle__nom">{nombre(total)}</span>
+          <span className="cs-controle__nom">{nombre(total)}{dontDecisionsAttendues(bloc?.decisions_attendues) && `, ${dontDecisionsAttendues(bloc.decisions_attendues)}`}</span>
         </header>
       )}
       {lignes.length > 0 && (

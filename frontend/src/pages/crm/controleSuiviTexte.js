@@ -36,6 +36,13 @@ export function dontRappelsManuels(n) {
   return `dont ${nombre(n)} ${pl(n, 'rappel posé à la main', 'rappels posés à la main')}`
 }
 
+/** L5S-160 — « dont 2 décisions attendues » : la part des tâches en attente qui attend une réponse. Jamais un nombre à
+ *  additionner. Vide si le nombre n'est pas servi ou nul. */
+export function dontDecisionsAttendues(n) {
+  if (!(Number.isInteger(n) && n > 0)) return ''
+  return `dont ${nombre(n)} ${pl(n, 'décision attendue', 'décisions attendues')}`
+}
+
 /** L5S-164 — le repère d'un type d'étape (`par_type[].a_temps_pct` et `repere`, servis) : sous le seuil du serveur
  *  (`assez_de_cas` faux) un compte, « 12 sur 14 à temps », jamais un pourcentage ; sinon le pourcentage, suivi de la
  *  période d'avant quand elle est servie. `null` si le serveur ne sert pas de repère. */

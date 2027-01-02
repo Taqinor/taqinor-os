@@ -36,7 +36,7 @@ import crmApi from '../../api/crmApi'
 import { Badge, Button } from '../../ui'
 import { cn } from '../../lib/cn'
 import { safeGet, safeSet } from '../../lib/safeStorage'
-import { MOTS_NIVEAU, libelleSegment, nombre, phrasePortee } from './controleSuiviTexte'
+import { MOTS_NIVEAU, libelleSegment, nombre, phrasePortee, pl } from './controleSuiviTexte'
 import {
   Selecteurs, Bandeau, Comparaison,
 } from '../../features/crm/relances/controle/BandeauControle'
@@ -60,6 +60,13 @@ const ETATS = { ok: 'ok', attention: 'surveiller', alerte: 'regler' }
 const CHIFFRES = [
   { cle: 'en_retard', testId: 'controle-chiffre-retard', un: 'étape en retard', plusieurs: 'étapes en retard' },
   { cle: 'sans_prochaine_etape', testId: 'controle-chiffre-sans-suite', un: 'fiche sans suite', plusieurs: 'fiches sans suite' },
+  // L5S-160 — une part des tâches en attente, jamais un retard de plus : une question de prix en retard est déjà
+  // dans le premier nombre, et le titre « points à voir » ne l'ajoute pas.
+  {
+    cle: 'taches_en_attente', lire: (bloc) => bloc?.decisions_attendues, testId: 'controle-chiffre-decisions',
+    un: 'décision attendue', plusieurs: 'décisions attendues',
+    parmi: (bloc) => (bloc.total > 0 ? `parmi ${nombre(bloc.total)} ${pl(bloc.total, 'tâche', 'tâches')} en attente` : null),
+  },
 ]
 
 // Le détail (sélecteurs, frise, listes…) est REPLIÉ par défaut ; le choix de
@@ -188,7 +195,8 @@ export default function ControleSuiviPanel({
 
   // Qui n'a rien à suivre (`hors_role`) reçoit des zéros que rien n'a comptés : aucun chiffre.
   const chiffres = !donnees || donnees.raison === 'hors_role' ? [] : CHIFFRES
-    .map((c) => ({ ...c, total: donnees.exceptions?.[c.cle]?.total }))
+    .map((c) => ({ ...c, bloc: donnees.exceptions?.[c.cle] }))
+    .map((c) => ({ ...c, total: c.lire ? c.lire(c.bloc) : c.bloc?.total }))
     .filter((c) => typeof c.total === 'number')
   // Détail déplié : le verdict est dit par son bandeau, une seule fois.
   const niveau = donnees?.verdict?.niveau
@@ -287,6 +295,7 @@ export default function ControleSuiviPanel({
             <li key={c.cle} data-testid={c.testId}>
               <span className="cs-controle__nombre">{nombre(c.total)}</span>{' '}
               <span className="cs-controle__nom">{c.total > 1 ? c.plusieurs : c.un}</span>
+              {c.parmi?.(c.bloc) && <>{' '}<span className="cs-controle__parmi">{c.parmi(c.bloc)}</span></>}
             </li>
           ))}
         </ul>

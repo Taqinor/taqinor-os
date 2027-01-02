@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
@@ -718,11 +718,20 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('L5S-161 quatre cartes en tête : les retards, puis trois nombres servis', async () => {
-      const servie = DONNEES.exceptions.premier_contact_hors_delai
-      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, premier_contact_hors_delai: { ...servie, total: 4 } } }
+      const servie = DONNEES.exceptions.taches_en_attente
+      const avec = (bloc) => ({ ...DONNEES, exceptions: { ...DONNEES.exceptions, taches_en_attente: bloc } })
+      servi = avec({ ...servie, total: 5, decisions_attendues: 4 })
       await monterPage()
-      expect(screen.getByTestId('controle-nuit').parentElement.children).toHaveLength(4)
-      expect(screen.getByTestId('controle-carte-premier-contact')).toHaveTextContent('Premier contact hors délai4 fiches')
+      const noms = [...screen.getByTestId('controle-nuit').parentElement.children].slice(1).map((c) => c.firstChild.textContent)
+      expect(noms).toEqual(['Sans suite', 'Décisions attendues', 'Passées au Froid'])
+      expect(screen.getByTestId('controle-carte-decisions')).toHaveTextContent('Décisions attendues4 demandesDepuis 2 jours ouvrés ou plus. Le bon nombre est 0.')
+      expect(screen.getByTestId('controle-bloc-taches_en_attente')).toHaveTextContent('dont 4 décisions attendues')
+      // Un « dont » : le titre de la page reste retards + fiches sans suite.
+      expect(screen.getByRole('status')).toHaveTextContent(`${DONNEES.exceptions.en_retard.total + DONNEES.exceptions.sans_prochaine_etape.total} point`)
+      cleanup()
+      servi = avec({ ...servie, decisions_attendues: undefined })
+      await monterPage()
+      expect(screen.queryByTestId('controle-carte-decisions')).toBeNull()
     })
 
     it('sans période d’avant servie : rien d’inventé', async () => {

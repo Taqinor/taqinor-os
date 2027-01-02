@@ -561,6 +561,7 @@ span.cs-action__forme::before { content: none; }
 .cs-controle__verdict { font-size: var(--t-13); }
 .cs-controle__chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
+.cs-controle__parmi { display: block; font-size: var(--t-12); color: var(--texte-3); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
 /* L5S-181 — l'or va à l'action suivante, à rien d'autre : un lien du suivi est bleu. */
 .cs-coque a.text-primary-text { color: var(--lien); }

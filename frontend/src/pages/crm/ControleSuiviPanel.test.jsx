@@ -53,6 +53,7 @@ vi.mock('../../hooks/useHasPermission', () => ({
 
 import crmApi from '../../api/crmApi'
 import ControleSuiviPanel from './ControleSuiviPanel'
+import { pointsDuControle } from '../../features/crm/relances/controle/pointsControle'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
@@ -1442,6 +1443,25 @@ describe('ControleSuiviPanel — détail repliable (replié par défaut, mémori
     for (const id of DU_DETAIL) expect(screen.queryByTestId(id)).not.toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Période' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('controle-detail-corps')).not.toBeInTheDocument()
+  })
+
+  it('L5S-160 troisième nombre : les décisions attendues, parmi les tâches en attente, jamais ajoutées au compte', async () => {
+    const { taches_en_attente: taches, en_retard: retard, sans_prochaine_etape: sansSuite } = CONTROLE.exceptions
+    const avec = (bloc) => variante({ exceptions: { ...CONTROLE.exceptions, taches_en_attente: { ...taches, ...bloc } } })
+    crmApi.getControleSuivi.mockResolvedValue(avec({ total: 3, decisions_attendues: 2 }))
+    monter({ detail: true })
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-chiffre-decisions').textContent).toBe('2 décisions attendues parmi 3 tâches en attente')
+    expect(screen.getByTestId('controle-decisions-taches_en_attente').textContent).toBe('dont 2 décisions attendues')
+    expect(screen.getByTestId('controle-chiffre-retard').textContent).toMatch(new RegExp(`^${retard.total} `))
+    expect(pointsDuControle({ exceptions: { en_retard: retard, sans_prochaine_etape: sansSuite, taches_en_attente: { total: 3, decisions_attendues: 2 } } }))
+      .toBe(retard.total + sansSuite.total)
+    cleanup()
+    // Un serveur qui ne sert pas ce nombre : rien, jamais un zéro.
+    crmApi.getControleSuivi.mockResolvedValue(avec({ decisions_attendues: undefined }))
+    monter({ detail: null })
+    await attendreVerdict()
+    expect(screen.queryByTestId('controle-chiffre-decisions')).toBeNull()
   })
 
   it('les grands chiffres sont ceux que le serveur sert : retards et fiches sans suite', async () => {
