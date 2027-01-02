@@ -774,3 +774,97 @@ class PhrasesDesFonctionsTests(_MotsServis):
             resp = self.api.post(f'{base}{geste}/', corps, format='json')
             self.assertEqual(resp.status_code, 400, resp.data)
             self._dire(geste, resp.data)
+
+
+#: L5S-273 — ce que le code des fichiers du suivi écrit encore avec « touche »
+#: ou « cadence » : des lignes posées dans l'historique de la fiche, dont le
+#: début est relu par le journal (``REPERE_STOCKE``, ``AUTRES_ECRIVAINS``), et
+#: des refus. La liste ne fait que RACCOURCIR : une phrase corrigée en sort,
+#: une phrase neuve n'y entre pas.
+RESTES_ECRITS = frozenset({
+    ('cadence_initialisation.py', 'Cadence de relance non initialisée :'),
+    ('cadence_initialisation.py', 'Plan de relance initialisé — cadence «'),
+    ('cadence_initialisation.py', 'touche(s) prévue(s), première le'),
+    ('cadence_messages.py', 'touche annulée'),
+    ('cadence_placement.py', 'Placé dans la cadence'),
+    ('cadence_placement.py', 'à la touche «'),
+    ('cadence_plan.py',
+     ') — cadence courte « deuxième affaire » lancée, PAS le protocole de '
+     'prise de contact. Les deux fiches restent distinctes : aucune fusion '
+     'automatique.'),
+    ('cadence_plan.py', 'touche(s)) :'),
+    ('cadence_plan.py', '— cadence courte « deuxième affaire ».'),
+    ('cadence_plan.py', '— touche «'),
+    ('cadence_reperes.py', 'Touche «'),
+    ('cadence_reperes.py', 'WhatsApp ouvert — touche «'),
+    ('cadence_selectors.py', 'Cadence après devis déjà en cours'),
+    ('cadence_selectors.py', 'Cadence de relance non initialisée'),
+    ('cadence_selectors.py', 'Touche «'),
+    ('cadence_selectors.py', 'WhatsApp ouvert — touche'),
+    ('cadence_signaux.py', ': touche «'),
+    ('cadence_signaux.py', 'La touche du plan «'),
+    ('cadence_signaux.py',
+     'Rappel demandé par le client : la prochaine touche est ramenée au'),
+    ('cadence_touche.py', ': touche «'),
+    ('cadence_views.py', 'Message de relance ouvert (touche #'),
+    ('cadence_visite.py',
+     'Relances recalées sur le retour de visite — prochaine touche le'),
+    ('selectors_libelles.py', 'Touche n°'),
+})
+IDENTIFIANT = re.compile(r'^[a-z0-9_./:%{}\-\s]+$')
+
+
+def _phrases_ecrites(chemin):
+    """Les chaînes d'un fichier qui sont des PHRASES : ni commentaire de
+    fonction, ni message de journal technique, ni identifiant."""
+    import ast
+
+    arbre = ast.parse(chemin.read_text(encoding='utf-8'))
+    hors_ecran = set()
+    for noeud in ast.walk(arbre):
+        corps = getattr(noeud, 'body', None)
+        if (isinstance(noeud, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                               ast.AsyncFunctionDef))
+                and corps and isinstance(corps[0], ast.Expr)
+                and isinstance(corps[0].value, ast.Constant)):
+            hors_ecran.add(id(corps[0].value))
+        if (isinstance(noeud, ast.Call)
+                and isinstance(noeud.func, ast.Attribute)
+                and isinstance(noeud.func.value, ast.Name)
+                and noeud.func.value.id in ('logger', 'logging', 'warnings')):
+            hors_ecran.update(
+                id(n) for n in ast.walk(noeud) if isinstance(n, ast.Constant))
+    for noeud in ast.walk(arbre):
+        if (isinstance(noeud, ast.Constant) and isinstance(noeud.value, str)
+                and id(noeud) not in hors_ecran):
+            texte = noeud.value.strip()
+            if ' ' in texte and not IDENTIFIANT.match(texte):
+                yield texte
+
+
+class PhrasesEcritesDansLeCodeTests(SimpleTestCase):
+    """L5S-259, L5S-273 — les phrases écrites dans ``cadence_*.py`` et
+    ``selectors_libelles.py`` : ni « touche » ni « cadence », hors des restes
+    nommés."""
+
+    maxDiff = None
+
+    def test_aucune_phrase_neuve_ne_dit_touche_ni_cadence(self):
+        dossier = pathlib.Path(apps.crm.__file__).parent
+        fichiers = [*sorted(dossier.glob('cadence_*.py')),
+                    dossier / 'selectors_libelles.py']
+        self.assertGreater(len(fichiers), 15)
+        trouvees = {
+            (fichier.name, texte) for fichier in fichiers
+            for texte in _phrases_ecrites(fichier)
+            if MOTS_INTERDITS.search(texte)}
+        self.assertEqual(sorted(trouvees - RESTES_ECRITS), [],
+                         'phrase neuve avec « touche » ou « cadence »')
+        self.assertEqual(sorted(RESTES_ECRITS - trouvees), [],
+                         'reste corrigé : le retirer de RESTES_ECRITS')
+
+    def test_les_phrases_corrigees_le_restent(self):
+        from apps.crm.cadence_messages import REFUS_PREUVE_MANQUANTE
+
+        self.assertIn('passez cette étape', REFUS_PREUVE_MANQUANTE)
+        self.assertIsNone(MOTS_INTERDITS.search(REFUS_PREUVE_MANQUANTE))
