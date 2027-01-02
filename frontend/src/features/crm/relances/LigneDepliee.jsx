@@ -47,13 +47,13 @@ export default function LigneDepliee({ etape, ouvert = true, sansAppel = false }
   return (
     <>
       {annonce && <p className="cs-ligne__motif" data-testid="signaux-ouverts">{annonce}</p>}
-      {ouvert && <Detail etape={etape} />}
+      {ouvert && <Detail etape={etape} sansAppel={sansAppel} />}
       {ouvert && etape.lead && compteOuverts(etape, neufs).nombre > 0 && <SignauxFiche lead={etape.lead} crees={neufs} />}
     </>
   )
 }
 
-function Detail({ etape }) {
+function Detail({ etape, sansAppel }) {
   const origine = jourMoisCasablanca(etape.due_initial_at)
   const visite = typeEtape(etape).famille === 'Visite technique' ? null : jourMoisCasablanca(etape.visite_prevue_le)
   const servi = etape.devis_montant?.ttc
