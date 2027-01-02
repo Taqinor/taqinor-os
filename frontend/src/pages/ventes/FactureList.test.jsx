@@ -2,11 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import CONTRAT_VENTE from '../../../../backend/django_core/apps/facturation/contract_samples/facture_situation_vente.json'
+import CONTRAT_FACTURE from '../../../../backend/django_core/apps/facturation/contract_samples/facture_encaissable.json'
 
 // AFAC26 — les réponses simulées du lien de paiement sont LUES dans le contrat
 // partagé `lien_paiement.json` (AFAC20), plus un payload inventé.
@@ -26,8 +28,6 @@ vi.mock('../../features/ventes/store/ventesSlice', async (importOriginal) => {
   return {
     ...actual,
     fetchFactures: () => ({ type: 'ventes/fetchFactures/noop' }),
-    // AERR3 — la relecture après un geste relit aussi les tuiles : même neutralisation.
-    fetchFacturesKpis: () => ({ type: 'ventes/fetchFacturesKpis/noop' }),
   }
 })
 
@@ -51,6 +51,10 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
     bulkFactures: vi.fn(() => Promise.resolve({
       data: { 1: { ok: true, detail: 'Émise.' } },
     })),
+    // La fiche à côté de la liste : détail et relances.
+    getFacture: vi.fn(() => Promise.resolve({ data: {} })),
+    getRelancesFacture: vi.fn(() => Promise.resolve({ data: [] })),
+    relancerFacture: vi.fn(() => Promise.resolve({ data: {} })),
   }))
 
 vi.mock('../../api/parametresApi', async (importOriginal) =>
@@ -60,6 +64,11 @@ vi.mock('../../api/parametresApi', async (importOriginal) =>
 vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.factures' }))
 
+vi.mock('../../api/axios', async () => (await import('../../test/mocksFicheFacture.js')).axiosVide())
+const ecran = vi.hoisted(() => ({ telephone: false }))
+vi.mock('../../hooks/useEstTelephone', () => ({ default: () => ecran.telephone }))
+
+import api from '../../api/axios'
 import FactureList from './FactureList'
 import { confirmationEmission } from '../../features/ventes/confirmationEmission'
 import ventesApi from '../../api/ventesApi'
@@ -71,10 +80,10 @@ import uxviewsApi from '../../api/uxviewsApi'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 // ASEC64 — les gestes d'argent lisent le droit `encaisser` (porté par défaut ici).
-function makeStore({ factures = [], loading = false, error = null, role = 'admin', permissions = ['encaisser'], facturesKpis = undefined } = {}) {
+function makeStore({ factures = [], loading = false, error = null, role = 'admin', permissions = ['encaisser'] } = {}) {
   return configureStore({
     reducer: {
-      ventes: (state = { factures, loading, error, facturesKpis }) => state,
+      ventes: (state = { factures, loading, error }) => state,
       auth: (state = { role, permissions }) => state,
     },
   })
@@ -91,6 +100,15 @@ function renderList(opts) {
       </MemoryRouter>
     </Provider>,
   )
+}
+
+// Kanban, langue WhatsApp et vues enregistrées vivent sous « Filtres ».
+const ouvrirFiltres = async () => fireEvent.click(await screen.findByRole('button', { name: 'Filtres' }))
+const payerEnLigne = async (reference) => {
+  // Au clavier : `userEvent.setup()` remplacerait le presse-papier simulé par le test.
+  const menu = within(screen.getByText(reference).closest('tr')).getByRole('button', { name: /Autres actions/ })
+  fireEvent.keyDown(menu, { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Payer en ligne/ }))
 }
 
 describe('FactureList — lien profond ?id= ouvert directement', () => {
@@ -112,9 +130,10 @@ describe('FactureList — lien profond ?id= ouvert directement', () => {
         </MemoryRouter>
       </Provider>,
     )
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('facture-panneau')).not.toBeInTheDocument()
     act(() => { store.dispatch({ type: 'essai/charge' }) })
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Éditer — FAC-2026-07-0077')
+    expect(await screen.findByRole('complementary', { name: 'Facture FAC-2026-07-0077' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Factures' })).toBeInTheDocument()
   })
 })
 
@@ -133,12 +152,13 @@ describe('FactureList — AERR15 : raccourci « a » de la fiche facture', () =>
     const f = { id: 5, reference: 'FAC-AERR15', client_nom: 'ACME', statut: 'brouillon',
       date_emission: '2026-07-01', date_echeance: '2026-08-01', total_ttc: 5000, montant_paye: 0, montant_du: 5000 }
     render(
-      <Provider store={makeStore({ factures: [f] })}>
+      <Provider store={makeStore({ factures: [f], permissions: ['encaisser', 'ventes_modifier'] })}>
         <MemoryRouter initialEntries={['/ventes/factures?id=5']}>
           <ThemeProvider><FactureList /></ThemeProvider>
         </MemoryRouter>
       </Provider>,
     )
+    fireEvent.click(await screen.findByRole('button', { name: 'Éditer' }))
     await screen.findByRole('dialog')
     fireEvent.click(screen.getByRole('button', { name: /Nouveau client/ }))
     // La boîte du dessus rend celle du formulaire aria-hidden : on compte les deux.
@@ -180,7 +200,7 @@ describe('FactureList — AERR20 : « Marquer payée sans détail »', () => {
     const user = userEvent.setup()
     renderList({ factures: [{ ...baseFacture, id: 43, reference: 'FAC-2026-11-0043', fichier_pdf: 'factures/x.pdf' }], permissions: ['encaisser', 'ventes_pdf'] })
     const row = screen.getByText('FAC-2026-11-0043').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Actions/ }))
+    await user.click(within(row).getByRole('button', { name: /Autres actions/ }))
     await user.click(await screen.findByText('Aperçu du PDF'))
     expect(await screen.findByRole('dialog', { name: 'Aperçu — Facture FAC-2026-11-0043' })).toBeInTheDocument()
   })
@@ -192,7 +212,7 @@ describe('FactureList — AERR20 : « Marquer payée sans détail »', () => {
     const user = userEvent.setup()
     renderList({ factures: [{ ...baseFacture, id: 42, reference: 'FAC-2026-11-0042' }] })
     const row = screen.getByText('FAC-2026-11-0042').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Actions/ }))
+    await user.click(within(row).getByRole('button', { name: /Autres actions/ }))
     await user.click(await screen.findByTestId('marquer-payee'))
     const boite = await screen.findByRole('alertdialog')
     await user.click(within(boite).getByRole('button', { name: 'Marquer payée quand même' }))
@@ -213,6 +233,7 @@ describe('FactureList — AERR20 : « Marquer payée sans détail »', () => {
 describe('FactureList — WIR21 : vues sauvegardées côté serveur', () => {
   it('affiche le bouton « Vues » (ViewsManagerPopover) et charge les vues serveur', async () => {
     renderList({ factures: [baseFacture] })
+    await ouvrirFiltres()
     expect(await screen.findByTestId('uxviews-open-btn')).toBeInTheDocument()
     await waitFor(() => expect(uxviewsApi.listSavedViews).toHaveBeenCalledWith('ventes.factures', expect.objectContaining({ page: 1 })))
   })
@@ -220,6 +241,7 @@ describe('FactureList — WIR21 : vues sauvegardées côté serveur', () => {
   it('« Enregistrer cette vue » crée une SavedView serveur (ecran ventes.factures)', async () => {
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Factures en retard')
     renderList({ factures: [baseFacture] })
+    await ouvrirFiltres()
     fireEvent.click(await screen.findByRole('button', { name: /Enregistrer cette vue/ }))
     await waitFor(() => expect(uxviewsApi.createSavedView).toHaveBeenCalledWith(expect.objectContaining({
       ecran: 'ventes.factures', nom: 'Factures en retard', visibilite: 'PERSONNELLE',
@@ -286,8 +308,7 @@ describe('FactureList — WR2b : « Payer en ligne »', () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     renderList({ factures: [{ ...baseFacture }] })
-    const row = screen.getByText('FAC-2026-07-0001').closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Payer en ligne/ }))
+    await payerEnLigne('FAC-2026-07-0001')
     await waitFor(() => {
       expect(ventesApi.lienPaiementFacture).toHaveBeenCalledWith(1)
     })
@@ -301,8 +322,7 @@ describe('FactureList — WR2b : « Payer en ligne »', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.reject(new Error('refus'))) }, configurable: true })
     toastMock.error.mockClear()
     renderList({ factures: [{ ...baseFacture }] })
-    const row = screen.getByText('FAC-2026-07-0001').closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Payer en ligne/ }))
+    await payerEnLigne('FAC-2026-07-0001')
     // Le toast du lien est cherché parmi tous les appels : un toast réseau parasite
     // (« Connexion perdue ») peut arriver après lui sous charge (file de merge #1389).
     const appels = toastMock.error.mock.calls
@@ -315,53 +335,55 @@ describe('FactureList — WR2b : « Payer en ligne »', () => {
   it('le toast annonce montant_a_payer', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true })
     renderList({ factures: [{ ...baseFacture }] })
-    const row = screen.getByText('FAC-2026-07-0001').closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Payer en ligne/ }))
+    await payerEnLigne('FAC-2026-07-0001')
     await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
     const msg = toastMock.success.mock.calls.at(-1)[0]
     expect(msg).toMatch(/900,00/)
     expect(msg).not.toMatch(/5\s?000/)
   })
 
-  it('pas de bouton Payer en ligne si exigible nul', () => {
+  it('pas de Payer en ligne si exigible nul', async () => {
     renderList({
       factures: [{ ...baseFacture, id: 3, reference: 'FAC-RETENUE', montant_du: 10000, montant_exigible: '0.00' }],
     })
     const row = screen.getByText('FAC-RETENUE').closest('tr')
-    expect(within(row).queryByRole('button', { name: /Payer en ligne/ })).toBeNull()
-    expect(within(row).getByRole('button', { name: /Encaisser/ })).toBeInTheDocument()
+    await userEvent.setup().click(within(row).getByRole('button', { name: /Autres actions/ }))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /Payer en ligne/ })).toBeNull()
+    expect(within(row).getByRole('button', { name: /Encaisser/, hidden: true })).toBeInTheDocument()
   })
 
-  it('n\'affiche pas le bouton quand la facture est déjà soldée', () => {
+  it('pas de Payer en ligne quand la facture est déjà soldée', async () => {
     renderList({
       factures: [{ ...baseFacture, id: 2, reference: 'FAC-SOLDEE', montant_du: 0, encaissable: false }],
     })
     const row = screen.getByText('FAC-SOLDEE').closest('tr')
-    expect(within(row).queryByRole('button', { name: /Payer en ligne/ })).toBeNull()
+    await userEvent.setup().click(within(row).getByRole('button', { name: /Autres actions/ }))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /Payer en ligne/ })).toBeNull()
   })
 })
 
 describe('FactureList — WR2b : Export DGI + badge conformité (gated par dgi_export_actif)', () => {
-  it('masque le bouton Export DGI et le badge conformité quand le flag société est OFF', async () => {
+  it('masque le bouton Export DGI et la conformité quand le flag société est OFF', async () => {
     const user = userEvent.setup()
     renderList({ factures: [{ ...baseFacture }] })
     await waitFor(() => expect(parametresApi.getProfile).toHaveBeenCalled())
     const row = screen.getByText('FAC-2026-07-0001').closest('tr')
-    expect(within(row).queryByText(/Conformité DGI/)).toBeNull()
-    await user.click(within(row).getByRole('button', { name: 'Actions' }))
+    await user.click(within(row).getByRole('button', { name: /Autres actions/ }))
+    await screen.findByRole('menu')
+    expect(screen.queryByText(/Conformité DGI/)).toBeNull()
     expect(screen.queryByText(/Export DGI/)).toBeNull()
   })
 
-  it('affiche le badge conformité et l\'action Export DGI quand le flag société est ON', async () => {
+  it('offre la conformité et l\'action Export DGI quand le flag société est ON', async () => {
     const user = userEvent.setup()
     parametresApi.getProfile.mockResolvedValueOnce({ data: { dgi_export_actif: true } })
     // ADRG18 — l'Export DGI exige `ventes_export` (code de sa route).
     renderList({ factures: [{ ...baseFacture }], permissions: ['encaisser', 'ventes_export'] })
     const row = await screen.findByText('FAC-2026-07-0001').then(el => el.closest('tr'))
-    await waitFor(() => {
-      expect(within(row).getByText(/Conformité DGI/)).toBeVisible()
-    })
-    await user.click(within(row).getByRole('button', { name: 'Actions' }))
+    await user.click(within(row).getByRole('button', { name: /Autres actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Conformité DGI/ })).toBeVisible()
     const exportItem = await screen.findByRole('menuitem', { name: /Export DGI/ })
     await user.click(exportItem)
     await waitFor(() => {
@@ -369,12 +391,12 @@ describe('FactureList — WR2b : Export DGI + badge conformité (gated par dgi_e
     })
   })
 
-  it('le clic sur le badge conformité appelle le contrôle DGI (aucun statut modifié)', async () => {
+  it('« Conformité DGI » appelle le contrôle DGI (aucun statut modifié)', async () => {
     parametresApi.getProfile.mockResolvedValueOnce({ data: { dgi_export_actif: true } })
     renderList({ factures: [{ ...baseFacture }] })
     const row = await screen.findByText('FAC-2026-07-0001').then(el => el.closest('tr'))
-    const badge = await waitFor(() => within(row).getByText(/Conformité DGI/))
-    fireEvent.click(badge)
+    await userEvent.setup().click(within(row).getByRole('button', { name: /Autres actions/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Conformité DGI/ }))
     await waitFor(() => {
       expect(ventesApi.dgiConformiteFacture).toHaveBeenCalledWith(1)
     })
@@ -488,6 +510,7 @@ describe('FactureList — ZFAC9 : bascule Liste/Kanban', () => {
         { ...baseFacture, id: 2, reference: 'FAC-K-2', statut: 'payee', montant_du: 0 },
       ],
     })
+    await ouvrirFiltres()
     await user.click(screen.getByRole('button', { name: /Kanban/ }))
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByTestId('facture-kanban-board')).toBeInTheDocument()
@@ -500,8 +523,10 @@ describe('FactureList — ZFAC9 : bascule Liste/Kanban', () => {
   it('revenir sur Liste réaffiche le tableau', async () => {
     const user = userEvent.setup()
     renderList({ factures: [{ ...baseFacture }] })
+    await ouvrirFiltres()
     await user.click(screen.getByRole('button', { name: /Kanban/ }))
     await user.click(screen.getByRole('button', { name: /^Liste/ }))
+    await user.keyboard('{Escape}')
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 })
@@ -516,9 +541,11 @@ describe('AERR138 — date du jour au rendu', () => {
       const user = userEvent.setup()
       renderList({ factures: [{ ...baseFacture, id: 9, client: 9, reference: 'FAC-9', date_echeance: '2099-11-14' }] })
       vi.setSystemTime(new Date('2099-11-15T12:00:00Z'))
-      await user.click(screen.getByRole('button', { name: /Kanban/ }))
+      await ouvrirFiltres()
+    await user.click(screen.getByRole('button', { name: /Kanban/ }))
       expect(screen.getByTestId('fkb-count-en_retard')).toHaveTextContent('1')
       await user.click(screen.getByRole('button', { name: /^Liste/ }))
+      await user.keyboard('{Escape}')
       await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
       const barre = await screen.findByRole('region', { name: 'Actions factures en masse' })
       await user.click(within(barre).getByRole('button', { name: 'Encaissement groupé' }))
@@ -526,29 +553,6 @@ describe('AERR138 — date du jour au rendu', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-})
-
-// T4-X4-010 — la tuile « À échoir ≤ 7 j » affichait « 0,00 MAD — 4 factures » :
-// le nombre était compté sur la page chargée (toute facture émise non échue),
-// le montant par le serveur. Les DEUX viennent du serveur (`nb_a_echoir_7j`,
-// `total_a_echoir_7j`, même boucle) ; une facture à 30 jours ne les fait pas bouger.
-describe('FactureList — T4-X4-010 : tuile « À échoir ≤ 7 j » à une seule source', () => {
-  const kpis = (extra) => ({ encaisse_mois: '0', encaisse_mois_precedent: '0', total_du: '0',
-    nb_impayees: 0, total_en_retard: '0', nb_en_retard: 0, total_a_echoir_7j: '0',
-    nb_a_echoir_7j: 0, ...extra })
-
-  it('quatre factures émises à 30 jours : 0 facture, 0 MAD (le serveur dit 0)', () => {
-    const loin = (id) => ({ ...baseFacture, id, reference: `FAC-L-${id}`, statut: 'emise',
-      date_echeance: '2099-12-30' })
-    renderList({ factures: [loin(1), loin(2), loin(3), loin(4)], facturesKpis: kpis() })
-    expect(screen.getByText(/^0 facture · 7 prochains jours$/)).toBeInTheDocument()
-  })
-
-  it('le nombre servi accompagne le montant servi', () => {
-    renderList({ factures: [{ ...baseFacture }],
-      facturesKpis: kpis({ total_a_echoir_7j: '88000.00', nb_a_echoir_7j: 3 }) })
-    expect(screen.getByText(/^3 factures · 7 prochains jours$/)).toBeInTheDocument()
   })
 })
 
@@ -608,8 +612,8 @@ describe('FactureList — VX142(a) : toolbar « Exporter » unique, plus de wind
   })
 })
 
-describe('FactureList — VX142(b) : nextBestAction en position 1, style distinct', () => {
-  it('une facture brouillon montre « Émettre » recommandé en PREMIER bouton de la rangée', () => {
+describe('FactureList — VX142(b) : l’action du moment d’abord', () => {
+  it('une facture brouillon montre « Émettre » en PREMIER bouton de la rangée', () => {
     renderList({
       factures: [{ ...baseFacture, id: 2, reference: 'FAC-NBA-1', statut: 'brouillon', montant_du: 0 }],
     })
@@ -617,12 +621,11 @@ describe('FactureList — VX142(b) : nextBestAction en position 1, style distinc
     const actionsCell = row.cells[row.cells.length - 1]
     const buttons = within(actionsCell).getAllByRole('button')
     expect(buttons[0]).toHaveAccessibleName(/Émettre/)
-    expect(buttons[0]).toHaveAttribute('title', 'Action recommandée')
     // Une seule occurrence du bouton Émettre (pas de doublon plus loin dans la rangée).
     expect(within(actionsCell).getAllByRole('button', { name: /Émettre/ })).toHaveLength(1)
   })
 
-  it('une facture émise partiellement payée montre « Encaisser » recommandé en PREMIER, sans doublon', () => {
+  it('une facture émise partiellement payée montre « Encaisser » en PREMIER, sans doublon', () => {
     renderList({
       factures: [{
         ...baseFacture, id: 3, reference: 'FAC-NBA-2', statut: 'emise',
@@ -715,8 +718,8 @@ describe('FactureList — VNT46 : annuler / supprimer / reçu par paiement', () 
         { id: 32, statut: 'rejete', montant: '900.00', date_paiement: '2026-07-11' },
       ] }
     renderList({ factures: [payee] })
-    const row = screen.getByText('FAC-2026-07-0007').closest('tr')
-    const boutons = within(row).getAllByTestId('recu-paiement')
+    await user.click(screen.getByRole('button', { name: 'ACME' }))
+    const boutons = within(await screen.findByTestId('facture-panneau')).getAllByTestId('recu-paiement')
     expect(boutons).toHaveLength(1)
     await user.click(boutons[0])
     await waitFor(() => expect(ventesApi.recuPdfPaiement).toHaveBeenCalledWith(31))
@@ -732,5 +735,187 @@ describe('confirmation d’émission', () => {
     const texte = confirmationEmission({ reference: 'FAC-202610-0004', total_ttc: '100' })
     expect(texte).not.toContain('sera attribué')
     expect(texte).toContain('Elle garde son numéro FAC-202610-0004.')
+  })
+})
+
+/* La liste des factures : compte, total, recherche et tri gardés dans l'adresse ; une
+   facture s'ouvre à côté de la liste avec les MÊMES montants ; au téléphone elle la remplace. */
+const facture = (id, client_nom, statut, total_ttc, montant_du, plus = {}) => ({
+  id, reference: `FAC-202612-000${id}`, client: id, client_nom, statut, total_ttc, montant_du,
+  montant_paye: String(Number(total_ttc) - Number(montant_du)), type_facture: 'acompte', encaissable: true,
+  date_emission: '2026-12-01', date_echeance: '2099-01-31', jours_retard: 0, paiements: [], ...plus,
+})
+const FACTURES = [
+  facture(1, 'Mme Hind Squalli', 'emise', '67000.00', '37000.00', {
+    devis: 388, paiements: [{ id: 9, montant: '30000.00', mode_display: 'Chèque', date_paiement: '2026-12-21', statut: 'encaisse' }],
+  }),
+  facture(2, 'M. Karim Bennis', 'en_retard', '25950.00', '25950.00', { jours_retard: 12, date_echeance: '2026-12-20' }),
+  facture(3, 'Riad Zellige', 'payee', '37800.00', '0.00'),
+  facture(4, 'Ferme Oulad Zidane', 'annulee', '40000.00', '0.00'),
+]
+
+// Retenue de garantie : montants et décompte lus dans le contrat du serveur.
+const RETENUE = {
+  ...facture(121, 'Riad Atlas', 'en_retard', '12000.00', '12000.00', { jours_retard: 30 }), ...CONTRAT_FACTURE.exemple_retenue_garantie,
+}
+
+const Adresse = () => <output data-testid="adresse">{useLocation().search}</output>
+const adresse = () => screen.getByTestId('adresse').textContent
+function ouvrir(search = '', factures = FACTURES) {
+  return render(
+    <Provider store={makeStore({ factures })}><MemoryRouter initialEntries={[`/ventes/factures${search}`]}>
+      <ThemeProvider><FactureList /><Adresse /></ThemeProvider>
+    </MemoryRouter></Provider>,
+  )
+}
+const clients = () => screen.getAllByRole('row').slice(1).map((l) => FACTURES.find((f) => l.textContent.includes(f.client_nom)).id)
+const fiche = () => screen.getByTestId('facture-panneau')
+
+const preparerFiche = () => {
+  vi.clearAllMocks()
+  ecran.telephone = false
+  ventesApi.getFacture.mockResolvedValue({ data: CONTRAT_VENTE.exemple })
+  ventesApi.getRelancesFacture.mockResolvedValue({ data: [] })
+  api.get.mockResolvedValue({ data: [] })
+}
+
+describe('Factures — la liste', () => {
+  beforeEach(preparerFiche)
+
+  it('les plus en retard d’abord, le reste à payer de la vue en tête, une annulée à part', () => {
+    ouvrir()
+    expect(clients()).toEqual([2, 1, 3])
+    expect(screen.getByTestId('factures-total')).toHaveTextContent(/^3 factures, reste à payer 62\s950\sMAD$/)
+    for (const nom of ['Toutes 3', 'En retard 1', 'À payer 2', 'Payées 1', 'Annulées 1']) {
+      expect(screen.getByRole('tab', { name: nom })).toBeInTheDocument()
+    }
+  })
+
+  it('onglet, recherche et tri s’écrivent dans l’adresse, et le total les suit', async () => {
+    const user = userEvent.setup()
+    ouvrir()
+    await user.click(screen.getByRole('tab', { name: 'À payer 2' }))
+    await user.click(screen.getByRole('button', { name: 'Reste à payer' }))
+    expect(clients()).toEqual([1, 2])
+    await user.type(screen.getByRole('searchbox'), 'bennis')
+    expect(clients()).toEqual([2])
+    expect(screen.getByTestId('factures-total')).toHaveTextContent(/^1 facture, reste à payer 25\s950\sMAD$/)
+    expect(Object.fromEntries(new URLSearchParams(adresse()))).toEqual({ vue: 'a_payer', tri: '-reste', q: 'bennis' })
+  })
+
+  it('la même adresse rend la même liste', () => {
+    ouvrir('?vue=a_payer&tri=client')
+    expect(clients()).toEqual([2, 1])
+    expect(screen.getByRole('tab', { name: /^À payer/ })).toHaveAttribute('data-state', 'active')
+  })
+
+  it('la dernière relance et le tri par date sont sur la liste, sans ouvrir de facture', async () => {
+    const user = userEvent.setup()
+    ouvrir('', [
+      { ...FACTURES[0], derniere_relance: '2026-12-28', date_emission: '2026-12-02' },
+      { ...RETENUE, date_emission: '2026-12-09' },
+    ])
+    expect(screen.getByRole('button', { name: 'Mme Hind Squalli' }).closest('tr')).toHaveTextContent(/relancée le 28\/12/)
+    expect(screen.getByRole('button', { name: 'Riad Atlas' }).closest('tr')).toHaveTextContent(/message préparé le 21\/12/)
+    await user.click(screen.getByRole('button', { name: 'Type et date' }))
+    expect(adresse()).toBe('?tri=-date')
+    await user.click(screen.getByRole('button', { name: 'Type et date' }))
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('Mme Hind Squalli')
+  })
+
+  it('le lien de la page « À faire » n’ouvre que les factures à relancer', () => {
+    ouvrir('?vue=en_retard&etat=a_relancer', [RETENUE, { ...FACTURES[1], a_relancer: false }])
+    expect(screen.getByTestId('factures-total')).toHaveTextContent(/^1 facture/)
+    expect(screen.getByRole('button', { name: 'Riad Atlas' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'M. Karim Bennis' })).toBeNull()
+  })
+})
+
+describe('Factures — la fiche à côté', () => {
+  beforeEach(preparerFiche)
+
+  it('s’ouvre avec la liste encore là et dit les mêmes montants que la ligne', async () => {
+    const user = userEvent.setup()
+    ouvrir()
+    await user.click(screen.getByRole('button', { name: 'Mme Hind Squalli' }))
+    expect(adresse()).toBe('?id=1')
+    expect(clients()).toEqual([2, 1, 3])
+    const ligne = screen.getByRole('button', { name: 'Mme Hind Squalli' }).closest('tr')
+    expect(ligne).toHaveTextContent(/37\s000\sMAD/)
+    expect(fiche()).toHaveTextContent(/Montant de la facture67\s000\sMAD/)
+    expect(fiche()).toHaveTextContent(/Chèque du 21\/12.*30\s000\sMAD/)
+    expect(fiche()).toHaveTextContent(/Reste sur cette facture37\s000\sMAD/)
+    expect(await within(fiche()).findByText('Toute la vente')).toBeInTheDocument()
+    await waitFor(() => expect(fiche()).toHaveTextContent(/Total du devis49\s000\sMAD/))
+    expect(within(fiche()).getByRole('link', { name: /DEV-202610-0021/ })).toHaveAttribute('href', '/ventes/devis?devis=388')
+  })
+
+  it('suivante et précédente suivent l’ordre de la liste ; Fermer rend la liste', async () => {
+    const user = userEvent.setup()
+    ouvrir('?id=2')
+    expect(within(fiche()).getByText('1 sur 3')).toBeInTheDocument()
+    expect(within(fiche()).getByRole('button', { name: 'Facture précédente' })).toBeDisabled()
+    await user.click(within(fiche()).getByRole('button', { name: 'Facture suivante' }))
+    expect(within(fiche()).getByRole('heading', { name: 'Mme Hind Squalli' })).toBeInTheDocument()
+    await user.click(within(fiche()).getByRole('button', { name: 'Fermer la facture' }))
+    expect(screen.queryByTestId('facture-panneau')).toBeNull()
+    expect(adresse()).toBe('')
+  })
+
+  it('une relance préparée n’est dite envoyée qu’après confirmation', async () => {
+    api.get.mockResolvedValue({ data: [{ id: 1, kind: 'note', body: 'Lien WhatsApp (rappel) généré', created_at: '2026-12-28T10:00:00Z' }] })
+    const user = userEvent.setup()
+    ouvrir('?id=2')
+    expect(await within(fiche()).findByText(/Message préparé le 28\/12.*Envoyé \?/)).toBeInTheDocument()
+    expect(within(fiche()).queryByText(/^Envoyée le/)).toBeNull()
+    ventesApi.getRelancesFacture.mockResolvedValue({ data: [{ id: 3, date: '2026-12-28', niveau_nom: '' }] })
+    await user.click(within(fiche()).getByRole('button', { name: 'Oui, envoyé' }))
+    expect(ventesApi.relancerFacture).toHaveBeenCalledWith(2, { note: 'Message WhatsApp envoyé au client' })
+    expect(await within(fiche()).findByText(/^Envoyée le 28\/12/)).toBeInTheDocument()
+  })
+
+  it('au téléphone : des cartes aux valeurs nommées, et la fiche prend toute la page', async () => {
+    ecran.telephone = true
+    const user = userEvent.setup()
+    ouvrir()
+    const carte = screen.getByRole('button', { name: 'Mme Hind Squalli' }).closest('tr')
+    expect(carte).toHaveTextContent(/Reste 37\s000\sMAD/)
+    expect(carte).toHaveTextContent(/total 67\s000/)
+    await user.click(screen.getByRole('button', { name: 'Mme Hind Squalli' }))
+    expect(screen.queryByRole('table')).toBeNull()
+    await user.click(within(fiche()).getByRole('button', { name: 'Retour à la liste' }))
+    expect(screen.getByRole('table', { name: 'Factures' })).toBeInTheDocument()
+  })
+
+  it('`?facture=` (Encaissements, « À faire ») ouvre la fiche ; la fermer vide l’adresse', async () => {
+    const user = userEvent.setup()
+    ouvrir('?facture=2')
+    expect(within(fiche()).getByRole('heading', { name: 'M. Karim Bennis' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mme Hind Squalli' }))
+    expect(adresse()).toBe('?id=1')
+    await user.click(within(fiche()).getByRole('button', { name: 'Fermer la facture' }))
+    expect(screen.queryByTestId('facture-panneau')).toBeNull()
+    expect(adresse()).toBe('')
+  })
+
+  it('retenue de garantie : même reste à l’en-tête, sur la ligne et dans la fiche, et la retenue est nommée', () => {
+    ouvrir('?facture=121', [RETENUE])
+    expect(screen.getByTestId('factures-total')).toHaveTextContent(/reste à payer 10\s800\sMAD, et 1\s200\sMAD de retenues de garantie$/)
+    const ligne = screen.getByRole('button', { name: 'Riad Atlas' }).closest('tr')
+    expect(ligne).toHaveTextContent(/10\s800\sMAD\+ retenue de garantie 1\s200/)
+    expect(fiche()).toHaveTextContent(/Retenue de garantie, due plus tard− 1\s200\sMAD/)
+    expect(fiche()).toHaveTextContent(/Reste sur cette facture10\s800\sMAD/)
+  })
+
+  it('payée 9 000 avec 1 000 de retenue à la source : la fiche liste la retenue, pas seulement « reste 0 »', () => {
+    const decompte = { facture: '10000.00', paiements: '9000.00', retenues_subies: '1000.00', reste: '0.00' }
+    ouvrir('?id=5', [facture(5, 'Hôtel Nour', 'payee', '10000.00', '0.00', { decompte,
+      paiements: [{ id: 8, montant: '9000.00', mode_display: 'Virement', date_paiement: '2026-12-21', statut: 'encaisse' }] })])
+    expect(fiche()).toHaveTextContent(/− 9\s000\sMAD.*Retenue à la source− 1\s000\sMAD.*Reste sur cette facture0\sMAD/)
+  })
+
+  it('« Toute la vente » dit le jour où le devis a été accepté', async () => {
+    ouvrir('?id=1', [{ ...FACTURES[0], devis_accepte_le: '2026-12-13' }])
+    expect(await within(fiche()).findByText(/^accepté le 13\/12/)).toBeInTheDocument()
   })
 })

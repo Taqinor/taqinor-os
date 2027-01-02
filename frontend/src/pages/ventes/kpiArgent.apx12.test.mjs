@@ -3,20 +3,20 @@
 // DevisList (des `<div>` nus), le cockpit trésorerie de FactureList (qui
 // régressait VX129 avec des glyphes TEXTE `▲`/`▼` — seul site du dossier), et
 // le rail du générateur dont le total héros ne portait NI `.num` NI chiffres
-// tabulaires. Les trois passent par `ui/Stat.jsx`.
+// tabulaires. Les surfaces restantes passent par `ui/Stat.jsx`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { fichiersPagesVentes } from './fichiersPagesVentes.mjs'
-import { lireSourcesFactureList } from './factureList/lireSources.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const read = (f) => readFileSync(path.join(__dirname, f), 'utf8')
 
+// L5 Ventes lot 9 — la liste des factures n'a plus de tuiles : son total est dans l'en-tête.
 // SPL206 — le bandeau de DevisList vit dans devisList/DevisListChrome.jsx.
-const SURFACES = ['devisList/DevisListChrome.jsx', 'FactureList.jsx', 'DevisGenerator.jsx']
+const SURFACES = ['devisList/DevisListChrome.jsx', 'DevisGenerator.jsx']
 
 test('plus aucun glyphe de tendance en TEXTE dans pages/ventes/ (VX129)', () => {
   const offenders = []
@@ -28,7 +28,7 @@ test('plus aucun glyphe de tendance en TEXTE dans pages/ventes/ (VX129)', () => 
   assert.deepEqual(offenders, [], `glyphe ▲/▼ encore présent : ${offenders.join(', ')}`)
 })
 
-test('les 3 surfaces KPI parlent le même langage (ui/Stat)', () => {
+test('les surfaces KPI parlent le même langage (ui/Stat)', () => {
   for (const f of SURFACES) {
     const src = read(f)
     assert.match(src, /\n\s*Stat,/, `${f} : Stat non importé depuis le kit`)
@@ -50,15 +50,4 @@ test('le bandeau 5 statuts de DevisList n’est plus fait de div nus', () => {
   const src = read('devisList/DevisListChrome.jsx')
   assert.doesNotMatch(src, /<div key=\{key\} className="rounded-lg border border-border bg-card p-3">/)
   assert.match(src, /<Stat[\s\S]{0,200}?key=\{key\}/)
-})
-
-test('le cockpit trésorerie rend ses 4 cartes en Stat', () => {
-  const src = lireSourcesFactureList()
-  const start = src.indexOf('cockpit trésorerie : 4 cartes KPI')
-  assert.ok(start > 0, 'bloc trésorerie introuvable')
-  const treso = src.slice(start, src.indexOf('Tabs + vues enregistrées', start))
-  // Une carte = une balise ouvrante suivie d'un saut de ligne (les mentions
-  // `<Stat>` en prose dans les commentaires ne comptent pas).
-  const cards = (treso.match(/<Stat\r?\n/g) || []).length
-  assert.equal(cards, 4, 'les 4 cartes trésorerie doivent être des <Stat>')
 })

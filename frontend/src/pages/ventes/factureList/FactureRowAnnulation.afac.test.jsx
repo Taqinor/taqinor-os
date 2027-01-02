@@ -21,7 +21,9 @@ vi.mock('../../../ui/Toaster', async (importOriginal) => ({
   ...(await importOriginal()), toast: toastMock,
 }))
 
-import FactureRow, { AnnulationFactureDialog } from './FactureRow'
+import FactureRow from './FactureRow'
+import { AnnulationFactureDialog } from './AnnulationFactureDialog'
+import FacturePanneau from './FacturePanneau'
 import { annulerFacture } from '../../../features/ventes/store/ventesSlice'
 import { useActionsVente } from '../../../features/ventes/vente/useActionsVente'
 
@@ -71,6 +73,11 @@ function rendreLigne(f, ctx = {}) {
     </MemoryRouter>,
   )
 }
+const rendreFiche = (f) => render(
+  <MemoryRouter>
+    <FacturePanneau f={{ client: 5, client_nom: 'X', ...f }} ctx={{ ...ctxBase, decimals: 2, today: '2026-11-01' }} rang={0} total={1} />
+  </MemoryRouter>,
+)
 const ouvrirMenu = async (user) => user.click(screen.getByTitle("Plus d'actions"))
 
 describe('AFAC13 — annulation d’une facture qui porte de l’argent', () => {
@@ -240,7 +247,7 @@ describe('AFAC13 — annulation d’une facture qui porte de l’argent', () => 
     const blob = new Blob(['%PDF'], { type: 'application/pdf' })
     get.mockResolvedValue({ data: blob, headers: { 'content-disposition': 'inline; filename="Quittance_REC-2026-0001.pdf"' } })
     const user = userEvent.setup()
-    rendreLigne({ ...facture, paiements: [
+    rendreFiche({ ...facture, paiements: [
       { id: 31, statut: 'encaisse', montant: '15000.00', date_paiement: '2026-10-12', numero_recu: 'REC-2026-0001' },
       { id: 32, statut: 'rejete', montant: '5000.00', date_paiement: '2026-10-13' },
     ] })
@@ -251,10 +258,10 @@ describe('AFAC13 — annulation d’une facture qui porte de l’argent', () => 
     await waitFor(() => expect(ouvrirBlob).toHaveBeenCalledWith(blob, 'Quittance_REC-2026-0001.pdf'))
   })
 
-  it('Reçu indisponible (500) : message sous la facture, aucun toast', async () => {
+  it('Reçu indisponible (500) : message dans la fiche, aucun toast', async () => {
     get.mockRejectedValue({ response: { status: 500, data: { detail: 'PDF du reçu indisponible.' } } })
     const user = userEvent.setup()
-    rendreLigne({ ...facture, paiements: [{ id: 31, statut: 'encaisse', montant: '15000.00', date_paiement: '2026-10-12' }] })
+    rendreFiche({ ...facture, paiements: [{ id: 31, statut: 'encaisse', montant: '15000.00', date_paiement: '2026-10-12' }] })
     await user.click(screen.getByTestId('recu-paiement'))
     expect((await screen.findByTestId('facture-erreur')).textContent).toBe('PDF du reçu indisponible.')
     expect(toastMock.error).not.toHaveBeenCalled()

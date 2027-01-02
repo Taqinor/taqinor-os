@@ -67,9 +67,9 @@ test('DevisList : bouton Imprimer → window.print()', () => {
   assert.match(DEVIS, />\s*Imprimer\s*</)
 })
 
-test('FactureList : bouton Imprimer → window.print()', () => {
+test('FactureList : « Imprimer » du menu Exporter → window.print()', () => {
   assert.match(FACTURE, /Printer/)
-  assert.match(FACTURE, /onClick=\{\(\)\s*=>\s*window\.print\(\)\}/)
+  assert.match(FACTURE, /onSelect=\{\(\)\s*=>\s*window\.print\(\)\}/)
   assert.match(FACTURE, />\s*Imprimer\s*</)
 })
 

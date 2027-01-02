@@ -285,7 +285,11 @@ sortie([[c.produit.id, str(c.quantite)] for c in consommations_appliquees_du_tic
     expect((relu.lignes || []).length, 'relu : une ligne').toBe(1)
     // Écran : la facture rouverte (Ventes › Factures, fiche par lien profond) porte le fusible, jamais le câble à 0.
     await page.goto(`/ventes/factures?id=${factureId}`)
-    const fiche = page.getByRole('dialog').first()
+    const panneau = page.getByTestId('facture-panneau')
+    await expect(panneau).toBeVisible({ timeout: 60_000 })
+    await panneau.getByTitle("Plus d'actions").click()
+    await page.getByRole('menuitem', { name: 'Éditer' }).click()
+    const fiche = page.getByRole('dialog').filter({ hasText: 'Éditer —' })
     await expect(fiche).toBeVisible({ timeout: 60_000 })
     const contenu = async () => fiche.evaluate((el) => `${el.innerText} | ${[...el.querySelectorAll('input,textarea')].map((i) => i.value).join(' | ')}`)
     await expect.poll(contenu, { timeout: 60_000 }).toContain(`Fusible ACSV ${x.m}`)

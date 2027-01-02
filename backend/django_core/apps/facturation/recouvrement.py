@@ -176,6 +176,14 @@ def facture_relancable(facture):
     return True, ''
 
 
+def facture_en_retard_a_relancer(facture):
+    """Échéance passée ET relançable ET non exclue des relances : la règle des
+    « factures en retard » de la page « À faire » (:func:`factures_dues_qs` +
+    :func:`facture_relancable`), lue facture par facture sur la liste."""
+    return (not facture.exclu_relances and facture.jours_retard > 0
+            and facture_relancable(facture)[0])
+
+
 def montant_exigible(facture):
     """CIQ214 — ce qu'une relance peut réclamer : ``Facture.
     montant_exigible`` (``montant_du`` − retenue de garantie non libérée),

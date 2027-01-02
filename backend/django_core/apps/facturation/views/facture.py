@@ -108,6 +108,18 @@ def _prendre_montant_devis(request, serializer):
         raise ConflitEtat(exc.corps)
 
 
+def _rappels_prepares():
+    """Rappels WhatsApp préparés, en UNE requête pour toute la page."""
+    from django.db.models import Prefetch
+
+    from apps.ventes.activity import DEBUT_RAPPEL_PREPARE
+    from apps.ventes.models import FactureActivity
+    return Prefetch('activites', to_attr='rappels_prepares',
+                    queryset=FactureActivity.objects.filter(
+                        kind=FactureActivity.Kind.NOTE,
+                        body__startswith=DEBUT_RAPPEL_PREPARE))
+
+
 @extend_schema_view(list=extend_schema(
     parameters=[ENTITE, qint('client', desc="Filtre optionnel par client.")]),
     create=extend_schema(request=D.FactureCreationSerializer),  # VNT89
@@ -166,6 +178,8 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
                   if self.action == 'list' else None)
         if client is not None:
             qs = qs.filter(client_id=client)
+        if self.action == 'list':
+            qs = qs.prefetch_related('relances', _rappels_prepares())
         # Portée de visibilité (Feature F) — factures créées par soi / l'équipe.
         return scope_queryset(qs, self.request.user, ['created_by'])
 

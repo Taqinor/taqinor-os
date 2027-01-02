@@ -101,7 +101,7 @@ etape('P.annulation_acompte_ecran', ['ASTK262', 'ASTK263'], async ({ page, suivi
     expect([b1.sorties, b1.stock], `acompte émis : SORTIE 10, stock 10 (${JSON.stringify(b1)})`).toEqual([10, 10])
     expect(b1.resas, 'réservation soldée par la vente').toEqual([[0, true]])
     await page.goto('/ventes/factures')
-    await page.getByPlaceholder('Référence, client').fill(f.reference)
+    await page.getByPlaceholder('Référence ou client').fill(f.reference)
     const ligne = page.locator(`#facture-row-${f.id}`).first()
     await expect(ligne).toBeVisible({ timeout: 60_000 })
     await ligne.getByTitle("Plus d'actions").click()

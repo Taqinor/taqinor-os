@@ -3,26 +3,15 @@
 //   node --test src/pages/ventes/FactureListVX250PendingSteps.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
 import { lireSourcesFactureList } from './factureList/lireSources.mjs'
 
-const HERE = dirname(fileURLToPath(import.meta.url))
 // SPL211 — FactureList.jsx + factureList/*.{js,jsx} (la ligne et ses aides y vivent).
 const SRC = lireSourcesFactureList()
 
-test('PendingStepsIndicator : une facture à acompte PARTIEL affiche « Solde restant », lecture PURE (isPartiallyPaid déjà défini)', () => {
+test('une facture payée en partie montre son reste sur la ligne, servi par le serveur', () => {
+  // L5 Ventes lot 9 — la colonne « Reste à payer » remplace le bandeau « Solde restant ».
   assert.match(SRC, /const isPartiallyPaid = f =>/)
-  assert.match(SRC, /\{isPartiallyPaid\(f\) && \(/)
-  assert.match(SRC, /Solde restant : \{formatMAD\(f\.montant_du\)\}/)
-})
-
-test('le bandeau reste une lecture PURE — jamais un dispatch/mutation', () => {
-  const start = SRC.indexOf('{isPartiallyPaid(f) && (')
-  const end = SRC.indexOf(')}', start)
-  const block = SRC.slice(start, end)
-  assert.doesNotMatch(block, /dispatch\(/)
+  assert.match(SRC, /formatMAD\(resteAPayer\(f\), \{ decimals \}\)/)
 })
 
 test('?q= est désormais lu au montage (le lien pré-filtré de RelationCounters/LIST_ROUTE.facture fonctionne réellement)', () => {

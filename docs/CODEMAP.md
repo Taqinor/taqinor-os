@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 88ec2f21f710e188308c619e2317fa71133db10434a6f53829aacc323c2a7b07
+Structure fingerprint: f0f37743a01f88e09c4783fa9009bb2d97ffe40b1c2f449d95e618b56f043eef
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -466,12 +466,6 @@ commercial section above). Both JWT-protected, both no-op without their key.
 - Règle : `docs/claude-memory/directeur-peut-tout.md` — un gel par statut reste la règle de l'équipe, le Directeur le passe outre (409 marqué `passe_outre: "directeur"` + `passe_outre_effet`, rejoué avec l'en-tête `X-Taqinor-Passe-Outre: directeur`, ligne « Passe-outre du directeur : … » au journal d'activité). Seule source serveur : `core/passe_outre.py` (`est_directeur`, `accorde`, `franchir`, `refus`, `marquer`, `tracer`). Écran : `frontend/src/lib/passeOutre.js`, intercepteur de `frontend/src/api/axios.js`, dialogue commun de `providers/ConfirmProvider.jsx`, `useEstDirecteur()` (`hooks/useHasPermission.js`). Gardes ouvertes : dossier contractuel (`apps/documents/contrats/services.py` : acte émis modifié puis réémis, acte signé rouvert avec sa version signée gardée dans `preuve['versions_signees']` ; `apps/installations/services_garantie.py`), factures (`apps/facturation/suppression.py` : suppression à tout statut avec ce qui en dépend ; `views/facture_cycle.py::remettre_brouillon` + `apps/facturation/reemission.py`), devis et bons de commande (`apps/ventes/domain/modifiabilite.py`, section passe-outre : édition sur place d'un devis accepté, refusé ou expiré, suppression quand rien n'en dépend ; `views/bon_commande.py`), chantiers (`apps/installations/suppression_chantier.py`, `serializers_gel_cloture.py`).
 - Vague 2 (03/12/2026), même mécanisme : devis accepté, refusé ou expiré (resynchronisation depuis le calepinage, taille d'offre, échéancier d'un refusé ou expiré : `apps/ventes/domain/modifiabilite.py`, `apps/calepinage/services/verrou.py`) ; ticket SAV (`apps/sav/suppression_ticket.py` : DELETE `sav/tickets/{id}/` pour le seul Directeur, 405 inchangé pour l'équipe) ; lead signé archivé (`apps/crm/fiche_bulk.py`) ; client supprimé avec ses devis dont rien ne dépend (`apps/crm/suppression_client.py` → `apps/ventes/domain/suppression_client.py`) ; paiement seul et avoir seul (`apps/facturation/suppression.py`, fin de module ; DELETE pour le seul Directeur) ; bon de commande livré (`apps/ventes/views/bon_commande.py`) ; fiche de recette sous PV signé (`apps/installations/views/commissioning.py`). Restent refusés à tous : sortie de « Signé » d'un lead dont la vente a une suite réelle, fiche produit qui a des mouvements (journal de stock), devis signé électroniquement par le client.
 
-### ventes — Liste des devis par onglets (L5 Ventes, lot 7, 01/2027)
-
-- Prédicats uniques (onglets, vieux brouillon, brouillon rangé, corrigé non relu, à facturer) : `apps/ventes/selectors_onglets_devis.py`, lus par les lignes, les nombres et les drapeaux. Routes `GET ventes/devis/onglets/` et `POST ventes/devis/ranger-brouillons/` (`views/devis_onglets.py`, écriture `domain/rangement_brouillons.py`, champ `Devis.range_le` dans `models_preuves.BrouillonRangeable`) ; paramètres de la liste `onglet`, `brouillons`, `client`, `corriges_non_relus`, `tri` (absents = la liste d'avant). Contrats `contract_samples/devis_onglets.json` et `devis_ranger_brouillons.json`. Écran : `frontend/src/pages/ventes/DevisList.jsx` et `devisList/` (`useListeUrlEtat.js` : filtres dans l’adresse ; `ouEnEst.js` : phrase « Où ça en est » ; `DevisOnglets.jsx`, `DevisBarre.jsx`, `CellulesListe.jsx`, `BarresSelection.jsx`).
-
-- Lot 8, le devis ouvert à côté de la liste : `devisList/PanneauDevis.jsx` et `PanneauxDevis.jsx` (pleine page au téléphone), état `?devis=` dans `useDevisOuvert.js`, sections `useSectionsDevis.js` ; une action par état `actionPrincipale.js`, menu `actionsDevis.js` rendu par `MenuDevis.jsx`, vie de la vente `venteEnEtapes.js`. Serveur, détail seulement (`serializers_apercu.py`) : `composition_panneaux`, `suite_prevue` (file du CRM, dans la portée de l'utilisateur), `ligne_de_liste` (ville et alertes de la rangée, posées à plat par `ventesSlice.js`) ; `factures_liees[].statut_affiche` = le statut que montre la liste des factures.
-
 ### installations — Chantiers L5, coque et fiche (12/2026)
 
 - Front : coque du module sous `frontend/src/features/installations/coque/` (`CoqueChantiers`, `RailChantiers`, `Carte`, `BandeauChantier`, `FriseEtapes`, `ProchaineAction`) et fiche sous `frontend/src/features/installations/fiche/` (`FicheChantier`, `FilChantier`, `PretAPoser`, `ArgentChantier`, `ClientChantier`), montées par `pages/installations/InstallationDetail.jsx` ; jetons `--ch-*` dans `frontend/src/styles/chantiers/60-jetons-v2.css`.
@@ -575,8 +569,10 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 ### Pages (`frontend/src/pages`) — 23 folders
 
 `crm/` (ClientList, LeadsPage, ParrainagePage + `leads/`), `ventes/` (DevisList,
-DevisGenerator, FactureList, FactureForm, AvoirsPage, RelancesPage,
-BonCommandeList), `stock/`, `installations/`, `interventions/`, `outillage/`, `sav/`,
+DevisGenerator, FactureList + `factureList/` (TableFactures, FacturePanneau, `vueFactures.js`),
+PaiementsPage « Encaissements » + `paiements/` (TablePaiements, NoterPaiement, `vuePaiements.js`),
+gabarit commun des deux listes `gabaritListe.jsx` + `triListe.js`, FactureForm, AvoirsPage,
+RelancesPage, BonCommandeList), `stock/`, `installations/`, `interventions/`, `outillage/`, `sav/`,
 `monitoring/`, `ged/`, `reporting/`, `approbations/`, `activities/`, `admin/`,
 `parametres/`, `preferences/`, `onboarding/`, `aide/`, `tiers/`, `visites/`, `ia/`,
 `taches/`, `home/`, `ui/`. Top-level: `Dashboard.jsx`, `Journal.jsx`, `CalendarPage.jsx`,

@@ -1,5 +1,5 @@
 // E12 — Credit notes: create an avoir from a posted invoice. The action lives on
-// the factures list: the "Avoir" button opens a modal (total or per-line partial),
+// the factures list: « Créer un avoir » in the row menu opens a modal (total or per-line partial),
 // then a success alert; the new avoir appears under Ventes → Avoirs.
 import { test, expect } from '@playwright/test'
 
@@ -10,7 +10,8 @@ test('E12: create an avoir from a posted invoice', async ({ page }) => {
   await page.goto('/ventes/factures')
   const row = page.locator('tr', { hasText: 'FAC-DEMO-0001' }) // seeded émise invoice
   await expect(row).toBeVisible()
-  await row.getByRole('button', { name: 'Avoir' }).click()
+  await row.getByRole('button', { name: /^Autres actions pour/ }).click()
+  await page.getByRole('menuitem', { name: 'Créer un avoir' }).click()
 
   // New modal: create a full credit note for the whole invoice.
   const totalBtn = page.getByRole('button', { name: 'Avoir total' })

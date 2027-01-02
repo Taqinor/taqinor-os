@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -28,6 +28,7 @@ vi.mock('../../hooks/useHasPermission', () => ({
   useEstDirecteur: () => false,
 }))
 import ventesApi from '../../api/ventesApi'
+import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import PaiementsPage from './PaiementsPage'
 
 const VALIDE = {
@@ -51,38 +52,50 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const renderPage = () => render(
-  <MemoryRouter initialEntries={['/ventes/paiements']}>
+  <ThemeProvider><MemoryRouter initialEntries={['/ventes/paiements']}>
     <PaiementsPage />
-  </MemoryRouter>,
+  </MemoryRouter></ThemeProvider>,
 )
 
+/** Les gestes d'un paiement vivent dans le menu « … » de sa ligne. */
+const ouvrirMenu = async (user, reference) => {
+  const ligne = (await screen.findByText(reference)).closest('tr')
+  await user.click(within(ligne).getByRole('button', { name: /^Actions sur le paiement/ }))
+  return screen.findByRole('menu')
+}
+const geste = async (user, reference, name) => user.click(within(await ouvrirMenu(user, reference)).getByRole('menuitem', { name }))
+
 describe('PaiementsPage (AUD132 — chèque impayé)', () => {
-  it('badge « Rejeté » sur la ligne rejetée, « Encaissé » sur la valide', async () => {
+  it('pastille « Chèque rejeté » et montant barré sur la ligne rejetée seule', async () => {
     renderPage()
     expect(await screen.findByText('FAC-2026-0008')).toBeInTheDocument()
-    expect(screen.getAllByText('Rejeté').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Encaissé').length).toBeGreaterThan(0)
+    const pastille = screen.getByText('Chèque rejeté')
+    expect(pastille).toHaveAttribute('title', 'Chèque sans provision')
+    const ligne = pastille.closest('tr')
+    expect(within(ligne).getByText('FAC-2026-0008')).toBeInTheDocument()
+    expect(ligne.querySelectorAll('s')).toHaveLength(1)
+    expect(document.querySelectorAll('tbody s')).toHaveLength(1)
   })
 
   it('un paiement rejeté SORT du total affiché', async () => {
     renderPage()
     await screen.findByText('FAC-2026-0008')
     // 3 000 seul — jamais 33 000 (le rejeté ne compte pas).
-    expect(screen.getByText('Total encaissé (1)')).toBeInTheDocument()
+    expect(screen.getByTestId('paiements-total')).toHaveTextContent(/^1 paiement reçu, 3\s000\sMAD au total$/)
   })
 
-  it('le bouton « Rejeter » n\'existe que sur un paiement non rejeté', async () => {
+  it('« Rejeter » n\'existe que sur un paiement non rejeté', async () => {
+    const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-0008')
-    expect(screen.getAllByRole('button', { name: /Rejeter/ })).toHaveLength(1)
+    expect(within(await ouvrirMenu(user, 'FAC-2026-0008')).queryByRole('menuitem', { name: 'Rejeter' })).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(within(await ouvrirMenu(user, 'FAC-2026-0007')).getByRole('menuitem', { name: 'Rejeter' })).toBeInTheDocument()
   })
 
   it('l\'appel de rejet part avec le motif saisi', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-0008')
-
-    await user.click(screen.getByRole('button', { name: /Rejeter/ }))
+    await geste(user, 'FAC-2026-0007', 'Rejeter')
     const motif = await screen.findByLabelText('Motif du rejet')
     await user.type(motif, 'Chèque sans provision')
     await user.click(
@@ -97,9 +110,7 @@ describe('PaiementsPage (AUD132 — chèque impayé)', () => {
   it('sans motif, la confirmation reste désactivée (le serveur refuse en 400)', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-0008')
-
-    await user.click(screen.getByRole('button', { name: /Rejeter/ }))
+    await geste(user, 'FAC-2026-0007', 'Rejeter')
     await screen.findByLabelText('Motif du rejet')
     expect(
       screen.getByRole('button', { name: 'Confirmer le rejet' }),

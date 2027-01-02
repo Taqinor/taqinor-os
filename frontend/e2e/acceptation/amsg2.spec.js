@@ -108,7 +108,7 @@ sortie([ShareLink.objects.filter(facture_id=${d.contestee}).count(), FactureActi
     // Écran : la ligne contestée n'offre plus « Relancer par WhatsApp » (entrée désactivée, motif en infobulle).
     const menuDe = async (id) => {
       await page.goto('/ventes/factures')
-      await page.getByPlaceholder('Référence, client').fill(m)
+      await page.getByPlaceholder('Référence ou client').fill(m)
       const ligne = page.locator(`#facture-row-${id}`).first()
       await expect(ligne).toBeVisible({ timeout: 60_000 })
       await ligne.getByTitle("Plus d'actions").click()

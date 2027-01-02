@@ -417,9 +417,10 @@
      not just leads): every mobile row was a hardcoded #fff card stuck on a
      dark surface. Re-based on --card/--border — same look in light, real
      card surface in dark. Blast radius is intentional per LB31 scope. */
-  .data-table thead { display: none; }
-  .data-table, .data-table tbody, .data-table tr { display: block; width: 100%; }
-  .data-table tr {
+  /* `.cartes-telephone` : même pliage pour un tableau partagé (reporting/Table) qui garde au bureau son propre habillage. */
+  :is(.data-table, .cartes-telephone) thead { display: none; }
+  :is(.data-table, .cartes-telephone), :is(.data-table, .cartes-telephone) tbody, :is(.data-table, .cartes-telephone) tr { display: block; width: 100%; }
+  :is(.data-table, .cartes-telephone) tr {
     background: var(--card);
     border: 1px solid var(--border);
     border-left: 3px solid var(--cat-navy);
@@ -433,7 +434,7 @@
      à la valeur confortable pour toute règle qui en dériverait sous ce
      point de rupture. */
   .data-table { --row-py: 0.625rem; }
-  .data-table td {
+  :is(.data-table, .cartes-telephone) td {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -442,7 +443,7 @@
     padding: 6px 0;
     text-align: right;
   }
-  .data-table td::before {
+  :is(.data-table, .cartes-telephone) td::before {
     content: attr(data-label);
     font-size: 0.66rem;
     font-weight: 800;
@@ -452,9 +453,9 @@
     text-align: left;
     flex-shrink: 0;
   }
-  .data-table td:not([data-label]) { justify-content: flex-start; text-align: left; }
-  .data-table td:not([data-label])::before { content: none; }
-  .data-table td.m-hide { display: none; }
+  :is(.data-table, .cartes-telephone) td:not([data-label]) { justify-content: flex-start; text-align: left; }
+  :is(.data-table, .cartes-telephone) td:not([data-label])::before { content: none; }
+  :is(.data-table, .cartes-telephone) td.m-hide { display: none; }
 
   /* ── Générateur : lignes de produits → cartes empilées ── */
   .lines-table-wrap { overflow: visible; }

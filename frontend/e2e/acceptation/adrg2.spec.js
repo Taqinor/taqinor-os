@@ -468,14 +468,15 @@ etape('PF4.4-ADRG18', ['ADRG18'], async ({ page, suivi, testInfo }) => {
     await expect(lb, `${nomRole} : brouillon listé`).toBeVisible({ timeout: 90_000 })
     await expect(lb.getByRole('button', { name: /Émettre/ }), `${nomRole} : Émettre`).toHaveCount(nomRole === 'Commercial' ? 1 : 0)
     if (nomRole === 'Viewer') {
-      await expect(lb.getByRole('button', { name: 'Éditer', exact: true }), 'Viewer : Éditer').toHaveCount(0)
-      await expect(lb.getByRole('button', { name: /^PDF$/ }), 'Viewer : PDF').toHaveCount(0)
+      await lb.getByTitle("Plus d'actions").click()
+      const menuBrouillon = await entreesMenu(s.p)
+      for (const re of [/Éditer/, /PDF/]) expect(menuBrouillon.some((x) => re.test(x)), `Viewer : ${re} ${J(menuBrouillon)}`).toBe(false)
     }
     // Émise à référence légale : menu « Actions ».
     await s.p.goto(`/ventes/factures?q=${encodeURIComponent(emise.reference)}`)
     const le = s.p.locator(`#facture-row-${emise.id}`)
     await expect(le, `${nomRole} : émise listée`).toBeVisible({ timeout: 90_000 })
-    await le.getByRole('button', { name: /Actions/ }).click()
+    await le.getByTitle("Plus d'actions").click()
     const menu = await entreesMenu(s.p)
     const a = (re) => menu.some((x) => re.test(x))
     if (nomRole === 'Admin Ventes') {
@@ -485,10 +486,10 @@ etape('PF4.4-ADRG18', ['ADRG18'], async ({ page, suivi, testInfo }) => {
       expect(a(/Marquer payée/), `Commercial : Marquer payée ${J(menu)}`).toBe(false)
       expect(a(/Note de débit/), `Commercial : Note de débit ${J(menu)}`).toBe(false)
     } else {
-      for (const re of [/WhatsApp/, /UBL/, /Note de débit/, /Marquer payée/, /Annuler la facture/, /Export DGI/, /Remettre en brouillon/]) {
+      for (const re of [/WhatsApp/, /UBL/, /Note de débit/, /Marquer payée/, /Annuler la facture/, /Export DGI/, /Remettre en brouillon/, /PDF/, /Créer un avoir/, /Payer en ligne/]) {
         expect(a(re), `Viewer : ${re} ${J(menu)}`).toBe(false)
       }
-      for (const nom of [/^PDF$/, /Encaisser/, /^Avoir$/, /Payer en ligne/]) {
+      for (const nom of [/PDF/, /Encaisser/]) {
         await expect(le.getByRole('button', { name: nom }), `Viewer : ${nom}`).toHaveCount(0)
       }
     }
@@ -505,7 +506,7 @@ etape('PF4.1-ADRG101', ['ADRG101'], async ({ page, suivi }) => {
   const ligne = page.locator(`#facture-row-${f.id}`)
   await expect(ligne, 'facture listée').toBeVisible({ timeout: 90_000 })
   // « WhatsApp » : le lien est généré (POST whatsapp/, trace au journal de la facture), aperçu refermé.
-  await ligne.getByRole('button', { name: /Actions/ }).click()
+  await ligne.getByTitle("Plus d'actions").click()
   const [wa] = await Promise.all([
     page.waitForResponse((x) => x.request().method() === 'POST' && new RegExp(`/ventes/factures/${f.id}/whatsapp/$`).test(new URL(x.url()).pathname), T),
     page.getByRole('menuitem', { name: /^WhatsApp$/ }).click(),
@@ -522,7 +523,7 @@ etape('PF4.1-ADRG101', ['ADRG101'], async ({ page, suivi }) => {
   }
   // « Remettre en brouillon » ⇒ 409 « Facture déjà envoyée au client », message affiché.
   suivi.attendre(new RegExp(`/ventes/factures/${f.id}/remettre-brouillon/`), 409)
-  await ligne.getByRole('button', { name: /Actions/ }).click()
+  await ligne.getByTitle("Plus d'actions").click()
   await page.getByRole('menuitem', { name: /Remettre en brouillon/ }).click()
   const [rb] = await Promise.all([
     page.waitForResponse((x) => x.request().method() === 'POST' && new RegExp(`/ventes/factures/${f.id}/remettre-brouillon/$`).test(new URL(x.url()).pathname), T),
