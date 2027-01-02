@@ -149,7 +149,7 @@ export default function AnnoncesPage() {
                   data-testid={`annonce-${a.id}`}
                   className={cible ? 'border-primary' : undefined}
                 >
-                  <CardContent className="pt-4">
+                  <CardContent className="pt-4 sm:pt-5">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       {a.epinglee && (
                         <Pin size={14} aria-label="Épinglée"

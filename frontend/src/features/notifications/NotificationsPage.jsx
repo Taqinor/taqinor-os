@@ -117,16 +117,16 @@ export default function NotificationsPage() {
             ['info', 'Pour information', compte.infos],
             ['terminees', 'Terminées', 0],
           ]} />
+          <Input type="search" className="nl-recherche" placeholder="Client ou numéro"
+                 aria-label="Chercher un client ou un numéro" value={saisie}
+                 onChange={(e) => setSaisie(e.target.value)} />
           {vue !== 'terminees' && (
             <label className="nb-filtre">
               <input type="checkbox" checked={nonLues} onChange={(e) => setNonLues(e.target.checked)} />
               Non lues seulement
             </label>
           )}
-          <Input type="search" className="nl-recherche" placeholder="Client ou numéro"
-                 aria-label="Chercher un client ou un numéro" value={saisie}
-                 onChange={(e) => setSaisie(e.target.value)} />
-          <Segmented className="nl-densite" aria-label="Densité de la liste" value={densite}
+          <Segmented size="sm" className="nl-densite" aria-label="Densité de la liste" value={densite}
                      options={[{ value: 'confort', label: 'Confort' }, { value: 'compact', label: 'Compact' }]}
                      onChange={(v) => { setDensite(v); garderDensite(v) }} />
         </div>

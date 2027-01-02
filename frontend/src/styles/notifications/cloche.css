@@ -135,7 +135,7 @@
 .nl-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; }
 .nl-filtres .nb-vues { margin: 0; }
 .nl-filtres .nb-vue { padding: 0 12px; white-space: nowrap; }
-.nl-recherche { flex: 1 1 180px; width: auto; min-height: 44px; }
+.nl-recherche { flex: 1 1 320px; width: auto; min-height: 44px; }
 .nl-suite { margin: 8px 14px; min-height: 44px; }
 .nl-clavier { margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); }
 .nb-tout-voir {
@@ -181,8 +181,11 @@
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
 }
 
-/* NT-56 — la liste compacte : une ligne de texte, et un pied serré à la souris.
+/* NT-56 — la liste compacte : une ligne de texte et, à la souris, une seule
+   rangée de gestes.
    Au doigt, chaque geste garde ses 44 px. */
+.nl-filtres .nb-filtre { padding: 0; }
+.nl-densite { margin-left: auto; }
 .nl-densite button { min-height: 40px; }
 .nl-compact .nb-ligne { padding-top: 4px; padding-bottom: 0; }
 .nl-compact .nb-ligne-avatar { width: 28px; height: 28px; font-size: 0.7rem; }
@@ -194,6 +197,9 @@
   .nl-compact .nb-gestes { padding-left: 0; }
 }
 @media (min-width: 769px) and (pointer: fine) {
+  .nl-compact .nb-ligne { display: flex; flex-wrap: wrap; align-items: center; padding-bottom: 4px; }
+  .nl-compact .nb-gestes { padding-top: 0; }
+  .nl-compact .nb-gestes + .nb-ligne-pied { margin-left: auto; padding-left: 8px; }
   .nl-compact .nb-geste { min-height: 32px; }
   .nl-compact .nb-ligne-geste { min-height: 28px; }
 }
