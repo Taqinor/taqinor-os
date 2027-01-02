@@ -35,7 +35,7 @@ describe('SecuriteCompteSection', () => {
   it('TR-66 — activer : le code d’abord, puis les codes de secours jusqu’à « C’est noté »', async () => {
     montrer()
     apiMock.post.mockResolvedValueOnce({ data: { secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x', qr_svg: '' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Activer la double authentification' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Activer la double vérification' }))
     const code = await screen.findByLabelText(/Tapez le code à 6 chiffres/)
     expect(screen.getByRole('link', { name: 'Ouvrir mon application' })).toHaveAttribute('href', 'otpauth://totp/x')
     expect(screen.getByText('JBSWY3DP')).toBeInTheDocument()

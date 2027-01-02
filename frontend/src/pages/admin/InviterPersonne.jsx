@@ -12,6 +12,7 @@ import { frenchError } from '../../lib/frenchError'
 import { formatDate } from '../../lib/format'
 import { phraseDuRole, rolePlusLimite } from './droitsParDomaine'
 import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 /* TR-26 — boîtes lues à plusieurs : chacun pourrait y prendre le lien. */
 const COMMUNES = new Set([
@@ -175,7 +176,7 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
             <SelectContent>
               {roles.map((r) => (
                 <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur)}>
-                  {r.nom}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
+                  {nomDuRole(r.nom)}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
                 </SelectItem>
               ))}
             </SelectContent>

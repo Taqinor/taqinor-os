@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react'
 import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui'
 import { comparerRoles } from './comparerDroits'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 function Choix({ id, label, valeur, roles, onChange }) {
   return (
@@ -9,7 +10,7 @@ function Choix({ id, label, valeur, roles, onChange }) {
       <Select value={valeur ? String(valeur) : undefined} onValueChange={(v) => onChange(Number(v))}>
         <SelectTrigger id={id}><SelectValue placeholder="Choisir un rôle" /></SelectTrigger>
         <SelectContent>
-          {roles.map((r) => <SelectItem key={r.id} value={String(r.id)}>{r.nom}</SelectItem>)}
+          {roles.map((r) => <SelectItem key={r.id} value={String(r.id)}>{nomDuRole(r.nom)}</SelectItem>)}
         </SelectContent>
       </Select>
     </div>
@@ -19,7 +20,7 @@ function Choix({ id, label, valeur, roles, onChange }) {
 function Cote({ role, mot, seuls }) {
   return (
     <td className="block px-1 py-1 align-top text-sm text-foreground sm:table-cell sm:px-3 sm:py-3">
-      <span className="text-xs text-muted-foreground sm:hidden">{role.nom} : </span>
+      <span className="text-xs text-muted-foreground sm:hidden">{nomDuRole(role.nom)} : </span>
       <span className="font-medium">{mot}</span>
       {seuls.length > 0 && <span className="block">En plus : {seuls.join(', ')}</span>}
     </td>
@@ -33,11 +34,11 @@ function Tableau({ gauche, droite }) {
     <>
       {pareils ? <p className="text-sm text-foreground">Ces deux rôles donnent exactement les mêmes droits.</p> : (
         <table className="w-full table-fixed border-collapse text-left">
-          <caption className="sr-only">Seulement ce qui diffère entre {gauche.nom} et {droite.nom}</caption>
+          <caption className="sr-only">Seulement ce qui diffère entre {nomDuRole(gauche.nom)} et {nomDuRole(droite.nom)}</caption>
           <thead className="hidden sm:table-header-group">
             <tr className="border-b border-border text-sm">
               <th scope="col" className="w-1/4 px-1 py-2 font-medium text-muted-foreground">Seulement les différences</th>
-              {[gauche, droite].map((r) => <th key={r.id} scope="col" className="px-3 py-2 font-semibold">{r.nom}</th>)}
+              {[gauche, droite].map((r) => <th key={r.id} scope="col" className="px-3 py-2 font-semibold">{nomDuRole(r.nom)}</th>)}
             </tr>
           </thead>
           <tbody>

@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Button } from '../../ui'
 import { MotDePasse, DoubleAuthentification } from './SecuriteCompteSection'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 function Lien({ vers, titre, aide }) {
   return (
@@ -33,7 +34,7 @@ export default function MonCompte() {
         </Button>
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Mon compte</h2>
-          <p className="truncate text-xs text-muted-foreground">{[nom, role].filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-xs text-muted-foreground">{[nom, nomDuRole(role)].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
 

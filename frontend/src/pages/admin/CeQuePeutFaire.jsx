@@ -1,6 +1,7 @@
 import DroitsDuRole from './DroitsDuRole'
 import { PERMISSION_GROUPS } from './droitsParDomaine'
 import { Resume } from './RoleEnClair'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 /** TR-62 — ce qu'un compte peut faire, et d'où cela vient. Chercher un droit répond oui ou non. */
 export default function CeQuePeutFaire({ permissions = [], roleNom, moi = false }) {
@@ -17,7 +18,7 @@ export default function CeQuePeutFaire({ permissions = [], roleNom, moi = false 
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-foreground">
-        {roleNom ? <>Tout vient du rôle <strong>{roleNom}</strong>. Un droit noté « non » n&apos;y est pas coché.</>
+        {roleNom ? <>Tout vient du rôle <strong>{nomDuRole(roleNom)}</strong>. Un droit noté « non » n&apos;y est pas coché.</>
           : 'Ce compte a tous les droits de la société.'}
       </p>
       <Resume permissions={permissions} />

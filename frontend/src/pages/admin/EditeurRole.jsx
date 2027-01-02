@@ -14,6 +14,7 @@ import DroitsDuRole from './DroitsDuRole'
 import EcartDeDroits from './EcartDeDroits'
 import { PERMISSION_GROUPS, enListe, nomDuDroit } from './droitsParDomaine'
 import { rolePresqueIdentique } from './lectureRole'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 const memes = (a, b) => a.length === b.length && a.every((c) => b.includes(c))
 
@@ -35,8 +36,8 @@ function RoleVoisin({ voisin }) {
   return (
     <p role="status" className="rounded-lg border border-border bg-muted/50 p-3 text-sm text-foreground">
       {voisin.code === null
-        ? <>Le rôle « {voisin.role.nom} » donne exactement les mêmes droits.</>
-        : <>Presque le même que « {voisin.role.nom} » : un seul droit de {voisin.ajoute ? 'plus' : 'moins'}{nom ? ` (${nom})` : ''}.</>}
+        ? <>Le rôle « {nomDuRole(voisin.role.nom)} » donne exactement les mêmes droits.</>
+        : <>Presque le même que « {nomDuRole(voisin.role.nom)} » : un seul droit de {voisin.ajoute ? 'plus' : 'moins'}{nom ? ` (${nom})` : ''}.</>}
       {' '}Vous pouvez donner ce rôle au lieu d&apos;en créer un autre.
     </p>
   )
@@ -145,11 +146,11 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
     }
   }
 
-  const titre = role ? `Modifier : ${role.nom}` : 'Nouveau rôle'
+  const titre = role ? `Modifier : ${nomDuRole(role.nom)}` : 'Nouveau rôle'
   return (
     <Card className="p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{modele ? `${titre}, à partir de « ${modele.nom} »` : titre}</CardTitle>
+        <CardTitle>{modele ? `${titre}, à partir de « ${nomDuRole(modele.nom)} »` : titre}</CardTitle>
         {modifie && <Badge tone="warning">Modifié</Badge>}
       </div>
       <Form onSubmit={soumettre} className="gap-5">

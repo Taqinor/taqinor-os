@@ -4,6 +4,7 @@ import { cn } from '../../lib/cn'
 import DroitsDuRole from './DroitsDuRole'
 import { compteDesPorteurs } from './etatCompte'
 import { roleEnClair } from './lectureRole'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 function Liste({ titre, phrases, icone, teinte, fond }) {
   const Icone = icone
@@ -48,7 +49,7 @@ export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCop
       </button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-xl font-semibold tracking-tight">{role.nom}</h2>
+          <h2 className="font-display text-xl font-semibold tracking-tight">{nomDuRole(role.nom)}</h2>
           <div className="mt-1 text-sm">
             {role.users_count > 0 ? (
               <button type="button" onClick={onPorteurs}

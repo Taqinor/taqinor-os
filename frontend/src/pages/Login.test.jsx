@@ -221,7 +221,7 @@ describe('Login — refus de connexion', () => {
   it('le code demandé n’est pas une erreur ; un code faux en est une', async () => {
     renderLogin()
     essayer({ response: { status: 401, data: { otp_required: true } } })
-    const code = await screen.findByLabelText('Code de double authentification')
+    const code = await screen.findByLabelText('Code de double vérification')
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
     api.post.mockRejectedValueOnce({ response: { status: 401, data: { otp_required: true } } })
     fireEvent.change(code, { target: { value: '000000' } })
@@ -237,7 +237,7 @@ describe('Login — refus de connexion', () => {
     const envoyer = (code) => {
       api.post.mockClear()
       api.post.mockRejectedValueOnce(refus)
-      fireEvent.change(screen.getByLabelText('Code de double authentification'), { target: { value: code } })
+      fireEvent.change(screen.getByLabelText('Code de double vérification'), { target: { value: code } })
       fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
       return api.post.mock.calls[0][1]
     }

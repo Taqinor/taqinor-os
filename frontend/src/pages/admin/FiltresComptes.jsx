@@ -1,4 +1,5 @@
 import { PERMISSION_GROUPS } from './droitsParDomaine'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 /* TR-34 — « qui voit les prix d'achat ? » : filtrer la liste par rôle ou par droit, en mots. */
 
@@ -17,7 +18,7 @@ function FiltresComptes({ roles, filtre, onChange }) {
       <select aria-label="Filtrer par rôle" className={CHAMP} value={filtre.role}
         onChange={(e) => onChange({ ...filtre, role: e.target.value })}>
         <option value="">Tous les rôles</option>
-        {roles.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
+        {roles.map((r) => <option key={r.id} value={r.id}>{nomDuRole(r.nom)}</option>)}
       </select>
       <select aria-label="Filtrer par droit" className={CHAMP} value={filtre.droit}
         onChange={(e) => onChange({ ...filtre, droit: e.target.value })}>

@@ -174,7 +174,7 @@ export default function Login() {
         {/* N96 — affiché uniquement si le serveur l'exige. */}
         {otpRequired && (
           <div className="cnx-champ">
-            <label htmlFor="login-code">Code de double authentification</label>
+            <label htmlFor="login-code">Code de double vérification</label>
             <div className="cnx-saisie">
               <input id="login-code" type="text" value={otp} required autoFocus
                      inputMode="numeric" autoComplete="one-time-code" placeholder="123456"

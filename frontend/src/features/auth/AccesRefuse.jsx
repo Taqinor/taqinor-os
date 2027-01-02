@@ -6,6 +6,7 @@ import api from '../../api/axios'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { nomDuDroit } from '../../pages/admin/droitsParDomaine'
 import { Button, Card } from '../../ui'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 /** TR-59 — la page d'un refus : le droit qui manque, qui peut l'ouvrir, et un retour.
  *  `?droit=<code>` vient de la garde de la route ; sans lui, la page tient au niveau du compte. */
@@ -29,7 +30,7 @@ export default function AccesRefuse() {
       <ShieldAlert className="size-8 text-muted-foreground" aria-hidden="true" />
       <h1 className="font-display text-xl font-semibold tracking-tight">Cette page n&apos;est pas ouverte à votre rôle</h1>
       <div className="flex flex-col gap-2 text-sm text-foreground">
-        {role && <p>Votre rôle est <strong>{role}</strong>.</p>}
+        {role && <p>Votre rôle est <strong>{nomDuRole(role)}</strong>.</p>}
         <p>
           {droit ? <>Il vous manque le droit <strong>{droit}</strong>.</> : 'Cette page est réservée aux responsables et aux administrateurs.'}
         </p>

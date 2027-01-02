@@ -30,7 +30,7 @@ class SecurityPostureTests(TenantAPITestCase):
         high = security_posture(self.company)
         self.assertTrue(high['sso_configured'])
         self.assertGreater(high['score'], low['score'])
-        self.assertNotIn('SSO non configuré', high['items_faibles'])
+        self.assertNotIn("Connexion par l'entreprise (SSO) non réglée", high['items_faibles'])
 
     def test_mfa_percentage(self):
         # Un utilisateur MFA sur deux → 50 %.

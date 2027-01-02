@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 function Liste({ titre, personnes }) {
   if (personnes.length === 0) return null
@@ -24,7 +25,7 @@ function Liste({ titre, personnes }) {
 export default function PorteursDuRole({ role, onFermer }) {
   const personnes = role.users ?? []
   return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }} title={`Rôle « ${role.nom} »`} className="max-w-md">
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }} title={`Rôle « ${nomDuRole(role.nom)} »`} className="max-w-md">
       <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
         <Liste titre="Actifs" personnes={personnes.filter((u) => u.actif !== false)} />
         <Liste titre="Inactifs" personnes={personnes.filter((u) => u.actif === false)} />

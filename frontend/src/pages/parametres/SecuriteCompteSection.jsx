@@ -184,7 +184,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
   return (
     <CarteSection>
         <SectionTitle
-          label={sobre ? 'Double vérification' : 'Double authentification (2FA)'}
+          label={sobre ? 'Double vérification' : 'Double vérification'}
           icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>}
         />
         {sobre ? (
@@ -212,10 +212,10 @@ export function DoubleAuthentification({ sobre = false, children }) {
           <div className="mb-4 flex items-center gap-2 text-sm">
             {enabled ? (
               <><ShieldCheck className="size-4 text-emerald-600" />
-                <span>Double authentification <strong>activée</strong>.</span></>
+                <span>Double vérification <strong>activée</strong>.</span></>
             ) : (
               <><ShieldAlert className="size-4 text-amber-600" />
-                <span>Double authentification désactivée.</span></>
+                <span>Double vérification désactivée.</span></>
             )}
           </div>
         )}
@@ -226,7 +226,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
         {!enabled && !setup && !recovery && (
           <Button type="button" variant={sobre ? 'outline' : 'default'}
                   onClick={startSetup} loading={busy} disabled={busy}>
-            {sobre ? 'Activer' : 'Activer la double authentification'}
+            {sobre ? 'Activer' : 'Activer la double vérification'}
           </Button>
         )}
 
@@ -245,19 +245,19 @@ export function DoubleAuthentification({ sobre = false, children }) {
               </p>
             )}
             <p className="mb-2 text-[11.5px] text-muted-foreground">
-              Pour désactiver la double authentification, fournissez un code de
+              Pour désactiver la double vérification, fournissez un code de
               votre application (ou votre mot de passe).
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <div className="mb-1 text-[11px] text-muted-foreground">{sobre ? 'Code à 6 chiffres' : 'Code 2FA'}</div>
+                <div className="mb-1 text-[11px] text-muted-foreground">Code à 6 chiffres</div>
                 <Input
                   value={disableCode}
                   onChange={e => setDisableCode(e.target.value)}
                   placeholder="123456"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  aria-label={sobre ? 'Code à 6 chiffres' : 'Code 2FA'}
+                  aria-label="Code à 6 chiffres"
                   className="w-32 font-mono"
                 />
               </div>

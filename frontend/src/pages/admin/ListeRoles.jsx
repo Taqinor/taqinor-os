@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '../../lib/cn'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 const actifs = (r) => (r.users ?? []).filter((u) => u.actif !== false)
 
@@ -13,7 +14,7 @@ function Ligne({ role, choisi, onChoisir }) {
           'flex min-h-14 w-full items-center gap-2 rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           choisi ? 'lg:bg-muted' : 'hover:bg-muted/50')}>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-foreground">{role.nom}</span>
+          <span className="block text-sm font-medium text-foreground">{nomDuRole(role.nom)}</span>
           {noms.length > 0 && <span className="block truncate text-xs text-muted-foreground">{noms.join(', ')}</span>}
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

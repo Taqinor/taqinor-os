@@ -14,6 +14,7 @@ import { toast } from '../../ui/confirm'
 import { enListe } from './droitsParDomaine'
 import EcartDeDroits from './EcartDeDroits'
 import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 const nomDe = (u) => u.nom ?? u.username
 const nombre = (r) => r.permissions?.length ?? 0
@@ -39,7 +40,7 @@ function SansPersonne({ role, onFermer, onSupprime }) {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Supprimer ce rôle ?</AlertDialogTitle>
-          <AlertDialogDescription>Le rôle « {role.nom} » sera définitivement supprimé.</AlertDialogDescription>
+          <AlertDialogDescription>Le rôle « {nomDuRole(role.nom)} » sera définitivement supprimé.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Annuler</AlertDialogCancel>
@@ -71,7 +72,7 @@ function AvecPersonnes({ role, roles, onFermer, onSupprime }) {
     setRestants(failed.map((f) => f.item))
     if (failed.length > 0) {
       setErreur(`N'ont pas changé de rôle : ${enListe(failed.map((f) => nomDe(f.item)))}. `
-        + `${frenchError(failed[0].error, 'Réessayez.')} Le rôle « ${role.nom} » reste en place.`)
+        + `${frenchError(failed[0].error, 'Réessayez.')} Le rôle « ${nomDuRole(role.nom)} » reste en place.`)
       setEnvoi(false)
       return
     }
@@ -79,14 +80,14 @@ function AvecPersonnes({ role, roles, onFermer, onSupprime }) {
       await rolesApi.deleteRole(role.id)
       await onSupprime()
     } catch (err) {
-      setErreur(frenchError(err, `Ces personnes ont changé de rôle, mais « ${role.nom} » n'a pas pu être supprimé.`))
+      setErreur(frenchError(err, `Ces personnes ont changé de rôle, mais « ${nomDuRole(role.nom)} » n'a pas pu être supprimé.`))
       setEnvoi(false)
     }
   }
 
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o && !envoi) onFermer() }}
-      title={`Supprimer le rôle « ${role.nom} »`} className="max-w-lg">
+      title={`Supprimer le rôle « ${nomDuRole(role.nom)} »`} className="max-w-lg">
       <div className="flex flex-col gap-4">
         {restants.length > 0 && (
           <p className="text-sm text-foreground">
@@ -100,7 +101,7 @@ function AvecPersonnes({ role, roles, onFermer, onSupprime }) {
             <SelectContent>
               {choix.map((r) => (
                 <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur)}>
-                  {r.nom}{nombre(r) > nombre(role) && ' (plus large)'}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
+                  {nomDuRole(r.nom)}{nombre(r) > nombre(role) && ' (plus large)'}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
                 </SelectItem>
               ))}
             </SelectContent>
