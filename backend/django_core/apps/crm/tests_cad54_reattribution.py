@@ -204,7 +204,7 @@ class NotificationDesTouchesHeriteesTests(_Base):
         self._touche(lead)
         reattribuer_lead(lead, self.acteur, self.nouveau)
         corps = ' '.join(n.body or '' for n in self._notifs(self.nouveau))
-        self.assertIn('1 relance déjà programmée', corps)
+        self.assertIn('1 relance(s) déjà programmée(s)', corps)
         self.assertIn('Appel de suivi', corps)
 
     def test_sans_touche_ouverte_aucune_notification_de_plus(self):
