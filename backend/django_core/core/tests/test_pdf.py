@@ -29,7 +29,7 @@ def _fake_weasyprint(captured=None):
     fake_module = types.ModuleType('weasyprint')
 
     class _FakeHTML:
-        def __init__(self, string=None):
+        def __init__(self, string=None, url_fetcher=None):
             if captured is not None:
                 captured.append(string)
 
