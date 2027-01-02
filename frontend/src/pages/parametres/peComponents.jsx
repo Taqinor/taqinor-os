@@ -2,7 +2,7 @@
 // Restylées sur le système de design (@/ui — Groupe G) tout en conservant
 // EXACTEMENT le même rendu fonctionnel, les mêmes libellés et le même
 // comportement (J48). Aucun réglage, aucun appel API n'est ajouté ni retiré.
-import { useEffect, useRef, useState } from 'react'
+import { Children, useContext, useEffect, useRef, useState } from 'react'
 import { Trash2, Pencil, Plus, X, ImageOff, UploadCloud } from 'lucide-react'
 import {
   Card, CardContent, Label, Input, Button, IconButton, Spinner, EmptyState,
@@ -12,6 +12,7 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 import { PhraseLectureSeule } from './SectionEnregistrement'
+import { ValeursAvant } from './valeursAvant'
 
 // ── SVG helper ────────────────────────────────────────────────────────────────
 // Conservé : les icônes de titre de section sont passées en tracés SVG bruts
@@ -97,12 +98,24 @@ export function ChargementErreur({ loading, error }) {
   )
 }
 
+// Sous un champ changé et pas encore enregistré : ce qu'il valait.
+function ModifieAvant({ champ }) {
+  const avant = useContext(ValeursAvant)?.[champ]
+  if (!champ || avant === undefined) return null
+  return (
+    <p data-testid={`modifie-${champ}`} className="truncate text-[11px] font-medium text-foreground">
+      Modifié{avant !== null && `, avant : ${avant}`}
+    </p>
+  )
+}
+
 // TP-26 — `aide` : l'explication SOUS le champ, pour garder un libellé court.
 export function Field({ label, required, htmlFor, aide, children }) {
   return (
     <div className="flex flex-col gap-1.5">
       {label && <Label htmlFor={htmlFor} required={required}>{label}</Label>}
       {children}
+      <ModifieAvant champ={Children.toArray(children).find(c => c?.props?.name)?.props.name} />
       {aide && <p className="text-[11px] text-muted-foreground">{aide}</p>}
     </div>
   )

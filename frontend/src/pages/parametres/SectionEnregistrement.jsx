@@ -55,16 +55,45 @@ export function BarreEnregistrement({ children }) {
   )
 }
 
+const COURT = 40
+const phraseDe = ({ nom, avant, apres }) => (
+  avant === null || apres === null || avant.length > COURT || apres.length > COURT
+    ? nom : `${nom} : de ${avant} à ${apres}`)
+
+/* Ce qui n'est pas encore enregistré, en mots : combien de changements, et le
+   premier que l'écran sait nommer (`listerChangements`). */
+export function ResumeChangements({ changements = [] }) {
+  const n = changements.length
+  if (!n) return null
+  const nomme = changements.find(c => c.nom)
+  return (
+    <div data-testid="resume-changements" className="min-w-0 flex-1 basis-52 text-sm">
+      <p className="font-medium text-foreground">
+        {n === 1 ? '1 changement pas encore enregistré' : `${n} changements pas encore enregistrés`}
+      </p>
+      {nomme && (
+        <p className="truncate text-xs text-muted-foreground">
+          {phraseDe(nomme)}{n > 1 && `, et ${n - 1} autre${n > 2 ? 's' : ''}`}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /* TP-38 — pas de bouton tant que rien n'a changé (`modifie`).
    Après un succès le bouton lui-même dit « Enregistré ! » (pas de second
    message) ; après un échec la phrase paraît à côté de lui. */
-export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false, modifie = true, portee }) {
+export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false, modifie = true, portee, changements, onAnnuler }) {
   if (lectureSeule) return <PhraseLectureSeule />
   const saved = Boolean(resultat?.ok)
   return (
     <>
       {(modifie || saving || resultat) && (
         <BarreEnregistrement>
+          {modifie && <ResumeChangements changements={changements} />}
+          {modifie && onAnnuler && (
+            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onAnnuler}>Annuler</Button>
+          )}
           <Button type="button" size="sm" onClick={save} loading={saving}
             disabled={saving || desactive} variant={saved ? 'success' : 'default'}>
             {saved

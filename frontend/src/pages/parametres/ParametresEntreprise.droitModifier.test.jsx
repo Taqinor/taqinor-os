@@ -71,14 +71,10 @@ describe("CCAT101 — ?onglet=<clé> ouvre l'onglet demandé", () => {
     await waitFor(() => expect(screen.getByTestId('prestations-ci')).toBeInTheDocument())
   })
 
-  it('onglet inconnu ou absent : retombe sur Société', async () => {
-    const { container, unmount } = rendreParametresEntreprise({ role: 'admin', permissions: [] }, '/parametres?onglet=nimporte')
-    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
-    expect(screen.queryByTestId('prestations-ci')).toBeNull()
-    unmount()
-    const autre = rendreParametresEntreprise({ role: 'admin', permissions: [] })
-    await waitFor(() => expect(autre.container.querySelector('input[name="nom"]')).not.toBeNull())
-    expect(screen.queryByTestId('prestations-ci')).toBeNull()
+  it.each(['/parametres?onglet=nimporte', '/parametres'])('%s : ouvre l’accueil des réglages', async (adresse) => {
+    const { container } = rendreParametresEntreprise({ role: 'admin', permissions: [] }, adresse)
+    expect(await screen.findByRole('heading', { name: 'Quel réglage cherchez-vous ?' })).toBeInTheDocument()
+    expect(container.querySelector('input[name="nom"]')).toBeNull()
   })
 })
 
@@ -118,7 +114,7 @@ describe("TP-19 — l'adresse suit la section choisie", () => {
   // TP-21 — au bureau, la page était restée défilée au niveau du lien cliqué.
   it('choisir une section remonte en haut de la page', async () => {
     rendreParametresAvecRouteur()
-    const titre = await screen.findByRole('heading', { level: 2, name: /Paramètres/ })
+    const titre = await screen.findByRole('heading', { level: 2, name: 'Société & identité' })
     const vises = []
     window.HTMLElement.prototype.scrollIntoView = function defile(o) { vises.push([this, o]) }
     choisir('Devis & Factures')
@@ -152,7 +148,7 @@ describe('TP-28 — « Il reste à régler » sur la page', () => {
     ['la lecture seule', { role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'] }, 0],
   ])('avec %s', async (_nom, compte, lectures) => {
     parametresApi.getResteARegler.mockClear()
-    rendreParametresEntreprise(compte, '/parametres?onglet=societe')
+    rendreParametresEntreprise(compte, '/parametres')
     await screen.findByRole('navigation', { name: 'Sections des paramètres' })
     expect(parametresApi.getResteARegler).toHaveBeenCalledTimes(lectures)
   })

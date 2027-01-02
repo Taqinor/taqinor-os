@@ -7,7 +7,7 @@
 // Contrat : les clés d'onglets ne changent pas ; `onSelect(key)` reçoit la même
 // clé que celle passée jusqu'ici à setTab, donc le rendu du formulaire est
 // identique. `groupTabs()` garantit qu'aucun onglet ne disparaît (fallback
-// « Général »).
+// « Société »).
 //
 // TP-02 — sous `md` (téléphone) la liste est derrière un bouton : le contenu
 // passe d'abord, le choix (onglet ou résultat de recherche) la referme et rend
@@ -34,9 +34,11 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
     <div className="flex flex-col gap-4">
       {groups.map(group => (
         <div key={group.key} data-famille={group.key}>
-          <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {group.label}
-          </h3>
+          {group.label && (
+            <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {group.label}
+            </h3>
+          )}
           <ul className="flex flex-col gap-0.5">
             {group.tabs.map(t => {
               const active = t.key === activeTab
@@ -49,7 +51,7 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
               // TP-25 — `to` : une page à route propre, ouverte par son adresse.
               if (t.to) {
                 return (
-                  <li key={t.key}><Link to={t.to} className={classes}>{t.label}</Link></li>
+                  <li key={t.key}><Link to={t.to} aria-current={active ? 'page' : undefined} className={classes}>{t.label}</Link></li>
                 )
               }
               return (

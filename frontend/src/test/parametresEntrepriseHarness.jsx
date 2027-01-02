@@ -82,7 +82,7 @@ function creerStore(auth) {
   })
 }
 
-export function rendreParametresEntreprise(auth = { role: 'admin', permissions: [] }, route = '/') {
+export function rendreParametresEntreprise(auth = { role: 'admin', permissions: [] }, route = '/?onglet=societe') {
   return render(
     <Provider store={creerStore(auth)}><MemoryRouter initialEntries={[route]}><ParametresEntreprise /></MemoryRouter></Provider>,
   )
@@ -90,7 +90,7 @@ export function rendreParametresEntreprise(auth = { role: 'admin', permissions: 
 
 // TP-19 — même écran derrière un routeur « data » (comme en production) : la
 // garde de navigation y est active et le test pilote Retour / Avancer.
-export function rendreParametresAvecRouteur(route = '/parametres') {
+export function rendreParametresAvecRouteur(route = '/parametres?onglet=societe') {
   const router = createMemoryRouter([
     { path: '/parametres', element: <ParametresEntreprise /> },
     { path: '/ailleurs', element: <p>Autre page</p> },

@@ -67,8 +67,8 @@ test('groupTabs conserve tous les onglets, en ordre de SETTINGS_GROUPS, sans en 
   // filtre par famille + retire les familles vides.
   assert.match(CONST, /SETTINGS_GROUPS\s*\n?\s*\.map\(g => \(\{/)
   assert.match(CONST, /\.filter\(g => g\.tabs\.length > 0\)/)
-  // un onglet sans group connu retombe dans « general » (jamais perdu).
-  assert.match(CONST, /const fallback = 'general'/)
+  // un onglet sans group connu retombe dans « societe » (jamais perdu).
+  assert.match(CONST, /const fallback = 'societe'/)
 })
 
 test('searchSettings et son index restent intacts (la recherche saute au bon endroit)', () => {
@@ -89,7 +89,7 @@ test('la page rend SettingsSidebar et n\'utilise plus TabsList plat', () => {
 
 test('la recherche est passée en tête de la sidebar via searchSlot', () => {
   assert.match(PAGE, /const searchBlock = \(/)
-  assert.match(PAGE, /searchSlot=\{searchBlock\}/)
+  assert.match(PAGE, /searchSlot=\{accueil \? null : searchBlock\}/)
   // le champ de recherche lui-même est inchangé (même aria-label / onChange).
   assert.match(PAGE, /aria-label="Rechercher un réglage"/)
   assert.match(PAGE, /onChange=\{e => setSearch\(e\.target\.value\)\}/)

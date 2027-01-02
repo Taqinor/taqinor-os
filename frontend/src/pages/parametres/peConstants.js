@@ -78,12 +78,13 @@ export const MODE_LABELS = { residentiel: 'Résidentiel', agricole: 'Agricole', 
 // L'ORDRE de cette liste = l'ordre des sections dans la sidebar. D-PP-37 : la
 // liste reste visible à gauche et aucune famille fourre-tout (pas d'« Avancé »).
 export const SETTINGS_GROUPS = [
-  { key: 'general',        label: 'Général' },
-  { key: 'ventes',         label: 'Ventes & Devis' },
-  { key: 'terrain',        label: 'Terrain & Stock' },
-  { key: 'equipe',         label: 'Équipe & Sécurité' },
-  { key: 'automatisation', label: 'Automatisation' },
-  { key: 'connexions',     label: 'Données & connexions' },
+  { key: 'societe',   label: 'Société' },
+  { key: 'devis',     label: 'Devis et prix' },
+  { key: 'clients',   label: 'Clients et relances' },
+  { key: 'chantiers', label: 'Chantiers et stock' },
+  { key: 'messages',  label: 'Messages aux clients' },
+  { key: 'equipe',    label: 'Équipe et droits' },
+  { key: 'connexions', label: 'Applications et connexions' },
 ]
 
 // ── Onglets de la page Paramètres (D1) ─────────────────────────────────────────
@@ -91,30 +92,30 @@ export const SETTINGS_GROUPS = [
 // clés (`key`) sont INCHANGÉES (VX35 : aucune renommée) ; seul le champ `group`
 // est ajouté pour ranger chaque onglet dans une famille de `SETTINGS_GROUPS`.
 export const TABS = [
-  { key: 'onboarding', label: 'Prise en main',            group: 'general' },
-  { key: 'societe',    label: 'Société & identité',       group: 'general' },
-  { key: 'leads',      label: 'Leads',                    group: 'ventes' },
-  { key: 'clients',    label: 'Clients',                  group: 'ventes' },
-  { key: 'devis',      label: 'Devis & Factures',         group: 'ventes' },
-  { key: 'documents',  label: 'Modèles de documents',     group: 'ventes' },
-  { key: 'tarification', label: 'Tarification & ROI',     group: 'ventes' },
-  { key: 'stock',      label: 'Stock',                    group: 'terrain' },
+  { key: 'onboarding', label: 'Prise en main',            group: 'societe' },
+  { key: 'societe',    label: 'Société & identité',       group: 'societe' },
+  { key: 'leads',      label: 'Leads',                    group: 'clients' },
+  { key: 'clients',    label: 'Clients',                  group: 'clients' },
+  { key: 'devis',      label: 'Devis & Factures',         group: 'devis' },
+  { key: 'documents',  label: 'Modèles de documents',     group: 'devis' },
+  { key: 'tarification', label: 'Tarification & ROI',     group: 'devis' },
+  { key: 'stock',      label: 'Stock',                    group: 'chantiers' },
   { key: 'donnees',    label: 'Données',                  group: 'connexions' },
-  { key: 'statuts',    label: 'Statuts',                  group: 'automatisation' },
-  { key: 'monitoring', label: 'Supervision',              group: 'terrain' },
-  { key: 'checklists', label: 'Checklists',               group: 'terrain' },
-  { key: 'etapes_chantier', label: 'Étapes chantier',     group: 'terrain' },
-  { key: 'kits',       label: "Kits d'outillage",         group: 'terrain' },
-  { key: 'shotlist',   label: 'Documentation terrain',    group: 'terrain' },
-  { key: 'automatisations', label: 'Automatisations',     group: 'automatisation' },
-  { key: 'notifications', label: 'Notifications',         group: 'automatisation' },
-  { key: 'securite',   label: 'Sécurité & terrain',       group: 'equipe' },
+  { key: 'statuts',    label: 'Statuts',                  group: 'chantiers' },
+  { key: 'monitoring', label: 'Supervision',              group: 'chantiers' },
+  { key: 'checklists', label: 'Checklists',               group: 'chantiers' },
+  { key: 'etapes_chantier', label: 'Étapes chantier',     group: 'chantiers' },
+  { key: 'kits',       label: "Kits d'outillage",         group: 'chantiers' },
+  { key: 'shotlist',   label: 'Documentation terrain',    group: 'chantiers' },
+  { key: 'automatisations', label: 'Automatisations',     group: 'connexions' },
+  { key: 'notifications', label: 'Notifications',         group: 'equipe' },
+  { key: 'securite',   label: 'Sécurité & terrain',       group: 'chantiers' },
   { key: 'equipe',     label: 'Équipe & rôles',           group: 'equipe' },
-  { key: 'messages',   label: 'Messages & relances',      group: 'ventes' },
-  { key: 'envois',     label: 'Ce que vos clients reçoivent', group: 'automatisation' },
-  { key: 'email',      label: 'Email',                    group: 'automatisation' },
+  { key: 'messages',   label: 'Messages & relances',      group: 'messages' },
+  { key: 'envois',     label: 'Ce que vos clients reçoivent', group: 'messages' },
+  { key: 'email',      label: 'Email',                    group: 'messages' },
   { key: 'api',        label: 'API & Webhooks',           group: 'connexions' },
-  { key: 'avance',     label: 'Calculs, chantiers et champs', group: 'general' },
+  { key: 'avance',     label: 'Calculs, chantiers et champs', group: 'chantiers' },
 ]
 
 // N96 — onglet « Sécurité du compte » (double authentification 2FA, opt-in).
@@ -123,36 +124,36 @@ export const TABS = [
 const SECURITE_COMPTE_TAB = { key: 'securite_compte', label: 'Sécurité du compte', group: 'equipe' }
 // N94 — onglet « Traductions » (surcharges d'interface par langue, sans code).
 // Ajouté localement, même logique que l'onglet N96 (hors peConstants.TABS).
-const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'general' }
+const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'societe' }
 // NTI18N28 — rapport de couverture i18n (lecture seule), à côté de « Traductions ».
-const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'general' }
+const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'societe' }
 // XPLT23 — onglet « Confidentialité » (registre CNDP + demandes de personnes
 // concernées). Ajouté localement, même logique que N96/N94.
 const CONFIDENTIALITE_TAB = { key: 'confidentialite', label: 'Confidentialité', group: 'equipe' }
 // ODX5 — onglet « Applications » (catalogue de modules ODX3, admin-gated).
 // Ajouté localement, même logique que N96/N94/XPLT23.
-const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'general' }
+const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'connexions' }
 // WIR66 — onglet « Référentiels » (taux de TVA / conditions de paiement /
 // unités de mesure). Ajouté localement, même logique que N96/N94/XPLT23/ODX5.
-const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'ventes' }
+const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'devis' }
 // Catalogue « Réalisations » (08/09/2026) — installations réelles + page
 // publique, source de la preuve envoyée par la touche J4 du suivi après devis.
 // Rangé dans « Ventes & Devis » : c'est un argument commercial, pas un réglage
 // technique. Ajouté localement, même logique que N96/N94/XPLT23/ODX5/WIR66.
-const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'ventes' }
+const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'devis' }
 // WIR157 — l'onglet « Rétention (Discuter) » (politique de rétention chat +
 // historique des purges) est retiré (SOLMVP42, 2026-09-21) : `chat` est sorti
 // du MVP solaire (Groupe SOLMVP), `chat.RetentionPolicy` n'existe plus.
 // PACT117 — onglet « Modèles brandés » (core.BrandedTemplate FG393 : modèles
 // PDF/email/WhatsApp + aperçu serveur). Ajouté localement, même logique que
 // N96/N94/XPLT23/ODX5/WIR159/WIR66.
-const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'ventes' }
+const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'messages' }
 // PACT123 — onglet « Exports planifiés » (core.ScheduledExport FG383 : livraison
 // récurrente SFTP/S3, distincte de l'export manuel de l'onglet « Données »).
 const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'connexions' }
 // NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
 // démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
-const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
+const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'societe' }
 
 // Liste complète des onglets (partagés + ajouts ci-dessus) : ce que l'écran
 // propose, valide dans `?onglet=` (CCAT101) et ce que la recherche couvre.
@@ -195,6 +196,8 @@ export function saveModelForTab(tab) {
 // TP-25 — famille « État du système » : les pages qu'on ne fait que LIRE (aucun
 // enregistrement dedans), à leur adresse propre. `sections` : celles de la page
 // Paramètres rangées dans la même famille.
+// Accueil des Paramètres : l'écran ouvert sans `?onglet`, hors familles.
+export const ONGLET_ACCUEIL = { key: 'accueil', label: 'Chercher un réglage' }
 export const ETAT_SYSTEME = { key: 'etat_systeme', label: 'État du système', sections: ['i18n_couverture'] }
 export const PAGES_CONSULTATION = [
   { to: '/parametres/sauvegardes', label: 'Sauvegardes', terms: ['sauvegardes', 'restauration'] },
@@ -281,10 +284,10 @@ export const SETTINGS_SEARCH_INDEX = [
 
 // VX35 — regroupe une liste d'onglets par famille, dans l'ordre de
 // SETTINGS_GROUPS. Un onglet sans `group` (ou avec un group inconnu) tombe dans
-// « Général » — ainsi aucun onglet ne disparaît jamais de la sidebar. Renvoie
+// « Société » — ainsi aucun onglet ne disparaît jamais de la sidebar. Renvoie
 // uniquement les familles non vides, chacune avec ses onglets.
 export function groupTabs(tabs) {
-  const fallback = 'general'
+  const fallback = 'societe'
   const known = new Set(SETTINGS_GROUPS.map(g => g.key))
   return SETTINGS_GROUPS
     .map(g => ({

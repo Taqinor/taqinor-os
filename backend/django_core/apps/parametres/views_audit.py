@@ -20,7 +20,7 @@ from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole,
 )
 from .journal_lisible import (
-    FAMILLES, filtre_onglet, nom_section, sections_de_famille,
+    FAMILLES, filtre_famille, filtre_onglet, nom_section,
 )
 from .models import SettingsAuditLog
 from .selectors import derniere_modification_par_onglet
@@ -140,13 +140,8 @@ def settings_audit_log(request):
             status=status.HTTP_400_BAD_REQUEST)
     company = request.user.company if request.user.company_id else None
     qs = SettingsAuditLog.objects.filter(company=company)
-    if famille == 'avance':
-        # « Avancé » reçoit aussi toute section encore inconnue.
-        qs = qs.exclude(section__in=[
-            s for f in FAMILLES if f != 'avance'
-            for s in sections_de_famille(f)])
-    elif famille:
-        qs = qs.filter(section__in=sections_de_famille(famille))
+    if famille:
+        qs = qs.filter(filtre_famille(famille))
     section = request.GET.get('section')
     if section:
         qs = qs.filter(section=section)

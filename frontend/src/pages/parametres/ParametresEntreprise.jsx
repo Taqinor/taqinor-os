@@ -8,8 +8,7 @@ import useDirtyGuard, { isAnyFormDirty } from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
 import DerniereModification from './DerniereModification'
-import { PhrasePortee, BarreEnregistrement } from './SectionEnregistrement'
-import ResteARegler from './ResteARegler'
+import { PhrasePortee, BarreEnregistrement, ResumeChangements } from './SectionEnregistrement'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -33,14 +32,15 @@ import {
 } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import {
-  TOUS_LES_ONGLETS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
-  searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS, ETAT_SYSTEME,
+  DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
+  searchSettings, saveModelForTab, SAVE_MODEL_HINTS,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
-import { useOngletVisible } from './droitsOnglets'
-import { usePagesConsultation } from './etatSysteme'
+import { useMenuReglages } from './menuReglages'
+import AccueilReglages from './AccueilReglages'
+import { ValeursAvant } from './valeursAvant'
 import { estUnReglage, lireReglage } from './valeursReglages'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import OnboardingSection from './OnboardingSection'
@@ -83,7 +83,7 @@ import ExportsPlanifiesSection from './ExportsPlanifiesSection'
 // EZ16 — message d'erreur FRANÇAIS, jamais du JSON brut.
 import { frenchError } from '../../lib/frenchError'
 import { slugifyCode } from '../../lib/champsPerso'
-import { champsChanges, champsEnConflit, confirmerConflits } from './ecrituresConcurrentes'
+import { champsChanges, champsEnConflit, confirmerConflits, listerChangements } from './ecrituresConcurrentes'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
@@ -100,6 +100,15 @@ const TABS_ECRITURE_PARAMETRES = [
 // Onglets dont le serveur réserve TOUTE écriture à l'administrateur
 // (`IsAdminRole`) : un responsable terrain les lit, sans rien y changer.
 const TABS_ADMINISTRATEUR = ['checklists', 'etapes_chantier', 'kits', 'shotlist']
+
+// Réglages rangés ensemble dans un seul champ du profil : nommés d'un bloc.
+const NOMS_GROUPES = {
+  payment_terms: 'Échéancier de paiement', doc_prefixes: 'Préfixes des numéros',
+  doc_numbering: 'Numérotation', reperes_energie_agricole: 'Repères énergie',
+  forfaits_ci: 'Forfaits', bande_prix_kwc_ci: 'Fourchette de prix par kWc',
+}
+// Leur valeur est un code ou un numéro : on dit « modifié », jamais ce code.
+const SANS_VALEUR = ['responsable_defaut_leads', 'default_installer', 'commission_mode']
 
 const NOMS_NIVEAU = { nom: 'Nom', delai_jours: 'Jours', message: 'Message' }
 const NOMS_MESSAGE = { corps_fr: 'Français', corps_darija: 'Darija' }
@@ -135,26 +144,19 @@ export default function ParametresEntreprise() {
   // `parametres_modifier` (calcul dans useCanModifierParametres).
   const canModifier = useCanModifierParametres()
 
-  // TP-45 — mêmes droits que la lecture du journal côté serveur.
-  const pagesConsultation = usePagesConsultation()
   // TP-26 — la recherche ne montre un montant qu'à qui le voit à l'écran.
   const accesMontant = useAccesMontant()
   const accesAdmin = useAccesMontant({ administrateur: true })
 
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
-  // Liste d'onglets affichée = onglets partagés + N96 (2FA) + N94 (traductions)
-  // + XPLT23 (confidentialité) + ODX5 (applications).
-  // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
-  const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
-  const visible = useOngletVisible()
-  const allTabs = TOUS_LES_ONGLETS.filter(t => (estDemo || t.key !== 'demo_onboarding') && visible(t.key))
+  const { onglets: allTabs, groupes: tabGroups } = useMenuReglages()
   // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
   // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
-  // proposée : « societe ». Le chemin ne bouge pas, la garde de saisie non plus.
+  // proposée : l'accueil (chercher un réglage). Le chemin ne bouge pas, la garde de saisie non plus.
   const [searchParams, setSearchParams] = useSearchParams()
   const demande = searchParams.get('onglet')
-  const tab = allTabs.some(t => t.key === demande) ? demande : 'societe'
+  const tab = allTabs.some(t => t.key === demande) ? demande : 'accueil'
   const setTab = (key) => {
     if (key === tab) return
     setSearchParams((prev) => {
@@ -163,19 +165,8 @@ export default function ParametresEntreprise() {
       return suite
     })
   }
-  // VX35 — onglets rangés en familles pour la sidebar verticale (ordre =
-  // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
-  // TP-25 — « État du système », en bas : les pages qu'on ne fait que lire.
-  const tabGroups = [
-    ...groupTabs(allTabs.filter(t => !ETAT_SYSTEME.sections.includes(t.key))),
-    {
-      ...ETAT_SYSTEME,
-      tabs: [
-        ...pagesConsultation.map(p => ({ key: p.to, ...p })),
-        ...allTabs.filter(t => ETAT_SYSTEME.sections.includes(t.key)),
-      ],
-    },
-  ]
+  // VX35 — onglets rangés en familles : la même liste que les écrans à adresse
+  // propre (`useMenuReglages`).
   const entrees = tabGroups.flatMap(g => g.tabs)
   const tabLabel = (key) => (entrees.find(t => t.key === key)?.label ?? key)
   // TP-18 — seules les sections que la personne voit sont proposées
@@ -190,6 +181,7 @@ export default function ParametresEntreprise() {
     setViseeDemandee(n => n + 1)
     setTab(key)
   }
+  const accueil = tab === 'accueil'
   const jumpToTab = (key, champ) => { ouvrir(key, champ); setSearch('') }
   const ouvrirTvaDefaut = () => ouvrir('devis', '#pe-tva-standard')
   useEffect(() => {
@@ -774,12 +766,15 @@ export default function ParametresEntreprise() {
     }
   }, [saveSuccess, dispatch])
 
-  const set = (e) => setForm(p => ({
-    ...p,
+  // Le libellé que la personne a sous les yeux, pour la barre d'enregistrement.
+  const [libelles, setLibelles] = useState(NOMS_GROUPES)
+  const set = (e) => {
+    const { name, type, checked, value, labels } = e.target
+    const libelle = labels?.[0]?.textContent?.trim()
+    if (libelle) setLibelles(p => (p[name] === libelle ? p : { ...p, [name]: libelle }))
     // FG22 — gère aussi les cases à cocher (booléens) sans changer le reste.
-    [e.target.name]: e.target.type === 'checkbox'
-      ? e.target.checked : e.target.value,
-  }))
+    setForm(p => ({ ...p, [name]: type === 'checkbox' ? checked : value }))
+  }
   const setPT = (mode, key, val) => setForm(p => ({
     ...p, payment_terms: { ...p.payment_terms,
       [mode]: { ...p.payment_terms[mode], [key]: val } } }))
@@ -983,6 +978,12 @@ export default function ParametresEntreprise() {
   const aEnregistrer = (showSave || tab === 'stock') && canModifier
     && (dirty || saving || saved)
 
+  const changements = aEnregistrer && dirty && initialSnapshot
+    ? listerChangements(initialSnapshot, form, libelles)
+      .map(c => (SANS_VALEUR.includes(c.cle) ? { ...c, avant: null, apres: null } : c))
+    : []
+  const valeursAvant = Object.fromEntries(changements.map(c => [c.cle, c.avant]))
+
   // Tout l'état + tous les handlers passés tels quels aux sections. Chaque
   // section ne destructure que ce dont elle a besoin ; comme le sac contient
   // tout, aucune prop ne peut être oubliée silencieusement.
@@ -1075,20 +1076,7 @@ export default function ParametresEntreprise() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div ref={pageRef} className="mx-auto max-w-[1100px] p-6">
-
-        {/* ── Titre de page ── */}
-        <div className="mb-4">
-          <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
-            Paramètres de l'entreprise
-          </h2>
-          {/* TP-22 — vrai pour cette section seulement : c'est elle qui remplit l'en-tête. */}
-          {tab === 'societe' && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
-            </p>
-          )}
-        </div>
+      <div ref={pageRef} className="mx-auto max-w-[1280px] p-6 max-md:p-4">
 
         {/* ── VX35 — sidebar verticale groupée + colonne de contenu ── */}
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
@@ -1098,10 +1086,26 @@ export default function ParametresEntreprise() {
             activeTab={tab}
             onSelect={setTab}
             onRemonter={remonter}
-            searchSlot={searchBlock}
+            searchSlot={accueil ? null : searchBlock}
           />
 
           <div className="min-w-0 flex-1">
+
+        {/* ── Titre : le nom de la section, sous celui de sa famille ── */}
+        {!accueil && (
+        <div className="mb-4">
+          <p className="text-xs text-muted-foreground">{tabGroups.find(g => g.tabs.some(t => t.key === tab))?.label}</p>
+          <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
+            {tabLabel(tab)}
+          </h2>
+          {/* TP-22 — vrai pour cette section seulement : c'est elle qui remplit l'en-tête. */}
+          {tab === 'societe' && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
+            </p>
+          )}
+        </div>
+        )}
 
         {/* ── Bandeaux de feedback ── */}
         {saved && (
@@ -1128,17 +1132,16 @@ export default function ParametresEntreprise() {
         {/* ── VX151 — modèle de sauvegarde annoncé AVANT édition : chaque onglet
               dit s'il s'enregistre via le bouton partagé du bas, via ses
               propres boutons de section, ou s'il n'a rien à enregistrer. ── */}
-        <p
+        {!accueil && <p
           className="mb-4 flex items-center gap-2 text-[13px] text-muted-foreground"
           data-testid="settings-save-hint"
           data-save-model={saveModelForTab(tab)}
         >
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
           {SAVE_MODEL_HINTS[saveModelForTab(tab)]}
-        </p>
+        </p>}
         <div className="mb-4 flex flex-col gap-3 empty:hidden">
           <DerniereModification onglet={tab} />
-          {tab === 'societe' && canModifier && <ResteARegler profile={profile} onOuvrir={ouvrir} />}
         </div>
 
         {/* ── Formulaire (un seul <form> couvre tous les onglets ; les champs
@@ -1146,6 +1149,19 @@ export default function ParametresEntreprise() {
               noValidate (ERR28) : la validation HTML5 native (min/max/step) ne
               doit JAMAIS bloquer/snapper une valeur tapée — la coercition douce
               se fait en JS dans handleSave. ── */}
+        {accueil && (
+          <AccueilReglages search={search} setSearch={setSearch} profile={profile} peutRegler={canModifier}
+            onOuvrir={jumpToTab}
+            resultats={lignesRecherche.map(({ id, tab: rt, hits, champ, reglage }) => {
+              const famille = tabGroups.find(g => g.tabs.some(t => t.key === rt))?.label
+              return {
+                id, champ, tab: rt, to: rt.startsWith('/') ? rt : null,
+                titre: reglage?.libelle ?? tabLabel(rt),
+                chemin: reglage ? `${famille} › ${tabLabel(rt)}` : famille,
+                valeur: reglage?.valeur ?? null, mots: hits.slice(0, 4).join(' · '),
+              }
+            })} />
+        )}
         {lectureSeule && (
           <p data-testid="parametres-lecture-seule"
              className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-muted px-4 py-2.5 text-[13px] text-muted-foreground">
@@ -1155,6 +1171,7 @@ export default function ParametresEntreprise() {
               : 'Lecture seule : votre rôle ne porte pas le droit « Modifier les paramètres ».'}
           </p>
         )}
+        <ValeursAvant.Provider value={valeursAvant}>
         <form noValidate onSubmit={handleSave} className="flex flex-col gap-[1.1rem]">
           {/* APAR38 — `fieldset disabled` : tous les contrôles d'écriture de
               l'onglet sont inertes en lecture seule (le serveur refuse de
@@ -1181,26 +1198,26 @@ export default function ParametresEntreprise() {
           {/* N52 — section autonome (seuil de sous-performance + auto-ticket SAV). */}
           <SectionGardee actif={tab === 'monitoring'} vue={vues.monitoring}><MonitoringSection /></SectionGardee>
           {/* N74 — éditeur de modèles de checklist par type d'installation. */}
-          {tab === 'checklists' && <ChecklistSection />}
-          {tab === 'etapes_chantier' && <EtapesChantierSection />}
+          <SectionGardee actif={tab === 'checklists'} vue={vues.checklists}><ChecklistSection /></SectionGardee>
+          <SectionGardee actif={tab === 'etapes_chantier'} vue={vues.etapes_chantier}><EtapesChantierSection /></SectionGardee>
           {/* F2 — éditeur de kits d'outillage (liste ordonnée d'outils). */}
-          {tab === 'kits'       && <KitsSection />}
+          <SectionGardee actif={tab === 'kits'} vue={vues.kits}><KitsSection /></SectionGardee>
           {/* F7/F8 — éditeur de la shot list (créneaux photo avant/pendant/après). */}
-          {tab === 'shotlist'   && <ShotListSection />}
+          <SectionGardee actif={tab === 'shotlist'} vue={vues.shotlist}><ShotListSection /></SectionGardee>
           {/* N72 / N73 — moteur d'automatisations + approbations. */}
           <SectionGardee actif={tab === 'automatisations'} vue={vues.automatisations}><AutomatisationsSection /></SectionGardee>
           {/* WIR154 — administration Notifications (routage, calendrier ouvré,
               annonces, gabarits WhatsApp). */}
           <SectionGardee actif={tab === 'notifications'} vue={vues.notifications}><NotificationsAdminSection /></SectionGardee>
           {/* F18/F12/F14/F20 — consignes de sécurité + seuil dépassement + services swappables. */}
-          {tab === 'securite'   && <SecuriteTerrainSection />}
-          {tab === 'equipe'   && <EquipeSection {...ctx} />}
-          {tab === 'messages' && <MessagesSection {...ctx} />}
+          <SectionGardee actif={tab === 'securite'} vue={vues.securite}><SecuriteTerrainSection /></SectionGardee>
+          <SectionGardee actif={tab === 'equipe'} vue={vues.equipe}><EquipeSection {...ctx} /></SectionGardee>
+          <SectionGardee actif={tab === 'messages'} vue={vues.messages}><MessagesSection {...ctx} /></SectionGardee>
           {/* N87/N88 — état du compte d'envoi email & capture entrante (autonome). */}
           <SectionGardee actif={tab === 'envois'} vue={vues.envois}><EnvoisClientsSection /></SectionGardee>
           <SectionGardee actif={tab === 'email'} vue={vues.email}><EmailSection /></SectionGardee>
           {/* N89 — clés d'API publiques & webhooks signés (section autonome). */}
-          {tab === 'api'      && <ApiWebhooksSection />}
+          <SectionGardee actif={tab === 'api'} vue={vues.api}><ApiWebhooksSection /></SectionGardee>
           {tab === 'avance'   && <AvanceSection {...ctx} />}
           {/* AMET17 — drapeaux de parcours servis par `drapeaux_parcours`. */}
           {tab === 'avance'   && (
@@ -1229,6 +1246,11 @@ export default function ParametresEntreprise() {
           {showSave && !lectureSeule && <PhrasePortee section={tab} />}
           {aEnregistrer && (
             <BarreEnregistrement>
+              <ResumeChangements changements={changements} />
+              {dirty && (
+                <Button type="button" variant="outline" disabled={saving}
+                  onClick={() => setForm(initialSnapshot)}>Annuler</Button>
+              )}
               {boutonProfil(tab === 'stock'
                 ? { type: 'button', onClick: enregistrerProfil, disabled: saving }
                 : { type: 'submit', disabled: saving })}
@@ -1236,6 +1258,7 @@ export default function ParametresEntreprise() {
           )}
           </fieldset>
         </form>
+        </ValeursAvant.Provider>
         {/* N96 — hors du <form> : Chrome n'envoie pas un formulaire imbriqué (la
             page se rechargeait), et chacun change son mot de passe. */}
         {tab === 'securite_compte' && <SecuriteCompteSection />}

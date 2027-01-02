@@ -7,6 +7,7 @@ de l'après. Une route ajoutée demain sans geste, ou sans trace, est NOMMÉE
 dans l'échec. Les exceptions sont ci-dessous, chacune avec sa raison."""
 import datetime
 import json
+import re
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -19,6 +20,9 @@ from apps.facturation import urls as facturation_urls
 from apps.parametres import serializers_email, views_documents, views_profile
 from apps.parametres import views_tariff
 from apps.parametres.fetes_mobiles import enregistrer_fetes_mobiles
+from apps.parametres.journal_lisible import (
+    FAMILLES, SECTIONS, _FAMILLE_ONGLET,
+)
 from apps.parametres.models_audit import SettingsAuditLog
 from apps.parametres.models_email import EmailTemplate
 from apps.parametres.models_translations import TranslationOverride
@@ -262,8 +266,43 @@ class JournalDesReglagesTests(TestCase):
         options = self.api.get(f'{BASE}audit/sections/').data
         self.assertEqual(options['personnes'],
                          [{'value': self.user.pk, 'label': 'tp07'}])
-        self.assertIn({'value': 'equipe', 'label': 'Équipe & Sécurité'},
+        self.assertIn({'value': 'equipe', 'label': 'Équipe et droits'},
                       options['familles'])
+
+    def test_une_ligne_du_profil_suit_la_famille_de_son_ecran(self):
+        for champ in ('nom', 'tva_standard', 'lead_sla_hours',
+                      'envois_client_coupes', 'champ_sans_ecran'):
+            self._ecrire('profil', champ, champ, 'a', 'b')
+        self._ecrire('section_future', 'x', 'X', 'a', 'b')
+        attendu = {
+            'societe': ['champ_sans_ecran', 'nom'], 'devis': ['tva_standard'],
+            'clients': ['lead_sla_hours'],
+            'messages': ['envois_client_coupes'], 'connexions': ['x'],
+            'chantiers': [], 'equipe': []}
+        for famille, champs in attendu.items():
+            lignes = self._lire(famille=famille)
+            self.assertEqual(sorted(x['field'] for x in lignes), champs)
+            self.assertEqual({x['famille'] for x in lignes},
+                             {famille} if champs else set())
+
+    def test_familles_et_ecrans_sont_ceux_du_menu(self):
+        """Le menu de l'écran (``peConstants.js``) fait foi."""
+        source = (Path(__file__).resolve().parents[4] / 'frontend' / 'src'
+                  / 'pages' / 'parametres' / 'peConstants.js')
+        if not source.exists():
+            self.skipTest('écran absent de ce poste')
+        texte = source.read_text(encoding='utf-8')
+        bloc = texte.split('SETTINGS_GROUPS = [')[1].split(']')[0]
+        self.assertEqual(
+            dict(re.findall(r"key: '(\w+)',\s*label: '([^']+)'", bloc)),
+            FAMILLES)
+        menu = dict(re.findall(
+            r"key: '(\w+)',\s*label: [^\n]+?,\s*group: '(\w+)'", texte))
+        for code, (_nom, famille, onglet) in SECTIONS.items():
+            if onglet:
+                self.assertEqual(menu[onglet], famille, code)
+        for onglet, famille in _FAMILLE_ONGLET.items():
+            self.assertEqual(menu[onglet], famille, onglet)
 
     def test_derniere_modification_de_chaque_ecran(self):
         ailleurs = Company.objects.create(nom='Autre', slug='tp46-autre')

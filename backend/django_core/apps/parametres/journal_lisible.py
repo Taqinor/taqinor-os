@@ -16,40 +16,43 @@ from .statuses_defaults import nom_du_statut
 
 #: Familles : les mêmes que le menu des Paramètres.
 FAMILLES = {
-    'general': 'Général', 'ventes': 'Ventes & Devis',
-    'terrain': 'Terrain & Stock', 'equipe': 'Équipe & Sécurité',
-    'automatisation': 'Automatisation', 'avance': 'Avancé',
+    'societe': 'Société', 'devis': 'Devis et prix',
+    'clients': 'Clients et relances', 'chantiers': 'Chantiers et stock',
+    'messages': 'Messages aux clients', 'equipe': 'Équipe et droits',
+    'connexions': 'Applications et connexions',
 }
+#: Famille d'une section que ce module ne connaît pas encore.
+FAMILLE_REPLI = 'connexions'
 
 #: section écrite au journal → (nom français, famille, onglet).
 SECTIONS = {
-    'profil': ('Profil de la société', 'general', 'societe'),
-    'localisation': ('Pays et jours fériés', 'general', ''),
-    'fetes_mobiles': ('Fêtes mobiles', 'general', ''),
-    'messages': ('Modèles de message', 'ventes', 'messages'),
-    'tarification': ('Tarification et rentabilité', 'ventes', 'tarification'),
-    'documents': ('Modèles de documents', 'ventes', 'documents'),
-    'relances': ('Niveaux de relance', 'ventes', ''),
-    'credit_hold': ('Blocage pour impayé', 'ventes', ''),
-    'referentiels': ('Listes de référence', 'ventes', 'referentiels'),
-    'realisations': ('Réalisations', 'terrain', 'realisations'),
-    'monitoring': ('Supervision', 'terrain', 'monitoring'),
-    'calepinage': ('Calepinage des panneaux', 'terrain', ''),
-    'sav': ('Délais du service après-vente', 'terrain', ''),
+    'profil': ('Profil de la société', 'societe', 'societe'),
+    'localisation': ('Pays et jours fériés', 'societe', ''),
+    'fetes_mobiles': ('Fêtes mobiles', 'societe', ''),
+    'messages': ('Modèles de message', 'messages', 'messages'),
+    'tarification': ('Tarification et rentabilité', 'devis', 'tarification'),
+    'documents': ('Modèles de documents', 'devis', 'documents'),
+    'relances': ('Niveaux de relance', 'messages', ''),
+    'credit_hold': ('Blocage pour impayé', 'clients', ''),
+    'referentiels': ('Listes de référence', 'devis', 'referentiels'),
+    'realisations': ('Réalisations', 'devis', 'realisations'),
+    'monitoring': ('Supervision', 'chantiers', 'monitoring'),
+    'calepinage': ('Calepinage des panneaux', 'chantiers', ''),
+    'sav': ('Délais du service après-vente', 'chantiers', ''),
     'roles': ('Rôles et droits', 'equipe', 'equipe'),
     'utilisateurs': ('Utilisateurs', 'equipe', 'equipe'),
-    'statuts': ('Statuts', 'automatisation', 'statuts'),
-    'automatisations': ('Automatisations', 'automatisation',
+    'statuts': ('Statuts', 'chantiers', 'statuts'),
+    'automatisations': ('Automatisations', 'connexions',
                         'automatisations'),
-    'notifications': ('Notifications', 'automatisation', 'notifications'),
-    'emails': ("Modèles d'e-mail", 'automatisation', 'email'),
-    'traductions': ('Traductions', 'avance', 'traductions'),
-    'champs': ('Champs personnalisés', 'avance', ''),
-    'plateforme': ('Objets personnalisés', 'avance', ''),
-    'config_import': ('Import de la configuration', 'avance', ''),
-    'licence': ('Licence', 'avance', ''),
-    'audit': ('Journal des changements', 'avance', ''),
-    'parametres': ('Autres réglages', 'avance', ''),
+    'notifications': ('Notifications', 'equipe', 'notifications'),
+    'emails': ("Modèles d'e-mail", 'messages', 'email'),
+    'traductions': ('Traductions', 'societe', 'traductions'),
+    'champs': ('Champs personnalisés', 'chantiers', ''),
+    'plateforme': ('Objets personnalisés', 'connexions', ''),
+    'config_import': ('Import de la configuration', 'connexions', ''),
+    'licence': ('Licence', 'connexions', ''),
+    'audit': ('Journal des changements', 'connexions', ''),
+    'parametres': ('Autres réglages', 'connexions', ''),
 }
 
 #: Champs du profil réglés sur un autre écran que « Société ».
@@ -73,6 +76,11 @@ CHAMPS_ONGLET = {
 }
 _ONGLET_DU_CHAMP = {champ: onglet for onglet, champs in CHAMPS_ONGLET.items()
                     for champ in champs.split()}
+
+#: Familles des écrans qui portent des champs du profil.
+_FAMILLE_ONGLET = {
+    'societe': 'societe', 'devis': 'devis', 'leads': 'clients',
+    'envois': 'messages', 'stock': 'chantiers'}
 
 #: Noms français des champs écrits sous la forme ``champ=valeur``.
 _NOMS = {
@@ -179,8 +187,26 @@ NOTE_MOT_DE_PASSE = "Le mot de passe n'est jamais affiché."
 NOTE_SECRET = "La valeur secrète n'est jamais affichée."
 
 
-def sections_de_famille(famille):
-    return [code for code, (_n, f, _o) in SECTIONS.items() if f == famille]
+def famille_de(section, champ):
+    """Une ligne du profil suit l'écran de son champ, pas « Société »."""
+    if section == 'profil' and champ in _ONGLET_DU_CHAMP:
+        return _FAMILLE_ONGLET[_ONGLET_DU_CHAMP[champ]]
+    return SECTIONS.get(section, ('', FAMILLE_REPLI, ''))[1]
+
+
+def filtre_famille(famille):
+    """Les lignes d'une famille (même règle que :func:`famille_de`)."""
+    du_profil = [c for c, o in _ONGLET_DU_CHAMP.items()
+                 if _FAMILLE_ONGLET[o] == famille]
+    sections = [code for code, (_n, f, _o) in SECTIONS.items()
+                if f == famille and code != 'profil']
+    lignes = (Q(section__in=sections)
+              | Q(section='profil', field__in=du_profil))
+    if famille == SECTIONS['profil'][1]:
+        lignes |= Q(section='profil') & ~Q(field__in=list(_ONGLET_DU_CHAMP))
+    if famille == FAMILLE_REPLI:
+        lignes |= ~Q(section__in=list(SECTIONS))
+    return lignes
 
 
 def nom_section(code):
@@ -378,8 +404,7 @@ def nom_de(auteur):
 
 def presenter(section, champ, libelle, ancien, nouveau):
     """Les champs lisibles d'une ligne de journal."""
-    nom, famille, _ = SECTIONS.get(
-        section, (nom_section(section), 'avance', ''))
+    nom, famille = nom_section(section), famille_de(section, champ)
     onglet = onglet_de(section, champ)
     ligne = {
         'section_label': nom, 'famille': famille,

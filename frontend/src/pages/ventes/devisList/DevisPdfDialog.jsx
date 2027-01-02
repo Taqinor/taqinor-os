@@ -232,7 +232,7 @@ export default function DevisPdfDialog({
           {ribManquant && (
             <p role="status" className="text-xs text-warning" data-testid="pdf-rib-manquant">
               RIB non renseigné dans le profil de la société : le devis final sortira sans RIB —{' '}
-              <a href="/parametres" className="underline">Paramètres → Société</a>
+              <a href="/parametres?onglet=societe" className="underline">Paramètres → Société</a>
             </p>
           )}
 
