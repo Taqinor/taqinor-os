@@ -136,7 +136,7 @@ function NouvelleDemande({ onFermer, onEnvoyee }) {
           {selectedType && (
             <div>
               <Label htmlFor={idFichier} required={pieceRequise}>Pièce jointe (photo ou PDF)</Label>
-              <Input id={idFichier} type="file" accept="image/*,application/pdf"
+              <Input id={idFichier} type="file" className="h-auto py-2" accept="image/*,application/pdf"
                      onChange={(e) => setFichier(e.target.files?.[0])} />
             </div>
           )}
