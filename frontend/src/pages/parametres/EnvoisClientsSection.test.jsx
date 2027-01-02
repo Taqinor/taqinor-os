@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { toast } from '../../ui/confirm'
 import contrat from '../../../../backend/django_core/apps/parametres/contract_samples/envois_clients.json'
 
 const droit = vi.hoisted(() => ({ modifier: true }))
@@ -78,12 +79,15 @@ describe('Ce que vos clients reçoivent', () => {
   })
 
   it('un refus laisse l’interrupteur tel qu’il était', async () => {
+    const direErreur = vi.spyOn(toast, 'error')
     parametresApi.reglerEnvoiClient.mockRejectedValue(new Error('panne'))
     monter()
     const bouton = (await ligne('livraison')).getByRole('switch')
     fireEvent.click(bouton)
     await waitFor(() => expect(bouton).toBeEnabled())
     expect(bouton).toBeChecked()
+    // S-16 — sans réponse du serveur, le message commun suffit.
+    expect(direErreur).not.toHaveBeenCalled()
   })
 
   it('sans le droit de modifier, les interrupteurs se lisent seulement', async () => {

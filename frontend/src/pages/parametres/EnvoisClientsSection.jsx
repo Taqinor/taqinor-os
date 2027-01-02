@@ -14,7 +14,6 @@ import frenchError from '../../lib/frenchError'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
 import { CarteSection, ChargementCarte, Field, SectionTitle } from './peComponents'
-import DerniereModification from './DerniereModification'
 import EchecLecture from './EchecLecture'
 import useBrouillonGarde from './useBrouillonGarde'
 
@@ -87,7 +86,8 @@ function InterrupteurEnvoi({ envoi, onRegle }) {
       onRegle(r.data)
       toast.success(actif ? 'Message remis en marche.' : 'Message coupé.')
     } catch (e) {
-      toast.error(frenchError(e, 'Enregistrement impossible.'))
+      // S-16 — sans réponse, la coupure est déjà annoncée par le message commun.
+      if (e?.response) toast.error(frenchError(e, 'Enregistrement impossible.'))
     } finally {
       setEnCours(false)
     }
@@ -155,7 +155,6 @@ export default function EnvoisClientsSection() {
           {branche ? 'Envoi d’e-mails branché' : 'Envoi d’e-mails non branché'}
         </Badge>
       </div>
-      <DerniereModification onglet="envois" />
       <p className="mb-3 text-sm text-muted-foreground">
         L’application peut envoyer ces {envois.length} messages d’elle-même.
         En marche aujourd’hui : {enMarche}.

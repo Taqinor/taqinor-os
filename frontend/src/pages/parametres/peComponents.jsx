@@ -72,9 +72,11 @@ export function SelectTypeChamp({ value, onValueChange }) {
 export function SectionTitle({ icon, label }) {
   return (
     <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-        <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
-      </span>
+      {icon && (
+        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+          <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
+        </span>
+      )}
       <span className="text-sm font-semibold tracking-tight text-foreground">{label}</span>
     </div>
   )
