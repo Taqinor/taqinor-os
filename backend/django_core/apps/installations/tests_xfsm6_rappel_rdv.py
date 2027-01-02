@@ -148,6 +148,29 @@ class TestRappelRdvJ1(TestCase):
             summary='Envoyer ce WhatsApp').exists())
 
     @AVEC_CLE
+    def test_rappel_coupe_par_la_societe_ni_email_ni_brouillon(self):
+        """TP-50 — coupé : rien au client, rien à l'équipe, pas de marqueur ;
+        une société voisine garde son rappel."""
+        from apps.records.models import Activity
+        interv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', created_by=self.user,
+            date_prevue=self.demain, rdv_confirme=False)
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['rappel_rendez_vous']
+        profil.save()
+        self.assertEqual(rappel_rdv_j1()['emails_envoyes'], 0)
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Activity.objects.filter(
+            summary='Envoyer ce WhatsApp').exists())
+        interv.refresh_from_db()
+        self.assertIsNone(interv.rappel_j1_traite_le)
+        profil.envois_client_coupes = ['livraison']
+        profil.save()
+        self.assertEqual(rappel_rdv_j1()['emails_envoyes'], 1)
+
+    @AVEC_CLE
     def test_sujet_suit_la_langue_du_client(self):
         """AMSG66 — sujet du rappel lu du modèle d'e-mail ``rappel_rdv`` de
         la société, dans la langue du client ; sans langue : sujet d'avant."""

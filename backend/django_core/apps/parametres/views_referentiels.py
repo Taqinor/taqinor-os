@@ -32,7 +32,7 @@ from .models_relance import (
 )
 from .models_taxes import TauxTVA
 from .views_common import (
-    ACTIF_PARAM, SettingsAuditedMixin, _instantane, _texte, filtrer_actif,
+    ACTIF_PARAM, SettingsAuditedMixin, _instantane, _nom, _texte, filtrer_actif,
 )
 from .models_units import UniteMesure
 from .serializers_referentiels import (
@@ -210,5 +210,6 @@ class CadenceRelanceEtapeViewSet(_ReferentielViewSet):
         # n'est jamais lue du corps de la requête.
         serializer.save(company=company, ordre=ordre)
         # TP-07 — cette création ne passe pas par celle du mixin : même trace.
-        self._journaliser(serializer.instance.pk, 'créé',
-                          new=_texte(_instantane(serializer.instance)))
+        etat = _instantane(serializer.instance)
+        self._journaliser(serializer.instance.pk, 'créé', new=_texte(etat),
+                          nom=_nom(etat))

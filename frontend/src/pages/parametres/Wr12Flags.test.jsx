@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -141,7 +142,7 @@ const leadsProps = {
 
 describe('WR12 — LeadsSection (SLA premier contact FG28)', () => {
   it('affiche le champ SLA lié à lead_sla_hours', () => {
-    render(<LeadsSection {...leadsProps} />)
+    render(<LeadsSection {...leadsProps} />, { wrapper: MemoryRouter })
     const input = screen.getByLabelText('Délai SLA de premier contact (heures)')
     expect(input).toBeInTheDocument()
     expect(input).toHaveValue(24)
@@ -155,7 +156,7 @@ describe('WR12 — LeadsSection (SLA premier contact FG28)', () => {
    d'identité (ou régler « 08:30 » et faire sonner le téléphone à 08:33). */
 describe('MRY8 — LeadsSection (deux ouvertures : messages ≠ appels)', () => {
   it('expose « Début des messages » lié à message_heure_debut', () => {
-    render(<LeadsSection {...leadsProps} />)
+    render(<LeadsSection {...leadsProps} />, { wrapper: MemoryRouter })
     const input = screen.getByLabelText('Début des messages')
     expect(input).toHaveAttribute('name', 'message_heure_debut')
     expect(input).toHaveAttribute('type', 'time')
@@ -163,7 +164,7 @@ describe('MRY8 — LeadsSection (deux ouvertures : messages ≠ appels)', () => 
   })
 
   it('garde « Début des appels » distinct, à 09:00', () => {
-    render(<LeadsSection {...leadsProps} />)
+    render(<LeadsSection {...leadsProps} />, { wrapper: MemoryRouter })
     const appels = screen.getByLabelText('Début des appels')
     expect(appels).toHaveAttribute('name', 'appel_heure_debut')
     expect(appels).toHaveValue('09:00')
@@ -174,7 +175,7 @@ describe('MRY8 — LeadsSection (deux ouvertures : messages ≠ appels)', () => 
     const { default: userEvent } = await import('@testing-library/user-event')
     const user = userEvent.setup()
     const set = vi.fn()
-    render(<LeadsSection {...leadsProps} set={set} />)
+    render(<LeadsSection {...leadsProps} set={set} />, { wrapper: MemoryRouter })
     await user.type(screen.getByLabelText('Début des messages'), '09:15')
     expect(set).toHaveBeenCalled()
     const evenement = set.mock.calls.at(-1)[0]

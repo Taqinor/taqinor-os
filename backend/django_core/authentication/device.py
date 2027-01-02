@@ -10,6 +10,22 @@ from __future__ import annotations
 
 import hashlib
 
+#: Durée écrite à côté de la case « Ne plus demander de code » (TR-67).
+DUREE_CONFIANCE_JOURS = 30
+
+
+def confiance_ouverte(user):
+    """La société de ``user`` laisse-t-elle un appareil ne plus demander le code ?"""
+    from apps.parametres.models_company import CompanyProfile
+    return CompanyProfile.objects.filter(
+        company_id=user.company_id, company__isnull=False,
+        allow_device_trust=True).exists()
+
+
+def case_confiance(user):
+    """TR-67 — la durée à écrire à côté de la case, si la société l'ouvre."""
+    return {'confiance_jours': DUREE_CONFIANCE_JOURS} if confiance_ouverte(user) else {}
+
 
 def compute_fingerprint(user_agent, platform=''):
     """Empreinte stable (SHA-256 hex) d'un appareil depuis son UA + plateforme."""
@@ -74,7 +90,7 @@ def _alert_new_device(user, session):
                body=(f'{nom_appareil(session.user_agent)}. Si ce n\'était '
                      'pas vous, déconnectez cet appareil et prévenez tout de '
                      'suite votre Directeur.'),
-               link='/mes-appareils',
+               link=f'/mes-appareils?alerte={session.pk}',
                company=company, respect_quiet_hours=False)
     except Exception:
         pass

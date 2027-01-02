@@ -40,6 +40,7 @@ from apps.taches import confidentialite
 from apps.taches.auth_jeton import _poser_societe
 from apps.taches.choix import CanalIncitation, ClePreference, ModeRythme, StatutProjet, StatutRappel, StatutTache
 from apps.taches.models.presence import ReglagesSociete
+from apps.taches.models.projets import RevueProjet
 from apps.taches.models.rythme import IncitationCoach, ReglagesRythme
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur import sollicitations as regles
@@ -50,6 +51,7 @@ from apps.taches.selectors.projets import bilan_de_semaine
 from apps.taches.services import journee as service_journee
 from apps.taches.services import rythme as service_rythme
 from apps.taches.views.base import a_le_droit
+from authentication.selectors import peut_se_connecter
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +115,8 @@ def _balayer_societe(company_id, maintenant):
     fenetre = None
     for reglages in comptes:
         user = reglages.proprietaire
-        if not _poser_societe(user, reglages) or not a_le_droit(user):  # rôle vidé de `taches_voir` : rien (inv. 28)
+        # accès terminé (« Accès jusqu'au »), ou rôle vidé de `taches_voir` : rien (inv. 28)
+        if not (peut_se_connecter(user) and _poser_societe(user, reglages) and a_le_droit(user)):
             continue
         fenetre = fenetre or fenetre_messages(reglages.company, maintenant.date())
         envoye = _isoler(user.pk, 'sollicitation', _solliciter, reglages, maintenant, fenetre)
@@ -149,6 +152,11 @@ def fenetre_messages(company, jour):
 
 # --- 1. Rappels posés ----------------------------------------------------------------------------------
 
+#: Un rappel ne sonne que pour un compte actif et une tâche ouverte ; sinon il devient `manque` après 2 h.
+SONNABLE = Q(proprietaire__is_active=True, tache__is_deleted=False,
+             tache__statut__in=(StatutTache.A_FAIRE, StatutTache.EN_ATTENTE))
+
+
 def _instant_q(instant):
     """Rappels à l'heure murale ≤ `instant` (jour antérieur, ou même jour et heure ≤)."""
     return Q(jour__lt=instant.date()) | Q(jour=instant.date(), heure__lte=instant.time())
@@ -162,7 +170,7 @@ def _rappels_dus(company_id, maintenant):
     manques = trop_tard.update(statut=StatutRappel.MANQUE, updated_at=timezone.now())
     groupes = {}
     for pk, proprietaire_id, jour, heure in (en_attente.filter(_instant_q(maintenant))
-                                             .filter(proprietaire__is_active=True, tache__is_deleted=False)
+                                             .filter(SONNABLE)
                                              .order_by('jour', 'heure', 'pk')
                                              .values_list('pk', 'proprietaire_id', 'jour', 'heure')):
         groupes.setdefault((proprietaire_id, jour, heure.replace(second=0, microsecond=0)), []).append(pk)
@@ -188,7 +196,18 @@ def _comptes_admis(ids, company_id):
     from django.contrib.auth import get_user_model
     ligne = Rappel(company_id=company_id)  # jamais enregistré : porte la société, lue une seule fois
     return {user.pk for user in get_user_model().objects.filter(pk__in=ids).select_related('role')
-            if _poser_societe(user, ligne) and a_le_droit(user)}
+            if peut_se_connecter(user) and _poser_societe(user, ligne) and a_le_droit(user)}
+
+
+def _phrase_du_rappel(pris):
+    """`(heure, variante)` du corps : l'heure de la TÂCHE, jamais celle de l'envoi prise pour elle. Variante `None` : la
+    rotation ; 0 « Une tâche à … » (rappel en avance) ; 1 « Rappel de … » (un autre jour, ou heures diverses)."""
+    rappel, jour = pris[0].heure, pris[0].jour
+    heures = {r.tache.heure_debut or r.heure for r in pris}
+    if len(heures) > 1 or any(r.tache.jour_prevu not in (None, jour) for r in pris):
+        return rappel, 1
+    heure = heures.pop()
+    return heure, None if heure == rappel else 0
 
 
 def _envoyer_rappels(ids, maintenant):
@@ -196,7 +215,7 @@ def _envoyer_rappels(ids, maintenant):
     dans la même transaction ; rien si un autre passage l'a déjà pris."""
     with transaction.atomic():
         pris = list(Rappel.objects.select_for_update(skip_locked=True, of=('self',))
-                    .filter(pk__in=ids, statut=StatutRappel.EN_ATTENTE)
+                    .filter(SONNABLE, pk__in=ids, statut=StatutRappel.EN_ATTENTE)
                     .select_related(*CHARGEMENT_RAPPEL, 'company', 'proprietaire', 'proprietaire__role')
                     .order_by('pk'))
         if not pris or not _poser_societe(pris[0].proprietaire, pris[0]):
@@ -206,10 +225,13 @@ def _envoyer_rappels(ids, maintenant):
         if n == 0:
             return 0
         premier, user = pris[0], pris[0].proprietaire
+        n = len({r.tache_id for r in pris})  # des tâches, pas des rappels
         reglages = sel.reglages_de(user)
-        variables = {'heure': format_heure_dite(premier.heure), 'n': n, 'titre': premier.tache,
+        heure, variante = _phrase_du_rappel(pris)
+        variables = {'heure': format_heure_dite(heure), 'n': n, 'titre': premier.tache,
                      'avec_titres': bool(reglages and reglages.titres_notifications)}
-        corps = texte('notification', 'rappel', variables, _variante(maintenant), _nommer(reglages))
+        corps = texte('notification', 'rappel', variables,
+                      _variante(maintenant) if variante is None else variante, _nommer(reglages))
         lien = f'{LIEN_AUJOURDHUI}?tache={premier.tache_id}' if n == 1 else LIEN_AUJOURDHUI
         notify(user, EventType.TACHES_RAPPEL, texte('notification', 'titre.rappel', {}), body=corps,
                link=lien, company=premier.company, badge=sel.compter_journee(user, maintenant.date()))
@@ -252,6 +274,14 @@ def _envoyes_du_jour(user, jour):
         montre_le__isnull=False).values_list('type', flat=True))
 
 
+def _revue_faite(user, jour):
+    """Chaque projet actif a sa décision cette semaine : « La revue t'attend » n'a plus rien à demander."""
+    actifs = projets_de(user).filter(statut=StatutProjet.ACTIF)
+    decides = RevueProjet.objects.filter(company_id=user.company_id, proprietaire=user, semaine=sel.lundi_de(jour)) \
+        .exclude(decision='')
+    return decides.exists() and not actifs.exclude(pk__in=decides.values('projet_id')).exists()
+
+
 def _prefs_de_base(reglages, maintenant, envoyes):
     """Ce que `due` lit sans lire la journée : heures dites, jours travaillés, congé, pauses, plafond."""
     user, jour = reglages.proprietaire, maintenant.date()
@@ -264,7 +294,7 @@ def _prefs_de_base(reglages, maintenant, envoyes):
         heure_limite=heures['heure_limite'] or regles.HEURE_LIMITE_DEFAUT,
         revue_semaine=_revue(preferences.get(ClePreference.REVUE_SEMAINE, 'auto')),
         dernier_jour_travaille_semaine=jour in travailles and max(travailles) == jour,
-        jour_travaille=jour in travailles,
+        revue_faite=_revue_faite(user, jour), jour_travaille=jour in travailles,
         en_conge=_en_conge(jour, _conges(preferences.get(ClePreference.CONGES))),
         pauses=tuple(p.get('type') if isinstance(p, dict) else p for p in reglages.pauses_sollicitations or ()),
         plafond_atteint=regles.plafond_atteint(envoyes))

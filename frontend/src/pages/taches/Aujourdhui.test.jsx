@@ -56,7 +56,7 @@ describe('TCH76 — ordre vertical et contenu des sections', () => {
     expect(reperes[0]).toBe('Essentiel')
     expect(reperes.slice(1, 3).every((t) => t.endsWith('Toute la journée'))).toBe(true)
     expect(reperes.slice(3)).toEqual([
-      'Prévu', 'Ce soir', "Proposé pour aujourd'hui", 'À revoir1', 'En attente1· Bloquées 1', 'Faites1', "Ailleurs dans l'ERP",
+      'Prévu', 'Ce soir', "Proposé pour aujourd'hui", 'À revoir1', 'En attente1· 1 à relancer · Bloquées 1', 'Faites1', "Ailleurs dans l'ERP",
     ])
   })
 
@@ -93,14 +93,16 @@ describe('TCH76 — ordre vertical et contenu des sections', () => {
     expect(within(rdv).queryByRole('button')).toBeNull()
   })
 
-  it('le sous-titre est le jour long, « Jour non travaillé » un jour chômé', async () => {
+  it('le sous-titre est le jour long, un jour chômé : la date et « jour non travaillé »', async () => {
     servir({ ...donnees(), jour_ouvre: false })
     monter()
-    expect(await screen.findByText('Jour non travaillé')).toBeInTheDocument()
+    expect(await screen.findByText(/^Mar\. 17 nov\. · jour non travaillé$/)).toBeInTheDocument()
   })
 
   it('les repliés se déplient au toucher et nomment leurs lignes', async () => {
-    servir(donnees())
+    const d = donnees()
+    d.en_attente[0].jour_prevu = '2026-11-20' // relance à venir : la section attend, repliée
+    servir(d)
     monter()
     await screen.findByText('Devis Settat')
     expect(screen.queryByText('Retour Lydec')).toBeNull()
@@ -423,6 +425,55 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
     })
   })
 
+  it('un travail de l\'ERP prévu un jour passé le dit, jamais « Toute la journée »', async () => {
+    const d = donnees()
+    d.obligations[0].en_retard_depuis = '2026-11-14'
+    servir(d)
+    const { container } = monter()
+    await screen.findByText('Devis Settat')
+    expect(container.querySelector('.bande-journee small')).toHaveTextContent('en retard, prévue le 14/11')
+  })
+
+  it('le jour de la relance venu, « En attente » est ouverte et dit « à relancer »', async () => {
+    const d = donnees()
+    d.en_attente = [{ ...d.en_attente[0], titre: 'Facture du grossiste', statut: 'en_attente', en_attente_de: 'Karim', jour_prevu: d.jour }]
+    servir(d)
+    monter()
+    expect(await screen.findByRole('button', { name: /En attente.*1 à relancer/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('relancer Karim')).toBeInTheDocument()
+  })
+
+  it('« Faites » compte aussi les activités closes dans l\'ERP et dit où elles sont', async () => {
+    const d = donnees()
+    d.progression.detail.activites_closes = 1
+    servir(d)
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: /^Faites\s*2$/ }))
+    expect(screen.getByText(/1 activité faite dans/)).toBeInTheDocument()
+  })
+
+  it('une tâche en attente dont l\'échéance est là le dit sur la section repliée', async () => {
+    const d = donnees()
+    d.en_attente = [{ ...d.en_attente[0], echeance: d.jour }]
+    servir(d)
+    monter()
+    expect(await screen.findByRole('button', { name: /En attente.*1 à échéance/ })).toBeInTheDocument()
+  })
+
+  it('états extrêmes — un rendez-vous seul : « Aucune tâche prévue aujourd\'hui. », aucune astuce sur des lignes absentes', async () => {
+    window.localStorage.removeItem('taches:astuces')
+    const d = donnees()
+    expect(d.rendez_vous.length).toBeGreaterThan(0)
+    Object.assign(d, {
+      essentiel: [], obligations: [], journee: [], ce_soir: [], a_decider: [], en_attente: [], faites: [], carte_du_moment: null, conseil_donne: false,
+      propose: { replie: false, pour_objectif: [], reste_nb: 0, charge: null, suite_par_projet: null },
+    })
+    servir(d)
+    monter()
+    expect(await screen.findByText("Aucune tâche prévue aujourd'hui.")).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Astuce' })).toBeNull()
+  })
+
   it('rien de gardé, des tâches à trier : la phrase et Trier', async () => {
     const d = donnees()
     Object.assign(d, {
@@ -458,15 +509,18 @@ describe('TCH76 — gestes optimistes', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'En attente de…' }))
     const feuille = await screen.findByRole('dialog', { name: 'En attente de…' })
     await userEvent.type(within(feuille).getByLabelText('De qui ou de quoi ?'), 'Lydec')
+    // TT-78 — relance le jour même : la ligne reste dans la journée, section « En attente »
+    const { jour } = donnees()
+    fireEvent.change(within(feuille).getByLabelText('Quand relancer ?'), { target: { value: jour } })
     await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour, lock_version: 1 }, { erreurSousLeChamp: true }))
     const prevu = () => [...document.querySelectorAll('.section')].find((s) => s.textContent.startsWith('Prévu'))
     expect(prevu().querySelector('[data-ligne="tache:42"]')).toBeNull()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('En attente de : Lydec')
     // R2-013 — la ligne PASSE dans « En attente » (compteur compris), sans relire la journée
     const enAttente = screen.getByRole('button', { name: /^En attente/ })
     expect(within(enAttente).getByText('2')).toBeInTheDocument()
-    await userEvent.click(enAttente)
+    expect(enAttente).toHaveAttribute('aria-expanded', 'true') // une relance est à faire : déjà ouverte
     expect(within(document.querySelector('.replies')).getByText('Timbres')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/gestes/88/annuler/', {}))
@@ -475,6 +529,22 @@ describe('TCH76 — gestes optimistes', () => {
     expect(document.querySelector('.replies [data-ligne="tache:42"]')).toBeNull()
     // la journée n'est jamais relue ; seule la tâche remise l'est (sa version change à l'annulation, F4 revue #7)
     expect(api.get.mock.calls.filter(([url]) => url === '/taches/aujourdhui/')).toHaveLength(1)
+  })
+
+  it('TT-78 — une relance à venir sort la ligne de la journée, « Annuler » la remet', async () => {
+    servir(donnees())
+    api.post.mockImplementation((url) => Promise.resolve({ data: url.endsWith('/attendre/') ? { ...exempleContrat('taches', 'tache_ecrite'), geste_id: 88 } : {} }))
+    monter()
+    await screen.findByText('Devis Settat')
+    await userEvent.click(screen.getByRole('button', { name: 'Actions pour « Timbres »' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'En attente de…' }))
+    const feuille = await screen.findByRole('dialog', { name: 'En attente de…' })
+    await userEvent.type(within(feuille).getByLabelText('De qui ou de quoi ?'), 'Lydec')
+    await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
+    await waitFor(() => expect(document.querySelector('[data-ligne="tache:42"]')).toBeNull())
+    expect(within(screen.getByRole('button', { name: /^En attente/ })).getByText('1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(document.querySelector('[data-ligne="tache:42"]')).not.toBeNull())
   })
 
   it('F4 revue #7 — Reporter, « Annuler », reporter encore : la requête porte la version RENDUE par le serveur (jamais « Cette tâche a changé »)', async () => {
@@ -553,6 +623,23 @@ describe('TCH76 — gestes optimistes', () => {
       expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(PHRASE)
       expect(appelsEtoile()).toHaveLength(0)
     })
+  })
+
+  it('ATCH71 — deux étoiles de suite partent l’une APRÈS l’autre : le compte affiché est celui de la dernière', async () => {
+    const d = donnees()
+    const ligne = d.journee.find((it) => it.titre === 'Timbres') ?? d.journee[0]
+    d.journee = [...d.journee, { ...ligne, id: 301, titre: 'Deuxième' }]
+    servir(d)
+    const attente = []
+    api.post.mockImplementation((url) => (url === '/taches/journee/essentiel/' ? new Promise((r) => { attente.push(r) }) : Promise.resolve({ data: {} })))
+    const appels = () => api.post.mock.calls.filter(([url]) => url === '/taches/journee/essentiel/')
+    monter()
+    await screen.findByText('Timbres')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Essentielle : Timbres' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Essentielle : Deuxième' }))
+    await waitFor(() => expect(appels()).toHaveLength(1))
+    await act(async () => { attente[0]({ data: { progression: null, tache: { lock_version: 2 } } }) })
+    await waitFor(() => expect(appels()).toHaveLength(2))
   })
 
   describe('R2-011 — cocher, Annuler et reporter n\'attendent PAS le serveur (réponse retenue 2 s)', () => {
@@ -1062,6 +1149,21 @@ describe('R2-021 / R2-025 — la fiche s\u2019ouvre sur sa cible (pli L4 : `sect
     expect(adresse().get('tache')).toBe('42')
   })
 
+  it('une activité sur une fiche que le compte ne peut pas ouvrir mène à « Mes activités », jamais à « Accès refusé »', async () => {
+    function Chemin() { const { pathname, search } = useLocation(); return <output data-testid="chemin">{pathname + search}</output> }
+    servir(donnees())
+    const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'taches_voir'], user: { id: 42, active_company_id: 7 } }
+    render(
+      <ReactReduxContext.Provider value={{ store: { getState: () => ({ auth }) } }}>
+        <MemoryRouter initialEntries={['/taches/aujourdhui']}><Aujourdhui /><Chemin /></MemoryRouter>
+      </ReactReduxContext.Provider>,
+    )
+    await screen.findByText('Rappeler Benali')
+    await userEvent.click(document.querySelector('[data-ligne="activite:101"] .ligne-corps-bouton'))
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Geste effectué' })).getByRole('button', { name: 'Ouvrir' }))
+    await waitFor(() => expect(screen.getByTestId('chemin')).toHaveTextContent('/activites'))
+  })
+
   it('R3-028 — `d` (ou `e`, `h`) sur une activité ERP le DIT : « Une activité ERP s\'ouvre dans l\'ERP · Ouvrir »', async () => {
     function Chemin() { const { pathname, search } = useLocation(); return <output data-testid="chemin">{pathname + search}</output> }
     servir(donnees())
@@ -1308,5 +1410,66 @@ describe('ATCH14 — une relecture partie avant un geste n\'écrase pas le geste
     await act(async () => { rendre() })
     expect(screen.getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' })).toBeChecked()
     expect(lectures).toBe(3) // la réponse dépassée est jetée, une lecture repart
+  })
+})
+
+describe('TT-80 — « À revoir » se trie en lot, annulable', () => {
+  function vieilles() {
+    const d = donnees()
+    const modele = d.a_decider[0]
+    d.a_decider = [
+      ...Array.from({ length: 30 }, (_, i) => ({ ...modele, id: 900 + i, titre: `Vieille ${i + 1}` })),
+      { ...modele, type: 'activite', id: 77, titre: 'Relance ERP' },
+    ]
+    return d
+  }
+  const ids = Array.from({ length: 30 }, (_, i) => 900 + i)
+  const barre = () => within(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }))
+  async function toutChoisir(user) {
+    servir(vieilles())
+    monter()
+    await screen.findByText('Devis Settat')
+    await user.click(screen.getByRole('button', { name: /^À revoir/ }))
+    await user.click(screen.getByRole('button', { name: 'Tout choisir' }))
+  }
+  const lots = () => api.post.mock.calls.filter(([url]) => url === '/taches/taches/lot/').map(([, corps]) => corps)
+  const repondre = () => {
+    api.post.mockImplementation((url, corps) => Promise.resolve({
+      data: url === '/taches/taches/lot/' ? { appliquees: corps.ids, refusees: [], geste_id: 8 } : {},
+    }))
+  }
+
+  it('Tout choisir, Abandonner : les 30 tâches (pas l’activité ERP, dit) partent, un seul « Annuler » les rend', async () => {
+    const user = userEvent.setup()
+    repondre()
+    await toutChoisir(user)
+    expect(barre().getByRole('status')).toHaveTextContent('30 sélectionnées')
+    expect(screen.getByText(/activités ERP n'entrent pas dans la sélection/)).toBeInTheDocument()
+    expect(barre().getAllByRole('button').map((b) => b.textContent)).toEqual(['Quand', 'Plus tard', 'Abandonner', 'Supprimer', ''])
+    await user.click(barre().getByRole('button', { name: 'Abandonner' }))
+    expect(lots()).toEqual([{ ids, action: 'abandonner', versions: Object.fromEntries(ids.map((id) => [id, 6])) }])
+    await waitFor(() => expect(screen.queryByText('Vieille 1')).not.toBeInTheDocument())
+    expect(screen.getByText('Relance ERP')).toBeInTheDocument()
+    const lectures = api.get.mock.calls.length
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(lectures))
+    expect(api.post.mock.calls.filter(([url]) => url.includes('annuler'))).toHaveLength(1)
+    expect(await screen.findByText('Vieille 30')).toBeInTheDocument()
+  })
+
+  it('Plus tard : `planifier` avec `quelque_jour`', async () => {
+    const user = userEvent.setup()
+    repondre()
+    await toutChoisir(user)
+    await user.click(barre().getByRole('button', { name: 'Plus tard' }))
+    expect(lots()).toEqual([{ ids, action: 'planifier', valeurs: { quelque_jour: true }, versions: Object.fromEntries(ids.map((id) => [id, 6])) }])
+    await waitFor(() => expect(screen.queryByText('Vieille 2')).not.toBeInTheDocument())
+  })
+
+  it('une ligne hors « À revoir » dans la sélection : la barre revient à Quand · Terminer', async () => {
+    const user = userEvent.setup()
+    await toutChoisir(user)
+    await user.click(screen.getByRole('checkbox', { name: 'Sélectionner : Timbres' }))
+    expect(barre().getAllByRole('button').map((b) => b.textContent)).toEqual(['Quand', 'Terminer', ''])
   })
 })

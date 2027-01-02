@@ -444,14 +444,14 @@ class FacteurCo2SaisissableTest(TestCase):
         profil.facteur_co2_reseau_g_kwh = Decimal('50000.00')
         profil.facteur_co2_reseau_source = ''
         profil.save()
-        for corps in ({'rib': 'RIB-1'},
-                      {'rib': 'RIB-2',
+        for corps in ({'rib': '1' * 24},
+                      {'rib': '2' * 24,
                        'facteur_co2_reseau_g_kwh': '50000.00',
                        'facteur_co2_reseau_source': ''}):
             reponse = self.api_dir.patch(URL_PROFIL, corps, format='json')
             self.assertEqual(reponse.status_code, 200, reponse.data)
         profil.refresh_from_db()
-        self.assertEqual(profil.rib, 'RIB-2')
+        self.assertEqual(profil.rib, '2' * 24)
 
     def test_meme_droit_que_les_autres_reglages(self):
         reponse = self.api_resp.put(URL_CO2, SAISIE_CO2, format='json')

@@ -22,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from apps.installations.selectors_lot import chantiers_poses_entre
-from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
+from authentication.permissions import IsAnyRole, IsResponsableOrAdmin, peut_lire_module
 from core.conflit_etat import ConflitEtat
 from core.texte_libre import sans_montant
 from core.throttling import IdentIpPartageeMixin
@@ -329,8 +329,9 @@ def calendar_events(request):
     # ── Visites de maintenance préventive (calculées) ─────────────────────
     # Les visites de maintenance n'ont pas de responsable assigné : un filtre
     # par responsable ne doit donc PAS les masquer en silence — on les garde
-    # visibles (sans assignee) même quand ?assignee= est posé.
-    if want('visite_maintenance'):
+    # visibles (sans assignee) même quand ?assignee= est posé. Réservées à qui
+    # lit le SAV, comme la liste des contrats (``ContratMaintenanceViewSet``).
+    if want('visite_maintenance') and peut_lire_module(request.user, 'sav'):
         from apps.sav.models import ContratMaintenance
         contrats = (ContratMaintenance.objects.filter(**co, actif=True)
                     .select_related('client'))
@@ -539,6 +540,8 @@ def resolve_ics_token(token):
         return None
     if not user.is_active:
         return None
+    if user.company is not None and not user.company.est_operationnel:
+        return None
     if version != _version_jeton(user):
         return None
     return user
@@ -549,8 +552,8 @@ def _user_calendar_events(user):
 
     Poses / mises en service / interventions qui lui sont assignées, ses
     activités de suivi ouvertes, et les visites de maintenance préventive de la
-    société (calculées, sans responsable — visibles pour tous les techniciens,
-    cohérent avec la vue JSON). Fenêtre large : passé proche → un an.
+    société (calculées, sans responsable — pour qui lit le SAV, cohérent avec
+    la vue JSON). Fenêtre large : passé proche → un an.
     """
     co = _co_filter(user)
     if co is None:
@@ -591,6 +594,8 @@ def _user_calendar_events(user):
     from apps.sav.models import ContratMaintenance
     contrats = (ContratMaintenance.objects.filter(**co, actif=True)
                 .select_related('client'))
+    if not peut_lire_module(user, 'sav'):
+        contrats = contrats.none()
     for ct in contrats:
         d = ct.prochaine_visite()
         if d and start <= d <= end:

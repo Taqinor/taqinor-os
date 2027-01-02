@@ -25,6 +25,7 @@ export const FileUpload = forwardRef(function FileUpload(
     accept = '',
     maxSize, // octets
     multiple = false,
+    allegees = false, // photos allégées par l’appelant : ni leur poids ni HEIC ne les écartent
     disabled = false,
     onFiles, // (File[]) => void  — fichiers déjà validés
     onReject, // (rejected: {file,error}[]) => void
@@ -45,7 +46,7 @@ export const FileUpload = forwardRef(function FileUpload(
   const [dragging, setDragging] = useState(false)
 
   const handle = (fileList) => {
-    const { accepted, rejected } = validateFiles(fileList, { accept, maxSize, multiple })
+    const { accepted, rejected } = validateFiles(fileList, { accept, maxSize, multiple, allegees })
     if (onChoix) { onChoix(accepted, rejected); return }
     if (rejected.length) onReject?.(rejected)
     if (accepted.length) onFiles?.(accepted)

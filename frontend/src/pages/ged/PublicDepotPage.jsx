@@ -9,13 +9,16 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { Paperclip } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import SuiviEnvois from '../../components/SuiviEnvois'
+import { useLanguePublique } from '../../features/ged/public/langue'
 import useEnvois from '../../hooks/useEnvois'
+import { photoAEnvoyer } from '../../lib/photoAEnvoyer'
 import { Button, Input } from '../../ui'
+import { estHeic, estPhoto } from '../../ui/file-utils'
 import { errMessage } from '../../features/ged/advanced/shared.js'
-import { formatDate } from '../../lib/format'
-import PagePublique, { Carte, PanneReseau } from './PagePublique'
+import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
 
 const NOMS = {
@@ -23,42 +26,50 @@ const NOMS = {
   'image/jpeg': ['JPEG', /\.jpe?g$/i], 'image/webp': ['WebP', /\.webp$/i],
 }
 const nomsDesFormats = (formats) => (formats ?? []).map((f) => NOMS[f]?.[0] ?? f).join(', ')
-const tailleLisible = (octets) => (octets >= 1048576
-  ? `${Math.floor(octets / 1048576)} Mo` : `${Math.max(1, Math.floor(octets / 1024))} Ko`)
+const tailleLisible = (octets, t) => (octets >= 1048576
+  ? t('{n} Mo', { n: Math.floor(octets / 1048576) }) : t('{n} Ko', { n: Math.max(1, Math.floor(octets / 1024)) }))
 
-/** Raison du refus, ou null. Un téléphone ne dit pas toujours le type : on lit
+// Une photo part allégée, en JPEG : son poids et le format HEIC ne l'écartent que si le lien refuse le JPEG.
+const allegeable = (file, formats) => estPhoto(file) && (!formats?.length || formats.includes('image/jpeg'))
+
+/** Raison du refus (phrase et champs, lus dans la langue de la page), ou null. Un téléphone ne dit pas toujours le type : on lit
     alors l'extension. */
 function raisonDuRefus(file, { formats, taille_max_octets: max } = {}) {
   if (formats?.length) {
     const connu = file.type ? formats.includes(file.type) : formats.some((f) => NOMS[f]?.[1].test(file.name))
-    if (!connu) return `« ${file.name} » n'est pas accepté. Envoyez un fichier ${nomsDesFormats(formats)}.`
+    if (!connu && !(estHeic(file) && allegeable(file, formats))) return (t) => t("« {nom} » n'est pas accepté. Envoyez un fichier {formats}.", { nom: file.name, formats: nomsDesFormats(formats) })
   }
-  if (typeof max === 'number' && file.size > max) {
-    return `« ${file.name} » est trop lourd (${tailleLisible(file.size)}). La limite est de ${tailleLisible(max)}.`
+  if (typeof max === 'number' && file.size > max && !allegeable(file, formats)) {
+    return (t) => t('« {nom} » est trop lourd ({taille}). La limite est de {max}.', {
+      nom: file.name, taille: tailleLisible(file.size, t), max: tailleLisible(max, t) })
   }
   return null
 }
 
-function Consignes({ info }) {
+function Consignes({ info, langue: { t, date } }) {
   const reste = info.quota_fichiers_restant
   return (
     <div className="grid gap-1 text-sm text-muted-foreground">
       {info.formats?.length > 0 && (
-        <p id="ged-depot-regles">{nomsDesFormats(info.formats)}, {tailleLisible(info.taille_max_octets)} au plus.</p>
+        <p id="ged-depot-regles">{t('{formats}, {taille} au plus.', {
+          formats: nomsDesFormats(info.formats), taille: tailleLisible(info.taille_max_octets, t) })}</p>
       )}
-      {typeof reste === 'number' && <p>Fichiers encore acceptés : {reste}</p>}
-      {info.expires_at && <p>Ce lien marche jusqu'au {formatDate(info.expires_at, { long: true })}.</p>}
+      {typeof reste === 'number' && <p>{t('Fichiers encore acceptés : {reste}', { reste })}</p>}
+      {info.expires_at && <p>{t("Ce lien marche jusqu'au {date}.", { date: date(info.expires_at) })}</p>}
     </div>
   )
 }
 
-function Formulaire({ token, info }) {
+function Formulaire({ token, info, langue }) {
+  const { t } = langue
   const [fichiers, setFichiers] = useState([])
   const [refus, setRefus] = useState([])
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
   const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui }), [token])
-  const envois = useEnvois(envoyerUn)
+  const max = info.taille_max_octets
+  const alleger = useCallback((file) => photoAEnvoyer(file, max ?? Infinity), [max])
+  const envois = useEnvois(envoyerUn, undefined, undefined, alleger)
   const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
 
   const choisir = (e) => {
@@ -70,7 +81,9 @@ function Formulaire({ token, info }) {
   const envoyer = (e) => {
     e.preventDefault()
     if (!fichiers.length || envois.enCours) return
-    envois.ajouter(fichiers, { contexte: { nom: nom.trim(), email: email.trim() }, refus })
+    envois.ajouter(fichiers, {
+      contexte: { nom: nom.trim(), email: email.trim() }, refus: refus.map((r) => ({ ...r, error: r.error(t) })),
+    })
     setFichiers([])
     setRefus([])
   }
@@ -78,31 +91,36 @@ function Formulaire({ token, info }) {
     <>
       <form onSubmit={envoyer} noValidate className="grid gap-3">
         <div className="grid gap-1">
-          <label className="form-label" htmlFor="ged-depot-file">Fichier</label>
-          <input id="ged-depot-file" type="file" multiple className="form-control"
+          <label className="form-label" htmlFor="ged-depot-file">{t('Fichier')}</label>
+          {/* Le champ du navigateur parle sa langue à lui, et redit « aucun fichier » après le choix : il reste, caché. */}
+          <input id="ged-depot-file" type="file" multiple className="peer sr-only"
             accept={info.formats?.join(',')} aria-describedby="ged-depot-regles"
             disabled={envois.enCours} onChange={choisir} />
-          <Consignes info={info} />
+          <Button asChild variant="outline" size="lg"
+            className="cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
+            <label htmlFor="ged-depot-file"><Paperclip aria-hidden="true" /> {t('Choisir des fichiers')}</label>
+          </Button>
+          <Consignes info={info} langue={langue} />
         </div>
-        {refus.map((r) => <p key={r.file.name} role="alert" className="page-error">{r.error}</p>)}
-        {fichiers.length > 0 && <p className="break-words text-sm">Prêt à partir : {fichiers.map((f) => f.name).join(', ')}</p>}
+        {refus.map((r) => <p key={r.file.name} role="alert" className="page-error">{r.error(t)}</p>)}
+        {fichiers.length > 0 && <p className="break-words text-sm">{t('Prêt à partir : {noms}', { noms: fichiers.map((f) => f.name).join(', ') })}</p>}
         <div className="grid gap-1">
-          <label className="form-label" htmlFor="ged-depot-nom">Votre nom (optionnel)</label>
-          <Input id="ged-depot-nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+          <label className="form-label" htmlFor="ged-depot-nom">{t('Votre nom (optionnel)')}</label>
+          <Input id="ged-depot-nom" dir="auto" value={nom} onChange={(e) => setNom(e.target.value)} />
         </div>
         <div className="grid gap-1">
-          <label className="form-label" htmlFor="ged-depot-email">Votre email (optionnel)</label>
-          <Input id="ged-depot-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <label className="form-label" htmlFor="ged-depot-email">{t('Votre email (optionnel)')}</label>
+          <Input id="ged-depot-email" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <Button type="submit" size="lg" disabled={!fichiers.length || envois.enCours}>
-          {envois.enCours && 'Envoi…'}
-          {!envois.enCours && (fichiers.length > 1 ? `Envoyer les ${fichiers.length} fichiers` : 'Envoyer le fichier')}
+          {envois.enCours && t('Envoi…')}
+          {!envois.enCours && (fichiers.length > 1 ? t('Envoyer les {n} fichiers', { n: fichiers.length }) : t('Envoyer le fichier'))}
         </Button>
       </form>
       <SuiviEnvois envois={envois} />
       {arrives > 0 && !envois.enCours && (
         <p role="status" className="font-medium">
-          Merci ! {arrives > 1 ? `Vos ${arrives} fichiers ont bien été déposés.` : 'Votre fichier a bien été déposé.'}
+          {arrives > 1 ? t('Merci ! Vos {n} fichiers ont bien été déposés.', { n: arrives }) : t('Merci ! Votre fichier a bien été déposé.')}
         </p>
       )}
     </>
@@ -111,6 +129,8 @@ function Formulaire({ token, info }) {
 
 export default function PublicDepotPage() {
   const { token } = useParams()
+  const langue = useLanguePublique()
+  const { t } = langue
   const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
   const [info, setInfo] = useState(null)
   const [error, setError] = useState(null)
@@ -126,17 +146,17 @@ export default function PublicDepotPage() {
   useEffect(() => { lire() }, [lire])
 
   const titre = info?.societe && status === 'valid'
-    ? `${info.societe} vous demande un document` : 'Déposer un document'
+    ? t('{societe} vous demande un document', { societe: info.societe }) : t('Déposer un document')
   return (
-    <PagePublique titre={titre} telephone={info?.telephone}>
-      {status === 'loading' && <p role="status">Chargement…</p>}
+    <PagePublique langue={langue} titre={titre} telephone={info?.telephone}>
+      {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
-      {status === 'invalid' && <p role="alert" className="page-error">{error}</p>}
+      {status === 'invalid' && <LienMort raison={error} />}
       {status === 'valid' && (
         <Carte>
-          {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">De la part de {info.envoye_par}.</p>}
-          {info.message && <p>{info.message}</p>}
-          <Formulaire token={token} info={info} />
+          {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">{t('De la part de {nom}.', { nom: info.envoye_par })}</p>}
+          {info.message && <p dir="auto">{info.message}</p>}
+          <Formulaire token={token} info={info} langue={langue} />
         </Carte>
       )}
     </PagePublique>

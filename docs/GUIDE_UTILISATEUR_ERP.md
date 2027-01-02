@@ -1370,6 +1370,10 @@ de travaux). Ces PDF ne contiennent jamais de prix d'achat ni de marge.
    télécharger ou imprimer.
 3. Certains boutons peuvent être grisés tant que le chantier n'a pas atteint
    l'étape nécessaire (une info-bulle explique pourquoi).
+4. **Dossier de remise** : une fenêtre liste ce qu'il peut contenir (garanties,
+   matériel posé, accès au suivi, conseils, puis le PV, le bon de livraison et les
+   attestations déjà signés ou établis). Tout est coché ; décochez ce que vous ne
+   remettez pas, puis **Ouvrir le dossier** : un seul PDF.
 
 L'ensemble des documents d'un chantier peut aussi être consulté en lecture seule
 depuis son **archive documentaire** (bouton dédié sur la fiche chantier).
@@ -2544,6 +2548,30 @@ ou de la référence : les résultats arrivent pendant la frappe. Les boutons
 **Client**, **Type** et **Date** filtrent, seuls ou ensemble ; **Tout effacer**
 revient aux dossiers. **Enregistrer** garde la recherche sous un nom.
 
+### Ajouter des fichiers sans doublon ni nom illisible
+
+- **Plusieurs fichiers à la fois** : chacun montre où il en est. Un envoi coupé
+  repart par **Réessayer**, sans rechoisir le fichier.
+- **Nom proposé** : pour « IMG_1234.jpg », l'ERP propose « Photo - Client - date
+  (IMG_1234) ». Corrigez-le, prenez-le, ou gardez le nom d'origine.
+- **Déjà là** : si le même fichier est déjà dans la bibliothèque, l'ERP dit où.
+  **Relier l'existant** évite un deuxième exemplaire ; **Envoyer quand même** reste
+  possible.
+
+### À classer
+
+**Ce que ça fait.** Liste les documents qui ne sont reliés à aucune fiche, avec
+trois fiches au plus proposées d'après leur nom. Un clic relie ; le document reste
+à sa place.
+
+**Où la trouver.** Bouton **À classer** en haut de la page **Documents**.
+
+### Demander une pièce à un client
+
+Sur la fiche, volet **Pièces** → **Demander une pièce** : dites laquelle, puis
+envoyez le lien. Le fichier déposé arrive sur la fiche et la demande se referme
+seule. Réservé aux responsables et au Directeur.
+
 ### Tags et liens vers les fiches métier
 
 *Réservé aux profils Responsable et Administrateur.*
@@ -2610,7 +2638,10 @@ lien à durée limitée, le suivi du quota de stockage et le journal des accès.
   document (ex. pendant un litige) ; levable plus tard avec **Lever**.
 - **Partager un document publiquement** : depuis la liste des documents, cliquez
   sur **Partager** dans sa ligne. Le lien dure 30 jours par défaut ; la date se
-  change, un mot de passe est possible. Tous les liens en cours sont dans le menu
+  change, un mot de passe est possible. Pour plusieurs documents dans un seul lien,
+  cochez-les puis **Partager**. **Liens ouverts** dit combien de fois chaque lien a
+  servi et quand, pour la dernière fois. Le client peut lire la page en arabe
+  (bouton **العربية**). Tous les liens en cours sont dans le menu
   **Documents → Liens ouverts**, où l'on peut les couper.
 - Le **quota de stockage** et le **journal des accès** s'affichent en lecture
   seule sur la même page.
@@ -2626,7 +2657,7 @@ disparaît des listes mais reste récupérable.
 
 **Comment l'utiliser.**
 1. Pour récupérer un document supprimé par erreur, cliquez sur **Restaurer**.
-2. Pour l'effacer définitivement, cliquez sur **Purger** (irréversible — un
+2. Pour l'effacer définitivement, cliquez sur **Supprimer définitivement** (irréversible — un
    document sous archivage légal ou rétention légale ne peut pas être purgé).
 
 ### Numériser (scan mobile vers PDF)
@@ -2637,7 +2668,7 @@ disparaît des listes mais reste récupérable.
 tablette (plusieurs pages) et de les assembler automatiquement en un seul PDF,
 classé directement dans la GED.
 
-**Où la trouver.** Écran caché du menu, gardé à son adresse : `/ged/numeriser`.
+**Où la trouver.** Menu **Documents › Numériser**.
 
 **Comment l'utiliser.**
 1. Prenez une photo par page du document papier.

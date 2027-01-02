@@ -4,7 +4,11 @@ sollicitations », rappels posés).
 - Un rappel est à l'heure MURALE (`jour`, `heure`) ; ancré (`jour_prevu` ou `echeance` + un décalage
   de −7 à 0 jour), son `jour` suit l'ancre : recalculé quand elle bouge, `annule` quand elle s'efface.
 - Au plus 5 rappels en attente par tâche, 100 par compte (vérifiés sous verrou).
-- Tâche close, abandonnée ou supprimée → ses rappels en attente passent `annule`.
+- Tâche close, abandonnée ou supprimée → ses rappels en attente passent `annule`, même quand c'est un
+  « Annuler » qui la referme (`faire_taire_les_closes`). L'occurrence suivante d'une série reprend les siens.
+- Posé au plus une heure avant l'heure de la tâche (« 15 min avant »), il garde cet écart quand l'heure change.
+- « Insister » : deux rappels de plus à +10 et +20 min, sans drapeau — c'est cet écart qui les
+  reconnaît (même ancre). Retirer le premier, ou reporter la tâche, les fait taire.
 - Posé hors de la fenêtre de la société, il sonnera quand même : le drapeau `hors_fenetre` le dit.
 
 L'envoi (rappels dus, groupés par minute, `manque` au-delà de 2 h) est le balayage (TCH98).
@@ -13,6 +17,7 @@ import datetime
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers
@@ -30,6 +35,9 @@ MAX_PAR_TACHE = 5
 MAX_PAR_COMPTE = 100
 DECALAGE_MIN, DECALAGE_MAX = -7, 0
 STATUTS_CLOS = (StatutTache.FAIT, StatutTache.ANNULE)
+ECART_INSISTANCE = datetime.timedelta(minutes=10)
+AVANCE_LIEE = datetime.timedelta(hours=1)
+INSISTANCES = 2  # 3 sonneries au plus, la première comprise
 
 
 @dataclass(frozen=True)
@@ -92,15 +100,15 @@ def _verrouiller_tache(acteur, tache):
     return t
 
 
-def _verifier_plafonds(acteur, t):
+def _verifier_plafonds(acteur, t, nouveaux=1):
     """≤ 5 en attente par tâche, ≤ 100 par compte. Le verrou des réglages du compte sérialise deux
     poses simultanées du même compte (la tâche, elle, est déjà verrouillée)."""
     reglages = (ReglagesRythme.objects.select_for_update()
                 .filter(company_id=acteur.company_id, proprietaire=acteur).first())
     en_attente = rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE)
-    if en_attente.filter(tache=t).count() >= MAX_PAR_TACHE:
+    if en_attente.filter(tache=t).count() + nouveaux > MAX_PAR_TACHE:
         raise refus_etat({'rappel': [f'{MAX_PAR_TACHE} rappels au plus par tâche.']})
-    if en_attente.count() >= MAX_PAR_COMPTE:
+    if en_attente.count() + nouveaux > MAX_PAR_COMPTE:
         raise refus_etat({'rappel': [f'{MAX_PAR_COMPTE} rappels en attente au plus.']})
     return reglages
 
@@ -118,13 +126,16 @@ def _creer(acteur, tache, *, heure, jour, ancre, decalage_jours, source, refuser
     minute = timezone.now().replace(second=0, microsecond=0)
     if refuser_passe and timezone.make_aware(datetime.datetime.combine(jour, heure)) < minute:
         raise refus_etat({'jour': ['Ce moment est passé.']})  # l'heure qu'il est : 409
+    deja = _en_attente_de(t).filter(jour=jour, heure=heure, ancre=ancre or '').first()
+    if deja is not None:  # deux touchers, ou deux appareils : un seul rappel à cette minute
+        return deja, False, False
     reglages = _verifier_plafonds(acteur, t)
     rappel = Rappel.objects.create(
         company_id=acteur.company_id, proprietaire=acteur, tache=t, ancre=ancre or '',
         decalage_jours=int(decalage_jours or 0) if ancre else 0, jour=jour, heure=heure,
         source=source)
     question = reglages is None or reglages.titres_notifications_demande_le is None
-    return rappel, question
+    return rappel, question, True
 
 
 def poser_rappel(tache, *, acteur, heure, jour=None, ancre='', decalage_jours=0,
@@ -133,10 +144,10 @@ def poser_rappel(tache, *, acteur, heure, jour=None, ancre='', decalage_jours=0,
     `collecte` reçoit l'opération sans créer de geste."""
     heure = _heure(heure)
     with transaction.atomic():
-        rappel, question = _creer(acteur, tache, heure=heure, jour=jour, ancre=ancre,
-                                  decalage_jours=decalage_jours, source=source, refuser_passe=refuser_passe)
+        rappel, question, neuf = _creer(acteur, tache, heure=heure, jour=jour, ancre=ancre,
+                                        decalage_jours=decalage_jours, source=source, refuser_passe=refuser_passe)
         message = f'Rappel posé {format_jour(rappel.jour, timezone.localdate())} à {format_heure(heure)}'
-        geste = _consigner(acteur, [op_creation('rappel', rappel)], collecte, message)
+        geste = _consigner(acteur, [op_creation('rappel', rappel)], collecte, message) if neuf else None
     return ResultatRappel(rappel, est_hors_fenetre(acteur.company, rappel.jour, rappel.heure), question, geste)
 
 
@@ -151,6 +162,92 @@ def _rappel_du_compte(acteur, rappel_id):
     return rappel
 
 
+def _decaler(jour, heure, rang):
+    instant = datetime.datetime.combine(jour, heure) + rang * ECART_INSISTANCE
+    return instant.date(), instant.time()
+
+
+def _par_instant(rappels):
+    return {(r.ancre, r.jour, r.heure): r for r in rappels}
+
+
+def _suivants(rappel, index):
+    """Les rappels qui font insister `rappel` : la suite à +10, +20 min (même ancre), sans trou."""
+    suite = []
+    for rang in range(1, INSISTANCES + 1):
+        suivant = index.get((rappel.ancre, *_decaler(rappel.jour, rappel.heure, rang)))
+        if suivant is None:
+            break
+        suite.append(suivant)
+    return suite
+
+
+def _groupes(rappels):
+    """`[premier, suivants…]` par rappel insistant (ou seul), dans l'ordre des instants."""
+    rappels = sorted(rappels, key=lambda r: (r.jour, r.heure, r.pk))
+    index, pris, groupes = _par_instant(rappels), set(), []
+    for rappel in rappels:
+        if rappel.pk not in pris:
+            groupe = [rappel] + [s for s in _suivants(rappel, index) if s.pk not in pris]
+            pris.update(r.pk for r in groupe)
+            groupes.append(groupe)
+    return groupes
+
+
+def _annuler(rappel):
+    rappel.statut = StatutRappel.ANNULE
+    rappel.save(update_fields=['statut', 'updated_at'])
+    return op_champ('rappel', rappel, 'statut', StatutRappel.EN_ATTENTE)
+
+
+def _insistance(acteur, tache, premier, deja):
+    """Crée ce qui manque après `premier` pour qu'il insiste → les opérations."""
+    instants = [_decaler(premier.jour, premier.heure, rang) for rang in range(1, INSISTANCES + 1)]
+    manquants = instants[len(deja):]
+    if not manquants:
+        return []
+    _verifier_plafonds(acteur, tache, len(manquants))
+    crees = [Rappel.objects.create(
+        company_id=acteur.company_id, proprietaire=acteur, tache=tache, ancre=premier.ancre, jour=jour,
+        # Passé minuit, le décalage avance avec le jour : le rappel ancré suit ainsi le premier.
+        decalage_jours=premier.decalage_jours + (jour - premier.jour).days if premier.ancre else 0,
+        heure=heure, source=SourceRappel.REPETITION) for jour, heure in manquants]
+    return [op_creation('rappel', r) for r in crees]
+
+
+def insister_rappel(acteur, rappel_id, insister):
+    """« Insister » coché ou décoché sur un rappel posé, en UN geste (idempotent : `geste` = None)."""
+    with transaction.atomic():
+        tache_id = _rappel_du_compte(acteur, rappel_id).tache_id
+        tache = _verrouiller_tache(acteur, tache_id)
+        rappel = _rappel_du_compte(acteur, rappel_id)
+        if rappel.statut != StatutRappel.EN_ATTENTE:
+            raise refus_etat({'rappel': ['Ce rappel n’est plus en attente.']})
+        suite = _suivants(rappel, _par_instant(_en_attente_de(tache)))
+        if insister:
+            ops = _insistance(acteur, tache, rappel, suite)
+            message = 'Le rappel insiste'
+        else:
+            ops = [_annuler(r) for r in suite]
+            message = 'Le rappel n’insiste plus'
+        geste = enregistrer_geste(acteur, 'rappel', message, ops) if ops else None
+    return ResultatRappel(rappel, est_hors_fenetre(acteur.company, rappel.jour, rappel.heure), False, geste)
+
+
+def taire_insistances(tache, ancien_jour):
+    """La tâche est reportée (jour repoussé, retiré ou « Plus tard ») : un rappel resté avant elle
+    ne sonne plus qu'une fois. Ceux ancrés sur le jour prévu se déplacent ensemble. Rend les opérations."""
+    repoussee = tache.quelque_jour or (
+        ancien_jour is not None and (tache.jour_prevu is None or tache.jour_prevu > ancien_jour))
+    if not repoussee:
+        return []
+    ops = []
+    for premier, *suite in _groupes(_en_attente_de(tache).exclude(ancre=AncreRappel.JOUR_PREVU)):
+        if tache.jour_prevu is None or premier.jour < tache.jour_prevu:
+            ops += [_annuler(r) for r in suite]
+    return ops
+
+
 def retirer_rappel(acteur, rappel_id):
     """Retire (statut `annule`) un rappel du compte → le geste, ou `None` s'il n'était plus en
     attente (idempotent)."""
@@ -158,10 +255,8 @@ def retirer_rappel(acteur, rappel_id):
         rappel = _rappel_du_compte(acteur, rappel_id)
         if rappel.statut != StatutRappel.EN_ATTENTE:
             return None
-        rappel.statut = StatutRappel.ANNULE
-        rappel.save(update_fields=['statut', 'updated_at'])
-        op = op_champ('rappel', rappel, 'statut', StatutRappel.EN_ATTENTE)
-        return enregistrer_geste(acteur, 'rappel', 'Rappel retiré', [op])
+        suite = _suivants(rappel, _par_instant(_en_attente_de(rappel.tache)))
+        return enregistrer_geste(acteur, 'rappel', 'Rappel retiré', [_annuler(r) for r in [rappel, *suite]])
 
 
 def repeter_rappel(acteur, rappel_id, *, dans_minutes=None, jour=None, heure=None):
@@ -177,9 +272,9 @@ def repeter_rappel(acteur, rappel_id, *, dans_minutes=None, jour=None, heure=Non
         message = f'Rappel posé {format_jour(_jour(jour), maintenant.date())} à {format_heure(heure)}'
     with transaction.atomic():
         source_rappel = _rappel_du_compte(acteur, rappel_id)
-        rappel, question = _creer(acteur, source_rappel.tache_id, heure=_heure(heure), jour=jour,
-                                  ancre='', decalage_jours=0, source=SourceRappel.REPETITION)
-        geste = enregistrer_geste(acteur, 'rappel', message, [op_creation('rappel', rappel)])
+        rappel, question, neuf = _creer(acteur, source_rappel.tache_id, heure=_heure(heure), jour=jour,
+                                        ancre='', decalage_jours=0, source=SourceRappel.REPETITION)
+        geste = enregistrer_geste(acteur, 'rappel', message, [op_creation('rappel', rappel)]) if neuf else None
     return ResultatRappel(rappel, est_hors_fenetre(acteur.company, rappel.jour, rappel.heure), question, geste)
 
 
@@ -188,28 +283,76 @@ def _en_attente_de(tache):
             .filter(company_id=tache.company_id, tache_id=tache.pk, statut=StatutRappel.EN_ATTENTE))
 
 
-def _suivre_l_ancre(tache, rappel):
+def _passe(jour, heure):
+    return timezone.make_aware(datetime.datetime.combine(jour, heure)) <= timezone.now()
+
+
+def _glissement(tache, rappel, ancienne_heure):
+    """De combien l'heure de `rappel` suit celle de la tâche : nul s'il n'est pas posé dans l'heure d'avant elle
+    (« appeler à 14 h, rappel 9 h » reste à 9 h), ou si le suivre le ferait changer de jour."""
+    nul, nouvelle = datetime.timedelta(0), tache.heure_debut
+    if None in (ancienne_heure, nouvelle) or rappel.ancre != AncreRappel.JOUR_PREVU or rappel.decalage_jours:
+        return nul
+    jour = datetime.datetime.combine
+    avance = jour(rappel.jour, ancienne_heure) - jour(rappel.jour, rappel.heure)
+    ecart = jour(rappel.jour, nouvelle) - jour(rappel.jour, ancienne_heure)
+    suit = nul <= avance <= AVANCE_LIEE and (jour(rappel.jour, rappel.heure) + ecart).date() == rappel.jour
+    return ecart if suit else nul
+
+
+def _suivre_l_ancre(tache, rappel, glisse=datetime.timedelta(0)):
     base = getattr(tache, rappel.ancre)
-    if base is None:
+    avant, heure_avant = rappel.jour, rappel.heure
+    jour, heure = None, heure_avant
+    if base is not None:
+        cible = datetime.datetime.combine(base + datetime.timedelta(days=rappel.decalage_jours), heure_avant) + glisse
+        jour, heure = cible.date(), cible.time()
+    if (jour, heure) == (avant, heure_avant):
+        return []
+    if jour is None or _passe(jour, heure):  # jamais un rappel posé dans le passé
         rappel.statut = StatutRappel.ANNULE
         rappel.save(update_fields=['statut', 'updated_at'])
         return [op_champ('rappel', rappel, 'statut', StatutRappel.EN_ATTENTE)]
-    jour, avant = base + datetime.timedelta(days=rappel.decalage_jours), rappel.jour
-    if jour == avant:
-        return []
-    rappel.jour = jour
-    rappel.save(update_fields=['jour', 'updated_at'])
-    return [op_champ('rappel', rappel, 'jour', avant)]
+    rappel.jour, rappel.heure = jour, heure
+    rappel.save(update_fields=['jour', 'heure', 'updated_at'])
+    return [op_champ('rappel', rappel, champ, valeur) for champ, valeur in (('jour', avant), ('heure', heure_avant))
+            if getattr(rappel, champ) != valeur]
 
 
-def recalculer_ancres(tache, collecte=None):
-    """L'ancre a bougé : le `jour` de chaque rappel ancré en attente suit ; une ancre effacée
-    l'annule. Rend les opérations (ajoutées aussi à `collecte`). `tache` = déjà relue sous verrou
-    par l'appelant (`planifier`, PATCH de l'échéance)."""
+def _resonner(tache, ancienne_heure):
+    """Un rappel ancré déjà envoyé sonne de nouveau quand sa tâche est reportée plus loin : sinon « demain 10 h
+    rappelle-moi », reportée, ne sonnait plus et rien ne le disait. Un seul par ancre, décalage et heure."""
+    ops, poses = [], set(Rappel.objects.filter(tache=tache, statut=StatutRappel.EN_ATTENTE).values_list(
+        'ancre', 'decalage_jours', 'heure'))
+    envoyes = Rappel.objects.select_for_update().filter(
+        company_id=tache.company_id, tache_id=tache.pk, statut=StatutRappel.ENVOYE)
+    for r in envoyes.exclude(ancre='').exclude(source=SourceRappel.REPETITION).order_by('-jour', 'pk'):
+        heure = (datetime.datetime.combine(r.jour, r.heure) + _glissement(tache, r, ancienne_heure)).time()
+        base, cle = getattr(tache, r.ancre), (r.ancre, r.decalage_jours, heure)
+        jour = base + datetime.timedelta(days=r.decalage_jours) if base is not None else None
+        if jour is None or cle in poses or (jour, heure) <= (r.jour, r.heure) or _passe(jour, heure):
+            continue
+        poses.add(cle)
+        ops.append(op_creation('rappel', Rappel.objects.create(
+            company_id=r.company_id, proprietaire_id=r.proprietaire_id, tache=tache, ancre=r.ancre, jour=jour,
+            decalage_jours=r.decalage_jours, heure=heure, source=r.source)))
+    return ops
+
+
+def recalculer_ancres(tache, collecte=None, *, ancienne_heure=None):
+    """L'ancre a bougé : le `jour` de chaque rappel ancré en attente suit, un rappel déjà envoyé en repose un ;
+    une ancre effacée, ou qui le mettrait dans le passé, l'annule. `ancienne_heure` : l'heure de la tâche avant
+    l'écriture, que suit un rappel posé dans l'heure d'avant. Rend les opérations (ajoutées aussi à `collecte`).
+    `tache` = déjà relue sous verrou par l'appelant (`planifier`, PATCH de l'échéance)."""
     ops = []
     with transaction.atomic():
-        for rappel in _en_attente_de(tache).exclude(ancre=''):
-            ops += _suivre_l_ancre(tache, rappel)
+        for premier, *suite in _groupes(_en_attente_de(tache).exclude(ancre='')):
+            glisse = _glissement(tache, premier, ancienne_heure)
+            ops += _suivre_l_ancre(tache, premier, glisse)
+            muet = premier.statut == StatutRappel.ANNULE  # un premier annulé n'insiste plus
+            for rappel in suite:
+                ops += [_annuler(rappel)] if muet else _suivre_l_ancre(tache, rappel, glisse)
+        ops += _resonner(tache, ancienne_heure)
     if collecte is not None:
         collecte.extend(ops)
     return ops
@@ -229,15 +372,41 @@ def annuler_rappels(tache, collecte=None):
     return ops
 
 
+def heriter_rappels(acteur, close, suivante_id, premier_jour, ops):
+    """L'occurrence suivante d'une série (prévue `premier_jour`) reprend les rappels ancrés de celle qui se
+    clôt : ceux qui ont sonné et ceux que cette clôture (`ops`) vient d'annuler, jamais un rappel retiré par son
+    propriétaire."""
+    tus = [op['id'] for op in ops if op.get('objet') == 'rappel' and op.get('champ') == 'statut']
+    anciens = (Rappel.objects.select_for_update()
+               .filter(company_id=close.company_id, tache_id=close.pk, ancre=AncreRappel.JOUR_PREVU)
+               .filter(Q(pk__in=tus) | Q(statut__in=(StatutRappel.ENVOYE, StatutRappel.MANQUE))).order_by('jour', 'pk'))
+    poses, libres = {}, MAX_PAR_COMPTE - rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE).count()
+    for r in anciens:
+        jour = premier_jour + datetime.timedelta(days=r.decalage_jours)
+        if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, r.heure):
+            poses.setdefault((r.decalage_jours, r.heure), (jour, r.source))
+    for (decalage, heure), (jour, source) in poses.items():
+        ops.append(op_creation('rappel', Rappel.objects.create(
+            company_id=close.company_id, proprietaire_id=close.proprietaire_id, tache_id=suivante_id, jour=jour,
+            heure=heure, ancre=AncreRappel.JOUR_PREVU, decalage_jours=decalage, source=source)))
+
+
+def faire_taire_les_closes(acteur):
+    """Passe finale d'un « Annuler » : défaire « Rouvrir », ou le retrait d'un rappel, peut laisser un rappel en attente
+    sur une tâche close ou supprimée ; il ne sonnera pas."""
+    vivantes = taches_de(acteur).exclude(statut__in=STATUTS_CLOS)
+    (rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE).exclude(tache__in=vivantes)
+     .update(statut=StatutRappel.ANNULE, updated_at=timezone.now()))
+
+
 def reposer_rappels(taches, deleted_at, fenetre, collecte=None):
     """Restauration : les rappels annulés AVEC la suppression (`deleted_at` ± `fenetre`) et encore à
     venir repassent `en_attente` ; un moment passé reste `annule`."""
-    maintenant = timezone.now()
     annules = Rappel.objects.select_for_update().filter(
         tache__in=taches, statut=StatutRappel.ANNULE,
         updated_at__range=(deleted_at - fenetre, deleted_at + fenetre))
     for rappel in annules:
-        if timezone.make_aware(datetime.datetime.combine(rappel.jour, rappel.heure)) > maintenant:
+        if not _passe(rappel.jour, rappel.heure):
             rappel.statut = StatutRappel.EN_ATTENTE
             rappel.save(update_fields=['statut', 'updated_at'])
             if collecte is not None:

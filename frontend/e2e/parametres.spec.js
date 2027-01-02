@@ -4,11 +4,9 @@ import { test, expect } from '@playwright/test'
 
 test('E14: settings load, a change saves and is reflected', async ({ page }) => {
   await page.goto('/parametres')
-  // The Save button only renders once the profile has loaded.
-  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible({ timeout: 20_000 })
-
   const email = page.locator('input[name="email"]')
-  await expect(email).toBeVisible()
+  // The field only renders once the profile has loaded.
+  await expect(email).toBeVisible({ timeout: 20_000 })
   const newEmail = `e2e-${Date.now()}@taqinor.local`
   await email.fill(newEmail)
 

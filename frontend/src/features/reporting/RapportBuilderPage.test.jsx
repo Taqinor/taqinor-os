@@ -99,6 +99,10 @@ const RESULTAT_CROISE = {
   },
 }
 
+/** La ligne du tableau qui porte la définition `id`. */
+const ligneDe = async (id) => (
+  await screen.findByTestId(`rapport-definition-${id}`)).closest('tr')
+
 beforeEach(() => {
   vi.clearAllMocks()
   reportingApi.listRapportDefinitions.mockResolvedValue({ data: DEFINITIONS })
@@ -119,7 +123,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     await screen.findByTestId('rapport-builder-creation')
 
     await user.type(screen.getByLabelText('Titre'), 'Coût par technicien')
-    await user.selectOptions(screen.getByLabelText('Dataset'), 'sav_tickets')
+    await user.selectOptions(screen.getByLabelText('Jeu de données'), 'sav_tickets')
     // Les champs proposés viennent de la liste blanche du dataset.
     await user.click(screen.getByLabelText('technicien__username'))
     await user.click(screen.getByLabelText('cout_interne'))
@@ -145,7 +149,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_PLAT })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     expect(within(ligne).getByText('À plat')).toBeInTheDocument()
     await user.click(within(ligne).getByRole('button', { name: 'Exécuter' }))
 
@@ -163,7 +167,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_CROISE })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-3')
+    const ligne = await ligneDe(3)
     expect(within(ligne).getByText('Croisé')).toBeInTheDocument()
     await user.click(within(ligne).getByRole('button', { name: 'Exécuter' }))
 
@@ -179,11 +183,55 @@ describe('RapportBuilderPage (PACT146)', () => {
     expect(within(croise).getByText('650')).toBeInTheDocument()
   })
 
-  it('supprime une définition', async () => {
+  it('ne supprime rien si la confirmation est refusée', async () => {
     const user = userEvent.setup()
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
+    await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    expect(reportingApi.deleteRapportDefinition).not.toHaveBeenCalled()
+    confirmation.mockRestore()
+  })
+
+  it('affiche les libellés français servis par le catalogue, jamais les codes', async () => {
+    const user = userEvent.setup()
+    coreApi.datasetsExplorateur.list.mockResolvedValue({
+      data: [{
+        ...DATASETS[0],
+        champs: [
+          { name: 'statut', label: 'Statut' },
+          { name: 'technicien__username', label: 'Technicien' },
+          { name: 'cout_interne', label: 'Coût interne' },
+          { name: 'date_creation', label: 'Date de création' },
+        ],
+      }],
+    })
+    reportingApi.executerRapportDefinition.mockResolvedValue({ data: RESULTAT_PLAT })
+    render(<RapportBuilderPage />)
+
+    const ligne = await ligneDe(4)
+    expect(within(ligne).getByText('Tickets SAV')).toBeInTheDocument()
+    expect(within(ligne).queryByText('sav_tickets')).toBeNull()
+
+    await user.selectOptions(screen.getByLabelText('Jeu de données'), 'sav_tickets')
+    expect(screen.getByLabelText('Technicien')).toBeInTheDocument()
+    expect(screen.getAllByRole('option', { name: 'Coût interne' })[0]).toHaveValue('cout_interne')
+    expect(screen.queryByText('cout_interne')).toBeNull()
+
+    await user.click(within(ligne).getByRole('button', { name: 'Exécuter' }))
+    const plat = await screen.findByTestId('rapport-builder-plat')
+    expect(within(plat).getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Statut', 'Date de création'])
+  })
+
+  it('supprime une définition après confirmation', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<RapportBuilderPage />)
+
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
     expect(reportingApi.deleteRapportDefinition).toHaveBeenCalledWith(4)
   })
@@ -197,7 +245,7 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Export CSV' }))
 
     await vi.waitFor(() => expect(reportingApi.exportRapportDefinition)
@@ -211,11 +259,12 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-3')
-    await user.click(within(ligne).getByRole('button', { name: 'Export XLSX' }))
+    const ligne = await ligneDe(3)
+    await user.click(within(ligne).getByRole('button', { name: /Exporter Excel/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /Données/ }))
 
     await vi.waitFor(() => expect(reportingApi.exportRapportDefinition)
-      .toHaveBeenCalledWith(3, 'xlsx'))
+      .toHaveBeenCalledWith(3, 'xlsx', 'donnees'))
     expect(downloadBlob).toHaveBeenCalledWith(
       expect.any(Blob), 'Ticketspartechnicien.xlsx',
     )
@@ -233,8 +282,9 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     })
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-3')
-    await user.click(within(ligne).getByRole('button', { name: 'Export XLSX' }))
+    const ligne = await ligneDe(3)
+    await user.click(within(ligne).getByRole('button', { name: /Exporter Excel/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /À lire/ }))
 
     await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(
       'Export xlsx indisponible sur ce serveur : réessayez au format csv.',
@@ -248,13 +298,13 @@ describe('RapportBuilderPage — édition d’une définition (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
 
     expect(await screen.findByRole('heading', { name: 'Modifier la définition' }))
       .toBeInTheDocument()
     expect(screen.getByLabelText('Titre')).toHaveValue('Journal des tickets')
-    expect(screen.getByLabelText('Dataset')).toHaveValue('sav_tickets')
+    expect(screen.getByLabelText('Jeu de données')).toHaveValue('sav_tickets')
 
     await user.click(screen.getByRole('button', { name: 'Modifier la définition' }))
 
@@ -272,7 +322,7 @@ describe('RapportBuilderPage — édition d’une définition (WIR253)', () => {
     const user = userEvent.setup()
     render(<RapportBuilderPage />)
 
-    const ligne = await screen.findByTestId('rapport-definition-4')
+    const ligne = await ligneDe(4)
     await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
     await screen.findByRole('heading', { name: 'Modifier la définition' })
 
@@ -295,7 +345,7 @@ describe('RapportBuilderPage — mesure formule (FE-XPLT11)', () => {
     await screen.findByTestId('rapport-builder-creation')
 
     await user.type(screen.getByLabelText('Titre'), 'Coût moyen par ticket')
-    await user.selectOptions(screen.getByLabelText('Dataset'), 'sav_tickets')
+    await user.selectOptions(screen.getByLabelText('Jeu de données'), 'sav_tickets')
     await user.selectOptions(screen.getByLabelText('Lignes'), 'technicien__username')
     await user.click(screen.getByRole('button', { name: 'Ajouter un agrégat nommé' }))
     await user.type(screen.getByLabelText("Nom de l'agrégat 1"), 'cout')
@@ -350,11 +400,26 @@ describe('RapportBuilderPage — mesure formule (FE-XPLT11)', () => {
       }],
     })
     render(<RapportBuilderPage />)
-    const ligne = await screen.findByTestId('rapport-definition-9')
+    const ligne = await ligneDe(9)
     await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
 
     expect(screen.getByLabelText('Formule (mesure calculée)')).toHaveValue('cout / nb')
     expect(screen.getByLabelText("Nom de l'agrégat 2")).toHaveValue('nb')
     expect(screen.getByLabelText("Calcul de l'agrégat 2")).toHaveValue('count')
+  })
+})
+
+describe('RapportBuilderPage — chargement et lecture ratée (S3)', () => {
+  it('dit le chargement, puis l’erreur avec « Réessayer », jamais une liste vide', async () => {
+    const user = userEvent.setup()
+    reportingApi.listRapportDefinitions.mockRejectedValueOnce(new Error('500'))
+    render(<RapportBuilderPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
+
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText('Aucune définition enregistrée.')).toBeNull()
+    await user.click(reessayer)
+    expect(await ligneDe(3)).toHaveTextContent('Tickets par technicien')
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 })

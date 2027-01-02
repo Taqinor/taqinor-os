@@ -15,7 +15,8 @@ from authentication.models import Company
 
 from apps.crm.models import Client, Lead
 from apps.reporting.pipeline import _lead_forecast_value, _lead_has_devis_actif
-from apps.ventes.models import Devis
+from apps.stock.models import Produit
+from apps.ventes.models import Devis, LigneDevis
 
 User = get_user_model()
 
@@ -67,6 +68,44 @@ class LeadForecastValueTests(TestCase):
             company=self.company, nom='Chaud sans devis',
             montant_estime=Decimal('45000'))
         self.assertEqual(_lead_forecast_value(lead), Decimal('45000'))
+
+    def test_signe_en_vigueur_puis_revision_refusee(self):
+        """D2 — la révision refusée ne retire pas la vente de la prévision."""
+        lead = Lead.objects.create(
+            company=self.company, nom='Signé', stage='SIGNED',
+            montant_estime=Decimal('5000'))
+        v2 = Devis.objects.create(
+            company=self.company, lead=lead, client=self.client_,
+            reference='DXSAL7-V2', statut=Devis.Statut.REFUSE)
+        v1 = Devis.objects.create(
+            company=self.company, lead=lead, client=self.client_, is_active=False,
+            superseded_by=v2, taux_tva=Decimal('20'),
+            reference='DXSAL7-V1', statut=Devis.Statut.ACCEPTE)
+        LigneDevis.objects.create(
+            devis=v1, designation='Installation', quantite=1,
+            prix_unitaire=Decimal('100000'),
+            produit=Produit.objects.create(
+                company=self.company, nom='P', sku='XSAL7-P', prix_vente=1))
+        self.assertEqual(_lead_forecast_value(lead), Decimal('120000'))
+
+    def test_signe_sans_devis_signe_ne_vaut_rien(self):
+        """D2 — ni son dernier devis, même envoyé, ni son estimation."""
+        from apps.reporting.pipeline import _lead_value
+        lead = Lead.objects.create(
+            company=self.company, nom='Signé à la main', stage='SIGNED',
+            montant_estime=Decimal('5000'))
+        produit = Produit.objects.create(
+            company=self.company, nom='P', sku='XSAL7-S', prix_vente=1)
+        for ref, statut in (('ENV', Devis.Statut.ENVOYE),
+                            ('BRO', Devis.Statut.BROUILLON)):
+            LigneDevis.objects.create(
+                devis=Devis.objects.create(
+                    company=self.company, lead=lead, client=self.client_,
+                    reference=f'DXSAL7-{ref}', statut=statut),
+                designation='Kit', quantite=1, produit=produit,
+                prix_unitaire=Decimal('100000'))
+        self.assertEqual(_lead_value(lead), Decimal('0'))
+        self.assertEqual(_lead_forecast_value(lead), Decimal('0'))
 
     def test_sans_devis_ni_montant_estime_vaut_zero(self):
         lead = Lead.objects.create(company=self.company, nom='Rien')

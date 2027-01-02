@@ -4,6 +4,10 @@ Conformément au CLAUDE.md (frontière cross-app), une autre app qui a besoin de
 LIRE la GED passe par ces fonctions plutôt que d'importer `ged.models`.
 Toutes les lectures sont bornées à une société.
 """
+from django.db.models import CharField, OuterRef, Subquery, Value
+from django.db.models.functions import Cast, Concat
+
+from .liens import source_du_partage
 from .models import (
     ACL_RANK, AclGed, ArchivageLegal, Cabinet, Coffre, DemandeApprobation,
     DemandeSignatureDocument, Document, DocumentLien, DocumentTag,
@@ -11,6 +15,7 @@ from .models import (
     PolitiqueRetention, RegleAclMetadonnee,
 )
 from core.scoping import visible_user_ids
+from core.user_display import nom_affiche
 
 import logging
 
@@ -125,6 +130,23 @@ def _sans_les_sons_reserves(qs, user):
     return qs.exclude(pk__in=versions.filter(file_key__in=cles).values('document_id'))
 
 
+def _sans_les_fiches_fermees(qs, user):
+    """``qs`` sans les documents reliés SEULEMENT à des fiches que ``user``
+    n'ouvre pas (le devis d'un collègue, un module hors de son rôle) : leurs
+    fichiers suivent la fiche, comme ses pièces jointes. Restent à lui ce qu'il
+    a déposé, son coffre, et le document qu'un droit d'accès lui ouvre par son
+    nom ou son rôle."""
+    from django.db.models import Q
+
+    from apps.records.portee_fiches import sans_fiche_lisible
+
+    liens = DocumentLien.objects.filter(company_id=user.company_id)
+    nommes = AclGed.objects.filter(Q(utilisateur=user) | Q(role_id=user.role_id, role__isnull=False),
+                                   company_id=user.company_id, document__isnull=False)
+    a_lui = Q(created_by=user) | Q(coffre__proprietaire=user) | Q(pk__in=nommes.values('document_id'))
+    return qs.filter(a_lui | ~sans_fiche_lisible(liens, user, 'document'))
+
+
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -151,6 +173,7 @@ def documents_visible_to_user(user):
         return qs
     # Couche 1 — ACL coffre-fort (GED8).
     qs = qs.filter(Q(coffre__isnull=True) | Q(coffre__proprietaire_id=user.id))
+    qs = _sans_les_fiches_fermees(qs, user)
     # ALEC18 — document produit par un AUTRE module (routage ZGED6, dépôt
     # cross-app) : `client_pii_voir`, puis la portée de son auteur (même
     # borne que les factures).
@@ -397,7 +420,7 @@ def documents_for_company(company):
 def statut_hors_corbeille(user, pk):
     """409 pour un document de la société qui n'est pas à la corbeille (il vient
     peut-être d'être créé : le 404 disait qu'il n'existait pas), 404 sinon."""
-    existe = Document.objects.filter(company_id=user.company_id, pk=pk).exists()
+    existe = documents_visible_to_user(user).filter(pk=pk).exists()
     return 409 if existe else 404
 
 
@@ -420,6 +443,7 @@ def documents_corbeille(user):
     # Couche 1 — ACL coffre-fort (GED8), comme `documents_visible_to_user`.
     qs = qs.filter(
         Q(coffre__isnull=True) | Q(coffre__proprietaire_id=user.id))
+    qs = _sans_les_fiches_fermees(qs, user)
     # ASEC38 — Couche 2 — ACL GED19, comme `documents_visible_to_user` : un
     # document de la corbeille gouverné par une ACL n'est visible (donc
     # restaurable/purgeable) que de qui y a au moins la lecture.
@@ -579,8 +603,16 @@ def partages_for_company(company):
     """GED20 — Partages publics tokenisés d'une société (QuerySet).
 
     Borné à la société — jamais de fuite cross-société. Sert le CRUD de gestion
-    (création/révocation/liste), distinct de l'accès public (token-only)."""
-    return PartageGed.objects.filter(company=company)
+    (création/révocation/liste), distinct de l'accès public (token-only).
+
+    DT-51 — ``derniere_ouverture`` : la dernière fois que le lien a servi son
+    document (vide pour les ouvertures d'avant le 02/01/2027, comptées seulement)."""
+    ouvertures = JournalAcces.objects.filter(
+        document=OuterRef('document'),
+        source_ref=Concat(Value(source_du_partage('')), Cast(OuterRef('pk'), CharField())),
+    ).order_by('-created_at')
+    return PartageGed.objects.filter(company=company).prefetch_related('autres_documents').annotate(
+        derniere_ouverture=Subquery(ouvertures.values('created_at')[:1]))
 
 
 def versions_for_document(document):
@@ -1278,8 +1310,8 @@ def comparer_versions(v1, v2):
         a, b = getattr(v1, f, None), getattr(v2, f, None)
         if a != b:
             diff_meta[f] = {'v1': a, 'v2': b}
-    uploaded_by_1 = getattr(v1.uploaded_by, 'username', None)
-    uploaded_by_2 = getattr(v2.uploaded_by, 'username', None)
+    uploaded_by_1 = nom_affiche(v1.uploaded_by)
+    uploaded_by_2 = nom_affiche(v2.uploaded_by)
     if uploaded_by_1 != uploaded_by_2:
         diff_meta['uploaded_by'] = {'v1': uploaded_by_1, 'v2': uploaded_by_2}
     # ADOC17 — le texte OCR et les métadonnées custom vivent sur le DOCUMENT,
@@ -1313,7 +1345,7 @@ def timeline_document(document):
             'type': 'activite',
             'evenement': act.type_evenement,
             'message': act.message,
-            'utilisateur': getattr(act.utilisateur, 'username', None),
+            'utilisateur': nom_affiche(act.utilisateur),
             'created_at': act.created_at,
         })
     try:
@@ -1325,7 +1357,7 @@ def timeline_document(document):
                 'type': 'note',
                 'evenement': 'note',
                 'message': com.body,
-                'utilisateur': getattr(com.author, 'username', None),
+                'utilisateur': nom_affiche(com.author),
                 'created_at': com.created_at,
             })
     except Exception:  # pragma: no cover - défensif (ContentType absent en test).
@@ -1536,7 +1568,7 @@ def tableau_bord_signatures(company, *, emetteur=None, date_debut=None,
             'document_id': demande.document_id,
             'document_nom': demande.document.nom,
             'statut': demande.statut,
-            'emetteur': getattr(demande.created_by, 'username', None),
+            'emetteur': nom_affiche(demande.created_by),
             'date_demande': demande.date_demande,
             'expires_at': demande.expires_at,
             'pourcentage_completion': pourcentage,

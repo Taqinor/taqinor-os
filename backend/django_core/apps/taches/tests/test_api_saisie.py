@@ -328,6 +328,19 @@ class CreationTests(BaseApi):
             'Le titre est vide une fois la date et le projet retirés.']}}})
         self.assertEqual((Tache.objects.count(), Projet.objects.count()), (0, 0))
 
+    def test_onze_nouveaux_projets_refuses_rien_n_est_ecrit(self):
+        """TT-37 : 10 nouveaux projets au plus par envoi ; un projet qui existe déjà ne compte pas."""
+        lignes = [{'index': i, 'titre': f'Ligne {i}', 'nouveau_projet': {'nom': f'Projet {i}'}} for i in range(11)]
+        refus = self._post('saisie-rapide/', {'lignes': lignes})
+        self.assertEqual(refus.status_code, 400, refus.content[:300])
+        self.assertEqual(champs(refus.json()), {'texte': ['10 nouveaux projets au plus par envoi.']})
+        self.assertEqual((Tache.objects.count(), Projet.objects.count()), (0, 0))
+        self.assertEqual(self._post('saisie-rapide/', {'lignes': lignes[:10]}).status_code, 201)
+        self.assertEqual(Projet.objects.count(), 10)
+        Projet.objects.exclude(nom='Projet 0').delete()
+        self.assertEqual(self._post('saisie-rapide/', {'lignes': lignes}).status_code, 201)
+        self.assertEqual(Projet.objects.count(), 11)
+
     def test_point_vide_ou_trop_long_n_empeche_pas_le_collage(self):
         """Critique serveur n° 1 — « Chantier Benali : / poser les rails / - demain » : le point réduit à une date
         est ignoré, un point de 270 caractères est coupé à 255 ; la tâche est créée."""
@@ -610,6 +623,18 @@ class LotTests(BaseApi):
         self.assertEqual(Tache.objects.filter(pk__in=[parent.pk, enfant.pk, autre.pk]).count(), 0)
         annuler_geste(self.u1, corps['geste_id'])
         self.assertEqual(Tache.objects.filter(pk__in=[parent.pk, enfant.pk, autre.pk]).count(), 3)
+
+    def test_abandonner_un_lot_et_le_defaire(self):
+        a, b = fabriques.tache(self.u1), fabriques.tache(self.u1)
+        close = fabriques.tache(self.u1, statut=StatutTache.FAIT)
+        reponse = self._lot([a.pk, b.pk, close.pk], 'abandonner')
+        self.assertEqual(reponse.status_code, 200)
+        corps = reponse.json()
+        self.assertEqual(corps['appliquees'], [a.pk, b.pk])
+        self.assertEqual(corps['refusees'], [{'id': close.pk, 'raison': 'close'}])
+        self.assertEqual([_relue(t).statut for t in (a, b)], [StatutTache.ANNULE] * 2)
+        annuler_geste(self.u1, corps['geste_id'])
+        self.assertEqual([_relue(t).statut for t in (a, b)], [StatutTache.A_FAIRE] * 2)
 
     def test_garder_sans_projet_sort_les_taches_d_a_trier(self):
         a = fabriques.tache(self.u1)

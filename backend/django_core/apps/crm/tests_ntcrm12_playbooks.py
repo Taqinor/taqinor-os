@@ -142,7 +142,8 @@ class PlaybookEnfantsScopeTests(TestCase):
         self.role = Role.objects.create(
             company=self.company, nom='Responsable',
             # ADRG4 — supprimer une tâche/étape exige crm_supprimer.
-            permissions=['crm_creer', 'crm_modifier', 'crm_supprimer'])
+            # `users_voir` porte le palier Responsable, seul à voir cet écran.
+            permissions=['users_voir', 'crm_creer', 'crm_modifier', 'crm_supprimer'])
         self.user = User.objects.create_user(
             username='resp_crx14', password='x', company=self.company,
             role=self.role)

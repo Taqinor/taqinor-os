@@ -43,7 +43,7 @@ from __future__ import annotations
 import time
 
 from django.contrib.postgres.operations import AddIndexConcurrently
-from django.db import migrations, models
+from django.db import OperationalError, migrations, models
 
 import logging
 
@@ -57,6 +57,30 @@ LOCK_TIMEOUT_INDEX = '3s'
 # ENF12 (semgrep no-formatted-raw-sql) : instruction CONSTANTE figée à l'import
 # (aucune donnée d'exécution n'y entre).
 _SQL_LOCK_TIMEOUT = f"SET lock_timeout = '{LOCK_TIMEOUT_INDEX}';"
+
+
+#: Nombre d'essais de construction d'un index concurrent, et pause entre deux.
+#: Un ``CREATE INDEX CONCURRENTLY`` attend la fin des transactions ouvertes sur
+#: la table : sous trafic, 3 s peuvent ne pas suffire au premier essai.
+ESSAIS_INDEX = 4
+PAUSE_ENTRE_ESSAIS_S = 5
+
+_SQL_INDEX_INVALIDE = (
+    'SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid '
+    'JOIN pg_namespace n ON n.oid = c.relnamespace '
+    'WHERE c.relname = %s AND n.nspname = current_schema() '
+    'AND NOT i.indisvalid;')
+
+
+def _index_invalide(connexion, nom):
+    """Vrai si un index de ce nom existe SANS avoir fini de se construire.
+
+    Un ``CREATE INDEX CONCURRENTLY`` interrompu (ici par le ``lock_timeout``)
+    laisse un index « invalide » : il n'accélère rien, ralentit chaque
+    écriture, et son nom fait échouer tout nouvel essai (« already exists »)."""
+    with connexion.cursor() as curseur:
+        curseur.execute(_SQL_INDEX_INVALIDE, [nom])
+        return curseur.fetchone() is not None
 
 
 class _AddIndexConcurrentlyBorne(AddIndexConcurrently):
@@ -84,14 +108,49 @@ class _AddIndexConcurrentlyBorne(AddIndexConcurrently):
         if postgres:
             schema_editor.execute(_SQL_LOCK_TIMEOUT)
         try:
-            super().database_forwards(
-                app_label, schema_editor, from_state, to_state)
+            if not postgres:
+                super().database_forwards(
+                    app_label, schema_editor, from_state, to_state)
+            else:
+                self._construire(
+                    app_label, schema_editor, from_state, to_state)
         finally:
             if postgres:
                 try:
                     schema_editor.execute('RESET lock_timeout;')
                 except Exception:  # noqa: BLE001 — ne masque jamais l'erreur (D-ENF22-BLE001)
                     logger.warning("database forwards : échec ignoré, comportement dégradé", exc_info=True)
+
+    def _construire(self, app_label, schema_editor, from_state, to_state):
+        """Construit l'index, en reprenant après un essai interrompu.
+
+        Incident du 02/01/2027 : ``notifications.0087`` a dépassé le
+        ``lock_timeout`` en production ; le déploiement est revenu en arrière,
+        mais l'index à moitié construit est resté, et l'essai suivant aurait
+        échoué sur son nom. Un reste invalide est donc retiré avant chaque
+        essai, et un dépassement de délai est retenté — jamais une autre
+        erreur, qui remonte telle quelle."""
+        for essai in range(1, ESSAIS_INDEX + 1):
+            if _index_invalide(schema_editor.connection, self.index.name):
+                logger.warning(
+                    "index %s invalide (essai interrompu) : retiré avant "
+                    "reconstruction", self.index.name)
+                schema_editor.remove_index(
+                    from_state.apps.get_model(app_label, self.model_name),
+                    self.index, concurrently=True)
+            try:
+                super().database_forwards(
+                    app_label, schema_editor, from_state, to_state)
+                return
+            except OperationalError as exc:
+                if ('lock timeout' not in str(exc).lower()
+                        or essai == ESSAIS_INDEX):
+                    raise
+                logger.warning(
+                    "index %s : délai de verrou dépassé (essai %s sur %s), "
+                    "nouvel essai dans %s s", self.index.name, essai,
+                    ESSAIS_INDEX, PAUSE_ENTRE_ESSAIS_S)
+                time.sleep(PAUSE_ENTRE_ESSAIS_S)
 
 
 def concurrent_index_migration(app_label, dependencies, model_name, fields,

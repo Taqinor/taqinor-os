@@ -189,6 +189,26 @@ class PublicSignatureApiTests(XGed1Base):
             self.URL_TMPL.format(token=self.demande.token))
         self.assertEqual(resp.status_code, 410)
 
+    def test_sem11_un_lien_mort_dit_sa_vraie_fin_et_rien_d_autre(self):
+        """Annulé, échu, signé, refusé : quatre fins, quatre codes ; un document
+        signé reste signé une fois la date passée ; ni nom ni titre."""
+        from apps.ged.models import SIGNATURE_ANNULE, SIGNATURE_REFUSE
+        hier = timezone.now() - timezone.timedelta(days=1)
+        adresse = self.URL_TMPL.format(token=self.demande.token)
+        for statut, echeance, code in (
+                (SIGNATURE_ANNULE, None, 'annule'), (SIGNATURE_ANNULE, hier, 'annule'),
+                (SIGNATURE_EN_ATTENTE, hier, 'expire'),
+                (SIGNATURE_SIGNE, None, 'signe'), (SIGNATURE_SIGNE, hier, 'signe'),
+                (SIGNATURE_REFUSE, hier, 'refuse')):
+            type(self.demande).objects.filter(pk=self.demande.pk).update(statut=statut, expires_at=echeance)
+            for resp in (self.client.get(adresse),
+                         self.client.post(adresse, {'action': 'signer'}, content_type='application/json')):
+                with self.subTest(statut=statut, echeance=echeance):
+                    self.assertEqual((resp.status_code, resp.data['code']), (410, code))
+                    self.assertEqual(set(resp.data), {'detail', 'code'})
+                    self.assertNotIn('Jean', resp.data['detail'])
+                    self.assertNotIn('Contrat', resp.data['detail'])
+
     def test_post_signer_missing_consentement_400(self):
         resp = self.client.post(
             self.URL_TMPL.format(token=self.demande.token),

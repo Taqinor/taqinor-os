@@ -907,6 +907,23 @@ class FollowupLevelSerializer(ChampsStrictsMixin,
         fields = ['id', 'ordre', 'nom', 'delai_jours', 'message',
                   'taux_interet_annuel', 'frais_fixes', 'canal']
 
+    def validate_message(self, valeur):
+        """D-PP-47 — une accolade que la relance ne sait pas remplir est refusée
+        (409) : au rendu elle disparaissait sans que personne le sache."""
+        from core.conflit_etat import ConflitEtat
+
+        from .recouvrement import VARIABLES_RELANCE, mots_non_remplis
+        if self.instance is not None and valeur == self.instance.message:
+            return valeur
+        fautifs = mots_non_remplis(valeur)
+        if fautifs:
+            phrase = (
+                f"Le message contient {', '.join(f'« {f} »' for f in fautifs)}, "
+                'que la relance ne sait pas remplir. Mots possibles : '
+                f"{' '.join('{%s}' % v for v in VARIABLES_RELANCE)}.")
+            raise ConflitEtat({'message': [phrase], 'detail': phrase})
+        return valeur
+
 
 class ParametrageRelanceClientSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                                          serializers.ModelSerializer):

@@ -358,7 +358,7 @@ class SchemaTests(SimpleTestCase):
             ('POST', 'taches/{id}/reordonner/', 'liste', {'jour', 'projet'}),
             ('POST', 'taches/{id}/changement/apercu/', 'geste', {'renommer', 'abandonner', 'supprimer'}),
             ('POST', 'taches/lot/', 'action', {'deplacer', 'planifier', 'prioriser', 'etiqueter', 'terminer',
-                                               'supprimer', 'garder_sans_projet'}),
+                                               'supprimer', 'garder_sans_projet', 'abandonner'}),
             ('POST', 'projets/{id}/terminer/', 'issue', {'atteint', 'abandonne'}),
             ('POST', 'projets/{id}/terminer/', 'taches_ouvertes', {'boite', 'annuler', 'deplacer'}),
             ('PUT', 'revue/projets/{projet_id}/', 'decision', {'garder', 'pause', 'terminer', 'passe'}),

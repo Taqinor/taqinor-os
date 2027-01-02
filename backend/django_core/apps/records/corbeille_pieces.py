@@ -69,8 +69,11 @@ def retirer(piece, user):
     return True
 
 
-def remettre(piece):
+def remettre(piece, user):
     """Rend la pièce à sa fiche ; 409 si son fichier est déjà effacé."""
+    if piece.content_type.app_label == 'installations':
+        from apps.installations.pieces_retirees import remettre as au_chantier
+        return au_chantier(piece, user)
     with transaction.atomic():
         piece = Attachment.all_objects.select_for_update().get(pk=piece.pk)
         if not piece.is_deleted:
@@ -91,9 +94,11 @@ class RestaurationPieceMixin:
     @action(detail=True, methods=['post'], url_path='restaurer',
             permission_classes=[IsAnyRole])
     def restaurer(self, request, pk=None):
-        """Remet sur sa fiche une pièce retirée (même droit que la retirer)."""
-        piece = get_object_or_404(Attachment.all_objects.filter(
-            company_id=request.user.company_id, company__isnull=False), pk=pk)
+        """Remet sur sa fiche une pièce retirée (même droit que la retirer) ;
+        404 si la fiche ne s'ouvre pas pour ce compte."""
+        from .views import pieces_visibles
+        piece = get_object_or_404(pieces_visibles(Attachment.all_objects.filter(
+            company_id=request.user.company_id, company__isnull=False), request.user), pk=pk)
         exiger_retrait(piece, request.user)
         return Response(AttachmentSerializer(
-            remettre(piece), context={'request': request}).data)
+            remettre(piece, request.user), context={'request': request}).data)

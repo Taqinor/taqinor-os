@@ -414,9 +414,38 @@ class CorbeilleDesPiecesTests(TestCase):
             self.assertEqual(api.delete(f'{base}{sienne.pk}/').status_code, 204)
             restantes = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
             self.assertEqual([p['id'] for p in restantes], [autre.pk])
-        self.assertEqual(api.post(f'{base}{sienne.pk}/restaurer/').status_code, 200)
+            # « Annuler » dit vrai : la pièce est de nouveau sur la fiche.
+            self.assertEqual(api.post(f'{base}{sienne.pk}/restaurer/').status_code, 200)
+            revenues = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
+            self.assertEqual({p['id'] for p in revenues}, {autre.pk, sienne.pk})
         self._api(self.admin).delete(f'{base}{autre.pk}/')
         self.assertEqual(api.post(f'{base}{autre.pk}/restaurer/').status_code, 403)
+
+    def test_dt56_le_depot_dit_la_fiche_et_qui_a_depose_renomme(self):
+        """DT-56 — la réponse du dépôt nomme le client ; le nouveau nom garde
+        l'extension et le créneau d'une photo de terrain."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        base = '/api/django/records/attachments/'
+        auteur, collegue = (self._compte(self.company, nom, 'normal') for nom in ('dt56-a', 'dt56-b'))
+        with mock.patch('apps.records.views.store_attachment', return_value=({
+                'file_key': 'attachments/x.jpg', 'filename': 'IMG_1234.jpg', 'size': 3, 'mime': 'image/jpeg'}, None)):
+            depot = self._api(auteur).post(base, {
+                'model': 'crm.lead', 'id': self.lead.pk,
+                'file': SimpleUploadedFile('IMG_1234.jpg', b'x')}, format='multipart')
+        self.assertEqual((depot.status_code, depot.data.get('filename')), (201, 'IMG_1234.jpg'), depot.data)
+        self.assertIn(self.lead.nom, depot.data['fiche_nom'])
+        url = f"{base}{depot.data['id']}/renommer/"
+        voulu = {'nom': 'Photo - Fassi - 2027-01-02 (IMG_1234).jpg'}
+        self.assertEqual(self._api(collegue).post(url, voulu, format='json').status_code, 403)
+        self.assertEqual(self._api(auteur).post(url, voulu, format='json').data['filename'], voulu['nom'])
+        for nom in ('', '  ', '.jpg', 'a' * 201):
+            self.assertEqual(self._api(auteur).post(url, {'nom': nom}, format='json').status_code, 400, nom)
+        # Une autre extension ne change pas le type du fichier.
+        self.assertEqual(
+            self._api(auteur).post(url, {'nom': '../../toit.pdf'}, format='json').data['filename'], 'toit.pdf.jpg')
+        slot = self._piece_de(self.lead, 'slot:toit|IMG_9.jpg')
+        resp = self._api(self.admin).post(f'{base}{slot.pk}/renommer/', {'nom': 'Toit sud'}, format='json')
+        self.assertEqual(resp.data['filename'], 'slot:toit|Toit sud.jpg')
 
     def test_dt08_retiree_puis_restauree_sur_sa_fiche(self):
         """DT-08 — lead et client : la pièce part à la corbeille, son fichier

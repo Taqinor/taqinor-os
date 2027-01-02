@@ -199,8 +199,8 @@ class RevocationAccesPortailTests(TestCase):
 
     def test_reactivation_par_le_commercial_refusee(self):
         """ADRG97 (C-ADRG-053) — le Commercial livré ne rouvre pas un accès
-        révoqué (403, tout reste fermé) ; le Directeur le rouvre ; le
-        Commercial révoque toujours."""
+        révoqué (403, tout reste fermé) ; le Directeur le rouvre. BUR-1 : révoquer
+        est le geste de l'écran, réservé au palier responsable, pas au Commercial."""
         from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
         roles = dict(CANONICAL_SYSTEM_ROLES)
 
@@ -229,6 +229,8 @@ class RevocationAccesPortailTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active)
         self.assertEqual(commercial.patch(
+            url, {'actif': False}, format='json').status_code, 403)
+        self.assertEqual(api_de('Commercial responsable').patch(
             url, {'actif': False}, format='json').status_code, 200)
         self.compte.refresh_from_db()
         self.assertFalse(self.compte.actif)

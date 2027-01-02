@@ -1,0 +1,10 @@
+{
+  "_doc": "BUR-3 — POST portail/liens-envoyes/suivi/<intervention>/ (sans corps) : l'adresse du lien de suivi, neuve si l'ancien est fermé, et le message prêt. wa_url null et motif dit quand le client n'a pas de numéro utilisable : le lien se copie quand même. 409 {detail} : chantier annulé ou client opposé au contact.",
+  "endpoint": "POST /api/django/portail/liens-envoyes/suivi/<intervention>/",
+  "exemple": {
+    "url": "https://erp.exemple.test/intervention/jeton",
+    "message": "Bonjour Nadia, voici votre page de suivi pour votre installation solaire : https://erp.exemple.test/intervention/jeton",
+    "wa_url": "https://wa.me/212600000000?text=Bonjour",
+    "motif": null
+  }
+}

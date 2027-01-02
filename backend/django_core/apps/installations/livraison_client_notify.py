@@ -80,7 +80,8 @@ def notify_livraison_transition(livraison, statut, *, request=None, user=None):
         if client is None:
             return result
         from .whatsapp_client import refuser_envoi
-        if refuser_envoi(installation, user, f'Avis de livraison {livraison.reference}'):
+        if refuser_envoi(installation, user, f'Avis de livraison {livraison.reference}',
+                         envoi='livraison'):  # TP-52
             return result
 
         ctx = {
