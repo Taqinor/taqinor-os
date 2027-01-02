@@ -126,3 +126,4 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] DR-7 — un modèle de document ne charge que ses images incluses. Nouveau fichier car : nouveau module `html_sans_ressource.py` : `backend/django_core/apps/ged/tests/test_html_sans_ressource.py`.
 - [x] FR-1 — les mots écrits dans un PDF se retrouvent dans la recherche. Nouveau fichier car : nouveau module `texte_pdf.py`, aucun module ne lisait le contenu des fichiers : `backend/django_core/apps/ged/tests/test_texte_pdf.py`.
 - [x] FR-5 — effacer une personne coupe ses liens de documents. Nouveau fichier car : nouveau module `effacement.py` : `backend/django_core/apps/ged/tests/test_effacement_liens.py`.
+- [x] FR-4 — ce que Documents écrit dans la cloche, et où mène chaque ligne. Nouveau fichier car : nouveau module `avis.py` : `backend/django_core/apps/ged/tests/test_avis.py`.
