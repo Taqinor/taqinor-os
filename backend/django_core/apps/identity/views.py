@@ -21,6 +21,7 @@ from authentication.permissions import IsAdminRole
 from core.champs_stricts import ChaineStricte
 from core.conflit_etat import ConflitEtat
 from core.mixins import TenantMixin
+from core.pagination import StandardPagination
 from core.throttling import LoginBannerThrottle
 from core.viewsets import CompanyScopedModelViewSet
 
@@ -309,6 +310,11 @@ class IdentityProviderViewSet(CompanyScopedModelViewSet):
         serializer.save(company=company)
 
 
+class _OctroisPagination(StandardPagination):
+    """Les 100 derniers octrois, en une page sauf demande contraire."""
+    page_size = 100
+
+
 class BreakGlassView(APIView):
     """NTSEC22 — octroi/liste des accès break-glass (Directeur only).
 
@@ -318,7 +324,12 @@ class BreakGlassView(APIView):
     permission_classes = [IsAdminRole]
     parser_classes = [JSONParser]
 
-    @extend_schema(responses=inline_serializer('BreakGlassListe', {
+    @extend_schema(parameters=[
+        OpenApiParameter('page', int), OpenApiParameter('page_size', int),
+    ], responses=inline_serializer('BreakGlassListe', {
+        'count': serializers.IntegerField(),
+        'next': serializers.URLField(allow_null=True),
+        'previous': serializers.URLField(allow_null=True),
         'results': inline_serializer('BreakGlassOctroi', {
             'id': serializers.IntegerField(),
             'user': serializers.IntegerField(),
@@ -332,13 +343,15 @@ class BreakGlassView(APIView):
         from .models import BreakGlassGrant
         grants = BreakGlassGrant.objects.filter(
             company=request.user.company).order_by('-created_at')[:100]
+        pagination = _OctroisPagination()
+        page = pagination.paginate_queryset(grants, request, view=self)
         data = [{
             'id': g.id, 'user': g.user_id, 'motif': g.motif,
             'accorde_par': g.accorde_par_id,
             'active_jusqu_a': g.active_jusqu_a,
             'revoque_le': g.revoque_le, 'actif': g.est_actif,
-        } for g in grants]
-        return Response({'results': data})
+        } for g in page]
+        return pagination.get_paginated_response(data)
 
     @extend_schema(request=BreakGlassSerializer, responses={
         201: inline_serializer('BreakGlassCree', {
