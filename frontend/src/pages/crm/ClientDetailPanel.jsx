@@ -23,6 +23,7 @@ import { formatDate, formatMAD } from '../../lib/format'
 import { telHref, waHref } from '../../lib/contactLinks'
 import { estOppose } from '../../features/crm/stages'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
+import VoletPieces from '../../components/VoletPieces'
 
 // Panneau détail client (L4) — lecture seule : devis, factures et chantiers
 // liés au client, avec référence / statut / total (montants client-facing
@@ -257,7 +258,8 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
               )}
               {/* AVIS14 — visites techniques du client (lecture, lien « Ouvrir »). */}
               <VisitesResumeBloc className="mt-4" filtre={{ client: client.id }} />
-
+              {/* SEM-04 — les fichiers du client, de son lead et de ses chantiers, sans passer par « Éditer ». */}
+              <VoletPieces model="crm.client" id={client.id} />
             </TabsContent>
             <TabsContent value="plan-compte">
               <PlanComptePage clientId={client.id} />
