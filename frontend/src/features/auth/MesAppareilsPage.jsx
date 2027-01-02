@@ -87,7 +87,7 @@ export default function MesAppareilsPage() {
           {appareils.map((a) => (
             <li key={a.id}>
               <Card>
-                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-4">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                       {a.appareil}

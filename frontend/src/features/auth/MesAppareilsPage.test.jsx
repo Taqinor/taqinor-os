@@ -37,6 +37,8 @@ describe('Mes appareils, où mène l’alerte « nouvel appareil »', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/sessions/2/revoke/')
     await waitFor(() => expect(screen.queryByText('Safari sur iPhone')).toBeNull())
     expect(screen.getByText('Chrome sur Windows')).toBeInTheDocument()
+    // La carte maison retire la marge du haut sur grand écran : sans en-tête, le texte touchait le bord.
+    expect(screen.getByText('Chrome sur Windows').parentElement.parentElement).not.toHaveClass('sm:pt-0')
   })
 
   it('une panne offre « Réessayer », qui recharge', async () => {
