@@ -93,10 +93,10 @@ describe('TCH76 — ordre vertical et contenu des sections', () => {
     expect(within(rdv).queryByRole('button')).toBeNull()
   })
 
-  it('le sous-titre est le jour long, « Jour non travaillé » un jour chômé', async () => {
+  it('le sous-titre est le jour long, un jour chômé : la date et « jour non travaillé »', async () => {
     servir({ ...donnees(), jour_ouvre: false })
     monter()
-    expect(await screen.findByText('Jour non travaillé')).toBeInTheDocument()
+    expect(await screen.findByText(/^Mar\. 17 nov\. · jour non travaillé$/)).toBeInTheDocument()
   })
 
   it('les repliés se déplient au toucher et nomment leurs lignes', async () => {

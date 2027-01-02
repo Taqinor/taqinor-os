@@ -22,7 +22,7 @@ import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
-import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
+import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import recordsApi from '../../api/recordsApi'
@@ -1114,7 +1114,7 @@ export default function Aujourdhui() {
     }
   }
 
-  const sousTitre = donnees && donnees.jour_ouvre === false ? 'Jour non travaillé' : jourLong(donnees?.jour)
+  const sousTitre = donnees && donnees.jour_ouvre === false ? jourChome(donnees.jour) : jourLong(donnees?.jour)
   const ouvrirFeuille = (type, parametres = {}) => setFeuille({ type, ...parametres })
   const actionsEcran = actionsJournee({
     enLigne,

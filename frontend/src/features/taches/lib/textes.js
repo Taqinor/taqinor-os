@@ -89,6 +89,14 @@ export function jourNomme(iso, aujourdhui = aujourdhuiIso()) {
   return jourCourt(iso, aujourdhui)
 }
 
+/** « Sam. 9 janv. · jour non travaillé » : la date reste dite un jour chômé (C25). */
+export function jourChome(iso) {
+  const c = composants(iso)
+  if (!c) return 'Jour non travaillé'
+  const texte = `${ABR_JOURS[c.joursem]} ${c.jour} ${ABR_MOIS[c.mois - 1]} · jour non travaillé`
+  return texte.charAt(0).toUpperCase() + texte.slice(1)
+}
+
 /** « Vendredi 20 novembre » : le jour au-dessus du titre d'Aujourd'hui. */
 export function jourLong(iso = aujourdhuiIso()) {
   const c = composants(iso)

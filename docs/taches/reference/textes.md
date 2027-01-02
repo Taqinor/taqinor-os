@@ -108,7 +108,7 @@ référence données/API.
 
 | Élément | Texte |
 |---|---|
-| Titre · sous-titre | Aujourd'hui · « {jour de la semaine} {jj} {mois} » (« mardi 17 novembre ») ; jour non travaillé : « Jour non travaillé » |
+| Titre · sous-titre | Aujourd'hui · « {jour de la semaine} {jj} {mois} » (« mardi 17 novembre ») ; jour non travaillé : « {Jour abrégé} {jj} {mois abrégé} · jour non travaillé » (« Sam. 9 janv. · jour non travaillé ») |
 | Progression (`pousser`) | « {faites} sur {objectif} · essentiel {ef}/{ep} » ; sans essentiel : « {faites} sur {objectif} » ; tant que l'objectif est la valeur par défaut (rien de calculé ni de choisi) : « {faites} faites » (« 1 faite », jamais « 0 sur 5 », R3-029) ; jour de retour : « Reprise » (« Reprise · objectif {objectif} » seulement si l'objectif est chiffré). Tous les chiffres sont ceux de la `progression` servie (R3-020) |
 | Progression (`tenir`) | « {faites} sur {objectif} · ton rythme : {bas} à {haut} » (`OBJECTIF.zone`) |
 | Progression (`libre`) | « {faites} faites » (« 1 faite ») |
