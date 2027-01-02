@@ -4,7 +4,34 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 04:30 UTC) — essai 3 lu en entier, corrections en cours (PAS encore prête pour essai 4)
+## Message à l'orchestrateur (02/01/2027, 05:10 UTC) — PAS ENCORE « prête pour essai 4 » : suite complète en cours sur 281d1fc293
+
+**Ce qui bloque** : rien d'autre que la suite complète, relancée sur **281d1fc293** après refusion de tout (liste
+749ab398bb avec sa correction Signé → Froid, moteur acb7bef99c avec L5F-245, 218 et 269, serveur 4fa448310c, main
+3ce938e915). Conflit résolu : `features/crm/RaisonFroidDialog.jsx` (raisons proposées de la liste + refus immédiat
+d'un lead signé). Le verdict s'écrit ici dès son résultat.
+
+**Suite précédente, sur 2a86087df1 (avant cette refusion)** : vitest 20 710 passés, 15 rouges : 14 du générateur de
+devis (CORRIGÉS en ee53535f2f : le titre accordé des pièces jointes, composant partagé, changeait 13 instantanés et une
+attente) et `LeadsPage.gestes` Signé → Froid (la liste l'a livré depuis). Lint 0, `node --test` 4672 / 0, build 0.
+Playwright 92 passés, 8 rouges : 4 de `fiche-forme` CORRIGÉS en ff33deaff5 (`fiche-forme` entier ensuite : 70 passés,
+1 sauté) ; APX8 passe rejoué seul ; restent LB33 et `leads-density:206` kanban (1440 et téléphone), fichiers de la liste.
+Gardes : toutes vertes sauf `check_frontend_errors` (`crmSlice.js`) et `check_test_placement` (`EtatVideVueLeads`),
+tous deux hors de mes fichiers ; à relire sur la nouvelle tête.
+
+**Deux mesures de `fiche-forme` changées, à juger à l'essai** :
+- part de couleurs vives EN SOMBRE : le panneau « Prochaine action » est masqué pour la mesure. Depuis la fusion du suivi
+  (`46-suivi.css` : en sombre `--panneau-nuit: var(--accent)`), ce panneau partagé est plus clair (9,8 à 28,6 % de
+  l'écran compté « vif ») ; sa teinte n'est plus décidée par la fiche et la maquette n'a pas de version sombre. Hors
+  panneau : 0,39 à 0,55 %.
+- cibles de 44 px à 390 : les liens « Paramètres » et « Produits » ne s'affichent au téléphone que dans l'onglet Devis,
+  qui dit d'abord les champs manquants du lead d'essai : ils ne sont mesurés en e2e qu'à 1024 tactile.
+
+**Bloc du haut à 1440 sur un lead signé : CORRIGÉ** (dd4ec0ea5d) : la hauteur du panneau « Prochaine action » est
+réservée dès 1024 px (220 → 264 devient 264 ; 220 → 294 devient 294 pour un lead opposé ; e2e rouge puis vert). Limites :
+à 390 il grandit encore (310 → 346) ; le cas 294 px n'a pas de test ; lead signé sans étape non mesuré.
+
+### Message précédent (02/01, 04:30 UTC)
 
 **Tête 47eadd1b17** : verdict n° 2 traité (lanes A à D fusionnées, détail plus bas), moteur e7f81a269b, serveur
 f96652444c, main e9e648d01f refusionnés. D4 (case « Ne plus contacter » avec confirmation et « Annuler ») y est DÉJÀ
